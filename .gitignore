@@ -1,0 +1,20 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# deps / build
+node_modules/
+dist/
+build/
+.expo/
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
+
+# local claude
+.claude/settings.local.json
