@@ -1,0 +1,114 @@
+
+### baseline
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 56
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r1_sem_to_sem
+build.mjs              exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.light.text.link = "{color.semantic.light.primary.DEFAULT}"
+check-contrast.mjs     exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.light.text.link = "{color.semantic.light.primary.DEFAULT}"
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r1_sem_to_sem_dark
+build.mjs              exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.dark.text.link = "{color.semantic.dark.primary.DEFAULT}"
+check-contrast.mjs     exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.dark.text.link = "{color.semantic.dark.primary.DEFAULT}"
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r1_other_group
+build.mjs              exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.light.text.link = "{space.4}"
+check-contrast.mjs     exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.light.text.link = "{space.4}"
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r1_literal
+build.mjs              exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.light.text.link = "#123456"
+check-contrast.mjs     exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.light.text.link = "#123456"
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r1_missing_ref
+build.mjs              exit 1  Error: 참조를 찾을 수 없음: {color.primitive.blue.999}
+check-contrast.mjs     exit 1  Error: 참조를 찾을 수 없음: {color.primitive.blue.999}
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r2_cycle_two
+build.mjs              exit 1  Error: 순환 참조: color.primitive.blue.700 -> color.primitive.blue.800 -> color.primitive.blue.700
+check-contrast.mjs     exit 1  Error: 순환 참조: color.primitive.blue.700 -> color.primitive.blue.800 -> color.primitive.blue.700
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r2_cycle_self
+build.mjs              exit 1  Error: 순환 참조: color.primitive.blue.700 -> color.primitive.blue.700
+check-contrast.mjs     exit 1  Error: 순환 참조: color.primitive.blue.700 -> color.primitive.blue.700
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r3_sem_dup
+build.mjs              exit 1  Error: 변수 이름 중복: --color-on-primary-subtle (color.semantic.light.on-primary.subtle, color.semantic.light.on-primary-subtle)
+check-contrast.mjs     exit 1  Error: 변수 이름 중복: --color-on-primary-subtle (color.semantic.light.on-primary.subtle, color.semantic.light.on-primary-subtle)
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r3_cross_group_dup
+build.mjs              exit 1  Error: 변수 이름 중복: --color-primary (color-primary, color.semantic.light.primary.DEFAULT)
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### r3_prim_vs_base_dup
+build.mjs              exit 1  Error: 변수 이름 중복: --space-4 (color.primitive.space.4, space.4)
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### font_input_14
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 56
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 1  font.input.fontSize 는 16px 이상이어야 함: "14px"
+
+### font_input_15_9
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 56
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 1  font.input.fontSize 는 16px 이상이어야 함: "15.9px"
+
+### font_input_missing
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 55
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 1  font.input.fontSize 는 16px 이상이어야 함: undefined
+
+### font_input_rem
+build.mjs              exit 1  Error: px/ms 값이 아님: 1rem
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 1  font.input.fontSize 는 16px 이상이어야 함: "1rem"
+
+### contrast_text_fail
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 56
+check-contrast.mjs     exit 1  검사 67쌍, 기준 미달 2, 스펙 표 값과 불일치 3
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### x_prim_alias
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 56
+check-contrast.mjs     exit 0  - light text-link / text-primary (#1E40AF on #0F172A): 계산 2.05, 스펙 2.66
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+css: --blue-700: {color.primitive.blue.800};
+css: --size-tap-min: 44px;
+css: --size-control-md: 44px;
+ts:  "700": "{color.primitive.blue.800}",
+ts:  "tapMin": 44,
+
+### x_base_ref
+build.mjs              exit 1  Error: px/ms 값이 아님: {size.tap-min}
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+
+### x_ts_key_collision
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 57
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+css: --blue-700: #1D4ED8;
+css: --size-tap-min: 44px;
+css: --size-control-md: 44px;
+css: --size-tapMin: 99px;
+ts:  "tapMin": 99,
+
+### x_unverified_fail
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 56
+check-contrast.mjs     exit 1  검사 67쌍, 기준 미달 4, 스펙 표 값과 불일치 4
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+css: --blue-700: #1D4ED8;
+css: --size-tap-min: 44px;
+css: --size-control-md: 44px;
+ts:  "tapMin": 44,
