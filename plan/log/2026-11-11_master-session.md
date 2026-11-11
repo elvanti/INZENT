@@ -23,3 +23,10 @@
 - [완료] researcher: info/2026-11-11_graphify.md (safishamsi/graphify, PyPI graphifyy). 실설치 미검증. 도입 시점·백엔드 정책 사용자 결정 대기. 남은 대기: architect.
 - [완료] architect: decisions(D-001a/b, D-002a/b, D-006a, D-023 + 신규 미결 N24~N27), schema v0.4(V2 획일화, 인증·과금 테이블), scope-draft, extensibility, SPECS.md 스택 5번 1줄. D-002는 폐기 않고 N24로 수정 제안.
 - Master 확인 필요: E9(ref.claim_mode_policy) 제외 승인(공수 -0.5일), tokens.draft.json은 확정 시 packages/design-tokens/로 이동 후 초안 삭제(원천 단일화).
+- 커밋 93c62b9 (plan/design/info/log, env.md 제외).
+- [사용자 결정] N24 = 기기 보관 키(WebCrypto non-extractable) + 복구 없음(분실 시 덮어쓰기·재입력) + access/refresh 토큰·MFA 문지기(최근 MFA 시각 클레임).
+- [위임] architect: N24 결정 기록, 후속 미결(N25, PDF 생성 위치, 다중 기기, 조직 에스크로, 덮어쓰기 절차) 정리, 타당성 검토(저장소 삭제·웹뷰 영속성·D-011 영향·XSS), schema/scope-draft 반영.
+- AGENTS.md 정립(세션 역할 5종·서브에이전트 9종·병렬/디스패치/git/상태 파일 규칙), plan/progress.md 신설.
+- 세션 확인(ListAgents): 피어 4개(planner·coder·debugger·reviewer) idle, architect 서브에이전트 실행 중.
+- [병렬 디스패치] planner: roadmap/tasks 초안 / coder: TASK-001 스캐폴딩+design-tokens / debugger: WebCrypto 키 영속성 PoC 하네스 / reviewer: DESIGN_SPEC·토큰 독립 검증. 파일 영역 분리, 커밋은 Master.
+- 해석 메모: SPECS.md '버전관리' 문구(coder·debugger·code-reviewer·Master가 스테이징/커밋)는 플레이북과 달라, AGENTS.md에서는 'Master만 커밋'으로 정함 → 사용자 확인 요청.

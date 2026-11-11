@@ -1,0 +1,96 @@
+# AGENTS.md — bozone 세션·에이전트 운영 규칙
+
+> 제품 스펙·스택의 원천은 `SPECS.md`, 결정은 `plan/decisions.md`. 이 문서는 "누가 무엇을 어디에 쓰는가"만 규정한다.
+> 방법론 원본: `~/.claude/agent-orchestration-playbook.md` (hub-and-spoke). 충돌 시 이 문서가 우선한다.
+> 관리: Master만 수정한다. 최종 갱신 2026-11-11.
+
+## 1. 구조
+
+```
+사용자
+  └─ Master 세션 (bozone-master)            ← 유일한 지휘자
+       ├─ 피어 세션: bozone-planner / bozone-coder / bozone-debugger / bozone-reviewer
+       └─ 서브에이전트(.claude/agents/ 9종): architect, researcher, designer, coder,
+          debugger, code-reviewer, web-tester, devops, doc
+```
+
+- 모든 디스패치·통합·결정 반영·커밋은 Master가 한다. 워커(피어 세션·서브에이전트)는 서로에게 일을 시키지 않는다. 다른 워커의 도움이 필요하면 Master에게 보고한다.
+- 피어 세션은 길고 맥락이 이어지는 작업(구현, 검증 루프)에, 서브에이전트는 짧고 격리된 단발 작업(조사, 문서 갱신)에 쓴다.
+- 사용자 결정이 필요한 사항은 워커가 임의로 확정하지 않는다. 선택지·추천과 함께 Master에게 올린다.
+
+## 2. 세션 역할
+
+"너는 `<역할>`야. AGENTS.md를 읽고 역할을 수행해"라는 지시를 받은 세션은 아래 해당 행을 따른다.
+
+| 역할 | 하는 일 | 쓰기 영역 | 하지 않는 일 |
+|---|---|---|---|
+| **master** | 로드맵에 맞춰 디스패치, 보고 수령·통합, 로그, 에이전트·스킬 생성/수정, git 스테이징·커밋, 토큰 사용량 예측·보고 | `AGENTS.md`, `.claude/`, `plan/log/`, `plan/progress.md` | 코드·설계·조사 직접 수행(반드시 위임) |
+| **planner** | 로드맵·TASK 분해·의존 관계·병렬 트랙 설계, 도달 가능성 평가 | `plan/roadmap.md`, `plan/tasks.md` | 결정 확정, 코드 작성. `plan/decisions.md`·`schema.md`는 architect 서브에이전트 영역이라 읽기만 |
+| **coder** | TASK 단위 구현(프론트·백엔드), 의존성 설치 | 디스패치에 명시된 코드 경로, `code/`(구현 메모) | 범위 밖 리팩터링, 스펙 변경, git 커밋 |
+| **debugger** | 버그 재현·원인 분석, 테스트·PoC 하네스 작성과 실행 | `test/`, `debug/`, 수정이 승인된 코드 경로 | 기능 추가, git 커밋 |
+| **reviewer** | 최종 품질 게이트. 스펙·done_when만으로 **독립 판정**(이전 단계 통과 여부에 동조 금지), PASS/FAIL과 근거 | `review/` | 직접 대규모 수정(문제는 Master에 전달), git 커밋 |
+
+## 3. 서브에이전트 (Master가 호출)
+
+| 에이전트 | 담당 | 산출 위치 |
+|---|---|---|
+| architect | 결정 기록, 스키마, 범위, 확장성, 스택 제안 | `plan/decisions.md`, `schema.md`, `scope-draft.md`, `extensibility.md`, `stack-proposal.md` |
+| researcher | 웹 조사, bocare 탐색 | `info/` (막힌 점은 `info/blockers.md`) |
+| designer | 디자인 스펙·토큰 제안 | `design/` |
+| coder / debugger | 피어 세션과 같은 역할의 단발 작업용 | 위와 동일 |
+| code-reviewer | 코드 품질·구조 검수 | `review/` |
+| web-tester | 빌드 후 브라우저 실점검 | `test/` |
+| devops | 인프라·배포 | `infra/`, `docs/infra/` |
+| doc | API 명세·배포 문서 | `docs/` |
+
+새 에이전트가 필요하면 Master가 `.claude/agents/`에 만들고 이 표와 `SPECS.md` 목록에 추가한다.
+
+## 4. 병렬 작업 규칙
+
+- 병행 가능한 일은 반드시 병행한다. 단 **독립 작업만** — 같은 파일을 두 워커가 동시에 쓰지 않는다.
+- 디스패치마다 파일 영역을 명시한다. 영역 밖 수정이 필요하면 멈추고 Master에 보고한다.
+- 공유 파일(`package.json`, lockfile, 진입점, `SPECS.md`)은 한 번에 한 워커만 맡는다. 의존성 설치는 지정된 한 워커만 한다.
+- 병렬 결과의 연결(wiring)은 Master가 지정한 워커가 마지막에 따로 한다.
+
+## 5. 디스패치와 보고
+
+**디스패치(Master → 워커)에 반드시 포함**: 읽을 문서 / 정확한 사양 / `done_when`(검증 가능한 완료 조건) / 파일 영역과 금지 범위 / 산출 위치.
+
+**보고(워커 → Master)**: 1,000~2,000 토큰 요약만. 상세는 파일에 남기고 경로를 적는다. 형식:
+
+```
+결과: 완료 | 부분 완료 | 막힘
+변경 파일: ...
+검증: 실제로 실행한 것과 출력(실행 못 한 것은 "미검증"으로 표기)
+미결·질문: 사용자 결정이 필요한 것
+```
+
+피어 세션은 `SendMessage`로 `bozone-master`에게 보고한다. 추정과 확인된 사실을 구분해서 적는다.
+
+## 6. git
+
+- 저장소는 로컬 운영. **커밋은 Master만** 한다. 워커는 `git add`/`commit`/`reset` 등 쓰기 명령을 실행하지 않는다(읽기 명령은 허용).
+- 커밋 단위는 완결된 작업 하나(TASK-NNN 또는 독립 산출물). 코드는 reviewer PASS 후 커밋하고, 여러 TASK를 한 커밋에 뭉치지 않는다.
+- 메시지에 작업 식별자를 남긴다. 예: `feat(TASK-003): 디자인 토큰 빌드`.
+- `--amend`, rebase, force는 사용자가 요청할 때만 쓴다. 재작업은 후속 커밋으로 쌓는다.
+- `env.md`와 비밀 값은 커밋하지 않는다.
+
+## 7. 상태 파일 (세션이 바뀌어도 이어가기 위한 것)
+
+| 파일 | 용도 | 관리 |
+|---|---|---|
+| `plan/progress.md` | 세션 재개 파일: 완료 / 진행 중 / 막힘 / 다음 / 미결 | Master |
+| `plan/log/YYYY-MM-DD_master-session.md` | Master 세션별 위임·결정 로그 | Master |
+| `plan/roadmap.md`, `plan/tasks.md` | 로드맵, TASK 목록(status, done_when, 파일 영역) | planner |
+| `plan/decisions.md` | 결정(D-NNN)과 미결(N-NN) | architect |
+
+**세션 시작 절차(모든 역할)**: ① 이 문서 ② `plan/progress.md` ③ 자기 역할의 최근 산출물과 `git log -5` 를 읽고, 현재 상태가 정상인지 확인한 뒤 작업한다. Master는 추가로 `ListAgents`로 살아 있는 세션을 확인한다.
+
+## 8. 검증 게이트
+
+구현 TASK의 흐름: coder 구현 → debugger 테스트(실제 실행 출력) → reviewer 독립 판정 → (UI는 web-tester 실점검) → Master 커밋.
+보안·암호화·아키텍처처럼 위험이 큰 결론은 한 번의 판정으로 끝내지 않고 별도 워커가 반박 검토한다.
+
+## 9. 토큰 보고
+
+Master는 위임 전에 예상 토큰을, 완료 후 실제 사용량을 사용자에게 보고하고 세션 로그에 남긴다.
