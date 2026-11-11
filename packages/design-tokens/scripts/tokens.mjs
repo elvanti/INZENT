@@ -72,3 +72,9 @@ export function semanticColors(mode) {
   assertUniqueNames(list);
   return list;
 }
+
+// 참조는 의미 색(color.semantic.*)에서만 지원한다. 그 밖(원시 색·기본 토큰)의 참조는 직렬화되지 않으므로 로드 시점에 막는다.
+const hasRef = (v) => refPath(v) !== null || (v !== null && typeof v === 'object' && Object.values(v).some(hasRef));
+for (const { path, value } of walk({ ...source, color: { primitive: source.color.primitive } })) {
+  if (hasRef(value)) throw new Error(`참조는 의미 색에서만 쓸 수 있음: ${path.join('.')} = ${JSON.stringify(value)}`);
+}

@@ -1,0 +1,92 @@
+
+### baseline
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 56
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+check-spec.mjs         exit 0  스펙 변수 137개, 생성 변수 137개, 불일치 0건
+재생성물 대 HEAD 생성물: 바이트 동일 / 작업 트리 생성물 대 HEAD: 바이트 동일
+
+### prim_alias
+build.mjs              exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.800}"
+check-contrast.mjs     exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.800}"
+check-font-input.mjs   exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.800}"
+check-spec.mjs         exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.800}"
+
+### prim_alias_unreferenced_group
+build.mjs              exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.extra.1 = "{color.primitive.white}"
+check-contrast.mjs     exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.extra.1 = "{color.primitive.white}"
+check-font-input.mjs   exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.extra.1 = "{color.primitive.white}"
+check-spec.mjs         exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.extra.1 = "{color.primitive.white}"
+
+### base_ref_dimension
+build.mjs              exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: size.control-md = "{size.tap-min}"
+check-contrast.mjs     exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: size.control-md = "{size.tap-min}"
+check-font-input.mjs   exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: size.control-md = "{size.tap-min}"
+check-spec.mjs         exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: size.control-md = "{size.tap-min}"
+
+### nested_shadow_color
+build.mjs              exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: shadow.sm = {"offsetX":"0px","offsetY":"1px","blur":"2px","spread":"0px","color":"{color.primitive.scrim}"}
+check-contrast.mjs     exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: shadow.sm = {"offsetX":"0px","offsetY":"1px","blur":"2px","spread":"0px","color":"{color.primitive.scrim}"}
+check-font-input.mjs   exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: shadow.sm = {"offsetX":"0px","offsetY":"1px","blur":"2px","spread":"0px","color":"{color.primitive.scrim}"}
+check-spec.mjs         exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: shadow.sm = {"offsetX":"0px","offsetY":"1px","blur":"2px","spread":"0px","color":"{color.primitive.scrim}"}
+
+### nested_typography
+build.mjs              exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: font.input = {"fontSize":"{space.4}","lineHeight":"24px","fontWeight":400}
+check-contrast.mjs     exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: font.input = {"fontSize":"{space.4}","lineHeight":"24px","fontWeight":400}
+check-font-input.mjs   exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: font.input = {"fontSize":"{space.4}","lineHeight":"24px","fontWeight":400}
+check-spec.mjs         exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: font.input = {"fontSize":"{space.4}","lineHeight":"24px","fontWeight":400}
+
+### array_fontfamily
+build.mjs              exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: font.family.mono = ["{font.family.sans}","monospace"]
+check-contrast.mjs     exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: font.family.mono = ["{font.family.sans}","monospace"]
+check-font-input.mjs   exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: font.family.mono = ["{font.family.sans}","monospace"]
+check-spec.mjs         exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: font.family.mono = ["{font.family.sans}","monospace"]
+
+### base_ref_missing_target
+build.mjs              exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: space.4 = "{nope.x}"
+check-contrast.mjs     exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: space.4 = "{nope.x}"
+check-font-input.mjs   exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: space.4 = "{nope.x}"
+check-spec.mjs         exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: space.4 = "{nope.x}"
+
+### prim_cycle_two
+build.mjs              exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.800}"
+check-contrast.mjs     exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.800}"
+check-font-input.mjs   exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.800}"
+check-spec.mjs         exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.800}"
+
+### prim_cycle_self
+build.mjs              exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.700}"
+check-contrast.mjs     exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.700}"
+check-font-input.mjs   exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.700}"
+check-spec.mjs         exit 1  Error: 참조는 의미 색에서만 쓸 수 있음: color.primitive.blue.700 = "{color.primitive.blue.700}"
+
+### sem_to_sem
+build.mjs              exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.light.text.link = "{color.semantic.light.primary.DEFAULT}"
+check-contrast.mjs     exit 1  Error: 의미 토큰은 color.primitive.* 만 참조할 수 있음: color.semantic.light.text.link = "{color.semantic.light.primary.DEFAULT}"
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+check-spec.mjs         exit 0  스펙 변수 137개, 생성 변수 137개, 불일치 0건
+
+### sem_missing
+build.mjs              exit 1  Error: 참조를 찾을 수 없음: {color.primitive.blue.999}
+check-contrast.mjs     exit 1  Error: 참조를 찾을 수 없음: {color.primitive.blue.999}
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+check-spec.mjs         exit 0  스펙 변수 137개, 생성 변수 137개, 불일치 0건
+
+### sem_dup
+build.mjs              exit 1  Error: 변수 이름 중복: --color-on-primary-subtle (color.semantic.light.on-primary.subtle, color.semantic.light.on-primary-subtle)
+check-contrast.mjs     exit 1  Error: 변수 이름 중복: --color-on-primary-subtle (color.semantic.light.on-primary.subtle, color.semantic.light.on-primary-subtle)
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+check-spec.mjs         exit 0  스펙 변수 137개, 생성 변수 137개, 불일치 0건
+
+### font_input_14
+build.mjs              exit 0  tokens.css, tokens.ts 생성: 원시 색 42, 의미 색 light 39 / dark 39, 기본 토큰 56
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 1  font.input.fontSize 는 16px 이상이어야 함: "14px"
+check-spec.mjs         exit 1  생성물 400 14px/24px var(--font-family-sans)
+
+### embedded_ref
+build.mjs              exit 1  Error: px/ms 값이 아님: calc({space.2} * 2)
+check-contrast.mjs     exit 0  검사 67쌍, 기준 미달 0, 스펙 표 값과 불일치 0
+check-font-input.mjs   exit 0  font.input.fontSize 16px >= 16px  OK
+check-spec.mjs         exit 0  스펙 변수 137개, 생성 변수 137개, 불일치 0건
+css: --space-4: 16px;
