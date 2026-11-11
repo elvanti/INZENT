@@ -1,0 +1,83 @@
+{
+  "schema": "bozone-poc-webcrypto-key-persistence/1",
+  "ranAt": "2026-11-11T02:25:54.036Z",
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+    "origin": "http://localhost:8765",
+    "isSecureContext": true,
+    "standalone": false,
+    "displayMode": "browser",
+    "iosNavigatorStandalone": null,
+    "reactNativeWebView": false,
+    "cookieEnabled": true,
+    "language": "ko-KR"
+  },
+  "support": {
+    "subtle": true,
+    "indexedDB": true,
+    "x25519": true
+  },
+  "key": {
+    "state": "created",
+    "keyId": "12d4977a6bc389ed",
+    "algorithm": {
+      "name": "ECDH",
+      "namedCurve": "P-256"
+    },
+    "type": "private",
+    "extractable": false,
+    "usages": [
+      "deriveBits"
+    ],
+    "createdAt": "2026-11-11T02:25:54.040Z",
+    "ageDays": 0
+  },
+  "lossDetected": {
+    "previousKeyId": "63f2d050fb0fd24e",
+    "previousCreatedAt": "2026-11-11T02:25:39.381Z"
+  },
+  "decrypt": {
+    "ok": true,
+    "ms": 0
+  },
+  "exportAttempt": {
+    "pkcs8": {
+      "rejected": true,
+      "error": "InvalidAccessError"
+    },
+    "jwk": {
+      "rejected": true,
+      "error": "InvalidAccessError"
+    }
+  },
+  "timeline": {
+    "firstCreatedAt": "2026-11-11T02:25:54.040Z",
+    "previousSuccessAt": null,
+    "lastSuccessAt": "2026-11-11T02:25:54.042Z",
+    "daysSincePreviousSuccess": null,
+    "successCount": 1,
+    "visitCount": 1,
+    "recentVisits": [
+      {
+        "at": "2026-11-11T02:25:54.042Z",
+        "ok": true,
+        "state": "created",
+        "standalone": false
+      }
+    ]
+  },
+  "storage": {
+    "storageManager": true,
+    "persisted": false,
+    "estimate": {
+      "usage": 12050,
+      "quota": 10737430290
+    },
+    "lastPersistRequest": {
+      "at": "2026-11-11T02:25:41.500Z",
+      "supported": true,
+      "granted": false
+    }
+  },
+  "errors": []
+}

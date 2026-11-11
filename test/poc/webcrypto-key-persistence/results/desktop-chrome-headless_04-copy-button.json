@@ -1,0 +1,98 @@
+{
+  "schema": "bozone-poc-webcrypto-key-persistence/1",
+  "ranAt": "2026-11-11T02:25:42.590Z",
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+    "origin": "http://localhost:8765",
+    "isSecureContext": true,
+    "standalone": false,
+    "displayMode": "browser",
+    "iosNavigatorStandalone": null,
+    "reactNativeWebView": false,
+    "cookieEnabled": true,
+    "language": "ko-KR"
+  },
+  "support": {
+    "subtle": true,
+    "indexedDB": true,
+    "x25519": true
+  },
+  "key": {
+    "state": "loaded",
+    "keyId": "63f2d050fb0fd24e",
+    "algorithm": {
+      "name": "ECDH",
+      "namedCurve": "P-256"
+    },
+    "type": "private",
+    "extractable": false,
+    "usages": [
+      "deriveBits"
+    ],
+    "createdAt": "2026-11-11T02:25:39.381Z",
+    "ageDays": 0
+  },
+  "lossDetected": null,
+  "decrypt": {
+    "ok": true,
+    "ms": 0.2
+  },
+  "exportAttempt": {
+    "pkcs8": {
+      "rejected": true,
+      "error": "InvalidAccessError"
+    },
+    "jwk": {
+      "rejected": true,
+      "error": "InvalidAccessError"
+    }
+  },
+  "timeline": {
+    "firstCreatedAt": "2026-11-11T02:25:39.381Z",
+    "previousSuccessAt": "2026-11-11T02:25:41.515Z",
+    "lastSuccessAt": "2026-11-11T02:25:42.601Z",
+    "daysSincePreviousSuccess": 0,
+    "successCount": 4,
+    "visitCount": 4,
+    "recentVisits": [
+      {
+        "at": "2026-11-11T02:25:39.382Z",
+        "ok": true,
+        "state": "created",
+        "standalone": false
+      },
+      {
+        "at": "2026-11-11T02:25:40.439Z",
+        "ok": true,
+        "state": "loaded",
+        "standalone": false
+      },
+      {
+        "at": "2026-11-11T02:25:41.515Z",
+        "ok": true,
+        "state": "loaded",
+        "standalone": false
+      },
+      {
+        "at": "2026-11-11T02:25:42.601Z",
+        "ok": true,
+        "state": "loaded",
+        "standalone": false
+      }
+    ]
+  },
+  "storage": {
+    "storageManager": true,
+    "persisted": false,
+    "estimate": {
+      "usage": 12687,
+      "quota": 10737430927
+    },
+    "lastPersistRequest": {
+      "at": "2026-11-11T02:25:41.500Z",
+      "supported": true,
+      "granted": false
+    }
+  },
+  "errors": []
+}
