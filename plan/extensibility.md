@@ -5,6 +5,7 @@
 | v0.1 | 2026-11-04 | 최초 작성(D-014): 변경 영역별 수정 위치·호환 규칙, 지금/나중 확장점 구분과 MVP 비용, 데이터 확장·벤더 포트·스키마 변경·플래그·API 버저닝·패키지 경계·아웃박스·테스트 안전망 | 아키텍트 |
 | v0.2 | 2026-11-04 | D-008(Fastify)·D-010a(CSS Modules)·D-011(웹뷰 셸)·D-012(단계별 배포) 반영: §1 프론트·팩스 행 개정 + 인프라 행 추가, §2 E1을 '전달 채널 포트'로 일반화(D-003 재검토 대비, 비용 변동 없음), §5 `DeliveryPort` 스케치 추가, §7·§8 웹뷰 셸 반영 | 아키텍트 |
 | v0.3 | 2026-11-04 | 승인 상태 표기만 갱신: §2-1 E1~E9 승인됨(D-016, 추가 공수 6~9일 범위 고정), 데이터 변경 경로 승인됨(D-017). 본문 내용 변경 없음 | 아키텍트 |
+| v0.5 | 2026-11-11 | D-024(기기 보관 키, 브라우저 복호화) 최소 반영: §8 R4 개정(`packages/crypto-core` 브라우저 사용 허용, `packages/db`만 금지), §5-1 `DocumentHandle` 평문화 위치·어댑터 위치 주석, §4-3 키 계층 변경 문구, §2-2 Redis 행 문구 | 아키텍트 |
 | v0.4 | 2026-11-11 | D-006a(V2 획일화): §1 모드 행을 '모드 재도입' 경로로 개정, §2-1 E9 대상 조정 제안(Master 확인 대기), §6 `simple_v1_mode` 삭제. D-023: §1에 네이티브 RN 화면용 토큰 생성 경로 행 추가 | 아키텍트 |
 
 - 상태: **설계 원칙 제안**. §2-1 "지금 넣을 확장점" E1~E9는 **승인됨(D-016)**, 보험사·템플릿·양식 변경 경로(§1·§3)는 **승인됨(D-017)**. 백엔드는 Fastify 확정(D-008), 앱은 Expo 웹뷰 셸(D-011, 조건부).
@@ -69,7 +70,7 @@
 | 다크모드·테넌트 브랜딩 | 요구 발생 | 토큰에 `[data-theme]` 세트 추가(컴포넌트 수정 없음) |
 | Storybook/Ladle | 컴포넌트 40개 이상 또는 designer 검수 빈번 | `packages/ui`에 스토리 추가 |
 | 외부 웹훅·공개 API | GA 전산 연동 요구 | 아웃박스 이벤트를 외부 구독자로 팬아웃 |
-| Redis·수평 확장 | API 인스턴스 2대 이상 | 속도 제한·세션 캐시 어댑터 교체. 해제 세션은 crypto 워커 단일 유지 원칙 재검토 |
+| Redis·수평 확장 | API 인스턴스 2대 이상 | 속도 제한·세션 캐시 어댑터 교체. ~~해제 세션은 crypto 워커 단일 유지 원칙 재검토~~ (v0.5: 서버 해제 세션 없음, D-024. refresh 토큰 테이블은 DB라 수평 확장 영향 없음) |
 | 감사 로그 파티셔닝 | 월 수백만 행 [추정] | `audit.audit_log` 월 파티션 |
 | `/v2` API | 파괴 변경이 3건 이상 누적 | §7 |
 | i18n | 해외·외국인 설계사 요구 | 문자열 추출(지금은 한국어 하드코딩 허용, 단 문자열은 컴포넌트 props로 받는 패턴 유지) |
@@ -113,7 +114,7 @@ data/claim-forms/<insurer>/<line>/v<N>/ ──────┘        └─ 실�
 ### 4-3. 암호문 형식 버전 병행
 - 봉투 헤더의 `fmt_version`·`alg_id`가 판별자. `packages/crypto-core`는 **읽기: 지원 목록 전체 / 쓰기: 현재 버전 1개**.
 - 신 버전 도입 순서: (1) 읽기 지원 배포 (2) 골든 벡터 추가 (3) 쓰기 전환 (4) 구 버전 암호문은 다음 쓰기·해제 세션 중 지연 재암호화 또는 그대로 둠 (5) 구 버전 0건 확인 전까지 읽기 지원 제거 금지.
-- 키 계층 변경(D-013 이후): 사용자 키쌍 회전·승계·KMS 페퍼 버전 교체는 모두 **래핑 계층만** 재생성하고 본문은 건드리지 않는다.
+- 키 계층 변경(D-013 이후): ~~사용자 키쌍 회전·승계·KMS 페퍼 버전 교체~~ → v0.5(D-024): 기기 추가·폐기·(N30 채택 시) 승계는 모두 **`data_key_wrap` 행만** 추가·삭제하고 본문은 건드리지 않는다. 예외는 전 기기 분실(덮어쓰기: 본문 NULL 후 재입력).
 
 ---
 
@@ -158,6 +159,7 @@ interface DeliveryPort {
 // 도메인 명령 `recordDeliveryOutcome(transmissionId, outcome, evidenceFileId?)`로 들어온다(권한·감사 필수).
 ```
 - `DocumentHandle`은 평문이 아니라 **암호화된 claim_document 참조**다. 평문화는 crypto 워커 안의 어댑터만 한다(벤더 스트리밍) 또는 수신자 공개키로 재래핑한다(대행자 채널, scope-draft §9-4).
+  - v0.5(D-024): 서버는 평문화할 수 없다. 평문화는 **브라우저**에서만 일어나고, `fax_api` 어댑터는 브라우저가 업로드한 평문 PDF 스트림을 저장 없이 벤더로 중계한다. 재래핑(대행자)도 브라우저가 수행. 아래 어댑터 위치의 `apps/crypto-worker`는 '민감 경로 모듈(bz_crypto 풀)'로 읽는다(stack-proposal 개정 대기).
 - `plaintextRecipient`가 `vendor`·`planner` 외인 채널을 활성화하려면 **암호화·위탁 검토 게이트**(법률 검토 기록 + 기능 플래그)를 통과해야 한다.
 
 - 어댑터 위치: `apps/crypto-worker/adapters/delivery/{fax-popbill,manual-agent,self-manual,fake}`(평문 또는 재래핑은 crypto 워커만), `apps/jobs/adapters/...`(상태 폴링). 메시지는 평문 개인정보가 없으므로 api/jobs.
@@ -202,7 +204,7 @@ packages/db ─> packages/shared (타입만)
 | R1 | `packages/*`는 `apps/*`를 import하지 않는다 |
 | R2 | `packages/shared`는 아무 내부 패키지에도 의존하지 않는다(순수 TS: 스키마·타입·포트 인터페이스·템플릿 엔진·코드 상수). DOM·Node 전용 API 금지 |
 | R3 | `packages/ui`는 도메인(청구·고객)을 모른다. 도메인 컴포넌트는 `apps/web/src/features/*` |
-| R4 | `packages/crypto-core`·`packages/db`는 브라우저 앱(`apps/web`, `apps/admin`)에서 import 금지 |
+| R4 | ~~`packages/crypto-core`·`packages/db`는 브라우저 앱에서 import 금지~~ → v0.5(D-024): `packages/db`는 브라우저 앱 import 금지. `packages/crypto-core`는 **브라우저 전용 암복호화 모듈**로 `apps/web`(설계사·고객 비대면 페이지)에서 사용하며 WebCrypto 외 Node 전용 API 금지. `apps/admin`은 import 금지(운영자 화면에 복호화 경로 없음). 서버는 봉투 헤더 검사용 순수 함수만 사용 |
 | R5 | 기능 간 import 금지: `features/claims`가 `features/customers` 내부를 직접 import하지 않고 `packages/query` 훅·공유 타입으로만 소통 |
 | R6 | 벤더 SDK(`popbill`, AWS SDK)는 `adapters/` 폴더에서만 import |
 | R7 | `apps/mobile`(웹뷰 셸)은 `packages/shared`의 브릿지 메시지 타입만 import. UI·도메인 패키지 import 금지(D-011) |

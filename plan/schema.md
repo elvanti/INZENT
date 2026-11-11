@@ -6,6 +6,7 @@
 | v0.2 | 2026-11-04 | N9(PostgreSQL 확정)·N13(하이브리드 청구 필드 모델 + AAD/DEK 수정안 승인) 반영: §0-1을 '승인됨'으로 전환, 봉투 형식의 버전 필드 운용 규칙 추가(§1-2), 청구 필드 모델 결정 확정 표기(§3-5). 확장 규칙은 `plan/extensibility.md` 참조 | 아키텍트 |
 | v0.3 | 2026-11-04 | D-012 반영: 호스팅 표기를 "RDS 보류, 같은 서버 운영 후 분리"로 정정(DDL 변경 없음, 분리 대비 규칙은 stack-proposal §5-1). §3-7은 D-003 재검토로 **개정 대기** 표기, §9에 전달 채널 일반화 쟁점 추가 | 아키텍트 |
 | v0.4 | 2026-11-11 | 사용자 답변 반영. **D-006a(V2 획일화)**: `app.claim_mode` ENUM·`claim.mode`·`claim_template.mode`·`claim.accident_category_code` 및 모드 CHECK 제거, 대상 수 1~3 단일 규칙, V1 사고구분 코드는 선택 템플릿 필드용 `claim_item`으로 개명, `simple_v1` 시드·플래그 제거. **D-001a(개인+조직 테넌트)**: A5 확정. **D-001b(개인 월 구독/조직 계약형)**: `ref.plan.billing_kind`, `subscription.contract_no`·`limits_override` 추가, 사용량 과금 칼럼은 미결 표기. **D-002a/b(이메일 계정 복구, TOTP 로그인 MFA)**: `password_reset_token`, `user_totp`, `mfa_recovery_code` 추가, KMS 용도 `totp_secret`, 감사 코드 추가. 복호화 키 계층은 **N24 결정 대기**(A2·A4 재표기, `server_kms` 래핑은 주석만) | 아키텍트 |
+| v0.5 | 2026-11-11 | **D-024(기기 보관 키 + 복구 없음 + 토큰·MFA 문지기)** 반영. `user_key_pair`·`key_wrap`·`app.wrap_type` 제거 → `app.device_key`(기기 공개키, 세대), `app.key_generation`(분실 선언·유예·폐기), `app.device_enrollment`(기존 기기 승인), `app.data_key_wrap`(DEK를 기기별 래핑), `app.sensitive_reentry`(덮어쓰기 후 재입력 표시), `app.enc_dek_id()` 함수 추가. `data_key`에서 단일 래핑 칼럼 제거·세대/폐기 상태 추가. `auth_session`에 기기·MFA 시각, `app.refresh_token`(회전·재사용 탐지) 추가. `server_kms`/`server_wrap` 주석 삭제, `pepper_hmac` 용도 축소, `webauthn_credential`은 로그인 전용(PRF 비사용). RLS·열 권한·감사 코드·M2 목록·§9-5·§9-8 갱신. 다중 기기(N29)·조직 에스크로(N30)는 미결로 잠정 구조 표기. **§7 RLS 적용을 M9 일괄 → 마이그레이션별 증분으로 변경(planner Q-P1)** | 아키텍트 |
 
 - 상태: **초안**. DB 엔진 **PostgreSQL 확정(D-009)**, 버전 17 기준. 호스팅은 **D-012: RDS 보류, 같은 서버에서 운영 후 추후 분리**(분리 대비 규칙 `plan/stack-proposal.md` §5-1: 연결 문자열 외부화, 슈퍼유저·호스트 결합 기능 금지, 확장은 pgcrypto·citext·pg_trgm만). 청구 필드 모델·암호문 형식은 **D-013으로 승인**. 나머지 테이블 세부는 구현 중 조정 가능(변경 규칙: `plan/extensibility.md` §4).
 - 표기: **[추정]** 관측이 아닌 추론 / **[확인필요]** 추가 조사 / **[법률·보안 검토]** 전문가 검토 / **[가정 Nx]** 미결 N1~N6의 추천안을 잠정 적용한 부분.
@@ -17,9 +18,9 @@
 | # | 미결 | 이 문서가 가정한 추천안 | 가정이 뒤집히면 바뀌는 곳 |
 |---|---|---|---|
 | A1 | N1 주민번호 저장 근거 | 주민번호 13자리는 **청구건(`claim_party.rrn_enc`)에만** 암호화 저장. 고객 DB 저장(`customer.rrn_enc`)은 컬럼은 두되 테넌트 기능 플래그 `customer_rrn_storage`가 켜진 경우에만 DB 트리거가 허용 | §3-3 `guard_customer_rrn` 트리거, 자동 채움 흐름 |
-| A2 | N2 복구 수단 | **로그인 계정 복구 = 이메일(확정, D-002a)**. 복호화 키 복구는 **N24 결정 대기**: 현 DDL은 R1 복구 코드 + R2 조직 에스크로(테넌트 옵션) 구조를 유지 | `key_wrap.wrap_type`의 `recovery_code`/`org_escrow`, `tenant.escrow_quorum`, N24에서 P1·P4 채택 시 `server_kms` 추가 |
+| A2 | N2 복구 수단 | **로그인 계정 복구 = 이메일(D-002a), 복호화 키 복구 = 없음(덮어쓰기, D-024)**. 조직 에스크로는 **N30 미결**: MVP DDL에 넣지 않고 `app.wrap_recipient`에 `'org_escrow'` 값 추가 + 에스크로 키 테이블 1개로 확장 가능하게만 둔다 | `tenant.escrow_enabled/escrow_quorum`(N30 결정 전 미사용), `data_key_wrap.recipient` |
 | ~~A3~~ | ~~N3 V1/V2 수용~~ | **확정(D-006a)**: V2형 단일 모델·단일 UI. 모드 개념 없음 | - |
-| A4 | N4 MFA·키 재료 | **로그인 MFA = 권장(선택), 1단계 TOTP(확정, D-002b)** → `user_totp` 추가. 복호화 키 재료(패스키 PRF / 보안 암호 / 서버 KMS)는 **N24 결정 대기**. 현 DDL은 PRF·보안 암호 래핑을 유지 | `key_wrap.wrap_type`, `webauthn_credential` 사용 시점 |
+| A4 | N4 MFA·키 재료 | **로그인 MFA = 권장(선택), 1단계 TOTP(D-002b)**. 키 재료 = **기기 보관 non-extractable 개인키(D-024)**, TOTP는 `mfa_at` 정책 게이트. 열람·전송 시 TOTP 필수 여부는 **N25 미결**(DB 영향 없음, API 정책). 다중 기기는 **N29 미결**: 이 문서는 추천안 A(기기별 키쌍 + DEK 다중 래핑)를 잠정 가정 | N29에서 B(사용자 키쌍 전달) 채택 시 `data_key_wrap` 수신자가 기기 → 사용자 키쌍으로 바뀌고 기기별 개인키 래핑 테이블 추가 |
 | ~~A5~~ | ~~N5 테넌트 단위~~ | **확정(D-001a)**: 개인 테넌트(`kind='solo'`, 1인 조직) + 조직 테넌트(`kind='org'`) 둘 다 | - |
 | A6 | N6 과금 | **부분 확정(D-001b)**: 개인 = 월 구독, 조직 = 솔루션 계약형(`ref.plan.billing_kind`). 팩스·문자 사용량 과금 여부는 **미결**(계량 `usage_record`는 원가 분석용으로 유지) | `plan.included`/`overage_price_krw`, `invoice.lines` |
 
@@ -62,9 +63,10 @@ AAD = "bz1" | tenant_id | dek_id | field_type_id
 
 ### 1-2. DEK 단위·버전 운용 규칙 (D-013)
 - **DEK 단위 = 쓰기 배치 1회**(한 API 요청/잡 안에서 암호화하는 필드·파일 묶음). 레코드당 1개가 아니다. 한 행 안에 서로 다른 dek_id의 암호문이 공존할 수 있다(예: 고객에서 복사한 `rrn_enc` + 새로 입력한 `id_card_enc`).
-- **AAD에 넣지 않는 것**: `owner_user_id`, `key_version`, `record_id`. 소유자 구속은 "DEK를 누구 공개키로 래핑했는가(`data_key.user_key_pair_id`)"로 보장한다. 따라서 퇴사 승계·사용자 키쌍 회전은 `data_key.wrapped_dek` 재래핑만 하고 본문은 재암호화하지 않는다.
+- **AAD에 넣지 않는 것**: `owner_user_id`, `key_version`, `record_id`. 소유자 구속은 "DEK를 누구의 기기 공개키로 래핑했는가(`data_key_wrap.device_key_id`, v0.5 D-024)"로 보장한다. 따라서 기기 추가·기기 폐기·(N30 채택 시) 승계는 `data_key_wrap` 행 추가·삭제만 하고 본문은 재암호화하지 않는다. 전 기기 분실(덮어쓰기)은 래핑 행 삭제 + `data_key.status='shredded'` + 해당 암호문 NULL 처리(§9-8).
 - **알고리즘·형식 변경**: `fmt_version`·`alg_id`로 판별한다. 새 버전 도입 시 복호화는 구·신 버전을 모두 지원하고, 쓰기만 신 버전으로 전환한다(병행 기간). 구 버전 암호문 재암호화는 해제 세션 중 지연 처리하거나 하지 않는다. 상세는 `plan/extensibility.md` §4-3.
-- **KMS HMAC 페퍼 키**: AWS KMS HMAC 키는 자동 회전을 지원하지 않으므로 `ref.kms_key_version`으로 **수동 버전 관리**. 새 버전 활성화 후 각 사용자의 다음 해제 때 `key_wrap`을 새 `pepper_key_version`으로 재생성하고, 구 버전은 모든 `key_wrap`이 이전되면 `retired`.
+- **KMS HMAC 페퍼 키**: AWS KMS HMAC 키는 자동 회전을 지원하지 않으므로 `ref.kms_key_version`으로 **수동 버전 관리**. ~~새 버전 활성화 후 다음 해제 때 `key_wrap` 재생성~~ → v0.5(D-024): 페퍼는 사용자 키 래핑에 쓰지 않으므로 이 규칙은 MFA 백업 코드 해시(선택)에만 해당한다.
+- **v0.5 '해제 세션' 용어**: 이 문서의 '해제 세션'은 D-024 이후 "MFA 신선 access 토큰(`mfa_at` 5분 이내) + 기기 키를 가진 브라우저"를 뜻한다. 서버 메모리 UnlockSession은 없다.
 
 ---
 
@@ -77,10 +79,15 @@ erDiagram
   app_user ||--o{ webauthn_credential : owns
   app_user ||--o| user_totp : "login MFA (D-002b)"
   app_user ||--o{ password_reset_token : "email recovery (D-002a)"
-  app_user ||--o{ user_key_pair : owns
-  user_key_pair ||--o{ key_wrap : "wrapped by"
-  webauthn_credential ||--o{ key_wrap : "PRF wrap"
-  user_key_pair ||--o{ data_key : "wraps DEK"
+  app_user ||--o{ key_generation : "D-024 generations"
+  key_generation ||--o{ device_key : "devices of gen"
+  app_user ||--o{ auth_session : logs_in
+  device_key |o--o{ auth_session : "bound device (dev claim)"
+  auth_session ||--o{ refresh_token : "rotation family"
+  device_key ||--o{ device_enrollment : "approves / enrolls"
+  data_key ||--|{ data_key_wrap : "wrapped per device"
+  device_key ||--o{ data_key_wrap : receives
+  data_key ||--o{ sensitive_reentry : "shredded -> reentry"
   tenant ||--o{ customer : has
   customer ||--o{ customer_relation : from
   customer ||--o{ consent_record : gives
@@ -112,9 +119,11 @@ erDiagram
   app_user { uuid id PK; citext email UK; text password_hash }
   membership { uuid tenant_id FK; uuid user_id FK; tenant_role role }
   webauthn_credential { uuid id PK; bytea credential_id UK; bool prf_supported }
-  user_key_pair { uuid id PK; int key_version; bytea public_key }
-  key_wrap { uuid id PK; wrap_type wrap_type; bytea wrapped_private_key }
-  data_key { uuid id PK; uuid tenant_id; uuid owner_user_id; bytea wrapped_dek }
+  key_generation { uuid id PK; uuid user_id; int generation; text status }
+  device_key { uuid id PK; uuid user_id; int generation; bytea public_key; text status }
+  data_key { uuid id PK; uuid tenant_id; uuid owner_user_id; int generation; text status }
+  data_key_wrap { uuid data_key_id PK; uuid device_key_id PK; bytea enc; bytea wrapped_dek }
+  refresh_token { uuid id PK; uuid session_id; bytea token_hash; timestamptz used_at }
   customer { uuid id PK; uuid tenant_id; uuid owner_user_id; text name; enc_blob rrn_enc }
   user_totp { uuid user_id PK; bytea secret_kms_enc; timestamptz confirmed_at }
   claim { uuid id PK; insurance_line line; claim_status status; jsonb values; enc_blob values_enc }
@@ -140,7 +149,8 @@ CREATE SCHEMA ref; CREATE SCHEMA app; CREATE SCHEMA audit;
 -- DB 역할 (BYPASSRLS 금지)
 CREATE ROLE bz_owner    NOLOGIN;              -- 모든 객체 소유, 마이그레이션 전용
 CREATE ROLE bz_app      LOGIN NOBYPASSRLS;    -- 웹 API
-CREATE ROLE bz_crypto   LOGIN NOBYPASSRLS;    -- 복호화·PDF 렌더 워커 (유일하게 암호문 SELECT 가능)
+CREATE ROLE bz_crypto   LOGIN NOBYPASSRLS;    -- v0.5(D-024): 서버 복호화 없음. '민감 경로' 전용 역할 = MFA 신선 게이트를 통과한 API 모듈만 사용하는
+                                              -- 별도 커넥션 풀. 유일하게 암호문·data_key_wrap SELECT 가능(브라우저로 전달만, 복호화 불가)
 CREATE ROLE bz_jobs     LOGIN NOBYPASSRLS;    -- 배치(팩스 폴링·계량·파기). 테넌트별로 컨텍스트 설정 후 처리
 CREATE ROLE bz_operator LOGIN NOBYPASSRLS;    -- 운영자 콘솔 API. 고객·청구 테이블 권한 없음
 
@@ -161,8 +171,7 @@ CREATE DOMAIN app.enc_blob AS bytea
 CREATE TYPE app.insurance_line AS ENUM ('non_life','life','pet','liability');
 -- app.claim_mode 제거(D-006a, V2 획일화). 모드 재도입 시 ENUM 추가 + nullable 컬럼 expand(extensibility §1)
 CREATE TYPE app.tenant_role    AS ENUM ('owner','admin','planner','assistant');
-CREATE TYPE app.wrap_type      AS ENUM ('passkey_prf','recovery_code','security_passphrase','org_escrow');
-  -- [N24 대기] P1(단계적 승격)·P4(서버 보관) 채택 시 'server_kms' 값 추가(ALTER TYPE ADD VALUE). 결정 전 추가 금지
+-- app.wrap_type 제거(D-024: 개인키 래핑 경로 없음). DEK 수신자 구분은 §3-2 app.wrap_recipient
 CREATE TYPE app.claim_status   AS ENUM ('draft','awaiting_signature','signed','document_ready',
                                         'sending','sent','partially_failed','failed','canceled');
 CREATE TYPE app.target_status  AS ENUM ('pending','document_ready','queued','sending','delivered','failed','canceled');
@@ -182,7 +191,8 @@ CREATE TABLE ref.kms_key_version (            -- KMS HMAC 페퍼 키 버전 (자
   id           smallint PRIMARY KEY,
   purpose      text NOT NULL CHECK (purpose IN ('pepper_hmac','backup_symmetric','totp_secret')),
                                               -- totp_secret: TOTP 시크릿 봉투용 대칭 키(D-002b, 자동 회전 가능)
-                                              -- [N24 대기] 'server_wrap'(P1·P4 채택 시 사용자 개인키 서버 래핑용)
+                                              -- pepper_hmac: D-024 이후 MFA 백업 코드 해시용(선택)만. 사용자 키 래핑·파생에는 쓰지 않음
+                                              -- 'server_wrap'은 D-024로 불필요(서버는 개인키를 보관·래핑하지 않음)
   kms_key_arn  text NOT NULL,                 -- 키 ARN(비밀 아님)
   status       text NOT NULL CHECK (status IN ('active','retiring','retired')),
   created_at   timestamptz NOT NULL DEFAULT now()
@@ -201,7 +211,7 @@ CREATE TABLE app.tenant (
   kind           text NOT NULL DEFAULT 'solo' CHECK (kind IN ('solo','org')),  -- D-001a: solo = 개인(1인 조직), org = GA/지점
   name           text NOT NULL,
   status         text NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','closing','closed')),
-  escrow_enabled boolean NOT NULL DEFAULT false,            -- [가정 A2]
+  escrow_enabled boolean NOT NULL DEFAULT false,            -- [N30 대기] 조직 에스크로 결정 전 사용 금지(항상 false)
   escrow_quorum  smallint NOT NULL DEFAULT 1 CHECK (escrow_quorum BETWEEN 1 AND 3),
   closing_requested_at timestamptz,
   purge_after    timestamptz,                               -- 해지 유예 종료 → 파기
@@ -218,7 +228,7 @@ CREATE TABLE app.app_user (                   -- 플랫폼 전역(여러 테넌�
   phone           text,
   company         text, dept text, duty text,
   status          text NOT NULL DEFAULT 'active' CHECK (status IN ('active','locked','deleted')),
-  key_setup_done_at timestamptz,              -- 키쌍 + 복구 코드 확인 완료 시각 (온보딩 게이트). 게이트 조건은 N24 결정에 따름
+  key_setup_done_at timestamptz,              -- 첫 기기 키 등록 + '분실 시 복구 불가' 고지 확인 시각 (온보딩 게이트, D-024)
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
   deleted_at      timestamptz
@@ -268,17 +278,34 @@ CREATE TABLE app.support_access_grant (       -- 대리 접속: 테넌트 승인
   revoked_at timestamptz, CHECK (expires_at > starts_at)
 );
 
-CREATE TABLE app.auth_session (               -- 로그인 세션(쿠키). UnlockSession과 무관
+CREATE TABLE app.auth_session (               -- 로그인 세션 = refresh 토큰 계열(family) 1개 (D-024 문지기)
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES app.app_user(id),
   active_tenant_id uuid REFERENCES app.tenant(id),
-  token_hash bytea NOT NULL UNIQUE,
-  mfa_verified_at timestamptz,                -- 로그인 MFA(정책 게이트)
+  device_key_id uuid,                         -- FK app.device_key(id)는 device_key 생성 후 ALTER로 추가(M2 내 순서). access 토큰 dev 클레임의 원천. NULL = 키 없는 기기(민감 API 불가)
+  mfa_verified_at timestamptz,                -- 마지막 TOTP 검증(로그인 또는 step-up) → access 토큰 mfa_at 클레임. 정책 게이트, 키 재료 아님
+  mfa_method text CHECK (mfa_method IN ('totp','recovery_code')),   -- amr 클레임
   ip inet, user_agent text,
   created_at timestamptz NOT NULL DEFAULT now(), last_seen_at timestamptz NOT NULL DEFAULT now(),
-  expires_at timestamptz NOT NULL, revoked_at timestamptz
+  expires_at timestamptz NOT NULL,            -- 계열 절대 만료(예: 30일 [제안])
+  revoked_at timestamptz,
+  revoke_reason text CHECK (revoke_reason IN ('logout','password_reset','refresh_reuse','device_revoked','key_loss','admin'))
 );
 CREATE INDEX auth_session_user ON app.auth_session(user_id) WHERE revoked_at IS NULL;
+
+CREATE TABLE app.refresh_token (              -- 1회용 회전. 이미 used인 토큰 재제시 = 탈취 의심 → 세션(계열) 전체 revoke
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id  uuid NOT NULL REFERENCES app.auth_session(id),
+  token_hash  bytea NOT NULL UNIQUE,          -- sha256(256bit). 원문은 HttpOnly·Secure·SameSite 쿠키에만
+  parent_id   uuid REFERENCES app.refresh_token(id),
+  issued_at   timestamptz NOT NULL DEFAULT now(),
+  expires_at  timestamptz NOT NULL,           -- 14일 [제안]
+  used_at     timestamptz                     -- 회전 시 기록. 경합 대비 유예 수 초 [제안]
+);
+CREATE UNIQUE INDEX refresh_one_live ON app.refresh_token(session_id) WHERE used_at IS NULL;
+-- access 토큰(JWT, 10분 [제안])은 저장하지 않는다. 클레임: sub, sid, tid, dev, mfa_at, amr, exp.
+-- 민감 API 게이트(D-024): now() - mfa_at <= 5분 [제안] AND dev = 요청 래핑본의 device_key_id AND device_key.status='active'.
+-- step-up(TOTP 재검증) 성공 시 auth_session.mfa_verified_at 갱신 후 새 access 토큰 발급.
 
 -- D-002a 계정(로그인) 복구 = 이메일. 비밀번호만 재설정하며 복호화 키·TOTP에는 영향 없음
 CREATE TABLE app.password_reset_token (
@@ -292,6 +319,7 @@ CREATE TABLE app.password_reset_token (
 );
 CREATE UNIQUE INDEX pwreset_one_open ON app.password_reset_token(user_id) WHERE used_at IS NULL;
 -- 재설정 완료 시: 해당 사용자 auth_session 전부 revoke, 감사 password_reset, 알림 메일 발송
+-- 비밀번호 재설정은 device_key·data_key_wrap에 영향 없음(키 재료 아님, D-024). 기존 기기에서 재로그인하면 그대로 열람 가능
 
 -- D-002b 로그인 MFA 1단계 = TOTP(권장, 선택). 서버가 시크릿을 알아야 하므로 키 재료가 아님(정책 게이트)
 CREATE TABLE app.user_totp (
@@ -311,7 +339,7 @@ CREATE TABLE app.mfa_recovery_code (          -- TOTP 기기 분실 대비 1회�
 );
 -- 규칙: 이메일 비밀번호 재설정은 TOTP를 해제하지 않는다(메일 탈취 = MFA 우회 방지). TOTP 분실은 백업 코드 또는 운영자 본인확인 절차(감사 기록)
 
-CREATE TABLE app.webauthn_credential (
+CREATE TABLE app.webauthn_credential (        -- D-024 이후: 후속 단계 '로그인 패스키' 전용. PRF는 쓰지 않음(prf_* 칼럼은 M2에서 생략 가능)
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id        uuid NOT NULL REFERENCES app.app_user(id),
   credential_id  bytea NOT NULL UNIQUE,
@@ -328,50 +356,109 @@ CREATE TABLE app.webauthn_credential (
   CHECK (NOT prf_supported OR prf_salt IS NOT NULL)
 );
 
-CREATE TABLE app.user_key_pair (
-  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id     uuid NOT NULL REFERENCES app.app_user(id),
-  key_version int  NOT NULL,
-  alg         text NOT NULL DEFAULT 'X25519',
-  public_key  bytea NOT NULL CHECK (octet_length(public_key) = 32),
-  status      text NOT NULL DEFAULT 'active' CHECK (status IN ('active','rotating','retired')),
-  created_at  timestamptz NOT NULL DEFAULT now(), retired_at timestamptz,
-  UNIQUE (user_id, key_version)
-);
-CREATE UNIQUE INDEX ukp_one_active ON app.user_key_pair(user_id) WHERE status = 'active';
-
-CREATE TABLE app.key_wrap (                   -- 개인키 래핑본 (여러 경로)
-  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_key_pair_id   uuid NOT NULL REFERENCES app.user_key_pair(id),
-  wrap_type          app.wrap_type NOT NULL,
-  credential_id      uuid REFERENCES app.webauthn_credential(id),     -- passkey_prf
-  pepper_key_version smallint REFERENCES ref.kms_key_version(id),     -- org_escrow 외 필수
-  escrow_recipient_key_pair_id uuid REFERENCES app.user_key_pair(id), -- org_escrow: 관리자 공개키
-  escrow_tenant_id   uuid REFERENCES app.tenant(id),
-  kdf                jsonb NOT NULL DEFAULT '{}',   -- {alg:'hkdf-sha256'|'argon2id', salt, m, t, p}
-  wrap_alg           text NOT NULL,                 -- 'AES-256-GCM' | 'HPKE-X25519-SHA256-AES256GCM'
-  nonce              bytea,
-  wrapped_private_key bytea NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now(), revoked_at timestamptz,
-  CHECK (wrap_type <> 'passkey_prf' OR credential_id IS NOT NULL),
-  CHECK (wrap_type =  'org_escrow' OR pepper_key_version IS NOT NULL),
-  CHECK (wrap_type <> 'org_escrow' OR (escrow_recipient_key_pair_id IS NOT NULL AND escrow_tenant_id IS NOT NULL))
-);
-CREATE UNIQUE INDEX key_wrap_one_recovery ON app.key_wrap(user_key_pair_id)
-  WHERE wrap_type = 'recovery_code' AND revoked_at IS NULL;   -- [가정 A2] R1 필수, 활성 1개
-
-CREATE TABLE app.data_key (                   -- DEK: 쓰기 배치 1회당 1개 (D-013, §1-2)
+-- D-024: user_key_pair·key_wrap(PRF/복구 코드/보안 암호/서버 래핑)은 제거. 개인키는 서버에 존재하지 않는다.
+CREATE TABLE app.key_generation (             -- 사용자 키 세대. 전 기기 분실 선언 = 세대 종료 + 그 세대 DEK 폐기(덮어쓰기)
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id          uuid NOT NULL REFERENCES app.app_user(id),
+  generation       int  NOT NULL,             -- 1부터 증가
+  status           text NOT NULL DEFAULT 'active'
+                   CHECK (status IN ('active','loss_pending','shredding','shredded')),
+  loss_declared_at timestamptz,               -- N31(a): TOTP + 이메일 확인 후 기록
+  loss_cooldown_until timestamptz,            -- [N31 추천] 24h 유예. 유예 중 남은 기기·이메일 링크로 취소 → status 'active'
+  shredded_at      timestamptz,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, generation)
+);
+CREATE UNIQUE INDEX keygen_one_current ON app.key_generation(user_id) WHERE status IN ('active','loss_pending');
+
+CREATE TABLE app.device_key (                 -- 기기(브라우저 프로필/PWA/앱 웹뷰)별 키쌍의 공개키. 개인키는 기기 IndexedDB에 non-extractable
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id       uuid NOT NULL REFERENCES app.app_user(id),
+  generation    int  NOT NULL,
+  alg           text NOT NULL DEFAULT 'ECDH-P256' CHECK (alg IN ('ECDH-P256','X25519')),  -- X25519는 지원 확인 후 [확인필요]
+  public_key    bytea NOT NULL,               -- raw(P-256 비압축 65B / X25519 32B)
+  public_key_sha256 bytea NOT NULL UNIQUE,    -- 승인 화면 지문 비교용
+  platform      text NOT NULL CHECK (platform IN ('browser','pwa','ios_webview','android_webview')),
+  label         text,                         -- 사용자 표시명(예: "사무실 PC Chrome"), 개인정보 금지
+  status        text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','active','revoked')),
+  approved_by_device_id uuid REFERENCES app.device_key(id),   -- NULL = 해당 세대 첫 기기
+  approved_at   timestamptz,
+  storage_persisted boolean,                  -- 클라이언트 navigator.storage.persisted() 보고값(진단용)
+  last_seen_at  timestamptz,
+  revoked_at    timestamptz,
+  revoke_reason text CHECK (revoke_reason IN ('user_revoked','lost','storage_cleared','generation_shred','admin_suspend')),
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (user_id, generation) REFERENCES app.key_generation(user_id, generation),
+  CHECK (status <> 'active' OR approved_at IS NOT NULL)
+);
+CREATE INDEX device_key_active ON app.device_key(user_id) WHERE status = 'active';
+-- 기기 상한(활성 3대 [제안], N29)은 트리거 app.enforce_device_limit 로 검사
+
+CREATE TABLE app.device_enrollment (          -- N29 추천 A: 새 기기 '대기' 등록 → 기존 활성 기기가 승인하며 DEK 재래핑
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id          uuid NOT NULL REFERENCES app.app_user(id),
+  new_device_key_id uuid NOT NULL UNIQUE REFERENCES app.device_key(id),
+  code_hash        bytea NOT NULL,            -- QR/6자리 코드 해시(원문은 새 기기 화면에만)
+  attempts         smallint NOT NULL DEFAULT 0,
+  expires_at       timestamptz NOT NULL,      -- 10분 [제안]
+  approver_device_key_id uuid REFERENCES app.device_key(id),
+  status           text NOT NULL DEFAULT 'pending'
+                   CHECK (status IN ('pending','approved','rewrapping','done','expired','rejected')),
+  rewrap_total     int, rewrap_done int NOT NULL DEFAULT 0,   -- 브라우저 배치 재래핑 진행(재개 가능)
+  created_at       timestamptz NOT NULL DEFAULT now(), completed_at timestamptz
+);
+-- 첫 기기(세대 시작) 등록은 enrollment 없이 device_key(status='active', approved_by_device_id NULL)로 생성.
+-- 승인 API는 approver 기기의 access 토큰(dev 클레임 = approver, mfa_at 신선)을 요구(D-024 게이트).
+
+CREATE TABLE app.data_key (                   -- DEK: 쓰기 배치 1회당 1개 (D-013, §1-2). 래핑본은 data_key_wrap(기기별)
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),   -- 클라이언트가 UUIDv7 생성 가능(암호문에 먼저 내장)
   tenant_id        uuid NOT NULL REFERENCES app.tenant(id),
   owner_user_id    uuid NOT NULL REFERENCES app.app_user(id),
-  user_key_pair_id uuid NOT NULL REFERENCES app.user_key_pair(id),
-  alg              text NOT NULL DEFAULT 'HPKE-X25519-SHA256-AES256GCM',
-  hpke_enc         bytea NOT NULL,             -- 캡슐화 키
-  wrapped_dek      bytea NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now(), rewrapped_at timestamptz
+  generation       int  NOT NULL,              -- 생성 시점 소유자 키 세대 (key_generation.generation)
+  status           text NOT NULL DEFAULT 'active' CHECK (status IN ('active','shredded')),
+  created_by       text NOT NULL CHECK (created_by IN ('planner_device','customer_link','assistant_device')),
+  created_at timestamptz NOT NULL DEFAULT now(), shredded_at timestamptz,
+  FOREIGN KEY (owner_user_id, generation) REFERENCES app.key_generation(user_id, generation)
 );
-CREATE INDEX data_key_owner ON app.data_key(tenant_id, owner_user_id);
-CREATE INDEX data_key_kp ON app.data_key(user_key_pair_id);  -- 키 회전·승계 재래핑 대상 조회
+CREATE INDEX data_key_owner ON app.data_key(tenant_id, owner_user_id) WHERE status = 'active';
+CREATE INDEX data_key_gen   ON app.data_key(owner_user_id, generation) WHERE status = 'active';  -- 덮어쓰기 대상 조회
+
+CREATE TYPE app.wrap_recipient AS ENUM ('device');
+  -- [N30 대기] 조직 에스크로 채택 시 'org_escrow' 값 + app.org_escrow_key 테이블 추가. 결정 전 추가 금지
+
+CREATE TABLE app.data_key_wrap (              -- DEK를 수신자(기기) 공개키로 래핑한 사본. 기기 수만큼 행
+  data_key_id    uuid NOT NULL REFERENCES app.data_key(id),
+  recipient      app.wrap_recipient NOT NULL DEFAULT 'device',
+  device_key_id  uuid NOT NULL REFERENCES app.device_key(id),
+  alg            text NOT NULL,                -- device_key.alg와 일치. 예 'HPKE-P256-SHA256-AES256GCM'
+  enc            bytea NOT NULL,               -- 임시 공개키(캡슐화 값)
+  wrapped_dek    bytea NOT NULL,               -- AES-GCM(KEK=HKDF(ECDH), DEK), AAD = "bzw1"|data_key_id|device_key_id
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (data_key_id, device_key_id)
+);
+CREATE INDEX dkw_device ON app.data_key_wrap(device_key_id);   -- 기기 폐기 시 일괄 삭제, 기기 추가 시 재래핑 원본 조회
+-- 규칙: 기기 폐기·분실 선언 시 해당 행은 UPDATE가 아니라 DELETE(crypto-shred). 백업 속 사본은 해당 기기 개인키가
+--       없으면 무용이며, 개인키는 서버에 존재한 적이 없으므로 KMS 키 삭제 같은 추가 조치가 필요 없다.
+-- 쓰기 규칙: 새 DEK는 소유자의 '현재 세대 active 기기 전부'에 래핑되어야 한다(검증: 트리거 또는 API 트랜잭션 검사 [제안]).
+
+CREATE FUNCTION app.enc_dek_id(v app.enc_blob) RETURNS uuid LANGUAGE sql IMMUTABLE AS
+  $$ SELECT encode(substring(v FROM 6 FOR 16), 'hex')::uuid $$;   -- 봉투 offset 5..20 = dek_id (§1-1)
+-- 덮어쓰기 잡과 고아 DEK 판정에 사용. 필요 시 표현식 인덱스: CREATE INDEX ... ON app.customer (app.enc_dek_id(rrn_enc))
+
+CREATE TABLE app.sensitive_reentry (          -- 덮어쓰기(DEK 폐기)로 비워진 민감 필드의 재입력 표시 (N31 추천 B: 지연 재수집)
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     uuid NOT NULL REFERENCES app.tenant(id),
+  owner_user_id uuid NOT NULL REFERENCES app.app_user(id),
+  entity_type   text NOT NULL CHECK (entity_type IN ('customer','customer_bank_account','claim','claim_party','file_object')),
+  entity_id     uuid NOT NULL,
+  field         text NOT NULL,                 -- 'rrn_enc','account_enc','values_enc','id_card_enc','medical_note_enc','file'
+  lost_data_key_id uuid NOT NULL REFERENCES app.data_key(id),
+  lost_generation  int NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  resolved_at   timestamptz,                   -- 재입력(새 세대 DEK로 암호화) 완료
+  UNIQUE (entity_type, entity_id, field)
+);
+CREATE INDEX reentry_open ON app.sensitive_reentry(tenant_id, owner_user_id) WHERE resolved_at IS NULL;
 
 CREATE TABLE ref.feature_flag (key text PRIMARY KEY, default_enabled boolean NOT NULL, description text);
 CREATE TABLE app.tenant_feature_flag (
@@ -883,6 +970,11 @@ CREATE TABLE audit.action_code (code text PRIMARY KEY, description text);
   -- download, pdf_generate, fax_send, fax_cancel, export, role_change, member_invite, delete, purge,
   -- support_access, escrow_rewrap, flag_change, sigreq_create, sigreq_open, sigreq_submit, sigreq_locked,
   -- password_reset_request, password_reset, totp_enroll, totp_disable, mfa_recovery_used   (v0.4, D-002a/b)
+  -- v0.5(D-024) 추가: step_up, step_up_failed, refresh_reuse_detected, device_register, device_enroll_request,
+  --   device_approve, device_rewrap_done, device_revoke, key_loss_declare, key_loss_cancel, key_shred,
+  --   sensitive_fetch(암호문·래핑본 전달: 엔터티·필드·건수, 서버가 관측 가능한 마지막 지점), doc_upload, reentry_resolved
+  -- v0.5 의미 변경: key_unwrap·key_unwrap_failed·recovery_used·escrow_rewrap 은 신규 기록 금지(코드는 이력 보존,
+  --   escrow_rewrap은 N30 채택 시 재사용). decrypt·view_full은 '클라이언트 보고' 이벤트로만 기록(검증 불가 표시 meta.client_reported=true)
 
 CREATE TABLE audit.audit_log (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -895,7 +987,7 @@ CREATE TABLE audit.audit_log (
   entity_type text, entity_id uuid, field text,
   purpose     text,
   request_id  uuid, ip inet, user_agent text,
-  credential_id bytea,                           -- 해제에 쓰인 패스키
+  credential_id bytea,                           -- v0.5: 요청 기기 device_key_id(uuid 바이트) 또는 로그인 패스키 id
   meta        jsonb NOT NULL DEFAULT '{}',       -- 개인정보 금지(허용 키 목록으로 검사)
   at          timestamptz NOT NULL,
   prev_hash   bytea NOT NULL,
@@ -970,11 +1062,20 @@ CREATE POLICY owner_scope ON app.customer AS RESTRICTIVE
            AND a.planner_user_id = customer.owner_user_id AND a.revoked_at IS NULL)));
 -- claim, policy(→customer 소유자), claim_* 자식 테이블은 claim.owner_user_id 기준 동일 패턴
 
--- 사용자 키 테이블: 본인만 (테넌트 무관)
-CREATE POLICY self_only ON app.user_key_pair USING (user_id = app.current_user_id());
-CREATE POLICY self_or_escrow ON app.key_wrap FOR SELECT TO bz_crypto USING (
-  EXISTS (SELECT 1 FROM app.user_key_pair k WHERE k.id = key_wrap.user_key_pair_id AND k.user_id = app.current_user_id())
-  OR (wrap_type = 'org_escrow' AND escrow_tenant_id = app.current_tenant() AND app.current_role() IN ('owner','admin')));
+-- 기기·세대 테이블: 본인만 (테넌트 무관). 단 공개키 조회는 쓰기 암호화용으로 넓게 허용(아래 함수)
+CREATE POLICY self_only ON app.device_key       USING (user_id = app.current_user_id());
+CREATE POLICY self_only ON app.key_generation   USING (user_id = app.current_user_id());
+CREATE POLICY self_only ON app.device_enrollment USING (user_id = app.current_user_id());
+-- 래핑본: 민감 경로(bz_crypto)에서, 요청 기기(app.device_id = 토큰 dev 클레임) 앞으로 된 행만
+CREATE POLICY own_device_wrap ON app.data_key_wrap FOR SELECT TO bz_crypto USING (
+  device_key_id = NULLIF(current_setting('app.device_id', true), '')::uuid
+  AND EXISTS (SELECT 1 FROM app.device_key d WHERE d.id = data_key_wrap.device_key_id
+              AND d.user_id = app.current_user_id() AND d.status = 'active'));
+-- 쓰기 암호화용 공개키 목록: SECURITY DEFINER 함수 app.recipient_keys(owner_user_id) → 현재 세대 active 기기 (id, alg, public_key)
+--   호출 허용: 같은 테넌트 구성원(assistant 대리 입력), 비대면 링크 토큰 검증된 고객 페이지(bz_app), 본인
+--   [N30 대기] org_escrow 채택 시 조직 에스크로 공개키를 결과에 추가
+-- mfa 신선도는 DB가 아닌 API 게이트가 강제. 심층 방어로 bz_crypto 풀은 SET LOCAL app.mfa_at 을 설정하고
+--   app.mfa_fresh() (now()-mfa_at <= 5분) 를 위 정책에 AND 하는 안 [제안]
 
 -- 감사 로그 열람: 테넌트 owner/admin 전체, 그 외 본인 행위만
 CREATE POLICY audit_read ON audit.audit_log FOR SELECT TO bz_app USING (
@@ -986,7 +1087,8 @@ CREATE POLICY operator_read ON app.tenant FOR SELECT TO bz_operator USING (true)
 
 ### 4-1. 열 단위 권한 (심층 방어, 추천)
 - `bz_app`: `*_enc` 컬럼은 **INSERT/UPDATE만 허용, SELECT 불가**. 자동 채움 복사는 `SECURITY DEFINER` 함수 `app.copy_party_from_customer(claim_id, role, customer_id)`로 DB 안에서 수행한다. 웹 API 프로세스가 암호문조차 읽지 않으므로 API 침해 시 노출면이 줄어든다.
-- `bz_crypto`: 암호문 SELECT 가능. `claim.status`를 `document_ready`로 바꾸는 유일한 역할(§5 트리거에서 `current_user` 검사).
+- `bz_crypto`: 암호문 SELECT 가능. `claim.status`를 `document_ready`로 바꾸는 유일한 역할(§5 트리거에서 `current_user` 검사). v0.5(D-024): 이 역할도 **복호화하지 않는다**. 브라우저가 생성·암호화해 올린 문서를 MFA 신선 게이트 경로에서 등록할 때 `document_ready` 전이를 수행한다.
+- v0.5: 쓰기는 브라우저가 암호화한 `enc_blob`과 `data_key`·`data_key_wrap` 행을 **한 트랜잭션**으로 제출한다. API는 봉투 헤더 검사(magic, fmt, dek_id 존재, 래핑이 현재 세대 active 기기 전부를 덮는지)만 하고 내용은 볼 수 없다.
 - 부작용: `SELECT *`가 실패하므로 ORM 쿼리는 컬럼을 명시해야 한다.
 
 ### 4-2. 운영 규칙
@@ -1004,7 +1106,7 @@ draft ──(대면 서명 완료)──────────────> si
 draft ──(비대면 링크 발급)────────────> awaiting_signature ──(고객 제출)──> signed
 awaiting_signature ──(링크 취소·수정)──> draft
 signed ──(수정: 서명 무효화)──────────> draft
-signed ──(해제 세션 + 문서 생성, bz_crypto만)──> document_ready
+signed ──(MFA 신선 + 브라우저 생성 문서 업로드, bz_crypto 경로만)──> document_ready
 document_ready ──(수정: 문서 무효화)──> draft
 document_ready ──(전송 시작)──────────> sending
 sending ──> sent | partially_failed | failed | canceled(예약 전량 취소)
@@ -1049,6 +1151,7 @@ fax:    queued → submitting → submitted → sending → delivered | failed
         submitted(예약, reserve_at-10분 이전) → cancel_requested → canceled
         failed → (새 행, retry_of_id, attempt+1)  ※ 즉시 전송은 취소 불가(팝빌)
         재시도 정책: 해제 세션 TTL 내 자동 최대 2회, 이후 수동(재인증) 또는 벤더 재전송(접수 후 60일 내)
+        ※ v0.5(D-024): 서버는 PDF를 재생성할 수 없다. 자동 재시도는 벤더 측 보관 문서 재전송만, 그 외는 브라우저 재업로드(재 step-up). M7은 N19 결정 후 재작성
 sigreq: pending → opened → submitted ; pending|opened → expired(시간) | revoked(설계사) | locked(2차 확인 5회 실패)
 ```
 - 계량: fax `delivered` 확정 시 `usage_record(fax_page, page_count)`, 실패 환불이 필요하면 음수 행. 멱등 키 = `fax:<vendor_receipt_no>`.
@@ -1098,7 +1201,7 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 |---|---|---|---|
 | M0 | base | 확장, 스키마, DB 역할, 헬퍼 함수, enc_blob 도메인, ENUM | - |
 | M1 | key_infra | `ref.kms_key_version`, `ref.enc_field_type` (사용자 비의존 키 관리 기반) | M0 |
-| M2 | tenancy_auth_keys | tenant, app_user, membership, assistant_assignment, invitation, platform_staff, support_access_grant, auth_session, **password_reset_token, user_totp, mfa_recovery_code**(v0.4), webauthn_credential, user_key_pair, key_wrap, data_key, feature_flag. 키 래핑 경로(wrap_type 값)는 N24 결정 후 확정 | M1 |
+| M2 | tenancy_auth_keys | tenant, app_user, membership, assistant_assignment, invitation, platform_staff, support_access_grant, **key_generation, device_key, device_enrollment**(v0.5), auth_session(+device_key FK), **refresh_token**(v0.5), password_reset_token, user_totp, mfa_recovery_code, webauthn_credential(로그인 전용, 후속 단계에 생성해도 됨), data_key, **data_key_wrap, enc_dek_id()**(v0.5), feature_flag. `sensitive_reentry`는 대상 테이블 참조가 없어 M2에 둔다 | M1 |
 | M2a | audit | audit 스키마 전체(체인·append 함수·불변 트리거·anchor). 이후 모든 기능이 사용 | M2 |
 | M3 | customers | code_group/code/code_map, file_object, customer(+N1 가드), customer_relation, customer_bank_account, consent_document, consent_record, excel_import_job | M2a |
 | M4 | insurers_policies | insurer, insurer_line, policy | M3 |
@@ -1106,11 +1209,15 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 | M6 | documents | claim_document | M5 |
 | M7 | transmission | fax_sender, fax_transmission, message_dispatch, vendor_event | M6 |
 | M8 | billing | plan, subscription, usage_record, invoice | M7 |
-| M9 | rls_grants | 전 테이블 RLS ENABLE/FORCE, 정책, 열 단위 GRANT, `copy_party_from_customer` 함수 | M8 |
+| ~~M9~~ | ~~rls_grants~~ | v0.5: **폐지(증분 적용으로 변경, 아래 규칙)**. M9에는 교차 테이블 정책 보강·`copy_party_from_customer` 함수·격리 테스트 전수 확인만 남긴다 | M8 |
 | M10 | seed | 아래 §8 (환경별: dev는 가짜 테넌트 추가) | M9 |
 
-- "키 관리 → 테넌트/계정" 순서 요청과의 차이: 사용자 키 테이블(user_key_pair 등)은 `app_user`를 참조하므로 M2에 함께 둔다. 사용자에 의존하지 않는 키 기반만 M1으로 분리했다.
-- RLS를 M9에 모으는 이유: 정책이 다른 테이블(assistant_assignment, claim)을 참조하므로 마지막에 한 번에 적용하고 격리 테스트를 함께 돌린다. **개발 초기부터 M9를 적용한 상태로 개발한다**(나중에 켜면 누락이 생김).
+- "키 관리 → 테넌트/계정" 순서 요청과의 차이: 사용자 키 테이블(v0.5: key_generation·device_key 등)은 `app_user`를 참조하므로 M2에 함께 둔다. 사용자에 의존하지 않는 키 기반만 M1으로 분리했다.
+- ~~RLS를 M9에 모으는 이유: 정책이 다른 테이블을 참조하므로 마지막에 한 번에 적용~~ → **v0.5(planner Q-P1 판단): RLS는 마이그레이션마다 증분 적용한다.** 일괄 M9는 "초기부터 RLS 적용 상태로 개발"과 충돌한다(M3~M8을 순서대로 개발하는 동안 M9가 아직 없으므로 RLS 없이 개발하게 됨). 규칙:
+  1. **테이블을 만드는 마이그레이션 안에서** `ENABLE`+`FORCE ROW LEVEL SECURITY`, `tenant_isolation` 정책, 열 단위 GRANT까지 함께 적용한다(extensibility §4-1 체크리스트와 동일).
+  2. 다른 테이블을 참조하는 정책(예: `owner_scope`의 `assistant_assignment` 참조)은 참조 대상이 이미 존재하므로(M2에서 생성) 해당 테이블의 마이그레이션에 함께 둔다. 아직 없는 테이블을 참조해야 하면 그 테이블이 생기는 마이그레이션에서 `CREATE POLICY`를 추가한다.
+  3. 테넌트 격리 자동 테스트(§4-2)는 **매 마이그레이션 적용 후** CI에서 돈다. `tenant_id` 보유 테이블에 RLS가 꺼져 있으면 실패.
+  4. M9는 교차 정책 보강과 전수 재확인만 담당하며, 새 테이블의 RLS를 M9로 미루는 것은 금지.
 - 역방향 마이그레이션(down)은 dev 전용. 운영에서는 전진 수정(forward fix)만 허용 [제안].
 
 ---
@@ -1139,8 +1246,14 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 2. 배상책임 템플릿 필드(리서치 선행), 보험사별 `field_map` 좌표 수집 방식(운영자 콘솔에서 PDF 위 드래그 편집 도구 필요 여부).
 3. 비대면 링크 2차 확인값: 생년월일은 평문 컬럼과 비교 가능하나 추측 가능성이 높다 → 시도 제한 + 휴대폰 뒷4자리 병행 검토.
 4. 감사 로그 보관기간과 파티셔닝(월 단위)은 데이터량 확인 후.
-5. 파기 잡의 `data_key` 고아 판정(암호문 내부 dek_id 스캔) 성능: 테이블별 `dek_ids uuid[]` 생성 컬럼 추가 여부는 구현 시 판단.
+5. 파기 잡의 `data_key` 고아 판정(암호문 내부 dek_id 스캔) 성능: v0.5에서 `app.enc_dek_id(enc_blob)` 함수를 추가했다. 덮어쓰기 잡도 같은 스캔을 쓰므로, 고객 수백 명 × 필드 수 규모에서는 순차 스캔으로 충분할 것으로 본다 [추정]. 느리면 `_enc` 칼럼별 표현식 인덱스를 추가.
 6. 확장성 문서(`plan/extensibility.md` §2-1, N16 승인 대기)가 MVP 포함으로 제안한 추가 항목: `app.outbox_event`(트랜잭션 아웃박스, M2a 직후), `ref.role_permission` + `app.role_can()`(RLS·코드가 역할명 대신 권한명 검사, M2), ~~`ref.claim_mode_policy`(모드별 대상 수 상한, `enforce_target_count` 트리거가 참조, M5)~~ → D-006a로 모드가 없어져 **E9 대상 조정 제안**(extensibility §2-1 E9: 업권별 정책 `ref.claim_line_policy` 또는 제외, Master 확인 대기), `ref.claim_template.schema`의 `schemaVersion` 키 필수화 + 게시본 UPDATE 차단 트리거(M5). 승인 시 해당 마이그레이션에 편입.
 7. 전달 채널 일반화(N19): `fax_status` → `delivery_status`, `fax_transmission` → `claim_transmission(channel, ...)`, 대행자 채널 시 `data_key_grant`(DEK를 소유자 외 수신자에게 기한부 래핑)가 키 계층에 추가된다. 결정 후 M7 재작성.
-8. **복호화 키 계층의 보안 단계(N24, v0.4)**: 키 계층 L3(사용자 키쌍)~L5(쓰기 배치 DEK)는 어느 선택지든 동일하게 유지한다. 바뀌는 것은 L1·L2(개인키를 무엇으로 래핑하는가)뿐이다. P1 채택 시: `wrap_type 'server_kms'` + `kms_key_version.purpose 'server_wrap'` 추가, 2단계 승격 시 **사용자 키쌍 회전(새 key_version) + DEK 재래핑 + server_kms 래핑 revoke**(구 개인키는 서버를 거쳤으므로 회전 필수), 승격 완료 후 `server_wrap` KMS 키 삭제 예약으로 백업 속 구 래핑본까지 crypto-shred. 본문 재암호화는 불필요(D-013 덕분).
-9. **테넌트 간 데이터 이동(N26, v0.4)**: AAD에 `tenant_id`가 들어 있으므로(D-013) 개인 테넌트 → 조직 테넌트로 고객·청구를 옮기려면 해제 세션에서 복호화 후 재암호화가 필요하다(암호문 복사 불가). 이관 기능 채택 여부에 따라 `app.tenant_transfer_job` 추가 검토.
+8. ~~복호화 키 계층의 보안 단계(N24, v0.4): P1 채택 시 server_kms 래핑·승격 절차~~ → **v0.5: D-024로 결정, P1 절차는 불필요**. 현 구조와 덮어쓰기 절차(N31 추천안 기준, 결정 시 조정):
+   - 키 계층: 기기 키쌍(`device_key`, 개인키는 기기에만) → 쓰기 배치 DEK(`data_key`) → 기기별 래핑(`data_key_wrap`) → 데이터(`enc_blob`, AAD 불변).
+   - **기기 1대 폐기·분실**(다른 active 기기 있음): `device_key.status='revoked'` → 그 기기의 `data_key_wrap` DELETE → 그 기기에 묶인 `auth_session` revoke. 데이터 손실 없음.
+   - **전 기기 분실(덮어쓰기)**: ① 분실 선언(TOTP + 이메일 확인) → `key_generation.status='loss_pending'`, 유예 24h [제안] ② 유예 만료 → `status='shredding'`, 해당 세대 `device_key` 전부 revoke, `data_key_wrap` 전부 DELETE, `data_key.status='shredded'` ③ 잡이 `app.enc_dek_id(col)`가 폐기 DEK인 `_enc` 칼럼을 NULL로 바꾸고 `sensitive_reentry` 행 생성, 폐기 DEK로 암호화된 `file_object`는 객체 삭제 + `purged_at` ④ 진행 중 청구는 draft 복귀(N31 c) ⑤ `status='shredded'`, 새 세대 `generation+1` 행 생성 → 새 기기 첫 등록 ⑥ 감사 `key_loss_declare`·`key_shred`.
+   - 백업 속 옛 래핑본·암호문은 해당 기기 개인키가 서버에 존재한 적이 없으므로 별도 KMS 삭제 없이 무용이다(백업 보관기간 경과 후 자연 소멸).
+   - N29에서 B(사용자 키쌍 전달) 채택 시: `data_key_wrap`의 수신자를 '세대 키쌍' 1개로 바꾸고, 세대 개인키를 기기별로 래핑하는 `generation_key_wrap(generation_id, device_key_id, ...)` 테이블 추가. 덮어쓰기 절차는 동일.
+   - N30에서 조직 에스크로 채택 시: `wrap_recipient`에 `'org_escrow'`, `app.org_escrow_key(tenant_id, public_key, ...)` + 에스크로 키의 관리자 기기별 래핑 테이블. 사용 범위는 후임자 기기로의 재래핑만.
+9. **테넌트 간 데이터 이동(N26, v0.4)**: AAD에 `tenant_id`가 들어 있으므로(D-013) 개인 테넌트 → 조직 테넌트로 고객·청구를 옮기려면 해제 세션(v0.5: 본인 기기 브라우저)에서 복호화 후 재암호화가 필요하다(암호문 복사 불가). 이관 기능 채택 여부에 따라 `app.tenant_transfer_job` 추가 검토.

@@ -4,6 +4,7 @@
 |---|---|---|---|
 | v0.1 | 2026-11-04 | 최초 작성: 확정/미결 구분, 영역별 후보·추천·근거, 리포 구조, SPECS 반영안 | 아키텍트 |
 | v0.2 | 2026-11-04 | D-009(PostgreSQL)·D-010(컴포넌트 단위 UI) 반영: §0 상태표, §2 스타일·UI 행 개정, §2-1 UI 컴포넌트·디자인 토큰 구조 신설, §5 DB 엔진 확정 표기, §9 `packages/ui` 추가, §12 반영안 갱신 | 아키텍트 |
+| v0.4 | 2026-11-11 | (1) `info/2026-11-11_lightsail-checks.md` §5 변경점 8건 반영: §7-2 [확인 대기] 해제, **S2 기본안 = Lightsail 인스턴스 4GB + docker compose [제안]**, 컨테이너 서비스 PG 동거 폐기, 시크릿·KMS 자격(최소 권한 IAM 키)·하드닝·백업 3중·도메인/TLS·PG17 이전 경로·비용표. (2) §2-1 변수 이름을 `design/DESIGN_SPEC.md` v0.3 이름으로 정정, N23 → D-023 표기. (3) D-024 영향 주석(§0, §5, §7-3: 서버 복호화·페퍼 없음, crypto 프로세스 역할 축소). D-012 문구("Lightsail 컨테이너")와 다른 부분은 **사용자 승인 대기 제안**으로 표기 | 아키텍트 |
 | v0.3 | 2026-11-04 | 3차 답변 반영: D-008(Fastify), D-010a(Radix + CSS Modules), D-011(Expo 웹뷰 셸, 조건부), D-012(단계별 배포·RDS 보류), D-015(Query + Zustand), D-018(tokens.json 원천). §0 재작성, §2·§2-1 CSS Modules로 전면 개정, §3 웹뷰 셸로 전면 개정, §4-1 확정 표기, §5 호스팅 개정 + **§5-1 DB 분리 대비 규칙** 신설, §6 팩스 행에 D-003 재검토 표기, §7 **단계별 배포 로드맵**으로 재작성(Lightsail 세부는 확인 대기), §8 로컬 docker compose 구체화, §9 리포 구조 갱신, §11·§12 갱신 | 아키텍트 |
 
 - 상태: **제안서**. "확정" 표기는 `plan/decisions.md`의 D-번호가 있는 항목만이다. 나머지는 **추천안(미확정)**.
@@ -20,11 +21,12 @@
 | **확정(D-011, 조건부)** | 앱 = Expo 개발 빌드(prebuild) + react-native-webview 원격 URL 얇은 셸 | 패스키 PRF 실기기 PoC 결과에 따라 후퇴 가능(N20) |
 | **확정(D-008)** | 백엔드 | Node.js 22 LTS + TypeScript + **Fastify 5.x** |
 | **확정(D-009)** | DB 엔진 | PostgreSQL 17 |
-| **확정(D-012)** | 배포 단계·DB 호스팅 | 로컬(docker compose, 도메인 없음) → AWS Lightsail 컨테이너(도메인 연결) → (추후) EC2·DB 분리. RDS 보류, PG는 같은 서버에서 운영. **Lightsail 영속 스토리지 등은 [확인 대기]** |
+| **확정(D-012)** | 배포 단계·DB 호스팅 | 로컬(docker compose, 도메인 없음) → AWS Lightsail 컨테이너(도메인 연결) → (추후) EC2·DB 분리. RDS 보류, PG는 같은 서버에서 운영. v0.4: 컨테이너 서비스는 영속 볼륨이 없어 PG 불가 확인 → **S2 = Lightsail 인스턴스 + compose 제안(N34, 사용자 승인 대기)** |
 | **확정(D-010a)** | UI·스타일 | **Radix UI + CSS Modules + 토큰 CSS 변수**(Tailwind·shadcn 미사용) |
 | **확정(D-015)** | 상태관리 | TanStack Query + Zustand |
 | **확정(D-018)** | 디자인 토큰 원천 | `packages/design-tokens/tokens.json` |
-| 미결(N23) | variant 정의 방식 | 추천: `data-*` 속성 + CSS Modules 셀렉터(cva 미사용) |
+| **확정(D-023)** | variant 정의 방식 | `data-*` 속성 + CSS Modules 셀렉터 + 의미 토큰 CSS 변수(cva 미사용) |
+| **확정(D-024)** | 민감정보 보호 | 기기 보관 WebCrypto 키 + 브라우저 복호화 + `mfa_at` 게이트. 서버는 복호화·PDF 렌더를 하지 않음 → §4-3 crypto 프로세스는 '민감 경로(bz_crypto 풀)' 모듈로 축소 [제안, 상세 개정은 별도] |
 | 재검토(D-003, N19) | 청구서 전달 채널(팩스) | `plan/scope-draft.md` §9 |
 | 미결 | 빌드(Vite)·라우터·폼·ORM·큐·미들웨어·외부 벤더 | 추천: §2, §4 표 |
 
@@ -68,14 +70,15 @@
 | 플랫폼 감지 | `platform/` 어댑터 | 추천 | 웹/웹뷰 셸 구분(`window.ReactNativeWebView` 존재), 브릿지 호출은 이 폴더에서만 |
 | admin | 별도 Vite 앱(`apps/admin`) | 추천 | 운영자 권한·번들·도메인 분리 |
 
-### 2-1. UI 컴포넌트·디자인 토큰 구조 (D-010a 확정, D-018 확정, variant 방식은 N23)
+### 2-1. UI 컴포넌트·디자인 토큰 구조 (D-010a 확정, D-018 확정, variant 방식 D-023 확정)
+> v0.4: 아래 변수 이름은 `design/DESIGN_SPEC.md` v0.3(변수 이름의 정답)을 따른다. 이름이 다르면 DESIGN_SPEC이 우선.
 
 **목표**: "AI가 컴포넌트 하나를 고칠 때 그 폴더만 읽고 고치면 되고, 다른 화면에 의도치 않은 영향이 없다." 전체 색·간격·글꼴 변경은 tokens.json만 고친다.
 
 #### (1) 계층 구조와 수정 위치
 | 계층 | 위치 | 내용 | 스타일 규칙 |
 |---|---|---|---|
-| L1 토큰 | `packages/design-tokens/` | 원천 `tokens.json`(DTCG) → 빌드가 `tokens.css`(`:root` CSS 변수)와 `tokens.ts`(TS 상수: 차트·캔버스 등 JS에서 색이 필요할 때) 생성 | 원시 토큰(`--blue-600`)과 **의미 토큰**(`--color-primary`, `--color-danger`, `--color-surface-muted`, `--space-3`, `--radius-md`) 분리. **컴포넌트 CSS는 의미 토큰만 사용**(원시 토큰·하드코딩 값 금지, stylelint로 검사 [제안]) |
+| L1 토큰 | `packages/design-tokens/` | 원천 `tokens.json`(DTCG) → 빌드가 `tokens.css`(`:root` CSS 변수)와 `tokens.ts`(TS 상수: 차트·캔버스 등 JS에서 색이 필요할 때) 생성 | 원시 토큰(`--blue-700`)과 **의미 토큰**(`--color-primary`, `--color-danger-solid`, `--color-surface-muted`, `--space-3`, `--radius-md`) 분리. **컴포넌트 CSS는 의미 토큰만 사용**(원시 토큰·하드코딩 값 금지, stylelint로 검사 [제안]) |
 | L2 프리미티브 | `packages/ui/src/components/<name>/` | Button, Input, Select, Dialog, Sheet, Tabs, Toast, Tooltip, Checkbox, RadioGroup, Popover, DropdownMenu 등(Radix 기반 래퍼) | 외형 전부를 그 폴더의 `<name>.module.css`에 정의. 앱 코드에서 외형 덮어쓰기 금지 |
 | L3 패턴 | `packages/ui/src/patterns/<name>/` | FormField, DataTable, EmptyState, StepWizard 틀, FileDropzone, **MaskedValue**(마스킹 + "보기" → step-up 콜백), SignaturePad 래퍼 | L2 조합 + 배치용 CSS만, 자체 색 지정 금지 |
 | L4 기능 화면 | `apps/web/src/features/<feature>/components/` | 고객 카드, 청구 위자드 단계 등 | **레이아웃 CSS만**(grid·gap·width). 외형이 필요하면 L2에 variant 추가 |
@@ -93,7 +96,7 @@ packages/ui/src/components/button/
 - 클래스 합성 유틸: `clsx` 1개면 충분(tailwind-merge 불필요).
 - CSS Modules 타입: `*.module.css` 클래스명 오타 방지를 위해 `typescript-plugin-css-modules` 또는 생성 `.d.ts` [추천, 미확정].
 
-#### (3) variant 표현 (N23, 추천 A)
+#### (3) variant 표현 (D-023 확정)
 ```tsx
 // button.tsx (발췌)
 <Comp className={clsx(styles.root, className)} data-variant={variant} data-size={size} {...props} />
@@ -102,7 +105,7 @@ packages/ui/src/components/button/
 /* button.module.css (발췌) */
 .root { border-radius: var(--radius-md); font: var(--font-label-md); }
 .root[data-variant='primary'] { background: var(--color-primary); color: var(--color-on-primary); }
-.root[data-variant='danger']  { background: var(--color-danger);  color: var(--color-on-danger); }
+.root[data-variant='danger']  { background: var(--color-danger-solid); color: var(--color-danger-on-solid); }
 .root[data-size='sm'] { padding: var(--space-1) var(--space-2); }
 .root[data-state='open'] { /* Radix가 붙이는 상태 속성과 같은 방식 */ }
 ```
@@ -111,7 +114,7 @@ packages/ui/src/components/button/
 - variant 타입은 TS 유니언으로 props에 선언해 잘못된 값을 컴파일 단계에서 막는다.
 
 #### (4) 디자인 토큰 연동 (designer 에이전트, D-018)
-- `design/DESIGN_SPEC.md`(designer 산출, **아직 미작성**)는 의도·사용 규칙(어떤 의미 토큰을 어디에, 상태 색, 포커스 링, 마스킹 표시 규칙)만 쓰고 **값은 tokens.json에만** 둔다.
+- `design/DESIGN_SPEC.md`(designer 산출, **v0.3 작성됨**)는 의도·사용 규칙(어떤 의미 토큰을 어디에, 상태 색, 포커스 링, 마스킹 표시 규칙)만 쓰고 **값은 tokens.json에만** 둔다. → v0.3은 값이 담긴 CSS 코드블록을 포함하고 있어 D-018 문구와 어긋난다. **D-018 개정 제안 N33(미결)**: 코드블록을 'tokens.json에서 생성된 사본 + CI diff 검사'로 인정할지(`plan/decisions.md`).
 - 흐름: designer가 DESIGN_SPEC + tokens.json 변경 제안 → 코더 반영 → `pnpm tokens:build`(CSS·TS 재생성) → 시각 확인.
 - 다크모드·테넌트 브랜딩은 지금 구현하지 않되, 의미 토큰을 CSS 변수로만 소비하므로 `[data-theme]` 셀렉터 세트 추가로 확장 가능.
 
@@ -195,8 +198,8 @@ packages/ui/src/components/button/
 | 항목 | 후보 | 추천 / 확정 | 근거 |
 |---|---|---|---|
 | DB 엔진 | PostgreSQL | **확정(D-009)** PostgreSQL 17 | RLS, JSONB, 부분 인덱스, pgcrypto, 트리거 |
-| 호스팅 | RDS / 같은 서버 / Lightsail 관리형 DB | **확정(D-012): RDS 보류, 같은 서버에서 운영 후 분리** | 비용. 같은 서버의 구체 형태는 §7-2 [확인 대기] |
-| 캐시 | Redis / 없음 | 추천 **MVP 없음** | 해제 세션은 메모리, 큐는 pg-boss |
+| 호스팅 | RDS / 같은 서버 / Lightsail 관리형 DB | **확정(D-012): RDS 보류, 같은 서버에서 운영 후 분리** | 비용. 같은 서버의 구체 형태 = **Lightsail 인스턴스 + compose [제안, §7-2]**. Lightsail 관리형 DB는 문서상 PG 12~16만 제공(PG17 없음) → D-009와 충돌해 후속 옵션에서도 제외 |
+| 캐시 | Redis / 없음 | 추천 **MVP 없음** | ~~해제 세션은 메모리~~(D-024로 서버 해제 세션 없음), 큐는 pg-boss |
 | 검색 | pg_trgm | 추천 | 이름 부분 검색 |
 
 ### 5-1. DB 분리를 쉽게 하는 규칙 (D-012, 처음부터 적용)
@@ -205,11 +208,12 @@ packages/ui/src/components/button/
 | DB1 | **연결 문자열 외부화**: 프로세스별 `DATABASE_URL_APP`(bz_app), `_CRYPTO`, `_JOBS`, `_OPERATOR`, `_MIGRATOR`(bz_owner)를 환경변수·시크릿으로만 주입. 코드·compose 파일에 호스트·비밀번호 하드코딩 금지. `sslmode`도 URL로 제어 | 분리 시 URL만 바꾸면 끝 |
 | DB2 | **호스트 결합 금지**: Unix 소켓·`localhost` 가정, DB 서버 로컬 파일 경로(`COPY ... FROM '/path'`), `ALTER SYSTEM`, 슈퍼유저 전용 기능, 비신뢰 언어 사용 금지. 확장은 `pgcrypto`·`citext`·`pg_trgm`만 | 관리형 DB(RDS 등)는 슈퍼유저가 없음. 세 확장은 RDS에서 제공되는 것으로 알려짐 [추정, 분리 시점에 확인] |
 | DB3 | **역할·권한은 마이그레이션 SQL로**: `bz_*` 역할 생성·GRANT·RLS를 SQL 파일로 관리, 수동 psql 변경 금지 | 새 서버에서 재현 가능 |
-| DB4 | **영속 볼륨 필수**: PG 데이터 디렉터리는 컨테이너 수명과 분리된 영속 디스크에 둔다. 컨테이너 재배포·재시작에도 유지되는지 배포 전 검증(재시작 후 행 수 일치) | 영속 볼륨이 없으면 데이터 소실. **Lightsail 컨테이너 서비스 제공 여부는 [확인 대기]** |
+| DB4 | **영속 볼륨 필수**: PG 데이터 디렉터리는 컨테이너 수명과 분리된 영속 디스크에 둔다. 컨테이너 재배포·재시작에도 유지되는지 배포 전 검증(재시작 후 행 수 일치) | 영속 볼륨이 없으면 데이터 소실. **확인(2026-11-11): Lightsail 컨테이너 서비스는 볼륨 없음 → PG 불가. 인스턴스는 SSD·블록 스토리지 영속** |
 | DB5 | **백업**: 일 1회 `pg_dump -Fc`(역할은 `pg_dumpall --roles-only` 별도) → 서버 밖 객체 저장소로 업로드, 백업 파일은 업로드 전 암호화(KMS 대칭 키 또는 age 공개키) [추천]. 보관 7일 일간 + 4주 주간 [제안]. 백업 성공·크기를 감사·모니터링 | RDS 자동 백업·PITR 대체. PITR(WAL 아카이빙, 예: pgBackRest/wal-g)은 실데이터 단계에서 재검토 |
+| DB5a | **백업 3중 [제안, v0.4]**: ① WAL 연속 아카이빙(`archive_mode=on`, `archive_timeout`) + 주기 `pg_basebackup` → PITR ② 일일 `pg_dump -Fc` 논리 덤프(이식·버전 이전용) ③ Lightsail 인스턴스 자동 스냅샷(전체 장애 대비, **크래시 일관성 수준으로 가정, 단독 신뢰 금지**). ①②는 암호화 후 **서버 밖(S3 등) 복사 필수**. `postgresql.conf`·`pg_hba.conf`는 별도 백업. 스냅샷은 원본 삭제 시 자동 스냅샷도 삭제되므로 수동 스냅샷 병행 | lightsail-checks §3. 도구(WAL-G/pgBackRest) 선택은 TASK-092 |
 | DB6 | **복구 절차 문서화·훈련**: `infra/runbooks/db-restore.md`에 빈 PG에 역할 → 덤프 복원 → 마이그레이션 버전 확인 → RLS 격리 테스트 실행 순서. **월 1회 복구 훈련**(done_when: 복원 DB에서 격리 테스트 통과 + 행 수 검증) [제안] | 복구해 본 적 없는 백업은 백업이 아님 |
-| DB7 | **분리 절차(추후)**: 쓰기 중지(점검 모드) → 최종 `pg_dump` → 새 DB(RDS 또는 별도 서버)에 복원 → URL 교체 → 검증 → 재개. 다운타임 허용이 어려워지면 논리 복제 [추정] | 단순·검증 가능 |
-| DB8 | **암호화 데이터는 백업에서도 암호문**: K2 설계상 DB·백업에는 암호문과 래핑 키만 존재. 단 이름·연락처 등 평문 컬럼은 백업 파일 암호화(DB5)로 보호 | RDS 저장 암호화 부재 보완 |
+| DB7 | **분리 절차(추후)**: 쓰기 중지(점검 모드) → 최종 `pg_dump` → 새 DB(RDS 또는 별도 서버)에 복원 → URL 교체 → 검증 → 재개. 다운타임 허용이 어려워지면 논리 복제 [추정]. **이전 대상 제한(v0.4)**: D-009 PG17 유지 시 Lightsail 관리형 DB(PG 12~16)는 대상이 될 수 없다(메이저 다운그레이드 불가) → 이전 대상은 RDS(PG17 지원 여부는 이전 시점 확인) 또는 별도 자체 호스팅 | 단순·검증 가능 |
+| DB8 | **암호화 데이터는 백업에서도 암호문**: ~~K2 설계상~~ D-024 설계상 DB·백업에는 암호문·공개키·기기별 래핑본만 존재(서버에 개인키 없음). 단 이름·연락처 등 평문 컬럼은 백업 파일 암호화(DB5)로 보호 | RDS 저장 암호화 부재 보완 |
 | DB9 | **리소스 분리 감시**: 같은 서버에서 PG와 API가 메모리를 공유하므로 `shared_buffers`·`max_connections`를 작게 시작, OOM 시 PG 우선 보호 [추정] | 단일 서버 장애 전파 |
 
 ---
@@ -235,32 +239,44 @@ packages/ui/src/components/button/
 |---|---|---|---|---|
 | **S0 로컬** | docker compose: postgres(영속 named volume) + minio(S3 대체) + mailpit + api·crypto·jobs(호스트 `pnpm dev` 또는 컨테이너) + web·admin(Vite dev) | 도메인 없음, RP ID `localhost` | **테스트 데이터만**(폐기 전제) | - |
 | **S1 컨테이너화** | 3개 앱 프로세스 Dockerfile(같은 이미지·엔트리포인트 분리), `compose.prod.yml`로 로컬에서 운영 구성 재현 | 동일 | 테스트 | S0 핵심 흐름 E2E 통과 |
-| **S2 AWS Lightsail** | 앱 컨테이너 + PG(같은 서버) + 영속 볼륨 + 백업(DB5) / 웹은 Vercel(SPECS 전제) | **이 시점에 도메인 연결**: `app.`·`admin.`(Vercel), `api.`(Lightsail). RP ID = 루트 도메인으로 고정 | N22에 따라 데모 또는 베타 | 이미지 빌드·배포 스크립트, 복구 훈련 1회 통과, CORS 확정 |
+| **S2 AWS Lightsail** | ~~앱 컨테이너 + PG(같은 서버) + 영속 볼륨~~ → **[제안, 사용자 승인 대기] Lightsail 인스턴스 4GB + docker compose(caddy + api + crypto(민감 경로) + jobs + PG)**, 정적 IP, 백업 3중(DB5a) / 웹은 Vercel(SPECS 전제) | **이 시점에 도메인 연결**: `app.`·`admin.`(Vercel), `api.`(Lightsail). RP ID = 루트 도메인으로 고정 | N22에 따라 데모 또는 베타 | 이미지 빌드·배포 스크립트, 복구 훈련 1회 통과, CORS 확정 |
 | **S2-앱** | Expo 셸 스토어 빌드 | AASA·assetlinks를 도메인에 게시 | - | D-011 PoC 통과, 도메인 고정 |
 | **S3 (추후) EC2 / DB 분리** | 트리거: 메모리·CPU 한계, 동시 사용자 증가, 실데이터 규모 증가, PITR 필요 | 도메인 유지(RP ID 불변) | 실데이터 | §5-1 DB7 절차 |
 
 - **RP ID 불변 원칙**: S2에서 정한 루트 도메인은 이후 단계에서도 바꾸지 않는다(바꾸면 모든 키 래핑 무효). Lightsail·Vercel 기본 도메인으로 패스키를 등록하지 않는다.
 - CORS는 S2 배포 직전에 설정(SPECS): `api`가 `https://app.<도메인>`, `https://admin.<도메인>`만 허용, credentials 허용.
 
-### 7-2. Lightsail 단계 세부 (**[확인 대기]**: 리서처 결과 후 확정)
-| 쟁점 | 왜 중요한가 | 결과에 따른 분기(제안) |
+### 7-2. Lightsail 단계 세부 — **[확인 대기] 해제(2026-11-11, `info/2026-11-11_lightsail-checks.md`)**
+> D-012 원문은 "Lightsail 컨테이너"였다. 컨테이너 서비스에 영속 볼륨이 없어 PG 동거가 불가능하므로 **기본안을 인스턴스 + compose로 바꾸는 것은 D-012 문구 변경**이다 → 사용자 승인 대기 제안(N34). D-012의 취지(같은 서버 운영, RDS 보류, 추후 분리)는 그대로 지킨다.
+
+| 쟁점 | 확인 결과 | 반영(제안) |
 |---|---|---|
-| 컨테이너 서비스의 영속 스토리지 유무 | PG를 "같은 서버"에서 돌리려면 영속 디스크 필수(DB4) | 있으면: 컨테이너 서비스에 PG 포함 검토 / 없으면: **Lightsail 인스턴스(VM) + docker compose**로 앱·PG 동일 서버 운영, 또는 앱은 컨테이너 서비스 + PG는 Lightsail 인스턴스 |
-| tmpfs·ulimit·스왑·읽기 전용 FS 제어 | crypto 워커 하드닝(scope-draft §5-5) | 제어 불가 시 인스턴스 + compose 쪽이 유리 |
-| IAM 역할 연동 | KMS(페퍼)·S3 접근 자격 | 역할 미지원이면 최소 권한 IAM 사용자 액세스 키를 시크릿으로 주입하고 키 회전 절차 추가 [추정] |
-| 객체 저장소 | 첨부·PDF·백업 | S3 또는 Lightsail 객체 스토리지 — 어느 쪽이든 `ObjectStore` 포트 뒤 |
-| 커스텀 도메인·TLS | `api.<도메인>` | 서비스 기본 기능 여부 확인 / 인스턴스면 caddy |
-| 비용 | 운영비 최소화 목적 | 리서처 결과로 비교표 작성 |
+| 컨테이너 서비스 영속 스토리지 | **없음**(볼륨·마운트 파라미터 부재, 배포 수정 시 컨테이너 재생성) | **컨테이너 서비스에 PG 동거 폐기**. S2 기본안 = **Lightsail 인스턴스 4GB(2vCPU, 80GB SSD) + docker compose** [제안]. 앱=컨테이너 서비스 + 관리형 DB 안은 PG17 미제공·공개 엔드포인트 연결뿐이라 제외 |
+| 하드닝(tmpfs·ulimit·읽기 전용·스왑) | 컨테이너 서비스: 설정 수단 없음 / 인스턴스: 표준 Docker·Linux로 가능 [추정] | compose에 `tmpfs`, `ulimits: core 0`, `read_only`, `mem_limit`. 호스트 스왑 비활성 또는 암호화 스왑. **TASK-093 done_when에 `swapon --show`·`sysctl` 검증 추가 제안**. D-024로 서버가 평문을 다루지 않아 우선순위는 낮아졌으나, 벤더 팩스 중계(N19 (1)) 채택 시 다시 중요 |
+| IAM 역할 연동 | **미지원**(Lightsail 서비스 역할·인스턴스 프로파일 없음) | **최소 권한 IAM 사용자 액세스 키**를 해당 프로세스에만 주입, 정기 회전 절차, CloudTrail 알림 [제안]. D-024 이후 KMS 사용처는 `totp_secret`(api)·백업 암호화(jobs)·(선택) 백업 코드 페퍼뿐이므로 키를 용도별로 분리. IAM Roles Anywhere는 장기 옵션(Lightsail 적용성 미확인) |
+| 시크릿 | 컨테이너 서비스 시크릿 저장소 없음(환경변수만) | 인스턴스에서 **파일 시크릿(권한 600, compose `secrets`)** 주입. SSM은 IAM 키 문제로 보류 |
+| 객체 저장소 | Lightsail 객체 스토리지($1/5GB~) 또는 S3 | `ObjectStore` 포트 뒤. KMS용 IAM 키가 어차피 필요하므로 S3가 자격 면에서 단순 [추정] |
+| 도메인·TLS | 인스턴스는 정적 IP + A 레코드, TLS 직접 | `api.<도메인>` A 레코드 → 정적 IP, caddy 자동 인증서, **방화벽 443 수동 개방**, SSH(22)는 관리자 IP로 제한. 정적 IPv6 없음. RP ID·오리진 불변 원칙과 충돌 없음 |
+| 사설망 주의 | 같은 리전 Lightsail 리소스는 사설 IP로 방화벽 우회 도달 가능 | 인스턴스 추가 시 PG 포트는 compose 내부 네트워크에만 바인딩 |
+| PG 버전 | 관리형 DB PG17 미제공 | §5-1 DB7 이전 대상 제한 명기 |
+
+### 7-2a. 비용 비교 (USD/월, 리전별 상이, lightsail-checks §2)
+| 구성 | 월 합계 [추정 포함] |
+|---|---|
+| **A. 인스턴스 4GB + compose(PG 동거)** — 기본안 [제안] | 약 $29~35($24 + 스냅샷 + 객체 저장소 + KMS 미조사) |
+| A'. 인스턴스 2GB | 약 $16~20(프로세스 + PG에 빠듯, 비권장) |
+| A''. 인스턴스 8GB | 약 $50~55 |
+| B/C. 컨테이너 서비스 + 관리형 DB | $45~75(PG17 미제공으로 제외) |
 
 ### 7-3. 공통
 | 항목 | 추천(미확정) |
 |---|---|
 | Vercel 역할 | 정적 SPA 2개(app·admin), 보안 헤더(CSP·HSTS). API 프록시 미사용. 프리뷰 배포는 스테이징 API + 별도 RP ID만 |
-| KMS | HMAC 키(페퍼, 수동 버전) + 대칭 키(백업 암호화). S0는 `KeyProvider` 로컬 목 키 |
-| 시크릿 | S0 `.env`(커밋 금지) / S2 이후 플랫폼 시크릿 또는 SSM [확인 대기] |
+| KMS | ~~HMAC 키(페퍼, 수동 버전) +~~ 대칭 키(`totp_secret`, 백업 암호화). D-024로 사용자 키 래핑용 페퍼 불필요(백업 코드 해시용 HMAC은 선택). 자격 = 용도별 최소 권한 IAM 사용자 키 + 회전 + CloudTrail 알림 [제안]. S0는 `KeyProvider` 로컬 목 키 |
+| 시크릿 | S0 `.env`(커밋 금지) / S2 인스턴스: 파일 시크릿(600, compose secrets) [제안]. SSM 보류 |
 | 로그·모니터링 | pino → 표준 출력 → 플랫폼 로그(보존 기간 설정), 업타임 체크, 백업 실패 알림. 평문 방지(redact + 로그 누출 테스트) |
-| 쿠키 | `api` 발급, `Domain` 미지정, SameSite=Lax |
-| 비용 감 | [확인 대기] Lightsail 요금은 리서처 결과로 |
+| 쿠키 | `api` 발급, `Domain` 미지정, SameSite=Lax. D-024 refresh 쿠키는 `app.`·`api.`가 같은 등록 도메인이어야 함. Vercel·AWS의 IP 대역이 달라 Safari가 서버 설정 쿠키 수명을 제한할 수 있음 [확인필요, scope-draft §5-11 P-8] |
+| 비용 감 | §7-2a(기본안 약 $29~35/월) |
 
 ---
 
