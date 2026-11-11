@@ -3,7 +3,8 @@
 (() => {
   'use strict';
 
-  const SCHEMA = 'bozone-poc-webcrypto-key-persistence/1';
+  const SCHEMA = 'bozone-poc-webcrypto-key-persistence/2';
+  const SCHEMA_VERSION = 2; // 1: 초기(P-256 봉투만). 2: deriveProbes·hpke 추가. 기존 필드는 그대로.
   const DB_NAME = 'bozone-poc-key-persistence';
   const STORE = 'kv';
   const RECORD_ID = 'device-key';
@@ -11,6 +12,10 @@
   const PERSIST_LOG = 'bozone-poc-persist-request';
   const HKDF_INFO = new TextEncoder().encode('bozone-poc-envelope-v1');
   const MAX_VISITS = 50;
+  const PROBE_MARKER = (name) => `bozone-poc-probe-marker-${name}`; // localStorage. 프로브 키 유실 구분용.
+  const PROBE_NAMES = ['P-256', 'X25519'];
+  const HPKE_REC = 'hpke-p256-aes256gcm';
+  const HPKE_MARKER = 'bozone-poc-probe-marker-hpke';
 
   const subtle = globalThis.crypto && crypto.subtle;
   const $ = (id) => document.getElementById(id);
@@ -138,6 +143,116 @@
     }
   }
 
+  // ---------- 신규(스키마 2): 곡선별 deriveBits 왕복 프로브, HPKE ----------
+  const probeParams = (name) => (name === 'X25519' ? { name: 'X25519' } : { name: 'ECDH', namedCurve: 'P-256' });
+
+  // non-extractable 키쌍 생성 → IndexedDB 저장 → 재방문 시 로드 → deriveBits 결과가 생성 때와 같은지 확인.
+  // 생성 자체가 거부되면 status='unsupported'(오류 아님).
+  async function curveProbe(name) {
+    const id = `probe-${name}`;
+    const out = { algorithm: name, status: 'error', state: null, keyId: null, extractable: null, deriveBitsOk: null, exportRejected: null, lossDetected: null, error: null };
+    try {
+      let rec = await idb('readonly', (st) => st.get(id));
+      const marker = readLocal(PROBE_MARKER(name));
+      if (rec) {
+        out.state = 'loaded';
+      } else {
+        if (marker) out.lossDetected = { previousKeyId: marker.keyId, previousCreatedAt: marker.createdAt };
+        const params = probeParams(name);
+        let pair, peer;
+        try {
+          pair = await subtle.generateKey(params, false, ['deriveBits']);
+          peer = await subtle.generateKey(params, false, ['deriveBits']);
+        } catch (e) {
+          out.status = 'unsupported';
+          out.error = errInfo(e);
+          return out;
+        }
+        const bits = await subtle.deriveBits({ name: params.name, public: peer.publicKey }, pair.privateKey, 256);
+        const pubRaw = await subtle.exportKey('raw', pair.publicKey);
+        const createdAt = new Date().toISOString();
+        const keyId = (await sha256Hex(pubRaw)).slice(0, 16);
+        const expectedBitsSha256 = await sha256Hex(bits);
+        await idb('readwrite', (st) => st.put({
+          privateKey: pair.privateKey, peerPublicKey: peer.publicKey, publicKeyRaw: pubRaw, expectedBitsSha256, createdAt, keyId,
+        }, id));
+        writeLocal(PROBE_MARKER(name), { keyId, createdAt });
+        rec = await idb('readonly', (st) => st.get(id)); // IndexedDB를 거친 키로 검사
+        out.state = 'created';
+      }
+      const k = rec.privateKey;
+      out.keyId = rec.keyId;
+      out.createdAt = rec.createdAt;
+      out.extractable = k.extractable;
+      out.algorithmObject = k.algorithm;
+      const bits = await subtle.deriveBits({ name: probeParams(name).name, public: rec.peerPublicKey }, k, 256);
+      out.deriveBitsOk = (await sha256Hex(bits)) === rec.expectedBitsSha256;
+      try { await subtle.exportKey('pkcs8', k); out.exportRejected = false; } catch { out.exportRejected = true; }
+      out.status = out.deriveBitsOk && out.extractable === false && out.exportRejected ? 'ok' : 'fail';
+    } catch (e) {
+      out.status = 'fail';
+      out.error = errInfo(e);
+    }
+    return out;
+  }
+
+  // HPKE(DHKEM P-256 + HKDF-SHA256 + AES-256-GCM): non-extractable 수신 키로 decap 후 복호화. 재방문 때마다 반복.
+  async function hpkePersist() {
+    const H = globalThis.BozoneHpke;
+    const info = new TextEncoder().encode('bozone-poc-hpke-info');
+    const aad = new TextEncoder().encode('bozone-poc-hpke-aad');
+    const out = { suite: 'DHKEM(P-256,HKDF-SHA256)+HKDF-SHA256+AES-256-GCM', status: 'error', state: null, extractable: null, decapOk: null, error: null };
+    try {
+      let rec = await idb('readonly', (st) => st.get(HPKE_REC));
+      if (rec) {
+        out.state = 'loaded';
+      } else {
+        const marker = readLocal(HPKE_MARKER);
+        if (marker) out.lossDetected = marker;
+        const pair = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+        const publicKeyRaw = new Uint8Array(await subtle.exportKey('raw', pair.publicKey));
+        const pt = new TextEncoder().encode(`hpke-poc:${new Date().toISOString()}`);
+        const sealed = await H.seal({ recipientPublicRaw: publicKeyRaw, info, aad, pt, aeadId: 2 });
+        const keyId = (await sha256Hex(publicKeyRaw)).slice(0, 16);
+        const createdAt = new Date().toISOString();
+        await idb('readwrite', (st) => st.put({ privateKey: pair.privateKey, publicKeyRaw, enc: sealed.enc, ct: sealed.ct, pt, keyId, createdAt }, HPKE_REC));
+        writeLocal(HPKE_MARKER, { keyId, createdAt });
+        rec = await idb('readonly', (st) => st.get(HPKE_REC));
+        out.state = 'created';
+      }
+      out.keyId = rec.keyId;
+      out.createdAt = rec.createdAt;
+      out.extractable = rec.privateKey.extractable;
+      const pt = await H.open({ recipientPrivateKey: rec.privateKey, recipientPublicRaw: rec.publicKeyRaw, enc: rec.enc, info, aad, ct: rec.ct, aeadId: 2 });
+      out.decapOk = H.toHex(pt) === H.toHex(rec.pt);
+      out.status = out.decapOk && out.extractable === false ? 'ok' : 'fail';
+    } catch (e) {
+      out.status = 'fail';
+      out.error = errInfo(e);
+    }
+    return out;
+  }
+
+  async function hpkeChecks() {
+    const H = globalThis.BozoneHpke;
+    const out = { rfcVector: null, selfRoundtrip: null, persistedKey: null };
+    try { out.rfcVector = await H.verifyRfcVector(globalThis.BOZONE_RFC9180_A31); } catch (e) { out.rfcVector = { ok: false, error: errInfo(e) }; }
+    // 새 non-extractable 키로 AES-128/256 양쪽 왕복(벡터가 없는 AES-256 경로는 이 자체 왕복만 확인)
+    out.selfRoundtrip = {};
+    try {
+      const pair = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+      const pub = new Uint8Array(await subtle.exportKey('raw', pair.publicKey));
+      const info = new Uint8Array([1, 2, 3]), aad = new Uint8Array([4, 5]), pt = new Uint8Array([9, 8, 7, 6]);
+      for (const aeadId of [1, 2]) {
+        const s = await H.seal({ recipientPublicRaw: pub, info, aad, pt, aeadId });
+        const o = await H.open({ recipientPrivateKey: pair.privateKey, recipientPublicRaw: pub, enc: s.enc, info, aad, ct: s.ct, aeadId });
+        out.selfRoundtrip[aeadId === 1 ? 'aes128gcm' : 'aes256gcm'] = H.toHex(o) === H.toHex(pt);
+      }
+    } catch (e) { out.selfRoundtrip.error = errInfo(e); }
+    out.persistedKey = await hpkePersist();
+    return out;
+  }
+
   // ---------- 환경·저장소 ----------
   function readEnv() {
     const modes = ['standalone', 'fullscreen', 'minimal-ui', 'browser'];
@@ -182,6 +297,7 @@
   async function run({ overwrite = false } = {}) {
     const result = {
       schema: SCHEMA,
+      schemaVersion: SCHEMA_VERSION,
       ranAt: new Date().toISOString(),
       env: readEnv(),
       support: { subtle: !!subtle, indexedDB: typeof indexedDB !== 'undefined', x25519: null },
@@ -191,6 +307,8 @@
       exportAttempt: null,
       timeline: null,
       storage: null,
+      deriveProbes: null,
+      hpke: null,
       errors: [],
     };
     const step = async (name, fn) => {
@@ -266,6 +384,10 @@
       };
     }
 
+    result.deriveProbes = {};
+    for (const name of PROBE_NAMES) result.deriveProbes[name] = await curveProbe(name);
+    result.hpke = await hpkeChecks();
+
     result.storage = await readStorage();
     return result;
   }
@@ -300,6 +422,15 @@
       ['(a) non-extractable', `${mark(r.key.extractable === false)} extractable=${r.key.extractable}`],
       ['(b) 봉투 복호화', `${mark(r.decrypt.ok)} ${r.decrypt.ms ?? '–'}ms`],
       ['(c) exportKey 거부', exp ? `${mark(exportBlocked)} pkcs8=${exp.pkcs8.error || '허용됨'}, jwk=${exp.jwk.error || '허용됨'}` : '–'],
+      ...(r.deriveProbes ? PROBE_NAMES.map((n) => {
+        const p = r.deriveProbes[n];
+        return [`(신규) deriveBits 왕복 ${n}`, `${p.status}${p.state ? ` / ${p.state}` : ''}${p.status === 'unsupported' ? '' : ` / keyId=${p.keyId} / deriveBits=${p.deriveBitsOk}`}${p.lossDetected ? ' / 유실 감지' : ''}`];
+      }) : []),
+      ...(r.hpke ? [
+        ['(신규) HPKE RFC 9180 벡터', r.hpke.rfcVector ? `${mark(r.hpke.rfcVector.ok)} (AES-128-GCM 벡터)` : '–'],
+        ['(신규) HPKE 자체 왕복', JSON.stringify(r.hpke.selfRoundtrip)],
+        ['(신규) HPKE non-extractable decap', r.hpke.persistedKey ? `${r.hpke.persistedKey.status} / ${r.hpke.persistedKey.state} / ${r.hpke.persistedKey.keyId}` : '–'],
+      ] : []),
       ['(d) persisted()', `${st.persisted}`],
       ['(d) persist() 마지막 요청', st.lastPersistRequest ? `granted=${st.lastPersistRequest.granted} (${st.lastPersistRequest.at})` : '요청한 적 없음'],
       ['(d) estimate()', st.estimate ? `usage=${st.estimate.usage}, quota=${st.estimate.quota}` : '–'],
@@ -328,7 +459,7 @@
     try {
       render(await run(opts));
     } catch (e) {
-      render({ schema: SCHEMA, ranAt: new Date().toISOString(), env: readEnv(), key: { state: 'error' }, decrypt: { ok: false }, exportAttempt: null, timeline: null, storage: null, errors: [{ step: 'run', ...errInfo(e) }] });
+      render({ schema: SCHEMA, schemaVersion: SCHEMA_VERSION, ranAt: new Date().toISOString(), env: readEnv(), key: { state: 'error' }, decrypt: { ok: false }, exportAttempt: null, timeline: null, storage: null, errors: [{ step: 'run', ...errInfo(e) }] });
     }
   }
 
@@ -360,7 +491,7 @@
   $('btn-wipe').addEventListener('click', async () => {
     if (!confirm('이 PoC의 IndexedDB와 localStorage 기록을 모두 지웁니다. 계속할까요?')) return;
     await deleteDb();
-    try { localStorage.removeItem(MARKER); localStorage.removeItem(PERSIST_LOG); } catch { /* 저장소 차단 환경 */ }
+    try { localStorage.removeItem(MARKER); localStorage.removeItem(PERSIST_LOG); localStorage.removeItem(HPKE_MARKER); PROBE_NAMES.forEach((n) => localStorage.removeItem(PROBE_MARKER(n))); } catch { /* 저장소 차단 환경 */ }
     location.reload();
   });
 

@@ -1,0 +1,158 @@
+{
+  "schema": "bozone-poc-webcrypto-key-persistence/2",
+  "schemaVersion": 2,
+  "ranAt": "2026-11-11T12:24:03.429Z",
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+    "origin": "http://localhost:8765",
+    "isSecureContext": true,
+    "standalone": false,
+    "displayMode": "browser",
+    "iosNavigatorStandalone": null,
+    "reactNativeWebView": false,
+    "cookieEnabled": true,
+    "language": "ko-KR"
+  },
+  "support": {
+    "subtle": true,
+    "indexedDB": true,
+    "x25519": true
+  },
+  "key": {
+    "state": "loaded",
+    "keyId": "7c11eb5780d28b94",
+    "algorithm": {
+      "name": "ECDH",
+      "namedCurve": "P-256"
+    },
+    "type": "private",
+    "extractable": false,
+    "usages": [
+      "deriveBits"
+    ],
+    "createdAt": "2026-11-11T12:23:56.194Z",
+    "ageDays": 0
+  },
+  "lossDetected": null,
+  "decrypt": {
+    "ok": true,
+    "ms": 0.1
+  },
+  "exportAttempt": {
+    "pkcs8": {
+      "rejected": true,
+      "error": "InvalidAccessError"
+    },
+    "jwk": {
+      "rejected": true,
+      "error": "InvalidAccessError"
+    }
+  },
+  "timeline": {
+    "firstCreatedAt": "2026-11-11T12:23:56.194Z",
+    "previousSuccessAt": "2026-11-11T12:24:02.373Z",
+    "lastSuccessAt": "2026-11-11T12:24:03.436Z",
+    "daysSincePreviousSuccess": 0,
+    "successCount": 3,
+    "visitCount": 3,
+    "recentVisits": [
+      {
+        "at": "2026-11-11T12:23:56.196Z",
+        "ok": true,
+        "state": "created",
+        "standalone": false
+      },
+      {
+        "at": "2026-11-11T12:24:02.373Z",
+        "ok": true,
+        "state": "loaded",
+        "standalone": false
+      },
+      {
+        "at": "2026-11-11T12:24:03.436Z",
+        "ok": true,
+        "state": "loaded",
+        "standalone": false
+      }
+    ]
+  },
+  "storage": {
+    "storageManager": true,
+    "persisted": false,
+    "estimate": {
+      "usage": 12815,
+      "quota": 10737431055
+    },
+    "lastPersistRequest": {
+      "at": "2026-11-11T12:24:03.419Z",
+      "supported": true,
+      "granted": false
+    }
+  },
+  "deriveProbes": {
+    "P-256": {
+      "algorithm": "P-256",
+      "status": "ok",
+      "state": "loaded",
+      "keyId": "94c9f293ebd02a28",
+      "extractable": false,
+      "deriveBitsOk": true,
+      "exportRejected": true,
+      "lossDetected": null,
+      "error": null,
+      "createdAt": "2026-11-11T12:23:56.196Z",
+      "algorithmObject": {
+        "name": "ECDH",
+        "namedCurve": "P-256"
+      }
+    },
+    "X25519": {
+      "algorithm": "X25519",
+      "status": "ok",
+      "state": "loaded",
+      "keyId": "00ff2ea24304a0f3",
+      "extractable": false,
+      "deriveBitsOk": true,
+      "exportRejected": true,
+      "lossDetected": null,
+      "error": null,
+      "createdAt": "2026-11-11T12:23:56.197Z",
+      "algorithmObject": {
+        "name": "X25519"
+      }
+    }
+  },
+  "hpke": {
+    "rfcVector": {
+      "vector": "RFC 9180 A.3.1 (P-256/HKDF-SHA256/AES-128-GCM, base)",
+      "ok": true,
+      "checks": {
+        "decap": true,
+        "seq0_plaintext": true,
+        "seq1_plaintext": true,
+        "seq255_plaintext": true,
+        "sharedSecret": true,
+        "keyScheduleContext": true,
+        "secret": true,
+        "key": true,
+        "baseNonce": true
+      },
+      "vectorKeyImportExtractable": false
+    },
+    "selfRoundtrip": {
+      "aes128gcm": true,
+      "aes256gcm": true
+    },
+    "persistedKey": {
+      "suite": "DHKEM(P-256,HKDF-SHA256)+HKDF-SHA256+AES-256-GCM",
+      "status": "ok",
+      "state": "loaded",
+      "extractable": false,
+      "decapOk": true,
+      "error": null,
+      "keyId": "c200b4c3d351c2f8",
+      "createdAt": "2026-11-11T12:23:56.200Z"
+    }
+  },
+  "errors": []
+}

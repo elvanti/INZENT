@@ -9,6 +9,8 @@
 | 파일 | 내용 |
 |---|---|
 | `index.html`, `poc.js` | 의존성 없는 정적 페이지. 열면 자동으로 검사한다 |
+| `hpke-min.js`, `hpke-vectors.js` | WebCrypto만으로 만든 최소 HPKE(RFC 9180 base)와 RFC 부록 A.3.1 수신 측 벡터(RFC 원문에서 추출) |
+| `run-headless.mjs` | 데스크톱 Chrome 헤드리스 실행 도우미(Node 22+, CDP) |
 | `manifest.webmanifest`, `icon-*.png` | 홈 화면 설치(PWA) 칸 검증용. 서비스 워커는 없다 |
 | `results/` | 실제 실행 결과 JSON |
 
@@ -27,7 +29,20 @@
 
 **키 유실 감지**: 키 ID와 생성 시각을 localStorage에도 남긴다. IndexedDB만 지워진 경우 화면에 "키 유실 감지"가 뜨고 JSON의 `lossDetected`에 이전 키 ID가 남는다. 두 저장소가 함께 지워지면(사이트 데이터 삭제, Safari 자동 삭제 등) "첫 방문"으로 보이므로, 이때는 **키 ID와 최초 생성 시각이 지난 기록과 달라졌는지**로 판정한다.
 
-판정에 쓰는 JSON 필드: `key.state`(`created`/`loaded`/`overwritten`), `key.keyId`, `key.createdAt`, `decrypt.ok`, `exportAttempt`, `lossDetected`, `storage`, `timeline`.
+### 스키마 2 추가 항목 (2026-11-11, `schemaVersion: 2`, 기존 필드는 그대로)
+
+| 항목 | 동작 | JSON |
+|---|---|---|
+| (g) 곡선 나란히 | P-256과 X25519 각각 non-extractable 키쌍 생성 → IndexedDB 저장 → 재방문 시 로드 → 저장해 둔 상대 공개키와 `deriveBits` → 생성 때 결과 해시와 대조, `exportKey` 거부 확인. 생성이 거부되면 `status=unsupported`(오류 아님) | `deriveProbes["P-256"\|"X25519"]`: `status`(`ok`/`unsupported`/`fail`), `state`, `keyId`, `deriveBitsOk`, `lossDetected` |
+| (h) HPKE RFC 벡터 | RFC 9180 A.3.1(P-256·HKDF-SHA256·**AES-128-GCM**) 수신 측: decap 공유 비밀, 키 스케줄 `key`·`base_nonce`, seq 0·1·255 복호화를 RFC 값과 대조. 벡터 개인키는 JWK import(이 환경에서는 `extractable=false`로도 import됨, `vectorKeyImportExtractable`) | `hpke.rfcVector` |
+| (i) HPKE 자체 왕복 | 새 non-extractable P-256 키로 AES-128·AES-256 양쪽 seal→open. **RFC 9180에는 AES-256-GCM 벡터가 없다**(해당 KEM의 부록은 AES-128-GCM·ChaCha20-Poly1305 등). AES-256 경로는 벡터 미검증, 자체 왕복만 확인 | `hpke.selfRoundtrip` |
+| (j) HPKE non-extractable 왕복 | 수신 키(non-extractable)와 AES-256-GCM 봉투를 IndexedDB에 저장, 재방문 때 decap→복호화 | `hpke.persistedKey` |
+
+(g)(j)는 'IndexedDB 왕복 후 non-extractable 키로 되는가', (h)는 '구현이 RFC와 맞는가'를 따로 본다. 둘을 섞어 판정하지 않는다.
+
+**범위 밖(후속 과제)**: `@hpke/core`·hpke-js 라이브러리가 non-extractable `CryptoKey`를 받아 decap하는지는 이 페이지로 확인할 수 없다(외부 라이브러리 미포함 원칙). 후속 과제로 별도 PoC가 필요하다(TASK-101 후속). 이 페이지의 (h)(j)는 "WebCrypto 프리미티브만으로 non-extractable 수신 키 decap이 가능하다"까지만 보인다.
+
+판정에 쓰는 JSON 필드: `schemaVersion`, `deriveProbes`, `hpke`, `key.state`(`created`/`loaded`/`overwritten`), `key.keyId`, `key.createdAt`, `decrypt.ok`, `exportAttempt`, `lossDetected`, `storage`, `timeline`.
 
 ## 알고리즘 선택: ECDH P-256
 
@@ -61,19 +76,45 @@ LAN IP(`http://192.168.x.x`)는 secure context가 아니라 `crypto.subtle`이 �
 
 실제 서비스도 Lightsail 단계에서 도메인이 붙으므로(D-012), 최종 확인은 그 도메인에서 한 번 더 해야 한다.
 
-## 검증 시나리오
+## 실기기 시험 순서와 체크리스트
 
-각 칸에서 아래 순서로 하고, 단계마다 JSON을 복사해 `results/<환경>_<시나리오>.json`으로 남긴다.
+우선순위 출처: `info/2026-11-11_storage-eviction.md` §4(번호는 그 문서 기준). 사람이 실기기에서 실행한다(미실행). 단계마다 JSON을 복사해 `results/<환경>_<시나리오>.json`으로 저장하고, 아래 칸에 날짜·기기·OS 버전을 적는다. 매 단계에서 `deriveProbes.X25519.status`(`unsupported`는 정상 기록)와 `hpke.*`도 함께 본다.
 
-| # | 시나리오 | 절차 | 키가 유지됐다면 |
-|---|---|---|---|
-| S0 | 첫 방문 | 페이지 열기. 키 ID와 최초 생성 시각을 적어 둔다 | `key.state=created` |
-| S1 | 새로고침 | 새로고침 | `loaded`, 키 ID 동일 |
-| S2 | 브라우저(앱) 재시작 | 앱 완전 종료 후 다시 열기. 기기 재부팅도 한 번 | `loaded`, 키 ID 동일 |
-| S3 | 7일 미사용 | 8일 이상 그 사이트를 열지 않고(브라우저는 평소대로 사용) 다시 열기 | `loaded`, `timeline.daysSincePreviousSuccess` ≥ 7 |
-| S4 | 사이트 데이터 삭제 | 브라우저 설정에서 방문 기록·사이트 데이터 삭제 후 열기 | 유실이 정상. 새 키 ID로 `created` |
-| S5 | 앱 재설치 | PWA·앱 삭제 후 다시 설치해 열기 | 환경별로 다를 수 있음. 확인 대상 |
-| S6 | persist 요청 후 S3 반복 | "영구 저장 요청" 버튼을 누른 뒤 S3 | `storage.persisted` 값과 함께 기록 |
+시나리오 정의: S0 첫 방문 / S1 새로고침 / S2 앱 재시작·기기 재부팅 / S3 7일 미사용 / S4 사이트 데이터 삭제 / S5 앱 재설치 / S6 persist 요청 후 S3. S3은 `persist()`를 **요청하지 않은** 상태로 먼저 하고, S4·S5는 키를 잃으므로 맨 뒤에 한다.
+
+### ① iOS 홈 화면 PWA: 8일 미사용 + Safari 탭과 저장소 분리 (최우선)
+- [ ] 기기·iOS 버전: ________ 시험자: ______
+- [ ] Safari **탭**에서 열어 S0. keyId(`key.keyId`, `deriveProbes.*.keyId`, `hpke.persistedKey.keyId`) 기록. 날짜: ______
+- [ ] 홈 화면에 추가 → PWA로 열기. `env.standalone=true` 확인, S0. 날짜: ______
+- [ ] 분리 확인: PWA의 keyId가 탭의 keyId와 **다른가**(`created`면 분리). 결과: ______
+- [ ] PWA S1, S2(앱 종료·기기 재부팅 각 1회). 날짜: ______
+- [ ] S3: 8일 이상 PWA를 열지 않음(Safari 자체는 평소대로 사용). 마지막 방문 ______ → 재방문 ______. `loaded`·keyId 동일·`daysSincePreviousSuccess`≥7? ______
+- [ ] 같은 기간 PWA의 X25519·HPKE 항목도 `loaded`·`ok`? ______
+
+### ② iOS Safari 탭: 7일 삭제 재현과 persist 후 면제 여부
+- [ ] 기기·iOS 버전: ________ (① 탭 키와 별개로 새 S0를 하거나 ①의 탭 기록을 재사용). 날짜: ______
+- [ ] S3 기준선(`persist()` 미요청): 8일 이상 미접속 후 재방문. 유실(`lossDetected` 또는 새 keyId)? ______
+- [ ] 새 S0 후 "영구 저장 요청" 버튼 → `storage.persisted`·`granted` 기록: ______
+- [ ] S6: 위 상태로 8일 이상 미접속 후 재방문. 키 유지? ______
+- [ ] "교차 사이트 추적 방지"를 끈 상태의 S3(선택, 별도 키). 결과: ______
+
+### ⑥ Android Chrome·PWA
+- [ ] 기기·Android·Chrome 버전: ________ 날짜: ______
+- [ ] 탭 S0~S2, `persisted()` 값과 `persist()` 허용 여부: ______
+- [ ] PWA(홈 화면 설치) S0~S2, `persisted()`: ______ 탭과 keyId 공유 여부: ______
+- [ ] 저장 공간 압박(여유 공간을 크게 줄인 뒤) 후 재방문. 키 유지? ______
+- [ ] S3 7일 미사용(`persist()` 미요청 / 요청 후 각각): ______
+
+### ⑦ 삭제 경로별 (키가 사라지는 것이 정상. 어느 경로가 지우는지 기록)
+- [ ] 방문 기록 삭제: 키 유무 ______ 날짜: ______
+- [ ] 사이트 데이터 삭제(브라우저 설정 화면): 키 유무 ______
+- [ ] 시크릿·비공개 탭: 새로고침·재방문 시 키 유무 ______
+- [ ] PWA 삭제 후 재설치(S5): ______
+- [ ] 두 저장소(IndexedDB·localStorage)가 함께 지워지면 '첫 방문'으로 보임. 이전 keyId·최초 생성 시각을 적어 둔 값과 비교: ______
+
+③④⑤(웹뷰·백업 복원)는 TASK-034 범위다. 데스크톱 Safari·Firefox·Edge는 우선순위 밖이며 시간이 되면 S0~S2만 한다.
+
+### 시나리오 상세(참고)
 
 S3은 `persist()`를 **요청하지 않은** 상태로 먼저 한다. S4·S5는 키를 잃는 시나리오이므로 맨 뒤에 한다.
 
@@ -130,3 +171,19 @@ S3은 `persist()`를 **요청하지 않은** 상태로 먼저 한다. S4·S5는 
 - **PWA 설치 가능 여부**: manifest와 아이콘은 넣었지만 실제 설치는 해 보지 않았다.
 - 헤드리스 Chrome의 `persist()=false`는 일반 창과 다를 수 있다(Chrome은 사이트 참여도·설치 여부로 자동 판정).
 - Safari, 모바일, 웹뷰 전부.
+
+### 2026-11-11 스키마 2 데스크톱 Chrome 실행 결과 (신규 항목)
+
+실행: `node run-headless.mjs results/<이름>.json <프로필 디렉터리> [URL]`(Chrome 157, `--headless=new`, 전용 프로필, `python3 -m http.server 8765`). `chrome --dump-dom`은 load 직후 DOM만 덤프해 비동기 검사 결과가 비어 있으므로 쓰지 않는다. 원본은 `results/desktop-chrome-headless_schema2_*.json`(01 첫 방문, 02 브라우저 재시작 후, 03 `?persist=1`). 3회 모두 `errors=[]`.
+
+| 항목 | 01 첫 방문 | 02 재시작 후 | 03 재시작 후 |
+|---|---|---|---|
+| `deriveProbes["P-256"]` | ok / created | ok / loaded (keyId 동일) | ok / loaded |
+| `deriveProbes["X25519"]` | ok / created | ok / loaded (keyId 동일) | ok / loaded |
+| `hpke.rfcVector` (A.3.1, AES-128-GCM) | ok (9개 대조 전부 일치) | ok | ok |
+| `hpke.selfRoundtrip` | AES-128·256 true | true | true |
+| `hpke.persistedKey` (AES-256-GCM, non-extractable) | ok / created | ok / loaded | ok / loaded |
+
+- 데스크톱 Chrome 157에서 X25519는 생성·IndexedDB 저장·재로드·`deriveBits`·`exportKey` 거부 모두 P-256과 동일하게 동작했다.
+- 벡터 검증 범위: AES-128-GCM 스위트(RFC A.3.1)만. **AES-256-GCM 스위트는 RFC 벡터가 없어 벡터 미검증**(자체 왕복만).
+- 미검증: 이 실행은 재시작 사이 간격이 수십 초라 7일 미사용·OS 업데이트 후 동작과 Safari·모바일·웹뷰 전부는 미검증이다. `@hpke/core`·hpke-js의 non-extractable decap은 범위 밖(후속 과제).
