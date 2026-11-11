@@ -1,20 +1,7 @@
 // WCAG 2.1 대비 검증. 기준 미달 쌍이 있으면 exit 1. 스펙 표 값과의 차이는 보고만 한다.
+import { contrast } from './contrast.mjs';
 import { PAIRS, THRESHOLD } from './contrast-pairs.mjs';
 import { MODES, semanticColors } from './tokens.mjs';
-
-function luminance(hex) {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`#RRGGBB 형식이 아님: ${hex}`);
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrast(fg, bg) {
-  const [hi, lo] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
-  return (hi + 0.05) / (lo + 0.05);
-}
 
 const colors = Object.fromEntries(
   MODES.map((mode) => [mode, new Map(semanticColors(mode).map((c) => [c.name, c.value]))]),

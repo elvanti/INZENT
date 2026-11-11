@@ -18,3 +18,8 @@ build/
 
 # local claude
 .claude/settings.local.json
+
+# tooling output
+*.tsbuildinfo
+coverage/
+*.log

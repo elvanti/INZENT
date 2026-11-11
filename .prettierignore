@@ -1,0 +1,19 @@
+# 문서·조사·검수 산출물과 워크스페이스 밖 코드는 포맷 대상이 아니다
+*.md
+.claude/
+code/
+debug/
+design/
+docs/
+info/
+logs/
+plan/
+review/
+test/
+
+pnpm-lock.yaml
+
+# 생성물, 그리고 design/tokens.draft.json 과 바이트 동일하게 유지하는 원천
+packages/design-tokens/tokens.css
+packages/design-tokens/tokens.ts
+packages/design-tokens/tokens.json
