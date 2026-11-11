@@ -10,7 +10,8 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node scripts/check-contrast.mjs",
+    "check": "node scripts/check-contrast.mjs && node scripts/check-font-input.mjs",
+    "check:spec": "node scripts/check-spec.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   }
 }

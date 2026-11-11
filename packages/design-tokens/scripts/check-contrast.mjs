@@ -1,4 +1,4 @@
-// WCAG 2.1 대비 검증. 기준 미달 쌍이 있으면 exit 1. 스펙 수기값과의 차이는 보고만 한다.
+// WCAG 2.1 대비 검증. 기준 미달 쌍이 있으면 exit 1. 스펙 표 값과의 차이는 보고만 한다.
 import { PAIRS, THRESHOLD } from './contrast-pairs.mjs';
 import { MODES, semanticColors } from './tokens.mjs';
 
@@ -21,34 +21,42 @@ const colors = Object.fromEntries(
 );
 
 function lookup(mode, name) {
-  const value = colors[mode].get(name);
+  const value = colors[mode].get(`color-${name}`);
   if (!value) throw new Error(`의미 토큰 없음: ${mode} ${name}`);
   return value;
+}
+
+function status({ expectBelow, unverified }, pass) {
+  if (unverified) return pass ? '미검증쌍(통과)' : '미검증쌍(미달)';
+  if (expectBelow) return pass ? '제약쌍(스펙은 미달, 계산은 통과)' : '제약쌍(미달 확인)';
+  return pass ? 'OK' : 'FAIL';
 }
 
 const failures = [];
 const mismatches = [];
 
-for (const { mode, kind, fg, bg, spec, forbidden } of PAIRS) {
+for (const p of PAIRS) {
+  const { mode, kind, fg, bg, spec } = p;
   const fgHex = lookup(mode, fg);
   const bgHex = lookup(mode, bg);
   const ratio = contrast(fgHex, bgHex);
   const min = THRESHOLD[kind];
   const pass = ratio >= min;
   const label = `${mode.padEnd(5)} ${fg} / ${bg}`.padEnd(48);
-  const status = forbidden ? (pass ? '금지쌍(통과함)' : '금지쌍(미달 확인)') : pass ? 'OK' : 'FAIL';
-  console.log(`${label} ${fgHex} ${bgHex} ${ratio.toFixed(2).padStart(6)} >= ${min.toFixed(1)}  ${status}`);
+  console.log(`${label} ${fgHex} ${bgHex} ${ratio.toFixed(2).padStart(6)} >= ${min.toFixed(1)}  ${status(p, pass)}`);
 
-  if (!pass && !forbidden) failures.push(`${mode} ${fg} / ${bg}: ${ratio.toFixed(2)} < ${min}`);
-  // 스펙 표기 자릿수로 반올림해서 비교
-  const decimals = (spec.split('.')[1] ?? '').length;
-  if (ratio.toFixed(decimals) !== spec) {
-    mismatches.push(`${mode} ${fg} / ${bg} (${fgHex} on ${bgHex}): 계산 ${ratio.toFixed(2)}, 스펙 ${spec}`);
+  if (!pass && !p.expectBelow && !p.unverified) failures.push(`${mode} ${fg} / ${bg}: ${ratio.toFixed(2)} < ${min}`);
+  if (spec !== null) {
+    // 스펙 표기 자릿수로 반올림해서 비교
+    const decimals = (spec.split('.')[1] ?? '').length;
+    if (ratio.toFixed(decimals) !== spec) {
+      mismatches.push(`${mode} ${fg} / ${bg} (${fgHex} on ${bgHex}): 계산 ${ratio.toFixed(2)}, 스펙 ${spec}`);
+    }
   }
 }
 
-console.log(`\n검사 ${PAIRS.length}쌍, 기준 미달 ${failures.length}, 스펙 수기값과 불일치 ${mismatches.length}`);
-if (mismatches.length) console.log(`\n[스펙 수기값과 불일치]\n${mismatches.map((m) => `- ${m}`).join('\n')}`);
+console.log(`\n검사 ${PAIRS.length}쌍, 기준 미달 ${failures.length}, 스펙 표 값과 불일치 ${mismatches.length}`);
+if (mismatches.length) console.log(`\n[스펙 표 값과 불일치]\n${mismatches.map((m) => `- ${m}`).join('\n')}`);
 if (failures.length) {
   console.error(`\n[기준 미달]\n${failures.map((f) => `- ${f}`).join('\n')}`);
   process.exit(1);

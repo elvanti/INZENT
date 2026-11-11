@@ -64,8 +64,8 @@ export const tokens = {
       "primary": "#1D4ED8",
       "primaryHover": "#1E40AF",
       "primaryActive": "#1E3A8A",
-      "onPrimary": "#FFFFFF",
       "primarySubtle": "#EFF6FF",
+      "onPrimary": "#FFFFFF",
       "onPrimarySubtle": "#1E40AF",
       "bgCanvas": "#F8FAFC",
       "surface": "#FFFFFF",
@@ -78,8 +78,11 @@ export const tokens = {
       "textLink": "#1D4ED8",
       "textInverse": "#FFFFFF",
       "textDisabled": "#94A3B8",
+      "textDanger": "#991B1B",
+      "textPlaceholder": "#475569",
       "borderSubtle": "#E2E8F0",
       "borderControl": "#64748B",
+      "borderError": "#B91C1C",
       "focusRing": "#1D4ED8",
       "successSolid": "#15803D",
       "successOnSolid": "#FFFFFF",
@@ -102,8 +105,8 @@ export const tokens = {
       "primary": "#60A5FA",
       "primaryHover": "#93C5FD",
       "primaryActive": "#BFDBFE",
-      "onPrimary": "#0B1220",
       "primarySubtle": "#172554",
+      "onPrimary": "#0B1220",
       "onPrimarySubtle": "#BFDBFE",
       "bgCanvas": "#0B1220",
       "surface": "#131C31",
@@ -116,8 +119,11 @@ export const tokens = {
       "textLink": "#60A5FA",
       "textInverse": "#0B1220",
       "textDisabled": "#475569",
+      "textDanger": "#F87171",
+      "textPlaceholder": "#94A3B8",
       "borderSubtle": "#334155",
       "borderControl": "#64748B",
+      "borderError": "#F87171",
       "focusRing": "#93C5FD",
       "successSolid": "#4ADE80",
       "successOnSolid": "#0B1220",
@@ -163,6 +169,14 @@ export const tokens = {
     "controlLg": 52,
     "contentMax": 720
   },
+  "borderWidth": {
+    "thin": 1,
+    "thick": 2
+  },
+  "focus": {
+    "ringWidth": 2,
+    "ringOffset": 2
+  },
   "font": {
     "family": {
       "sans": [
@@ -188,47 +202,50 @@ export const tokens = {
       "semibold": 600,
       "bold": 700
     },
-    "style": {
-      "caption": {
-        "fontSize": 12,
-        "lineHeight": 16,
-        "fontWeight": 500
-      },
-      "bodySm": {
-        "fontSize": 14,
-        "lineHeight": 20,
-        "fontWeight": 400
-      },
-      "bodyMd": {
-        "fontSize": 16,
-        "lineHeight": 24,
-        "fontWeight": 400
-      },
-      "labelMd": {
-        "fontSize": 14,
-        "lineHeight": 20,
-        "fontWeight": 600
-      },
-      "labelLg": {
-        "fontSize": 16,
-        "lineHeight": 24,
-        "fontWeight": 600
-      },
-      "titleSm": {
-        "fontSize": 18,
-        "lineHeight": 26,
-        "fontWeight": 600
-      },
-      "titleMd": {
-        "fontSize": 20,
-        "lineHeight": 28,
-        "fontWeight": 700
-      },
-      "headline": {
-        "fontSize": 24,
-        "lineHeight": 32,
-        "fontWeight": 700
-      }
+    "caption": {
+      "fontSize": 12,
+      "lineHeight": 16,
+      "fontWeight": 500
+    },
+    "bodySm": {
+      "fontSize": 14,
+      "lineHeight": 20,
+      "fontWeight": 400
+    },
+    "bodyMd": {
+      "fontSize": 16,
+      "lineHeight": 24,
+      "fontWeight": 400
+    },
+    "labelMd": {
+      "fontSize": 14,
+      "lineHeight": 20,
+      "fontWeight": 600
+    },
+    "labelLg": {
+      "fontSize": 16,
+      "lineHeight": 24,
+      "fontWeight": 600
+    },
+    "titleSm": {
+      "fontSize": 18,
+      "lineHeight": 26,
+      "fontWeight": 600
+    },
+    "titleMd": {
+      "fontSize": 20,
+      "lineHeight": 28,
+      "fontWeight": 700
+    },
+    "headline": {
+      "fontSize": 24,
+      "lineHeight": 32,
+      "fontWeight": 700
+    },
+    "input": {
+      "fontSize": 16,
+      "lineHeight": 24,
+      "fontWeight": 400
     }
   },
   "shadow": {
@@ -254,26 +271,37 @@ export const tokens = {
       "color": "rgba(15, 23, 42, 0.18)"
     }
   },
-  "motion": {
-    "duration": {
-      "fast": 120,
-      "base": 200,
-      "slow": 320
-    },
-    "easing": {
-      "standard": [
-        0.2,
-        0,
-        0,
-        1
-      ],
-      "decelerate": [
-        0,
-        0,
-        0,
-        1
-      ]
-    }
+  "duration": {
+    "fast": 120,
+    "base": 200,
+    "slow": 320
+  },
+  "easing": {
+    "standard": [
+      0.2,
+      0,
+      0,
+      1
+    ],
+    "decelerate": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "zIndex": {
+    "base": 0,
+    "sticky": 100,
+    "overlay": 200,
+    "dialog": 300,
+    "popover": 400,
+    "toast": 500
+  },
+  "breakpoint": {
+    "sm": 480,
+    "md": 768,
+    "lg": 1024
   }
 } as const;
 
