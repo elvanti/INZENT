@@ -7,6 +7,7 @@
 | v0.4 | 2026-11-11 | (1) `info/2026-11-11_lightsail-checks.md` §5 변경점 8건 반영: §7-2 [확인 대기] 해제, **S2 기본안 = Lightsail 인스턴스 4GB + docker compose [제안]**, 컨테이너 서비스 PG 동거 폐기, 시크릿·KMS 자격(최소 권한 IAM 키)·하드닝·백업 3중·도메인/TLS·PG17 이전 경로·비용표. (2) §2-1 변수 이름을 `design/DESIGN_SPEC.md` v0.3 이름으로 정정, N23 → D-023 표기. (3) D-024 영향 주석(§0, §5, §7-3: 서버 복호화·페퍼 없음, crypto 프로세스 역할 축소). D-012 문구("Lightsail 컨테이너")와 다른 부분은 **사용자 승인 대기 제안**으로 표기 | 아키텍트 |
 | v0.5 | 2026-11-11 | Q-P7(N38 미결): §4-3 `crypto` 프로세스 제거 → api 내 `modules/sensitive`(bz_crypto 풀) 축소안 + 서버 렌더·평문 중계 시 분리 복귀 조건, §9 리포 구조에서 `apps/crypto-worker` 제거·`crypto-core` 설명 정정·충돌 영역 갱신, §0 표기 | 아키텍트 |
 | v0.3 | 2026-11-04 | 3차 답변 반영: D-008(Fastify), D-010a(Radix + CSS Modules), D-011(Expo 웹뷰 셸, 조건부), D-012(단계별 배포·RDS 보류), D-015(Query + Zustand), D-018(tokens.json 원천). §0 재작성, §2·§2-1 CSS Modules로 전면 개정, §3 웹뷰 셸로 전면 개정, §4-1 확정 표기, §5 호스팅 개정 + **§5-1 DB 분리 대비 규칙** 신설, §6 팩스 행에 D-003 재검토 표기, §7 **단계별 배포 로드맵**으로 재작성(Lightsail 세부는 확인 대기), §8 로컬 docker compose 구체화, §9 리포 구조 갱신, §11·§12 갱신 | 아키텍트 |
+| v0.6 | 2026-11-11 | TASK-103 반영: §7-1a 신설(refresh 쿠키 속성 표·CSRF·도메인 확보 전 대안·프리뷰 대책, 도메인은 프로덕션 필수). 불일치 정리: §4-2 멀티파트·해제 세션 행을 D-024·N38 추천안으로 정정, §7-1 `crypto` 표기 제거, §10 PRF PoC를 N32 상태로 정정 | 아키텍트 |
 
 - 상태: **제안서**. "확정" 표기는 `plan/decisions.md`의 D-번호가 있는 항목만이다. 나머지는 **추천안(미확정)**.
 - 표기: **[확인 2026-11-04]** 웹으로 확인 / **[추정]** / **[확인필요]** 추가 조사 / **[확인 대기]** 리서처가 현재 조사 중(단정 금지).
@@ -163,7 +164,7 @@ packages/ui/src/components/button/
 | 쿠키·세션 | `@fastify/cookie` + 자체 세션(`auth_session`) | HttpOnly·Secure·SameSite=Lax |
 | CSRF | `@fastify/csrf-protection` 또는 커스텀 헤더 검사 | |
 | 속도 제한 | `@fastify/rate-limit` | 로그인·해제·비대면 링크 2차 확인·복호화 |
-| 멀티파트 | `@fastify/multipart`(스트리밍) | 수신 즉시 암호화 스트림으로 객체 저장소 업로드 |
+| 멀티파트 | `@fastify/multipart`(스트리밍) | 브라우저가 암호화한 파일(D-024)을 수신해 스트리밍으로 객체 저장소에 업로드. 서버는 봉투 헤더만 검사, 서버 암호화 없음 [N38 추천안] |
 | 인증·WebAuthn | `@simplewebauthn/server` | PRF 결과는 `clientExtensionResults`에서 직접 |
 | 비밀번호·보안 암호 | `@node-rs/argon2`(Argon2id) | 보안 암호 최소 12자 |
 | 대칭·KDF·X25519 | Node `crypto` | |
@@ -172,7 +173,7 @@ packages/ui/src/components/button/
 | ORM·쿼리 | **Drizzle ORM** | `SET LOCAL`·트랜잭션 제어 용이 |
 | 마이그레이션 | drizzle-kit + **수기 SQL**(RLS·트리거·GRANT) | §5-1 규칙 준수 |
 | 큐·워커 | **pg-boss** | Redis 없이 운영. 잡에는 ID만 |
-| 해제 세션 | crypto 워커 프로세스 메모리(Map + TTL) | DB·Redis 영속 금지 |
+| 해제 세션 | ~~crypto 워커 메모리~~ → 서버 해제 세션 없음. 복호화는 브라우저(D-024), DEK·평문은 브라우저 메모리(Zustand + 타이머) [N38 추천안] | 서버 측 `mfa_at`·`dev` 게이트만 api가 검사 |
 | PDF 생성 | pdf-lib + @pdf-lib/fontkit | 한글 서브셋 PoC [확인필요] |
 | PDF→이미지 | `pdftoppm`(poppler) [추정] | tmpfs |
 | 이미지 | `sharp` | |
@@ -244,14 +245,27 @@ packages/ui/src/components/button/
 ### 7-1. 단계별 배포 로드맵
 | 단계 | 구성 | 도메인·RP ID | 데이터 | 진입 조건(done_when) |
 |---|---|---|---|---|
-| **S0 로컬** | docker compose: postgres(영속 named volume) + minio(S3 대체) + mailpit + api·crypto·jobs(호스트 `pnpm dev` 또는 컨테이너) + web·admin(Vite dev) | 도메인 없음, RP ID `localhost` | **테스트 데이터만**(폐기 전제) | - |
+| **S0 로컬** | docker compose: postgres(영속 named volume) + minio(S3 대체) + mailpit + api(민감 경로 모듈 포함)·jobs(호스트 `pnpm dev` 또는 컨테이너) + web·admin(Vite dev) | 도메인 없음, RP ID `localhost` | **테스트 데이터만**(폐기 전제) | - |
 | **S1 컨테이너화** | 3개 앱 프로세스 Dockerfile(같은 이미지·엔트리포인트 분리), `compose.prod.yml`로 로컬에서 운영 구성 재현 | 동일 | 테스트 | S0 핵심 흐름 E2E 통과 |
-| **S2 AWS Lightsail** | ~~앱 컨테이너 + PG(같은 서버) + 영속 볼륨~~ → **[제안, 사용자 승인 대기] Lightsail 인스턴스 4GB + docker compose(caddy + api + crypto(민감 경로) + jobs + PG)**, 정적 IP, 백업 3중(DB5a) / 웹은 Vercel(SPECS 전제) | **이 시점에 도메인 연결**: `app.`·`admin.`(Vercel), `api.`(Lightsail). RP ID = 루트 도메인으로 고정 | N22에 따라 데모 또는 베타 | 이미지 빌드·배포 스크립트, 복구 훈련 1회 통과, CORS 확정 |
+| **S2 AWS Lightsail** | ~~앱 컨테이너 + PG(같은 서버) + 영속 볼륨~~ → **[제안, 사용자 승인 대기] Lightsail 인스턴스 4GB + docker compose(caddy + api(민감 경로 모듈 포함) + jobs + PG)**, 정적 IP, 백업 3중(DB5a) / 웹은 Vercel(SPECS 전제) | **이 시점에 도메인 연결**: `app.`·`admin.`(Vercel), `api.`(Lightsail). RP ID = 루트 도메인으로 고정. **도메인은 프로덕션(실사용자) 필수**이며 S0·S1·`vercel.app` 단계는 아래 §7-1a 대안 사용. refresh 쿠키·CSRF·프리뷰 대책은 §7-1a | N22에 따라 데모 또는 베타 | 이미지 빌드·배포 스크립트, 복구 훈련 1회 통과, CORS 확정 |
 | **S2-앱** | Expo 셸 스토어 빌드 | AASA·assetlinks를 도메인에 게시 | - | D-011 PoC 통과, 도메인 고정 |
 | **S3 (추후) EC2 / DB 분리** | 트리거: 메모리·CPU 한계, 동시 사용자 증가, 실데이터 규모 증가, PITR 필요 | 도메인 유지(RP ID 불변) | 실데이터 | §5-1 DB7 절차 |
 
 - **RP ID 불변 원칙**: S2에서 정한 루트 도메인은 이후 단계에서도 바꾸지 않는다(바꾸면 모든 키 래핑 무효). Lightsail·Vercel 기본 도메인으로 패스키를 등록하지 않는다.
 - CORS는 S2 배포 직전에 설정(SPECS): `api`가 `https://app.<도메인>`, `https://admin.<도메인>`만 허용, credentials 허용.
+
+#### 7-1a. S2 refresh 쿠키·도메인 대안 (TASK-103, `info/2026-11-11_cookies-subdomains.md`) [제안]
+| 속성 | 값 | 비고 |
+|---|---|---|
+| 이름·속성 | `__Host-rt; Secure; HttpOnly; SameSite=Strict; Path=/` | `__Host-` 접두사는 Domain 속성 금지 → api 호스트 한정 쿠키 |
+| Domain | 생략 | 하위 도메인 공유 금지 |
+| Max-Age | 14일 [제안] | Safari가 서버 설정 쿠키 수명을 7일로 캡할 수 있음 [추정, P-8 실측]. 활성 사용자는 회전으로 연장되어 수용 가능 |
+| 회전 | 1회용 refresh 회전, 재사용 탐지 시 계열 폐기 | scope-draft §5-3 |
+
+- **CSRF 대책**: SameSite=Strict + `Origin` 헤더 검증(허용 목록: `app.`·`admin.`) + 상태 변경 엔드포인트에 커스텀 헤더 요구. refresh 엔드포인트는 쿠키만으로 동작하므로 Origin 검증 필수.
+- **도메인 확보 전 대안**: (a) Vercel `rewrites`로 `/api/*`를 백엔드로 프록시해 same-origin 구성(호스트 한정 쿠키). Vercel 프록시의 타임아웃·쿠키 전달 제약은 공식 문서 확인 필요 [확인필요]. (b) 로컬은 Vite `server.proxy`. **금지**: `vercel.app` ↔ Lightsail IP 크로스 사이트 `SameSite=None` 쿠키(Safari가 서드파티로 차단). 마지막 수단: refresh를 메모리에만 보관(새로고침마다 재로그인, 개발용 한정).
+- **Vercel 프리뷰 도메인 대책**: 프리뷰(`*.vercel.app`)는 쿠키·CORS 허용 목록·RP ID 대상이 아니다. 프리뷰는 rewrites 프록시로 same-origin 구성하거나 로그인 없는 화면 확인용으로만 쓰고, api CORS 허용 목록에 프리뷰 와일드카드를 넣지 않는다.
+- 같은 등록 도메인의 하위 도메인이라도 `api.` IP가 `app.`(Vercel)과 다르면 Safari ITP가 쿠키 수명을 제한할 수 있다 → P-8 실측 전까지 [확인필요].
 
 ### 7-2. Lightsail 단계 세부 — **[확인 대기] 해제(2026-11-11, `info/2026-11-11_lightsail-checks.md`)**
 > D-012 원문은 "Lightsail 컨테이너"였다. 컨테이너 서비스에 영속 볼륨이 없어 PG 동거가 불가능하므로 **기본안을 인스턴스 + compose로 바꾸는 것은 D-012 문구 변경**이다 → 사용자 승인 대기 제안(N34). D-012의 취지(같은 서버 운영, RDS 보류, 추후 분리)는 그대로 지킨다.
@@ -338,7 +352,7 @@ bozone/
 ---
 
 ## 10. 리스크와 PoC 우선순위
-1. **PRF 실기기 PoC**(D-011 조건): 웹(Safari·Chrome·삼성 인터넷·Windows Hello) + WKWebView + Android WebView + 네이티브 모듈. 카카오톡 인앱 브라우저 PRF 여부도 함께.
+1. ~~**PRF 실기기 PoC**(D-011 조건)~~ → D-024로 PRF 의존 소멸, **목적 소멸(N32)**. 대체 PoC(웹뷰 WebCrypto 키 영속성 + 브라우저 PDF 생성·내보내기, scope-draft §5-11 P-1·P-3·P-4·P-6)로 교체하는 안은 **N32 미결**. 신규 확인 항목: P-5(X25519/P-256 IndexedDB 왕복·HPKE decap), P-7(하위 도메인 iframe 저장소), P-8(api 하위 도메인 쿠키 수명).
 2. **pdf-lib 한글 서브셋 + 보험사 PDF 오버레이 PoC**.
 3. **Lightsail 영속 스토리지·하드닝** [확인 대기] → 결과에 따라 §7-2 분기.
 4. RLS + Drizzle `SET LOCAL` 트랜잭션 래퍼 PoC.

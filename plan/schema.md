@@ -8,6 +8,7 @@
 | v0.4 | 2026-11-11 | 사용자 답변 반영. **D-006a(V2 획일화)**: `app.claim_mode` ENUM·`claim.mode`·`claim_template.mode`·`claim.accident_category_code` 및 모드 CHECK 제거, 대상 수 1~3 단일 규칙, V1 사고구분 코드는 선택 템플릿 필드용 `claim_item`으로 개명, `simple_v1` 시드·플래그 제거. **D-001a(개인+조직 테넌트)**: A5 확정. **D-001b(개인 월 구독/조직 계약형)**: `ref.plan.billing_kind`, `subscription.contract_no`·`limits_override` 추가, 사용량 과금 칼럼은 미결 표기. **D-002a/b(이메일 계정 복구, TOTP 로그인 MFA)**: `password_reset_token`, `user_totp`, `mfa_recovery_code` 추가, KMS 용도 `totp_secret`, 감사 코드 추가. 복호화 키 계층은 **N24 결정 대기**(A2·A4 재표기, `server_kms` 래핑은 주석만) | 아키텍트 |
 | v0.5 | 2026-11-11 | **D-024(기기 보관 키 + 복구 없음 + 토큰·MFA 문지기)** 반영. `user_key_pair`·`key_wrap`·`app.wrap_type` 제거 → `app.device_key`(기기 공개키, 세대), `app.key_generation`(분실 선언·유예·폐기), `app.device_enrollment`(기존 기기 승인), `app.data_key_wrap`(DEK를 기기별 래핑), `app.sensitive_reentry`(덮어쓰기 후 재입력 표시), `app.enc_dek_id()` 함수 추가. `data_key`에서 단일 래핑 칼럼 제거·세대/폐기 상태 추가. `auth_session`에 기기·MFA 시각, `app.refresh_token`(회전·재사용 탐지) 추가. `server_kms`/`server_wrap` 주석 삭제, `pepper_hmac` 용도 축소, `webauthn_credential`은 로그인 전용(PRF 비사용). RLS·열 권한·감사 코드·M2 목록·§9-5·§9-8 갱신. 다중 기기(N29)·조직 에스크로(N30)는 미결로 잠정 구조 표기. **§7 RLS 적용을 M9 일괄 → 마이그레이션별 증분으로 변경(planner Q-P1)** | 아키텍트 |
 | v0.6 | 2026-11-11 | Q-P7(N38 미결): `bz_crypto` 역할 유지, 사용 주체를 api 내 `modules/sensitive` 풀로 정정(§3-0 주석, §4-1). DDL 변경 없음 | 아키텍트 |
+| v0.7 | 2026-11-11 | TASK-101 반영: `device_key.alg`·`data_key_wrap.alg` 값을 HPKE 스위트 문자열(`hpke-p256-sha256-aes256gcm`, X25519는 옵션)로 통일, 래핑 info·AAD에 tenant_id 결합 [제안], §1-1에 `alg` 서술 추가 | 아키텍트 |
 
 - 상태: **초안**. DB 엔진 **PostgreSQL 확정(D-009)**, 버전 17 기준. 호스팅은 **D-012: RDS 보류, 같은 서버에서 운영 후 추후 분리**(분리 대비 규칙 `plan/stack-proposal.md` §5-1: 연결 문자열 외부화, 슈퍼유저·호스트 결합 기능 금지, 확장은 pgcrypto·citext·pg_trgm만). 청구 필드 모델·암호문 형식은 **D-013으로 승인**. 나머지 테이블 세부는 구현 중 조정 가능(변경 규칙: `plan/extensibility.md` §4).
 - 표기: **[추정]** 관측이 아닌 추론 / **[확인필요]** 추가 조사 / **[법률·보안 검토]** 전문가 검토 / **[가정 Nx]** 미결 N1~N6의 추천안을 잠정 적용한 부분.
@@ -59,6 +60,7 @@ offset  len  내용
 33+n    16   GCM tag
 AAD = "bz1" | tenant_id | dek_id | field_type_id
 ```
+- 본문 봉투의 `alg_id`는 데이터 암호(AES-256-GCM)이고, DEK 래핑 스위트는 `device_key.alg`·`data_key_wrap.alg`(문자열, 예 `hpke-p256-sha256-aes256gcm`)가 식별한다. 래핑 봉투 헤더 = `alg` + `enc`(캡슐화 값) + `wrapped_dek`. 곡선 교체 시 본문은 불변이고 기기 키쌍·`data_key_wrap`만 새 `alg`로 재생성한다(TASK-101).
 - 파일(첨부·PDF)은 S3 객체에 같은 헤더 + 64KiB 청크 단위 GCM(청크별 nonce = 기본 nonce ‖ 청크 번호, 마지막 청크 플래그) [제안]. DB의 `file_object`가 `data_key_id`를 가진다.
 - `data_key` 행의 FK는 암호문 내부에 있으므로 DB가 강제하지 못한다. 대신 (a) `data_key`는 앱에서 삭제하지 않고, (b) 파기 잡이 참조 스캔 후 고아 키만 삭제한다.
 
@@ -378,7 +380,7 @@ CREATE TABLE app.device_key (                 -- 기기(브라우저 프로필/P
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id       uuid NOT NULL REFERENCES app.app_user(id),
   generation    int  NOT NULL,
-  alg           text NOT NULL DEFAULT 'ECDH-P256' CHECK (alg IN ('ECDH-P256','X25519')),  -- X25519는 지원 확인 후 [확인필요]
+  alg           text NOT NULL DEFAULT 'hpke-p256-sha256-aes256gcm' CHECK (alg IN ('hpke-p256-sha256-aes256gcm','hpke-x25519-sha256-aes256gcm')),  -- HPKE base 모드 스위트(TASK-101). X25519는 지원 확인 후 [확인필요]. 곡선 교체 = 새 alg 키쌍 + 재래핑(본문 불변)
   public_key    bytea NOT NULL,               -- raw(P-256 비압축 65B / X25519 32B)
   public_key_sha256 bytea NOT NULL UNIQUE,    -- 승인 화면 지문 비교용
   platform      text NOT NULL CHECK (platform IN ('browser','pwa','ios_webview','android_webview')),
@@ -433,9 +435,9 @@ CREATE TABLE app.data_key_wrap (              -- DEK를 수신자(기기) 공개
   data_key_id    uuid NOT NULL REFERENCES app.data_key(id),
   recipient      app.wrap_recipient NOT NULL DEFAULT 'device',
   device_key_id  uuid NOT NULL REFERENCES app.device_key(id),
-  alg            text NOT NULL,                -- device_key.alg와 일치. 예 'HPKE-P256-SHA256-AES256GCM'
+  alg            text NOT NULL,                -- device_key.alg와 일치. 예 'hpke-p256-sha256-aes256gcm'
   enc            bytea NOT NULL,               -- 임시 공개키(캡슐화 값)
-  wrapped_dek    bytea NOT NULL,               -- AES-GCM(KEK=HKDF(ECDH), DEK), AAD = "bzw1"|data_key_id|device_key_id
+  wrapped_dek    bytea NOT NULL,               -- HPKE base(DHKEM P-256/HKDF-SHA256/AES-256-GCM) seal(DEK). info·AAD = "bzw1"|tenant_id|data_key_id|device_key_id [제안, scope-draft §5]
   created_at     timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (data_key_id, device_key_id)
 );

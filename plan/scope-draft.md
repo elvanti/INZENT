@@ -5,6 +5,7 @@
 |---|---|---|---|
 | v0.1 | 2026-11-04 | 최초 초안: 자동입력과 청구 중심 기능 분류, 개념 모델, 미결 질문 Q1~Q6 | 사용자 방향 "자동입력·청구 위주" |
 | v0.6 | 2026-11-11 | **D-024 반영**: §5 전면 개정(기기 보관 키·브라우저 복호화·`mfa_at` 게이트·기기 추가·덮어쓰기·타당성 검토·PoC 목록 P-1~P-8), 구 K2 설계는 §5-H 이력으로 강등. §1 ④, F01·F11·F12·S05·S08, §4-1 엔터티, §4-2, §9 머리에 D-024 해석 주석 | `plan/decisions.md` D-024, N25·N28~N32 |
+| v0.7 | 2026-11-11 | TASK-100~103 반영(§5만): HPKE 구성 [제안], §5-5 격리 오리진 MVP 보류·CSP/서드파티 0 필수, §5-10-1 저장소 퇴출 결과, P-5·P-7·P-8 확인 항목 구체화 | `info/2026-11-11_*.md` |
 | v0.5 | 2026-11-11 | 사용자 답변 반영(표기 위주): F01에 이메일 계정 복구·TOTP 로그인 MFA(D-002a/b), F08b 폐기(D-006a V2 획일화), §4-1 ClaimTemplate·Claim에서 mode 제거, S04에 과금 구조(D-001b), §5 머리에 **D-002 수정 제안·미결(N24)** 경고. §5 본문(K2 설계)은 N24 결정 전까지 유지 | `plan/decisions.md` D-001a/b, D-002a/b, D-006a, N24 |
 | v0.4 | 2026-11-04 | **D-003 재검토 표기**: §1 ④·F13·F14에 재검토 주석, **§9 청구서 전달 채널 3안 비교 신설**(데이터 흐름, 상태 전이·스키마 영향, 암호화 설계 영향, 위탁 요건, 포트-어댑터, 추천). 확정 아님 | 사용자 3차 답변(팩스 방식 검토 중), `plan/decisions.md` D-003·N19 |
 | v0.3 | 2026-11-04 | D-013 반영(§5만 개정): AAD에서 owner_user_id·key_version 제거하고 dek_id 포함, DEK 단위를 '레코드'에서 '쓰기 배치'로 변경, KMS HMAC 키 '자동 회전' 서술을 '수동 버전 관리'로 정정, 청구 필드는 하이브리드 모델(§4-1 Claim 행 주석 포함). DB는 PostgreSQL 확정(D-009) | `plan/decisions.md` D-009, D-013 |
@@ -195,11 +196,12 @@ v0.1 §3-2 유지. 변경:
 
 ### 5-2. 키 계층
 ```
-L1  기기 키쌍 (ECDH P-256 [제안], X25519는 지원 확인 후)
+L1  기기 키쌍 (ECDH P-256 [제안], X25519는 `alg` 값으로 옵션 추가, TASK-101)
      브라우저 crypto.subtle.generateKey(extractable:false) → 개인키 CryptoKey는 IndexedDB(오리진 저장소)에
      공개키만 서버 app.device_key (세대 generation 포함)
 L2  DEK (쓰기 배치 1회마다 256bit, D-013 유지)
-     활성 기기 공개키마다 HPKE(RFC 9180) base 모드 호환 래핑 → app.data_key_wrap (기기 수만큼 행) [가정 N29=A]
+     활성 기기 공개키마다 HPKE(RFC 9180) base 모드 래핑 → app.data_key_wrap (기기 수만큼 행) [가정 N29=A]
+     [제안] 구성 = DHKEM(P-256)/HKDF-SHA256/AES-256-GCM, info·AAD에 tenant_id·dek_id·수신 device_id 결합, RFC 9180 테스트 벡터 골든 테스트. `alg` 컬럼·헤더로 점진 교체 가능(본문 불변)
 L3  데이터 AES-256-GCM, 봉투·AAD 불변: AAD = "bz1" | tenant_id | dek_id | field_type
 ```
 - 서버에는 사용자 키 재료가 없다. KMS는 TOTP 시크릿·백업 암호화용으로만 남는다.
@@ -246,7 +248,7 @@ L3  데이터 AES-256-GCM, 봉투·AAD 불변: AAD = "bz1" | tenant_id | dek_id 
   2. 앱 오리진에 서드파티 스크립트 0(분석·채팅 위젯 금지), 외부 CDN 금지, 의존성 고정.
   3. 게이트·속도 제한: 5분 창당 받아 갈 수 있는 DEK 수 상한, 대량 fetch 이상 탐지·알림.
   4. 해제 상태 단축: DEK·평문은 메모리만, 10분 무활동·탭 숨김 시 폐기. JS는 메모리 제로화를 보장하지 못한다 [추정].
-  5. 암호 모듈 격리 오리진(선택, 비용 M): 키·복호화를 같은 사이트의 별도 하위 도메인(예: `vault.<도메인>`) iframe/Worker에 두고 postMessage로 좁은 API만 노출. 앱 오리진 XSS가 키를 직접 못 쓰게 된다(표시된 평문 노출은 남음). 웹뷰·ITP에서 하위 도메인 iframe 저장소 동작 [확인필요, P-7]. MVP는 1~4와 모듈 경계만 두고 격리 여부는 출시 전 결정.
+  5. 암호 모듈 격리 오리진(선택, 비용 M): 키·복호화를 같은 사이트의 별도 하위 도메인(예: `vault.<도메인>`) iframe에 두고 postMessage로 좁은 API만 노출. 앱 오리진 XSS가 키를 직접 못 쓰게 된다(표시된 평문 노출은 남음). **Worker 단독 구성은 같은 오리진이라 XSS 방어 효과가 제한적**이다. **vault 저장소 위험**: iframe 전용 오리진은 ITP 7일 삭제·저장소 파티셔닝에 걸릴 수 있다 [확인필요, P-7]. 도입한다면 vault를 최상위 방문 대상에 포함하고 same-site 하위 도메인으로 둔다. 평문 표시·PDF까지 vault에 넣어야 실효가 있어 N28과 충돌한다(TASK-102). **결정(안): 격리 오리진은 MVP 보류(모듈 경계만 유지), 엄격 CSP(nonce/hash)·Trusted Types(지원 브라우저)와 서드파티 0 CI 검사는 MVP 필수(비용 S).** 공급망은 배포 2인 승인·번들 해시 감사(절차 통제, SRI는 부차).
 - 운영자 측 능동 공격(악성 JS 배포) 완화: 배포 2인 승인, 빌드 해시·배포 감사 로그, 기기 추가(공개키 목록 변경) 시 전 기기·메일 알림. 후순위: 기기 추가를 기존 기기 서명으로 연쇄 검증(간이 key transparency).
 
 ### 5-6. 블라인드 인덱스
@@ -289,6 +291,7 @@ L3  데이터 AES-256-GCM, 봉투·AAD 불변: AAD = "bz1" | tenant_id | dek_id 
 - Safari ITP: 사용자가 Safari에서 7일(사용일 기준) 동안 사이트와 상호작용하지 않으면 IndexedDB를 포함한 스크립트 쓰기 저장소를 지운다(Safari 13.1+, WebKit 공식). 홈 화면 웹앱은 Safari와 별도의 사용일 카운터를 써서 사실상 예외로 알려져 있다. 따라서 **iOS Safari 탭은 키 보관 기기로 부적합**하다. iOS는 설치형 PWA 또는 앱(웹뷰)만 키 보관 기기로 허용하고 Safari 탭은 '키 없는 기기'(저장·조회만)로 두는 안을 제안한다.
 - `navigator.storage.persist()`: Safari 17+는 휴리스틱(홈 화면 웹앱 여부 등)으로 승인한다고 WebKit이 밝혔으나, macOS Safari 17에서 항상 false라는 버그 보고가 있다. Chrome은 참여도·설치 여부로 자동 판단한다. persisted는 **저장 공간 부족 시 퇴출만** 막는 것이고 사용자 삭제는 못 막는다. ITP 7일 삭제가 persisted 오리진에 면제되는지 [확인필요, P-2].
 - 사용자가 사이트 데이터·쿠키 삭제, 브라우저 초기화, 프로필 삭제, 시크릿 모드: 막을 수 없다 → 2대 이상 등록 강력 권장, '열쇠 상태' 화면(마지막 확인 시각, persisted 여부), 시크릿 모드 감지 시 등록 거부 [제안].
+- **TASK-100 결과 요약**(`info/2026-11-11_storage-eviction.md`): iOS Safari 탭은 키 보관 비권장(7일 규칙, 1차 출처 확인), 홈 화면 PWA는 7일 제외 후보이나 보장 문구가 약해 **실기기 확인 필수**, 앱 웹뷰는 권장 여부 보류. `persist()`가 7일 삭제를 면제하는지 [불명], Android 백업 복원 후 웹뷰 키가 남는지(복제 여부) [불명].
 - 결론: 단일 기기 사용자는 키 소실 가능성이 실재한다. 다중 기기(N29)는 사실상 MVP 필수이고, 덮어쓰기 UX(N31) 품질이 제품 신뢰를 좌우한다.
 
 **5-10-2 Expo react-native-webview**
@@ -327,10 +330,10 @@ L3  데이터 AES-256-GCM, 봉투·AAD 불변: AAD = "bz1" | tenant_id | dek_id 
 | P-2 | researcher | ITP 7일 상한이 비브라우저 앱 WKWebView·홈 화면 PWA·persisted 오리진에 적용되는지 1차 자료(WebKit 소스·블로그 최신), iOS 저장 압박 퇴출 정책 | 1차 출처 링크 |
 | P-3 | coder | pdf-lib + fontkit 한글 subset 임베드, base PDF 오버레이, 첨부 이미지 50장 병합. 저사양 Android WebView·iPhone WKWebView에서 시간·메모리 | 50장 기준 성공·소요 시간 |
 | P-4 | coder | 웹뷰에서 생성 PDF 내보내기(blob 다운로드, 네이티브 공유 시트 브릿지) | iOS·Android 각각 저장/공유 성공 |
-| P-5 | researcher | WebCrypto X25519 지원 범위(브라우저·웹뷰 버전), HPKE 라이브러리(hpke-js 등)가 WebCrypto non-extractable 키로 동작하는지 | 지원 표, 라이브러리 후보 |
+| P-5 | researcher | WebCrypto X25519 지원 범위(브라우저·웹뷰 버전), HPKE 라이브러리(hpke-js 등)가 WebCrypto non-extractable 키로 동작하는지. **추가(TASK-101)**: X25519·P-256 non-extractable 개인키 IndexedDB 왕복 + hpke 라이브러리 decap(Safari 17·18, iOS WKWebView, Android WebView, Firefox), RFC 9180 벡터 골든 테스트 | 지원 표, 라이브러리 후보, 대상별 decap 성공 표 |
 | P-6 | coder | Android 셸에서 Auto Backup 제외 후 웹뷰 IndexedDB가 백업에 포함되지 않음 확인 | 백업·복원 후 키 부재 |
-| P-7 | researcher | Trusted Types Safari 지원, 같은 사이트 하위 도메인 iframe 저장소의 분할 여부(Storage Partitioning·ITP), 웹뷰 포함 | 격리 오리진 가능 여부 |
-| P-8 | researcher | 웹(Vercel)·API(AWS) 하위 도메인 구성에서 refresh 쿠키 동작, Safari의 서버 설정 쿠키 수명 제한(다른 IP 대역 하위 도메인 관련 ITP 규칙) 해당 여부 | 쿠키 수명·차단 여부 |
+| P-7 | researcher | Trusted Types Safari 지원, 같은 사이트 하위 도메인 iframe 저장소의 분할 여부(Storage Partitioning·ITP), 웹뷰 포함. **완료 기준: same-site 하위 도메인 iframe IndexedDB 영속(iOS Safari 18/26, WKWebView, Android WebView)** | 격리 오리진 가능 여부 |
+| P-8 | researcher | 웹(Vercel)·API(AWS) 하위 도메인 구성에서 refresh 쿠키 동작, Safari의 서버 설정 쿠키 수명 제한(다른 IP 대역 하위 도메인 관련 ITP 규칙) 해당 여부. **완료 기준: api 하위 도메인 IP가 상이할 때 Safari refresh 쿠키 수명 실측** | 쿠키 수명·차단 여부 |
 
 ### 5-H. 이력: K2 원안 (v0.5까지, D-024로 대체 — 구현 기준 아님)
 > 아래는 v0.5의 §5-1~§5-10을 번호만 바꿔 보존한 것이다. 블라인드 인덱스 근거(구 5-6)와 위협 분석의 일부는 여전히 참고용으로 유효하다.

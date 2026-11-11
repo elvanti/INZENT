@@ -163,7 +163,7 @@ interface DeliveryPort {
   - v0.5(D-024): 서버는 평문화할 수 없다. 평문화는 **브라우저**에서만 일어나고, `fax_api` 어댑터는 브라우저가 업로드한 평문 PDF 스트림을 저장 없이 벤더로 중계한다. 재래핑(대행자)도 브라우저가 수행. 아래 어댑터 위치의 `apps/crypto-worker`는 `apps/api/src/modules/sensitive`(bz_crypto 풀)로 읽는다(v0.6, stack-proposal v0.5 §4-3, N38 미결).
 - `plaintextRecipient`가 `vendor`·`planner` 외인 채널을 활성화하려면 **암호화·위탁 검토 게이트**(법률 검토 기록 + 기능 플래그)를 통과해야 한다.
 
-- 어댑터 위치: `apps/crypto-worker/adapters/delivery/{fax-popbill,manual-agent,self-manual,fake}`(평문 또는 재래핑은 crypto 워커만), `apps/jobs/adapters/...`(상태 폴링). 메시지는 평문 개인정보가 없으므로 api/jobs.
+- 어댑터 위치 [N38 추천안, 미결]: `apps/api/src/modules/sensitive/adapters/delivery/{fax-popbill,manual-agent,self-manual,fake}`(평문 중계는 이 모듈만. 별도 프로세스 분리로 복귀하면 `apps/crypto-worker/adapters/delivery/...`), `apps/jobs/adapters/...`(상태 폴링). 메시지는 평문 개인정보가 없으므로 api/jobs.
 - 규칙: 벤더 응답 코드는 어댑터에서 내부 상태로 **정규화**, 원본은 `vendor_result_code`에만. `requestNo`(멱등 키)는 도메인이 생성. `capabilities()`로 UI가 "취소 가능" 버튼을 결정(팝빌 즉시 전송 취소 불가 같은 차이 흡수).
 - 같은 패턴 적용 대상: `KeyProvider`(KMS/로컬 목, stack-proposal §8), `ObjectStore`(S3/MinIO), 나중에 `PaymentPort`, `OcrPort`.
 - 계약 테스트: 동일 테스트 스위트를 Fake와 벤더 테스트베드(IsTest)에 모두 실행.
