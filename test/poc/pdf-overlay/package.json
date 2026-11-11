@@ -1,0 +1,26 @@
+{
+  "name": "pdf-overlay-poc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "TASK-071 PoC (standalone, not in root workspace)",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.1.0",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "esbuild": "^0.28.2",
+    "jpeg-js": "^0.4.4",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "puppeteer-core": "^25.17.0"
+  },
+  "scripts": {
+    "assets": "node scripts/make-assets.mjs",
+    "run:node": "node scripts/run-node.mjs",
+    "build:browser": "esbuild src/browser-main.js --bundle --format=esm --outfile=dist/browser-main.js",
+    "serve": "node scripts/serve.mjs",
+    "run:browser": "npm run build:browser && node scripts/run-browser.mjs",
+    "verify": "node scripts/check-all.mjs"
+  }
+}
