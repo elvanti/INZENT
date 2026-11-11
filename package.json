@@ -1,0 +1,16 @@
+{
+  "name": "bozone",
+  "private": true,
+  "packageManager": "pnpm@11.28.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "tokens:build": "pnpm --filter @bozone/design-tokens build",
+    "tokens:check": "pnpm --filter @bozone/design-tokens check",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
