@@ -28,3 +28,10 @@
 - audit action_code 목록(schema §3-9, 이력 보존 코드 포함이라 TASK-013에서), claim 전이 표(DB 소유).
 - 한글 관측 코드 목록(job_customer·job_claim·relation·bank 등): 영문 키 미정, bank는 [확인필요].
 - N25(TOTP 필수 정책), N38(crypto-worker 위치, 어댑터 경로), N19(전달 채널 확정; DeliveryChannel 값은 §5-1 스케치 그대로), N35(문자·알림톡 벤더; MessagePort/FaxPort 미포함: tasks 범위 밖).
+
+## TASK-019b (리뷰 권고 반영)
+- tsconfig `lib: ["ES2022"]`로 DOM 타입 차단. package.json `sideEffects: false`.
+- codes.ts·roles.ts export 전부 값 고정 테스트 추가(기대값은 schema §3-0·§6, extensibility §5-1, scope-draft S02 문서에서 옮김).
+- Fake 분리: `@bozone/shared/fakes` 서브패스, index.ts 재export 제거. 테스트는 `../src/fakes/index.js` import.
+- FakeDeliveryPort: §5-1 "getStatus?: automaticStatus=true 채널만"에 맞춰 automaticStatus=false 이면 getStatus 를 정의하지 않음(테스트 추가).
+- 한계(미변경): cancel `before_handoff` 와 `reserved_only` 의 동작 차이는 §5-1 에 정의가 없어 Fake 가 구분하지 못함('none' 만 not_cancelable). 계약 확정 후 보강.

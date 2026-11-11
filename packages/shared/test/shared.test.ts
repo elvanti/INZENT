@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACCIDENT_TYPES,
   CLAIM_STATUSES,
+  CUSTOMER_TYPES,
   DELIVERY_CHANNELS,
-  FakeDeliveryPort,
-  FakeMailer,
-  FakeObjectStore,
+  FAX_STATUSES,
+  FILE_PURPOSES,
+  GUARDIAN_MODES,
+  PARTY_ROLES,
+  PAYMENT_TYPES,
+  PLAINTEXT_RECIPIENTS,
+  SIGREQ_STATUSES,
+  TARGET_STATUSES,
+  USAGE_KINDS,
   PERMISSIONS,
   PLATFORM_ROLES,
   TENANT_ROLES,
@@ -13,6 +21,7 @@ import {
   deliveryChannelSchema,
   tenantRoleSchema,
 } from '../src/index.js';
+import { FakeDeliveryPort, FakeMailer, FakeObjectStore } from '../src/fakes/index.js';
 
 describe('zod 스키마', () => {
   it('정의된 코드값은 통과, 그 외는 거부', () => {
@@ -26,6 +35,42 @@ describe('zod 스키마', () => {
     expect(deliveryCapabilitiesSchema.safeParse(ok).success).toBe(true);
     expect(deliveryCapabilitiesSchema.safeParse({ ...ok, cancel: 'always' }).success).toBe(false);
     expect(deliveryCapabilitiesSchema.safeParse({ automaticStatus: true }).success).toBe(false);
+  });
+});
+
+// 기대값은 코드가 아니라 문서에서 옮겼다("enum 은 추가만" 방어: 값이 바뀌면 이 테스트가 깨진다).
+describe('enum 값 고정 (plan/schema.md §3-0·§6, plan/extensibility.md §5-1, scope-draft S02)', () => {
+  it('schema §3-0 상태·구분 enum', () => {
+    expect(TENANT_ROLES).toEqual(['owner', 'admin', 'planner', 'assistant']);
+    expect(CLAIM_STATUSES).toEqual([
+      'draft', 'awaiting_signature', 'signed', 'document_ready', 'sending', 'sent', 'partially_failed', 'failed', 'canceled',
+    ]);
+    expect(TARGET_STATUSES).toEqual(['pending', 'document_ready', 'queued', 'sending', 'delivered', 'failed', 'canceled']);
+    expect(FAX_STATUSES).toEqual([
+      'queued', 'submitting', 'submitted', 'sending', 'delivered', 'failed', 'cancel_requested', 'canceled',
+    ]);
+    expect(SIGREQ_STATUSES).toEqual(['pending', 'opened', 'submitted', 'expired', 'revoked', 'locked']);
+    expect(PARTY_ROLES).toEqual([
+      'insured', 'guardian_father', 'guardian_mother', 'contractor', 'beneficiary', 'reward_recipient', 'claimant',
+      'account_holder', 'vet',
+    ]);
+    expect(FILE_PURPOSES).toEqual([
+      'claim_attachment', 'claim_document', 'policy_certificate', 'consent_evidence', 'id_card', 'signature_image',
+      'excel_import', 'thumbnail',
+    ]);
+    expect(USAGE_KINDS).toEqual(['fax_page', 'sms', 'lms', 'alimtalk', 'storage_gb_day', 'ocr_page']);
+  });
+  it('schema §6 영문 키 코드', () => {
+    expect(CUSTOMER_TYPES).toEqual(['managed', 'prospect']);
+    expect(GUARDIAN_MODES).toEqual(['joint', 'single']);
+    expect(ACCIDENT_TYPES).toEqual(['disease', 'injury', 'traffic']);
+    expect(PAYMENT_TYPES).toEqual(['existing', 'general', 'auto_transfer']);
+  });
+  it('extensibility §5-1 전달 채널·평문 수신자, scope-draft S02 플랫폼 역할, 권한 이름', () => {
+    expect(DELIVERY_CHANNELS).toEqual(['fax_api', 'manual_agent', 'self_manual', 'email', 'insurer_portal']);
+    expect(PLAINTEXT_RECIPIENTS).toEqual(['vendor', 'agent', 'planner', 'insurer', 'customer']);
+    expect(PLATFORM_ROLES).toEqual(['operator', 'support']);
+    expect(PERMISSIONS).toEqual({ claimSend: 'claim.send' });
   });
 });
 
@@ -51,7 +96,7 @@ describe('Fake 포트', () => {
     expect(await p.handOff(input)).toEqual({ ref: 'fake-1' });
     expect(p.handOffCalls).toEqual([input]);
     expect(deliveryCapabilitiesSchema.safeParse(p.capabilities()).success).toBe(true);
-    expect(await p.getStatus()).toEqual({ status: 'delivered' });
+    expect(await p.getStatus?.()).toEqual({ status: 'delivered' });
     expect(await p.cancel('fake-1')).toBe('canceled');
     expect(p.cancelCalls).toEqual(['fake-1']);
   });
@@ -63,6 +108,8 @@ describe('Fake 포트', () => {
       requiresHuman: true,
     });
     expect(await p.cancel('x')).toBe('not_cancelable');
+    // §5-1: getStatus 는 automaticStatus=true 채널만
+    expect(p.getStatus).toBeUndefined();
   });
   it('ObjectStore: put/get/exists/delete, 복사본 저장', async () => {
     const s = new FakeObjectStore();

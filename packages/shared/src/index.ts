@@ -5,4 +5,3 @@ export * from './ports/delivery.js';
 export * from './ports/object-store.js';
 export * from './ports/mailer.js';
 export * from './ports/key-provider.js';
-export * from './fakes/index.js';
