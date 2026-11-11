@@ -48,3 +48,8 @@
 - [보고] architect: D-024 기록, schema v0.5, scope-draft v0.6, stack-proposal v0.4, extensibility v0.5 → 커밋. 핵심 위험: iOS Safari 7일 삭제(다중 기기 사실상 필수), 웹뷰·PWA 저장소 분리, XSS 한계, 악성 배포 JS, 분실 선언 악용. 사용자 질문 N25, N29+N31, N28, N30, N34+N37. 후속: stack-proposal §4-3·§9 crypto-worker, SPECS.md PRF 문구. [디스패치] planner: tasks/roadmap을 D-024·schema v0.5에 맞춰 갱신.
 - [사용자 지시] 검수 통과한 커밋은 바로 push. AGENTS.md §6에 반영.
 - [보고] reviewer: 스펙 v0.3 재검증 PASS, TASK-001b PASS(차단 0) → 커밋·push. 권고: 원시→원시 별칭 throw(coder), canvas 위 미검증 서술 교체·브레이크포인트 사용법·placeholder 규칙(designer). [디스패치] coder: TASK-004.
+- [보고] planner: roadmap/tasks v0.2 → 커밋·push. Q-P6(Docker/PG 해소 방법, 사용자), Q-P7(crypto-worker·bz_crypto 제거, architect), Q-P8(TASK-078 착수 가능), Q-P9(N29 잠정 안으로 030·036 설계). [위임] researcher×2: TASK-100(ITP·저장 퇴출), TASK-101~103(X25519/HPKE, 격리 오리진, 쿠키·하위 도메인). architect: Q-P7 + 잔여 문구 정리.
+- [coder 질문] TS 7.0.2 ↔ typescript-eslint(<6.1.0) 비호환. [Master 결정] A안: typescript 6.0.3 고정 + ESLint/Prettier(스택 제안 1순위 유지, 되돌리기 쉬움). TASK-001c 완료 보고 → reviewer 게이트 디스패치.
+- [사용자 지시] 일시 중단. 서브에이전트 3개 정지(TASK-100, TASK-101~103 researcher, architect crypto-worker 정리 — stack-proposal §4-3·§9 수정 직전에 멈춤, plan 문서 부분 수정 상태일 수 있음). 피어 coder(TASK-004)·reviewer(TASK-001c)에 중단 요청 전송. 재개 시 같은 에이전트에 SendMessage로 이어가기.
+- [중단 상태] reviewer: TASK-001c PASS(HEAD+6줄 기준). tokens.mjs에 TASK-004 변경이 섞여 있어 단독 커밋 보류 — 재개 후 TASK-004 게이트와 함께 처리. coder·reviewer idle. 사용자 재개 지시 대기.
+- [사용자 지시] 피어 세션(Fable) 대신 난도에 맞는 모델의 서브에이전트로 운용. AGENTS.md §1 수정, §10 모델 배정 신설. 재개: TASK-004 → coder 서브에이전트(sonnet), researcher 2건 이어가기(sonnet), architect crypto-worker 정리 이어가기(범위 축소).
