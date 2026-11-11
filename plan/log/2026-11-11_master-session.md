@@ -47,3 +47,4 @@
 - [보고] coder: TASK-001b 완료(build/check/typecheck exit 0, 스펙 대조 137/137 불일치 0, R1~R3 실패 경로 확인, 이름 예외 삭제). [디스패치] reviewer: 스펙 v0.3 재검증 + TASK-001b 게이트. PASS 후 커밋.
 - [보고] architect: D-024 기록, schema v0.5, scope-draft v0.6, stack-proposal v0.4, extensibility v0.5 → 커밋. 핵심 위험: iOS Safari 7일 삭제(다중 기기 사실상 필수), 웹뷰·PWA 저장소 분리, XSS 한계, 악성 배포 JS, 분실 선언 악용. 사용자 질문 N25, N29+N31, N28, N30, N34+N37. 후속: stack-proposal §4-3·§9 crypto-worker, SPECS.md PRF 문구. [디스패치] planner: tasks/roadmap을 D-024·schema v0.5에 맞춰 갱신.
 - [사용자 지시] 검수 통과한 커밋은 바로 push. AGENTS.md §6에 반영.
+- [보고] reviewer: 스펙 v0.3 재검증 PASS, TASK-001b PASS(차단 0) → 커밋·push. 권고: 원시→원시 별칭 throw(coder), canvas 위 미검증 서술 교체·브레이크포인트 사용법·placeholder 규칙(designer). [디스패치] coder: TASK-004.
