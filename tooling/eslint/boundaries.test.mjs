@@ -1,5 +1,6 @@
 // 경계 규칙이 실제로 위반을 잡는지 루트 eslint.config.mjs 로 검증한다.
 // 파일을 만들지 않고 가상 경로로 lint 한다(아직 없는 apps/* 를 만들지 않기 위해).
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
@@ -26,8 +27,83 @@ describe('패키지 경계 lint', () => {
     ['apps/mobile/App.tsx', '@bozone/ui', 'R7'],
   ])('%s 에서 %s import 는 %s 위반', async (filePath, specifier, rule) => {
     const errors = await boundaryErrors(filePath, specifier);
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain(`경계 ${rule}`);
+    expect(errors.some((m) => m.includes(`경계 ${rule}`))).toBe(true);
+  });
+
+  it('여러 경계가 한 파일에 겹치면 모두 적용된다(packages/shared 에서 @bozone/web: R1 과 R2)', async () => {
+    const errors = await boundaryErrors('packages/shared/src/index.ts', '@bozone/web');
+    expect(errors.some((m) => m.includes('경계 R1'))).toBe(true);
+    expect(errors.some((m) => m.includes('경계 R2'))).toBe(true);
+  });
+
+  it.each([
+    ['apps/web/src/a.ts', '../../../packages/db/src'],
+    ['apps/api/src/server.ts', '../../../apps/web/src/main'],
+    ['packages/ui/src/button.ts', '../../../packages/db/src'],
+    ['apps/mobile/App.tsx', '../../packages/ui/src'],
+    ['packages/shared/src/index.ts', '../../../packages/db/src'],
+  ])('상대 경로 우회: %s 에서 %s import 는 위반', async (filePath, specifier) => {
+    const errors = await boundaryErrors(filePath, specifier);
+    expect(errors.some((m) => m.includes('경계 상대경로'))).toBe(true);
+  });
+
+  it.each([
+    ['apps/web/src/features/a.ts', '../shared/util'],
+    ['apps/web/src/a.ts', './b'],
+    ['packages/ui/src/button.ts', '../styles/x'],
+  ])('상대 경로: 패키지 내부 상대 import %s -> %s 는 허용', async (filePath, specifier) => {
+    expect(await boundaryErrors(filePath, specifier)).toEqual([]);
+  });
+
+  it.each([
+    ['apps/api/src/modules/claims/service.ts', '../sensitive/internal/pool'],
+    ['apps/api/src/server.ts', './modules/sensitive/adapters/fax'],
+    ['apps/api/src/modules/claims/service.ts', '../../modules/sensitive/x'],
+  ])('R9: %s 에서 %s import 는 위반', async (filePath, specifier) => {
+    const errors = await boundaryErrors(filePath, specifier);
+    expect(errors.some((m) => m.includes('경계 R9'))).toBe(true);
+  });
+
+  it.each([
+    ['apps/api/src/modules/sensitive/service.ts', './internal/pool'],
+    ['apps/api/src/modules/sensitive/adapters/fax.ts', '../internal/pool'],
+    ['apps/api/src/modules/claims/service.ts', '../sensitive'],
+    ['apps/api/src/modules/claims/service.ts', './helper'],
+  ])('R9: %s 에서 %s import 는 허용', async (filePath, specifier) => {
+    expect(await boundaryErrors(filePath, specifier)).toEqual([]);
+  });
+
+  async function syntaxErrors(filePath, code) {
+    const [result] = await eslint.lintText(code, { filePath });
+    return result.messages.filter((m) => m.ruleId === 'no-restricted-syntax').map((m) => m.message);
+  }
+  it.each([
+    ['apps/api/src/config.ts', 'export const u = process.env.DATABASE_URL_CRYPTO;\n'],
+    ['apps/jobs/src/main.ts', "export const u = process.env['DATABASE_URL_CRYPTO'];\n"],
+    [
+      'apps/api/src/modules/claims/db.ts',
+      'const { DATABASE_URL_CRYPTO } = process.env;\nexport default DATABASE_URL_CRYPTO;\n',
+    ],
+  ])('R9: %s 의 DATABASE_URL_CRYPTO 사용은 위반', async (filePath, code) => {
+    expect((await syntaxErrors(filePath, code)).length).toBeGreaterThan(0);
+  });
+  it('R9: sensitive 모듈 안의 DATABASE_URL_CRYPTO 사용은 허용', async () => {
+    const code = 'export const u = process.env.DATABASE_URL_CRYPTO;\n';
+    expect(await syntaxErrors('apps/api/src/modules/sensitive/pool.ts', code)).toEqual([]);
+  });
+
+  // 실제 eslint.config.mjs 가 CLI 에서도 같은 규칙을 적용하는지(--stdin-filename).
+  it('CLI --stdin-filename 으로 실제 설정에 경계 규칙이 걸린다', () => {
+    const out = spawnSync(
+      'pnpm',
+      ['exec', 'eslint', '--stdin', '--stdin-filename', 'apps/web/src/x.ts', '-f', 'json'],
+      { cwd: root, input: "import '../../../packages/db/src';\n", encoding: 'utf8' },
+    );
+    const [res] = JSON.parse(out.stdout);
+    expect(res.messages.some((m) => m.ruleId === 'no-restricted-imports' && m.message.includes('경계 상대경로'))).toBe(
+      true,
+    );
+    expect(out.status).toBe(1);
   });
 
   it.each([
