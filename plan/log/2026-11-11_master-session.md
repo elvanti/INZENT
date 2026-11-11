@@ -30,3 +30,16 @@
 - 세션 확인(ListAgents): 피어 4개(planner·coder·debugger·reviewer) idle, architect 서브에이전트 실행 중.
 - [병렬 디스패치] planner: roadmap/tasks 초안 / coder: TASK-001 스캐폴딩+design-tokens / debugger: WebCrypto 키 영속성 PoC 하네스 / reviewer: DESIGN_SPEC·토큰 독립 검증. 파일 영역 분리, 커밋은 Master.
 - 해석 메모: SPECS.md '버전관리' 문구(coder·debugger·code-reviewer·Master가 스테이징/커밋)는 플레이북과 달라, AGENTS.md에서는 'Master만 커밋'으로 정함 → 사용자 확인 요청.
+- [보고] coder: TASK-001 완료(install/build/check exit 0, 미달 0, 수기값 불일치 8건 ±0.01). pnpm 11.28.9 고정, corepack enable 1회 실행. 이름 규칙 예외 2건. exit 1 경로 미검증. [위임] code-reviewer 서브에이전트: TASK-001 게이트 → review/2026-11-11_TASK-001-review.md. PASS 후 커밋.
+- [보고] reviewer: DESIGN_SPEC v0.2 FAIL(대비 PASS, 변수 이름 규칙 불일치 14개, 실용성 보완). [Master 결정] 문서 이름 기준으로 JSON·$description 정렬, 빌드 예외 매핑 제거 방향. [위임] designer 서브에이전트: v0.3 반영 → 이후 coder 동기화 → reviewer 재검증. 사용자 질문: 글꼴 px vs rem, D-018 값 중복 처리.
+- [보고] planner: roadmap(M0~M8)·tasks(70개) 완료 → 커밋 65856f3. Q-P1(RLS 증분 적용, architect 확인), Q-P2(문자/알림톡 벤더 결정 항목 신설), Q-P3(workspace가 test/poc 미포함 — 확인: apps/*, packages/* 만이라 문제 없음), Q-P4(E9), Q-P5.
+- [위임] debugger 서브에이전트: TASK-071 pdf-lib PoC / researcher: TASK-091 Lightsail 확인.
+- [막힘] TASK-011(RLS PoC): 이 머신에 Docker·PostgreSQL 없음 → 사용자에게 설치 요청.
+- TASK-034(PRF PoC)는 N24로 전제가 바뀌어 architect의 D-011 영향 검토 후 판단.
+- [보고] debugger: TASK-002 PoC 하네스 부분 완료(데스크톱 Chrome 헤드리스 8회 실행 OK, ECDH P-256, Safari·모바일·웹뷰 미검증) → 커밋. 사용자 결정: 실기기 검증용 고정 HTTPS 주소(Vercel 정적 배포 승인), 실기기 시험 담당·일정, Expo 일회성 셸 앱 허용 여부, 데스크톱 Safari 수동 확인.
+- [보고] code-reviewer: TASK-001 PASS(차단 0, 권고 R1~R5). 실패 경로 exit 1 확인. → 커밋(TASK-001, 디자인 리뷰 문서 별도 커밋). R1~R3은 designer v0.3 후 coder 재동기화 TASK에 포함. R4(env.md .gitignore)는 사용자 결정 대기 — 커밋은 명시적 스테이징으로 제외 중.
+- [보고] researcher: TASK-091 완료 → 커밋. 핵심: Lightsail 컨테이너 서비스는 볼륨·하드닝·IAM 역할 없음 → S2 기본안을 인스턴스(4GB, 약 $29~35/월)+compose로 변경 제안. 관리형 DB는 PG16까지.
+- [보고] designer: DESIGN_SPEC/tokens.draft v0.3 → JSON 문법 Master 확인 후 커밋. 남은 질문: px vs rem, D-018 값 중복.
+- [중단] 5시간 사용 한도로 architect(N24, scope-draft §5 재작성 중)와 debugger 서브에이전트(TASK-071) 중단 → 한도 리셋 후 재개.
+- [디스패치] coder: TASK-001b 토큰 v0.3 동기화 + 검수 권고 R1~R3. 이후 reviewer 재검증.
+- [사용자 요청] 완료분을 GitHub main에 push(협업자 확인용). 진행 중 변경(architect의 plan/*, coder의 TASK-001b, PDF PoC)은 미커밋 상태로 로컬에만 둠.
