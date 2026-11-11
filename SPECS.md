@@ -51,7 +51,7 @@ claude code, vsc
 결정되는 것만 남긴다. (토큰 절약)
 
 1. react : SPA, PWA로 초기 앱을 테스트하고 화면을 구상하고 api연동과 디자인을 확인하기 위해 사용한다. vercel로 프로토타이핑이 될 수 있으나, cors설정은 배포전에 이뤄진다. admin페이지는 web으로 완료될 예정이다.
-2. 앱 : Expo 개발 빌드(prebuild) + react-native-webview로 배포된 웹앱(원격 URL)을 띄우는 얇은 셸. UI는 웹앱이 담당하고 네이티브는 푸시·딥링크·권한 등만 맡는다. 레거시 빌드는 prebuild 네이티브 폴더 커밋으로 대응. 패스키 PRF 실기기 PoC 결과에 따라 재검토하는 조건부 결정(plan/decisions.md D-011).
+2. 앱 : Expo 개발 빌드(prebuild) + react-native-webview로 배포된 웹앱(원격 URL)을 띄우는 얇은 셸. UI는 웹앱이 담당하고 네이티브는 푸시·딥링크·권한 등만 맡는다. 레거시 빌드는 prebuild 네이티브 폴더 커밋으로 대응. 조건부 결정(plan/decisions.md D-011). D-024로 패스키 PRF 의존이 사라져, 조건을 '웹뷰 WebCrypto 키 영속성 + 브라우저 PDF 생성·내보내기' 실기기 PoC로 바꾸는 안이 미결(N32).
 3. backend : Node.js + TypeScript + Fastify.
 4. DB : PostgreSQL. 같은 서버 안에서 운영하다가 추후 분리(RDS 보류).
 5. 스타일 : Radix UI + CSS Modules. 디자인 토큰 원천은 packages/design-tokens/tokens.json(CSS 변수로 생성). 디자이너 컬러 규정집 선행, 컴포넌트는 의미 토큰 변수만 사용, variant는 data-* 속성(D-023).

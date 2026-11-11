@@ -7,6 +7,7 @@
 | v0.3 | 2026-11-04 | D-012 반영: 호스팅 표기를 "RDS 보류, 같은 서버 운영 후 분리"로 정정(DDL 변경 없음, 분리 대비 규칙은 stack-proposal §5-1). §3-7은 D-003 재검토로 **개정 대기** 표기, §9에 전달 채널 일반화 쟁점 추가 | 아키텍트 |
 | v0.4 | 2026-11-11 | 사용자 답변 반영. **D-006a(V2 획일화)**: `app.claim_mode` ENUM·`claim.mode`·`claim_template.mode`·`claim.accident_category_code` 및 모드 CHECK 제거, 대상 수 1~3 단일 규칙, V1 사고구분 코드는 선택 템플릿 필드용 `claim_item`으로 개명, `simple_v1` 시드·플래그 제거. **D-001a(개인+조직 테넌트)**: A5 확정. **D-001b(개인 월 구독/조직 계약형)**: `ref.plan.billing_kind`, `subscription.contract_no`·`limits_override` 추가, 사용량 과금 칼럼은 미결 표기. **D-002a/b(이메일 계정 복구, TOTP 로그인 MFA)**: `password_reset_token`, `user_totp`, `mfa_recovery_code` 추가, KMS 용도 `totp_secret`, 감사 코드 추가. 복호화 키 계층은 **N24 결정 대기**(A2·A4 재표기, `server_kms` 래핑은 주석만) | 아키텍트 |
 | v0.5 | 2026-11-11 | **D-024(기기 보관 키 + 복구 없음 + 토큰·MFA 문지기)** 반영. `user_key_pair`·`key_wrap`·`app.wrap_type` 제거 → `app.device_key`(기기 공개키, 세대), `app.key_generation`(분실 선언·유예·폐기), `app.device_enrollment`(기존 기기 승인), `app.data_key_wrap`(DEK를 기기별 래핑), `app.sensitive_reentry`(덮어쓰기 후 재입력 표시), `app.enc_dek_id()` 함수 추가. `data_key`에서 단일 래핑 칼럼 제거·세대/폐기 상태 추가. `auth_session`에 기기·MFA 시각, `app.refresh_token`(회전·재사용 탐지) 추가. `server_kms`/`server_wrap` 주석 삭제, `pepper_hmac` 용도 축소, `webauthn_credential`은 로그인 전용(PRF 비사용). RLS·열 권한·감사 코드·M2 목록·§9-5·§9-8 갱신. 다중 기기(N29)·조직 에스크로(N30)는 미결로 잠정 구조 표기. **§7 RLS 적용을 M9 일괄 → 마이그레이션별 증분으로 변경(planner Q-P1)** | 아키텍트 |
+| v0.6 | 2026-11-11 | Q-P7(N38 미결): `bz_crypto` 역할 유지, 사용 주체를 api 내 `modules/sensitive` 풀로 정정(§3-0 주석, §4-1). DDL 변경 없음 | 아키텍트 |
 
 - 상태: **초안**. DB 엔진 **PostgreSQL 확정(D-009)**, 버전 17 기준. 호스팅은 **D-012: RDS 보류, 같은 서버에서 운영 후 추후 분리**(분리 대비 규칙 `plan/stack-proposal.md` §5-1: 연결 문자열 외부화, 슈퍼유저·호스트 결합 기능 금지, 확장은 pgcrypto·citext·pg_trgm만). 청구 필드 모델·암호문 형식은 **D-013으로 승인**. 나머지 테이블 세부는 구현 중 조정 가능(변경 규칙: `plan/extensibility.md` §4).
 - 표기: **[추정]** 관측이 아닌 추론 / **[확인필요]** 추가 조사 / **[법률·보안 검토]** 전문가 검토 / **[가정 Nx]** 미결 N1~N6의 추천안을 잠정 적용한 부분.
@@ -151,6 +152,8 @@ CREATE ROLE bz_owner    NOLOGIN;              -- 모든 객체 소유, 마이그
 CREATE ROLE bz_app      LOGIN NOBYPASSRLS;    -- 웹 API
 CREATE ROLE bz_crypto   LOGIN NOBYPASSRLS;    -- v0.5(D-024): 서버 복호화 없음. '민감 경로' 전용 역할 = MFA 신선 게이트를 통과한 API 모듈만 사용하는
                                               -- 별도 커넥션 풀. 유일하게 암호문·data_key_wrap SELECT 가능(브라우저로 전달만, 복호화 불가)
+                                              -- v0.6(Q-P7, N38 미결): 사용 주체 = apps/api 의 modules/sensitive (crypto-worker 프로세스 없음).
+                                              -- 역할은 유지: bz_app 의 암호문 SELECT 불가(§4-1)를 지키고, 서버 렌더 복귀 시 프로세스 분리 비용을 줄임
 CREATE ROLE bz_jobs     LOGIN NOBYPASSRLS;    -- 배치(팩스 폴링·계량·파기). 테넌트별로 컨텍스트 설정 후 처리
 CREATE ROLE bz_operator LOGIN NOBYPASSRLS;    -- 운영자 콘솔 API. 고객·청구 테이블 권한 없음
 
@@ -1087,7 +1090,7 @@ CREATE POLICY operator_read ON app.tenant FOR SELECT TO bz_operator USING (true)
 
 ### 4-1. 열 단위 권한 (심층 방어, 추천)
 - `bz_app`: `*_enc` 컬럼은 **INSERT/UPDATE만 허용, SELECT 불가**. 자동 채움 복사는 `SECURITY DEFINER` 함수 `app.copy_party_from_customer(claim_id, role, customer_id)`로 DB 안에서 수행한다. 웹 API 프로세스가 암호문조차 읽지 않으므로 API 침해 시 노출면이 줄어든다.
-- `bz_crypto`: 암호문 SELECT 가능. `claim.status`를 `document_ready`로 바꾸는 유일한 역할(§5 트리거에서 `current_user` 검사). v0.5(D-024): 이 역할도 **복호화하지 않는다**. 브라우저가 생성·암호화해 올린 문서를 MFA 신선 게이트 경로에서 등록할 때 `document_ready` 전이를 수행한다.
+- `bz_crypto`: 암호문 SELECT 가능. `claim.status`를 `document_ready`로 바꾸는 유일한 역할(§5 트리거에서 `current_user` 검사). v0.5(D-024): 이 역할도 **복호화하지 않는다**. 브라우저가 생성·암호화해 올린 문서를 MFA 신선 게이트 경로에서 등록할 때 `document_ready` 전이를 수행한다. v0.6(N38 미결): 이 역할의 커넥션 풀은 `apps/api/src/modules/sensitive`에서만 만든다(별도 crypto 워커 프로세스 없음). §5 트리거 오류 문구의 'crypto worker'는 이 민감 경로를 뜻한다.
 - v0.5: 쓰기는 브라우저가 암호화한 `enc_blob`과 `data_key`·`data_key_wrap` 행을 **한 트랜잭션**으로 제출한다. API는 봉투 헤더 검사(magic, fmt, dek_id 존재, 래핑이 현재 세대 active 기기 전부를 덮는지)만 하고 내용은 볼 수 없다.
 - 부작용: `SELECT *`가 실패하므로 ORM 쿼리는 컬럼을 명시해야 한다.
 

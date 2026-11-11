@@ -6,6 +6,7 @@
 | v0.2 | 2026-11-04 | D-008(Fastify)·D-010a(CSS Modules)·D-011(웹뷰 셸)·D-012(단계별 배포) 반영: §1 프론트·팩스 행 개정 + 인프라 행 추가, §2 E1을 '전달 채널 포트'로 일반화(D-003 재검토 대비, 비용 변동 없음), §5 `DeliveryPort` 스케치 추가, §7·§8 웹뷰 셸 반영 | 아키텍트 |
 | v0.3 | 2026-11-04 | 승인 상태 표기만 갱신: §2-1 E1~E9 승인됨(D-016, 추가 공수 6~9일 범위 고정), 데이터 변경 경로 승인됨(D-017). 본문 내용 변경 없음 | 아키텍트 |
 | v0.5 | 2026-11-11 | D-024(기기 보관 키, 브라우저 복호화) 최소 반영: §8 R4 개정(`packages/crypto-core` 브라우저 사용 허용, `packages/db`만 금지), §5-1 `DocumentHandle` 평문화 위치·어댑터 위치 주석, §4-3 키 계층 변경 문구, §2-2 Redis 행 문구 | 아키텍트 |
+| v0.6 | 2026-11-11 | Q-P7(N38 미결): §8 의존 그림에서 `apps/crypto-worker` 제거, `modules/sensitive` 격리 규칙 R9 추가, §5-1 어댑터 위치 주석 갱신 | 아키텍트 |
 | v0.4 | 2026-11-11 | D-006a(V2 획일화): §1 모드 행을 '모드 재도입' 경로로 개정, §2-1 E9 대상 조정 제안(Master 확인 대기), §6 `simple_v1_mode` 삭제. D-023: §1에 네이티브 RN 화면용 토큰 생성 경로 행 추가 | 아키텍트 |
 
 - 상태: **설계 원칙 제안**. §2-1 "지금 넣을 확장점" E1~E9는 **승인됨(D-016)**, 보험사·템플릿·양식 변경 경로(§1·§3)는 **승인됨(D-017)**. 백엔드는 Fastify 확정(D-008), 앱은 Expo 웹뷰 셸(D-011, 조건부).
@@ -159,7 +160,7 @@ interface DeliveryPort {
 // 도메인 명령 `recordDeliveryOutcome(transmissionId, outcome, evidenceFileId?)`로 들어온다(권한·감사 필수).
 ```
 - `DocumentHandle`은 평문이 아니라 **암호화된 claim_document 참조**다. 평문화는 crypto 워커 안의 어댑터만 한다(벤더 스트리밍) 또는 수신자 공개키로 재래핑한다(대행자 채널, scope-draft §9-4).
-  - v0.5(D-024): 서버는 평문화할 수 없다. 평문화는 **브라우저**에서만 일어나고, `fax_api` 어댑터는 브라우저가 업로드한 평문 PDF 스트림을 저장 없이 벤더로 중계한다. 재래핑(대행자)도 브라우저가 수행. 아래 어댑터 위치의 `apps/crypto-worker`는 '민감 경로 모듈(bz_crypto 풀)'로 읽는다(stack-proposal 개정 대기).
+  - v0.5(D-024): 서버는 평문화할 수 없다. 평문화는 **브라우저**에서만 일어나고, `fax_api` 어댑터는 브라우저가 업로드한 평문 PDF 스트림을 저장 없이 벤더로 중계한다. 재래핑(대행자)도 브라우저가 수행. 아래 어댑터 위치의 `apps/crypto-worker`는 `apps/api/src/modules/sensitive`(bz_crypto 풀)로 읽는다(v0.6, stack-proposal v0.5 §4-3, N38 미결).
 - `plaintextRecipient`가 `vendor`·`planner` 외인 채널을 활성화하려면 **암호화·위탁 검토 게이트**(법률 검토 기록 + 기능 플래그)를 통과해야 한다.
 
 - 어댑터 위치: `apps/crypto-worker/adapters/delivery/{fax-popbill,manual-agent,self-manual,fake}`(평문 또는 재래핑은 crypto 워커만), `apps/jobs/adapters/...`(상태 폴링). 메시지는 평문 개인정보가 없으므로 api/jobs.
@@ -196,9 +197,11 @@ apps/web, apps/admin ─> packages/ui ─> packages/design-tokens
         │                   
         └─> packages/query ─> packages/shared
 apps/api, apps/jobs ─────────> packages/shared, packages/db
-apps/crypto-worker ─> packages/crypto-core, packages/shared, packages/db
+apps/web ─> packages/crypto-core (브라우저 암복호화, R4)
+apps/api/src/modules/sensitive ─> packages/crypto-core (헤더 검사 순수 함수만)
 packages/db ─> packages/shared (타입만)
 ```
+- v0.6(Q-P7, N38 미결): `apps/crypto-worker` 제거, 민감 경로는 `apps/api/src/modules/sensitive`(bz_crypto 풀). R9: 다른 api 모듈은 `modules/sensitive` 내부를 import하지 않고, bz_crypto 커넥션 풀은 이 모듈에서만 생성한다(N28 B/C·N19 (1) 서버 평문 중계 채택 시 별도 앱으로 떼어낼 수 있게 유지, stack-proposal §4-3).
 | 규칙 | 내용 |
 |---|---|
 | R1 | `packages/*`는 `apps/*`를 import하지 않는다 |

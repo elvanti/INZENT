@@ -5,6 +5,7 @@
 | v0.1 | 2026-11-04 | 최초 작성: 확정/미결 구분, 영역별 후보·추천·근거, 리포 구조, SPECS 반영안 | 아키텍트 |
 | v0.2 | 2026-11-04 | D-009(PostgreSQL)·D-010(컴포넌트 단위 UI) 반영: §0 상태표, §2 스타일·UI 행 개정, §2-1 UI 컴포넌트·디자인 토큰 구조 신설, §5 DB 엔진 확정 표기, §9 `packages/ui` 추가, §12 반영안 갱신 | 아키텍트 |
 | v0.4 | 2026-11-11 | (1) `info/2026-11-11_lightsail-checks.md` §5 변경점 8건 반영: §7-2 [확인 대기] 해제, **S2 기본안 = Lightsail 인스턴스 4GB + docker compose [제안]**, 컨테이너 서비스 PG 동거 폐기, 시크릿·KMS 자격(최소 권한 IAM 키)·하드닝·백업 3중·도메인/TLS·PG17 이전 경로·비용표. (2) §2-1 변수 이름을 `design/DESIGN_SPEC.md` v0.3 이름으로 정정, N23 → D-023 표기. (3) D-024 영향 주석(§0, §5, §7-3: 서버 복호화·페퍼 없음, crypto 프로세스 역할 축소). D-012 문구("Lightsail 컨테이너")와 다른 부분은 **사용자 승인 대기 제안**으로 표기 | 아키텍트 |
+| v0.5 | 2026-11-11 | Q-P7(N38 미결): §4-3 `crypto` 프로세스 제거 → api 내 `modules/sensitive`(bz_crypto 풀) 축소안 + 서버 렌더·평문 중계 시 분리 복귀 조건, §9 리포 구조에서 `apps/crypto-worker` 제거·`crypto-core` 설명 정정·충돌 영역 갱신, §0 표기 | 아키텍트 |
 | v0.3 | 2026-11-04 | 3차 답변 반영: D-008(Fastify), D-010a(Radix + CSS Modules), D-011(Expo 웹뷰 셸, 조건부), D-012(단계별 배포·RDS 보류), D-015(Query + Zustand), D-018(tokens.json 원천). §0 재작성, §2·§2-1 CSS Modules로 전면 개정, §3 웹뷰 셸로 전면 개정, §4-1 확정 표기, §5 호스팅 개정 + **§5-1 DB 분리 대비 규칙** 신설, §6 팩스 행에 D-003 재검토 표기, §7 **단계별 배포 로드맵**으로 재작성(Lightsail 세부는 확인 대기), §8 로컬 docker compose 구체화, §9 리포 구조 갱신, §11·§12 갱신 | 아키텍트 |
 
 - 상태: **제안서**. "확정" 표기는 `plan/decisions.md`의 D-번호가 있는 항목만이다. 나머지는 **추천안(미확정)**.
@@ -26,7 +27,7 @@
 | **확정(D-015)** | 상태관리 | TanStack Query + Zustand |
 | **확정(D-018)** | 디자인 토큰 원천 | `packages/design-tokens/tokens.json` |
 | **확정(D-023)** | variant 정의 방식 | `data-*` 속성 + CSS Modules 셀렉터 + 의미 토큰 CSS 변수(cva 미사용) |
-| **확정(D-024)** | 민감정보 보호 | 기기 보관 WebCrypto 키 + 브라우저 복호화 + `mfa_at` 게이트. 서버는 복호화·PDF 렌더를 하지 않음 → §4-3 crypto 프로세스는 '민감 경로(bz_crypto 풀)' 모듈로 축소 [제안, 상세 개정은 별도] |
+| **확정(D-024)** | 민감정보 보호 | 기기 보관 WebCrypto 키 + 브라우저 복호화 + `mfa_at` 게이트. 서버는 복호화·PDF 렌더를 하지 않음 → §4-3 crypto 프로세스를 api 내 '민감 경로(bz_crypto 풀)' 모듈로 축소 [제안, **N38 미결**, v0.5에서 §4-3·§9 개정] |
 | 재검토(D-003, N19) | 청구서 전달 채널(팩스) | `plan/scope-draft.md` §9 |
 | 미결 | 빌드(Vite)·라우터·폼·ORM·큐·미들웨어·외부 벤더 | 추천: §2, §4 표 |
 
@@ -183,13 +184,19 @@ packages/ui/src/components/button/
 | 푸시 | Expo Push API(서버 발송) | D-011 앱 단계에서. 본문에 개인정보 금지 |
 
 ### 4-3. 프로세스 구성
+> v0.5 개정(Q-P7, **N38 미결**): D-024로 서버 복호화·PDF 렌더·해제 세션이 없어져 `crypto` 프로세스를 **api 안 '민감 경로' 모듈로 축소**하는 안(A)을 추천 기준으로 서술한다. 사용자·Master 승인 전까지 확정 아님. §7-1 표의 `crypto`는 이 모듈(별도 프로세스 아님)로 읽는다.
 ```
-[api]        Fastify. 평문 미취급(공개키 암호화 쓰기만). DB 역할 bz_app
-[crypto]     해제 세션 보유, 복호화·PDF 렌더·전달 채널 인계. DB 역할 bz_crypto. tmpfs, 코어덤프·스왑 off
-[jobs]       pg-boss 소비자: 전달 상태 폴링, 계량 집계, 파기, 감사 체인 앵커, 백업 트리거(선택). DB 역할 bz_jobs
-[db]         PostgreSQL 17 (D-012: 같은 서버, 영속 볼륨)
+[api]        Fastify. 평문 미취급. 커넥션 풀 2개:
+               - 일반 풀 = DB 역할 bz_app (암호문 SELECT 불가, 브라우저가 암호화한 enc_blob INSERT/UPDATE만)
+               - 민감 경로 풀 = DB 역할 bz_crypto (modules/sensitive 전용. mfa_at 신선 + dev 일치 게이트 통과 요청만.
+                 암호문·data_key_wrap SELECT → 브라우저로 전달, document_ready 전이. 복호화 없음)
+               - 서버 측 남는 암호 작업(전부 키 계층 L1~L3과 무관): TOTP 시크릿 KMS 봉투(totp_secret),
+                 비밀번호·백업 코드 argon2id(선택 HMAC 페퍼), 토큰 sha256, 봉투 헤더 검사(crypto-core 순수 함수)
+[jobs]       pg-boss 소비자: 전달 상태 폴링, 계량 집계, 파기·crypto-shred, 감사 체인 앵커, 백업 암호화(backup_symmetric). DB 역할 bz_jobs
+[db]         PostgreSQL 17 (D-012: 같은 서버, 영속 볼륨). 감사 해시 체인은 DB 안 pgcrypto digest
 ```
-- 3개 앱 프로세스는 같은 이미지·다른 엔트리포인트로 빌드 [추천]. crypto 하드닝 옵션이 Lightsail 컨테이너에서 가능한지는 [확인 대기].
+- 2개 앱 프로세스(api·jobs)는 같은 이미지·다른 엔트리포인트로 빌드 [추천]. 블라인드 인덱스는 없음(schema §3, 주민번호 블라인드 인덱스 미생성), 첨부·문서 파일은 브라우저가 DEK로 암호화해 올림(서버 암호화 없음).
+- **분리 복귀 조건(되돌리기 쉬운 쪽 유지)**: N28이 B/C(서버 PDF 렌더)로 결정되거나 N19 (1) 벤더 API 팩스에서 서버가 평문 PDF를 중계하게 되면, 평문이 서버 메모리를 통과하므로 `modules/sensitive`(+ `adapters/delivery/fax-*`)를 **별도 프로세스(`apps/crypto-worker`)로 다시 떼어** tmpfs·`ulimits core 0`·스왑 off·`mem_limit`을 적용한다. 이를 위해 지금부터 ① `bz_crypto` 역할·`DATABASE_URL_CRYPTO`(§5-1 DB1)를 유지 ② 민감 경로 코드는 `apps/api/src/modules/sensitive/**` 한 폴더에 두고 다른 모듈이 내부를 import하지 않음(lint) ③ 민감 경로 풀은 그 모듈에서만 생성. 그러면 복귀는 엔트리포인트 추가 + compose 서비스 1개 추가로 끝난다 [추정].
 
 ---
 
@@ -306,9 +313,9 @@ bozone/
 │  ├─ web/                           # 사용자 PWA (Vite + React, CSS Modules) → Vercel. 모바일 반응형
 │  │  └─ src/{routes,features/{customers,claims,auth,unlock},platform,api}
 │  ├─ admin/                         # 운영자 콘솔 → Vercel
-│  ├─ api/                           # Fastify (bz_app)
-│  │  └─ src/{plugins/{tenant,auth,audit},modules/{customers,claims,policies,consents,delivery,billing},db}
-│  ├─ crypto-worker/                 # 해제 세션·복호화·PDF 렌더·전달 채널 인계 (bz_crypto)
+│  ├─ api/                           # Fastify (bz_app 풀 + modules/sensitive 전용 bz_crypto 풀, §4-3)
+│  │  └─ src/{plugins/{tenant,auth,audit},modules/{customers,claims,policies,consents,delivery,billing,sensitive},db}
+│  │                                 # (v0.5, N38 미결) apps/crypto-worker 제거. 서버 렌더·평문 중계 채택 시 sensitive를 별도 앱으로 분리
 │  ├─ jobs/                          # pg-boss 소비자 (bz_jobs)
 │  └─ mobile/                        # (D-011, PoC 후) Expo 웹뷰 셸: 브릿지·푸시·딥링크만
 ├─ packages/
@@ -316,7 +323,7 @@ bozone/
 │  ├─ query/                         # TanStack Query 훅 (web·admin 공유. admin이 안 쓰면 apps/web으로 이동)
 │  ├─ ui/                            # Radix + CSS Modules 컴포넌트(L2)·패턴(L3)
 │  ├─ design-tokens/                 # tokens.json(원천) → tokens.css / tokens.ts
-│  ├─ crypto-core/                   # 봉투 형식·AAD·HPKE 래퍼 (서버 전용)
+│  ├─ crypto-core/                   # 봉투 형식·AAD·HPKE 래퍼. 브라우저(apps/web) 암복호화 + 서버는 헤더 검사 순수 함수만 (D-024, extensibility §8 R4)
 │  └─ db/                            # Drizzle 스키마, SQL 마이그레이션, 시드
 ├─ infra/
 │  ├─ docker/                        # compose.yml(로컬), compose.prod.yml(S1·S2), Dockerfile
@@ -326,7 +333,7 @@ bozone/
 └─ tooling/
 ```
 - v0.2 대비: `apps/mobile`을 얇은 셸로 축소, `modules/fax` → `modules/delivery`(N19 대비, 이름만), `infra/runbooks` 추가.
-- 파일 충돌 영역: `packages/crypto-core` + `apps/crypto-worker`(트랙 2) / `apps/api/src/modules/customers`(트랙 3) / `packages/shared/templates` + `apps/web/src/features/claims`(트랙 4) / `apps/api/src/modules/delivery` + `apps/crypto-worker/render`(트랙 5) / `packages/ui` + `packages/design-tokens`(UI 트랙) / `infra/*`(데브옵스) / `packages/db`는 **단일 소유자**로 직렬화.
+- 파일 충돌 영역: `packages/crypto-core` + `apps/api/src/modules/sensitive`(트랙 2) / `apps/api/src/modules/customers`(트랙 3) / `packages/shared/templates` + `apps/web/src/features/claims`(트랙 4, 브라우저 PDF 생성 포함) / `apps/api/src/modules/delivery`(트랙 5) / `packages/ui` + `packages/design-tokens`(UI 트랙) / `infra/*`(데브옵스) / `packages/db`는 **단일 소유자**로 직렬화.
 
 ---
 
