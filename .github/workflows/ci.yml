@@ -5,14 +5,21 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # pnpm 버전은 package.json 의 packageManager(pnpm@11.28.9)를 따른다.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -24,5 +31,13 @@ jobs:
       - run: pnpm tokens:build
       - run: pnpm tokens:check
       - run: pnpm tokens:check:spec
-      # 생성물이 커밋본과 다르면 실패한다.
-      - run: git diff --exit-code
+      # 생성물이 커밋본과 다르면 실패한다. 미추적(untracked) 생성물도 잡기 위해 porcelain 출력으로 판정한다.
+      - name: 생성물 일치 검사
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            echo "생성물이 커밋본과 다르다 (추적/미추적 포함):"
+            echo "$status"
+            git --no-pager diff
+            exit 1
+          fi
