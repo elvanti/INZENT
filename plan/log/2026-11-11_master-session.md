@@ -1,0 +1,25 @@
+# Master 세션 로그 — 2026-11-11
+
+## 세션 시작 상태 (헬스체크)
+- 역할 문서: `AGENTS.md`는 존재하지 않음 → 역할 규칙은 `SPECS.md`("오케스트레이션(Master)" 절)를 기준으로 함. (사용자 지시의 AGENTS.md = SPECS.md로 해석)
+- 에이전트 정의: `.claude/agents/` 9종 (architect, code-reviewer, coder, debugger, designer, devops, doc, researcher, web-tester). SPECS.md 목록과 일치. 추가 에이전트 필요 없음.
+- 산출물: `info/` 리서치 4건 + blockers, `plan/` 6문서(scope-draft, schema, stack-proposal, extensibility, decisions). `code/ design/ docs/ review/ test/ debug/ logs/`는 비어 있음 → **구현 미착수**.
+- git: main, 최근 커밋 8cae0e7. 미추적 `env.md`(자산 문서; 레포 URL 등)만 존재.
+
+## 결정 상태
+- 확정: D-001~D-006, D-008~D-018 (스택: React PWA / Fastify / PostgreSQL / Radix+CSS Modules / Query+Zustand / Expo 웹뷰 셸(PRF PoC 조건부) / 단계별 배포).
+- 미결(사용자 결정 필요): N1~N7, N19~N23 (`plan/decisions.md` 참조).
+
+## 이번 세션 위임 내역
+- 사용자 답변 접수: 개인=월 구독/단체=솔루션(N5·N6), 계정 분실=이메일 복구(N2), MFA 권장·단계 구현 TOTP(N4), V2 획일화(N3), CSS Modules + 컬러 변수 규정집(N23).
+- [위임] architect: decisions/schema 갱신. D-002(MFA 필수 복호화) 충돌 분석 포함, 임의 폐기 금지.
+- [위임] designer: design/DESIGN_SPEC.md 컬러 규정집 + design/tokens.draft.json. (architect와 병행)
+- 커밋: 두 에이전트 완료 후 Master가 스테이징·커밋 예정.
+- [완료] designer: design/DESIGN_SPEC.md v0.1, design/tokens.draft.json. 대비 수치는 수기 계산 → coder가 tokens:build 후 culori 등으로 자동 재검증 필요. 사용자 질문 3건(브랜드색 1안 블루/2안 틸, 다크테마 MVP 노출 여부, Pretendard 확정) 대기.
+- [대기] architect 보고 후 일괄 커밋.
+- [위임] researcher: graphify 조사 → info/2026-11-11_graphify.md (적용은 보고 후 사용자 승인 뒤 결정). 병행 중: architect.
+- [사용자 확정] 브랜드색=1안 블루 / 다크테마=토큰만(MVP UI 미노출) / Pretendard 임시 확정. [위임] designer: DESIGN_SPEC 반영.
+- [완료] designer: DESIGN_SPEC v0.2 (확정 3건 반영, 8장 '사용자 확정 질문(해소됨)' 신설, 1장 다크 문구 1곳 수정). 남은 대기: architect, researcher(graphify).
+- [완료] researcher: info/2026-11-11_graphify.md (safishamsi/graphify, PyPI graphifyy). 실설치 미검증. 도입 시점·백엔드 정책 사용자 결정 대기. 남은 대기: architect.
+- [완료] architect: decisions(D-001a/b, D-002a/b, D-006a, D-023 + 신규 미결 N24~N27), schema v0.4(V2 획일화, 인증·과금 테이블), scope-draft, extensibility, SPECS.md 스택 5번 1줄. D-002는 폐기 않고 N24로 수정 제안.
+- Master 확인 필요: E9(ref.claim_mode_policy) 제외 승인(공수 -0.5일), tokens.draft.json은 확정 시 packages/design-tokens/로 이동 후 초안 삭제(원천 단일화).

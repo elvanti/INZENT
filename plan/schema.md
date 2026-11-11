@@ -5,6 +5,7 @@
 | v0.1 | 2026-11-04 | 최초 작성: scope-draft v0.2 §4·§5 개념 모델 → PostgreSQL 기준 테이블·DDL·RLS·감사 해시 체인·상태 전이·시드·마이그레이션 순서 | 아키텍트 |
 | v0.2 | 2026-11-04 | N9(PostgreSQL 확정)·N13(하이브리드 청구 필드 모델 + AAD/DEK 수정안 승인) 반영: §0-1을 '승인됨'으로 전환, 봉투 형식의 버전 필드 운용 규칙 추가(§1-2), 청구 필드 모델 결정 확정 표기(§3-5). 확장 규칙은 `plan/extensibility.md` 참조 | 아키텍트 |
 | v0.3 | 2026-11-04 | D-012 반영: 호스팅 표기를 "RDS 보류, 같은 서버 운영 후 분리"로 정정(DDL 변경 없음, 분리 대비 규칙은 stack-proposal §5-1). §3-7은 D-003 재검토로 **개정 대기** 표기, §9에 전달 채널 일반화 쟁점 추가 | 아키텍트 |
+| v0.4 | 2026-11-11 | 사용자 답변 반영. **D-006a(V2 획일화)**: `app.claim_mode` ENUM·`claim.mode`·`claim_template.mode`·`claim.accident_category_code` 및 모드 CHECK 제거, 대상 수 1~3 단일 규칙, V1 사고구분 코드는 선택 템플릿 필드용 `claim_item`으로 개명, `simple_v1` 시드·플래그 제거. **D-001a(개인+조직 테넌트)**: A5 확정. **D-001b(개인 월 구독/조직 계약형)**: `ref.plan.billing_kind`, `subscription.contract_no`·`limits_override` 추가, 사용량 과금 칼럼은 미결 표기. **D-002a/b(이메일 계정 복구, TOTP 로그인 MFA)**: `password_reset_token`, `user_totp`, `mfa_recovery_code` 추가, KMS 용도 `totp_secret`, 감사 코드 추가. 복호화 키 계층은 **N24 결정 대기**(A2·A4 재표기, `server_kms` 래핑은 주석만) | 아키텍트 |
 
 - 상태: **초안**. DB 엔진 **PostgreSQL 확정(D-009)**, 버전 17 기준. 호스팅은 **D-012: RDS 보류, 같은 서버에서 운영 후 추후 분리**(분리 대비 규칙 `plan/stack-proposal.md` §5-1: 연결 문자열 외부화, 슈퍼유저·호스트 결합 기능 금지, 확장은 pgcrypto·citext·pg_trgm만). 청구 필드 모델·암호문 형식은 **D-013으로 승인**. 나머지 테이블 세부는 구현 중 조정 가능(변경 규칙: `plan/extensibility.md` §4).
 - 표기: **[추정]** 관측이 아닌 추론 / **[확인필요]** 추가 조사 / **[법률·보안 검토]** 전문가 검토 / **[가정 Nx]** 미결 N1~N6의 추천안을 잠정 적용한 부분.
@@ -16,11 +17,11 @@
 | # | 미결 | 이 문서가 가정한 추천안 | 가정이 뒤집히면 바뀌는 곳 |
 |---|---|---|---|
 | A1 | N1 주민번호 저장 근거 | 주민번호 13자리는 **청구건(`claim_party.rrn_enc`)에만** 암호화 저장. 고객 DB 저장(`customer.rrn_enc`)은 컬럼은 두되 테넌트 기능 플래그 `customer_rrn_storage`가 켜진 경우에만 DB 트리거가 허용 | §3-3 `guard_customer_rrn` 트리거, 자동 채움 흐름 |
-| A2 | N2 복구 수단 | R1 복구 코드 **필수** + R2 조직 에스크로는 테넌트 옵션(`tenant.escrow_enabled`) | `key_wrap.wrap_type`의 `org_escrow`, `tenant.escrow_quorum` |
-| A3 | N3 V1/V2 수용 | **단일 데이터 모델 + 두 모드**(`claim.mode = simple_v1 / detailed_v2`) | `claim_template.mode`, `claim_target` 1~3건 제약 |
-| A4 | N4 MFA·키 재료 | 패스키 PRF 우선, PRF 미지원 기기는 보안 암호(Argon2id) 대체. TOTP 테이블 없음 | `key_wrap.wrap_type`의 `passkey_prf / security_passphrase` |
-| A5 | N5 테넌트 단위 | 테넌트 = 조직. 개인 가입 시 **1인 조직** 자동 생성 | `tenant`, `membership` |
-| A6 | N6 과금 | 구독(포함량) + 초과분 과금. PG 연동 전엔 수동 청구서 | `plan`, `subscription`, `usage_record`, `invoice` |
+| A2 | N2 복구 수단 | **로그인 계정 복구 = 이메일(확정, D-002a)**. 복호화 키 복구는 **N24 결정 대기**: 현 DDL은 R1 복구 코드 + R2 조직 에스크로(테넌트 옵션) 구조를 유지 | `key_wrap.wrap_type`의 `recovery_code`/`org_escrow`, `tenant.escrow_quorum`, N24에서 P1·P4 채택 시 `server_kms` 추가 |
+| ~~A3~~ | ~~N3 V1/V2 수용~~ | **확정(D-006a)**: V2형 단일 모델·단일 UI. 모드 개념 없음 | - |
+| A4 | N4 MFA·키 재료 | **로그인 MFA = 권장(선택), 1단계 TOTP(확정, D-002b)** → `user_totp` 추가. 복호화 키 재료(패스키 PRF / 보안 암호 / 서버 KMS)는 **N24 결정 대기**. 현 DDL은 PRF·보안 암호 래핑을 유지 | `key_wrap.wrap_type`, `webauthn_credential` 사용 시점 |
+| ~~A5~~ | ~~N5 테넌트 단위~~ | **확정(D-001a)**: 개인 테넌트(`kind='solo'`, 1인 조직) + 조직 테넌트(`kind='org'`) 둘 다 | - |
+| A6 | N6 과금 | **부분 확정(D-001b)**: 개인 = 월 구독, 조직 = 솔루션 계약형(`ref.plan.billing_kind`). 팩스·문자 사용량 과금 여부는 **미결**(계량 `usage_record`는 원가 분석용으로 유지) | `plan.included`/`overage_price_krw`, `invoice.lines` |
 
 ### 0-1. scope-draft §5 대비 수정 사항 — **2026-11-04 사용자 승인(D-013)**, scope-draft v0.3 §5에 반영 완료
 1. **AAD 구성 변경**: scope-draft L5의 `AAD = tenant_id | owner_user_id | 필드 유형 | key_version` → **`AAD = "bz1" | tenant_id | dek_id | field_type`**. 이유: (a) 퇴사 승계(에스크로) 시 DEK만 후임자 공개키로 재래핑하면 되는데, AAD에 owner_user_id가 있으면 본문 재암호화가 필요해진다. (b) 사용자 키쌍 회전은 DEK 재래핑만 하므로 key_version이 AAD에 있으면 같은 문제가 생긴다. 소유자 구속은 "누가 DEK를 풀 수 있는가"로 이미 보장된다.
@@ -74,6 +75,8 @@ erDiagram
   tenant ||--o{ membership : has
   app_user ||--o{ membership : joins
   app_user ||--o{ webauthn_credential : owns
+  app_user ||--o| user_totp : "login MFA (D-002b)"
+  app_user ||--o{ password_reset_token : "email recovery (D-002a)"
   app_user ||--o{ user_key_pair : owns
   user_key_pair ||--o{ key_wrap : "wrapped by"
   webauthn_credential ||--o{ key_wrap : "PRF wrap"
@@ -113,7 +116,8 @@ erDiagram
   key_wrap { uuid id PK; wrap_type wrap_type; bytea wrapped_private_key }
   data_key { uuid id PK; uuid tenant_id; uuid owner_user_id; bytea wrapped_dek }
   customer { uuid id PK; uuid tenant_id; uuid owner_user_id; text name; enc_blob rrn_enc }
-  claim { uuid id PK; insurance_line line; claim_mode mode; claim_status status; jsonb values; enc_blob values_enc }
+  user_totp { uuid user_id PK; bytea secret_kms_enc; timestamptz confirmed_at }
+  claim { uuid id PK; insurance_line line; claim_status status; jsonb values; enc_blob values_enc }
   claim_party { uuid id PK; party_role role; enc_blob rrn_enc; uuid customer_id FK }
   claim_target { uuid id PK; uuid insurer_id FK; target_status status }
   fax_transmission { uuid id PK; text vendor_receipt_no UK; fax_status status }
@@ -155,9 +159,10 @@ CREATE DOMAIN app.enc_blob AS bytea
 
 -- 시스템 상태 ENUM
 CREATE TYPE app.insurance_line AS ENUM ('non_life','life','pet','liability');
-CREATE TYPE app.claim_mode     AS ENUM ('simple_v1','detailed_v2');
+-- app.claim_mode 제거(D-006a, V2 획일화). 모드 재도입 시 ENUM 추가 + nullable 컬럼 expand(extensibility §1)
 CREATE TYPE app.tenant_role    AS ENUM ('owner','admin','planner','assistant');
 CREATE TYPE app.wrap_type      AS ENUM ('passkey_prf','recovery_code','security_passphrase','org_escrow');
+  -- [N24 대기] P1(단계적 승격)·P4(서버 보관) 채택 시 'server_kms' 값 추가(ALTER TYPE ADD VALUE). 결정 전 추가 금지
 CREATE TYPE app.claim_status   AS ENUM ('draft','awaiting_signature','signed','document_ready',
                                         'sending','sent','partially_failed','failed','canceled');
 CREATE TYPE app.target_status  AS ENUM ('pending','document_ready','queued','sending','delivered','failed','canceled');
@@ -175,7 +180,9 @@ CREATE TYPE app.usage_kind     AS ENUM ('fax_page','sms','lms','alimtalk','stora
 ```sql
 CREATE TABLE ref.kms_key_version (            -- KMS HMAC 페퍼 키 버전 (자동 회전 미지원 → 수동 버전)
   id           smallint PRIMARY KEY,
-  purpose      text NOT NULL CHECK (purpose IN ('pepper_hmac','backup_symmetric')),
+  purpose      text NOT NULL CHECK (purpose IN ('pepper_hmac','backup_symmetric','totp_secret')),
+                                              -- totp_secret: TOTP 시크릿 봉투용 대칭 키(D-002b, 자동 회전 가능)
+                                              -- [N24 대기] 'server_wrap'(P1·P4 채택 시 사용자 개인키 서버 래핑용)
   kms_key_arn  text NOT NULL,                 -- 키 ARN(비밀 아님)
   status       text NOT NULL CHECK (status IN ('active','retiring','retired')),
   created_at   timestamptz NOT NULL DEFAULT now()
@@ -191,7 +198,7 @@ CREATE TABLE ref.enc_field_type (             -- 봉투 field_type_id, AAD 구�
 ```sql
 CREATE TABLE app.tenant (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  kind           text NOT NULL DEFAULT 'solo' CHECK (kind IN ('solo','org')),  -- [가정 A5] solo = 1인 조직
+  kind           text NOT NULL DEFAULT 'solo' CHECK (kind IN ('solo','org')),  -- D-001a: solo = 개인(1인 조직), org = GA/지점
   name           text NOT NULL,
   status         text NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','closing','closed')),
   escrow_enabled boolean NOT NULL DEFAULT false,            -- [가정 A2]
@@ -211,7 +218,7 @@ CREATE TABLE app.app_user (                   -- 플랫폼 전역(여러 테넌�
   phone           text,
   company         text, dept text, duty text,
   status          text NOT NULL DEFAULT 'active' CHECK (status IN ('active','locked','deleted')),
-  key_setup_done_at timestamptz,              -- 키쌍 + 복구 코드 확인 완료 시각 (온보딩 게이트)
+  key_setup_done_at timestamptz,              -- 키쌍 + 복구 코드 확인 완료 시각 (온보딩 게이트). 게이트 조건은 N24 결정에 따름
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
   deleted_at      timestamptz
@@ -272,6 +279,37 @@ CREATE TABLE app.auth_session (               -- 로그인 세션(쿠키). Unloc
   expires_at timestamptz NOT NULL, revoked_at timestamptz
 );
 CREATE INDEX auth_session_user ON app.auth_session(user_id) WHERE revoked_at IS NULL;
+
+-- D-002a 계정(로그인) 복구 = 이메일. 비밀번호만 재설정하며 복호화 키·TOTP에는 영향 없음
+CREATE TABLE app.password_reset_token (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id      uuid NOT NULL REFERENCES app.app_user(id),
+  token_hash   bytea NOT NULL UNIQUE,           -- sha256(256bit 토큰), 원문은 메일 링크에만
+  expires_at   timestamptz NOT NULL,            -- 30분 [제안]
+  used_at      timestamptz,
+  requested_ip inet,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX pwreset_one_open ON app.password_reset_token(user_id) WHERE used_at IS NULL;
+-- 재설정 완료 시: 해당 사용자 auth_session 전부 revoke, 감사 password_reset, 알림 메일 발송
+
+-- D-002b 로그인 MFA 1단계 = TOTP(권장, 선택). 서버가 시크릿을 알아야 하므로 키 재료가 아님(정책 게이트)
+CREATE TABLE app.user_totp (
+  user_id         uuid PRIMARY KEY REFERENCES app.app_user(id),
+  secret_kms_enc  bytea NOT NULL,             -- KMS(purpose='totp_secret') 봉투 암호화. 사용자 키 계층(enc_blob)과 무관
+  kms_key_version smallint NOT NULL REFERENCES ref.kms_key_version(id),
+  algorithm       text NOT NULL DEFAULT 'SHA1', digits smallint NOT NULL DEFAULT 6, period smallint NOT NULL DEFAULT 30,
+  last_used_step  bigint,                     -- 같은 코드 재사용(replay) 차단
+  confirmed_at    timestamptz,                -- 첫 코드 검증 전에는 미활성
+  created_at      timestamptz NOT NULL DEFAULT now(), disabled_at timestamptz
+);
+CREATE TABLE app.mfa_recovery_code (          -- TOTP 기기 분실 대비 1회용 백업 코드(로그인 전용, 복호화 키 복구 아님)
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES app.app_user(id),
+  code_hash bytea NOT NULL,                   -- argon2id 또는 HMAC(pepper) [제안]
+  used_at timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+);
+-- 규칙: 이메일 비밀번호 재설정은 TOTP를 해제하지 않는다(메일 탈취 = MFA 우회 방지). TOTP 분실은 백업 코드 또는 운영자 본인확인 절차(감사 기록)
 
 CREATE TABLE app.webauthn_credential (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -353,7 +391,7 @@ CREATE TABLE ref.code (
   group_code text NOT NULL REFERENCES ref.code_group(code),
   code       text NOT NULL,
   label      text NOT NULL,
-  parent_code text,                            -- 계층(예: V1 사고구분 실비 > 입원)
+  parent_code text,                            -- 계층(예: claim_item 실비 > 입원)
   sort_order smallint NOT NULL DEFAULT 0,
   active     boolean NOT NULL DEFAULT true,
   PRIMARY KEY (group_code, code)
@@ -532,6 +570,7 @@ CREATE INDEX policy_customer ON app.policy(tenant_id, customer_id) WHERE deleted
 | F-b EAV(`claim_field_value` 행 저장) | 필드 1개 = 행 1개 | 극도로 유연 | 조회·검증·암호화 단위가 쪼개져 복잡, 성능·가독성 나쁨 |
 | **F-c 하이브리드 (확정)** | **업무 흐름이 쓰는 공통 필드는 고정 컬럼**(상태·업권·모드·사고일·사고유형·계좌 유형·지급액), **당사자는 `claim_party` 행**(역할 enum), **업권 고유 필드는 템플릿 정의 + `values jsonb`(비민감) / `values_enc`(민감, 암호화 JSON)** | 템플릿 버전으로 검증(JSON Schema/zod 공유), 업권 추가 시 DB 변경 없음, 민감·비민감 분리 명확 | jsonb 내부는 DB 제약이 약함 → 앱의 템플릿 검증 + `template_id` 고정으로 보완 |
 
+- **V2 획일화(D-006a, v0.4)**: 청구 모드는 하나(V2형: 최대 3사, 업권별 템플릿, 서명 역할 내장)다. V1의 '단일 보험사'는 대상 1건인 V2 청구로, V1 사고구분(실비·진단금·골절 등)은 필요한 업권 템플릿에서 **선택 필드**(`claim_item`, codeGroup `claim_item`, 다중 선택, `values` jsonb)로 흡수한다 [확인필요: V2 실제 양식의 청구 항목 체크 유무, blockers의 V2 write 렌더]. V1 전용 서명 흐름은 없으며 서명 대상은 템플릿 `parties[].signature`가 정한다(`signature` 테이블 변경 없음).
 - 규칙: 목록 필터·정렬·집계·상태 전이에 쓰이는 값은 반드시 고정 컬럼. 템플릿은 **게시 후 불변**(새 버전 발행), 청구는 작성 시점의 `template_id`를 고정한다.
 - 민감 여부는 템플릿 스키마의 필드 속성(`sensitive: true`)으로 정의하고, 저장 시 `values_enc` 쪽으로 분리한다(예: 펫 진단명·진료내용은 민감정보로 분류 [법률·보안 검토]).
 - **필드 승격 규칙**: jsonb 안의 템플릿 필드가 목록 필터·집계·상태 전이에 쓰이게 되면 고정 컬럼으로 승격한다(expand → backfill → 앱 전환 → jsonb 키 제거, `plan/extensibility.md` §4-2). 민감 필드(`values_enc` 내부)는 서버가 평문 없이 backfill할 수 없으므로 승격 대상에서 제외한다.
@@ -540,14 +579,13 @@ CREATE INDEX policy_customer ON app.policy(tenant_id, customer_id) WHERE deleted
 CREATE TABLE ref.claim_template (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   line app.insurance_line NOT NULL,
-  mode app.claim_mode NOT NULL,
-  version int NOT NULL,
+  version int NOT NULL,                          -- mode 컬럼 제거(D-006a)
   status text NOT NULL CHECK (status IN ('draft','published','retired')),
   schema jsonb NOT NULL,     -- {fields:[{key,type,label,sensitive,required_when,codeGroup,maxLength}],
                              --  parties:[{role,required_when,signature:true}], attachments:{maxPages:50},
                              --  sections:[...] }
   published_at timestamptz,
-  UNIQUE (line, mode, version)
+  UNIQUE (line, version)
 );
 CREATE TABLE ref.claim_form_layout (            -- 보험사별 PDF 양식 오버레이 (F12)
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -569,8 +607,7 @@ CREATE TABLE app.claim (
   owner_user_id    uuid NOT NULL REFERENCES app.app_user(id),
   created_by_user_id uuid NOT NULL REFERENCES app.app_user(id),
   claim_no         bigint NOT NULL,             -- 테넌트 내 표시 번호
-  line             app.insurance_line NOT NULL,
-  mode             app.claim_mode NOT NULL,
+  line             app.insurance_line NOT NULL,  -- mode 컬럼 제거(D-006a)
   template_id      uuid NOT NULL REFERENCES ref.claim_template(id),
   status           app.claim_status NOT NULL DEFAULT 'draft',
   sign_mode        text NOT NULL CHECK (sign_mode IN ('in_person','untact')),
@@ -578,8 +615,8 @@ CREATE TABLE app.claim (
   reclaim_of_id    uuid REFERENCES app.claim(id),
   insured_customer_id uuid REFERENCES app.customer(id),   -- 고객상세 청구이력(A07)
   insured_name     text NOT NULL,                -- 목록 표시용 스냅샷
-  accident_category_code text,                   -- simple_v1: ref.code accident_category_v1
-  accident_type    text CHECK (accident_type IN ('disease','injury','traffic')),  -- detailed_v2
+  -- accident_category_code 제거(D-006a): V1 사고구분은 템플릿 선택 필드 claim_item(values jsonb)로 흡수
+  accident_type    text CHECK (accident_type IN ('disease','injury','traffic')),  -- 손해·생명. 펫은 템플릿 pet_accident_type
   accident_date    date,
   values           jsonb NOT NULL DEFAULT '{}',  -- 템플릿 비민감 값
   values_enc       app.enc_blob,                 -- 템플릿 민감 값(JSON 암호화)
@@ -596,9 +633,8 @@ CREATE TABLE app.claim (
   version int NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz,
-  UNIQUE (tenant_id, claim_no),
-  CHECK (mode <> 'simple_v1' OR accident_type IS NULL),
-  CHECK (mode <> 'detailed_v2' OR accident_category_code IS NULL)
+  UNIQUE (tenant_id, claim_no)
+  -- 모드별 CHECK 2건 제거(D-006a)
 );
 CREATE INDEX claim_list   ON app.claim(tenant_id, owner_user_id, status, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX claim_insured ON app.claim(tenant_id, insured_customer_id) WHERE deleted_at IS NULL;
@@ -628,7 +664,7 @@ CREATE TABLE app.claim_party (                  -- 작성 시점 스냅샷
   CHECK (same_as_role IS NULL OR same_as_role <> role)
 );
 
-CREATE TABLE app.claim_target (                 -- 보험사별 전송 단위 (V1=1, V2=1..3)
+CREATE TABLE app.claim_target (                 -- 보험사별 전송 단위 (1..3, D-006a 단일 규칙)
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES app.tenant(id),
   claim_id      uuid NOT NULL REFERENCES app.claim(id) ON DELETE CASCADE,
@@ -641,7 +677,8 @@ CREATE TABLE app.claim_target (                 -- 보험사별 전송 단위 (V
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (claim_id, insurer_id), UNIQUE (claim_id, seq)
 );
--- simple_v1은 seq=1만 허용: 트리거 app.enforce_target_count (claim.mode 조회 후 검사)
+-- 대상 수 상한 3은 CHECK(seq BETWEEN 1 AND 3) + UNIQUE(claim_id, seq)로 충분. 모드별 트리거 app.enforce_target_count 제거(D-006a)
+-- 업권별 상한이 달라지면 E9 대체안 ref.claim_line_policy를 참조하는 트리거로 추가(extensibility §2-1 E9)
 
 CREATE TABLE app.claim_attachment (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -786,11 +823,15 @@ CREATE TABLE app.vendor_event (                 -- 웹훅/폴링 결과 멱등 �
 ### 3-8. M8 과금·계량
 ```sql
 CREATE TABLE ref.plan (
-  id text PRIMARY KEY,                           -- 'trial','basic','pro' (금액 미정)
-  name text NOT NULL, monthly_price_krw bigint NOT NULL,
-  included jsonb NOT NULL,                       -- {"fax_page":300,"sms":100,"alimtalk":300,"storage_gb":5}
-  overage_price_krw jsonb NOT NULL,              -- {"fax_page":60,...}
-  seat_limit smallint, active boolean NOT NULL DEFAULT true
+  id text PRIMARY KEY,                           -- 'trial','solo_monthly','org_solution' 등 (금액 미정)
+  name text NOT NULL,
+  billing_kind text NOT NULL CHECK (billing_kind IN ('monthly_subscription','solution_contract')),
+                                                 -- D-001b: 개인 = 월 구독, 조직 = 솔루션(계약형)
+  monthly_price_krw bigint,                      -- monthly_subscription만 필수. 계약형은 계약서 기준(NULL)
+  included jsonb NOT NULL DEFAULT '{}',          -- [N6 잔여 미결] 사용량 과금 결정 전까지 비워 둠. 예 {"fax_page":300,...}
+  overage_price_krw jsonb NOT NULL DEFAULT '{}', -- [N6 잔여 미결]
+  seat_limit smallint, active boolean NOT NULL DEFAULT true,
+  CHECK (billing_kind <> 'monthly_subscription' OR monthly_price_krw IS NOT NULL)
 );
 CREATE TABLE app.subscription (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -798,9 +839,12 @@ CREATE TABLE app.subscription (
   plan_id text NOT NULL REFERENCES ref.plan(id),
   status text NOT NULL CHECK (status IN ('trialing','active','past_due','canceled')),
   current_period_start date NOT NULL, current_period_end date NOT NULL,
-  cancel_at date, pg_billing_key_ref text,       -- PG 연동 후 (빌링키 원문 아님, PG 측 참조)
+  cancel_at date, pg_billing_key_ref text,       -- PG 연동 후 (빌링키 원문 아님, PG 측 참조). 월 구독 전용
+  contract_no text,                              -- 솔루션 계약형: 계약서 번호(계약서 원본은 시스템 밖)
+  limits_override jsonb NOT NULL DEFAULT '{}',   -- 계약형: 좌석·사용량 한도 등 plan 기본값 덮어쓰기
   created_at timestamptz NOT NULL DEFAULT now()
 );
+-- 개인 테넌트=월 구독, 조직 테넌트=계약형이 기본이나 DB로 강제하지 않는다(N6 잔여·소규모 조직 처리 미결)
 CREATE UNIQUE INDEX sub_one_live ON app.subscription(tenant_id) WHERE status IN ('trialing','active','past_due');
 
 CREATE TABLE app.usage_record (                 -- append-only
@@ -837,7 +881,8 @@ CREATE TABLE audit.chain_head (
 CREATE TABLE audit.action_code (code text PRIMARY KEY, description text);
   -- login, login_failed, mfa, key_setup, key_unwrap, key_unwrap_failed, recovery_used, decrypt, view_full,
   -- download, pdf_generate, fax_send, fax_cancel, export, role_change, member_invite, delete, purge,
-  -- support_access, escrow_rewrap, flag_change, sigreq_create, sigreq_open, sigreq_submit, sigreq_locked
+  -- support_access, escrow_rewrap, flag_change, sigreq_create, sigreq_open, sigreq_submit, sigreq_locked,
+  -- password_reset_request, password_reset, totp_enroll, totp_disable, mfa_recovery_used   (v0.4, D-002a/b)
 
 CREATE TABLE audit.audit_log (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -1019,7 +1064,7 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 | `job_claim` (13) | 사무직, 영업직, 관리직, 생산직, 서비스직, 자영업, 전문직, 공무원, 군인, 주부, 학생, 무직, 기타 | §4-2 insuredJobSelect |
 | `relation` | 본인, 배우자, 부, 모, 부모, 자녀, 형제자매, 기타(직접입력) | §4-2 생명 수익자 관계 + 친권자(아버지/어머니) |
 | `guardian_mode` | joint(공동), single(단독) | §4-2 guardianMode |
-| `accident_category_v1` (계층) | 실비 > {공통, 입원, 통원} / 진단금 > {공통, 암, 뇌질환, 심질환} / 골절·수술·깁스·치아 / 태아 / 장해 / 사망 | §4-1 accidentCategory |
+| `claim_item` (계층, 구 `accident_category_v1`) | 실비 > {공통, 입원, 통원} / 진단금 > {공통, 암, 뇌질환, 심질환} / 골절·수술·깁스·치아 / 태아 / 장해 / 사망. D-006a로 고정 컬럼이 아니라 템플릿 선택 필드용 | §4-1 accidentCategory |
 | `accident_type_v2` | disease(질병), injury(상해), traffic(교통) | §4-2 |
 | `pet_accident_type` | 질병, 상해, 재물, 배상 | §4-2 펫 |
 | `pet_claim_collateral` | 진료비, 진단, 수술, 사망, 양육, 배상책임 대인, 직접입력 | §4-2 펫 claimCollateral |
@@ -1053,11 +1098,11 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 |---|---|---|---|
 | M0 | base | 확장, 스키마, DB 역할, 헬퍼 함수, enc_blob 도메인, ENUM | - |
 | M1 | key_infra | `ref.kms_key_version`, `ref.enc_field_type` (사용자 비의존 키 관리 기반) | M0 |
-| M2 | tenancy_auth_keys | tenant, app_user, membership, assistant_assignment, invitation, platform_staff, support_access_grant, auth_session, webauthn_credential, user_key_pair, key_wrap, data_key, feature_flag | M1 |
+| M2 | tenancy_auth_keys | tenant, app_user, membership, assistant_assignment, invitation, platform_staff, support_access_grant, auth_session, **password_reset_token, user_totp, mfa_recovery_code**(v0.4), webauthn_credential, user_key_pair, key_wrap, data_key, feature_flag. 키 래핑 경로(wrap_type 값)는 N24 결정 후 확정 | M1 |
 | M2a | audit | audit 스키마 전체(체인·append 함수·불변 트리거·anchor). 이후 모든 기능이 사용 | M2 |
 | M3 | customers | code_group/code/code_map, file_object, customer(+N1 가드), customer_relation, customer_bank_account, consent_document, consent_record, excel_import_job | M2a |
 | M4 | insurers_policies | insurer, insurer_line, policy | M3 |
-| M5 | claims | claim_template, claim_form_layout, tenant_counter, claim, claim_party, claim_target, claim_attachment, signature_request, signature, claim_status_history, 전이 표·트리거, 장수·대상 수 트리거 | M4 |
+| M5 | claims | claim_template, claim_form_layout, tenant_counter, claim, claim_party, claim_target, claim_attachment, signature_request, signature, claim_status_history, 전이 표·트리거, 장수 트리거(대상 수 트리거는 D-006a로 제거) | M4 |
 | M6 | documents | claim_document | M5 |
 | M7 | transmission | fax_sender, fax_transmission, message_dispatch, vendor_event | M6 |
 | M8 | billing | plan, subscription, usage_record, invoice | M7 |
@@ -1076,14 +1121,14 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 |---|---|---|
 | `ref.enc_field_type` | rrn, bank_account, id_card, medical_note, claim_values, signature_stroke, file | 본 문서 |
 | `ref.kms_key_version` | 환경별 1행(dev는 로컬 목 키) | 데브옵스 |
-| `ref.feature_flag` | `customer_rrn_storage`(false, N1), `customer_account_storage`(false), `org_escrow`(false), `simple_v1_mode`(true), `untact_signature`(true), `liability_line`(false: 템플릿 미완) | 본 문서 |
+| `ref.feature_flag` | `customer_rrn_storage`(false, N1), `customer_account_storage`(false), `org_escrow`(false), `untact_signature`(true), `liability_line`(false: 템플릿 미완). `simple_v1_mode`는 D-006a로 삭제 | 본 문서 |
 | `ref.code_group/code/code_map` | §6 전체 | bocare 관측 |
 | `ref.insurer` | 손보: 삼성화재, 현대해상, DB손보, KB손보, 메리츠, 한화손보, 롯데손보, 흥국화재, NH농협손보, AIG, 하나손보, 예별손보 등 / 생보: 삼성생명, 한화생명, 교보생명, 라이나생명, 카디프생명 등 / 우체국. **약 60사 전체 목록은 리서치로 확정** [확인필요] | 보고서 §1-2 자동차보험 select, §4-3(약 60개), info/2026-11-04 |
 | `ref.insurer_line` | 업권별 행만 생성, `claim_fax_number = NULL`, `verified_at = NULL`. 팩스번호는 검증 완료분만 채움 | info/2026-11-04 §2-1: 전 사 미확인 |
-| `ref.claim_template` | non_life/detailed_v2 v1(published), life/detailed_v2 v1, pet/detailed_v2 v1, **liability/detailed_v2 v0(draft: 필드 미추출)**, 4업권 simple_v1 v1(공통 사고구분 + 업권별 최소 필드) | 보고서 §4-1, §4-2 |
+| `ref.claim_template` | non_life v1(published), life v1, pet v1, **liability v0(draft: 필드 미추출)**. simple_v1 템플릿 4종은 D-006a로 삭제(V1 사고구분은 손해·생명 템플릿의 선택 필드 `claim_item`) | 보고서 §4-1, §4-2 |
 | `ref.claim_form_layout` | 업권별 범용(insurer_id NULL) 자체 서식 1종씩. 보험사별 오버레이는 양식 PDF 확보 후 추가 | F12 리스크 |
 | `ref.consent_document` | collect_use, unique_id, sensitive, third_party, claim_delegation, planner_terms, privacy_policy, processing_entrustment 각 v0(초안, 법률 검토 전) | S07 |
-| `ref.plan` | trial(14일 [제안]), basic, pro — 금액·포함량은 **N6 결정 후** | N6 |
+| `ref.plan` | trial(14일 [제안], monthly_subscription), solo_monthly(개인 월 구독), org_solution(조직 계약형) — 금액 미정, 포함량·초과 단가는 **N6 잔여(사용량 과금) 결정 후** | D-001b, N6 |
 | `ref.claim_status_transition` | §5-1 표 | 본 문서 |
 | `audit.action_code` | §3-9 목록 | 본 문서 |
 
@@ -1095,5 +1140,7 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 3. 비대면 링크 2차 확인값: 생년월일은 평문 컬럼과 비교 가능하나 추측 가능성이 높다 → 시도 제한 + 휴대폰 뒷4자리 병행 검토.
 4. 감사 로그 보관기간과 파티셔닝(월 단위)은 데이터량 확인 후.
 5. 파기 잡의 `data_key` 고아 판정(암호문 내부 dek_id 스캔) 성능: 테이블별 `dek_ids uuid[]` 생성 컬럼 추가 여부는 구현 시 판단.
-6. 확장성 문서(`plan/extensibility.md` §2-1, N16 승인 대기)가 MVP 포함으로 제안한 추가 항목: `app.outbox_event`(트랜잭션 아웃박스, M2a 직후), `ref.role_permission` + `app.role_can()`(RLS·코드가 역할명 대신 권한명 검사, M2), `ref.claim_mode_policy`(모드별 대상 수 상한, `enforce_target_count` 트리거가 참조, M5), `ref.claim_template.schema`의 `schemaVersion` 키 필수화 + 게시본 UPDATE 차단 트리거(M5). 승인 시 해당 마이그레이션에 편입.
+6. 확장성 문서(`plan/extensibility.md` §2-1, N16 승인 대기)가 MVP 포함으로 제안한 추가 항목: `app.outbox_event`(트랜잭션 아웃박스, M2a 직후), `ref.role_permission` + `app.role_can()`(RLS·코드가 역할명 대신 권한명 검사, M2), ~~`ref.claim_mode_policy`(모드별 대상 수 상한, `enforce_target_count` 트리거가 참조, M5)~~ → D-006a로 모드가 없어져 **E9 대상 조정 제안**(extensibility §2-1 E9: 업권별 정책 `ref.claim_line_policy` 또는 제외, Master 확인 대기), `ref.claim_template.schema`의 `schemaVersion` 키 필수화 + 게시본 UPDATE 차단 트리거(M5). 승인 시 해당 마이그레이션에 편입.
 7. 전달 채널 일반화(N19): `fax_status` → `delivery_status`, `fax_transmission` → `claim_transmission(channel, ...)`, 대행자 채널 시 `data_key_grant`(DEK를 소유자 외 수신자에게 기한부 래핑)가 키 계층에 추가된다. 결정 후 M7 재작성.
+8. **복호화 키 계층의 보안 단계(N24, v0.4)**: 키 계층 L3(사용자 키쌍)~L5(쓰기 배치 DEK)는 어느 선택지든 동일하게 유지한다. 바뀌는 것은 L1·L2(개인키를 무엇으로 래핑하는가)뿐이다. P1 채택 시: `wrap_type 'server_kms'` + `kms_key_version.purpose 'server_wrap'` 추가, 2단계 승격 시 **사용자 키쌍 회전(새 key_version) + DEK 재래핑 + server_kms 래핑 revoke**(구 개인키는 서버를 거쳤으므로 회전 필수), 승격 완료 후 `server_wrap` KMS 키 삭제 예약으로 백업 속 구 래핑본까지 crypto-shred. 본문 재암호화는 불필요(D-013 덕분).
+9. **테넌트 간 데이터 이동(N26, v0.4)**: AAD에 `tenant_id`가 들어 있으므로(D-013) 개인 테넌트 → 조직 테넌트로 고객·청구를 옮기려면 해제 세션에서 복호화 후 재암호화가 필요하다(암호문 복사 불가). 이관 기능 채택 여부에 따라 `app.tenant_transfer_job` 추가 검토.

@@ -54,7 +54,7 @@ claude code, vsc
 2. 앱 : Expo 개발 빌드(prebuild) + react-native-webview로 배포된 웹앱(원격 URL)을 띄우는 얇은 셸. UI는 웹앱이 담당하고 네이티브는 푸시·딥링크·권한 등만 맡는다. 레거시 빌드는 prebuild 네이티브 폴더 커밋으로 대응. 패스키 PRF 실기기 PoC 결과에 따라 재검토하는 조건부 결정(plan/decisions.md D-011).
 3. backend : Node.js + TypeScript + Fastify.
 4. DB : PostgreSQL. 같은 서버 안에서 운영하다가 추후 분리(RDS 보류).
-5. 스타일 : Radix UI + CSS Modules. 디자인 토큰 원천은 packages/design-tokens/tokens.json(CSS 변수로 생성).
+5. 스타일 : Radix UI + CSS Modules. 디자인 토큰 원천은 packages/design-tokens/tokens.json(CSS 변수로 생성). 디자이너 컬러 규정집 선행, 컴포넌트는 의미 토큰 변수만 사용, variant는 data-* 속성(D-023).
 6. 상태관리 : TanStack Query(서버 상태) + Zustand(클라이언트 상태).
 7. backend middlewares : 미리 필요한 라이브러리를 기획하고 탐색하여 사용자에게 보고하고 결정사항을 여기에 채워놓는다.
 8. 배포 단계 : 로컬(docker compose, 도메인 없음) → AWS Lightsail 컨테이너(이때 도메인 연결) → (추후) EC2·DB 분리.
