@@ -53,3 +53,18 @@
 - [사용자 지시] 일시 중단. 서브에이전트 3개 정지(TASK-100, TASK-101~103 researcher, architect crypto-worker 정리 — stack-proposal §4-3·§9 수정 직전에 멈춤, plan 문서 부분 수정 상태일 수 있음). 피어 coder(TASK-004)·reviewer(TASK-001c)에 중단 요청 전송. 재개 시 같은 에이전트에 SendMessage로 이어가기.
 - [중단 상태] reviewer: TASK-001c PASS(HEAD+6줄 기준). tokens.mjs에 TASK-004 변경이 섞여 있어 단독 커밋 보류 — 재개 후 TASK-004 게이트와 함께 처리. coder·reviewer idle. 사용자 재개 지시 대기.
 - [사용자 지시] 피어 세션(Fable) 대신 난도에 맞는 모델의 서브에이전트로 운용. AGENTS.md §1 수정, §10 모델 배정 신설. 재개: TASK-004 → coder 서브에이전트(sonnet), researcher 2건 이어가기(sonnet), architect crypto-worker 정리 이어가기(범위 축소).
+- TASK-001c 커밋·push(tokens.mjs 변경이 001c 6줄뿐임을 diff로 확인). [보고] coder(sonnet): TASK-004 완료(42 테스트, CI 워크플로, 경계 lint) → code-reviewer(sonnet) 게이트.
+- [보고] researcher: TASK-100 부분 완료 → 커밋·push. iOS Safari 탭은 키 보관 비권장, 홈 화면 PWA는 후보(실기기 필수), 웹뷰 보류, N29 사실상 MVP 필수. 불명: persisted의 7일 면제, 웹뷰 7일 적용, 백업 복원 후 키. 검색 2건 도구 거부로 미실행. [재개] architect crypto-worker 정리.
+- [보고] code-reviewer(sonnet): TASK-004 PASS(차단 0, 권고 4: 상대 경로 우회 차단, ci permissions·concurrency, untracked 생성물 검사, 액션 SHA 고정) → 커밋 fa809d2·push. 첫 CI 실행 확인 필요.
+- [보고] researcher: TASK-101~103 부분 완료 → 커밋·push. 결론: MVP는 ECDH P-256 + HPKE(hpke-js 후보, alg 컬럼), 격리 오리진 MVP 보류(엄격 CSP·서드파티 0 CI 검사는 필수), api. 하위 도메인 + __Host- host-only refresh 쿠키. 실기기 PoC 3건 필요, KCMVP 곡선 요건 불명. architect 반영 항목은 crypto-worker 정리 완료 후 일괄 전달.
+- [확인] 첫 CI 실행(fa809d2) success: install·lint·format·typecheck·test·tokens:build·check·check:spec·git diff 전 단계 통과.
+- [보고] architect: N38 등록(추천 A: crypto-worker 제거, api 내 sensitive 모듈 + bz_crypto 역할 유지, R9) → 커밋·push. [위임, sonnet 병렬] architect-A: 조사 4건 반영 + 잔여 불일치 정리(plan 설계 문서) / architect-B(planner 역): tasks·roadmap 갱신.
+- [보고] architect(sonnet): 조사 4건 문서 동기화 → 커밋·push. alg 컬럼은 기존에 있어 값만 소문자 HPKE 스위트로 통일. N39(KCMVP 요건) 신설. 잔여: stack-proposal §2·§3·§4-2·§8의 PRF 서술, §4-2 서버/브라우저 용도 구분 — 후속 정리(haiku/sonnet 소규모).
+- [보고] planner 역(sonnet): tasks v0.3·roadmap → 커밋·push. progress.md 갱신. [위임 병렬] TASK-019(coder sonnet), TASK-004c(devops haiku), TASK-002b 하네스 보강(debugger sonnet). TASK-004b는 019 후.
+- [보고] devops(haiku): TASK-004c 완료. Master가 SHA 3건을 git ls-remote로 대조 확인 후 커밋·push. 게이트는 실제 CI 실행 결과로 판정.
+- [보고] coder(sonnet): TASK-019 완료(50 테스트, zod 4.6.7, 루트 설정 무변경). 문서에 필드가 없어 최소형으로 둔 타입 다수, KeyProvider Fake 없음. → code-reviewer(sonnet) 게이트(문서 enum 글자 단위 대조 포함).
+- [확인] TASK-004c CI 실행(368de64) success — SHA 고정·porcelain 검사 포함 전 단계 통과.
+- [보고] code-reviewer(sonnet): TASK-019 PASS(차단 0, 권고 4) → 커밋·push. [위임] coder(sonnet): TASK-019b(권고 반영) + TASK-004b(경계 lint 보강).
+- [보고] debugger(sonnet): TASK-002b 하네스 보강 완료 → 커밋·push. P-256·X25519 non-extractable 왕복 OK, HPKE(P-256/HKDF-SHA256/AES-128-GCM) RFC 벡터 일치, AES-256-GCM은 벡터 없음. 실기기 미검증. PoC 코드라 별도 검수 없이 커밋(운영 crypto-core는 TASK-030에서 opus 검수).
+- [보고] coder(sonnet): TASK-019b(권고 4건, 53 테스트)·TASK-004b(상대 경로 차단, 규칙 중첩 해소, R9; boundaries 37 테스트) 완료 → code-reviewer(sonnet) 합동 게이트(판정은 TASK별).
+- [보고] code-reviewer(sonnet): TASK-019b PASS, TASK-004b PASS(차단 0) → TASK별 커밋·push. 후속 메모: 앱 추가 시 AREAS 갱신, 형제 상대 경로·동적 import 미검사, 풀 생성 위치는 리뷰 체크리스트로. 다음 lockfile 슬롯: TASK-030(crypto-core, opus) — N29 잠정 안 전제라 사용자 확인 후 착수.
