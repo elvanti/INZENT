@@ -1,32 +1,35 @@
 # Progress (세션 재개 파일)
 
-갱신: 2026-11-11 / 관리: Master. 상세 이력은 `plan/log/`.
+갱신: 2026-11-11 저녁 / 관리: Master. 상세 이력은 `plan/log/`, TASK 상태는 `plan/tasks.md`.
 
-## 완료
-- 조사: bocare 기능 분석, 청구서식·팩스, Expo 웹뷰, Lightsail 배포, graphify (`info/`)
-- 설계: scope-draft, schema v0.4, stack-proposal v0.3, extensibility, decisions(D-001~D-023 일부 하위 번호 포함)
-- 디자인: `design/DESIGN_SPEC.md` v0.2(블루 확정, 다크는 토큰만, Pretendard 임시), `design/tokens.draft.json`
-- 운영: `AGENTS.md` 정립, 에이전트 9종, 커밋 93c62b9까지
+## 완료 (origin/main 반영)
+- 운영: `AGENTS.md`(서브에이전트 기본, 모델 배정 §10, 검수 통과 커밋 즉시 push)
+- 설계: D-024(기기 보관 키·복구 없음·토큰/MFA 게이트), schema v0.7, scope-draft v0.7, stack-proposal v0.6, extensibility v0.6, roadmap·tasks v0.3
+- 디자인: DESIGN_SPEC v0.3(reviewer PASS)
+- 코드: TASK-001/001b/001c(design-tokens), TASK-004(lint·vitest·CI, 첫 CI success)
+- PoC: TASK-002(키 영속성 하네스, 데스크톱 Chrome만 확인), TASK-071(브라우저 PDF 생성 가능 근거)
+- 조사: graphify, TASK-091(Lightsail), TASK-100(저장소 퇴출), TASK-101~103(곡선·HPKE, 격리 오리진, 쿠키)
 
-## 진행 중 (2026-11-11 디스패치)
-- architect(서브에이전트): N24 결정 기록 + 타당성 검토 + schema/scope-draft 반영
-- bozone-planner: `plan/roadmap.md`, `plan/tasks.md` 초안
-- bozone-coder: TASK-001 모노레포 스캐폴딩 + `packages/design-tokens`
-- bozone-debugger: `test/poc/webcrypto-key-persistence` PoC 하네스
-- bozone-reviewer: DESIGN_SPEC·토큰 독립 검증 → `review/`
+## 진행 중
+- TASK-019 `packages/shared` 골격(coder, sonnet) — lockfile 슬롯
+- TASK-004c ci.yml 보강(devops, haiku)
+- TASK-002b PoC 하네스 보강(debugger, sonnet)
 
 ## 막힘
-- 없음
+- Docker·PostgreSQL 없음 → TASK-003, 010~013 등 '환경 대기'(사용자: Docker 설치 여부)
+- 실기기 PoC(002b 실행, 034, 071b, 102b, 103b): 고정 HTTPS 주소·시험 담당·기기 필요
 
 ## 다음
-- 위 5건 보고 통합 → 작업 단위별 커밋 → 로드맵 기준 다음 TASK 디스패치
+- TASK-004b(경계 lint 보강) → lockfile 대기열 030 → 078 → 050 → 014 → 020 → 021
+- stack-proposal §2·§3·§4-2·§8의 PRF 잔여 서술 정리(소규모)
 
 ## 미결 (사용자 결정 필요)
-- N25(민감정보 열람 시 TOTP 필수), N26(개인→조직 데이터 이관), N27(조직 솔루션 형태), N6 잔여(팩스·문자 과금)
-- E9 제외 승인, PDF 생성 위치(브라우저/서버), graphify 도입 시점·백엔드
-- N1, N7, N19~N22 (`plan/decisions.md`)
-- `env.md` 커밋 여부 또는 `.gitignore` 추가
+- 보안: N25(TOTP 필수 범위), N29+N31(다중 기기·분실 절차), N30(조직 에스크로), N39(KCMVP 요건 검토)
+- 구조: N28(PDF 생성 위치), N38(crypto-worker 제거, 추천 A), N34(S2=Lightsail 인스턴스+compose), N37(PoC용 Expo 셸), N32
+- 제품: N26, N27, N6 잔여(팩스·문자 과금), N35(문자 벤더), E9 제외 승인, N1, N7, N19~N22
+- 기타: 글꼴 px/rem(N36), D-018 개정(N33), graphify 도입 시점, `env.md` 처리, PDF PoC 폰트 18MB 커밋 여부
 
 ## 알아둘 것
-- N24 사용자 결정: 기기 보관 키 + 복구 없음(덮어쓰기) + 토큰·MFA 문지기
-- 토큰 원천은 `packages/design-tokens/tokens.json` 하나로 유지. `design/tokens.draft.json`은 reviewer 검증 후 Master가 삭제
+- 피어 세션(bozone-planner/coder/debugger/reviewer)은 더 쓰지 않음. 역할은 서브에이전트로 수행
+- typescript 6.0.3 고정(typescript-eslint가 TS 7 미지원), pnpm 11.28.9, Node 22
+- 커밋은 Master만, 파일을 지정해 스테이징(`env.md`, 폰트 ttf 제외)
