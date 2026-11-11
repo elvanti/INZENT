@@ -43,3 +43,7 @@
 - [중단] 5시간 사용 한도로 architect(N24, scope-draft §5 재작성 중)와 debugger 서브에이전트(TASK-071) 중단 → 한도 리셋 후 재개.
 - [디스패치] coder: TASK-001b 토큰 v0.3 동기화 + 검수 권고 R1~R3. 이후 reviewer 재검증.
 - [사용자 요청] 완료분을 GitHub main에 push(협업자 확인용). 진행 중 변경(architect의 plan/*, coder의 TASK-001b, PDF PoC)은 미커밋 상태로 로컬에만 둠.
+- [보고] debugger 서브에이전트: TASK-071 완료 → 커밋(폰트 ttf 18MB 제외, 로컬만). 서브셋 19KB/35ms, Node·Chrome 바이트 동일, fontkit subset 렌더 버그+12줄 우회. 모바일 실기기·PNG 50장 미검증. 사용자 결정: 폰트 커밋 여부, PDF 생성 위치.
+- [보고] coder: TASK-001b 완료(build/check/typecheck exit 0, 스펙 대조 137/137 불일치 0, R1~R3 실패 경로 확인, 이름 예외 삭제). [디스패치] reviewer: 스펙 v0.3 재검증 + TASK-001b 게이트. PASS 후 커밋.
+- [보고] architect: D-024 기록, schema v0.5, scope-draft v0.6, stack-proposal v0.4, extensibility v0.5 → 커밋. 핵심 위험: iOS Safari 7일 삭제(다중 기기 사실상 필수), 웹뷰·PWA 저장소 분리, XSS 한계, 악성 배포 JS, 분실 선언 악용. 사용자 질문 N25, N29+N31, N28, N30, N34+N37. 후속: stack-proposal §4-3·§9 crypto-worker, SPECS.md PRF 문구. [디스패치] planner: tasks/roadmap을 D-024·schema v0.5에 맞춰 갱신.
+- [사용자 지시] 검수 통과한 커밋은 바로 push. AGENTS.md §6에 반영.
