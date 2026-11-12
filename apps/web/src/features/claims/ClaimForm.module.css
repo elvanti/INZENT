@@ -137,14 +137,11 @@
 .input {
   text-overflow: clip;
 }
-select.input {
-  white-space: normal;
-  height: auto;
-}
 .context {
   min-width: 0;
   padding-top: var(--space-4);
 }
-.context legend {
-  padding: 0 var(--space-2);
+.contextTitle {
+  margin: 0;
+  font: var(--font-label-lg);
 }

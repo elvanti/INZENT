@@ -154,14 +154,18 @@ export function ClaimForm() {
       >
         {TEMPLATES.map((t) => (
           <option key={t.id} value={t.id}>
-            {t.template.title} ({t.id}, {t.template.status})
+            {t.template.title}
           </option>
         ))}
       </select>
+      <p className={styles.help}>
+        {entry.id}, {entry.template.status}
+      </p>
 
       {entry.template.contextKeys.length > 0 && (
-        <fieldset className={styles.context}>
-          <legend>컨텍스트 (개발용: 청구 고정 컬럼 대체, true/false 입력 가능)</legend>
+        <section className={styles.context} aria-label="컨텍스트">
+          <h2 className={styles.contextTitle}>컨텍스트 (개발용)</h2>
+          <p className={styles.help}>청구 고정 컬럼 대체. true/false 입력 가능.</p>
           {entry.template.contextKeys.map((k) => (
             <div key={k} className={styles.field}>
               <label className={styles.label} htmlFor={`ctx-${k}`}>
@@ -175,7 +179,7 @@ export function ClaimForm() {
               />
             </div>
           ))}
-        </fieldset>
+        </section>
       )}
 
       {model.sections.map((s) => (
