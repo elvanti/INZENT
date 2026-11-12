@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "line": "pet",
+  "version": 1,
+  "status": "draft",
+  "title": "펫보험 반려동물 의료비 청구서",
+  "contextKeys": [],
+  "sections": [
+    {
+      "key": "reason",
+      "label": "청구사유"
+    },
+    {
+      "key": "payout",
+      "label": "수익자 계좌 정보"
+    }
+  ],
+  "fields": [
+    {
+      "key": "pet_name",
+      "type": "text",
+      "label": "반려동물 이름",
+      "section": "reason",
+      "required": true,
+      "maxLength": 30,
+      "placeholder": "예: 보리"
+    },
+    {
+      "key": "claim_category",
+      "type": "radio",
+      "label": "질병 / 상해 분류",
+      "section": "reason",
+      "required": true,
+      "options": [
+        {
+          "value": "disease",
+          "label": "질병"
+        },
+        {
+          "value": "injury",
+          "label": "상해"
+        }
+      ]
+    },
+    {
+      "key": "accident_date",
+      "type": "date",
+      "label": "진료(사고)일",
+      "section": "reason",
+      "required": true
+    },
+    {
+      "key": "accident_location",
+      "type": "text",
+      "label": "상해 발생 위치",
+      "section": "reason",
+      "visible_when": {
+        "field": "claim_category",
+        "eq": "injury"
+      },
+      "required_when": {
+        "field": "claim_category",
+        "eq": "injury"
+      },
+      "maxLength": 100
+    },
+    {
+      "key": "symptoms",
+      "type": "multi_select",
+      "label": "주요 증상",
+      "section": "reason",
+      "required": true,
+      "options": [
+        {
+          "value": "skin",
+          "label": "피부/외이염"
+        },
+        {
+          "value": "joint",
+          "label": "관절/슬개골"
+        },
+        {
+          "value": "digestive",
+          "label": "구토/설사"
+        },
+        {
+          "value": "other",
+          "label": "기타"
+        }
+      ]
+    },
+    {
+      "key": "symptoms_other_detail",
+      "type": "text",
+      "label": "기타 증상 입력",
+      "section": "reason",
+      "visible_when": {
+        "field": "symptoms",
+        "has": "other"
+      },
+      "required_when": {
+        "field": "symptoms",
+        "has": "other"
+      },
+      "maxLength": 100
+    },
+    {
+      "key": "accident_detail",
+      "type": "textarea",
+      "label": "진단명 / 청구사유",
+      "section": "reason",
+      "sensitive": true,
+      "required": true,
+      "maxLength": 400,
+      "placeholder": "예: 외이염 진단 후 귀세정 및 약물 처방"
+    },
+    {
+      "key": "payout_method",
+      "type": "radio",
+      "label": "지급계좌 선택",
+      "section": "payout",
+      "required": true,
+      "options": [
+        {
+          "value": "registered",
+          "label": "고객 등록계좌로 받기"
+        },
+        {
+          "value": "manual",
+          "label": "수익자 계좌 직접 입력"
+        }
+      ]
+    },
+    {
+      "key": "payout_bank",
+      "type": "select",
+      "label": "은행",
+      "section": "payout",
+      "codeGroup": "bank",
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      }
+    },
+    {
+      "key": "payout_account_no",
+      "type": "text",
+      "label": "계좌번호",
+      "section": "payout",
+      "sensitive": true,
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "maxLength": 30
+    },
+    {
+      "key": "payout_holder",
+      "type": "text",
+      "label": "수익자(예금주)",
+      "section": "payout",
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "maxLength": 30
+    }
+  ],
+  "parties": [
+    {
+      "role": "insured",
+      "label": "피보험자",
+      "required": true,
+      "signature": true
+    },
+    {
+      "role": "beneficiary",
+      "label": "수익자",
+      "required": true,
+      "signature": true,
+      "same_as": ["insured"]
+    }
+  ],
+  "attachments": {
+    "maxPages": 30,
+    "recommendedDocs": ["동물병원 진료비 영수증", "세부내역서"]
+  }
+}

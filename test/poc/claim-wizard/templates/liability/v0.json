@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "line": "liability",
+  "version": 0,
+  "status": "draft",
+  "title": "일상생활 배상책임보험 청구서",
+  "contextKeys": [],
+  "sections": [
+    {
+      "key": "reason",
+      "label": "청구사유"
+    },
+    {
+      "key": "payout",
+      "label": "수익자 계좌 정보"
+    }
+  ],
+  "fields": [
+    {
+      "key": "liability_target",
+      "type": "radio",
+      "label": "배상 구분",
+      "section": "reason",
+      "required": true,
+      "options": [
+        {
+          "value": "property",
+          "label": "대물 배상"
+        },
+        {
+          "value": "bodily",
+          "label": "대인 배상"
+        }
+      ]
+    },
+    {
+      "key": "accident_date",
+      "type": "date",
+      "label": "사고일",
+      "section": "reason",
+      "required": true
+    },
+    {
+      "key": "accident_location",
+      "type": "text",
+      "label": "사고 위치",
+      "section": "reason",
+      "required": true,
+      "maxLength": 120
+    },
+    {
+      "key": "accident_detail",
+      "type": "textarea",
+      "label": "진단명(파손내역) / 청구사유",
+      "section": "reason",
+      "sensitive": true,
+      "required": true,
+      "maxLength": 600
+    },
+    {
+      "key": "payout_method",
+      "type": "radio",
+      "label": "지급계좌 선택",
+      "section": "payout",
+      "required": true,
+      "options": [
+        {
+          "value": "registered",
+          "label": "고객 등록계좌로 받기"
+        },
+        {
+          "value": "manual",
+          "label": "수익자 계좌 직접 입력"
+        }
+      ]
+    },
+    {
+      "key": "payout_bank",
+      "type": "select",
+      "label": "은행",
+      "section": "payout",
+      "codeGroup": "bank",
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      }
+    },
+    {
+      "key": "payout_account_no",
+      "type": "text",
+      "label": "계좌번호",
+      "section": "payout",
+      "sensitive": true,
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "maxLength": 30
+    },
+    {
+      "key": "payout_holder",
+      "type": "text",
+      "label": "수익자(예금주)",
+      "section": "payout",
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "maxLength": 30
+    }
+  ],
+  "parties": [
+    {
+      "role": "insured",
+      "label": "피보험자",
+      "required": true,
+      "signature": true
+    },
+    {
+      "role": "beneficiary",
+      "label": "수익자",
+      "required": true,
+      "signature": true,
+      "same_as": ["insured"]
+    }
+  ],
+  "attachments": {
+    "maxPages": 50,
+    "recommendedDocs": ["견적서 및 영수증", "피해 사진"]
+  }
+}
