@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "line": "dental",
+  "version": 1,
+  "status": "draft",
+  "title": "치아보험 청구서 및 치과치료확인서",
+  "contextKeys": ["insured_is_minor"],
+  "sections": [
+    {
+      "key": "reason",
+      "label": "청구사유 (치아보험 전용)"
+    },
+    {
+      "key": "payout",
+      "label": "수익자 계좌 정보"
+    }
+  ],
+  "fields": [
+    {
+      "key": "claim_category",
+      "type": "radio",
+      "label": "치과 치료 원인",
+      "section": "reason",
+      "required": true,
+      "options": [
+        {
+          "value": "dental",
+          "label": "치아우식·치주질환 (질병 치과치료)"
+        },
+        {
+          "value": "injury",
+          "label": "외상성 치아파절 (상해 치과치료)"
+        }
+      ]
+    },
+    {
+      "key": "accident_date",
+      "type": "date",
+      "label": "초진 / 발치 / 보철 치료일",
+      "section": "reason",
+      "required": true
+    },
+    {
+      "key": "accident_location",
+      "type": "text",
+      "label": "상해 발생 위치",
+      "section": "reason",
+      "visible_when": {
+        "field": "claim_category",
+        "eq": "injury"
+      },
+      "required_when": {
+        "field": "claim_category",
+        "eq": "injury"
+      },
+      "maxLength": 100
+    },
+    {
+      "key": "accident_detail",
+      "type": "textarea",
+      "label": "치아번호 / 치과진단명 / 치료내역",
+      "section": "reason",
+      "sensitive": true,
+      "required": true,
+      "maxLength": 500,
+      "placeholder": "예: #16 인레이, #36 발치 후 임플란트 식립 (보험사 전용 치과치료확인서 첨부)"
+    },
+    {
+      "key": "payout_method",
+      "type": "radio",
+      "label": "지급계좌 선택",
+      "section": "payout",
+      "required": true,
+      "options": [
+        {
+          "value": "registered",
+          "label": "고객 등록계좌로 받기"
+        },
+        {
+          "value": "manual",
+          "label": "수익자 계좌 직접 입력"
+        }
+      ]
+    },
+    {
+      "key": "payout_bank",
+      "type": "select",
+      "label": "은행",
+      "section": "payout",
+      "codeGroup": "bank",
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      }
+    },
+    {
+      "key": "payout_account_no",
+      "type": "text",
+      "label": "계좌번호",
+      "section": "payout",
+      "sensitive": true,
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "maxLength": 30
+    },
+    {
+      "key": "payout_holder",
+      "type": "text",
+      "label": "수익자(예금주)",
+      "section": "payout",
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "maxLength": 30
+    }
+  ],
+  "parties": [
+    {
+      "role": "insured",
+      "label": "피보험자",
+      "required": true,
+      "signature": true
+    },
+    {
+      "role": "beneficiary",
+      "label": "수익자",
+      "required": true,
+      "signature": true,
+      "same_as": ["insured"]
+    }
+  ],
+  "attachments": {
+    "maxPages": 30,
+    "recommendedDocs": ["보험사별 치과치료확인서 (드라이브 전용양식)", "치과 진료비 영수증"]
+  }
+}

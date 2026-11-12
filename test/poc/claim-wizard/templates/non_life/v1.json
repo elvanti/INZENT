@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "line": "non_life",
+  "version": 1,
+  "status": "draft",
+  "title": "통합 보험금 청구서",
+  "contextKeys": ["insured_is_minor"],
+  "sections": [
+    {
+      "key": "reason",
+      "label": "청구사유",
+      "description": "질병 / 상해 / 교통사고 / 치아보험 구분 및 청구사유만 간단히 입력합니다."
+    },
+    {
+      "key": "payout",
+      "label": "수익자 계좌 정보",
+      "description": "등록된 기존 계좌로 받거나 수익자 수령 계좌를 입력합니다."
+    },
+    {
+      "key": "guardian",
+      "label": "미성년자 친권자 확인"
+    }
+  ],
+  "fields": [
+    {
+      "key": "claim_category",
+      "type": "radio",
+      "label": "청구 구분 (질병 / 상해 / 교통사고 / 치아보험)",
+      "section": "reason",
+      "required": true,
+      "options": [
+        {
+          "value": "disease",
+          "label": "질병"
+        },
+        {
+          "value": "injury",
+          "label": "상해"
+        },
+        {
+          "value": "traffic",
+          "label": "교통사고"
+        },
+        {
+          "value": "dental",
+          "label": "치아보험 (치과치료확인서)"
+        }
+      ]
+    },
+    {
+      "key": "accident_date",
+      "type": "date",
+      "label": "사고 / 발병 / 치과진료일",
+      "section": "reason",
+      "required": true
+    },
+    {
+      "key": "accident_location",
+      "type": "text",
+      "label": "사고발생 위치",
+      "section": "reason",
+      "visible_when": {
+        "field": "claim_category",
+        "in": ["injury", "traffic"]
+      },
+      "required_when": {
+        "field": "claim_category",
+        "in": ["injury", "traffic"]
+      },
+      "maxLength": 100,
+      "placeholder": "예: 자택 계단 / 강남역 사거리"
+    },
+    {
+      "key": "accident_detail",
+      "type": "textarea",
+      "label": "진단명 / 청구사유 (치아보험은 치아번호·치료내용 기재)",
+      "section": "reason",
+      "sensitive": true,
+      "required": true,
+      "maxLength": 500,
+      "placeholder": "예: 급성 위염 통원 / 발목 염좌 / [치아보험] #16, #26 크라운·임플란트 치료 (드라이브 치과치료확인서 양식 적용)"
+    },
+    {
+      "key": "payout_method",
+      "type": "radio",
+      "label": "지급계좌 선택",
+      "section": "payout",
+      "required": true,
+      "options": [
+        {
+          "value": "registered",
+          "label": "고객 등록계좌로 받기"
+        },
+        {
+          "value": "manual",
+          "label": "수익자 계좌 직접 입력"
+        }
+      ]
+    },
+    {
+      "key": "payout_bank",
+      "type": "select",
+      "label": "은행",
+      "section": "payout",
+      "codeGroup": "bank",
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      }
+    },
+    {
+      "key": "payout_account_no",
+      "type": "text",
+      "label": "계좌번호",
+      "section": "payout",
+      "sensitive": true,
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "maxLength": 30,
+      "placeholder": "계좌번호 입력"
+    },
+    {
+      "key": "payout_holder",
+      "type": "text",
+      "label": "수익자(예금주)",
+      "section": "payout",
+      "visible_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "required_when": {
+        "field": "payout_method",
+        "eq": "manual"
+      },
+      "maxLength": 30,
+      "placeholder": "예금주 성명"
+    },
+    {
+      "key": "guardian_mode",
+      "type": "radio",
+      "label": "친권 행사 형태",
+      "section": "guardian",
+      "visible_when": {
+        "field": "insured_is_minor",
+        "eq": true
+      },
+      "required_when": {
+        "field": "insured_is_minor",
+        "eq": true
+      },
+      "options": [
+        {
+          "value": "joint",
+          "label": "공동 친권"
+        },
+        {
+          "value": "single",
+          "label": "단독 친권"
+        }
+      ]
+    },
+    {
+      "key": "guardian_single_relation",
+      "type": "radio",
+      "label": "단독 친권자 구분",
+      "section": "guardian",
+      "visible_when": {
+        "all": [
+          {
+            "field": "insured_is_minor",
+            "eq": true
+          },
+          {
+            "field": "guardian_mode",
+            "eq": "single"
+          }
+        ]
+      },
+      "required_when": {
+        "all": [
+          {
+            "field": "insured_is_minor",
+            "eq": true
+          },
+          {
+            "field": "guardian_mode",
+            "eq": "single"
+          }
+        ]
+      },
+      "options": [
+        {
+          "value": "father",
+          "label": "부 단독"
+        },
+        {
+          "value": "mother",
+          "label": "모 단독"
+        }
+      ]
+    }
+  ],
+  "parties": [
+    {
+      "role": "insured",
+      "label": "피보험자",
+      "required": true,
+      "signature": true
+    },
+    {
+      "role": "beneficiary",
+      "label": "수익자",
+      "required": true,
+      "signature": true,
+      "same_as": ["insured"]
+    },
+    {
+      "role": "guardian_father",
+      "label": "친권자(부)",
+      "signature": true,
+      "required_when": {
+        "all": [
+          {
+            "field": "insured_is_minor",
+            "eq": true
+          },
+          {
+            "any": [
+              {
+                "field": "guardian_mode",
+                "eq": "joint"
+              },
+              {
+                "field": "guardian_single_relation",
+                "eq": "father"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "role": "guardian_mother",
+      "label": "친권자(모)",
+      "signature": true,
+      "required_when": {
+        "all": [
+          {
+            "field": "insured_is_minor",
+            "eq": true
+          },
+          {
+            "any": [
+              {
+                "field": "guardian_mode",
+                "eq": "joint"
+              },
+              {
+                "field": "guardian_single_relation",
+                "eq": "mother"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "attachments": {
+    "maxPages": 50,
+    "recommendedDocs": [
+      "보험사 전용 치과치료확인서 (치아보험 청구 시 필수)",
+      "진료비 영수증 / 세부내역서",
+      "약제비 영수증 / 진단서"
+    ]
+  }
+}
