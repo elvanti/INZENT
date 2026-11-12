@@ -5,7 +5,8 @@
 
 - 브랜치: `engine` (작업 후 `main` 에 PR로 합침)
 - 위치: `packages/shared/src/templates/**`, 템플릿 데이터 `data/claim-templates/**`
-- 상태: 엔진 코어 + 템플릿 4종(초안) 완료, 테스트 통과. 렌더 모델·DB 연동은 아직 없음(아래 "남은 일").
+- 상태: 엔진 코어 + 렌더 모델 + 템플릿 4종(초안) 완료, 테스트 통과. DB 연동은 아직 없음(아래 "남은 일").
+- 화면 프로토타입: `test/poc/claim-wizard/` (이 엔진으로 청구 작성·서명·인쇄·모의 팩스까지 돌려 보는 독립 앱. 자체 README 참고)
 
 ---
 
@@ -34,7 +35,7 @@ git pull                               # 시작 전 engine 최신화
 git fetch origin && git merge origin/main   # 팀 main 이 업데이트됐을 때 엔진 브랜치에 반영
 # ... 코드 수정 ...
 pnpm typecheck && pnpm lint && pnpm test   # 커밋 전 확인
-git add packages/shared/src/templates data/claim-templates packages/shared/test/templates.test.ts
+git add packages/shared/src/templates data/claim-templates packages/shared/test/templates.test.ts test/poc/claim-wizard
 git commit -m "feat(TASK-060): <무엇을 했는지>"
 git push                               # engine 브랜치로. main 합치기는 PR 로
 ```
@@ -68,7 +69,9 @@ packages/shared/
     templates/
       dsl.ts              # zod 스키마(템플릿 형식) + 타입
       condition.ts        # 조건식 평가기 evaluate / referencedKeys / isFilled
-      engine.ts           # parseTemplate, validateValues, splitBySensitivity, resolveParties, isVisible, isRequired
+      engine.ts           # parseTemplate, resolveScope, validateValues, splitBySensitivity, resolveParties, isVisible, isRequired
+      messages.ts         # issueMessage: 오류 코드 → 한국어 안내 문구
+      render.ts           # buildRenderModel: 화면이 그대로 그릴 수 있는 렌더 모델
       index.ts            # 공개 API re-export
       README.md           # 이 문서
   test/templates.test.ts  # 엔진 + data/ 템플릿 전수 검증
@@ -78,6 +81,7 @@ data/claim-templates/
   life/v1.json            # 생명보험 (draft)
   pet/v1.json             # 펫보험 (draft) — 진단·치료 민감 필드, 복수 선택 + '기타'
   liability/v0.json       # 배상책임 (draft, 뼈대만)
+test/poc/claim-wizard/    # 화면 프로토타입(루트 워크스페이스 밖, npm). 엔진은 위 소스를 그대로 가져다 쓴다
 ```
 
 ## 3. 반드시 지킬 규칙
@@ -103,17 +107,19 @@ data/claim-templates/
 ```jsonc
 {
   "schemaVersion": 1,
-  "line": "non_life",               // non_life | life | pet | liability
+  "line": "non_life",               // 기본 허용: non_life | life | pet | liability (DB enum app.insurance_line)
   "version": 1,                     // published 면 >= 1
   "status": "draft",                // draft | published | retired
   "title": "손해보험 청구서",
   "contextKeys": ["accident_type", "insured_is_minor"],  // 템플릿 밖 값(청구 고정 컬럼·파생값). 조건식에서 참조 가능
-  "sections": [{ "key": "accident", "label": "사고정보" }],
+  "sections": [{ "key": "accident", "label": "사고정보", "description": "섹션 안내(선택)" }],
   "fields": [ /* Field[] */ ],
-  "parties": [ /* Party[] — 'insured' 필수 */ ],
-  "attachments": { "maxPages": 50 } // 1..50
+  "parties": [ /* Party[] — 'insured' 가 required: true 로 있어야 함 */ ],
+  "attachments": { "maxPages": 50, "recommendedDocs": ["진료비 영수증"] } // maxPages 1..50, recommendedDocs 는 선택
 }
 ```
+
+`line` 은 key 형식 문자열이고, 어떤 업권을 허용할지는 `parseTemplate` 이 정한다. 기본값은 DB enum 과 같은 `INSURANCE_LINES` 이므로 정식 데이터(`data/claim-templates`)에는 네 업권만 들어갈 수 있다. 도구나 프로토타입은 `parseTemplate(raw, { lines: [...] })` 또는 `{ lines: 'any' }` 로 넓혀 쓴다.
 
 ### Field
 
@@ -122,9 +128,10 @@ data/claim-templates/
 | `key` | `^[a-z][a-z0-9_]{0,62}$`, 템플릿 안에서 유일, contextKeys 와도 겹치면 안 됨 |
 | `type` | `text` `textarea` `number` `date` `time` `phone` `rrn` `select` `radio` `multi_select` `boolean` |
 | `label`, `section` | section 은 `sections[].key` 중 하나 |
+| `placeholder`, `helpText` | 입력 예시·안내 문구. 화면 표시 전용(엔진은 해석 안 함) |
 | `sensitive` | true 면 `values_enc`(암호화)로 분리 저장. **`rrn` 은 반드시 true** |
 | `required` / `required_when` | 둘 중 하나만. `required_when` 은 조건식 |
-| `visible_when` | 조건식. 거짓이면 숨김 → 필수 검사 안 함, 값은 저장 전에 제거 |
+| `visible_when` | 조건식. 거짓이면 숨김 → 필수 검사 안 함, 값은 저장 전에 제거. 필드끼리 서로를 참조하는 순환은 로드 단계에서 거부 |
 | `options` / `codeGroup` | 선택형(select·radio·multi_select)만, **둘 중 정확히 하나**. codeGroup 은 `ref.code` 그룹명(값 목록은 실행 시 주입) |
 | `maxLength` | text·textarea 전용 (글자 수는 코드포인트 기준) |
 | `min` / `max` | number 전용, min ≤ max |
@@ -154,6 +161,8 @@ data/claim-templates/
 ```
 `field` 는 템플릿 field key 또는 `contextKeys` 중 하나여야 하고, 자기 자신을 참조하면 안 된다(정적 검사).
 
+**숨겨진 필드의 값은 없는 것으로 본다.** 예를 들어 `guardian_mode` 가 숨겨져 있으면 거기에 예전 값 `single` 이 남아 있어도 `{ "field": "guardian_mode", "eq": "single" }` 은 거짓이다. 그래서 조건마다 상위 조건을 되풀이해 적지 않아도 된다. 엔진은 `visible_when` 이 참조하는 필드를 먼저 확정하는 순서로 평가한다(`resolveScope`).
+
 예: 미성년 단독 친권 → 아버지만 필수
 ```json
 { "all": [ { "field": "insured_is_minor", "eq": true },
@@ -166,26 +175,40 @@ data/claim-templates/
 ## 5. 공개 API (`@bozone/shared` 에서 import)
 
 ```ts
-import { parseTemplate, validateValues, splitBySensitivity, resolveParties, isVisible, isRequired, evaluate } from '@bozone/shared';
+import { parseTemplate, buildRenderModel, validateValues, splitBySensitivity, resolveParties, issueMessage } from '@bozone/shared';
 
-// 1) 로드 + 정적 검사 (zod 형식 + 의미 검사: 중복 key, 없는 section, 잘못된 참조, rrn 비민감 등)
+// 1) 로드 + 정적 검사 (zod 형식 + 의미 검사: 중복 key, 없는 section, 잘못된 참조, 순환, rrn 비민감 등)
 const r = parseTemplate(json);           // { ok: true, template } | { ok: false, issues: string[] }
+parseTemplate(json, { lines: ['non_life', 'dental'] });  // 허용 업권을 직접 지정
+parseTemplate(json, { lines: 'any' });                   // 업권 제한 없이(편집 도구·프로토타입)
 
-// 2) 사용자 입력 검증
+// 2) 화면용 렌더 모델 — 화면(TASK-063)은 이것만 그리면 된다. 조건식을 화면에서 다시 풀지 않는다.
+const model = buildRenderModel(r.template, values, {
+  context: { accident_type: 'traffic', insured_is_minor: true },      // contextKeys 값
+  codeOptions: { bank: [{ value: '004', label: 'KB국민은행' }] },      // codeGroup → 선택지(검증에도 사용)
+});
+// model.sections[].fields[]: { field, value(입력한 그대로), required, options, issues[{ key, code, message }] }
+// model.sections[]: requiredCount / filledRequiredCount / issueCount — 보이는 필드가 없는 섹션과 deprecated 필드는 빠진다
+// model.parties, model.signatureParties(지금 서명 받을 사람), model.attachments
+// model.ok 이면 model.values(검증 통과 값) → model.plain(claim.values) / model.sensitive(claim.values_enc)
+
+// 3) 화면 없이 값만 검증할 때(API 서버 등)
 const v = validateValues(r.template, values, {
-  context: { accident_type: 'traffic', insured_is_minor: true },  // contextKeys 값
+  context: { accident_type: 'traffic', insured_is_minor: true },
   codes: { bank: ['004', '088'] },                                // codeGroup → 허용 코드 (없으면 목록 검사 생략)
 });
-// v.ok, v.issues: { key, code }[], v.values: 숨김 필드 제거된 깨끗한 값
+// v.ok, v.issues: { key, code }[], v.values: 검증을 통과한 보이는 필드의 값
 // code: required | unknown_field | invalid_type | invalid_format | too_long | out_of_range | invalid_option
+issueMessage(v.issues[0], field);        // 코드 → 한국어 문구. 계약은 코드이고 문구는 바뀔 수 있다
 
-// 3) 저장 분리 (D-013 하이브리드: claim.values / claim.values_enc)
+// 4) 저장 분리 (D-013 하이브리드: claim.values / claim.values_enc). 템플릿에 없는 key 는 어느 쪽에도 넣지 않는다
 const { plain, sensitive } = splitBySensitivity(r.template, v.values);
 
-// 4) 당사자 필수 여부 (현재 값·컨텍스트 기준)
-const parties = resolveParties(r.template, v.values, context);  // { role, required, signature, same_as }[]
+// 5) 당사자 필수 여부 (현재 값·컨텍스트 기준)
+const parties = resolveParties(r.template, v.values, context);  // { role, label, required, signature, same_as }[]
 
-// 5) UI 렌더 시 필드별
+// 6) 더 낮은 수준: 표시 여부와 조건 평가 범위
+const { scope, visible } = resolveScope(r.template, values, context);  // 숨겨진 필드 값은 scope 에서 빠진다
 isVisible(field, scope); isRequired(field, scope);
 ```
 
@@ -195,13 +218,17 @@ isVisible(field, scope); isRequired(field, scope);
 
 ## 6. 테스트
 
-`packages/shared/test/templates.test.ts` (40건)
+`packages/shared/test/templates.test.ts` (60건)
 - `data/claim-templates` 4종 전부 `parseTemplate` 통과 + 경로↔line/version 일치
 - 조건식 연산자별 평가
-- 의미 검사 실패 케이스(중복 key, 없는 section, 선택형 options/codeGroup, rrn 비민감, 자기 참조 등)
+- 의미 검사 실패 케이스(중복 key, 없는 section, 선택형 options/codeGroup, rrn 비민감, 자기 참조, 순환 참조, insured 비필수 등)
+- 허용 업권: 기본은 DB enum, `lines` 옵션으로 넓히기
+- 숨겨진 필드에 남은 값이 다른 조건·당사자 필수 여부에 영향을 주지 않는지(연쇄 숨김)
 - 손해: 교통사고 분기, 미성년 친권(단독/공동)별 당사자 필수
 - 펫: multi_select `has 'other'` → 기타 입력 필수, 날짜 형식, 민감 분리
-- codeGroup 주입 검증
+- codeGroup 주입 검증, 오류 문구, 렌더 모델(섹션·선택지·오류·서명 대상·평문/민감 분리)
+
+프로토타입 쪽 테스트(48건)는 `test/poc/claim-wizard` 에서 `npm test` 로 따로 돈다(루트 `pnpm test` 에 포함되지 않음).
 
 **새 템플릿 파일을 추가하면** 테스트 상단 `FILES` 맵에 import 한 줄 + 항목 한 줄을 추가한다(shared 는 `node:fs` 를 못 써서 디렉터리 스캔 대신 명시 import).
 
@@ -209,12 +236,16 @@ isVisible(field, scope); isRequired(field, scope);
 
 ## 7. 남은 일 / 미결
 
-- **렌더 모델**: TASK-060 범위에 "렌더 모델"이 있음. 섹션별로 보이는 필드·필수 여부·오류를 묶은 뷰 모델(`buildRenderModel(template, values, context)`) 미구현. TASK-063(위자드 UI)이 소비.
+- **프로토타입 템플릿과 정식 초안이 다르다**: `test/poc/claim-wizard/templates/` 는 "청구사유 + 수익자 계좌"만 받는 간편형이고 `data/claim-templates/` 는 bocare 조사 기반 상세형이다. 어느 쪽을 정식으로 삼을지는 제품 결정이라 그대로 두었다. 프로토타입이 팀 결정과 어긋나는 지점:
+  - `dental`(치아보험 전용) 업권 — `app.insurance_line` 에 없다. 스키마에서는 치아가 손해·생명 템플릿의 선택 필드 `claim_item` 이다.
+  - 지급계좌(`payout_*`)와 청구 구분(`claim_category`)을 템플릿 값으로 둔다 — 스키마에서는 고정 컬럼(`payment_type`·`bank_code`·`account_enc`, `accident_type`)이다.
+  - 간편 입력 방향 — D-006a 는 간편 청구(V1)를 없애고 V2 로 통일했다.
 - **템플릿 데이터는 초안**: 실제 보험사 양식(TASK-051, bocare 수집)이 들어오면 필드 보정 후 `published` 로.
+- **기본값**: DSL 에 필드 기본값 속성이 없다. 프로토타입은 화면 쪽 규칙(`defaultValues`)으로 채운다. 필요하면 DSL 에 `default` 를 추가한다.
 - **경로 불일치**: `plan/tasks.md` TASK-060/066 은 `data/claim-forms/**`, `plan/extensibility.md` §3 은 `data/claim-templates/<line>/<mode>/` (mode 는 D-006a 로 폐기). 현재 `data/claim-templates/<line>/v<N>.json` 사용 → Master/architect 에게 확인 필요.
 - **TASK-050 과 겹침**: `data/` 시드 검증 CLI(`tooling/seed-validate/`)가 생기면 템플릿 검증도 거기서 `parseTemplate` 를 호출하도록 맞춘다.
 - **게시 후 수정 거부**: DB 트리거(TASK-061 등)에서 강제. 엔진은 형식만 검사.
-- **서명 commitment**(TASK-062): 민감 필드 변경 시 재서명 — `splitBySensitivity` 의 `sensitive` 를 해시 대상으로 쓰면 됨.
+- **서명 commitment**(TASK-062): 민감 필드 변경 시 재서명 — 렌더 모델의 `sensitive` 를 해시 대상으로 쓰면 된다. 해시 방식은 암호화 설계에서 정한다(프로토타입은 화면 확인용으로 SHA-256 지문만 보여 준다).
 
 ## 8. 관련 문서
 

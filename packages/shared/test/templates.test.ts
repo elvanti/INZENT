@@ -4,14 +4,19 @@ import lifeV1 from '../../../data/claim-templates/life/v1.json' with { type: 'js
 import nonLifeV1 from '../../../data/claim-templates/non_life/v1.json' with { type: 'json' };
 import petV1 from '../../../data/claim-templates/pet/v1.json' with { type: 'json' };
 import {
+  INSURANCE_LINES,
+  buildRenderModel,
   evaluate,
+  issueMessage,
   parseTemplate,
   resolveParties,
+  resolveScope,
   splitBySensitivity,
   validateValues,
   type ClaimTemplate,
   type Condition,
   type TemplateInput,
+  type ValueIssueCode,
 } from '../src/templates/index.js';
 
 // data/claim-templates/<line>/v<N>.json. 새 템플릿 파일을 추가하면 여기에도 등록한다.
@@ -117,12 +122,172 @@ describe('parseTemplate 의미 검사', () => {
     ['maxLength 를 number 에', (t) => {
       t.fields = [{ key: 'a', type: 'number', label: 'A', section: 's', maxLength: 3 }];
     }, /maxLength/],
+    ['insured 가 필수가 아님', (t) => {
+      t.parties = [{ role: 'insured', label: 'I', required_when: { field: 'a', filled: true } }];
+      t.fields = [{ key: 'a', type: 'text', label: 'A', section: 's' }];
+    }, /parties\.insured: required: true 필수/],
+    ['visible_when 순환 참조', (t) => {
+      t.fields = [
+        { key: 'a', type: 'text', label: 'A', section: 's', visible_when: { field: 'b', filled: true } },
+        { key: 'b', type: 'text', label: 'B', section: 's', visible_when: { field: 'c', filled: true } },
+        { key: 'c', type: 'text', label: 'C', section: 's', visible_when: { field: 'a', filled: true } },
+      ];
+    }, /순환 참조 \(a → b → c → a\)/],
   ])('%s', (_name, mutate, pattern) => {
     const t = base();
     mutate(t);
     const r = parseTemplate(t);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.issues.join('\n')).toMatch(pattern);
+  });
+
+  it('화면 표시용 속성(placeholder·helpText·섹션 설명·권장 서류)을 받는다', () => {
+    const raw = base();
+    raw.sections = [{ key: 's', label: 'S', description: '설명' }];
+    raw.fields = [{ key: 'a', type: 'text', label: 'A', section: 's', placeholder: '예: 가나다', helpText: '도움말' }];
+    raw.attachments = { maxPages: 10, recommendedDocs: ['진료비 영수증'] };
+    const r = parseTemplate(raw);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.template.attachments.recommendedDocs).toEqual(['진료비 영수증']);
+
+    const plain = parseTemplate(base());
+    if (plain.ok) expect(plain.template.attachments.recommendedDocs).toEqual([]);
+  });
+});
+
+describe('parseTemplate 허용 업권', () => {
+  const dental = () => ({ ...base(), line: 'dental' });
+
+  it('기본은 DB enum(INSURANCE_LINES)만 허용', () => {
+    const r = parseTemplate(dental());
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.issues.join('\n')).toMatch(/허용되지 않은 업권 'dental'/);
+  });
+
+  it('lines 로 허용 목록을 넓히거나 any 로 열 수 있다', () => {
+    expect(parseTemplate(dental(), { lines: [...INSURANCE_LINES, 'dental'] }).ok).toBe(true);
+    expect(parseTemplate(dental(), { lines: ['pet'] }).ok).toBe(false);
+    expect(parseTemplate(dental(), { lines: 'any' }).ok).toBe(true);
+  });
+
+  it('any 여도 key 형식이 아니면 거부', () => {
+    expect(parseTemplate({ ...base(), line: 'Dental Line' }, { lines: 'any' }).ok).toBe(false);
+  });
+});
+
+describe('숨겨진 필드의 남은 값은 다른 조건에 영향을 주지 않는다', () => {
+  // mode=detail → reason 표시, reason 입력 → note 표시(연쇄). 선언 순서를 일부러 뒤집어 의존 순서로 푸는지 본다.
+  const raw = base();
+  raw.fields = [
+    { key: 'note', type: 'text', label: '메모', section: 's', visible_when: { field: 'reason', filled: true }, required_when: { field: 'reason', filled: true } },
+    { key: 'reason', type: 'text', label: '사유', section: 's', visible_when: { field: 'mode', eq: 'detail' } },
+    { key: 'mode', type: 'radio', label: '방식', section: 's', required: true, options: [{ value: 'simple', label: '간단' }, { value: 'detail', label: '상세' }] },
+  ];
+  raw.parties = [
+    { role: 'insured', label: '피보험자', required: true },
+    { role: 'claimant', label: '청구인', required_when: { field: 'reason', filled: true } },
+  ];
+  const r = parseTemplate(raw);
+  if (!r.ok) throw new Error(r.issues.join('\n'));
+  const t = r.template;
+  const stale = { mode: 'simple', reason: '예전에 쓴 사유', note: '예전 메모' };
+
+  it('연쇄로 숨겨지고 값이 정리된다', () => {
+    expect([...resolveScope(t, stale).visible]).toEqual(['mode']);
+    const v = validateValues(t, stale);
+    expect(v.ok).toBe(true);
+    expect(v.values).toEqual({ mode: 'simple' });
+  });
+
+  it('다시 보이면 필수 검사가 살아난다', () => {
+    expect(validateValues(t, { mode: 'detail', reason: '사유' }).issues).toEqual([{ key: 'note', code: 'required' }]);
+  });
+
+  it('당사자 조건도 숨겨진 값은 무시한다', () => {
+    const claimant = (values: Record<string, unknown>) => resolveParties(t, values).find((p) => p.role === 'claimant');
+    expect(claimant(stale)?.required).toBe(false);
+    expect(claimant({ mode: 'detail', reason: '사유' })?.required).toBe(true);
+  });
+});
+
+describe('issueMessage', () => {
+  type Row = [ValueIssueCode, NonNullable<Parameters<typeof issueMessage>[1]>, string];
+  it.each<Row>([
+    ['required', { label: '사고일', type: 'date' }, "'사고일' 항목은 필수 입력입니다."],
+    ['invalid_format', { label: '사고일', type: 'date' }, "'사고일' 항목은 실제 날짜(YYYY-MM-DD)여야 합니다."],
+    ['invalid_format', { label: '연락처', type: 'phone' }, "'연락처' 항목은 전화번호 형식이어야 합니다(예: 010-1234-5678)."],
+    ['too_long', { label: '사유', type: 'text', maxLength: 50 }, "'사유' 항목은 50자 이하로 입력해 주세요."],
+    ['out_of_range', { label: '금액', type: 'number', min: 0 }, "'금액' 항목은 0 이상 값만 입력할 수 있습니다."],
+    ['out_of_range', { label: '금액', type: 'number', min: 0, max: 9 }, "'금액' 항목은 0 이상 9 이하 값만 입력할 수 있습니다."],
+  ])('%s %j', (code, field, expected) => {
+    expect(issueMessage({ key: 'k', code }, field)).toBe(expected);
+  });
+
+  it('템플릿에 없는 key', () => {
+    expect(issueMessage({ key: 'ghost', code: 'unknown_field' })).toBe('템플릿에 없는 항목입니다: ghost');
+  });
+});
+
+describe('buildRenderModel', () => {
+  const raw = base();
+  raw.sections = [
+    { key: 'reason', label: '청구사유', description: '사유를 적습니다.' },
+    { key: 'payout', label: '지급계좌' },
+    { key: 'empty', label: '보이는 항목이 없는 섹션' },
+  ];
+  raw.fields = [
+    { key: 'detail', type: 'textarea', label: '사유', section: 'reason', sensitive: true, required: true, maxLength: 5 },
+    { key: 'old_name', type: 'text', label: '옛 항목', section: 'reason', deprecated: true },
+    { key: 'method', type: 'radio', label: '계좌', section: 'payout', required: true, options: [{ value: 'saved', label: '등록 계좌' }, { value: 'manual', label: '직접 입력' }] },
+    { key: 'bank', type: 'select', label: '은행', section: 'payout', codeGroup: 'bank', visible_when: { field: 'method', eq: 'manual' }, required_when: { field: 'method', eq: 'manual' } },
+    { key: 'hidden', type: 'text', label: '숨김', section: 'empty', visible_when: { field: 'method', eq: 'never' } },
+  ];
+  raw.parties = [
+    { role: 'insured', label: '피보험자', required: true, signature: true },
+    { role: 'beneficiary', label: '수익자', required: true, signature: true, same_as: ['insured'] },
+    { role: 'guardian_father', label: '친권자(부)', signature: true, required_when: { field: 'minor', eq: true } },
+  ];
+  raw.contextKeys = ['minor'];
+  raw.attachments = { maxPages: 30, recommendedDocs: ['영수증'] };
+  const parsed = parseTemplate(raw);
+  if (!parsed.ok) throw new Error(parsed.issues.join('\n'));
+  const t = parsed.template;
+  const codeOptions = { bank: [{ value: '004', label: 'KB국민은행' }] };
+
+  it('보이는 필드만, deprecated·빈 섹션은 제외', () => {
+    const m = buildRenderModel(t, { method: 'saved', old_name: '남은 값' }, { codeOptions });
+    expect(m.sections.map((s) => [s.key, s.fields.map((f) => f.field.key)])).toEqual([
+      ['reason', ['detail']],
+      ['payout', ['method']],
+    ]);
+    expect(m.sections[0]).toMatchObject({ description: '사유를 적습니다.', requiredCount: 1, filledRequiredCount: 0 });
+    expect(m.attachments).toEqual({ maxPages: 30, recommendedDocs: ['영수증'] });
+  });
+
+  it('선택지는 options 또는 codeOptions 에서, 코드 목록은 검증에도 쓴다', () => {
+    const m = buildRenderModel(t, { detail: '감기', method: 'manual', bank: '999' }, { codeOptions });
+    const bank = m.sections[1]?.fields.find((f) => f.field.key === 'bank');
+    expect(bank?.options).toEqual(codeOptions.bank);
+    expect(bank?.required).toBe(true);
+    expect(bank?.issues).toEqual([{ key: 'bank', code: 'invalid_option', message: "'은행' 항목에 선택할 수 없는 값이 있습니다." }]);
+    expect(m.ok).toBe(false);
+  });
+
+  it('검증에 걸린 입력도 입력란에는 그대로 돌려준다', () => {
+    const m = buildRenderModel(t, { detail: '여섯글자넘김', method: 'saved' }, { codeOptions });
+    const detail = m.sections[0]?.fields[0];
+    expect(detail?.value).toBe('여섯글자넘김');
+    expect(detail?.issues[0]?.code).toBe('too_long');
+    expect(m.values).toEqual({ method: 'saved' });
+  });
+
+  it('통과하면 평문·민감 분리와 서명 대상을 준다', () => {
+    const m = buildRenderModel(t, { detail: '감기', method: 'saved' }, { codeOptions, context: { minor: true } });
+    expect(m.ok).toBe(true);
+    expect(m.plain).toEqual({ method: 'saved' });
+    expect(m.sensitive).toEqual({ detail: '감기' });
+    expect(m.signatureParties.map((p) => p.role)).toEqual(['insured', 'beneficiary', 'guardian_father']);
+    expect(buildRenderModel(t, {}, {}).signatureParties.map((p) => p.label)).toEqual(['피보험자', '수익자']);
   });
 });
 

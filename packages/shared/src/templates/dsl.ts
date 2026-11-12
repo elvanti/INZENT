@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { PARTY_ROLES } from '../codes.js';
 
+/** app.insurance_line 과 같은 값(plan/schema.md §3-0). parseTemplate 이 기본으로 허용하는 업권. */
 export const INSURANCE_LINES = ['non_life', 'life', 'pet', 'liability'] as const;
 export const TEMPLATE_STATUSES = ['draft', 'published', 'retired'] as const;
 
@@ -29,6 +30,7 @@ export type PartyRole = (typeof PARTY_ROLES)[number];
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 const KEY = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/, 'snake_case 소문자 key');
+const TEXT = z.string().min(1);
 
 // ── 조건식 ───────────────────────────────────────────────
 // 참조 대상: 템플릿 field key 또는 contextKeys(고정 컬럼·파생값, 예: accident_type, insured_is_minor)
@@ -59,14 +61,18 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
 );
 
 // ── 필드·당사자·섹션 ─────────────────────────────────────
-export const OptionSchema = z.object({ value: z.string().min(1), label: z.string().min(1) }).strict();
+export const OptionSchema = z.object({ value: TEXT, label: TEXT }).strict();
 
 export const FieldSchema = z
   .object({
     key: KEY,
     type: z.enum(FIELD_TYPES),
-    label: z.string().min(1),
+    label: TEXT,
     section: KEY,
+    /** 입력 예시. 화면 표시 전용이라 엔진은 해석하지 않는다. */
+    placeholder: TEXT.optional(),
+    /** 입력란 아래 안내 문구. 화면 표시 전용. */
+    helpText: TEXT.optional(),
     /** true 면 values_enc 로 분리 저장. rrn 타입은 항상 민감. */
     sensitive: z.boolean().default(false),
     required: z.boolean().default(false),
@@ -87,7 +93,7 @@ export const FieldSchema = z
 export const PartySchema = z
   .object({
     role: z.enum(PARTY_ROLES),
-    label: z.string().min(1),
+    label: TEXT,
     required: z.boolean().default(false),
     required_when: ConditionSchema.optional(),
     /** 서명 대상 여부 */
@@ -97,26 +103,41 @@ export const PartySchema = z
   })
   .strict();
 
-export const SectionSchema = z.object({ key: KEY, label: z.string().min(1) }).strict();
+export const SectionSchema = z.object({ key: KEY, label: TEXT, description: TEXT.optional() }).strict();
+
+export const AttachmentsSchema = z
+  .object({
+    maxPages: z.number().int().positive().max(50),
+    /** 함께 내면 좋은 서류 안내. 화면 표시 전용. */
+    recommendedDocs: z.array(TEXT).default([]),
+  })
+  .strict();
 
 export const TemplateSchema = z
   .object({
     schemaVersion: z.literal(1),
-    line: z.enum(INSURANCE_LINES),
+    /** 업권. 허용 목록 검사는 parseTemplate 이 한다(기본 INSURANCE_LINES). */
+    line: KEY,
     version: z.number().int().nonnegative(),
     status: z.enum(TEMPLATE_STATUSES),
-    title: z.string().min(1),
+    title: TEXT,
     /** 조건식에서 참조 가능한 템플릿 외부 값(청구 고정 컬럼·파생값) */
     contextKeys: z.array(KEY).default([]),
     sections: z.array(SectionSchema).min(1),
     fields: z.array(FieldSchema),
     parties: z.array(PartySchema).min(1),
-    attachments: z.object({ maxPages: z.number().int().positive().max(50) }).strict(),
+    attachments: AttachmentsSchema,
   })
   .strict();
 
+export type FieldOption = z.infer<typeof OptionSchema>;
 export type Field = z.infer<typeof FieldSchema>;
 export type Party = z.infer<typeof PartySchema>;
 export type Section = z.infer<typeof SectionSchema>;
-export type ClaimTemplate = z.infer<typeof TemplateSchema>;
+type TemplateShape = z.infer<typeof TemplateSchema>;
+/**
+ * parseTemplate 을 통과한 템플릿. L 은 허용 업권 집합이고 기본값은 DB enum 과 같은 InsuranceLine.
+ * 엔진 함수는 업권을 가리지 않으므로 ClaimTemplate<string> 을 받는다.
+ */
+export type ClaimTemplate<L extends string = InsuranceLine> = Omit<TemplateShape, 'line'> & { line: L };
 export type TemplateInput = z.input<typeof TemplateSchema>;
