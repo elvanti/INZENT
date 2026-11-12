@@ -1,0 +1,32 @@
+.title {
+  margin: 0 0 var(--space-4);
+  font: var(--font-headline);
+}
+.muted {
+  margin: 0 0 var(--space-4);
+  font: var(--font-body-md);
+  color: var(--color-text-secondary);
+}
+.centered {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100vh;
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+}
+.button {
+  min-height: var(--size-control-lg);
+  padding: 0 var(--space-4);
+  font: var(--font-label-lg);
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

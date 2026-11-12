@@ -6,9 +6,22 @@ import { boundaryConfigs } from './tooling/eslint/boundaries.mjs';
 
 export default defineConfig(
   // 워크스페이스 밖 산출물(PoC, 검수 스크립트 등)과 생성 파일은 lint 대상이 아니다.
-  globalIgnores(['test/', 'debug/', 'review/', '.claude/', 'packages/design-tokens/tokens.ts']),
+  globalIgnores(['**/dist/', 'test/', 'debug/', 'review/', '.claude/', 'packages/design-tokens/tokens.ts']),
   js.configs.recommended,
   tseslint.configs.recommended,
   { files: ['**/*.mjs'], languageOptions: { globals: globals.node } },
   ...boundaryConfigs,
+  // apps/web: 브라우저 전역. 암호 API 는 platform/keystore 안에서만 쓴다(암호 모듈 경계, TASK-020).
+  {
+    files: ['apps/web/**'],
+    languageOptions: { globals: globals.browser },
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'crypto', message: '암호 API 는 apps/web/src/platform/keystore 에서만 쓴다.' },
+        { name: 'SubtleCrypto', message: '암호 API 는 apps/web/src/platform/keystore 에서만 쓴다.' },
+      ],
+    },
+  },
+  { files: ['apps/web/src/platform/keystore/**'], rules: { 'no-restricted-globals': 'off' } },
 );
