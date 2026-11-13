@@ -1,0 +1,12 @@
+frozen kp true pub extractable true priv usages [ 'deriveBits' ]
+test-helper derived priv extractable true
+upper id normalized true
+enc differs per wrap true
+unwrap mixed pub ERR UNWRAP_FAILED unwrap failed
+unwrap upper dataKeyId OK dfda8e00-3ced-4f83-8035-89e388b5bb9a
+wrap invalid point ERR INVALID_INPUT invalid input
+ro wrap to arbitrary pub OK hpke-p256-sha256-aes256gcm
+header len 49 empty pt OK 49 0
+unwrap enc short ERR UNWRAP_FAILED unwrap failed
+same id new key decrypt old ERR DECRYPT_FAILED decrypt failed
+inspect DataKey {"id":"dfda8e00-3ced-4f83-8035-89e388b5bb9a"} 0
