@@ -6,3 +6,4 @@ export * from './ports/object-store.js';
 export * from './ports/mailer.js';
 export * from './ports/key-provider.js';
 export * from './templates/index.js';
+export * from './coverage-analysis/index.js';
