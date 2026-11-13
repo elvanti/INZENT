@@ -1,0 +1,6 @@
+node_modules/
+dist/
+out/
+.original/
+# 실제 심평원 PDF(개인 의료 기록)는 이 폴더에 두더라도 커밋하지 않는다.
+*.pdf
