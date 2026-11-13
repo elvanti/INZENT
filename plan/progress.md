@@ -31,3 +31,4 @@
 - 피어 세션 쓰지 않음. 역할은 서브에이전트
 - typescript 6.0.3 고정, pnpm 11.28.9, Node 22(로컬 22.14 → jsdom 29.1.1 고정)
 - 커밋은 Master만, 파일 지정 스테이징(`env.md` 제외), test/web PNG는 gitignore
+- main 직접 push 금지(훅). 브랜치→PR→CI 초록→squash 병합. 협업자 PR은 사용자만 병합(AGENTS.md §6)

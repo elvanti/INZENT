@@ -102,3 +102,9 @@
 - pdf-overlay 폰트 → fetch-fonts.mjs(google/fonts 4efc277 고정, SHA-256 검증), ttf git 제외. debugger 2.7만. 9edbf6f.
 - TASK-020c 입력창 주민번호 뒷자리 전체 가림, 엔진은 원문. coder ~5만(테스트 강화 포함), code-reviewer PASS.
 - 비차단 권고: blur 시 미리보기 전환 레이아웃 변화 web-tester 확인, pre aria-label 연결.
+
+## 2026-11-13 협업 규칙 개편 (PR #2)
+- 사용자 지시: Master 커밋도 PR 경유, 사용자(osqtr)가 총괄로 협업자 개발까지 확인 후 병합. 협업자 주 작업 폴더에 규칙을 에이전트가 반드시 참조하도록.
+- Master: AGENTS.md §6 개편(공통/협업자/Master). coder(sonnet, 실사용 약 2.3만 토큰): pre-push 훅, prepare, PR 템플릿, CI web 빌드·probe 차단 job, 폴더별 CLAUDE.md·AGENTS.md.
+- PR #2 CI(verify, branch-name) 통과 → squash 병합 b7586b6. 로컬 core.hooksPath=.githooks 설정.
+- 미결: main 강제 보호(Team 플랜 또는 협업자 Read 권한+fork), deleteBranchOnMerge 설정, 병합 끝난 engine·coverage-engine 원격 브랜치 정리(협업자 확인 필요).
