@@ -31,6 +31,7 @@ jobs:
       - run: pnpm tokens:build
       - run: pnpm tokens:check
       - run: pnpm tokens:check:spec
+      - run: pnpm --filter @bozone/web build
       # 생성물이 커밋본과 다르면 실패한다. 미추적(untracked) 생성물도 잡기 위해 porcelain 출력으로 판정한다.
       - name: 생성물 일치 검사
         run: |
@@ -41,3 +42,18 @@ jobs:
             git --no-pager diff
             exit 1
           fi
+
+  branch-name:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe 브랜치 병합 차단
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$HEAD_REF" in
+            probe/*)
+              echo "probe 브랜치는 main 병합 대상이 아님"
+              exit 1
+              ;;
+          esac

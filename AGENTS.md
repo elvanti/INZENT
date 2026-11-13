@@ -2,7 +2,7 @@
 
 > 제품 스펙·스택의 원천은 `SPECS.md`, 결정은 `plan/decisions.md`. 이 문서는 "누가 무엇을 어디에 쓰는가"만 규정한다.
 > 방법론 원본: `~/.claude/agent-orchestration-playbook.md` (hub-and-spoke). 충돌 시 이 문서가 우선한다.
-> 관리: Master만 수정한다. 최종 갱신 2026-11-11.
+> 관리: Master만 수정한다. 최종 갱신 2026-11-13.
 
 ## 1. 구조
 
@@ -69,12 +69,32 @@
 
 ## 6. git
 
-- 저장소는 로컬 운영. **커밋은 Master만** 한다. 워커는 `git add`/`commit`/`reset` 등 쓰기 명령을 실행하지 않는다(읽기 명령은 허용).
-- 커밋 단위는 완결된 작업 하나(TASK-NNN 또는 독립 산출물). 코드는 reviewer PASS 후 커밋하고, 여러 TASK를 한 커밋에 뭉치지 않는다.
-- 메시지에 작업 식별자를 남긴다. 예: `feat(TASK-003): 디자인 토큰 빌드`.
-- `--amend`, rebase, force는 사용자가 요청할 때만 쓴다. 재작업은 후속 커밋으로 쌓는다.
+### 6.1 공통 (이 저장소에서 일하는 모든 사람·에이전트)
+
+- 총괄은 저장소 관리자 **osqtr**다. main에 들어가는 모든 변경은 osqtr가 관리한다.
+- **main에 직접 push하지 않는다.** 모든 변경은 브랜치 → PR → CI 통과 → 병합 순서로만 main에 들어간다(2026-11-13 사용자 지시). `.githooks/pre-push`가 main 직접 push를 막고, push 전에 lint·typecheck·test를 돌린다. `pnpm install` 때 자동으로 설치된다.
+- 브랜치 이름:
+  - `probe/<주제>`: 기능 탐색. **main에 병합하지 않는다.** 쓸 만하면 `test/poc/`로 옮기거나, 테스트를 갖춘 `feat/` 브랜치로 새로 만든다.
+  - `feat/TASK-NNN-<요약>`, `fix/<요약>`, `docs/<요약>`, `chore/<요약>`: 병합 대상. 테스트·검증 증거를 갖춘 것만 PR을 연다.
+- PR은 `.github/pull_request_template.md`의 **검증 증거** 칸(실행한 명령과 결과, done_when 대조)을 채운다. 비어 있으면 병합하지 않는다.
+- 병합된 브랜치는 지운다. 되돌린(revert) 작업을 다시 넣을 때는 같은 브랜치를 이어 쓰지 말고 main에서 새 브랜치를 딴다.
+- 공유 파일(lockfile, 루트 `package.json`, `packages/*/src/index.ts`, `SPECS.md`, CI 설정)은 한 번에 한 사람만 고친다. 고치기 전에 상대에게 알린다.
+- `--amend`, rebase, force push는 자기 브랜치에서만, main에는 절대 하지 않는다.
 - `env.md`와 비밀 값은 커밋하지 않는다.
-- push: 검수를 통과한 커밋(문서·조사류는 산출물이 완결된 커밋)은 Master가 바로 `origin main`에 push한다(사용자 지시 2026-11-11). 진행 중·검수 전 변경은 push하지 않는다.
+
+### 6.2 협업자(osqtr 외 개발자)와 그 에이전트
+
+- 협업자 세션은 Master가 아니다. 이 문서의 Master 권한(디스패치·로그·`plan/progress.md`·`AGENTS.md` 수정)을 행사하지 않는다.
+- **협업자 PR은 osqtr가 검토·승인한 뒤 osqtr만 병합한다.** 협업자와 그 에이전트는 자기 PR이든 남의 PR이든 병합 버튼을 누르지 않는다.
+- 주 작업 폴더(`packages/shared/`, `data/claim-templates/`, `test/poc/`)에는 이 규칙을 요약한 `CLAUDE.md`·`AGENTS.md`가 있다. 에이전트는 작업 전에 이 절을 읽는다.
+- 범위·스펙·공개 API(`packages/shared` export)를 바꾸려면 PR 설명에 이유를 적고 osqtr 판단을 받는다.
+
+### 6.3 Master 세션
+
+- **커밋은 Master만** 한다(Master 세션 안에서). 워커 서브에이전트는 `git add`/`commit`/`reset` 등 쓰기 명령을 실행하지 않는다(읽기 명령은 허용).
+- 커밋 단위는 완결된 작업 하나(TASK-NNN 또는 독립 산출물). 코드는 reviewer PASS 후 커밋하고, 여러 TASK를 한 커밋에 뭉치지 않는다. 메시지에 작업 식별자를 남긴다. 예: `feat(TASK-003): 디자인 토큰 빌드`.
+- 흐름: 검수 통과 → 작업 브랜치 push → `gh pr create` → `gh pr checks --watch`로 CI 초록 확인 → `gh pr merge --squash --delete-branch`. CI가 실패하면 병합하지 않고 고친다. 진행 중·검수 전 변경은 push하지 않는다.
+- 협업자 PR은 Master가 검토 보고서(`review/`)를 만들어 osqtr에게 올릴 수는 있지만, 병합은 osqtr 지시가 있을 때만 한다.
 
 ## 7. 상태 파일 (세션이 바뀌어도 이어가기 위한 것)
 
