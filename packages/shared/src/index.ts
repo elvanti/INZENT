@@ -26,3 +26,4 @@ export * from './insurer-portal/index.js';
 export * from './performance/index.js';
 export * from './customers/index.js';
 export * from './binder/index.js';
+export * from './hira-disclosure/index.js';
