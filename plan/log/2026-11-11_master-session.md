@@ -96,3 +96,9 @@
 ## 2026-11-13 TASK-020b 보장분석 통합
 - 사용자: "서버 두 개 말고 한 번에" → /coverage를 apps/web에 통합, 루트 pnpm dev. coder 4.5만, code-reviewer PASS 3.6만, web-tester 통과 7.6만. coverage 점검(debugger 3.1만) 보고 c8eb733.
 - 커밋·push 9465938, CI success. 미결: 360px 헤더 2줄(designer), 입력창 주민번호 마스킹 여부, raw* 취급 규칙·shared export 네임스페이스(architect).
+
+## 2026-11-13 폰트 스크립트·lockfile·입력 마스킹
+- claim-wizard package-lock.json 로컬 변경 되돌림(사용자 지시).
+- pdf-overlay 폰트 → fetch-fonts.mjs(google/fonts 4efc277 고정, SHA-256 검증), ttf git 제외. debugger 2.7만. 9edbf6f.
+- TASK-020c 입력창 주민번호 뒷자리 전체 가림, 엔진은 원문. coder ~5만(테스트 강화 포함), code-reviewer PASS.
+- 비차단 권고: blur 시 미리보기 전환 레이아웃 변화 web-tester 확인, pre aria-label 연결.
