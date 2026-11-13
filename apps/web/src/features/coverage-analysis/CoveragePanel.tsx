@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { formatKoreanWon } from '@bozone/shared';
-import { SAMPLE_POLICY_TEXT, maskRrn, runAnalysis, type CoverageResult } from './analysis';
+import { SAMPLE_POLICY_TEXT, maskRrn, maskRrnFull, runAnalysis, type CoverageResult } from './analysis';
 import styles from './CoveragePanel.module.css';
 
 export function CoveragePanel() {
   const [text, setText] = useState('');
+  const [editing, setEditing] = useState(true);
   const [result, setResult] = useState<CoverageResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [onlyMatched, setOnlyMatched] = useState(true);
 
   const analyze = () => {
+    setEditing(false);
     try {
       setResult(runAnalysis(text));
       setError(null);
@@ -27,19 +29,38 @@ export function CoveragePanel() {
       <label className={styles.label} htmlFor="policy-text">
         증권 텍스트
       </label>
-      <textarea
-        id="policy-text"
-        className={styles.textarea}
-        rows={8}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="보험 증권 복사 텍스트를 붙여 넣으세요."
-      />
+      {editing ? (
+        <textarea
+          id="policy-text"
+          className={styles.textarea}
+          rows={8}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => text.trim() && setEditing(false)}
+          placeholder="보험 증권 복사 텍스트를 붙여 넣으세요."
+        />
+      ) : (
+        <>
+          <pre className={styles.textarea} aria-label="입력 원문(주민번호 가림)">
+            {maskRrnFull(text)}
+          </pre>
+          <button type="button" className={styles.secondary} onClick={() => setEditing(true)}>
+            수정
+          </button>
+        </>
+      )}
       <div className={styles.actions}>
         <button type="button" className={styles.button} onClick={analyze}>
           분석
         </button>
-        <button type="button" className={styles.secondary} onClick={() => setText(SAMPLE_POLICY_TEXT)}>
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={() => {
+            setText(SAMPLE_POLICY_TEXT);
+            setEditing(false);
+          }}
+        >
           샘플 넣기
         </button>
       </div>

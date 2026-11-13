@@ -121,3 +121,9 @@
   white-space: nowrap;
   border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
 }
+pre.textarea {
+  margin: 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

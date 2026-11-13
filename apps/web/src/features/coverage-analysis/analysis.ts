@@ -9,6 +9,9 @@ import {
 // 주민번호 패턴(6자리-7자리)을 앞6+뒤1 만 남기고 가린다.
 export const maskRrn = (s: string) => s.replace(/(\d{6})[-\s]?([1-8])\d{6}/g, '$1-$2******');
 
+// 입력 미리보기용: 뒷자리 7자리를 모두 가린다(분석에는 원문을 쓴다).
+export const maskRrnFull = (s: string) => s.replace(/(\d{6})[-\s]?[1-8]\d{6}/g, '$1-*******');
+
 // 화면 시연용 가짜 증권(상품명·번호는 지어낸 값).
 export const SAMPLE_POLICY_TEXT = `KB손해보험
 (무) KB 5.10.10 플러스 건강보험(세만기형)
