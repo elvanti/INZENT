@@ -68,3 +68,27 @@
 - [보고] debugger(sonnet): TASK-002b 하네스 보강 완료 → 커밋·push. P-256·X25519 non-extractable 왕복 OK, HPKE(P-256/HKDF-SHA256/AES-128-GCM) RFC 벡터 일치, AES-256-GCM은 벡터 없음. 실기기 미검증. PoC 코드라 별도 검수 없이 커밋(운영 crypto-core는 TASK-030에서 opus 검수).
 - [보고] coder(sonnet): TASK-019b(권고 4건, 53 테스트)·TASK-004b(상대 경로 차단, 규칙 중첩 해소, R9; boundaries 37 테스트) 완료 → code-reviewer(sonnet) 합동 게이트(판정은 TASK별).
 - [보고] code-reviewer(sonnet): TASK-019b PASS, TASK-004b PASS(차단 0) → TASK별 커밋·push. 후속 메모: 앱 추가 시 AREAS 갱신, 형제 상대 경로·동적 import 미검사, 풀 생성 위치는 리뷰 체크리스트로. 다음 lockfile 슬롯: TASK-030(crypto-core, opus) — N29 잠정 안 전제라 사용자 확인 후 착수.
+
+## 2026-11-12 시스템 설계서 시트
+- 사용자 요청: 템플릿 시트(요구사항·기능정의·화면설계)를 bozone 기준으로 채워 새 시트로 생성. Drive 연동은 셀 쓰기 불가, Chrome 확장 미연결 → 새 파일 업로드 방식.
+- doc(sonnet) 위임, 실제 63,668 토큰(예상 6~9만). 산출: scratchpad/sheet2/bozone-system-design.xlsx (REQ 15 / FN 28 / SCR 7, 작성자 moses/claude/fable).
+- Drive 업로드 → Google Sheets 변환 확인(read_file_content로 수식 계산값 확인: 15/8/7/11, 28/3/0/10/10.7%, 7/0/11). 연동 FN 수 11은 실제 참조 수와 일치(에이전트 수기 기대값 12는 오기).
+- 링크: https://docs.google.com/spreadsheets/d/1lwknvdnWIt9xG_JvGyGnCyFsmchq2uoBJl3eVb18hwM/edit
+
+## 2026-11-12 engine 브랜치 병합 점검
+- origin/main은 PR #1(TASK-060 엔진) 병합 후 협업자가 revert(0d6ec6d, "engine에서 따로 작업 후 다시 합침"). 로컬 main을 origin/main으로 fast-forward.
+- engine 471f3d8: main 대비 66파일 +10,366. merge-tree 충돌 없음, 병합 결과 트리 = engine 트리(revert-of-revert 불필요).
+- debugger(sonnet, 31,674 토큰) 검사: CI 전 단계 통과(test 134건), 경계·의존성 문제 없음. 보고서 debug/2026-11-12_engine-merge-check.md.
+- 판정: (a) 엔진은 code-reviewer 판정 후 병합 가능, (b) claim-wizard PoC는 보류 권장(npm lockfile, 템플릿 2벌, 보험사 번호 출처). 협업자 의도상 병합 시점은 협업자와 조율 필요 → 병합하지 않음.
+- 사용자 지시 "일단 병합" → origin/engine을 main에 --no-ff 병합(da05aaf, 엔진+PoC 전체). 협업자 revert 의도가 있어 push는 사용자 확인 후. code-reviewer 판정은 생략(사용자 지시).
+
+## 2026-11-12 TASK-020 apps/web 골격
+- 사용자 "사이트 틀 만들자" → TASK-020을 lockfile 대기열 앞으로. coder(sonnet) 구현, code-reviewer(sonnet) PASS, web-tester(sonnet, 헤드리스 Chrome) 점검·재점검 2회.
+- 커밋: cc05cf6(골격), de83285(engine 점검 보고), 360px 후속 fix. 테스트 144건. 스크린샷 PNG는 미커밋.
+- 토큰(대략): coder ~7.4만, reviewer 3만, web-tester ~6.3만.
+- push 보류: engine 병합(da05aaf) 포함, 협업자 revert 의도 → 사용자 확인 대기.
+- 남은 권고: API 클라이언트 refresh single-flight(인증 TASK), Node engines 정리 후 jsdom 상향, 앱 내부 경계 규칙 R5/R6/R8, PNG 아이콘, CI에 web build 단계 추가.
+
+## 2026-11-13 원격 브랜치 최신화
+- 사용자: 스크린샷은 git 제외, 공유 PR·브랜치 확인 후 커밋 최신화.
+- .gitignore에 test/web/**/*.png 추가. 새 브랜치 origin/coverage-engine(FAIRPAIR92, 보장분석 엔진+PoC) 병합, index.ts export 충돌 해결. 검사 통과(test 187). origin/engine은 이미 반영. PR은 #1(merged)뿐.
