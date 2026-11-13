@@ -19,7 +19,7 @@
 - 실기기 PoC(002b 실행, 034, 071b, 102b, 103b): 고정 HTTPS 주소·시험 담당·기기 필요
 
 ## 다음 (lockfile 슬롯 순서, 한 번에 하나)
-1. TASK-030 crypto-core(opus) → 2. TASK-021 packages/ui → 3. TASK-014 apps/api 골격 → 078 → 050
+1. ~~TASK-030~~(완료, PR 4) → 2. TASK-021 packages/ui(스펙 DESIGN_SPEC v0.4 §5 준비됨) → 3. TASK-014 apps/api 골격 → 078 → 050
 - 소규모: stack-proposal PRF 잔여 서술 정리, tasks.md 상태 갱신, design/tokens.draft.json 삭제
 
 ## 미결 (사용자 결정 필요)

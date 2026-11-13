@@ -108,3 +108,9 @@
 - Master: AGENTS.md §6 개편(공통/협업자/Master). coder(sonnet, 실사용 약 2.3만 토큰): pre-push 훅, prepare, PR 템플릿, CI web 빌드·probe 차단 job, 폴더별 CLAUDE.md·AGENTS.md.
 - PR #2 CI(verify, branch-name) 통과 → squash 병합 b7586b6. 로컬 core.hooksPath=.githooks 설정.
 - 미결: main 강제 보호(Team 플랜 또는 협업자 Read 권한+fork), deleteBranchOnMerge 설정, 병합 끝난 engine·coverage-engine 원격 브랜치 정리(협업자 확인 필요).
+
+## 2026-11-13 TASK-030 crypto-core (PR #4), TASK-021 준비
+- 사용자 결정: fork·Read 권한 방식 불채택, 장치는 현 수준 유지(속도·구현 우선).
+- coder(opus) 구현 약 11.8만 + 보완 약 1.4만, code-reviewer(opus) 독립 검수 약 9.4만(PASS, 차단 없음). 예상 16~24만 대비 실사용 약 22.6만.
+- 권고 R1·R2·R3·R9 반영 후 PR #4 CI 통과 → squash 병합. 이관: R8→036, 행 간 바꿔치기→035, crypto external→031.
+- designer(sonnet, 약 5.5만): DESIGN_SPEC v0.4 §5 컴포넌트 12종, 360px 헤더 A(2단) 추천. 사용자 결정 대기: Q4 헤더, Q7 네이티브 select.
