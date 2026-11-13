@@ -1,0 +1,46 @@
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const OUT = path.dirname(fileURLToPath(import.meta.url)); const PORT = 9448; const APP = 'http://localhost:5173';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${fs.mkdtempSync(os.tmpdir() + '/wt4-')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await sleep(200); } }
+const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: 'PUT' })).json();
+const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+let n = 0; const p = new Map(); const probs = []; const net = [];
+ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && p.has(m.id)) { p.get(m.id)(m); p.delete(m.id); } else if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) probs.push(m.params.args.map((a) => a.value ?? a.description).join(' ')); else if (m.method === 'Runtime.exceptionThrown') probs.push('exc ' + m.params.exceptionDetails.text); else if (m.method === 'Log.entryAdded' && ['error','warning'].includes(m.params.entry.level)) probs.push(m.params.entry.text); else if (m.method === 'Network.responseReceived' && m.params.response.status >= 400) net.push(m.params.response.status + ' ' + m.params.response.url); };
+const send = (method, params = {}) => new Promise((r) => { n++; p.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+const js = async (e) => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
+for (const d of ['Runtime', 'Log', 'Page', 'Network']) await send(d + '.enable');
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+const SETTA = `(v)=>{const s=document.getElementById('policy-text');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(s,v);s.dispatchEvent(new Event('input',{bubbles:true}))}`;
+const hs = () => js(`document.documentElement.scrollWidth+'/'+document.documentElement.clientWidth`);
+for (const [w, h, mobile] of [[360, 800, true], [430, 932, true], [1280, 900, false]]) {
+  console.log(`=== ${w} ===`);
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
+  const shot = async (nm) => { const { data } = (await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true })).result; fs.writeFileSync(`${OUT}/${w}-${nm}.png`, Buffer.from(data, 'base64')); };
+  await send('Page.navigate', { url: APP + '/' }); await sleep(1200);
+  await js(`[...document.querySelectorAll('button')].find(b=>b.textContent.includes('개발용')).click()`); await sleep(300);
+  console.log('홈 카드:', await js(`[...document.querySelectorAll('main a')].map(a=>a.getAttribute('href')+':'+a.innerText.split('\\n')[0]+':'+Math.round(a.getBoundingClientRect().height)).join(' | ')`), 'hs', await hs());
+  console.log('헤더:', await js(`(()=>{const hd=document.querySelector('header');const r=hd.getBoundingClientRect();const items=[...hd.querySelectorAll('a,button,span')].filter(e=>!e.querySelector('a,button')).map(e=>{const b=e.getBoundingClientRect();return e.textContent+'@'+Math.round(b.left)+','+Math.round(b.top)+','+Math.round(b.right)+'h'+Math.round(b.height)});const over=[...hd.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>document.documentElement.clientWidth+0.5).length;return JSON.stringify({hdH:Math.round(r.height),over,items})})()`));
+  await shot('01-home');
+  await js(`[...document.querySelectorAll('main a')].find(a=>a.getAttribute('href')==='/claims/new').click()`); await sleep(400);
+  console.log('청구 작성 카드 ->', await js('location.pathname'), await js(`document.querySelector('h1').innerText`));
+  await js(`history.back()`); await sleep(400);
+  await js(`[...document.querySelectorAll('main a')].find(a=>a.getAttribute('href')==='/coverage').click()`); await sleep(500);
+  console.log('보장분석 카드 ->', await js('location.pathname'), await js(`document.querySelector('h1').innerText`), 'hs', await hs());
+  await shot('02-coverage-empty');
+  await js(`[...document.querySelectorAll('button')].find(b=>b.textContent.includes('샘플 넣기')).click()`); await sleep(200);
+  const sample = await js(`document.getElementById('policy-text').value`);
+  console.log('샘플 길이', sample.length);
+  await js(`(${SETTA})(document.getElementById('policy-text').value + '\\n피보험자 주민번호 900101-1234567 / 연락처 010-1234-5678')`); await sleep(200);
+  await js(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='분석').click()`); await sleep(600);
+  console.log('결과 섹션:', await js(`[...document.querySelectorAll('section[aria-label]')].map(s=>s.getAttribute('aria-label')).join(',')`), '| 알림:', await js(`document.querySelector('[role=alert]')?.innerText ?? '없음'`));
+  console.log('파싱 목록 li:', await js(`document.querySelectorAll('section[aria-label="파싱 결과"] li').length`), '표 행:', await js(`document.querySelectorAll('table tbody tr').length`));
+  console.log('표 컨테이너:', await js(`(()=>{const t=document.querySelector('table');if(!t)return 'no table';const c=t.parentElement;const cs=getComputedStyle(c);return JSON.stringify({ox:cs.overflowX,cw:c.clientWidth,sw:c.scrollWidth,tableW:Math.round(t.getBoundingClientRect().width)})})()`), '페이지 hs', await hs());
+  const txt = await js(`document.body.innerText`);
+  console.log('주민번호 원문 노출:', /900101-?1234567/.test(txt), '| 마스킹 노출:', txt.includes('900101-1******'), '| 입력창값은 원문(참고):', (await js(`document.getElementById('policy-text').value`)).includes('1234567'));
+  console.log('전화번호 노출(참고):', txt.includes('010-1234-5678'));
+  await shot('03-coverage-result');
+  await js(`document.querySelector('table').parentElement.scrollLeft=9999`); await shot('04-coverage-table-scrolled');
+}
+console.log('콘솔 문제', JSON.stringify([...new Set(probs)]), '네트워크 4xx', JSON.stringify([...new Set(net)]));
+chrome.kill();

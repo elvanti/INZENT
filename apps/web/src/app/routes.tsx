@@ -5,6 +5,7 @@ import { LoginPage } from '../pages/LoginPage';
 import { HomePage } from '../pages/HomePage';
 import { CustomersPage } from '../pages/CustomersPage';
 import { ClaimsNewPage } from '../pages/ClaimsNewPage';
+import { CoveragePage } from '../pages/CoveragePage';
 import { ClaimsPage } from '../pages/ClaimsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
@@ -26,6 +27,7 @@ export function AppRoutes() {
           <Route path="customers" element={<CustomersPage />} />
           <Route path="claims" element={<ClaimsPage />} />
           <Route path="claims/new" element={<ClaimsNewPage />} />
+          <Route path="coverage" element={<CoveragePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

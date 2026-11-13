@@ -14,6 +14,7 @@ export function AppLayout() {
           </NavLink>
           <NavLink to="/customers">고객</NavLink>
           <NavLink to="/claims">청구</NavLink>
+          <NavLink to="/coverage">보장분석</NavLink>
         </nav>
         <button type="button" className={styles.logout} onClick={logout}>
           로그아웃
