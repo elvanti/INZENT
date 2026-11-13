@@ -12,6 +12,7 @@
 ```
 cd test/poc/pdf-overlay
 npm install --ignore-workspace          # package-lock.json 기준
+npm run fonts                           # 처음 한 번: 폰트 3종 내려받기·생성(git에는 없음). 파생본에 fonttools 필요: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install fonttools (다른 경로면 VENV=<경로> npm run fonts)
 npm run run:node                        # Node 실행 -> out/node-static-*.pdf, out/metrics-node-static.json
 npm run run:browser                     # esbuild 번들 + 헤드리스 Chrome 실행 -> out/browser-static-*.pdf
 npm run verify                          # 렌더 이미지 비교(golden 대비) + Node/브라우저 바이트 비교
@@ -26,7 +27,7 @@ node scripts/diag-subset.mjs            # 서브셋 버그 진단(out/diag-*.pdf
 ## 폰트 출처·라이선스
 - Noto Sans KR (Copyright 2014-2021 Adobe, Reserved Font Name 'Source'), **SIL Open Font License 1.1**. 출처: https://github.com/google/fonts/tree/main/ofl/notosanskr (`NotoSansKR[wght].ttf` 가변 폰트, 10.4 MB). 라이선스 전문 `fonts/OFL.txt`.
 - `NotoSansKR-Regular-static.ttf`(6.2 MB): 위 가변 폰트에서 fonttools `varLib.instancer wght=400`으로 만든 파생본(`scripts/make-static-font.sh`). `NotoSansKR-Regular-ksx1001.ttf`(2.1 MB): 정적본에서 ASCII + euc-kr 영역 8,323자만 남긴 사전 서브셋(`scripts/make-ksx1001-font.py`). OFL 파생이므로 OFL 유지, 이름 변경 요건은 배포 전 확인 필요 [확인필요]. Pretendard는 시도하지 않았다.
-- 폰트 파일 합계 18 MB라 커밋 여부는 Master 판단(내려받는 URL이 위에 있다).
+- 폰트 파일(합계 18 MB)은 git에 넣지 않고(`fonts/*.ttf`는 `.gitignore`, OFL.txt만 커밋) `npm run fonts`(`scripts/fetch-fonts.mjs`)로 받는다. 원본 VF 고정 URL: https://raw.githubusercontent.com/google/fonts/4efc2774c63917927efe769ca845def6bd6debae/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf (google/fonts 커밋 4efc277 'Noto Sans KR hotfix2'), SHA-256 `194018e6b2b293a7964f037b25c0249ce1418bc9ab3c971060a03aa57861e252`(불일치 시 실패). 파생본 2종은 같은 스크립트가 make 스크립트로 생성하며 fonttools 버전·타임스탬프 때문에 바이트 해시는 재생성마다 달라질 수 있다(크기는 동일).
 
 ## 결과
 
