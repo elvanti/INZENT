@@ -1,0 +1,33 @@
+{
+  "name": "hira-disclosure-poc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "심평원 진료이력 PDF(암호 해제·종류 판별·표 추출) → 알릴의무 규칙 판정 프로토타입. 루트 pnpm 워크스페이스와 무관한 독립 프로젝트.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "analyze": "esbuild scripts/analyze.ts --bundle --platform=node --format=esm --packages=external --alias:@bozone/shared=../../../packages/shared/src/index.ts --outfile=out/analyze.mjs --log-level=warning && node out/analyze.mjs",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "smoke": "esbuild test/make-pdf.ts --platform=node --format=esm --outfile=out/make-pdf.mjs --log-level=warning && node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}
