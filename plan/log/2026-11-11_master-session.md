@@ -92,3 +92,7 @@
 ## 2026-11-13 원격 브랜치 최신화
 - 사용자: 스크린샷은 git 제외, 공유 PR·브랜치 확인 후 커밋 최신화.
 - .gitignore에 test/web/**/*.png 추가. 새 브랜치 origin/coverage-engine(FAIRPAIR92, 보장분석 엔진+PoC) 병합, index.ts export 충돌 해결. 검사 통과(test 187). origin/engine은 이미 반영. PR은 #1(merged)뿐.
+
+## 2026-11-13 TASK-020b 보장분석 통합
+- 사용자: "서버 두 개 말고 한 번에" → /coverage를 apps/web에 통합, 루트 pnpm dev. coder 4.5만, code-reviewer PASS 3.6만, web-tester 통과 7.6만. coverage 점검(debugger 3.1만) 보고 c8eb733.
+- 커밋·push 9465938, CI success. 미결: 360px 헤더 2줄(designer), 입력창 주민번호 마스킹 여부, raw* 취급 규칙·shared export 네임스페이스(architect).
