@@ -1,35 +1,33 @@
 # Progress (세션 재개 파일)
 
-갱신: 2026-11-11 저녁 / 관리: Master. 상세 이력은 `plan/log/`, TASK 상태는 `plan/tasks.md`.
+갱신: 2026-11-13 / 관리: Master. 상세 이력은 `plan/log/`, TASK 상태는 `plan/tasks.md`(일부 상태 미반영: 019/019b/004b/004c/002b/020/020b/020c 완료).
 
 ## 완료 (origin/main 반영)
 - 운영: `AGENTS.md`(서브에이전트 기본, 모델 배정 §10, 검수 통과 커밋 즉시 push)
-- 설계: D-024(기기 보관 키·복구 없음·토큰/MFA 게이트), schema v0.7, scope-draft v0.7, stack-proposal v0.6, extensibility v0.6, roadmap·tasks v0.3
-- 디자인: DESIGN_SPEC v0.3(reviewer PASS)
-- 코드: TASK-001/001b/001c(design-tokens), TASK-004(lint·vitest·CI, 첫 CI success)
-- PoC: TASK-002(키 영속성 하네스, 데스크톱 Chrome만 확인), TASK-071(브라우저 PDF 생성 가능 근거)
-- 조사: graphify, TASK-091(Lightsail), TASK-100(저장소 퇴출), TASK-101~103(곡선·HPKE, 격리 오리진, 쿠키)
+- 설계: D-024, schema v0.7, scope-draft v0.7, stack-proposal v0.6, extensibility v0.6, roadmap·tasks v0.3, DESIGN_SPEC v0.3
+- 코드: design-tokens(001/001b/001c), lint·CI(004/004b/004c), packages/shared(019/019b)
+- 협업자 병합: TASK-060 청구 템플릿 엔진(engine), 보장분석 엔진(coverage-engine) + PoC 2개(test/poc/claim-wizard, coverage-analysis, 참고용)
+- apps/web(TASK-020/020b/020c): 라우터·Query·Zustand·API 클라이언트·PWA·keystore 경계, /claims/new(템플릿 엔진), /coverage(보장분석), 루트 `pnpm dev` 한 번으로 실행
+- PoC: 002/002b(키 영속성), 071(PDF, 폰트는 `npm run fonts` 다운로드)
+- 조사: graphify, 091, 100~103
 
 ## 진행 중
-- TASK-019 `packages/shared` 골격(coder, sonnet) — lockfile 슬롯
-- TASK-004c ci.yml 보강(devops, haiku)
-- TASK-002b PoC 하네스 보강(debugger, sonnet)
+- 없음
 
 ## 막힘
-- Docker·PostgreSQL 없음 → TASK-003, 010~013 등 '환경 대기'(사용자: Docker 설치 여부)
+- Docker·PostgreSQL 없음 → 010~013, 015 통합 테스트 등 '환경 대기'
 - 실기기 PoC(002b 실행, 034, 071b, 102b, 103b): 고정 HTTPS 주소·시험 담당·기기 필요
 
-## 다음
-- TASK-004b(경계 lint 보강) → lockfile 대기열 030 → 078 → 050 → 014 → 020 → 021
-- stack-proposal §2·§3·§4-2·§8의 PRF 잔여 서술 정리(소규모)
+## 다음 (lockfile 슬롯 순서, 한 번에 하나)
+1. TASK-030 crypto-core(opus) → 2. TASK-021 packages/ui → 3. TASK-014 apps/api 골격 → 078 → 050
+- 소규모: stack-proposal PRF 잔여 서술 정리, tasks.md 상태 갱신, design/tokens.draft.json 삭제
 
 ## 미결 (사용자 결정 필요)
-- 보안: N25(TOTP 필수 범위), N29+N31(다중 기기·분실 절차), N30(조직 에스크로), N39(KCMVP 요건 검토)
-- 구조: N28(PDF 생성 위치), N38(crypto-worker 제거, 추천 A), N34(S2=Lightsail 인스턴스+compose), N37(PoC용 Expo 셸), N32
-- 제품: N26, N27, N6 잔여(팩스·문자 과금), N35(문자 벤더), E9 제외 승인, N1, N7, N19~N22
-- 기타: 글꼴 px/rem(N36), D-018 개정(N33), graphify 도입 시점, `env.md` 처리, PDF PoC 폰트 18MB 커밋 여부
+- 보안: N25, N29+N31, N30, N39 / 구조: N28, N38, N34, N37, N32 / 제품: N26, N27, N6 잔여, N35, E9, N1, N7, N19~N22
+- 신규(2026-11-13): 보장분석 raw* 원문 취급 규칙, shared export 네임스페이스, PoC npm·tailwind 예외 기록, 360px 헤더(모바일 내비), 상태관리 규칙 문서화(Query=서버, Zustand=소수 전역, 민감 평문 전역 금지)
+- 기타: N36, N33, graphify 도입 시점, `env.md` 처리
 
 ## 알아둘 것
-- 피어 세션(bozone-planner/coder/debugger/reviewer)은 더 쓰지 않음. 역할은 서브에이전트로 수행
-- typescript 6.0.3 고정(typescript-eslint가 TS 7 미지원), pnpm 11.28.9, Node 22
-- 커밋은 Master만, 파일을 지정해 스테이징(`env.md`, 폰트 ttf 제외)
+- 피어 세션 쓰지 않음. 역할은 서브에이전트
+- typescript 6.0.3 고정, pnpm 11.28.9, Node 22(로컬 22.14 → jsdom 29.1.1 고정)
+- 커밋은 Master만, 파일 지정 스테이징(`env.md` 제외), test/web PNG는 gitignore
