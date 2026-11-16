@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>증권바인더 속지</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="no-print ap-header">
+      <div class="ap-wrap">
+        <div class="ap-top">
+          <div class="ap-brand">
+            <span class="ap-logo">B</span>
+            <div><b>증권바인더 속지</b><small>정보 입력 후 바로 인쇄</small></div>
+          </div>
+          <button type="button" id="tplToggle" class="ap-tpl-toggle" aria-expanded="false" aria-controls="tplPanel">
+            <span class="ap-tpl-cap">속지 구성</span>
+            <span id="tplCurrentLabel" class="ap-tpl-cur"></span>
+            <svg class="ap-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button type="button" id="btnPrint" class="ap-print">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z" /></svg>
+            <span>인쇄 / PDF</span>
+          </button>
+        </div>
+        <div id="tplPanel" class="ap-tpl-panel" hidden><div id="tplGrid" class="ap-tpl-grid"></div></div>
+        <div class="ap-fields">
+          <label class="ap-field"><span>고객명</span><input type="text" data-field="customerName" maxlength="40" placeholder="예: 김바른" autocomplete="off" /></label>
+          <label class="ap-field"><span>설계사명</span><input type="text" data-field="plannerName" maxlength="40" placeholder="예: 김바른" autocomplete="off" /></label>
+          <label class="ap-field"><span>소속</span><input type="text" data-field="companyName" maxlength="60" placeholder="예: 티금융서비스 / 바른지사" autocomplete="off" /></label>
+          <label class="ap-field"><span>연락처</span><input type="tel" data-field="phone" maxlength="40" placeholder="예: 010-1234-5678" autocomplete="off" /></label>
+          <label class="ap-field"><span>팩스/이메일</span><input type="text" data-field="faxOrEmail" maxlength="80" placeholder="예: 0504-111-1234" autocomplete="off" /></label>
+        </div>
+      </div>
+    </header>
+
+    <input type="file" id="photoInput" accept="image/*" hidden />
+    <div id="toast" class="no-print toast" role="status" hidden></div>
+    <main id="pages" class="pages-viewport"></main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
