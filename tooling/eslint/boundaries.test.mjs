@@ -94,9 +94,10 @@ describe('패키지 경계 lint', () => {
 
   // 실제 eslint.config.mjs 가 CLI 에서도 같은 규칙을 적용하는지(--stdin-filename).
   it('CLI --stdin-filename 으로 실제 설정에 경계 규칙이 걸린다', () => {
+    // pnpm 대신 node 로 eslint CLI 를 직접 띄운다. Windows 에서 'pnpm' 은 .cmd 라 spawnSync 가 못 찾는다(ENOENT).
     const out = spawnSync(
-      'pnpm',
-      ['exec', 'eslint', '--stdin', '--stdin-filename', 'apps/web/src/x.ts', '-f', 'json'],
+      process.execPath,
+      ['node_modules/eslint/bin/eslint.js', '--stdin', '--stdin-filename', 'apps/web/src/x.ts', '-f', 'json'],
       { cwd: root, input: "import '../../../packages/db/src';\n", encoding: 'utf8' },
     );
     const [res] = JSON.parse(out.stdout);
