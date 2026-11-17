@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>보험사 포털</title>
+  </head>
+  <body class="ins-portal">
+    <header class="ins-portal-header">
+      <div class="ins-portal-wrap">
+        <h1>전 보험사 설계·약관·청구 포털</h1>
+        <p class="ins-portal-warn">주소·번호는 조사 자료 그대로이며 실제 확인 전입니다. 사용 전 공식 안내와 대조하세요.</p>
+        <input id="search" class="ins-portal-search" type="search" placeholder="보험사 검색 (초성 가능: ㅅㅅ, ㅎㅎ)" autocomplete="off" aria-label="보험사 검색" />
+        <nav id="tabs" class="ins-portal-tabs" role="tablist" aria-label="분류"></nav>
+      </div>
+    </header>
+
+    <main class="ins-portal-wrap">
+      <p id="empty" class="ins-portal-empty" hidden>찾는 보험사가 없습니다.</p>
+      <div id="grid" class="ins-portal-grid"></div>
+    </main>
+
+    <dialog id="detail" class="ins-portal-modal" aria-labelledby="detailTitle"></dialog>
+    <div id="toast" class="ins-portal-toast" role="status" hidden></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
