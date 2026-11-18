@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>청구내역</title>
+  </head>
+  <body class="claim">
+    <header class="claim-header">
+      <div class="claim-wrap">
+        <h1>청구내역</h1>
+        <p class="claim-warn">가상 데이터입니다. 지금은 2026년 11월 17일 오후 2시로 고정했습니다. 문서 생성·전송 결과는 버튼으로 흉내 냅니다.</p>
+        <div class="claim-controls">
+          <label>보는 사람 <select id="viewer"></select></label>
+          <label>업권
+            <select id="line">
+              <option value="">전체</option>
+              <option value="non_life">손해보험</option>
+              <option value="life">생명보험</option>
+              <option value="pet">펫보험</option>
+              <option value="liability">배상책임</option>
+            </select>
+          </label>
+          <label>검색 <input id="query" type="search" placeholder="피보험자·청구번호·보험사" /></label>
+        </div>
+      </div>
+    </header>
+
+    <main class="claim-wrap">
+      <section id="totals" class="claim-totals" aria-label="합계"></section>
+      <div id="tabs" class="claim-tabs" role="tablist"></div>
+
+      <div class="claim-toolbar">
+        <label class="claim-check"><input id="selectAll" type="checkbox" /> 보이는 건 모두 선택</label>
+        <button id="bulkBtn" type="button" class="claim-btn">일괄 전송 점검</button>
+        <button id="exportBtn" type="button" class="claim-btn">엑셀(CSV) 내려받기</button>
+        <label class="claim-check"><input id="unmask" type="checkbox" /> 마스킹 해제</label>
+      </div>
+      <section id="bulkResult" class="claim-card claim-bulk" hidden></section>
+      <pre id="csvPreview" class="claim-csv" hidden></pre>
+
+      <div class="claim-layout">
+        <ul id="list" class="claim-list" aria-label="청구 목록"></ul>
+        <section id="detail" class="claim-card claim-detail" hidden></section>
+      </div>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

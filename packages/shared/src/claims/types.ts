@@ -1,0 +1,115 @@
+// 청구 흐름(상태 전이·청구내역·재청구·엑셀·일괄 전송) 엔진의 데이터 모양.
+// 근거: plan/schema.md §3-5(app.claim·claim_target·claim_status_history), §5-1·§5-2(전이 규칙), plan/scope-draft.md F15·A03·A05·A07·A08.
+// 시각은 ISO 문자열('YYYY-MM-DDTHH:mm' 이상), 날짜는 'YYYY-MM-DD'. '지금'은 항상 인자로 받는다.
+import { CLAIM_STATUSES, TARGET_STATUSES } from '../codes.js';
+import type { InsuranceLine } from '../templates/dsl.js';
+
+export type ClaimStatus = (typeof CLAIM_STATUSES)[number];
+export type ClaimTargetStatus = (typeof TARGET_STATUSES)[number];
+
+export const CLAIM_STATUS_LABELS: Record<ClaimStatus, string> = {
+  draft: '작성 중',
+  awaiting_signature: '비대면 서명 대기',
+  signed: '서명 완료',
+  document_ready: '문서 준비',
+  sending: '전송 중',
+  sent: '청구 완료',
+  partially_failed: '일부 실패',
+  failed: '실패',
+  canceled: '취소',
+};
+
+export const CLAIM_TARGET_STATUS_LABELS: Record<ClaimTargetStatus, string> = {
+  pending: '대기',
+  document_ready: '문서 준비',
+  queued: '전송 예약',
+  sending: '전송 중',
+  delivered: '전달됨',
+  failed: '실패',
+  canceled: '취소',
+};
+
+export const CLAIM_LINE_LABELS: Record<InsuranceLine, string> = {
+  non_life: '손해보험',
+  life: '생명보험',
+  pet: '펫보험',
+  liability: '배상책임',
+};
+
+export type ClaimSignMode = 'in_person' | 'untact';
+export type ClaimSource = 'planner' | 'reclaim' | 'untact_link' | 'webzine';
+export type ClaimAccidentType = 'disease' | 'injury' | 'traffic';
+
+export const CLAIM_ACCIDENT_TYPE_LABELS: Record<ClaimAccidentType, string> = {
+  disease: '질병',
+  injury: '상해',
+  traffic: '교통사고',
+};
+
+/** 보험사별 전송 단위(app.claim_target). 한 청구에 1~3개. */
+export interface ClaimTarget {
+  /** 1~3 */
+  seq: number;
+  insurerId: number;
+  /** 화면 표시용 보험사 이름 스냅샷. */
+  insurerName: string;
+  status: ClaimTargetStatus;
+  isGroupInsurance?: boolean | undefined;
+}
+
+/**
+ * 청구 한 건(app.claim 의 목록·상태에 필요한 칸). 템플릿 값·민감 암호문은 이 엔진이 다루지 않는다.
+ * values(비민감 템플릿 값)는 재청구 복제를 위해 그대로 들고 다닌다.
+ */
+export interface ClaimRecord {
+  id: string;
+  tenantId: string;
+  /** 담당 설계사. */
+  ownerUserId: string;
+  createdByUserId: string;
+  /** 테넌트 안 표시 번호. */
+  claimNo: number;
+  line: InsuranceLine;
+  templateId: string;
+  status: ClaimStatus;
+  signMode: ClaimSignMode;
+  source: ClaimSource;
+  reclaimOfId: string | null;
+  insuredCustomerId: string | null;
+  /** 목록 표시용 피보험자 이름 스냅샷. */
+  insuredName: string;
+  accidentType: ClaimAccidentType | null;
+  /** 'YYYY-MM-DD' */
+  accidentDate: string | null;
+  values: Readonly<Record<string, unknown>>;
+  targets: readonly ClaimTarget[];
+  memo: string;
+  /** 원 단위 정수. 없으면 null. */
+  paidAmountKrw: number | null;
+  /** 'YYYY-MM-DD' */
+  paidAt: string | null;
+  submittedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  version: number;
+}
+
+/** app.claim_status_history 한 줄. */
+export interface ClaimStatusHistory {
+  claimId: string;
+  fromStatus: ClaimStatus | null;
+  toStatus: ClaimStatus;
+  actorUserId: string | null;
+  /** 'planner'(앱) 또는 'crypto'(문서 생성 경로, DB 의 bz_crypto 에 해당). */
+  actorKind: ClaimActorKind;
+  reason: string;
+  at: string;
+}
+
+export type ClaimActorKind = 'planner' | 'crypto';
+
+export const CLAIM_MEMO_MAX = 4000;
+/** 대상 보험사 상한(schema: seq BETWEEN 1 AND 3). */
+export const CLAIM_TARGET_MAX = 3;
