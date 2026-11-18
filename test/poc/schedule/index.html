@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>일정관리</title>
+  </head>
+  <body class="sched">
+    <header class="sched-header">
+      <div class="sched-wrap">
+        <h1>일정관리</h1>
+        <p class="sched-warn">가상 데이터입니다. 오늘은 2026년 11월 17일(화)로 고정했습니다. 리드 기간·만기 계산 기준은 모두 [제안]입니다.</p>
+        <div class="sched-controls">
+          <label>보는 사람 <select id="viewer"></select></label>
+        </div>
+        <div id="kinds" class="sched-kinds" role="group" aria-label="일정 종류"></div>
+      </div>
+    </header>
+
+    <main class="sched-wrap">
+      <p id="scopeNote" class="sched-note"></p>
+      <section id="unresolved" class="sched-unresolved" hidden></section>
+
+      <div class="sched-tabs" role="tablist">
+        <button type="button" role="tab" id="tabCalendar" data-tab="calendar">캘린더</button>
+        <button type="button" role="tab" id="tabTouch" data-tab="touch">만기/기념일 리스트</button>
+      </div>
+
+      <section id="calendarSec">
+        <div class="sched-monthbar">
+          <button id="prevMonth" type="button" class="sched-btn" aria-label="이전 달">‹</button>
+          <h2 id="monthTitle"></h2>
+          <button id="nextMonth" type="button" class="sched-btn" aria-label="다음 달">›</button>
+          <button id="thisMonth" type="button" class="sched-btn">오늘</button>
+          <span class="sched-monthcount">이번 달 일정 <strong id="monthCount"></strong></span>
+        </div>
+        <div class="sched-grid" id="grid" role="grid" aria-labelledby="monthTitle"></div>
+        <section class="sched-card sched-daypanel">
+          <h3 id="dayTitle"></h3>
+          <ul id="dayList" class="sched-list"></ul>
+        </section>
+      </section>
+
+      <section id="touchSec" class="sched-card" hidden>
+        <p class="sched-help">오늘부터 상담 3일, 생일·기념일 7일, 보험·자동차·화재 만기와 면책 종료 30일 안의 일정입니다. 완료 표시가 빠진 지난 상담은 맨 위에 둡니다.</p>
+        <ul id="touchList" class="sched-list"></ul>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
