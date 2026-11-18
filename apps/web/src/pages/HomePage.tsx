@@ -1,10 +1,12 @@
 import { Link } from 'react-router';
 import { Notice } from '@bozone/ui';
-import { useSessionStore } from '../state/session';
+import { roleCan } from '@bozone/shared';
+import { selectActiveMembership, useSessionStore } from '../state/session';
 import styles from './Page.module.css';
 
 export function HomePage() {
   const sec = useSessionStore((s) => s.me?.security);
+  const active = useSessionStore(selectActiveMembership);
   const needsSetup = sec && (!sec.totpEnabled || !sec.sessionDeviceId);
   return (
     <>
@@ -24,6 +26,12 @@ export function HomePage() {
           <strong>보안 설정</strong>
           <span className={styles.muted}>2단계 인증과 이 기기의 암호 키를 관리합니다.</span>
         </Link>
+        {active && roleCan(active.role, 'member.manage') ? (
+          <Link to="/organization" className={styles.card}>
+            <strong>조직 관리</strong>
+            <span className={styles.muted}>구성원 역할·초대·보조자 배정</span>
+          </Link>
+        ) : null}
         <Link to="/coverage" className={styles.card}>
           <strong>보장분석</strong>
           <span className={styles.muted}>증권 텍스트로 보장 현황을 분석합니다.</span>

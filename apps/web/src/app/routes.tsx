@@ -4,6 +4,7 @@ import { restoreSession } from '../features/auth/flow';
 import { authApi } from '../platform/api';
 import { localDeviceId } from '../features/security/device';
 import { SecurityPage } from '../pages/SecurityPage';
+import { OrganizationPage } from '../pages/OrganizationPage';
 import { useSessionStore } from '../state/session';
 import { AppLayout } from './AppLayout';
 import { LoginPage } from '../pages/LoginPage';
@@ -100,6 +101,7 @@ export function AppRoutes() {
           <Route path="claims/:id/edit" element={<ClaimEditPage />} />
           <Route path="coverage" element={<CoveragePage />} />
           <Route path="security" element={<SecurityPage />} />
+          <Route path="organization" element={<OrganizationPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

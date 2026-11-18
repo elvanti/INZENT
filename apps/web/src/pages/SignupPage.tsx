@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { Button, Notice, TextField } from '@bozone/ui';
 import { AuthCard } from '../features/auth/AuthCard';
 import styles from '../features/auth/AuthCard.module.css';
@@ -11,6 +11,9 @@ export const PASSWORD_MIN = 12;
 
 export function SignupPage() {
   const authed = useSessionStore(selectIsAuthenticated);
+  // 초대 링크 등에서 넘어왔으면 가입 후 그곳으로(초대 수락 화면이 그 조직으로 전환)
+  const from = (useLocation().state as { from?: string } | null)?.from;
+
   const finish = useFinishLogin();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -18,7 +21,7 @@ export function SignupPage() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (authed) return <Navigate to="/" replace />;
+  if (authed) return <Navigate to={from ?? '/'} replace />;
 
   const pwError = password && password.length < PASSWORD_MIN ? `${PASSWORD_MIN}자 이상으로 정해 주세요.` : undefined;
   const confirmError = confirm && confirm !== password ? '비밀번호가 서로 다릅니다.' : undefined;
@@ -33,7 +36,7 @@ export function SignupPage() {
       const s = await authApi.signup({ name: name.trim(), email: email.trim(), password });
       const l = await authApi.login({ email: email.trim(), password });
       if ('mfaRequired' in l) throw new Error('unexpected_mfa'); // 새 계정은 TOTP가 없다
-      await finish(l.accessToken, { preferredTenantId: s.tenantId });
+      await finish(l.accessToken, { preferredTenantId: s.tenantId, from });
     } catch (err) {
       setError(apiErrorOf(err).message);
     } finally {
@@ -42,7 +45,14 @@ export function SignupPage() {
   };
 
   return (
-    <AuthCard title="회원가입" footer={<Link to="/login">이미 계정이 있어요</Link>}>
+    <AuthCard
+      title="회원가입"
+      footer={
+        <Link to="/login" state={{ from }}>
+          이미 계정이 있어요
+        </Link>
+      }
+    >
       <form className={styles.form} onSubmit={submit} noValidate>
         <TextField
           label="이름"

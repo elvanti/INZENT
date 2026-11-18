@@ -91,7 +91,9 @@ export function LoginPage() {
       title="bozone 로그인"
       footer={
         <>
-          <Link to="/signup">회원가입</Link>
+          <Link to="/signup" state={{ from }}>
+            회원가입
+          </Link>
           <Link to="/forgot-password">비밀번호를 잊었어요</Link>
         </>
       }

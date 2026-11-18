@@ -138,6 +138,31 @@ describe('가입·재설정·초대·로그아웃', () => {
     expect(screen.getByText('B 지점 · 보조자')).toBeTruthy();
   });
 
+  it('초대 링크 → 로그인 화면 → 회원가입 → 가입 뒤 초대 화면으로 돌아와 수락', async () => {
+    const tok = 'C'.repeat(43);
+    let accepted = false;
+    const api = fakeApi({
+      'POST /v1/auth/signup': () => [201, { userId: 'u', tenantId: T1 }],
+      'POST /v1/auth/login': () => [200, { accessToken: 'a0', expiresIn: 900 }],
+      'GET /v1/me': (_b, i) => {
+        const auth = new Headers(i.headers).get('authorization');
+        const ms = [{ tenantId: T1, tenantName: '내 사무소', kind: 'personal', role: 'owner' as const }, ...(accepted ? [{ tenantId: T2, tenantName: 'B 지점', kind: 'org', role: 'planner' as const }] : [])];
+        return [200, ME(auth === 'Bearer a2' ? T2 : auth === 'Bearer a1' ? T1 : null, ms)];
+      },
+      'POST /v1/me/active-tenant': (b) => [200, { accessToken: (b as { tenantId: string }).tenantId === T2 ? 'a2' : 'a1', expiresIn: 900 }],
+      'POST /v1/auth/invitations/accept': () => ((accepted = true), [200, { tenantId: T2 }]),
+    });
+    renderApp(`/invite#token=${tok}`);
+    fireEvent.click(screen.getByRole('link', { name: '회원가입' }));
+    type('이름 (필수)', '박설계');
+    type('이메일 (필수)', 'p@x.com');
+    type(/^비밀번호 \(필수\)/, 'correct horse battery');
+    type('비밀번호 확인 (필수)', 'correct horse battery');
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByText('B 지점 · 설계사')).toBeTruthy();
+    expect(api.calls.find((c) => c.key === 'POST /v1/auth/invitations/accept')!.body).toEqual({ token: tok });
+  });
+
   it('로그아웃: 서버 호출 후 세션 비우고 로그인으로, 다시 로그인하면 직전 화면이 아니라 홈', async () => {
     signedIn();
     const api = fakeApi({

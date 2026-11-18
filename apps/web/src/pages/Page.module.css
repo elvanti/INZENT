@@ -189,3 +189,10 @@
   min-height: var(--size-tap-min);
   font: var(--font-input);
 }
+.memberRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
