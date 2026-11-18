@@ -5,6 +5,8 @@ import { RBAC_PERMISSIONS, RBAC_PERMISSION_NAMES, type RbacPermission } from './
 const TENANT_ALL = RBAC_PERMISSION_NAMES.filter((x) => RBAC_PERMISSIONS[x].scope === 'tenant');
 /** 되돌릴 수 없거나 돈이 걸린 조치는 소유자만. */
 const OWNER_ONLY: readonly RbacPermission[] = ['tenant.close', 'tenant.transfer_ownership', 'tenant.billing'];
+/** D-030 1: admin = 비민감 관리만. 민감 표시가 없어도 admin에서 빼는 권한(키 분실 선언 = 덮어쓰기, 되돌릴 수 없음). DB 시드 0004와 같다. */
+const NOT_ADMIN: readonly RbacPermission[] = ['key.loss_declare'];
 
 const PLANNER: readonly RbacPermission[] = [
   'customer.read',
@@ -50,7 +52,9 @@ const freeze = (xs: readonly RbacPermission[]): readonly RbacPermission[] => Obj
  */
 export const RBAC_ROLE_MATRIX: Readonly<Record<TenantRole | PlatformRole, readonly RbacPermission[]>> = Object.freeze({
   owner: freeze(TENANT_ALL),
-  admin: freeze(TENANT_ALL.filter((x) => !OWNER_ONLY.includes(x) && !RBAC_PERMISSIONS[x].sensitive)),
+  admin: freeze(
+    TENANT_ALL.filter((x) => !OWNER_ONLY.includes(x) && !NOT_ADMIN.includes(x) && !RBAC_PERMISSIONS[x].sensitive),
+  ),
   planner: freeze(PLANNER),
   assistant: freeze(ASSISTANT),
   operator: freeze([

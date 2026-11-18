@@ -50,6 +50,8 @@ describe('역할 매트릭스', () => {
   });
   it('admin은 해지·소유권 이전·결제 변경 불가', () => {
     for (const p of ['tenant.close', 'tenant.transfer_ownership', 'tenant.billing'] as const) expect(has('admin', p)).toBe(false);
+    // D-030 1: admin = 비민감 관리만, key.loss_declare도 없다(DB 시드 0004와 같아야 한다)
+    expect(has('admin', 'key.loss_declare')).toBe(false);
     expect(has('admin', 'member.invite')).toBe(true);
     expect(has('admin', 'audit.read')).toBe(true);
   });
