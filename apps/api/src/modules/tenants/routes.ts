@@ -7,6 +7,7 @@ import type { AuthDeps } from '../../auth/config.js';
 import { ACCESS_TTL_SEC } from '../../auth/config.js';
 import { newToken } from '../../auth/crypto.js';
 import { signJwt } from '../../auth/jwt.js';
+import { audit } from '../../audit.js';
 import { rowsOf } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
@@ -165,15 +166,23 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         if (req.params.userId === req.auth!.sub) throw new HttpError(403, 'forbidden', '자기 역할은 바꿀 수 없습니다.');
         let n: number;
         try {
-          n = await deps.db.tenant(
-            { tenantId: t.tenantId, userId: req.auth!.sub, role: t.role },
-            async (tx) =>
-              rowsOf<{ user_id: string }>(
-                await tx.execute(sql`update app.membership set role = ${req.body.role}::app.tenant_role
+          n = await deps.db.tenant({ tenantId: t.tenantId, userId: req.auth!.sub, role: t.role }, async (tx) => {
+            const rows = rowsOf<{ user_id: string }>(
+              await tx.execute(sql`update app.membership set role = ${req.body.role}::app.tenant_role
                                     where tenant_id = ${t.tenantId} and user_id = ${req.params.userId} and status = 'active'
                                   returning user_id`),
-              ).length,
-          );
+            );
+            if (rows.length === 1)
+              await audit(tx, req, {
+                action: 'role_change',
+                tenantId: t.tenantId,
+                actorId: req.auth!.sub,
+                entityType: 'membership_user',
+                entityId: req.params.userId,
+                meta: { to_role: req.body.role },
+              });
+            return rows.length;
+          });
         } catch (e) {
           const c = pgCode(e);
           if (c === '42501' || c === 'P0001' || c === '23505')
@@ -206,16 +215,24 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const tok = newToken();
         let row: { id: string; expires_at: string } | undefined;
         try {
-          row = await deps.db.tenant(
-            { tenantId: t.tenantId, userId: req.auth!.sub, role: t.role },
-            async (tx) =>
-              rowsOf<{ id: string; expires_at: string }>(
-                await tx.execute(sql`insert into app.invitation (tenant_id, email, role, token_hash, expires_at, created_by)
+          row = await deps.db.tenant({ tenantId: t.tenantId, userId: req.auth!.sub, role: t.role }, async (tx) => {
+            const inv = rowsOf<{ id: string; expires_at: string }>(
+              await tx.execute(sql`insert into app.invitation (tenant_id, email, role, token_hash, expires_at, created_by)
                                    values (${t.tenantId}, ${req.body.email}, ${req.body.role}::app.tenant_role, ${tok.hash}::bytea,
                                            now() + make_interval(days => ${INVITE_TTL_DAYS}), ${req.auth!.sub})
                                    returning id, expires_at::text`),
-              )[0],
-          );
+            )[0]!;
+            // email은 개인정보라 감사 meta에 넣지 않는다(초대 id로 추적)
+            await audit(tx, req, {
+              action: 'member_invite',
+              tenantId: t.tenantId,
+              actorId: req.auth!.sub,
+              entityType: 'invitation',
+              entityId: inv.id,
+              meta: { role: req.body.role },
+            });
+            return inv;
+          });
         } catch (e) {
           if (pgCode(e) === '42501') throw new HttpError(403, 'forbidden', '이 역할로 초대할 수 없습니다.');
           throw e;
@@ -226,6 +243,74 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           text: `조직에 초대되었습니다. ${INVITE_TTL_DAYS}일 안에 아래 링크로 수락해 주세요.\n${deps.webBaseUrl}/invite#token=${tok.raw}`,
         });
         return reply.status(201).send({ invitationId: row!.id, expiresAt: new Date(row!.expires_at).toISOString() });
+      },
+    );
+
+    // 감사 열람(TASK-017): owner·admin은 조직 전체, 그 외는 본인 행위만 — DB 정책(audit_read)이 최종.
+    app.get(
+      '/audit',
+      {
+        preHandler: inTenant,
+        schema: {
+          operationId: 'listAudit',
+          tags: ['tenant'],
+          querystring: z.object({
+            before: z.coerce.number().int().positive().optional(),
+            limit: z.coerce.number().int().min(1).max(100).default(50),
+          }),
+          response: {
+            200: z.object({
+              items: z.array(
+                z.object({
+                  id: z.number().int(),
+                  action: z.string(),
+                  actorType: z.string(),
+                  actorId: z.uuid().nullable(),
+                  entityType: z.string().nullable(),
+                  entityId: z.uuid().nullable(),
+                  at: z.string(),
+                  meta: z.record(z.string(), z.unknown()),
+                }),
+              ),
+              nextBefore: z.number().int().nullable(),
+            }),
+          },
+        },
+      },
+      async (req) => {
+        const t = req.tenant!;
+        if (
+          !['audit.read', 'audit.read_self'].some((p) => {
+            try {
+              permit(req, p, now());
+              return true;
+            } catch {
+              return false;
+            }
+          })
+        )
+          throw new HttpError(403, 'forbidden', '권한이 없습니다.');
+        const { before, limit } = req.query;
+        const items = await deps.db.tenant({ tenantId: t.tenantId, userId: req.auth!.sub, role: t.role }, async (tx) =>
+          rowsOf<{
+            id: number;
+            action: string;
+            actorType: string;
+            actorId: string | null;
+            entityType: string | null;
+            entityId: string | null;
+            at: string;
+            meta: Record<string, unknown>;
+          }>(
+            await tx.execute(sql`select id::int as id, action, actor_type as "actorType", actor_id as "actorId",
+                                        entity_type as "entityType", entity_id as "entityId",
+                                        to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at, meta
+                                   from audit.audit_log
+                                  where tenant_id = ${t.tenantId} ${before ? sql`and id < ${before}` : sql``}
+                                  order by id desc limit ${limit}`),
+          ),
+        );
+        return { items, nextBefore: items.length === limit ? items.at(-1)!.id : null };
       },
     );
   };

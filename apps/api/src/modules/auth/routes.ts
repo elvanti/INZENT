@@ -19,6 +19,7 @@ import {
 import { b64url, hashToken, newToken, pepperHash, sha256 } from '../../auth/crypto.js';
 import { signJwt, verifyJwt, type AccessClaims } from '../../auth/jwt.js';
 import { matchTotp, newTotpSecret, otpauthUri } from '../../auth/totp.js';
+import { audit } from '../../audit.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 
@@ -98,13 +99,21 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     mfaMethod: 'totp' | 'recovery_code' | null,
   ) {
     const rt = newToken();
-    const s = await deps.db.anon(async (tx) =>
-      rowsOf<{ session_id: string }>(
+    const s = await deps.db.anon(async (tx) => {
+      const rows = rowsOf<{ session_id: string }>(
         await tx.execute(
           sql`select session_id from app.auth_session_create(${userId}, ${bytea(rt.hash)}, ${mfaMethod}, ${req.ip}::inet, ${req.headers['user-agent'] ?? null})`,
         ),
-      ),
-    );
+      );
+      await audit(tx, req, {
+        action: 'login',
+        actorId: userId,
+        entityType: 'auth_session',
+        entityId: rows[0]!.session_id,
+        meta: { method: mfaMethod ?? 'password' },
+      });
+      return rows;
+    });
     setRefreshCookie(reply, rt.raw);
     return access({ sub: userId, sid: s[0]!.session_id, mfaAt: mfaMethod ? new Date(now()) : null, amr: mfaMethod });
   }
@@ -195,7 +204,16 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         );
         const u = rows[0];
         const ok = await argonVerify(u?.password_hash ?? (await DUMMY), req.body.password).catch(() => false);
-        if (!u || !ok) throw INVALID_LOGIN();
+        if (!u || !ok) {
+          await deps.db.anon((tx) =>
+            audit(tx, req, {
+              action: 'login_failed',
+              actorId: u?.user_id ?? null,
+              meta: { reason: u ? 'password' : 'unknown_account' },
+            }),
+          );
+          throw INVALID_LOGIN();
+        }
         if (u.totp_enabled) {
           const iat = nowSec();
           return {
@@ -223,15 +241,18 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const p = verifyJwt(deps.jwtSecret, req.body.mfaToken, 'mfa', nowSec());
         if (!p) throw new HttpError(401, 'mfa_expired', '다시 로그인해 주세요.');
         const method = req.body.code ? ('totp' as const) : ('recovery_code' as const);
-        const ok = await deps.db.user(p.sub, async (tx) =>
-          req.body.code
-            ? checkTotp(tx, req.body.code, false)
+        const ok = await deps.db.user(p.sub, async (tx) => {
+          const good = req.body.code
+            ? await checkTotp(tx, req.body.code, false)
             : rowsOf<{ ok: boolean }>(
                 await tx.execute(
                   sql`select app.mfa_recovery_code_use(${bytea(pepperHash(deps.pepper, req.body.recoveryCode!))}) ok`,
                 ),
-              )[0]!.ok,
-        );
+              )[0]!.ok;
+          if (!good) await audit(tx, req, { action: 'login_failed', actorId: p.sub, meta: { reason: method } });
+          else if (method === 'recovery_code') await audit(tx, req, { action: 'mfa_recovery_used', actorId: p.sub });
+          return good;
+        });
         if (!ok) throw INVALID_CODE();
         return startSession(req, reply, p.sub, method);
       },
@@ -273,6 +294,14 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         if (r!.outcome === 'superseded')
           throw new HttpError(409, 'refresh_superseded', '다른 탭에서 이미 갱신했습니다. 다시 시도해 주세요.');
         if (r!.outcome !== 'rotated') {
+          await deps.db.anon((tx) =>
+            audit(tx, req, {
+              action: 'refresh_reuse_detected',
+              actorId: r!.user_id,
+              entityType: 'auth_session',
+              entityId: r!.session_id,
+            }),
+          );
           clearRefreshCookie(reply);
           throw new HttpError(401, 'session_revoked', '보안을 위해 로그아웃되었습니다. 다시 로그인해 주세요.');
         }
@@ -312,14 +341,15 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         const t = newToken();
-        const sent = await deps.db.anon(
-          async (tx) =>
-            rowsOf<{ ok: boolean }>(
-              await tx.execute(
-                sql`select app.password_reset_request(${req.body.email}, ${bytea(t.hash)}, ${req.ip}::inet) ok`,
-              ),
-            )[0]!.ok,
-        );
+        const sent = await deps.db.anon(async (tx) => {
+          const ok = rowsOf<{ ok: boolean }>(
+            await tx.execute(
+              sql`select app.password_reset_request(${req.body.email}, ${bytea(t.hash)}, ${req.ip}::inet) ok`,
+            ),
+          )[0]!.ok;
+          await audit(tx, req, { action: 'password_reset_request', meta: { outcome: ok ? 'sent' : 'no_account' } });
+          return ok;
+        });
         if (sent)
           await deps.mailer.send({
             to: req.body.email,
@@ -343,9 +373,12 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const pw = await argonHash(req.body.password, ARGON);
         try {
-          await deps.db.anon((tx) =>
-            tx.execute(sql`select app.password_reset_consume(${bytea(hashToken(req.body.token))}, ${pw})`),
-          );
+          await deps.db.anon(async (tx) => {
+            const u = rowsOf<{ u: string }>(
+              await tx.execute(sql`select app.password_reset_consume(${bytea(hashToken(req.body.token))}, ${pw}) u`),
+            )[0]!.u;
+            await audit(tx, req, { action: 'password_reset', actorId: u });
+          });
         } catch {
           throw new HttpError(400, 'reset_invalid', '재설정 링크가 만료되었거나 이미 사용되었습니다.');
         }
@@ -394,14 +427,16 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req) => {
         const codes = newRecoveryCodes();
-        const ok = await deps.db.user(req.auth!.sub, (tx) =>
-          checkTotp(
+        const ok = await deps.db.user(req.auth!.sub, async (tx) => {
+          const good = await checkTotp(
             tx,
             req.body.code,
             true,
             codes.map((c) => pepperHash(deps.pepper, c)),
-          ),
-        );
+          );
+          if (good) await audit(tx, req, { action: 'totp_enroll', actorId: req.auth!.sub });
+          return good;
+        });
         if (!ok) throw INVALID_CODE();
         return { recoveryCodes: codes };
       },
@@ -421,8 +456,26 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         const a = req.auth!;
         const at = await deps.db.user(a.sub, async (tx) => {
-          if (!(await checkTotp(tx, req.body.code, false))) return null;
-          return rowsOf<{ at: string }>(await tx.execute(sql`select app.auth_session_mfa(${a.sid}, 'totp') at`))[0]!.at;
+          if (!(await checkTotp(tx, req.body.code, false))) {
+            await audit(tx, req, {
+              action: 'step_up_failed',
+              actorId: a.sub,
+              entityType: 'auth_session',
+              entityId: a.sid,
+            });
+            return null;
+          }
+          const mfaAt = rowsOf<{ at: string }>(
+            await tx.execute(sql`select app.auth_session_mfa(${a.sid}, 'totp') at`),
+          )[0]!.at;
+          await audit(tx, req, {
+            action: 'step_up',
+            actorId: a.sub,
+            entityType: 'auth_session',
+            entityId: a.sid,
+            meta: { method: 'totp' },
+          });
+          return mfaAt;
         });
         if (!at) throw INVALID_CODE();
         return access({ sub: a.sub, sid: a.sid, tid: a.tid, dev: a.dev, mfaAt: at, amr: 'totp' });
