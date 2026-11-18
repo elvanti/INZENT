@@ -1,7 +1,15 @@
+import { useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
-import { selectIsAuthenticated, useSessionStore } from '../state/session';
+import { restoreSession } from '../features/auth/flow';
+import { authApi } from '../platform/api';
+import { useSessionStore } from '../state/session';
 import { AppLayout } from './AppLayout';
 import { LoginPage } from '../pages/LoginPage';
+import { SignupPage } from '../pages/SignupPage';
+import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
+import { ResetPasswordPage } from '../pages/ResetPasswordPage';
+import { InvitePage } from '../pages/InvitePage';
+import { SelectTenantPage } from '../pages/SelectTenantPage';
 import { HomePage } from '../pages/HomePage';
 import { CustomersPage } from '../pages/CustomersPage';
 import { ClaimsNewPage } from '../pages/ClaimsNewPage';
@@ -9,18 +17,66 @@ import { CoveragePage } from '../pages/CoveragePage';
 import { ClaimsPage } from '../pages/ClaimsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
-// 인증 가드(틀). 미인증이면 /login 으로 보낸다.
+// 앱 시작 시 한 번: refresh 쿠키로 세션 복원(성공하면 authenticated, 아니면 anonymous).
+// refresh는 1회용 회전이라 동시에 두 번 부르면 두 번째가 거절된다(409 superseded) — 개발 StrictMode의 effect 두 번 실행·
+// 탭 동시 진입에서도 요청은 하나만 나가게 진행 중인 복원을 공유한다.
+let restoring: Promise<void> | null = null;
+export function bootstrapSession(): Promise<void> {
+  restoring ??= restoreSession(authApi)
+    .then((r) => {
+      const s = useSessionStore.getState();
+      if (r) s.setSession(r.token, r.me);
+      else s.clear();
+    })
+    .finally(() => {
+      restoring = null;
+    });
+  return restoring;
+}
+
+function useSessionBootstrap() {
+  const status = useSessionStore((s) => s.status);
+  useEffect(() => {
+    if (status === 'unknown') void bootstrapSession();
+  }, [status]);
+}
+
+function Loading() {
+  return (
+    <main role="status" aria-live="polite" style={{ padding: 'var(--space-6)' }}>
+      불러오는 중…
+    </main>
+  );
+}
+
+// 인증 가드: 확인 중이면 대기, 미인증이면 /login, 조직이 아직 없으면 조직 선택
 function RequireAuth() {
-  const authed = useSessionStore(selectIsAuthenticated);
+  const status = useSessionStore((s) => s.status);
+  const hasTenant = useSessionStore((s) => Boolean(s.me?.activeTenantId));
   const location = useLocation();
-  if (!authed) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (status === 'unknown') return <Loading />;
+  if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!hasTenant) return <Navigate to="/select-tenant" replace state={{ from: location.pathname }} />;
   return <Outlet />;
 }
 
+function PublicOnly() {
+  const status = useSessionStore((s) => s.status);
+  return status === 'unknown' ? <Loading /> : <Outlet />;
+}
+
 export function AppRoutes() {
+  useSessionBootstrap();
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route element={<PublicOnly />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/invite" element={<InvitePage />} />
+        <Route path="/select-tenant" element={<SelectTenantPage />} />
+      </Route>
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />

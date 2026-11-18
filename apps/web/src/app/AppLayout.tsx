@@ -1,6 +1,9 @@
-import { matchPath, NavLink, Outlet, useLocation } from 'react-router';
-import { AppHeader, Button, type AppHeaderItem } from '@bozone/ui';
-import { useSessionStore } from '../state/session';
+import { useState } from 'react';
+import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { AppHeader, Button, useToast, type AppHeaderItem } from '@bozone/ui';
+import { apiErrorOf, authApi } from '../platform/api';
+import { selectActiveMembership, useSessionStore } from '../state/session';
+import { ROLE_LABELS } from '../pages/SelectTenantPage';
 import styles from './AppLayout.module.css';
 
 const NAV: AppHeaderItem[] = [
@@ -11,8 +14,28 @@ const NAV: AppHeaderItem[] = [
 ];
 
 export function AppLayout() {
-  const logout = useSessionStore((s) => s.logout);
+  const clear = useSessionStore((s) => s.clear);
+  const me = useSessionStore((s) => s.me);
+  const active = useSessionStore(selectActiveMembership);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+
+  const logout = async () => {
+    setBusy(true);
+    try {
+      await authApi.logout();
+    } catch (e) {
+      // 서버 쪽 실패여도 이 기기의 세션은 지운다(쿠키는 다음 로그인 때 교체)
+      toast.show({ tone: 'warning', title: apiErrorOf(e).message });
+    } finally {
+      clear();
+      setBusy(false);
+      navigate('/login', { replace: true });
+    }
+  };
+
   return (
     <div className={styles.shell}>
       <AppHeader
@@ -25,11 +48,23 @@ export function AppLayout() {
           </NavLink>
         )}
         actions={
-          <Button variant="ghost" onClick={logout}>
-            로그아웃
-          </Button>
+          <>
+            {me && me.memberships.length > 1 ? (
+              <Button variant="ghost" onClick={() => navigate('/select-tenant', { state: { from: pathname } })}>
+                조직 바꾸기
+              </Button>
+            ) : null}
+            <Button variant="ghost" loading={busy} onClick={() => void logout()}>
+              로그아웃
+            </Button>
+          </>
         }
       />
+      {active ? (
+        <p className={styles.context}>
+          {active.tenantName} · {ROLE_LABELS[active.role]}
+        </p>
+      ) : null}
       <main className={styles.main}>
         <Outlet />
       </main>

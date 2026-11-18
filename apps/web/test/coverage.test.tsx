@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatKoreanWon } from '@bozone/shared';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
-import { AppRoutes } from '../src/app/routes';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { maskRrn, runAnalysis, SAMPLE_POLICY_TEXT } from '../src/features/coverage-analysis/analysis';
-import { useSessionStore } from '../src/state/session';
+import { renderApp, signedIn } from './app-harness';
 
 vi.mock('../src/features/coverage-analysis/analysis', async (orig) => {
   const actual = await orig<typeof import('../src/features/coverage-analysis/analysis')>();
@@ -15,12 +13,8 @@ vi.mock('../src/features/coverage-analysis/analysis', async (orig) => {
 afterEach(cleanup);
 
 const renderCoverage = () => {
-  useSessionStore.setState({ devLoggedIn: true });
-  render(
-    <MemoryRouter initialEntries={['/coverage']}>
-      <AppRoutes />
-    </MemoryRouter>,
-  );
+  signedIn();
+  renderApp('/coverage');
 };
 
 describe('/coverage', () => {

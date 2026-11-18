@@ -1,31 +1,127 @@
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { useState, type FormEvent } from 'react';
+import { Link, Navigate, useLocation } from 'react-router';
+import { Button, Notice, TextField } from '@bozone/ui';
+import { AuthCard } from '../features/auth/AuthCard';
+import styles from '../features/auth/AuthCard.module.css';
+import { useFinishLogin } from '../features/auth/useFinishLogin';
+import { apiErrorOf, authApi } from '../platform/api';
 import { selectIsAuthenticated, useSessionStore } from '../state/session';
-import styles from './Page.module.css';
 
 export function LoginPage() {
   const authed = useSessionStore(selectIsAuthenticated);
-  const devLogin = useSessionStore((s) => s.devLogin);
-  const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  const finish = useFinishLogin();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   if (authed) return <Navigate to={from} replace />;
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(apiErrorOf(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submitPassword = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      const r = await authApi.login({ email: email.trim(), password });
+      if ('mfaRequired' in r) {
+        setMfaToken(r.mfaToken);
+        setPassword('');
+      } else await finish(r.accessToken, { from });
+    });
+  };
+  const submitMfa = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      const c = code.trim().toUpperCase();
+      const r = await authApi.loginMfa(
+        useRecovery ? { mfaToken: mfaToken!, recoveryCode: c } : { mfaToken: mfaToken!, code: c },
+      );
+      await finish(r.accessToken, { from });
+    });
+  };
+
+  if (mfaToken)
+    return (
+      <AuthCard title="2단계 인증">
+        <form className={styles.form} onSubmit={submitMfa} noValidate>
+          <p className={styles.muted}>
+            {useRecovery ? '보관해 둔 복구 코드(XXXX-XXXX)를 입력하세요.' : '인증 앱의 6자리 코드를 입력하세요.'}
+          </p>
+          <TextField
+            label={useRecovery ? '복구 코드' : '인증 코드'}
+            inputMode={useRecovery ? 'text' : 'numeric'}
+            autoComplete="one-time-code"
+            maxLength={useRecovery ? 9 : 6}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            required
+          />
+          {error ? (
+            <Notice role="alert" tone="danger">
+              {error}
+            </Notice>
+          ) : null}
+          <Button type="submit" block size="lg" loading={busy}>
+            확인
+          </Button>
+          <Button variant="ghost" onClick={() => (setUseRecovery((v) => !v), setCode(''))}>
+            {useRecovery ? '인증 코드로 입력' : '복구 코드 사용'}
+          </Button>
+          <Button variant="ghost" onClick={() => (setMfaToken(null), setCode(''))}>
+            처음으로
+          </Button>
+        </form>
+      </AuthCard>
+    );
+
   return (
-    <main className={styles.centered}>
-      <h1 className={styles.title}>bozone 로그인</h1>
-      <p className={styles.muted}>실제 로그인은 아직 구현되지 않았습니다.</p>
-      {import.meta.env.DEV ? (
-        <button
-          type="button"
-          className={styles.button}
-          onClick={() => {
-            devLogin();
-            navigate(from, { replace: true });
-          }}
-        >
-          개발용 가짜 로그인 (DEV ONLY)
-        </button>
-      ) : (
-        <p className={styles.muted}>운영 빌드에서는 로그인할 수 없습니다.</p>
-      )}
-    </main>
+    <AuthCard
+      title="bozone 로그인"
+      footer={
+        <>
+          <Link to="/signup">회원가입</Link>
+          <Link to="/forgot-password">비밀번호를 잊었어요</Link>
+        </>
+      }
+    >
+      <form className={styles.form} onSubmit={submitPassword} noValidate>
+        <TextField
+          label="이메일"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <TextField
+          label="비밀번호"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        {error ? (
+          <Notice role="alert" tone="danger">
+            {error}
+          </Notice>
+        ) : null}
+        <Button type="submit" block size="lg" loading={busy} disabled={!email || !password}>
+          로그인
+        </Button>
+      </form>
+    </AuthCard>
   );
 }

@@ -1,0 +1,93 @@
+import { useState, type FormEvent } from 'react';
+import { Link, Navigate } from 'react-router';
+import { Button, Notice, TextField } from '@bozone/ui';
+import { AuthCard } from '../features/auth/AuthCard';
+import styles from '../features/auth/AuthCard.module.css';
+import { useFinishLogin } from '../features/auth/useFinishLogin';
+import { apiErrorOf, authApi } from '../platform/api';
+import { selectIsAuthenticated, useSessionStore } from '../state/session';
+
+export const PASSWORD_MIN = 12;
+
+export function SignupPage() {
+  const authed = useSessionStore(selectIsAuthenticated);
+  const finish = useFinishLogin();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (authed) return <Navigate to="/" replace />;
+
+  const pwError = password && password.length < PASSWORD_MIN ? `${PASSWORD_MIN}자 이상으로 정해 주세요.` : undefined;
+  const confirmError = confirm && confirm !== password ? '비밀번호가 서로 다릅니다.' : undefined;
+  const ok = name.trim() && email.trim() && password.length >= PASSWORD_MIN && confirm === password;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const s = await authApi.signup({ name: name.trim(), email: email.trim(), password });
+      const l = await authApi.login({ email: email.trim(), password });
+      if ('mfaRequired' in l) throw new Error('unexpected_mfa'); // 새 계정은 TOTP가 없다
+      await finish(l.accessToken, { preferredTenantId: s.tenantId });
+    } catch (err) {
+      setError(apiErrorOf(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AuthCard title="회원가입" footer={<Link to="/login">이미 계정이 있어요</Link>}>
+      <form className={styles.form} onSubmit={submit} noValidate>
+        <TextField
+          label="이름"
+          required
+          autoComplete="name"
+          maxLength={50}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <TextField
+          label="이메일"
+          type="email"
+          required
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <TextField
+          label="비밀번호"
+          type="password"
+          required
+          autoComplete="new-password"
+          help={`${PASSWORD_MIN}자 이상. 긴 문장형 비밀번호를 권합니다.`}
+          error={pwError}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <TextField
+          label="비밀번호 확인"
+          type="password"
+          required
+          autoComplete="new-password"
+          error={confirmError}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
+        {error ? (
+          <Notice role="alert" tone="danger">
+            {error}
+          </Notice>
+        ) : null}
+        <Button type="submit" block size="lg" loading={busy} disabled={!ok}>
+          가입하기
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}
