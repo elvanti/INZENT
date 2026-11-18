@@ -1,0 +1,23 @@
+{
+  "name": "@bozone/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fastify 5 API (/v1). 평문 미취급 — 민감 필드는 브라우저가 암호화한 봉투만 다룬다(D-024). bz_crypto 풀은 src/modules/sensitive 에서만(R9).",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --root ../.. apps/api/",
+    "openapi:write": "UPDATE_OPENAPI=1 vitest run --root ../.. apps/api/test/openapi.test.ts"
+  },
+  "dependencies": {
+    "@bozone/shared": "workspace:*",
+    "@fastify/swagger": "9.9.5",
+    "fastify": "5.12.8",
+    "fastify-type-provider-zod": "7.0.0",
+    "openapi-types": "12.1.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5"
+  }
+}

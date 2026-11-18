@@ -1,0 +1,55 @@
+// Fastify 앱 조립(TASK-014). 서버 프로세스 시작(listen)·DB 풀은 server.ts / TASK-015 이후.
+// - /v1 접두사(E6), zod 검증·응답 직렬화(응답 스키마 = 내보내는 필드 허용 목록), OpenAPI 자동 생성
+// - 요청 id는 서버가 만든다(들어온 x-request-id는 믿지 않는다 — 로그 위조 방지), 응답 헤더로 돌려준다
+import { randomUUID } from 'node:crypto';
+import swagger from '@fastify/swagger';
+import Fastify, { type FastifyServerOptions } from 'fastify';
+import {
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import { errorHandler, notFoundHandler } from './errors.js';
+import { healthRoutes } from './routes/health.js';
+import { API_VERSION } from './version.js';
+
+export interface BuildAppOptions {
+  logger?: FastifyServerOptions['logger'];
+}
+
+export async function buildApp(opts: BuildAppOptions = {}) {
+  const app = Fastify({
+    logger: opts.logger ?? false,
+    genReqId: () => randomUUID(),
+    requestIdHeader: false,
+    bodyLimit: 1024 * 1024,
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  app.setErrorHandler(errorHandler);
+  app.setNotFoundHandler(notFoundHandler);
+  app.addHook('onSend', async (req, reply) => {
+    void reply.header('x-request-id', req.id);
+  });
+
+  await app.register(swagger, {
+    openapi: {
+      openapi: '3.1.0',
+      info: { title: 'bozone API', version: API_VERSION },
+    },
+    transform: jsonSchemaTransform,
+  });
+
+  await app.register(
+    async (v1) => {
+      await v1.register(healthRoutes);
+      // 플러그인 자리(TASK-015~017): auth(access JWT·mfa_at 문지기), tenant(withTenant 주입), audit(아웃박스)
+    },
+    { prefix: '/v1' },
+  );
+  return app;
+}
+
+export type App = Awaited<ReturnType<typeof buildApp>>;
