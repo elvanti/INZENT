@@ -21,6 +21,7 @@ import { ClaimDetailPage } from '../pages/ClaimDetailPage';
 import { CoveragePage } from '../pages/CoveragePage';
 import { ClaimsPage } from '../pages/ClaimsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { SignPage } from '../pages/SignPage';
 
 // 앱 시작 시 한 번: refresh 쿠키로 세션 복원(성공하면 authenticated, 아니면 anonymous).
 // refresh는 1회용 회전이라 동시에 두 번 부르면 두 번째가 거절된다(409 superseded) — 개발 StrictMode의 effect 두 번 실행·
@@ -76,6 +77,8 @@ export function AppRoutes() {
   useSessionBootstrap();
   return (
     <Routes>
+      {/* 고객용(로그인 없음, 세션 복원과 무관) */}
+      <Route path="/sign" element={<SignPage />} />
       <Route element={<PublicOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />

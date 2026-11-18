@@ -147,6 +147,39 @@ export async function encryptFieldsForRecipients(
   }
 }
 
+/** 바이트(서명 이미지 등)용: 새 DEK로 각 항목을 암호화하고 받는 기기 전부에 래핑. 고객 비대면 서명처럼 기기 키 없는 쪽도 쓴다 */
+export async function encryptBytesForRecipients(
+  ctx: { tenantId: string; generation: number; recipients: RecipientKey[] },
+  items: { fieldTypeId: number; bytes: Uint8Array }[],
+): Promise<{ dataKey: DataKeyBundle; envelopes: string[] }> {
+  const dek = await createDataKey(uuidV7());
+  try {
+    const wraps = [];
+    for (const r of ctx.recipients) {
+      const w = await wrapDek(
+        dek,
+        { deviceKeyId: r.deviceKeyId, alg: r.alg, publicKey: fromB64url(r.publicKey) },
+        { tenantId: ctx.tenantId },
+      );
+      wraps.push({ deviceKeyId: r.deviceKeyId, alg: w.alg, enc: b64url(w.enc), wrappedDek: b64url(w.wrappedDek) });
+    }
+    const envelopes = [];
+    for (const it of items)
+      envelopes.push(
+        b64url(await encryptField(dek, { tenantId: ctx.tenantId, fieldTypeId: it.fieldTypeId }, it.bytes)),
+      );
+    return { dataKey: { id: dek.id, generation: ctx.generation, wraps }, envelopes };
+  } finally {
+    disposeDataKey(dek);
+  }
+}
+
+/** 증빙용 해시(서명 때 보여 준 미리보기 문서의 sha256 hex) */
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes.slice().buffer));
+  return Array.from(d, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
 /** 이 기기 앞 래핑본으로 DEK를 풀어 봉투를 복호화. 평문은 호출자가 메모리에서만 다룬다 */
 export async function decryptWithDevice(
   userId: string,
