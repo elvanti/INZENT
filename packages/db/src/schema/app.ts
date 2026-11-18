@@ -492,3 +492,21 @@ export const claimStatusHistory = app.table('claim_status_history', {
   reason: text('reason'),
   at: ts('at').notNull().defaultNow(),
 });
+
+// ───────── M6 (0008) ─────────
+export const claimDocument = app.table('claim_document', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  claimTargetId: uuid('claim_target_id').notNull(),
+  kind: text('kind', { enum: ['fax_bundle', 'claim_form', 'consent', 'delegation'] }).notNull(),
+  fileId: uuid('file_id').notNull(),
+  formLayoutId: uuid('form_layout_id'),
+  pageCount: smallint('page_count').notNull(),
+  /** 평문 PDF 해시(전송본 동일성 증빙) */
+  pdfSha256: bytea('pdf_sha256').notNull(),
+  commitmentVerified: boolean('commitment_verified'),
+  generatedByUserId: uuid('generated_by_user_id').notNull(),
+  generatedAt: ts('generated_at').notNull().defaultNow(),
+  supersededBy: uuid('superseded_by'),
+  invalidatedAt: ts('invalidated_at'),
+});

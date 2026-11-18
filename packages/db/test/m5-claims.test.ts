@@ -41,10 +41,39 @@ const sign = (c: C, claim: string, role = 'insured') =>
     tx.execute(sql`insert into app.signature (tenant_id, claim_id, party_role, signer_name, method, image_file_id, preview_sha256, signed_at)
                    values (${TA}, ${claim}, ${role}::app.party_role, '김고객', 'in_person', ${FA}, ${h32(1)}::bytea, now())`),
   );
-/** draft → signed → document_ready(crypto) → sending */
-const toSending = async (id: string) => {
+/** draft에서 대상 1개를 붙인다(문서 등록·document_ready 전제). */
+const addTarget1 = (id: string) =>
+  inTenant(t.db, planner, (tx) =>
+    tx.execute(sql`insert into app.claim_target (tenant_id, claim_id, seq, insurer_id) values (${TA}, ${id}, 1, ${INS_NL})`),
+  );
+/** 민감 경로(bz_crypto, 소유 planner)로 대상마다 묶음 문서를 등록한다(M6). */
+const registerDocs = (id: string) =>
+  inTenant(
+    t.db,
+    planner,
+    async (tx) => {
+      const targets = (await tx.execute<{ id: string }>(sql`select id from app.claim_target where claim_id = ${id}`)).rows;
+      for (const tg of targets) {
+        const f = (
+          await tx.execute<{ id: string }>(sql`insert into app.file_object (tenant_id, owner_user_id, purpose, storage_key, mime, size_bytes, cipher_bytes, data_key_id, sha256_cipher)
+            values (${TA}, ${PA}, 'claim_document', ${'doc/' + crypto.randomUUID()}, 'application/pdf', 1, 50, ${KA}, ${h32(9)}::bytea) returning id`)
+        ).rows[0]!.id;
+        await tx.execute(sql`insert into app.claim_document (tenant_id, claim_target_id, kind, file_id, page_count, pdf_sha256, generated_by_user_id)
+                             values (${TA}, ${tg.id}, 'fax_bundle', ${f}, 1, ${h32(8)}::bytea, ${PA})`);
+      }
+    },
+    'bz_crypto',
+  );
+/** draft → signed → (문서 등록) document_ready(crypto) */
+const toDocumentReady = async (id: string) => {
+  await addTarget1(id);
   await setStatus(planner, id, 'signed');
+  await registerDocs(id);
   await setStatus(planner, id, 'document_ready', 'bz_crypto');
+};
+/** … → sending */
+const toSending = async (id: string) => {
+  await toDocumentReady(id);
   await setStatus(planner, id, 'sending');
 };
 
@@ -120,7 +149,9 @@ describe('상태 전이·내용 잠금', () => {
   it('표에 없는 전이는 거부, document_ready는 bz_crypto만', SLOW, async () => {
     const { id } = await newClaim(planner);
     await expectPgError(setStatus(planner, id, 'sent'), 'P0001');
+    await addTarget1(id);
     await setStatus(planner, id, 'signed');
+    await registerDocs(id);
     await expectPgError(setStatus(planner, id, 'document_ready'), 'P0001');
     await setStatus(planner, id, 'document_ready', 'bz_crypto');
     expect(await statusOf(id)).toBe('document_ready');
@@ -128,8 +159,7 @@ describe('상태 전이·내용 잠금', () => {
 
   it('상태 이력: 전이마다 한 줄, 실행 역할 기록, 앱은 고칠 수 없다', SLOW, async () => {
     const { id } = await newClaim(planner);
-    await setStatus(planner, id, 'signed');
-    await setStatus(planner, id, 'document_ready', 'bz_crypto');
+    await toDocumentReady(id);
     const r = await inTenant(t.db, planner, async (tx) =>
       (await tx.execute<{ f: string; t: string; r: string; u: string }>(sql`
         select from_status::text f, to_status::text t, db_role r, actor_user_id::text u from app.claim_status_history
