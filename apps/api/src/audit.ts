@@ -17,7 +17,8 @@ export type AuditAction =
   | 'step_up'
   | 'step_up_failed'
   | 'role_change'
-  | 'member_invite';
+  | 'member_invite'
+  | 'delete';
 
 /** meta 허용 키. 값도 코드·역할 이름 같은 비개인정보만 넣는다. */
 export const AUDIT_META_KEYS = ['reason', 'method', 'role', 'from_role', 'to_role', 'outcome'] as const;

@@ -1,0 +1,329 @@
+// 고객 CRUD·검색(TASK-041). 비민감 필드만 다룬다 — 주민번호 13자리·병력 메모 같은 암호문 열은
+// 브라우저가 암호화해 DEK·래핑본과 한 트랜잭션으로 내는 경로(TASK-046)에서 다룬다. 이 모듈은 그 열을 읽지도 쓰지도 않는다.
+// 가시성·쓰기 범위(소유 planner / owner·admin 열람 / 배정 assistant)는 DB 정책(0005)이 강제하고, 권한 이름은 shared rbac로 먼저 본다.
+import {
+  findDuplicatesOf,
+  isPhoneQuery,
+  maskRrn,
+  matchesName,
+  validateCustomerInput,
+  type Customer,
+  type CustomerFields,
+} from '@bozone/shared';
+import type { FastifyRequest } from 'fastify';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { AuthDeps } from '../../auth/config.js';
+import { audit } from '../../audit.js';
+import { rowsOf, type Tx } from '../../db.js';
+import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { permit, requireTenant } from '../../plugins/tenant.js';
+
+/** 비민감 열만(bz_app SELECT 허용 열). 암호문 열은 여기 없다. */
+const COLUMNS =
+  sql.raw(`id, tenant_id as "tenantId", owner_user_id as "ownerUserId", created_by_user_id as "createdByUserId",
+  customer_type as "customerType", name, phone, birth_date::text as "birthDate", gender, rrn_front6 as "rrnFront6",
+  rrn_back1 as "rrnBack1", job_code as "jobCode", job_text as "jobText", workplace_name as "workplaceName",
+  home_address as "homeAddress", home_address_detail as "homeAddressDetail", office_address as "officeAddress",
+  office_address_detail as "officeAddressDetail", is_driver as "isDriver", memo, created_via as "createdVia", version,
+  created_at::text as "createdAt", updated_at::text as "updatedAt", deleted_at::text as "deletedAt"`);
+
+type Row = Omit<Customer, 'rrnEnc' | 'medicalNoteEnc'>;
+
+const CustomerOut = z.object({
+  id: z.uuid(),
+  ownerUserId: z.uuid(),
+  createdByUserId: z.uuid(),
+  customerType: z.string(),
+  name: z.string(),
+  phone: z.string().nullable(),
+  birthDate: z.string().nullable(),
+  gender: z.enum(['M', 'F']).nullable(),
+  /** 앞6+뒤1 마스킹 표시만(원본 앞6·뒤1도 응답하지 않는다) */
+  rrnMasked: z.string(),
+  jobCode: z.string().nullable(),
+  jobText: z.string().nullable(),
+  workplaceName: z.string().nullable(),
+  homeAddress: z.string().nullable(),
+  homeAddressDetail: z.string().nullable(),
+  officeAddress: z.string().nullable(),
+  officeAddressDetail: z.string().nullable(),
+  isDriver: z.boolean().nullable(),
+  memo: z.string().nullable(),
+  createdVia: z.string(),
+  version: z.number().int(),
+  updatedAt: z.string(),
+});
+const ListItem = CustomerOut.pick({
+  id: true,
+  name: true,
+  phone: true,
+  birthDate: true,
+  gender: true,
+  rrnMasked: true,
+  ownerUserId: true,
+  updatedAt: true,
+});
+
+const out = (r: Row) => ({
+  id: r.id,
+  ownerUserId: r.ownerUserId,
+  createdByUserId: r.createdByUserId,
+  customerType: r.customerType,
+  name: r.name,
+  phone: r.phone,
+  birthDate: r.birthDate,
+  gender: r.gender,
+  rrnMasked: maskRrn(r.rrnFront6, r.rrnBack1),
+  jobCode: r.jobCode,
+  jobText: r.jobText,
+  workplaceName: r.workplaceName,
+  homeAddress: r.homeAddress,
+  homeAddressDetail: r.homeAddressDetail,
+  officeAddress: r.officeAddress,
+  officeAddressDetail: r.officeAddressDetail,
+  isDriver: r.isDriver,
+  memo: r.memo,
+  createdVia: r.createdVia,
+  version: r.version,
+  updatedAt: new Date(r.updatedAt).toISOString(),
+});
+
+/** 입력 검증 실패 → 400, 필드별 한글 메시지 */
+function validated(input: unknown): CustomerFields {
+  const v = validateCustomerInput(input);
+  if (!v.ok)
+    throw Object.assign(
+      new HttpError(400, 'invalid_customer', v.errors.map((e) => `${String(e.field)}: ${e.message}`).join(' / ')),
+      {},
+    );
+  return v.value;
+}
+
+/** 같은 담당자의 살아 있는 고객 중 중복 후보(경고용, schema §5-6 — 유니크 아님) */
+async function duplicatesOf(tx: Tx, ownerUserId: string, f: CustomerFields, excludeId?: string): Promise<string[]> {
+  if (!f.birthDate || !f.gender || !f.phone) return [];
+  const rows = rowsOf<Row>(
+    await tx.execute(sql`select ${COLUMNS} from app.customer where owner_user_id = ${ownerUserId} and deleted_at is null
+                          and birth_date = ${f.birthDate}::date and phone = ${f.phone}`),
+  );
+  return findDuplicatesOf(
+    f,
+    rows.map((r) => ({ ...r, rrnEnc: null, medicalNoteEnc: null }) as Customer),
+    excludeId,
+  ).map((c) => c.id);
+}
+
+const FieldsIn = z.record(z.string(), z.unknown());
+
+export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
+  const now = deps.now ?? Date.now;
+  const ctxOf = (req: FastifyRequest) => ({
+    tenantId: req.tenant!.tenantId,
+    userId: req.auth!.sub,
+    role: req.tenant!.role,
+  });
+
+  return async (app) => {
+    const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
+
+    app.get(
+      '/customers',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'listCustomers',
+          tags: ['customers'],
+          querystring: z.object({
+            q: z.string().trim().max(50).optional(),
+            sort: z.enum(['name', 'recent']).default('name'),
+            limit: z.coerce.number().int().min(1).max(100).default(50),
+            offset: z.coerce.number().int().min(0).max(5000).default(0),
+          }),
+          response: { 200: z.object({ items: z.array(ListItem), total: z.number().int() }) },
+        },
+      },
+      async (req) => {
+        permit(req, 'customer.read', now());
+        const { q, sort, limit, offset } = req.query;
+        const rows = await deps.db.tenant(ctxOf(req), async (tx) =>
+          rowsOf<Row>(
+            await tx.execute(sql`select ${COLUMNS} from app.customer where deleted_at is null
+              ${q && isPhoneQuery(q) ? sql`and phone like ${`%${q.replace(/\D/g, '')}%`}` : sql``}
+              order by ${sort === 'recent' ? sql`updated_at desc` : sql`name`}, id limit 5000`),
+          ),
+        );
+        // 이름 검색은 초성('ㄱㄷ')·부분('길동')을 지원하는 shared 규칙으로(서버가 같은 결과를 내도록)
+        const hits = q && !isPhoneQuery(q) ? rows.filter((r) => matchesName(r.name, q)) : rows;
+        return { items: hits.slice(offset, offset + limit).map(out), total: hits.length };
+      },
+    );
+
+    app.get(
+      '/customers/:id',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getCustomer',
+          tags: ['customers'],
+          params: z.object({ id: z.uuid() }),
+          response: { 200: CustomerOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'customer.read', now());
+        const r = await deps.db.tenant(ctxOf(req), async (tx) =>
+          rowsOf<Row>(
+            await tx.execute(
+              sql`select ${COLUMNS} from app.customer where id = ${req.params.id} and deleted_at is null`,
+            ),
+          ),
+        );
+        if (!r[0]) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+        return out(r[0]);
+      },
+    );
+
+    app.post(
+      '/customers',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'createCustomer',
+          tags: ['customers'],
+          body: z.object({
+            fields: FieldsIn,
+            /** assistant 대리 입력: 배정된 planner id. planner 본인 등록이면 생략 */
+            ownerUserId: z.uuid().optional(),
+            /** 중복 후보가 있어도 등록(경고 확인 후) */
+            allowDuplicate: z.boolean().default(false),
+          }),
+          response: {
+            201: CustomerOut,
+            409: z.object({
+              error: z.object({ code: z.literal('duplicate_candidates'), message: z.string(), requestId: z.string() }),
+              duplicateIds: z.array(z.uuid()),
+            }),
+          },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'customer.write', now());
+        const f = validated(req.body.fields);
+        const owner = req.body.ownerUserId ?? req.auth!.sub;
+        try {
+          const res = await deps.db.tenant(ctxOf(req), async (tx) => {
+            const dups = await duplicatesOf(tx, owner, f);
+            if (dups.length && !req.body.allowDuplicate) return { kind: 'dups' as const, dups };
+            const r = rowsOf<Row>(
+              await tx.execute(sql`insert into app.customer (tenant_id, owner_user_id, created_by_user_id, customer_type, name, phone,
+                  birth_date, gender, rrn_front6, rrn_back1, job_code, job_text, workplace_name, home_address, home_address_detail,
+                  office_address, office_address_detail, is_driver, memo, created_via)
+                values (${req.tenant!.tenantId}, ${owner}, ${req.auth!.sub}, ${f.customerType}, ${f.name}, ${f.phone}, ${f.birthDate}::date,
+                  ${f.gender}, ${f.rrnFront6}, ${f.rrnBack1}, ${f.jobCode}, ${f.jobText}, ${f.workplaceName}, ${f.homeAddress},
+                  ${f.homeAddressDetail}, ${f.officeAddress}, ${f.officeAddressDetail}, ${f.isDriver}, ${f.memo}, 'manual')
+                returning ${COLUMNS}`),
+            );
+            return { kind: 'row' as const, row: r[0]! };
+          });
+          if (res.kind === 'dups')
+            return reply.status(409).send({
+              error: {
+                code: 'duplicate_candidates' as const,
+                message: '같은 이름·생년월일·성별·연락처의 고객이 있습니다.',
+                requestId: req.id,
+              },
+              duplicateIds: res.dups,
+            });
+          return reply.status(201).send(out(res.row));
+        } catch (e) {
+          if ((e as { cause?: { code?: string } }).cause?.code === '42501')
+            throw new HttpError(403, 'forbidden', '이 담당자로 고객을 등록할 수 없습니다.');
+          throw e;
+        }
+      },
+    );
+
+    app.patch(
+      '/customers/:id',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'updateCustomer',
+          tags: ['customers'],
+          params: z.object({ id: z.uuid() }),
+          body: z.object({ version: z.number().int().positive(), fields: FieldsIn }),
+          response: { 200: CustomerOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'customer.write', now());
+        const f = validated(req.body.fields);
+        const r = await deps.db.tenant(ctxOf(req), async (tx) => {
+          const cur = rowsOf<Row>(
+            await tx.execute(
+              sql`select ${COLUMNS} from app.customer where id = ${req.params.id} and deleted_at is null`,
+            ),
+          )[0];
+          if (!cur) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+          const upd = rowsOf<Row>(
+            await tx.execute(sql`update app.customer set customer_type = ${f.customerType}, name = ${f.name}, phone = ${f.phone},
+                birth_date = ${f.birthDate}::date, gender = ${f.gender}, rrn_front6 = ${f.rrnFront6}, rrn_back1 = ${f.rrnBack1},
+                job_code = ${f.jobCode}, job_text = ${f.jobText}, workplace_name = ${f.workplaceName}, home_address = ${f.homeAddress},
+                home_address_detail = ${f.homeAddressDetail}, office_address = ${f.officeAddress},
+                office_address_detail = ${f.officeAddressDetail}, is_driver = ${f.isDriver}, memo = ${f.memo}
+              where id = ${req.params.id} and version = ${req.body.version} and deleted_at is null
+              returning ${COLUMNS}`),
+          );
+          // 0행: 다른 사람이 먼저 고쳤거나(버전 불일치) 볼 수는 있어도 고칠 수 없다(admin·owner 열람 전용)
+          if (!upd[0]) {
+            if (cur.version !== req.body.version)
+              throw new HttpError(
+                409,
+                'version_conflict',
+                '다른 곳에서 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.',
+              );
+            throw new HttpError(403, 'forbidden', '이 고객을 수정할 권한이 없습니다.');
+          }
+          return upd[0];
+        });
+        return out(r);
+      },
+    );
+
+    app.delete(
+      '/customers/:id',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'deleteCustomer',
+          tags: ['customers'],
+          params: z.object({ id: z.uuid() }),
+          response: { 204: z.null() },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'customer.delete', now());
+        const n = await deps.db.tenant(ctxOf(req), async (tx) => {
+          const r = rowsOf<{ id: string }>(
+            await tx.execute(
+              sql`update app.customer set deleted_at = now() where id = ${req.params.id} and deleted_at is null returning id`,
+            ),
+          );
+          if (r[0])
+            await audit(tx, req, {
+              action: 'delete',
+              tenantId: req.tenant!.tenantId,
+              actorId: req.auth!.sub,
+              entityType: 'customer',
+              entityId: r[0].id,
+            });
+          return r.length;
+        });
+        if (n !== 1) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+        return reply.status(204).send(null);
+      },
+    );
+  };
+}
