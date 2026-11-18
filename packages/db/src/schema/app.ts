@@ -287,3 +287,32 @@ export const excelImportJob = app.table('excel_import_job', {
   createdAt: ts('created_at').notNull().defaultNow(),
   finishedAt: ts('finished_at'),
 });
+
+// ───────── M4 (0006) ─────────
+export const insuranceLine = app.enum('insurance_line', ['non_life', 'life', 'pet', 'liability']);
+
+export const policy = app.table('policy', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  customerId: uuid('customer_id').notNull(),
+  insurerId: smallint('insurer_id'),
+  line: insuranceLine('line'),
+  productName: text('product_name').notNull(),
+  policyNumber: text('policy_number'),
+  contractorCustomerId: uuid('contractor_customer_id'),
+  contractorName: text('contractor_name'),
+  insuredCustomerId: uuid('insured_customer_id'),
+  insuredName: text('insured_name'),
+  /** D-033: 월 보험료로 가정(UI 라벨 "월 보험료"). 납입 주기는 N40 대기 */
+  premiumKrw: bigint('premium_krw', { mode: 'number' }),
+  contractDate: date('contract_date'),
+  endTermCode: text('end_term_code'),
+  endTermText: text('end_term_text'),
+  paymentTermCode: text('payment_term_code'),
+  paymentTermText: text('payment_term_text'),
+  certificateFileId: uuid('certificate_file_id'),
+  version: integer('version').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  deletedAt: ts('deleted_at'),
+});

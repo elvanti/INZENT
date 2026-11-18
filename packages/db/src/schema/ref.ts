@@ -1,5 +1,5 @@
-import { boolean, pgSchema, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { bytea } from './app';
+import { boolean, date, pgSchema, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bytea, insuranceLine } from './app';
 
 /** ref: 플랫폼 마스터·코드(테넌트 무관). DDL 원천은 migrations/*.sql — 이 파일은 쿼리용 정의만이다. */
 export const ref = pgSchema('ref');
@@ -76,3 +76,29 @@ export const consentDocument = ref.table('consent_document', {
   effectiveAt: timestamp('effective_at', { withTimezone: true }).notNull(),
   retiredAt: timestamp('retired_at', { withTimezone: true }),
 });
+
+// ───────── M4 (0006) ─────────
+export const insurer = ref.table('insurer', {
+  id: smallint('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  shortName: text('short_name').notNull(),
+  logoKey: text('logo_key'),
+  active: boolean('active').notNull(),
+});
+
+export const insurerLine = ref.table(
+  'insurer_line',
+  {
+    insurerId: smallint('insurer_id').notNull(),
+    line: insuranceLine('line').notNull(),
+    claimFaxNumber: text('claim_fax_number'),
+    isVirtualFax: boolean('is_virtual_fax').notNull(),
+    faxUnsupportedSince: date('fax_unsupported_since'),
+    supportsGroupInsurance: boolean('supports_group_insurance').notNull(),
+    claimLimitNote: text('claim_limit_note'),
+    sourceUrl: text('source_url'),
+    verifiedAt: date('verified_at'),
+  },
+  (t) => [primaryKey({ columns: [t.insurerId, t.line] })],
+);
