@@ -1,0 +1,22 @@
+{
+  "name": "retention-poc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "보관기간 경과 파기 후보(청구·파일)와 조직 해지 흐름(요청·유예·취소·파기) 화면. 엔진은 packages/shared/src/retention. 루트 pnpm 워크스페이스와 무관한 독립 프로젝트.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke": "node scripts/smoke.mjs",
+    "check": "npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8"
+  }
+}
