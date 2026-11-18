@@ -2,11 +2,25 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@bozone/ui';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '../src/app/queryClient';
 import { StepUpProvider } from '../src/features/security/StepUp';
 import { vi } from 'vitest';
 import { AppRoutes } from '../src/app/routes';
 import type { Me, Membership } from '../src/platform/api/auth';
 import { useSessionStore } from '../src/state/session';
+
+// jsdom 보충: Radix(체크박스 등)가 쓰는 ResizeObserver·포인터 캡처
+class RO {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+(globalThis as Record<string, unknown>).ResizeObserver ??= RO;
+if (typeof Element !== 'undefined') {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.scrollIntoView ??= () => undefined;
+}
 
 export const T1 = '11111111-1111-4111-8111-111111111111';
 export const T2 = '22222222-2222-4222-8222-222222222222';
@@ -26,13 +40,15 @@ export function signedOut() {
 
 export function renderApp(path: string) {
   return render(
+    <QueryClientProvider client={queryClient}>
     <ToastProvider>
       <StepUpProvider>
         <MemoryRouter initialEntries={[path]}>
           <AppRoutes />
         </MemoryRouter>
       </StepUpProvider>
-    </ToastProvider>,
+    </ToastProvider>
+    </QueryClientProvider>,
   );
 }
 

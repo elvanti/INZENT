@@ -14,6 +14,8 @@ import { InvitePage } from '../pages/InvitePage';
 import { SelectTenantPage } from '../pages/SelectTenantPage';
 import { HomePage } from '../pages/HomePage';
 import { CustomersPage } from '../pages/CustomersPage';
+import { CustomerFormPage } from '../pages/CustomerFormPage';
+import { CustomerDetailPage } from '../pages/CustomerDetailPage';
 import { ClaimsNewPage } from '../pages/ClaimsNewPage';
 import { CoveragePage } from '../pages/CoveragePage';
 import { ClaimsPage } from '../pages/ClaimsPage';
@@ -85,6 +87,9 @@ export function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="customers" element={<CustomersPage />} />
+          <Route path="customers/new" element={<CustomerFormPage />} />
+          <Route path="customers/:id" element={<CustomerDetailPage />} />
+          <Route path="customers/:id/edit" element={<CustomerFormPage />} />
           <Route path="claims" element={<ClaimsPage />} />
           <Route path="claims/new" element={<ClaimsNewPage />} />
           <Route path="coverage" element={<CoveragePage />} />

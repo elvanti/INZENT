@@ -11,6 +11,7 @@ import {
   encryptField,
   exportDevicePublicKey,
   generateDeviceKeyPair,
+  readEnvelopeHeader,
   unwrapDek,
   uuidV7,
   wrapDek,
@@ -171,6 +172,23 @@ export async function decryptWithDevice(
   } finally {
     disposeDataKey(dek);
   }
+}
+
+/** 여러 래핑본 중 봉투 헤더의 DEK id에 맞는 것으로 각각 복호화(한 행의 여러 필드가 같은 DEK를 쓰는 게 보통) */
+export async function decryptEnvelopes(
+  userId: string,
+  tenantId: string,
+  wraps: WrapForDevice[],
+  items: { fieldTypeId: number; envelope: string }[],
+): Promise<string[]> {
+  const out: string[] = [];
+  for (const it of items) {
+    const dekId = readEnvelopeHeader(fromB64url(it.envelope)).dekId;
+    const w = wraps.find((x) => x.dataKeyId.toLowerCase() === dekId);
+    if (!w) throw new Error('이 기기로 풀 수 있는 키가 없습니다.');
+    out.push((await decryptWithDevice(userId, tenantId, w, [it]))[0]!);
+  }
+  return out;
 }
 
 export { createFieldCrypto };

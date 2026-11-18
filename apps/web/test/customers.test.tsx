@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { queryClient } from '../src/app/queryClient';
+import { keystore } from '../src/platform/keystore';
+import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
+
+// TASK-042(웹): 고객 목록·검색·등록(중복 후보)·상세·삭제, 진료 메모는 이 기기에서 암호화 → 서버엔 봉투만 → 재인증 후 이 기기 키로 복호화
+const USER = '33333333-3333-4333-8333-333333333333';
+const DEV = '44444444-4444-4444-8444-444444444444';
+const C1 = '55555555-5555-4555-8555-555555555555';
+const NOTE = '2026-01 요추 염좌 진단, 물리치료 6회';
+const detail = (over = {}) => ({
+  id: C1, ownerUserId: USER, createdByUserId: USER, customerType: 'managed', name: '홍길동', phone: '01012345678', birthDate: '1990-01-01', gender: 'M',
+  rrnMasked: '900101-1******', jobCode: null, jobText: '회사원', workplaceName: null, homeAddress: '서울', homeAddressDetail: null, officeAddress: null,
+  officeAddressDetail: null, isDriver: true, memo: null, createdVia: 'manual', version: 1, updatedAt: '2026-11-19T00:00:00Z', ...over,
+});
+const fresh = () => ({ ...ME(T1), security: { totpEnabled: true, keySetupDoneAt: 'x', sessionDeviceId: DEV, mfaAt: Math.floor(Date.now() / 1000) } });
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+beforeEach(async () => {
+  queryClient.clear();
+  await keystore.forget(USER);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('고객 목록·등록', () => {
+  it('목록은 전화 가림, 검색어로 다시 조회', async () => {
+    signedIn();
+    const api = fakeApi({
+      'GET /v1/customers?sort=name&limit=20&offset=0': () => [200, { items: [{ ...detail(), updatedAt: 'x' }], total: 1 }],
+      'GET /v1/customers?q=%ED%99%8D&sort=name&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+    });
+    renderApp('/customers');
+    const list = await screen.findByRole('list', { name: '고객 목록' });
+    expect(within(list).getByText('900101-1****** · 010-****-5678')).toBeTruthy();
+    expect(list.textContent).not.toContain('12345678');
+    type('이름·전화번호 검색', '홍');
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    expect(await screen.findByText("'홍'에 맞는 고객이 없습니다.")).toBeTruthy();
+    expect(api.calls.map((c) => c.key)).toContain('GET /v1/customers?q=%ED%99%8D&sort=name&limit=20&offset=0');
+  });
+
+  it('등록: shared 규칙으로 먼저 검증, 중복 후보면 안내 후 "그래도 새로 등록"', async () => {
+    signedIn();
+    let n = 0;
+    const api = fakeApi({
+      'POST /v1/customers': (b) =>
+        (b as { allowDuplicate: boolean }).allowDuplicate || n++ > 5
+          ? [201, detail()]
+          : [409, { error: { code: 'duplicate_candidates', message: '중복', requestId: 'r' }, duplicateIds: ['66666666-6666-4666-8666-666666666666'] }],
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+    });
+    renderApp('/customers/new');
+    type(/^주민번호 앞 6자리/, '901');
+    fireEvent.click(screen.getByRole('button', { name: '등록' }));
+    expect(await screen.findByText('이름을 입력해 주세요.')).toBeTruthy();
+    expect(screen.getByText('주민등록번호 앞자리는 숫자 6자리입니다.')).toBeTruthy();
+    expect(api.calls).toHaveLength(0);
+    type(/^이름/, '홍길동');
+    type(/^주민번호 앞 6자리/, '900101');
+    type(/^뒷자리 첫 숫자/, '1');
+    fireEvent.click(screen.getByRole('button', { name: '등록' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('이미 1명');
+    fireEvent.click(screen.getByRole('button', { name: '그래도 새로 등록' }));
+    expect(await screen.findByRole('heading', { name: '홍길동' })).toBeTruthy();
+    const posts = api.calls.filter((c) => c.key === 'POST /v1/customers').map((c) => c.body as { allowDuplicate: boolean; fields: { rrnFront6: string } });
+    expect(posts.map((p) => p.allowDuplicate)).toEqual([false, true]);
+    expect(posts[1]!.fields.rrnFront6).toBe('900101');
+  });
+});
+
+describe('고객 상세', () => {
+  it('정보 표시(전화 가림), 삭제 확인 다이얼로그 → 목록으로', async () => {
+    signedIn();
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      [`DELETE /v1/customers/${C1}`]: () => [204, null],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      'GET /v1/customers?sort=name&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByRole('heading', { name: '홍길동' })).toBeTruthy();
+    expect(screen.getByText('010-****-5678')).toBeTruthy();
+    expect(screen.getByText(/2단계 인증과 이 기기의 암호 키 등록이 필요/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '고객 삭제' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '삭제' }));
+    expect(await screen.findByRole('heading', { name: '고객' })).toBeTruthy();
+    expect(api.calls.map((c) => c.key)).toContain(`DELETE /v1/customers/${C1}`);
+  });
+
+  it('진료 메모: 이 기기에서 암호화 → 서버엔 봉투만 → 다시 열면 이 기기 키로 복호화', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(fresh());
+    let stored: { medicalNoteEnc: string | null; wraps: unknown[] } = { medicalNoteEnc: null, wraps: [] };
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      [`PUT /v1/customers/${C1}/sensitive`]: (b) => {
+        const x = b as { dataKey: { id: string; wraps: { enc: string; wrappedDek: string; alg: string }[] }; medicalNoteEnc: string };
+        stored = { medicalNoteEnc: x.medicalNoteEnc, wraps: x.dataKey.wraps.map((w) => ({ dataKeyId: x.dataKey.id, alg: w.alg, enc: w.enc, wrappedDek: w.wrappedDek })) };
+        return [200, { id: C1, version: 2, hasRrn: false, hasMedicalNote: true }];
+      },
+      [`GET /v1/customers/${C1}/sensitive`]: () => [200, { rrnEnc: null, ...stored }],
+    });
+    renderApp(`/customers/${C1}`);
+    fireEvent.click(await screen.findByRole('button', { name: '새로 쓰기' }));
+    type('진료 메모', NOTE);
+    fireEvent.click(screen.getByRole('button', { name: '암호화해 저장' }));
+    await screen.findByRole('button', { name: '가리기' });
+    const put = api.calls.find((c) => c.key.startsWith('PUT'))!;
+    expect(JSON.stringify(put.body)).not.toContain('요추');
+    expect(put.body).toMatchObject({ version: 1 });
+    fireEvent.click(screen.getByRole('button', { name: '가리기' }));
+    expect(screen.queryByText(NOTE)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '보기' }));
+    expect(await screen.findByText(NOTE)).toBeTruthy();
+    await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/customers/${C1}/sensitive`)).toBe(true));
+  });
+});
