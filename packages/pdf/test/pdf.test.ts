@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { PDFDocument } from 'pdf-lib';
 import { PNG } from 'pngjs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { fitText, imagesToPdf, mergePdfs, renderOverlay, wrapText } from '../src';
+import { countPdfPages, fitText, imagesToPdf, mergePdfs, renderOverlay, wrapText } from '../src';
 import { unpatchedFontkit } from '../src/fontkit';
 import { diffRatio, DUMMY, FIX, FONT, missingGlyphOutlines, overlayFonts, renderPng, sampleFields, sampleForm, signaturePng } from './helpers';
 
@@ -83,5 +83,7 @@ describe('병합·첨부', () => {
     expect([Math.round(big.width), Math.round(big.height)]).toEqual([595, 842]);
     expect(Buffer.from(await mergePdfs([patched, att, form])).equals(Buffer.from(merged))).toBe(true);
     await expect(imagesToPdf([{ type: 'jpg', bytes: sig }])).rejects.toThrow(TypeError);
+    expect(await countPdfPages(merged)).toBe(4);
+    await expect(countPdfPages(sig)).rejects.toThrow(TypeError);
   });
 });

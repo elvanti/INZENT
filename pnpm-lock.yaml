@@ -112,6 +112,9 @@ importers:
       '@bozone/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@bozone/pdf':
+        specifier: workspace:*
+        version: link:../../packages/pdf
       '@bozone/shared':
         specifier: workspace:*
         version: link:../../packages/shared

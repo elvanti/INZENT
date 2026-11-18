@@ -153,3 +153,49 @@ describe('대면 서명', () => {
     expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/status`)!.body).toEqual({ to: 'signed', version: 1 });
   });
 });
+
+describe('첨부', () => {
+  const DEV = '44444444-4444-4444-8444-444444444444';
+  it('사진을 이 기기에서 암호화해 올리고(파일 이름은 안 보냄) 순서 바꾸기·삭제, 허용 안 된 형식은 안내', async () => {
+    const { publicKey } = await keystore.generate();
+    signedIn(ME(T1));
+    let items: { id: string; fileId: string; kind: string; pageOrder: number; imageMode: string; pageCount: number; uploadedBy: string }[] = [];
+    let n = 0;
+    const out = () => [200, { items, totalPages: items.reduce((a, b) => a + b.pageCount, 0) }] as [number, unknown];
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'in_person' })],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/attachments`]: out,
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: `9999999${++n}-9999-4999-8999-999999999999`, uploadPath: 'x' }],
+      'PUT /v1/files/99999991-9999-4999-8999-999999999999/content': () => [204, null],
+      'PUT /v1/files/99999992-9999-4999-8999-999999999999/content': () => [204, null],
+      [`POST /v1/claims/${CL}/attachments`]: (b) => {
+        const x = b as { fileId: string; kind: string; imageMode: string; pageCount: number };
+        items = [...items, { id: `a${items.length + 1}`, pageOrder: items.length + 1, uploadedBy: 'u', ...x }];
+        return out();
+      },
+      [`PUT /v1/claims/${CL}/attachments/order`]: (b) => ((items = (b as { ids: string[] }).ids.map((id) => items.find((i) => i.id === id)!)), out()),
+      [`DELETE /v1/claims/${CL}/attachments/a1`]: () => ((items = items.filter((i) => i.id !== 'a1')), out()),
+    });
+    renderApp(`/claims/${CL}`);
+    const input = (await screen.findByLabelText(/사진·PDF 올리기/)) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([Uint8Array.from([137, 80, 78, 71, 1])], '홍길동_진단서.png', { type: 'image/png' })] } });
+    await screen.findByText('1. 청구 서류 · 1장');
+    fireEvent.click(screen.getByText('신분증'));
+    fireEvent.change(screen.getByLabelText(/^첨부 종류/), { target: { value: 'id_card' } });
+    fireEvent.change(input, { target: { files: [new File([Uint8Array.from([255, 216, 255, 1])], 'id.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByText('2. 신분증 · 1장');
+    expect(screen.getByText('2/50장')).toBeTruthy();
+    const reg = api.calls.filter((c) => c.key === 'POST /v1/files').map((c) => c.body as Record<string, unknown>);
+    expect(reg[0]).toMatchObject({ purpose: 'claim_attachment', mime: 'image/png', sizeBytes: 5 });
+    expect(JSON.stringify(reg)).not.toContain('진단서');
+    fireEvent.click(screen.getByRole('button', { name: '2번 위로' }));
+    await screen.findByText('1. 신분증 · 1장');
+    expect(api.calls.find((c) => c.key.endsWith('/attachments/order'))!.body).toEqual({ ids: ['a2', 'a1'] });
+    fireEvent.click(screen.getByRole('button', { name: '2번 삭제' }));
+    await waitFor(() => expect(screen.queryByText(/청구 서류 · 1장/)).toBeNull());
+    fireEvent.change(input, { target: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] } });
+    expect((await screen.findByRole('alert')).textContent).toContain('JPG·PNG 사진 또는 PDF만');
+  });
+});

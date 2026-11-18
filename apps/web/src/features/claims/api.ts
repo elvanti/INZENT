@@ -48,6 +48,20 @@ export interface Insurer {
   faxAvailable: boolean;
   supportsGroupInsurance: boolean;
 }
+export type AttachmentKind = 'document' | 'fax_memo' | 'id_card';
+export interface AttachmentRow {
+  id: string;
+  fileId: string;
+  kind: AttachmentKind;
+  pageOrder: number;
+  imageMode: 'original' | 'scan';
+  pageCount: number;
+  uploadedBy: string;
+}
+export interface AttachmentList {
+  items: AttachmentRow[];
+  totalPages: number;
+}
 export interface SignatureRow {
   id: string;
   partyRole: string;
@@ -116,6 +130,15 @@ export const claimsApi = {
     api.request<{ generation: number | null; keys: { deviceKeyId: string; alg: string; publicKey: string }[] }>(
       `/recipient-keys?ownerUserId=${ownerUserId}`,
     ),
+  attachments: (id: string) => api.request<AttachmentList>(`/claims/${id}/attachments`),
+  addAttachment: (
+    id: string,
+    b: { fileId: string; kind: AttachmentKind; imageMode: 'original' | 'scan'; pageCount: number },
+  ) => api.request<AttachmentList>(`/claims/${id}/attachments`, json('POST', b)),
+  reorderAttachments: (id: string, ids: string[]) =>
+    api.request<AttachmentList>(`/claims/${id}/attachments/order`, json('PUT', { ids })),
+  removeAttachment: (id: string, attachmentId: string) =>
+    api.request<AttachmentList | null>(`/claims/${id}/attachments/${attachmentId}`, { method: 'DELETE' }),
   insurers: (line: InsuranceLine) => api.request<{ items: Insurer[] }>(`/insurers?line=${line}`),
   issueLink: (id: string, roles: string[], recipientPhoneLast4?: string) =>
     api.request<{ requestId: string; link: string; expiresAt: string }>(

@@ -40,3 +40,12 @@ export async function imagesToPdf(
   }
   return saveDeterministic(doc, opts.meta);
 }
+
+/** PDF 쪽수(첨부 50장 상한 계산용). 암호가 걸린 PDF도 쪽수만 읽는다. 읽지 못하면 TypeError */
+export async function countPdfPages(bytes: Uint8Array): Promise<number> {
+  try {
+    return (await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })).getPageCount();
+  } catch {
+    throw new TypeError('PDF를 읽지 못했습니다.');
+  }
+}

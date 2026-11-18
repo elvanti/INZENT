@@ -13,6 +13,8 @@ import {
 import { Badge, Button, Checkbox, Dialog, Notice, Select, TextField, useToast } from '@bozone/ui';
 import { claimsApi, type ClaimDetail } from '../features/claims/api';
 import { saveInPersonSignature } from '../features/claims/inPersonSign';
+import { ATTACHMENT_KIND_LABELS, ATTACHMENT_MAX_PAGES, uploadAttachment } from '../features/claims/attachments';
+import type { AttachmentKind } from '../features/claims/api';
 import { PARTY_ROLE_LABELS } from '../features/sign/roles';
 import { SignaturePad } from '../features/sign/SignaturePad';
 import { TEMPLATES } from '../features/claims/templates';
@@ -102,6 +104,7 @@ export function ClaimDetailPage() {
           ) : null}
         </section>
         <TargetsPanel claim={c} onSaved={refresh} />
+        <AttachmentsPanel claim={c} />
         <SignaturesPanel claim={c} onSaved={refresh} />
         {c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
           <SigningLinksPanel claim={c} onChanged={() => void qc.invalidateQueries({ queryKey: ['claim', c.id] })} />
@@ -399,6 +402,126 @@ function SignaturesPanel({ claim, onSaved }: { claim: ClaimDetail; onSaved: (c: 
               서명 완료로 표시
             </Button>
           ) : null}
+        </>
+      ) : null}
+      {error ? (
+        <Notice role="alert" tone="danger">
+          {error}
+        </Notice>
+      ) : null}
+    </section>
+  );
+}
+
+/** 첨부(작성 중에만 바꿀 수 있음 — 서명 뒤에는 DB가 잠근다). 합계 50장 */
+function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ['attachments', claim.id], queryFn: () => claimsApi.attachments(claim.id) });
+  const editable = claim.status === 'draft';
+  const [kind, setKind] = useState<AttachmentKind>('document');
+  const [scan, setScan] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (d: Awaited<ReturnType<typeof claimsApi.attachments>> | null): void => {
+    if (d) qc.setQueryData(['attachments', claim.id], d);
+    else void qc.invalidateQueries({ queryKey: ['attachments', claim.id] });
+  };
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error && !('status' in e) ? e.message : apiErrorOf(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const items = list.data?.items ?? [];
+  const move = (i: number, d: -1 | 1) => {
+    const ids = items.map((x) => x.id);
+    [ids[i], ids[i + d]] = [ids[i + d]!, ids[i]!];
+    void run(async () => set(await claimsApi.reorderAttachments(claim.id, ids)));
+  };
+  if (!editable && items.length === 0) return null;
+  return (
+    <section className={styles.panel} aria-labelledby="att-h">
+      <div className={styles.panelHead}>
+        <h2 id="att-h" className={styles.subtitle}>
+          첨부
+        </h2>
+        <Badge tone={(list.data?.totalPages ?? 0) > ATTACHMENT_MAX_PAGES ? 'danger' : 'neutral'}>
+          {list.data?.totalPages ?? 0}/{ATTACHMENT_MAX_PAGES}장
+        </Badge>
+      </div>
+      {items.length ? (
+        <ol className={styles.list} aria-label="첨부 목록">
+          {items.map((a, i) => (
+            <li key={a.id} className={styles.panelHead}>
+              <span>
+                {i + 1}. {ATTACHMENT_KIND_LABELS[a.kind]} · {a.pageCount}장{a.imageMode === 'scan' ? ' · 스캔' : ''}
+              </span>
+              {editable ? (
+                <span className={styles.pager}>
+                  <Button
+                    variant="ghost"
+                    aria-label={`${i + 1}번 위로`}
+                    disabled={i === 0 || busy}
+                    onClick={() => move(i, -1)}
+                  >
+                    ↑
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    aria-label={`${i + 1}번 아래로`}
+                    disabled={i === items.length - 1 || busy}
+                    onClick={() => move(i, 1)}
+                  >
+                    ↓
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    aria-label={`${i + 1}번 삭제`}
+                    disabled={busy}
+                    onClick={() => void run(async () => set(await claimsApi.removeAttachment(claim.id, a.id)))}
+                  >
+                    삭제
+                  </Button>
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {editable ? (
+        <>
+          <Select
+            label="첨부 종류"
+            options={(Object.keys(ATTACHMENT_KIND_LABELS) as AttachmentKind[]).map((k) => ({
+              value: k,
+              label: ATTACHMENT_KIND_LABELS[k],
+            }))}
+            value={kind}
+            onValueChange={(v) => v && setKind(v as AttachmentKind)}
+          />
+          <Checkbox label="스캔처럼 흑백으로 보내기" checked={scan} onCheckedChange={setScan} />
+          <label className={styles.fileLabel}>
+            <span>사진·PDF 올리기(이 기기에서 암호화)</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,application/pdf"
+              multiple
+              disabled={busy}
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])];
+                e.target.value = '';
+                void run(async () => {
+                  for (const f of files) set(await uploadAttachment(claim, f, kind, scan ? 'scan' : 'original'));
+                });
+              }}
+            />
+          </label>
+          {busy ? <p role="status">암호화해 올리는 중…</p> : null}
         </>
       ) : null}
       {error ? (

@@ -12,6 +12,7 @@
   "dependencies": {
     "@bozone/crypto-core": "workspace:*",
     "@bozone/design-tokens": "workspace:*",
+    "@bozone/pdf": "workspace:*",
     "@bozone/shared": "workspace:*",
     "@bozone/ui": "workspace:*",
     "@tanstack/react-query": "5.107.1",
