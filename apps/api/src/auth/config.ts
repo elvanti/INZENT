@@ -17,6 +17,8 @@ export interface AuthDeps {
   webBaseUrl: string;
   /** refresh·logout(쿠키만으로 동작)의 Origin 허용 목록(CSRF, stack §7-1a) */
   allowedOrigins: readonly string[];
+  /** 속도 제한 규칙 덮어쓰기(기본 RATE_RULES) */
+  rateRules?: Partial<import('../rate-limit.js').RateRules>;
   /** 테스트용 시계 */
   now?: () => number;
 }

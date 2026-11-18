@@ -20,6 +20,7 @@ import { b64url, hashToken, newToken, pepperHash, sha256 } from '../../auth/cryp
 import { signJwt, verifyJwt, type AccessClaims } from '../../auth/jwt.js';
 import { matchTotp, newTotpSecret, otpauthUri } from '../../auth/totp.js';
 import { audit } from '../../audit.js';
+import { enforce, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 
@@ -65,6 +66,8 @@ const byteaArray = (xs: Uint8Array[]) =>
 export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
   const nowSec = () => Math.floor(now() / 1000);
+  const limiter = new RateLimiter(now);
+  const rules = { ...RATE_RULES, ...deps.rateRules };
   const DUMMY = argonHash(b64url(randomBytes(16)), ARGON); // 없는 계정도 같은 검증 시간
 
   const access = (s: {
@@ -195,6 +198,10 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         },
       },
       async (req, reply) => {
+        enforce(limiter, reply, [
+          { key: `login:ip:${ipOf(req)}`, rule: rules.loginPerIp },
+          { key: `login:email:${req.body.email}`, rule: rules.loginPerEmail },
+        ]);
         const rows = await deps.db.anon(async (tx) =>
           rowsOf<{ user_id: string; password_hash: string; totp_enabled: boolean }>(
             await tx.execute(
@@ -240,6 +247,11 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const p = verifyJwt(deps.jwtSecret, req.body.mfaToken, 'mfa', nowSec());
         if (!p) throw new HttpError(401, 'mfa_expired', '다시 로그인해 주세요.');
+        // TOTP 실패 잠금(DB 5회)과 별개로, 백업 코드 대입을 계정 단위로 묶는다
+        enforce(limiter, reply, [
+          { key: `login:ip:${ipOf(req)}`, rule: rules.loginPerIp },
+          { key: `mfa:user:${p.sub}`, rule: rules.loginPerEmail },
+        ]);
         const method = req.body.code ? ('totp' as const) : ('recovery_code' as const);
         const ok = await deps.db.user(p.sub, async (tx) => {
           const good = req.body.code
@@ -340,6 +352,10 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         },
       },
       async (req, reply) => {
+        enforce(limiter, reply, [
+          { key: `reset:ip:${ipOf(req)}`, rule: rules.resetPerIp },
+          { key: `reset:email:${req.body.email}`, rule: rules.resetPerEmail },
+        ]);
         const t = newToken();
         const sent = await deps.db.anon(async (tx) => {
           const ok = rowsOf<{ ok: boolean }>(
