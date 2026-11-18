@@ -5,6 +5,7 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
 import type { MailMessage } from '@bozone/shared';
+import { FakeObjectStore } from '@bozone/shared/fakes';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp, type App } from '../src/app';
@@ -35,6 +36,7 @@ beforeAll(async () => {
     keyProvider: new LocalKeyProvider(randomBytes(32)),
     totpKmsKeyVersion: 1,
     mailer: { send: async (m) => (mails.push(m), { messageId: String(mails.length) }) },
+    objectStore: new FakeObjectStore(),
     webBaseUrl: ORIGIN,
     allowedOrigins: [ORIGIN],
     now: () => clock,

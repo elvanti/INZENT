@@ -1,4 +1,4 @@
-import type { KeyProvider, Mailer } from '@bozone/shared';
+import type { KeyProvider, Mailer, ObjectStore } from '@bozone/shared';
 import type { DbRunner } from '../db.js';
 
 export interface AuthDeps {
@@ -11,6 +11,8 @@ export interface AuthDeps {
   /** ref.kms_key_version.id (totp_secret 용도, active) */
   totpKmsKeyVersion: number;
   mailer: Mailer;
+  /** 암호문 파일 저장소(S3/MinIO 어댑터 전까지는 테스트·개발용 메모리 구현) */
+  objectStore: ObjectStore;
   /** 재설정 링크의 웹 주소(예: https://app.example.com) */
   webBaseUrl: string;
   /** refresh·logout(쿠키만으로 동작)의 Origin 허용 목록(CSRF, stack §7-1a) */

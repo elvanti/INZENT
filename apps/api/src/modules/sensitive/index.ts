@@ -13,22 +13,10 @@ import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { b64url, fromB64url } from '../../auth/crypto.js';
 import { audit } from '../../audit.js';
-import { rowsOf, type Tx } from '../../db.js';
+import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
+import { rowsOf } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { isMfaFresh, permit, requireTenant } from '../../plugins/tenant.js';
-
-const B64 = z
-  .string()
-  .regex(/^[A-Za-z0-9_-]+$/)
-  .max(200_000);
-const DataKeyBundle = z.object({
-  id: z.uuid(),
-  generation: z.number().int().positive(),
-  wraps: z
-    .array(z.object({ deviceKeyId: z.uuid(), alg: z.string(), enc: B64, wrappedDek: B64 }))
-    .min(1)
-    .max(10),
-});
 
 const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
@@ -36,17 +24,7 @@ function mapDbError(e: unknown): never {
   if (e instanceof HttpError) throw e;
   if (c.code === '23514' && c.message?.includes('customer_rrn_storage'))
     throw new HttpError(400, 'rrn_storage_disabled', '이 조직은 주민번호 전체 저장을 켜지 않았습니다(N1).');
-  if (c.code === 'P0001' && c.message?.includes('not wrapped'))
-    throw new HttpError(
-      409,
-      'wraps_incomplete',
-      '이 고객 담당자의 모든 기기에 키를 래핑해야 합니다. 수신자 키를 다시 받아 주세요.',
-    );
-  if (
-    c.code === 'P0001' &&
-    (c.message?.includes('data key') || c.message?.includes('wrap target') || c.message?.includes('generation'))
-  )
-    throw new HttpError(409, 'bad_data_key', '암호화 키가 이 고객 담당자의 현재 키가 아닙니다.');
+  mapKeyError(e);
   if (c.code === '42501') throw new HttpError(403, 'forbidden', '이 고객의 민감정보를 바꿀 권한이 없습니다.');
   if (c.code === '23505' || c.code === '23503' || c.code === '23514')
     throw new HttpError(400, 'invalid', '값이 올바르지 않습니다.');
@@ -76,15 +54,6 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     userId: req.auth!.sub,
     role: req.tenant!.role,
   });
-
-  async function insertDataKey(tx: Tx, req: FastifyRequest, ownerUserId: string, k: z.infer<typeof DataKeyBundle>) {
-    const createdBy = req.tenant!.role === 'assistant' ? 'assistant_device' : 'planner_device';
-    await tx.execute(sql`insert into app.data_key (id, tenant_id, owner_user_id, generation, created_by)
-                         values (${k.id}, ${req.tenant!.tenantId}, ${ownerUserId}, ${k.generation}, ${createdBy})`);
-    for (const w of k.wraps)
-      await tx.execute(sql`insert into app.data_key_wrap (data_key_id, device_key_id, alg, enc, wrapped_dek)
-                           values (${k.id}, ${w.deviceKeyId}, ${w.alg}, ${fromB64url(w.enc)}::bytea, ${fromB64url(w.wrappedDek)}::bytea)`);
-  }
 
   return async (app) => {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
@@ -221,6 +190,45 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             wrappedDek: b64url(w.wrappedDek),
           })),
         };
+      },
+    );
+
+    // 파일 복호화 키: 이 세션 기기 앞 래핑본(파일 소유 planner 본인, 최근 MFA). 파일 본문은 GET /v1/files/:id/content
+    app.get(
+      '/files/:id/key',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getFileKey',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid() }),
+          response: {
+            200: z.object({ dataKeyId: z.uuid(), alg: z.string(), enc: z.string(), wrappedDek: z.string() }),
+          },
+        },
+      },
+      async (req) => {
+        const a = req.auth!;
+        if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
+        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        const w = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+          const r = rowsOf<{ dataKeyId: string; alg: string; enc: Uint8Array; wrappedDek: Uint8Array }>(
+            await tx.execute(sql`select w.data_key_id as "dataKeyId", w.alg, w.enc, w.wrapped_dek as "wrappedDek"
+                                   from app.file_object f join app.data_key_wrap w on w.data_key_id = f.data_key_id
+                                  where f.id = ${req.params.id} and f.deleted_at is null`),
+          )[0];
+          if (r)
+            await audit(tx, req, {
+              action: 'sensitive_fetch',
+              tenantId: req.tenant!.tenantId,
+              actorId: a.sub,
+              entityType: 'file_object',
+              entityId: req.params.id,
+            });
+          return r;
+        });
+        if (!w) throw new HttpError(404, 'not_found', '이 기기로 열 수 있는 파일이 아닙니다.');
+        return { dataKeyId: w.dataKeyId, alg: w.alg, enc: b64url(w.enc), wrappedDek: b64url(w.wrappedDek) };
       },
     );
   };

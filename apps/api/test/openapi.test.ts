@@ -20,6 +20,7 @@ const stubAuth: AuthDeps = {
   keyProvider: { encrypt: unused, decrypt: unused },
   totpKmsKeyVersion: 1,
   mailer: { send: unused },
+  objectStore: { put: unused, get: unused, delete: unused, exists: unused },
   webBaseUrl: 'https://app.example.com',
   allowedOrigins: [],
 };

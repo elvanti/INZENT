@@ -17,6 +17,7 @@ import { claimRoutes } from './modules/claims/routes.js';
 import { customerRecordRoutes } from './modules/customer-records/routes.js';
 import { customerRoutes } from './modules/customers/routes.js';
 import { deviceRoutes } from './modules/devices/routes.js';
+import { fileRoutes } from './modules/files/routes.js';
 import { sensitiveRoutes } from './modules/sensitive';
 import { tenantRoutes } from './modules/tenants/routes.js';
 import { healthRoutes } from './routes/health.js';
@@ -63,6 +64,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(customerRecordRoutes(opts.auth));
         await v1.register(deviceRoutes(opts.auth));
         await v1.register(sensitiveRoutes(opts.auth));
+        await v1.register(fileRoutes(opts.auth));
       }
       // 플러그인 자리(TASK-016~017·033): tenant(withTenant 주입), audit(아웃박스), mfa_at 문지기
     },
