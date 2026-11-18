@@ -7,9 +7,11 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
+import { B64 } from '../../keys.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
+import { insertInPersonSignature } from '../sensitive';
 
 const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
@@ -226,6 +228,7 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     );
 
     // 서명 이미지는 signature_image 용도로 올린 암호문 파일. previewSha256 = 서명할 때 보여준(마스킹) 미리보기 문서 해시(증빙)
+    // strokeEnc(선택): 서명 획 데이터(필압·시간 등 증빙) 봉투 — 서명 이미지와 같은 DEK, 항목 종류 signature_stroke. 서버는 헤더만 검사
     app.post(
       '/claims/:id/signatures',
       {
@@ -240,6 +243,7 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             imageFileId: z.uuid(),
             previewSha256: z.string().regex(/^[0-9a-f]{64}$/),
             consentDocumentIds: z.array(z.uuid()).max(10).default([]),
+            strokeEnc: B64.optional(),
           }),
           response: { 201: SignatureOut },
         },
@@ -250,20 +254,26 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const s = await run(req, async (tx) => {
           if (!(await claimExists(tx, req.params.id)))
             throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
-          const purpose = rowsOf<{ p: string }>(
-            await tx.execute(sql`select purpose::text as p from app.file_object where id = ${b.imageFileId}`),
-          )[0]?.p;
-          if (purpose !== 'signature_image')
+          const file = rowsOf<{ p: string; dek: string }>(
+            await tx.execute(
+              sql`select purpose::text as p, data_key_id::text as dek from app.file_object where id = ${b.imageFileId}`,
+            ),
+          )[0];
+          if (file?.p !== 'signature_image')
             throw new HttpError(400, 'bad_file', '서명 이미지로 올린 파일이 아닙니다.');
-          return rowsOf<z.infer<typeof SignatureOut>>(
-            await tx.execute(sql`insert into app.signature (tenant_id, claim_id, party_role, signer_name, method, image_file_id, preview_sha256,
-                                   consent_document_ids, ip, user_agent, signed_at)
-              values (${req.tenant!.tenantId}, ${req.params.id}, ${b.partyRole}::app.party_role, ${b.signerName}, 'in_person', ${b.imageFileId},
-                ${Buffer.from(b.previewSha256, 'hex')}::bytea, ${`{${b.consentDocumentIds.join(',')}}`}::uuid[], ${req.ip}::inet,
-                ${(req.headers['user-agent'] ?? '').slice(0, 300) || null}, now())
-              returning id, party_role::text as "partyRole", signer_name as "signerName", method, image_file_id as "imageFileId",
-                signed_at::text as "signedAt", invalidated_at::text as "invalidatedAt"`),
-          )[0]!;
+          return insertInPersonSignature(tx, {
+            tenantId: req.tenant!.tenantId,
+            claimId: req.params.id,
+            partyRole: b.partyRole,
+            signerName: b.signerName,
+            imageFileId: b.imageFileId,
+            imageDataKeyId: file.dek,
+            previewSha256: b.previewSha256,
+            consentDocumentIds: b.consentDocumentIds,
+            strokeEnc: b.strokeEnc,
+            ip: req.ip,
+            userAgent: (req.headers['user-agent'] ?? '').slice(0, 300) || null,
+          });
         });
         return reply.status(201).send({ ...s, signedAt: new Date(s.signedAt).toISOString(), invalidatedAt: null });
       },

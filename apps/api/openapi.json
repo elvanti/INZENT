@@ -4494,6 +4494,67 @@
         }
       }
     },
+    "/v1/claims/{id}/signatures/{signatureId}/stroke": {
+      "get": {
+        "operationId": "getSignatureStroke",
+        "tags": ["sensitive"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "signatureId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "strokeEnc": {
+                      "type": "string"
+                    },
+                    "dataKeyId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "alg": {
+                      "type": "string"
+                    },
+                    "enc": {
+                      "type": "string"
+                    },
+                    "wrappedDek": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["strokeEnc", "dataKeyId", "alg", "enc", "wrappedDek"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/claims/{id}/documents": {
       "post": {
         "operationId": "registerClaimDocuments",
@@ -5402,6 +5463,11 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
+                  },
+                  "strokeEnc": {
+                    "type": "string",
+                    "maxLength": 200000,
+                    "pattern": "^[A-Za-z0-9_-]+$"
                   }
                 },
                 "required": ["partyRole", "signerName", "imageFileId", "previewSha256"]

@@ -5,7 +5,7 @@
 // 읽기(TASK-033 문지기 일부): access의 dev(이 세션의 기기)가 있어야 하고 최근 MFA(5분)가 필요하다(customer.sensitive.read).
 //   bz_crypto 풀로 소유 planner 본인 행만 읽고, 요청 기기 앞 래핑본만 돌려준다 — 다른 기기 래핑본·DEK 원문은 응답에 없다.
 import { readEnvelopeHeader } from '@bozone/crypto-core';
-import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
+import { ENC_FIELD_TYPE_IDS, type PARTY_ROLES } from '@bozone/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
@@ -15,7 +15,7 @@ import { b64url, fromB64url } from '../../auth/crypto.js';
 import { audit } from '../../audit.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
 import { randomUUID } from 'node:crypto';
-import { rowsOf } from '../../db.js';
+import { rowsOf, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { isMfaFresh, permit, requireTenant } from '../../plugins/tenant.js';
 
@@ -48,6 +48,54 @@ function checkEnvelope(b64: string, fieldType: keyof typeof ENC_FIELD_TYPE_IDS, 
   if (dekId && h.dekId !== dekId.toLowerCase())
     throw new HttpError(400, 'bad_envelope', '암호문의 키가 함께 낸 키와 다릅니다.');
   return raw;
+}
+
+/** 대면 서명 행 삽입(claim-files가 부른다). 서명 획 봉투는 서명 이미지와 같은 DEK·항목 종류 signature_stroke인지 헤더만 검사. */
+type PartyRole = (typeof PARTY_ROLES)[number];
+export interface InPersonSignatureInput {
+  tenantId: string;
+  claimId: string;
+  partyRole: PartyRole;
+  signerName: string;
+  imageFileId: string;
+  imageDataKeyId: string;
+  previewSha256: string;
+  consentDocumentIds: string[];
+  strokeEnc?: string;
+  ip: string;
+  userAgent: string | null;
+}
+export interface InPersonSignatureRow {
+  id: string;
+  partyRole: PartyRole;
+  signerName: string;
+  method: string;
+  imageFileId: string;
+  signedAt: string;
+  invalidatedAt: string | null;
+}
+export async function insertInPersonSignature(tx: Tx, i: InPersonSignatureInput): Promise<InPersonSignatureRow> {
+  let stroke: Buffer | null = null;
+  if (i.strokeEnc) {
+    stroke = fromB64url(i.strokeEnc);
+    let h: ReturnType<typeof readEnvelopeHeader>;
+    try {
+      h = readEnvelopeHeader(stroke);
+    } catch {
+      throw new HttpError(400, 'bad_envelope', '서명 획 암호문 형식이 올바르지 않습니다.');
+    }
+    if (h.fieldTypeId !== ENC_FIELD_TYPE_IDS.signature_stroke || h.dekId !== i.imageDataKeyId.toLowerCase())
+      throw new HttpError(400, 'bad_envelope', '서명 획 암호문의 종류나 키가 서명 이미지와 맞지 않습니다.');
+  }
+  return rowsOf<InPersonSignatureRow>(
+    await tx.execute(sql`insert into app.signature (tenant_id, claim_id, party_role, signer_name, method, image_file_id, stroke_enc, preview_sha256,
+                           consent_document_ids, ip, user_agent, signed_at)
+      values (${i.tenantId}, ${i.claimId}, ${i.partyRole}::app.party_role, ${i.signerName}, 'in_person', ${i.imageFileId},
+        ${stroke}::bytea, ${Buffer.from(i.previewSha256, 'hex')}::bytea, ${`{${i.consentDocumentIds.join(',')}}`}::uuid[], ${i.ip}::inet,
+        ${i.userAgent}, now())
+      returning id, party_role::text as "partyRole", signer_name as "signerName", method, image_file_id as "imageFileId",
+        signed_at::text as "signedAt", invalidated_at::text as "invalidatedAt"`),
+  )[0]!;
 }
 
 export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
@@ -232,6 +280,63 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         });
         if (!w) throw new HttpError(404, 'not_found', '이 기기로 열 수 있는 파일이 아닙니다.');
         return { dataKeyId: w.dataKeyId, alg: w.alg, enc: b64url(w.enc), wrappedDek: b64url(w.wrappedDek) };
+      },
+    );
+
+    // ───────── 서명 획 읽기(대면 서명 증빙): 기기 + 최근 MFA, 소유 planner 본인(bz_crypto), 이 기기 앞 래핑본만 ─────────
+    app.get(
+      '/claims/:id/signatures/:signatureId/stroke',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getSignatureStroke',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid(), signatureId: z.uuid() }),
+          response: {
+            200: z.object({
+              strokeEnc: z.string(),
+              dataKeyId: z.uuid(),
+              alg: z.string(),
+              enc: z.string(),
+              wrappedDek: z.string(),
+            }),
+          },
+        },
+      },
+      async (req) => {
+        const a = req.auth!;
+        if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
+        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        const r = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+          const row = rowsOf<{
+            stroke: Uint8Array;
+            dataKeyId: string;
+            alg: string;
+            enc: Uint8Array;
+            wrappedDek: Uint8Array;
+          }>(
+            await tx.execute(sql`select s.stroke_enc as stroke, w.data_key_id as "dataKeyId", w.alg, w.enc, w.wrapped_dek as "wrappedDek"
+                                   from app.signature s join app.data_key_wrap w on w.data_key_id = app.enc_dek_id(s.stroke_enc)
+                                  where s.id = ${req.params.signatureId} and s.claim_id = ${req.params.id} and s.stroke_enc is not null`),
+          )[0];
+          if (row)
+            await audit(tx, req, {
+              action: 'sensitive_fetch',
+              tenantId: req.tenant!.tenantId,
+              actorId: a.sub,
+              entityType: 'signature',
+              entityId: req.params.signatureId,
+            });
+          return row;
+        });
+        if (!r) throw new HttpError(404, 'not_found', '이 기기로 열 수 있는 서명 획이 없습니다.');
+        return {
+          strokeEnc: b64url(r.stroke),
+          dataKeyId: r.dataKeyId,
+          alg: r.alg,
+          enc: b64url(r.enc),
+          wrappedDek: b64url(r.wrappedDek),
+        };
       },
     );
 
