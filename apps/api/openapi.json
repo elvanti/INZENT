@@ -6634,6 +6634,69 @@
           }
         }
       }
+    },
+    "/v1/insurers": {
+      "get": {
+        "operationId": "listInsurers",
+        "tags": ["reference"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["non_life", "life", "pet", "liability"]
+            },
+            "in": "query",
+            "name": "line",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "shortName": {
+                            "type": "string"
+                          },
+                          "faxAvailable": {
+                            "type": "boolean"
+                          },
+                          "supportsGroupInsurance": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["id", "code", "name", "shortName", "faxAvailable", "supportsGroupInsurance"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

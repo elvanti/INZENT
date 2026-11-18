@@ -37,6 +37,11 @@ describe('설정(fail fast, 값은 오류에 안 나옴)', () => {
     expect(() => loadConfig({ ...prod, BZ_DEV_PGLITE: '1' })).toThrow(/PGlite/);
     expect(() => loadConfig({ ...prod, BZ_ALLOWED_ORIGINS: 'http://app.example.com' })).toThrow(/https/);
     expect(() => loadConfig({ ...prod, BZ_DB_URL_CRYPTO: undefined })).toThrow(/bz_crypto/);
+    expect(() => loadConfig({ ...prod, BZ_DEV_SEED: '1' })).toThrow(/개발 시드/);
+  });
+  it('개발 시드는 인메모리 PGlite에서만', () => {
+    expect(() => loadConfig({ ...base, BZ_DB_URL_APP: 'postgres://bz_app@db/bz', BZ_DEV_SEED: '1' })).toThrow(/PGlite/);
+    expect(loadConfig({ ...base, BZ_DEV_PGLITE: '1', BZ_DEV_SEED: '1' }).BZ_DEV_SEED).toBe('1');
   });
 });
 
@@ -59,7 +64,7 @@ describe('개발 서버(PGlite)', () => {
   let s: Server;
   const dir = mkdtempSync(join(tmpdir(), 'bz-srv-'));
   beforeAll(async () => {
-    s = await startServer(loadConfig({ ...base, BZ_DEV_PGLITE: '1', BZ_LOG_LEVEL: 'error', BZ_OBJECT_DIR: dir }));
+    s = await startServer(loadConfig({ ...base, BZ_DEV_PGLITE: '1', BZ_DEV_SEED: '1', BZ_LOG_LEVEL: 'error', BZ_OBJECT_DIR: dir }));
   }, 120_000);
   afterAll(async () => {
     await s?.close();
@@ -69,5 +74,16 @@ describe('개발 서버(PGlite)', () => {
     expect((await s.app.inject({ method: 'GET', url: '/v1/health' })).statusCode).toBe(200);
     expect((await s.app.inject({ method: 'POST', url: '/v1/auth/signup', payload: { email: 'dev@x.com', password: 'correct horse battery', name: 'd' } })).statusCode).toBe(201);
     expect((await s.app.inject({ method: 'POST', url: '/v1/auth/login', payload: { email: 'dev@x.com', password: 'correct horse battery' } })).json().accessToken).toBeTruthy();
+  });
+  it('개발 시드: 게시된 양식으로 청구를 만들 수 있고, 보험사는 (개발용)만', async () => {
+    const s1 = (await s.app.inject({ method: 'POST', url: '/v1/auth/signup', payload: { email: 'seed@x.com', password: 'correct horse battery', name: 's' } })).json();
+    const l = (await s.app.inject({ method: 'POST', url: '/v1/auth/login', payload: { email: 'seed@x.com', password: 'correct horse battery' } })).json().accessToken;
+    const tok = (await s.app.inject({ method: 'POST', url: '/v1/me/active-tenant', headers: { authorization: `Bearer ${l}` }, payload: { tenantId: s1.tenantId } })).json().accessToken;
+    const h = { authorization: `Bearer ${tok}` };
+    const ins = (await s.app.inject({ method: 'GET', url: '/v1/insurers?line=non_life', headers: h })).json().items as { name: string }[];
+    expect(ins.length).toBe(3);
+    expect(ins.every((i) => i.name.startsWith('(개발용)'))).toBe(true);
+    const c = await s.app.inject({ method: 'POST', url: '/v1/claims', headers: h, payload: { line: 'non_life', signMode: 'in_person', insuredName: '홍길동', values: { accident_detail_mode: 'attached' } } });
+    expect(c.statusCode).toBe(201);
   });
 });

@@ -1,0 +1,310 @@
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  CLAIM_ACCIDENT_TYPE_LABELS,
+  CLAIM_LINE_LABELS,
+  CLAIM_STATUS_LABELS,
+  CLAIM_TARGET_STATUS_LABELS,
+  SIGNING_LINK_STATUS_LABELS,
+  type ClaimTargetStatus,
+  type SigningLinkStatus,
+} from '@bozone/shared';
+import { Badge, Button, Checkbox, Dialog, Notice, useToast } from '@bozone/ui';
+import { claimsApi, type ClaimDetail } from '../features/claims/api';
+import { TEMPLATES } from '../features/claims/templates';
+import { apiErrorOf } from '../platform/api';
+import { STATUS_TONE } from './ClaimsPage';
+import styles from './Page.module.css';
+
+const EDITABLE = ['draft'];
+const LINKABLE = ['draft', 'awaiting_signature'];
+const CANCELABLE = ['draft', 'awaiting_signature', 'signed', 'document_ready', 'failed', 'partially_failed'];
+
+export function ClaimDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const claim = useQuery({ queryKey: ['claim', id], queryFn: () => claimsApi.get(id!) });
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const labels = useMemo(() => {
+    const t = TEMPLATES.find((x) => x.template.line === claim.data?.line);
+    return new Map((t?.template.fields ?? []).map((f) => [f.key, f.label]));
+  }, [claim.data?.line]);
+
+  if (claim.isPending) return <p role="status">불러오는 중…</p>;
+  if (claim.isError)
+    return (
+      <Notice role="alert" tone="danger">
+        {apiErrorOf(claim.error).message}
+      </Notice>
+    );
+  const c = claim.data;
+  const refresh = (next: ClaimDetail) => {
+    qc.setQueryData(['claim', c.id], next);
+    void qc.invalidateQueries({ queryKey: ['claims'] });
+  };
+  const cancel = async () => {
+    setBusy(true);
+    try {
+      refresh(await claimsApi.transition(c.id, c.version, 'canceled'));
+      toast.show({ tone: 'success', title: '청구를 취소했습니다.' });
+    } catch (e) {
+      toast.show({ tone: 'danger', title: apiErrorOf(e).message });
+    } finally {
+      setBusy(false);
+      setConfirmCancel(false);
+    }
+  };
+  const valueText = (v: unknown) => (Array.isArray(v) ? v.join(', ') : v === true ? '예' : String(v));
+
+  return (
+    <>
+      <p>
+        <Link to="/claims">← 청구 목록</Link>
+      </p>
+      <div className={styles.titleRow}>
+        <h1 className={styles.title}>
+          청구 {c.claimNo}번 · {c.insuredName}
+        </h1>
+        <Badge tone={STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral'}>
+          {CLAIM_STATUS_LABELS[c.status]}
+        </Badge>
+      </div>
+      <div className={styles.stack}>
+        <section className={styles.panel} aria-label="청구 정보">
+          <dl className={styles.dl}>
+            {(
+              [
+                ['보험 종류', CLAIM_LINE_LABELS[c.line]],
+                ['서명 방식', c.signMode === 'untact' ? '비대면' : '대면'],
+                ['사고 유형', c.accidentType ? CLAIM_ACCIDENT_TYPE_LABELS[c.accidentType] : null],
+                ['사고일', c.accidentDate],
+                ...Object.entries(c.values).map(([k, v]) => [labels.get(k) ?? k, valueText(v)] as const),
+              ] as [string, string | null][]
+            ).map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v ?? '—'}</dd>
+              </div>
+            ))}
+          </dl>
+          {EDITABLE.includes(c.status) ? (
+            <Button variant="secondary" onClick={() => navigate(`/claims/${c.id}/edit`)}>
+              내용 수정
+            </Button>
+          ) : null}
+        </section>
+        <TargetsPanel claim={c} onSaved={refresh} />
+        {c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
+          <SigningLinksPanel claim={c} onChanged={() => void qc.invalidateQueries({ queryKey: ['claim', c.id] })} />
+        ) : null}
+        {CANCELABLE.includes(c.status) ? (
+          <Button variant="danger" onClick={() => setConfirmCancel(true)}>
+            청구 취소
+          </Button>
+        ) : null}
+      </div>
+      <Dialog
+        open={confirmCancel}
+        onOpenChange={setConfirmCancel}
+        title="청구를 취소할까요?"
+        description="취소한 청구는 다시 보낼 수 없습니다(재청구로 새로 작성)."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmCancel(false)}>
+              닫기
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => void cancel()}>
+              청구 취소
+            </Button>
+          </>
+        }
+      />
+    </>
+  );
+}
+
+/** 청구 대상 보험사(최대 3곳). 작성 중·비대면 대기에서만 바꿀 수 있다 */
+function TargetsPanel({ claim, onSaved }: { claim: ClaimDetail; onSaved: (c: ClaimDetail) => void }) {
+  const editable = LINKABLE.includes(claim.status);
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState<number[]>(claim.targets.map((t) => t.insurerId));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const insurers = useQuery({
+    queryKey: ['insurers', claim.line],
+    queryFn: () => claimsApi.insurers(claim.line),
+    enabled: editing,
+    staleTime: 300_000,
+  });
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(
+        await claimsApi.setTargets(
+          claim.id,
+          picked.map((insurerId) => ({ insurerId })),
+        ),
+      );
+      setEditing(false);
+    } catch (e) {
+      setError(apiErrorOf(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className={styles.panel} aria-labelledby="targets-h">
+      <h2 id="targets-h" className={styles.subtitle}>
+        청구할 보험사
+      </h2>
+      {editing ? (
+        <>
+          <p className={styles.muted}>최대 3곳까지 고를 수 있습니다.</p>
+          {insurers.isPending ? <p role="status">불러오는 중…</p> : null}
+          {insurers.data?.items.map((i) => (
+            <Checkbox
+              key={i.id}
+              label={i.name}
+              help={i.faxAvailable ? undefined : '접수 팩스 미확인'}
+              checked={picked.includes(i.id)}
+              disabled={!picked.includes(i.id) && picked.length >= 3}
+              onCheckedChange={(on) => setPicked((p) => (on ? [...p, i.id] : p.filter((x) => x !== i.id)))}
+            />
+          ))}
+          {insurers.data?.items.length === 0 ? <Notice>이 보험 종류에 등록된 보험사가 없습니다.</Notice> : null}
+          <div className={styles.pager}>
+            <Button variant="secondary" onClick={() => setEditing(false)}>
+              취소
+            </Button>
+            <Button loading={busy} disabled={picked.length === 0} onClick={() => void save()}>
+              저장
+            </Button>
+          </div>
+        </>
+      ) : claim.targets.length === 0 ? (
+        <Notice tone="warning">아직 보험사를 고르지 않았습니다.</Notice>
+      ) : (
+        <ul className={styles.list}>
+          {claim.targets.map((t) => (
+            <li key={t.seq} className={styles.panelHead}>
+              <span>{t.insurerName ?? t.insurerId}</span>
+              <Badge>{CLAIM_TARGET_STATUS_LABELS[t.status as ClaimTargetStatus] ?? t.status}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && !editing ? (
+        <Button
+          variant="secondary"
+          onClick={() => (setPicked(claim.targets.map((t) => t.insurerId)), setEditing(true))}
+        >
+          보험사 고르기
+        </Button>
+      ) : null}
+      {error ? (
+        <Notice role="alert" tone="danger">
+          {error}
+        </Notice>
+      ) : null}
+    </section>
+  );
+}
+
+/** 비대면 서명 링크(TASK-075): 발급하면 링크를 설계사가 고객에게 직접 전달(문자 발송은 N35 결정 대기) */
+function SigningLinksPanel({ claim, onChanged }: { claim: ClaimDetail; onChanged: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const links = useQuery({ queryKey: ['links', claim.id], queryFn: () => claimsApi.links(claim.id) });
+  const [issued, setIssued] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const open = links.data?.items.find((l) => l.status === 'pending' || l.status === 'opened');
+  const reload = () => {
+    void qc.invalidateQueries({ queryKey: ['links', claim.id] });
+    onChanged();
+  };
+  const issue = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setIssued((await claimsApi.issueLink(claim.id, ['insured'])).link);
+      reload();
+    } catch (e) {
+      setError(apiErrorOf(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const revoke = async (id: string) => {
+    try {
+      await claimsApi.revokeLink(id);
+      setIssued(null);
+      reload();
+    } catch (e) {
+      setError(apiErrorOf(e).message);
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(issued!);
+      toast.show({ tone: 'success', title: '링크를 복사했습니다.' });
+    } catch {
+      toast.show({ tone: 'warning', title: '복사하지 못했습니다. 링크를 길게 눌러 복사해 주세요.' });
+    }
+  };
+  return (
+    <section className={styles.panel} aria-labelledby="links-h">
+      <h2 id="links-h" className={styles.subtitle}>
+        비대면 서명 링크
+      </h2>
+      <p className={styles.muted}>
+        고객은 링크를 열고 생년월일로 본인 확인 후 서명합니다. 링크는 72시간 동안 유효하고 한 번만 제출할 수 있습니다.
+      </p>
+      {issued ? (
+        <>
+          <Notice tone="success">
+            링크를 만들었습니다. 이 화면을 벗어나면 다시 볼 수 없으니 지금 고객에게 전달해 주세요.
+          </Notice>
+          <code className={styles.secret} aria-label="서명 링크">
+            {issued}
+          </code>
+          <Button variant="secondary" onClick={() => void copy()}>
+            링크 복사
+          </Button>
+        </>
+      ) : null}
+      {links.data?.items.length ? (
+        <ul className={styles.list} aria-label="발급한 링크">
+          {links.data.items.map((l) => (
+            <li key={l.id} className={styles.panelHead}>
+              <span className={styles.muted}>
+                {SIGNING_LINK_STATUS_LABELS[l.status as SigningLinkStatus] ?? l.status} ·{' '}
+                {new Date(l.expiresAt).toLocaleString('ko-KR')}까지 · 확인 {l.attempts}/{l.maxAttempts}
+              </span>
+              {l.status === 'pending' || l.status === 'opened' ? (
+                <Button variant="ghost" onClick={() => void revoke(l.id)}>
+                  회수
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {!open ? (
+        <Button loading={busy} onClick={() => void issue()}>
+          서명 링크 만들기
+        </Button>
+      ) : null}
+      {error ? (
+        <Notice role="alert" tone="danger">
+          {error}
+        </Notice>
+      ) : null}
+    </section>
+  );
+}

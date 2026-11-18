@@ -1,19 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { buildRenderModel, type RenderField } from '@bozone/shared';
-import {
-  Badge,
-  Button,
-  Checkbox,
-  Field,
-  Notice,
-  RadioGroup,
-  Select,
-  SensitiveField,
-  TextField,
-  Textarea,
-} from '@bozone/ui';
-import { TEMPLATES } from './templates';
-import { parseContext, setFieldValue, type Values } from './formState';
+import { buildRenderModel, type ClaimTemplate, type RenderField } from '@bozone/shared';
+import { Badge, Checkbox, Field, RadioGroup, Select, SensitiveField, TextField, Textarea } from '@bozone/ui';
+import { setFieldValue, type Values } from './formState';
 import styles from './ClaimForm.module.css';
 
 const INPUT_TYPE: Partial<Record<string, string>> = { number: 'number', date: 'date', time: 'time', phone: 'tel' };
@@ -119,64 +107,52 @@ function FieldInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode
   }
 }
 
-export function ClaimForm() {
-  const [templateId, setTemplateId] = useState(TEMPLATES[0]?.id ?? '');
-  const [values, setValues] = useState<Values>({});
-  const [ctx, setCtx] = useState<Record<string, string>>({});
-  const [showAll, setShowAll] = useState(false);
+/**
+ * 템플릿 엔진(buildRenderModel)으로 그린 청구 항목 편집기. 컨텍스트(사고 유형·미성년)는 청구 고정 칸에서 받는다.
+ * 민감 항목(sensitive)은 암호화 입력 경로가 준비될 때까지 비활성 안내만 보이고 값에 넣지 않는다.
+ */
+export function ClaimFields({
+  template,
+  values,
+  onValues,
+  context,
+  showAll,
+}: {
+  template: ClaimTemplate;
+  values: Values;
+  onValues: (v: Values) => void;
+  context: Record<string, string | boolean>;
+  showAll: boolean;
+}) {
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
-
-  const entry = TEMPLATES.find((t) => t.id === templateId);
-  const model = useMemo(
-    () => (entry ? buildRenderModel(entry.template, values, { context: parseContext(ctx) }) : null),
-    [entry, values, ctx],
-  );
-
-  if (!entry || !model) return <p>사용 가능한 템플릿이 없습니다.</p>;
-
+  const model = useMemo(() => buildRenderModel(template, values, { context }), [template, values, context]);
   const change = (rf: RenderField, raw: unknown) => {
-    setValues((v) => setFieldValue(v, rf.field, raw));
+    onValues(setFieldValue(values, rf.field, raw));
     setTouched((t) => new Set(t).add(rf.field.key));
   };
-
   return (
-    <div className={styles.form}>
-      <Notice>입력한 내용은 저장되지 않습니다. 이 화면을 벗어나거나 새로고침하면 사라집니다.</Notice>
-
-      <Select
-        label="청구서 종류"
-        help={`${entry.id}, ${entry.template.status}`}
-        options={TEMPLATES.map((t) => ({ value: t.id, label: t.template.title }))}
-        value={templateId}
-        onValueChange={(v) => {
-          setTemplateId(v);
-          setValues({});
-          setCtx({});
-          setTouched(new Set());
-          setShowAll(false);
-        }}
-      />
-
-      {entry.template.contextKeys.length > 0 && (
-        <section className={styles.context} aria-label="컨텍스트">
-          <h2 className={styles.contextTitle}>컨텍스트 (개발용)</h2>
-          <p className={styles.help}>청구 고정 컬럼 대체. true/false 입력 가능.</p>
-          {entry.template.contextKeys.map((k) => (
-            <TextField
-              key={k}
-              label={k}
-              value={ctx[k] ?? ''}
-              onChange={(e) => setCtx((c) => ({ ...c, [k]: e.target.value }))}
-            />
-          ))}
-        </section>
-      )}
-
+    <>
       {model.sections.map((s) => (
         <section key={s.key} className={styles.section} aria-label={s.label}>
           <h2 className={styles.sectionTitle}>{s.label}</h2>
           {s.description && <p className={styles.help}>{s.description}</p>}
           {s.fields.map((rf) => {
+            if (rf.field.sensitive)
+              return (
+                <div key={rf.field.key} data-testid={`field-${rf.field.key}`}>
+                  <Field
+                    label={rf.field.label}
+                    labelAs="span"
+                    badge={<Badge tone="warning">민감 · 암호화 입력 준비 중</Badge>}
+                  >
+                    {() => (
+                      <p className={styles.help}>
+                        이 항목은 암호화 입력이 준비되면 채울 수 있습니다. 지금은 저장되지 않습니다.
+                      </p>
+                    )}
+                  </Field>
+                </div>
+              );
             const shown = showAll || touched.has(rf.field.key) ? rf.issues : [];
             return (
               <div key={rf.field.key} data-testid={`field-${rf.field.key}`}>
@@ -190,17 +166,22 @@ export function ClaimForm() {
           })}
         </section>
       ))}
-
-      <Button block onClick={() => setShowAll(true)}>
-        입력 확인
-      </Button>
-      {showAll && (
-        <Notice role="status" tone={model.ok ? 'success' : 'danger'}>
-          {model.ok
-            ? '모든 항목이 유효합니다. (저장·전송은 되지 않습니다)'
-            : `확인이 필요한 항목이 ${model.issues.length}개 있습니다.`}
-        </Notice>
-      )}
-    </div>
+    </>
   );
+}
+
+/** 비민감 항목 문제 수(민감 항목은 아직 입력할 수 없으므로 세지 않는다) */
+export function countIssues(
+  template: ClaimTemplate,
+  values: Values,
+  context: Record<string, string | boolean>,
+): number {
+  const m = buildRenderModel(template, values, { context });
+  return m.sections.flatMap((s) => s.fields).filter((f) => !f.field.sensitive && f.issues.length > 0).length;
+}
+
+/** 저장할 값: 민감 항목 제거 */
+export function nonSensitiveValues(template: ClaimTemplate, values: Values): Values {
+  const sensitive = new Set(template.fields.filter((f) => f.sensitive).map((f) => f.key));
+  return Object.fromEntries(Object.entries(values).filter(([k]) => !sensitive.has(k)));
 }

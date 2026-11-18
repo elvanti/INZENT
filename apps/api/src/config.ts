@@ -20,6 +20,8 @@ const Env = z
     BZ_DB_URL_CRYPTO: z.string().url().optional(),
     /** 개발 전용: 인메모리 PGlite에 마이그레이션을 적용해 띄운다(로컬 PostgreSQL 없이) */
     BZ_DEV_PGLITE: z.enum(['0', '1']).default('0'),
+    /** 개발 전용(PGlite일 때만): data/ 청구 양식을 게시본으로, '(개발용)' 가짜 보험사를 넣어 화면 흐름을 끝까지 돌려 볼 수 있게 */
+    BZ_DEV_SEED: z.enum(['0', '1']).default('0'),
     BZ_JWT_SECRET: b64Key(32),
     BZ_PEPPER: b64Key(32),
     /** TOTP 시크릿 봉투 키(LocalKeyProvider, 정확히 32바이트). 운영 KMS 어댑터 전까지 */
@@ -41,6 +43,8 @@ const Env = z
     if (e.BZ_ENV === 'production') {
       if (e.BZ_DEV_PGLITE === '1')
         ctx.addIssue({ code: 'custom', path: ['BZ_DEV_PGLITE'], message: '운영에서 PGlite 금지' });
+      if (e.BZ_DEV_SEED === '1')
+        ctx.addIssue({ code: 'custom', path: ['BZ_DEV_SEED'], message: '운영에서 개발 시드 금지' });
       if (!e.BZ_DB_URL_APP || !e.BZ_DB_URL_CRYPTO)
         ctx.addIssue({ code: 'custom', path: ['BZ_DB_URL_APP'], message: '운영은 bz_app·bz_crypto 접속 URL 필수' });
       if (e.BZ_MAILER === 'log')
@@ -50,7 +54,14 @@ const Env = z
       for (const o of e.BZ_ALLOWED_ORIGINS)
         if (!o.startsWith('https://'))
           ctx.addIssue({ code: 'custom', path: ['BZ_ALLOWED_ORIGINS'], message: `https만: ${o}` });
-    } else if (e.BZ_DEV_PGLITE !== '1' && !e.BZ_DB_URL_APP) {
+    }
+    if (e.BZ_DEV_SEED === '1' && e.BZ_DEV_PGLITE !== '1')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BZ_DEV_SEED'],
+        message: '개발 시드는 인메모리 PGlite(BZ_DEV_PGLITE=1)에서만',
+      });
+    if (e.BZ_ENV !== 'production' && e.BZ_DEV_PGLITE !== '1' && !e.BZ_DB_URL_APP) {
       ctx.addIssue({ code: 'custom', path: ['BZ_DB_URL_APP'], message: 'BZ_DB_URL_APP 또는 BZ_DEV_PGLITE=1' });
     }
   });

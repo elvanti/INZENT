@@ -1,5 +1,7 @@
 // API 서버 진입점. 개발: `pnpm --filter @bozone/api dev`(BZ_DEV_PGLITE=1이면 로컬 PostgreSQL 없이 인메모리 DB).
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
 import type { Mailer } from '@bozone/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
@@ -16,7 +18,7 @@ export interface Server {
   close(): Promise<void>;
 }
 
-async function devPglite(): Promise<{ db: DbRunner; close: () => Promise<void> }> {
+async function devPglite(seed: boolean): Promise<{ db: DbRunner; close: () => Promise<void> }> {
   const { PGlite } = await import('@electric-sql/pglite');
   const { pgcrypto } = await import('@electric-sql/pglite/contrib/pgcrypto');
   const { citext } = await import('@electric-sql/pglite/contrib/citext');
@@ -27,11 +29,43 @@ async function devPglite(): Promise<{ db: DbRunner; close: () => Promise<void> }
   await p.exec(
     `insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active') on conflict do nothing`,
   );
+  if (seed) await devSeed(p);
   // PGlite는 슈퍼유저 연결 하나뿐이라 트랜잭션마다 앱 역할로 내린다(운영과 같은 정책 경로)
   return {
     db: createDbRunner(drizzle({ client: p }) as unknown as AnyDb, { lowerRole: 'bz_app' }),
     close: () => p.close(),
   };
+}
+
+/**
+ * 개발 시드(BZ_DEV_SEED=1, 인메모리 PGlite 전용 — config가 운영·실 DB에서 거부): data/ 청구 양식을 게시본으로,
+ * 이름에 '(개발용)'이 붙은 가짜 보험사(팩스번호 없음)를 업권마다. 실제 게시·보험사 마스터는 data/ + jobs seed import(TASK-052)로만.
+ */
+async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown> }): Promise<void> {
+  const dir = fileURLToPath(new URL('../../../data/claim-templates/', import.meta.url));
+  for (const line of readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()))
+    for (const f of readdirSync(`${dir}${line.name}`).filter((x) => /^v\d+\.json$/.test(x))) {
+      const raw = JSON.parse(readFileSync(`${dir}${line.name}/${f}`, 'utf8')) as { line: string; version: number };
+      await p.query(
+        `insert into ref.claim_template (line, version, status, schema, published_at) values ($1::app.insurance_line, $2, 'published', $3::jsonb, now())`,
+        [raw.line, raw.version, JSON.stringify(raw)],
+      );
+    }
+  const insurers = [
+    [9001, 'dev-ga', '(개발용) 가나손해보험', '(개발)가나'],
+    [9002, 'dev-da', '(개발용) 다라생명', '(개발)다라'],
+    [9003, 'dev-ma', '(개발용) 마바화재', '(개발)마바'],
+  ] as const;
+  for (const [id, code, name, short] of insurers) {
+    await p.query(`insert into ref.insurer (id, code, name, short_name) values ($1, $2, $3, $4)`, [
+      id,
+      code,
+      name,
+      short,
+    ]);
+    for (const line of ['non_life', 'life', 'pet', 'liability'])
+      await p.query(`insert into ref.insurer_line (insurer_id, line) values ($1, $2::app.insurance_line)`, [id, line]);
+  }
 }
 
 async function pgPools(c: Config): Promise<{ db: DbRunner; close: () => Promise<void> }> {
@@ -57,7 +91,7 @@ function logMailer(): Mailer {
 }
 
 export async function startServer(c: Config): Promise<Server> {
-  const store = c.BZ_DEV_PGLITE === '1' ? await devPglite() : await pgPools(c);
+  const store = c.BZ_DEV_PGLITE === '1' ? await devPglite(c.BZ_DEV_SEED === '1') : await pgPools(c);
   const app = await buildApp({
     logger: loggerOptions({ level: c.BZ_LOG_LEVEL }),
     auth: {

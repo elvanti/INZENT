@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { queryClient } from '../src/app/queryClient';
+import { nonSensitiveValues } from '../src/features/claims/ClaimForm';
+import { TEMPLATES } from '../src/features/claims/templates';
+import { fakeApi, renderApp, signedIn } from './app-harness';
+
+// TASK-063/067(웹): 청구 작성(엔진 렌더·조건부 항목·저장), 목록 탭, 상세(보험사 선택·비대면 서명 링크·취소)
+const CL = '77777777-7777-4777-8777-777777777777';
+const claim = (over = {}) => ({
+  id: CL, claimNo: 12, line: 'non_life', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: null, ownerUserId: 'u', targetCount: 0,
+  updatedAt: '2026-11-19T00:00:00Z', templateId: 't', signMode: 'untact', source: 'manual', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
+  values: { accident_detail_mode: 'attached' }, memo: null, version: 1, targets: [], ...over,
+});
+beforeEach(() => {
+  queryClient.clear();
+  signedIn();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('템플릿', () => {
+  it('data/claim-templates를 전부 로드, 민감 항목은 저장 값에서 뺀다', () => {
+    expect(TEMPLATES.map((t) => t.id)).toEqual(['liability/v0', 'life/v1', 'non_life/v1', 'pet/v1']);
+    const pet = TEMPLATES.find((t) => t.id === 'pet/v1')!.template;
+    expect(nonSensitiveValues(pet, { diagnosis: '골절', treatment_detail: 'x', pet_name: '초코' })).toEqual({ pet_name: '초코' });
+  });
+});
+
+describe('청구 작성', () => {
+  it('미성년·교통사고에 따라 항목이 나타나고, 필수 누락은 저장 전에 막고, 저장하면 상세로', async () => {
+    const api = fakeApi({ 'POST /v1/claims': () => [201, claim({ signMode: 'in_person' })], [`GET /v1/claims/${CL}`]: () => [200, claim()] });
+    renderApp('/claims/new');
+    expect(screen.queryByTestId('field-guardian_mode')).toBeNull();
+    fireEvent.click(screen.getByText('피보험자가 미성년자입니다'));
+    expect(screen.getByTestId('field-guardian_mode')).toBeTruthy();
+    fireEvent.click(screen.getByText('피보험자가 미성년자입니다'));
+    fireEvent.click(screen.getByText('교통사고'));
+    expect(screen.getByTestId('field-auto_insurance_processed')).toBeTruthy();
+    fireEvent.click(screen.getByText('질병'));
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/확인이 필요한 항목이 \d+개/);
+    expect(api.calls).toHaveLength(0);
+    fireEvent.click(screen.getByText('첨부서류로 대체'));
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect(await screen.findByRole('heading', { name: '청구 12번 · 홍길동' })).toBeTruthy();
+    expect(api.calls[0]!.body).toEqual({
+      line: 'non_life', signMode: 'in_person', insuredCustomerId: null, insuredName: '홍길동', accidentType: 'disease', accidentDate: null, insuredIsMinor: false,
+      values: { accident_detail_mode: 'attached' },
+    });
+  });
+});
+
+describe('청구 목록·상세', () => {
+  it('탭을 바꾸면 그 탭으로 다시 조회', async () => {
+    const api = fakeApi({
+      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [claim()], total: 1 }],
+      'GET /v1/claims?tab=failed&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+    });
+    renderApp('/claims');
+    const list = await screen.findByRole('list', { name: '청구 목록' });
+    expect(within(list).getByText('12번 · 홍길동')).toBeTruthy();
+    expect(within(list).getByText('작성 중')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '실패' }));
+    expect(await screen.findByText('실패 청구가 없습니다.')).toBeTruthy();
+    expect(api.calls.map((c) => c.key)).toContain('GET /v1/claims?tab=failed&limit=20&offset=0');
+  });
+
+  it('보험사 고르기(최대 3곳) → 저장, 비대면 링크 만들기 → 링크 표시·목록·회수, 청구 취소', async () => {
+    let cur = claim();
+    let links: object[] = [];
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      'GET /v1/insurers?line=non_life': () => [200, { items: [1, 2, 3, 4].map((id) => ({ id, code: `c${id}`, name: `보험${id}`, shortName: `보${id}`, faxAvailable: id !== 4, supportsGroupInsurance: false })) }],
+      [`PUT /v1/claims/${CL}/targets`]: (b) => ((cur = claim({ targets: (b as { targets: { insurerId: number }[] }).targets.map((t, i) => ({ seq: i + 1, insurerId: t.insurerId, insurerName: `보험${t.insurerId}`, status: 'pending', isGroupInsurance: false })) })), [200, cur]),
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: links }],
+      [`POST /v1/claims/${CL}/signing-links`]: () => (
+        (links = [{ id: 'l1', roles: ['insured'], status: 'pending', attempts: 0, maxAttempts: 5, expiresAt: '2026-11-22T00:00:00Z', openedAt: null, submittedAt: null }]),
+        (cur = claim({ status: 'awaiting_signature' })),
+        [201, { requestId: 'l1', link: 'http://localhost/sign#t=' + 'x'.repeat(43), expiresAt: '2026-11-22T00:00:00Z' }]
+      ),
+      'POST /v1/signing-links/l1/revoke': () => ((links = [{ ...(links[0] as object), status: 'revoked' }]), [204, null]),
+      [`POST /v1/claims/${CL}/status`]: (b) => ((cur = claim({ status: (b as { to: string }).to })), [200, cur]),
+    });
+    renderApp(`/claims/${CL}`);
+    fireEvent.click(await screen.findByRole('button', { name: '보험사 고르기' }));
+    for (const n of [1, 2, 3]) fireEvent.click(await screen.findByText(`보험${n}`));
+    expect((screen.getByRole('checkbox', { name: /보험4/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('보험2')).toBeTruthy();
+    expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toEqual({ targets: [{ insurerId: 1 }, { insurerId: 2 }, { insurerId: 3 }] });
+    fireEvent.click(screen.getByRole('button', { name: '서명 링크 만들기' }));
+    expect((await screen.findByLabelText('서명 링크')).textContent).toContain('/sign#t=');
+    expect(await screen.findByRole('list', { name: '발급한 링크' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '회수' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/signing-links/l1/revoke')).toBe(true));
+    fireEvent.click(await screen.findByRole('button', { name: '청구 취소' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
+    await waitFor(() => expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/status`)?.body).toEqual({ to: 'canceled', version: 1 }));
+  });
+});
