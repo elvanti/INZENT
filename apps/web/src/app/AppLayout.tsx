@@ -30,9 +30,10 @@ export function AppLayout() {
       // 서버 쪽 실패여도 이 기기의 세션은 지운다(쿠키는 다음 로그인 때 교체)
       toast.show({ tone: 'warning', title: apiErrorOf(e).message });
     } finally {
-      clear();
-      setBusy(false);
+      // 명시적 로그아웃은 돌아갈 곳을 남기지 않는다(가드가 지금 화면을 기억하지 않게 'logout'으로 표시)
+      clear('logout');
       navigate('/login', { replace: true });
+      setBusy(false);
     }
   };
 

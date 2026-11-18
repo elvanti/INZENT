@@ -138,14 +138,22 @@ describe('가입·재설정·초대·로그아웃', () => {
     expect(screen.getByText('B 지점 · 보조자')).toBeTruthy();
   });
 
-  it('로그아웃: 서버 호출 후 세션 비우고 로그인으로', async () => {
+  it('로그아웃: 서버 호출 후 세션 비우고 로그인으로, 다시 로그인하면 직전 화면이 아니라 홈', async () => {
     signedIn();
-    const api = fakeApi({ 'POST /v1/auth/logout': () => [204, null] });
-    renderApp('/');
+    const api = fakeApi({
+      'POST /v1/auth/logout': () => [204, null],
+      'POST /v1/auth/login': () => [200, { accessToken: 'a1', expiresIn: 900 }],
+      'GET /v1/me': () => [200, ME(T1)],
+    });
+    renderApp('/coverage');
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
     expect(await screen.findByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
     expect(api.calls.map((c) => c.key)).toEqual(['POST /v1/auth/logout']);
     expect(useSessionStore.getState()).toMatchObject({ status: 'anonymous', accessToken: null });
+    type(/^이메일/, 'p@x.com');
+    type(/^비밀번호/, 'pw');
+    fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
   });
 });
 

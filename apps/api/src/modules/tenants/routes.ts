@@ -36,6 +36,13 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               memberships: z.array(
                 z.object({ tenantId: z.uuid(), tenantName: z.string(), kind: z.string(), role: Role }),
               ),
+              /** 화면이 다음 할 일(2단계 인증 등록·기기 키 등록·재인증)을 고르는 데 쓰는 상태. 비밀 값은 없다 */
+              security: z.object({
+                totpEnabled: z.boolean(),
+                keySetupDoneAt: z.string().nullable(),
+                sessionDeviceId: z.uuid().nullable(),
+                mfaAt: z.number().int().nullable(),
+              }),
             }),
           },
         },
@@ -43,15 +50,27 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         const a = req.auth!;
         return deps.db.user(a.sub, async (tx) => {
-          const u = rowsOf<{ id: string; email: string; name: string }>(
-            await tx.execute(sql`select id, email::text as email, name from app.app_user where id = ${a.sub}`),
+          const u = rowsOf<{ id: string; email: string; name: string; ks: string | null; totp: boolean }>(
+            await tx.execute(sql`select u.id, u.email::text as email, u.name, u.key_setup_done_at::text as ks,
+                                        exists (select 1 from app.user_totp t where t.user_id = u.id and t.confirmed_at is not null and t.disabled_at is null) as totp
+                                   from app.app_user u where u.id = ${a.sub}`),
           )[0]!;
           const ms = rowsOf<{ tenantId: string; tenantName: string; kind: string; role: z.infer<typeof Role> }>(
             await tx.execute(sql`select m.tenant_id as "tenantId", t.name as "tenantName", t.kind, m.role::text as role
                                    from app.membership m join app.tenant t on t.id = m.tenant_id
                                   where m.user_id = ${a.sub} and m.status = 'active' and t.status = 'active' order by t.name`),
           );
-          return { user: u, activeTenantId: a.tid, memberships: ms };
+          return {
+            user: { id: u.id, email: u.email, name: u.name },
+            activeTenantId: a.tid,
+            memberships: ms,
+            security: {
+              totpEnabled: u.totp,
+              keySetupDoneAt: u.ks ? new Date(u.ks).toISOString() : null,
+              sessionDeviceId: a.dev ?? null,
+              mfaAt: a.mfa_at ?? null,
+            },
+          };
         });
       },
     );

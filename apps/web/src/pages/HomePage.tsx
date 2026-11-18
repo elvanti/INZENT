@@ -1,14 +1,28 @@
 import { Link } from 'react-router';
+import { Notice } from '@bozone/ui';
+import { useSessionStore } from '../state/session';
 import styles from './Page.module.css';
 
 export function HomePage() {
+  const sec = useSessionStore((s) => s.me?.security);
+  const needsSetup = sec && (!sec.totpEnabled || !sec.sessionDeviceId);
   return (
     <>
       <h1 className={styles.title}>홈</h1>
+      {needsSetup ? (
+        <Notice tone="warning">
+          고객 민감 정보를 다루려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다.{' '}
+          <Link to="/security">보안 설정으로 가기</Link>
+        </Notice>
+      ) : null}
       <div className={styles.cards}>
         <Link to="/claims/new" className={styles.card}>
           <strong>청구 작성</strong>
           <span className={styles.muted}>보험금 청구서를 작성합니다.</span>
+        </Link>
+        <Link to="/security" className={styles.card}>
+          <strong>보안 설정</strong>
+          <span className={styles.muted}>2단계 인증과 이 기기의 암호 키를 관리합니다.</span>
         </Link>
         <Link to="/coverage" className={styles.card}>
           <strong>보장분석</strong>

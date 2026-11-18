@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { restoreSession } from '../features/auth/flow';
 import { authApi } from '../platform/api';
+import { localDeviceId } from '../features/security/device';
+import { SecurityPage } from '../pages/SecurityPage';
 import { useSessionStore } from '../state/session';
 import { AppLayout } from './AppLayout';
 import { LoginPage } from '../pages/LoginPage';
@@ -22,7 +24,7 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 // 탭 동시 진입에서도 요청은 하나만 나가게 진행 중인 복원을 공유한다.
 let restoring: Promise<void> | null = null;
 export function bootstrapSession(): Promise<void> {
-  restoring ??= restoreSession(authApi)
+  restoring ??= restoreSession(authApi, localDeviceId)
     .then((r) => {
       const s = useSessionStore.getState();
       if (r) s.setSession(r.token, r.me);
@@ -53,9 +55,11 @@ function Loading() {
 function RequireAuth() {
   const status = useSessionStore((s) => s.status);
   const hasTenant = useSessionStore((s) => Boolean(s.me?.activeTenantId));
+  const loggedOut = useSessionStore((s) => s.endedBy === 'logout');
   const location = useLocation();
   if (status === 'unknown') return <Loading />;
-  if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (status === 'anonymous')
+    return <Navigate to="/login" replace state={loggedOut ? undefined : { from: location.pathname }} />;
   if (!hasTenant) return <Navigate to="/select-tenant" replace state={{ from: location.pathname }} />;
   return <Outlet />;
 }
@@ -84,6 +88,7 @@ export function AppRoutes() {
           <Route path="claims" element={<ClaimsPage />} />
           <Route path="claims/new" element={<ClaimsNewPage />} />
           <Route path="coverage" element={<CoveragePage />} />
+          <Route path="security" element={<SecurityPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

@@ -8,18 +8,21 @@ export interface SessionState {
   status: SessionStatus;
   accessToken: string | null;
   me: Me | null;
+  /** 세션이 끝난 이유. 'logout'(사용자가 직접)이면 다음 로그인은 직전 화면이 아니라 홈으로 */
+  endedBy: 'logout' | null;
   setSession: (accessToken: string, me: Me) => void;
   setAccessToken: (accessToken: string) => void;
-  clear: () => void;
+  clear: (by?: 'logout') => void;
 }
 
 export const useSessionStore = create<SessionState>((set) => ({
   status: 'unknown',
   accessToken: null,
   me: null,
-  setSession: (accessToken, me) => set({ status: 'authenticated', accessToken, me }),
+  endedBy: null,
+  setSession: (accessToken, me) => set({ status: 'authenticated', accessToken, me, endedBy: null }),
   setAccessToken: (accessToken) => set({ accessToken }),
-  clear: () => set({ status: 'anonymous', accessToken: null, me: null }),
+  clear: (by) => set({ status: 'anonymous', accessToken: null, me: null, endedBy: by ?? null }),
 }));
 
 export const selectIsAuthenticated = (s: SessionState) => s.status === 'authenticated';

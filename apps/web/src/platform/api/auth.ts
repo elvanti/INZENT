@@ -9,14 +9,31 @@ export interface Membership {
   kind: string;
   role: TenantRole;
 }
+export interface SecurityStatus {
+  totpEnabled: boolean;
+  keySetupDoneAt: string | null;
+  /** 이 세션에 연결된 기기(access 토큰의 dev). 민감 읽기는 이게 있어야 한다 */
+  sessionDeviceId: string | null;
+  /** 마지막 2단계 인증 시각(초). 민감 읽기는 5분 안이어야 한다 */
+  mfaAt: number | null;
+}
 export interface Me {
   user: { id: string; email: string; name: string };
   activeTenantId: string | null;
   memberships: Membership[];
+  security: SecurityStatus;
 }
 export interface TokenResponse {
   accessToken: string;
   expiresIn: number;
+}
+export interface DeviceInfo {
+  id: string;
+  generation: number;
+  alg: string;
+  platform: string;
+  label: string | null;
+  status: string;
 }
 export type LoginResponse = TokenResponse | { mfaRequired: true; mfaToken: string };
 
@@ -67,6 +84,18 @@ export function createAuthApi(t: AuthTransport) {
     resetRequest: (email: string) => call<null>('/auth/password-reset/request', { body: { email } }),
     resetConfirm: (token: string, password: string) =>
       call<null>('/auth/password-reset/confirm', { body: { token, password } }),
+    totpSetup: (token: string) => call<{ secret: string; otpauthUri: string }>('/auth/totp/setup', { token }),
+    totpConfirm: (token: string, code: string) =>
+      call<{ recoveryCodes: string[] }>('/auth/totp/confirm', { token, body: { code } }),
+    totpVerify: (token: string, code: string) => call<TokenResponse>('/auth/totp/verify', { token, body: { code } }),
+    devices: (token: string) => call<{ items: DeviceInfo[] }>('/devices', { method: 'GET', token }),
+    registerFirstDevice: (
+      token: string,
+      b: { publicKey: string; alg: string; platform: 'browser' | 'pwa'; label?: string },
+    ) => call<TokenResponse & { deviceId: string }>('/devices/first', { token, body: b }),
+    useDevice: (token: string, deviceId: string) =>
+      call<TokenResponse & { deviceId: string }>(`/devices/${deviceId}/use`, { token }),
+    keySetupAck: (token: string) => call<{ keySetupDoneAt: string }>('/me/key-setup-ack', { token }),
   };
 }
 export type AuthApi = ReturnType<typeof createAuthApi>;

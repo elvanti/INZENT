@@ -2,6 +2,7 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@bozone/ui';
+import { StepUpProvider } from '../src/features/security/StepUp';
 import { vi } from 'vitest';
 import { AppRoutes } from '../src/app/routes';
 import type { Me, Membership } from '../src/platform/api/auth';
@@ -13,6 +14,7 @@ export const ME = (active: string | null, memberships: Membership[] = [{ tenantI
   user: { id: '33333333-3333-4333-8333-333333333333', email: 'p@x.com', name: '김설계' },
   activeTenantId: active,
   memberships,
+  security: { totpEnabled: false, keySetupDoneAt: null, sessionDeviceId: null, mfaAt: null },
 });
 
 export function signedIn(me: Me = ME(T1)) {
@@ -25,9 +27,11 @@ export function signedOut() {
 export function renderApp(path: string) {
   return render(
     <ToastProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
-      </MemoryRouter>
+      <StepUpProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </StepUpProvider>
     </ToastProvider>,
   );
 }
