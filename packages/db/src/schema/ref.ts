@@ -1,4 +1,5 @@
-import { boolean, pgSchema, smallint, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, pgSchema, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bytea } from './app';
 
 /** ref: 플랫폼 마스터·코드(테넌트 무관). DDL 원천은 migrations/*.sql — 이 파일은 쿼리용 정의만이다. */
 export const ref = pgSchema('ref');
@@ -21,4 +22,57 @@ export const featureFlag = ref.table('feature_flag', {
   key: text('key').primaryKey(),
   defaultEnabled: boolean('default_enabled').notNull(),
   description: text('description'),
+});
+
+// ───────── M3 (0005) ─────────
+export const codeGroup = ref.table('code_group', {
+  code: text('code').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description'),
+});
+
+export const code = ref.table(
+  'code',
+  {
+    groupCode: text('group_code').notNull(),
+    code: text('code').notNull(),
+    label: text('label').notNull(),
+    parentCode: text('parent_code'),
+    sortOrder: smallint('sort_order').notNull(),
+    active: boolean('active').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.groupCode, t.code] })],
+);
+
+export const codeMap = ref.table(
+  'code_map',
+  {
+    fromGroup: text('from_group').notNull(),
+    fromCode: text('from_code').notNull(),
+    toGroup: text('to_group').notNull(),
+    toCode: text('to_code'),
+  },
+  (t) => [primaryKey({ columns: [t.fromGroup, t.fromCode, t.toGroup] })],
+);
+
+export const consentType = [
+  'collect_use',
+  'unique_id',
+  'sensitive',
+  'third_party',
+  'claim_delegation',
+  'planner_terms',
+  'privacy_policy',
+  'processing_entrustment',
+] as const;
+
+export const consentDocument = ref.table('consent_document', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  consentType: text('consent_type', { enum: consentType }).notNull(),
+  version: text('version').notNull(),
+  bodySha256: bytea('body_sha256').notNull(),
+  bodyObjectKey: text('body_object_key').notNull(),
+  requiresReconsent: boolean('requires_reconsent').notNull(),
+  effectiveAt: timestamp('effective_at', { withTimezone: true }).notNull(),
+  retiredAt: timestamp('retired_at', { withTimezone: true }),
 });

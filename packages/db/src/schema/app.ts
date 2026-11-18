@@ -1,8 +1,12 @@
 import {
+  bigint,
   boolean,
+  char,
   customType,
+  date,
   inet,
   integer,
+  jsonb,
   pgSchema,
   primaryKey,
   smallint,
@@ -173,4 +177,113 @@ export const dataKey = app.table('data_key', {
   createdBy: text('created_by', { enum: ['planner_device', 'customer_link', 'assistant_device'] }).notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
   shreddedAt: ts('shredded_at'),
+});
+
+// ───────── M3 customers (0005). 암호문 열(rrn_enc·medical_note_enc·account_enc)은 bz_app SELECT 불가라 정의에서 뺀다 ─────────
+export const filePurpose = app.enum('file_purpose', [
+  'claim_attachment',
+  'claim_document',
+  'policy_certificate',
+  'consent_evidence',
+  'id_card',
+  'signature_image',
+  'excel_import',
+  'thumbnail',
+]);
+
+export const fileObject = app.table('file_object', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  ownerUserId: uuid('owner_user_id').notNull(),
+  purpose: filePurpose('purpose').notNull(),
+  storageKey: text('storage_key').notNull(),
+  mime: text('mime').notNull(),
+  sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
+  cipherBytes: bigint('cipher_bytes', { mode: 'number' }).notNull(),
+  dataKeyId: uuid('data_key_id').notNull(),
+  encFormat: smallint('enc_format').notNull(),
+  sha256Cipher: bytea('sha256_cipher').notNull(),
+  pageCount: smallint('page_count'),
+  retentionUntil: date('retention_until'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  deletedAt: ts('deleted_at'),
+  purgedAt: ts('purged_at'),
+});
+
+export const customer = app.table('customer', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  ownerUserId: uuid('owner_user_id').notNull(),
+  createdByUserId: uuid('created_by_user_id').notNull(),
+  customerType: text('customer_type').notNull(),
+  name: text('name').notNull(),
+  phone: text('phone'),
+  birthDate: date('birth_date'),
+  gender: char('gender', { length: 1, enum: ['M', 'F'] }),
+  rrnFront6: char('rrn_front6', { length: 6 }),
+  rrnBack1: char('rrn_back1', { length: 1 }),
+  jobCode: text('job_code'),
+  jobText: text('job_text'),
+  workplaceName: text('workplace_name'),
+  homeAddress: text('home_address'),
+  homeAddressDetail: text('home_address_detail'),
+  officeAddress: text('office_address'),
+  officeAddressDetail: text('office_address_detail'),
+  isDriver: boolean('is_driver'),
+  memo: text('memo'),
+  createdVia: text('created_via', { enum: ['manual', 'excel', 'untact_link', 'ocr'] }).notNull(),
+  version: integer('version').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  deletedAt: ts('deleted_at'),
+});
+
+export const customerRelation = app.table('customer_relation', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  customerId: uuid('customer_id').notNull(),
+  relatedCustomerId: uuid('related_customer_id').notNull(),
+  relationCode: text('relation_code').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const customerBankAccount = app.table('customer_bank_account', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  customerId: uuid('customer_id').notNull(),
+  bankCode: text('bank_code').notNull(),
+  label: text('label'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  deletedAt: ts('deleted_at'),
+});
+
+export const consentRecord = app.table('consent_record', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  customerId: uuid('customer_id').notNull(),
+  consentDocumentId: uuid('consent_document_id').notNull(),
+  granted: boolean('granted').notNull(),
+  method: text('method', { enum: ['in_person_signature', 'untact_link', 'paper_upload'] }).notNull(),
+  signatureId: uuid('signature_id'),
+  evidenceFileId: uuid('evidence_file_id'),
+  collectedByUserId: uuid('collected_by_user_id').notNull(),
+  grantedAt: ts('granted_at').notNull(),
+  expiresAt: ts('expires_at'),
+  revokedAt: ts('revoked_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const excelImportJob = app.table('excel_import_job', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  fileId: uuid('file_id').notNull(),
+  status: text('status', { enum: ['queued', 'validating', 'ready', 'importing', 'done', 'failed'] }).notNull(),
+  rowTotal: integer('row_total'),
+  rowOk: integer('row_ok'),
+  rowError: integer('row_error'),
+  /** [{row, code}] 행 번호·오류 코드만. 개인정보 금지. */
+  report: jsonb('report').$type<{ row: number; code: string }[]>().notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  finishedAt: ts('finished_at'),
 });

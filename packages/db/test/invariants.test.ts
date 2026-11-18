@@ -51,7 +51,13 @@ describe('보안 불변식', () => {
   it('대조: 앱 역할이 다른 역할의 구성원이면 잡는다(역할 분리)', SLOW, async () => {
     await t.pg.exec(`grant bz_crypto to bz_app`);
     try {
-      expect(await invariantViolations(t.pg)).toEqual(['role membership: bz_app member of bz_crypto']);
+      // 구성원이 되면 bz_crypto의 암호문 열람(M3 customer 등)도 물려받으므로 그 위반도 함께 잡힌다
+      const v = await invariantViolations(t.pg);
+      expect(v).toContain('role membership: bz_app member of bz_crypto');
+      expect(v).toContain('bz_app can SELECT ciphertext column: app.customer.rrn_enc');
+      expect(v.filter((x) => !x.startsWith('bz_app can SELECT ciphertext column:'))).toEqual([
+        'role membership: bz_app member of bz_crypto',
+      ]);
     } finally {
       await t.pg.exec(`revoke bz_crypto from bz_app`);
     }
