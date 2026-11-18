@@ -1,0 +1,44 @@
+// 테넌트 컨텍스트(TASK-016). access 토큰의 tid가 가리키는 테넌트에서 '지금' active인 membership의 역할만 인가에 쓴다
+// (토큰에 역할을 넣지 않는다 — 역할 변경·정지가 다음 요청부터 바로 반영. D-030 역할 출처 = 현재 테넌트 membership).
+import { authorizeRole, type TenantRole } from '@bozone/shared';
+import type { FastifyRequest } from 'fastify';
+import { sql } from 'drizzle-orm';
+import type { DbRunner } from '../db.js';
+import { rowsOf } from '../db.js';
+import { HttpError } from './auth.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    tenant?: { tenantId: string; role: TenantRole };
+  }
+}
+
+/** 민감 권한의 'MFA 신선' 한도(D-024 [제안] 5분) */
+export const MFA_FRESH_SEC = 5 * 60;
+
+export function requireTenant(db: DbRunner) {
+  return async (req: FastifyRequest) => {
+    const a = req.auth;
+    if (!a) throw new HttpError(401, 'unauthorized', '로그인이 필요합니다.');
+    if (!a.tid) throw new HttpError(403, 'tenant_required', '조직을 먼저 선택해 주세요.');
+    const rows = await db.user(a.sub, async (tx) =>
+      rowsOf<{ role: TenantRole }>(
+        await tx.execute(sql`select role::text as role from app.membership
+                              where tenant_id = ${a.tid} and user_id = ${a.sub} and status = 'active'`),
+      ),
+    );
+    if (!rows[0]) throw new HttpError(403, 'not_member', '이 조직의 구성원이 아닙니다.');
+    req.tenant = { tenantId: a.tid, role: rows[0].role };
+  };
+}
+
+/** 권한 판정. 거부면 403(MFA가 필요하면 mfa_required — 화면이 step-up을 띄운다). */
+export function permit(req: FastifyRequest, permission: string, nowMs: number): void {
+  const mfaAt = req.auth?.mfa_at;
+  const mfaFresh = mfaAt != null && Math.floor(nowMs / 1000) - mfaAt <= MFA_FRESH_SEC;
+  const d = authorizeRole({ role: req.tenant!.role, permission, mfaFresh });
+  if (!d.allowed)
+    throw d.reason === 'mfa_required'
+      ? new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.')
+      : new HttpError(403, 'forbidden', '권한이 없습니다.');
+}
