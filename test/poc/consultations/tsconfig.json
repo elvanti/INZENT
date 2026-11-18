@@ -1,0 +1,14 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "paths": {
+      "@bozone/shared": ["../../../packages/shared/src/index.ts"],
+      "zod": ["./node_modules/zod"]
+    }
+  },
+  "include": ["src"]
+}

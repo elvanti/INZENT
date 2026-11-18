@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>상담현황</title>
+  </head>
+  <body class="consult">
+    <header class="consult-header">
+      <div class="consult-wrap">
+        <h1>상담현황</h1>
+        <p class="consult-warn">가상 데이터입니다. 오늘은 2026년 11월 17일 오후 2시로 고정했습니다. 단계·상태 기준은 모두 [제안]입니다.</p>
+        <div class="consult-controls">
+          <label>보는 사람 <select id="viewer"></select></label>
+          <label>시작 <input id="from" type="date" /></label>
+          <label>끝 <input id="to" type="date" /></label>
+          <button id="thisMonth" type="button" class="consult-btn">이번 달</button>
+          <button id="openForm" type="button" class="consult-btn consult-btn--primary">상담등록</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="consult-wrap">
+      <p id="scopeNote" class="consult-note"></p>
+      <section id="totals" class="consult-totals" aria-label="합계"></section>
+      <section id="stages" class="consult-stages" aria-label="영업 7단계"></section>
+
+      <div class="consult-tabs" role="tablist">
+        <button type="button" role="tab" id="tabList" data-tab="list">상담 목록</button>
+        <button type="button" role="tab" id="tabProgress" data-tab="progress">고객별 진행</button>
+      </div>
+
+      <section id="listSec" class="consult-card">
+        <div class="consult-filters">
+          <label>상태
+            <select id="state">
+              <option value="">전체</option>
+              <option value="upcoming">예정</option>
+              <option value="overdue">지난 예정</option>
+              <option value="done">완료</option>
+              <option value="canceled">취소</option>
+            </select>
+          </label>
+          <label>검색 <input id="query" type="search" placeholder="이름 또는 전화번호" /></label>
+          <button id="clearStage" type="button" class="consult-chip" hidden></button>
+        </div>
+        <ul id="list" class="consult-list"></ul>
+      </section>
+
+      <section id="progressSec" class="consult-card" hidden>
+        <ul id="progress" class="consult-list"></ul>
+      </section>
+    </main>
+
+    <dialog id="form" class="consult-dialog" aria-labelledby="formTitle">
+      <form id="formEl" method="dialog" novalidate>
+        <h2 id="formTitle">상담등록</h2>
+        <label id="plannerRow">담당 설계사 <select name="planner"></select></label>
+        <label>고객 이름 <input name="customerName" autocomplete="off" list="customerNames" /></label>
+        <datalist id="customerNames"></datalist>
+        <label>연락처 <input name="phone" inputmode="tel" placeholder="010-0000-0000" /></label>
+        <label>상담 단계 <select name="stage"></select></label>
+        <label>상담일 <input name="date" type="date" /></label>
+        <fieldset class="consult-time" data-field="time">
+          <legend>시각</legend>
+          <select name="noon" aria-label="오전/오후"><option value="am">오전</option><option value="pm">오후</option></select>
+          <select name="hour" aria-label="시"></select>
+          <select name="minute" aria-label="분"></select>
+        </fieldset>
+        <label>장소 <input name="address" placeholder="주소" /></label>
+        <label>상세 장소 <input name="addressDetail" /></label>
+        <label>상담내용 <textarea name="memo" rows="4"></textarea></label>
+        <p id="memoCount" class="consult-count"></p>
+        <p id="conflict" class="consult-conflict" hidden></p>
+        <div class="consult-actions">
+          <button type="button" id="cancelForm" class="consult-btn">닫기</button>
+          <button type="submit" id="saveForm" class="consult-btn consult-btn--primary">저장</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
