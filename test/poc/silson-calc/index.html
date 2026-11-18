@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>실손 계산기</title>
+  </head>
+  <body class="sil">
+    <header class="sil-header">
+      <div class="sil-wrap">
+        <h1>실손 예상 보험금</h1>
+        <p id="disclaimer" class="sil-disclaimer">
+          참고용 예상치입니다. 실제 지급액은 가입한 약관과 보험사 심사로 정해집니다. 연간 한도·횟수·면책 항목은 반영하지 않았습니다.
+        </p>
+      </div>
+    </header>
+
+    <main class="sil-wrap sil-layout">
+      <form id="form" class="sil-card" novalidate>
+        <h2>진료 정보</h2>
+        <div class="sil-row">
+          <label>실손 세대
+            <select name="generation">
+              <option value="gen4">4세대(2021.7~)</option>
+              <option value="gen3">3세대(2017.4~2021.6)</option>
+            </select>
+          </label>
+          <label>진료
+            <select name="careType">
+              <option value="outpatient">통원(외래)</option>
+              <option value="inpatient">입원</option>
+            </select>
+          </label>
+          <label>의료기관
+            <select name="grade">
+              <option value="clinic">의원</option>
+              <option value="hospital">병원</option>
+              <option value="general">종합병원</option>
+              <option value="tertiary">상급종합병원</option>
+            </select>
+          </label>
+        </div>
+        <fieldset id="gen3Rate" class="sil-inline" hidden>
+          <legend>3세대 급여 자기부담률</legend>
+          <label class="sil-check"><input type="radio" name="rate" value="20" checked /> 20%(표준형)</label>
+          <label class="sil-check"><input type="radio" name="rate" value="10" /> 10%(선택형)</label>
+        </fieldset>
+        <label class="sil-check"><input type="checkbox" name="rider" checked /> <span id="riderLabel">비급여 특약 가입</span></label>
+
+        <h2>영수증 금액(원)</h2>
+        <div class="sil-row">
+          <label>급여 본인부담금 <input name="covered" inputmode="numeric" value="50,000" /></label>
+          <label id="pharmacyRow">처방조제(약국) 본인부담금 <input name="pharmacy" inputmode="numeric" value="0" /></label>
+        </div>
+        <div class="sil-row">
+          <label>일반 비급여 <input name="nc_general" inputmode="numeric" value="100,000" /></label>
+          <label>도수·체외충격파·증식 <input name="nc_manual" inputmode="numeric" value="0" /></label>
+          <label>비급여 주사 <input name="nc_injection" inputmode="numeric" value="0" /></label>
+          <label>비급여 MRI·MRA <input name="nc_mri" inputmode="numeric" value="0" /></label>
+        </div>
+        <p class="sil-help">급여 본인부담금은 영수증의 '본인부담금'(공단부담금 제외)입니다.</p>
+      </form>
+
+      <section class="sil-card" aria-labelledby="h-result">
+        <h2 id="h-result">예상 지급액</h2>
+        <p class="sil-total"><strong id="totalPayout"></strong> <span id="totalSub"></span></p>
+        <table class="sil-table">
+          <thead><tr><th>항목</th><th>금액</th><th>공제·자기부담</th><th>예상 지급</th></tr></thead>
+          <tbody id="lines"></tbody>
+        </table>
+        <ul id="warnings" class="sil-warnings"></ul>
+        <details id="unverifiedBox" class="sil-unverified" hidden>
+          <summary>확인이 필요한 기준</summary>
+          <ul id="unverified"></ul>
+        </details>
+        <h3>세대별 비교(같은 금액)</h3>
+        <div id="compare" class="sil-compare"></div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

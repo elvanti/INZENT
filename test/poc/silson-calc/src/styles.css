@@ -1,0 +1,229 @@
+:root {
+  --c-bg: #f6f7f9;
+  --c-surface: #fff;
+  --c-text: #1d232b;
+  --c-muted: #66707c;
+  --c-line: #e1e5ea;
+  --c-primary: #2457d6;
+  --c-primary-soft: #e8eefc;
+  --c-warn: #b4570a;
+  --c-warn-soft: #fff1e3;
+  --c-done: #1f7a4a;
+}
+* {
+  box-sizing: border-box;
+}
+body.sil {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: 15px/1.5 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+}
+.sil-wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.sil-header {
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
+  padding: 16px 0 10px;
+}
+.sil-header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.sil-disclaimer {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--c-warn-soft);
+  color: var(--c-warn);
+  font-size: 14px;
+}
+.sil-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding-top: 14px;
+  padding-bottom: 24px;
+}
+.sil-card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.sil-card h2 {
+  margin: 4px 0 8px;
+  font-size: 16px;
+}
+.sil-card h3 {
+  margin: 14px 0 6px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+.sil-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0 10px;
+}
+.sil label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--c-muted);
+  margin-bottom: 8px;
+  min-width: 0;
+}
+.sil label[hidden],
+.sil fieldset[hidden] {
+  display: none;
+}
+.sil input:not([type='checkbox']):not([type='radio']),
+.sil select {
+  font: inherit;
+  color: var(--c-text);
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--c-surface);
+  min-height: 40px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.sil label.sil-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-text);
+  font-size: 14px;
+}
+.sil-check input {
+  width: 18px;
+  height: 18px;
+}
+.sil-inline {
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  padding: 6px 10px 0;
+  margin: 0 0 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+.sil-inline legend {
+  font-size: 13px;
+  color: var(--c-muted);
+}
+.sil-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.sil-total {
+  margin: 0 0 8px;
+}
+.sil-total strong {
+  font-size: 28px;
+  color: var(--c-done);
+  font-variant-numeric: tabular-nums;
+}
+.sil-total span {
+  display: block;
+  color: var(--c-muted);
+  font-size: 13px;
+}
+.sil-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.sil-table th,
+.sil-table td {
+  text-align: right;
+  padding: 6px 4px;
+  border-top: 1px solid var(--c-line);
+  vertical-align: top;
+}
+.sil-table th[scope='row'],
+.sil-table thead th:first-child {
+  text-align: left;
+}
+.sil-table thead th {
+  color: var(--c-muted);
+  font-weight: 500;
+  font-size: 12px;
+  border-top: 0;
+}
+.sil-table small {
+  display: block;
+  color: var(--c-muted);
+  font-weight: 400;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sil-table td {
+  white-space: nowrap;
+}
+.sil-pay {
+  font-weight: 700;
+}
+.sil-empty td {
+  text-align: left;
+  color: var(--c-muted);
+}
+.sil-warnings {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--c-warn);
+  font-size: 13px;
+}
+.sil-unverified {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+.sil-unverified[hidden] {
+  display: none;
+}
+.sil-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sil-compare-item {
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.sil-compare-item.is-current {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+.sil-compare-item span,
+.sil-compare-item small {
+  display: block;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.sil-compare-item strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 820px) {
+  .sil-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 420px) {
+  .sil-table thead th:nth-child(3),
+  .sil-table td:nth-child(3) {
+    display: none;
+  }
+}
