@@ -1,0 +1,16 @@
+.ac-hash {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+.ac-h3 {
+  font-size: 15px;
+  margin: 14px 0 6px;
+}
+.ac-pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--c-off-soft);
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
