@@ -18,6 +18,21 @@
 | `readEnvelopeHeader(envelope)` | 헤더만 해석(서버 측 헤더 검사용, 복호화 없음) |
 | `disposeDataKey(dek)` | DEK 폐기: 모듈이 가진 원문 바이트를 0으로 채우고 참조 삭제. 이후 사용은 `DEK_DISPOSED`. `rewrapDek`는 중간 DEK 를 스스로 폐기 |
 
+### 민감 필드 포트(TASK-032)
+
+포트 타입 `FieldCryptoPort`는 `@bozone/shared`(`src/crypto-ports`)에 있고, 구현은 이 패키지에 있다. shared 는 경계 R2 때문에 이 패키지를 import 하지 못하므로 방향이 shared ← crypto-core 다.
+
+| 함수 | 설명 |
+|---|---|
+| `createFieldCrypto(keystore, {newDataKeyId?})` → `FieldCryptoPort` | `device()`·`encryptFields()`·`decryptField()`·`rewrapDek()`. 트랙 E·F 는 이 포트만 쓴다 |
+| `createMemoryKeystore(deviceKeyId, alg?)` → `DeviceKeystore` | 테스트·PoC 용. 새 기기 키쌍(extractable:false)을 메모리에만 둔다 |
+| `DeviceKeystore` | `{ loadDevice(): Promise<{deviceKeyId, keyPair}> }`. TASK-031 브라우저 키스토어(IndexedDB)가 같은 인터페이스를 구현하면 호출부는 그대로다 |
+| `uuidV7(now?)` | 새 `data_key.id` 기본 생성기 |
+
+- `encryptFields`: 쓰기 배치 1회 = 새 DEK 1개(D-013). `recipients`(현재 세대 active 기기 전부)마다 래핑하고 필드마다 봉투를 만든 뒤 DEK 를 폐기한다. 검사(기기 0대·필드 0개·기기 중복·모르는 필드 유형·4096개 초과)는 암호화 전에 한다.
+- `decryptField`·`rewrapDek`: 이 기기 앞 래핑 행만 받는다(다른 기기 행이면 언래핑 시도 없이 `CONTEXT_MISMATCH`). 봉투 헤더의 dek_id 가 래핑 행과 다르면 `CONTEXT_MISMATCH`. 푼 DEK 는 호출마다 폐기한다(메모리 DEK 캐시는 TASK-031 몫).
+- 필드 유형은 이름(`'rrn'` 등)으로 받고 id 는 `ENC_FIELD_TYPE_IDS`(schema `ref.enc_field_type`)로 바꾼다.
+
 개인키를 받는 함수(`unwrapDek`, `rewrapDek`, `exportDevicePublicKey`)는 `privateKey.extractable !== false`이면 `PRIVATE_KEY_EXTRACTABLE`로 거부한다.
 `disposeDataKey`의 한계: WebCrypto 내부의 AES `CryptoKey` 사본과 `@hpke/core`가 seal·open 중 만든 임시 버퍼는 JS 에서 0으로 채울 수 없다(참조 해제 후 GC 에 맡김).
 
@@ -63,5 +78,5 @@ AAD = "bz1"(3) | tenant_id(16) | dek_id(16) | field_type_id(1)   (고정 길이�
   pnpm --filter @bozone/crypto-core test:chrome
   # 다른 경로의 Chrome: CHROME=/path/to/chrome pnpm --filter @bozone/crypto-core test:chrome
   ```
-  vite 로 `scripts/chrome-page.ts`를 번들 → 127.0.0.1 임시 서버 → headless Chrome 이 골든·Node 봉투를 복호화하고 자체 봉투를 만들어 POST → Node 가 그것을 복호화. 모든 항목 `PASS`면 종료 코드 0.
+  vite 로 `scripts/chrome-page.ts`를 번들 → 127.0.0.1 임시 서버 → headless Chrome 이 골든·Node 봉투를 복호화하고 자체 봉투를 만들어 POST → Node 가 그것을 복호화. 포트(인메모리 키스토어)로 만든 쓰기 배치도 Chrome 자기 복호화 + Node 포트 복호화로 확인한다. 모든 항목 `PASS`면 종료 코드 0.
 - 번들러 주의: `@hpke/common`에 Node 18 이하용 `import("crypto")` 폴백이 있다(현대 런타임에서는 실행되지 않음). 브라우저 번들 시 `crypto`를 external 로 둔다.

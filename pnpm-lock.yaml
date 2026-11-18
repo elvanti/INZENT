@@ -78,6 +78,9 @@ importers:
 
   packages/crypto-core:
     dependencies:
+      '@bozone/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@hpke/common':
         specifier: 1.10.1
         version: 1.10.1

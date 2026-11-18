@@ -127,6 +127,17 @@ if (result.ok) {
   );
   const pt = await cc.decryptField(dek, b, unhex(b.envelope));
   check('node: Chrome 생성 봉투 복호화', new TextDecoder().decode(pt) === browserPlain);
+  // TASK-032 포트
+  check('chrome: 포트(인메모리 키스토어) 자기 복호화', result.portSelf === input.browserPlaintext);
+  const port = cc.createFieldCrypto({ loadDevice: async () => ({ deviceKeyId: g.deviceKeyId, keyPair }) });
+  const pc = result.portCase;
+  const portPt = await port.decryptField({
+    tenantId: pc.tenantId,
+    fieldType: 'rrn',
+    envelope: unhex(pc.envelope),
+    wrap: { ...pc.wrap, enc: unhex(pc.wrap.enc), wrappedDek: unhex(pc.wrap.wrappedDek) },
+  });
+  check('node: Chrome 포트가 만든 봉투를 Node 포트로 복호화', new TextDecoder().decode(portPt) === browserPlain);
 }
 console.log(`Node ${process.version} / ${result.userAgent ?? '(no ua)'}`);
 if (!result.ok) console.log('chrome error code:', result.error);

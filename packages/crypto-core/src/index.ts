@@ -23,3 +23,10 @@ export {
   type EnvelopeContext,
   type EnvelopeHeader,
 } from './envelope.js';
+export {
+  createFieldCrypto,
+  createMemoryKeystore,
+  uuidV7,
+  type DeviceKeystore,
+  type FieldCryptoOptions,
+} from './field-crypto.js';

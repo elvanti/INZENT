@@ -2,6 +2,8 @@
 // window.__INPUT__ 의 골든·Node 생성 봉투를 복호화하고, 브라우저에서 새 봉투를 만들어 결과를 POST /result 로 돌려준다.
 import {
   createDataKey,
+  createFieldCrypto,
+  createMemoryKeystore,
   decryptField,
   encryptField,
   generateDeviceKeyPair,
@@ -53,6 +55,24 @@ async function run(input: Input) {
     privateExport = `rejected:${(e as Error).name}`;
   }
 
+  // TASK-032 포트: 브라우저 인메모리 키스토어로 쓰기 배치(이 기기 + Node 테스트 기기에 래핑) → 스스로 복호화
+  const port = createFieldCrypto(await createMemoryKeystore(crypto.randomUUID()));
+  const me = await port.device();
+  const nodeRecipient = {
+    deviceKeyId: input.deviceKeyId,
+    alg: keyPair.alg,
+    publicKey: fromHex(input.recipientPublicKey),
+  };
+  const batch = await port.encryptFields({
+    tenantId,
+    recipients: [me, nodeRecipient],
+    fields: [{ fieldType: 'rrn', plaintext: fromHex(input.browserPlaintext) }],
+  });
+  const portSelf = toHex(
+    await port.decryptField({ tenantId, fieldType: 'rrn', envelope: batch.envelopes[0]!, wrap: batch.wraps[0]! }),
+  );
+  const nodeWrapRow = batch.wraps[1]!;
+
   return {
     userAgent: navigator.userAgent,
     decrypted,
@@ -62,6 +82,18 @@ async function run(input: Input) {
       fieldTypeId: 1,
       wrap: { alg: wrap.alg, enc: toHex(wrap.enc), wrappedDek: toHex(wrap.wrappedDek) },
       envelope: toHex(envelope),
+    },
+    portSelf,
+    portCase: {
+      tenantId,
+      envelope: toHex(batch.envelopes[0]!),
+      wrap: {
+        dataKeyId: nodeWrapRow.dataKeyId,
+        deviceKeyId: nodeWrapRow.deviceKeyId,
+        alg: nodeWrapRow.alg,
+        enc: toHex(nodeWrapRow.enc),
+        wrappedDek: toHex(nodeWrapRow.wrappedDek),
+      },
     },
     privateKeyExtractable: own.privateKey.extractable,
     privateExport,
