@@ -1,5 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2022"], "types": ["node"], "resolveJsonModule": true },
+  // DOM lib: crypto-core(브라우저·Node 공용 WebCrypto)의 CryptoKey·SubtleCrypto 타입용. 서버 코드에서 브라우저 전역(window·document)을 쓰지 않는다.
+  "compilerOptions": { "lib": ["ES2022", "DOM"], "types": ["node"], "resolveJsonModule": true },
   "include": ["src", "test"]
 }
