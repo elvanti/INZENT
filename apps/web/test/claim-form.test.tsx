@@ -28,6 +28,8 @@ describe('/claims/new 엔진 연동', () => {
   it('입력 확인 시 필수 항목 오류가 나타난다', () => {
     render(<ClaimForm />);
     fireEvent.click(screen.getByRole('button', { name: '입력 확인' }));
-    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    // 필드 오류는 role=alert가 아니라 aria-live=polite 영역(DESIGN_SPEC 5-2 Field), 요약은 role=status
+    expect(document.querySelectorAll('[aria-invalid="true"]').length).toBeGreaterThan(0);
+    expect(screen.getByRole('status').textContent).toMatch(/확인이 필요한 항목이 \d+개/);
   });
 });

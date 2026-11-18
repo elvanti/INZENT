@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatKoreanWon } from '@bozone/shared';
+import { Button, Checkbox, MaskedText, Notice, Textarea } from '@bozone/ui';
 import { SAMPLE_POLICY_TEXT, maskRrn, maskRrnFull, runAnalysis, type CoverageResult } from './analysis';
 import styles from './CoveragePanel.module.css';
 
@@ -25,14 +26,10 @@ export function CoveragePanel() {
 
   return (
     <div className={styles.wrap}>
-      <p className={styles.notice}>입력 내용은 저장되지 않습니다. 화면을 닫으면 사라집니다.</p>
-      <label className={styles.label} htmlFor="policy-text">
-        증권 텍스트
-      </label>
+      <Notice>입력 내용은 저장되지 않습니다. 화면을 닫으면 사라집니다.</Notice>
       {editing ? (
-        <textarea
-          id="policy-text"
-          className={styles.textarea}
+        <Textarea
+          label="증권 텍스트"
           rows={8}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -40,34 +37,35 @@ export function CoveragePanel() {
           placeholder="보험 증권 복사 텍스트를 붙여 넣으세요."
         />
       ) : (
-        <>
-          <pre className={styles.textarea} aria-label="입력 원문(주민번호 가림)">
+        <div className={styles.preview}>
+          <span className={styles.label} aria-hidden>
+            증권 텍스트
+          </span>
+          {/* 주민번호 뒷자리 7자리 전부 가림(입력 미리보기 규칙). 마스킹은 analysis 유틸, MaskedText는 표시만 */}
+          <MaskedText multiline aria-label="입력 원문(주민번호 가림)">
             {maskRrnFull(text)}
-          </pre>
-          <button type="button" className={styles.secondary} onClick={() => setEditing(true)}>
+          </MaskedText>
+          <Button variant="secondary" onClick={() => setEditing(true)}>
             수정
-          </button>
-        </>
+          </Button>
+        </div>
       )}
       <div className={styles.actions}>
-        <button type="button" className={styles.button} onClick={analyze}>
-          분석
-        </button>
-        <button
-          type="button"
-          className={styles.secondary}
+        <Button onClick={analyze}>분석</Button>
+        <Button
+          variant="secondary"
           onClick={() => {
             setText(SAMPLE_POLICY_TEXT);
             setEditing(false);
           }}
         >
           샘플 넣기
-        </button>
+        </Button>
       </div>
       {error && (
-        <p role="alert" className={styles.error}>
+        <Notice role="alert" tone="danger">
           {error}
-        </p>
+        </Notice>
       )}
       {result && (
         <>
@@ -97,10 +95,7 @@ export function CoveragePanel() {
           </section>
           <section className={styles.section} aria-label="보장분석 결과">
             <h2 className={styles.sectionTitle}>보장분석 결과</h2>
-            <label className={styles.check}>
-              <input type="checkbox" checked={onlyMatched} onChange={(e) => setOnlyMatched(e.target.checked)} />
-              가입된 항목만 보기
-            </label>
+            <Checkbox checked={onlyMatched} onCheckedChange={setOnlyMatched} label="가입된 항목만 보기" />
             <div className={styles.scroll}>
               <table className={styles.table}>
                 <thead>

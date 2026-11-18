@@ -1,0 +1,96 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-overlay);
+  background: var(--color-surface-scrim);
+}
+.content {
+  position: fixed;
+  z-index: var(--z-index-dialog);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(100%, calc(var(--space-12) * 10));
+  max-height: calc(100dvh - var(--space-8));
+  padding: var(--space-4);
+  background: var(--color-surface-overlay);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-lg);
+}
+.content[data-variant='center'] {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-xl);
+}
+.content[data-variant='sheet'] {
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+}
+@media (max-width: 29.99em) {
+  .content[data-variant='center'] {
+    top: auto;
+    bottom: 0;
+    transform: translateX(-50%);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  }
+  .footer {
+    flex-direction: column-reverse;
+  }
+  .footer > * {
+    width: 100%;
+  }
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.title {
+  margin: 0;
+  padding-top: var(--space-2);
+  font: var(--font-title-sm);
+}
+.description {
+  margin: 0;
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
+}
+.body {
+  min-height: 0;
+  overflow-y: auto;
+}
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.content[data-state='open'] {
+  animation: rise var(--duration-base) var(--easing-decelerate);
+}
+.overlay[data-state='open'] {
+  animation: fade var(--duration-base) var(--easing-decelerate);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .content[data-state='open'],
+  .overlay[data-state='open'] {
+    animation: none;
+  }
+}

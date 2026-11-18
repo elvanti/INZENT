@@ -1,56 +1,12 @@
+/* 셸 레이아웃만. 헤더·내비 외형은 @bozone/ui AppHeader(TASK-021, 5-3 안 A) */
 .shell {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
-.header {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-index-sticky);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  padding-top: calc(var(--space-2) + env(safe-area-inset-top));
-  background: var(--color-surface);
-  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
-}
-.brand {
-  font: var(--font-title-sm);
-  color: var(--color-primary);
-}
-.nav {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--size-tap-min);
-  padding: 0 var(--space-3);
-  font: var(--font-label-md);
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  border-radius: var(--radius-md);
-}
-.nav a:global(.active) {
-  color: var(--color-on-primary-subtle);
-  background: var(--color-primary-subtle);
-}
-.logout {
-  min-height: var(--size-tap-min);
-  padding: 0 var(--space-3);
-  font: var(--font-label-md);
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
 .main {
   flex: 1;
+  box-sizing: border-box;
   width: 100%;
   max-width: var(--size-content-max);
   margin: 0 auto;
