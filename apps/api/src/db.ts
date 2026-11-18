@@ -14,16 +14,27 @@ export interface DbRunner {
   /** 로그인 후·테넌트 선택 전: 본인 계정·TOTP·초대 수락 */
   user<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
   tenant<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>): Promise<T>;
+  /**
+   * 민감 경로(bz_crypto 풀, modules/sensitive 전용 — 경계 R9). 암호문·요청 기기(deviceId) 앞 래핑본을 읽는다.
+   * 운영은 bz_crypto로 로그인한 별도 풀, 테스트는 같은 연결에서 bz_crypto로 내린다.
+   */
+  crypto<T>(ctx: TenantCtx & { deviceId: string }, fn: (tx: Tx) => Promise<T>): Promise<T>;
 }
 
-export function createDbRunner(db: AnyDb, opts: { lowerRole?: 'bz_app' } = {}): DbRunner {
+export function createDbRunner(db: AnyDb, opts: { lowerRole?: 'bz_app'; cryptoDb?: AnyDb } = {}): DbRunner {
   const lower = async (tx: Tx) => {
     if (opts.lowerRole) await tx.execute(sql.raw(`set local role ${opts.lowerRole}`));
   };
+  const cryptoDb = opts.cryptoDb ?? db;
   return {
     anon: (fn) => db.transaction(async (tx) => (await lower(tx), fn(tx))),
     user: (userId, fn) => withUser(db, userId, async (tx) => (await lower(tx as Tx), fn(tx as Tx))),
     tenant: (ctx, fn) => withTenant(db, ctx, async (tx) => (await lower(tx as Tx), fn(tx as Tx))),
+    crypto: (ctx, fn) =>
+      withTenant(cryptoDb, ctx, async (tx) => {
+        if (opts.lowerRole) await (tx as Tx).execute(sql.raw('set local role bz_crypto'));
+        return fn(tx as Tx);
+      }),
   };
 }
 

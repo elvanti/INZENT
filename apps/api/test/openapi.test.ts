@@ -14,7 +14,7 @@ const unused = () => {
   throw new Error('not used in doc generation');
 };
 const stubAuth: AuthDeps = {
-  db: { anon: unused, user: unused, tenant: unused },
+  db: { anon: unused, user: unused, tenant: unused, crypto: unused },
   jwtSecret: new Uint8Array(32),
   pepper: new Uint8Array(32),
   keyProvider: { encrypt: unused, decrypt: unused },

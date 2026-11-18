@@ -15,6 +15,14 @@ declare module 'fastify' {
 
 /** 민감 권한의 'MFA 신선' 한도(D-024 [제안] 5분) */
 export const MFA_FRESH_SEC = 5 * 60;
+/** 서버 간 시계 차이 허용. mfa_at이 이보다 미래면 신선하지 않은 것으로 본다(미래 값은 'now − mfa_at'을 음수로 만들어 신선도를 끝없이 늘린다). */
+export const MFA_CLOCK_SKEW_SEC = 60;
+
+export function isMfaFresh(mfaAt: number | null | undefined, nowMs: number): boolean {
+  if (mfaAt == null) return false;
+  const age = Math.floor(nowMs / 1000) - mfaAt;
+  return age >= -MFA_CLOCK_SKEW_SEC && age <= MFA_FRESH_SEC;
+}
 
 export function requireTenant(db: DbRunner) {
   return async (req: FastifyRequest) => {
@@ -35,7 +43,7 @@ export function requireTenant(db: DbRunner) {
 /** 권한 판정. 거부면 403(MFA가 필요하면 mfa_required — 화면이 step-up을 띄운다). */
 export function permit(req: FastifyRequest, permission: string, nowMs: number): void {
   const mfaAt = req.auth?.mfa_at;
-  const mfaFresh = mfaAt != null && Math.floor(nowMs / 1000) - mfaAt <= MFA_FRESH_SEC;
+  const mfaFresh = isMfaFresh(mfaAt, nowMs);
   const d = authorizeRole({ role: req.tenant!.role, permission, mfaFresh });
   if (!d.allowed)
     throw d.reason === 'mfa_required'

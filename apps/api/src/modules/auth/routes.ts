@@ -478,7 +478,8 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           return mfaAt;
         });
         if (!at) throw INVALID_CODE();
-        return access({ sub: a.sub, sid: a.sid, tid: a.tid, dev: a.dev, mfaAt: at, amr: 'totp' });
+        // mfa_at은 앱 시계로(로그인과 같음) — DB 시계를 쓰면 시계 차이만큼 신선도가 늘거나 줄어든다
+        return access({ sub: a.sub, sid: a.sid, tid: a.tid, dev: a.dev, mfaAt: new Date(now()), amr: 'totp' });
       },
     );
 
