@@ -88,11 +88,19 @@ export async function withUser<D extends AnyDb, T>(db: D, userId: string, fn: (t
  * withTenant를 거쳐도 모든 테넌트 행이 보인다(접속 URL 설정 실수 대비).
  */
 export async function assertAppRole(db: AnyDb): Promise<void> {
-  const rows = rowsOf<{ u: string; privileged: boolean }>(
+  const rows = rowsOf<{ u: string; s: string; up: boolean; sp: boolean }>(
     await db.execute(
-      sql`select current_user as u, (rolsuper or rolbypassrls) as privileged from pg_roles where rolname = current_user`,
+      sql`select current_user::text as u, session_user::text as s,
+                 (select rolsuper or rolbypassrls from pg_roles where rolname = current_user) as up,
+                 (select rolsuper or rolbypassrls from pg_roles where rolname = session_user) as sp`,
     ),
   );
   const row = rows[0];
-  if (!row || row.privileged) throw new TenantContextError(`privileged DB role: ${row?.u ?? 'unknown'}`);
+  if (!row || row.up) throw new TenantContextError(`privileged DB role: ${row?.u ?? 'unknown'}`);
+  // D-025·TASK-004d ③: 슈퍼유저로 접속해 SET ROLE로 내려온 연결은 RESET ROLE로 언제든 되돌아갈 수 있다 → 거부.
+  // 접속 역할(session_user) 자체가 앱 역할이어야 한다.
+  if (row.sp || row.s !== row.u)
+    throw new TenantContextError(
+      `connection must log in as the app role (session_user ${row.s}, current_user ${row.u})`,
+    );
 }

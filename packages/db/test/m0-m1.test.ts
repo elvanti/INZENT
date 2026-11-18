@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadMigrations, migrate, MigrationError } from '../src/migrate';
 import { encFieldType } from '../src/schema/ref';
-import { asRole, emptyDb, expectPgError, freshDb, MIGRATIONS_DIR, SLOW, type TestDb } from './harness';
+import { asRole, emptyDb, expectPgError, freshDb, MIGRATIONS_DIR, REAL_PG, SLOW, type TestDb } from './harness';
 
 // schema.md §7 마이그레이션 단계 순서. 한 단계를 여러 파일로 나눌 수 있으나(M2 = 012·036) 순서를 거스를 수 없다.
 const SCHEMA_7_STEPS = ['m0', 'm1', 'm2', 'm2a', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10'];
@@ -37,7 +37,8 @@ describe('마이그레이션 목록', () => {
   });
 });
 
-describe('M0: 이미 있는 역할의 속성이 위험하면 적용을 멈춘다', () => {
+// 역할은 클러스터 전역이라 실 PG 잡에서는 다른 테스트 DB의 역할을 망가뜨린다 → PGlite(인스턴스마다 독립)에서만
+describe.skipIf(REAL_PG)('M0: 이미 있는 역할의 속성이 위험하면 적용을 멈춘다', () => {
   it.each([
     ['bz_app SUPERUSER', 'create role bz_app login superuser'],
     ['bz_app BYPASSRLS', 'create role bz_app login bypassrls'],

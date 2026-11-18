@@ -1,10 +1,10 @@
-import type { PGlite } from '@electric-sql/pglite';
+import type { SqlRunner } from '../src/migrate';
 
 /**
  * 모든 마이그레이션 시점에 성립해야 하는 보안 불변식. 위반 목록(빈 배열 = 통과)을 돌려준다.
  * TASK-018 하니스가 '매 마이그레이션 적용 후'로 확장한다.
  */
-export async function invariantViolations(pg: PGlite): Promise<string[]> {
+export async function invariantViolations(pg: SqlRunner): Promise<string[]> {
   const out: string[] = [];
   const priv = await pg.query<{ rolname: string }>(
     `select rolname from pg_roles where rolname in ('bz_app','bz_crypto','bz_jobs','bz_operator','bz_owner')

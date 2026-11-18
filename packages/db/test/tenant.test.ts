@@ -74,10 +74,12 @@ describe('assertAppRole', () => {
     await expect(assertAppRole(t.db)).rejects.toBeInstanceOf(TenantContextError);
   });
 
-  it.each(['bz_app', 'bz_crypto', 'bz_jobs', 'bz_operator'])('%s는 통과', SLOW, async (role) => {
+  // D-025·TASK-004d ③: 세션이 슈퍼유저면 SET ROLE로 앱 역할처럼 보여도 거부한다(RESET ROLE 한 줄로 슈퍼유저 복귀 가능).
+  // 앱 역할 LOGIN 세션의 통과는 PGlite로 재현할 수 없어(session_user가 항상 postgres) 실 PG 잡(pg-real.test.ts)이 확인한다.
+  it.each(['bz_app', 'bz_crypto', 'bz_jobs', 'bz_operator'])('슈퍼유저 세션의 SET LOCAL ROLE %s도 거부', SLOW, async (role) => {
     await t.db.transaction(async (tx) => {
       await tx.execute(sql.raw(`set local role ${role}`));
-      await expect(assertAppRole(tx)).resolves.toBeUndefined();
+      await expect(assertAppRole(tx)).rejects.toThrow(/session_user/);
     });
   });
 });

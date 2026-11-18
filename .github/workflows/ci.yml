@@ -43,6 +43,35 @@ jobs:
             exit 1
           fi
 
+  # TASK-004d(D-025): packages/db 테스트를 실제 PostgreSQL 17에서 돌린다. TASK-014(apps/api) 착수 전 게이트.
+  # PGlite(PG 18, 단일 연결)로 재현할 수 없는 것: 버전 차이, LOGIN 역할 연결, 풀 재사용 누수, session_user 검사(pg-real.test.ts).
+  db-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac # 17 (2026-11-18 조회)
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      BZ_PG_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 역할은 클러스터 전역이라 테스트 파일을 직렬로 돌린다(파일마다 새 데이터베이스)
+      - run: pnpm exec vitest run packages/db --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
+
   branch-name:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
