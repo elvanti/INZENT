@@ -22,7 +22,8 @@ export type AuditAction =
   | 'device_register'
   | 'key_setup'
   | 'sensitive_fetch'
-  | 'download';
+  | 'download'
+  | 'doc_upload';
 
 /** meta 허용 키. 값도 코드·역할 이름 같은 비개인정보만 넣는다. */
 export const AUDIT_META_KEYS = ['reason', 'method', 'role', 'from_role', 'to_role', 'outcome'] as const;

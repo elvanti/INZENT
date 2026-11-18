@@ -132,12 +132,15 @@ export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const f = await deps.db.tenant(
           ctxOf(req),
           async (tx) =>
-            rowsOf<{ key: string; bytes: number; sha: Uint8Array; dek: string; purpose: string }>(
-              await tx.execute(sql`select storage_key as key, cipher_bytes::int as bytes, sha256_cipher as sha, data_key_id as dek, purpose::text as purpose
+            rowsOf<{ key: string; bytes: number; sha: Uint8Array; dek: string; purpose: string; own: boolean }>(
+              await tx.execute(sql`select storage_key as key, cipher_bytes::int as bytes, sha256_cipher as sha, data_key_id as dek, purpose::text as purpose,
+                                          owner_user_id = app.current_user_id() as own
                                    from app.file_object where id = ${req.params.id} and deleted_at is null and app.owner_writable(owner_user_id)`),
             )[0],
         );
-        if (!f || f.purpose === 'claim_document') throw new HttpError(404, 'not_found', '파일을 찾을 수 없습니다.');
+        // 청구 문서 본문은 문서를 만든 소유 planner 본인만 올린다(문서 행은 민감 경로에서 등록)
+        if (!f || (f.purpose === 'claim_document' && !f.own))
+          throw new HttpError(404, 'not_found', '파일을 찾을 수 없습니다.');
         if (body.length !== f.bytes || !sha256(body).equals(Buffer.from(f.sha)))
           throw new HttpError(400, 'content_mismatch', '등록한 크기·해시와 본문이 다릅니다.');
         let h: ReturnType<typeof readEnvelopeHeader>;

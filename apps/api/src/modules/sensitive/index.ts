@@ -14,6 +14,7 @@ import type { AuthDeps } from '../../auth/config.js';
 import { b64url, fromB64url } from '../../auth/crypto.js';
 import { audit } from '../../audit.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
+import { randomUUID } from 'node:crypto';
 import { rowsOf } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { isMfaFresh, permit, requireTenant } from '../../plugins/tenant.js';
@@ -26,6 +27,8 @@ function mapDbError(e: unknown): never {
     throw new HttpError(400, 'rrn_storage_disabled', '이 조직은 주민번호 전체 저장을 켜지 않았습니다(N1).');
   mapKeyError(e);
   if (c.code === '42501') throw new HttpError(403, 'forbidden', '이 고객의 민감정보를 바꿀 권한이 없습니다.');
+  if (c.code === 'P0001')
+    throw new HttpError(409, 'rule_violation', '청구·문서 규칙에 맞지 않습니다(서명 전 문서 등록 등).');
   if (c.code === '23505' || c.code === '23503' || c.code === '23514')
     throw new HttpError(400, 'invalid', '값이 올바르지 않습니다.');
   throw e;
@@ -229,6 +232,159 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         });
         if (!w) throw new HttpError(404, 'not_found', '이 기기로 열 수 있는 파일이 아닙니다.');
         return { dataKeyId: w.dataKeyId, alg: w.alg, enc: b64url(w.enc), wrappedDek: b64url(w.wrappedDek) };
+      },
+    );
+
+    // ───────── 청구 문서(TASK-072 저장 쪽, D-024: 브라우저가 복호화한 값으로 PDF를 만들어 새 DEK로 암호화) ─────────
+    // 1) DEK·래핑본(bz_app) 2) 파일 행·문서 행(bz_crypto, 소유 planner 본인·최근 MFA·기기) → 본문은 PUT /v1/files/:id/content
+    // 3) document-ready: 모든 문서 본문이 올라왔는지 확인하고 청구·대상 상태를 document_ready로(bz_crypto 전용 전이, DB가 문서 완비 확인)
+    app.post(
+      '/claims/:id/documents',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'registerClaimDocuments',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid() }),
+          body: z.object({
+            dataKey: DataKeyBundle,
+            documents: z
+              .array(
+                z.object({
+                  targetSeq: z.number().int().min(1).max(3),
+                  kind: z.enum(['fax_bundle', 'claim_form', 'consent', 'delegation']),
+                  cipherBytes: z
+                    .number()
+                    .int()
+                    .min(49)
+                    .max(20 * 1024 * 1024),
+                  sizeBytes: z
+                    .number()
+                    .int()
+                    .min(1)
+                    .max(20 * 1024 * 1024),
+                  sha256Cipher: z.string().regex(/^[0-9a-f]{64}$/),
+                  pdfSha256: z.string().regex(/^[0-9a-f]{64}$/),
+                  pageCount: z.number().int().min(1).max(200),
+                  commitmentVerified: z.boolean().optional(),
+                }),
+              )
+              .min(1)
+              .max(12),
+          }),
+          response: {
+            201: z.object({
+              items: z.array(
+                z.object({
+                  documentId: z.uuid(),
+                  fileId: z.uuid(),
+                  targetSeq: z.number().int(),
+                  uploadPath: z.string(),
+                }),
+              ),
+            }),
+          },
+        },
+      },
+      async (req, reply) => {
+        const a = req.auth!;
+        permit(req, 'claim.write', now());
+        if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
+        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        // 1) DEK(문서 소유자 = 청구 소유 planner = 요청자 본인 — 문서 행 정책이 강제)
+        await deps.db.tenant(ctxOf(req), (tx) => insertDataKey(tx, req, a.sub, req.body.dataKey)).catch(mapDbError);
+        // 2) 파일·문서 행
+        const items = await deps.db
+          .crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+            const targets = rowsOf<{ id: string; seq: number }>(
+              await tx.execute(sql`select t.id, t.seq from app.claim_target t join app.claim c on c.id = t.claim_id
+                                    where t.claim_id = ${req.params.id} and c.deleted_at is null`),
+            );
+            if (!targets.length) throw new HttpError(404, 'not_found', '청구(또는 대상 보험사)를 찾을 수 없습니다.');
+            const out = [];
+            for (const d of req.body.documents) {
+              const target = targets.find((x) => x.seq === d.targetSeq);
+              if (!target) throw new HttpError(400, 'bad_target', `대상 ${d.targetSeq}번이 없습니다.`);
+              const fileId = randomUUID();
+              await tx.execute(sql`insert into app.file_object (id, tenant_id, owner_user_id, purpose, storage_key, mime, size_bytes, cipher_bytes,
+                  data_key_id, sha256_cipher, page_count)
+                values (${fileId}, ${req.tenant!.tenantId}, ${a.sub}, 'claim_document', ${`t/${req.tenant!.tenantId}/${randomUUID()}`}, 'application/pdf',
+                  ${d.sizeBytes}, ${d.cipherBytes}, ${req.body.dataKey.id}, ${Buffer.from(d.sha256Cipher, 'hex')}::bytea, ${Math.min(d.pageCount, 32767)})`);
+              const doc = rowsOf<{ id: string }>(
+                await tx.execute(sql`insert into app.claim_document (tenant_id, claim_target_id, kind, file_id, page_count, pdf_sha256, commitment_verified, generated_by_user_id)
+                  values (${req.tenant!.tenantId}, ${target.id}, ${d.kind}, ${fileId}, ${d.pageCount}, ${Buffer.from(d.pdfSha256, 'hex')}::bytea,
+                    ${d.commitmentVerified ?? null}, ${a.sub}) returning id`),
+              )[0]!;
+              out.push({
+                documentId: doc.id,
+                fileId,
+                targetSeq: d.targetSeq,
+                uploadPath: `/v1/files/${fileId}/content`,
+              });
+            }
+            await audit(tx, req, {
+              action: 'doc_upload',
+              tenantId: req.tenant!.tenantId,
+              actorId: a.sub,
+              entityType: 'claim',
+              entityId: req.params.id,
+            });
+            return out;
+          })
+          .catch(mapDbError);
+        return reply.status(201).send({ items });
+      },
+    );
+
+    app.post(
+      '/claims/:id/document-ready',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'claimDocumentReady',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid() }),
+          response: { 200: z.object({ status: z.string() }) },
+        },
+      },
+      async (req) => {
+        const a = req.auth!;
+        permit(req, 'claim.write', now());
+        if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
+        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        return deps.db
+          .crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+            const keys = rowsOf<{ key: string }>(
+              await tx.execute(sql`select f.storage_key as key from app.claim_document d join app.claim_target t on t.id = d.claim_target_id
+                                     join app.file_object f on f.id = d.file_id
+                                    where t.claim_id = ${req.params.id} and d.superseded_by is null and d.invalidated_at is null`),
+            );
+            for (const k of keys)
+              if (!(await deps.objectStore.exists(k.key)))
+                throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 문서 본문이 있습니다.');
+            await tx.execute(
+              sql`update app.claim_target set status = 'document_ready' where claim_id = ${req.params.id} and status = 'pending'`,
+            );
+            const r = rowsOf<{ status: string }>(
+              await tx.execute(
+                sql`update app.claim set status = 'document_ready' where id = ${req.params.id} returning status::text as status`,
+              ),
+            )[0];
+            if (!r) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+            return r;
+          })
+          .catch((e: unknown) => {
+            const c = (e as { cause?: { code?: string; message?: string } }).cause;
+            if (c?.code === 'P0001' && c.message?.includes('fax_bundle'))
+              throw new HttpError(409, 'documents_missing', '모든 보험사에 전송 묶음 문서가 있어야 합니다.');
+            if (c?.code === 'P0001' && c.message?.includes('illegal claim transition'))
+              throw new HttpError(
+                409,
+                'illegal_transition',
+                '서명이 끝난(signed) 청구만 문서 준비로 바꿀 수 있습니다.',
+              );
+            return mapDbError(e);
+          });
       },
     );
   };
