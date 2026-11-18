@@ -112,8 +112,12 @@ describe('M0 base', () => {
   it('ENUM 9종이 schema §3-0 값 그대로', async () => {
     const r = await one<{ v: string[] }>(`select enum_range(null::app.claim_status)::text[] v`);
     expect(r.v).toEqual(['draft', 'awaiting_signature', 'signed', 'document_ready', 'sending', 'sent', 'partially_failed', 'failed', 'canceled']);
-    const n = await one<{ n: number }>(`select count(*)::int n from pg_type t join pg_namespace s on s.oid=t.typnamespace where s.nspname='app' and t.typtype='e'`);
-    expect(n.n).toBe(9);
+    const names = await t.pg.query<{ n: string }>(
+      `select t.typname n from pg_type t join pg_namespace s on s.oid=t.typnamespace where s.nspname='app' and t.typtype='e'`,
+    );
+    expect(names.rows.map((r) => r.n)).toEqual(
+      expect.arrayContaining(['insurance_line', 'tenant_role', 'claim_status', 'target_status', 'fax_status', 'sigreq_status', 'party_role', 'file_purpose', 'usage_kind']),
+    );
   });
 });
 

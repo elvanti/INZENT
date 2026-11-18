@@ -118,3 +118,17 @@ describe('withUser (로그인 후·테넌트 선택 전)', () => {
     );
   });
 });
+
+describe('deviceId (민감 경로: 요청 기기)', () => {
+  const D1 = '00000000-0000-4000-8000-0000000000e1';
+  it('UUID 아니면 트랜잭션 열기 전에 거부', async () => {
+    await expect(withTenant(t.db, { ...ctxA, deviceId: 'x' }, async () => 1)).rejects.toBeInstanceOf(TenantContextError);
+  });
+
+  it('주면 app.device_id 설정, 안 주면 빈 값', SLOW, async () => {
+    const q = sql`select current_setting('app.device_id', true) as d`;
+    const get = (c: TenantCtx) => withTenant(t.db, c, async (tx) => (await tx.execute<{ d: string | null }>(q)).rows[0]!.d);
+    expect(await get({ ...ctxA, deviceId: D1 })).toBe(D1);
+    expect(await get(ctxA) ?? '').toBe('');
+  });
+});

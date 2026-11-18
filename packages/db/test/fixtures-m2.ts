@@ -14,6 +14,14 @@ export const SA = u('a4');
 export const OB = u('b1');
 export const STAFF = u('c1');
 export const NEW = u('d1');
+// 기기 키: PA 세대1 기기 DA1·DA2(active), DAP(pending). OB 세대1 기기 DB1(active). DEK: KA(TA, PA), KB(TB, OB).
+export const DA1 = u('e1');
+export const DA2 = u('e2');
+export const DAP = u('e3');
+export const DB1 = u('e4');
+export const KA = u('f1');
+export const KB = u('f2');
+export const P256 = 'hpke-p256-sha256-aes256gcm';
 
 /** 슈퍼유저(RLS 우회)로 넣는 시드. 모든 tenant_id 테이블에 A·B 행이 있어야 한다(격리 자동 테스트가 확인). */
 export const SEED_M2 = `
@@ -43,6 +51,20 @@ insert into app.auth_session (user_id, active_tenant_id, expires_at) values
 insert into app.password_reset_token (user_id, token_hash, expires_at) values ('${PA}', '\\x03', now() + interval '30 minutes');
 insert into app.user_totp (user_id, secret_kms_enc, kms_key_version) values ('${PA}', '\\x04', 1);
 insert into app.mfa_recovery_code (user_id, code_hash) values ('${PA}', '\\x05');
+insert into app.key_generation (user_id, generation) values ('${PA}', 1), ('${OB}', 1);
+insert into app.device_key (id, user_id, generation, public_key, public_key_sha256, platform, status, approved_at) values
+  ('${DA1}', '${PA}', 1, '\\x0a01', '\\xa1', 'browser', 'active', now()),
+  ('${DA2}', '${PA}', 1, '\\x0a02', '\\xa2', 'pwa', 'active', now()),
+  ('${DAP}', '${PA}', 1, '\\x0a03', '\\xa3', 'browser', 'pending', null),
+  ('${DB1}', '${OB}', 1, '\\x0b01', '\\xb1', 'browser', 'active', now());
+insert into app.data_key (id, tenant_id, owner_user_id, generation, created_by) values
+  ('${KA}', '${TA}', '${PA}', 1, 'planner_device'), ('${KB}', '${TB}', '${OB}', 1, 'planner_device');
+insert into app.data_key_wrap (data_key_id, device_key_id, alg, enc, wrapped_dek) values
+  ('${KA}', '${DA1}', '${P256}', '\\x01', '\\x01'), ('${KA}', '${DA2}', '${P256}', '\\x02', '\\x02'),
+  ('${KB}', '${DB1}', '${P256}', '\\x03', '\\x03');
+insert into app.sensitive_reentry (tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation) values
+  ('${TA}', '${PA}', 'customer', gen_random_uuid(), 'rrn_enc', '${KA}', 1),
+  ('${TB}', '${OB}', 'customer', gen_random_uuid(), 'rrn_enc', '${KB}', 1);
 `;
 
 type Tx = Parameters<Parameters<PgliteDatabase['transaction']>[0]>[0];

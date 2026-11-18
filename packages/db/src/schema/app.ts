@@ -1,4 +1,18 @@
-import { boolean, inet, pgSchema, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  customType,
+  inet,
+  integer,
+  pgSchema,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+/** bytea ↔ Uint8Array. 바인딩은 bytea로 해야 한다(PGlite는 도메인 타입 파라미터에 Uint8Array를 텍스트로 보낸다). */
+export const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => 'bytea' });
 
 /**
  * app: 테넌트·도메인 (쿼리용 정의. DDL 원천은 migrations/*.sql).
@@ -115,3 +129,48 @@ export const tenantFeatureFlag = app.table(
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.key] })],
 );
+
+export const keyGeneration = app.table('key_generation', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  generation: integer('generation').notNull(),
+  status: text('status', { enum: ['active', 'loss_pending', 'shredding', 'shredded'] }).notNull(),
+  lossDeclaredAt: ts('loss_declared_at'),
+  lossCooldownUntil: ts('loss_cooldown_until'),
+  shreddedAt: ts('shredded_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const deviceKeyAlg = ['hpke-p256-sha256-aes256gcm', 'hpke-x25519-sha256-aes256gcm'] as const;
+
+export const deviceKey = app.table('device_key', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  generation: integer('generation').notNull(),
+  alg: text('alg', { enum: deviceKeyAlg }).notNull(),
+  publicKey: bytea('public_key').notNull(),
+  publicKeySha256: bytea('public_key_sha256').notNull(),
+  platform: text('platform', { enum: ['browser', 'pwa', 'ios_webview', 'android_webview'] }).notNull(),
+  label: text('label'),
+  status: text('status', { enum: ['pending', 'active', 'revoked'] }).notNull(),
+  approvedByDeviceId: uuid('approved_by_device_id'),
+  approvedAt: ts('approved_at'),
+  storagePersisted: boolean('storage_persisted'),
+  lastSeenAt: ts('last_seen_at'),
+  revokedAt: ts('revoked_at'),
+  revokeReason: text('revoke_reason', {
+    enum: ['user_revoked', 'lost', 'storage_cleared', 'generation_shred', 'admin_suspend'],
+  }),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const dataKey = app.table('data_key', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  ownerUserId: uuid('owner_user_id').notNull(),
+  generation: integer('generation').notNull(),
+  status: text('status', { enum: ['active', 'shredded'] }).notNull(),
+  createdBy: text('created_by', { enum: ['planner_device', 'customer_link', 'assistant_device'] }).notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  shreddedAt: ts('shredded_at'),
+});

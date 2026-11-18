@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 
 export type TenantRole = 'owner' | 'admin' | 'planner' | 'assistant';
-export type TenantCtx = { tenantId: string; userId: string; role: TenantRole };
+/** deviceId: 민감 경로(bz_crypto)에서 요청 기기 = access 토큰 dev 클레임. data_key_wrap 정책이 이 값만 본다. */
+export type TenantCtx = { tenantId: string; userId: string; role: TenantRole; deviceId?: string };
 
 /** 드라이버 무관 Drizzle DB(또는 트랜잭션 — PgTransaction도 PgDatabase다). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,6 +26,7 @@ function assertCtx(ctx: TenantCtx): void {
   if (!UUID.test(ctx.tenantId)) throw new TenantContextError('tenantId must be a UUID');
   if (!UUID.test(ctx.userId)) throw new TenantContextError('userId must be a UUID');
   if (!ROLES.has(ctx.role)) throw new TenantContextError(`unknown role: ${String(ctx.role)}`);
+  if (ctx.deviceId !== undefined && !UUID.test(ctx.deviceId)) throw new TenantContextError('deviceId must be a UUID');
 }
 
 /**
@@ -59,7 +61,8 @@ export async function withTenant<D extends AnyDb, T>(
     await assertNoContext(tx);
     await tx.execute(sql`select set_config('app.tenant_id', ${ctx.tenantId}, true),
                                 set_config('app.user_id', ${ctx.userId}, true),
-                                set_config('app.role', ${ctx.role}, true)`);
+                                set_config('app.role', ${ctx.role}, true),
+                                set_config('app.device_id', ${ctx.deviceId ?? ''}, true)`);
     return fn(tx as TxOf<D>);
   }) as Promise<T>;
 }
