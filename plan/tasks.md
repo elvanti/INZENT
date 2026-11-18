@@ -2,6 +2,7 @@
 
 > 작성: planner / v0.3 / 2026-11-11 (D-024·PoC 결과·환경 제약 반영; v0.3: 001b·001c·004 완료, 100~103 부분 완료, 004 검수 권고 후속, N38 반영, 조사 결과 반영). 마일스톤·결정 대기 근거는 `plan/roadmap.md`. 규칙은 `AGENTS.md`(§4 병렬, §5 보고, §8 검증 게이트).
 > 모든 구현 TASK는 AGENTS.md §8 흐름(coder → debugger 실제 실행 → reviewer 독립 판정 → UI는 web-tester → Master 커밋)을 따른다. 표에는 **주 담당**만 쓴다.
+> v0.4(2026-11-18, architect가 planner 역할로 갱신): 협업자 PR 검토 결정 D-025~D-036 반영. TASK-004d(CI postgres:17 잡) 신설, 012·036·013·014·015·016·017·031·032·044·063·075·080·082·084의 done_when·선행·파일 영역 보강. Q-P6 해소(D-025).
 > v0.1 대비 변경: ① 암호화 TASK를 D-024(기기 보관 키·브라우저 복호화·`mfa_at` 게이트)로 재정의, '세부 확정 대기'는 제거하고 사용자 미결에 묶인 것만 '결정 대기' ② TASK-034 대체, scope-draft §5-11 P-1~P-8 매핑(§2 M0) ③ 상태 갱신 ④ 환경 제약(Docker·PG 없음) 반영 ⑤ S2 인스턴스+compose 안(N34) 반영.
 
 ## 0. 범례
@@ -13,7 +14,7 @@
 
 ## 1. 환경 제약과 지금 바로 병렬 착수 가능한 TASK
 
-**환경**: 이 머신에 Docker·PostgreSQL이 없다. 로컬 PG가 필요한 TASK(마이그레이션 적용·RLS·통합 테스트·compose)는 '환경 대기'다. SQL·코드는 쓸 수 있어도 **실행 검증이 불가**하므로 AGENTS.md §8상 완료 판정을 못 낸다. 해소 방법은 사용자 선택(→ 질문 Q-P6): (a) Docker Desktop 설치 (b) Homebrew PostgreSQL 17 설치 (c) 임베디드 PG npm 패키지(테스트 전용). 어느 것이든 TASK-003 전에 정해야 한다. 이 방안은 결정 사항이 아니며 planner는 고르지 않는다.
+**환경**: 이 머신에 Docker·PostgreSQL이 없다. 로컬 PG가 필요한 TASK(마이그레이션 적용·RLS·통합 테스트·compose)는 '환경 대기'다. SQL·코드는 쓸 수 있어도 **실행 검증이 불가**하므로 AGENTS.md §8상 완료 판정을 못 낸다. 해소 방법은 사용자 선택(→ 질문 Q-P6): (a) Docker Desktop 설치 (b) Homebrew PostgreSQL 17 설치 (c) 임베디드 PG npm 패키지(테스트 전용). **→ 2026-11-18 D-025로 해소**: 로컬·단위는 PGlite(c), 실제 PG17·LOGIN 역할·node-postgres 풀 검증은 CI `postgres:17` 서비스 잡(TASK-004d). TASK-004d 초록이 TASK-014 착수 전 게이트다. '환경 대기' TASK는 PGlite 단위 검증 + TASK-004d 잡 통과로 완료 판정한다.
 
 환경 대기 TASK: 003, 010, 011, 012, 013, 018, 036, 040, 052, 061, 070(DB 부분), 080, 090, 092 및 015·016·017·033의 **통합 테스트 부분**.
 
@@ -27,6 +28,7 @@
 | ④ | **TASK-002b** 하네스 보강(X25519·hpke decap 항목, 우선순위 시나리오 틀; 실기기 실행은 아래 '실기기 대기') | debugger | `test/poc/webcrypto-key-persistence/**`(workspace 밖) | 없음 |
 
 슬롯 대기열(§3): 019 → 030 → 078 → 050 → 014 → 020 → 021. ①이 머지되기 전에 030을 시작하지 않는다.
+CI 설정(`.github/workflows/**`, 공유 파일) 직렬: 004c → **004d**(D-025, 014 게이트) → 097. 같은 시간에 한 TASK만 수정한다.
 
 **실기기·사람 대기(결정 불필요, 사용자 기기·HTTPS/LAN·도메인 필요)**: TASK-002b(실기기 실행), 071b, 102b, 103b. 우선순위는 002b·034 항목 참조.
 **사용자 결정 대기**: N25(033b·038), N28(072·074), N29(038), N30(085b), N31(039), N32·N37(034·095), N33·N36(005b), N34(093), N35(076), N19(073·074), N1(046b), N38(010·090·093 구성 확정), N6 잔여·N27(082), N26(085).
@@ -46,6 +48,7 @@
 | TASK-004 | 공통 lint·format·tsconfig·vitest·CI + 경계 lint(E7) | coder | **완료**(커밋 fa809d2, CI 첫 실행 success, reviewer PASS·권고 4) | A | 루트 lint/tsconfig, `tooling/**`, `.github/workflows/**` | 001 |
 | TASK-004b | 004 후속(검수 권고 1·참고): ① 경계 lint의 **상대 경로 import 우회**(`../../packages/*`, `../../apps/*`) 차단 ② 규칙 중첩 시 **뒤 항목만 적용되는 문제** 해소 ③ **경계 규칙 R9**: `apps/api/src/modules/sensitive` 외부 import 금지, `bz_crypto` 풀 생성 위치를 그 모듈로 제한 [제안, N38 추천 A 전제 — N38 결과에 따라 R9 폐기·수정 가능] | coder | 착수 가능 | A | 루트 eslint 설정, `tooling/**` | 004 |
 | TASK-004c | 004 후속(검수 권고 2~4): `ci.yml`에 `permissions: contents: read`, `concurrency`, `git status --porcelain` 기반 **untracked 생성물 검사**, **액션 SHA 고정 정책**(정책 문서화 + 적용) | devops | 착수 가능 | A/I | `.github/workflows/**`, 정책 문서는 `docs/infra/**` | 004 |
+| TASK-004d | **CI `postgres:17` 서비스 컨테이너 잡**(D-025): `packages/db` 테스트(격리·RLS·마이그레이션)를 PGlite와 같은 코드로 **실제 LOGIN 역할(bz_app·bz_crypto·bz_jobs·bz_operator) + node-postgres 풀**에서 실행. 마이그레이션은 bz_owner 구성원 연결로 적용(D-029) | devops | 선행 대기 | A/I | `.github/workflows/**` — **공유 파일(CI 설정, AGENTS §6.1): 004c·097과 동시 수정 금지, 착수 전 Master 공지** | 004c, 010, 012 |
 | TASK-097 | **엄격 CSP + 서드파티 0 CI 검사**: 빌드 산출물·HTML에 외부 오리진 참조(스크립트·폰트·이미지·분석 SDK) 0건, CSP 헤더 정책 검증. MVP 필수, 규모 S | coder | 선행 대기(020 산출물, 094 정책 입력) | I/C | `tooling/csp-check/**`, `.github/workflows/**` | 020, 094 |
 | TASK-005 | 컬러 규정집 확정 | designer | **완료**(DESIGN_SPEC v0.3, 커밋 d33c234) — 재검증은 ⑤ | C | `design/**` | - |
 | TASK-005b | D-018 개정(N33: 코드블록=생성 사본)·px/rem(N36) 반영 | designer | **결정 대기(N33, N36)** | C | `design/**` | 005 |
@@ -80,6 +83,7 @@ done_when:
 - **002b**: 대상별 유지/소실 표(키 ID·생성 시각 일치 여부, `lossDetected`, `persisted()`), 실행 JSON 첨부, N31 재입력 빈도 추정에 미치는 영향 한 단락. 하네스에 **X25519 `generateKey`/`deriveBits` 지원 여부 항목과 hpke decap(non-extractable 개인키) 확인** 포함, 대상별 지원 표. 실기기 우선순위(storage-eviction §4): ① iOS 홈 화면 PWA에서 8일 미사용 후 키 유지 + 탭에서 만든 키가 PWA에서 안 보이는지(분리 확인) ② iOS Safari 탭 7일 삭제 재현(기준선) 후 `persist()` 요청 효과 ③ Android Chrome·PWA의 persisted 값·저장 공간 압박 후 퇴출·사용자 삭제 경로별 영향 ④ 사용자 삭제 경로(방문 기록·사이트 데이터·시크릿)별 키 유무, '교차 사이트 추적 방지' 끈 상태 Safari 동작. (웹뷰·백업 복원 항목 3~5는 034.)
 - **004b**: 상대 경로 import(`../../packages/*`, `../../apps/*`) 위반을 넣으면 lint 실패, 경계 규칙 여러 개가 겹쳐도 모든 규칙이 적용됨을 확인하는 테스트(뒤 항목만 적용되는 현상 재현 후 해소), R9 위반(`modules/sensitive` 외부 import, 그 밖에서 `bz_crypto` 풀 생성)이 lint 실패. R9는 N38 결정 후 확정.
 - **004c**: `ci.yml`에 `permissions: contents: read`·`concurrency`, untracked 생성물이 있으면 CI 실패(`git status --porcelain` 비어 있음 확인), 모든 액션이 SHA 고정이거나 비고정 허용 근거가 정책 문서에 있음, 실제 Actions 실행 success.
+- **004d**: PR마다 `postgres:17` 서비스 잡이 돌고 실제 Actions 실행 success. 잡이 ① 앱 역할을 LOGIN 역할로 만들어 그 연결로 테스트 ② node-postgres 풀(최소 2연결)에서 커밋·롤백·오류 후 연결 재사용 시 `app.tenant_id`·`app.user_id`·`app.role` 누수 없음 ③ `session_user`가 슈퍼유저인 연결의 `SET ROLE`·`RESET ROLE` 복귀를 래퍼가 거부 ④ 서버 버전이 17임을 출력. 변이(정책 하나 삭제)를 넣으면 잡이 실패함을 1회 확인.
 - **097**: 외부 오리진 참조(서드파티 스크립트·폰트·분석) 1건을 넣으면 CI 실패, CSP가 `script-src 'self'` 수준이며 `unsafe-inline`·`unsafe-eval` 없음(예외는 문서화), 빌드 산출물 전수 검사.
 - **102b**: same-site 하위 도메인 iframe에서 IndexedDB 키가 상위 문서 저장소와 분리되어 영속되는지(Safari 탭·홈 화면 PWA·웹뷰)와 7일 후 유지 여부를 대상별 표로, 격리 오리진 채택 가부 근거. **103b**: Safari에서 서버 설정 refresh 쿠키의 실제 만료·갱신 동작 표와 015 TTL 권고.
 - **004**: `pnpm lint`·`pnpm test`·`pnpm typecheck`가 빈 패키지에서도 통과, 경계 위반 import(예: `apps/web` → `apps/api` 직접 import) 하나를 넣으면 lint 실패, CI가 같은 명령 실행. 경계 규칙은 extensibility §8 R4 개정(`crypto-core`는 브라우저에서도 사용, API 프로세스는 평문 처리 금지)을 따른다.
@@ -94,29 +98,45 @@ done_when:
 | ID | 제목 | 담당 | status | 트랙 | 파일 영역 | 선행 |
 |---|---|---|---|---|---|---|
 | TASK-010 | `packages/db` 골격(Drizzle, 마이그레이션 러너, M0 base·M1 key_infra) | coder | **환경 대기** | A | `packages/db/**` | 001, 003 |
-| TASK-012 | M2 tenancy_auth: tenant·app_user·membership·assistant_assignment·invitation·platform_staff·support_access_grant·auth_session·password_reset_token·user_totp·mfa_recovery_code·feature_flag. **RLS 증분 적용**(schema §7 v0.5 규칙 1~4) | coder | **환경 대기** | A | `packages/db/**` | 010, 011 |
-| TASK-036 | M2 키·토큰 테이블: **key_generation·device_key·device_enrollment·data_key·data_key_wrap·`enc_dek_id()`·refresh_token**(+ auth_session의 device_key FK). 상태 전이(key_generation 유예·폐기) 규칙·RLS. **`device_key`·`data_key_wrap`에 `alg` 컬럼**(예: ECDH P-256+HPKE base, X25519 추가 가능성, TASK-101 결과) | coder | **환경 대기** | A/D | `packages/db/**` | 012 |
-| TASK-013 | M2a audit 스키마(해시 체인·append 함수·불변 트리거·anchor) + outbox_event(E2) + role_permission/`role_can`(E3) | coder | **환경 대기** | A | `packages/db/**` | 036 |
+| TASK-012 | M2 tenancy_auth: tenant·app_user·membership·assistant_assignment·invitation·platform_staff·support_access_grant·auth_session·password_reset_token·user_totp·mfa_recovery_code·feature_flag. **RLS 증분 적용**(schema §7 v0.5 규칙 1~4). **마이그레이션 `0002`**(D-028), 권한 부여 테이블 원칙(schema §4-0, D-026·D-027·D-030) | coder | **환경 대기** | A | `packages/db/**`(`0002_m2_tenancy_auth.sql`) | 010, 011 |
+| TASK-036 | M2 키·토큰 테이블(**마이그레이션 `0003`**, D-028; sensitive_reentry 포함): **key_generation·device_key·device_enrollment·data_key·data_key_wrap·`enc_dek_id()`·refresh_token**(+ auth_session의 device_key FK). 상태 전이(key_generation 유예·폐기) 규칙·RLS. **`device_key`·`data_key_wrap`에 `alg` 컬럼**(예: ECDH P-256+HPKE base, X25519 추가 가능성, TASK-101 결과) | coder | **환경 대기** | A/D | `packages/db/**` | 012 |
+| TASK-013 | M2a audit 스키마(해시 체인·**append 함수 v2**(D-032)·`hash_version`·불변 트리거·anchor) + outbox_event(E2) + role_permission/`role_can`(E3) | coder | **환경 대기** | A | `packages/db/**` | 036 |
 | TASK-019 | `packages/shared`: zod 기반, 권한 상수, 코드값, 포트 인터페이스(`DeliveryPort`·`ObjectStore`·`Mailer`)와 Fake. `KeyProvider`는 D-024로 사용자 키 래핑에 쓰이지 않으므로 TOTP 비밀·백업 암호화 용도로 범위 축소 | coder | 착수 가능(lockfile 슬롯 1번) | B | `packages/shared/**` | 001, 004 |
-| TASK-014 | `apps/api` 골격: Fastify 5, `/v1`, OpenAPI+파괴 변경 CI diff(E6), pino redact, health, 에러 규약, 플러그인 자리 | coder | 선행 대기(lockfile 슬롯) | B | `apps/api/**` 골격 | 001, 004, 019 |
-| TASK-015 | 인증: 이메일 가입·로그인·계정 복구(D-002a), TOTP 로그인 MFA 권장·선택(D-002b), **access JWT(클레임 `sub,sid,tid,dev,mfa_at,amr`, TTL 10분 [제안]) + refresh(14일·1회용 회전·재사용 탐지 시 계열 폐기·HttpOnly/Secure/SameSite 쿠키)**, TOTP 검증 시 `mfa_at` 갱신 토큰 재발급 | coder | **환경 대기**(통합 테스트). 단위 코드는 014 후 작성 가능 | B | `apps/api/src/modules/auth/**`, `apps/api/src/plugins/auth/**` | 012, 036, 014, 019, 103(쿠키 구성 입력) |
+| TASK-014 | `apps/api` 골격: Fastify 5, `/v1`, OpenAPI+파괴 변경 CI diff(E6), pino redact, health, 에러 규약, 플러그인 자리 | coder | 선행 대기(lockfile 슬롯, **TASK-004d 초록 게이트**) | B | `apps/api/**` 골격 | 001, 004, 019, **004d**(D-025 게이트) |
+| TASK-015 | 인증: 이메일 가입·로그인·계정 복구(D-002a), TOTP 로그인 MFA 권장·선택(D-002b), **access JWT(클레임 `sub,sid,tid,dev,mfa_at,amr`, TTL 10분 [제안]) + refresh(14일·1회용 회전·재사용 탐지 시 계열 폐기·HttpOnly/Secure/SameSite 쿠키)**, TOTP 검증 시 `mfa_at` 갱신 토큰 재발급. **초대 수락 API**: `app.accept_invitation`(SQL 함수 자체는 `packages/db` 단일 소유 규칙에 따라 TASK-012 `0002`에서 생성)을 호출하는 유일한 활성화 경로(D-026) | coder | **환경 대기**(통합 테스트). 단위 코드는 014 후 작성 가능 | B | `apps/api/src/modules/auth/**`, `apps/api/src/plugins/auth/**` | 012, 036, 014, 019, 103(쿠키 구성 입력) |
 | TASK-033 | **`mfa_at` 문지기 플러그인**: 민감 API 라우트 태그 → `now − mfa_at ≤ 5분` AND 토큰 `dev` = 요청한 래핑본 수신 기기일 때만 암호문·래핑 DEK 응답. 대상: 암호문·래핑본 조회, 기기 승인, 분실 선언, 전체값 반출. 시간 한도·적용 대상은 설정값 | coder | **환경 대기**(통합 테스트) | B/D | `apps/api/src/plugins/auth/gate/**` | 015, 036 |
 | TASK-033b | **TOTP 필수 정책**(N25): 열람·전송·반출·기기 승인·분실 선언 시 TOTP 필수 여부, 미등록자 대체(비밀번호 재입력 → `mfa_at`)·조직 관리자 정책(C) | coder | **결정 대기(N25)** | B | `apps/api/src/plugins/auth/policy/**` | 033 |
-| TASK-016 | 테넌트·멤버십·초대·RBAC, `/v1/me/features`(E5) | coder | **환경 대기**(통합 테스트) | B | `apps/api/src/modules/{tenants,members,features}/**`, `apps/api/src/plugins/tenant/**` | 012, 013, 014, 019 |
+| TASK-016 | 테넌트·멤버십·초대·RBAC(D-030: admin = 비민감 관리, 역할 변경 규칙, 대리 접속 정책값), `/v1/me/features`(E5) | coder | **환경 대기**(통합 테스트) | B | `apps/api/src/modules/{tenants,members,features}/**`, `apps/api/src/plugins/tenant/**` | 012, 013, 014, 019 |
 | TASK-017 | 감사 로그 서비스(기록·체인 검증 CLI·열람 API) + 아웃박스 디스패처(pg-boss). 감사 이벤트에 `key_loss_declare/cancel`·`key_shred`·기기 등록·승인 포함(D-024 N31(d)) | coder | **환경 대기** | B | `apps/api/src/plugins/audit/**`, `apps/jobs/**` | 013, 014 |
 | TASK-018 | 안전망 테스트 하니스(E8): 마이그레이션 0→최신+시드, **테넌트 격리 자동 수집**(매 마이그레이션 후, RLS 꺼진 `tenant_id` 테이블이면 실패), 상태 전이 표 테스트 틀 | debugger | **환경 대기** | A/P | `test/harness/**` | 012 |
 
 done_when:
 - **010**: 빈 DB에 M0·M1 적용, 재실행 시 변경 없음, 마이그레이션 번호·이름이 schema §7 순서와 일치, `bz_app`·`bz_crypto`·`bz_jobs` 역할 분리 확인, `bz_app`이 암호문을 SELECT할 수 없음을 확인하는 쿼리 통과. (N38 추천 A 전제: crypto-worker 프로세스는 없고 `bz_crypto`는 api 내 `modules/sensitive` 전용 풀이 쓴다. N38 미결.)
-- **012**: 테이블마다 FORCE RLS+정책+열 단위 GRANT가 같은 마이그레이션에 있고 011 래퍼로 격리 테스트 통과, 개인 가입 시 1인 조직 테넌트 생성(D-001a).
-- **036**: `data_key_wrap`이 DEK×활성 기기 공개키당 1행임을 제약으로 보장, `key_generation` 전이 표 외 변경 거부, `enc_dek_id()`가 봉투에서 dek_id를 읽음(골든 벡터와 일치), 기기 폐기 시 해당 기기 래핑본만 삭제되고 DEK·암호문 유지, refresh 재사용 탐지용 계열 컬럼, `device_key.alg`·`data_key_wrap.alg` NOT NULL + 허용값 CHECK(알고리즘 추가가 마이그레이션 한 줄로 가능).
-- **013**: 감사 행 변조 시 체인 검증이 위치를 지목, UPDATE·DELETE 트리거 거부, outbox 삽입이 같은 트랜잭션에서 롤백, `role_can` 단위 테스트.
+- **012**: 테이블마다 FORCE RLS+정책+열 단위 GRANT가 같은 마이그레이션에 있고 011 래퍼로 격리 테스트 통과, 개인 가입 시 1인 조직 테넌트 생성(D-001a). 2026-11-18 추가(#28 B1·B2·B3, D-026·D-027·D-030), 각 항목에 회귀 테스트:
+  - `tenant_member_read`가 `membership.status='active'`만 본다: admin이 다른 테넌트 사용자를 invited로 넣어도 그 사용자의 email·phone·name 0행, `left` 멤버도 0행.
+  - SECURITY DEFINER `app.accept_invitation`(search_path 고정, 초대 email = 본인, 미만료, `invitation.accepted_at` 기록)을 `0002`에 생성. `invited→active`는 `current_user='bz_owner'`(이 함수)일 때만 허용하는 BEFORE UPDATE 트리거. bz_app의 직접 `UPDATE … status='active'`는 거부. `joined_at`은 bz_app UPDATE GRANT에 없음.
+  - `tenant_feature_flag`에 bz_app INSERT/UPDATE/DELETE GRANT·admin_write 정책 없음(admin이 `customer_rrn_storage`를 켜면 42501).
+  - 역할 변경 트리거: owner 부여·회수는 소유권 이전 함수로만, 자기 행 role 변경 거부, admin은 planner/assistant 행만 변경, **마지막 활성 owner의 강등·이탈 거부**.
+  - `support_access_grant` CHECK(24시간 상한, `approved_by <> staff_user_id`), 승인자가 해당 테넌트 active owner/admin인지 확인.
+  - `self_read` 예외(본인 B 멤버십·B 테넌트 id·name)만 허용하는 격리 테스트(schema §4-2). invited·left 멤버십으로 세션 전환 불가 테스트(#28 T1). `prosecdef` 함수의 `search_path` 고정 불변식(#28 T2).
+  - 마이그레이션 파일이 `0002`(이 TASK)와 `0003`(036)으로 나뉜다.
+- **036**: 마이그레이션 `0003`이 `0002` 뒤에 적용되고 `auth_session.device_key_id` FK를 ALTER로 추가한다(D-028). `data_key_wrap`이 DEK×활성 기기 공개키당 1행임을 제약으로 보장, `key_generation` 전이 표 외 변경 거부, `enc_dek_id()`가 봉투에서 dek_id를 읽음(골든 벡터와 일치), 기기 폐기 시 해당 기기 래핑본만 삭제되고 DEK·암호문 유지, refresh 재사용 탐지용 계열 컬럼, `device_key.alg`·`data_key_wrap.alg` NOT NULL + 허용값 CHECK(알고리즘 추가가 마이그레이션 한 줄로 가능).
+- **013**: 감사 행 변조 시 체인 검증이 위치를 지목, UPDATE·DELETE 트리거 거부, outbox 삽입이 같은 트랜잭션에서 롤백, `role_can` 단위 테스트. 2026-11-18 추가(D-032): `audit.append`가 해시 v2(`jsonb_build_array(2, …)::text`)와 `hash_version=2`로 기록, `chain_head` 초기값이 `decode(repeat('00',32),'hex')`(S1). **실제 PG 통합 테스트**: append 함수 전체로 기록한 행을 `packages/shared` 감사 엔진이 검증해 ok(PGlite + TASK-004d 잡), 칸 귀속을 바꾼(field↔purpose) 행은 hash_mismatch.
 - **019**: build·typecheck 통과, 포트·Fake 타입 검사 통과, 벤더 SDK import 0건.
-- **014**: `GET /v1/health` 200, OpenAPI 생성·파괴 변경 diff, 요청 로그에서 `authorization`·쿠키·주민번호 패턴 마스킹(누출 테스트).
-- **015**: 가입→로그인→access 만료→refresh 회전→이전 refresh 재사용 거부(계열 전체 폐기), 복구 토큰 1회·만료, TOTP 등록·검증·백업 코드·실패 횟수 제한, TOTP 검증 후 새 access의 `mfa_at`가 갱신됨.
+- **014**: 착수 전 TASK-004d 잡 초록(D-025). `GET /v1/health` 200, OpenAPI 생성·파괴 변경 diff, 요청 로그에서 `authorization`·쿠키·주민번호 패턴 마스킹(누출 테스트).
+- **015**: 가입→로그인→access 만료→refresh 회전→이전 refresh 재사용 거부(계열 전체 폐기), 복구 토큰 1회·만료, TOTP 등록·검증·백업 코드·실패 횟수 제한, TOTP 검증 후 새 access의 `mfa_at`가 갱신됨. 초대 수락: 본인(초대 email 일치)만 `app.accept_invitation`으로 invited→active·`joined_at` 기록, 다른 사용자·만료 초대는 거부, 이 함수 외 경로의 활성화 0건(D-026).
 - **033**: `mfa_at` 5분 초과 시 403(재인증 코드), 다른 기기(`dev` 불일치) 토큰으로 래핑본 요청 시 거부, 게이트 태그 누락 라우트를 찾는 목록 테스트(민감 라우트 전수).
-- **016**: 테넌트 격리 404/403, assistant 역할이 암호문·래핑본을 받지 못함(상수 테스트), 초대 흐름, 플래그 노출.
-- **017**: 로그인·권한·기기·분실 선언이 감사에 기록되고 열람 범위 제한, 디스패처 재시도·멱등.
+- **016**: 테넌트 격리 404/403, assistant 역할이 암호문·래핑본을 받지 못함(상수 테스트), 초대 흐름, 플래그 노출. 2026-11-18 추가(D-030, #19):
+  - admin 권한에 `key.loss_declare`·소유자 전용·민감 권한 없음.
+  - `canChangeMemberRole` 거부 테스트: owner 부여·회수(이전 경로 외), 자기 역할 변경, admin의 planner/assistant 외 부여·대상.
+  - 대리 접속: 24시간 초과·자기 승인·승인자가 owner/admin 아님 → 거부(엔진 + DB), 승인·사용이 감사 `support_access`로 기록.
+  - 역할 출처(membership vs platform_staff) 구분, 현재 테넌트 membership에서 온 역할만 인가에 사용.
+  - `/v1/me/features`는 읽기만, 플래그 쓰기 API 없음(D-027).
+- **017**: 로그인·권한·기기·분실 선언이 감사에 기록되고 열람 범위 제한, 디스패처 재시도·멱등. 2026-11-18 추가(D-032, #23):
+  - 검증 CLI가 `hash_version`별 정규화로 재계산.
+  - 행은 `meta::text`와 `to_char(at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')||'Z'`로 읽음.
+  - `start.prevHash`는 앵커에서만 가져옴.
+  - `chain_head` 대조를 수행하고, 마지막 앵커 이후 끝 잘림은 탐지 공백(앵커 주기)임을 문서에 명시.
 - **018**: RLS 누락 테이블 추가 시 실패, 전이 표 외 변경이 DB에서 거부됨.
 
 ### M2 — UI 기반 (트랙 C)
@@ -138,7 +158,7 @@ done_when: 020 — dev 구동·API 헬스 호출·PWA 설치성·오프라인 �
 | ID | 제목 | 담당 | status | 트랙 | 파일 영역 | 선행 |
 |---|---|---|---|---|---|---|
 | TASK-030 | **`packages/crypto-core`(브라우저·Node 공용 WebCrypto)**: 키쌍 생성(extractable:false), DEK 생성(쓰기 배치), DEK 다중 래핑·재래핑, 봉투 암복호화, AAD, 골든 벡터. **[제안] ECDH P-256 + HPKE base 모드**(후보 라이브러리 `@hpke/core` 또는 `hpke`, **RFC 9180 테스트 벡터 골든 테스트**), 래핑본·키에 **`alg` 필드**(TASK-101 결과로 X25519 추가 여지) | coder | 착수 가능(lockfile 슬롯 2번, 019 다음) | D | `packages/crypto-core/**` | 001, 004 |
-| TASK-032 | 암호 포트(`encryptField`/`decryptField`/`rewrapDek`)와 **인메모리 키스토어(테스트용 진짜 암호, 평문 통과 아님)** — 트랙 E·F가 실 키 없이 테스트 | coder | 선행 대기 | D | `packages/shared/src/crypto-ports/**` | 019, 030 |
+| TASK-032 | 암호 포트(`encryptFields`(쓰기 배치 단위, D-013)/`decryptField`/`rewrapDek`)와 **인메모리 키스토어(테스트용 진짜 암호, 평문 통과 아님)** — 트랙 E·F가 실 키 없이 테스트. **D-035 위치 A**: 포트 타입·필드 유형 id 표는 shared `crypto-ports` 하위 경로, 구현은 crypto-core (PR #16) | coder | 선행 대기 | D | `packages/shared/src/crypto-ports/**`(+ shared `package.json` `exports`의 `./crypto-ports` 항목: 공유 파일), `packages/crypto-core/src/field-crypto.ts`·`keystore*`·`test/**`, `tooling/eslint/**`(배럴 import 금지 규칙) | 019, 030 |
 | TASK-031 | **브라우저 키스토어**(`apps/web/src/platform/keystore`): 기기 키쌍 생성·IndexedDB 보관, 로컬 유실 감지(IndexedDB 소실 vs localStorage 기록), 공개키 서버 등록 호출, 메모리 DEK 캐시(10분 무활동·탭 숨김 시 폐기 [제안]) | coder | 선행 대기 | D | `apps/web/src/platform/keystore/**` | 030, 020, 002(부분) |
 | TASK-038 | **기기 등록·승인**: 새 기기 '대기' 등록 → 기존 기기가 TOTP step-up 후 QR/6자리 코드·공개키 지문 확인 → 자기 래핑본 풀어 새 기기 공개키로 재래핑(브라우저 배치·재개 가능), 기기 상한 3대 [제안], 기기 폐기. N29 A 잠정 기준 | coder | **결정 대기(N29, 승인 시 TOTP 필수는 N25)** | D | `apps/web/src/platform/keystore/enroll/**`, `apps/api/src/modules/devices/**` | 031, 033, 036 |
 | TASK-039 | **분실 선언·덮어쓰기**: 선언 인증(TOTP+이메일 링크 확인), 24시간 유예·취소, 새 key_generation, 옛 DEK·암호문 crypto-shred 잡, 지연 재입력 표시(`sensitive_reentry`), 진행 중 청구 처리(민감 필드 비움·draft 복귀·열린 비대면 링크 폐기), 감사 `key_loss_declare/cancel`·`key_shred` | coder | **결정 대기(N31 추천안은 잠정 기준)** | D | `apps/api/src/modules/key-loss/**`, `apps/jobs/src/shred/**`, `apps/web/src/features/key-loss/**` | 031, 033, 036, 017 |
@@ -147,8 +167,14 @@ done_when: 020 — dev 구동·API 헬스 호출·PWA 설치성·오프라인 �
 
 done_when:
 - **030**: RFC 9180 벡터로 HPKE base(P-256) 구현 검증, `alg` 값이 모르는 값이면 명시적 실패, 고정 입력의 골든 벡터 통과(형식 버전 병행 대비), 같은 봉투를 Node 22와 Chromium(WebCrypto)에서 모두 복호화, AAD(tenant·dek·field_type) 하나라도 다르면 복호화 실패, 개인키 export 시도가 거부되고 API 타입에 개인키 바이트가 노출되지 않음, DEK 재래핑 후 본문 재암호화 없이 새 기기가 복호화, 평문이 예외 메시지·로그에 안 나옴, 쓰기 배치 DEK 재사용 상한.
-- **032**: 인메모리 구현을 실 구현으로 바꿔도 호출부 변경 없음(타입 테스트), 인메모리 구현도 실제 봉투 형식을 생성.
-- **031**: 새로고침·브라우저 재시작 후 같은 키로 복호화, IndexedDB만 지워진 경우 유실 감지 이벤트 발생, export 불가 속성 확인, 메모리 DEK가 폐기 조건에서 사라짐. 실기기 확장은 TASK-002b 결과로 보강.
+- **032**: 인메모리 구현을 실 구현으로 바꿔도 호출부 변경 없음(타입 테스트), 인메모리 구현도 실제 봉투 형식을 생성. 2026-11-18 추가(D-035, #16):
+  - crypto-core가 `@bozone/shared/crypto-ports`만 import하고 `@bozone/shared` 배럴 import를 넣으면 lint 실패.
+  - extensibility §8 그래프와 일치.
+  - DEK 폐기 호출 테스트(encrypt·decrypt·예외 경로, #16 N1)와 dek_id 사전 거부 구분 테스트(N2).
+- **031**: 새로고침·브라우저 재시작 후 같은 키로 복호화, IndexedDB만 지워진 경우 유실 감지 이벤트 발생, export 불가 속성 확인, 메모리 DEK가 폐기 조건에서 사라짐. 실기기 확장은 TASK-002b 결과로 보강. 2026-11-18 추가(#16 N3·N5):
+  - `createMemoryKeystore`는 `@bozone/crypto-core/testing` 하위 경로로만 노출하거나, `apps/web/src`(테스트 제외)에서 import하면 lint 실패.
+  - 실 키스토어 오류 메시지에 키 정보가 없음(테스트).
+  - DEK 캐시는 `FieldCryptoOptions` 주입점으로 넣고, 호출부 포트는 바꾸지 않음.
 - **038/039**: 결정 후 확정. 최소 조건: 기기 추가 후 새 기기에서만 새 데이터 복호화 가능·옛 기기 폐기 후 복호화 불가, 분실 선언→유예 취소 시 데이터 무손실, 유예 종료 후 옛 암호문 복호화 불가·서버에 평문 잔존 없음, 모든 단계가 감사에 남음.
 - **033b/085b**: 결정(N25/N30) 후 확정. 033b는 선택지 A/B/C별 테스트 틀을 둘 수 있도록 정책 인터페이스만 먼저 합의.
 - **035**: 시나리오별 판정과 근거. 이전 단계 PASS에 동조하지 않음. 웹 코드 공급망 한계에 대한 절차 통제(TASK-099) 존재 여부 확인.
@@ -168,7 +194,7 @@ done_when:
 | TASK-047 | 보험내역 수동 등록(F05) + 증권 파일(브라우저 암호화 업로드) | coder | 선행 대기 | E | `…/policies/**` | 041, 052, 046 |
 | TASK-048 | M3 web-tester 실점검 + 격리·권한 회귀 | web-tester | 선행 대기 | E | `test/web/customers/**` | 042~045 |
 
-done_when: **040** 격리·마이그레이션 테스트, 중복 인덱스, N1 가드(주민번호 컬럼 활성 플래그 기본 off). **041** 격리·assistant 권한, 서버 코드에서 평문 암호화 필드를 다루는 경로가 없음(코드 검색·테스트), 검색 성능 기준은 Master가 정함. **042** 모바일 뷰포트 등록→검색→수정 E2E. **043/044** 관계·동의 버전·증빙 저장, 위임 기록이 청구 생성에서 참조됨. **045** 100행 행별 오류 리포트·멱등, 서버에 평문 미전송(네트워크 점검). **046** DB `SELECT`로 평문이 보이지 않음, `mfa_at` 만료 시 복호화 요청이 거부되고 재인증 후 성공, 마스킹 표시 유지. **046b** 결정 후. **047** 계약 CRUD, 증권 파일이 암호문, 다운로드 감사. **048** PASS, 콘솔 오류 0.
+done_when: **040** 격리·마이그레이션 테스트, 중복 인덱스, N1 가드(주민번호 컬럼 활성 플래그 기본 off). **041** 격리·assistant 권한, 서버 코드에서 평문 암호화 필드를 다루는 경로가 없음(코드 검색·테스트), 검색 성능 기준은 Master가 정함. **042** 모바일 뷰포트 등록→검색→수정 E2E. **043/044** 관계·동의 버전·증빙 저장, 위임 기록이 청구 생성에서 참조됨. 044 추가(N42 법률 검토 대기): 호출처에서 `requireCurrentVersion`과 `expiresAt` 처리를 **명시 설정**(엔진 기본값에 기대지 않음, 설정값을 테스트로 고정). N42 답 후 기본값·보유기간 필수화 확정. **045** 100행 행별 오류 리포트·멱등, 서버에 평문 미전송(네트워크 점검). **046** DB `SELECT`로 평문이 보이지 않음, `mfa_at` 만료 시 복호화 요청이 거부되고 재인증 후 성공, 마스킹 표시 유지. **046b** 결정 후. **047** 계약 CRUD, 증권 파일이 암호문, 다운로드 감사. **048** PASS, 콘솔 오류 0.
 
 ### M4 — 보험사·양식 데이터 (트랙 H)
 
@@ -195,7 +221,7 @@ done_when: **050** 잘못된 시드를 파일·필드 단위로 지목, CI 실�
 | TASK-067 | 청구내역(F15) 목록·상세·메모·지급금액·soft 삭제, 3탭 | coder | 선행 대기 | F | `…/claim-history/**` | 062, 070 |
 | TASK-068 | M5 web-tester 위자드 전체 흐름 | web-tester | 선행 대기 | F | `test/web/claims/**` | 063, 064, 067 |
 
-done_when: **060** 게시 후 수정 거부, 템플릿 데이터만 추가해 새 업권 렌더. **061** 전이 표 테스트, 4번째 대상 거부, RLS 격리. **062** 생성→대상 추가→서명 요청→상태 이동, 재청구가 서명·전달 이력은 복제 안 함, **서명 commitment가 민감 필드 변경 시 불일치로 재서명 요구**(N31 (c) 대비 인터페이스). **063** 자동 채움·필드 단위 검증 오류·모바일 PASS. **064** 서명 이미지·감사정보 저장·수정 불가. **065** 51장째 거부, 순서 변경, 서버·DB에 원본 바이트 없음(암호문만), 실패 시 임시 파일 잔존 없음. **066** 4종 샘플 렌더(미수집 업권은 '데이터 대기' 표기). **067** 3탭, soft 삭제 감사. **068** 시작→서명→저장→내역 E2E PASS.
+done_when: **060** 게시 후 수정 거부, 템플릿 데이터만 추가해 새 업권 렌더. **061** 전이 표 테스트, 4번째 대상 거부, RLS 격리. **062** 생성→대상 추가→서명 요청→상태 이동, 재청구가 서명·전달 이력은 복제 안 함, **서명 commitment가 민감 필드 변경 시 불일치로 재서명 요구**(N31 (c) 대비 인터페이스). **063** 자동 채움·필드 단위 검증 오류·모바일 PASS. 미성년 판정이 '미정'(생년월일 없음·미래·사고일 형식 불량 등)이면 위자드가 알리고 법정대리인 서명 여부를 사용자가 고르게 함(값 없음 = 비필수로 조용히 넘어가지 않음). 판정 기준일은 N43(법률 검토 대기) 결정을 따르며 설정 한 곳에서 바뀜. **064** 서명 이미지·감사정보 저장·수정 불가. **065** 51장째 거부, 순서 변경, 서버·DB에 원본 바이트 없음(암호문만), 실패 시 임시 파일 잔존 없음. **066** 4종 샘플 렌더(미수집 업권은 '데이터 대기' 표기). **067** 3탭, soft 삭제 감사. **068** 시작→서명→저장→내역 E2E PASS.
 
 ### M6 — 문서·전달 (트랙 G)
 
@@ -210,7 +236,12 @@ done_when: **060** 게시 후 수정 거부, 템플릿 데이터만 추가해 �
 | TASK-076 | 거래성 문자/알림톡(F17) 어댑터+발신번호 | coder | **결정 대기(N35)** | G | `…/delivery/adapters/sms/**` | 070 |
 | TASK-077 | 일괄 전송(A08)·청구내역 엑셀(A05, 마스킹 기본)·고객별 이력(A07) | coder | 선행 대기 | G | `apps/api/src/modules/claims/**`, `apps/web/src/features/claim-history/**` | 067, 074 |
 
-done_when: **070** 도메인에 벤더 SDK import 0건, Fake로 제출→완료 통합 테스트, 어댑터 계약 테스트 틀. **078** golden 렌더 비교 통과(Node·브라우저 바이트 동일), 패치 없는 의존성으로 되돌리면 테스트가 실패, 50장 병합 측정 기록. **072** golden PDF, 평문이 서버·로그로 가지 않음(네트워크 점검), 대용량 메모리 상한 — 결정 후 확정. **074** 다운로드·상태 수기 입력·감사(내보내기 이벤트 기록). **073/076** 070 계약 테스트 통과, 결정 후 세부. **075** 만료·재사용·시도 초과 거부, 2차 확인 실패 시 정보 미노출, 토큰이 URL 로그에 안 남음, 서버·DB에 평문 없음, 보안 반박 검토. **077** 해제 한 번(`mfa_at` 유효 구간)으로 여러 건 처리.
+done_when: **070** 도메인에 벤더 SDK import 0건, Fake로 제출→완료 통합 테스트, 어댑터 계약 테스트 틀. **078** golden 렌더 비교 통과(Node·브라우저 바이트 동일), 패치 없는 의존성으로 되돌리면 테스트가 실패, 50장 병합 측정 기록. **072** golden PDF, 평문이 서버·로그로 가지 않음(네트워크 점검), 대용량 메모리 상한 — 결정 후 확정. **074** 다운로드·상태 수기 입력·감사(내보내기 이벤트 기록). **073/076** 070 계약 테스트 통과, 결정 후 세부. **075** 만료·재사용·시도 초과 거부, 2차 확인 실패 시 정보 미노출, 토큰이 URL 로그에 안 남음, 서버·DB에 평문 없음, 보안 반박 검토. 2026-11-18 추가(D-031, #18 T1~T3):
+  - (T1) 2차 확인 결과 저장은 조건부 `UPDATE … WHERE id=$id AND attempts=$prev AND status='opened'`(0행이면 재조회·재검증). 동시 요청 N개로 1회 시도에 N번 추측할 수 없음을 통합 테스트로 고정.
+  - (T2) 새 링크 생성 전 같은 트랜잭션에서 같은 청구의 시간 만료 `pending/opened` 행을 `expired`로 갱신. 만료 후 새 링크 생성이 `sigreq_one_open`에 막히지 않음.
+  - 시도 한도에 도달시킨 실패 시도의 UPDATE에서 `status='locked'`로 바꾼다. 남은 행은 생성 전 갱신에서 `locked`로 바꾼다. locked 행은 정답이어도 거부되고 재발송도 불가.
+  - 2차 확인 통과 시 `verified_at` 기록. 재발송(`token_hash` 교체) UPDATE에서 `verified_at=NULL`. 제출은 `verified_at` 있음 + 토큰 일치 + `opened`일 때만 허용(DB CHECK 포함). `locked_until` 칼럼 없음.
+  - (T3) 고객 페이지 경로에 IP·토큰 단위 레이트 리밋. **077** 해제 한 번(`mfa_at` 유효 구간)으로 여러 건 처리.
 
 ### M7 — 과금·운영·수명주기
 
@@ -220,10 +251,14 @@ done_when: **070** 도메인에 벤더 SDK import 0건, Fake로 제출→완료 
 | TASK-081 | 운영자 콘솔: 테넌트·요금제·사용량 조회, 마스킹 외 표시 불가 | coder | 선행 대기 | C | `apps/admin/src/features/{tenants,usage}/**`, `apps/api/src/modules/admin/**` | 023, 080, 016 |
 | TASK-082 | 요금제 한도·개인 월 구독 PG·조직 계약형 | coder | **결정 대기(N6 잔여, N27)** | B | `apps/api/src/modules/billing/**` | 080 |
 | TASK-083 | 약관·처리방침·위탁 동의 버전(S07). 대외 표기 문구에 "키 분실 시 민감정보 복구 불가"·웹 코드 공급망 한계 포함 항목 | coder | 선행 대기 | B/C | `apps/api/src/modules/legal/**`, `apps/web/src/features/legal/**` | 016, 024 |
-| TASK-084 | 해지·반출·파기(S08): **반출은 본인 기기 브라우저에서 생성**, 유예 후 파기는 crypto-shred(분실 선언과 같은 잡 재사용) | coder | 선행 대기(039의 shred 잡과 연동, 정책 세부는 N31) | B/D | `apps/jobs/src/retention/**`, `apps/api/src/modules/tenants/exit/**` | 031, 016, 039 |
+| TASK-084 | 해지·반출·파기(S08): **반출은 본인 기기 브라우저에서 생성**, 유예 후 파기는 crypto-shred(분실 선언과 같은 잡 재사용) | coder | **결정 대기(N41 법률 검토, 확정 전 착수 금지)**, 선행 대기(039의 shred 잡과 연동, 정책 세부는 N31) | B/D | `apps/jobs/src/retention/**`, `apps/api/src/modules/tenants/exit/**` | 031, 016, 039 |
 | TASK-085 | 개인→조직 이관(N26 B/C; 암호문 복사 불가, 브라우저에서 복호화→재암호화) | coder | **결정 대기(N26, MVP는 이관 없음 가정)** | E/D | 미정 | N26 |
 
-done_when: **080** 어댑터 호출마다 계량(Fake도), 중복 집계 없음. **081** operator의 복호화·암호문 접근 거부(권한 테스트), 응답에 마스킹 외 값 없음. **082·085** 결정 후. **083** 버전별 동의·재동의. **084** 반출 파일이 브라우저에서 만들어짐(서버 평문 없음), 파기 후 복호화 불가, 백업 잔존 정책 확인.
+done_when: **080** 어댑터 호출마다 계량(Fake도), 중복 집계 없음. 2026-11-18 추가(D-034, #24):
+  - 멱등 키는 `fax:<tenant>:<번호>`·`fax-refund:<tenant>:<번호>`. 두 테넌트가 같은 접수번호를 써도 둘 다 저장됨.
+  - 빈·공백 ID(`receiptNo`·`dispatchId`·`jobId`)는 `missing_key`로 거부.
+  - 환불 period가 원 전달 period와 다르면 conflict. 환불 병합에서 테넌트 일치 분기 테스트.
+  - 한도 미설정 = 무제한·초과 0원. 한도 값이 `invalid`이면 로그·알림 발생(테스트). **081** operator의 복호화·암호문 접근 거부(권한 테스트), 응답에 마스킹 외 값 없음. **082·085** 결정 후. 082는 N6 잔여 결정 전까지: invoice는 `draft`로만 생성되고 `issued` 전이(발행) 경로가 없음(API·잡 모두, 테스트). 청구서 입력의 정수 원·0 이상 검증, 단가 numeric 규칙(#24 비차단 4). **083** 버전별 동의·재동의. **084** 반출 파일이 브라우저에서 만들어짐(서버 평문 없음), 파기 후 복호화 불가, 백업 잔존 정책 확인. **N41(legal hold·보관 기간·기산일, 법률 검토 대기) 확정 전 착수 금지.** 확정 후: hold 중인 청구·테넌트·고객은 파기 후보에서 제외(사유 `legal_hold`), hold 중 테넌트 파기 완료 거부.
 
 ### M8 — 배포 (트랙 I, N34 반영)
 
@@ -271,7 +306,7 @@ done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지�
 | Q-P3 | (v0.1) `test/poc/**` workspace 제외 → **해소**: `pnpm-workspace.yaml`이 `apps/*`·`packages/*`만 포함(PoC는 `--ignore-workspace`). 단 `test/harness/**`(TASK-018)에 의존성이 생기면 별도 workspace 편입 여부 필요 | 018 |
 | Q-P4 | E9 대안(`ref.claim_line_policy`) 확정 여부. 이 계획은 E9 없이 진행 | 060·061 |
 | Q-P5 | TASK-072 파일 영역은 N28에 따라 `apps/web`(A) ↔ 서버(B). 현재 A 가정이며 확정 전 구현 금지 | 072 |
-| **Q-P6** | **환경**: Docker·PG 없음. 해소 방법(Docker Desktop / Homebrew PostgreSQL 17 / 임베디드 PG 테스트 전용)은 사용자 결정. 정해질 때까지 §1 환경 대기 TASK는 완료 판정 불가 | 003, 010~013, 018, 036, 040, 052, 061, 080, 090, 092 |
+| ~~**Q-P6**~~ | **해소(2026-11-18, D-025)**: 로컬·단위 PGlite + CI postgres:17 잡(TASK-004d, TASK-014 착수 전 게이트) | 003, 010~013, 018, 036, 040, 052, 061, 080, 090, 092 |
 | **Q-P7** | **N38로 이관(추천 A)**: crypto-worker 프로세스 제거, api 내 `modules/sensitive`로 축소, `bz_crypto` 역할 유지. 사용자 결정 전까지 확정 표기 안 함. 010 done_when·090 엔트리포인트·093 하드닝·민감 경로 파일 영역(`apps/api/src/modules/sensitive/**`)이 이 추천안을 전제로 갱신됨 | 010, 090, 093, 004b(R9) |
 | Q-P8 | TASK-078(pdf 패치 고정)은 N28과 무관하게 착수 가능하다고 판단했다(Node·브라우저 바이트 동일). N28이 B(서버)로 가도 같은 모듈을 쓸 수 있음. 이견 있으면 Master가 보류 | 078 |
 | Q-P9 | N29(다중 기기) 잠정 기준 'A: 기기별 키쌍 + DEK 다중 래핑'이 TASK-030·036 설계에 이미 반영됨. N29가 B/C로 결정되면 030·036 재작업 범위가 커진다(036이 더 크다). 030·036은 A로 진행해도 되는지 Master 확인 | 030, 036, 038 |

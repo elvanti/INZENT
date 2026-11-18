@@ -15,6 +15,7 @@
 | 2026-11-11 | Master 추가 요청 반영: stack-proposal v0.4(Lightsail 확인 8건, §2-1 변수 이름 정정·D-023 표기), schema §7 RLS 증분 적용(planner Q-P1), D-018 개정 제안 표기. 신규 미결 N33(D-018 개정)·N34(S2 인스턴스 + compose, D-012 문구 변경)·N35(F17 벤더·발신번호)·N36(글꼴 px/rem)·N37(PoC용 일회성 Expo 셸). PDF 생성 위치는 N28로 통합. D-024에 데스크톱 Chrome PoC 사실 기록 | 아키텍트 |
 | 2026-11-11 | 문서 동기화(TASK-100~103 조사 반영, 새 설계 판단 없음): schema v0.7(`alg` 값 통일), scope-draft v0.7(§5 HPKE [제안]·격리 오리진 MVP 보류·P-5/7/8), stack-proposal v0.6(§7-1a 쿠키·도메인 대안, 불일치 정리), extensibility §5-1 어댑터 경로. 신규 미결 **N39**(KCMVP 등 곡선·암호 모듈 요건), N29 비고에 TASK-100 근거 | 아키텍트 |
 | 2026-11-11 | 사용자 5차 답변 반영: **N24 → D-024(기기 보관 키 + 복구 없음(덮어쓰기) + 토큰·MFA 문지기)**. 기존 선택지 P1~P4는 채택하지 않고 이력으로 보존. **D-002는 D-024로 개정**(원문 취지 충족/수정 대조표는 D-024). D-002a·D-002b의 '확정하지 않은 것'(복호화 키 복구·키 재료)을 D-024로 해소. N25 선택지 재정리, 신규 미결 N28~N32(PDF 생성 위치, 다중 기기, 조직 에스크로, 덮어쓰기 처리, D-011 PoC 조건 교체). scope-draft v0.6(§5 전면 개정), schema v0.5, extensibility v0.5(경계 규칙 R4 등 최소 수정) | 아키텍트 |
+| 2026-11-18 | 협업자 PR 검토(`review/PR-006`~`PR-028`) 중 osqtr 결정 반영: **D-025**(테스트 DB: PGlite + CI postgres:17 게이트, Q-P6 해소)·**D-026**(권한 부여 테이블 쓰기·활성화 원칙)·**D-027**(기능 플래그 쓰기 = 운영자·시드만)·**D-028**(M2 → 0002/0003 분할)·**D-029**(마이그레이션 실행 역할)·**D-030**(RBAC: admin 성격·역할 변경 규칙·대리 접속 정책값)·**D-031**(서명 링크 `locked_until` 삭제·`verified_at`·만료 선행 갱신)·**D-032**(감사 해시 정규화 v2 + S1 결함 수정)·**D-033**(월 보험료 가정 유지)·**D-034**(N6 전 사용량 무제한·청구서 draft 전용·팩스 멱등 키에 tenant)·**D-035**(암호 포트 위치 A)·**D-036**(협업자 PR 기능의 범위: 후속/보존). 신규 미결 **N40**(premium_cycle)·**N41**(legal hold·보관 기간·기산일)·**N42**(구버전 동의 기본값·보유기간)·**N43**(미성년 판정 기준일). N34 비고에 D-029 메모. schema v0.8, extensibility v0.7, scope-draft v0.8 | 아키텍트 |
 | 2026-11-11 | 사용자 4차 답변 반영: N5 → D-001a(개인 + 조직 테넌트), N6 → D-001b(**부분**: 개인 월 구독 / 조직 솔루션 계약형, 사용량 과금은 미결), N3 → D-006a(V2 획일화, V1 UI 모드 폐기, D-006 개정), N23 → D-023(CSS Modules + 의미 토큰 CSS 변수 + `data-*` variant, 디자이너 컬러 규정집 선행), N2 → D-002a(**부분**: 로그인 계정 복구 = 이메일), N4 → D-002b(**부분**: 로그인 MFA 권장·선택, TOTP 1단계). **D-002는 폐기하지 않고 '수정 제안·미결' 표기**(답변 2·4와의 충돌 분석, 단계별 보안 수준 P1~P4 → N24). 신규 미결 N24~N27. schema v0.4, scope-draft v0.5, extensibility v0.4, SPECS 스타일 항목 갱신 | 아키텍트 |
 
 ---
@@ -258,6 +259,95 @@
 - 구체화: 변경 빈도가 높은 영역은 **코드가 아니라 데이터(시드·관리 콘솔)로 확장**, 외부 벤더는 포트-어댑터, 스키마는 expand→migrate→contract, 암호문은 형식 버전 병행. 단 **과설계 금지**: "지금 넣을 확장점"과 "필요할 때 추가"를 구분하고 MVP 추가 비용을 명시한다.
 - 영향: `plan/extensibility.md` 신설. MVP 포함 확장점 목록은 N16으로 승인 요청.
 
+### D-025 (Q-P6) 테스트 DB = 로컬·단위는 PGlite, CI에 postgres:17 실DB 잡을 TASK-014 착수 전 게이트로
+- 일자: 2026-11-18 / 결정자: osqtr / 근거: `review/PR-026_rls-set-local.md` 비차단 1~4, `review/PR-028_tenancy-auth.md` D1
+- 결정:
+  1. 로컬·단위 테스트(`packages/db`, `test/poc/rls-set-local`)는 **PGlite** 사용을 승인한다.
+  2. CI에 **`postgres:17` 서비스 컨테이너 잡**을 두고, 같은 `packages/db` 테스트를 **실제 LOGIN 역할(bz_app 등) + node-postgres 풀**로 돌린다.
+  3. 이 잡이 초록인 것을 **TASK-014(`apps/api` 골격) 착수 전 게이트**로 둔다.
+- 근거: PGlite는 PG 18.6(운영 PG17, D-009)이고 단일 연결이라 풀 재사용 누수·`session_user` 검사(`RESET ROLE` 복귀)를 재현하지 못한다. 실DB 잡 하나로 버전 차이·풀 누수·`session_user`를 한 번에 확인한다.
+- 영향: schema §4-2(격리 테스트 실행 환경), tasks.md TASK-014 선행 조건(planner).
+
+### D-026 권한 부여 테이블의 쓰기·활성화 원칙 (schema §4 공통 원칙)
+- 일자: 2026-11-18 / 결정자: osqtr / 근거: `review/PR-028_tenancy-auth.md` B1·B2·비차단 3, `review/PR-026_rls-set-local.md` 사용자 결정
+- 결정:
+  1. **권한 부여 테이블**(`membership`, `assistant_assignment`, `invitation`, `support_access_grant`; 기능 플래그는 D-027로 더 좁힘)의 쓰기는 **테넌트 owner/admin만** 한다.
+  2. `membership`의 **`invited → active` 활성화는 본인 수락 SECURITY DEFINER 함수만** 한다. bz_app의 UPDATE로는 불가(트리거로 강제, `joined_at`은 bz_app UPDATE GRANT에서 제외).
+  3. `tenant_member_read` 계열 정책(같은 테넌트 구성원의 `app_user` 등 열람)은 **`membership.status = 'active'`만** 본다. 초대 대상 표시는 `invitation.email`로 한다.
+  4. `membership` `self_read`로 **다른 테넌트의 본인 멤버십(과 테넌트 id·이름)이 보이는 것**은 테넌트 전환 목록용 **명시적 예외**로 schema §4-2에 적는다.
+- 영향: schema §4(원칙 블록·정책 예시), §4-2(예외), §3-2 주석.
+
+### D-027 기능 플래그 쓰기 = 운영자와 시드만
+- 일자: 2026-11-18 / 결정자: osqtr(#28 D3 선택지 A) / 근거: `review/PR-028_tenancy-auth.md` B3
+- 결정: `app.tenant_feature_flag` 쓰기는 **bz_operator(운영자 콘솔)와 마이그레이션 시드**만 한다. **bz_app에는 INSERT/UPDATE/DELETE GRANT가 없고** admin_write 정책도 두지 않는다. 테넌트가 고르는 플래그(`tenant_toggleable`)는 도입하지 않는다.
+- 근거: `customer_rrn_storage`(N1 법률 자문 연동)·`org_escrow`(N30 대기)를 테넌트 admin이 켤 수 있으면 법적 게이트가 무력화된다.
+- 영향: schema §0 A1, §3-2 GRANT 주석, §4 원칙, extensibility §6.
+
+### D-028 M2 마이그레이션을 0002/0003으로 나눈다
+- 일자: 2026-11-18 / 결정자: osqtr / 근거: `review/PR-028_tenancy-auth.md` D4
+- 결정: `0002` = 테넌시·계정(TASK-012), `0003` = 키·토큰(TASK-036: key_generation·device_key·device_enrollment·data_key·data_key_wrap·`enc_dek_id()`·refresh_token·sensitive_reentry, `auth_session.device_key_id` FK 추가). M2a(audit) 이후 순서는 그대로.
+- 영향: schema §7 표.
+
+### D-029 마이그레이션 실행 역할 = 슈퍼유저 또는 bz_owner 구성원
+- 일자: 2026-11-18 / 결정자: osqtr / 근거: `review/PR-028_tenancy-auth.md` D5
+- 결정: 마이그레이션은 **슈퍼유저 또는 `bz_owner` 역할의 구성원**이 실행한다. 앱 역할(bz_app·bz_crypto·bz_jobs·bz_operator)로는 실행하지 않는다.
+- 영향: schema §7, N34(S2 배포) runbook 항목에 메모. 비고: 전역 `ALTER DEFAULT PRIVILEGES … REVOKE EXECUTE FROM PUBLIC`이 실행 역할 기준으로 걸리므로 M3 이후 `CREATE EXTENSION` 함수의 EXECUTE 권한을 확인한다(#28 비차단 5, 미검증).
+
+### D-030 RBAC: admin 성격·역할 변경 규칙·대리 접속 정책값
+- 일자: 2026-11-18 / 결정자: osqtr(#19 결정 1 = A, 결정 2 = 추천값) / 근거: `review/PR-019_rbac.md` B1·N1~N3
+- 결정:
+  1. **admin = 비민감 관리만.** 소유자 전용·민감 권한을 갖지 않으며 **`key.loss_declare`도 갖지 않는다**.
+  2. **역할 변경 규칙**: owner 역할은 **소유권 이전 경로(`tenant.transfer_ownership`)로만** 주고 뺀다. **자기 역할은 바꿀 수 없다.** admin은 **planner/assistant만** 부여·회수하고 그 대상도 planner/assistant인 구성원만 다룬다. **마지막 활성 owner의 강등·이탈은 금지**한다(DB 트리거, 2026-11-18 osqtr 확정, #28 비차단 2).
+  3. **대리 접속**(`support_access_grant`): 기간 **최대 24시간**, 승인은 해당 테넌트 **owner·admin만**, **자기 승인 금지**(`approved_by <> staff_user_id`).
+- 영향: schema §3-2(`support_access_grant` CHECK, membership 주석), §4 원칙. 엔진(`packages/shared/src/rbac`)·TASK-016 조건(planner).
+
+### D-031 서명 링크 스키마: `locked_until` 삭제, `verified_at` 추가, 만료 선행 갱신
+- 일자: 2026-11-18 / 결정자: osqtr(#18 §6 선택지 A + N2) / 근거: `review/PR-018_signing-links.md` N1·N2·§6
+- 결정:
+  1. `signature_request.locked_until` **삭제**. 2차 확인 5회 실패 = 영구 `locked`(종착), 설계사가 새 링크 발송.
+  2. 2차 확인 통과 상태를 저장하는 **`verified_at`** 칼럼을 추가한다. 재발송(`token_hash` 교체) 시 같은 UPDATE에서 `verified_at`을 비운다. 제출은 `verified_at IS NOT NULL`인 행만 허용.
+  3. 시간이 지난 `pending/opened` 행은 **새 링크를 만들기 전에(같은 트랜잭션) `expired`로 바꾼다**(부분 유니크 인덱스 `sigreq_one_open` 정합).
+  4. **시도 한도에 도달한 행은 `locked`로 갱신한다**: 한도에 도달시킨 실패 시도의 UPDATE에서 바꾸고, 그래도 `pending/opened`로 남은 행은 3과 같은 자리에서 바꾼다(2026-11-18 osqtr 확정, 아키텍트 구체화분).
+- 영향: schema §3-5 DDL·§5-2. TASK-075 조건(planner).
+
+### D-032 감사 로그 해시 정규화 v2 + `audit.append` 결함 S1 수정
+- 일자: 2026-11-18 / 결정자: osqtr(#23 §6 선택지 B) / 근거: `review/PR-023_audit-chain.md` §4 S1·§6
+- 결정:
+  1. 해시 입력을 `concat_ws('|', …)`(v1)에서 **`jsonb_build_array(...)::text`(v2)** 로 바꾼다. NULL은 `null`로 자리를 지키고 문자열은 JSON 이스케이프되어 칸 귀속 변경·구분자 주입이 해시에 드러난다.
+  2. `audit.audit_log`에 **`hash_version smallint`** 칼럼을 추가한다(기본 2). 운영 데이터가 없어 v1 이전 비용은 0.
+  3. S1: `chain_head` 초기값 `'\x'||repeat('00',32)`(text, 42804 실패)를 **`decode(repeat('00',32),'hex')`** 로 고친다.
+- 비고(아키텍트 구체화, 2026-11-18 osqtr 유지 확인): 배열 첫 원소에 `hash_version`을 넣어 버전 칸 자체도 해시에 묶는다. 엔진은 `hash_version`별 분기를 추가한다.
+- 영향: schema §3-9. TASK-013·TASK-017 조건(planner: 실제 PG 통합 테스트 포함).
+
+### D-033 보험료는 월 보험료로 가정한다
+- 일자: 2026-11-18 / 결정자: osqtr(#22 선택지 A) / 근거: `review/PR-022_policies.md` 사용자 결정
+- 결정: `policy.premium_krw`는 **월 보험료**로 본다. 입력 라벨 "월 보험료"를 제품 UI 필수 문구로 둔다. 납입 주기 칸(`premium_cycle`)은 **스키마 변경 대기 항목 N40**으로 등록하고 지금은 추가하지 않는다.
+- 영향: schema §3-4 주석.
+
+### D-034 사용량 계량: N6 전 무제한 규칙, 청구서 draft 전용, 팩스 멱등 키에 tenant 포함
+- 일자: 2026-11-18 / 결정자: osqtr(#24 결정 1 = A, 결정 2 = B) / 근거: `review/PR-024_usage-metering.md`
+- 결정:
+  1. N6 잔여(사용량 과금)가 결정되기 전에는 `included`·`overage_price_krw`가 비어 있으면 **"한도 없음 = 무제한, 초과 0원"**. 계량은 원가 분석용(D-001b와 일치).
+  2. `app.invoice`는 **`draft`로만 쓰고 발행(`issued`)은 금지**한다(N6 결정 전).
+  3. 팩스 멱등 키를 **`fax:<tenant>:<번호>`** 로 바꾼다(schema §3-8 주석·§5 문구 수정).
+- 비고(아키텍트 구체화): 같은 이유로 환불 키도 `fax-refund:<tenant>:<번호>`로 맞춘다. `msg:`·`ocr:` 키는 전역 uuid 기반이라 변경 없음. 한도 값이 `invalid`이면 무제한으로 열리므로(fail-open) 로그·알림을 의무로 둔다(#24 비차단 5).
+- 영향: schema §3-8·§5-2 문구. TASK-080/082 조건(planner).
+
+### D-035 암호 포트 위치 = 타입은 `shared/crypto-ports`, 구현은 `crypto-core`
+- 일자: 2026-11-18 / 결정자: osqtr(#16 §6 선택지 A) / 근거: `review/PR-016_crypto-ports.md` §6·N4
+- 결정: 포트 타입(`FieldCryptoPort` 등)과 필드 유형 id 표는 `packages/shared`의 **`crypto-ports` 하위 경로**에 두고, 구현은 `packages/crypto-core`에 둔다. **`crypto-core → shared` 의존을 허용하되 `@bozone/shared/crypto-ports` 하위 경로로만** import한다(배럴 import 금지: zod·템플릿이 암호 모듈 전이 의존으로 따라오는 것을 막음).
+- 근거: R2(shared는 내부 패키지 비의존)가 그대로라 순환이 구조적으로 불가능하고, B(shared → crypto-core)는 admin·mobile에 crypto-core가 전이되어 R4·R7을 우회한다. C(이중 구현)는 봉투 불일치 위험.
+- 영향: extensibility §8 의존 그래프·규칙. TASK-032 파일 영역 정정, TASK-031 조건(planner).
+
+### D-036 협업자 PR 기능의 범위 = 후속/보존 기록만(MVP 편입 아님)
+- 일자: 2026-11-18 / 결정자: osqtr / 근거: `review/PR-006_binder.md`, `PR-008_org-performance.md`, `PR-009_insurer-portal.md`, `PR-011_consultations.md`, `PR-012_schedule.md`
+- 결정:
+  - #6 바인더: **PoC만 남긴다**(`test/poc`, shared 엔진 export 보류).
+  - #8 실적 대시보드: **조직 계약형 후속 로드맵**에 넣는다(팀·계약 상태·회차 스키마는 그때 결정).
+  - #11 상담, #12 일정: **후순위 보존**(scope-draft §3-4 "그룹·일정·상담"과 동일 위치). 상담 memo 민감 필드 여부는 편입 시 결정.
+  - #9 보험사 포털: **항목별 출처·확인일 칸을 추가하고 http URL을 정리한 뒤, 엔진은 `packages/shared`에 병합한다. 데이터 값은 별도로 검증·보강한다**(TASK-051 `data/insurers`와 합치는 방향).
+- 영향: scope-draft §3-4·§3-7(신설)에 기록만 한다. 스키마·TASK 추가 없음.
+
 ---
 
 ## 신규 미결 사항 (2026-11-04 답변으로 발생)
@@ -327,7 +417,7 @@
 | N25 | 민감정보 열람·전송·반출 시 MFA 강제 여부(로그인 MFA는 권장·선택, D-002b) | A) 로그인과 동일하게 선택(미등록자는 비밀번호 재확인) B) 민감정보 열람·전송·전체값 반출은 **TOTP 등록 필수**(step-up) C) B를 기본으로 하되 조직 테넌트 관리자가 정책 강화(로그인 MFA 필수화) 가능 | **C** (B가 D-002 "MFA 확인 시에만"의 최소 정책 수준. 조직 솔루션 판매 시 관리자 정책 요구 예상 [추정]) | 미결 → **D-024 기준으로 아래 5차 표에서 재정리** |
 | N26 | 개인 테넌트 사용자가 조직에 합류할 때 기존 고객·청구 데이터 이관 | A) 이관 없음(개인 테넌트 유지, 조직에서는 새로 등록) B) 해제 세션에서 복호화→조직 테넌트로 재암호화하는 이관 기능(M 규모 [추정]) C) B + 고객 동의 재수집 강제 | MVP는 **A**, 수요 확인 후 B/C. AAD에 tenant_id가 있어 암호문 복사 이관은 불가(schema §9-9). 이관 시 개인정보 제공·위탁 관계 변화 [법률·보안 검토] | 미결 |
 | N27 | 조직용 "솔루션 형태 판매"의 의미 | A) 같은 SaaS 위의 조직 테넌트 + 계약형 과금(현 설계) B) 조직별 전용 인스턴스(별도 서버·DB, 운영은 우리) C) 고객사 인프라 설치형(온프레미스/고객 AWS) | **A** 전제로 설계 중. B/C면 D-012 배포 구조, KMS·백업 운영 주체, "운영자" 정의(N24), 업데이트 배포 방식이 크게 바뀜 | 미결(확인 필요) |
-| N6 잔여 | 팩스·문자·알림톡 사용량 과금 | A) 구독/계약에 일정량 포함 + 초과 과금 B) 사용량 선불 충전(bocare형) C) 원가를 구독료에 포함(별도 과금 없음) | A [추정]. 전달 채널(N19)이 수동이면 팩스 사용량이 없어 C도 가능 | 미결 |
+| N6 잔여 | 팩스·문자·알림톡 사용량 과금 | A) 구독/계약에 일정량 포함 + 초과 과금 B) 사용량 선불 충전(bocare형) C) 원가를 구독료에 포함(별도 과금 없음) | A [추정]. 전달 채널(N19)이 수동이면 팩스 사용량이 없어 C도 가능 | 미결. **결정 전 임시 규칙 → D-034**(한도 없음 = 무제한·초과 0원, 청구서 draft 전용) |
 
 ## 신규 미결 사항 (2026-11-11 5차: D-024로 발생)
 전제: D-024 확정분(기기 보관 non-extractable 키, 복구 없음, `mfa_at` 게이트)은 바꾸지 않는다. 아래는 모두 **미결**이며 추천은 확정이 아니다. 근거·흐름은 `plan/scope-draft.md` §5.
@@ -346,7 +436,7 @@
 | # | 질문 | 선택지 | 추천 | 상태 |
 |---|---|---|---|---|
 | N33 | **D-018 개정 제안**: `design/DESIGN_SPEC.md` v0.3에 값이 담긴 CSS 코드블록이 있어 D-018 "문서에 값을 두지 않는다"와 어긋남 | A) D-018 원문 유지: 코드블록에서 값 제거, 이름·규칙만 B) **코드블록 = tokens.json에서 생성된 사본**으로 인정. 생성 스크립트가 블록을 갱신하고 CI가 diff 검사(불일치 시 실패), 블록에 '생성물·수동 편집 금지' 표기. 원천은 여전히 tokens.json 하나 | **B**(designer·reviewer 추천과 동일). 근거: 사람·AI가 문서 하나로 이름과 값을 함께 검토할 수 있고, CI가 이중 원천 위험을 막는다 | 미결(D-018 개정 대기) |
-| N34 | S2 배포 형태(D-012 문구 "Lightsail 컨테이너" 변경) | A) **Lightsail 인스턴스 4GB + docker compose(caddy·api·crypto·jobs·PG 동거)** B) 인스턴스 2GB C) 인스턴스 8GB D) 앱 = 컨테이너 서비스 + PG = 별도 인스턴스(2대) | **A**(약 $29~35/월). 근거: 컨테이너 서비스에 영속 볼륨이 없어 PG 동거 불가 확인(`info/2026-11-11_lightsail-checks.md`), 관리형 DB는 PG17 미제공. D-012 취지(같은 서버·RDS 보류·추후 분리)는 유지. 상세 stack-proposal §7-2 | 미결(사용자 승인 대기) |
+| N34 | S2 배포 형태(D-012 문구 "Lightsail 컨테이너" 변경) | A) **Lightsail 인스턴스 4GB + docker compose(caddy·api·crypto·jobs·PG 동거)** B) 인스턴스 2GB C) 인스턴스 8GB D) 앱 = 컨테이너 서비스 + PG = 별도 인스턴스(2대) | **A**(약 $29~35/월). 근거: 컨테이너 서비스에 영속 볼륨이 없어 PG 동거 불가 확인(`info/2026-11-11_lightsail-checks.md`), 관리형 DB는 PG17 미제공. D-012 취지(같은 서버·RDS 보류·추후 분리)는 유지. 상세 stack-proposal §7-2 | 미결(사용자 승인 대기). **runbook 메모(D-029, 2026-11-18)**: 마이그레이션은 슈퍼유저 또는 `bz_owner` 구성원 연결로만 실행, 앱 역할 연결 문자열로 실행 금지 |
 | N35 | 문자·알림톡(F17) 벤더와 발신번호 | 벤더: A) 팝빌(팩스 겸용) B) 솔라피 C) NHN Cloud / 발신번호: (i) **서비스 대표번호 1개**(회사 명의 사전등록) (ii) 설계사 개인 번호(각자 인증) (iii) i 기본 + ii 옵션 / 알림톡: 서비스 카카오 비즈니스 채널 1개 + 템플릿 승인 | 발신번호 **(i)**, 벤더는 N19 결과와 묶어 결정(팩스 벤더 API 채택 시 같은 벤더, 아니면 단가·알림톡 대행·Node SDK 비교 리서치 후). 근거: 본문에 개인정보가 없는 거래성 링크 발송이라 대표번호로 충분, 설계사별 인증 부담 제거 [추정]. 발신번호 사전등록 요건·단가는 [확인필요] | 미결 |
 | N36 | 글꼴 크기 단위 px vs rem | A) px 유지(DESIGN_SPEC v0.3 현행) B) 전부 rem(루트 16px) C) **글꼴(typography)만 rem, 간격·반경·크기는 px** | **C** [추천, designer 확인 필요]. 근거: 브라우저 글자 크기 설정을 따라야 고연령 설계사 가독성 확보, 간격은 px이 레이아웃 예측에 유리. 입력 16px 하한 검사는 1rem으로 바꿔 적용. 웹뷰는 Android `textZoom`이 별도로 글자를 키우므로 셸 설정과 함께 확인 [확인필요] | 미결 |
 | N28(재확인) | 청구서 PDF 생성 위치 | 위 5차 표 N28 | 브라우저 생성(A) | 미결(위와 동일 항목) |
@@ -354,6 +444,16 @@
 | N38 | `apps/crypto-worker` 프로세스·DB 역할 `bz_crypto` 존치(planner Q-P7). D-024로 서버 복호화·PDF 렌더·해제 세션이 없어짐. 남는 서버 측 암호 작업: TOTP 시크릿 KMS 봉투(`totp_secret`, api), 백업 암호화(`backup_symmetric`, jobs), 비밀번호·백업 코드 argon2id(선택 HMAC 페퍼), 토큰 sha256, 봉투 헤더 검사, 감사 체인 digest(DB). 블라인드 인덱스 없음, 첨부·문서는 브라우저 DEK 암호화 | A) **프로세스 제거, api 내 `modules/sensitive`로 축소 + `bz_crypto` 역할·`DATABASE_URL_CRYPTO` 유지**(그 모듈만 풀 생성, 타 모듈 import 금지) B) crypto-worker 프로세스 유지(하드닝 포함) C) 프로세스와 역할 모두 제거(bz_app에 암호문 SELECT 부여) | **A**. 근거: 남은 작업은 평문을 다루지 않아 프로세스 격리 이득이 작고, S2 단일 4GB 인스턴스에서 프로세스 1개·이미지 엔트리·compose 서비스 1개를 줄인다(운영비·속도). 역할을 남기면 §4-1 'bz_app 암호문 SELECT 불가'가 유지된다(C는 API 침해 시 노출면 확대로 비추천). **되돌리기**: N28 B/C(서버 PDF 렌더) 또는 N19 (1) 서버 평문 중계 채택 시 `modules/sensitive`(+팩스 어댑터)를 별도 프로세스로 분리하고 tmpfs·코어덤프·스왑 하드닝 적용 — 역할·URL·모듈 경계가 이미 있어 엔트리포인트·compose 서비스 추가로 끝남 [추정]. RN 포팅 영향 없음 | 미결(Master·사용자 확인, 구조 변경) |
 
 | N39 | 국내 규제상 곡선·암호 모듈 요건(KCMVP 등). 제안 구성 ECDH P-256 + HPKE(DHKEM P-256/HKDF-SHA256/AES-256-GCM, TASK-101)가 국내 인증·고시 요건과 충돌하는지, WebCrypto 구현(브라우저 내장)이 검증 모듈 요건에 해당하는지 | A) 요건 확인 전까지 P-256 + AES-256-GCM 유지(`alg` 컬럼으로 교체 가능) B) 요건 확인 후 곡선·모듈 확정 | **A 유지 + 확인 선행**. 근거: `alg`가 컬럼·헤더에 있어 교체 시 본문 재암호화 없이 기기 키쌍·`data_key_wrap`만 재생성 [`info/2026-11-11_webcrypto-algorithms.md`] | 미결 [법률·보안 검토] |
+
+## 신규 미결 사항 (2026-11-18 협업자 PR 검토로 발생)
+결정 전 확정 표기 금지. N41~N43은 법률 검토 대기다. '검토자 추천'은 code-reviewer 의견이며 결정이 아니다.
+
+| # | 질문 | 선택지 | 검토자 추천 | 상태 |
+|---|---|---|---|---|
+| N40 | `policy` 납입 주기 칸(`premium_cycle`) 추가 (D-033의 스키마 변경 대기 항목) | A) 추가 안 함(월 가정 유지) B) `premium_cycle`(monthly·yearly·semiannual·lump 등) 추가, 합계는 월 환산 C) 합계 기능 제외 | **B를 대기 항목으로**(`review/PR-022_policies.md`): 보장분석 입력으로 합계를 쓰면 오차가 드러나고 칼럼 추가는 나중에도 싸다(expand 규칙). 별도 확인: N세 만기 기준(보험나이 vs 만 나이) | 미결(스키마 변경 대기) |
+| N41 | 파기 대상의 **legal hold 칸**(청구·테넌트·고객 단위)과 **보관 기간·기산일**, 해지 파기와 법정 보관 의무 충돌 규칙 | 보관 기간: A) 3년 유지 B) 종결일 기준 N년 C) 보험 종류별 정책값 / 기산일: 생성 vs 종결(sent/canceled) vs 늦은 쪽 / 만료 후: 다음 날 파기 vs 유예 N일 / 해지 시: (A) 법정 보관분 분리 보관 후 만료 파기 (B) 해지 30일 후 전부 파기(약관 고지) | (`review/PR-025_retention.md`) **legal hold 도입 필수**(`legal_hold`/`hold_until` + 사유 `legal_hold`, hold 중 `completeTenantPurge` 거부), 기간은 **B+정책값화**(소멸시효가 종결 후 진행), 기산일 **종결 시각**(칼럼 추가) 또는 생성·종결 중 늦은 날, 만료 **다음 날 파기 유지**, 해지 충돌은 **(A) 쪽으로 검토**. **확정 전 파기 잡(TASK-084) 착수 금지** | 미결 [법률 검토 대기] |
+| N42 | 동의 엔진의 **구버전 동의 기본값**(`requireCurrentVersion`)과 **보유기간**(`expiresAt` 필수 여부) | 구버전: A) 기본 유효(현 PR) B) 기본 무효(최신 버전 필수) / 보유기간: A) 선택값(기본 무기한) B) 필수화(동의서 본문의 보유기간과 연동) | (`review/PR-017_consents.md`) 구버전은 **B(최신 버전 필수)를 기본**으로(애매하면 막는다), 법률 답 전까지 TASK-044에서 명시 설정. 보유기간 필수화는 법률 답변 후 TASK-044에서 | 미결 [법률 검토 대기] |
+| N43 | 청구 자동 채움의 **미성년 판정 기준일**(법정대리인 서명 필요 여부) | A) 사고일(현 PR, 없으면 오늘) B) 서명(청구) 시점 C) 둘 다 계산해 차이 나면 사용자에게 확인 | (`review/PR-021_claim-prefill.md`) **B(서명일 기준)를 기본**으로 하되 `accidentDate` 인자는 유지, 법률 확인 후 확정. 판정 불가(생년월일 없음 등)는 '미정'으로 노출해 위자드(TASK-063)가 알리게 할 것 | 미결 [법률 검토 대기] |
 
 - 아키텍트 제안값(결정 사항 아님, 구현 파라미터): `mfa_at` 신선도 5분, access 10분, refresh 14일, 브라우저 해제 상태 10분 무활동 폐기, 기기 상한 3대, 분실 유예 24시간. 바꾸려면 Master 경유.
 

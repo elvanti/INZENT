@@ -7,6 +7,7 @@
 | v0.3 | 2026-11-04 | 승인 상태 표기만 갱신: §2-1 E1~E9 승인됨(D-016, 추가 공수 6~9일 범위 고정), 데이터 변경 경로 승인됨(D-017). 본문 내용 변경 없음 | 아키텍트 |
 | v0.5 | 2026-11-11 | D-024(기기 보관 키, 브라우저 복호화) 최소 반영: §8 R4 개정(`packages/crypto-core` 브라우저 사용 허용, `packages/db`만 금지), §5-1 `DocumentHandle` 평문화 위치·어댑터 위치 주석, §4-3 키 계층 변경 문구, §2-2 Redis 행 문구 | 아키텍트 |
 | v0.6 | 2026-11-11 | Q-P7(N38 미결): §8 의존 그림에서 `apps/crypto-worker` 제거, `modules/sensitive` 격리 규칙 R9 추가, §5-1 어댑터 위치 주석 갱신 | 아키텍트 |
+| v0.7 | 2026-11-18 | D-035(암호 포트 위치 A): §8 그래프에 `packages/crypto-core ─> packages/shared/crypto-ports` 추가·하위 경로 import 규칙. D-027: §6 플래그 쓰기 주체 | 아키텍트 |
 | v0.4 | 2026-11-11 | D-006a(V2 획일화): §1 모드 행을 '모드 재도입' 경로로 개정, §2-1 E9 대상 조정 제안(Master 확인 대기), §6 `simple_v1_mode` 삭제. D-023: §1에 네이티브 RN 화면용 토큰 생성 경로 행 추가 | 아키텍트 |
 
 - 상태: **설계 원칙 제안**. §2-1 "지금 넣을 확장점" E1~E9는 **승인됨(D-016)**, 보험사·템플릿·양식 변경 경로(§1·§3)는 **승인됨(D-017)**. 백엔드는 Fastify 확정(D-008), 앱은 Expo 웹뷰 셸(D-011, 조건부).
@@ -178,6 +179,7 @@ interface DeliveryPort {
 | 법적 게이트 | `customer_rrn_storage`(N1) | 동일 + DB 트리거 강제 | 법률 자문 결과까지 |
 | 요금제 권한 | 플랜별 기능 | **플래그가 아니라 `ref.plan.included`**에서 판정 | 상시 |
 - 평가는 서버가 한다(클라이언트는 표시만). 변경은 감사 로그 `flag_change`.
+- v0.7(D-027): `tenant_feature_flag` 쓰기는 운영자(bz_operator)와 마이그레이션 시드만. 테넌트 owner/admin(bz_app)은 읽기만 한다. 테넌트가 직접 고르는 설정이 필요해지면 플래그가 아니라 별도 테넌트 설정으로 설계한다.
 
 ---
 
@@ -200,7 +202,9 @@ apps/api, apps/jobs ─────────> packages/shared, packages/db
 apps/web ─> packages/crypto-core (브라우저 암복호화, R4)
 apps/api/src/modules/sensitive ─> packages/crypto-core (헤더 검사 순수 함수만)
 packages/db ─> packages/shared (타입만)
+packages/crypto-core ─> packages/shared/crypto-ports (포트 타입·필드 유형 id 표만, 하위 경로 import, D-035)
 ```
+- v0.7(D-035): 암호 포트 **타입은 `packages/shared`의 `crypto-ports` 하위 경로**, **구현은 `packages/crypto-core`**. crypto-core는 `@bozone/shared/crypto-ports`만 import하고 `@bozone/shared` 배럴은 import하지 않는다(zod·템플릿이 암호 모듈 전이 의존으로 들어오는 것 방지, E7 lint로 강제). `crypto-ports`는 의존 0 순수 TS. shared → crypto-core 방향은 R2로 계속 금지(admin·mobile에 crypto-core가 전이되어 R4·R7을 우회하므로).
 - v0.6(Q-P7, N38 미결): `apps/crypto-worker` 제거, 민감 경로는 `apps/api/src/modules/sensitive`(bz_crypto 풀). R9: 다른 api 모듈은 `modules/sensitive` 내부를 import하지 않고, bz_crypto 커넥션 풀은 이 모듈에서만 생성한다(N28 B/C·N19 (1) 서버 평문 중계 채택 시 별도 앱으로 떼어낼 수 있게 유지, stack-proposal §4-3).
 | 규칙 | 내용 |
 |---|---|

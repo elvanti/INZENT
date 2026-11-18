@@ -8,6 +8,7 @@
 | v0.4 | 2026-11-11 | 사용자 답변 반영. **D-006a(V2 획일화)**: `app.claim_mode` ENUM·`claim.mode`·`claim_template.mode`·`claim.accident_category_code` 및 모드 CHECK 제거, 대상 수 1~3 단일 규칙, V1 사고구분 코드는 선택 템플릿 필드용 `claim_item`으로 개명, `simple_v1` 시드·플래그 제거. **D-001a(개인+조직 테넌트)**: A5 확정. **D-001b(개인 월 구독/조직 계약형)**: `ref.plan.billing_kind`, `subscription.contract_no`·`limits_override` 추가, 사용량 과금 칼럼은 미결 표기. **D-002a/b(이메일 계정 복구, TOTP 로그인 MFA)**: `password_reset_token`, `user_totp`, `mfa_recovery_code` 추가, KMS 용도 `totp_secret`, 감사 코드 추가. 복호화 키 계층은 **N24 결정 대기**(A2·A4 재표기, `server_kms` 래핑은 주석만) | 아키텍트 |
 | v0.5 | 2026-11-11 | **D-024(기기 보관 키 + 복구 없음 + 토큰·MFA 문지기)** 반영. `user_key_pair`·`key_wrap`·`app.wrap_type` 제거 → `app.device_key`(기기 공개키, 세대), `app.key_generation`(분실 선언·유예·폐기), `app.device_enrollment`(기존 기기 승인), `app.data_key_wrap`(DEK를 기기별 래핑), `app.sensitive_reentry`(덮어쓰기 후 재입력 표시), `app.enc_dek_id()` 함수 추가. `data_key`에서 단일 래핑 칼럼 제거·세대/폐기 상태 추가. `auth_session`에 기기·MFA 시각, `app.refresh_token`(회전·재사용 탐지) 추가. `server_kms`/`server_wrap` 주석 삭제, `pepper_hmac` 용도 축소, `webauthn_credential`은 로그인 전용(PRF 비사용). RLS·열 권한·감사 코드·M2 목록·§9-5·§9-8 갱신. 다중 기기(N29)·조직 에스크로(N30)는 미결로 잠정 구조 표기. **§7 RLS 적용을 M9 일괄 → 마이그레이션별 증분으로 변경(planner Q-P1)** | 아키텍트 |
 | v0.6 | 2026-11-11 | Q-P7(N38 미결): `bz_crypto` 역할 유지, 사용 주체를 api 내 `modules/sensitive` 풀로 정정(§3-0 주석, §4-1). DDL 변경 없음 | 아키텍트 |
+| v0.8 | 2026-11-18 | 협업자 PR 검토 결정 반영. **D-026** §4 권한 부여 테이블 공통 원칙(쓰기 owner/admin, invited→active는 수락 DEFINER만, member_read는 active만, self_read 예외 §4-2). **D-027** `tenant_feature_flag` 쓰기 = 운영자·시드만(§0 A1, §3-2). **D-030** `support_access_grant` 24h 상한·자기 승인 금지 CHECK, 역할 변경 규칙. **D-031** `signature_request.locked_until` 삭제·`verified_at` 추가·만료 선행 갱신(§3-5, §5-2). **D-032** 감사 해시 v2(`jsonb_build_array`) + `hash_version`, S1(`chain_head` 초기값 bytea) 수정(§3-9). **D-033** `premium_krw` 월 가정(N40 대기). **D-034** 팩스 멱등 키 `fax:<tenant>:<번호>`, invoice draft 전용(§3-8, §5-2). **D-028/D-029** §7 M2 → 0002/0003 분할, 마이그레이션 실행 역할. **D-025** §4-2 격리 테스트 실행 환경 | 아키텍트 |
 | v0.7 | 2026-11-11 | TASK-101 반영: `device_key.alg`·`data_key_wrap.alg` 값을 HPKE 스위트 문자열(`hpke-p256-sha256-aes256gcm`, X25519는 옵션)로 통일, 래핑 info·AAD에 tenant_id 결합 [제안], §1-1에 `alg` 서술 추가 | 아키텍트 |
 
 - 상태: **초안**. DB 엔진 **PostgreSQL 확정(D-009)**, 버전 17 기준. 호스팅은 **D-012: RDS 보류, 같은 서버에서 운영 후 추후 분리**(분리 대비 규칙 `plan/stack-proposal.md` §5-1: 연결 문자열 외부화, 슈퍼유저·호스트 결합 기능 금지, 확장은 pgcrypto·citext·pg_trgm만). 청구 필드 모델·암호문 형식은 **D-013으로 승인**. 나머지 테이블 세부는 구현 중 조정 가능(변경 규칙: `plan/extensibility.md` §4).
@@ -19,7 +20,7 @@
 
 | # | 미결 | 이 문서가 가정한 추천안 | 가정이 뒤집히면 바뀌는 곳 |
 |---|---|---|---|
-| A1 | N1 주민번호 저장 근거 | 주민번호 13자리는 **청구건(`claim_party.rrn_enc`)에만** 암호화 저장. 고객 DB 저장(`customer.rrn_enc`)은 컬럼은 두되 테넌트 기능 플래그 `customer_rrn_storage`가 켜진 경우에만 DB 트리거가 허용 | §3-3 `guard_customer_rrn` 트리거, 자동 채움 흐름 |
+| A1 | N1 주민번호 저장 근거 | 주민번호 13자리는 **청구건(`claim_party.rrn_enc`)에만** 암호화 저장. 고객 DB 저장(`customer.rrn_enc`)은 컬럼은 두되 테넌트 기능 플래그 `customer_rrn_storage`가 켜진 경우에만 DB 트리거가 허용. 플래그 쓰기는 운영자·시드만(**D-027**, 테넌트 admin 불가) | §3-3 `guard_customer_rrn` 트리거, 자동 채움 흐름 |
 | A2 | N2 복구 수단 | **로그인 계정 복구 = 이메일(D-002a), 복호화 키 복구 = 없음(덮어쓰기, D-024)**. 조직 에스크로는 **N30 미결**: MVP DDL에 넣지 않고 `app.wrap_recipient`에 `'org_escrow'` 값 추가 + 에스크로 키 테이블 1개로 확장 가능하게만 둔다 | `tenant.escrow_enabled/escrow_quorum`(N30 결정 전 미사용), `data_key_wrap.recipient` |
 | ~~A3~~ | ~~N3 V1/V2 수용~~ | **확정(D-006a)**: V2형 단일 모델·단일 UI. 모드 개념 없음 | - |
 | A4 | N4 MFA·키 재료 | **로그인 MFA = 권장(선택), 1단계 TOTP(D-002b)**. 키 재료 = **기기 보관 non-extractable 개인키(D-024)**, TOTP는 `mfa_at` 정책 게이트. 열람·전송 시 TOTP 필수 여부는 **N25 미결**(DB 영향 없음, API 정책). 다중 기기는 **N29 미결**: 이 문서는 추천안 A(기기별 키쌍 + DEK 다중 래핑)를 잠정 가정 | N29에서 B(사용자 키쌍 전달) 채택 시 `data_key_wrap` 수신자가 기기 → 사용자 키쌍으로 바뀌고 기기별 개인키 래핑 테이블 추가 |
@@ -251,6 +252,10 @@ CREATE TABLE app.membership (
   UNIQUE (tenant_id, user_id)
 );
 CREATE UNIQUE INDEX membership_one_owner ON app.membership(tenant_id) WHERE role = 'owner' AND status = 'active';
+-- D-026: bz_app INSERT는 status='invited'만. invited→active 전이는 BEFORE UPDATE 트리거가 current_user = 'bz_owner'
+--   (본인 수락 SECURITY DEFINER 함수 app.accept_invitation, TASK-015)일 때만 허용. joined_at은 bz_app UPDATE GRANT에서 제외.
+-- D-030 역할 변경: role='owner'는 소유권 이전 DEFINER 함수로만 들어가고 빠진다. 자기 행의 role 변경 금지.
+--   admin은 현재·다음 role이 모두 planner/assistant인 행만 바꾼다. 마지막 활성 owner의 강등·이탈 금지(D-030, 트리거로 강제)
 
 CREATE TABLE app.assistant_assignment (       -- assistant가 대리 입력할 수 있는 planner (복호화 불가)
   tenant_id uuid NOT NULL REFERENCES app.tenant(id),
@@ -280,8 +285,11 @@ CREATE TABLE app.support_access_grant (       -- 대리 접속: 테넌트 승인
   staff_user_id uuid NOT NULL REFERENCES app.app_user(id),
   approved_by uuid NOT NULL REFERENCES app.app_user(id),
   reason text NOT NULL, starts_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
-  revoked_at timestamptz, CHECK (expires_at > starts_at)
+  revoked_at timestamptz, CHECK (expires_at > starts_at),
+  CHECK (expires_at <= starts_at + interval '24 hours'),   -- D-030: 최대 24시간
+  CHECK (approved_by <> staff_user_id)                      -- D-030: 자기 승인 금지
 );
+-- D-030: approved_by는 해당 테넌트의 active owner/admin이어야 한다(쓰기 정책 WITH CHECK 또는 트리거로 확인)
 
 CREATE TABLE app.auth_session (               -- 로그인 세션 = refresh 토큰 계열(family) 1개 (D-024 문지기)
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -471,6 +479,7 @@ CREATE TABLE app.tenant_feature_flag (
   enabled boolean NOT NULL, changed_by uuid REFERENCES app.app_user(id), changed_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, key)
 );
+-- D-027: bz_app은 SELECT만(INSERT/UPDATE/DELETE GRANT 없음, admin_write 정책 없음). 쓰기는 bz_operator(운영자 콘솔, 감사 flag_change)와 마이그레이션 시드만
 CREATE FUNCTION app.feature_enabled(p_tenant uuid, p_key text) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT COALESCE((SELECT enabled FROM app.tenant_feature_flag WHERE tenant_id=p_tenant AND key=p_key),
                   (SELECT default_enabled FROM ref.feature_flag WHERE key=p_key), false) $$;
@@ -642,7 +651,7 @@ CREATE TABLE app.policy (                       -- 보험내역(증권). D-005: 
   policy_number text,
   contractor_customer_id uuid REFERENCES app.customer(id), contractor_name text,
   insured_customer_id    uuid REFERENCES app.customer(id), insured_name text,
-  premium_krw bigint CHECK (premium_krw >= 0),
+  premium_krw bigint CHECK (premium_krw >= 0),   -- D-033: 월 보험료로 가정(UI 라벨 "월 보험료" 필수). 납입 주기 칸 premium_cycle은 N40 대기
   contract_date date,
   end_term_code text, end_term_text text,       -- ref.code policy_end_term
   payment_term_code text, payment_term_text text,  -- ref.code policy_payment_term
@@ -795,16 +804,24 @@ CREATE TABLE app.signature_request (            -- 비대면 서명 링크 (F16)
   roles app.party_role[] NOT NULL,              -- 서명 요청 대상 역할
   second_factor text NOT NULL DEFAULT 'birth_date',
   attempts smallint NOT NULL DEFAULT 0, max_attempts smallint NOT NULL DEFAULT 5,
-  locked_until timestamptz,
+  -- D-031: locked_until 삭제. max_attempts 도달 = 영구 locked(종착), 설계사가 새 링크 발송
+  verified_at timestamptz,                      -- D-031: 2차 확인 통과 시각. 재발송(token_hash 교체) UPDATE에서 NULL로 되돌림
   status app.sigreq_status NOT NULL DEFAULT 'pending',
   recipient_phone_last4 char(4),
   sent_count smallint NOT NULL DEFAULT 0, last_sent_at timestamptz,
   expires_at timestamptz NOT NULL,              -- 기본 72h [제안]
   opened_at timestamptz, submitted_at timestamptz,
   created_by uuid NOT NULL REFERENCES app.app_user(id),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (status <> 'submitted' OR verified_at IS NOT NULL)   -- D-031: 통과 기록 없는 제출 금지
 );
 CREATE UNIQUE INDEX sigreq_one_open ON app.signature_request(claim_id) WHERE status IN ('pending','opened');
+-- D-031 규칙:
+--  1) 새 링크 생성 전, 같은 트랜잭션에서 같은 claim의 expires_at <= now() 인 pending/opened 행을 'expired'로 갱신한다
+--     (sigreq_one_open 정합). attempts >= max_attempts 인데 pending/opened로 남은 행도 같은 자리에서 'locked'로 갱신.
+--     한도에 도달시킨 실패 시도의 UPDATE에서도 status='locked'로 함께 바꾼다
+--  2) 2차 확인 결과 저장은 조건부 UPDATE: WHERE id=$id AND attempts=$prev AND status='opened' (0행이면 재조회·재검증, #18 T1)
+--  3) 제출은 verified_at IS NOT NULL AND token_hash 일치 AND status='opened' 인 행만
 
 CREATE TABLE app.signature (                    -- 불변 (UPDATE/DELETE 차단 트리거, 파기 잡 예외)
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -947,7 +964,7 @@ CREATE TABLE app.usage_record (                 -- append-only
   unit_cost_krw numeric(10,2),                   -- 벤더 원가(내부 분석용)
   ref_type text, ref_id uuid,
   period date NOT NULL,                          -- 해당 월 1일
-  idempotency_key text NOT NULL UNIQUE,          -- 예: 'fax:'||vendor_receipt_no
+  idempotency_key text NOT NULL UNIQUE,          -- D-034: 'fax:'||tenant_id||':'||vendor_receipt_no, 환불 'fax-refund:'||tenant_id||':'||vendor_receipt_no. 빈 번호 거부
   occurred_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX usage_period ON app.usage_record(tenant_id, period, kind);
@@ -962,6 +979,8 @@ CREATE TABLE app.invoice (                      -- PG 전 수동 청구, 이후 
   pg_payment_ref text, issued_at timestamptz, paid_at timestamptz,
   UNIQUE (tenant_id, period)
 );
+-- D-034(N6 결정 전 임시 규칙): plan.included·overage_price_krw가 비면 "한도 없음 = 무제한, 초과 0원".
+--   invoice는 status='draft'로만 생성하고 'issued' 전이(발행)는 금지. 한도 값이 invalid면 무제한으로 열리므로 로그·알림 의무
 ```
 
 ### 3-9. 감사 로그 (해시 체인) — M2 직후 생성, 이후 모든 마이그레이션이 사용
@@ -995,6 +1014,7 @@ CREATE TABLE audit.audit_log (
   credential_id bytea,                           -- v0.5: 요청 기기 device_key_id(uuid 바이트) 또는 로그인 패스키 id
   meta        jsonb NOT NULL DEFAULT '{}',       -- 개인정보 금지(허용 키 목록으로 검사)
   at          timestamptz NOT NULL,
+  hash_version smallint NOT NULL DEFAULT 2 CHECK (hash_version IN (2)),   -- D-032: 해시 정규화 버전. v1(concat_ws)은 운영 데이터 없이 폐기
   prev_hash   bytea NOT NULL,
   row_hash    bytea NOT NULL,
   UNIQUE (chain_id, chain_seq)
@@ -1011,18 +1031,20 @@ DECLARE
   v_chain uuid := COALESCE(p_tenant, '00000000-0000-0000-0000-000000000000');
   v_head audit.chain_head; v_at timestamptz := clock_timestamp(); v_hash bytea; v_id bigint;
 BEGIN
-  INSERT INTO audit.chain_head VALUES (v_chain, 0, '\x'||repeat('00',32)) ON CONFLICT DO NOTHING;
+  INSERT INTO audit.chain_head VALUES (v_chain, 0, decode(repeat('00',32),'hex')) ON CONFLICT DO NOTHING;   -- D-032 S1: bytea 32B 0
   SELECT * INTO v_head FROM audit.chain_head WHERE chain_id = v_chain FOR UPDATE;   -- 체인별 직렬화
-  v_hash := digest(v_head.last_hash || convert_to(concat_ws('|',
-              v_chain, v_head.last_seq + 1, p_tenant, p_actor_type, p_actor_id, p_action,
+  -- D-032 v2: jsonb 배열 텍스트. NULL은 null로 자리 유지, 문자열은 JSON 이스케이프(구분자 주입·칸 이동이 해시에 드러남).
+  --   첫 원소 = hash_version(버전 칸도 해시에 묶음). meta는 중첩 jsonb로 들어가 PG jsonb 정규 출력(키 정렬)을 따른다
+  v_hash := digest(v_head.last_hash || convert_to(jsonb_build_array(
+              2, v_chain, v_head.last_seq + 1, p_tenant, p_actor_type, p_actor_id, p_action,
               p_entity_type, p_entity_id, p_field, p_purpose, p_request_id, host(p_ip), p_ua,
-              encode(p_credential_id,'hex'), COALESCE(p_meta,'{}'::jsonb)::text,
-              to_char(v_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')), 'UTF8'), 'sha256');
+              encode(p_credential_id,'hex'), COALESCE(p_meta,'{}'::jsonb),
+              to_char(v_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US'))::text, 'UTF8'), 'sha256');
   INSERT INTO audit.audit_log(chain_id, chain_seq, tenant_id, actor_type, actor_id, action, entity_type,
-         entity_id, field, purpose, request_id, ip, user_agent, credential_id, meta, at, prev_hash, row_hash)
+         entity_id, field, purpose, request_id, ip, user_agent, credential_id, meta, at, hash_version, prev_hash, row_hash)
   VALUES (v_chain, v_head.last_seq + 1, p_tenant, p_actor_type, p_actor_id, p_action, p_entity_type,
          p_entity_id, p_field, p_purpose, p_request_id, p_ip, p_ua, p_credential_id, COALESCE(p_meta,'{}'),
-         v_at, v_head.last_hash, v_hash) RETURNING id INTO v_id;
+         v_at, 2, v_head.last_hash, v_hash) RETURNING id INTO v_id;
   UPDATE audit.chain_head SET last_seq = last_seq + 1, last_hash = v_hash WHERE chain_id = v_chain;
   RETURN v_id;
 END $$;
@@ -1041,7 +1063,8 @@ REVOKE ALL ON audit.audit_log, audit.chain_head FROM PUBLIC;
 GRANT SELECT ON audit.audit_log TO bz_app, bz_operator;      -- 열람은 RLS로 테넌트 제한
 GRANT EXECUTE ON FUNCTION audit.append TO bz_app, bz_crypto, bz_jobs, bz_operator;
 ```
-- 검증 잡: 체인을 처음부터 재계산해 `row_hash`·`anchor` 일치 확인, 불일치 시 경보.
+- 검증 잡: 체인을 처음부터 재계산해 `row_hash`·`anchor` 일치 확인, 불일치 시 경보. 재계산은 `hash_version`별 정규화로 한다(D-032). 검증 잡은 `meta::text`와 `to_char(at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')||'Z'`로 읽는다(#23 비차단 1).
+- 위 DDL은 실제 PG 통합 테스트(append 기록 → 엔진 검증)로 확인한다(#23 S1은 SQL 조각만 돌린 골든이 지나친 결함).
 - 한계: DB 소유자(bz_owner) 권한이 있으면 체인 전체를 다시 쓸 수 있다. 외부 앵커(S3 Object Lock)가 그 재작성을 탐지하는 장치다.
 
 ---
@@ -1088,8 +1111,24 @@ CREATE POLICY audit_read ON audit.audit_log FOR SELECT TO bz_app USING (
 
 -- 운영자: 테넌트·구독·사용량만 교차 테넌트 조회. 고객·청구 테이블에는 GRANT 자체가 없음
 CREATE POLICY operator_read ON app.tenant FOR SELECT TO bz_operator USING (true);
+
+-- D-026: 구성원 정보 열람은 같은 테넌트의 active 구성원만 (invited·suspended·left 제외)
+CREATE POLICY tenant_member_read ON app.app_user FOR SELECT TO bz_app USING (
+  id = app.current_user_id()
+  OR EXISTS (SELECT 1 FROM app.membership m
+             WHERE m.user_id = app_user.id AND m.tenant_id = app.current_tenant() AND m.status = 'active'));
+-- D-026 예외(§4-2): 본인 멤버십은 테넌트 무관하게 보인다(테넌트 전환 목록)
+CREATE POLICY self_read ON app.membership FOR SELECT TO bz_app USING (user_id = app.current_user_id());
 ```
 
+### 4-0. 권한 부여 테이블 공통 원칙 (D-026·D-027·D-030, 2026-11-18)
+대상: `membership`, `assistant_assignment`, `invitation`, `support_access_grant`, `tenant_feature_flag`.
+1. **쓰기는 테넌트 owner/admin만** 한다(INSERT/UPDATE/DELETE를 명령별 RESTRICTIVE 정책으로 분리해 SELECT 정책을 깨지 않게 한다, #26 확인 패턴). planner·assistant는 자기 배정·멤버십을 만들거나 고칠 수 없다.
+2. **활성화는 본인 수락 SECURITY DEFINER 함수만** 한다. `membership` `invited → active`는 트리거가 `current_user = 'bz_owner'`(수락 함수)일 때만 허용하고, `joined_at`은 bz_app UPDATE GRANT에 넣지 않는다. bz_app INSERT는 `status='invited'`만.
+3. **열람 정책은 active만 본다.** `tenant_member_read` 계열(구성원의 `app_user`·연락처 등)은 `membership.status='active'`로 제한한다. 초대 대상은 `invitation.email`로 표시한다.
+4. **역할 변경**(D-030): owner는 소유권 이전 함수로만, 자기 역할 변경 금지, admin은 planner/assistant만 다룬다.
+5. **대리 접속**(D-030): 최대 24시간, 승인자는 그 테넌트의 owner/admin, 자기 승인 금지(§3-2 CHECK).
+6. **기능 플래그는 1보다 좁다**(D-027): owner/admin도 쓰지 않는다. bz_app은 SELECT만, 쓰기는 bz_operator·마이그레이션 시드만.
 ### 4-1. 열 단위 권한 (심층 방어, 추천)
 - `bz_app`: `*_enc` 컬럼은 **INSERT/UPDATE만 허용, SELECT 불가**. 자동 채움 복사는 `SECURITY DEFINER` 함수 `app.copy_party_from_customer(claim_id, role, customer_id)`로 DB 안에서 수행한다. 웹 API 프로세스가 암호문조차 읽지 않으므로 API 침해 시 노출면이 줄어든다.
 - `bz_crypto`: 암호문 SELECT 가능. `claim.status`를 `document_ready`로 바꾸는 유일한 역할(§5 트리거에서 `current_user` 검사). v0.5(D-024): 이 역할도 **복호화하지 않는다**. 브라우저가 생성·암호화해 올린 문서를 MFA 신선 게이트 경로에서 등록할 때 `document_ready` 전이를 수행한다. v0.6(N38 미결): 이 역할의 커넥션 풀은 `apps/api/src/modules/sensitive`에서만 만든다(별도 crypto 워커 프로세스 없음). §5 트리거 오류 문구의 'crypto worker'는 이 민감 경로를 뜻한다.
@@ -1100,7 +1139,8 @@ CREATE POLICY operator_read ON app.tenant FOR SELECT TO bz_operator USING (true)
 - 커넥션 풀 사용 시 **세션 `SET` 금지, 트랜잭션마다 `SET LOCAL`** (풀 재사용 시 컨텍스트 누수 방지). 설정 해제 후 값이 빈 문자열이 되므로 `NULLIF(...,'')` 헬퍼를 쓴다.
 - 앱 역할에 `BYPASSRLS` 부여 금지. 배치(`bz_jobs`)도 테넌트를 순회하며 컨텍스트를 설정한다.
 - **테넌트 격리 자동 테스트**: 테넌트 A 컨텍스트에서 B의 모든 테이블 SELECT/UPDATE/DELETE/INSERT가 0행·오류인지 CI에서 검사(테이블 목록은 `information_schema`에서 자동 수집해 누락 방지).
-
+  - **명시적 예외(D-026)**: `membership` `self_read`로 A 컨텍스트에서도 **본인의 B 멤버십 행과 B 테넌트의 id·name**이 보인다(테넌트 전환 목록). 이 외의 B 행은 0행이어야 한다. 격리 테스트는 이 예외를 허용 목록으로 두고, 본인 아닌 B 멤버십·B 테넌트의 다른 칸이 보이면 실패한다.
+  - **실행 환경(D-025)**: 로컬·단위는 PGlite. CI에는 `postgres:17` 서비스 컨테이너 잡에서 같은 테스트를 **실제 LOGIN 역할 + node-postgres 풀**로 돌린다(풀 재사용 누수, `session_user` 검사 포함). 이 잡 초록이 TASK-014 착수 전 게이트.
 ---
 
 ## 5. 상태 enum과 전이 규칙
@@ -1157,9 +1197,10 @@ fax:    queued → submitting → submitted → sending → delivered | failed
         failed → (새 행, retry_of_id, attempt+1)  ※ 즉시 전송은 취소 불가(팝빌)
         재시도 정책: 해제 세션 TTL 내 자동 최대 2회, 이후 수동(재인증) 또는 벤더 재전송(접수 후 60일 내)
         ※ v0.5(D-024): 서버는 PDF를 재생성할 수 없다. 자동 재시도는 벤더 측 보관 문서 재전송만, 그 외는 브라우저 재업로드(재 step-up). M7은 N19 결정 후 재작성
-sigreq: pending → opened → submitted ; pending|opened → expired(시간) | revoked(설계사) | locked(2차 확인 5회 실패)
+sigreq: pending → opened → submitted ; pending|opened → expired(시간) | revoked(설계사) | locked(2차 확인 5회 실패, 종착)
+        ※ D-031: 시간 만료는 저장된 상태로 남긴다 — 새 링크 생성 전 같은 트랜잭션에서 expired로 갱신. submitted는 verified_at 필수
 ```
-- 계량: fax `delivered` 확정 시 `usage_record(fax_page, page_count)`, 실패 환불이 필요하면 음수 행. 멱등 키 = `fax:<vendor_receipt_no>`.
+- 계량: fax `delivered` 확정 시 `usage_record(fax_page, page_count)`, 실패 환불이 필요하면 음수 행. 멱등 키 = **`fax:<tenant_id>:<vendor_receipt_no>`**, 환불 = `fax-refund:<tenant_id>:<vendor_receipt_no>`(D-034: 벤더 계정 공유 시 테넌트 간 접수번호 충돌 방지, 저장 키와 일관).
 
 ---
 
@@ -1206,8 +1247,9 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 |---|---|---|---|
 | M0 | base | 확장, 스키마, DB 역할, 헬퍼 함수, enc_blob 도메인, ENUM | - |
 | M1 | key_infra | `ref.kms_key_version`, `ref.enc_field_type` (사용자 비의존 키 관리 기반) | M0 |
-| M2 | tenancy_auth_keys | tenant, app_user, membership, assistant_assignment, invitation, platform_staff, support_access_grant, **key_generation, device_key, device_enrollment**(v0.5), auth_session(+device_key FK), **refresh_token**(v0.5), password_reset_token, user_totp, mfa_recovery_code, webauthn_credential(로그인 전용, 후속 단계에 생성해도 됨), data_key, **data_key_wrap, enc_dek_id()**(v0.5), feature_flag. `sensitive_reentry`는 대상 테이블 참조가 없어 M2에 둔다 | M1 |
-| M2a | audit | audit 스키마 전체(체인·append 함수·불변 트리거·anchor). 이후 모든 기능이 사용 | M2 |
+| M2 (`0002`) | tenancy_auth | **D-028 분할 1/2(TASK-012)**: tenant, app_user, membership, assistant_assignment, invitation, platform_staff, support_access_grant, auth_session(`device_key_id`는 FK 없이), password_reset_token, user_totp, mfa_recovery_code, feature_flag(ref.feature_flag·tenant_feature_flag·feature_enabled), `signup_solo`. webauthn_credential(로그인 전용)은 후속 단계에 생성해도 됨 | M1 |
+| M2 (`0003`) | keys_tokens | **D-028 분할 2/2(TASK-036)**: key_generation, device_key, device_enrollment, data_key, data_key_wrap, `enc_dek_id()`, refresh_token, `auth_session.device_key_id` FK 추가(ALTER), sensitive_reentry(data_key 참조) | `0002` |
+| M2a | audit | audit 스키마 전체(체인·append 함수 v2·불변 트리거·anchor). 이후 모든 기능이 사용 | M2(`0003`) |
 | M3 | customers | code_group/code/code_map, file_object, customer(+N1 가드), customer_relation, customer_bank_account, consent_document, consent_record, excel_import_job | M2a |
 | M4 | insurers_policies | insurer, insurer_line, policy | M3 |
 | M5 | claims | claim_template, claim_form_layout, tenant_counter, claim, claim_party, claim_target, claim_attachment, signature_request, signature, claim_status_history, 전이 표·트리거, 장수 트리거(대상 수 트리거는 D-006a로 제거) | M4 |
@@ -1223,6 +1265,8 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
   2. 다른 테이블을 참조하는 정책(예: `owner_scope`의 `assistant_assignment` 참조)은 참조 대상이 이미 존재하므로(M2에서 생성) 해당 테이블의 마이그레이션에 함께 둔다. 아직 없는 테이블을 참조해야 하면 그 테이블이 생기는 마이그레이션에서 `CREATE POLICY`를 추가한다.
   3. 테넌트 격리 자동 테스트(§4-2)는 **매 마이그레이션 적용 후** CI에서 돈다. `tenant_id` 보유 테이블에 RLS가 꺼져 있으면 실패.
   4. M9는 교차 정책 보강과 전수 재확인만 담당하며, 새 테이블의 RLS를 M9로 미루는 것은 금지.
+- 파일 번호: M2는 `0002`/`0003`(D-028). 그 앞(`0001`)과 M2a 이후 파일 번호는 구현이 순서대로 부여한다(위 '순서' 열이 기준).
+- **실행 역할(D-029)**: 마이그레이션은 슈퍼유저 또는 `bz_owner` 구성원 연결로만 실행한다. 앱 역할(bz_app·bz_crypto·bz_jobs·bz_operator)로 실행 금지. 배포 runbook(N34)에 같은 내용을 둔다.
 - 역방향 마이그레이션(down)은 dev 전용. 운영에서는 전진 수정(forward fix)만 허용 [제안].
 
 ---
@@ -1249,7 +1293,8 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 ## 9. 남은 설계 쟁점
 1. `rrn_front6`/`rrn_back1` 평문 유지 여부 [법률·보안 검토]. 제거 시 마스킹 표시용으로 생년월일·성별만 사용.
 2. 배상책임 템플릿 필드(리서치 선행), 보험사별 `field_map` 좌표 수집 방식(운영자 콘솔에서 PDF 위 드래그 편집 도구 필요 여부).
-3. 비대면 링크 2차 확인값: 생년월일은 평문 컬럼과 비교 가능하나 추측 가능성이 높다 → 시도 제한 + 휴대폰 뒷4자리 병행 검토.
+3. 비대면 링크 2차 확인값: 생년월일은 평문 컬럼과 비교 가능하나 추측 가능성이 높다 → 시도 제한 + 휴대폰 뒷4자리 병행 검토. (2026-11-18 D-031: 5회 실패 = 영구 잠김, 시간 잠금 없음)
+6. 파기 대상 legal hold 칸·보관 기간·기산일(N41), 동의 보유기간(N42), 보험료 납입 주기(N40)는 미결. 결정 후 칼럼 추가(expand 규칙).
 4. 감사 로그 보관기간과 파티셔닝(월 단위)은 데이터량 확인 후.
 5. 파기 잡의 `data_key` 고아 판정(암호문 내부 dek_id 스캔) 성능: v0.5에서 `app.enc_dek_id(enc_blob)` 함수를 추가했다. 덮어쓰기 잡도 같은 스캔을 쓰므로, 고객 수백 명 × 필드 수 규모에서는 순차 스캔으로 충분할 것으로 본다 [추정]. 느리면 `_enc` 칼럼별 표현식 인덱스를 추가.
 6. 확장성 문서(`plan/extensibility.md` §2-1, N16 승인 대기)가 MVP 포함으로 제안한 추가 항목: `app.outbox_event`(트랜잭션 아웃박스, M2a 직후), `ref.role_permission` + `app.role_can()`(RLS·코드가 역할명 대신 권한명 검사, M2), ~~`ref.claim_mode_policy`(모드별 대상 수 상한, `enforce_target_count` 트리거가 참조, M5)~~ → D-006a로 모드가 없어져 **E9 대상 조정 제안**(extensibility §2-1 E9: 업권별 정책 `ref.claim_line_policy` 또는 제외, Master 확인 대기), `ref.claim_template.schema`의 `schemaVersion` 키 필수화 + 게시본 UPDATE 차단 트리거(M5). 승인 시 해당 마이그레이션에 편입.
