@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
+import { affected, asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, asUser, ctx, inTenant, NEW, OA, OB, PA, SA, SEED_M2, STAFF, TA, TB } from './fixtures-m2';
 
 // PR #28 검수(review/PR-028_tenancy-auth.md) B1·B2·B3·T1 + D-026·D-027·D-030 회귀 테스트.
@@ -84,7 +84,7 @@ describe('B2: invited→active는 수락 함수만 (D-026 2)', () => {
   it('suspended→active(정지 해제)는 admin이 할 수 있다', SLOW, async () => {
     await su(`update app.membership set status = 'suspended' where tenant_id = $1 and user_id = $2`, [TA, PA]);
     const r = await inTenant(t.db, admin, (tx) => tx.execute(sql`update app.membership set status = 'active' where user_id = ${PA}`));
-    expect(r.affectedRows).toBe(1);
+    expect(affected(r)).toBe(1);
   });
 });
 
@@ -204,7 +204,7 @@ describe('역할 변경 규칙 (D-030)', () => {
     su(`update app.membership set role = $1::app.tenant_role where tenant_id = $2 and user_id = $3`, [role, TA, user]);
 
   it('admin은 planner↔assistant를 바꿀 수 있다', SLOW, async () => {
-    expect((await setRole(admin, PA, 'assistant')).affectedRows).toBe(1);
+    expect(affected(await setRole(admin, PA, 'assistant'))).toBe(1);
     await restore(PA, 'planner');
   });
 
@@ -226,7 +226,7 @@ describe('역할 변경 규칙 (D-030)', () => {
   });
 
   it('owner는 admin을 planner로 바꿀 수 있다', SLOW, async () => {
-    expect((await setRole(owner, AA, 'planner')).affectedRows).toBe(1);
+    expect(affected(await setRole(owner, AA, 'planner'))).toBe(1);
     await restore(AA, 'admin');
   });
 

@@ -138,3 +138,9 @@ export async function expectPgError(p: Promise<unknown>, code: string): Promise<
   if (err === undefined) throw new Error(`expected SQLSTATE ${code}, but succeeded`);
   if (pgCode(err) !== code) throw new Error(`expected SQLSTATE ${code}, got ${pgCode(err)}: ${String(err)}`, { cause: err });
 }
+
+/** 바뀐 행 수. PGlite는 affectedRows, node-postgres는 rowCount(실 PG 잡에서 같은 테스트가 돌게). */
+export function affected(r: unknown): number | undefined {
+  const o = r as { affectedRows?: number; rowCount?: number | null };
+  return o.affectedRows ?? o.rowCount ?? undefined;
+}

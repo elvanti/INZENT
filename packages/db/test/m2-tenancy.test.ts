@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appUser, membership } from '../src/schema/app';
-import { asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
+import { affected, asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, asUser, ctx, inTenant, NEW, OA, OB, PA, SA, SEED_M2, STAFF, TA, TB } from './fixtures-m2';
 
 let t: TestDb;
@@ -82,7 +82,7 @@ describe('권한 승격 차단', () => {
 
   it('owner는 admin을 정지할 수 있다', SLOW, async () => {
     const r = await inTenant(t.db, owner, (tx) => tx.execute(sql`update app.membership set status = 'active' where user_id = ${AA}`));
-    expect(r.affectedRows).toBe(1);
+    expect(affected(r)).toBe(1);
   });
 
   it.each([
@@ -100,7 +100,7 @@ describe('권한 승격 차단', () => {
       '42501',
     );
     const r = await inTenant(t.db, assistant, (tx) => tx.execute(sql`update app.assistant_assignment set revoked_at = null`));
-    expect(r.affectedRows).toBe(0);
+    expect(affected(r)).toBe(0);
   });
 
   it('초대: planner 거부, admin은 created_by가 본인일 때만', SLOW, async () => {
@@ -187,7 +187,7 @@ describe('로그인 후·테넌트 선택 전(withUser): 본인 범위', () => {
       '42501',
     );
     const ok = await asUser(t.db, PA, (tx) => tx.execute(sql`update app.auth_session set active_tenant_id = ${TA}, last_seen_at = now()`));
-    expect(ok.affectedRows).toBe(1);
+    expect(affected(ok)).toBe(1);
   });
 
   it('TOTP·백업 코드: 본인 행의 비밀 아닌 열만', SLOW, async () => {

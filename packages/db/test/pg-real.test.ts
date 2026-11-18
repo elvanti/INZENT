@@ -57,7 +57,7 @@ describe.skipIf(!REAL_PG)('실 PostgreSQL (TASK-004d)', () => {
         `select format('%I.%I', n.nspname, c.relname) t from pg_attribute a join pg_class c on c.oid = a.attrelid
            join pg_namespace n on n.oid = c.relnamespace
           where a.attname = 'tenant_id' and not a.attisdropped and c.relkind in ('r','p') and n.nspname in ('app','audit')
-            and has_column_privilege('bz_app', format('%I.%I', n.nspname, c.relname), 'tenant_id', 'SELECT') order by 1`,
+            and has_column_privilege('bz_app', c.oid, a.attnum, 'SELECT') order by 1`,
       )
     ).rows.map((r) => r.t);
     expect(tables.length).toBeGreaterThan(10);

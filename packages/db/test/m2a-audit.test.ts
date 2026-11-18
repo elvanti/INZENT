@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
+import { affected, asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, ctx, inTenant, OA, OB, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
 
 let t: TestDb;
@@ -193,7 +193,7 @@ describe('outbox_event (E2)', () => {
     await expectPgError(inTenant(t.db, ctx(TA, PA, 'planner'), (tx) => tx.execute(sql`select * from app.outbox_event`)), '42501');
     const done = await inTenant(t.db, ctx(TB, OB, 'owner'), (tx) =>
       tx.execute(sql`update app.outbox_event set dispatched_at = now(), attempts = attempts + 1 where dispatched_at is null`), 'bz_jobs');
-    expect(done.affectedRows).toBe(1); // B 시드 1건만, A 이벤트는 그대로
+    expect(affected(done)).toBe(1); // B 시드 1건만, A 이벤트는 그대로
     expect(await count()).toBe(1);
     await expectPgError(
       inTenant(t.db, ctx(TB, OB, 'owner'), (tx) => tx.execute(sql`update app.outbox_event set payload = '{}'`), 'bz_jobs'),
