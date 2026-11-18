@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import nonLifeV1 from '../../../data/claim-templates/non_life/v1.json' with { type: 'json' };
+import { validateSeedFiles, type SeedFile } from '../src/index.js';
+
+// TASK-050 시드 검증 규칙(합성 자료). 저장소 data/ 전체 검사는 tooling/seed-validate/seed-data.test.mjs.
+
+const tpl: SeedFile = { path: 'claim-templates/non_life/v1.json', data: nonLifeV1 };
+const field = (nonLifeV1 as { fields: { key: string; options?: { value: string }[] }[] }).fields.find((f) => f.options)!;
+const parties = (nonLifeV1 as { parties: { role: string; signature?: boolean }[] }).parties;
+const signer = parties.find((p) => p.signature)!;
+const nonSigner = parties.find((p) => !p.signature);
+
+const insurer = (over: Record<string, unknown> = {}, line: Record<string, unknown> = {}) => ({
+  schemaVersion: 1,
+  id: 1,
+  code: 'ganada',
+  name: '가나다손해보험',
+  shortName: '가나다',
+  lines: [{ line: 'non_life', claimFaxNumber: '0212345678', sourceUrl: 'https://example.com/claim', verifiedAt: '2026-11-18', ...line }],
+  ...over,
+});
+const layout = (over: Record<string, unknown> = {}) => ({
+  schemaVersion: 1,
+  templateLine: 'non_life',
+  templateVersion: 1,
+  insurer: 'ganada',
+  version: 1,
+  status: 'draft',
+  basePdf: null,
+  fieldMap: [
+    { source: `field.${field.key}`, kind: 'check', page: 1, x: 10, y: 10, value: field.options![0]!.value },
+    { source: `party.${signer.role}.signature`, kind: 'signature', page: 1, x: 100, y: 700, w: 120 },
+    { source: `party.${signer.role}.rrn`, kind: 'digits', page: 1, x: 10, y: 50, cells: 13 },
+  ],
+  ...over,
+});
+const run = (...files: SeedFile[]) => validateSeedFiles([tpl, ...files]).issues.map((i) => `${i.path}: ${i.message}`);
+const INS = (data: unknown, code = 'ganada'): SeedFile => ({ path: `insurers/${code}.json`, data });
+const LAY = (data: unknown, path = 'claim-forms/non_life/ganada/v1.json'): SeedFile => ({ path, data });
+
+describe('보험사 시드', () => {
+  it('정상 보험사·양식은 문제 없음', () => {
+    expect(run(INS(insurer()), LAY(layout()))).toEqual([]);
+  });
+
+  it('팩스번호는 숫자만, 출처·검증일 없이 둘 수 없다(DB CHECK와 같음)', () => {
+    expect(run(INS(insurer({}, { claimFaxNumber: '02-1234-5678' })))).toHaveLength(1);
+    expect(run(INS(insurer({}, { verifiedAt: null })))[0]).toContain('출처');
+    expect(run(INS(insurer({}, { sourceUrl: null })))[0]).toContain('출처');
+    expect(run(INS(insurer({}, { claimFaxNumber: null, sourceUrl: null, verifiedAt: null })))).toEqual([]); // 미확인은 null
+  });
+
+  it('파일 이름 = code, id·code 유일, 업권 중복 금지', () => {
+    expect(run(INS(insurer(), 'other'))[0]).toContain('파일 이름');
+    expect(run(INS(insurer()), INS(insurer({ code: 'rama', name: '라마' }), 'rama')).join()).toContain('id 1 중복');
+    const twoLines = insurer({ lines: [insurer().lines[0], insurer().lines[0]] });
+    expect(run(INS(twoLines)).join()).toContain('업권 non_life 중복');
+  });
+});
+
+describe('양식 배치 시드', () => {
+  it('경로와 내용(업권·보험사·버전)이 같아야 한다', () => {
+    expect(run(INS(insurer()), LAY(layout(), 'claim-forms/non_life/ganada/v2.json')).join()).toContain('경로');
+    expect(run(LAY(layout({ insurer: null }), 'claim-forms/non_life/_generic/v1.json'))).toEqual([]);
+  });
+
+  it('템플릿·보험사·업권이 있어야 한다', () => {
+    expect(run(LAY(layout())).join()).toContain('보험사 ganada가 없다');
+    expect(run(INS(insurer()), LAY(layout({ templateVersion: 9 }))).join()).toContain('템플릿 non_life/v9');
+    const lifeOnly = insurer({}, { line: 'life' });
+    expect(run(INS(lifeOnly), LAY(layout())).join()).toContain('non_life 업권이 없다');
+  });
+
+  it('배치 항목은 템플릿의 필드·역할·옵션만, 서명 칸은 서명 대상 역할만', () => {
+    const bad = (item: Record<string, unknown>) => run(INS(insurer()), LAY(layout({ fieldMap: [item] }))).join();
+    expect(bad({ source: 'field.no_such', kind: 'text', page: 1, x: 0, y: 0 })).toContain('필드 no_such');
+    expect(bad({ source: 'party.vet.name', kind: 'text', page: 1, x: 0, y: 0 })).toContain('역할 vet');
+    expect(bad({ source: `field.${field.key}`, kind: 'check', page: 1, x: 0, y: 0, value: 'zzz' })).toContain('옵션 값 zzz');
+    expect(bad({ source: `party.${signer.role}.name`, kind: 'signature', page: 1, x: 0, y: 0 })).toContain('party.<role>.signature');
+    expect(bad({ source: `party.${signer.role}.rrn`, kind: 'digits', page: 1, x: 0, y: 0 })).toContain('cells');
+    if (nonSigner) expect(bad({ source: `party.${nonSigner.role}.signature`, kind: 'signature', page: 1, x: 0, y: 0 })).toContain('서명 대상이 아니다');
+  });
+
+  it('게시 양식은 게시 템플릿에만, 같은 (템플릿, 보험사, 버전) 중복 금지', () => {
+    const tplStatus = (nonLifeV1 as { status: string }).status;
+    const published = run(INS(insurer()), LAY(layout({ status: 'published' })));
+    if (tplStatus === 'published') expect(published).toEqual([]);
+    else expect(published.join()).toContain('게시 양식은 게시 템플릿에만');
+    expect(
+      validateSeedFiles([tpl, INS(insurer()), LAY(layout()), LAY(layout())]).issues.map((i) => i.message).join(),
+    ).toContain('중복');
+  });
+
+  it('알 수 없는 경로의 JSON은 문제로 보고한다', () => {
+    expect(run({ path: 'insurer/ganada.json', data: insurer() })[0]).toContain('알 수 없는 시드 경로');
+  });
+});

@@ -1,0 +1,141 @@
+// data/ 시드 전체 검증(TASK-050). 파일 목록을 받아 형식·경로 규칙·유일성·교차 참조를 한 번에 본다.
+// 파일 읽기는 호출하는 쪽(테스트·CLI·import 잡)이 한다. 이 모듈은 순수 함수다.
+import { parseTemplate } from '../templates/engine.js';
+import type { ClaimTemplate } from '../templates/dsl.js';
+import { SeedClaimFormLayoutSchema, SeedInsurerSchema, type SeedClaimFormLayout, type SeedInsurer } from './schemas.js';
+
+/** data/ 기준 상대 경로(구분자 '/')와 JSON 내용. */
+export interface SeedFile {
+  path: string;
+  data: unknown;
+}
+
+export interface SeedIssue {
+  path: string;
+  message: string;
+}
+
+export interface SeedData {
+  templates: ClaimTemplate<string>[];
+  insurers: SeedInsurer[];
+  layouts: SeedClaimFormLayout[];
+}
+
+const TEMPLATE_PATH = /^claim-templates\/([a-z_]+)\/v(\d+)\.json$/;
+const INSURER_PATH = /^insurers\/([a-z0-9_]+)\.json$/;
+const LAYOUT_PATH = /^claim-forms\/([a-z_]+)\/([a-z0-9_]+)\/v(\d+)\.json$/;
+
+/** 이 검증기가 다루는 시드 파일인가(그 외 README·AGENTS.md 등은 무시). */
+export function isSeedJsonPath(path: string): boolean {
+  return TEMPLATE_PATH.test(path) || INSURER_PATH.test(path) || LAYOUT_PATH.test(path);
+}
+
+/**
+ * 시드 파일 묶음을 검증한다. issues가 비면 data가 import 가능한 상태다.
+ * - JSON 형식(zod), 경로와 내용 일치(업권·버전·코드)
+ * - 보험사 id·code 유일, 템플릿 (업권, 버전) 유일, 양식 (템플릿, 보험사, 버전) 유일
+ * - 양식 → 템플릿·보험사 존재, 배치 항목의 field·party 역할이 템플릿에 있음, 서명 칸은 서명 대상 역할만
+ * - 게시(published) 양식은 게시 템플릿에만, 보험사 양식은 그 보험사가 그 업권을 다룰 때만
+ */
+export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIssue[]; data: SeedData } {
+  const issues: SeedIssue[] = [];
+  const add = (path: string, message: string) => issues.push({ path, message });
+  const data: SeedData = { templates: [], insurers: [], layouts: [] };
+  const templateAt = new Map<string, { t: ClaimTemplate<string>; path: string }>();
+  const insurerByCode = new Map<string, { i: SeedInsurer; path: string }>();
+  const insurerById = new Map<number, string>();
+  const layoutsAt: { l: SeedClaimFormLayout; path: string }[] = [];
+
+  for (const f of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
+    let m: RegExpExecArray | null;
+    if ((m = TEMPLATE_PATH.exec(f.path))) {
+      const r = parseTemplate(f.data);
+      if (!r.ok) {
+        for (const msg of r.issues) add(f.path, msg);
+        continue;
+      }
+      const t = r.template;
+      if (t.line !== m[1] || t.version !== Number(m[2]))
+        add(f.path, `경로(${m[1]}/v${m[2]})와 내용(${t.line}/v${t.version})이 다르다`);
+      const key = `${t.line}/${t.version}`;
+      if (templateAt.has(key)) add(f.path, `템플릿 ${key} 중복(${templateAt.get(key)!.path})`);
+      else templateAt.set(key, { t, path: f.path });
+      data.templates.push(t);
+    } else if ((m = INSURER_PATH.exec(f.path))) {
+      const r = SeedInsurerSchema.safeParse(f.data);
+      if (!r.success) {
+        for (const i of r.error.issues) add(f.path, `${i.path.join('.') || '(root)'}: ${i.message}`);
+        continue;
+      }
+      const ins = r.data;
+      if (ins.code !== m[1]) add(f.path, `파일 이름(${m[1]})과 code(${ins.code})가 다르다`);
+      if (insurerByCode.has(ins.code)) add(f.path, `보험사 code ${ins.code} 중복`);
+      else insurerByCode.set(ins.code, { i: ins, path: f.path });
+      if (insurerById.has(ins.id)) add(f.path, `보험사 id ${ins.id} 중복(${insurerById.get(ins.id)})`);
+      else insurerById.set(ins.id, f.path);
+      const lines = ins.lines.map((l) => l.line);
+      for (const dup of lines.filter((l, i) => lines.indexOf(l) !== i)) add(f.path, `업권 ${dup} 중복`);
+      data.insurers.push(ins);
+    } else if ((m = LAYOUT_PATH.exec(f.path))) {
+      const r = SeedClaimFormLayoutSchema.safeParse(f.data);
+      if (!r.success) {
+        for (const i of r.error.issues) add(f.path, `${i.path.join('.') || '(root)'}: ${i.message}`);
+        continue;
+      }
+      const l = r.data;
+      const folder = l.insurer ?? '_generic';
+      if (l.templateLine !== m[1] || folder !== m[2] || l.version !== Number(m[3]))
+        add(f.path, `경로(${m[1]}/${m[2]}/v${m[3]})와 내용(${l.templateLine}/${folder}/v${l.version})이 다르다`);
+      layoutsAt.push({ l, path: f.path });
+      data.layouts.push(l);
+    } else if (f.path.endsWith('.json')) {
+      add(
+        f.path,
+        '알 수 없는 시드 경로(claim-templates/<line>/v<N>.json, insurers/<code>.json, claim-forms/<line>/<insurer|_generic>/v<N>.json)',
+      );
+    }
+  }
+
+  const seenLayout = new Map<string, string>();
+  for (const { l, path } of layoutsAt) {
+    const key = `${l.templateLine}/${l.templateVersion}/${l.insurer ?? '_generic'}/${l.version}`;
+    if (seenLayout.has(key)) add(path, `양식 ${key} 중복(${seenLayout.get(key)})`);
+    else seenLayout.set(key, path);
+
+    const tpl = templateAt.get(`${l.templateLine}/${l.templateVersion}`)?.t;
+    if (!tpl) {
+      add(path, `템플릿 ${l.templateLine}/v${l.templateVersion}이 없다`);
+      continue;
+    }
+    if (l.status === 'published' && tpl.status !== 'published')
+      add(path, `게시 양식은 게시 템플릿에만(템플릿 상태 ${tpl.status})`);
+    if (l.insurer !== null) {
+      const ins = insurerByCode.get(l.insurer)?.i;
+      if (!ins) add(path, `보험사 ${l.insurer}가 없다`);
+      else if (!ins.lines.some((x) => x.line === l.templateLine))
+        add(path, `보험사 ${l.insurer}는 ${l.templateLine} 업권이 없다`);
+    }
+    const fields = new Map(tpl.fields.map((x) => [x.key, x]));
+    const parties = new Map(tpl.parties.map((p) => [p.role as string, p]));
+    l.fieldMap.forEach((it, idx) => {
+      const where = `fieldMap.${idx}(${it.source})`;
+      const [head, a, b] = it.source.split('.');
+      if (head === 'field') {
+        const fld = fields.get(a!);
+        if (!fld) add(path, `${where}: 템플릿에 필드 ${a}가 없다`);
+        else if (
+          it.kind === 'check' &&
+          fld.options &&
+          it.value !== undefined &&
+          !fld.options.some((o) => o.value === it.value)
+        )
+          add(path, `${where}: 옵션 값 ${it.value}가 필드 ${a}에 없다`);
+      } else {
+        const p = parties.get(a!);
+        if (!p) add(path, `${where}: 템플릿에 당사자 역할 ${a}가 없다`);
+        else if (b === 'signature' && !p.signature) add(path, `${where}: ${a}는 서명 대상이 아니다`);
+      }
+    });
+  }
+  return { issues, data };
+}
