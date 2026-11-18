@@ -1,0 +1,139 @@
+:root {
+  --c-bg: #f6f7f9;
+  --c-surface: #fff;
+  --c-text: #1d232b;
+  --c-muted: #66707c;
+  --c-line: #e1e5ea;
+  --c-primary: #2457d6;
+  --c-primary-soft: #e8eefc;
+  --c-warn: #b4570a;
+  --c-warn-soft: #fff1e3;
+  --c-done: #1f7a4a;
+  --c-done-soft: #e5f4ec;
+  --c-danger: #b42318;
+  --c-danger-soft: #fdecea;
+  --c-off: #8a939e;
+  --c-off-soft: #eef0f3;
+}
+* {
+  box-sizing: border-box;
+}
+body.poc {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: 15px/1.5 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+}
+.p-wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.p-header {
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
+  padding: 16px 0 12px;
+}
+.p-header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.p-warn {
+  margin: 4px 0 8px;
+  color: var(--c-warn);
+  font-size: 13px;
+}
+.p-main {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  padding-bottom: 32px;
+}
+.p-card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+.p-card h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.p-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.p-form input,
+.p-form select {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.p-btn {
+  font: inherit;
+  padding: 6px 14px;
+  border: 1px solid var(--c-primary);
+  background: var(--c-primary);
+  color: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.p-btn.sm {
+  padding: 2px 10px;
+  font-size: 13px;
+  background: var(--c-surface);
+  color: var(--c-primary);
+}
+.p-scroll {
+  overflow-x: auto;
+}
+.p-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.p-table th,
+.p-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--c-line);
+  vertical-align: top;
+}
+.p-badge {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.ok {
+  background: var(--c-done-soft);
+  color: var(--c-done);
+}
+.bad {
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
+}
+.warn {
+  background: var(--c-warn-soft);
+  color: var(--c-warn);
+}
+.off {
+  background: var(--c-off-soft);
+  color: var(--c-off);
+}
+.p-muted {
+  color: var(--c-muted);
+  font-size: 13px;
+}
+.p-result {
+  margin-top: 8px;
+  font-weight: 600;
+}

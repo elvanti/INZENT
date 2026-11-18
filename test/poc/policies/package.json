@@ -1,0 +1,22 @@
+{
+  "name": "policies-poc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "보험내역 수동 등록(입력 검증·납입>만기·중복)과 고객별 요약(상태·월 보험료) 화면. 엔진은 packages/shared/src/policies. 루트 pnpm 워크스페이스와 무관한 독립 프로젝트.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke": "node scripts/smoke.mjs",
+    "check": "npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8"
+  }
+}

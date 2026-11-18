@@ -7,6 +7,7 @@ export * from './ports/mailer.js';
 export * from './ports/key-provider.js';
 export * from './templates/index.js';
 export * from './coverage-analysis/index.js';
+export * from './policies/index.js';
 export * from './claim-prefill/index.js';
 export * from './claim-files/index.js';
 export * from './rbac/index.js';

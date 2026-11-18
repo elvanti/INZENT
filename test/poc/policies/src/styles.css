@@ -1,0 +1,6 @@
+.po-errors {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--c-danger);
+  font-size: 14px;
+}
