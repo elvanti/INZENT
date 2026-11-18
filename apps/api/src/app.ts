@@ -13,6 +13,7 @@ import {
 import type { AuthDeps } from './auth/config.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { claimRoutes } from './modules/claims/routes.js';
 import { customerRoutes } from './modules/customers/routes.js';
 import { tenantRoutes } from './modules/tenants/routes.js';
 import { healthRoutes } from './routes/health.js';
@@ -55,6 +56,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(authRoutes(opts.auth), { prefix: '/auth' });
         await v1.register(tenantRoutes(opts.auth));
         await v1.register(customerRoutes(opts.auth));
+        await v1.register(claimRoutes(opts.auth));
       }
       // 플러그인 자리(TASK-016~017·033): tenant(withTenant 주입), audit(아웃박스), mfa_at 문지기
     },
