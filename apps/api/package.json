@@ -10,14 +10,20 @@
     "openapi:write": "UPDATE_OPENAPI=1 vitest run --root ../.. apps/api/test/openapi.test.ts"
   },
   "dependencies": {
+    "@bozone/db": "workspace:*",
     "@bozone/shared": "workspace:*",
     "@fastify/swagger": "9.9.5",
+    "@node-rs/argon2": "2.2.2",
+    "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",
     "fastify-type-provider-zod": "7.0.0",
     "openapi-types": "12.1.3",
+    "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "22.20.5"
+    "@electric-sql/pglite": "0.5.16",
+    "@types/node": "22.20.5",
+    "@types/pg": "8.23.1"
   }
 }

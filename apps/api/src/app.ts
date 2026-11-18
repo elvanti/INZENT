@@ -10,12 +10,16 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import type { AuthDeps } from './auth/config.js';
 import { errorHandler, notFoundHandler } from './errors.js';
+import { authRoutes } from './modules/auth/routes.js';
 import { healthRoutes } from './routes/health.js';
 import { API_VERSION } from './version.js';
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
+  /** 인증 의존성(DB·키·메일). 없으면 인증 경로를 등록하지 않는다(health만 — 문서 생성·단위 테스트용) */
+  auth?: AuthDeps;
 }
 
 export async function buildApp(opts: BuildAppOptions = {}) {
@@ -45,7 +49,8 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   await app.register(
     async (v1) => {
       await v1.register(healthRoutes);
-      // 플러그인 자리(TASK-015~017): auth(access JWT·mfa_at 문지기), tenant(withTenant 주입), audit(아웃박스)
+      if (opts.auth) await v1.register(authRoutes(opts.auth), { prefix: '/auth' });
+      // 플러그인 자리(TASK-016~017·033): tenant(withTenant 주입), audit(아웃박스), mfa_at 문지기
     },
     { prefix: '/v1' },
   );

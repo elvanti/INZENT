@@ -1,0 +1,26 @@
+import type { KeyProvider, Mailer } from '@bozone/shared';
+import type { DbRunner } from '../db.js';
+
+export interface AuthDeps {
+  db: DbRunner;
+  /** access·mfa 토큰 서명 키(32바이트 이상) */
+  jwtSecret: Uint8Array;
+  /** 백업 코드 HMAC 페퍼 */
+  pepper: Uint8Array;
+  keyProvider: KeyProvider;
+  /** ref.kms_key_version.id (totp_secret 용도, active) */
+  totpKmsKeyVersion: number;
+  mailer: Mailer;
+  /** 재설정 링크의 웹 주소(예: https://app.example.com) */
+  webBaseUrl: string;
+  /** refresh·logout(쿠키만으로 동작)의 Origin 허용 목록(CSRF, stack §7-1a) */
+  allowedOrigins: readonly string[];
+  /** 테스트용 시계 */
+  now?: () => number;
+}
+
+export const ACCESS_TTL_SEC = 10 * 60;
+export const MFA_PENDING_TTL_SEC = 5 * 60;
+export const REFRESH_COOKIE = '__Host-rt';
+export const REFRESH_MAX_AGE_SEC = 14 * 24 * 60 * 60;
+export const PASSWORD_MIN = 12;

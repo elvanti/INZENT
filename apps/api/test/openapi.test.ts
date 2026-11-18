@@ -2,14 +2,30 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
+import type { AuthDeps } from '../src/auth/config';
 import { breakingChanges } from '../src/openapi-diff';
 
 // E6: OpenAPI 자동 생성 + 파괴 변경 검사. 스냅숏 apps/api/openapi.json 을 커밋한다.
 // API를 바꿨으면: pnpm --filter @bozone/api openapi:write → 파괴 변경이면 API_VERSION을 올리고 커밋 메시지에 이유를 적는다.
 const SNAPSHOT = fileURLToPath(new URL('../openapi.json', import.meta.url));
 
+/** 문서 생성용: 경로만 등록하고 실제로 호출하지 않으므로 의존성은 쓰이지 않는다 */
+const unused = () => {
+  throw new Error('not used in doc generation');
+};
+const stubAuth: AuthDeps = {
+  db: { anon: unused, user: unused, tenant: unused },
+  jwtSecret: new Uint8Array(32),
+  pepper: new Uint8Array(32),
+  keyProvider: { encrypt: unused, decrypt: unused },
+  totpKmsKeyVersion: 1,
+  mailer: { send: unused },
+  webBaseUrl: 'https://app.example.com',
+  allowedOrigins: [],
+};
+
 async function generate(): Promise<unknown> {
-  const app = await buildApp();
+  const app = await buildApp({ auth: stubAuth });
   await app.ready();
   const spec = app.swagger();
   await app.close();
