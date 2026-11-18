@@ -4,8 +4,9 @@ import { loadMigrations, migrate, MigrationError } from '../src/migrate';
 import { encFieldType } from '../src/schema/ref';
 import { asRole, emptyDb, expectPgError, freshDb, MIGRATIONS_DIR, SLOW, type TestDb } from './harness';
 
-// schema.md §7 마이그레이션 순서. 새 마이그레이션은 이 목록의 접두 순서를 지켜야 한다.
-const SCHEMA_7_ORDER = ['m0_base', 'm1_key_infra', 'm2_tenancy_auth_keys', 'm2a_audit', 'm3_customers', 'm4_insurers_policies', 'm5_claims', 'm6_documents', 'm7_transmission', 'm8_billing', 'm9_rls_cross', 'm10_seed'];
+// schema.md §7 마이그레이션 단계 순서. 한 단계를 여러 파일로 나눌 수 있으나(M2 = 012·036) 순서를 거스를 수 없다.
+const SCHEMA_7_STEPS = ['m0', 'm1', 'm2', 'm2a', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10'];
+const stepOf = (name: string) => SCHEMA_7_STEPS.indexOf(name.split('_')[0]!);
 
 let t: TestDb;
 beforeAll(async () => {
@@ -17,10 +18,12 @@ afterAll(async () => {
 const one = async <T>(q: string, p: unknown[] = []) => (await t.pg.query<T>(q, p)).rows[0]!;
 
 describe('마이그레이션 목록', () => {
-  it('파일 이름이 schema §7 순서의 접두와 일치', () => {
+  it('파일 이름이 m0_base·m1_key_infra로 시작하고, 단계 접두가 schema §7 순서를 거스르지 않는다', () => {
     const names = loadMigrations(MIGRATIONS_DIR).map((m) => m.name);
-    expect(names.length).toBeGreaterThanOrEqual(2);
-    expect(names).toEqual(SCHEMA_7_ORDER.slice(0, names.length));
+    expect(names.slice(0, 2)).toEqual(['m0_base', 'm1_key_infra']);
+    const steps = names.map(stepOf);
+    expect(steps.every((s) => s >= 0)).toBe(true);
+    expect(steps).toEqual([...steps].sort((x, y) => x - y));
   });
 
   it('재실행하면 적용 0건', SLOW, async () => {

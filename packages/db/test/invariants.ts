@@ -31,6 +31,46 @@ export async function invariantViolations(pg: PGlite): Promise<string[]> {
   );
   for (const r of noRls.rows) out.push(`tenant table without ENABLE+FORCE RLS: ${r.t}`);
 
+  // app 스키마 테이블은 tenant_id가 없어도(계정·세션 등) 전부 RLS ENABLE+FORCE
+  const appNoRls = await pg.query<{ t: string }>(
+    `select format('app.%I', c.relname) t from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'app' and c.relkind in ('r','p') and not (c.relrowsecurity and c.relforcerowsecurity)
+        and not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped)
+      order by 1`,
+  );
+  for (const r of appNoRls.rows) out.push(`app table without ENABLE+FORCE RLS: ${r.t}`);
+
+  // 소유자 = bz_owner (FORCE RLS가 소유자에도 걸리고, DEFINER 함수가 bz_owner 권한으로 돈다)
+  const owners = await pg.query<{ o: string }>(
+    `select format('%I.%I', n.nspname, c.relname) o from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname in ('app','ref','audit') and c.relkind in ('r','p','v','m','S') and pg_get_userbyid(c.relowner) <> 'bz_owner'
+     union all
+     select format('%I.%I', n.nspname, p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('app','ref','audit') and pg_get_userbyid(p.proowner) <> 'bz_owner'
+     union all
+     select nspname from pg_namespace where nspname in ('app','ref','audit') and pg_get_userbyid(nspowner) <> 'bz_owner'
+     order by 1`,
+  );
+  for (const r of owners.rows) out.push(`object not owned by bz_owner: ${r.o}`);
+
+  // 함수는 PUBLIC EXECUTE 없음(DEFINER 함수가 모든 역할에 열리는 것 방지). proacl NULL = 기본값 = PUBLIC 실행 가능
+  const openFns = await pg.query<{ f: string }>(
+    `select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('app','ref','audit')
+        and (p.proacl is null or exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0 and a.privilege_type = 'EXECUTE'))
+      order by 1`,
+  );
+  for (const r of openFns.rows) out.push(`function executable by PUBLIC: ${r.f}`);
+
+  // #28 T2: SECURITY DEFINER 함수는 search_path를 고정해야 한다(호출자가 만든 같은 이름 객체로 바꿔치기 방지)
+  const definerPath = await pg.query<{ f: string }>(
+    `select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('app','ref','audit') and p.prosecdef
+        and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c like 'search\\_path=%')
+      order by 1`,
+  );
+  for (const r of definerPath.rows) out.push(`SECURITY DEFINER function without fixed search_path: ${r.f}`);
+
   // schema §4-1: bz_app은 암호문 컬럼을 SELECT할 수 없다(테이블 단위 GRANT도 잡힌다).
   // 암호문 = enc_blob 타입·그 배열·그 위의 도메인, 또는 이름이 *_enc (예: KMS 봉투 bytea secret_kms_enc)
   const encRead = await pg.query<{ c: string }>(

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { assertAppRole, TenantContextError, withTenant, type TenantCtx } from '../src/tenant';
+import { assertAppRole, TenantContextError, withTenant, withUser, type TenantCtx } from '../src/tenant';
 import { freshDb, SLOW, type TestDb } from './harness';
 
 const TA = '00000000-0000-4000-8000-00000000000a';
@@ -79,5 +79,42 @@ describe('assertAppRole', () => {
       await tx.execute(sql.raw(`set local role ${role}`));
       await expect(assertAppRole(tx)).resolves.toBeUndefined();
     });
+  });
+});
+
+describe('withUser (로그인 후·테넌트 선택 전)', () => {
+  it('UUID 아니면 트랜잭션 열기 전에 거부', async () => {
+    const spy = vi.spyOn(t.db, 'transaction');
+    await expect(withUser(t.db, "x' or 1=1", async () => 1)).rejects.toBeInstanceOf(TenantContextError);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('user_id만 설정하고 테넌트·역할은 비운다, 끝나면 남지 않는다', SLOW, async () => {
+    const got = await withUser(t.db, U1, async (tx) => {
+      const r = await tx.execute<{ t: string | null; u: string; r: string | null }>(
+        sql`select app.current_tenant()::text t, app.current_user_id()::text u, app.current_role() r`,
+      );
+      return r.rows[0];
+    });
+    expect(got).toEqual({ t: null, u: U1, r: null });
+    const r = await t.pg.query<{ s: string }>(`select current_setting('app.user_id', true) s`);
+    expect(r.rows[0]!.s).toBe('');
+  });
+
+  it('#28 비차단 1: 세션 SET으로 app.role만 오염된 연결이면 withUser·withTenant 모두 거부', SLOW, async () => {
+    await t.pg.exec(`set app.role = 'owner'`);
+    try {
+      await expect(withUser(t.db, U1, async () => 1)).rejects.toBeInstanceOf(TenantContextError);
+      await expect(withTenant(t.db, ctxA, async () => 1)).rejects.toBeInstanceOf(TenantContextError);
+    } finally {
+      await t.pg.exec(`reset app.role`);
+    }
+  });
+
+  it('테넌트 컨텍스트 안에서 부르면 거부(권한 범위를 바꿔 끼우지 않음)', SLOW, async () => {
+    await expect(withTenant(t.db, ctxA, (tx) => withUser(tx, U1, async () => 1))).rejects.toBeInstanceOf(
+      TenantContextError,
+    );
   });
 });

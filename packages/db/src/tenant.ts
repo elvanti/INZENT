@@ -28,6 +28,20 @@ function assertCtx(ctx: TenantCtx): void {
 }
 
 /**
+ * 연결·바깥 트랜잭션에 app.tenant_id·user_id·role 중 하나라도 남아 있으면 거부한다
+ * (테넌트 바꿔 끼우기·세션 SET 오염 차단, #28 비차단 1: role만 오염된 경우 포함).
+ */
+async function assertNoContext(tx: { execute: AnyDb['execute'] }): Promise<void> {
+  const cur = rowsOf<{ t: string | null; u: string | null; r: string | null }>(
+    await tx.execute(
+      sql`select current_setting('app.tenant_id', true) as t, current_setting('app.user_id', true) as u,
+                 current_setting('app.role', true) as r`,
+    ),
+  );
+  if (cur[0]?.t || cur[0]?.u || cur[0]?.r) throw new TenantContextError('context already set on this connection');
+}
+
+/**
  * 트랜잭션 하나에 테넌트 컨텍스트(app.tenant_id·user_id·role)를 set_config(…, true)로 걸고 fn을 실행한다(schema §4-2).
  * 커밋·롤백과 함께 컨텍스트가 사라져 풀 연결 재사용 시 누수가 없다.
  * - ctx 형식이 틀리면 트랜잭션을 열기 전에 거부한다.
@@ -42,11 +56,26 @@ export async function withTenant<D extends AnyDb, T>(
 ): Promise<T> {
   assertCtx(ctx);
   return db.transaction(async (tx) => {
-    const cur = rowsOf<{ t: string | null }>(await tx.execute(sql`select current_setting('app.tenant_id', true) as t`));
-    if (cur[0]?.t) throw new TenantContextError('tenant context already set on this connection');
+    await assertNoContext(tx);
     await tx.execute(sql`select set_config('app.tenant_id', ${ctx.tenantId}, true),
                                 set_config('app.user_id', ${ctx.userId}, true),
                                 set_config('app.role', ${ctx.role}, true)`);
+    return fn(tx as TxOf<D>);
+  }) as Promise<T>;
+}
+
+/**
+ * 로그인 후·테넌트 선택 전 단계(내 계정·내 세션·소속 테넌트 목록): app.user_id만 건다. tenant·role은 비운다.
+ * withTenant와 같은 검증·누수 규칙. 이미 테넌트·사용자 컨텍스트가 있으면 거부한다.
+ */
+export async function withUser<D extends AnyDb, T>(db: D, userId: string, fn: (tx: TxOf<D>) => Promise<T>): Promise<T> {
+  if (!UUID.test(userId)) throw new TenantContextError('userId must be a UUID');
+  return db.transaction(async (tx) => {
+    await assertNoContext(tx);
+    // 테넌트·역할을 명시적으로 비운다(#28 비차단 1: 주석과 실제 동작 일치)
+    await tx.execute(sql`select set_config('app.user_id', ${userId}, true),
+                                set_config('app.tenant_id', '', true),
+                                set_config('app.role', '', true)`);
     return fn(tx as TxOf<D>);
   }) as Promise<T>;
 }
