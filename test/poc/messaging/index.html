@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>문자 보내기</title>
+  </head>
+  <body class="msg">
+    <header class="msg-header">
+      <div class="msg-wrap">
+        <h1>문자 보내기</h1>
+        <p class="msg-warn">가상 데이터입니다. 지금은 2026년 11월 17일 오후 2시로 고정했습니다. 발송 벤더가 정해지지 않아(N35) 미리보기까지만 합니다. 광고 규칙은 [법률 검토] 전 제안입니다.</p>
+      </div>
+    </header>
+
+    <main class="msg-wrap msg-layout">
+      <section class="msg-card" aria-labelledby="h-recipients">
+        <h2 id="h-recipients">01 받는 사람</h2>
+        <label class="msg-check"><input id="selectAll" type="checkbox" checked /> 전체 선택</label>
+        <ul id="recipients" class="msg-recipients"></ul>
+      </section>
+
+      <section class="msg-card" aria-labelledby="h-compose">
+        <h2 id="h-compose">02 내용 작성</h2>
+        <div id="presets" class="msg-presets" role="group" aria-label="이달의 메시지"></div>
+        <label>존대 문구 <textarea id="polite" rows="4"></textarea></label>
+        <p id="politeBytes" class="msg-bytes"></p>
+        <label>반말 문구(비우면 존대 문구) <textarea id="casual" rows="3"></textarea></label>
+        <p class="msg-help">자리표시: {호칭} {이름} {설계사} {연락처}, 고객별 값 {생일} {만기일} {보험사}</p>
+        <div class="msg-row">
+          <label>제목(넣으면 장문) <input id="title" /></label>
+          <label>보내는 사람 표시(20자) <input id="signature" maxlength="20" /></label>
+        </div>
+        <label class="msg-check"><input id="link" type="checkbox" /> 웹매거진 링크 붙이기</label>
+        <label class="msg-check"><input id="image" type="checkbox" /> 그림 붙이기(가상 JPG 1200×900, 180KB)</label>
+        <label class="msg-check"><input id="isAd" type="checkbox" /> 광고성 문자(상품·이벤트 안내가 들어감)</label>
+
+        <fieldset class="msg-when">
+          <legend>보낼 때</legend>
+          <label class="msg-check"><input type="radio" name="when" value="now" checked /> 지금</label>
+          <label class="msg-check"><input type="radio" name="when" value="once" /> 1회 예약</label>
+          <label class="msg-check"><input type="radio" name="when" value="repeat" /> 정기</label>
+          <div id="onceRow" class="msg-row" hidden>
+            <label>날짜 <input id="onceDate" type="date" value="2026-11-18" /></label>
+            <label>시 <select id="onceHour"></select></label>
+            <label>분 <select id="onceMinute"></select></label>
+          </div>
+          <div id="repeatRow" class="msg-row" hidden>
+            <label>주기 <select id="every"><option value="1">1개월</option><option value="2">2개월</option><option value="3">3개월</option><option value="6">6개월</option></select></label>
+            <label>날 <select id="repeatDay"></select></label>
+            <label>시 <select id="repeatHour"></select></label>
+            <label>분 <select id="repeatMinute"></select></label>
+          </div>
+          <p id="whenNote" class="msg-help"></p>
+        </fieldset>
+      </section>
+
+      <section class="msg-card msg-preview" aria-labelledby="h-preview">
+        <h2 id="h-preview">03 미리보기</h2>
+        <div id="summary" class="msg-summary"></div>
+        <ul id="issues" class="msg-issues"></ul>
+        <ul id="skipped" class="msg-skipped"></ul>
+        <ul id="previewList" class="msg-bubbles"></ul>
+        <button type="button" class="msg-btn msg-btn--primary" disabled>발송하기(벤더 미정)</button>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
