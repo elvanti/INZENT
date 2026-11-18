@@ -15,7 +15,8 @@ async function boundaryErrors(filePath, specifier) {
   return result.messages.filter((m) => m.ruleId === 'no-restricted-imports').map((m) => m.message);
 }
 
-describe('패키지 경계 lint', () => {
+// eslint 설정 첫 로드와 CLI 실행은 느린 기기에서 기본 5초를 넘는다(PRoot 실측 5~15초).
+describe('패키지 경계 lint', { timeout: 60_000 }, () => {
   it.each([
     ['packages/ui/src/button.ts', '@bozone/web', 'R1'],
     ['packages/db/src/index.ts', '@bozone/api/src/plugins', 'R1'],

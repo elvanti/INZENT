@@ -246,7 +246,8 @@ describe('DEK 폐기', () => {
   });
 });
 
-describe('쓰기 배치 DEK 재사용 상한', () => {
+// 암호화 4096회는 느린 기기에서 기본 5초를 넘는다.
+describe('쓰기 배치 DEK 재사용 상한', { timeout: 60_000 }, () => {
   it(`DEK 하나로 ${MAX_ENCRYPTIONS_PER_DEK}회까지, 그 다음은 DEK_USAGE_LIMIT`, async () => {
     const dek = await createDataKey(uuid());
     const ctx = { tenantId: TENANT, fieldTypeId: RRN };
