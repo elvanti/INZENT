@@ -134,3 +134,16 @@ export const claimFormLayout = ref.table('claim_form_layout', {
   fieldMap: jsonb('field_map').$type<unknown[]>().notNull(),
   status: text('status', { enum: ['draft', 'published', 'retired'] }).notNull(),
 });
+
+// ───────── M8 (0009) ─────────
+export const plan = ref.table('plan', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  billingKind: text('billing_kind', { enum: ['monthly_subscription', 'solution_contract'] }).notNull(),
+  monthlyPriceKrw: integer('monthly_price_krw'),
+  /** [N6 잔여] 비면 무제한(D-034) */
+  included: jsonb('included').$type<Record<string, number>>().notNull(),
+  overagePriceKrw: jsonb('overage_price_krw').$type<Record<string, number>>().notNull(),
+  seatLimit: smallint('seat_limit'),
+  active: boolean('active').notNull(),
+});

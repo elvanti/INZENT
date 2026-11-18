@@ -7,6 +7,7 @@ import {
   inet,
   integer,
   jsonb,
+  numeric,
   pgSchema,
   primaryKey,
   smallint,
@@ -509,4 +510,49 @@ export const claimDocument = app.table('claim_document', {
   generatedAt: ts('generated_at').notNull().defaultNow(),
   supersededBy: uuid('superseded_by'),
   invalidatedAt: ts('invalidated_at'),
+});
+
+// ───────── M8 (0009) ─────────
+export const usageKind = app.enum('usage_kind', ['fax_page', 'sms', 'lms', 'alimtalk', 'storage_gb_day', 'ocr_page']);
+
+/** pg_billing_key_ref(PG 측 참조)는 bz_app SELECT 불가라 뺀다. */
+export const subscription = app.table('subscription', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  planId: text('plan_id').notNull(),
+  status: text('status', { enum: ['trialing', 'active', 'past_due', 'canceled'] }).notNull(),
+  currentPeriodStart: date('current_period_start').notNull(),
+  currentPeriodEnd: date('current_period_end').notNull(),
+  cancelAt: date('cancel_at'),
+  contractNo: text('contract_no'),
+  limitsOverride: jsonb('limits_override').$type<Record<string, unknown>>().notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const usageRecord = app.table('usage_record', {
+  id: bigint('id', { mode: 'number' }).primaryKey(),
+  tenantId: uuid('tenant_id').notNull(),
+  kind: usageKind('kind').notNull(),
+  /** numeric(12,3): 문자열로 받는다(정밀도 보존) */
+  qty: numeric('qty', { precision: 12, scale: 3 }).notNull(),
+  unitCostKrw: numeric('unit_cost_krw', { precision: 10, scale: 2 }),
+  refType: text('ref_type'),
+  refId: uuid('ref_id'),
+  period: date('period').notNull(),
+  idempotencyKey: text('idempotency_key').notNull(),
+  occurredAt: ts('occurred_at').notNull().defaultNow(),
+});
+
+export const invoice = app.table('invoice', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  period: date('period').notNull(),
+  lines: jsonb('lines').$type<unknown[]>().notNull(),
+  subtotalKrw: bigint('subtotal_krw', { mode: 'number' }).notNull(),
+  vatKrw: bigint('vat_krw', { mode: 'number' }).notNull(),
+  totalKrw: bigint('total_krw', { mode: 'number' }).notNull(),
+  status: text('status', { enum: ['draft', 'issued', 'paid', 'void'] }).notNull(),
+  pgPaymentRef: text('pg_payment_ref'),
+  issuedAt: ts('issued_at'),
+  paidAt: ts('paid_at'),
 });
