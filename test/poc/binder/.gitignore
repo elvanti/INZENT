@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.original/
+# 원본 HTML 에서 뽑은 사진. 저작권·배포 여부를 정하기 전까지 커밋하지 않는다.
+src/img/
+out/
