@@ -1,0 +1,5 @@
+node_modules/
+dist/
+out/
+# 보험사 로고(상표). 사용·배포 여부를 정하기 전까지 커밋하지 않는다. npm run logos 로 받는다.
+public/logos/
