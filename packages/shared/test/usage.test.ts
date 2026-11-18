@@ -57,9 +57,12 @@ describe('계량 행', () => {
   });
   it('이벤트 생성기: 팩스 전달·환불·문자·저장·OCR', () => {
     const at = '2026-11-18T10:00';
-    expect(faxDeliveredUsage({ tenantId: T, receiptNo: 'R-1', pages: 3, occurredAt: at })).toMatchObject({ ok: true, record: { kind: 'fax_page', qty: 3, idempotencyKey: 'fax:R-1' } });
-    expect(faxRefundUsage({ tenantId: T, receiptNo: 'R-1', pages: 3, occurredAt: at, deliveredAt: at })).toMatchObject({ ok: true, record: { qty: -3, idempotencyKey: 'fax-refund:R-1' } });
+    expect(faxDeliveredUsage({ tenantId: T, receiptNo: 'R-1', pages: 3, occurredAt: at })).toMatchObject({ ok: true, record: { kind: 'fax_page', qty: 3, idempotencyKey: 'fax:T1:R-1' } });
+    expect(faxRefundUsage({ tenantId: T, receiptNo: 'R-1', pages: 3, occurredAt: at, deliveredAt: at })).toMatchObject({ ok: true, record: { qty: -3, idempotencyKey: 'fax-refund:T1:R-1' } });
     expect(faxDeliveredUsage({ tenantId: T, receiptNo: 'R-1', pages: 0, occurredAt: at })).toMatchObject({ ok: false, reason: 'bad_qty' });
+    // D-034: 빈 접수번호는 거부(테넌트만 있는 키 'fax:T1:'로 다른 건과 섞이지 않게)
+    expect(faxDeliveredUsage({ tenantId: T, receiptNo: '  ', pages: 1, occurredAt: at })).toMatchObject({ ok: false, reason: 'missing_key' });
+    expect(faxRefundUsage({ tenantId: T, receiptNo: '', pages: 1, occurredAt: at, deliveredAt: at })).toMatchObject({ ok: false, reason: 'missing_key' });
     expect(messageUsage({ tenantId: T, channel: 'alimtalk', dispatchId: 'd9', occurredAt: at })).toMatchObject({ ok: true, record: { kind: 'alimtalk', qty: 1, idempotencyKey: 'msg:d9' } });
     expect(storageDailyUsage({ tenantId: T, date: '2026-11-18', bytes: 1_234_567_890 })).toMatchObject({ ok: true, record: { kind: 'storage_gb_day', qty: 1.235, idempotencyKey: 'storage:T1:2026-11-18', period: '2026-11-01' } });
     expect(storageDailyUsage({ tenantId: T, date: '2026-11-18', bytes: 0 })).toMatchObject({ ok: false, reason: 'zero' });
@@ -75,7 +78,7 @@ describe('mergeUsageRecords (멱등)', () => {
     const r = mergeUsageRecords([a], [a, b, rec(messageUsage({ tenantId: T, channel: 'sms', dispatchId: 'd1', occurredAt: at }))]);
     expect(r.added.map((x) => x.idempotencyKey)).toEqual(['msg:d1']);
     expect(r.skipped).toBe(1);
-    expect(r.conflicts.map((c) => c.idempotencyKey)).toEqual(['fax:R-1']);
+    expect(r.conflicts.map((c) => c.idempotencyKey)).toEqual(['fax:T1:R-1']);
   });
   it('들어온 묶음 안의 중복도 한 번만', () => {
     const r = mergeUsageRecords([], [a, a]);
@@ -168,7 +171,11 @@ describe('리뷰 반영', () => {
     expect(mergeUsageRecords([d], [r]).added).toHaveLength(1);
     const orphan = mergeUsageRecords([], [r]);
     expect(orphan.added).toEqual([]);
-    expect(orphan.conflicts[0]).toMatchObject({ idempotencyKey: 'fax-refund:R9', reason: 'orphan_refund' });
+    expect(orphan.conflicts[0]).toMatchObject({ idempotencyKey: 'fax-refund:T1:R9', reason: 'orphan_refund' });
+    // D-034: 벤더 계정을 공유해 접수번호가 겹쳐도 다른 테넌트의 전달 행으로 환불되지 않는다
+    const other = rec(faxDeliveredUsage({ tenantId: 'T2', receiptNo: 'R9', pages: 5, occurredAt: '2026-11-30T10:00' }));
+    expect(mergeUsageRecords([other], [r]).conflicts[0]).toMatchObject({ reason: 'orphan_refund' });
+    expect(mergeUsageRecords([other], [d]).added).toHaveLength(1);
     const tooMany = rec(faxRefundUsage({ tenantId: T, receiptNo: 'R9', pages: 6, occurredAt: '2026-12-02T10:00', deliveredAt: '2026-11-30T10:00' }));
     expect(mergeUsageRecords([d], [tooMany]).conflicts[0]).toMatchObject({ reason: 'orphan_refund' });
   });

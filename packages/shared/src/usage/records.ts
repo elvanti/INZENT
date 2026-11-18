@@ -1,5 +1,5 @@
 // 사용량 계량 행(S04). 근거: plan/schema.md §3-8 app.usage_record(append-only, qty numeric(12,3) <> 0, 음수 = 환불,
-// period = 해당 월 1일, idempotency_key 유일), §5 팩스 계량(멱등 키 fax:<vendor_receipt_no>).
+// period = 해당 월 1일, idempotency_key 유일), §5 팩스 계량(멱등 키 fax:<tenant>:<vendor_receipt_no>, D-034).
 import { USAGE_KINDS } from '../codes.js';
 import { kstDate, parseKstTime } from '../time/kst.js';
 
@@ -89,7 +89,7 @@ export function buildUsageRecord(input: {
   };
 }
 
-/** 팩스 전달 확정(schema §5): 장수만큼, 멱등 키 fax:<접수번호>. */
+/** 팩스 전달 확정(schema §5): 장수만큼, 멱등 키 fax:<tenant>:<접수번호>(D-034). */
 export function faxDeliveredUsage(i: {
   tenantId: string;
   receiptNo: string;
@@ -98,18 +98,29 @@ export function faxDeliveredUsage(i: {
   unitCostKrw?: number | null;
 }): UsageBuildResult {
   if (!Number.isSafeInteger(i.pages) || i.pages < 1) return { ok: false, reason: 'bad_qty' };
+  const key = faxKey(i.tenantId, i.receiptNo);
+  if (!key) return { ok: false, reason: 'missing_key' };
   return buildUsageRecord({
     ...i,
     kind: 'fax_page',
     qty: i.pages,
     refType: 'fax_transmission',
     refId: null,
-    idempotencyKey: `fax:${i.receiptNo}`,
+    idempotencyKey: `fax:${key}`,
   });
 }
 
 /**
- * 전송 실패 환불: 음수 행, 멱등 키 fax-refund:<접수번호>. period는 **원래 전달 시각(deliveredAt)** 기준이라
+ * 팩스 멱등 키 본문 <tenant>:<접수번호>(D-034). 벤더 계정을 테넌트끼리 공유하면 접수번호가 겹칠 수 있어 테넌트를 넣는다.
+ * 접수번호가 비면 null(테넌트만 있는 키로 다른 건과 섞이지 않게).
+ */
+function faxKey(tenantId: string, receiptNo: string): string | null {
+  const no = receiptNo.trim();
+  return no ? `${tenantId}:${no}` : null;
+}
+
+/**
+ * 전송 실패 환불: 음수 행, 멱등 키 fax-refund:<tenant>:<접수번호>. period는 **원래 전달 시각(deliveredAt)** 기준이라
  * 11월 전달을 12월에 환불해도 11월에서 빠진다. 전달 행 없이 들어온 환불은 mergeUsageRecords가 거부한다.
  */
 export function faxRefundUsage(i: {
@@ -121,6 +132,8 @@ export function faxRefundUsage(i: {
   unitCostKrw?: number | null;
 }): UsageBuildResult {
   if (!Number.isSafeInteger(i.pages) || i.pages < 1) return { ok: false, reason: 'bad_qty' };
+  const key = faxKey(i.tenantId, i.receiptNo);
+  if (!key) return { ok: false, reason: 'missing_key' };
   return buildUsageRecord({
     tenantId: i.tenantId,
     kind: 'fax_page',
@@ -128,7 +141,7 @@ export function faxRefundUsage(i: {
     unitCostKrw: i.unitCostKrw,
     refType: 'fax_transmission',
     refId: null,
-    idempotencyKey: `fax-refund:${i.receiptNo}`,
+    idempotencyKey: `fax-refund:${key}`,
     occurredAt: i.occurredAt,
     periodFrom: i.deliveredAt,
   });
