@@ -224,6 +224,9 @@ export async function decryptEnvelopes(
   return out;
 }
 
+/** base64url 봉투 → 바이트(암호문 업로드용) */
+export const envelopeBytes = (b64: string): Uint8Array => fromB64url(b64);
+
 export { createFieldCrypto };
 
 function b64url(b: Uint8Array): string {

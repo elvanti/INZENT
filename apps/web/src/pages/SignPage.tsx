@@ -5,21 +5,11 @@ import { Button, Notice, TextField } from '@bozone/ui';
 import { AuthCard } from '../features/auth/AuthCard';
 import styles from '../features/auth/AuthCard.module.css';
 import { signApi, type OpenResult } from '../features/sign/api';
+import { PARTY_ROLE_LABELS } from '../features/sign/roles';
 import { SignaturePad } from '../features/sign/SignaturePad';
 import { apiErrorOf } from '../platform/api';
 import { encryptBytesForRecipients, sha256Hex } from '../platform/keystore';
 
-export const PARTY_ROLE_LABELS: Record<string, string> = {
-  insured: '피보험자',
-  guardian_father: '친권자(부)',
-  guardian_mother: '친권자(모)',
-  contractor: '계약자',
-  beneficiary: '수익자',
-  reward_recipient: '보상 수령인',
-  claimant: '청구인',
-  account_holder: '예금주',
-  vet: '수의사',
-};
 const CLOSED: Record<string, string> = {
   submitted: '이미 서명을 제출한 링크입니다.',
   expired: '링크 유효 기간이 지났습니다. 담당 설계사에게 새 링크를 요청해 주세요.',

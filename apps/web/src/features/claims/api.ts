@@ -48,6 +48,15 @@ export interface Insurer {
   faxAvailable: boolean;
   supportsGroupInsurance: boolean;
 }
+export interface SignatureRow {
+  id: string;
+  partyRole: string;
+  signerName: string;
+  method: string;
+  imageFileId: string;
+  signedAt: string;
+  invalidatedAt: string | null;
+}
 export interface SigningLinkRow {
   id: string;
   roles: string[];
@@ -81,8 +90,32 @@ export const claimsApi = {
     api.request<ClaimDetail>(`/claims/${id}`, json('PATCH', { version, ...c })),
   setTargets: (id: string, targets: { insurerId: number; isGroupInsurance?: boolean }[]) =>
     api.request<ClaimDetail>(`/claims/${id}/targets`, json('PUT', { targets })),
-  transition: (id: string, version: number, to: 'canceled' | 'draft') =>
+  transition: (id: string, version: number, to: 'canceled' | 'draft' | 'signed') =>
     api.request<ClaimDetail>(`/claims/${id}/status`, json('POST', { to, version })),
+  signatures: (id: string) => api.request<{ items: SignatureRow[] }>(`/claims/${id}/signatures`),
+  addSignature: (
+    id: string,
+    b: { partyRole: string; signerName: string; imageFileId: string; previewSha256: string },
+  ) => api.request<SignatureRow>(`/claims/${id}/signatures`, json('POST', b)),
+  registerFile: (b: {
+    purpose: string;
+    mime: string;
+    sizeBytes: number;
+    cipherBytes: number;
+    sha256Cipher: string;
+    dataKey: unknown;
+    ownerUserId?: string;
+  }) => api.request<{ fileId: string; uploadPath: string }>('/files', json('POST', b)),
+  uploadFile: (fileId: string, bytes: Uint8Array) =>
+    api.request<null>(`/files/${fileId}/content`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: bytes.slice().buffer,
+    }),
+  recipientKeys: (ownerUserId: string) =>
+    api.request<{ generation: number | null; keys: { deviceKeyId: string; alg: string; publicKey: string }[] }>(
+      `/recipient-keys?ownerUserId=${ownerUserId}`,
+    ),
   insurers: (line: InsuranceLine) => api.request<{ items: Insurer[] }>(`/insurers?line=${line}`),
   issueLink: (id: string, roles: string[], recipientPhoneLast4?: string) =>
     api.request<{ requestId: string; link: string; expiresAt: string }>(

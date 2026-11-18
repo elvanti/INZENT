@@ -10,8 +10,11 @@ import {
   type ClaimTargetStatus,
   type SigningLinkStatus,
 } from '@bozone/shared';
-import { Badge, Button, Checkbox, Dialog, Notice, useToast } from '@bozone/ui';
+import { Badge, Button, Checkbox, Dialog, Notice, Select, TextField, useToast } from '@bozone/ui';
 import { claimsApi, type ClaimDetail } from '../features/claims/api';
+import { saveInPersonSignature } from '../features/claims/inPersonSign';
+import { PARTY_ROLE_LABELS } from '../features/sign/roles';
+import { SignaturePad } from '../features/sign/SignaturePad';
 import { TEMPLATES } from '../features/claims/templates';
 import { apiErrorOf } from '../platform/api';
 import { STATUS_TONE } from './ClaimsPage';
@@ -19,7 +22,8 @@ import styles from './Page.module.css';
 
 const EDITABLE = ['draft'];
 const LINKABLE = ['draft', 'awaiting_signature'];
-const CANCELABLE = ['draft', 'awaiting_signature', 'signed', 'document_ready', 'failed', 'partially_failed'];
+// 전이 표(0007 claim_status_transition): 취소는 작성 중·비대면 대기·서명 완료에서만(전송 중 취소는 전송 화면 몫)
+const CANCELABLE = ['draft', 'awaiting_signature', 'signed'];
 
 export function ClaimDetailPage() {
   const { id } = useParams();
@@ -98,6 +102,7 @@ export function ClaimDetailPage() {
           ) : null}
         </section>
         <TargetsPanel claim={c} onSaved={refresh} />
+        <SignaturesPanel claim={c} onSaved={refresh} />
         {c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
           <SigningLinksPanel claim={c} onChanged={() => void qc.invalidateQueries({ queryKey: ['claim', c.id] })} />
         ) : null}
@@ -299,6 +304,102 @@ function SigningLinksPanel({ claim, onChanged }: { claim: ClaimDetail; onChanged
         <Button loading={busy} onClick={() => void issue()}>
           서명 링크 만들기
         </Button>
+      ) : null}
+      {error ? (
+        <Notice role="alert" tone="danger">
+          {error}
+        </Notice>
+      ) : null}
+    </section>
+  );
+}
+
+/** 서명 목록(대면·비대면) + 대면 서명 받기(작성 중, 대면 방식) + 서명 완료 표시 */
+function SignaturesPanel({ claim, onSaved }: { claim: ClaimDetail; onSaved: (c: ClaimDetail) => void }) {
+  const qc = useQueryClient();
+  const sigs = useQuery({ queryKey: ['signatures', claim.id], queryFn: () => claimsApi.signatures(claim.id) });
+  const valid = (sigs.data?.items ?? []).filter((s) => !s.invalidatedAt);
+  const canSign = claim.signMode === 'in_person' && claim.status === 'draft';
+  const [role, setRole] = useState('insured');
+  const [name, setName] = useState(claim.insuredName);
+  const [png, setPng] = useState<Uint8Array | null>(null);
+  const [padKey, setPadKey] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const preview = `bozone 대면 서명\n청구 ${claim.claimNo}번\n피보험자 ${claim.insuredName}\n보험사 ${claim.targets.map((t) => t.insurerName ?? t.insurerId).join(', ')}`;
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error && !('status' in e) ? e.message : apiErrorOf(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!canSign && valid.length === 0) return null;
+  return (
+    <section className={styles.panel} aria-labelledby="sig-h">
+      <h2 id="sig-h" className={styles.subtitle}>
+        서명
+      </h2>
+      {valid.length ? (
+        <ul className={styles.list} aria-label="받은 서명">
+          {valid.map((s) => (
+            <li key={s.id} className={styles.panelHead}>
+              <span>
+                {PARTY_ROLE_LABELS[s.partyRole] ?? s.partyRole} · {s.signerName}
+              </span>
+              <Badge tone="success">{s.method === 'untact' ? '비대면' : '대면'}</Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {canSign ? (
+        <>
+          <Select
+            label="서명하는 사람"
+            options={Object.entries(PARTY_ROLE_LABELS)
+              .filter(([r]) => !valid.some((s) => s.partyRole === r))
+              .map(([value, label]) => ({ value, label }))}
+            value={role}
+            onValueChange={setRole}
+          />
+          <TextField
+            label="서명자 이름"
+            required
+            maxLength={50}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <SignaturePad key={padKey} label={PARTY_ROLE_LABELS[role] ?? role} onChange={setPng} />
+          <Button
+            loading={busy}
+            disabled={!png || !name.trim() || !role}
+            onClick={() =>
+              void run(async () => {
+                await saveInPersonSignature(claim, role, name.trim(), png!, preview);
+                setPng(null);
+                setPadKey((k) => k + 1);
+                await qc.invalidateQueries({ queryKey: ['signatures', claim.id] });
+              })
+            }
+          >
+            서명 저장(암호화)
+          </Button>
+          {valid.length ? (
+            <Button
+              variant="secondary"
+              loading={busy}
+              onClick={() =>
+                void run(async () => onSaved(await claimsApi.transition(claim.id, claim.version, 'signed')))
+              }
+            >
+              서명 완료로 표시
+            </Button>
+          ) : null}
+        </>
       ) : null}
       {error ? (
         <Notice role="alert" tone="danger">

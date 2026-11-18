@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { queryClient } from '../src/app/queryClient';
 import { nonSensitiveValues } from '../src/features/claims/ClaimForm';
 import { TEMPLATES } from '../src/features/claims/templates';
-import { fakeApi, renderApp, signedIn } from './app-harness';
+import { decryptWithDevice, keystore, sha256Hex } from '../src/platform/keystore';
+import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
 // TASK-063/067(웹): 청구 작성(엔진 렌더·조건부 항목·저장), 목록 탭, 상세(보험사 선택·비대면 서명 링크·취소)
 const CL = '77777777-7777-4777-8777-777777777777';
@@ -101,5 +103,53 @@ describe('청구 목록·상세', () => {
     fireEvent.click(await screen.findByRole('button', { name: '청구 취소' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
     await waitFor(() => expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/status`)?.body).toEqual({ to: 'canceled', version: 1 }));
+  });
+});
+
+describe('대면 서명', () => {
+  const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 9, 9, 9]);
+  const DEV = '44444444-4444-4444-8444-444444444444';
+  it('서명 PNG를 담당 설계사 기기 키로 암호화 → 파일 등록·업로드(해시 일치) → 서명 행 → 서명 완료 전이', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, clearRect() {} } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob([PNG], { type: 'image/png' }));
+    });
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(ME(T1));
+    let cur = claim({ signMode: 'in_person' });
+    let sigs: object[] = [];
+    let uploaded: Uint8Array | null = null;
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: sigs }],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: '88888888-8888-4888-8888-888888888888', uploadPath: '/v1/files/x/content' }],
+      'PUT /v1/files/88888888-8888-4888-8888-888888888888/content': (_b, init) => ((uploaded = new Uint8Array(init.body as ArrayBuffer)), [204, null]),
+      [`POST /v1/claims/${CL}/signatures`]: (b) => ((sigs = [{ id: 's1', method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null, ...(b as object) }]), [201, sigs[0]]),
+      [`POST /v1/claims/${CL}/status`]: (b) => ((cur = claim({ signMode: 'in_person', status: (b as { to: string }).to })), [200, cur]),
+    });
+    renderApp(`/claims/${CL}`);
+    const pad = await screen.findByRole('img', { name: /피보험자 서명 칸/ });
+    fireEvent.pointerDown(pad, { clientX: 5, clientY: 5 });
+    for (let i = 0; i < 8; i++) fireEvent.pointerMove(pad, { clientX: 10 + i * 5, clientY: 10 });
+    fireEvent.pointerUp(pad);
+    const save = screen.getByRole('button', { name: '서명 저장(암호화)' }) as HTMLButtonElement;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+    expect(await screen.findByRole('list', { name: '받은 서명' })).toBeTruthy();
+    const reg = api.calls.find((c) => c.key === 'POST /v1/files')!.body as { purpose: string; sizeBytes: number; cipherBytes: number; sha256Cipher: string; dataKey: { id: string; wraps: { alg: string; enc: string; wrappedDek: string }[] } };
+    expect(reg).toMatchObject({ purpose: 'signature_image', mime: 'image/png', sizeBytes: PNG.length, ownerUserId: 'u' });
+    expect(uploaded!.length).toBe(reg.cipherBytes);
+    expect(await sha256Hex(uploaded!)).toBe(reg.sha256Cipher);
+    let s = '';
+    for (const x of uploaded!) s += String.fromCharCode(x);
+    const env = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const [plain] = await decryptWithDevice('planner', T1, { dataKeyId: reg.dataKey.id, ...reg.dataKey.wraps[0]! }, [{ fieldTypeId: 7, envelope: env }]);
+    expect(plain).toBe(new TextDecoder().decode(PNG));
+    expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/signatures`)!.body).toMatchObject({ partyRole: 'insured', signerName: '홍길동', imageFileId: '88888888-8888-4888-8888-888888888888' });
+    fireEvent.click(screen.getByRole('button', { name: '서명 완료로 표시' }));
+    expect(await screen.findByText('서명 완료')).toBeTruthy();
+    expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/status`)!.body).toEqual({ to: 'signed', version: 1 });
   });
 });
