@@ -1,0 +1,145 @@
+// data/ 시드 import(TASK-052 후반, D-017): 저장소 data/의 청구 템플릿·보험사 마스터·양식 배치를 ref 테이블에 반영한다.
+// 검증은 shared validateSeedFiles(형식·경로·유일성·교차 참조) — 문제가 하나라도 있으면 아무것도 쓰지 않는다.
+// 실행 역할: 마이그레이션과 같은 소유자 연결(D-029, ref 쓰기는 앱 역할에 없다). 한 트랜잭션, 다시 돌려도 같은 결과(멱등).
+// 게시본 보호: 이미 published/retired인 템플릿·양식의 내용이 data/와 다르면 실패한다(DB 트리거도 막음) — 새 버전 파일을 추가해야 한다.
+import { validateSeedFiles, type SeedFile } from '@bozone/shared';
+import type { Sql } from './sql.js';
+
+export interface SeedImportReport {
+  templates: { inserted: number; updated: number; unchanged: number };
+  insurers: number;
+  insurerLines: number;
+  layouts: { inserted: number; updated: number; unchanged: number };
+}
+
+export class SeedImportError extends Error {
+  override name = 'SeedImportError';
+}
+
+const canon = (v: unknown) => JSON.stringify(v, Object.keys(v as object).sort());
+
+export async function importSeed(db: Sql, files: readonly SeedFile[]): Promise<SeedImportReport> {
+  const { issues, data } = validateSeedFiles(files);
+  if (issues.length)
+    throw new SeedImportError(
+      `시드 검증 실패 ${issues.length}건: ${issues.map((i) => `${i.path}: ${i.message}`).join(' / ')}`,
+    );
+  const report: SeedImportReport = {
+    templates: { inserted: 0, updated: 0, unchanged: 0 },
+    insurers: 0,
+    insurerLines: 0,
+    layouts: { inserted: 0, updated: 0, unchanged: 0 },
+  };
+  await db.query('begin');
+  try {
+    const templateIds = new Map<string, string>();
+    for (const t of data.templates) {
+      const raw = files.find((f) => f.path === `claim-templates/${t.line}/v${t.version}.json`)!.data;
+      const cur = (
+        await db.query<{ id: string; status: string; schema: unknown }>(
+          `select id, status, schema from ref.claim_template where line = $1::app.insurance_line and version = $2`,
+          [t.line, t.version],
+        )
+      ).rows[0];
+      if (!cur) {
+        const r = await db.query<{ id: string }>(
+          `insert into ref.claim_template (line, version, status, schema, published_at) values ($1::app.insurance_line, $2, $3, $4::jsonb,
+             case when $3 = 'draft' then null else now() end) returning id`,
+          [t.line, t.version, t.status, JSON.stringify(raw)],
+        );
+        templateIds.set(`${t.line}/${t.version}`, r.rows[0]!.id);
+        report.templates.inserted += 1;
+        continue;
+      }
+      templateIds.set(`${t.line}/${t.version}`, cur.id);
+      const same = canon(cur.schema) === canon(raw);
+      if (same && cur.status === t.status) {
+        report.templates.unchanged += 1;
+        continue;
+      }
+      if (cur.status !== 'draft' && !same)
+        throw new SeedImportError(
+          `템플릿 ${t.line}/v${t.version}은 ${cur.status} 상태라 내용을 바꿀 수 없다 — 새 버전 파일을 추가`,
+        );
+      await db.query(
+        `update ref.claim_template set schema = $2::jsonb, status = $3, published_at = case when $3 = 'draft' then null else coalesce(published_at, now()) end
+          where id = $1`,
+        [cur.id, JSON.stringify(raw), t.status],
+      );
+      report.templates.updated += 1;
+    }
+
+    for (const ins of data.insurers) {
+      await db.query(
+        `insert into ref.insurer (id, code, name, short_name, logo_key, active) values ($1, $2, $3, $4, $5, $6)
+         on conflict (id) do update set code = excluded.code, name = excluded.name, short_name = excluded.short_name,
+           logo_key = excluded.logo_key, active = excluded.active`,
+        [ins.id, ins.code, ins.name, ins.shortName, ins.logoKey, ins.active],
+      );
+      report.insurers += 1;
+      for (const l of ins.lines) {
+        await db.query(
+          `insert into ref.insurer_line (insurer_id, line, claim_fax_number, is_virtual_fax, fax_unsupported_since, supports_group_insurance,
+             claim_limit_note, source_url, verified_at)
+           values ($1, $2::app.insurance_line, $3, $4, $5::date, $6, $7, $8, $9::date)
+           on conflict (insurer_id, line) do update set claim_fax_number = excluded.claim_fax_number, is_virtual_fax = excluded.is_virtual_fax,
+             fax_unsupported_since = excluded.fax_unsupported_since, supports_group_insurance = excluded.supports_group_insurance,
+             claim_limit_note = excluded.claim_limit_note, source_url = excluded.source_url, verified_at = excluded.verified_at`,
+          [
+            ins.id,
+            l.line,
+            l.claimFaxNumber,
+            l.isVirtualFax,
+            l.faxUnsupportedSince,
+            l.supportsGroupInsurance,
+            l.claimLimitNote,
+            l.sourceUrl,
+            l.verifiedAt,
+          ],
+        );
+        report.insurerLines += 1;
+      }
+    }
+
+    for (const l of data.layouts) {
+      const templateId = templateIds.get(`${l.templateLine}/${l.templateVersion}`)!;
+      const insurerId = l.insurer === null ? null : data.insurers.find((i) => i.code === l.insurer)!.id;
+      const cur = (
+        await db.query<{ id: string; status: string; field_map: unknown }>(
+          `select id, status, field_map from ref.claim_form_layout where template_id = $1 and insurer_id is not distinct from $2 and version = $3`,
+          [templateId, insurerId, l.version],
+        )
+      ).rows[0];
+      const pdfSha = l.basePdf ? Buffer.from(l.basePdf.sha256, 'hex') : null;
+      if (!cur) {
+        await db.query(
+          `insert into ref.claim_form_layout (template_id, insurer_id, version, base_pdf_key, base_pdf_sha256, field_map, status)
+           values ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+          [templateId, insurerId, l.version, l.basePdf?.key ?? null, pdfSha, JSON.stringify(l.fieldMap), l.status],
+        );
+        report.layouts.inserted += 1;
+        continue;
+      }
+      const same = JSON.stringify(cur.field_map) === JSON.stringify(l.fieldMap);
+      if (same && cur.status === l.status) {
+        report.layouts.unchanged += 1;
+        continue;
+      }
+      if (cur.status !== 'draft' && !same)
+        throw new SeedImportError(
+          `양식 ${l.templateLine}/${l.insurer ?? '_generic'}/v${l.version}은 ${cur.status} 상태라 내용을 바꿀 수 없다`,
+        );
+      await db.query(`update ref.claim_form_layout set field_map = $2::jsonb, status = $3 where id = $1`, [
+        cur.id,
+        JSON.stringify(l.fieldMap),
+        l.status,
+      ]);
+      report.layouts.updated += 1;
+    }
+    await db.query('commit');
+    return report;
+  } catch (e) {
+    await db.query('rollback');
+    throw e;
+  }
+}
