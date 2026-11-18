@@ -4,18 +4,20 @@ import { freshDb, SLOW, type TestDb } from './harness';
 import { AA, ctx, inTenant, SEED_M2, TA, TB } from './fixtures-m2';
 import { SEED_M3 } from './fixtures-m3';
 import { SEED_M4 } from './fixtures-m4';
+import { SEED_M5 } from './fixtures-m5';
 
 // schema §4-2: 테넌트 격리 자동 테스트. tenant_id 보유 테이블을 카탈로그에서 모아 전부 검사한다(누락 방지).
 let t: TestDb;
 let tables: string[];
 /** bz_app이 tenant_id 열을 아예 읽을 수 없는(SELECT GRANT 없음) 테이블 = 행이 새지 않는다. 명시 목록과 같아야 한다. */
-const NO_APP_SELECT = ['app.outbox_event'];
+const NO_APP_SELECT = ['app.outbox_event', 'app.tenant_counter'];
 let unreadable: string[];
 beforeAll(async () => {
   t = await freshDb();
   await t.pg.exec(SEED_M2);
   await t.pg.exec(SEED_M3);
   await t.pg.exec(SEED_M4);
+  await t.pg.exec(SEED_M5);
   tables = (
     await t.pg.query<{ t: string }>(
       `select format('%I.%I', n.nspname, c.relname) t from pg_attribute a

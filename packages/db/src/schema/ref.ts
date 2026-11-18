@@ -1,4 +1,15 @@
-import { boolean, date, pgSchema, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  date,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { bytea, insuranceLine } from './app';
 
 /** ref: 플랫폼 마스터·코드(테넌트 무관). DDL 원천은 migrations/*.sql — 이 파일은 쿼리용 정의만이다. */
@@ -102,3 +113,24 @@ export const insurerLine = ref.table(
   },
   (t) => [primaryKey({ columns: [t.insurerId, t.line] })],
 );
+
+// ───────── M5 (0007) ─────────
+export const claimTemplate = ref.table('claim_template', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  line: insuranceLine('line').notNull(),
+  version: integer('version').notNull(),
+  status: text('status', { enum: ['draft', 'published', 'retired'] }).notNull(),
+  schema: jsonb('schema').$type<Record<string, unknown>>().notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+});
+
+export const claimFormLayout = ref.table('claim_form_layout', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  templateId: uuid('template_id').notNull(),
+  insurerId: smallint('insurer_id'),
+  version: integer('version').notNull(),
+  basePdfKey: text('base_pdf_key'),
+  basePdfSha256: bytea('base_pdf_sha256'),
+  fieldMap: jsonb('field_map').$type<unknown[]>().notNull(),
+  status: text('status', { enum: ['draft', 'published', 'retired'] }).notNull(),
+});
