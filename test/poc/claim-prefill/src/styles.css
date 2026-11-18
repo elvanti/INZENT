@@ -1,0 +1,10 @@
+.cp-conflicts {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.cp-notices {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--c-warn);
+  font-size: 14px;
+}
