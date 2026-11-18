@@ -65,6 +65,10 @@ insert into app.data_key_wrap (data_key_id, device_key_id, alg, enc, wrapped_dek
 insert into app.sensitive_reentry (tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation) values
   ('${TA}', '${PA}', 'customer', gen_random_uuid(), 'rrn_enc', '${KA}', 1),
   ('${TB}', '${OB}', 'customer', gen_random_uuid(), 'rrn_enc', '${KB}', 1);
+select audit.append('${TA}', 'user', '${PA}', 'login', null, null, null, null, null, '203.0.113.7', 'ua', null, '{}'),
+       audit.append('${TB}', 'user', '${OB}', 'login', null, null, null, null, null, null, null, null, null);
+insert into app.outbox_event (tenant_id, type, aggregate_type, aggregate_id) values
+  ('${TA}', 'claim.signed', 'claim', gen_random_uuid()), ('${TB}', 'claim.signed', 'claim', gen_random_uuid());
 `;
 
 type Tx = Parameters<Parameters<PgliteDatabase['transaction']>[0]>[0];
