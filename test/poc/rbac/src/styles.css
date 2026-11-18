@@ -1,0 +1,11 @@
+#matrix td.rb-cell {
+  text-align: center;
+  color: var(--c-off);
+}
+#matrix td.rb-cell.yes {
+  color: var(--c-done);
+  font-weight: 700;
+}
+#matrix th {
+  white-space: nowrap;
+}

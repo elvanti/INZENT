@@ -1,0 +1,22 @@
+{
+  "name": "rbac-poc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "권한 매트릭스 화면(역할×권한 표, 인가 판정, 대리 접속). 엔진은 packages/shared/src/rbac. 루트 pnpm 워크스페이스와 무관한 독립 프로젝트.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke": "node scripts/smoke.mjs",
+    "check": "npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8"
+  }
+}
