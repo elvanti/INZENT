@@ -29,6 +29,7 @@ describe.skipIf(!REAL_PG)('실 PostgreSQL (TASK-004d)', () => {
     url.password = PASSWORD;
     appPool = new pg.Pool({ connectionString: url.toString(), max: 2 });
     superPool = new pg.Pool({ connectionString: pgUrlFor(PG_URL!, database), max: 1 });
+    for (const p of [appPool, superPool]) p.on('error', () => undefined); // 정리 때 강제 종료(57P01) 흡수
   }, 120_000);
   afterAll(async () => {
     await appPool?.end();

@@ -81,6 +81,8 @@ async function emptyRealDb(): Promise<TestDb & { database: string }> {
   await admin.query(`create database ${database}`);
   await admin.end();
   const pool = new pg.Pool({ connectionString: pgUrlFor(PG_URL!, database), max: 4 });
+  // 정리 때 drop database … with (force)가 남은 유휴 연결을 끊으면(57P01) 풀이 'error'를 낸다 — 듣는 쪽이 없으면 처리되지 않은 오류가 된다
+  pool.on('error', () => undefined);
   const runner = poolRunner(pool);
   return {
     database,
