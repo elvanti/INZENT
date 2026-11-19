@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, type InsuranceLine } from '@bozone/shared';
-import { Badge, Button, Notice, Select, TextField } from '@bozone/ui';
+import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
+import { Badge, Button, Checkbox, Notice, Select, TextField } from '@bozone/ui';
 import { claimsApi } from '../claims/api';
 import { apiErrorOf } from '../../platform/api';
 import { customersApi } from './api';
+import { consentsApi, recordPaperConsent } from './consents';
 import { recordsApi, RELATION_CODES } from './records';
 import styles from '../../pages/Page.module.css';
 
@@ -277,6 +278,83 @@ export function CustomerClaimsPanel({ customerId }: { customerId: string }) {
       <Button variant="secondary" onClick={() => navigate(`/claims/new?customerId=${customerId}`)}>
         이 고객으로 청구 작성
       </Button>
+    </section>
+  );
+}
+
+const CONSENT_STATE: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }> = {
+  valid: { label: '동의함', tone: 'success' },
+  missing: { label: '없음', tone: 'warning' },
+  expired: { label: '만료', tone: 'warning' },
+  revoked: { label: '철회', tone: 'danger' },
+  refused: { label: '거부', tone: 'danger' },
+  invalid: { label: '확인 필요', tone: 'danger' },
+};
+
+/** 동의(F06): 유형별 상태, 서명된 종이 동의서를 사진으로 올려 기록(이 기기에서 암호화) */
+export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
+  const qc = useQueryClient();
+  const st = useQuery({ queryKey: ['consents', customerId], queryFn: () => consentsApi.statuses(customerId) });
+  const docs = useQuery({ queryKey: ['consent-docs'], queryFn: () => consentsApi.documents(), staleTime: 300_000 });
+  const [picked, setPicked] = useState<string[]>([]);
+  const { run, busy, errorNode } = useRun();
+  const needs = (st.data?.statuses ?? []).filter((x) => x.state !== 'valid' || x.outdated).map((x) => x.consentType);
+  const available = (docs.data?.items ?? []).filter((d) => needs.includes(d.consentType));
+  return (
+    <section className={styles.panel} aria-labelledby="con-h">
+      <div className={styles.panelHead}>
+        <h2 id="con-h" className={styles.subtitle}>
+          동의
+        </h2>
+        {st.data ? (
+          <Badge tone={st.data.ready ? 'success' : 'warning'}>{st.data.ready ? '청구 가능' : '동의 필요'}</Badge>
+        ) : null}
+      </div>
+      {st.data?.statuses.length ? (
+        <ul className={styles.list} aria-label="동의 상태">
+          {st.data.statuses.map((x) => (
+            <li key={x.consentType} className={styles.panelHead}>
+              <span>{CONSENT_TYPE_LABELS[x.consentType]}</span>
+              <Badge tone={x.outdated ? 'warning' : (CONSENT_STATE[x.state]?.tone ?? 'neutral')}>
+                {x.outdated ? '재동의 필요' : (CONSENT_STATE[x.state]?.label ?? x.state)}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {available.length ? (
+        <>
+          <p className={styles.muted}>고객이 서명한 종이 동의서를 찍어 올리면, 고른 항목의 동의를 기록합니다.</p>
+          {available.map((d) => (
+            <Checkbox
+              key={d.id}
+              label={`${CONSENT_TYPE_LABELS[d.consentType]} (${d.version})`}
+              checked={picked.includes(d.id)}
+              onCheckedChange={(on) => setPicked((p) => (on ? [...p, d.id] : p.filter((x) => x !== d.id)))}
+            />
+          ))}
+          <label className={styles.fileLabel}>
+            <span>서명된 동의서 사진·PDF 올리기(이 기기에서 암호화)</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,application/pdf"
+              disabled={busy || picked.length === 0}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f)
+                  void run(async () => {
+                    await recordPaperConsent(customerId, ownerUserId, picked, f);
+                    setPicked([]);
+                    await qc.invalidateQueries({ queryKey: ['consents', customerId] });
+                  });
+              }}
+            />
+          </label>
+          {busy ? <p role="status">암호화해 올리는 중…</p> : null}
+        </>
+      ) : null}
+      {errorNode}
     </section>
   );
 }

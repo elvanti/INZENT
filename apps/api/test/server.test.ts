@@ -85,5 +85,8 @@ describe('개발 서버(PGlite)', () => {
     expect(ins.every((i) => i.name.startsWith('(개발용)'))).toBe(true);
     const c = await s.app.inject({ method: 'POST', url: '/v1/claims', headers: h, payload: { line: 'non_life', signMode: 'in_person', insuredName: '홍길동', values: { accident_detail_mode: 'attached' } } });
     expect(c.statusCode).toBe(201);
+    const docs = (await s.app.inject({ method: 'GET', url: '/v1/consent-documents', headers: h })).json().items as { version: string }[];
+    expect(docs.length).toBe(5);
+    expect(docs.every((d) => d.version === 'dev-1')).toBe(true);
   });
 });

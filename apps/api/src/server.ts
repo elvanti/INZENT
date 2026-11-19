@@ -56,6 +56,12 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
     [9002, 'dev-da', '(개발용) 다라생명', '(개발)다라'],
     [9003, 'dev-ma', '(개발용) 마바화재', '(개발)마바'],
   ] as const;
+  // 고객 동의서(개발용 버전, 본문 해시는 0 — 실제 동의서 원문·버전은 법률 검토 후 data/로, N41)
+  for (const t of ['collect_use', 'unique_id', 'sensitive', 'third_party', 'claim_delegation'])
+    await p.query(
+      `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, effective_at) values ($1, 'dev-1', decode(repeat('00', 32), 'hex'), $2, now() - interval '1 day')`,
+      [t, `dev/consent/${t}`],
+    );
   for (const [id, code, name, short] of insurers) {
     await p.query(`insert into ref.insurer (id, code, name, short_name) values ($1, $2, $3, $4)`, [
       id,

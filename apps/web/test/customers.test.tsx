@@ -167,3 +167,33 @@ describe('고객 부가 기록', () => {
     expect(await screen.findByRole('heading', { name: '청구 작성' })).toBeTruthy();
   });
 });
+
+describe('동의', () => {
+  it('없는 동의 항목을 골라 서명된 종이 동의서를 올리면 근거 파일(암호화)과 함께 항목마다 기록', async () => {
+    const { publicKey } = await keystore.generate();
+    signedIn();
+    let valid = false;
+    const statuses = () => ['collect_use', 'unique_id'].map((t) => ({ consentType: t, state: valid ? 'valid' : 'missing', outdated: false, recordId: null, documentVersion: null, issues: [] }));
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/consents`]: () => [200, { ready: valid, statuses: statuses() }],
+      'GET /v1/consent-documents': () => [200, { items: [{ id: 'd1', consentType: 'collect_use', version: 'v1', effectiveAt: 'x', requiresReconsent: false }, { id: 'd2', consentType: 'unique_id', version: 'v1', effectiveAt: 'x', requiresReconsent: false }] }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: '99999999-9999-4999-8999-999999999999', uploadPath: 'x' }],
+      'PUT /v1/files/99999999-9999-4999-8999-999999999999/content': () => [204, null],
+      [`POST /v1/customers/${C1}/consents`]: () => ((valid = true), [201, { id: 'r' }]),
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByText('동의 필요')).toBeTruthy();
+    fireEvent.click(await screen.findByText(/개인\(신용\)정보 수집·이용 \(v1\)/));
+    fireEvent.click(screen.getByText(/고유식별정보 처리 \(v1\)/));
+    fireEvent.change(screen.getByLabelText(/서명된 동의서/), { target: { files: [new File([Uint8Array.from([255, 216, 255, 0])], '홍길동_동의서.jpg', { type: 'image/jpeg' })] } });
+    expect(await screen.findByText('청구 가능')).toBeTruthy();
+    expect(api.calls.find((c) => c.key === 'POST /v1/files')!.body).toMatchObject({ purpose: 'consent_evidence', mime: 'image/jpeg', ownerUserId: USER });
+    expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain('동의서.jpg');
+    expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/consents`).map((c) => c.body)).toEqual(
+      ['d1', 'd2'].map((consentDocumentId) => ({ consentDocumentId, granted: true, method: 'paper_upload', evidenceFileId: '99999999-9999-4999-8999-999999999999' })),
+    );
+  });
+});
