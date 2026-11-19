@@ -1,41 +1,42 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-index-overlay);
+/* 네이티브 <dialog>(최상위 레이어). UA 기본값(테두리·여백·최대 크기)을 지우고 토큰으로만 그린다 */
+.content {
+  box-sizing: border-box;
+  width: min(100%, calc(var(--space-12) * 10));
+  max-width: 100%;
+  max-height: calc(100dvh - var(--space-8));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  overflow: visible;
+}
+.content::backdrop {
   background: var(--color-surface-scrim);
 }
-.content {
-  position: fixed;
-  z-index: var(--z-index-dialog);
+.inner {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  width: min(100%, calc(var(--space-12) * 10));
   max-height: calc(100dvh - var(--space-8));
   padding: var(--space-4);
   background: var(--color-surface-overlay);
-  color: var(--color-text-primary);
   box-shadow: var(--shadow-lg);
-}
-.content[data-variant='center'] {
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
   border-radius: var(--radius-xl);
 }
 .content[data-variant='sheet'] {
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
+  margin: auto auto 0;
+}
+.content[data-variant='sheet'] .inner {
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
 }
 @media (max-width: 29.99em) {
   .content[data-variant='center'] {
-    top: auto;
-    bottom: 0;
-    transform: translateX(-50%);
+    margin: auto auto 0;
+  }
+  .content[data-variant='center'] .inner {
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
@@ -72,16 +73,8 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
-.content[data-state='open'] {
+.content[open] .inner {
   animation: rise var(--duration-base) var(--easing-decelerate);
-}
-.overlay[data-state='open'] {
-  animation: fade var(--duration-base) var(--easing-decelerate);
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
 }
 @keyframes rise {
   from {
@@ -89,8 +82,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .content[data-state='open'],
-  .overlay[data-state='open'] {
+  .content[open] .inner {
     animation: none;
   }
 }

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
 import { tokens } from '@bozone/design-tokens';
 
 // PWA: 앱 셸(정적 자산)만 precache 한다.
@@ -8,8 +9,24 @@ import { tokens } from '@bozone/design-tokens';
 // 개발: /v1 을 로컬 API(apps/api, 기본 127.0.0.1:8080)로 프록시 — 같은 출처라 refresh 쿠키(__Host-rt)·Origin 검사가 운영과 같게 동작
 const API_TARGET = process.env.BZ_DEV_API ?? 'http://127.0.0.1:8080';
 
+// 미리보기(빌드 산출물)에는 배포와 같은 보안 헤더(security-headers.json, TASK-097)를 걸어 CSP 위반을 로컬에서 잡는다.
+// 같은 출처 프록시라 {API_ORIGIN}은 비우고, http 로컬이라 HSTS·upgrade-insecure-requests만 뺀다. dev 서버는 HMR 때문에 걸지 않는다.
+const securityHeaders = JSON.parse(readFileSync(new URL('./security-headers.json', import.meta.url), 'utf8')) as Record<
+  string,
+  string
+>;
+const previewHeaders = Object.fromEntries(
+  Object.entries(securityHeaders)
+    .filter(([k]) => !k.startsWith('$') && k !== 'Strict-Transport-Security')
+    .map(([k, v]) => [
+      k,
+      k === 'Content-Security-Policy' ? v.replace(' {API_ORIGIN}', '').replace(/;\s*upgrade-insecure-requests/, '') : v,
+    ]),
+);
+
 export default defineConfig({
   server: { proxy: { '/v1': { target: API_TARGET, changeOrigin: false } } },
+  preview: { headers: previewHeaders, proxy: { '/v1': { target: API_TARGET, changeOrigin: false } } },
   plugins: [
     react(),
     {
