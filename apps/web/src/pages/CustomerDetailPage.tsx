@@ -5,6 +5,7 @@ import { maskPhone } from '@bozone/shared';
 import { Badge, Button, Dialog, MaskedText, Notice, SensitiveField, Textarea, useToast } from '@bozone/ui';
 import { customersApi, type CustomerDetail } from '../features/customers/api';
 import { readSensitive, writeSensitive, type SensitiveValues } from '../features/customers/sensitive';
+import { CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from '../features/customers/RecordPanels';
 import { useStepUp } from '../features/security/StepUp';
 import { apiErrorOf } from '../platform/api';
 import { useSessionStore } from '../state/session';
@@ -76,6 +77,9 @@ export function CustomerDetailPage() {
           </dl>
         </section>
         <SensitivePanel customer={c} />
+        <CustomerClaimsPanel customerId={c.id} />
+        <PoliciesPanel customerId={c.id} />
+        <RelationsPanel customerId={c.id} />
         <Button variant="danger" onClick={() => setConfirmDelete(true)}>
           고객 삭제
         </Button>

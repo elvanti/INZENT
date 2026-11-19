@@ -1,0 +1,282 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, type InsuranceLine } from '@bozone/shared';
+import { Badge, Button, Notice, Select, TextField } from '@bozone/ui';
+import { claimsApi } from '../claims/api';
+import { apiErrorOf } from '../../platform/api';
+import { customersApi } from './api';
+import { recordsApi, RELATION_CODES } from './records';
+import styles from '../../pages/Page.module.css';
+
+const LINES = Object.keys(CLAIM_LINE_LABELS) as InsuranceLine[];
+const won = (n: number | null) => (n === null ? null : `${n.toLocaleString('ko-KR')}원`);
+
+function useRun() {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      setError(apiErrorOf(e).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const errorNode = error ? (
+    <Notice role="alert" tone="danger">
+      {error}
+    </Notice>
+  ) : null;
+  return { run, busy, errorNode };
+}
+
+/** 보험 계약(F05 수동 등록) */
+export function PoliciesPanel({ customerId }: { customerId: string }) {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ['policies', customerId], queryFn: () => recordsApi.policies(customerId) });
+  const [adding, setAdding] = useState(false);
+  const [line, setLine] = useState<InsuranceLine | ''>('');
+  const insurers = useQuery({
+    queryKey: ['insurers', line],
+    queryFn: () => claimsApi.insurers(line as InsuranceLine),
+    enabled: Boolean(line),
+    staleTime: 300_000,
+  });
+  const [f, setF] = useState({ productName: '', insurerId: '', policyNumber: '', premium: '', contractDate: '' });
+  const { run, busy, errorNode } = useRun();
+  const refresh = () => qc.invalidateQueries({ queryKey: ['policies', customerId] });
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const ok = await run(() =>
+      recordsApi.addPolicy(customerId, {
+        productName: f.productName.trim(),
+        line: line || null,
+        insurerId: f.insurerId ? Number(f.insurerId) : null,
+        policyNumber: f.policyNumber.trim() || null,
+        premium: f.premium ? Number(f.premium.replace(/\D/g, '')) : null,
+        contractDate: f.contractDate || null,
+      }),
+    );
+    if (ok) {
+      await refresh();
+      setAdding(false);
+      setF({ productName: '', insurerId: '', policyNumber: '', premium: '', contractDate: '' });
+    }
+  };
+  return (
+    <section className={styles.panel} aria-labelledby="pol-h">
+      <h2 id="pol-h" className={styles.subtitle}>
+        보험 계약
+      </h2>
+      {list.data?.items.length ? (
+        <ul className={styles.list} aria-label="보험 계약 목록">
+          {list.data.items.map((p) => (
+            <li key={p.id} className={styles.memberRow}>
+              <span>
+                <strong>{p.productName}</strong>
+                <span className={styles.muted}>
+                  {' '}
+                  {[p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null, won(p.premiumKrw), p.contractDate]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+              <span className={styles.pager}>
+                {p.maturingSoon ? <Badge tone="warning">만기 임박</Badge> : null}
+                <Button
+                  variant="ghost"
+                  aria-label={`${p.productName} 삭제`}
+                  disabled={busy}
+                  onClick={() => void run(async () => (await recordsApi.removePolicy(p.id), await refresh()))}
+                >
+                  삭제
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : list.isSuccess ? (
+        <p className={styles.muted}>등록한 계약이 없습니다.</p>
+      ) : null}
+      {adding ? (
+        <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
+          <TextField
+            label="상품명"
+            required
+            maxLength={200}
+            value={f.productName}
+            onChange={(e) => setF({ ...f, productName: e.target.value })}
+          />
+          <Select
+            label="보험 종류"
+            options={LINES.map((l) => ({ value: l, label: CLAIM_LINE_LABELS[l] }))}
+            value={line}
+            onValueChange={(v) => (setLine(v as InsuranceLine | ''), setF({ ...f, insurerId: '' }))}
+          />
+          {line ? (
+            <Select
+              label="보험사"
+              options={(insurers.data?.items ?? []).map((i) => ({ value: String(i.id), label: i.name }))}
+              value={f.insurerId}
+              onValueChange={(v) => setF({ ...f, insurerId: v })}
+            />
+          ) : null}
+          <TextField
+            label="증권번호"
+            maxLength={50}
+            value={f.policyNumber}
+            onChange={(e) => setF({ ...f, policyNumber: e.target.value })}
+          />
+          <TextField
+            label="월 보험료(원)"
+            inputMode="numeric"
+            value={f.premium}
+            onChange={(e) => setF({ ...f, premium: e.target.value.replace(/[^\d,]/g, '') })}
+          />
+          <TextField
+            label="계약일"
+            type="date"
+            value={f.contractDate}
+            onChange={(e) => setF({ ...f, contractDate: e.target.value })}
+          />
+          {errorNode}
+          <div className={styles.pager}>
+            <Button variant="secondary" onClick={() => setAdding(false)}>
+              취소
+            </Button>
+            <Button type="submit" loading={busy} disabled={!f.productName.trim()}>
+              계약 저장
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {errorNode}
+          <Button variant="secondary" onClick={() => setAdding(true)}>
+            계약 추가
+          </Button>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** 가족·관계(F03): 다른 고객과 연결 */
+export function RelationsPanel({ customerId }: { customerId: string }) {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ['relations', customerId], queryFn: () => recordsApi.relations(customerId) });
+  const [q, setQ] = useState('');
+  const [code, setCode] = useState<string>('배우자');
+  const found = useQuery({
+    queryKey: ['customers', 'rel', q],
+    queryFn: () => customersApi.list({ q, limit: 5 }),
+    enabled: q.trim().length > 0,
+  });
+  const { run, busy, errorNode } = useRun();
+  const refresh = () => qc.invalidateQueries({ queryKey: ['relations', customerId] });
+  const linked = new Set((list.data?.items ?? []).map((r) => r.relatedCustomerId));
+  return (
+    <section className={styles.panel} aria-labelledby="rel-h">
+      <h2 id="rel-h" className={styles.subtitle}>
+        가족·관계
+      </h2>
+      {list.data?.items.length ? (
+        <ul className={styles.list} aria-label="관계 목록">
+          {list.data.items.map((r) => (
+            <li key={r.relatedCustomerId} className={styles.panelHead}>
+              <Link to={`/customers/${r.relatedCustomerId}`}>
+                {r.relationCode} · {r.relatedName}
+              </Link>
+              <Button
+                variant="ghost"
+                aria-label={`${r.relatedName} 관계 해제`}
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    async () => (await recordsApi.removeRelation(customerId, r.relatedCustomerId), await refresh()),
+                  )
+                }
+              >
+                해제
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Select
+        label="관계"
+        options={RELATION_CODES.map((c) => ({ value: c, label: c }))}
+        value={code}
+        onValueChange={(v) => v && setCode(v)}
+      />
+      <TextField label="연결할 고객 찾기" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+      {found.data && q ? (
+        <ul className={styles.list} aria-label="관계 고객 검색 결과">
+          {found.data.items
+            .filter((c) => c.id !== customerId && !linked.has(c.id))
+            .map((c) => (
+              <li key={c.id}>
+                <Button
+                  variant="secondary"
+                  block
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      async () => (await recordsApi.addRelation(customerId, c.id, code), setQ(''), await refresh()),
+                    )
+                  }
+                >
+                  {c.name}을(를) {code}(으)로 연결
+                </Button>
+              </li>
+            ))}
+        </ul>
+      ) : null}
+      {errorNode}
+    </section>
+  );
+}
+
+/** 이 고객의 청구 이력(A07) + 이 고객으로 청구 작성 */
+export function CustomerClaimsPanel({ customerId }: { customerId: string }) {
+  const navigate = useNavigate();
+  const list = useQuery({
+    queryKey: ['claims', 'customer', customerId],
+    queryFn: () => claimsApi.list({ customerId, limit: 10 }),
+  });
+  return (
+    <section className={styles.panel} aria-labelledby="cc-h">
+      <h2 id="cc-h" className={styles.subtitle}>
+        청구 이력
+      </h2>
+      {list.data?.items.length ? (
+        <ul className={styles.list} aria-label="고객 청구 목록">
+          {list.data.items.map((c) => (
+            <li key={c.id}>
+              <Link to={`/claims/${c.id}`} className={styles.row}>
+                <span className={styles.panelHead}>
+                  <strong>{c.claimNo}번</strong>
+                  <Badge>{CLAIM_STATUS_LABELS[c.status]}</Badge>
+                </span>
+                <span className={styles.muted}>
+                  {CLAIM_LINE_LABELS[c.line]} · {new Date(c.updatedAt).toLocaleDateString('ko-KR')}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : list.isSuccess ? (
+        <p className={styles.muted}>아직 청구가 없습니다.</p>
+      ) : null}
+      <Button variant="secondary" onClick={() => navigate(`/claims/new?customerId=${customerId}`)}>
+        이 고객으로 청구 작성
+      </Button>
+    </section>
+  );
+}

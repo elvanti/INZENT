@@ -125,3 +125,45 @@ describe('고객 상세', () => {
     await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/customers/${C1}/sensitive`)).toBe(true));
   });
 });
+
+describe('고객 부가 기록', () => {
+  const C2 = '66666666-6666-4666-8666-666666666666';
+  it('청구 이력·이 고객으로 청구 작성, 보험 계약 추가·삭제(보험료 숫자만), 관계 연결·해제', async () => {
+    signedIn();
+    let policies: object[] = [];
+    let relations: object[] = [];
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/claims?tab=all&limit=10&offset=0&customerId=${C1}`]: () => [200, { items: [{ id: 'cl1', claimNo: 3, line: 'non_life', status: 'sent', tab: 'completed', insuredName: '홍길동', insuredCustomerId: C1, ownerUserId: USER, targetCount: 1, updatedAt: '2026-11-01T00:00:00Z' }], total: 1 }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: policies }],
+      [`POST /v1/customers/${C1}/policies`]: (b) => ((policies = [{ id: 'p1', customerId: C1, version: 1, status: 'active', maturityDate: null, maturingSoon: true, premiumKrw: (b as { premium: number }).premium, ...(b as object) }]), [201, policies[0]]),
+      'DELETE /v1/policies/p1': () => ((policies = []), [204, null]),
+      'GET /v1/insurers?line=life': () => [200, { items: [{ id: 2, code: 'd', name: '다라생명', shortName: '다라', faxAvailable: true, supportsGroupInsurance: false }] }],
+      [`GET /v1/customers/${C1}/relations`]: () => [200, { items: relations }],
+      'GET /v1/customers?q=%EA%B9%80&sort=name&limit=5&offset=0': () => [200, { items: [{ ...detail({ id: C2, name: '김배우' }), updatedAt: 'x' }], total: 1 }],
+      [`POST /v1/customers/${C1}/relations`]: (b) => ((relations = [{ relatedCustomerId: C2, relatedName: '김배우', relationCode: (b as { relationCode: string }).relationCode }]), [201, relations[0]]),
+      [`DELETE /v1/customers/${C1}/relations/${C2}`]: () => ((relations = []), [204, null]),
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByText('3번')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '계약 추가' }));
+    type(/^상품명/, '무배당 건강보험');
+    fireEvent.change(screen.getByRole('combobox', { name: '보험 종류' }), { target: { value: 'life' } });
+    await screen.findByRole('option', { name: '다라생명' });
+    fireEvent.change(screen.getByRole('combobox', { name: '보험사' }), { target: { value: '2' } });
+    type(/^월 보험료/, '52,300원');
+    fireEvent.click(screen.getByRole('button', { name: '계약 저장' }));
+    expect(await screen.findByText('만기 임박')).toBeTruthy();
+    expect(api.calls.find((c) => c.key === `POST /v1/customers/${C1}/policies`)!.body).toEqual({ contractorCustomerId: C1, insuredCustomerId: C1, productName: '무배당 건강보험', line: 'life', insurerId: 2, policyNumber: null, premium: 52300, contractDate: null });
+    fireEvent.click(screen.getByRole('button', { name: '무배당 건강보험 삭제' }));
+    await waitFor(() => expect(screen.queryByText('만기 임박')).toBeNull());
+    type(/^연결할 고객 찾기/, '김');
+    fireEvent.click(await screen.findByRole('button', { name: '김배우을(를) 배우자(으)로 연결' }));
+    expect(await screen.findByRole('link', { name: '배우자 · 김배우' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '김배우 관계 해제' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: '배우자 · 김배우' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: '이 고객으로 청구 작성' }));
+    expect(await screen.findByRole('heading', { name: '청구 작성' })).toBeTruthy();
+  });
+});
