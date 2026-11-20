@@ -40,11 +40,20 @@ describe('S3ObjectStore(가짜 클라이언트)', () => {
     });
     expect(await store.get('t/x')).toBeNull();
     expect(sent[0]).toBeInstanceOf(GetObjectCommand);
-    expect(
-      await fake(() => {
+  });
+
+  it('NoSuchBucket(버킷 설정 오류)과 이름 없는 404 는 없음으로 가리지 않고 ObjectStoreError 로 던진다', async () => {
+    const noBucket = () => {
+      throw s3Error('NoSuchBucket', 404);
+    };
+    await expect(fake(noBucket).store.get('t/x')).rejects.toThrow('s3 get 실패 (HTTP 404)');
+    await expect(fake(noBucket).store.delete('t/x')).rejects.toThrow(ObjectStoreError);
+    await expect(fake(noBucket).store.put('t/x', Uint8Array.of(1))).rejects.toThrow(ObjectStoreError);
+    await expect(
+      fake(() => {
         throw Object.assign(new Error('x'), { $metadata: { httpStatusCode: 404 } });
       }).store.get('t/x'),
-    ).toBeNull();
+    ).rejects.toThrow(ObjectStoreError);
   });
 
   it('exists: HeadObject 성공 true, NotFound false, 권한 오류는 숨기지 않고 던진다', async () => {

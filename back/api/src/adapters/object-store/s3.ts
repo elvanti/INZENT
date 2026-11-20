@@ -36,9 +36,14 @@ const KEY = /^[A-Za-z0-9_-][A-Za-z0-9/_-]*$/;
 function statusOf(e: unknown): number | undefined {
   return (e as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
 }
+/**
+ * 키가 없음(NoSuchKey, HeadObject 의 본문 없는 404 = NotFound)만 "없음"으로 본다.
+ * NoSuchBucket 등 다른 404 는 설정 오류라 던진다(review/R41_review.md R1: 다운로드 404·문서 409 로 가려지지 않게).
+ * 한계: HeadObject 는 본문이 없어 버킷이 없을 때도 NotFound 로 온다. exists 만으로는 둘을 구분할 수 없다.
+ */
 function isNotFound(e: unknown): boolean {
   const name = (e as { name?: string })?.name;
-  return name === 'NoSuchKey' || name === 'NotFound' || statusOf(e) === 404;
+  return name === 'NoSuchKey' || name === 'NotFound';
 }
 
 export class S3ObjectStore implements ObjectStore {
