@@ -7,10 +7,11 @@ import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/
 import type { Mailer } from '@bozone/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { FsObjectStore } from './adapters/fs-object-store.js';
+import { FsObjectStore } from './adapters/object-store/fs.js';
+import { S3ObjectStore } from './adapters/object-store/s3.js';
 import { buildApp, type App } from './app.js';
 import { LocalKeyProvider } from './auth/key-provider.js';
-import { loadConfig, type Config } from './config.js';
+import { isDir, loadConfig, type Config } from './config.js';
 import { createDbRunner, type AnyDb, type DbRunner } from './db.js';
 import { loggerOptions } from './logging.js';
 
@@ -19,18 +20,32 @@ export interface Server {
   close(): Promise<void>;
 }
 
-async function devPglite(seed: boolean): Promise<{ db: DbRunner; close: () => Promise<void> }> {
+/** 실행 시 읽는 디렉터리. 기본값(소스 실행 기준)도 없으면 ENOENT 대신 어느 변수를 주입해야 하는지 알린다(R40 리뷰 R1). */
+function requireDir(name: 'BZ_MIGRATIONS_DIR' | 'BZ_DATA_DIR', given: string | undefined, fallback: string): string {
+  const dir = given ?? fallback;
+  if (!isDir(dir))
+    throw new Error(
+      `설정 오류: ${name}: 경로 없음(${given ? '지정한 값' : '기본값'}). 번들 실행에서는 ${name} 를 주입한다`,
+    );
+  return dir;
+}
+
+async function devPglite(c: Config): Promise<{ db: DbRunner; close: () => Promise<void> }> {
   const { PGlite } = await import('@electric-sql/pglite');
   const { pgcrypto } = await import('@electric-sql/pglite/contrib/pgcrypto');
   const { citext } = await import('@electric-sql/pglite/contrib/citext');
   const { pg_trgm } = await import('@electric-sql/pglite/contrib/pg_trgm');
   const { drizzle } = await import('drizzle-orm/pglite');
   const p = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
-  await migrate(p, loadMigrations(MIGRATIONS_DIR));
+  await migrate(p, loadMigrations(requireDir('BZ_MIGRATIONS_DIR', c.BZ_MIGRATIONS_DIR, MIGRATIONS_DIR)));
   await p.exec(
     `insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active') on conflict do nothing`,
   );
-  if (seed) await devSeed(p);
+  if (c.BZ_DEV_SEED === '1')
+    await devSeed(
+      p,
+      requireDir('BZ_DATA_DIR', c.BZ_DATA_DIR, fileURLToPath(new URL('../../../data/', import.meta.url))),
+    );
   // PGlite는 슈퍼유저 연결 하나뿐이라 트랜잭션마다 앱 역할로 내린다(운영과 같은 정책 경로)
   return {
     db: createDbRunner(drizzle({ client: p }) as unknown as AnyDb, { lowerRole: 'bz_app' }),
@@ -42,9 +57,8 @@ async function devPglite(seed: boolean): Promise<{ db: DbRunner; close: () => Pr
  * 개발 시드(BZ_DEV_SEED=1, 인메모리 PGlite 전용 — config가 운영·실 DB에서 거부): data/ 청구 양식을 게시본으로,
  * 이름에 '(개발용)'이 붙은 가짜 보험사(팩스번호 없음)를 업권마다. 실제 게시·보험사 마스터는 data/ + jobs seed import(TASK-052)로만.
  */
-async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown> }): Promise<void> {
-  // data/ 위치: 번들(dist/) 실행에서는 BZ_DATA_DIR 로 주입한다. 지정하지 않으면 소스 실행 기준 저장소 루트의 data/ 다.
-  const dataDir = process.env.BZ_DATA_DIR || fileURLToPath(new URL('../../../data/', import.meta.url));
+async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown> }, dataDir: string): Promise<void> {
+  // data/ 위치: config BZ_DATA_DIR(번들 실행에서 주입). 지정하지 않으면 소스 실행 기준 저장소 루트의 data/ 다.
   const dir = `${join(dataDir, 'claim-templates')}/`;
   // .old 표식 디렉터리(참조 전용, ARCHITECTURE.md §9)는 읽지 않는다. 파일 표식(v1.old.json)은 아래 이름 패턴이 거른다.
   for (const line of readdirSync(dir, { withFileTypes: true }).filter(
@@ -103,7 +117,21 @@ function logMailer(): Mailer {
 }
 
 export async function startServer(c: Config): Promise<Server> {
-  const store = c.BZ_DEV_PGLITE === '1' ? await devPglite(c.BZ_DEV_SEED === '1') : await pgPools(c);
+  const store = c.BZ_DEV_PGLITE === '1' ? await devPglite(c) : await pgPools(c);
+  // 파일 저장소(D-047): 운영은 s3 만(config 가 운영 fs 를 거부한다)
+  const objectStore =
+    c.BZ_OBJECT_STORE === 's3'
+      ? S3ObjectStore.create({
+          bucket: c.BZ_S3_BUCKET!,
+          region: c.BZ_S3_REGION,
+          endpoint: c.BZ_S3_ENDPOINT,
+          forcePathStyle: c.BZ_S3_FORCE_PATH_STYLE === '1',
+          credentials:
+            c.BZ_S3_ACCESS_KEY_ID && c.BZ_S3_SECRET_ACCESS_KEY
+              ? { accessKeyId: c.BZ_S3_ACCESS_KEY_ID, secretAccessKey: c.BZ_S3_SECRET_ACCESS_KEY }
+              : undefined,
+        })
+      : new FsObjectStore(c.BZ_OBJECT_DIR);
   const app = await buildApp({
     logger: loggerOptions({ level: c.BZ_LOG_LEVEL }),
     auth: {
@@ -113,7 +141,7 @@ export async function startServer(c: Config): Promise<Server> {
       keyProvider: new LocalKeyProvider(c.BZ_TOTP_KEY),
       totpKmsKeyVersion: c.BZ_TOTP_KMS_VERSION,
       mailer: logMailer(),
-      objectStore: new FsObjectStore(c.BZ_OBJECT_DIR),
+      objectStore,
       webBaseUrl: c.BZ_WEB_BASE_URL,
       allowedOrigins: c.BZ_ALLOWED_ORIGINS,
     },

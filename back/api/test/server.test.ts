@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { FsObjectStore } from '../src/adapters/fs-object-store';
+import { FsObjectStore } from '../src/adapters/object-store/fs';
 import { loadConfig } from '../src/config';
 import { startServer, type Server } from '../src/server';
 

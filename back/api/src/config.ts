@@ -1,4 +1,5 @@
 // 서버 설정(환경 변수). 잘못되면 시작 전에 멈춘다(fail fast). 비밀 값은 env.md·시크릿 저장소로만 주입하고 커밋하지 않는다.
+import { statSync } from 'node:fs';
 import { z } from 'zod';
 
 const b64Key = (min: number) =>
@@ -7,6 +8,18 @@ const b64Key = (min: number) =>
     .regex(/^[A-Za-z0-9_-]+={0,2}$/)
     .transform((s) => Buffer.from(s, 'base64url'))
     .refine((b) => b.length >= min, `${min}바이트 이상(base64url)`);
+
+/** 디렉터리가 있으면 true. 없거나 파일이면 false. */
+export function isDir(p: string): boolean {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** 실행 시 읽는 디렉터리(번들 실행에서는 주입 필수, R40). 지정했는데 없으면 시작 전에 "경로 없음"으로 멈춘다. */
+const dirPath = z.string().min(1).refine(isDir, '경로 없음(디렉터리여야 함)').optional();
 
 const Env = z
   .object({
@@ -34,8 +47,22 @@ const Env = z
         .map((x) => x.trim())
         .filter(Boolean),
     ),
-    /** 암호문 파일 저장 폴더(개발용 파일 저장소). 운영은 S3/MinIO 어댑터(TASK-090) */
+    /** 파일 저장소(D-047). fs 는 개발·베타 전용이고 운영(BZ_ENV=production)에서는 시작을 거부한다 */
+    BZ_OBJECT_STORE: z.enum(['fs', 's3']).default('fs'),
+    /** fs: 암호문 파일 저장 폴더 */
     BZ_OBJECT_DIR: z.string().default('.data/objects'),
+    /** s3: 버킷(필수), 리전, 엔드포인트(MinIO 등 S3 호환일 때), path-style 주소(MinIO=1) */
+    BZ_S3_BUCKET: z.string().min(1).optional(),
+    BZ_S3_REGION: z.string().min(1).default('ap-northeast-2'),
+    BZ_S3_ENDPOINT: z.string().url().optional(),
+    BZ_S3_FORCE_PATH_STYLE: z.enum(['0', '1']).default('0'),
+    /** s3 자격 증명. 둘 다 없으면 SDK 기본 체인(인스턴스 역할 등). 비밀 파일 주입은 R43 */
+    BZ_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    BZ_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    /** 마이그레이션 SQL 디렉터리(개발 PGlite 경로가 읽음). 없으면 @bozone/db 기본값(소스 실행 기준) */
+    BZ_MIGRATIONS_DIR: dirPath,
+    /** data/ 디렉터리(개발 시드가 claim-templates 를 읽음). 없으면 소스 실행 기준 저장소 루트의 data/ */
+    BZ_DATA_DIR: dirPath,
     /** 메일 어댑터. 벤더(SES/Resend) 미결 — 지금은 개발용 log만(재설정 링크가 로그에 남으므로 운영 금지) */
     BZ_MAILER: z.enum(['log']).optional(),
   })
@@ -45,6 +72,12 @@ const Env = z
         ctx.addIssue({ code: 'custom', path: ['BZ_DEV_PGLITE'], message: '운영에서 PGlite 금지' });
       if (e.BZ_DEV_SEED === '1')
         ctx.addIssue({ code: 'custom', path: ['BZ_DEV_SEED'], message: '운영에서 개발 시드 금지' });
+      if (e.BZ_OBJECT_STORE === 'fs')
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BZ_OBJECT_STORE'],
+          message: '운영에서 fs 파일 저장소 금지(베타 전용, D-047) — s3 를 쓴다',
+        });
       if (!e.BZ_DB_URL_APP || !e.BZ_DB_URL_CRYPTO)
         ctx.addIssue({ code: 'custom', path: ['BZ_DB_URL_APP'], message: '운영은 bz_app·bz_crypto 접속 URL 필수' });
       if (e.BZ_MAILER === 'log')
@@ -54,6 +87,15 @@ const Env = z
       for (const o of e.BZ_ALLOWED_ORIGINS)
         if (!o.startsWith('https://'))
           ctx.addIssue({ code: 'custom', path: ['BZ_ALLOWED_ORIGINS'], message: `https만: ${o}` });
+    }
+    if (e.BZ_OBJECT_STORE === 's3') {
+      if (!e.BZ_S3_BUCKET) ctx.addIssue({ code: 'custom', path: ['BZ_S3_BUCKET'], message: 's3 저장소는 버킷 필수' });
+      if (!e.BZ_S3_ACCESS_KEY_ID !== !e.BZ_S3_SECRET_ACCESS_KEY)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BZ_S3_ACCESS_KEY_ID'],
+          message: 'BZ_S3_ACCESS_KEY_ID·BZ_S3_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다',
+        });
     }
     if (e.BZ_DEV_SEED === '1' && e.BZ_DEV_PGLITE !== '1')
       ctx.addIssue({
