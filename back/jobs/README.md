@@ -12,7 +12,16 @@ pnpm --filter @bozone/jobs dev migrate      # 빌드 후 실행. BZ_MIGRATIONS_D
 
 번들은 마이그레이션 SQL과 `data/`를 포함하지 않는다. 운영 실행에서는 `BZ_MIGRATIONS_DIR`(마이그레이션 폴더)와 `BZ_DATA_DIR`(또는 `seed:import --dir`)를 지정한다.
 
-종료 코드: `0` 성공, `1` 실패(감사 체인 불일치 포함), `2` 사용법 오류(알 수 없는 명령·옵션). stdout에는 결과 JSON 한 줄, stderr에는 경고·오류 JSON 한 줄을 쓴다. 오류 메시지 안의 접속 URL은 가린다.
+종료 코드:
+
+| 코드 | 뜻                                                             |
+| ---- | -------------------------------------------------------------- |
+| `0`  | 성공                                                           |
+| `1`  | 실행 실패(설정·연결·쿼리·접속 역할 거부)                       |
+| `2`  | 사용법 오류(알 수 없는 명령·옵션)                              |
+| `3`  | 감사 체인 불일치(`audit:verify`가 변조·잘림을 찾음, 경보 분리) |
+
+stdout에는 결과 JSON 한 줄, stderr에는 경고·오류 JSON 한 줄을 쓴다. 오류 메시지 안의 접속 URL은 가린다.
 
 ## 명령별 DB 역할 (D-029)
 
@@ -24,7 +33,11 @@ pnpm --filter @bozone/jobs dev migrate      # 빌드 후 실행. BZ_MIGRATIONS_D
 | `audit:verify`                              | `BZ_DB_URL_JOBS`     | `bz_jobs`                            | `app.tenant` 목록(jobs_read), 컨텍스트 체인의 `audit.audit_log`·`anchor`·`chain_head` SELECT(0004·0014)                          |
 | `outbox:dispatch [--loop] [--interval <초>]` | `BZ_DB_URL_JOBS`     | `bz_jobs`                            | `app.outbox_event` SELECT, `dispatched_at`·`attempts`·`last_error` UPDATE(0004)                                                 |
 
-CLI는 접속한 뒤 역할을 검사한다. 슈퍼유저·BYPASSRLS 연결은 어느 명령도 받지 않는다. 마이그레이터 명령은 `bz_owner` 구성원(그 자신이 `bz_owner`는 아님)만, jobs 명령은 `bz_jobs`만 받는다.
+CLI는 접속한 뒤 역할을 검사한다. `session_user`(로그인 역할)와 `current_user`를 함께 본다.
+
+- 둘 중 하나라도 슈퍼유저·BYPASSRLS면 거부한다. 둘이 다르면 거부한다. 슈퍼유저가 URL에 `options=-c role=bz_jobs`를 붙이는 우회도 이 검사에 걸린다.
+- jobs 명령: `bz_jobs`이고 `bz_owner` 구성원이 아니어야 한다.
+- 마이그레이터 명령: `bz_owner` 구성원이어야 하고(`bz_owner` 자신은 거부), CREATEROLE·CREATEDB가 없어야 한다.
 
 `outbox:dispatch`는 처리기가 0개다(생산자 0건, `refactor/outbox-status.md`). 운영에서는 돌리지 않아도 된다. 돌리면 처리기 없는 이벤트를 경고로만 남긴다.
 

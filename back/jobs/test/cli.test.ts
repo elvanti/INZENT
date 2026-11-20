@@ -1,5 +1,6 @@
 // R44: jobs CLI. 빈 DB(PGlite)에서 README 의 최초 1회 슈퍼유저 준비만 한 뒤, 명령마다 지정 역할로 내려 실행한다.
-// PGlite 는 슈퍼유저 연결 하나라 connect(url) 가 URL 의 사용자 이름으로 SET ROLE 한다(그 역할 권한만으로 도는지 확인).
+// PGlite 는 슈퍼유저 연결 하나라 connect(url) 가 URL 의 사용자 이름으로 SET SESSION AUTHORIZATION 한다(session_user·current_user
+// 모두 그 역할 = LOGIN 접속과 같다). URL 의 options=-c role=X 는 실 PG 처럼 그 뒤 SET ROLE X 로 흉내 낸다(S3 우회 재현).
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
@@ -45,12 +46,16 @@ function deps(): Deps & { outs: string[]; errs: string[]; last: () => Record<str
     out: (l) => void outs.push(l),
     err: (l) => void errs.push(l),
     async connect(url: string): Promise<Conn> {
-      await pg.exec(`set role ${decodeURIComponent(new URL(url).username)}`);
+      const u = new URL(url);
+      await pg.exec(`set session authorization ${decodeURIComponent(u.username)}`);
+      const role = /-c\s*role=(\w+)/.exec(u.searchParams.get('options') ?? '')?.[1];
+      if (role) await pg.exec(`set role ${role}`);
       return {
         query: (q, p) => pg.query(q, p),
         exec: (q) => pg.exec(q),
         transaction: (fn) => pg.transaction((tx) => fn(tx)),
-        close: async () => void (await pg.exec('reset role')),
+        // PGlite 는 RESET SESSION AUTHORIZATION 이 듣지 않아 슈퍼유저로 명시해 되돌린다
+        close: async () => void (await pg.exec('reset role; set session authorization postgres')),
       };
     },
   };
@@ -118,7 +123,7 @@ describe('jobs CLI(R44): 빈 DB → migrate → bootstrap → seed:import(2회 �
       update audit.audit_log set meta = '{"n": 2}' where chain_id = '${T}' and chain_seq = 1;
       alter table audit.audit_log enable trigger audit_no_update;`);
     const bad = await run('audit:verify');
-    expect(bad.code).toBe(1);
+    expect(bad.code).toBe(3); // 감사 불일치 = 3(실행 실패 1과 구분, S4)
     expect(bad.last()).toMatchObject({ failed: 1 });
     expect(JSON.parse(bad.errs[0]!)).toMatchObject({ chainId: T, problems: [{ seq: 1, code: 'hash_mismatch' }] });
   });
@@ -161,6 +166,53 @@ describe('jobs CLI(R44): outbox·역할·사용법', () => {
     const d = deps();
     expect(await main(['migrate'], { ...ENV, BZ_DB_URL_MIGRATOR: 'postgres://postgres@db.invalid/x' }, d)).toBe(1);
     expect(d.errs[0]).toMatch(/슈퍼유저/);
+  });
+
+  it('S3: 슈퍼유저 세션에 role=bz_jobs 를 붙여도 거부(session_user 검사)', async () => {
+    const d = deps();
+    const url = 'postgres://postgres@db.invalid/x?options=-c%20role%3Dbz_jobs';
+    expect(await main(['audit:verify'], { ...ENV, BZ_DB_URL_JOBS: url }, d)).toBe(1);
+    expect(d.errs[0]).toMatch(/슈퍼유저/);
+  });
+
+  it('S3: session_user 와 current_user 가 다르면 거부', async () => {
+    await pg.exec(`create role bz_ops_x login nosuperuser nobypassrls in role bz_jobs`);
+    const d = deps();
+    const url = 'postgres://bz_ops_x@db.invalid/x?options=-c%20role%3Dbz_jobs';
+    expect(await main(['audit:verify'], { ...ENV, BZ_DB_URL_JOBS: url }, d)).toBe(1);
+    expect(d.errs[0]).toMatch(/session_user/);
+    await pg.exec(`drop role bz_ops_x`);
+  });
+
+  it('S3: bz_jobs 가 bz_owner 구성원이거나 BYPASSRLS 면 jobs 명령 거부', async () => {
+    for (const [on, off] of [
+      ['grant bz_owner to bz_jobs', 'revoke bz_owner from bz_jobs'],
+      ['alter role bz_jobs bypassrls', 'alter role bz_jobs nobypassrls'],
+    ] as const) {
+      await pg.exec(on);
+      const d = deps();
+      try {
+        expect(await main(['audit:verify'], ENV, d), on).toBe(1);
+        expect(d.errs[0]).toMatch(/거부/);
+      } finally {
+        await pg.exec(off);
+      }
+    }
+    expect((await run('audit:verify')).code).toBe(3); // 되돌린 뒤에는 다시 검사까지 간다(앞 테스트의 변조로 3)
+  });
+
+  it('S3: 마이그레이터에 CREATEROLE·CREATEDB 가 있으면 거부', async () => {
+    for (const attr of ['createrole', 'createdb']) {
+      await pg.exec(`alter role bz_migrator ${attr}`);
+      const d = deps();
+      try {
+        expect(await main(['migrate'], ENV, d), attr).toBe(1);
+        expect(d.errs[0]).toMatch(/CREATEROLE·CREATEDB/);
+      } finally {
+        await pg.exec(`alter role bz_migrator no${attr}`);
+      }
+    }
+    expect((await run('migrate')).code).toBe(0);
   });
 
   it('bz_jobs 는 ref 를 쓸 수 없다(최소 권한): bz_jobs 로 bootstrap 을 흉내 내면 권한 오류', async () => {

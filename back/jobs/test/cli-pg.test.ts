@@ -70,7 +70,7 @@ describe.skipIf(!PG_URL)('jobs CLI 실 PostgreSQL(R44)', () => {
     await su(new URL(PG_URL!).pathname.slice(1) || 'postgres', `drop database if exists ${database} with (force)`);
   });
 
-  it('migrate → bootstrap → seed:import 2회(멱등) → audit:verify 0, 변조 시 1', { timeout: 120_000 }, async () => {
+  it('migrate → bootstrap → seed:import 2회(멱등) → audit:verify 0, 변조 시 3', { timeout: 120_000 }, async () => {
     for (const c of ['migrate', 'bootstrap', 'seed:import']) expect((await run(c)).code).toBe(0);
     const m = await run('migrate');
     expect(m.last()).toMatchObject({ applied: [] });
@@ -93,6 +93,6 @@ describe.skipIf(!PG_URL)('jobs CLI 실 PostgreSQL(R44)', () => {
        update audit.audit_log set meta = '{"n": 2}' where chain_id = '${T}';
        alter table audit.audit_log enable trigger audit_no_update;`,
     );
-    expect((await run('audit:verify')).code).toBe(1);
+    expect((await run('audit:verify')).code).toBe(3);
   });
 });

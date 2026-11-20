@@ -1,5 +1,5 @@
 // jobs CLI(R44): 유일한 진입점. 명령 분기, 명령별 접속 역할(D-029), 종료 코드만 맡는다. 작업 내용은 tasks/<작업>.ts.
-// 종료 코드: 0 성공 / 1 실패(감사 체인 불일치 포함) / 2 사용법 오류(알 수 없는 명령·옵션).
+// 종료 코드: 0 성공 / 1 실행 실패(설정·연결·쿼리·역할) / 2 사용법 오류(알 수 없는 명령·옵션) / 3 감사 체인 불일치(audit:verify).
 // 출력: stdout 에 명령 결과 JSON 한 줄, stderr 에 경고·오류 JSON 한 줄. 오류 메시지에서 접속 URL(비밀번호 포함 가능)은 가린다.
 // 번들: tsup → dist/cli.js(D-046). 마이그레이션·data/ 위치는 BZ_MIGRATIONS_DIR·BZ_DATA_DIR 로 주입한다.
 import { realpathSync } from 'node:fs';
@@ -36,6 +36,8 @@ interface Command {
 }
 
 const json = (o: unknown) => JSON.stringify(o);
+/** audit:verify 가 변조·잘림을 찾았을 때(실행 실패 1과 구분해 경보를 나눈다, S4) */
+export const EXIT_AUDIT_MISMATCH = 3;
 
 const COMMANDS: Record<string, Command> = {
   migrate: {
@@ -78,7 +80,7 @@ const COMMANDS: Record<string, Command> = {
         d.err(json({ level: 'error', cmd: 'audit:verify', chainId: r.chainId, problems: r.problems }));
       const checked = results.reduce((n, r) => n + r.checked, 0);
       d.out(json({ cmd: 'audit:verify', chains: results.length, checked, failed: bad.length }));
-      return bad.length ? 1 : 0;
+      return bad.length ? EXIT_AUDIT_MISMATCH : 0;
     },
   },
   'outbox:dispatch': {
@@ -116,32 +118,48 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
   outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
 
 그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1)
-종료 코드: 0 성공, 1 실패(감사 체인 불일치 포함), 2 사용법 오류
+종료 코드
+  0  성공
+  1  실행 실패(설정·연결·쿼리·접속 역할 거부)
+  2  사용법 오류(알 수 없는 명령·옵션)
+  3  감사 체인 불일치(audit:verify)
 최초 1회 준비(슈퍼유저)와 역할 표: back/jobs/README.md`;
 
 class UsageError extends Error {
   override name = 'UsageError';
 }
 
-/** 접속 역할이 명령에 맞는지 본다. 슈퍼유저·BYPASSRLS 연결은 어느 명령도 받지 않는다. */
+/**
+ * 접속 역할이 명령에 맞는지 본다(S3). session_user(로그인 역할)와 current_user 를 함께 본다 — 슈퍼유저가 URL 에
+ * options=-c role=bz_jobs 를 붙여 current_user 만 바꾸는 우회를 막는다(api assertAppRole 과 같은 기준).
+ * - 둘 중 하나라도 슈퍼유저·BYPASSRLS 면 거부, 둘이 다르면 거부(SET ROLE 금지)
+ * - jobs 명령: bz_jobs 이고 bz_owner 구성원이 아니어야 한다
+ * - 마이그레이터 명령: bz_owner 구성원(bz_owner 자신은 아님)이고 CREATEROLE·CREATEDB 가 없어야 한다
+ */
 async function assertRole(db: Sql, role: Role, cmd: string): Promise<void> {
   const r = (
-    await db.query<{ u: string; su: boolean; by: boolean; owner: boolean }>(
-      `select current_user::text u, r.rolsuper su, r.rolbypassrls by,
+    await db.query<{ s: string; u: string; priv: boolean; cr: boolean; owner: boolean }>(
+      `select session_user::text s, current_user::text u,
+              (s.rolsuper or s.rolbypassrls or c.rolsuper or c.rolbypassrls) priv, (c.rolcreaterole or c.rolcreatedb) cr,
               coalesce((select pg_has_role(current_user, o.oid, 'MEMBER') from pg_roles o where o.rolname = 'bz_owner'), false) owner
-         from pg_roles r where r.rolname = current_user`,
+         from pg_roles s, pg_roles c where s.rolname = session_user and c.rolname = current_user`,
     )
   ).rows[0]!;
-  const why =
-    r.su || r.by
-      ? '슈퍼유저·BYPASSRLS 연결 금지'
+  const why = r.priv
+    ? '슈퍼유저·BYPASSRLS 연결 금지'
+    : r.s !== r.u
+      ? `session_user(${r.s})와 current_user 가 다르다(SET ROLE·options role 금지)`
       : role === 'bz_jobs'
-        ? r.u === 'bz_jobs'
-          ? null
-          : 'bz_jobs 로 접속해야 한다'
-        : r.owner && r.u !== 'bz_owner'
-          ? null
-          : 'bz_owner 구성원인 마이그레이터 LOGIN 역할로 접속해야 한다';
+        ? r.u !== 'bz_jobs'
+          ? 'bz_jobs 로 접속해야 한다'
+          : r.owner
+            ? 'bz_jobs 가 bz_owner 구성원이면 안 된다'
+            : null
+        : r.cr
+          ? '마이그레이터에 CREATEROLE·CREATEDB 금지'
+          : r.owner && r.u !== 'bz_owner'
+            ? null
+            : 'bz_owner 구성원인 마이그레이터 LOGIN 역할로 접속해야 한다';
   if (why) throw new Error(`${cmd}: 접속 역할 ${r.u} 거부 — ${why}`);
 }
 
