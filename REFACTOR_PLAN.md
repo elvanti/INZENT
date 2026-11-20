@@ -359,7 +359,7 @@ front/web/test/features/<기능>/
 | 2 | 스키마: 마이그레이션(전진만, expand → contract) | `back/db/migrations/` | db 테스트(격리·RLS 자동 수집) |
 | 3 | back 모듈: schemas → repo → (service) → routes → index. `container.ts`·`app.ts`에 등록 | `back/api/src/modules/<기능>/` | `test/modules/<기능>/` PGlite 통합 |
 | 4 | 계약 갱신: `openapi:write` → `@rtk-query/codegen-openapi`(엔드포인트·훅·타입 생성) | 스냅샷, `front/web/src/platform/api/generated.ts` | openapi.test, CI 생성물 검사 |
-| 5 | front feature: api.ts(enhanceEndpoints로 tags 지정·훅 export) → model → components → index. `app/routes.tsx`에 라우트, page에서 조합 | `front/web/src/features/<기능>/`, `pages/` | `test/features/<기능>/` |
+| 5 | front feature: api.ts(R47 전·생성물 없음: injectEndpoints, 생성물(generated.ts) 도입 후: enhanceEndpoints로 tags 지정·훅 export) → model → components → index. `app/routes.tsx`에 라우트, page에서 조합 | `front/web/src/features/<기능>/`, `pages/` | `test/features/<기능>/` |
 | 6 | engine 승격: incubating → engines(리뷰 PASS 후 git mv) | shared | 앱 import lint 통과 |
 | 7 | 실점검: UI면 web-tester | `test/web/` | - |
 
