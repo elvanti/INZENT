@@ -334,6 +334,11 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             throw new HttpError(400, 'bad_envelope', '서명 이미지 암호문의 종류나 키가 맞지 않습니다.');
           sigs.push({ s, env, key: `s/${randomUUID()}` });
         }
+        // R03d(A-5): 저장소에 쓰기 전에 링크가 있고 opened·verified(만료·잠금 아님)인지 확인한다(아니면 put 없이 400 link_unusable).
+        // 확인 뒤 상태가 바뀌면 sigreq_submit이 행을 잠그고 다시 검사해 거부한다(그때만 고아 객체가 남는다).
+        await callDb(async (tx) => {
+          await tx.execute(sql`select 1 from app.sigreq_recipient_keys(${hashToken(b.token)}::bytea)`);
+        });
         // 저장소 먼저(무작위 키, 암호문) → DB 제출이 실패하면 고아 객체만 남는다(평문 없음, 정리 잡 대상)
         for (const x of sigs) await deps.objectStore.put(x.key, x.env);
         const r = await callDb(

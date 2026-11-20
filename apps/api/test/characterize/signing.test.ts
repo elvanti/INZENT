@@ -307,20 +307,43 @@ describe('publicSignSubmit', () => {
     expect(await counts()).toEqual(before);
   });
 
-  it('오류(현재 동작 — A-5 오픈 차단 결함): DB에 없는 토큰이라도 저장소에 먼저 쓰고 400 link_unusable, 고아 객체 남음', async () => {
-    // 수정(put 전에 링크 확인) 후에는 이 테스트를 "put 0회"로 바꾼다
+  // R03d 수정(A-5): put 전에 링크(opened·verified, 만료·잠금 아님)를 확인한다. 이전에는 없는 토큰으로도 put 1회 후 400이었다.
+  it('오류(R03d 수정 — A-5): DB에 없는 토큰은 저장소에 쓰지 않고 400 link_unusable, 행 불변', async () => {
     const { keys } = await verified();
     const before = await counts();
     putSpy.mockClear();
     const r = await pub('submit', await submitBody(unknownToken(), keys));
     expect(r.statusCode).toBe(400);
     expect(r.json().error.code).toBe('link_unusable');
-    expect(putSpy).toHaveBeenCalledTimes(1);
-    expect((await t.pg.query(`select 1 from app.file_object where storage_key = $1`, [putSpy.mock.calls[0]![0]])).rows).toHaveLength(0);
+    expect(putSpy).not.toHaveBeenCalled();
     expect(await counts()).toEqual(before);
   });
 
-  it('오류·원자성(사전 검사형): 이미 제출한 링크 재제출은 400 link_unusable, 행 불변(고아 객체 1개)', async () => {
+  it('오류(R03d 수정 — A-5): 확인 뒤 잠긴 링크(5회 오답)는 저장소에 쓰지 않고 400 link_unusable, 행 불변', async () => {
+    const { claimId, token, keys } = await verified();
+    for (let i = 0; i < 5; i++) await pub('verify', { token, birthDate: '1991-01-01' });
+    expect((await linkOf(claimId))[0]!.status).toBe('locked');
+    const before = await counts();
+    putSpy.mockClear();
+    const r = await pub('submit', await submitBody(token, keys));
+    expect([r.statusCode, r.json().error.code]).toEqual([400, 'link_unusable']);
+    expect(putSpy).not.toHaveBeenCalled();
+    expect(await counts()).toEqual(before);
+  });
+
+  it('오류(R03d 수정 — A-5): 만료된 링크는 저장소에 쓰지 않고 400 link_unusable, 행 불변', async () => {
+    const { claimId, linkId, token, keys } = await verified();
+    await t.pg.query(`update app.signature_request set expires_at = created_at + interval '1 millisecond' where id = $1`, [linkId]);
+    const before = await counts();
+    putSpy.mockClear();
+    const r = await pub('submit', await submitBody(token, keys));
+    expect([r.statusCode, r.json().error.code]).toEqual([400, 'link_unusable']);
+    expect(putSpy).not.toHaveBeenCalled();
+    expect(await counts()).toEqual(before);
+    expect(await claimStatus(claimId)).toBe('awaiting_signature');
+  });
+
+  it('오류·원자성(사전 검사형): 이미 제출한 링크 재제출은 400 link_unusable, 행 불변·저장소 쓰기 없음(R03d 수정 전에는 고아 객체 1개)', async () => {
     const { token, keys } = await verified();
     await pub('submit', await submitBody(token, keys));
     const before = await counts();
@@ -329,6 +352,6 @@ describe('publicSignSubmit', () => {
     expect(r.statusCode).toBe(400);
     expect(r.json().error.code).toBe('link_unusable');
     expect(await counts()).toEqual(before);
-    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(putSpy).not.toHaveBeenCalled();
   });
 });

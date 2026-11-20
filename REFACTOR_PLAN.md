@@ -261,7 +261,7 @@ container.ts 조립 루트(AuthDeps → AppContainer): config → 어댑터 → 
 
 | 규칙 | 근거 |
 |---|---|
-| 트랜잭션은 요청당 한 곳(서비스 메서드 하나)에서만 연다. 서비스는 다른 서비스를 tx 안에서 호출하지 않는다 | `withTenant`는 컨텍스트 중첩을 거부한다(tenant.ts:36-44). 다른 풀에서 열면 원자성이 깨진다 |
+| 트랜잭션은 요청당 한 곳(서비스 메서드 하나)에서만 연다. 서비스는 다른 서비스를 tx 안에서 호출하지 않는다. 예외: 쓰기 없는 사전 검증 tx(예: publicSignSubmit 사전 검사, R03d)는 허용하되 baseline tx 표에 기록한다 | `withTenant`는 컨텍스트 중첩을 거부한다(tenant.ts:36-44). 다른 풀에서 열면 원자성이 깨진다 |
 | 모듈 간 협력은 **tx를 인자로 받는 함수 인터페이스**로만 한다(예: `SignatureWriter.insertInPerson(tx, …)`) | claim-files ↔ sensitive(claim-files/routes.ts:254-277) |
 | PG 오류는 **트랜잭션 경계**(`.catch(mapPgError)`)에서 매핑한다. repo 안에서는 매핑하지 않는다 | DEFERRABLE INITIALLY DEFERRED 트리거 오류는 COMMIT에서 난다(0003:201-202, 0008:30) |
 | 사용 풀(app/crypto)은 서비스가 정하고, 모듈별 전후 표로 고정한다 | `bz_crypto` 경계(R9) |

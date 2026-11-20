@@ -216,7 +216,7 @@
 | publicSignOpen | 1 | anon | anon(callDb) | 없음 | signing/routes.ts:188·215 |
 | publicSignVerify | 1 | anon | anon(callDb) | 없음 | signing/routes.ts:188·251 |
 | publicSignKeys | 1 | anon | anon(callDb) | 없음 | signing/routes.ts:188·281 |
-| publicSignSubmit | 1 | anon | objectStore.put(338, tx 전) → anon(callDb sigreq_submit) | 없음(저장소 먼저, DB 실패 시 고아 객체 — 코드 주석 337) | signing/routes.ts:338·339 |
+| publicSignSubmit | 2 | anon, anon | anon(사전 검사 sigreq_recipient_keys, 읽기 전용) → objectStore.put → anon(callDb sigreq_submit) | 없음(사전 검사 뒤 경쟁 구간에서만 고아 객체 — R03d로 축소) | signing/routes.ts (R03d 갱신, 2026-11-20) |
 | putCustomerSensitive | 2 | user(pre)+tenant | user(requireTenant) → tenant | keys.insertDataKey(tx) — tx 전달 | plugins/tenant.ts:32; sensitive/index.ts:146; sensitive/index.ts:153 |
 | getCustomerSensitive | 2 | user(pre)+crypto | user(requireTenant) → crypto | 없음 | plugins/tenant.ts:32; sensitive/index.ts:208 |
 | getFileKey | 2 | user(pre)+crypto | user(requireTenant) → crypto | 없음 | plugins/tenant.ts:32; sensitive/index.ts:265 |
