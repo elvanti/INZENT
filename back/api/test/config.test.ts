@@ -73,3 +73,42 @@ describe('설정: 실행 경로 주입(BZ_MIGRATIONS_DIR·BZ_DATA_DIR)', () => {
     expect(errorOf({ ...dev, BZ_DATA_DIR: file })).toMatch(/설정 오류: BZ_DATA_DIR: 경로 없음/);
   });
 });
+
+describe('설정: 메일러(D-048)', () => {
+  const smtp = { BZ_MAILER: 'smtp', BZ_SMTP_HOST: 'email-smtp.ap-northeast-2.amazonaws.com', BZ_MAIL_FROM: 'bozone <no-reply@example.com>' };
+  const prodS3 = { ...prod, ...s3 };
+  it('개발: 기본은 미지정(LogMailer), smtp 는 호스트·보내는 주소 필수, 포트 기본 587·SECURE 기본 0', () => {
+    expect(loadConfig(dev).BZ_MAILER).toBeUndefined();
+    expect(loadConfig({ ...dev, BZ_MAILER: 'smtp', BZ_SMTP_HOST: '127.0.0.1', BZ_MAIL_FROM: 'a@b.test' })).toMatchObject({
+      BZ_SMTP_PORT: 587,
+      BZ_SMTP_SECURE: '0',
+    });
+    expect(errorOf({ ...dev, BZ_MAILER: 'smtp' })).toMatch(/BZ_SMTP_HOST: smtp 메일러는 호스트 필수.*BZ_MAIL_FROM: smtp 메일러는 보내는 주소 필수/);
+    expect(errorOf({ ...dev, ...smtp, BZ_MAIL_FROM: 'a@b.test\r\nBcc: x@evil.test' })).toMatch(/BZ_MAIL_FROM/);
+    expect(errorOf({ ...dev, ...smtp, BZ_SMTP_USER: 'u' })).toMatch(/둘 다 주거나 둘 다 비운다/);
+  });
+  it('운영: log·미지정 거부, smtp 는 자격 증명 필수(값은 오류에 안 나옴)', () => {
+    expect(errorOf({ ...prodS3, BZ_MAILER: 'log' })).toMatch(/BZ_MAILER: 운영에서 log 메일러 금지/);
+    expect(errorOf(prodS3)).toMatch(/BZ_MAILER: 운영은 BZ_MAILER=smtp 필수/);
+    expect(errorOf({ ...prodS3, ...smtp })).toMatch(/운영 SMTP 는 BZ_SMTP_USER·BZ_SMTP_PASSWORD 필수/);
+    const pw = 'smtp-secret-password';
+    expect(errorOf({ ...prodS3, ...smtp, BZ_SMTP_USER: 'AKIA', BZ_SMTP_PASSWORD: pw })).toBe('');
+    expect(errorOf({ ...prodS3, ...smtp, BZ_SMTP_USER: 'AKIA', BZ_SMTP_PASSWORD: pw, BZ_SMTP_PORT: 'x' })).not.toContain(pw);
+  });
+});
+
+describe('SMTP TLS 강제(운영)', () => {
+  const smtp = { BZ_MAILER: 'smtp', BZ_SMTP_HOST: 'smtp.example.com', BZ_MAIL_FROM: 'a@b.test' };
+  const auth = { BZ_SMTP_USER: 'u', BZ_SMTP_PASSWORD: 'p' };
+  it('운영 587(SECURE=0)은 STARTTLS 필수, 465(SECURE=1)는 연결부터 TLS, 개발(mailpit)은 강제하지 않는다', async () => {
+    const { smtpOptions } = await import('../src/server');
+    expect(smtpOptions(loadConfig({ ...prod, ...s3, ...smtp, ...auth }))).toMatchObject({ port: 587, secure: false, requireTLS: true });
+    expect(smtpOptions(loadConfig({ ...prod, ...s3, ...smtp, ...auth, BZ_SMTP_PORT: '465', BZ_SMTP_SECURE: '1' }))).toMatchObject({
+      port: 465,
+      secure: true,
+      requireTLS: false,
+      auth: { user: 'u', pass: 'p' },
+    });
+    expect(smtpOptions(loadConfig({ ...dev, ...smtp, BZ_SMTP_PORT: '1025' }))).toMatchObject({ secure: false, requireTLS: false });
+  });
+});

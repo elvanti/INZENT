@@ -7,6 +7,8 @@ import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/
 import type { Mailer } from '@bozone/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { LogMailer } from './adapters/mailer/log.js';
+import { SmtpMailer, type SmtpMailerOptions } from './adapters/mailer/smtp.js';
 import { FsObjectStore } from './adapters/object-store/fs.js';
 import { S3ObjectStore } from './adapters/object-store/s3.js';
 import { buildApp, type App } from './app.js';
@@ -104,16 +106,24 @@ async function pgPools(c: Config): Promise<{ db: DbRunner; close: () => Promise<
   return { db: createDbRunner(appDb, { cryptoDb }), close: async () => (await app.end(), await crypto.end()) };
 }
 
-/** 개발 전용 메일러: 메일 전문(재설정·초대 링크 토큰 포함)을 콘솔에 찍는다 — 그래서 운영 설정은 log 메일러를 거부한다(config.ts) */
-function logMailer(): Mailer {
-  let n = 0;
+/**
+ * SMTP 설정(D-048). 운영에서는 TLS 를 강제한다: 465(SECURE=1)는 연결부터 TLS, 그 밖은 STARTTLS 필수(requireTLS).
+ * 메일 본문에 재설정·초대 토큰이 들어가므로, STARTTLS 를 제거하는 중간자 공격 때 평문으로 떨어지지 않게 한다.
+ */
+export function smtpOptions(c: Config): SmtpMailerOptions {
   return {
-    async send(m) {
-      n += 1;
-      console.info(`[dev-mail ${n}] to=${m.to} subject=${m.subject}\n${m.text}`);
-      return { messageId: `dev-${n}` };
-    },
+    host: c.BZ_SMTP_HOST!,
+    port: c.BZ_SMTP_PORT,
+    secure: c.BZ_SMTP_SECURE === '1',
+    requireTLS: c.BZ_ENV === 'production' && c.BZ_SMTP_SECURE !== '1',
+    auth: c.BZ_SMTP_USER && c.BZ_SMTP_PASSWORD ? { user: c.BZ_SMTP_USER, pass: c.BZ_SMTP_PASSWORD } : undefined,
+    from: c.BZ_MAIL_FROM!,
   };
+}
+
+/** 메일러: 운영은 smtp 만(config 가 log·미지정을 거부한다). 개발 기본은 LogMailer. */
+function mailerOf(c: Config): Mailer {
+  return c.BZ_MAILER === 'smtp' ? SmtpMailer.create(smtpOptions(c)) : new LogMailer(c.BZ_ENV);
 }
 
 export async function startServer(c: Config): Promise<Server> {
@@ -140,7 +150,7 @@ export async function startServer(c: Config): Promise<Server> {
       pepper: c.BZ_PEPPER,
       keyProvider: new LocalKeyProvider(c.BZ_TOTP_KEY),
       totpKmsKeyVersion: c.BZ_TOTP_KMS_VERSION,
-      mailer: logMailer(),
+      mailer: mailerOf(c),
       objectStore,
       webBaseUrl: c.BZ_WEB_BASE_URL,
       allowedOrigins: c.BZ_ALLOWED_ORIGINS,

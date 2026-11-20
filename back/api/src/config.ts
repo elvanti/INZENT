@@ -63,8 +63,19 @@ const Env = z
     BZ_MIGRATIONS_DIR: dirPath,
     /** data/ 디렉터리(개발 시드가 claim-templates 를 읽음). 없으면 소스 실행 기준 저장소 루트의 data/ */
     BZ_DATA_DIR: dirPath,
-    /** 메일 어댑터. 벤더(SES/Resend) 미결 — 지금은 개발용 log만(재설정 링크가 로그에 남으므로 운영 금지) */
-    BZ_MAILER: z.enum(['log']).optional(),
+    /** 메일 어댑터(D-048). log: 개발 전용(본문·링크 토큰을 콘솔에 찍으므로 운영 금지), smtp: 운영(SES SMTP)·로컬 mailpit */
+    BZ_MAILER: z.enum(['log', 'smtp']).optional(),
+    BZ_SMTP_HOST: z.string().min(1).optional(),
+    BZ_SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    /** 1: 연결부터 TLS(465). 0: STARTTLS(587). 운영에서 0 이면 STARTTLS 를 강제한다 */
+    BZ_SMTP_SECURE: z.enum(['0', '1']).default('0'),
+    BZ_SMTP_USER: z.string().min(1).optional(),
+    BZ_SMTP_PASSWORD: z.string().min(1).optional(),
+    /** 보내는 주소. 'bozone <no-reply@example.com>' 또는 주소만 */
+    BZ_MAIL_FROM: z
+      .string()
+      .regex(/^[^\r\n]+@[^\r\n]+$/, '메일 주소 형식')
+      .optional(),
   })
   .superRefine((e, ctx) => {
     if (e.BZ_ENV === 'production') {
@@ -82,11 +93,29 @@ const Env = z
         ctx.addIssue({ code: 'custom', path: ['BZ_DB_URL_APP'], message: '운영은 bz_app·bz_crypto 접속 URL 필수' });
       if (e.BZ_MAILER === 'log')
         ctx.addIssue({ code: 'custom', path: ['BZ_MAILER'], message: '운영에서 log 메일러 금지(토큰이 로그에 남음)' });
-      if (!e.BZ_MAILER)
-        ctx.addIssue({ code: 'custom', path: ['BZ_MAILER'], message: '운영 메일 어댑터가 아직 없다(벤더 미결)' });
+      if (!e.BZ_MAILER) ctx.addIssue({ code: 'custom', path: ['BZ_MAILER'], message: '운영은 BZ_MAILER=smtp 필수' });
+      // 운영 SMTP 는 자격 증명 필수(SES SMTP). TLS 는 SmtpMailer 생성 시 강제한다(secure 또는 requireTLS).
+      if (e.BZ_MAILER === 'smtp' && !(e.BZ_SMTP_USER && e.BZ_SMTP_PASSWORD))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BZ_SMTP_USER'],
+          message: '운영 SMTP 는 BZ_SMTP_USER·BZ_SMTP_PASSWORD 필수',
+        });
       for (const o of e.BZ_ALLOWED_ORIGINS)
         if (!o.startsWith('https://'))
           ctx.addIssue({ code: 'custom', path: ['BZ_ALLOWED_ORIGINS'], message: `https만: ${o}` });
+    }
+    if (e.BZ_MAILER === 'smtp') {
+      if (!e.BZ_SMTP_HOST)
+        ctx.addIssue({ code: 'custom', path: ['BZ_SMTP_HOST'], message: 'smtp 메일러는 호스트 필수' });
+      if (!e.BZ_MAIL_FROM)
+        ctx.addIssue({ code: 'custom', path: ['BZ_MAIL_FROM'], message: 'smtp 메일러는 보내는 주소 필수' });
+      if (!e.BZ_SMTP_USER !== !e.BZ_SMTP_PASSWORD)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BZ_SMTP_USER'],
+          message: 'BZ_SMTP_USER·BZ_SMTP_PASSWORD 는 둘 다 주거나 둘 다 비운다',
+        });
     }
     if (e.BZ_OBJECT_STORE === 's3') {
       if (!e.BZ_S3_BUCKET) ctx.addIssue({ code: 'custom', path: ['BZ_S3_BUCKET'], message: 's3 저장소는 버킷 필수' });
