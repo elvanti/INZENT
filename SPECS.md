@@ -46,7 +46,7 @@ git 스테이징과 커밋상태도 관리한다.
 ## 개발환경
 
 claude code, vsc
-모든 것을 로컬에서 테스트하고 나서 배포시, aws ec2 + vercel + React로 운영될 것이다.
+모든 것을 로컬에서 테스트하고 나서 배포한다. 운영은 AWS Lightsail 인스턴스 1대에 docker compose(front nginx + back api·jobs)로 올리고, PostgreSQL 17은 컨테이너 밖 호스트에 설치한다(D-044, D-012 개정). Vercel은 선택 사항이다.
 
 ## 기술스택
 
@@ -55,11 +55,11 @@ claude code, vsc
 1. react : SPA, PWA로 초기 앱을 테스트하고 화면을 구상하고 api연동과 디자인을 확인하기 위해 사용한다. vercel로 프로토타이핑이 될 수 있으나, cors설정은 배포전에 이뤄진다. admin페이지는 web으로 완료될 예정이다.
 2. 앱 : Expo 개발 빌드(prebuild) + react-native-webview로 배포된 웹앱(원격 URL)을 띄우는 얇은 셸. UI는 웹앱이 담당하고 네이티브는 푸시·딥링크·권한 등만 맡는다. 레거시 빌드는 prebuild 네이티브 폴더 커밋으로 대응. 조건부 결정(plan/decisions.md D-011). D-024로 패스키 PRF 의존이 사라져, 조건을 '웹뷰 WebCrypto 키 영속성 + 브라우저 PDF 생성·내보내기' 실기기 PoC로 바꾸는 안이 미결(N32).
 3. backend : Node.js + TypeScript + Fastify.
-4. DB : PostgreSQL. 같은 서버 안에서 운영하다가 추후 분리(RDS 보류).
+4. DB : PostgreSQL 17. 같은 서버의 호스트에 설치해 운영하다가 추후 분리(RDS 보류). DBMS는 컨테이너화하지 않는다(D-044).
 5. 스타일 : Radix UI + CSS Modules. 디자인 토큰 원천은 front/design-tokens/tokens.json(CSS 변수로 생성). 디자이너 컬러 규정집 선행, 컴포넌트는 의미 토큰 변수만 사용, variant는 data-* 속성(D-023).
 6. 상태관리 : Redux Toolkit + RTK Query(D-041, D-015 개정). 이관(R47·R39·R71) 전까지 기존 TanStack Query + Zustand 코드는 허용 목록으로 유지.
 7. backend middlewares : 미리 필요한 라이브러리를 기획하고 탐색하여 사용자에게 보고하고 결정사항을 여기에 채워놓는다.
-8. 배포 단계 : 로컬(docker compose, 도메인 없음) → AWS Lightsail 컨테이너(이때 도메인 연결) → (추후) EC2·DB 분리.
+8. 배포 단계 : 로컬(docker compose, 도메인 없음) → AWS Lightsail 인스턴스 + compose + 호스트 PG17(같은 출처 리버스 프록시, 이때 도메인 연결, D-043·D-044) → (추후) EC2·DB 분리. 빌드는 tsup(D-046), 파일 저장소는 S3 호환(로컬 MinIO, D-047), 메일은 SMTP(로컬 mailpit, 운영 SES, D-048), API 타입은 OpenAPI 생성(D-042), 기준 데이터는 data/ + CLI(D-045).
 
 미결·조건부 세부는 plan/decisions.md, plan/stack-proposal.old.md 참조.
 

@@ -1,4 +1,4 @@
-// 골든 테스트 예시. 복사 위치: packages/shared/test/<…>/__name__/__name__.test.ts
+// 골든 테스트 예시. 복사 위치: packages/shared/test/__name__/__name__.test.ts
 // 형식을 다루는 engine은 입력·기대 출력을 고정한 골든 벡터를 두고, 구버전 입력도 계속 통과시킨다.
 import { describe, expect, it } from 'vitest';
 // TODO: 복사 위치에 맞게 import 경로를 고친다(승격 전 incubating: '../../src/incubating/__name__/index', 승격 후 engines).

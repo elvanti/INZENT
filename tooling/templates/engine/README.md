@@ -10,4 +10,4 @@
 | 알려진 한계 | (미지원 입력, 추정값, 형식 버전 정책) |
 | 소비처 | (이 engine을 import하는 feature·모듈. 없으면 "없음") |
 
-체크리스트: 전역 I/O 없음 · 현재 시각은 `now` 인자 · 클래스·모듈 상태 없음 · 다른 engine은 공개 면으로만 import · 테스트는 `packages/shared/test/engines/<name>/`(공개 함수마다 정상·경계·오류, 형식을 다루면 골든 벡터).
+체크리스트: 전역 I/O 없음 · 현재 시각은 `now` 인자 · 클래스·모듈 상태 없음 · 다른 engine은 공개 면으로만 import · 테스트는 `packages/shared/test/<name>/`(공개 함수마다 정상·경계·오류, 형식을 다루면 골든 벡터).

@@ -276,9 +276,9 @@ S2 기본안은 **Lightsail 인스턴스 4GB + docker compose(caddy·api·jobs·
 
 done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지에 시크릿 없음, 엔트리포인트 api·jobs 2개만 존재하고 compose에 crypto 서비스 없음(N38 결정 후 확정). **092** 백업→빈 DB 복구→일치 검증 1회 실행·기록. **093** 복구 훈련 통과, CORS가 `app.`·`admin.`만 허용, 시크릿 커밋 0건, 루트 도메인 불변 원칙 문서화, 결정 후 확정. **094** 헤더 점검 PASS, 프리뷰가 스테이징 API만 사용. **095** 웹뷰 키 유지(TASK-034)·공유 브릿지 동작, AASA·assetlinks 게시. **096** 코드·schema와 불일치 0건. **099** 배포 승인 절차 문서와 CI 게이트, 감사 기록 확인.
 
-### REFACTOR — front/back 분리·컨테이너화·오픈 트랙 (2026-11-20, `REFACTOR_PLAN.md` v0.5)
+### REFACTOR — front/back 분리·컨테이너화·오픈 트랙 (2026-11-20, `REFACTOR_PLAN.md` v0.6)
 
-결정 D-037~D-041(순서 J2, K2, 같은 저장소, B4, RTK)을 전제로 한다. **실행 순서: P0 → P1 → P4 → P5 → P6(오픈) → P2 → P3**(D-037). 여기에는 P0·P1 TASK와 스테이징 TASK(R55~R57)만 등록한다. P2·P3·P4·P5·P6 TASK(R20~R65)는 상세가 `REFACTOR_PLAN.md` §5에 있고, 해당 단계 착수 전에 이 절로 옮긴다. 리팩터링 TASK는 **동작을 바꾸지 않는다**(OpenAPI 스냅샷 diff 0, 기존 테스트 단언 변경 0, 특성화 테스트 통과, 핸들러별 tx 불변). 흐름은 AGENTS §8, 공유 파일(루트 package.json·lockfile·pnpm-workspace.yaml·eslint·vitest 설정·CI·`packages/shared/src/index.ts`)을 건드리는 TASK는 직렬이다.
+결정 D-037~D-048(순서 J2, K2, 같은 저장소, B4, RTK, API 계약·같은 출처·Lightsail+compose·data CLI·tsup·S3·SMTP)을 전제로 한다. **실행 순서: P0 → P1 → P4 → P5 → P6(오픈) → P2 → P3**(D-037). 여기에는 P0·P1·P4 TASK와 스테이징 TASK(R55~R57)를 등록한다. P2·P3·P5·P6 TASK(R20~R65 중 미등록분)는 상세가 `REFACTOR_PLAN.md` §5에 있고, 해당 단계 착수 전에 이 절로 옮긴다. 리팩터링 TASK는 **동작을 바꾸지 않는다**(OpenAPI 스냅샷 diff 0, 기존 테스트 단언 변경 0, 특성화 테스트 통과, 핸들러별 tx 불변). 흐름은 AGENTS §8, 공유 파일(루트 package.json·lockfile·pnpm-workspace.yaml·eslint·vitest 설정·CI·`packages/shared/src/index.ts`)을 건드리는 TASK는 직렬이다.
 
 | ID | 제목 | 담당(모델) | status | 파일 영역 | 선행 |
 |---|---|---|---|---|---|
@@ -290,9 +290,10 @@ done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지�
 | R03c | 미연결 모듈 결함 처리 방침(수정 또는 incubating 격리) | Master | **착수 가능**(R03b 완료) | `refactor/defects.md` | R03b |
 | R04 | 동결 창 공지·합의(F1 1일, F2 2~3일) | Master | **완료**(2026-11-20 사용자가 협업자에게 전달). **잔여**: 협업자 미push 작업 목록 수집과 lockfile 재생성 절차 재공지는 **동결 창 직전에 확인**(R10 착수 조건) | `refactor/freeze.md`는 만들지 않고 D-037 영향·REFACTOR_PROCESS 로그에 남김 | - |
 | R05 | 결정 기록(D-037~D-041, N44~N51), D-012·N34·D-015 개정 표기, PLAN v0.5 | architect | **완료**(2026-11-20). SPECS 47·60행(Vercel 선택 사항) 개정안은 Master 영역이고 (e)(N46) 결정 후 반영 | `plan/decisions.md`, `REFACTOR_PLAN.md` | 사용자 답변 |
-| R10 | **이동 + 경계 lint 갱신을 한 커밋으로**: `git mv`로 `front/*`·`back/*`·`packages/*` 재배치, 워크스페이스·vitest·scripts·CI·`tooling/seed-validate`·eslint·`.prettierignore`·`boundaries.mjs`(예약 이름 `front/admin`·`front/mobile`) 갱신. **TASK-097 반영: `.github/workflows/ci.yml`의 csp-check 단계와 `front/web/security-headers.json` 경로(`vite.config.ts` 포함)를 함께 옮긴다** | coder(sonnet) | 선행 대기(P0 게이트, R04 잔여 확인) | 이동 대상, 루트 설정, `tooling/eslint/**`, CI | R02b, R03a, R03b, R04 |
-| R11a | `ARCHITECTURE.md` + `tooling/templates/**`(모듈·feature·engine 골격, feature `api.ts`는 RTK Query 형태) | architect(sonnet) | 선행 대기(R10) | `ARCHITECTURE.md`, `tooling/templates/**` | R10 |
-| R11b | 앱 내부·engine 경계 lint A1~A7, `public-face.mjs`, `legacy-allowlist.mjs`(상한 테스트) | coder(sonnet), 검토 code-reviewer(sonnet) | 선행 대기(R10) | `tooling/eslint/**`, `eslint.config.mjs` | R10 |
+| R10 | **이동 + 경계 lint 갱신을 한 커밋으로**: `git mv`로 `front/*`·`back/*`·`packages/*` 재배치, 워크스페이스·vitest·scripts·CI·`tooling/seed-validate`·eslint·`.prettierignore`·`boundaries.mjs`(예약 이름 `front/admin`·`front/mobile`) 갱신. **TASK-097 반영: `.github/workflows/ci.yml`의 csp-check 단계와 `front/web/security-headers.json` 경로(`vite.config.ts` 포함)를 함께 옮긴다** | coder(sonnet) | **완료**(Master 보고 기준, 이후 문서 경로 정정 커밋 b4dc880) | 이동 대상, 루트 설정, `tooling/eslint/**`, CI | R02b, R03a, R03b, R04 |
+| R11a | `ARCHITECTURE.md` + `tooling/templates/**`(모듈·feature·engine 골격, feature `api.ts`는 RTK Query 형태) | architect(sonnet) | **완료**(2026-11-21. 템플릿 engine 골든 테스트 위치 정정 `test/<name>/` 반영) | `ARCHITECTURE.md`, `tooling/templates/**` | R10 |
+| R11b | 앱 내부·engine 경계 lint A1~A7, `public-face.mjs`, `legacy-allowlist.mjs`(상한 테스트) | coder(sonnet), 검토 code-reviewer(sonnet) | **검수 중**(작업 트리에 미커밋 상태: `eslint.config.mjs`, `tooling/eslint/{app-rules,legacy-allowlist,rules/**}`, boundaries·old-guard 수정) | `tooling/eslint/**`, `eslint.config.mjs` | R10 |
+| R12o | `.old` 표식·검사 제외·old-guard: 쓰지 않는 문서 4개·PoC 10개를 참조 전용으로 격리(ARCHITECTURE §9) | coder | **완료**(커밋 9beefe0) | `tooling/old-guard/**`, `.old` 표식 경로 | R10 |
 | R12 | `packages/shared`에 `test` 스크립트 추가(지금은 `pnpm --filter @bozone/shared test`가 테스트 0건으로 통과). `packages/*/CLAUDE.md`의 테스트 실행 안내도 맞춘다. R03a 지적 4번. R10 done_when ⑤(테스트 수 기준선 동일)를 깨지 않도록 **R10 뒤 별도 TASK**로 둔다(R10은 동작·테스트 불변 이동 커밋) | coder(haiku) | 선행 대기(R10) | `packages/shared/package.json`, `packages/*/CLAUDE.md` | R10 |
 | R13 | SW denylist `/v1`, `front/web/README.md` 갱신 | coder(haiku) | 선행 대기(R10) | `front/web/vite.config.ts`, README | R10 |
 | R14 | CI 잡 분리(verify-common·verify-front·verify-back·db-postgres), `branch-name` 제거. **verify-front는 csp-check 단계(TASK-097)를 유지한다** | devops(sonnet) | 선행 대기(R10) | `.github/workflows/ci.yml`, `docs/infra/ci-policy.md` | R10 |
@@ -301,6 +302,32 @@ done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지�
 | R55 | 홈 서버 호스트 준비: PG17 호스트 설치·역할·확장, VPN, TLS, 방화벽, 로컬 비밀, 백업 | devops(sonnet) | **결정 대기(N51)** | `infra/runbooks/staging-host.md`, `infra/staging/**` | N51 |
 | R56 | 홈 서버 스테이징 compose 배포·절차·스모크 E2E(R54 재실행) | devops·web-tester(sonnet) | **결정 대기(N51)**, 선행 대기(R52·R55) | `infra/compose/compose.staging.yml`, `infra/runbooks/staging-deploy.md`, `test/web/staging/**` | R52, R55, R54 |
 | R57 | (선택) 임시 pm2 공유 환경: api tsx + web 정적 빌드. R56에서 폐기 | devops(sonnet) | **결정 대기(N51)**, 선행 대기(R44·R48·R55) | `infra/staging/pm2/**` | R44, R48, R55 |
+
+**P4 런타임·운영 어댑터(2026-11-21 등록, D-042~D-048 전제. J2에서 P1 직후, 상세 `REFACTOR_PLAN.md` §5 P4)**. 동작을 바꾸지 않는다(기존 테스트 단언 변경 0). 새 파일은 ARCHITECTURE §0·§4.2 위치를 따른다. 어댑터는 `back/api/src/adapters/<종류>/`(현재 평면 파일 `fs-object-store.ts` 등은 R20에서 정리, 이번에 이동하지 않음), 포트는 R20 전까지 `packages/shared/src/ports/`(변경 시 공유 파일 규칙).
+
+| ID | 제목 | 담당(모델) | status | 파일 영역 | 선행 |
+|---|---|---|---|---|---|
+| R40 | tsup 번들: api `dist/server.js`, jobs `dist/cli.js`, `start`. `MIGRATIONS_DIR`·`BZ_DATA_DIR` 주입(D-046) | coder(sonnet) | **착수 가능**(R10 완료. R11b 검수와 파일 분리라 병렬 가능, 커밋은 R11b 뒤 권장) | `back/{api,jobs,db}/package.json`, `back/{api,jobs}/tsup.config.ts`, `back/db/src/paths.ts`, lockfile | R10 |
+| R46 | outbox 생산자 판정(0이면 worker 비활성) | debugger(sonnet) | **착수 가능**(코드 수정 없음, 문서만) | `refactor/outbox-status.md` | - |
+| R41 | `S3ObjectStore` + MinIO 테스트, `BZ_OBJECT_STORE`. 운영 모드에서 fs 거부(D-047) | coder(sonnet) | 선행 대기(R40) | `back/api/src/adapters/object-store/s3.ts`, `back/api/test/adapters/object-store/**`, `back/api/src/{server,config}.ts` 조립 | R40 |
+| R42 | `SmtpMailer`·`LogMailer`. 운영 모드에서 LogMailer 거부(D-048) | coder(sonnet) | 선행 대기(R40) | `back/api/src/adapters/mailer/{smtp,log}.ts`, `back/api/test/adapters/mailer/**`, `config.ts` | R40 |
+| R43★ | 비밀 파일 주입 `BZ_*_FILE` | coder(sonnet), 검토 opus | 선행 대기(R42) | `back/api/src/config.ts`, `back/jobs/src/config.ts`, log-leak 테스트 | R42 |
+| R44 | jobs CLI(`migrate`·`bootstrap`·`seed:import --dir`·`audit:verify`·`outbox:dispatch --loop`), 명령별 DB 역할 분리(D-029) | coder(sonnet) | 선행 대기(R40) | `back/jobs/src/{cli,config}.ts`, `back/jobs/src/tasks/**` | R40 |
+| R45★ | 클라이언트 IP 신뢰 경계: `trustProxy` 고정 CIDR, XFF 덮어쓰기, CORS 미허용 테스트(D-043 같은 출처) | coder(opus) → 반박 검토(opus) | 선행 대기(R43). `front/nginx/default.conf`는 R51(P5)과 순차 | `back/api/src/{app,config}.ts`, health, `front/nginx/default.conf` | R43 |
+| R48★ | 운영 기준 데이터 부트스트랩: ① `bootstrap` 명령의 `ref.kms_key_version` ② 운영 보험사·양식 데이터 작성 주체 결정(D-045) ③ 빈 DB E2E | coder(sonnet), 데이터 researcher(sonnet), 검토 opus | 선행 대기(R44). **② 작성 주체는 사용자 결정 필요** | `back/jobs/src/tasks/bootstrap.ts`, `data/insurers/**`, `test/e2e/bootstrap/**` | R44 |
+
+done_when(P4)
+- **R40**: 번들 실행으로 `/v1/health` 200. 직접 실행 판정(`import.meta.url`↔argv)이 번들에서 동작. pglite 정적 포함 0. `MIGRATIONS_DIR`가 번들 위치와 무관하게 주입된다. 기존 테스트 수 기준선 동일.
+- **R46**: 생산자 목록 또는 "없음"과 근거(파일:줄)가 있다.
+- **R41**: 업로드 → exists → 다운로드 길이·sha256 일치(MinIO). 운영 모드에서 `BZ_OBJECT_STORE=fs`가 시작 실패한다.
+- **R42**: mailpit에서 재설정·초대 메일 수신. 운영 모드에서 LogMailer 선택 시 시작 실패.
+- **R43**: 파일과 env 동시 지정 거부. log-leak 테스트에 파일 사례.
+- **R44**: 빈 DB에서 migrate → bootstrap → seed:import 2회(멱등) → audit:verify 0 종료. 변조 시 비0. 실 PG(db-postgres 잡).
+- **R45**: 비신뢰 출처 위조 XFF가 audit·session·signature·rate-limit 네 곳 모두에서 무시된다. 신뢰 대역 XFF는 반영된다. 외부 Origin preflight 허용 0. 반박 검토 PASS.
+- **R48**: 빈 PG → migrate → bootstrap → seed:import 후 TOTP 등록 성공, 청구 대상 보험사 1개 이상 지정 성공. 반박 검토 PASS.
+- **P4 게이트**: 빌드 산출물로 실행된다. 빈 DB부터 부트스트랩 E2E 통과. R45 반박 검토 PASS. R66(동의 정정 CLI)은 R44 직후 같은 `back/jobs/src/tasks/` 영역에 추가한다(위 R66 행).
+
+P4 병렬·충돌 영역(J2). **착수 가능 묶음: R40 ∥ R46**(영역 분리, R40이 lockfile 슬롯 점유). R40 뒤: **R44(jobs 영역) ∥ R41→R42→R43(api `adapters/`·`config.ts`)**. R41·R42·R43은 `back/api/src/config.ts`를 모두 고치므로 직렬이고 어댑터 파일만 병렬 작성 후 Master가 조립한다. R45는 R43 뒤 단독, R48은 R44 뒤. R12·R13·R14(P1 잔여)는 루트·CI·shared 파일이라 R40의 lockfile 슬롯과 겹치지 않으면 병행 가능하다.
 
 done_when
 - **R01**: `git status --porcelain`이 비어 있다(`env.md` 제외). 로컬 pre-push가 통과하거나, 실패 원인이 로컬 Node 버전 문제임을 근거와 함께 기록한다.

@@ -197,7 +197,7 @@ front 전용·back 전용 engine 디렉터리는 두지 않는다. 사용처는 
 | 공개 면 | `index.ts` 하나, 공개 심볼마다 JSDoc 한 줄 |
 | 형태 | 클래스·싱글턴·모듈 수준 가변 상태 금지. 큰 정적 데이터는 별도 파일에 두고 지연 export |
 | 버전 | semver 없음. 파괴 변경은 소비처를 같은 커밋에서 고치고 메시지에 `BREAKING(engine/<이름>)`. 저장 형식(templates `schemaVersion`, audit-chain `hash_version`)은 데이터에 형식 버전을 넣고 구버전 읽기를 유지한다 |
-| 테스트 | `packages/shared/test/engines/<이름>/`. 공개 함수마다 정상·경계·오류. 형식을 다루면 골든 벡터 |
+| 테스트 | `packages/shared/test/<이름>/`(`../../src` 상대 경로가 맞는 깊이). 공개 함수마다 정상·경계·오류. 형식을 다루면 골든 벡터 |
 | README | 목적·공개 API·상태(engine/incubating)·알려진 한계·소비처 |
 
 **승격 기준**(feature·모듈 내부 로직 → engine): ① 서버와 브라우저가 같은 결과를 내야 하는 규칙(검증·권한·상태 전이) ② 두 곳 이상이 사용 ③ 제품의 중추 계산. 하나라도 맞으면 옮긴다. incubating → engines는 리뷰 차단 이슈 0일 때만.
