@@ -1,4 +1,4 @@
-// 50장 병합 측정(TASK-078 done_when). 기본 실행에서는 건너뛰고 BENCH=1일 때만: BENCH=1 npx vitest run packages/pdf/test/bench.test.ts
+// 50장 병합 측정(TASK-078 done_when). 기본 실행에서는 건너뛰고 BENCH=1일 때만: BENCH=1 npx vitest run front/pdf/test/bench.test.ts
 import { createCanvas } from '@napi-rs/canvas';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';

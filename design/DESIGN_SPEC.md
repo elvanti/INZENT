@@ -280,11 +280,11 @@ z-index 용도: base=일반 흐름, sticky=상단·하단 고정 바, overlay=sc
 ```
 (hover는 RN 포팅 시 무시되는 보조 효과이며 항상 `@media (hover: hover)` 안에 둔다. `:active`/`:focus-visible`로 상태를 보장.)
 
-## 5. 컴포넌트 (TASK-021 `packages/ui` 1차, v0.4)
+## 5. 컴포넌트 (TASK-021 `front/ui` 1차, v0.4)
 
 ### 5-0. 공통 규약
 
-- 패키지 `packages/ui`, 컴포넌트당 `X.tsx` + `X.module.css`. 스타일은 CSS Modules, 색·간격·반경·글꼴·z-index는 3장 토큰만(4장 규칙 2).
+- 패키지 `front/ui`, 컴포넌트당 `X.tsx` + `X.module.css`. 스타일은 CSS Modules, 색·간격·반경·글꼴·z-index는 3장 토큰만(4장 규칙 2).
 - 모든 컴포넌트는 `ref` 전달(`forwardRef`), 나머지 네이티브 속성 passthrough, `className` 외부 주입은 레이아웃 용도만.
 - variant는 `data-variant`/`data-size`, 상태는 `data-state`(Radix) 또는 `data-invalid`/`data-disabled`/`data-masked`/`data-loading`. 값 유니언은 TS props로 제한. `sm`은 모바일 화면 사용 금지(admin 전용).
 - 공통 포커스 링(2-5 규칙): `outline: var(--focus-ring-width) solid var(--color-focus-ring); outline-offset: var(--focus-ring-offset)`. 모든 `:hover`는 `@media (hover: hover)` 안. 모션 `transition`은 `--duration-fast`/`--easing-standard`, `prefers-reduced-motion: reduce`에서 `transition: none`.

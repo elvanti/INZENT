@@ -7,7 +7,7 @@
 - 설계: D-024, schema v0.7, scope-draft v0.7, stack-proposal v0.6, extensibility v0.6, roadmap·tasks v0.3, DESIGN_SPEC v0.3
 - 코드: design-tokens(001/001b/001c), lint·CI(004/004b/004c), packages/shared(019/019b)
 - 협업자 병합: TASK-060 청구 템플릿 엔진(engine), 보장분석 엔진(coverage-engine) + PoC 2개(test/poc/claim-wizard, coverage-analysis, 참고용)
-- apps/web(TASK-020/020b/020c): 라우터·Query·Zustand·API 클라이언트·PWA·keystore 경계, /claims/new(템플릿 엔진), /coverage(보장분석), 루트 `pnpm dev` 한 번으로 실행
+- front/web(구 apps/web, TASK-020/020b/020c): 라우터·Query·Zustand·API 클라이언트·PWA·keystore 경계, /claims/new(템플릿 엔진), /coverage(보장분석), 루트 `pnpm dev` 한 번으로 실행
 - PoC: 002/002b(키 영속성), 071(PDF, 폰트는 `npm run fonts` 다운로드)
 - 조사: graphify, 091, 100~103
 

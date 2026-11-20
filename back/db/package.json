@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "DB 마이그레이션(SQL)·러너·Drizzle 스키마·테넌트 컨텍스트 래퍼. 서버(apps/api·apps/jobs) 전용 — 브라우저 앱 import 금지(경계 R4).",
+  "description": "DB 마이그레이션(SQL)·러너·Drizzle 스키마·테넌트 컨텍스트 래퍼. 서버(back/api·back/jobs) 전용 — 브라우저 앱 import 금지(경계 R4).",
   "exports": {
     ".": "./src/index.ts"
   },

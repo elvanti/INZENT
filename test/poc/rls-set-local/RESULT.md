@@ -18,7 +18,7 @@ schema §3-0 헬퍼와 §4 정책, §4-2 규칙(트랜잭션마다 `SET LOCAL`)�
 | 특권 연결 거부(리뷰 M1) | 슈퍼유저·BYPASSRLS면 `assertAppRole` 거부, bz_app 통과 | `app-role.test.ts` |
 | 래퍼 API 제안 | 아래 | `with-tenant.test.ts` |
 
-## 래퍼 API 제안 (`packages/db`)
+## 래퍼 API 제안 (`back/db`)
 ```ts
 type TenantCtx = { tenantId: string; userId: string; role: 'owner'|'admin'|'planner'|'assistant' };
 withTenant<T>(runner: Db | Tx, ctx: TenantCtx, fn: (tx: Tx) => Promise<T>): Promise<T>

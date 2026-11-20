@@ -12,7 +12,7 @@ pdf-lib 1.17.1 + **패치 고정** @pdf-lib/fontkit 1.1.1로 한글 서브셋 �
 - 원인(이번에 좁힘): 원본 폰트의 글리프 데이터 길이가 홀수(long loca, 패딩 없음 — Noto Sans KR 정적본 24,964개 중 12,512개)이면, fontkit `TTFSubset`이 원본 길이 그대로 이어 붙인 뒤 작은 서브셋에 short loca(오프셋/2)를 써서 이후 오프셋이 어긋난다. 글리프를 2바이트로 패딩해 둔 폰트에서는 재현되지 않는다.
 - 우회: 서브셋에 글리프를 넣을 때마다 4바이트 배수로 패딩(PoC 071 그대로). 업스트림 fontkit 2.x는 pdf-lib 1.17.1과 API 비호환(PoC 확인)이라 교체하지 않는다.
 - 안전장치(`test/pdf.test.ts`): ① 오버레이에 쓴 모든 글리프 윤곽이 서브셋 폰트에 그대로 있는지(구조 비교), ② golden 렌더 비교(pdf.js + @napi-rs/canvas, 1.5배, 허용 0.05%), ③ 패치 없는 fontkit이면 깨진다는 단언(업스트림이 고쳐지면 이 테스트가 실패 → 패치 제거 검토). 패치를 빼면 ①②가 실패하는 것을 확인했다.
-- golden 갱신: `UPDATE_GOLDEN=1 npx vitest run packages/pdf` 후 `test/fixtures/golden-overlay.png`를 **눈으로 확인**하고 커밋.
+- golden 갱신: `UPDATE_GOLDEN=1 npx vitest run front/pdf` 후 `test/fixtures/golden-overlay.png`를 **눈으로 확인**하고 커밋.
 
 ## 테스트 폰트 (`test/fixtures/`)
 - `NotoSansKR-fixture.ttf`(약 90 KB): Noto Sans KR 가변 폰트(google/fonts 커밋 4efc277, SHA-256 `194018e6…1e252`)를 fonttools 4.60.1 `varLib.instancer wght=400`으로 정적화 → 테스트 문구·ASCII만 `pyftsubset` → **`glyf.padding = 0`으로 다시 저장**(원본처럼 홀수 길이 글리프 유지 — 이렇게 해야 버그가 재현된다). SIL OFL 1.1(`OFL.txt`), 테스트 전용.
@@ -20,7 +20,7 @@ pdf-lib 1.17.1 + **패치 고정** @pdf-lib/fontkit 1.1.1로 한글 서브셋 �
 
 ## 검증 기록 (2026-11-19, 이 환경: Android PRoot, Node v22.22.1 arm64)
 - Node vs 브라우저: 같은 입력(양식·폰트·필드)으로 esbuild 번들을 헤드리스 Chrome 141.0.7390.37(`--no-sandbox`)에서 실행 → **15,177 B, 바이트 동일**(콘솔 오류 0, 생성 162 ms).
-- 50장 병합(`BENCH=1 npx vitest run packages/pdf/test/bench.test.ts`): 청구서 오버레이 1쪽 + 스캔 흉내 JPEG 1240×1754(장당 약 0.4 MB, 합 18.4 MB) 50장 → 51쪽, 3회:
+- 50장 병합(`BENCH=1 npx vitest run front/pdf/test/bench.test.ts`): 청구서 오버레이 1쪽 + 스캔 흉내 JPEG 1240×1754(장당 약 0.4 MB, 합 18.4 MB) 50장 → 51쪽, 3회:
 
   | 회차 | 시간 | 결과 PDF | RSS | arrayBuffers |
   |---|---|---|---|---|
