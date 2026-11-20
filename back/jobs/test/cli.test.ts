@@ -1,0 +1,198 @@
+// R44: jobs CLI. 빈 DB(PGlite)에서 README 의 최초 1회 슈퍼유저 준비만 한 뒤, 명령마다 지정 역할로 내려 실행한다.
+// PGlite 는 슈퍼유저 연결 하나라 connect(url) 가 URL 의 사용자 이름으로 SET ROLE 한다(그 역할 권한만으로 도는지 확인).
+import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+import { citext } from '@electric-sql/pglite/contrib/citext';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { main, type Conn, type Deps } from '../src/cli';
+
+vi.setConfig({ testTimeout: 120_000 });
+const DATA = fileURLToPath(new URL('../../../data', import.meta.url));
+const ENV = {
+  BZ_DB_URL_MIGRATOR: 'postgres://bz_migrator:secret-pw@db.invalid/bozone',
+  BZ_DB_URL_JOBS: 'postgres://bz_jobs:secret-pw@db.invalid/bozone',
+  BZ_DATA_DIR: DATA,
+};
+/** README §최초 1회와 같은 준비(역할 6개 + DB 권한). PGlite 의 DB 는 postgres. */
+const SUPERUSER_PREP = `
+  create role bz_owner nologin nosuperuser nobypassrls nocreaterole nocreatedb;
+  create role bz_app login nosuperuser nobypassrls nocreaterole nocreatedb;
+  create role bz_crypto login nosuperuser nobypassrls nocreaterole nocreatedb;
+  create role bz_jobs login nosuperuser nobypassrls nocreaterole nocreatedb;
+  create role bz_operator login nosuperuser nobypassrls nocreaterole nocreatedb;
+  create role bz_migrator login nosuperuser nobypassrls nocreaterole nocreatedb in role bz_owner;
+  grant create on database postgres to bz_migrator;
+  grant create on schema public to bz_migrator;`;
+
+let pg: PGlite;
+beforeAll(async () => {
+  pg = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
+  await pg.exec(SUPERUSER_PREP);
+}, 120_000);
+afterAll(async () => {
+  await pg?.close();
+});
+
+function deps(): Deps & { outs: string[]; errs: string[]; last: () => Record<string, unknown> } {
+  const outs: string[] = [];
+  const errs: string[] = [];
+  return {
+    outs,
+    errs,
+    last: () => JSON.parse(outs.at(-1)!) as Record<string, unknown>,
+    out: (l) => void outs.push(l),
+    err: (l) => void errs.push(l),
+    async connect(url: string): Promise<Conn> {
+      await pg.exec(`set role ${decodeURIComponent(new URL(url).username)}`);
+      return {
+        query: (q, p) => pg.query(q, p),
+        exec: (q) => pg.exec(q),
+        transaction: (fn) => pg.transaction((tx) => fn(tx)),
+        close: async () => void (await pg.exec('reset role')),
+      };
+    },
+  };
+}
+const run = async (...argv: string[]) => {
+  const d = deps();
+  const code = await main(argv, ENV, d);
+  return { code, ...d };
+};
+
+describe('jobs CLI(R44): 빈 DB → migrate → bootstrap → seed:import(2회 멱등) → audit:verify', () => {
+  it('migrate(bz_migrator): 처음엔 전부 적용, 두 번째는 0', async () => {
+    const a = await run('migrate');
+    expect(a.code, a.errs.join('\n')).toBe(0);
+    const { applied, total } = a.last() as { applied: string[]; total: number };
+    expect(applied.length).toBe(total);
+    expect(total).toBeGreaterThan(0);
+    const b = await run('migrate');
+    expect(b.last()).toMatchObject({ applied: [], total });
+    // 마이그레이터가 만든 객체도 소유자는 bz_owner(마이그레이션의 OWNER TO)
+    const notOwned = await pg.query(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname in ('app','ref','audit') and c.relkind in ('r','v','S') and pg_get_userbyid(c.relowner) <> 'bz_owner'`,
+    );
+    expect(notOwned.rows).toEqual([]);
+  });
+
+  it('bootstrap(bz_migrator): kms_key_version 1행, 두 번째는 변경 0', async () => {
+    expect((await run('bootstrap')).last()).toEqual({ cmd: 'bootstrap', kmsKeyVersion: { id: 1, inserted: 1 } });
+    expect((await run('bootstrap')).last()).toEqual({ cmd: 'bootstrap', kmsKeyVersion: { id: 1, inserted: 0 } });
+    const rows = await pg.query(`select id, purpose, status from ref.kms_key_version`);
+    expect(rows.rows).toEqual([{ id: 1, purpose: 'totp_secret', status: 'active' }]);
+  });
+
+  it('bootstrap: 다른 id 의 active totp_secret 이 있으면 실패(1)', async () => {
+    const r = await main(['bootstrap'], { ...ENV, BZ_TOTP_KMS_VERSION: '2' }, deps());
+    expect(r).toBe(1);
+  });
+
+  it('seed:import(bz_migrator, 기본 BZ_DATA_DIR): 두 번째는 변경 0', async () => {
+    const a = await run('seed:import');
+    expect(a.code, a.errs.join('\n')).toBe(0);
+    const n = (a.last() as { templates: { inserted: number } }).templates.inserted;
+    expect(n).toBeGreaterThan(0);
+    const b = await run('seed:import', '--dir', DATA);
+    expect(b.last()).toMatchObject({
+      templates: { inserted: 0, updated: 0, unchanged: n },
+      layouts: { inserted: 0, updated: 0 },
+    });
+  });
+
+  it('audit:verify(bz_jobs): 정상이면 0, 감사 행을 변조하면 1', async () => {
+    const T = '00000000-0000-4000-8000-0000000000c3';
+    await pg.exec(`insert into app.tenant (id, kind, name) values ('${T}', 'solo', 'C')`);
+    for (const m of ['{"n": 1}', '{}', '{"k": "가"}'])
+      await pg.query(
+        `select audit.append($1::uuid, 'system', null, 'purge', 'customer', gen_random_uuid(), null, null, null, null, null, null, $2::jsonb)`,
+        [T, m],
+      );
+    const ok = await run('audit:verify');
+    expect(ok.code, ok.errs.join('\n')).toBe(0);
+    expect(ok.last()).toEqual({ cmd: 'audit:verify', chains: 2, checked: 3, failed: 0 });
+
+    await pg.exec(`alter table audit.audit_log disable trigger audit_no_update;
+      update audit.audit_log set meta = '{"n": 2}' where chain_id = '${T}' and chain_seq = 1;
+      alter table audit.audit_log enable trigger audit_no_update;`);
+    const bad = await run('audit:verify');
+    expect(bad.code).toBe(1);
+    expect(bad.last()).toMatchObject({ failed: 1 });
+    expect(JSON.parse(bad.errs[0]!)).toMatchObject({ chainId: T, problems: [{ seq: 1, code: 'hash_mismatch' }] });
+  });
+});
+
+describe('jobs CLI(R44): outbox·역할·사용법', () => {
+  it('outbox:dispatch(bz_jobs): 처리기 0 — 이벤트가 있으면 경고만 남기고 0', async () => {
+    const T = '00000000-0000-4000-8000-0000000000c3';
+    const empty = await run('outbox:dispatch');
+    expect(empty.code).toBe(0);
+    expect(empty.errs).toEqual([]);
+    await pg.exec(
+      `insert into app.outbox_event (tenant_id, type, aggregate_type, aggregate_id) values ('${T}', 'claim.signed', 'claim', gen_random_uuid())`,
+    );
+    const w = await run('outbox:dispatch');
+    expect(w.code).toBe(0);
+    expect(w.last()).toEqual({ cmd: 'outbox:dispatch', dispatched: 0, failed: 0, skippedNoHandler: 1 });
+    expect(JSON.parse(w.errs[0]!)).toMatchObject({ level: 'warn', count: 1 });
+  });
+
+  it('outbox:dispatch --loop: 중지 신호까지 반복한다', async () => {
+    const ac = new AbortController();
+    const d = deps();
+    const origOut = d.out;
+    d.out = (l) => {
+      origOut(l);
+      if (d.outs.length === 2) ac.abort();
+    };
+    expect(await main(['outbox:dispatch', '--loop', '--interval', '1'], ENV, { ...d, signal: ac.signal })).toBe(0);
+    expect(d.outs.length).toBe(2);
+  });
+
+  it('역할이 맞지 않으면 1: migrate 를 bz_jobs 로, audit:verify 를 마이그레이터로, 슈퍼유저 거부', async () => {
+    const swap = { ...ENV, BZ_DB_URL_MIGRATOR: ENV.BZ_DB_URL_JOBS, BZ_DB_URL_JOBS: ENV.BZ_DB_URL_MIGRATOR };
+    for (const c of ['migrate', 'seed:import', 'audit:verify', 'outbox:dispatch']) {
+      const d = deps();
+      expect(await main([c], swap, d)).toBe(1);
+      expect(d.errs[0]).toMatch(/접속 역할 .* 거부/);
+    }
+    const d = deps();
+    expect(await main(['migrate'], { ...ENV, BZ_DB_URL_MIGRATOR: 'postgres://postgres@db.invalid/x' }, d)).toBe(1);
+    expect(d.errs[0]).toMatch(/슈퍼유저/);
+  });
+
+  it('bz_jobs 는 ref 를 쓸 수 없다(최소 권한): bz_jobs 로 bootstrap 을 흉내 내면 권한 오류', async () => {
+    await pg.exec('set role bz_jobs');
+    await expect(pg.query(`insert into ref.kms_key_version values (9, 'totp_secret', 'x', 'retired')`)).rejects.toThrow(
+      /permission denied/,
+    );
+    await pg.exec('reset role');
+  });
+
+  it('--help 0, 명령 없음·알 수 없는 명령·알 수 없는 옵션 2, 설정 누락 1(URL 비밀은 출력하지 않는다)', async () => {
+    expect((await run('--help')).code).toBe(0);
+    expect((await run('migrate', '--help')).outs[0]).toMatch(/사용법/);
+    expect((await run()).code).toBe(2);
+    expect((await run('nope')).code).toBe(2);
+    expect((await run('audit:verify', '--bogus')).code).toBe(2);
+    expect((await run('outbox:dispatch', '--interval', '0')).code).toBe(2);
+    const d = deps();
+    expect(await main(['audit:verify'], { BZ_DB_URL_MIGRATOR: ENV.BZ_DB_URL_MIGRATOR }, d)).toBe(1);
+    expect(d.errs[0]).toMatch(/BZ_DB_URL_JOBS/);
+    const bad = deps();
+    expect(await main(['migrate'], { BZ_DB_URL_MIGRATOR: 'http://u:secret-pw@h/x' }, bad)).toBe(1);
+    expect(bad.errs.join('')).not.toMatch(/secret-pw/);
+  });
+
+  it('연결 오류 메시지에 접속 URL 이 들어가도 가린다', async () => {
+    const d = deps();
+    d.connect = async (url) => {
+      throw new Error(`cannot connect ${url}`);
+    };
+    expect(await main(['migrate'], ENV, d)).toBe(1);
+    expect(d.errs[0]).not.toMatch(/secret-pw/);
+    expect(d.errs[0]).toMatch(/postgres:\/\/\*\*\*/);
+  });
+});

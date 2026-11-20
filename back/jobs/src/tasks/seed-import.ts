@@ -2,8 +2,10 @@
 // 검증은 shared validateSeedFiles(형식·경로·유일성·교차 참조) — 문제가 하나라도 있으면 아무것도 쓰지 않는다.
 // 실행 역할: 마이그레이션과 같은 소유자 연결(D-029, ref 쓰기는 앱 역할에 없다). 한 트랜잭션, 다시 돌려도 같은 결과(멱등).
 // 게시본 보호: 이미 published/retired인 템플릿·양식의 내용이 data/와 다르면 실패한다(DB 트리거도 막음) — 새 버전 파일을 추가해야 한다.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { validateSeedFiles, type SeedFile } from '@bozone/shared';
-import type { Sql } from './sql.js';
+import type { Sql } from '../sql.js';
 
 export interface SeedImportReport {
   templates: { inserted: number; updated: number; unchanged: number };
@@ -146,4 +148,16 @@ export async function importSeed(db: Sql, all: readonly SeedFile[]): Promise<See
     await db.query('rollback');
     throw e;
   }
+}
+
+/** seed:import --dir: dir 아래 *.json 을 dir 기준 상대 경로(`/` 구분)로 읽는다. .old 표식 경로는 importSeed 가 거른다. */
+export function readSeedDir(dir: string): SeedFile[] {
+  const walk = (d: string): string[] =>
+    readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+  return walk(dir)
+    .filter((p) => p.endsWith('.json'))
+    .map((p) => ({
+      path: relative(dir, p).split(sep).join('/'),
+      data: JSON.parse(readFileSync(p, 'utf8')) as unknown,
+    }));
 }

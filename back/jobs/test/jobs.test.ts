@@ -8,9 +8,9 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
 import type { SeedFile } from '@bozone/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { verifyChain } from '../src/audit-verify';
-import { dispatchOnce, type OutboxEvent } from '../src/outbox';
-import { importSeed, isOldPath, SeedImportError } from '../src/seed-import';
+import { verifyChain } from '../src/tasks/audit-verify';
+import { dispatchOnce, type OutboxEvent } from '../src/tasks/outbox-dispatch';
+import { importSeed, isOldPath, SeedImportError } from '../src/tasks/seed-import';
 
 vi.setConfig({ testTimeout: 60_000 });
 let pg: PGlite;

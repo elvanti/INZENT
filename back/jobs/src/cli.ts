@@ -1,0 +1,231 @@
+// jobs CLI(R44): 유일한 진입점. 명령 분기, 명령별 접속 역할(D-029), 종료 코드만 맡는다. 작업 내용은 tasks/<작업>.ts.
+// 종료 코드: 0 성공 / 1 실패(감사 체인 불일치 포함) / 2 사용법 오류(알 수 없는 명령·옵션).
+// 출력: stdout 에 명령 결과 JSON 한 줄, stderr 에 경고·오류 JSON 한 줄. 오류 메시지에서 접속 URL(비밀번호 포함 가능)은 가린다.
+// 번들: tsup → dist/cli.js(D-046). 마이그레이션·data/ 위치는 BZ_MIGRATIONS_DIR·BZ_DATA_DIR 로 주입한다.
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
+import { MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
+import pg from 'pg';
+import { ConfigError, loadConfig, requireUrl, type Config, type DbUrlKey } from './config.js';
+import type { Sql } from './sql.js';
+import { verifyAllChains } from './tasks/audit-verify.js';
+import { bootstrap } from './tasks/bootstrap.js';
+import { runMigrate } from './tasks/migrate.js';
+import { runDispatch } from './tasks/outbox-dispatch.js';
+import { importSeed, readSeedDir } from './tasks/seed-import.js';
+
+export type Conn = SqlClient & { close(): Promise<void> };
+export interface Deps {
+  connect(url: string): Promise<Conn>;
+  out(line: string): void;
+  err(line: string): void;
+  /** outbox:dispatch --loop 중지 신호(SIGTERM·SIGINT) */
+  signal?: AbortSignal;
+  /** 기본 @bozone/db MIGRATIONS_DIR(BZ_MIGRATIONS_DIR) */
+  migrationsDir?: string;
+}
+
+type Role = 'migrator' | 'bz_jobs';
+type Values = Record<string, string | boolean | undefined>;
+interface Command {
+  url: DbUrlKey;
+  role: Role;
+  options: ParseArgsOptionsConfig;
+  run(db: Conn, v: Values, cfg: Config, d: Deps): Promise<number>;
+}
+
+const json = (o: unknown) => JSON.stringify(o);
+
+const COMMANDS: Record<string, Command> = {
+  migrate: {
+    url: 'BZ_DB_URL_MIGRATOR',
+    role: 'migrator',
+    options: {},
+    async run(db, _v, _c, d) {
+      d.out(json({ cmd: 'migrate', ...(await runMigrate(db, d.migrationsDir ?? MIGRATIONS_DIR)) }));
+      return 0;
+    },
+  },
+  bootstrap: {
+    url: 'BZ_DB_URL_MIGRATOR',
+    role: 'migrator',
+    options: {},
+    async run(db, _v, c, d) {
+      d.out(json({ cmd: 'bootstrap', ...(await bootstrap(db, { totpKmsVersion: c.BZ_TOTP_KMS_VERSION })) }));
+      return 0;
+    },
+  },
+  'seed:import': {
+    url: 'BZ_DB_URL_MIGRATOR',
+    role: 'migrator',
+    options: { dir: { type: 'string' } },
+    async run(db, v, c, d) {
+      const dir = (v.dir as string | undefined) ?? c.BZ_DATA_DIR;
+      if (!dir) throw new ConfigError('설정 오류: seed:import 에 --dir 또는 BZ_DATA_DIR 필요');
+      d.out(json({ cmd: 'seed:import', ...(await importSeed(db, readSeedDir(dir))) }));
+      return 0;
+    },
+  },
+  'audit:verify': {
+    url: 'BZ_DB_URL_JOBS',
+    role: 'bz_jobs',
+    options: {},
+    async run(db, _v, _c, d) {
+      const results = await verifyAllChains(db);
+      const bad = results.filter((r) => !r.ok);
+      for (const r of bad)
+        d.err(json({ level: 'error', cmd: 'audit:verify', chainId: r.chainId, problems: r.problems }));
+      const checked = results.reduce((n, r) => n + r.checked, 0);
+      d.out(json({ cmd: 'audit:verify', chains: results.length, checked, failed: bad.length }));
+      return bad.length ? 1 : 0;
+    },
+  },
+  'outbox:dispatch': {
+    url: 'BZ_DB_URL_JOBS',
+    role: 'bz_jobs',
+    options: { loop: { type: 'boolean' }, interval: { type: 'string' } },
+    async run(db, v, _c, d) {
+      const sec = v.interval === undefined ? 30 : Number(v.interval);
+      if (!Number.isInteger(sec) || sec < 1) throw new UsageError('--interval 은 1 이상의 정수(초)');
+      await runDispatch(db, {
+        loop: v.loop === true,
+        intervalMs: sec * 1000,
+        ...(d.signal && { signal: d.signal }),
+        onReport: (r) => {
+          d.out(json({ cmd: 'outbox:dispatch', ...r }));
+          // 생산자 0·처리기 0(R46): 처리기 없는 이벤트가 있으면 경고만 남긴다(처리하지 않고 남겨 둔다)
+          if (r.skippedNoHandler)
+            d.err(
+              json({ level: 'warn', cmd: 'outbox:dispatch', msg: '처리기 없는 이벤트', count: r.skippedNoHandler }),
+            );
+        },
+      });
+      return 0;
+    },
+  },
+};
+
+export const HELP = `사용법: bozone-jobs <명령> [옵션]
+
+명령                                        접속 URL env         DB 역할
+  migrate                                   BZ_DB_URL_MIGRATOR   마이그레이터(LOGIN, bz_owner 구성원)
+  bootstrap                                 BZ_DB_URL_MIGRATOR   마이그레이터
+  seed:import [--dir <경로>]                BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR)
+  audit:verify                              BZ_DB_URL_JOBS       bz_jobs
+  outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
+
+그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1)
+종료 코드: 0 성공, 1 실패(감사 체인 불일치 포함), 2 사용법 오류
+최초 1회 준비(슈퍼유저)와 역할 표: back/jobs/README.md`;
+
+class UsageError extends Error {
+  override name = 'UsageError';
+}
+
+/** 접속 역할이 명령에 맞는지 본다. 슈퍼유저·BYPASSRLS 연결은 어느 명령도 받지 않는다. */
+async function assertRole(db: Sql, role: Role, cmd: string): Promise<void> {
+  const r = (
+    await db.query<{ u: string; su: boolean; by: boolean; owner: boolean }>(
+      `select current_user::text u, r.rolsuper su, r.rolbypassrls by,
+              coalesce((select pg_has_role(current_user, o.oid, 'MEMBER') from pg_roles o where o.rolname = 'bz_owner'), false) owner
+         from pg_roles r where r.rolname = current_user`,
+    )
+  ).rows[0]!;
+  const why =
+    r.su || r.by
+      ? '슈퍼유저·BYPASSRLS 연결 금지'
+      : role === 'bz_jobs'
+        ? r.u === 'bz_jobs'
+          ? null
+          : 'bz_jobs 로 접속해야 한다'
+        : r.owner && r.u !== 'bz_owner'
+          ? null
+          : 'bz_owner 구성원인 마이그레이터 LOGIN 역할로 접속해야 한다';
+  if (why) throw new Error(`${cmd}: 접속 역할 ${r.u} 거부 — ${why}`);
+}
+
+const redact = (s: string) => s.replace(/postgres(ql)?:\/\/\S+/gi, 'postgres://***');
+
+export async function main(argv: readonly string[], env: NodeJS.ProcessEnv, d: Deps): Promise<number> {
+  const [name, ...rest] = argv;
+  if (name === '--help' || name === '-h' || name === 'help') return (d.out(HELP), 0);
+  const cmd = name === undefined ? undefined : COMMANDS[name];
+  if (!cmd) {
+    d.err(json({ level: 'error', error: name === undefined ? '명령이 없다' : `알 수 없는 명령: ${name}` }));
+    d.err(HELP);
+    return 2;
+  }
+  let values: Values;
+  try {
+    values = parseArgs({
+      args: [...rest],
+      options: { ...cmd.options, help: { type: 'boolean', short: 'h' } },
+      strict: true,
+      allowPositionals: false,
+    }).values;
+  } catch (e) {
+    d.err(json({ level: 'error', cmd: name, error: (e as Error).message }));
+    return 2;
+  }
+  if (values.help) return (d.out(HELP), 0);
+  let db: Conn | undefined;
+  try {
+    const cfg = loadConfig(env);
+    db = await d.connect(requireUrl(cfg, cmd.url, name!));
+    await assertRole(db, cmd.role, name!);
+    return await cmd.run(db, values, cfg, d);
+  } catch (e) {
+    const err = e as Error;
+    d.err(json({ level: 'error', cmd: name, error: redact(`${err.name ?? 'Error'}: ${err.message ?? String(e)}`) }));
+    return e instanceof UsageError ? 2 : 1;
+  } finally {
+    await db?.close().catch(() => undefined);
+  }
+}
+
+/** 운영 연결: node-postgres 클라이언트 하나(명령은 순차 실행이라 풀이 필요 없다). */
+export async function pgConnect(url: string): Promise<Conn> {
+  const c = new pg.Client({ connectionString: url });
+  c.on('error', () => undefined); // 끊김은 다음 query 의 거부로 드러난다
+  await c.connect();
+  const conn: Conn = {
+    query: async <T>(q: string, p?: unknown[]) => ({ rows: (await c.query(q, p)).rows as T[] }),
+    exec: (q: string) => c.query(q),
+    async transaction(fn) {
+      await c.query('begin');
+      try {
+        const out = await fn(conn);
+        await c.query('commit');
+        return out;
+      } catch (e) {
+        await c.query('rollback').catch(() => undefined);
+        throw e;
+      }
+    },
+    close: () => c.end(),
+  };
+  return conn;
+}
+
+// 직접 실행할 때만(번들 dist/cli.js 포함 — api server.ts 와 같은 realpath 비교)
+const isMain = (() => {
+  const arg = process.argv[1];
+  if (!arg) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(arg)).href;
+  } catch {
+    return false;
+  }
+})();
+if (isMain) {
+  const ac = new AbortController();
+  process.once('SIGTERM', () => ac.abort());
+  process.once('SIGINT', () => ac.abort());
+  process.exitCode = await main(process.argv.slice(2), process.env, {
+    connect: pgConnect,
+    out: (l) => process.stdout.write(`${l}\n`),
+    err: (l) => process.stderr.write(`${l}\n`),
+    signal: ac.signal,
+  });
+}

@@ -3,7 +3,8 @@
 // 동시 실행: 행 잠금(FOR UPDATE SKIP LOCKED)으로 두 디스패처가 같은 이벤트를 동시에 잡지 않는다.
 // 실패: attempts +1, last_error(오류 이름·짧은 메시지만 — payload·개인정보 금지). maxAttempts에 닿으면 더 잡지 않는다(사람이 확인).
 // 실행 역할: bz_jobs(SELECT·dispatched_at·attempts·last_error UPDATE만), 테넌트마다 컨텍스트를 건다.
-import { inJobTenant, type Sql } from './sql.js';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { inJobTenant, type Sql } from '../sql.js';
 
 export interface OutboxEvent {
   id: string;
@@ -82,4 +83,26 @@ export async function dispatchOnce(
     );
   }
   return report;
+}
+
+/**
+ * 등록된 처리기. 프로덕션 생산자가 0건이라 비어 있다(refactor/outbox-status.md, R46: 운영 worker 비활성 권고).
+ * 생산자를 붙일 때 생산자·처리기·worker 활성화를 같은 TASK에서 넣는다.
+ */
+export const HANDLERS: Readonly<Record<string, OutboxHandler>> = {};
+
+/** outbox:dispatch 명령: 한 번 처리하거나(loop=false) signal이 끊길 때까지 intervalMs마다 처리한다. 처리기 없는 이벤트는 경고만. */
+export async function runDispatch(
+  db: Sql,
+  opts: { loop: boolean; intervalMs: number; signal?: AbortSignal; onReport: (r: DispatchReport) => void },
+): Promise<void> {
+  for (;;) {
+    opts.onReport(await dispatchOnce(db, HANDLERS));
+    if (!opts.loop || opts.signal?.aborted) return;
+    try {
+      await sleep(opts.intervalMs, undefined, { signal: opts.signal });
+    } catch {
+      return; // 중지 신호
+    }
+  }
 }
