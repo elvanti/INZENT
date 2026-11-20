@@ -1,7 +1,8 @@
 // API 서버 진입점. 개발: `pnpm --filter @bozone/api dev`(BZ_DEV_PGLITE=1이면 로컬 PostgreSQL 없이 인메모리 DB).
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
 import type { Mailer } from '@bozone/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
@@ -42,7 +43,9 @@ async function devPglite(seed: boolean): Promise<{ db: DbRunner; close: () => Pr
  * 이름에 '(개발용)'이 붙은 가짜 보험사(팩스번호 없음)를 업권마다. 실제 게시·보험사 마스터는 data/ + jobs seed import(TASK-052)로만.
  */
 async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown> }): Promise<void> {
-  const dir = fileURLToPath(new URL('../../../data/claim-templates/', import.meta.url));
+  // data/ 위치: 번들(dist/) 실행에서는 BZ_DATA_DIR 로 주입한다. 지정하지 않으면 소스 실행 기준 저장소 루트의 data/ 다.
+  const dataDir = process.env.BZ_DATA_DIR || fileURLToPath(new URL('../../../data/', import.meta.url));
+  const dir = `${join(dataDir, 'claim-templates')}/`;
   // .old 표식 디렉터리(참조 전용, ARCHITECTURE.md §9)는 읽지 않는다. 파일 표식(v1.old.json)은 아래 이름 패턴이 거른다.
   for (const line of readdirSync(dir, { withFileTypes: true }).filter(
     (d) => d.isDirectory() && !d.name.endsWith('.old'),
@@ -126,7 +129,17 @@ export async function startServer(c: Config): Promise<Server> {
 }
 
 // 직접 실행할 때만 listen
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('server.ts')) {
+// 번들(dist/server.js)에서도 맞도록 실제 경로로 비교한다(심볼릭 링크·/tmp → /private/tmp, 공백·한글 경로의 URL 인코딩).
+const isMain = (() => {
+  const arg = process.argv[1];
+  if (!arg) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(arg)).href;
+  } catch {
+    return false;
+  }
+})();
+if (isMain || process.argv[1]?.endsWith('server.ts')) {
   const c = loadConfig(process.env);
   const s = await startServer(c);
   await s.app.listen({ port: c.PORT, host: c.HOST });

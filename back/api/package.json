@@ -9,7 +9,9 @@
     "test": "vitest run --root ../.. back/api/",
     "openapi:write": "UPDATE_OPENAPI=1 vitest run --root ../.. back/api/test/openapi.test.ts",
     "dev": "tsx watch src/server.ts",
-    "start:dev": "tsx src/server.ts"
+    "start:dev": "tsx src/server.ts",
+    "build": "tsup",
+    "start": "node dist/server.js"
   },
   "dependencies": {
     "@bozone/crypto-core": "workspace:*",
@@ -28,6 +30,7 @@
     "@electric-sql/pglite": "0.5.16",
     "@types/node": "22.20.5",
     "@types/pg": "8.23.1",
+    "tsup": "9.0.0",
     "tsx": "4.23.15"
   }
 }
