@@ -276,6 +276,50 @@ S2 기본안은 **Lightsail 인스턴스 4GB + docker compose(caddy·api·jobs·
 
 done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지에 시크릿 없음, 엔트리포인트 api·jobs 2개만 존재하고 compose에 crypto 서비스 없음(N38 결정 후 확정). **092** 백업→빈 DB 복구→일치 검증 1회 실행·기록. **093** 복구 훈련 통과, CORS가 `app.`·`admin.`만 허용, 시크릿 커밋 0건, 루트 도메인 불변 원칙 문서화, 결정 후 확정. **094** 헤더 점검 PASS, 프리뷰가 스테이징 API만 사용. **095** 웹뷰 키 유지(TASK-034)·공유 브릿지 동작, AASA·assetlinks 게시. **096** 코드·schema와 불일치 0건. **099** 배포 승인 절차 문서와 CI 게이트, 감사 기록 확인.
 
+### REFACTOR — front/back 분리·컨테이너화·오픈 트랙 (2026-11-20, `REFACTOR_PLAN.md` v0.5)
+
+결정 D-037~D-041(순서 J2, K2, 같은 저장소, B4, RTK)을 전제로 한다. **실행 순서: P0 → P1 → P4 → P5 → P6(오픈) → P2 → P3**(D-037). 여기에는 P0·P1 TASK와 스테이징 TASK(R55~R57)만 등록한다. P2·P3·P4·P5·P6 TASK(R20~R65)는 상세가 `REFACTOR_PLAN.md` §5에 있고, 해당 단계 착수 전에 이 절로 옮긴다. 리팩터링 TASK는 **동작을 바꾸지 않는다**(OpenAPI 스냅샷 diff 0, 기존 테스트 단언 변경 0, 특성화 테스트 통과, 핸들러별 tx 불변). 흐름은 AGENTS §8, 공유 파일(루트 package.json·lockfile·pnpm-workspace.yaml·eslint·vitest 설정·CI·`packages/shared/src/index.ts`)을 건드리는 TASK는 직렬이다.
+
+| ID | 제목 | 담당(모델) | status | 파일 영역 | 선행 |
+|---|---|---|---|---|---|
+| R01 | 작업 트리 정리(미커밋 3건 처리, `refactor/`·`REFACTOR_*.md`·`key-lifecycle.md` 커밋) | Master | **진행 중**(`.gitignore` env.md 커밋 f351530은 로컬에만 있음. 로컬 node v22.14.0에서 web 암호화 테스트 6건이 실패해 push가 막힘 — Node 버전 문제로 추정) | 해당 파일 | - |
+| R02 | 기준선 기록: 검사·CI 결과, 테스트 수, OpenAPI 해시, 엔드포인트별 커버 표, 핸들러별 tx 개수·풀·순서 표, `pg-real.test.ts` 실행 조건 | debugger(sonnet) | 선행 대기(R01) | `refactor/baseline.md` | R01 |
+| R02b | 특성화 테스트: 커버가 없거나 부족한 엔드포인트의 상태·오류 코드·audit 행·tx 원자성 추가(1차 대상은 오픈 경로 전부) | debugger(sonnet), 모듈별 2개까지 병렬 | 선행 대기(R02) | `apps/api/test/characterize/<기능>.test.ts`(R10 이후 `back/api/test/modules/<기능>/characterize.test.ts`) | R02 |
+| R03a | #17(동의 `grantedAt > now`)·#19(`canChangeMemberRole`) 수정(D-038 K2) | coder(#19 rbac는 opus), 판정 code-reviewer(opus) | **착수 가능**(협업자 통보 완료 2026-11-20) | `packages/shared/src/{consents,rbac}/**`, `apps/api/src/modules/tenants/**`, `apps/web/src/features/org/**` | R01 |
+| R03b | #14·#16·#6·#9 재확인 | code-reviewer(sonnet) | 선행 대기(R01) | `review/R03b_recheck.md` | R01 |
+| R03c | 미연결 모듈 결함 처리 방침(수정 또는 incubating 격리) | Master | 선행 대기(R03b) | `refactor/defects.md` | R03b |
+| R04 | 동결 창 공지·합의(F1 1일, F2 2~3일) | Master | **완료**(2026-11-20 사용자가 협업자에게 전달). **잔여**: 협업자 미push 작업 목록 수집과 lockfile 재생성 절차 재공지는 **동결 창 직전에 확인**(R10 착수 조건) | `refactor/freeze.md`는 만들지 않고 D-037 영향·REFACTOR_PROCESS 로그에 남김 | - |
+| R05 | 결정 기록(D-037~D-041, N44~N51), D-012·N34·D-015 개정 표기, PLAN v0.5 | architect | **완료**(2026-11-20). SPECS 47·60행(Vercel 선택 사항) 개정안은 Master 영역이고 (e)(N46) 결정 후 반영 | `plan/decisions.md`, `REFACTOR_PLAN.md` | 사용자 답변 |
+| R10 | **이동 + 경계 lint 갱신을 한 커밋으로**: `git mv`로 `front/*`·`back/*`·`packages/*` 재배치, 워크스페이스·vitest·scripts·CI·`tooling/seed-validate`·eslint·`.prettierignore`·`boundaries.mjs`(예약 이름 `front/admin`·`front/mobile`) 갱신. **TASK-097 반영: `.github/workflows/ci.yml`의 csp-check 단계와 `front/web/security-headers.json` 경로(`vite.config.ts` 포함)를 함께 옮긴다** | coder(sonnet) | 선행 대기(P0 게이트, R04 잔여 확인) | 이동 대상, 루트 설정, `tooling/eslint/**`, CI | R02b, R03a, R03b, R04 |
+| R11a | `ARCHITECTURE.md` + `tooling/templates/**`(모듈·feature·engine 골격, feature `api.ts`는 RTK Query 형태) | architect(sonnet) | 선행 대기(R10) | `ARCHITECTURE.md`, `tooling/templates/**` | R10 |
+| R11b | 앱 내부·engine 경계 lint A1~A7, `public-face.mjs`, `legacy-allowlist.mjs`(상한 테스트) | coder(sonnet), 검토 code-reviewer(sonnet) | 선행 대기(R10) | `tooling/eslint/**`, `eslint.config.mjs` | R10 |
+| R13 | SW denylist `/v1`, `front/web/README.md` 갱신 | coder(haiku) | 선행 대기(R10) | `front/web/vite.config.ts`, README | R10 |
+| R14 | CI 잡 분리(verify-common·verify-front·verify-back·db-postgres), `branch-name` 제거. **verify-front는 csp-check 단계(TASK-097)를 유지한다** | devops(sonnet) | 선행 대기(R10) | `.github/workflows/ci.yml`, `docs/infra/ci-policy.md` | R10 |
+| R55 | 홈 서버 호스트 준비: PG17 호스트 설치·역할·확장, VPN, TLS, 방화벽, 로컬 비밀, 백업 | devops(sonnet) | **결정 대기(N51)** | `infra/runbooks/staging-host.md`, `infra/staging/**` | N51 |
+| R56 | 홈 서버 스테이징 compose 배포·절차·스모크 E2E(R54 재실행) | devops·web-tester(sonnet) | **결정 대기(N51)**, 선행 대기(R52·R55) | `infra/compose/compose.staging.yml`, `infra/runbooks/staging-deploy.md`, `test/web/staging/**` | R52, R55, R54 |
+| R57 | (선택) 임시 pm2 공유 환경: api tsx + web 정적 빌드. R56에서 폐기 | devops(sonnet) | **결정 대기(N51)**, 선행 대기(R44·R48·R55) | `infra/staging/pm2/**` | R44, R48, R55 |
+
+done_when
+- **R01**: `git status --porcelain`이 비어 있다(`env.md` 제외). 로컬 pre-push가 통과하거나, 실패 원인이 로컬 Node 버전 문제임을 근거와 함께 기록한다.
+- **R02**: 77개 operationId마다 커버 여부와 tx 표(개수·풀·순서)가 있다.
+- **R02b**: 77개 operationId 전부에 성공 1건 + 대표 오류 1건 이상이 커버되고, 현재 코드에서 전부 통과한다.
+- **R03a**: 재현 테스트가 수정 전 실패하고 수정 후 통과한다. code-reviewer(opus)가 해소를 판정한다. **병렬**: R02·R03b와 파일 영역이 겹치지 않는다. 협업자 미push 작업과 겹칠 수 있어 충돌 시 rebase로 해소한다.
+- **R03b**: 4건마다 해소 여부와 근거(파일:줄)가 있다. R03c: 결함마다 경로와 오픈 조건이 있다.
+- **R04**: 통보 완료가 기록돼 있다(완료). 잔여 확인: 미push 목록이 R10 착수 전에 Master 보고에 있다.
+- **R05**: D-037~D-041과 N44~N51이 `plan/decisions.md`에 있고, D-015·D-012·N34 메모가 있으며, PLAN §3 표기가 decisions와 일치한다(완료).
+- **R10**: ① 검사·CI 초록 ② 경계 테스트에 "각 AREA glob이 실제 파일 1개 이상에 매치" 검사가 있고 통과 ③ 실제 경로 위반 fixture(web에서 `crypto` 전역, back에서 front import, sensitive 밖 `db.crypto`)가 lint 실패 ④ 이동 파일 유사도 95% 이상 ⑤ 테스트 수가 기준선과 같다 ⑥ `pnpm dev` 동작 ⑦ `node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json`이 통과한다(TASK-097 보존). **단독 실행**(전 영역 공유 파일).
+- **R11a**: 템플릿 3벌을 복사하면 lint·typecheck가 통과한다(R11b 테스트에서 확인). R11b와 파일 분리로 병렬 가능.
+- **R11b**: ① 모든 영역 glob 실매치 ② A1~A4·A6마다 위반 fixture가 lint 실패 ③ 허용 목록 상한 초과 시 테스트 실패 ④ R11a 템플릿 lint 통과 ⑤ 4개 검사 초록. eslint 설정을 건드리므로 R13·R14와 순차.
+- **R13**: `sw.js`에 `/v1` 패턴이 있고 web 테스트가 통과한다. R14와 병렬 가능(파일 분리).
+- **R14**: 모든 잡이 초록이고 고의 실패 커밋에서 해당 잡만 실패한다(확인 후 revert). CI 설정은 단독 직렬.
+- **R55**: ① 협업자 기기에서 VPN + HTTPS로 접속해 보안 컨텍스트(`crypto.subtle`, `__Host-rt`)가 동작한다 ② 공용 인터넷에서 포트 스캔 시 열린 포트 0이고 PG는 외부 접속 불가다 ③ 비밀이 저장소·이미지에 0건이고 서버 로컬 0400 파일이다 ④ 합성 데이터 정책 문서화 ⑤ 백업 → 복구 1회 기록. 운영 (e) 결정과 독립이다(운영 배포 대상은 바꾸지 않는다).
+- **R56**: R54 흐름(가입 → TOTP → 고객 → 청구 → 첨부 → 서명)이 스테이징에서 통과하고 콘솔·CSP 오류 0이다. R45의 위조 XFF 테스트를 **스테이징 토폴로지(Tailscale/Caddy 경유)**에서 재실행해 통과한다. 이미지 sha 배포 → 직전 sha 롤백 → 재배포 1회 기록(R61 스크립트화의 입력).
+- **R57**: VPN + HTTPS에서 협업자가 로그인·고객 등록까지 한다. R56 착수 시 `pm2 delete`와 설정 삭제로 폐기하고 runbook에 반영한다(폐기 확인이 R56 done_when 일부).
+
+병렬·충돌 영역: P0에서 R02 ∥ R03b ∥ R03a는 파일 영역이 분리된다(R02b는 R02 뒤). P1은 **R10 단독 → (R11a ∥ R11b) → R13 ∥ R14**이며 eslint 설정(R11b)과 CI(R14)는 서로 직렬이다. R55는 R10~R14와 파일이 겹치지 않아 N51 결정 직후 병행 가능하다.
+
+**TASK-097(완료, 커밋 427f04b)와의 관계**: 보안 헤더의 단일 원천은 `apps/web/security-headers.json`(R10 이후 `front/web/security-headers.json`)이고 `tooling/csp-check`가 CI에서 검사한다. nginx 헤더(R51)는 이 파일에서 생성하거나 검사로 일치를 강제하며, 수기로 따로 쓰지 않는다. 위 M0 표의 TASK-097 행 status(선행 대기)는 이 커밋으로 낡았으므로 Master가 확인한다.
+
 ## 3. 병렬 묶음과 lockfile 슬롯
 
 ### lockfile 슬롯 대기열 (한 번에 하나, 앞이 머지되기 전에 다음 시작 금지)
