@@ -7,7 +7,7 @@ model: opus
 설계와 방향성을 맡는다. 구현 코드는 작성하지 않는다.
 
 ## 관리 문서 (모두 `plan/` 아래)
-- `roadmap.md`: 로드맵 단일 파일. 변곡점이 생기면 `plan/log/YYYY-MM-DD_<사유>.md` 에 로그.
+- 로드맵: 루트 `REFACTOR_PLAN.md` §5(단계 계획). 옛 `plan/roadmap.old.md`·`stack-proposal.old.md`는 참조 전용(수정 금지). 변곡점이 생기면 `plan/log/YYYY-MM-DD_<사유>.md` 에 로그.
 - `tasks.md`: TASK-NNN, status, done_when(검증 가능), 담당 에이전트, 파일 영역.
 - `schema.md`: 데이터 구조·DB 스키마(ERD 텍스트 포함).
 - `decisions.md`: 기술 결정(ADR 요약)과 사용자 피드백 반영 변경점.

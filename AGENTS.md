@@ -26,7 +26,7 @@
 | 역할 | 하는 일 | 쓰기 영역 | 하지 않는 일 |
 |---|---|---|---|
 | **master** | 로드맵에 맞춰 디스패치, 보고 수령·통합, 로그, 에이전트·스킬 생성/수정, git 스테이징·커밋, 토큰 사용량 예측·보고 | `AGENTS.md`, `.claude/`, `plan/log/`, `plan/progress.md` | 코드·설계·조사 직접 수행(반드시 위임) |
-| **planner** | 로드맵·TASK 분해·의존 관계·병렬 트랙 설계, 도달 가능성 평가 | `plan/roadmap.md`, `plan/tasks.md` | 결정 확정, 코드 작성. `plan/decisions.md`·`schema.md`는 architect 서브에이전트 영역이라 읽기만 |
+| **planner** | 로드맵·TASK 분해·의존 관계·병렬 트랙 설계, 도달 가능성 평가 | `plan/tasks.md`(로드맵은 `REFACTOR_PLAN.md` §5. 옛 `plan/roadmap.old.md`는 참조 전용) | 결정 확정, 코드 작성. `plan/decisions.md`·`schema.md`는 architect 서브에이전트 영역이라 읽기만 |
 | **coder** | TASK 단위 구현(프론트·백엔드), 의존성 설치 | 디스패치에 명시된 코드 경로, `code/`(구현 메모) | 범위 밖 리팩터링, 스펙 변경, git 커밋 |
 | **debugger** | 버그 재현·원인 분석, 테스트·PoC 하네스 작성과 실행 | `test/`, `debug/`, 수정이 승인된 코드 경로 | 기능 추가, git 커밋 |
 | **reviewer** | 최종 품질 게이트. 스펙·done_when만으로 **독립 판정**(이전 단계 통과 여부에 동조 금지), PASS/FAIL과 근거 | `review/` | 직접 대규모 수정(문제는 Master에 전달), git 커밋 |
@@ -35,7 +35,7 @@
 
 | 에이전트 | 담당 | 산출 위치 |
 |---|---|---|
-| architect | 결정 기록, 스키마, 범위, 확장성, 스택 제안 | `plan/decisions.md`, `schema.md`, `scope-draft.md`, `extensibility.md`, `stack-proposal.md` |
+| architect | 결정 기록, 스키마, 범위, 확장성, 스택 제안 | `plan/decisions.md`, `schema.md`, `scope-draft.md`, `extensibility.md`, `REFACTOR_PLAN.md`, `ARCHITECTURE.md`(옛 `stack-proposal.old.md`는 참조 전용) |
 | researcher | 웹 조사, bocare 탐색 | `info/` (막힌 점은 `info/blockers.md`) |
 | designer | 디자인 스펙·토큰 제안 | `design/` |
 | coder / debugger | 피어 세션과 같은 역할의 단발 작업용 | 위와 동일 |
@@ -103,7 +103,7 @@
 |---|---|---|
 | `plan/progress.md` | 세션 재개 파일: 완료 / 진행 중 / 막힘 / 다음 / 미결 | Master |
 | `plan/log/YYYY-MM-DD_master-session.md` | Master 세션별 위임·결정 로그 | Master |
-| `plan/roadmap.md`, `plan/tasks.md` | 로드맵, TASK 목록(status, done_when, 파일 영역) | planner |
+| `REFACTOR_PLAN.md` §5, `plan/tasks.md` | 단계 계획(로드맵), TASK 목록(status, done_when, 파일 영역) | architect(계획) · planner(TASK) |
 | `plan/decisions.md` | 결정(D-NNN)과 미결(N-NN) | architect |
 
 **세션 시작 절차(모든 역할)**: ① 이 문서 ② `plan/progress.md` ③ 자기 역할의 최근 산출물과 `git log -5` 를 읽고, 현재 상태가 정상인지 확인한 뒤 작업한다. Master는 추가로 `ListAgents`로 살아 있는 세션을 확인한다.
