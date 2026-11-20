@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --root ../.. packages/db/"
+    "test": "vitest run --root ../.. back/db/"
   },
   "sideEffects": false,
   "dependencies": {

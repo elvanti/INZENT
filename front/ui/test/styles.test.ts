@@ -11,7 +11,7 @@ const files = readdirSync(SRC)
 const RAW = /--(white|scrim|slate|night|blue|green|red|amber|orange|yellow|sky|teal|gray|neutral)-?/;
 const semantic = new Set([...TOKENS.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]!).filter((n) => !RAW.test(n)));
 
-describe('packages/ui CSS 규칙', () => {
+describe('front/ui CSS 규칙', () => {
   it('파일이 있다', () => expect(files.length).toBeGreaterThanOrEqual(10));
   it.each(files)('$f: 하드코딩 색·px 리터럴 없음', ({ css }) => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);

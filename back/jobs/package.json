@@ -6,7 +6,7 @@
   "description": "배치 작업: data/ 시드 import(TASK-052), 아웃박스 디스패처·감사 체인 검증(TASK-017). DB는 bz_jobs(배치)·마이그레이션 역할(시드)로 접속.",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --root ../.. apps/jobs/"
+    "test": "vitest run --root ../.. back/jobs/"
   },
   "dependencies": {
     "@bozone/db": "workspace:*",

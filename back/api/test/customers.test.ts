@@ -121,7 +121,7 @@ describe('가시성·권한(DB 정책 + rbac)', () => {
 });
 
 describe('평문 암호화 필드 경로 없음(코드 검색)', () => {
-  it('apps/api/src(민감 경로 모듈 밖)에 암호문 열 이름이 나오지 않는다', () => {
+  it('back/api/src(민감 경로 모듈 밖)에 암호문 열 이름이 나오지 않는다', () => {
     const SRC = fileURLToPath(new URL('../src', import.meta.url));
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
     const hits = walk(SRC)

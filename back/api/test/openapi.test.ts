@@ -5,7 +5,7 @@ import { buildApp } from '../src/app';
 import type { AuthDeps } from '../src/auth/config';
 import { breakingChanges } from '../src/openapi-diff';
 
-// E6: OpenAPI 자동 생성 + 파괴 변경 검사. 스냅숏 apps/api/openapi.json 을 커밋한다.
+// E6: OpenAPI 자동 생성 + 파괴 변경 검사. 스냅숏 back/api/openapi.json 을 커밋한다.
 // API를 바꿨으면: pnpm --filter @bozone/api openapi:write → 파괴 변경이면 API_VERSION을 올리고 커밋 메시지에 이유를 적는다.
 const SNAPSHOT = fileURLToPath(new URL('../openapi.json', import.meta.url));
 
@@ -42,7 +42,7 @@ beforeAll(async () => {
 describe('OpenAPI 스냅숏', () => {
   it('생성한 문서 = 커밋된 openapi.json (다르면 파괴 변경 목록과 함께 실패)', () => {
     if (process.env.UPDATE_OPENAPI) writeFileSync(SNAPSHOT, `${JSON.stringify(generated, null, 2)}\n`);
-    expect(existsSync(SNAPSHOT), 'apps/api/openapi.json 없음 — pnpm --filter @bozone/api openapi:write').toBe(true);
+    expect(existsSync(SNAPSHOT), 'back/api/openapi.json 없음 — pnpm --filter @bozone/api openapi:write').toBe(true);
     // 비교는 내용(JSON) 기준 — 파일 서식은 prettier가 맡는다
     const committed: unknown = JSON.parse(readFileSync(SNAPSHOT, 'utf8'));
     if (JSON.stringify(committed) !== JSON.stringify(generated)) {

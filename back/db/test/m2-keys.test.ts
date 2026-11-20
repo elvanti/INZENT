@@ -6,7 +6,7 @@ import { affected, asRole, expectPgError, freshDb, SLOW, type TestDb } from './h
 import { AA, asUser, ctx, DA1, DA2, DAP, DB1, inTenant, KA, OA, OB, P256, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
 
 const golden = JSON.parse(
-  readFileSync(new URL('../../crypto-core/test/vectors/golden-envelope-v1.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../packages/crypto-core/test/vectors/golden-envelope-v1.json', import.meta.url), 'utf8'),
 ) as { envelope: string; dataKeyId: string };
 
 let t: TestDb;

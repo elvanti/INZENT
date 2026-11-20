@@ -6,8 +6,8 @@
   "description": "Fastify 5 API (/v1). 평문 미취급 — 민감 필드는 브라우저가 암호화한 봉투만 다룬다(D-024). bz_crypto 풀은 src/modules/sensitive 에서만(R9).",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --root ../.. apps/api/",
-    "openapi:write": "UPDATE_OPENAPI=1 vitest run --root ../.. apps/api/test/openapi.test.ts",
+    "test": "vitest run --root ../.. back/api/",
+    "openapi:write": "UPDATE_OPENAPI=1 vitest run --root ../.. back/api/test/openapi.test.ts",
     "dev": "tsx watch src/server.ts",
     "start:dev": "tsx src/server.ts"
   },

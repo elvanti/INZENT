@@ -14,9 +14,9 @@ test/
 pnpm-lock.yaml
 
 # 생성물, 그리고 design/tokens.draft.json 과 바이트 동일하게 유지하는 원천
-packages/design-tokens/tokens.css
-packages/design-tokens/tokens.ts
-packages/design-tokens/tokens.json
+front/design-tokens/tokens.css
+front/design-tokens/tokens.ts
+front/design-tokens/tokens.json
 
 # 빌드 산출물
 dist/

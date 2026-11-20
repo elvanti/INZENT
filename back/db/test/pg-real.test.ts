@@ -9,7 +9,7 @@ import { SEED_M3 } from './fixtures-m3';
 
 // TASK-004d(D-025): 실제 PostgreSQL에서만 확인할 수 있는 것. BZ_PG_URL이 있을 때(CI postgres:17 잡)만 돈다.
 // ① 앱 역할 LOGIN 연결로 테스트  ② 풀(2연결) 재사용 시 컨텍스트 누수 없음  ③ 슈퍼유저 세션 SET ROLE 거부  ④ 서버 버전 17
-// 나머지 packages/db 테스트 전체도 같은 잡에서 실 PG로 돈다(harness.ts 실 PG 모드).
+// 나머지 back/db 테스트 전체도 같은 잡에서 실 PG로 돈다(harness.ts 실 PG 모드).
 const PASSWORD = 'bz_ci_only';
 let t: TestDb;
 let appPool: pg.Pool;

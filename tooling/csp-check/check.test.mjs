@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { checkDist, checkPolicy } from './check.mjs';
 
 // TASK-097 done_when: 외부 오리진 참조 1건을 넣으면 실패, CSP는 script-src 'self' 수준이며 unsafe-inline·unsafe-eval 없음
-const POLICY = JSON.parse(readFileSync(new URL('../../apps/web/security-headers.json', import.meta.url), 'utf8'))[
+const POLICY = JSON.parse(readFileSync(new URL('../../front/web/security-headers.json', import.meta.url), 'utf8'))[
   'Content-Security-Policy'
 ];
 const dirs = [];

@@ -33,7 +33,7 @@ jobs:
       - run: pnpm tokens:check:spec
       - run: pnpm --filter @bozone/web build
       # TASK-097: 엄격 CSP(script-src 'self', unsafe-* 없음) + 빌드 산출물의 외부 오리진 참조·인라인 스크립트 0건
-      - run: node tooling/csp-check/check.mjs apps/web/dist apps/web/security-headers.json
+      - run: node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json
       # 생성물이 커밋본과 다르면 실패한다. 미추적(untracked) 생성물도 잡기 위해 porcelain 출력으로 판정한다.
       - name: 생성물 일치 검사
         run: |
@@ -45,7 +45,7 @@ jobs:
             exit 1
           fi
 
-  # TASK-004d(D-025): packages/db 테스트를 실제 PostgreSQL 17에서 돌린다. TASK-014(apps/api) 착수 전 게이트.
+  # TASK-004d(D-025): back/db 테스트를 실제 PostgreSQL 17에서 돌린다. TASK-014(back/api) 착수 전 게이트.
   # PGlite(PG 18, 단일 연결)로 재현할 수 없는 것: 버전 차이, LOGIN 역할 연결, 풀 재사용 누수, session_user 검사(pg-real.test.ts).
   db-postgres:
     runs-on: ubuntu-latest
@@ -72,7 +72,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # 역할은 클러스터 전역이라 테스트 파일을 직렬로 돌린다(파일마다 새 데이터베이스)
-      - run: pnpm exec vitest run packages/db --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
+      - run: pnpm exec vitest run back/db --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
 
   branch-name:
     if: github.event_name == 'pull_request'

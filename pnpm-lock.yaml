@@ -30,14 +30,14 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(@types/node@22.20.5)(jsdom@29.1.1)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  apps/api:
+  back/api:
     dependencies:
       '@bozone/crypto-core':
         specifier: workspace:*
         version: link:../../packages/crypto-core
       '@bozone/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../db
       '@bozone/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -79,11 +79,30 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
-  apps/jobs:
+  back/db:
+    dependencies:
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.5.16)(@types/pg@8.23.1)(pg@8.23.1)
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.5.16
+        version: 0.5.16
+      '@types/node':
+        specifier: ^22.20.5
+        version: 22.20.5
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+
+  back/jobs:
     dependencies:
       '@bozone/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../db
       '@bozone/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -104,23 +123,93 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
-  apps/web:
+  front/design-tokens: {}
+
+  front/pdf:
+    dependencies:
+      '@pdf-lib/fontkit':
+        specifier: 1.1.1
+        version: 1.1.1
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
+    devDependencies:
+      '@napi-rs/canvas':
+        specifier: 1.1.0
+        version: 1.1.0
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
+      '@types/pngjs':
+        specifier: 6.0.5
+        version: 6.0.5
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
+      pixelmatch:
+        specifier: 8.0.0
+        version: 8.0.0
+      pngjs:
+        specifier: 7.0.0
+        version: 7.0.0
+
+  front/ui:
+    dependencies:
+      '@bozone/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
+      '@radix-ui/react-checkbox':
+        specifier: 1.4.1
+        version: 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-radio-group':
+        specifier: 1.5.1
+        version: 1.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-toast':
+        specifier: 1.3.1
+        version: 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+    devDependencies:
+      '@testing-library/react':
+        specifier: 16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      axe-core:
+        specifier: 4.14.1
+        version: 4.14.1
+      jsdom:
+        specifier: 29.1.1
+        version: 29.1.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
+  front/web:
     dependencies:
       '@bozone/crypto-core':
         specifier: workspace:*
         version: link:../../packages/crypto-core
       '@bozone/design-tokens':
         specifier: workspace:*
-        version: link:../../packages/design-tokens
+        version: link:../design-tokens
       '@bozone/pdf':
         specifier: workspace:*
-        version: link:../../packages/pdf
+        version: link:../pdf
       '@bozone/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@bozone/ui':
         specifier: workspace:*
-        version: link:../../packages/ui
+        version: link:../ui
       '@tanstack/react-query':
         specifier: 5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.1)
@@ -181,100 +270,11 @@ importers:
         specifier: 8.3.8
         version: 8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  packages/db:
-    dependencies:
-      drizzle-orm:
-        specifier: 0.45.4
-        version: 0.45.4(@electric-sql/pglite@0.5.16)(@types/pg@8.23.1)(pg@8.23.1)
-    devDependencies:
-      '@electric-sql/pglite':
-        specifier: 0.5.16
-        version: 0.5.16
-      '@types/node':
-        specifier: ^22.20.5
-        version: 22.20.5
-      '@types/pg':
-        specifier: 8.23.1
-        version: 8.23.1
-      pg:
-        specifier: 8.23.1
-        version: 8.23.1
-
-  packages/design-tokens: {}
-
-  packages/pdf:
-    dependencies:
-      '@pdf-lib/fontkit':
-        specifier: 1.1.1
-        version: 1.1.1
-      pdf-lib:
-        specifier: 1.17.1
-        version: 1.17.1
-    devDependencies:
-      '@napi-rs/canvas':
-        specifier: 1.1.0
-        version: 1.1.0
-      '@types/node':
-        specifier: 22.20.5
-        version: 22.20.5
-      '@types/pngjs':
-        specifier: 6.0.5
-        version: 6.0.5
-      pdfjs-dist:
-        specifier: 6.5.438
-        version: 6.5.438
-      pixelmatch:
-        specifier: 8.0.0
-        version: 8.0.0
-      pngjs:
-        specifier: 7.0.0
-        version: 7.0.0
-
   packages/shared:
     dependencies:
       zod:
         specifier: 4.6.7
         version: 4.6.7
-
-  packages/ui:
-    dependencies:
-      '@bozone/design-tokens':
-        specifier: workspace:*
-        version: link:../design-tokens
-      '@radix-ui/react-checkbox':
-        specifier: 1.4.1
-        version: 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@radix-ui/react-radio-group':
-        specifier: 1.5.1
-        version: 1.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@radix-ui/react-toast':
-        specifier: 1.3.1
-        version: 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-    devDependencies:
-      '@testing-library/react':
-        specifier: 16.3.3
-        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@types/node':
-        specifier: 22.20.5
-        version: 22.20.5
-      '@types/react':
-        specifier: 19.3.0
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.0)
-      axe-core:
-        specifier: 4.14.1
-        version: 4.14.1
-      jsdom:
-        specifier: 29.1.1
-        version: 29.1.1
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
 
 packages:
 
