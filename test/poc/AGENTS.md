@@ -8,6 +8,7 @@
 - 커밋 메시지에 작업 식별자와 실행한 검증(명령과 결과)을 적는다.
 - 공유 파일(lockfile, 루트 package.json, packages/*/src/index.ts, SPECS.md, CI 설정)은 고치기 전에 알린다.
 - 공개 API·스펙 변경은 커밋 메시지에 이유를 적어 osqtr가 볼 수 있게 한다.
+- 구조 기준: 새 코드를 쓰기 전에 루트 `ARCHITECTURE.md` §0 위치표를 확인하고 `tooling/templates/`로 시작한다. `.old` 표식 경로는 참조 전용이다(루트 AGENTS.md §11).
 - 이 폴더: PoC는 CI 밖·참고용이며 main 제품 코드가 아니다. 엔진 로직은 packages/shared에서 테스트로 덮는다.
 
 원문: 루트 AGENTS.md §6

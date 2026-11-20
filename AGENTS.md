@@ -2,7 +2,7 @@
 
 > 제품 스펙·스택의 원천은 `SPECS.md`, 결정은 `plan/decisions.md`. 이 문서는 "누가 무엇을 어디에 쓰는가"만 규정한다.
 > 방법론 원본: `~/.claude/agent-orchestration-playbook.md` (hub-and-spoke). 충돌 시 이 문서가 우선한다.
-> 관리: Master만 수정한다. 최종 갱신 2026-11-18(§6 main 일자 운영 전환).
+> 관리: Master만 수정한다. 최종 갱신 2026-11-20(§11 코드 구조 기준·`.old` 표식).
 
 ## 1. 구조
 
@@ -16,7 +16,7 @@
 
 - Master 정의는 `.claude/agents/master.md`(메인 세션용, `claude --agent master`로 시작). 서브에이전트로 호출하지 않는다.
 - 모든 디스패치·통합·결정 반영·커밋은 Master가 한다. 워커(피어 세션·서브에이전트)는 서로에게 일을 시키지 않는다. 다른 워커의 도움이 필요하면 Master에게 보고한다.
-- **기본은 서브에이전트다(2026-11-11 사용자 지시).** 피어 세션은 세션 모델(Fable)로 돌아 토큰 소비가 커서, 사용자가 따로 띄우라고 할 때만 쓴다. §2의 역할 규칙은 같은 역할의 서브에이전트에도 그대로 적용한다(planner → architect, reviewer → code-reviewer).
+- **살아 있는 피어 세션이 우선이다(2026-11-20 사용자 지시, 2026-11-11 지시를 대체).** 위임 전에 `ListAgents`로 확인해 같은 역할의 피어(bozone-coder·debugger·planner·reviewer, tester 등)가 쉬고 있으면 `SendMessage`로 맡긴다. 피어가 없거나 바쁠 때만 서브에이전트를 띄운다. 피어는 세션 모델로 돌아 토큰이 커지므로 보고에 사용 토큰을 적게 한다. §2의 역할 규칙은 같은 역할의 서브에이전트에도 그대로 적용한다(planner → architect, reviewer → code-reviewer).
 - 사용자 결정이 필요한 사항은 워커가 임의로 확정하지 않는다. 선택지·추천과 함께 Master에게 올린다.
 
 ## 2. 세션 역할
@@ -81,7 +81,7 @@
 - `--force`·`--force-with-lease` push, 이미 push한 커밋의 `--amend`·rebase는 하지 않는다. 되돌릴 때는 `git revert`.
 - 커밋 단위는 완결된 작업 하나. 메시지에 작업 식별자를 남긴다(예: `feat(TASK-003): …`). 본문에 실행한 검증(명령과 결과)을 적는다.
 - `probe/<주제>` 탐색은 main에 넣지 않는다. 쓸 만하면 `test/poc/`로 옮겨 테스트와 함께 커밋한다.
-- 공유 파일(lockfile, 루트 `package.json`, `packages/*/src/index.ts`, `SPECS.md`, CI 설정)은 한 번에 한 사람만 고친다. 고치기 전에 상대에게 알린다.
+- 공유 파일(lockfile, 루트 `package.json`·`pnpm-workspace.yaml`·`vitest.config.mjs`·`eslint.config.mjs`·`tooling/eslint/**`, `packages/*/src/index.ts`·`packages/*/package.json` exports, `SPECS.md`, `ARCHITECTURE.md`, CI 설정)은 한 번에 한 사람만 고친다. 고치기 전에 상대에게 알린다.
 - `env.md`와 비밀 값은 커밋하지 않는다.
 
 ### 6.2 협업자(osqtr 외 개발자)와 그 에이전트
@@ -130,3 +130,10 @@ Master는 디스패치마다 작업 난도에 맞는 모델을 고른다. 에이
 - 같은 맥락을 이어가는 작업은 새로 띄우지 말고 기존 에이전트에 `SendMessage`로 이어 붙인다(다시 읽는 비용 절약).
 - 디스패치에는 읽을 문서를 절 단위로 지정한다. "전부 읽어라"는 쓰지 않는다.
 - 동시 실행은 3개 이하를 기본으로 한다.
+
+## 11. 코드 구조 기준 (2026-11-20~, 모든 역할)
+
+- 코드를 쓰거나 검수하기 전에 `ARCHITECTURE.md`를 읽는다. 위치는 §0 표, 의존 규칙은 §4.2, 기능 추가 순서는 §4.3에 있다. 새 파일은 `tooling/templates/`의 골격으로 시작한다.
+- 위치표에 없는 종류이거나 규약과 맞지 않으면 추측하지 말고 Master에게 묻는다.
+- `.old` 표식 경로(`*.old/`, `*.old.*`)는 참조 전용이다. 수정·import·새 작업을 하지 않는다. 필요하면 활성 위치로 복사해서 쓴다(`ARCHITECTURE.md` §9).
+- 리팩터 진행 상태와 단계는 `REFACTOR_PLAN.md`, 결함 목록은 `refactor/defects.md`에 있다.

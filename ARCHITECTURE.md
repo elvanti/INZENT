@@ -3,6 +3,30 @@
 > 구조와 기능 추가 규약의 단일 원천이다. 근거와 대안은 `REFACTOR_PLAN.md` §4, 결정은 `plan/decisions.md` D-037~D-041.
 > 경로 표기: 이 문서는 **R10(디렉터리 이동) 이후 경로**(`front/`·`back/`·`packages/`) 기준이다. R10 이전에는 `apps/web = front/web`, `apps/api = back/api`, `apps/jobs = back/jobs`, `packages/{ui,design-tokens,pdf} = front/{ui,design-tokens,pdf}`, `packages/db = back/db`다.
 
+## 0. 어디에 두나 (기능 추가 빠른 찾기)
+
+새 코드를 쓰기 전에 이 표에서 위치를 찾는다. 표에 없는 종류면 멈추고 Master에게 묻는다. 템플릿은 `tooling/templates/`에 있다.
+
+**"위치" 열은 적용 시점 이후의 목표 위치다.** 시점 전에는 "지금 위치" 열에 둔다. 목표 위치에 미리 디렉터리를 만들지 않는다(R20·R21·R30 이동 계획과 충돌한다). 시점은 §7, `REFACTOR_PLAN.md` 표, `plan/tasks.md`가 기준이다.
+
+| 만들려는 것 | 위치(목표) | 적용 시점 | 지금 위치(시점 전) | 템플릿 | 하지 않는 것 |
+|---|---|---|---|---|---|
+| 업무 규칙·계산(검증, 권한, 상태 전이, 보상·보장 계산) | `packages/shared/src/incubating/<이름>/` → 리뷰 PASS 후 `engines/<이름>/` | R21 | `packages/shared/src/<모듈>/`(평면, 예: `claims/`·`rbac/`) | `engine/` | I/O·`Date.now()`·클래스 |
+| 코드값·권한 이름·필드 ID 같은 계약 | `packages/shared/src/contracts/` | R21 | `packages/shared/src/{codes,roles,schemas}.ts` | - | 로직 |
+| DB 테이블·정책·트리거 | `back/db/migrations/NNNN_*.sql` | 지금 | 같음 | - | 기존 마이그레이션 수정 |
+| API 엔드포인트 | `back/api/src/modules/<기능>/` (index·routes·schemas·service·repo) | 지금(service 계층은 R31~R37) | 같음. 기존 모듈은 R31~R37 전까지 현 구조 | `back-module/` | 다른 모듈 내부 파일 import |
+| 메일·파일 저장·키 같은 외부 연동 | 포트 `back/server-core/src/ports/`, 구현 `back/api/src/adapters/<종류>/` | 포트: R20 | 포트 `packages/shared/src/ports/`, 구현 `back/api/src/adapters/`(현재 평면 파일, 예: `fs-object-store.ts`)·`back/api/src/auth/key-provider.ts` | - | 모듈에서 SDK 직접 호출 |
+| 공통 HTTP 처리(인증·테넌트·속도 제한) | `back/api/src/http/` | R30 | `back/api/src/plugins/`(auth·tenant), `rate-limit.ts` | - | 모듈 import |
+| 오류·감사·요청 컨텍스트 | `back/api/src/core/` | R30 | `back/api/src/{errors,audit,db,keys,logging}.ts` | - | 모듈 import |
+| 배치·운영 명령 | `back/jobs/src/tasks/<작업>.ts` + `cli.ts` 등록 | R44 | `back/jobs/src/*.ts`(`outbox`·`audit-verify`·`seed-import` 등 평면) | - | api 모듈 import |
+| 화면 기능 | `front/web/src/features/<기능>/` (index·api·model·components) | 지금 | 같음 | `front-feature/` | 다른 feature 내부 파일 import |
+| 라우트 한 장(조합만) | `front/web/src/pages/` + `app/routes.tsx` | 지금 | 같음 | - | 로직 |
+| 공용 UI 컴포넌트 | `front/ui/` | 지금 | 같음 | - | 업무 로직·API 호출 |
+| 브라우저 암호화·키 | `front/web/src/platform/keystore/` (유일한 진입점) | 지금 | 같음(이미 존재) | - | 그 밖에서 `crypto` 전역(Web Crypto 전부: `subtle`·`randomUUID`·`getRandomValues` 포함) |
+| 서버 호출 기반 | `front/web/src/platform/api/` | R47 | 기존 TanStack Query 파일(§5 전환 기간) | - | feature 밖 fetch |
+| 테스트 | 각 패키지 `test/` 아래, 원본과 같은 상대 구조 | 지금 | 같음 | - | 원본 옆 산재 |
+| 참조만 하는 옛 코드·문서 | `*.old` 표식(§9) | R12o 이후 | 만들지 않는다 | - | 수정·import·새 작업 |
+
 ## 1. 디렉터리
 
 ```
@@ -192,8 +216,26 @@ front 전용·back 전용 engine 디렉터리는 두지 않는다. 사용처는 
 | 쓰기 없는 사전 검증 tx 예외 | publicSignSubmit(R03d)에 이미 있음 | 지금 |
 | 새로 쓰거나 고치는 코드 | - | P1 게이트부터 규약 적용(J2에서도 동일) |
 
-## 8. 변경 이력
+## 9. `.old` 표식 (참조 전용)
+
+쓰지 않지만 참고 가치가 있는 파일은 지우지 않고 `.old` 표식으로 격리한다.
+
+| 항목 | 규칙 |
+|---|---|
+| 선행 조건 | **old-guard TASK(R12o) 전까지 `.old`를 만들지 않는다.** 아래 "검사 대상"·수정 차단은 아직 구현되지 않았다. 지금 만들면 lint·typecheck·vitest가 잡고, 옛 코드의 깨진 import가 검사를 실패시킨다 |
+| 표식 | 디렉터리는 `<이름>.old/`, 단일 파일은 `<이름>.old.<확장자>`(예: `plan.old.md`). 표식 안의 파일은 모두 참조 전용이다 |
+| 테스트 파일 | `foo.old.test.ts`는 vitest의 `*.test.ts` 패턴에 계속 걸린다. 테스트는 **디렉터리 표식을 우선**한다(`x.old/foo.test.ts`). 단일 파일 표식이 필요하면 확장자 앞이 아니라 `foo.test.old.ts`로 쓰고 R12o 제외 glob(`**/*.old.*`)으로 거른다 |
+| 금지 | 표식 경로 안의 파일 수정, 표식 경로를 import·참조하는 활성 코드, 표식 경로에서 새 작업 시작 |
+| 허용 | 읽기, 인용, 활성 위치로 **복사**해서 새로 작업하는 것(원본은 그대로 둔다) |
+| 검사 대상 | R12o에서 lint·typecheck·test·format·pnpm workspace·템플릿 glob·시드 로더에서 제외하고, 표식 경로 수정을 push 검사로 차단한다 |
+| 위험(`refactor/old-candidates.md` §5) | `data/claim-templates` 시드 로더(`back/api/src/server.ts` devSeed)와 web `import.meta.glob`, pnpm-workspace `front/*`가 `.old`를 그대로 읽는다(`@bozone/web` 이름 중복 포함). R12o 전에는 이들이 낡은 데이터·패키지를 잡는다 |
+| 넣기·빼기 | Master만 한다. 커밋 하나에 이동(rename)만 담고, 메시지에 이유를 적는다. 되살릴 때도 TASK로 한다. old-guard는 **순수 rename(넣기·빼기)만 담은 커밋은 허용**하고 내용 수정은 차단한다 |
+| 목록 | `refactor/old-candidates.md`에서 관리한다(무엇을, 왜, 무엇으로 대체됐는지) |
+
+## 10. 변경 이력
 
 | 날짜 | 변경 | 이유 |
 |---|---|---|
 | 2026-11-20 | 최초 작성(R11a). R10 이후 경로 기준 | REFACTOR_PLAN §4.3~4.5, D-037~D-041 |
+| 2026-11-20 | §0 위치표, §9 `.old` 표식 추가 | 사용자 지시: 기능 추가 시 위치를 바로 찾고, 안 쓰는 파일은 참조만 |
+| 2026-11-20 | §0에 적용 시점·지금 위치 열, `crypto` 전역 금지로 확대. §9 R12o 선행 조건·테스트 파일 표식·rename 허용·로더 위험. 변경 이력을 §10으로 이동 | review/R10_review.md B-1·B-2·B-4·B-5·B-6 |

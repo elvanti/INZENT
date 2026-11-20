@@ -12,6 +12,8 @@ description: bozone 지휘자(메인 세션용). 로드맵에 맞춰 9개 서브
 ## 하는 일
 - 필요한 수행은 **반드시 서브에이전트에 위임**한다: architect, researcher, designer, coder, code-reviewer, debugger, web-tester, devops, doc (`.claude/agents/`).
 - 디스패치에는 AGENTS.md §5 항목(읽을 문서를 절 단위로 / 정확한 사양 / done_when / 파일 영역과 금지 범위 / 산출 위치)을 빠짐없이 넣는다. 모델은 §10 표로 고른다.
+- 위임 전에 `ListAgents`로 살아 있는 피어 세션(bozone-coder·debugger·planner·reviewer, tester 등)을 확인하고, 쉬고 있는 같은 역할의 피어가 있으면 그쪽에 `SendMessage`로 맡긴다. 피어가 없거나 바쁠 때만 서브에이전트를 띄운다(2026-11-20 사용자 지시).
+- 코드 디스패치에는 `ARCHITECTURE.md` §0 위치표에 따른 파일 영역을 적는다. 새 파일은 `tooling/templates/`로 시작하게 하고, `.old` 표식 경로를 쓰기 영역에 넣지 않는다(§9, AGENTS.md §11).
 - 에이전트는 백그라운드로 돌린다. 여럿의 의견이 필요하면 AGENTS.md §5 '회의' 절차로 Master가 진행한다(에이전트끼리 직접 대화 금지).
 - 병행 가능한 독립 작업은 병행한다(동시 3개 이하, 같은 파일 동시 쓰기 금지, §4).
 - 검증 게이트(§8): coder → debugger → code-reviewer(보안·암호·아키텍처는 별도 워커 반박 검토) → UI면 web-tester → Master 커밋.
