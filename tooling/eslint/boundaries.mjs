@@ -115,19 +115,5 @@ export const boundaryConfigs = [
       ],
     },
   })),
-  // R9: bz_crypto 풀(`db.crypto`) 접근은 sensitive 모듈 안에서만. 지금은 조립 루트(server.ts 등)도 접근하지 않으므로 예외가 없다.
-  // R11b 에서 public-face 규칙으로 흡수하며, 그때 조립 루트 허용을 정한다(REFACTOR_PLAN M2).
-  {
-    files: ['back/**'],
-    ignores: [SENSITIVE],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "MemberExpression[property.name='crypto']:matches([object.name='db'], [object.property.name='db'])",
-          message: '경계 R9: db.crypto(bz_crypto 풀)는 back/api/src/modules/sensitive 안에서만 쓴다.',
-        },
-      ],
-    },
-  },
+  // R9 db.crypto 접근 제한은 R11b 에서 tooling/eslint/rules/public-face.mjs(bozone/r9-db-crypto)로 옮겼다.
 ];

@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import { appRuleConfigs } from './tooling/eslint/app-rules.mjs';
 import { boundaryConfigs } from './tooling/eslint/boundaries.mjs';
 
 export default defineConfig(
@@ -20,6 +21,8 @@ export default defineConfig(
   tseslint.configs.recommended,
   { files: ['**/*.mjs'], languageOptions: { globals: globals.node } },
   ...boundaryConfigs,
+  // 앱 내부·engine 경계(A1~A4·A6)와 R9 db.crypto(R11b)
+  ...appRuleConfigs,
   // front/web: 브라우저 전역. 암호 API 는 platform/keystore 안에서만 쓴다(암호 모듈 경계, TASK-020).
   {
     files: ['front/web/**'],

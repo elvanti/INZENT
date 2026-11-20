@@ -137,19 +137,30 @@ describe('패키지 경계 lint', { timeout: 60_000 }, () => {
     expect(await boundaryErrors(filePath, specifier)).toEqual([]);
   });
 
-  const dbCrypto = (filePath, code) => messages(filePath, code, 'no-restricted-syntax');
+  // R9(bozone/r9-db-crypto, R11b 에서 public-face 규칙으로 흡수). 우회 3종(review/R10_review.md A-R1)도 잡는다.
+  const dbCrypto = (filePath, code) => messages(filePath, code, 'bozone/r9-db-crypto');
   it.each([
     ['back/api/src/modules/claims/routes.ts', 'await deps.db.crypto(ctx, async (tx) => tx);\n'],
-    ['back/api/src/server.ts', 'await db\n  .crypto(ctx, f);\n'],
+    ['back/api/src/app.ts', 'await db\n  .crypto(ctx, f);\n'],
     ['back/jobs/src/outbox.ts', 'const run = db.crypto;\nexport default run;\n'],
-  ])('R9: sensitive 밖 %s 의 db.crypto 접근은 위반', async (filePath, code) => {
+    ['back/api/src/modules/claims/routes.ts', 'const { crypto } = deps.db;\nawait crypto(ctx, f);\n'], // 구조 분해
+    ['back/api/src/modules/claims/routes.ts', 'const { db: { crypto: c } } = deps;\nawait c(ctx, f);\n'], // 중첩 구조 분해
+    ['back/api/src/modules/claims/routes.ts', 'const d = deps.db;\nawait d.crypto(ctx, f);\n'], // 별칭
+    ['back/api/src/modules/files/routes.ts', "await deps.db['crypto'](ctx, f);\n"], // 계산 속성
+    ['back/api/src/modules/files/routes.ts', 'await deps.db[`crypto`](ctx, f);\n'], // 템플릿 리터럴 키
+    ['back/api/src/modules/files/routes.ts', "const k = 'cry' + 'pto';\nawait deps.db[k](ctx, f);\n"], // 변수 키
+    ['back/db/src/tenant.ts', 'export const pick = (r) => r.crypto;\n'],
+  ])('R9: 허용 위치 밖 %s 의 db.crypto 접근(우회 포함)은 위반', async (filePath, code) => {
     const errors = await dbCrypto(filePath, `const deps = {}, db = {}, ctx = {}, f = () => 0;\n${code}`);
     expect(errors.some((m) => m.includes('경계 R9'))).toBe(true);
   });
-  it('R9: sensitive 모듈 안의 db.crypto 접근은 허용, 다른 이름의 crypto 속성은 허용', async () => {
+  it('R9: sensitive 모듈과 조립 루트(server.ts)는 허용, globalThis.crypto·다른 이름 속성은 허용', async () => {
     const code = 'const deps = { db: {} }, ctx = {};\nawait deps.db.crypto(ctx, async (tx) => tx);\n';
     expect(await dbCrypto('back/api/src/modules/sensitive/index.ts', code)).toEqual([]);
-    expect(await dbCrypto('back/api/src/server.ts', 'export const r = globalThis.crypto.randomUUID();\n')).toEqual([]);
+    expect(await dbCrypto('back/api/src/server.ts', code)).toEqual([]);
+    const other =
+      "export const r = globalThis.crypto.randomUUID();\nconst db = {};\nexport const t = db.tenant ?? db['app'];\n";
+    expect(await dbCrypto('back/api/src/modules/claims/routes.ts', other)).toEqual([]);
   });
 
   it.each([
@@ -244,12 +255,12 @@ describe('설정 glob 실경로 매치', { timeout: 120_000 }, () => {
     }
   });
 
-  it('SENSITIVE glob 과 db.crypto 규칙이 실제 파일에 맞는다', async () => {
+  it('SENSITIVE glob 과 R9 db.crypto 규칙(허용: sensitive·server.ts)이 실제 파일에 맞는다', async () => {
     expect(matching(SENSITIVE).length).toBeGreaterThan(0);
-    const inside = await eslint.calculateConfigForFile('back/api/src/modules/sensitive/index.ts');
-    const outside = await eslint.calculateConfigForFile('back/api/src/server.ts');
-    expect(inside.rules['no-restricted-syntax']).toBeUndefined();
-    expect(JSON.stringify(outside.rules['no-restricted-syntax'])).toContain('db.crypto');
+    for (const f of ['back/api/src/modules/sensitive/index.ts', 'back/api/src/server.ts'])
+      expect((await eslint.calculateConfigForFile(f)).rules['bozone/r9-db-crypto'], f).toBeUndefined();
+    for (const f of ['back/api/src/app.ts', 'back/api/src/modules/claims/routes.ts', 'back/jobs/src/outbox.ts'])
+      expect((await eslint.calculateConfigForFile(f)).rules['bozone/r9-db-crypto'], f).toEqual([2]);
   });
 
   it('web 암호 API 금지 glob 과 keystore 예외 glob 이 실제 파일에 맞는다', async () => {
