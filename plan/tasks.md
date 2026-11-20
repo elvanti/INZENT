@@ -292,10 +292,10 @@ done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지�
 | R05 | 결정 기록(D-037~D-041, N44~N51), D-012·N34·D-015 개정 표기, PLAN v0.5 | architect | **완료**(2026-11-20). SPECS 47·60행(Vercel 선택 사항) 개정안은 Master 영역이고 (e)(N46) 결정 후 반영 | `plan/decisions.md`, `REFACTOR_PLAN.md` | 사용자 답변 |
 | R10 | **이동 + 경계 lint 갱신을 한 커밋으로**: `git mv`로 `front/*`·`back/*`·`packages/*` 재배치, 워크스페이스·vitest·scripts·CI·`tooling/seed-validate`·eslint·`.prettierignore`·`boundaries.mjs`(예약 이름 `front/admin`·`front/mobile`) 갱신. **TASK-097 반영: `.github/workflows/ci.yml`의 csp-check 단계와 `front/web/security-headers.json` 경로(`vite.config.ts` 포함)를 함께 옮긴다** | coder(sonnet) | **완료**(Master 보고 기준, 이후 문서 경로 정정 커밋 b4dc880) | 이동 대상, 루트 설정, `tooling/eslint/**`, CI | R02b, R03a, R03b, R04 |
 | R11a | `ARCHITECTURE.md` + `tooling/templates/**`(모듈·feature·engine 골격, feature `api.ts`는 RTK Query 형태) | architect(sonnet) | **완료**(2026-11-21. 템플릿 engine 골든 테스트 위치 정정 `test/<name>/` 반영) | `ARCHITECTURE.md`, `tooling/templates/**` | R10 |
-| R11b | 앱 내부·engine 경계 lint A1~A7, `public-face.mjs`, `legacy-allowlist.mjs`(상한 테스트) | coder(sonnet), 검토 code-reviewer(sonnet) | **검수 중**(작업 트리에 미커밋 상태: `eslint.config.mjs`, `tooling/eslint/{app-rules,legacy-allowlist,rules/**}`, boundaries·old-guard 수정) | `tooling/eslint/**`, `eslint.config.mjs` | R10 |
-| R12o | `.old` 표식·검사 제외·old-guard: 쓰지 않는 문서 4개·PoC 10개를 참조 전용으로 격리(ARCHITECTURE §9) | coder | **완료**(커밋 9beefe0) | `tooling/old-guard/**`, `.old` 표식 경로 | R10 |
-| R12 | `packages/shared`에 `test` 스크립트 추가(지금은 `pnpm --filter @bozone/shared test`가 테스트 0건으로 통과). `packages/*/CLAUDE.md`의 테스트 실행 안내도 맞춘다. R03a 지적 4번. R10 done_when ⑤(테스트 수 기준선 동일)를 깨지 않도록 **R10 뒤 별도 TASK**로 둔다(R10은 동작·테스트 불변 이동 커밋) | coder(haiku) | 선행 대기(R10) | `packages/shared/package.json`, `packages/*/CLAUDE.md` | R10 |
-| R13 | SW denylist `/v1`, `front/web/README.md` 갱신 | coder(haiku) | 선행 대기(R10) | `front/web/vite.config.ts`, README | R10 |
+| R11b | 앱 내부·engine 경계 lint A1~A7, `public-face.mjs`, `legacy-allowlist.mjs`(상한 테스트) | coder(sonnet), 검토 code-reviewer(sonnet) | **완료**(커밋 0013592, 우회 차단 보강 R12o-2 ba38cde) | `tooling/eslint/**`, `eslint.config.mjs` | R10 |
+| R12o | `.old` 표식·검사 제외·old-guard: 쓰지 않는 문서 4개·PoC 10개를 참조 전용으로 격리(ARCHITECTURE §9) | coder | **완료**(커밋 9beefe0, 우회 차단 보강 R12o-2 ba38cde) | `tooling/old-guard/**`, `.old` 표식 경로 | R10 |
+| R12 | `packages/shared`에 `test` 스크립트 추가(지금은 `pnpm --filter @bozone/shared test`가 테스트 0건으로 통과). `packages/*/CLAUDE.md`의 테스트 실행 안내도 맞춘다. R03a 지적 4번. R10 done_when ⑤(테스트 수 기준선 동일)를 깨지 않도록 **R10 뒤 별도 TASK**로 둔다(R10은 동작·테스트 불변 이동 커밋) | coder(haiku) | **완료**(커밋 53ceafd, shared 25 files 563 passed) | `packages/shared/package.json`, `packages/*/CLAUDE.md` | R10 |
+| R13 | SW denylist `/v1`, `front/web/README.md` 갱신 | coder(haiku) | **완료**(커밋 2506204) | `front/web/vite.config.ts`, README | R10 |
 | R14 | CI 잡 분리(verify-common·verify-front·verify-back·db-postgres), `branch-name` 제거. **verify-front는 csp-check 단계(TASK-097)를 유지한다** | devops(sonnet) | 선행 대기(R10) | `.github/workflows/ci.yml`, `docs/infra/ci-policy.md` | R10 |
 | R66 | **동의 기록 정정 절차**(R03a 지적 1번): R03a 이후 미래 시각(`grantedAt > now`) 동의 기록은 그 시각까지 invalid로 남고 재동의·철회가 모두 막힌다. 운영자 정정 경로를 만든다 — jobs CLI 명령(`consent:correct`, 마이그레이터급 또는 전용 역할, audit 행 필수)과 runbook. **오픈 전 필수**로 판단(잘못 입력된 미래 시각 기록이 운영에서 고객 동의를 영구 차단할 수 있고 사후 수단이 DB 직접 수정뿐이라 감사 체인과 충돌). 추천: P4 R44(jobs CLI)에 명령을 추가하고 runbook은 P6 R60과 묶는다 | coder(sonnet, 감사·권한은 opus 검토) | 선행 대기(R44) | `back/jobs/src/tasks/consent-correct.ts`, `infra/runbooks/consent-correction.md` | R44 |
 | R67 | (선택) 시계 오차 전제(NTP) 운영 체크리스트 반영(R03a 지적 2번): 호스트 NTP 동기화(chrony 등) 확인을 R60 호스트 runbook과 오픈 체크리스트에 한 줄 추가. `REFACTOR_PLAN.md` §7 반영은 Master 영역이라 **Master에게 제안만** 한다 | devops(haiku) | 선행 대기(R60) | `infra/runbooks/**`(R60 문서 내) | R60 |
@@ -307,12 +307,12 @@ done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지�
 
 | ID | 제목 | 담당(모델) | status | 파일 영역 | 선행 |
 |---|---|---|---|---|---|
-| R40 | tsup 번들: api `dist/server.js`, jobs `dist/cli.js`, `start`. `MIGRATIONS_DIR`·`BZ_DATA_DIR` 주입(D-046) | coder(sonnet) | **착수 가능**(R10 완료. R11b 검수와 파일 분리라 병렬 가능, 커밋은 R11b 뒤 권장) | `back/{api,jobs,db}/package.json`, `back/{api,jobs}/tsup.config.ts`, `back/db/src/paths.ts`, lockfile | R10 |
-| R46 | outbox 생산자 판정(0이면 worker 비활성) | debugger(sonnet) | **착수 가능**(코드 수정 없음, 문서만) | `refactor/outbox-status.md` | - |
-| R41 | `S3ObjectStore` + MinIO 테스트, `BZ_OBJECT_STORE`. 운영 모드에서 fs 거부(D-047) | coder(sonnet) | 선행 대기(R40) | `back/api/src/adapters/object-store/s3.ts`, `back/api/test/adapters/object-store/**`, `back/api/src/{server,config}.ts` 조립 | R40 |
-| R42 | `SmtpMailer`·`LogMailer`. 운영 모드에서 LogMailer 거부(D-048) | coder(sonnet) | 선행 대기(R40) | `back/api/src/adapters/mailer/{smtp,log}.ts`, `back/api/test/adapters/mailer/**`, `config.ts` | R40 |
+| R40 | tsup 번들: api `dist/server.js`, jobs `dist/cli.js`, `start`. `MIGRATIONS_DIR`·`BZ_DATA_DIR` 주입(D-046) | coder(sonnet) | **완료**(커밋 dba6418) | `back/{api,jobs,db}/package.json`, `back/{api,jobs}/tsup.config.ts`, `back/db/src/paths.ts`, lockfile | R10 |
+| R46 | outbox 생산자 판정(0이면 worker 비활성) | debugger(sonnet) | **완료**(커밋 58bf950) | `refactor/outbox-status.md` | - |
+| R41 | `S3ObjectStore` + MinIO 테스트, `BZ_OBJECT_STORE`. 운영 모드에서 fs 거부(D-047) | coder(sonnet) | **완료**(커밋 738a780, 로컬 커밋·push 대기) | `back/api/src/adapters/object-store/s3.ts`, `back/api/test/adapters/object-store/**`, `back/api/src/{server,config}.ts` 조립 | R40 |
+| R42 | `SmtpMailer`·`LogMailer`. 운영 모드에서 LogMailer 거부(D-048) | coder(sonnet) | **진행 중**(bozone-coder) | `back/api/src/adapters/mailer/{smtp,log}.ts`, `back/api/test/adapters/mailer/**`, `config.ts` | R40 |
 | R43★ | 비밀 파일 주입 `BZ_*_FILE` | coder(sonnet), 검토 opus | 선행 대기(R42) | `back/api/src/config.ts`, `back/jobs/src/config.ts`, log-leak 테스트 | R42 |
-| R44 | jobs CLI(`migrate`·`bootstrap`·`seed:import --dir`·`audit:verify`·`outbox:dispatch --loop`), 명령별 DB 역할 분리(D-029) | coder(sonnet) | 선행 대기(R40) | `back/jobs/src/{cli,config}.ts`, `back/jobs/src/tasks/**` | R40 |
+| R44 | jobs CLI(`migrate`·`bootstrap`·`seed:import --dir`·`audit:verify`·`outbox:dispatch --loop`), 명령별 DB 역할 분리(D-029) | coder(sonnet) | **완료**(커밋 f4953ab, 로컬 커밋·push 대기). 후속 S3·S4 진행 중 | `back/jobs/src/{cli,config}.ts`, `back/jobs/src/tasks/**` | R40 |
 | R45★ | 클라이언트 IP 신뢰 경계: `trustProxy` 고정 CIDR, XFF 덮어쓰기, CORS 미허용 테스트(D-043 같은 출처) | coder(opus) → 반박 검토(opus) | 선행 대기(R43). `front/nginx/default.conf`는 R51(P5)과 순차 | `back/api/src/{app,config}.ts`, health, `front/nginx/default.conf` | R43 |
 | R48★ | 운영 기준 데이터 부트스트랩: ① `bootstrap` 명령의 `ref.kms_key_version` ② 운영 보험사·양식 데이터 작성 주체 결정(D-045) ③ 빈 DB E2E | coder(sonnet), 데이터 researcher(sonnet), 검토 opus | 선행 대기(R44). **② 작성 주체는 사용자 결정 필요** | `back/jobs/src/tasks/bootstrap.ts`, `data/insurers/**`, `test/e2e/bootstrap/**` | R44 |
 
@@ -326,6 +326,19 @@ done_when(P4)
 - **R45**: 비신뢰 출처 위조 XFF가 audit·session·signature·rate-limit 네 곳 모두에서 무시된다. 신뢰 대역 XFF는 반영된다. 외부 Origin preflight 허용 0. 반박 검토 PASS.
 - **R48**: 빈 PG → migrate → bootstrap → seed:import 후 TOTP 등록 성공, 청구 대상 보험사 1개 이상 지정 성공. 반박 검토 PASS.
 - **P4 게이트**: 빌드 산출물로 실행된다. 빈 DB부터 부트스트랩 E2E 통과. R45 반박 검토 PASS. R66(동의 정정 CLI)은 R44 직후 같은 `back/jobs/src/tasks/` 영역에 추가한다(위 R66 행).
+
+**P4 리뷰 후속 요건(2026-11-21, Master 전달. 해당 TASK가 착수될 때 done_when에 합친다)**
+
+| 코드 | 대상 | 요건 | 근거 |
+|---|---|---|---|
+| R40-R2 | P5 이미지 TASK(R50 등) | 런타임에 argon2·pg가 external로 필요하다. `migrations/`·`data/`를 이미지에 복사하고 `BZ_MIGRATIONS_DIR`·`BZ_DATA_DIR` env를 준다. `pnpm deploy --prod`는 전체 dependencies를 설치하므로 **D-046 문구를 실제 동작에 맞춘다(architect 정정 필요)** | `review/R40_review.md` |
+| R40-R3 | 메모 | jobs `dist/cli.js`는 R44로 넘어갔다(R40 범위 밖) | `review/R40_review.md` |
+| R41-R2 | P5/P6 IAM 정책 | `s3:ListBucket` 권한을 포함한다. 없으면 S3가 없는 키에 403을 줘서 exists 확인이 500으로 끝난다 | `review/R41_review.md` |
+| R41-R3 | R43 | Lightsail은 인스턴스 역할(IAM)이 없을 수 있다. S3 자격 증명 주입 방식을 R43에서 확정한다(`BZ_*_FILE`로 키 주입 등) | `review/R41_review.md` |
+| R44-S1(높음) | R43·P5(R52) | 마이그레이터 URL(`BZ_DB_URL_MIGRATOR`)은 일회성 배포 작업 컨테이너에만 준다. api와 상주 jobs(outbox) 컨테이너에는 넣지 않는다. **done_when: compose에서 api·jobs 서비스 env에 MIGRATOR가 없다(검사)** | `review/R44_review.md` |
+| R44-S2 | 오픈 후 후속 | `seed:import` 전용 DB 역할(ref 쓰기만)을 추가한다 | `review/R44_review.md` |
+| R44-S6 | **architect 정정 필요** | D-044·R60의 "슈퍼유저가 0000 적용" 문구가 README 방식 A(슈퍼유저는 역할·권한만, 마이그레이션은 `bz_migrator`)와 맞지 않는다. `plan/decisions.md`는 planner가 고칠 수 없어 항목만 남긴다 | `review/R44_review.md` |
+| R44-Z | R42 lockfile 작업 뒤(작음) | `back/jobs`에 zod를 추가하고 `config.ts`를 zod로 전환한다 | `review/R44_review.md` |
 
 P4 병렬·충돌 영역(J2). **착수 가능 묶음: R40 ∥ R46**(영역 분리, R40이 lockfile 슬롯 점유). R40 뒤: **R44(jobs 영역) ∥ R41→R42→R43(api `adapters/`·`config.ts`)**. R41·R42·R43은 `back/api/src/config.ts`를 모두 고치므로 직렬이고 어댑터 파일만 병렬 작성 후 Master가 조립한다. R45는 R43 뒤 단독, R48은 R44 뒤. R12·R13·R14(P1 잔여)는 루트·CI·shared 파일이라 R40의 lockfile 슬롯과 겹치지 않으면 병행 가능하다.
 
