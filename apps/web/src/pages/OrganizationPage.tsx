@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { roleCan } from '@bozone/shared';
+import { canChangeMemberRole, roleCan } from '@bozone/shared';
 import { Badge, Button, Notice, Select, TextField, useToast } from '@bozone/ui';
 import { orgApi, type Member } from '../features/org/api';
 import { apiErrorOf } from '../platform/api';
@@ -40,8 +40,20 @@ function MembersSection({ myRole }: { myRole: TenantRole }) {
   const toast = useToast();
   const me = useSessionStore((s) => s.me?.user.id);
   const members = useMembers();
-  // D-030: 소유자 역할은 바꿀 수 없고(소유권 이전 전용), 관리자는 설계사↔보조자만
-  const choices: TenantRole[] = myRole === 'owner' ? ['admin', 'planner', 'assistant'] : ['planner', 'assistant'];
+  // D-030: shared canChangeMemberRole이 허용하는 역할만 보인다(소유자 역할은 소유권 이전 전용, 관리자는 설계사↔보조자만)
+  const ROLES: TenantRole[] = ['admin', 'planner', 'assistant'];
+  const choicesFor = (m: Member) =>
+    ROLES.filter(
+      (r) =>
+        r === m.role ||
+        canChangeMemberRole({
+          actorRole: myRole,
+          actorUserId: me ?? '',
+          targetUserId: m.userId,
+          targetCurrentRole: m.role,
+          nextRole: r,
+        }).allowed,
+    );
   const change = async (m: Member, role: TenantRole) => {
     try {
       await orgApi.changeRole(m.userId, role);
@@ -63,7 +75,8 @@ function MembersSection({ myRole }: { myRole: TenantRole }) {
       ) : null}
       <ul className={styles.list} aria-label="구성원 목록">
         {members.data?.members.map((m) => {
-          const editable = m.userId !== me && m.role !== 'owner' && choices.includes(m.role);
+          const choices = choicesFor(m);
+          const editable = choices.some((r) => r !== m.role);
           return (
             <li key={m.userId} className={styles.memberRow}>
               <span>

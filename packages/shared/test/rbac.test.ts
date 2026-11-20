@@ -4,7 +4,7 @@ import { RBAC_PERMISSIONS, RBAC_PERMISSION_NAMES, type RbacPermission } from '..
 import { RBAC_ROLE_MATRIX, rolePermissionSeedRows } from '../src/rbac/matrix.js';
 import { authorizeRole, roleCan } from '../src/rbac/authorize.js';
 import { isSupportGrantActive, supportCan } from '../src/rbac/support.js';
-import { roleCan as rootRoleCan } from '../src/index.js';
+import { canChangeMemberRole, roleCan as rootRoleCan } from '../src/index.js';
 
 const sensitive = RBAC_PERMISSION_NAMES.filter((p) => RBAC_PERMISSIONS[p].sensitive);
 const has = (role: string, p: string) => roleCan(role, p);
@@ -203,5 +203,44 @@ describe('리뷰 반영', () => {
     for (const p of sensitive) expect(has('admin', p), p).toBe(false);
     expect(has('admin', 'customer.read')).toBe(true);
     expect(has('admin', 'member.manage')).toBe(true);
+  });
+});
+
+describe('역할 변경 규칙 canChangeMemberRole(R03a, #19 B1·D-030 2)', () => {
+  const base = { actorUserId: 'me', targetUserId: 'other' };
+  const check = (actorRole: string, targetCurrentRole: string, nextRole: string, over: Partial<typeof base> = {}) =>
+    canChangeMemberRole({ ...base, ...over, actorRole, targetCurrentRole, nextRole });
+  it('owner는 admin·planner·assistant 사이를 바꿀 수 있다', () => {
+    for (const [from, to] of [
+      ['planner', 'admin'],
+      ['admin', 'assistant'],
+      ['assistant', 'planner'],
+    ])
+      expect(check('owner', from!, to!)).toEqual({ allowed: true });
+  });
+  it('admin은 planner↔assistant만', () => {
+    expect(check('admin', 'planner', 'assistant')).toEqual({ allowed: true });
+    expect(check('admin', 'assistant', 'planner')).toEqual({ allowed: true });
+    expect(check('admin', 'planner', 'admin')).toEqual({ allowed: false, reason: 'admin_scope' });
+    expect(check('admin', 'admin', 'planner')).toEqual({ allowed: false, reason: 'admin_scope' });
+  });
+  it('owner 역할은 이 경로로 주거나 뺄 수 없다(마지막 owner 강등 포함)', () => {
+    expect(check('admin', 'owner', 'planner')).toEqual({ allowed: false, reason: 'owner_transfer_only' });
+    expect(check('admin', 'planner', 'owner')).toEqual({ allowed: false, reason: 'owner_transfer_only' });
+    expect(check('owner', 'admin', 'owner')).toEqual({ allowed: false, reason: 'owner_transfer_only' });
+    expect(check('owner', 'owner', 'admin', { targetUserId: 'other-owner' })).toEqual({
+      allowed: false,
+      reason: 'owner_transfer_only',
+    });
+  });
+  it('자기 역할은 바꿀 수 없다(owner 자기 강등 포함)', () => {
+    expect(check('owner', 'owner', 'admin', { targetUserId: 'me' })).toEqual({ allowed: false, reason: 'self_change' });
+    expect(check('admin', 'admin', 'planner', { targetUserId: 'me' })).toEqual({ allowed: false, reason: 'self_change' });
+  });
+  it('member.manage가 없는 역할·모르는 역할은 거부', () => {
+    for (const r of ['planner', 'assistant', 'operator', 'support', 'nope'])
+      expect(check(r, 'assistant', 'planner')).toEqual({ allowed: false, reason: 'not_permitted' });
+    expect(check('owner', 'planner', 'nope')).toEqual({ allowed: false, reason: 'unknown_role' });
+    expect(check('owner', 'operator', 'planner')).toEqual({ allowed: false, reason: 'unknown_role' });
   });
 });

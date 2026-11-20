@@ -268,3 +268,34 @@ describe('날짜 해석·오류는 막는 쪽', () => {
     expect(listExpiringConsents({ ...base, options: { requireCurrentVersion: true } })).toHaveLength(0);
   });
 });
+
+describe('미래 시각 동의(R03a, #17 B1)', () => {
+  const NOW = '2026-08-01T00:00';
+  it('grantedAt > now 기록은 유효가 아니라 invalid(granted_in_future)', () => {
+    const s = resolveConsentStatus('c1', 'collect_use', [rec({ grantedAt: '2027-01-01T00:00', createdAt: '2026-07-01T10:00' })], DOCS, NOW);
+    expect(s.state).toBe('invalid');
+    expect(s.issues.map((i) => i.code)).toEqual(['granted_in_future']);
+  });
+  it('미래 시각 기록이 섞여 있으면 과거 유효 동의가 있어도 막는다(최신을 믿을 수 없음)', () => {
+    const recs = [rec(), rec({ granted: false, grantedAt: '2027-01-01T00:00' })];
+    const s = resolveConsentStatus('c1', 'collect_use', recs, DOCS, NOW);
+    expect(s.state).toBe('invalid');
+    expect(s.issues.map((i) => i.code)).toEqual(['granted_in_future']);
+  });
+  it('grantedAt == now 는 유효(경계)', () => {
+    expect(resolveConsentStatus('c1', 'collect_use', [rec({ grantedAt: NOW })], DOCS, NOW).state).toBe('valid');
+  });
+  it('청구 가능 판정도 미래 시각 동의로는 통과하지 않는다', () => {
+    const future = '2027-01-01T00:00';
+    const recs = [
+      rec({ grantedAt: future }),
+      rec({ consentDocumentId: 'd-ui-1', grantedAt: future }),
+      rec({ consentDocumentId: 'd-se-1', grantedAt: future }),
+      rec({ consentDocumentId: 'd-tp-1', grantedAt: future }),
+      rec({ consentDocumentId: 'd-cd-1', grantedAt: future }),
+    ];
+    const r = checkClaimConsents({ subjectIds: ['c1'], records: recs, documents: DOCS, now: NOW });
+    expect(r.ready).toBe(false);
+    expect(r.subjects[0]!.missing).toHaveLength(5);
+  });
+});

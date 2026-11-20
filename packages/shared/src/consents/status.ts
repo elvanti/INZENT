@@ -83,7 +83,9 @@ export function resolveConsentStatus(
       documents.find((d) => d.id === r.consentDocumentId),
     ),
   );
-  const record = broken ?? latestConsentRecord(candidates);
+  // 지금보다 뒤에 받은 것으로 적힌 기록(#17 B1)도 막는다. 최신 순서를 믿을 수 없고, 미래 거부가 과거 유효를 가리는 것도 피한다.
+  const future = candidates.find((r) => t(r.grantedAt) > n);
+  const record = broken ?? future ?? latestConsentRecord(candidates);
   if (!record) return { consentType, state: 'missing', outdated: false, issues: [] };
 
   const document = documents.find((d) => d.id === record.consentDocumentId);
@@ -93,6 +95,13 @@ export function resolveConsentStatus(
 
   const issues = validateConsentRecord(record, documents);
   if (issues.length > 0) return { ...base, state: 'invalid', issues };
+  if (t(record.grantedAt) > n) {
+    return {
+      ...base,
+      state: 'invalid',
+      issues: [{ code: 'granted_in_future', message: '동의 시각이 현재보다 뒤입니다. 기록을 확인해 주세요.' }],
+    };
+  }
   if (!record.granted) return { ...base, state: 'refused', issues: [] };
   if (record.revokedAt && t(record.revokedAt) <= n) return { ...base, state: 'revoked', issues: [] };
   if (record.expiresAt && t(record.expiresAt) <= n) return { ...base, state: 'expired', issues: [] };

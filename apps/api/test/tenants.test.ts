@@ -92,6 +92,17 @@ describe('초대·구성원·역할 변경 (D-026·D-030)', () => {
     expect((await invite(admin.token, 'p2@x.com', 'planner')).status).toBe(201);
   });
 
+  it('역할 변경 거부는 shared canChangeMemberRole 사전 검사로 같은 403·사유 문구(R03a, #19 B1)', async () => {
+    const deny = async (userId: string, token: string, role: string) => {
+      const r = await req('PATCH', `/tenant/members/${userId}`, token, { role });
+      return [r.statusCode, r.json().error.code, r.json().error.message];
+    };
+    expect(await deny(planner.userId, admin.token, 'admin')).toEqual([403, 'forbidden', '관리자는 설계사·보조자 사이만 바꿀 수 있습니다.']);
+    expect(await deny(owner.userId, admin.token, 'planner')).toEqual([403, 'forbidden', '소유자 역할은 소유권 이전으로만 바꿀 수 있습니다.']);
+    expect(await deny(owner.userId, owner.token, 'admin')).toEqual([403, 'forbidden', '자기 역할은 바꿀 수 없습니다.']);
+    expect(await deny(planner.userId, owner.token, 'owner')).toEqual([403, 'forbidden', '소유자 역할은 소유권 이전으로만 바꿀 수 있습니다.']);
+  });
+
   it('owner 역할 부여는 이 경로로 불가(소유권 이전 함수 전용)', async () => {
     expect((await req('PATCH', `/tenant/members/${planner.userId}`, owner.token, { role: 'owner' })).statusCode).toBe(403);
   });

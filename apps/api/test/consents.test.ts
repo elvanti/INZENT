@@ -77,3 +77,18 @@ describe('동의 기록·상태', () => {
     expect((await status()).statuses.find((x: { consentType: string }) => x.consentType === 'third_party').state).toBe('refused');
   });
 });
+
+describe('미래 시각 동의(R03a, #17 B1)', () => {
+  it('granted_at이 지금보다 뒤인 기록은 유효로 보지 않는다(invalid, granted_in_future)', async () => {
+    await t.pg.query(
+      `insert into app.consent_record (tenant_id, customer_id, consent_document_id, granted, method, signature_id, collected_by_user_id, granted_at)
+       values ($1, $2, $3, true, 'in_person_signature', $4, $5, now() + interval '30 days')`,
+      [tenantId, customerId, docs.collect_use, signatureId, P.userId],
+    );
+    const s = await status();
+    const cu = s.statuses.find((x: { consentType: string }) => x.consentType === 'collect_use');
+    expect(cu.state).toBe('invalid');
+    expect(cu.issues.map((i: { code: string }) => i.code)).toEqual(['granted_in_future']);
+    expect(s.ready).toBe(false);
+  });
+});

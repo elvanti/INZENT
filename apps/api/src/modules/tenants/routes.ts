@@ -1,5 +1,6 @@
 // 내 정보·조직 전환·기능 플래그·구성원·초대(TASK-016). DB 정책·트리거(D-026·D-027·D-030)가 최종 강제하고,
 // API는 권한 카탈로그(shared rbac)로 먼저 막아 의미 있는 오류를 준다. 다른 조직의 대상은 404(존재 여부 노출 금지).
+import { canChangeMemberRole, ROLE_CHANGE_DENIED_MESSAGES } from '@bozone/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -182,10 +183,23 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         const t = req.tenant!;
         permit(req, 'member.manage', now());
-        if (req.params.userId === req.auth!.sub) throw new HttpError(403, 'forbidden', '자기 역할은 바꿀 수 없습니다.');
         let n: number;
         try {
           n = await deps.db.tenant({ tenantId: t.tenantId, userId: req.auth!.sub, role: t.role }, async (tx) => {
+            const cur = rowsOf<{ role: string }>(
+              await tx.execute(sql`select role::text as role from app.membership
+                                    where tenant_id = ${t.tenantId} and user_id = ${req.params.userId} and status = 'active'`),
+            )[0];
+            if (!cur) return 0;
+            // shared 규칙으로 먼저 막는다(사유별 403). 트리거 app.membership_guard가 최종.
+            const d = canChangeMemberRole({
+              actorRole: t.role,
+              actorUserId: req.auth!.sub,
+              targetUserId: req.params.userId,
+              targetCurrentRole: cur.role,
+              nextRole: req.body.role,
+            });
+            if (!d.allowed) throw new HttpError(403, 'forbidden', ROLE_CHANGE_DENIED_MESSAGES[d.reason]);
             const rows = rowsOf<{ user_id: string }>(
               await tx.execute(sql`update app.membership set role = ${req.body.role}::app.tenant_role
                                     where tenant_id = ${t.tenantId} and user_id = ${req.params.userId} and status = 'active'

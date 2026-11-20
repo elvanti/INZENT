@@ -63,4 +63,31 @@ describe('/organization', () => {
     expect([...sel.options].map((o) => o.value)).toEqual(['', 'planner', 'assistant']);
     expect([...(screen.getByLabelText(/^역할/) as HTMLSelectElement).options].map((o) => o.value)).toEqual(['', 'planner', 'assistant']);
   });
+
+  it('역할 선택지는 shared canChangeMemberRole을 따른다: 관리자는 소유자·관리자 행을 못 바꾸고, 소유자는 소유자 행만 못 바꾼다(R03a)', async () => {
+    const list = [
+      { userId: ME_ID, name: '나', email: 'me@x.com', role: 'admin', status: 'active' },
+      { userId: U(4), name: '최소유', email: 'o2@x.com', role: 'owner', status: 'active' },
+      { userId: U(8), name: '정관리', email: 'a2@x.com', role: 'admin', status: 'active' },
+      { userId: U(5), name: '박설계', email: 'p@x.com', role: 'planner', status: 'active' },
+    ];
+    const routes = {
+      'GET /v1/tenant/members': (): [number, unknown] => [200, { members: list }],
+      'GET /v1/tenant/assistant-assignments': (): [number, unknown] => [200, { items: [] }],
+    };
+    as('admin');
+    fakeApi(routes);
+    renderApp('/organization');
+    expect(await screen.findByLabelText(/^박설계 역할/)).toBeTruthy();
+    for (const n of ['나', '최소유', '정관리']) expect(screen.queryByLabelText(new RegExp(`^${n} 역할`))).toBeNull();
+    cleanup();
+    queryClient.clear();
+    as('owner');
+    fakeApi(routes);
+    renderApp('/organization');
+    const sel = (await screen.findByLabelText(/^정관리 역할/)) as HTMLSelectElement;
+    expect([...sel.options].map((o) => o.value)).toEqual(['', 'admin', 'planner', 'assistant']);
+    expect(screen.queryByLabelText(/^최소유 역할/)).toBeNull();
+    expect(screen.queryByLabelText(/^나 역할/)).toBeNull();
+  });
 });
