@@ -49,7 +49,7 @@ CI 설정(`.github/workflows/**`, 공유 파일) 직렬: 004c → **004d**(D-025
 | TASK-004b | 004 후속(검수 권고 1·참고): ① 경계 lint의 **상대 경로 import 우회**(`../../packages/*`, `../../apps/*`) 차단 ② 규칙 중첩 시 **뒤 항목만 적용되는 문제** 해소 ③ **경계 규칙 R9**: `apps/api/src/modules/sensitive` 외부 import 금지, `bz_crypto` 풀 생성 위치를 그 모듈로 제한 [제안, N38 추천 A 전제 — N38 결과에 따라 R9 폐기·수정 가능] | coder | 착수 가능 | A | 루트 eslint 설정, `tooling/**` | 004 |
 | TASK-004c | 004 후속(검수 권고 2~4): `ci.yml`에 `permissions: contents: read`, `concurrency`, `git status --porcelain` 기반 **untracked 생성물 검사**, **액션 SHA 고정 정책**(정책 문서화 + 적용) | devops | 착수 가능 | A/I | `.github/workflows/**`, 정책 문서는 `docs/infra/**` | 004 |
 | TASK-004d | **CI `postgres:17` 서비스 컨테이너 잡**(D-025): `packages/db` 테스트(격리·RLS·마이그레이션)를 PGlite와 같은 코드로 **실제 LOGIN 역할(bz_app·bz_crypto·bz_jobs·bz_operator) + node-postgres 풀**에서 실행. 마이그레이션은 bz_owner 구성원 연결로 적용(D-029) | devops | 선행 대기 | A/I | `.github/workflows/**` — **공유 파일(CI 설정, AGENTS §6.1): 004c·097과 동시 수정 금지, 착수 전 Master 공지** | 004c, 010, 012 |
-| TASK-097 | **엄격 CSP + 서드파티 0 CI 검사**: 빌드 산출물·HTML에 외부 오리진 참조(스크립트·폰트·이미지·분석 SDK) 0건, CSP 헤더 정책 검증. MVP 필수, 규모 S | coder | 선행 대기(020 산출물, 094 정책 입력) | I/C | `tooling/csp-check/**`, `.github/workflows/**` | 020, 094 |
+| TASK-097 | **엄격 CSP + 서드파티 0 CI 검사**: 빌드 산출물·HTML에 외부 오리진 참조(스크립트·폰트·이미지·분석 SDK) 0건, CSP 헤더 정책 검증. MVP 필수, 규모 S | coder | **완료**(커밋 427f04b, 2026-11-20) | I/C | `tooling/csp-check/**`, `.github/workflows/**` | 020, 094 |
 | TASK-005 | 컬러 규정집 확정 | designer | **완료**(DESIGN_SPEC v0.3, 커밋 d33c234) — 재검증은 ⑤ | C | `design/**` | - |
 | TASK-005b | D-018 개정(N33: 코드블록=생성 사본)·px/rem(N36) 반영 | designer | **결정 대기(N33, N36)** | C | `design/**` | 005 |
 | TASK-006 | 스펙을 `tokens.json`에 반영 | coder | 사실상 수행(001b에 포함), **검증 대기** | C | `packages/design-tokens/**` | 001b |
@@ -282,19 +282,22 @@ done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지�
 
 | ID | 제목 | 담당(모델) | status | 파일 영역 | 선행 |
 |---|---|---|---|---|---|
-| R01 | 작업 트리 정리(미커밋 3건 처리, `refactor/`·`REFACTOR_*.md`·`key-lifecycle.md` 커밋) | Master | **진행 중**(`.gitignore` env.md 커밋 f351530은 로컬에만 있음. 로컬 node v22.14.0에서 web 암호화 테스트 6건이 실패해 push가 막힘 — Node 버전 문제로 추정) | 해당 파일 | - |
-| R02 | 기준선 기록: 검사·CI 결과, 테스트 수, OpenAPI 해시, 엔드포인트별 커버 표, 핸들러별 tx 개수·풀·순서 표, `pg-real.test.ts` 실행 조건 | debugger(sonnet) | 선행 대기(R01) | `refactor/baseline.md` | R01 |
+| R01 | 작업 트리 정리(미커밋 3건 처리, `refactor/`·`REFACTOR_*.md`·`key-lifecycle.md` 커밋) | Master | **완료**(커밋 f351530·3ee4f99, main push 완료 2026-11-20). 남은 미커밋은 사용자 파일 2건(`.github/pull_request_template.md`, `key-lifecycle.md`)뿐이며 사용자 결정 대기 | 해당 파일 | - |
+| R02 | 기준선 기록: 검사·CI 결과, 테스트 수, OpenAPI 해시, 엔드포인트별 커버 표, 핸들러별 tx 개수·풀·순서 표, `pg-real.test.ts` 실행 조건 | debugger(sonnet) | **진행 중**(tester 세션 담당, 2026-11-20) | `refactor/baseline.md` | R01 |
 | R02b | 특성화 테스트: 커버가 없거나 부족한 엔드포인트의 상태·오류 코드·audit 행·tx 원자성 추가(1차 대상은 오픈 경로 전부) | debugger(sonnet), 모듈별 2개까지 병렬 | 선행 대기(R02) | `apps/api/test/characterize/<기능>.test.ts`(R10 이후 `back/api/test/modules/<기능>/characterize.test.ts`) | R02 |
-| R03a | #17(동의 `grantedAt > now`)·#19(`canChangeMemberRole`) 수정(D-038 K2) | coder(#19 rbac는 opus), 판정 code-reviewer(opus) | **착수 가능**(협업자 통보 완료 2026-11-20) | `packages/shared/src/{consents,rbac}/**`, `apps/api/src/modules/tenants/**`, `apps/web/src/features/org/**` | R01 |
-| R03b | #14·#16·#6·#9 재확인 | code-reviewer(sonnet) | 선행 대기(R01) | `review/R03b_recheck.md` | R01 |
-| R03c | 미연결 모듈 결함 처리 방침(수정 또는 incubating 격리) | Master | 선행 대기(R03b) | `refactor/defects.md` | R03b |
+| R03a | #17(동의 `grantedAt > now`)·#19(`canChangeMemberRole`) 수정(D-038 K2) | coder(#19 rbac는 opus), 판정 code-reviewer(opus) | **완료**(커밋 54527cc, `review/R03a_review.md` PASS, 2026-11-20). 비차단 지적 4건은 R66·R12·R67로 이어짐 | `packages/shared/src/{consents,rbac}/**`, `apps/api/src/modules/tenants/**`, `apps/web/src/features/org/**` | R01 |
+| R03b | #14·#16·#6·#9 재확인 | code-reviewer(sonnet) | **완료**(`review/R03b_recheck.md`, 2026-11-20) | `review/R03b_recheck.md` | R01 |
+| R03c | 미연결 모듈 결함 처리 방침(수정 또는 incubating 격리) | Master | **착수 가능**(R03b 완료) | `refactor/defects.md` | R03b |
 | R04 | 동결 창 공지·합의(F1 1일, F2 2~3일) | Master | **완료**(2026-11-20 사용자가 협업자에게 전달). **잔여**: 협업자 미push 작업 목록 수집과 lockfile 재생성 절차 재공지는 **동결 창 직전에 확인**(R10 착수 조건) | `refactor/freeze.md`는 만들지 않고 D-037 영향·REFACTOR_PROCESS 로그에 남김 | - |
 | R05 | 결정 기록(D-037~D-041, N44~N51), D-012·N34·D-015 개정 표기, PLAN v0.5 | architect | **완료**(2026-11-20). SPECS 47·60행(Vercel 선택 사항) 개정안은 Master 영역이고 (e)(N46) 결정 후 반영 | `plan/decisions.md`, `REFACTOR_PLAN.md` | 사용자 답변 |
 | R10 | **이동 + 경계 lint 갱신을 한 커밋으로**: `git mv`로 `front/*`·`back/*`·`packages/*` 재배치, 워크스페이스·vitest·scripts·CI·`tooling/seed-validate`·eslint·`.prettierignore`·`boundaries.mjs`(예약 이름 `front/admin`·`front/mobile`) 갱신. **TASK-097 반영: `.github/workflows/ci.yml`의 csp-check 단계와 `front/web/security-headers.json` 경로(`vite.config.ts` 포함)를 함께 옮긴다** | coder(sonnet) | 선행 대기(P0 게이트, R04 잔여 확인) | 이동 대상, 루트 설정, `tooling/eslint/**`, CI | R02b, R03a, R03b, R04 |
 | R11a | `ARCHITECTURE.md` + `tooling/templates/**`(모듈·feature·engine 골격, feature `api.ts`는 RTK Query 형태) | architect(sonnet) | 선행 대기(R10) | `ARCHITECTURE.md`, `tooling/templates/**` | R10 |
 | R11b | 앱 내부·engine 경계 lint A1~A7, `public-face.mjs`, `legacy-allowlist.mjs`(상한 테스트) | coder(sonnet), 검토 code-reviewer(sonnet) | 선행 대기(R10) | `tooling/eslint/**`, `eslint.config.mjs` | R10 |
+| R12 | `packages/shared`에 `test` 스크립트 추가(지금은 `pnpm --filter @bozone/shared test`가 테스트 0건으로 통과). `packages/*/CLAUDE.md`의 테스트 실행 안내도 맞춘다. R03a 지적 4번. R10 done_when ⑤(테스트 수 기준선 동일)를 깨지 않도록 **R10 뒤 별도 TASK**로 둔다(R10은 동작·테스트 불변 이동 커밋) | coder(haiku) | 선행 대기(R10) | `packages/shared/package.json`, `packages/*/CLAUDE.md` | R10 |
 | R13 | SW denylist `/v1`, `front/web/README.md` 갱신 | coder(haiku) | 선행 대기(R10) | `front/web/vite.config.ts`, README | R10 |
 | R14 | CI 잡 분리(verify-common·verify-front·verify-back·db-postgres), `branch-name` 제거. **verify-front는 csp-check 단계(TASK-097)를 유지한다** | devops(sonnet) | 선행 대기(R10) | `.github/workflows/ci.yml`, `docs/infra/ci-policy.md` | R10 |
+| R66 | **동의 기록 정정 절차**(R03a 지적 1번): R03a 이후 미래 시각(`grantedAt > now`) 동의 기록은 그 시각까지 invalid로 남고 재동의·철회가 모두 막힌다. 운영자 정정 경로를 만든다 — jobs CLI 명령(`consent:correct`, 마이그레이터급 또는 전용 역할, audit 행 필수)과 runbook. **오픈 전 필수**로 판단(잘못 입력된 미래 시각 기록이 운영에서 고객 동의를 영구 차단할 수 있고 사후 수단이 DB 직접 수정뿐이라 감사 체인과 충돌). 추천: P4 R44(jobs CLI)에 명령을 추가하고 runbook은 P6 R60과 묶는다 | coder(sonnet, 감사·권한은 opus 검토) | 선행 대기(R44) | `back/jobs/src/tasks/consent-correct.ts`, `infra/runbooks/consent-correction.md` | R44 |
+| R67 | (선택) 시계 오차 전제(NTP) 운영 체크리스트 반영(R03a 지적 2번): 호스트 NTP 동기화(chrony 등) 확인을 R60 호스트 runbook과 오픈 체크리스트에 한 줄 추가. `REFACTOR_PLAN.md` §7 반영은 Master 영역이라 **Master에게 제안만** 한다 | devops(haiku) | 선행 대기(R60) | `infra/runbooks/**`(R60 문서 내) | R60 |
 | R55 | 홈 서버 호스트 준비: PG17 호스트 설치·역할·확장, VPN, TLS, 방화벽, 로컬 비밀, 백업 | devops(sonnet) | **결정 대기(N51)** | `infra/runbooks/staging-host.md`, `infra/staging/**` | N51 |
 | R56 | 홈 서버 스테이징 compose 배포·절차·스모크 E2E(R54 재실행) | devops·web-tester(sonnet) | **결정 대기(N51)**, 선행 대기(R52·R55) | `infra/compose/compose.staging.yml`, `infra/runbooks/staging-deploy.md`, `test/web/staging/**` | R52, R55, R54 |
 | R57 | (선택) 임시 pm2 공유 환경: api tsx + web 정적 빌드. R56에서 폐기 | devops(sonnet) | **결정 대기(N51)**, 선행 대기(R44·R48·R55) | `infra/staging/pm2/**` | R44, R48, R55 |
@@ -310,6 +313,9 @@ done_when
 - **R10**: ① 검사·CI 초록 ② 경계 테스트에 "각 AREA glob이 실제 파일 1개 이상에 매치" 검사가 있고 통과 ③ 실제 경로 위반 fixture(web에서 `crypto` 전역, back에서 front import, sensitive 밖 `db.crypto`)가 lint 실패 ④ 이동 파일 유사도 95% 이상 ⑤ 테스트 수가 기준선과 같다 ⑥ `pnpm dev` 동작 ⑦ `node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json`이 통과한다(TASK-097 보존). **단독 실행**(전 영역 공유 파일).
 - **R11a**: 템플릿 3벌을 복사하면 lint·typecheck가 통과한다(R11b 테스트에서 확인). R11b와 파일 분리로 병렬 가능.
 - **R11b**: ① 모든 영역 glob 실매치 ② A1~A4·A6마다 위반 fixture가 lint 실패 ③ 허용 목록 상한 초과 시 테스트 실패 ④ R11a 템플릿 lint 통과 ⑤ 4개 검사 초록. eslint 설정을 건드리므로 R13·R14와 순차.
+- **R12**: `pnpm --filter @bozone/shared test`가 shared 테스트를 실제로 실행하고(실행 수 > 0 출력) 루트 `pnpm test`의 총 테스트 수가 변하지 않는다. `packages/shared/CLAUDE.md`의 안내가 일치한다. 루트·공유 `package.json`을 건드리므로 R11b·R13·R14와 겹치지 않게 직렬.
+- **R66**: 미래 시각 동의 기록을 만든 뒤 CLI로 정정하면 동의 판정이 정상화되고 audit 행(누가·무엇을·이전 값)이 남으며 감사 체인 검증(`audit:verify`)이 0 종료다. 권한 없는 역할로는 실행이 거부된다. runbook에 절차·승인자가 있다.
+- **R67**: 호스트 runbook과 오픈 체크리스트에 NTP 동기화 확인 명령과 허용 오차가 있다.
 - **R13**: `sw.js`에 `/v1` 패턴이 있고 web 테스트가 통과한다. R14와 병렬 가능(파일 분리).
 - **R14**: 모든 잡이 초록이고 고의 실패 커밋에서 해당 잡만 실패한다(확인 후 revert). CI 설정은 단독 직렬.
 - **R55**: ① 협업자 기기에서 VPN + HTTPS로 접속해 보안 컨텍스트(`crypto.subtle`, `__Host-rt`)가 동작한다 ② 공용 인터넷에서 포트 스캔 시 열린 포트 0이고 PG는 외부 접속 불가다 ③ 비밀이 저장소·이미지에 0건이고 서버 로컬 0400 파일이다 ④ 합성 데이터 정책 문서화 ⑤ 백업 → 복구 1회 기록. 운영 (e) 결정과 독립이다(운영 배포 대상은 바꾸지 않는다).
@@ -318,7 +324,7 @@ done_when
 
 병렬·충돌 영역: P0에서 R02 ∥ R03b ∥ R03a는 파일 영역이 분리된다(R02b는 R02 뒤). P1은 **R10 단독 → (R11a ∥ R11b) → R13 ∥ R14**이며 eslint 설정(R11b)과 CI(R14)는 서로 직렬이다. R55는 R10~R14와 파일이 겹치지 않아 N51 결정 직후 병행 가능하다.
 
-**TASK-097(완료, 커밋 427f04b)와의 관계**: 보안 헤더의 단일 원천은 `apps/web/security-headers.json`(R10 이후 `front/web/security-headers.json`)이고 `tooling/csp-check`가 CI에서 검사한다. nginx 헤더(R51)는 이 파일에서 생성하거나 검사로 일치를 강제하며, 수기로 따로 쓰지 않는다. 위 M0 표의 TASK-097 행 status(선행 대기)는 이 커밋으로 낡았으므로 Master가 확인한다.
+**TASK-097(완료, 커밋 427f04b)와의 관계**: 보안 헤더의 단일 원천은 `apps/web/security-headers.json`(R10 이후 `front/web/security-headers.json`)이고 `tooling/csp-check`가 CI에서 검사한다. nginx 헤더(R51)는 이 파일에서 생성하거나 검사로 일치를 강제하며, 수기로 따로 쓰지 않는다. M0 표의 TASK-097 행 status는 완료로 갱신했다.
 
 ## 3. 병렬 묶음과 lockfile 슬롯
 
