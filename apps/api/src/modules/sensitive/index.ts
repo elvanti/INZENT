@@ -396,8 +396,21 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'claim.write', now());
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
         if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
-        // 1) DEK(문서 소유자 = 청구 소유 planner = 요청자 본인 — 문서 행 정책이 강제)
-        await deps.db.tenant(ctxOf(req), (tx) => insertDataKey(tx, req, a.sub, req.body.dataKey)).catch(mapDbError);
+        // 1) 청구·대상 확인(R03e, B-1: 실패하면 DEK를 넣지 않는다. 2)의 crypto와 같은 범위 — 요청자 소유 청구만) → DEK
+        //    (문서 소유자 = 청구 소유 planner = 요청자 본인 — 문서 행 정책이 강제). 청구 상태 규칙(409 rule_violation)은 2)의 문서 행 트리거가 검사한다.
+        await deps.db
+          .tenant(ctxOf(req), async (tx) => {
+            const seqs = rowsOf<{ seq: number }>(
+              await tx.execute(sql`select t.seq from app.claim_target t join app.claim c on c.id = t.claim_id
+                                    where t.claim_id = ${req.params.id} and c.deleted_at is null and c.owner_user_id = ${a.sub}`),
+            ).map((x) => x.seq);
+            if (!seqs.length) throw new HttpError(404, 'not_found', '청구(또는 대상 보험사)를 찾을 수 없습니다.');
+            for (const d of req.body.documents)
+              if (!seqs.includes(d.targetSeq))
+                throw new HttpError(400, 'bad_target', `대상 ${d.targetSeq}번이 없습니다.`);
+            await insertDataKey(tx, req, a.sub, req.body.dataKey);
+          })
+          .catch(mapDbError);
         // 2) 파일·문서 행
         const items = await deps.db
           .crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {

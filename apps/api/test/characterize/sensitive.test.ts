@@ -118,7 +118,8 @@ describe('getSignatureStroke', () => {
 });
 
 describe('registerClaimDocuments', () => {
-  it('오류(결함 B-1 고정): draft 청구는 409 rule_violation — 문서 행·doc_upload audit은 없지만, 첫 tx에서 커밋한 DEK 행은 남는다', async () => {
+  // R03e(B-1 1차): 청구·대상 확인을 DEK 삽입 앞(tenant tx)으로 옮겼다. 404·400은 DEK 0행. 409(문서 행 트리거의 상태 규칙)는 그대로 남는다(현재 동작).
+  it('오류(결함 B-1 잔존 고정): draft 청구는 409 rule_violation — 문서 행·doc_upload audit은 없지만, 첫 tx에서 커밋한 DEK 행은 남는다', async () => {
     const before = { d: await docCount(), a: await auditN('doc_upload') };
     const { body, dekId } = await makeDocs();
     const r = await call('POST', `/claims/${claimId}/documents`, body);
@@ -129,11 +130,11 @@ describe('registerClaimDocuments', () => {
     expect(await q(`select 1 from app.file_object where data_key_id = $1`, [dekId])).toHaveLength(0);
   });
 
-  it('오류(결함 B-1 고정): 없는 청구 404 not_found도 DEK 행은 남는다', async () => {
+  it('오류(R03e 수정 — B-1): 없는 청구 404 not_found는 DEK 행을 남기지 않는다', async () => {
     const { body, dekId } = await makeDocs();
     const r = await call('POST', `/claims/${randomUUID()}/documents`, body);
     expect([r.statusCode, r.json().error.code]).toEqual([404, 'not_found']);
-    expect(await dekExists(dekId)).toBe(true);
+    expect(await dekExists(dekId)).toBe(false);
   });
 
   it('오류: 기기 없으면 403 device_required — 첫 tx 전이라 DEK 행도 없다', async () => {
@@ -146,11 +147,11 @@ describe('registerClaimDocuments', () => {
   it('성공(signed 뒤): 201 { items: [{ documentId, fileId, targetSeq, uploadPath }] }, 문서 2행, audit doc_upload(claim) 1행', async () => {
     const v = (await call('GET', `/claims/${claimId}`)).json().version;
     expect((await call('POST', `/claims/${claimId}/status`, { to: 'signed', version: v })).json().status).toBe('signed');
-    // 대상 3번은 없다 → 400 bad_target(두 번째 tx), 이때도 DEK는 남는다
+    // 대상 3번은 없다 → 400 bad_target(R03e: DEK 삽입 전 확인이라 DEK 행 없음)
     const bad = await makeDocs([3]);
     const b = await call('POST', `/claims/${claimId}/documents`, bad.body);
     expect([b.statusCode, b.json().error.code]).toEqual([400, 'bad_target']);
-    expect(await dekExists(bad.dekId)).toBe(true);
+    expect(await dekExists(bad.dekId)).toBe(false);
 
     const n = { d: await docCount(), a: await auditN('doc_upload') };
     const { body, envs } = await makeDocs();

@@ -7,8 +7,8 @@
 
 | ID | 결함 | 위치 | 처리 | TASK |
 |---|---|---|---|---|
-| A-5 | 공개 서명 제출이 토큰·상태를 확인하기 전에 객체를 저장한다. 그래서 임의 토큰으로 익명 쓰기가 가능하다(요청당 약 750KB, 정리 잡 없음) | apps/api signing `publicSignSubmit` | put 전에 토큰 존재와 opened·verified 상태를 DB에서 확인한다. 특성화 테스트의 A-5 고정 단언을 "put 0회"로 바꾼다 | R03d |
-| B-1(1차) | registerClaimDocuments가 2번째 tx에서 실패해도(404·400·409) DEK 행이 남는다 | apps/api sensitive index.ts:400-402 | 제안 1: 청구·대상 검증을 DEK 삽입 앞으로 옮긴다(tx 수·순서 불변). 404·400 경로는 완전히 막힌다. 409는 경쟁 구간이 남는다 | R03e |
+| A-5 ✅ R03d | 공개 서명 제출이 토큰·상태를 확인하기 전에 객체를 저장한다. 그래서 임의 토큰으로 익명 쓰기가 가능하다(요청당 약 750KB, 정리 잡 없음) | apps/api signing `publicSignSubmit` | put 전에 토큰 존재와 opened·verified 상태를 DB에서 확인한다. 특성화 테스트의 A-5 고정 단언을 "put 0회"로 바꾼다 | R03d |
+| B-1(1차) ✅ R03e | registerClaimDocuments가 2번째 tx에서 실패해도(404·400·409) DEK 행이 남는다 | apps/api sensitive index.ts:400-402 | 제안 1: 청구·대상 검증을 DEK 삽입 앞으로 옮긴다(tx 수·순서 불변). 404·400 경로는 완전히 막힌다. 409는 경쟁 구간이 남는다 | R03e |
 | R03a-1 | 미래 시각 동의 기록을 정정할 수단이 없다 | consents | 정정 CLI와 runbook | R66 |
 
 ## 2. 사용자 결정 대기
@@ -24,6 +24,8 @@
 |---|---|---|
 | B-1(근본) | DEK 삽입과 청구 검증이 원자적이지 않다 | 제안 2(DEK 삽입을 crypto tx로 옮김)는 R9 풀 경계와 bz_crypto 권한을 바꾼다. architect 결정과 반박 검토 후 P3에서 처리한다 |
 | A-1·A-2 | 없는 청구를 목록으로 조회하면 404 대신 200 빈 목록이 온다 | P3 claim-files·signing 모듈 정리 때 404로 통일한다 |
+| R03d-R1 | 확인된 링크 보유자가 실패 제출(역할 혼합·잘못된 wrap)을 반복하면 매번 고아 객체가 생긴다(상한 없음) | 사전 검사에서 roles를 받아 put 전에 역할을 검증하고, 고아 객체 정리 잡을 만든다(P4 jobs CLI와 묶음) |
+| R03e-T | owner·admin이 남의 청구에 요청하면 404에 DEK 0인데, 이를 고정하는 테스트가 없다. 성공 테스트에 bad_target이 섞여 순서 의존이 생긴다 | 테스트 1건을 추가하고 분리한다(P3 sensitive 정리 전) |
 | R03a-2 | 다중 인스턴스 사이 시계 오차 | R67 NTP 전제 |
 | R03a-3 | OrganizationPage `me ?? ''` 일시 노출 | P3 front 정리(R39) |
 | #16 N1·N3 | DEK 폐기 테스트 없음, createMemoryKeystore가 주 진입점에서 export된다 | P2 |
