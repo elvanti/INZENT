@@ -26,3 +26,6 @@ coverage/
 
 # web-tester 스크린샷(커밋하지 않음)
 test/web/**/*.png
+
+# 로컬 비밀 메모(커밋 금지, AGENTS.md §6.1)
+env.md
