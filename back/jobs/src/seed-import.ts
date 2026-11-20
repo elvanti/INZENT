@@ -18,7 +18,11 @@ export class SeedImportError extends Error {
 
 const canon = (v: unknown) => JSON.stringify(v, Object.keys(v as object).sort());
 
-export async function importSeed(db: Sql, files: readonly SeedFile[]): Promise<SeedImportReport> {
+// .old 표식 경로(참조 전용, ARCHITECTURE.md §9: 디렉터리 `x.old/`, 파일 `v1.old.json`)는 시드가 아니다.
+export const isOldPath = (path: string) => /(^|\/)[^/]*\.old(\/|\.[^/]*$|$)/.test(path);
+
+export async function importSeed(db: Sql, all: readonly SeedFile[]): Promise<SeedImportReport> {
+  const files = all.filter((f) => !isOldPath(f.path));
   const { issues, data } = validateSeedFiles(files);
   if (issues.length)
     throw new SeedImportError(

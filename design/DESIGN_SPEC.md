@@ -194,13 +194,13 @@ MVP 정책: 다크 토큰은 정의만 하고 UI에 노출하지 않는다. 테�
 
 ### 2-6. 변수 이름 생성 규칙 (JSON -> CSS, 예외 매핑 없음)
 
-전체 규칙은 `tokens.draft.json`의 `$description`이 원천. 요약:
+전체 규칙은 `front/design-tokens/tokens.json`의 `$description`이 원천. 요약:
 - 이름 = `--` + 토큰 경로를 `-`로 이은 것. 키 `DEFAULT`는 생략. (`primary.DEFAULT` -> `--color-primary`, `on-primary.subtle` -> `--color-on-primary-subtle`)
 - 접두 처리는 두 곳: `color.primitive.*`는 `color.primitive`를 뗀다(`--blue-700`), `color.semantic.{mode}.*`는 `semantic.{mode}`를 떼고 `color`를 남긴다.
 - 나머지 그룹은 경로 그대로(`--font-caption`, `--duration-fast`, `--easing-standard`, `--z-index-dialog`). typography는 `font.{이름}`, duration/easing은 최상위 그룹.
 - 값 직렬화: 참조 -> `var(--이름)`, typography -> `font` 단축 속성, shadow -> `x y blur color`(spread 0 생략), cubicBezier -> `cubic-bezier(a, b, c, d)`.
 
-## 3. 기본 토큰 (모바일 우선, 값 원천은 tokens.draft.json)
+## 3. 기본 토큰 (모바일 우선, 값 원천은 front/design-tokens/tokens.json)
 
 ```css
 :root {

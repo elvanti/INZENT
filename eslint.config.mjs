@@ -5,8 +5,17 @@ import tseslint from 'typescript-eslint';
 import { boundaryConfigs } from './tooling/eslint/boundaries.mjs';
 
 export default defineConfig(
-  // 워크스페이스 밖 산출물(PoC, 검수 스크립트 등)과 생성 파일은 lint 대상이 아니다.
-  globalIgnores(['**/dist/', 'test/', 'debug/', 'review/', '.claude/', 'front/design-tokens/tokens.ts']),
+  // 워크스페이스 밖 산출물(PoC, 검수 스크립트 등), .old 표식(참조 전용, ARCHITECTURE.md §9)과 생성 파일은 lint 대상이 아니다.
+  globalIgnores([
+    '**/dist/',
+    '**/*.old/',
+    '**/*.old.*',
+    'test/',
+    'debug/',
+    'review/',
+    '.claude/',
+    'front/design-tokens/tokens.ts',
+  ]),
   js.configs.recommended,
   tseslint.configs.recommended,
   { files: ['**/*.mjs'], languageOptions: { globals: globals.node } },

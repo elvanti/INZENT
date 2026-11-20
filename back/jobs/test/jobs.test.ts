@@ -10,7 +10,7 @@ import type { SeedFile } from '@bozone/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { verifyChain } from '../src/audit-verify';
 import { dispatchOnce, type OutboxEvent } from '../src/outbox';
-import { importSeed, SeedImportError } from '../src/seed-import';
+import { importSeed, isOldPath, SeedImportError } from '../src/seed-import';
 
 vi.setConfig({ testTimeout: 60_000 });
 let pg: PGlite;
@@ -32,7 +32,8 @@ const repoFiles = (): SeedFile[] =>
 describe('data/ 시드 import(TASK-052)', () => {
   it('저장소 data/를 그대로 반영하고, 다시 돌리면 바뀌는 것이 없다(멱등)', async () => {
     const files = repoFiles();
-    const n = files.filter((f) => f.path.startsWith('claim-templates/')).length;
+    // .old 표식 경로는 importSeed 가 거른다(files 에는 남겨 두어 그 필터를 함께 검사한다)
+    const n = files.filter((f) => f.path.startsWith('claim-templates/') && !isOldPath(f.path)).length;
     expect(await importSeed(pg, files)).toMatchObject({ templates: { inserted: n, updated: 0, unchanged: 0 } });
     expect(await importSeed(pg, files)).toMatchObject({ templates: { inserted: 0, updated: 0, unchanged: n } });
     expect((await pg.query<{ n: number }>(`select count(*)::int n from ref.claim_template`)).rows[0]!.n).toBe(n);

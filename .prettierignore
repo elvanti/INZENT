@@ -6,14 +6,17 @@ debug/
 design/
 docs/
 info/
-logs/
 plan/
 review/
 test/
 
+# .old 표식(참조 전용, ARCHITECTURE.md §9)
+**/*.old/
+*.old.*
+
 pnpm-lock.yaml
 
-# 생성물, 그리고 design/tokens.draft.json 과 바이트 동일하게 유지하는 원천
+# 생성물, 그리고 토큰 원천(tokens.json, 단일 원천. design/tokens.draft.old.json 은 참조용 옛 사본)
 front/design-tokens/tokens.css
 front/design-tokens/tokens.ts
 front/design-tokens/tokens.json

@@ -1,6 +1,6 @@
 # @bozone/web
 
-정식 화면은 이 앱 하나다. `test/poc/claim-wizard`, `test/poc/coverage-analysis` 프로토타입은 참고용이다.
+정식 화면은 이 앱 하나다. `test/poc/claim-wizard.old`, `test/poc/coverage-analysis.old` 프로토타입은 참고용이다.
 
 ```bash
 pnpm install

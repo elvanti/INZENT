@@ -19,6 +19,8 @@ function walk(dir) {
 
 const files = walk(DATA)
   .filter((p) => p.endsWith('.json'))
+  // .old 표식(참조 전용, ARCHITECTURE.md §9: 디렉터리 `x.old/`, 파일 `v1.old.json`)은 시드가 아니다
+  .filter((p) => !/(^|\/)[^/]*\.old(\/|\.[^/]*$|$)/.test(relative(DATA, p).split(sep).join('/')))
   .map((p) => ({ path: relative(DATA, p).split(sep).join('/'), data: JSON.parse(readFileSync(p, 'utf8')) }));
 
 describe('저장소 data/ 시드', () => {

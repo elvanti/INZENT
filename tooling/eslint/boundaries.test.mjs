@@ -116,6 +116,27 @@ describe('패키지 경계 lint', { timeout: 60_000 }, () => {
     expect(await boundaryErrors(filePath, specifier)).toEqual([]);
   });
 
+  // ARCHITECTURE.md §9: 활성 코드는 .old 표식 경로를 import 하지 않는다(파일 영역과 무관하게 모든 영역).
+  it.each([
+    ['front/web/src/main.tsx', '../x.old/a'],
+    ['front/web/src/features/claims/api.ts', './legacy.old'],
+    ['back/api/src/server.ts', '../../../test/poc/claim-wizard.old/src/main.ts'],
+    ['back/db/src/index.ts', './schema.old.ts'],
+    ['packages/shared/src/index.ts', './templates.old/index.js'],
+    ['tooling/csp-check/check.mjs', '../eslint/boundaries.old.mjs'],
+    ['vitest.config.mjs', './tooling/x.old/y.mjs'],
+  ])('.old: %s 에서 %s import 는 위반', async (filePath, specifier) => {
+    const errors = await boundaryErrors(filePath, specifier);
+    expect(errors.some((m) => m.includes('경계 .old'))).toBe(true);
+  });
+  it.each([
+    ['front/web/src/main.tsx', './older'],
+    ['front/web/src/main.tsx', './bold/x'],
+    ['back/api/src/server.ts', './gold.ts'],
+  ])('.old: %s 에서 %s import 는 허용(이름에 old 가 들어갈 뿐)', async (filePath, specifier) => {
+    expect(await boundaryErrors(filePath, specifier)).toEqual([]);
+  });
+
   const dbCrypto = (filePath, code) => messages(filePath, code, 'no-restricted-syntax');
   it.each([
     ['back/api/src/modules/claims/routes.ts', 'await deps.db.crypto(ctx, async (tx) => tx);\n'],
@@ -184,7 +205,9 @@ describe('설정 glob 실경로 매치', { timeout: 120_000 }, () => {
       ['front', FRONT],
       ['back', BACK],
     ]) {
-      const dirs = readdirSync(`${root}${dir}`, { withFileTypes: true }).filter((d) => d.isDirectory());
+      const dirs = readdirSync(`${root}${dir}`, { withFileTypes: true }).filter(
+        (d) => d.isDirectory() && !d.name.endsWith('.old'),
+      );
       expect(dirs.length).toBeGreaterThan(0);
       for (const d of dirs) {
         expect(names, `${dir}/${d.name} 가 boundaries.mjs 목록에 없다`).toContain(d.name);

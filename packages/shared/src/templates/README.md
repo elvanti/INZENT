@@ -6,7 +6,7 @@
 - 브랜치: `engine` (작업 후 `main` 에 PR로 합침)
 - 위치: `packages/shared/src/templates/**`, 템플릿 데이터 `data/claim-templates/**`
 - 상태: 엔진 코어 + 렌더 모델 + 템플릿 4종(초안) 완료, 테스트 통과. DB 연동은 아직 없음(아래 "남은 일").
-- 화면 프로토타입: `test/poc/claim-wizard/` (이 엔진으로 청구 작성·서명·인쇄·모의 팩스까지 돌려 보는 독립 앱. 자체 README 참고)
+- 화면 프로토타입: `test/poc/claim-wizard.old/` (이 엔진으로 청구 작성·서명·인쇄·모의 팩스까지 돌려 보는 독립 앱. 자체 README 참고)
 
 ---
 
@@ -35,7 +35,7 @@ git pull                               # 시작 전 engine 최신화
 git fetch origin && git merge origin/main   # 팀 main 이 업데이트됐을 때 엔진 브랜치에 반영
 # ... 코드 수정 ...
 pnpm typecheck && pnpm lint && pnpm test   # 커밋 전 확인
-git add packages/shared/src/templates data/claim-templates packages/shared/test/templates.test.ts test/poc/claim-wizard
+git add packages/shared/src/templates data/claim-templates packages/shared/test/templates.test.ts
 git commit -m "feat(TASK-060): <무엇을 했는지>"
 git push                               # engine 브랜치로. main 합치기는 PR 로
 ```
@@ -81,7 +81,7 @@ data/claim-templates/
   life/v1.json            # 생명보험 (draft)
   pet/v1.json             # 펫보험 (draft) — 진단·치료 민감 필드, 복수 선택 + '기타'
   liability/v0.json       # 배상책임 (draft, 뼈대만)
-test/poc/claim-wizard/    # 화면 프로토타입(루트 워크스페이스 밖, npm). 엔진은 위 소스를 그대로 가져다 쓴다
+test/poc/claim-wizard.old/    # 화면 프로토타입(루트 워크스페이스 밖, npm). 엔진은 위 소스를 그대로 가져다 쓴다
 ```
 
 ## 3. 반드시 지킬 규칙
@@ -228,7 +228,7 @@ isVisible(field, scope); isRequired(field, scope);
 - 펫: multi_select `has 'other'` → 기타 입력 필수, 날짜 형식, 민감 분리
 - codeGroup 주입 검증, 오류 문구, 렌더 모델(섹션·선택지·오류·서명 대상·평문/민감 분리)
 
-프로토타입 쪽 테스트(48건)는 `test/poc/claim-wizard` 에서 `npm test` 로 따로 돈다(루트 `pnpm test` 에 포함되지 않음).
+프로토타입 쪽 테스트(48건)는 `test/poc/claim-wizard.old` 에서 `npm test` 로 따로 돈다(루트 `pnpm test` 에 포함되지 않음).
 
 **새 템플릿 파일을 추가하면** 테스트 상단 `FILES` 맵에 import 한 줄 + 항목 한 줄을 추가한다(shared 는 `node:fs` 를 못 써서 디렉터리 스캔 대신 명시 import).
 
@@ -236,7 +236,7 @@ isVisible(field, scope); isRequired(field, scope);
 
 ## 7. 남은 일 / 미결
 
-- **프로토타입 템플릿과 정식 초안이 다르다**: `test/poc/claim-wizard/templates/` 는 "청구사유 + 수익자 계좌"만 받는 간편형이고 `data/claim-templates/` 는 bocare 조사 기반 상세형이다. 어느 쪽을 정식으로 삼을지는 제품 결정이라 그대로 두었다. 프로토타입이 팀 결정과 어긋나는 지점:
+- **프로토타입 템플릿과 정식 초안이 다르다**: `test/poc/claim-wizard.old/templates/` 는 "청구사유 + 수익자 계좌"만 받는 간편형이고 `data/claim-templates/` 는 bocare 조사 기반 상세형이다. 어느 쪽을 정식으로 삼을지는 제품 결정이라 그대로 두었다. 프로토타입이 팀 결정과 어긋나는 지점:
   - `dental`(치아보험 전용) 업권 — `app.insurance_line` 에 없다. 스키마에서는 치아가 손해·생명 템플릿의 선택 필드 `claim_item` 이다.
   - 지급계좌(`payout_*`)와 청구 구분(`claim_category`)을 템플릿 값으로 둔다 — 스키마에서는 고정 컬럼(`payment_type`·`bank_code`·`account_enc`, `accident_type`)이다.
   - 간편 입력 방향 — D-006a 는 간편 청구(V1)를 없애고 V2 로 통일했다.

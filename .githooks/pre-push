@@ -1,15 +1,24 @@
 #!/bin/sh
-# pre-push: push 전 lint/format:check/typecheck/test (AGENTS.md §6.1, 2026-11-18 main 일자 운영).
+# pre-push: push 전 old-guard, lint/format:check/typecheck/test (AGENTS.md §6.1, 2026-11-18 main 일자 운영).
 # main 직접 push를 허용한다. 대신 검사가 실패하면 push를 막는다. --no-verify로 건너뛰지 않는다.
-# PREPUSH_DRY_RUN=1 이면 검사 명령을 실행하지 않고 echo만 한다.
+# PREPUSH_DRY_RUN=1 이면 old-guard만 실제로 돌리고(빠름), 나머지 검사 명령은 echo만 한다.
 checks=0
+guard_failed=0
 while read -r local_ref local_sha remote_ref remote_sha; do
   # 브랜치 삭제 push(로컬 sha가 전부 0)는 검사 생략
   case "$local_sha" in
-    *[!0]*) checks=1 ;;
+    *[!0]*)
+      checks=1
+      # .old 표식 경로는 순수 rename만 허용(ARCHITECTURE.md §9). push 범위 = remote_sha..local_sha
+      node tooling/old-guard/check.mjs "$remote_sha" "$local_sha" || guard_failed=1
+      ;;
   esac
 done
 [ "$checks" = 1 ] || exit 0
+if [ "$guard_failed" = 1 ]; then
+  echo "pre-push 검사 실패(old-guard): push 중단"
+  exit 1
+fi
 if [ "${PREPUSH_DRY_RUN:-}" = 1 ]; then
   echo "[dry-run] pnpm lint && pnpm format:check && pnpm typecheck && pnpm test"
   exit 0

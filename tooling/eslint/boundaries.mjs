@@ -30,11 +30,15 @@ export const AREAS = {
   jobs: { files: ['back/jobs/**'] },
   // back 의 앱이 아닌 패키지(db 와 이후 server-core)
   backLib: { files: ['back/**'], ignores: ['back/api/**', 'back/jobs/**'] },
+  // 워크스페이스 밖 lint 대상(tooling/, 루트 설정). .old import 금지만 건다.
+  other: { files: ['**/*.{js,mjs,cjs,ts,tsx,mts,cts}'], ignores: ['front/**', 'back/**', 'packages/**'] },
 };
 const FRONT_AREAS = ['web', 'admin', 'mobile', 'frontLib'];
 const BACK_AREAS = ['apiOutsideSensitive', 'apiSensitive', 'jobs', 'backLib'];
 const PACKAGE_AREAS = ['shared', 'packagesOther'];
 const ALL = Object.keys(AREAS);
+// 경로 조각이 `x.old`(디렉터리·확장자 없는 파일) 이거나 `x.old.ext`(파일)인 지정자. `.older` 같은 이름은 맞지 않는다.
+export const OLD_IMPORT = '(^|/)[^/]*\\.old(/|\\.[^/]*$|$)';
 
 const BOUNDARIES = [
   {
@@ -78,7 +82,8 @@ const BOUNDARIES = [
     message: '경계 packages↛front|back: packages/* 는 front/*·back/* 를 import 하지 않는다.',
   },
   {
-    areas: ALL,
+    // 워크스페이스 밖(other: tooling/·루트 설정)은 패키지가 아니라서 상대 경로로 소스를 읽는 것을 허용한다(예: tooling/seed-validate).
+    areas: ALL.filter((a) => a !== 'other'),
     regex: '^(\\.\\./)+(packages|front|back)/',
     message: '경계 상대경로: 다른 워크스페이스 패키지는 상대 경로가 아니라 패키지 이름(@bozone/*)으로만 import 한다.',
   },
@@ -87,6 +92,13 @@ const BOUNDARIES = [
     areas: ['apiOutsideSensitive'],
     regex: '^\\.{1,2}/(.*/)?sensitive/.',
     message: '경계 R9: back/api/src/modules/sensitive 내부는 그 모듈 밖에서 import 하지 않는다.',
+  },
+  {
+    // ARCHITECTURE.md §9: .old 표식 경로(디렉터리 `<이름>.old/`, 파일 `<이름>.old.<확장자>`)는 참조 전용이다.
+    areas: ALL,
+    regex: OLD_IMPORT,
+    message:
+      '경계 .old: .old 표식 경로는 참조 전용이라 import 하지 않는다(필요하면 활성 위치로 복사, ARCHITECTURE.md §9).',
   },
 ];
 

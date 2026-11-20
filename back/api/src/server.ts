@@ -43,7 +43,10 @@ async function devPglite(seed: boolean): Promise<{ db: DbRunner; close: () => Pr
  */
 async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown> }): Promise<void> {
   const dir = fileURLToPath(new URL('../../../data/claim-templates/', import.meta.url));
-  for (const line of readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()))
+  // .old 표식 디렉터리(참조 전용, ARCHITECTURE.md §9)는 읽지 않는다. 파일 표식(v1.old.json)은 아래 이름 패턴이 거른다.
+  for (const line of readdirSync(dir, { withFileTypes: true }).filter(
+    (d) => d.isDirectory() && !d.name.endsWith('.old'),
+  ))
     for (const f of readdirSync(`${dir}${line.name}`).filter((x) => /^v\d+\.json$/.test(x))) {
       const raw = JSON.parse(readFileSync(`${dir}${line.name}/${f}`, 'utf8')) as { line: string; version: number };
       await p.query(

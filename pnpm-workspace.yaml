@@ -2,6 +2,9 @@ packages:
   - 'front/*'
   - 'back/*'
   - 'packages/*'
+  # .old 표식(ARCHITECTURE.md §9)은 워크스페이스 패키지가 아니다(front/web.old 가 @bozone/web 이름과 겹치는 것 방지)
+  - '!**/*.old'
+  - '!**/*.old/**'
 # 설치 스크립트 허용 목록(pnpm 11). esbuild(tsx가 씀)의 postinstall은 돌리지 않는다 — 플랫폼 바이너리는 선택 의존성으로 이미 설치된다.
 # 명시하지 않으면 CI(frozen-lockfile)가 ERR_PNPM_IGNORED_BUILDS로 설치를 실패시킨다.
 allowBuilds:

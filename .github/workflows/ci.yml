@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # old-guard 가 push 범위의 커밋을 하나씩 본다
       # pnpm 버전은 package.json 의 packageManager(pnpm@11.28.9)를 따른다.
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -24,6 +26,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # .old 표식 경로는 순수 rename(넣기·빼기)만 허용(ARCHITECTURE.md §9). push: 전후 sha, PR: base..head
+      - name: old-guard
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: node tooling/old-guard/check.mjs "$BASE_SHA" "$HEAD_SHA"
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck

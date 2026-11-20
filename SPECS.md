@@ -61,7 +61,7 @@ claude code, vsc
 7. backend middlewares : 미리 필요한 라이브러리를 기획하고 탐색하여 사용자에게 보고하고 결정사항을 여기에 채워놓는다.
 8. 배포 단계 : 로컬(docker compose, 도메인 없음) → AWS Lightsail 컨테이너(이때 도메인 연결) → (추후) EC2·DB 분리.
 
-미결·조건부 세부는 plan/decisions.md, plan/stack-proposal.md 참조.
+미결·조건부 세부는 plan/decisions.md, plan/stack-proposal.old.md 참조.
 
 ## 로드맵
 
