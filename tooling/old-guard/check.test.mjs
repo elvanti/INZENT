@@ -107,15 +107,82 @@ describe('old-guard', () => {
     expect(check()).toMatchObject([{ status: 'M', path: 'plan/roadmap.old.md' }]);
   });
 
+  // review/R12o_review.md R1: 커밋마다 R100 이지만 범위 전체로는 .old 내용이 바뀐다
+  it('R1 우회: 빼기(R100) → 활성 경로에서 수정 → 넣기(R100) 3커밋은 범위 diff 로 실패', () => {
+    move('test/poc/legacy.old/README.md', 'test/poc/legacy/README.md');
+    commit('unmark');
+    write('test/poc/legacy/README.md', body('legacy') + 'sneaky\n');
+    commit('edit active');
+    move('test/poc/legacy/README.md', 'test/poc/legacy.old/README.md');
+    commit('mark again');
+    expect(check()).toMatchObject([{ sha: 'range', status: 'M', path: 'test/poc/legacy.old/README.md' }]);
+  });
+  it('R1 우회 변형: 빼낸 뒤 고쳐서 다른 .old 이름으로 넣기도 실패', () => {
+    move('test/poc/legacy.old', 'test/poc/legacy');
+    commit('unmark');
+    write('test/poc/legacy/README.md', body('legacy') + 'sneaky\n');
+    commit('edit');
+    move('test/poc/legacy', 'test/poc/legacy2.old');
+    commit('mark as other name');
+    expect(check()).toMatchObject([
+      { sha: 'range', path: 'test/poc/legacy.old/README.md -> test/poc/legacy2.old/README.md' },
+    ]);
+  });
+  it('R1 정상 흐름: 활성 파일 수정 커밋 뒤 표식(R100), 빼낸 뒤 활성 위치에서 수정은 통과', () => {
+    write('plan/roadmap.md', body('roadmap') + 'last edit\n');
+    commit('edit active');
+    move('plan/roadmap.md', 'plan/roadmap.old.md');
+    commit('mark');
+    move('test/poc/legacy.old', 'test/poc/legacy');
+    commit('unmark');
+    write('test/poc/legacy/README.md', body('revived'));
+    commit('edit revived');
+    expect(check()).toEqual([]);
+  });
+
+  // R2: 병합 커밋 안의 .old 수정
+  it('R2 우회: 병합 커밋 안에서 .old 를 고치면 실패(병합 커밋 자체도 금지)', () => {
+    git('checkout', '-q', '-b', 'side');
+    write('src/side.ts', 'export {};\n');
+    commit('side');
+    git('checkout', '-q', '-');
+    write('src/app.ts', body('app2'));
+    commit('main work');
+    git('merge', '-q', '--no-ff', '--no-commit', 'side');
+    write('test/poc/legacy.old/README.md', body('legacy') + 'in merge\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'evil merge');
+    const v = check();
+    expect(v.some((x) => x.status === 'merge')).toBe(true);
+    expect(v.some((x) => x.sha === 'range' && x.path === 'test/poc/legacy.old/README.md')).toBe(true);
+  });
+
+  // R3: CI 에서 base 를 쓸 수 없을 때
+  it('R3: strict 에서 base 가 0 sha·없는 커밋이면 범위를 알 수 없어 실패, 비strict 는 원격에 없는 커밋을 본다', () => {
+    write('test/poc/legacy.old/README.md', 'x\n');
+    const head = commit('edit old');
+    git('update-ref', 'refs/remotes/origin/main', head); // CI checkout 뒤처럼 원격이 이미 head 를 가진 상태
+    expect(violations(repo, '0'.repeat(40), head)).toEqual([]); // 비strict(pre-push 새 브랜치 처리): 원격에 없는 커밋 0개
+    expect(() => violations(repo, '0'.repeat(40), head, { strict: true })).toThrow(/범위를 알 수 없다/);
+    expect(() => violations(repo, 'deadbeef'.repeat(5), head, { strict: true })).toThrow(/범위를 알 수 없다/);
+    const env = { ...process.env, CI: 'true' };
+    const ci = spawnSync(process.execPath, [CHECK, '0'.repeat(40), head], { cwd: repo, encoding: 'utf8', env });
+    expect(ci.status).toBe(1);
+    expect(ci.stderr).toContain('범위를 알 수 없다');
+    const ok = spawnSync(process.execPath, [CHECK, base, base], { cwd: repo, encoding: 'utf8', env });
+    expect(ok.status).toBe(0);
+  });
+
   it('CLI: 위반이면 exit 1, 아니면 exit 0. base 가 0 sha 면 원격에 없는 커밋 전체를 본다', () => {
     write('test/poc/legacy.old/README.md', 'x\n');
     const head = commit('edit old');
-    const bad = spawnSync(process.execPath, [CHECK, base, head], { cwd: repo, encoding: 'utf8' });
+    const env = { ...process.env, CI: '' };
+    const bad = spawnSync(process.execPath, [CHECK, base, head], { cwd: repo, encoding: 'utf8', env });
     expect(bad.status).toBe(1);
     expect(bad.stderr).toContain('.old 파일 수정');
-    const zero = spawnSync(process.execPath, [CHECK, '0'.repeat(40), head], { cwd: repo, encoding: 'utf8' });
+    const zero = spawnSync(process.execPath, [CHECK, '0'.repeat(40), head], { cwd: repo, encoding: 'utf8', env });
     expect(zero.status).toBe(1);
-    const ok = spawnSync(process.execPath, [CHECK, head, head], { cwd: repo, encoding: 'utf8' });
+    const ok = spawnSync(process.execPath, [CHECK, head, head], { cwd: repo, encoding: 'utf8', env });
     expect(ok.status).toBe(0);
   });
 });
