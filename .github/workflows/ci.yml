@@ -62,6 +62,8 @@ jobs:
       - run: pnpm --filter @bozone/web build
       # TASK-097: 엄격 CSP(script-src 'self', unsafe-* 없음) + 빌드 산출물의 외부 오리진 참조·인라인 스크립트 0건
       - run: node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json
+      # R47 ⑤: OpenAPI 스냅샷(back/api/openapi.json) → RTK Query 생성물(platform/api/generated.ts)을 다시 만든다. 다르면 아래 검사가 실패한다.
+      - run: pnpm --filter @bozone/web codegen
       # 생성물이 커밋본과 다르면 실패한다. 미추적(untracked) 생성물도 잡기 위해 porcelain 출력으로 판정한다.
       - name: 생성물 일치 검사
         run: |

@@ -15,6 +15,9 @@ export const ALLOWED_URL_STRINGS = [
   { prefix: 'https://reactrouter.com/', why: 'React Router 오류 안내 문자열' },
   { prefix: 'https://github.com/Hopding/pdf-lib', why: 'pdf-lib Producer 기본 문자열(우리 결정적 메타로 덮어씀)' },
   { prefix: 'https://bit.ly/wb-precache', why: 'Workbox 경고 문구' },
+  { prefix: 'https://redux.js.org/Errors', why: 'Redux 운영 오류 안내 링크 문자열(R47)' },
+  { prefix: 'https://redux-toolkit.js.org/Errors', why: 'Redux Toolkit 운영 오류 안내 링크 문자열(R47)' },
+  { exact: 'https://bit.ly/3cXEKWf', why: 'Immer(RTK 의존) 운영 오류 안내 문구(R47)' },
   { exact: 'http://localhost', why: 'React Router가 상대 URL 해석용 기준으로 쓰는 값' },
 ];
 

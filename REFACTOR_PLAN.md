@@ -319,7 +319,6 @@ back/api/test/modules/<기능>/*.test.ts   (공용 하네스는 back/api/test/su
 ```
 main.tsx
 app/              routes.tsx(라우트 표) · AppLayout · 프로바이더(Redux·Toast) · 가드(RequireAuth 등)
-  store.ts        configureStore: reducer = baseApi + slices, devTools: import.meta.env.DEV, 영속화 없음
 pages/<X>Page.tsx 조합만: feature 공개 면 + @bozone/ui. fetch·도메인 계산 직접 수행 금지
 features/<기능>/
   index.ts        유일한 공개 면(컴포넌트·훅·타입)
@@ -335,6 +334,7 @@ platform/
   keystore/           유일한 WebCrypto 진입점(CryptoKey는 store에 넣지 않음)
   env.ts
 state/            slice만: sessionSlice(access 토큰은 메모리) 등 소수 전역 상태
+  store.ts        configureStore: reducer = baseApi + slices, devTools: import.meta.env.DEV, 영속화 없음(R47: A4상 app이 아닌 state에 둔다)
 features/sign/api.ts  예외: 공개 서명은 독립 fetch(credentials:'omit'), RTK Query 미사용
 front/web/test/features/<기능>/
 ```
@@ -487,7 +487,7 @@ v0.1의 "routes 60% 이하"와 "전 모듈 fake 단위 테스트"는 삭제했�
 | R35★ | files, claim-files. sensitive와의 협력은 `SignatureWriter.insertInPerson(tx, …)`(tx 인자) | `modules/{files,claim-files}/**`, sensitive의 해당 함수 시그니처만 | R9 lint 초록. 대면 서명 핸들러의 tx가 1개(app 풀)로 유지된다(전후 표) | coder(opus) | R31 | R34와 병렬 | M |
 | R36★ | sensitive, signing | 각 모듈 | `db.crypto` 사용이 sensitive뿐. 공개 경로 IP 제한 테스트 통과 | coder(opus) → 반박(opus) | R35 | 단독 | M |
 | R37★ | auth | `modules/auth/**`, `auth/**` | 쿠키 문자열 단언(auth.test.ts:57) 통과. refresh 재사용 거부 fake 테스트 | coder(opus) → 반박(opus) | R36 | 단독 | M |
-| R47★ | **front 데이터 계층 기반(결정 (c)+(l))**: `@reduxjs/toolkit`·`react-redux`·`@rtk-query/codegen-openapi` 설치. `app/store.ts`, `platform/api/{baseApi,baseQuery,generated}.ts`, codegen 설정과 CI 생성물 일치 검사, `state/sessionSlice.ts`. 전환 기간용 `state/session.ts` 호환 훅(기존 zustand 셀렉터와 같은 시그니처)으로 18개 사용 파일은 이 TASK에서 건드리지 않는다. 기존 `createApiClient`의 401 → refresh → 1회 재시도 동작을 reauth baseQuery로 옮긴다 | `front/web/src/{app/store.ts,app/providers*,platform/api/**,state/**}`, `front/web/package.json`(lockfile 단독), CI(생성물 검사 1단계) | ① 동시 401 N건에서 refresh 호출이 1회다(테스트) ② refresh 실패 시 세션이 clear된다 ③ store 상태에 access 토큰 외 비밀이 없고 영속화 코드·의존성이 0이다(grep `redux-persist`·`localStorage`) ④ **운영 빌드 산출물에 DevTools 연결 코드가 없다**(`__REDUX_DEVTOOLS_EXTENSION__` grep 0, 또는 store 테스트에서 `devTools=false`) ⑤ 스냅샷과 생성물이 다르면 CI 실패 ⑥ 기존 web 테스트 단언 변경 0 | coder(opus: reauth·토큰), 검토 code-reviewer(opus) | R11b, R23, (c) | 단독(lockfile·CI) | M |
+| R47★ | **front 데이터 계층 기반(결정 (c)+(l))**: `@reduxjs/toolkit`·`react-redux`·`@rtk-query/codegen-openapi` 설치. `state/store.ts`(A4상 app 아님), `platform/api/{baseApi,baseQuery,generated}.ts`, codegen 설정과 CI 생성물 일치 검사, `state/sessionSlice.ts`. 전환 기간용 `state/session.ts` 호환 훅(기존 zustand 셀렉터와 같은 시그니처)으로 18개 사용 파일은 이 TASK에서 건드리지 않는다. 기존 `createApiClient`의 401 → refresh → 1회 재시도 동작을 reauth baseQuery로 옮긴다 | `front/web/src/{app/providers*,platform/api/**,state/**}`, `front/web/package.json`(lockfile 단독), CI(생성물 검사 1단계) | ① 동시 401 N건에서 refresh 호출이 1회다(테스트) ② refresh 실패 시 세션이 clear된다 ③ store 상태에 access 토큰 외 비밀이 없고 영속화 코드·의존성이 0이다(grep `redux-persist`·`localStorage`) ④ **운영 빌드 산출물에 DevTools 연결 코드가 없다**(`__REDUX_DEVTOOLS_EXTENSION__` grep 0, 또는 store 테스트에서 `devTools=false`) ⑤ 스냅샷과 생성물이 다르면 CI 실패 ⑥ 기존 web 테스트 단언 변경 0 | coder(opus: reauth·토큰), 검토 code-reviewer(opus) | R11b, R23, (c) | 단독(lockfile·CI) | M |
 | R39a | front feature 정리 1 + RTK 이전: customers, claims. §4.4 템플릿(`index.ts`·`api.ts`·`model/`·`components/`)으로 바꾼다. `useQuery`를 생성·주입 훅으로, `invalidateQueries`·`setQueryData`를 tags·`updateQueryData`로 교체한다. 수기 타입을 생성 타입으로 교체하고 세션 접근을 slice 셀렉터로 바꾼다. page는 조합만 하게 한다. 민감 응답 엔드포인트는 `keepUnusedDataFor: 0` | `front/web/src/{features/{customers,claims},pages/{Customer*,Claim*}}/**`, `front/web/test/features/**` | web 테스트 단언 변경 0, build 성공. 해당 파일에서 `@tanstack/react-query`·`zustand` import 0, 허용 목록 0. 민감 엔드포인트 캐시 0 설정 테스트. web-tester 고객·청구 흐름 스모크 통과 | coder(sonnet), web-tester(sonnet) | R47 | back Wave와 병렬, R39b와 병렬(파일 분리) | M |
 | R39b | front feature 정리 2 + RTK 이전: auth, security, org, coverage-analysis, 나머지 page·AppLayout. sign은 구조만 정리하고 독립 fetch(`credentials:'omit'`)를 유지한다 | 해당 feature·page, `app/AppLayout.tsx` | 위와 같음. `/sign` 요청이 쿠키 없이 나가고 reauth를 타지 않는다(테스트) | coder(sonnet) | R47 | R39a와 병렬 | M |
 | R71 | 정리: `@tanstack/react-query`·`zustand` 의존성 제거, `queryClient.ts`와 session 호환 훅 삭제, D-015 문구(`gcTime: 0` → `keepUnusedDataFor: 0`)에 맞춰 ARCHITECTURE.md 갱신 | `front/web/package.json`(lockfile), `front/web/src/{app/queryClient.ts,state/session.ts}` | 저장소 전체에서 두 패키지 import 0(grep), lockfile에서 제거. R47 ③④ 재확인. web-tester R54 흐름 재통과 | coder(sonnet) | R39a, R39b | 단독(lockfile) | S |

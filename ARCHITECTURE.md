@@ -105,11 +105,11 @@ modules/<기능>/  index.ts · routes.ts · schemas.ts · service.ts(분기 있�
 
 ```
 main.tsx
-app/       routes.tsx · AppLayout · 프로바이더 · 가드 · store.ts
+app/       routes.tsx · AppLayout · 프로바이더 · 가드
 pages/<X>Page.tsx   조합만(feature 공개 면 + @bozone/ui). fetch·도메인 계산 금지
 features/<기능>/    index.ts · api.ts · model/ · components/
 platform/  api/{baseApi,baseQuery,generated}.ts · keystore/ · env.ts
-state/     slice만(sessionSlice 등)
+state/     slice(sessionSlice 등) · store.ts(A4상 platform·features도 store 타입·싱글턴을 써야 해 app이 아닌 여기, R47)
 features/sign/api.ts  예외: 공개 서명 독립 fetch
 ```
 

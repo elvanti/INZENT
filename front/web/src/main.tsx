@@ -8,18 +8,21 @@ import { StepUpProvider } from './features/security/StepUp';
 import '@bozone/design-tokens/tokens.css';
 import './app/global.css';
 import { AppRoutes } from './app/routes';
+import { AppProviders } from './app/providers';
 import { queryClient } from './app/queryClient';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <StepUpProvider>
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
-        </StepUpProvider>
-      </ToastProvider>
-    </QueryClientProvider>
+    <AppProviders>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <StepUpProvider>
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </StepUpProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </AppProviders>
   </StrictMode>,
 );
