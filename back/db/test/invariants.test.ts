@@ -119,6 +119,19 @@ describe('보안 불변식', () => {
     );
   });
 
+  it('대조(L1): bz_ 접두사 없는 역할이 bz_* 그룹의 구성원이어도 잡는다. pg_* 기본 그룹은 대상 아님', SLOW, async () => {
+    const had = (await t.pg.query<{ n: number }>(`select count(*)::int n from pg_roles where rolname = 'evil'`)).rows[0]!.n > 0;
+    if (!had) await t.pg.exec(`create role evil login nosuperuser nobypassrls nocreaterole nocreatedb`);
+    try {
+      await t.pg.exec(`grant pg_monitor to evil`);
+      expect(await invariantViolations(t.pg)).toEqual([]);
+      await t.pg.exec(`grant bz_owner to evil; grant bz_crypto to evil`);
+      expect(await invariantViolations(t.pg)).toEqual(['role membership: evil member of bz_crypto', 'role membership: evil member of bz_owner']);
+    } finally {
+      if (!had) await t.pg.exec(`drop owned by evil; drop role evil`);
+    }
+  });
+
   it('대조: tenant_id가 없어도 app 스키마 테이블에 RLS가 없으면 잡는다', SLOW, async () => {
     await t.pg.exec(`create table app.loose (id int); alter table app.loose owner to bz_owner;`);
     expect(await invariantViolations(t.pg)).toEqual(['app table without ENABLE+FORCE RLS: app.loose']);

@@ -18,6 +18,8 @@ export async function invariantViolations(pg: SqlRunner): Promise<string[]> {
   //   SUPERUSER·BYPASSRLS·CREATEROLE·CREATEDB·REPLICATION 이 없고, ADMIN OPTION 없이(남에게 bz_owner 를 줄 수 없게) bz_owner 의 구성원이다.
 //   LOGIN 은 조건이 아니다: 배포가 아닐 때 NOLOGIN 으로 잠가 두는 편이 더 안전하다(review/R44-inv_review.md M1).
   //   조건을 어기면 이 멤버십도 위반으로 남고, bz_owner 말고 다른 역할의 구성원이면 그 멤버십은 그대로 위반이다.
+  // 구성원(u) 또는 그룹(g)이 bz_ 이면 검사한다: bz_ 접두사 없는 역할이 bz_owner·bz_crypto 의 구성원이 되는 것도 잡는다(R44-inv L1).
+  // pg_* 기본 그룹은 양쪽 모두 bz_ 가 아니면 대상이 아니다.
   // 운영 경계(이 URL 은 일회성 배포 작업에만, 상주 컨테이너 금지)는 api config 거부(R43)와 P5 compose 검사(R52)가 맡는다.
   const members = await pg.query<{ m: string; g: string; ok: boolean }>(
     `select u.rolname m, g.rolname g,
@@ -25,7 +27,7 @@ export async function invariantViolations(pg: SqlRunner): Promise<string[]> {
              and not (u.rolsuper or u.rolbypassrls or u.rolcreaterole or u.rolcreatedb or u.rolreplication)) ok
        from pg_auth_members a
        join pg_roles u on u.oid = a.member join pg_roles g on g.oid = a.roleid
-      where u.rolname like 'bz\\_%' order by 1, 2`,
+      where (u.rolname like 'bz\\_%' or g.rolname like 'bz\\_%') order by 1, 2`,
   );
   for (const r of members.rows) if (!r.ok) out.push(`role membership: ${r.m} member of ${r.g}`);
 
