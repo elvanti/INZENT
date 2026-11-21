@@ -110,5 +110,5 @@ describe('SMTP TLS 강제(운영)', () => {
       auth: { user: 'u', pass: 'p' },
     });
     expect(smtpOptions(loadConfig({ ...dev, ...smtp, BZ_SMTP_PORT: '1025' }))).toMatchObject({ secure: false, requireTLS: false });
-  });
+  }, 60_000); // 본문의 ../src/server 동적 import가 느린 머신(태블릿)에서 ~15s 걸린다. 단언은 그대로.
 });

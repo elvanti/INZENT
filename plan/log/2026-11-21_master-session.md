@@ -74,3 +74,8 @@
   - Master 재검증: prettier 통과, operationId 77/77, link_unusable 반영, 비밀 패턴 0.
   - `docs/api/**`와 이 로그를 커밋한다. `data/insurers/**`와 `info/2026-11-21_nonlife-insurers.md`는 사용자 확인 전까지 보류(미커밋).
 - 토큰 실사용 합계: 약 31만(doc 12.4만 + researcher 7.0만 + 검수 2.8만·9.0만). 예상 31만(12+15+4)과 같다.
+- push 1차 실패(pre-push): `back/api/test/config.test.ts`의 SMTP TLS 테스트가 5초 시간 초과(1/1521).
+  - 원인: 테스트 본문의 `../src/server` 동적 import가 태블릿에서 약 15초 걸린다. `--testTimeout=60000`이면 통과하고, CI는 통과한다.
+  - debugger(haiku, 실사용 2.8만)가 이 테스트에만 `60_000` 제한을 추가했다. 단언 변경은 0이다.
+  - Master 재실행 결과 8/8 통과. 한 줄 테스트 설정 변경이라 code-reviewer 게이트는 생략하고 Master가 diff를 확인했다.
+  - 협업자에게 넘길 목록에 추가(R42 테스트 파일).
