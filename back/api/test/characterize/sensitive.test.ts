@@ -260,6 +260,20 @@ describe('claimDocumentReady', () => {
     expect([nf.statusCode, nf.json().error.code]).toEqual([404, 'not_found']);
   });
 
+  // R02b-B 리뷰 권고: 중간 롤백 경로(대상 update 뒤 claim update가 illegal_transition) + 실패 시 audit 불변(현재 동작: document-ready는 성공·실패 모두 audit 없음)
+  it('오류(중간 롤백): draft 청구는 409 illegal_transition — 대상 pending·청구 draft 유지, audit 행 수 불변', async () => {
+    const id = (await call('POST', '/claims', { line: 'non_life', signMode: 'in_person', insuredName: '홍길동', accidentType: 'disease', values: { accident_detail_mode: 'attached' } })).json().id as string;
+    await call('PUT', `/claims/${id}/targets`, { targets: [{ insurerId: 1 }, { insurerId: 2 }] });
+    const before = (await q<{ n: number }>(`select count(*)::int n from audit.audit_log`))[0]!.n;
+    const r = await call('POST', `/claims/${id}/document-ready`);
+    expect([r.statusCode, r.json().error.code]).toEqual([409, 'illegal_transition']);
+    const c = (await call('GET', `/claims/${id}`)).json();
+    expect(c.status).toBe('draft');
+    expect(c.targets.map((x: { status: string }) => x.status)).toEqual(['pending', 'pending']);
+    expect(await q(`select 1 from app.claim_target where claim_id = $1 and status <> 'pending'`, [id])).toHaveLength(0);
+    expect((await q<{ n: number }>(`select count(*)::int n from audit.audit_log`))[0]!.n).toBe(before);
+  });
+
   it('성공: 본문을 다 올리면 200 { status: document_ready }, 대상도 document_ready', async () => {
     const { id, items, envs } = await documentedClaim();
     for (const [i, it] of items.entries())

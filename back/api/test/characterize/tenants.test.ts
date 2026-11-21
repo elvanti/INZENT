@@ -9,7 +9,7 @@ let owner: U & { tenantId: string };
 let ownerNoTenant: string;
 let planner: U;
 
-const call = (method: 'GET' | 'POST', url: string, token: string | null, payload?: unknown) =>
+const call = (method: 'GET' | 'POST' | 'DELETE', url: string, token: string | null, payload?: unknown) =>
   t.app.inject({ method, url: `/v1${url}`, headers: token ? bearer(token) : {}, payload: payload as object | undefined });
 async function signup(email: string, name: string) {
   const s = await call('POST', '/auth/signup', null, { email, password: PW, name });
@@ -91,9 +91,18 @@ describe('listAudit', () => {
     expect(p2.items[0].id).toBeLessThan(p1.nextBefore);
   });
 
-  it('성공: planner(audit.read_self)는 본인 행위만 본다', async () => {
-    const items = (await call('GET', '/audit', planner.token)).json().items as { actorId: string }[];
+  it('성공: planner(audit.read_self)는 본인 행위만 본다 — 본인이 남긴 행(delete)은 보이고 owner 행은 안 보인다', async () => {
+    // 빈 목록으로도 통과하지 않도록 planner가 조직 범위 audit을 남기는 행위(고객 등록 후 삭제 → action delete, tenant_id 있음)를 먼저 한다.
+    // (totp_enroll·device_register 등은 tenant_id 없이 기록되어 조직 audit 목록에 나오지 않는다 — 현재 동작)
+    const cid = (await call('POST', '/customers', planner.token, { fields: { name: '감사용고객' } })).json().id as string;
+    expect((await call('DELETE', `/customers/${cid}`, planner.token)).statusCode).toBe(204);
+    await call('POST', '/tenant/invitations', owner.token, { email: 'p3@ch-tn.com', role: 'planner' }); // owner 행(member_invite) 보장
+    const ownerItems = (await call('GET', '/audit', owner.token)).json().items as { actorId: string }[];
+    expect(ownerItems.some((i) => i.actorId === owner.userId)).toBe(true); // owner 행이 존재해야 아래 every가 필터를 실제로 검사한다
+    const items = (await call('GET', '/audit', planner.token)).json().items as { action: string; actorId: string; entityType: string; entityId: string }[];
+    expect(items.length).toBeGreaterThan(0);
     expect(items.every((i) => i.actorId === planner.userId)).toBe(true);
+    expect(items).toContainEqual(expect.objectContaining({ action: 'delete', entityType: 'customer', entityId: cid, actorId: planner.userId }));
   });
 
   it('오류: limit 범위 밖 400 validation_failed, 조직 미선택 403 tenant_required', async () => {
