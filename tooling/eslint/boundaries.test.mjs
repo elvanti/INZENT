@@ -148,6 +148,9 @@ describe('패키지 경계 lint', { timeout: 60_000 }, () => {
     ['back/api/src/modules/claims/routes.ts', 'const d = deps.db;\nawait d.crypto(ctx, f);\n'], // 별칭
     ['back/api/src/modules/files/routes.ts', "await deps.db['crypto'](ctx, f);\n"], // 계산 속성
     ['back/api/src/modules/files/routes.ts', 'await deps.db[`crypto`](ctx, f);\n'], // 템플릿 리터럴 키
+    ['back/api/src/app.ts', 'const { crypto } = db;\nawait crypto(ctx, f);\n'], // db 직접 구조 분해 (A-R1)
+    ['back/api/src/app.ts', "const c = db;\nawait c['crypto'](ctx, f);\n"], // 별칭 + 계산 속성 (A-R1)
+    ['back/jobs/src/outbox.ts', "await db['crypto'](ctx, f);\n"], // db 직접 계산 속성 (A-R1)
     ['back/api/src/modules/files/routes.ts', "const k = 'cry' + 'pto';\nawait deps.db[k](ctx, f);\n"], // 변수 키
     ['back/db/src/tenant.ts', 'export const pick = (r) => r.crypto;\n'],
   ])('R9: 허용 위치 밖 %s 의 db.crypto 접근(우회 포함)은 위반', async (filePath, code) => {
