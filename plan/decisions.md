@@ -19,6 +19,7 @@
 | 2026-11-11 | 사용자 4차 답변 반영: N5 → D-001a(개인 + 조직 테넌트), N6 → D-001b(**부분**: 개인 월 구독 / 조직 솔루션 계약형, 사용량 과금은 미결), N3 → D-006a(V2 획일화, V1 UI 모드 폐기, D-006 개정), N23 → D-023(CSS Modules + 의미 토큰 CSS 변수 + `data-*` variant, 디자이너 컬러 규정집 선행), N2 → D-002a(**부분**: 로그인 계정 복구 = 이메일), N4 → D-002b(**부분**: 로그인 MFA 권장·선택, TOTP 1단계). **D-002는 폐기하지 않고 '수정 제안·미결' 표기**(답변 2·4와의 충돌 분석, 단계별 보안 수준 P1~P4 → N24). 신규 미결 N24~N27. schema v0.4, scope-draft v0.5, extensibility v0.4, SPECS 스타일 항목 갱신 | 아키텍트 |
 | 2026-11-20 | 리팩터링 계획(`REFACTOR_PLAN.md` v0.5, R05) 반영: **D-037**(실행 순서 J2)·**D-038**(#17·#19 담당 K2)·**D-039**(같은 저장소 재배치)·**D-040**(shared B4)·**D-041**(front 상태관리 RTK + RTK Query). **D-015는 D-041로 개정**(TanStack Query·Zustand 대체). D-012·N34에 "(e) 결정 시 개정 예정" 메모. 신규 미결 **N44~N50**((c)~(i)), **N51**(공유 테스트 환경: 집 Ubuntu 서버). 일부 결정은 "계속해"를 추천안 수용으로 Master가 해석한 것이다(D-037 머리말) | 아키텍트 |
 | 2026-11-21 | N44~N50 종결: **D-042**(API 계약 OpenAPI 생성)·**D-043**(같은 출처 프록시)·**D-044**(Lightsail 인스턴스 + compose + PG17 호스트 설치, **D-012 2·4항·N34 개정**)·**D-045**(`data/` + seed:import, 최소 admin은 오픈 후)·**D-046**(tsup 번들)·**D-047**(S3 호환, FS는 베타 전용)·**D-048**(SMTP 어댑터). 사용자의 "가즈아, 계속 진행해"를 추천안 수용으로 Master가 해석. N51은 미결 | 아키텍트 |
+| 2026-11-21 | **D-049**(스키마 파편화 정리 D1~D8 + 오픈 범위(과금·계좌) + 보험사 용도별 팩스 구조): 사용자의 "승인받지 말고 계속 진행하고, 선택은 추천 방식으로"를 근거로 `refactor/schema-review.md` §5 추천안을 '추천 채택(사용자 위임)'으로 확정. REFACTOR_PLAN §1 비목표 개정 | 아키텍트 |
 
 ---
 
@@ -418,6 +419,50 @@
 - 일자: 2026-11-21 / 결정자: osqtr(추천안 수용으로 Master 해석) / 근거: `REFACTOR_PLAN.md` §3 (i)
 - 결정: `SmtpMailer` 하나로 간다. 로컬은 mailpit, 운영은 SES SMTP다. SES SDK·Resend는 채택하지 않았다. 개발용 `LogMailer`는 유지한다.
 - 영향: R42. 오픈 조건(R60·M9): SES 샌드박스 해제, SPF·DKIM·DMARC, 재설정·초대 메일 실수신 확인.
+
+### D-049 스키마 파편화 정리 — 추천 채택(사용자 위임)
+- 일자: 2026-11-21 / 결정자: osqtr("승인받지 말고 계속 진행하고, 선택해야 하는 것은 추천 방식으로 진행하라"를 위임으로 해석, **추천 채택(사용자 위임)**) / 근거: `refactor/schema-review.md` §0·§3·§4·§5
+- 이의가 있으면 사용자가 되돌릴 수 있고 그때 해당 항목을 개정한다. 아래 D1~D8은 schema-review §5의 번호와 같다.
+
+| # | 결정 | 근거(schema-review) |
+|---|---|---|
+| D1 | **S2 전진 마이그레이션**. `back/db/migrations/0016_*.sql` 1개로 한정하고 A1·A2는 문서·코드로 처리한다. S1(스쿼시)·S3는 채택하지 않았다 | §4-3: ERD를 바꾸는 것은 A1·A3·B1뿐이고 스쿼시는 ERD를 하나도 바꾸지 않는다. S1은 오픈 비용 +20~35%로 D-037 J2 취지와 충돌한다. 단 첫 영속 DB migrate(R54/R56·R61) 후에는 스쿼시가 불가능해진다는 점을 인지하고 닫는다 |
+| D2 | **REFACTOR_PLAN §1 비목표 개정**. 허용 범위는 A3~A5와 결정된 B안(여기서는 없음)뿐이고 0016 1개로 한정한다. 그 밖의 스키마·RLS·SQL 함수 변경은 계속 비목표다 | §4-1(비목표가 어느 전략이든 개정을 요구함), REFACTOR_PLAN.md:28 |
+| D3 | **A3 채택**. `device_enrollment`(N29)·`sensitive_reentry`(N31)를 0016에서 DROP하고 TASK-038·039 착수 때 결정된 모양으로 재도입한다. D-024·D-028의 해당 테이블 설계 기록은 "재도입 시 재설계"로 읽는다 | §3-1 A3: 사용처 0, 트리거 0, N29·N31 결정에 따라 모양이 바뀔 수 있다. 영향 테스트는 `m2-keys.test.ts` 4곳 |
+| D4 | **B1 미채택, 휴면 테이블 유지**(과금 4, 코드 3, `excel_import_job`, `customer_bank_account`, `platform_staff`). 오픈 범위는 아래 **오픈 범위** 항목으로 확정해 이 결정과 모순되지 않게 한다 | §3-2 B1: 검수된 설계(D-034 등)와 테스트(`m8-billing` 10건)를 다시 만드는 위험이 크다. 기능은 비활성으로 둔다 |
+| D5 | **B2 ③ 유지** + `ref.permission`·`ref.role_permission`과 shared `rolePermissionSeedRows`의 **시드 대조 테스트** 추가. RLS의 `role_can()` 전환은 오픈 후 P3 이후로 미룬다 | §3-2 B2: 승인된 확장 설계(E3)이고 오픈 전 RLS 약 30곳 변경은 위험하다. 이중화는 테스트로 묶는다 |
+| D6 | **A2 ① drizzle 정의 삭제**(`back/db/src/schema/*`와 `index.ts` export 2줄). ORM 쿼리 빌더 전환은 비목표를 유지한다 | §2-1 마지막 행·§3-1 A2: 소비처 0, FK 없음, 원천 3중 → 2중 |
+| D7 | **B3 오픈 후**. `claim_document.claim_id` 비정규화는 P3와 함께 다룬다 | §3-2 B3: bz_crypto 경로(R9) RLS를 오픈 전에 건드리지 않는다(D-037 취지) |
+| D8 | **B4는 N26·N30 결정 후 재검토**. 그 전에는 owner 비정규화를 하지 않는다 | §3-2 B4: 소유자 승계 설계 없이는 11개 테이블 연쇄 갱신 위험을 판단할 수 없다 |
+
+- **A1(ERD 문서 정비)** 은 DDL 변경이 없어 별도 결정 없이 함께 진행한다(schema.md §2를 migrations 기준 묶음별 5장으로). **A4**(`app.fax_status` DROP, `customer_bank_account.internal_read` 사용처 확인 후 DROP)와 **A5**(`app.bump_version()` 통합)는 D1의 0016에 포함한다. `internal_read`는 debugger가 사용처 없음을 확인한 뒤에만 DROP하고, 사용처가 나오면 남긴다.
+
+**오픈 범위(과금·계좌) — D4의 질문 "구독 과금·고객 계좌 저장이 오픈 범위에 들어가는가"에 대한 추천 채택(사용자 위임)**
+- 결정: 오픈 범위에 **포함하지 않는다.**
+  1. **구독 과금(PG 정기결제)**: 제외. scope-draft S04가 "PG 결제 연동은 클로즈드 베타 후, 그 전엔 수동 청구"이고 D-034가 "N6 전 사용량 무제한·청구서 draft 전용"이며 사용량 과금 여부(N6 잔여)가 미결이다. PG 연동은 결제·환불·세금계산서 등 법무·운영 부담이 오픈 일정을 늘린다.
+  2. **고객 계좌 DB 저장**: 제외. scope-draft §4 "계좌는 청구건에만 보관하고 고객 DB 저장은 옵션(암호화)"이고 금융정보는 별도 동의가 필요하다(scope-draft 보호 대상·민감정보 표). 보관 범위를 늘리면 보안 검토(R64)와 동의·파기 정책 부담이 커진다. 청구 건 안의 계좌 입력은 기존 설계대로 오픈 범위에 남는다.
+- D4와의 정합: 테이블(`subscription`·`usage_record`·`invoice`·`plan`·`customer_bank_account`)은 **유지**하고 기능만 끈다. 구체적으로 ① `customer_bank_account` 기능 플래그는 기본 off를 유지한다(0005:180) ② 구독·청구서·계좌 API 라우트를 오픈 전에 만들지 않는다 ③ `usage_record` 계량은 기존 경로(원가 분석용)만 유지한다. 오픈 후 범위에 들어가면 그때 기능 TASK를 연다(테이블 재도입 비용 0). 오픈 범위가 바뀌면 D4를 재검토한다.
+
+**보험사 용도별 청구 팩스 구조 — 추천 채택(사용자 위임)**
+- 배경: 한 보험사가 일반·단체·기업·배상책임 팩스를 따로 두는 경우가 있다(`info/2026-11-21_nonlife-insurers.md` §5, 흥국·NH농협·롯데). `ref.insurer_line`은 (insurer, 업권)당 1줄이다.
+- 결정: **스키마를 바꾸지 않는다(0016에 용도 컬럼을 넣지 않는다).**
+  1. 오픈 범위의 청구는 개인 대상(상해·질병 등)이므로 `ref.insurer_line`의 해당 업권 줄에는 **일반 개인 청구 팩스 1개만** 둔다.
+  2. 단체·기업 등 개인 청구에 쓰지 않는 번호는 시드 `claimLimitNote`에 용도와 함께 기록한다(번호를 `faxNumber`에 넣지 않는다. 오발송 방지).
+  3. 배상책임은 이미 업권 값 `liability`로 줄을 따로 둘 수 있으므로 용도 컬럼이 필요 없다(info §6).
+  4. 개인 청구 팩스가 확인되지 않은 보험사는 팩스번호 없이(`faxUnsupportedSince`·`claimLimitNote`) 둔다.
+- 근거: D1이 0016 범위를 A3~A5로 한정했고 D2가 스키마 변경을 최소로 묶었다. 오픈 범위에 단체·기업 청구가 없어 용도 컬럼은 쓰는 코드가 없다(선행 컬럼은 D-049 D3와 같은 휴면 부담). 단체·기업 청구가 범위에 들어오면 `ref.insurer_line`에 용도(`purpose`) 컬럼과 유니크 키 `(insurer_id, line, purpose)` 변경을 별도 전진 마이그레이션(0017 이후)으로 추가한다. 이때는 R64 전 스키마 변경이므로 별도 결정이 필요하다.
+
+**후속 TASK 초안**(`plan/tasks.md`는 이 결정에서 고치지 않는다. 협업자 Master가 번호를 부여해 등록한다)
+
+| 초안 | 내용 | done_when | 담당 | 파일 영역 |
+|---|---|---|---|---|
+| (가) 0016 마이그레이션 | A3(D3)·A4(`app.fax_status`, 확인된 `internal_read` DROP)·A5(`app.bump_version()` 통합) 한 파일. `internal_read` 사용처 확인(debugger) 선행 | 0016 적용 후 db 테스트 전체 통과(`m2-keys.test.ts` 수정 포함), 불변식 테스트(owner·PUBLIC EXECUTE) 통과, 실 PG는 CI `db-postgres` 통과. code-reviewer(opus) RLS 영향 승인 | coder(sonnet), debugger, 검수 opus | `back/db/migrations/0016_*.sql`, `back/db/test/m2-keys.test.ts` |
+| (나) drizzle 정의 삭제 | D6. `back/db/src/schema/*` 삭제, `index.ts` export 제거 | `pnpm typecheck`·`lint`·`test` 통과, 소비처 grep 0 | coder(sonnet) | `back/db/src/{index.ts,schema/*}` |
+| (다) 시드 대조 테스트 | D5. `ref.permission`·`ref.role_permission` 시드 ↔ shared `rolePermissionSeedRows` 행 일치 검사 | 한쪽을 어긋나게 하면 테스트가 실패한다 | coder(sonnet) | `back/db/test/*`(신규 1개) |
+| (라) ERD 문서 정비 | A1. schema.md §2를 migrations 기준 묶음별 5장으로. 휴면 테이블 "대기" 표기, 0016 반영 | 테이블 수·FK가 migrations와 일치(스크립트 또는 수기 대조 기록) | architect | `plan/schema.md` |
+
+- 병렬: (가)와 (나)와 (라)는 파일이 겹치지 않는다. (다)는 (가) 뒤에 한다. (라)는 (가)의 0016 확정 뒤에 최종 갱신한다.
+- 리스크: 첫 영속 DB migrate 전에 0016이 끝나야 한다(D1). 0016 적용 후 기존 DB가 있으면 러너 원장 규칙(적용 파일 수정 금지)을 따른다.
 
 ---
 
