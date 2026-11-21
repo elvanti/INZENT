@@ -4,10 +4,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, renameSync, unlinkSync }
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isOldPath, violations } from './check.mjs';
 
 const CHECK = fileURLToPath(new URL('./check.mjs', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+// git 이 저장소를 고르는 환경 변수(pre-push 훅 등에서 GIT_DIR 이 상속될 수 있다)를 모두 제거한 환경.
+// 이게 남아 있으면 cwd 가 임시 저장소여도 git 이 실제 작업 저장소에 checkout·commit·merge 를 해 버린다.
+export const cleanGitEnv = (env = process.env) =>
+  Object.fromEntries(Object.entries(env).filter(([k]) => !/^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|NAMESPACE|PREFIX|CEILING_DIRECTORIES)$/.test(k))); // prettier-ignore
+const savedEnv = { ...process.env };
 let repo;
 let base;
 const git = (...args) =>
@@ -17,6 +24,7 @@ const git = (...args) =>
     {
       cwd: repo,
       encoding: 'utf8',
+      env: cleanGitEnv(),
     },
   ).trim();
 const write = (p, s) => {
@@ -35,7 +43,13 @@ const commit = (msg) => {
 const body = (n) => Array.from({ length: 40 }, (_, i) => `line ${n}-${i}`).join('\n') + '\n';
 const check = () => violations(repo, base, 'HEAD');
 
+const headRef = () =>
+  spawnSync('git', ['symbolic-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8', env: cleanGitEnv() }).stdout.trim();
+const headBefore = headRef();
+
 beforeEach(() => {
+  // violations() 는 이 프로세스의 환경으로 git 을 부르므로 프로세스 환경에서도 지운다(afterAll 에서 복원).
+  for (const k of Object.keys(process.env)) if (!(k in cleanGitEnv())) delete process.env[k];
   repo = mkdtempSync(join(tmpdir(), 'old-guard-'));
   git('init', '-q');
   write('plan/roadmap.md', body('roadmap'));
@@ -45,8 +59,18 @@ beforeEach(() => {
   base = commit('base');
 });
 afterEach(() => rmSync(repo, { recursive: true, force: true }));
+afterAll(() => {
+  Object.assign(process.env, savedEnv);
+});
 
 describe('old-guard', () => {
+  it('회귀: GIT_DIR 등이 상속돼도 실제 저장소 HEAD 를 건드리지 않는다', () => {
+    expect(Object.keys(process.env).filter((k) => /^GIT_(DIR|WORK_TREE|INDEX_FILE)$/.test(k))).toEqual([]);
+    expect(git('rev-parse', '--show-toplevel')).not.toBe(ROOT.replace(/\/$/, ''));
+    expect(git('rev-parse', '--git-dir')).toBe('.git');
+    expect(cleanGitEnv({ GIT_DIR: '/x', GIT_WORK_TREE: '/y', PATH: '/bin' })).toEqual({ PATH: '/bin' });
+  });
+
   it('경로 판정: 디렉터리 x.old/ 와 파일 x.old.ext 만 .old 다', () => {
     expect(['a/b.old/c.ts', 'plan/roadmap.old.md', 'x.old', 'a/x.old/'].every(isOldPath)).toBe(true);
     expect(['a/older/c.ts', 'a/bold.ts', 'gold/x.md', 'a/old/x.ts', 'a.olden.md'].some(isOldPath)).toBe(false);
@@ -165,7 +189,7 @@ describe('old-guard', () => {
     expect(violations(repo, '0'.repeat(40), head)).toEqual([]); // 비strict(pre-push 새 브랜치 처리): 원격에 없는 커밋 0개
     expect(() => violations(repo, '0'.repeat(40), head, { strict: true })).toThrow(/범위를 알 수 없다/);
     expect(() => violations(repo, 'deadbeef'.repeat(5), head, { strict: true })).toThrow(/범위를 알 수 없다/);
-    const env = { ...process.env, CI: 'true' };
+    const env = { ...cleanGitEnv(), CI: 'true' };
     const ci = spawnSync(process.execPath, [CHECK, '0'.repeat(40), head], { cwd: repo, encoding: 'utf8', env });
     expect(ci.status).toBe(1);
     expect(ci.stderr).toContain('범위를 알 수 없다');
@@ -176,7 +200,7 @@ describe('old-guard', () => {
   it('CLI: 위반이면 exit 1, 아니면 exit 0. base 가 0 sha 면 원격에 없는 커밋 전체를 본다', () => {
     write('test/poc/legacy.old/README.md', 'x\n');
     const head = commit('edit old');
-    const env = { ...process.env, CI: '' };
+    const env = { ...cleanGitEnv(), CI: '' };
     const bad = spawnSync(process.execPath, [CHECK, base, head], { cwd: repo, encoding: 'utf8', env });
     expect(bad.status).toBe(1);
     expect(bad.stderr).toContain('.old 파일 수정');
@@ -184,5 +208,11 @@ describe('old-guard', () => {
     expect(zero.status).toBe(1);
     const ok = spawnSync(process.execPath, [CHECK, head, head], { cwd: repo, encoding: 'utf8', env });
     expect(ok.status).toBe(0);
+  });
+});
+
+describe('old-guard 실제 저장소 보호', () => {
+  it('테스트 실행 중·후에도 실제 저장소 HEAD 심볼릭 ref 가 그대로다', () => {
+    expect(headRef()).toBe(headBefore);
   });
 });
