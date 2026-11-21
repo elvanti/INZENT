@@ -4,13 +4,13 @@
   "code": "kyobo_lifeplanet",
   "name": "교보라이프플래닛생명",
   "shortName": "교보라이프플래닛",
-  "callCenterPhone": null,
+  "callCenterPhone": "15660999",
   "lines": [
     {
       "line": "life",
       "claimFaxNumber": null,
       "claimFaxMode": "unknown",
-      "claimLimitNote": "사용자 제공 표(2026-11-21)에 없는 회사로 팩스·고객센터 미확인. 생보협회 준회원(온라인 생보). 사용자 표에 없어 미확인."
+      "claimLimitNote": "사용자 제공 표(2026-11-21)에 없는 회사로 팩스 미확인. 생보협회 준회원(온라인 생보). 고객센터 1566-0999(평일 09:00~19:00)는 공식 https://www.lifeplanet.co.kr/contact/ct/HPCT000S1.dev 에서 직접 열람 확인(대표번호 02-6020-8000은 별도, 2026-11-21 2차)."
     }
   ]
 }

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": 201,
   "code": "post_office",
-  "name": "우체국보험",
+  "name": "우체국보험(우정사업본부)",
   "shortName": "우체국보험",
   "callCenterPhone": "15990100",
   "kind": "mutual_aid",

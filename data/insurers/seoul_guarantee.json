@@ -4,13 +4,13 @@
   "code": "seoul_guarantee",
   "name": "서울보증보험주식회사",
   "shortName": "서울보증보험",
-  "callCenterPhone": null,
+  "callCenterPhone": "16707000",
   "lines": [
     {
       "line": "non_life",
       "claimFaxNumber": null,
       "claimFaxMode": "unknown",
-      "claimLimitNote": "사용자 제공 표(2026-11-21)에 없는 회사로 팩스·고객센터 미확인. 보증보험 전업사로 소비자 보험금 청구 대상이 아님."
+      "claimLimitNote": "사용자 제공 표(2026-11-21)에 없는 회사로 팩스 미확인. 보증보험 전업사로 소비자 보험금 청구 대상이 아님. 고객센터 1670-7000(대표, 평일 09:00~18:00)은 SGI서울보증 공식 고객센터 페이지(https://m.sgic.co.kr/mocha/resources/v2/html/mc/cstm/MCSTM101M0.html 등)에 대한 웹 검색 발췌 기준으로만 확인(직접 열람 미확인,직접 열람 시 본문 번호가 추출되지 않음, 2026-11-21 2차)."
     }
   ]
 }

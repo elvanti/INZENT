@@ -10,9 +10,9 @@
       "line": "non_life",
       "claimFaxNumber": "0220114607",
       "claimFaxMode": "fixed",
-      "faxSource": "user",
-      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 02-2011-4607, 고객센터 1544-2792. 아래 공식 조사 시점에는 번호를 확인하지 못했고 사용자 제공 번호를 반영(공식 확인 필요). 미확인: 공식 청구 접수 페이지에 '1,000만원 이하 팩스 접수 가능' 문구만 있고 번호가 없음. 회사위치안내 페이지의 팩스 (02)2011-4607은 용도 표기가 없어 청구용으로 단정하지 못해 넣지 않음.",
-      "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
+      "faxSource": "official",
+      "claimLimitNote": "사용자 제공 번호와 일치(공식 확인, 2026-11-21 2차). 공식 모바일 보험금청구 접수방법 페이지에 팩스 02-2011-4607 및 '1,000만원 이하 보험금 청구 건에 한하여 홈페이지, 모바일, 팩스 접수 가능, 심사 중 원본·추가서류 요청 가능' 문구를 직접 열람. 다른 AIG 페이지는 200만원 이하로 표기(확인 필요). 같은 번호가 회사위치안내의 팩스로도 나옴. 고객센터 1544-2792.",
+      "sourceUrl": "https://m.aig.co.kr/wt/dpwtm025.html",
       "verifiedAt": "2026-11-21"
     }
   ]

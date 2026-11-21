@@ -4,13 +4,13 @@
   "code": "axa_general",
   "name": "AXA손해보험주식회사",
   "shortName": "AXA손해보험",
-  "callCenterPhone": null,
+  "callCenterPhone": "15661566",
   "lines": [
     {
       "line": "non_life",
       "claimFaxNumber": null,
       "claimFaxMode": "unknown",
-      "claimLimitNote": "사용자 제공 표(2026-11-21)에 없는 회사라 고객센터 번호 미기재. 고정 팩스번호 없음. 공식 청구서(상해질병用)에 'FAX 서류접수: 사고접수 후 문자 메시지로 전달받은 가상 FAX번호 사용'으로 안내됨(가상팩스, 번호는 건별 발급).",
+      "claimLimitNote": "사용자 제공 표(2026-11-21)에 없는 회사. 고객센터 1566-1566은 공식 콜센터 안내(https://www.axa.co.kr/cms/benefit/cyms0304/cyms030401/CMKBEI01M01_CMS001.html, 직접 열람: 대표 상담번호, 자동차 사고접수·보상 ARS 3번; 1566-2266은 자동차 사고·고장출동 ARS 2번, 031-8002-8000은 해외에서 상담 시 +82 31 8002 8000)에서 확인(2026-11-21 2차). 단 공식 메인(axa.co.kr/cui)이 031-8002-8000을 대표 고객센터로 표기한다는 검색 발췌가 있어 페이지 간 불일치, 확인 필요. 고정 팩스번호 없음. 공식 청구서(상해질병用)에 'FAX 서류접수: 사고접수 후 문자 메시지로 전달받은 가상 FAX번호 사용'으로 안내됨(가상팩스, 번호는 건별 발급).",
       "sourceUrl": "https://www.axa.co.kr/AsianPlatformInternet/doc/internet/claim_invoice_accident_illness.pdf",
       "verifiedAt": "2026-11-21"
     }

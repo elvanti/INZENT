@@ -8,12 +8,9 @@
   "lines": [
     {
       "line": "life",
-      "claimFaxNumber": "0222701577",
-      "claimFaxMode": "fixed",
-      "faxSource": "user",
-      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 02-2270-1577, 고객센터 1644-4117. 이전 제공값 고객센터 1577-4117(나중 표 값 사용). 생보협회 준회원. 공식 확인 필요.",
-      "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
-      "verifiedAt": "2026-11-21"
+      "claimFaxNumber": null,
+      "claimFaxMode": "unknown",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 02-2270-1577, 고객센터 1644-4117. 이전 제공값 고객센터 1577-4117(나중 표 값 사용, 공식상 1577-4117·1644-4117 둘 다 안내, 검색 발췌). 생보협회 준회원. 사용자 제공 02-2270-1577은 공식상 민원 접수 팩스 — 청구용 확인 필요(https://www.ibki.co.kr/process/HP_CSCETR_CVAP_APPL?TAB=04, 직접 열람, 한글 일부 깨짐, 2026-11-21 2차). 보험금 청구용 팩스 안내는 찾지 못함. 오발송 방지를 위해 번호를 null로 둠."
     }
   ]
 }
