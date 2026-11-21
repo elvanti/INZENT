@@ -1,6 +1,6 @@
 # REFACTOR_PLAN — front/back 분리, back 레이어링, 컨테이너화, 서비스 오픈
 
-> 상태: **v0.6 (2026-11-21, architect)**. 결정 (j)(k)(a)(b)(l)은 D-037~D-041로, (c)(d)(e)(f)(g)(h)(i)는 **D-042~D-048로 확정**됐다((j)(k)(a)(b)와 (c)~(i)는 사용자의 "계속해"·"가즈아, 계속 진행해"를 Master가 추천안 수용으로 해석한 것이고, 사용자는 동업자와 협의했다고 밝혔다). 공유 테스트 환경(m)만 **미결(N51)**이다. 사용자 결정은 §3에 모았다.
+> 상태: **v0.6 (2026-11-21, architect)**. 결정 (j)(k)(a)(b)(l)은 D-037~D-041로, (c)(d)(e)(f)(g)(h)(i)는 **D-042~D-048로 확정**됐다((j)(k)(a)(b)와 (c)~(i)는 사용자의 "계속해"·"가즈아, 계속 진행해"를 Master가 추천안 수용으로 해석한 것이고, 사용자는 동업자와 협의했다고 밝혔다). 공유 테스트 환경(m)도 **D-050으로 확정(N51 종결, 추천 채택(사용자 위임))**됐다. 사용자 결정은 §3에 모았다.
 > 변경 이력
 > - 2026-11-21(D-049): §1 비목표의 "스키마 변경 금지"에 `0016` 전진 마이그레이션 1개 예외를 추가했다(schema-review §3-1 A3~A5 한정, 추천 채택(사용자 위임)).
 > - v0.6: (c)~(i)를 확정(D-042~D-048)으로 표기. (e) 확정으로 D-012 2·4항·N34가 개정됐다. P4 TASK(R40~R48)를 `plan/tasks.md`에 등록했다. 본문 각 절의 "미결"·"추천" 표현은 §3 표가 우선한다.
@@ -69,9 +69,9 @@
 | (i) | 운영 메일 | **확정(D-048)** | SMTP 어댑터 하나(로컬 mailpit, 운영 SES SMTP) | - |
 | (c) | API 계약 공유 | **확정(D-042)** | C2 OpenAPI 생성(RTK codegen) | 시기: P3(R47). 당기면 그 전(J2 부칙) |
 | (f) | 기준 데이터 관리 | **확정(D-045)** | F1 data/ + CLI. 최소 admin은 오픈 뒤 별도 트랙 | R48 ②의 작성 주체는 별도 결정 |
-| (m) | 공유 테스트 환경(집 Ubuntu 서버) | 미결(N51) | 추천: 최종 Docker compose + PG17 호스트 설치, 임시 pm2. 베어메탈은 비추천 | R55~R57 착수 전. 오픈 전 검증 무대라 P5 전 |
+| (m) | 공유 테스트 환경(집 Ubuntu 서버) | **확정(D-050)** | 최종 Docker compose + PG17 호스트 설치, 임시 pm2. 베어메탈은 채택 안 함. 추천 채택(사용자 위임) | - |
 
-(c)~(i)는 2026-11-21에 확정됐다(R48 ②의 작성 주체 결정은 남아 있다). (m)은 이 문서에서 새로 붙인 기호이고 정식 번호는 N51이다.
+(c)~(i)는 2026-11-21에 확정됐다(R48 ②의 작성 주체 결정은 남아 있다). (m)은 이 문서에서 새로 붙인 기호이고 정식 번호는 N51(D-050으로 종결)이다.
 
 ### (l) front 상태관리 — 확정(D-041, R2)
 
@@ -196,7 +196,7 @@ v0.2 추천 B1은 순수 엔진을 **현재 사용처 기준**으로 쪼갰다. 
 
 | 항목 | 선택지 | 추천 |
 |---|---|---|
-| (g) | G1 tsx 런타임 / **G2 tsup 번들** / G3 tsc project references | **G2.** exports를 바꾸지 않는다. external(`pg`, `@node-rs/argon2`)은 `pnpm deploy --prod`로 설치한다 |
+| (g) | G1 tsx 런타임 / **G2 tsup 번들** / G3 tsc project references | **G2.** exports를 바꾸지 않는다. external(`pg`, `@node-rs/argon2`)은 런타임에 필요하며 `pnpm deploy --prod`로 설치한다(dependencies 전체가 설치된다. D-046 개정 R40-R2) |
 | (h) | H1 FS 볼륨 / **H2 S3 호환**(로컬 MinIO) | **H2.** 청구당 첨부 50장·파일당 20MB. H1은 베타에서만 |
 | (i) | **SMTP 어댑터 하나** / SES SDK / Resend | **SMTP.** 오픈 조건: SES 샌드박스 해제, SPF·DKIM·DMARC |
 
@@ -554,7 +554,7 @@ incubating의 나머지(claim-prefill·usage·consultations·performance·hira-d
 
 **P5 게이트**: R54 통과. N51이 B(compose)로 결정되면 R56(스테이징에서 R54 재통과·XFF 재검증)까지. 스테이징은 J2에서 오픈 전 검증의 무대이므로 R60 이전에 R56이 끝난다.
 
-**홈 서버 스테이징 사양(N51, 미결이며 추천 기준)**
+**홈 서버 스테이징 사양(N51, D-050으로 확정)**
 
 | 항목 | 내용 |
 |---|---|
@@ -572,7 +572,7 @@ incubating의 나머지(claim-prefill·usage·consultations·performance·hira-d
 
 | 대상 | 사양 |
 |---|---|
-| back 이미지 | `deps`(pnpm fetch) → `build`(tsup) → `prod-deps`(`pnpm deploy --prod`로 external만: `pg`, `@node-rs/argon2`) → `runtime`(node:22-bookworm-slim. alpine 가능 여부는 R50에서 판정). 비루트, `HOST=0.0.0.0`, migrations·`data/` 복사, 읽기 전용 FS + `/tmp` tmpfs. target `api`·`jobs` |
+| back 이미지 | `deps`(pnpm fetch) → `build`(tsup) → `prod-deps`(`pnpm deploy --prod`: dependencies 전체 설치, 런타임 필수 external은 `pg`, `@node-rs/argon2`. 슬림화는 R50 판정) → `runtime`(node:22-bookworm-slim. alpine 가능 여부는 R50에서 판정). 비루트, `HOST=0.0.0.0`, migrations·`data/` 복사, 읽기 전용 FS + `/tmp` tmpfs. target `api`·`jobs` |
 | web 이미지 | vite build → `nginx-unprivileged`. `try_files $uri /index.html`, `/v1/` 프록시(`client_max_body_size 21m`, XFF 덮어쓰기). 해시 자산 immutable, sw·manifest·index no-cache. 보안 헤더(CSP 포함)는 **`front/web/security-headers.json`(TASK-097 단일 원천)에서 생성**한다. v0.4까지 여기에 적었던 수기 CSP(`style-src 'self' 'unsafe-inline'` 등)는 원천과 달라 폐기했다. 원천의 CSP는 `default-src 'none'`에서 필요한 항목만 `'self'`로 열고 `unsafe-*`가 없다 |
 | TLS 엣지 | prod에만 Caddy(자동 인증서). 포트를 게시하는 유일한 서비스 |
 | compose 서비스 | `migrate`(one-shot, migrator 비밀) → `bootstrap`(one-shot) → `api` / `web` / `edge`(prod) / `jobs-cron`(`audit:verify` 일 1회, bz_jobs 비밀) / `outbox`(R46에 따라 비활성) / 로컬 `minio`·`mailpit`. `seed:import`는 `compose run --rm`으로 수동 |
@@ -583,7 +583,7 @@ incubating의 나머지(claim-prefill·usage·consultations·performance·hira-d
 
 | ID | 내용 | 파일 영역 | done_when | 담당(모델) | 의존 | 병렬 | 규모 |
 |---|---|---|---|---|---|---|---|
-| R60 | 호스트 구축 runbook: Lightsail 방화벽(80·443) 1차, PG17 설치, **최초 1회 슈퍼유저로 0000(역할·확장) 적용 → 마이그레이터 LOGIN 역할(IN ROLE bz_owner) 생성** → 이후 migrator로만(D-029). 앱 역할 비밀번호, listen·pg_hba, docker, 도메인·DNS. **메일: SES 샌드박스 해제, SPF·DKIM·DMARC, 발신 도메인, 실수신 확인**(M9) | `infra/runbooks/host-setup.md` | 새 인스턴스에서 문서만으로 R54가 재현된다. 외부 메일함에서 재설정 메일 수신 | devops(sonnet) | P5, (e), 도메인 | - | S |
+| R60 | 호스트 구축 runbook: Lightsail 방화벽(80·443) 1차, PG17 설치, **최초 1회 슈퍼유저로 역할 6개(`bz_migrator` LOGIN, IN ROLE bz_owner 포함)와 DB·`public` `CREATE` 권한만 준비 → 0000부터 모두 `bz_migrator`가 적용**(방식 A, `back/jobs/README.md`, D-029. R44-S6 개정). 앱 역할 비밀번호, listen·pg_hba, docker, 도메인·DNS. **메일: SES 샌드박스 해제, SPF·DKIM·DMARC, 발신 도메인, 실수신 확인**(M9) | `infra/runbooks/host-setup.md` | 새 인스턴스에서 문서만으로 R54가 재현된다. 외부 메일함에서 재설정 메일 수신 | devops(sonnet) | P5, (e), 도메인 | - | S |
 | R61 | `deploy.sh <sha>`(checkout → build → migrate → bootstrap → up -d → health), 직전 sha 롤백, 마이그레이션은 전진만 | `infra/scripts/**`, `infra/runbooks/deploy.md` | 스테이징(N51 확정 시 R55·R56의 홈 서버, 아니면 임시 인스턴스)에서 배포 → 롤백 → 재배포를 기록한다. R56의 수동 기록을 스크립트로 옮긴다 | devops(sonnet) | R60 | R62와 병렬 | S |
 | R62 | 백업·복구(TASK-092): `pg_dump` 일 1회 + **`pg_dumpall --roles-only`(비밀번호 제외) 또는 역할 재생성 스크립트**(L4) → 암호화 → S3. 스냅샷 주 1회, 버킷 버전 관리. 백업 암호 키 보관 위치(KMS 미결과 연결) | `infra/runbooks/backup.md`, `infra/scripts/backup.sh` | 빈 호스트에 복구한 뒤 `audit:verify` 0 종료, 행 수 일치 | devops(sonnet) | R60 | R61과 병렬 | S |
 | R63 | 관측: 로그 회전·보관, 업타임 체크, audit:verify 실패·5xx 알림 | `infra/runbooks/observability.md` | 고의 장애에서 알림 도착 | devops(sonnet) | R61 | - | S |
@@ -677,7 +677,7 @@ incubating의 나머지(claim-prefill·usage·consultations·performance·hira-d
 
 ## 10. 미결 (계획 밖이지만 오픈에 영향)
 
-사용자 결정이 필요한 것: **N44~N50**((c)~(i)) — 모두 P4 착수 전(N44는 R47을 당기지 않으면 P3 전). **N51**(공유 테스트 환경) — R55~R57 착수 전, J2에서는 P5 전. 번호와 선택지는 `plan/decisions.md`에 있다.
+사용자 결정이 필요한 것: **N44~N50**((c)~(i)) — 모두 P4 착수 전(N44는 R47을 당기지 않으면 P3 전). **N51**(공유 테스트 환경)은 D-050으로 종결됐다. 번호와 선택지는 `plan/decisions.md`에 있다.
 - (e)(N46) 결정 시 D-012 2·4항, N34, SPECS 47·60행을 개정한다. 스테이징 자가 호스팅의 운영 확장(E4)은 한 줄 검토만 남기고 비추천이다.
 - N27 판매 형태. 현 계획은 A를 전제한다.
 - KMS 도입 시점. 오픈 시 파일 주입으로 시작할지 사용자 승인이 필요하다.

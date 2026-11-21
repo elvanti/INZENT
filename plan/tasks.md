@@ -331,13 +331,13 @@ done_when(P4)
 
 | 코드 | 대상 | 요건 | 근거 |
 |---|---|---|---|
-| R40-R2 | P5 이미지 TASK(R50 등) | 런타임에 argon2·pg가 external로 필요하다. `migrations/`·`data/`를 이미지에 복사하고 `BZ_MIGRATIONS_DIR`·`BZ_DATA_DIR` env를 준다. `pnpm deploy --prod`는 전체 dependencies를 설치하므로 **D-046 문구를 실제 동작에 맞춘다(architect 정정 필요)** | `review/R40_review.md` |
+| R40-R2 | P5 이미지 TASK(R50 등) | 런타임에 argon2·pg가 external로 필요하다. `migrations/`·`data/`를 이미지에 복사하고 `BZ_MIGRATIONS_DIR`·`BZ_DATA_DIR` env를 준다. `pnpm deploy --prod`는 전체 dependencies를 설치하므로 **D-046 문구를 실제 동작에 맞춘다(정정 완료: D-046 개정 2026-11-21)** | `review/R40_review.md` |
 | R40-R3 | 메모 | jobs `dist/cli.js`는 R44로 넘어갔다(R40 범위 밖) | `review/R40_review.md` |
 | R41-R2 | P5/P6 IAM 정책 | `s3:ListBucket` 권한을 포함한다. 없으면 S3가 없는 키에 403을 줘서 exists 확인이 500으로 끝난다 | `review/R41_review.md` |
 | R41-R3 | R43 | Lightsail은 인스턴스 역할(IAM)이 없을 수 있다. S3 자격 증명 주입 방식을 R43에서 확정한다(`BZ_*_FILE`로 키 주입 등) | `review/R41_review.md` |
 | R44-S1(높음) | R43·P5(R52) | 마이그레이터 URL(`BZ_DB_URL_MIGRATOR`)은 일회성 배포 작업 컨테이너에만 준다. api와 상주 jobs(outbox) 컨테이너에는 넣지 않는다. **done_when: compose에서 api·jobs 서비스 env에 MIGRATOR가 없다(검사)** | `review/R44_review.md` |
 | R44-S2 | 오픈 후 후속 | `seed:import` 전용 DB 역할(ref 쓰기만)을 추가한다 | `review/R44_review.md` |
-| R44-S6 | **architect 정정 필요** | D-044·R60의 "슈퍼유저가 0000 적용" 문구가 README 방식 A(슈퍼유저는 역할·권한만, 마이그레이션은 `bz_migrator`)와 맞지 않는다. `plan/decisions.md`는 planner가 고칠 수 없어 항목만 남긴다 | `review/R44_review.md` |
+| R44-S6 | **정정 완료**(D-044·R60 개정 2026-11-21) | D-044·R60의 "슈퍼유저가 0000 적용" 문구가 README 방식 A(슈퍼유저는 역할·권한만, 마이그레이션은 `bz_migrator`)와 맞지 않는다. `plan/decisions.md`는 planner가 고칠 수 없어 항목만 남긴다 | `review/R44_review.md` |
 | R44-Z | R42 lockfile 작업 뒤(작음) | `back/jobs`에 zod를 추가하고 `config.ts`를 zod로 전환한다 | `review/R44_review.md` |
 
 P4 병렬·충돌 영역(J2). **착수 가능 묶음: R40 ∥ R46**(영역 분리, R40이 lockfile 슬롯 점유). R40 뒤: **R44(jobs 영역) ∥ R41→R42→R43(api `adapters/`·`config.ts`)**. R41·R42·R43은 `back/api/src/config.ts`를 모두 고치므로 직렬이고 어댑터 파일만 병렬 작성 후 Master가 조립한다. R45는 R43 뒤 단독, R48은 R44 뒤. R12·R13·R14(P1 잔여)는 루트·CI·shared 파일이라 R40의 lockfile 슬롯과 겹치지 않으면 병행 가능하다.
