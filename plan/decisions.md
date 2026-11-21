@@ -21,6 +21,7 @@
 | 2026-11-21 | N44~N50 종결: **D-042**(API 계약 OpenAPI 생성)·**D-043**(같은 출처 프록시)·**D-044**(Lightsail 인스턴스 + compose + PG17 호스트 설치, **D-012 2·4항·N34 개정**)·**D-045**(`data/` + seed:import, 최소 admin은 오픈 후)·**D-046**(tsup 번들)·**D-047**(S3 호환, FS는 베타 전용)·**D-048**(SMTP 어댑터). 사용자의 "가즈아, 계속 진행해"를 추천안 수용으로 Master가 해석. N51은 미결 | 아키텍트 |
 | 2026-11-21 | **D-049**(스키마 파편화 정리 D1~D8 + 오픈 범위(과금·계좌) + 보험사 용도별 팩스 구조): 사용자의 "승인받지 말고 계속 진행하고, 선택은 추천 방식으로"를 근거로 `refactor/schema-review.md` §5 추천안을 '추천 채택(사용자 위임)'으로 확정. REFACTOR_PLAN §1 비목표 개정 | 아키텍트 |
 | 2026-11-21 | **D-050**(N51 종결: 최종 compose + PG17 호스트, 임시 pm2, VPN·HTTPS·합성 데이터, 추천 채택(사용자 위임)). 문서 정정: D-044·R60 "슈퍼유저 0000 적용" → 방식 A(`bz_migrator`, R44-S6), D-046 "external만 `pnpm deploy --prod`" → dependencies 전체 설치(R40-R2) | 아키텍트 |
+| 2026-11-21 | **D-051**(감사 기준·A-4 서명 링크 회수 후 청구 상태·R42-M1 계정 열거 J2 예외(구현은 osqtr)·생명보험 마스터 시드 선행 허용·시드 명칭 2건 정정, 모두 추천 채택(사용자 위임)). D-037 J2는 유지(M1만 예외 허용). D-045 R48 ② 작성 주체는 여전히 미결 | 아키텍트 |
 
 ---
 
@@ -472,6 +473,61 @@
 - 결정: **B(최종 Docker compose) + PG17 호스트 베어메탈 설치(DBMS는 컨테이너 밖)**. 운영 (e)=E1(D-044)과 같은 형태다. P5 이미지 전에 공유가 필요하면 **임시로 C(pm2 + tsx + web 정적 빌드, R57)**를 쓰고 R56에서 폐기한다. A(베어메탈 systemd 직접 실행)는 운영과 달라 채택하지 않았다.
 - 필수 제약(N51 원문 ①~⑤): ① HTTPS 필수(`__Host-rt` 쿠키·WebCrypto `crypto.subtle`은 보안 컨텍스트에서만 동작) ② 외부 직접 공개 금지, VPN(Tailscale 또는 WireGuard)으로 협업자만 접근 ③ 실제 고객 개인정보 금지, 합성 데이터만(스테이징 도메인 RP ID는 폐기 전제) ④ 비밀은 서버 로컬 파일(0400, 저장소·이미지 밖) ⑤ `pg_dump` + 역할 덤프 백업, 복구 1회 확인.
 - 영향: R55(호스트 준비)·R56(compose 배포·스모크, R54 재실행·XFF 재검증)·R57(임시 pm2, 선택)의 "결정 대기(N51)"가 풀린다. 스테이징은 오픈 전 검증의 무대(D-037 J2)이며 운영 배포(TASK-093, D-044)를 대체하지 않는다. E4(집 서버 운영)는 여전히 채택하지 않았다. [확인필요] 협업자 기기의 Tailscale 가입 방식은 R55에서 확인한다. 이의가 있으면 사용자가 되돌릴 수 있고 그때 개정한다.
+
+### D-051 감사 기준·A-4·R42-M1·생명보험 시드·시드 명칭 — 추천 채택(사용자 위임)
+- 일자: 2026-11-21 / 결정자: osqtr("승인 받지 말고 추천 방식으로 진행"을 위임으로 해석, 아래 5개 항목 모두 **추천 채택(사용자 위임)**) / 근거: `refactor/defects.md` §2(:18-19), `review/R02b-A_review.md:46`, `review/R02b-B_review.md:84·86·87`, `review/R42_review.md:93`
+- 이의가 있으면 사용자가 되돌릴 수 있고 그때 해당 항목을 개정한다. 이 결정은 코드·문서·시드를 바꾸지 않는다. 후속 TASK 초안만 남기며 `plan/tasks.md` 번호는 Master가 부여한다.
+- **D-037 J2는 유지한다.** 예외는 ③ 하나이고, 나머지 구현(①)은 J2 해제 뒤로 미룬다.
+
+**① 감사 기준 — 추천 채택(사용자 위임)**
+- 채택(defects.md:18 원문 확인): **기록한다** = 생성·삭제·권한·서명·민감 열람·인증 실패. **기록하지 않는다** = 순서 변경·단순 수정·상태 전이. 일어나지 않은 동작은 기록하지 않거나 `meta.outcome`으로 표시한다(이미 `password_reset_request`가 `outcome: sent|no_account`를 쓴다, `auth/routes.ts:366`).
+- 기준 적용표(현 결함 ID): A-3 서명 링크 회수 = 기록(권한·서명). A-6 중 `removeRelation`·`removeAttachment` = 기록(삭제), `reorderAttachments`·`updatePolicy` = 기록 안 함(결함 아님, R02b-A:46). B-4 TOTP 확인 실패 = 기록(인증 실패, 코드 후보 `totp_enroll_failed`). B-2 download 404 = `meta.outcome` 표시(tx 구조 변경이 작다, R02b-B:84). B-3 logout·B-5 `claimDocumentReady` = 기록 안 함(defects.md:39).
+- **시기는 원문과 다르게 채택**: defects.md:18은 "오픈 전에 적용"이라고 했으나, R02b 리뷰는 A-6·B-2·B-4를 **오픈 후**로 판정했고(R02b-A:46, R02b-B:84·86), 구현이 `audit.action_code` 행 추가 마이그레이션 + signing·auth·sensitive 수정이라 D-037(2)("auth·sensitive·signing은 오픈 전에 건드리지 않는다")와 D-049 D2(0016 1개 한정)에 걸린다. 그래서 **기준만 지금 확정하고 구현은 J2 해제 뒤(P3 모듈 정리와 함께)** 로 한다. `defects.md` §2의 "오픈 전" 문구는 Master가 이 결정에 맞춰 정정한다.
+- 되돌림 조건: 오픈 심사·약관상 "서명 링크 회수·삭제 기록"이 오픈 필수로 요구되면(R64 보안 검토 지적 포함) 구현을 오픈 전으로 당기되 D-049 D2 개정과 code-reviewer(opus) 반박 검토를 함께 한다.
+- **후속 TASK 후보(구현은 J2 해제 뒤)**
+
+| 초안 | 내용 | done_when | 담당 | 파일 영역 |
+|---|---|---|---|---|
+| (마) 감사 코드 확장 | `back/db/migrations/0017_*.sql`(0016은 D-049 (가)라 이후 번호)로 `audit.action_code`에 `sigreq_revoke`·`relation_remove`·`attachment_remove`·`totp_enroll_failed`(이름은 coder 확정) 추가. 적용된 파일 수정 금지(러너 원장) | 마이그레이션 적용 후 db 테스트·불변식 테스트 통과, 실 PG CI(`db-postgres`) 통과, code-reviewer(opus) 승인 | coder(sonnet), 검수 opus | `back/db/migrations/0017_*.sql`, `back/db/test/**` |
+| (바) 경로별 audit 호출 | A-3·A-6(삭제 2종)·B-4에 audit 호출, B-2에 `meta.outcome` 추가. 특성화 테스트의 "audit 기록 없음(현재 동작 — A-3)" 단언(`back/api/test/characterize/signing.test.ts:160`)을 "audit 1행"으로 바꾼다 | 각 경로가 같은 tx 안에서 audit 1행을 남기고 실패 시 부분 기록이 없다. `audit:verify` 0 종료. 감사 체인 해시(D-032 v2) 유지. 반박 검토 PASS | coder(opus) → 반박(opus) | `back/api/src/modules/{signing,auth,sensitive,files,customer-records}/**`와 대응 테스트 | 
+- 병렬: (마) 뒤에 (바). (바)는 모듈별로 파일이 분리되나 P3 레이어링(R3x)과 같은 파일이라 **P3와 같은 파동에 합친다**(충돌 재작업 방지). 선행: J2 해제(오픈), (마)의 번호가 0016 뒤.
+
+**② A-4 서명 링크 회수 후 청구 상태 — 추천 채택(사용자 위임)**
+- 결정: 링크를 회수해도 청구는 **`awaiting_signature`를 유지**하고, 설계사가 **새 링크를 발급**한다. 회수가 청구를 `draft`로 되돌리지 않는다. 근거: 현 코드와 특성화 테스트가 이 동작을 고정한다(`back/api/test/characterize/signing.test.ts:160-167` "청구는 awaiting_signature 유지(A-4)"). 상태 전이를 감사 기준 밖으로 두는 ①과 일관되고, 되돌리는 전이를 새로 만들면 오픈 전 signing 수정이 된다(D-037).
+- `docs/api/signing.md` 반영 문구(Master가 doc에 위임; 현재 `revokeSigningLink` 절 :92-97에는 이 동작이 없다):
+  - `revokeSigningLink` 절 설명 아래에 추가: "회수해도 청구 상태는 `awaiting_signature`로 유지된다(`draft`로 되돌리지 않는다). 회수된 링크로는 서명할 수 없다(`link_unusable`). 이어 진행하려면 `issueSigningLink`로 새 링크를 발급한다."
+  - `issueSigningLink` 절(:17) 보조 문구: "청구가 이미 `awaiting_signature`이면 새 링크 발급 가능 여부는 현재 코드 동작을 따른다(활성 링크가 없을 때 발급)." — 이 문장은 coder가 실제 동작(활성 링크 존재 시 거부 여부)을 코드로 확인해 정확한 문구로 고친다 [확인필요].
+- 되돌림 조건: 설계사 UX 조사에서 "회수 = 청구를 수정 가능 상태로 복귀"가 필요하다고 판단되면 회수 시 `draft` 복귀 전이를 새 TASK로 추가한다(P3, signing 모듈 정리 때 감사 ① 코드와 함께). 이때 특성화 테스트 단언 변경은 architect·반박 검토를 거친다.
+- 후속 TASK 후보: (사) `docs/api/signing.md` 문구 반영 — doc, `docs/api/signing.md`만, done_when = 위 문구가 들어가고 `issueSigningLink` 재발급 동작이 코드와 일치(확인 근거 파일:줄 첨부).
+
+**③ R42-M1(재설정 메일 계정 열거) — J2 예외 허용, 구현은 osqtr에 넘김 — 추천 채택(사용자 위임)**
+- 문제(`review/R42_review.md:93`, 코드 `back/api/src/modules/auth/routes.ts:369-375`): 계정이 있을 때만 `await deps.mailer.send`를 하므로 응답 시간 또는 SMTP 실패(500)로 계정 존재 여부가 드러난다. DB 호출·audit·속도 제한은 두 경로가 같다(:355-368).
+- 판단: **J2 예외를 허용한다.** 근거 ① 오픈 전 필수 권고(높음)이고 계정 열거는 보안 결함이다. ② 변경 범위가 "발송 `await` 제거 + 실패 시 경고 로그 + 항상 202"로 작고 DB·트랜잭션·응답 스키마·쿠키·세션을 바꾸지 않는다(D-037이 피하려던 auth 구조 재작성이 아니다). ③ 이 코드는 P3 R37(auth 레이어링)에서 다시 바뀌므로 지금 최소 수정은 R37과 충돌하지 않는 국소 변경이다. D-037 부칙의 취지(오픈 전 위험 변경 회피)는 "구조 변경"에 해당하고 이 수정은 해당하지 않는다고 본다. 반박 검토는 **필수**(auth 경로이고 응답 계약·타이밍이 보안 요건이므로).
+- **소유 판정: osqtr에 넘김.** REFACTOR_PLAN에서 R42(`SmtpMailer`·`LogMailer`, adapters·config.ts)는 osqtr P4 항목이고 M1은 R42 산출의 결함이며, R45★가 같은 파일의 `auth/routes.ts:108·363`(세션·재설정의 `req.ip` 소비처)을 점검 대상으로 가진다. R37★(auth 레이어링)도 이 모듈이 소유다. 파일 소유가 osqtr P4/P3와 겹치므로 우리 쪽(bozone 워커)이 직접 고치지 않고 **R42 후속 수정(가칭 R42-fix)** 으로 osqtr에 넘긴다. 협업 충돌을 피하려고 R45(같은 `routes.ts`·:363 근처)와 같은 담당이 순차로 처리하는 것을 권한다.
+- 대상 파일·done_when·게이트(osqtr TASK 후보)
+
+| 초안 | 내용 | done_when | 담당 | 파일 영역 |
+|---|---|---|---|---|
+| (아) R42-M1 수정 | `/password-reset/request`(:369-375)에서 발송을 응답과 분리(fire-and-forget + 실패 시 경고 로그, 로그에 수신 주소·토큰 금지) 하고 항상 202. outbox 방식은 오픈 후 | ① 계정 있음·없음 두 요청의 응답이 상태·본문 동일하고 발송 대기 때문에 지연되지 않는다(mailer가 지연·throw 하는 fake로 두 경우 모두 202, 소요 시간 차 상한 단언) ② 발송 실패가 500이 되지 않고 경고 로그만 남는다(토큰·주소 미포함은 log-leak 테스트) ③ 기존 `auth.test.ts` 단언 변경 0, `password_reset_request` audit·`outcome` 유지 ④ 핸들러 종료 후 처리되지 않은 rejection이 없다 ⑤ **code-reviewer(opus) 반박 검토 PASS**(타이밍 이외의 열거 경로 — 속도 제한 키, 에러 본문, 감사 meta 노출 — 포함) | coder(sonnet) → 반박(opus) | `back/api/src/modules/auth/routes.ts`(:369-375 국소), `back/api/test/modules/auth/**` 또는 현 `auth.test.ts`에 테스트 추가 |
+
+- 되돌림 조건: 반박 검토가 fire-and-forget의 메일 유실을 오픈 허용 불가로 판정하면 outbox(재시도 보장) 방식으로 바꾼다(R46 outbox 생산자 판정 결과에 따라). 오픈 후 R37에서 서비스 클래스로 옮길 때 이 비동기 규칙은 유지한다. 오픈 조건 R60(M9)의 "재설정 메일 실수신 확인"은 그대로 필요하다.
+
+**④ 생명보험 업권 시드 범위 — 허용, 추천 채택(사용자 위임)**
+- 결정: 오픈 범위 업권은 D-006의 손해·생명·펫·배상책임이므로(scope-draft F08 :68, Insurer.lines `nonLife/life/pet/liability` :156) **생명보험사 마스터 시드를 먼저 넣는 것을 허용한다.** 단 범위는 **"마스터만 + 팩스는 공식 출처 확인분만(날조 0)"** 이다.
+  1. 대상: 생명보험협회 회원사 페이지 기준 생명보험사 마스터(`data/insurers/<code>.json`, `lines[].line = 'life'`). id는 손해보험 1~14와 충돌하지 않는 대역에서 부여하고 불변([제안] 101부터, researcher가 근거와 함께 확정). 협회 페이지를 못 열면 보류하고 지어내지 않는다(`info/2026-11-21_nonlife-insurers.md` §7-1 규칙 동일).
+  2. 팩스: 공식 사이트·공식 청구서에서 직접 읽은 개인 청구 팩스만 `claimFaxNumber`에 넣고 `sourceUrl`·`verifiedAt`을 동반한다. 검색 요약·후보 번호·용도 불명 번호는 넣지 않고 `claimLimitNote`에 사유를 적는다. 용도별(일반·단체·기업) 번호는 D-049 "보험사 용도별 청구 팩스 구조"를 따른다(개인 청구 번호 1개만 `claimFaxNumber`).
+  3. **제외**: 생명 청구 양식(`data/claim-templates/life/v1.json`은 `status: draft`, 라인 3~5)과 생명 `claim-forms`는 이 결정에 포함하지 않는다. 템플릿·양식 데이터는 기존 TASK-051 범위의 별도 진행이다. 펫·배상책임 줄(손보사 `lines`에 `pet`·`liability` 추가)도 이 결정에 포함하지 않는다.
+- **D-045 R48 ② 미결과의 관계**: 이 결정은 R48 ② "운영 보험사·양식 데이터 작성 주체"를 **정하지 않는다.** 시드 초안 작성은 이미 TASK-051(researcher, `data/insurers/**`, 손해 → 생명 → 펫 → 배상책임 순, `plan/tasks.md:204`)의 범위이므로 생명 초안 작성은 이를 앞당기는 것일 뿐이다. 그러나 **운영 데이터로서의 승인(사람 검수·적재·갱신 책임자)은 R48 ②가 정한다.** R48 ②가 미정이면 PLAN §8 위험표대로 오픈 차단은 그대로이며, 이 결정으로 풀리지 않는다. 생명 시드는 R48 ② 결정 전까지 `draft` 취급이고, 첫 영속 DB 적재(R54·R56·R61) 전에 사람이 협회 페이지·공식 번호를 한 번 대조한다.
+- 되돌림 조건: 협회 회원사 목록과 id 순서가 어긋나거나, 공식 출처 확인 없이 팩스가 들어간 것이 발견되면 해당 줄을 null로 되돌리고 id 부여 규칙을 재검토한다. 생명 업권이 오픈 범위에서 빠지면(D-006 개정) 시드는 `incubating`처럼 적재 대상에서 제외한다.
+- 후속 TASK 후보: (자) 생명보험사 마스터 시드 — researcher(sonnet), 검수 code-reviewer(sonnet), `data/insurers/**`, `info/2026-11-21_life-insurers.md`(조사 기록, 신규), done_when = `pnpm exec vitest run tooling/seed-validate` 통과, 팩스가 있는 줄은 sourceUrl·verifiedAt 있음, 출처 없는 번호 0, id 충돌 0, 협회 대조 기록. 파일 영역이 (차)·R48과 `data/insurers/**`에서 겹치므로 (자)와 (차)는 직렬.
+
+**⑤ 시드 명칭 2건 정정 — 채택, 추천 채택(사용자 위임)**
+- 결정(`info/2026-11-21_nonlife-insurers.md` §9-3·§9-4 ①): 손해보험협회 회원사 표기(https://www.knia.or.kr/about/partner/partner01, 확인 2026-11-21)에 맞춰 **name만** 바꾼다. `kakaopay_insurance`: `주식회사 카카오페이손해보험` → `(주)카카오페이손해보험`. `shinhan_ez`: `신한EZ손해보험 주식회사`(`data/insurers/shinhan_ez.json:5`) → `신한EZ손해보험(주)`. **id·code·shortName·lines는 불변**(id 불변 규칙, §2).
+- 근거: 나머지 12곳은 이미 협회 표기와 일치하고, name은 UI·서류 표기에 쓰이므로 협회 표기로 통일한다. 시드를 쓰는 곳은 JSON 2개와 조사 문서뿐이다(grep 확인, 코드 소비처 0).
+- 되돌림 조건: 협회 표기가 보험사 공식 상호와 다름을 사람이 확인하면 공식 상호로 정정한다(협회 페이지 대조는 §7-1대로 사람 재확인 권장).
+- 후속 TASK 후보: (차) 시드 명칭 정정 — researcher 또는 coder(sonnet), `data/insurers/kakaopay_insurance.json`·`data/insurers/shinhan_ez.json`의 `name`만, done_when = `seed-validate` 통과, `git diff`가 name 2줄뿐(id·code 불변), `info` 조사 문서 §9-4 ①에 "해소" 표기.
+
+**병렬·충돌 요약**: (아)=osqtr 영역(auth), (자)·(차)=`data/insurers/**`(직렬), (사)=`docs/api/signing.md`, (마)(바)=J2 해제 뒤 P3와 같은 파동. (아)·(자)·(사)는 서로 파일이 겹치지 않아 병렬 가능하다.
 
 ---
 
