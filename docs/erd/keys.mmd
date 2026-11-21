@@ -12,7 +12,7 @@ erDiagram
     timestamp_with_time_zone shredded_at "null"
     timestamp_with_time_zone created_at "default"
   }
-  %% app.device_key: RLS on(force) · 정책 5 · 트리거 2
+  %% app.device_key: RLS on(force) · 정책 4 · 트리거 4
   app_device_key {
     uuid id PK "default"
     uuid user_id FK
@@ -30,6 +30,23 @@ erDiagram
     timestamp_with_time_zone revoked_at "null"
     text revoke_reason "null"
     timestamp_with_time_zone created_at "default"
+  }
+  %% app.device_enrollment: RLS on(force) · 정책 2 · 트리거 2
+  app_device_enrollment {
+    uuid id PK "default"
+    uuid user_id FK
+    uuid new_device_key_id FK, UK
+    bytea code_hash
+    smallint attempts "default"
+    timestamp_with_time_zone expires_at
+    text status "default"
+    uuid approver_device_key_id FK "null"
+    timestamp_with_time_zone code_verified_at "null"
+    timestamp_with_time_zone fingerprint_confirmed_at "null"
+    integer rewrap_total "null"
+    integer rewrap_done "default"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone completed_at "null"
   }
   %% app.data_key: RLS on(force) · 정책 4 · 트리거 2
   app_data_key {
@@ -52,15 +69,48 @@ erDiagram
     bytea wrapped_dek
     timestamp_with_time_zone created_at "default"
   }
+  %% app.key_loss_token: RLS on(force) · 정책 1 · 트리거 0
+  app_key_loss_token {
+    uuid id PK "default"
+    uuid user_id FK
+    integer generation FK
+    text purpose
+    bytea token_hash UK
+    timestamp_with_time_zone expires_at
+    timestamp_with_time_zone used_at "null"
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.sensitive_reentry: RLS on(force) · 정책 3 · 트리거 1
+  app_sensitive_reentry {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid owner_user_id FK
+    text entity_type
+    uuid entity_id
+    text field
+    uuid lost_data_key_id FK
+    integer lost_generation FK
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone resolved_at "null"
+    text resolved_via "null"
+  }
   app_app_user ||--o{ app_key_generation : "user_id"
   app_device_key |o--o{ app_device_key : "approved_by_device_id"
   app_app_user ||--o{ app_device_key : "user_id"
   app_key_generation ||--o{ app_device_key : "user_id, generation"
+  app_device_key |o--o{ app_device_enrollment : "approver_device_key_id"
+  app_device_key ||--o| app_device_enrollment : "new_device_key_id"
+  app_app_user ||--o{ app_device_enrollment : "user_id"
   app_app_user ||--o{ app_data_key : "owner_user_id"
   app_key_generation ||--o{ app_data_key : "owner_user_id, generation"
   app_tenant ||--o{ app_data_key : "tenant_id"
   app_data_key ||--o{ app_data_key_wrap : "data_key_id"
   app_device_key ||--o{ app_data_key_wrap : "device_key_id"
+  app_key_generation ||--o{ app_key_loss_token : "user_id, generation"
+  app_data_key ||--o{ app_sensitive_reentry : "lost_data_key_id"
+  app_app_user ||--o{ app_sensitive_reentry : "owner_user_id"
+  app_key_generation ||--o{ app_sensitive_reentry : "owner_user_id, lost_generation"
+  app_tenant ||--o{ app_sensitive_reentry : "tenant_id"
   %% 외부(다른 묶음) 테이블:
   %%   app_app_user -> tenancy-auth.mmd
   %%   app_tenant -> tenancy-auth.mmd

@@ -24,7 +24,15 @@
     {
       "id": "keys",
       "title": "키·암호",
-      "tables": ["app.key_generation", "app.device_key", "app.data_key", "app.data_key_wrap"]
+      "tables": [
+        "app.key_generation",
+        "app.device_key",
+        "app.device_enrollment",
+        "app.data_key",
+        "app.data_key_wrap",
+        "app.key_loss_token",
+        "app.sensitive_reentry"
+      ]
     },
     {
       "id": "customers",

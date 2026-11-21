@@ -133,9 +133,8 @@ describe('래핑본 열람(bz_crypto) — 요청 기기 것만', () => {
 
 describe('기기 폐기 = 그 기기 래핑본만 삭제(crypto-shred)', () => {
   it('DA2 폐기 → DA2 래핑본 삭제, DA1 래핑본·DEK 유지, 이후 새 DEK는 DA1만으로 충분', SLOW, async () => {
-    await asUser(t.db, PA, (tx) =>
-      tx.execute(sql`update app.device_key set status = 'revoked', revoked_at = now(), revoke_reason = 'lost' where id = ${DA2}`),
-    );
+    // 0017부터 기기 폐기는 함수 전용(bz_app 직접 UPDATE 회수) — 같은 폐기를 device_revoke로 한다
+    await asUser(t.db, PA, (tx) => tx.execute(sql`select app.device_revoke(${DA2}, 'lost')`));
     const r = await t.pg.query<{ d: string }>(`select device_key_id::text d from app.data_key_wrap where data_key_id = $1`, [KA]);
     expect(r.rows.map((x) => x.d)).toEqual([DA1]);
     const k = await t.pg.query<{ status: string }>(`select status from app.data_key where id = $1`, [KA]);
@@ -145,7 +144,20 @@ describe('기기 폐기 = 그 기기 래핑본만 삭제(crypto-shred)', () => {
 });
 
 describe('key_generation 전이 표', () => {
-  const set = (status: string) => t.pg.query(`update app.key_generation set status = $1 where user_id = $2`, [status, OB]);
+  // 0017: loss_pending 진입은 지금 시각의 선언 + 24시간 유예가 필요하고(소급 금지) shredding은 유예가 끝난 뒤에만.
+  // 유예 경과는 시험 전용 시간 이동(트리거를 끈 슈퍼유저 트랜잭션에서 기한만 과거로)으로 흉내 낸다.
+  const set = async (status: string) => {
+    if (status !== 'loss_pending') return t.pg.query(`update app.key_generation set status = $1 where user_id = $2`, [status, OB]);
+    await t.pg.query(
+      `update app.key_generation set status = 'loss_pending', loss_declared_at = now(), loss_cooldown_until = now() + interval '24 hours'
+        where user_id = $1`,
+      [OB],
+    );
+    return t.pg.transaction(async (tx) => {
+      await tx.query(`set local session_replication_role = replica`);
+      await tx.query(`update app.key_generation set loss_cooldown_until = now() - interval '1 second' where user_id = $1`, [OB]);
+    });
+  };
 
   it('허용: active→loss_pending→active(취소)→loss_pending→shredding→shredded', SLOW, async () => {
     for (const s of ['loss_pending', 'active', 'loss_pending', 'shredding', 'shredded']) await set(s);

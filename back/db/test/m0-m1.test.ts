@@ -150,15 +150,22 @@ describe('M1 key_infra', () => {
 });
 
 describe('0016 schema cleanup 회귀', () => {
+  // device_enrollment·sensitive_reentry는 0017에서 재설계해 다시 만든다(D-049 D3) → 0016까지만 적용한 DB에서 본다
   it('fax_status·device_enrollment·sensitive_reentry·internal_read·구 bump 함수가 없고 app.bump_version이 있다', SLOW, async () => {
-    expect((await t.pg.query(`select 1 from pg_type where typnamespace = 'app'::regnamespace and typname = 'fax_status'`)).rows).toHaveLength(0);
-    expect(
-      (await t.pg.query(`select 1 from pg_class where relnamespace = 'app'::regnamespace and relname in ('device_enrollment', 'sensitive_reentry')`)).rows,
-    ).toHaveLength(0);
-    expect(
-      (await t.pg.query(`select 1 from pg_policies where schemaname = 'app' and tablename = 'customer_bank_account' and 'bz_owner' = any(roles)`)).rows,
-    ).toHaveLength(0);
-    const fns = (await t.pg.query<{ proname: string }>(`select proname from pg_proc where pronamespace = 'app'::regnamespace and proname in ('customer_bump_version', 'policy_bump_version', 'bump_version')`)).rows;
-    expect(fns.map((f) => f.proname)).toEqual(['bump_version']);
+    const t16 = await emptyDb();
+    try {
+      await migrate(t16.pg, loadMigrations(MIGRATIONS_DIR).filter((m) => m.id <= '0016'));
+      expect((await t16.pg.query(`select 1 from pg_type where typnamespace = 'app'::regnamespace and typname = 'fax_status'`)).rows).toHaveLength(0);
+      expect(
+        (await t16.pg.query(`select 1 from pg_class where relnamespace = 'app'::regnamespace and relname in ('device_enrollment', 'sensitive_reentry')`)).rows,
+      ).toHaveLength(0);
+      expect(
+        (await t16.pg.query(`select 1 from pg_policies where schemaname = 'app' and tablename = 'customer_bank_account' and 'bz_owner' = any(roles)`)).rows,
+      ).toHaveLength(0);
+      const fns = (await t16.pg.query<{ proname: string }>(`select proname from pg_proc where pronamespace = 'app'::regnamespace and proname in ('customer_bump_version', 'policy_bump_version', 'bump_version')`)).rows;
+      expect(fns.map((f) => f.proname)).toEqual(['bump_version']);
+    } finally {
+      await t16.pg.close();
+    }
   });
 });
