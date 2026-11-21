@@ -1,0 +1,100 @@
+%% 생성 파일: pnpm erd:write (tooling/erd/generate.mjs). 직접 고치지 않는다. 묶음: 키·암호
+%% 표기: 엔티티 이름 = <스키마>_<테이블>, 휴면 테이블은 접미사 __dormant. 다른 묶음 테이블은 속성 없이 관계로만 나온다(아래 "외부" 주석).
+erDiagram
+  %% app.key_generation: RLS on(force) · 정책 4 · 트리거 1
+  app_key_generation {
+    uuid id PK "default"
+    uuid user_id FK
+    integer generation
+    text status "default"
+    timestamp_with_time_zone loss_declared_at "null"
+    timestamp_with_time_zone loss_cooldown_until "null"
+    timestamp_with_time_zone shredded_at "null"
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.device_key: RLS on(force) · 정책 5 · 트리거 2
+  app_device_key {
+    uuid id PK "default"
+    uuid user_id FK
+    integer generation FK
+    text alg "default"
+    bytea public_key
+    bytea public_key_sha256 UK
+    text platform
+    text label "null"
+    text status "default"
+    uuid approved_by_device_id FK "null"
+    timestamp_with_time_zone approved_at "null"
+    boolean storage_persisted "null"
+    timestamp_with_time_zone last_seen_at "null"
+    timestamp_with_time_zone revoked_at "null"
+    text revoke_reason "null"
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.device_enrollment: RLS on(force) · 정책 2 · 트리거 0 · 휴면
+  app_device_enrollment__dormant {
+    uuid id PK "default"
+    uuid user_id FK
+    uuid new_device_key_id FK, UK
+    bytea code_hash
+    smallint attempts "default"
+    timestamp_with_time_zone expires_at
+    uuid approver_device_key_id FK "null"
+    text status "default"
+    integer rewrap_total "null"
+    integer rewrap_done "default"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone completed_at "null"
+  }
+  %% app.data_key: RLS on(force) · 정책 4 · 트리거 2
+  app_data_key {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid owner_user_id FK
+    integer generation FK
+    text status "default"
+    text created_by
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone shredded_at "null"
+  }
+  %% app.data_key_wrap: RLS on(force) · 정책 5 · 트리거 1
+  app_data_key_wrap {
+    uuid data_key_id PK, FK
+    app_wrap_recipient recipient "default"
+    uuid device_key_id PK, FK
+    text alg
+    bytea enc
+    bytea wrapped_dek
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.sensitive_reentry: RLS on(force) · 정책 1 · 트리거 0 · 휴면
+  app_sensitive_reentry__dormant {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid owner_user_id FK
+    text entity_type
+    uuid entity_id
+    text field
+    uuid lost_data_key_id FK
+    integer lost_generation
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone resolved_at "null"
+  }
+  app_app_user ||--o{ app_key_generation : "user_id"
+  app_device_key |o--o{ app_device_key : "approved_by_device_id"
+  app_app_user ||--o{ app_device_key : "user_id"
+  app_key_generation ||--o{ app_device_key : "user_id, generation"
+  app_device_key |o--o{ app_device_enrollment__dormant : "approver_device_key_id"
+  app_device_key ||--o| app_device_enrollment__dormant : "new_device_key_id"
+  app_app_user ||--o{ app_device_enrollment__dormant : "user_id"
+  app_app_user ||--o{ app_data_key : "owner_user_id"
+  app_key_generation ||--o{ app_data_key : "owner_user_id, generation"
+  app_tenant ||--o{ app_data_key : "tenant_id"
+  app_data_key ||--o{ app_data_key_wrap : "data_key_id"
+  app_device_key ||--o{ app_data_key_wrap : "device_key_id"
+  app_data_key ||--o{ app_sensitive_reentry__dormant : "lost_data_key_id"
+  app_app_user ||--o{ app_sensitive_reentry__dormant : "owner_user_id"
+  app_tenant ||--o{ app_sensitive_reentry__dormant : "tenant_id"
+  %% 외부(다른 묶음) 테이블:
+  %%   app_app_user -> tenancy-auth.mmd
+  %%   app_tenant -> tenancy-auth.mmd

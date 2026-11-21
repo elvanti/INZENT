@@ -1,0 +1,126 @@
+%% 생성 파일: pnpm erd:write (tooling/erd/generate.mjs). 직접 고치지 않는다. 묶음: ref 기준 데이터
+%% 표기: 엔티티 이름 = <스키마>_<테이블>, 휴면 테이블은 접미사 __dormant. 다른 묶음 테이블은 속성 없이 관계로만 나온다(아래 "외부" 주석).
+erDiagram
+  %% ref.kms_key_version: RLS off · 정책 0 · 트리거 0
+  ref_kms_key_version {
+    smallint id PK
+    text purpose
+    text kms_key_arn
+    text status
+    timestamp_with_time_zone created_at "default"
+  }
+  %% ref.enc_field_type: RLS off · 정책 0 · 트리거 0 · 휴면
+  ref_enc_field_type__dormant {
+    smallint id PK
+    text code UK
+    text description "null"
+  }
+  %% ref.feature_flag: RLS off · 정책 0 · 트리거 0
+  ref_feature_flag {
+    text key PK
+    boolean default_enabled
+    text description "null"
+  }
+  %% ref.permission: RLS off · 정책 0 · 트리거 0 · 휴면
+  ref_permission__dormant {
+    text name PK
+    boolean sensitive
+    boolean mfa
+  }
+  %% ref.role_permission: RLS off · 정책 0 · 트리거 0 · 휴면
+  ref_role_permission__dormant {
+    app_tenant_role role PK
+    text permission PK, FK
+  }
+  %% ref.code_group: RLS off · 정책 0 · 트리거 0 · 휴면
+  ref_code_group__dormant {
+    text code PK
+    text name
+    text description "null"
+  }
+  %% ref.code: RLS off · 정책 0 · 트리거 0 · 휴면
+  ref_code__dormant {
+    text group_code PK, FK
+    text code PK
+    text label
+    text parent_code "null"
+    smallint sort_order "default"
+    boolean active "default"
+  }
+  %% ref.code_map: RLS off · 정책 0 · 트리거 0 · 휴면
+  ref_code_map__dormant {
+    text from_group PK, FK
+    text from_code PK, FK
+    text to_group PK, FK
+    text to_code FK "null"
+  }
+  %% ref.consent_document: RLS off · 정책 0 · 트리거 0
+  ref_consent_document {
+    uuid id PK "default"
+    text consent_type
+    text version
+    bytea body_sha256
+    text body_object_key
+    boolean requires_reconsent "default"
+    timestamp_with_time_zone effective_at
+    timestamp_with_time_zone retired_at "null"
+  }
+  %% ref.insurer: RLS off · 정책 0 · 트리거 0
+  ref_insurer {
+    smallint id PK
+    text code UK
+    text name
+    text short_name
+    text logo_key "null"
+    boolean active "default"
+  }
+  %% ref.insurer_line: RLS off · 정책 0 · 트리거 0
+  ref_insurer_line {
+    smallint insurer_id PK, FK
+    app_insurance_line line PK
+    text claim_fax_number "null"
+    boolean is_virtual_fax "default"
+    date fax_unsupported_since "null"
+    boolean supports_group_insurance "default"
+    text claim_limit_note "null"
+    text source_url "null"
+    date verified_at "null"
+  }
+  %% ref.claim_template: RLS off · 정책 0 · 트리거 1
+  ref_claim_template {
+    uuid id PK "default"
+    app_insurance_line line
+    integer version
+    text status
+    jsonb schema
+    timestamp_with_time_zone published_at "null"
+  }
+  %% ref.claim_form_layout: RLS off · 정책 0 · 트리거 1
+  ref_claim_form_layout {
+    uuid id PK "default"
+    uuid template_id FK
+    smallint insurer_id FK "null"
+    integer version
+    text base_pdf_key "null"
+    bytea base_pdf_sha256 "null"
+    jsonb field_map
+    text status
+  }
+  %% ref.claim_status_transition: RLS off · 정책 0 · 트리거 0
+  ref_claim_status_transition {
+    app_claim_status from_status PK
+    app_claim_status to_status PK
+    boolean crypto_only "default"
+  }
+  %% ref.claim_target_transition: RLS off · 정책 0 · 트리거 0
+  ref_claim_target_transition {
+    app_target_status from_status PK
+    app_target_status to_status PK
+  }
+  ref_permission__dormant ||--o{ ref_role_permission__dormant : "permission"
+  ref_code_group__dormant ||--o{ ref_code__dormant : "group_code"
+  ref_code__dormant ||--o{ ref_code_map__dormant : "from_group, from_code"
+  ref_code__dormant |o--o{ ref_code_map__dormant : "to_group, to_code"
+  ref_insurer ||--o{ ref_insurer_line : "insurer_id"
+  ref_insurer |o--o{ ref_claim_form_layout : "insurer_id"
+  ref_claim_template ||--o{ ref_claim_form_layout : "template_id"

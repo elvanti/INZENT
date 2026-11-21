@@ -1,0 +1,61 @@
+%% 생성 파일: pnpm erd:write (tooling/erd/generate.mjs). 직접 고치지 않는다. 묶음: 과금
+%% 표기: 엔티티 이름 = <스키마>_<테이블>, 휴면 테이블은 접미사 __dormant. 다른 묶음 테이블은 속성 없이 관계로만 나온다(아래 "외부" 주석).
+erDiagram
+  %% app.subscription: RLS on(force) · 정책 3 · 트리거 0 · 휴면
+  app_subscription__dormant {
+    uuid id PK "default"
+    uuid tenant_id FK
+    text plan_id FK
+    text status
+    date current_period_start
+    date current_period_end
+    date cancel_at "null"
+    text pg_billing_key_ref "null"
+    text contract_no "null"
+    jsonb limits_override "default"
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.usage_record: RLS on(force) · 정책 3 · 트리거 1 · 휴면
+  app_usage_record__dormant {
+    bigint id PK
+    uuid tenant_id FK
+    app_usage_kind kind
+    numeric_12_3 qty
+    numeric_10_2 unit_cost_krw "null"
+    text ref_type "null"
+    uuid ref_id "null"
+    date period
+    text idempotency_key UK
+    timestamp_with_time_zone occurred_at "default"
+  }
+  %% app.invoice: RLS on(force) · 정책 4 · 트리거 1 · 휴면
+  app_invoice__dormant {
+    uuid id PK "default"
+    uuid tenant_id FK
+    date period
+    jsonb lines
+    bigint subtotal_krw
+    bigint vat_krw
+    bigint total_krw
+    text status "default"
+    text pg_payment_ref "null"
+    timestamp_with_time_zone issued_at "null"
+    timestamp_with_time_zone paid_at "null"
+  }
+  %% ref.plan: RLS off · 정책 0 · 트리거 0 · 휴면
+  ref_plan__dormant {
+    text id PK
+    text name
+    text billing_kind
+    bigint monthly_price_krw "null"
+    jsonb included "default"
+    jsonb overage_price_krw "default"
+    smallint seat_limit "null"
+    boolean active "default"
+  }
+  ref_plan__dormant ||--o{ app_subscription__dormant : "plan_id"
+  app_tenant ||--o{ app_subscription__dormant : "tenant_id"
+  app_tenant ||--o{ app_usage_record__dormant : "tenant_id"
+  app_tenant ||--o{ app_invoice__dormant : "tenant_id"
+  %% 외부(다른 묶음) 테이블:
+  %%   app_tenant -> tenancy-auth.mmd

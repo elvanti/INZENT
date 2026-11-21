@@ -1,0 +1,113 @@
+{
+  "$comment": "사람이 고치는 파일. ERD 묶음(docs/erd/<id>.mmd)과 휴면 표시. 테이블은 '<스키마>.<테이블>'이고 한 묶음에만 둔다. 어느 묶음에도 없는 테이블은 _unassigned.mmd로 가고 생성기가 경고한다. 초안 근거: refactor/schema-review.md §1-2(묶음)·§2-1(휴면 16개).",
+  "groups": [
+    {
+      "id": "tenancy-auth",
+      "title": "테넌시·인증",
+      "tables": [
+        "app.tenant",
+        "app.app_user",
+        "app.membership",
+        "app.assistant_assignment",
+        "app.invitation",
+        "app.platform_staff",
+        "app.support_access_grant",
+        "app.tenant_feature_flag",
+        "app.tenant_counter",
+        "app.auth_session",
+        "app.refresh_token",
+        "app.password_reset_token",
+        "app.user_totp",
+        "app.mfa_recovery_code"
+      ]
+    },
+    {
+      "id": "keys",
+      "title": "키·암호",
+      "tables": [
+        "app.key_generation",
+        "app.device_key",
+        "app.device_enrollment",
+        "app.data_key",
+        "app.data_key_wrap",
+        "app.sensitive_reentry"
+      ]
+    },
+    {
+      "id": "customers",
+      "title": "고객·계약",
+      "tables": [
+        "app.file_object",
+        "app.customer",
+        "app.customer_relation",
+        "app.customer_bank_account",
+        "app.consent_record",
+        "app.excel_import_job",
+        "app.policy"
+      ]
+    },
+    {
+      "id": "claims",
+      "title": "청구·문서·서명",
+      "tables": [
+        "app.claim",
+        "app.claim_party",
+        "app.claim_target",
+        "app.claim_attachment",
+        "app.signature_request",
+        "app.signature",
+        "app.claim_status_history",
+        "app.claim_document"
+      ]
+    },
+    {
+      "id": "audit-events",
+      "title": "감사·이벤트",
+      "tables": ["audit.chain_head", "audit.action_code", "audit.audit_log", "audit.anchor", "app.outbox_event"]
+    },
+    {
+      "id": "billing",
+      "title": "과금",
+      "tables": ["app.subscription", "app.usage_record", "app.invoice", "ref.plan"]
+    },
+    {
+      "id": "ref",
+      "title": "ref 기준 데이터",
+      "tables": [
+        "ref.kms_key_version",
+        "ref.enc_field_type",
+        "ref.feature_flag",
+        "ref.permission",
+        "ref.role_permission",
+        "ref.code_group",
+        "ref.code",
+        "ref.code_map",
+        "ref.consent_document",
+        "ref.insurer",
+        "ref.insurer_line",
+        "ref.claim_template",
+        "ref.claim_form_layout",
+        "ref.claim_status_transition",
+        "ref.claim_target_transition"
+      ]
+    }
+  ],
+  "dormant": [
+    "app.platform_staff",
+    "app.device_enrollment",
+    "app.sensitive_reentry",
+    "app.customer_bank_account",
+    "app.excel_import_job",
+    "app.claim_party",
+    "app.subscription",
+    "app.usage_record",
+    "app.invoice",
+    "ref.enc_field_type",
+    "ref.permission",
+    "ref.role_permission",
+    "ref.code_group",
+    "ref.code",
+    "ref.code_map",
+    "ref.plan"
+  ]
+}

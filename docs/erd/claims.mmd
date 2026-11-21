@@ -1,0 +1,200 @@
+%% 생성 파일: pnpm erd:write (tooling/erd/generate.mjs). 직접 고치지 않는다. 묶음: 청구·문서·서명
+%% 표기: 엔티티 이름 = <스키마>_<테이블>, 휴면 테이블은 접미사 __dormant. 다른 묶음 테이블은 속성 없이 관계로만 나온다(아래 "외부" 주석).
+erDiagram
+  %% app.claim: RLS on(force) · 정책 7 · 트리거 3
+  app_claim {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid owner_user_id FK
+    uuid created_by_user_id FK
+    bigint claim_no
+    app_insurance_line line
+    uuid template_id FK
+    app_claim_status status "default"
+    text sign_mode
+    text source "default"
+    uuid reclaim_of_id FK "null"
+    uuid insured_customer_id FK "null"
+    text insured_name
+    text accident_type "null"
+    date accident_date "null"
+    jsonb values "default"
+    app_enc_blob values_enc "null"
+    text payment_type "null"
+    text bank_code "null"
+    app_enc_blob account_enc "null"
+    text notice_recipient "null"
+    bytea commitment_hash "null"
+    text memo "null"
+    bigint paid_amount_krw "null"
+    date paid_at "null"
+    timestamp_with_time_zone submitted_at "null"
+    timestamp_with_time_zone completed_at "null"
+    date retention_until "null"
+    integer version "default"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone updated_at "default"
+    timestamp_with_time_zone deleted_at "null"
+  }
+  %% app.claim_party: RLS on(force) · 정책 6 · 트리거 1 · 휴면
+  app_claim_party__dormant {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid claim_id FK
+    app_party_role role
+    app_party_role same_as_role "null"
+    uuid customer_id FK "null"
+    text name "null"
+    character_6 rrn_front6 "null"
+    character_1 rrn_back1 "null"
+    app_enc_blob rrn_enc "null"
+    text phone "null"
+    text job_code "null"
+    text job_text "null"
+    text workplace "null"
+    text address "null"
+    text relation_code "null"
+    text id_card_type "null"
+    app_enc_blob id_card_enc "null"
+    jsonb extra "default"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone updated_at "default"
+  }
+  %% app.claim_target: RLS on(force) · 정책 5 · 트리거 1
+  app_claim_target {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid claim_id FK
+    smallint seq
+    smallint insurer_id FK
+    uuid form_layout_id FK "null"
+    text fax_number_snapshot "null"
+    boolean is_group_insurance "default"
+    app_target_status status "default"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone updated_at "default"
+  }
+  %% app.claim_attachment: RLS on(force) · 정책 5 · 트리거 1
+  app_claim_attachment {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid claim_id FK
+    uuid file_id FK
+    text kind "default"
+    integer page_order
+    text image_mode "default"
+    smallint page_count "default"
+    text uploaded_by
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone deleted_at "null"
+  }
+  %% app.signature_request: RLS on(force) · 정책 5 · 트리거 1
+  app_signature_request {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid claim_id FK
+    bytea token_hash UK
+    app_party_role_array roles
+    text second_factor "default"
+    smallint attempts "default"
+    smallint max_attempts "default"
+    timestamp_with_time_zone verified_at "null"
+    app_sigreq_status status "default"
+    character_4 recipient_phone_last4 "null"
+    smallint sent_count "default"
+    timestamp_with_time_zone last_sent_at "null"
+    timestamp_with_time_zone expires_at
+    timestamp_with_time_zone opened_at "null"
+    timestamp_with_time_zone submitted_at "null"
+    uuid created_by FK
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.signature: RLS on(force) · 정책 6 · 트리거 2
+  app_signature {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid claim_id FK
+    app_party_role party_role
+    text signer_name
+    text method
+    uuid signature_request_id FK "null"
+    uuid image_file_id FK
+    app_enc_blob stroke_enc "null"
+    bytea preview_sha256
+    bytea commitment_sha256 "null"
+    uuid_array consent_document_ids "default"
+    inet ip "null"
+    text user_agent "null"
+    jsonb device "default"
+    timestamp_with_time_zone signed_at
+    timestamp_with_time_zone invalidated_at "null"
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.claim_status_history: RLS on(force) · 정책 3 · 트리거 1
+  app_claim_status_history {
+    bigint id PK
+    uuid tenant_id FK
+    uuid claim_id FK
+    app_claim_status from_status "null"
+    app_claim_status to_status
+    uuid actor_user_id "null"
+    text db_role
+    text reason "null"
+    timestamp_with_time_zone at "default"
+  }
+  %% app.claim_document: RLS on(force) · 정책 4 · 트리거 2
+  app_claim_document {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid claim_target_id FK
+    text kind
+    uuid file_id FK
+    uuid form_layout_id FK "null"
+    smallint page_count
+    bytea pdf_sha256
+    boolean commitment_verified "null"
+    uuid generated_by_user_id FK
+    timestamp_with_time_zone generated_at "default"
+    uuid superseded_by FK "null"
+    timestamp_with_time_zone invalidated_at "null"
+  }
+  app_app_user ||--o{ app_claim : "created_by_user_id"
+  app_app_user ||--o{ app_claim : "owner_user_id"
+  ref_claim_template ||--o{ app_claim : "template_id"
+  app_tenant ||--o{ app_claim : "tenant_id"
+  app_customer |o--o{ app_claim : "tenant_id, insured_customer_id"
+  app_membership ||--o{ app_claim : "tenant_id, owner_user_id"
+  app_claim |o--o{ app_claim : "tenant_id, reclaim_of_id"
+  app_claim ||--o{ app_claim_party__dormant : "tenant_id, claim_id"
+  app_customer |o--o{ app_claim_party__dormant : "tenant_id, customer_id"
+  app_tenant ||--o{ app_claim_party__dormant : "tenant_id"
+  ref_claim_form_layout |o--o{ app_claim_target : "form_layout_id"
+  ref_insurer ||--o{ app_claim_target : "insurer_id"
+  app_claim ||--o{ app_claim_target : "tenant_id, claim_id"
+  app_tenant ||--o{ app_claim_target : "tenant_id"
+  app_claim ||--o{ app_claim_attachment : "tenant_id, claim_id"
+  app_file_object ||--o{ app_claim_attachment : "tenant_id, file_id"
+  app_tenant ||--o{ app_claim_attachment : "tenant_id"
+  app_app_user ||--o{ app_signature_request : "created_by"
+  app_claim ||--o{ app_signature_request : "tenant_id, claim_id"
+  app_tenant ||--o{ app_signature_request : "tenant_id"
+  app_signature_request |o--o{ app_signature : "signature_request_id"
+  app_claim ||--o{ app_signature : "tenant_id, claim_id"
+  app_tenant ||--o{ app_signature : "tenant_id"
+  app_file_object ||--o{ app_signature : "tenant_id, image_file_id"
+  app_claim ||--o{ app_claim_status_history : "tenant_id, claim_id"
+  ref_claim_form_layout |o--o{ app_claim_document : "form_layout_id"
+  app_app_user ||--o{ app_claim_document : "generated_by_user_id"
+  app_claim_target ||--o{ app_claim_document : "tenant_id, claim_target_id"
+  app_file_object ||--o{ app_claim_document : "tenant_id, file_id"
+  app_tenant ||--o{ app_claim_document : "tenant_id"
+  app_claim_document |o--o{ app_claim_document : "tenant_id, superseded_by"
+  %% 외부(다른 묶음) 테이블:
+  %%   app_app_user -> tenancy-auth.mmd
+  %%   app_customer -> customers.mmd
+  %%   app_file_object -> customers.mmd
+  %%   app_membership -> tenancy-auth.mmd
+  %%   app_tenant -> tenancy-auth.mmd
+  %%   ref_claim_form_layout -> ref.mmd
+  %%   ref_claim_template -> ref.mmd
+  %%   ref_insurer -> ref.mmd

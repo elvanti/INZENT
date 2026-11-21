@@ -16,7 +16,9 @@
     "test": "vitest run",
     "tokens:build": "pnpm --filter @bozone/design-tokens build",
     "tokens:check": "pnpm --filter @bozone/design-tokens check",
-    "tokens:check:spec": "pnpm --filter @bozone/design-tokens check:spec"
+    "tokens:check:spec": "pnpm --filter @bozone/design-tokens check:spec",
+    "erd:write": "node tooling/erd/generate.mjs",
+    "erd:check": "node tooling/erd/generate.mjs --check"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

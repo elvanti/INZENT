@@ -1,0 +1,1203 @@
+// 생성 파일: pnpm erd:write (tooling/erd/generate.mjs). 직접 고치지 않는다. 원천: back/db/migrations
+
+Enum app.claim_status {
+  "draft"
+  "awaiting_signature"
+  "signed"
+  "document_ready"
+  "sending"
+  "sent"
+  "partially_failed"
+  "failed"
+  "canceled"
+}
+
+Enum app.fax_status {
+  "queued"
+  "submitting"
+  "submitted"
+  "sending"
+  "delivered"
+  "failed"
+  "cancel_requested"
+  "canceled"
+}
+
+Enum app.file_purpose {
+  "claim_attachment"
+  "claim_document"
+  "policy_certificate"
+  "consent_evidence"
+  "id_card"
+  "signature_image"
+  "excel_import"
+  "thumbnail"
+}
+
+Enum app.insurance_line {
+  "non_life"
+  "life"
+  "pet"
+  "liability"
+}
+
+Enum app.party_role {
+  "insured"
+  "guardian_father"
+  "guardian_mother"
+  "contractor"
+  "beneficiary"
+  "reward_recipient"
+  "claimant"
+  "account_holder"
+  "vet"
+}
+
+Enum app.sigreq_status {
+  "pending"
+  "opened"
+  "submitted"
+  "expired"
+  "revoked"
+  "locked"
+}
+
+Enum app.target_status {
+  "pending"
+  "document_ready"
+  "queued"
+  "sending"
+  "delivered"
+  "failed"
+  "canceled"
+}
+
+Enum app.tenant_role {
+  "owner"
+  "admin"
+  "planner"
+  "assistant"
+}
+
+Enum app.usage_kind {
+  "fax_page"
+  "sms"
+  "lms"
+  "alimtalk"
+  "storage_gb_day"
+  "ocr_page"
+}
+
+Enum app.wrap_recipient {
+  "device"
+}
+
+Table app.app_user {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  email citext [not null, unique]
+  email_verified_at "timestamp with time zone"
+  password_hash text
+  name text [not null]
+  phone text
+  company text
+  dept text
+  duty text
+  status text [not null, default: `'active'::text`]
+  key_setup_done_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+  deleted_at "timestamp with time zone"
+
+  Note: 'RLS on(force) · 정책 7 · 트리거 1'
+}
+
+Table app.assistant_assignment {
+  tenant_id uuid [not null]
+  assistant_user_id uuid [not null]
+  planner_user_id uuid [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  revoked_at "timestamp with time zone"
+
+  indexes {
+    (tenant_id, assistant_user_id, planner_user_id) [pk]
+  }
+
+  Note: 'RLS on(force) · 정책 3 · 트리거 0'
+}
+
+Table app.auth_session {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  active_tenant_id uuid
+  device_key_id uuid
+  mfa_verified_at "timestamp with time zone"
+  mfa_method text
+  ip inet
+  user_agent text
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  last_seen_at "timestamp with time zone" [not null, default: `now()`]
+  expires_at "timestamp with time zone" [not null]
+  revoked_at "timestamp with time zone"
+  revoke_reason text
+
+  Note: 'RLS on(force) · 정책 3 · 트리거 1'
+}
+
+Table app.claim {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  owner_user_id uuid [not null]
+  created_by_user_id uuid [not null]
+  claim_no bigint [not null]
+  line app.insurance_line [not null]
+  template_id uuid [not null]
+  status app.claim_status [not null, default: `'draft'::app.claim_status`]
+  sign_mode text [not null]
+  source text [not null, default: `'planner'::text`]
+  reclaim_of_id uuid
+  insured_customer_id uuid
+  insured_name text [not null]
+  accident_type text
+  accident_date date
+  values jsonb [not null, default: `'{}'::jsonb`]
+  values_enc app.enc_blob
+  payment_type text
+  bank_code text
+  account_enc app.enc_blob
+  notice_recipient text
+  commitment_hash bytea
+  memo text
+  paid_amount_krw bigint
+  paid_at date
+  submitted_at "timestamp with time zone"
+  completed_at "timestamp with time zone"
+  retention_until date
+  version integer [not null, default: `1`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+  deleted_at "timestamp with time zone"
+
+  indexes {
+    (tenant_id, claim_no) [unique, name: 'claim_tenant_id_claim_no_key']
+    (tenant_id, id) [unique, name: 'claim_tenant_id_id_key']
+  }
+
+  Note: 'RLS on(force) · 정책 7 · 트리거 3'
+}
+
+Table app.claim_attachment {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  claim_id uuid [not null]
+  file_id uuid [not null]
+  kind text [not null, default: `'document'::text`]
+  page_order integer [not null]
+  image_mode text [not null, default: `'original'::text`]
+  page_count smallint [not null, default: `1`]
+  uploaded_by text [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  deleted_at "timestamp with time zone"
+
+  indexes {
+    `(claim_id, page_order) WHERE (deleted_at IS NULL)` [unique, name: 'attach_order', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS on(force) · 정책 5 · 트리거 1'
+}
+
+Table app.claim_document {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  claim_target_id uuid [not null]
+  kind text [not null]
+  file_id uuid [not null]
+  form_layout_id uuid
+  page_count smallint [not null]
+  pdf_sha256 bytea [not null]
+  commitment_verified boolean
+  generated_by_user_id uuid [not null]
+  generated_at "timestamp with time zone" [not null, default: `now()`]
+  superseded_by uuid
+  invalidated_at "timestamp with time zone"
+
+  indexes {
+    (tenant_id, id) [unique, name: 'claim_document_tenant_id_id_key']
+    `(claim_target_id, kind) WHERE ((superseded_by IS NULL) AND (invalidated_at IS NULL))` [unique, name: 'claim_doc_live', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 2'
+}
+
+Table app.claim_party {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  claim_id uuid [not null]
+  role app.party_role [not null]
+  same_as_role app.party_role
+  customer_id uuid
+  name text
+  rrn_front6 character(6)
+  rrn_back1 character(1)
+  rrn_enc app.enc_blob
+  phone text
+  job_code text
+  job_text text
+  workplace text
+  address text
+  relation_code text
+  id_card_type text
+  id_card_enc app.enc_blob
+  extra jsonb [not null, default: `'{}'::jsonb`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (claim_id, role) [unique, name: 'claim_party_claim_id_role_key']
+  }
+
+  Note: 'RLS on(force) · 정책 6 · 트리거 1 · 휴면'
+}
+
+Table app.claim_status_history {
+  id bigint [pk, not null]
+  tenant_id uuid [not null]
+  claim_id uuid [not null]
+  from_status app.claim_status
+  to_status app.claim_status [not null]
+  actor_user_id uuid
+  db_role text [not null]
+  reason text
+  at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'RLS on(force) · 정책 3 · 트리거 1'
+}
+
+Table app.claim_target {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  claim_id uuid [not null]
+  seq smallint [not null]
+  insurer_id smallint [not null]
+  form_layout_id uuid
+  fax_number_snapshot text
+  is_group_insurance boolean [not null, default: `false`]
+  status app.target_status [not null, default: `'pending'::app.target_status`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (claim_id, insurer_id) [unique, name: 'claim_target_claim_id_insurer_id_key']
+    (claim_id, seq) [unique, name: 'claim_target_claim_id_seq_key']
+    (tenant_id, id) [unique, name: 'claim_target_tenant_id_id_key']
+  }
+
+  Note: 'RLS on(force) · 정책 5 · 트리거 1'
+}
+
+Table app.consent_record {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  customer_id uuid [not null]
+  consent_document_id uuid [not null]
+  granted boolean [not null]
+  method text [not null]
+  signature_id uuid
+  evidence_file_id uuid
+  collected_by_user_id uuid [not null]
+  granted_at "timestamp with time zone" [not null]
+  expires_at "timestamp with time zone"
+  revoked_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 1'
+}
+
+Table app.customer {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  owner_user_id uuid [not null]
+  created_by_user_id uuid [not null]
+  customer_type text [not null, default: `'managed'::text`]
+  name text [not null]
+  phone text
+  birth_date date
+  gender character(1)
+  rrn_front6 character(6)
+  rrn_back1 character(1)
+  rrn_enc app.enc_blob
+  job_code text
+  job_text text
+  workplace_name text
+  home_address text
+  home_address_detail text
+  office_address text
+  office_address_detail text
+  is_driver boolean
+  medical_note_enc app.enc_blob
+  memo text
+  created_via text [not null]
+  version integer [not null, default: `1`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+  deleted_at "timestamp with time zone"
+
+  indexes {
+    (tenant_id, id) [unique, name: 'customer_tenant_id_id_key']
+  }
+
+  Note: 'RLS on(force) · 정책 6 · 트리거 3'
+}
+
+Table app.customer_bank_account {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  customer_id uuid [not null]
+  bank_code text [not null]
+  account_enc app.enc_blob [not null]
+  label text
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  deleted_at "timestamp with time zone"
+
+  Note: 'RLS on(force) · 정책 6 · 트리거 2 · 휴면'
+}
+
+Table app.customer_relation {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  customer_id uuid [not null]
+  related_customer_id uuid [not null]
+  relation_code text [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (customer_id, related_customer_id) [unique, name: 'customer_relation_customer_id_related_customer_id_key']
+  }
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 0'
+}
+
+Table app.data_key {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  owner_user_id uuid [not null]
+  generation integer [not null]
+  status text [not null, default: `'active'::text`]
+  created_by text [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  shredded_at "timestamp with time zone"
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 2'
+}
+
+Table app.data_key_wrap {
+  data_key_id uuid [not null]
+  recipient app.wrap_recipient [not null, default: `'device'::app.wrap_recipient`]
+  device_key_id uuid [not null]
+  alg text [not null]
+  enc bytea [not null]
+  wrapped_dek bytea [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (data_key_id, device_key_id) [pk]
+  }
+
+  Note: 'RLS on(force) · 정책 5 · 트리거 1'
+}
+
+Table app.device_enrollment {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  new_device_key_id uuid [not null, unique]
+  code_hash bytea [not null]
+  attempts smallint [not null, default: `0`]
+  expires_at "timestamp with time zone" [not null]
+  approver_device_key_id uuid
+  status text [not null, default: `'pending'::text`]
+  rewrap_total integer
+  rewrap_done integer [not null, default: `0`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  completed_at "timestamp with time zone"
+
+  Note: 'RLS on(force) · 정책 2 · 트리거 0 · 휴면'
+}
+
+Table app.device_key {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  generation integer [not null]
+  alg text [not null, default: `'hpke-p256-sha256-aes256gcm'::text`]
+  public_key bytea [not null]
+  public_key_sha256 bytea [not null, unique]
+  platform text [not null]
+  label text
+  status text [not null, default: `'pending'::text`]
+  approved_by_device_id uuid
+  approved_at "timestamp with time zone"
+  storage_persisted boolean
+  last_seen_at "timestamp with time zone"
+  revoked_at "timestamp with time zone"
+  revoke_reason text
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'RLS on(force) · 정책 5 · 트리거 2'
+}
+
+Table app.excel_import_job {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  user_id uuid [not null]
+  file_id uuid [not null]
+  status text [not null, default: `'queued'::text`]
+  row_total integer
+  row_ok integer
+  row_error integer
+  report jsonb [not null, default: `'[]'::jsonb`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  finished_at "timestamp with time zone"
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 0 · 휴면'
+}
+
+Table app.file_object {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  owner_user_id uuid [not null]
+  purpose app.file_purpose [not null]
+  storage_key text [not null, unique]
+  mime text [not null]
+  size_bytes bigint [not null]
+  cipher_bytes bigint [not null]
+  data_key_id uuid [not null]
+  enc_format smallint [not null, default: `1`]
+  sha256_cipher bytea [not null]
+  page_count smallint
+  retention_until date
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  deleted_at "timestamp with time zone"
+  purged_at "timestamp with time zone"
+
+  indexes {
+    (tenant_id, id) [unique, name: 'file_object_tenant_id_id_key']
+  }
+
+  Note: 'RLS on(force) · 정책 8 · 트리거 1'
+}
+
+Table app.invitation {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  email citext [not null]
+  role app.tenant_role [not null]
+  token_hash bytea [not null, unique]
+  expires_at "timestamp with time zone" [not null]
+  accepted_at "timestamp with time zone"
+  created_by uuid [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 0'
+}
+
+Table app.invoice {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  period date [not null]
+  lines jsonb [not null]
+  subtotal_krw bigint [not null]
+  vat_krw bigint [not null]
+  total_krw bigint [not null]
+  status text [not null, default: `'draft'::text`]
+  pg_payment_ref text
+  issued_at "timestamp with time zone"
+  paid_at "timestamp with time zone"
+
+  indexes {
+    (tenant_id, period) [unique, name: 'invoice_tenant_id_period_key']
+  }
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 1 · 휴면'
+}
+
+Table app.key_generation {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  generation integer [not null]
+  status text [not null, default: `'active'::text`]
+  loss_declared_at "timestamp with time zone"
+  loss_cooldown_until "timestamp with time zone"
+  shredded_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (user_id, generation) [unique, name: 'key_generation_user_id_generation_key']
+    `(user_id) WHERE (status = ANY (ARRAY['active'::text, 'loss_pending'::text]))` [unique, name: 'keygen_one_current', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 1'
+}
+
+Table app.membership {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  user_id uuid [not null]
+  role app.tenant_role [not null]
+  status text [not null, default: `'active'::text`]
+  invited_by uuid
+  joined_at "timestamp with time zone"
+  left_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (tenant_id, user_id) [unique, name: 'membership_tenant_id_user_id_key']
+    `(tenant_id) WHERE ((role = 'owner'::app.tenant_role) AND (status = 'active'::text))` [unique, name: 'membership_one_owner', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS on(force) · 정책 5 · 트리거 1'
+}
+
+Table app.mfa_recovery_code {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  code_hash bytea [not null]
+  used_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (user_id, code_hash) [unique, name: 'mfa_recovery_code_hash_unique']
+  }
+
+  Note: 'RLS on(force) · 정책 2 · 트리거 0'
+}
+
+Table app.outbox_event {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  type text [not null]
+  aggregate_type text [not null]
+  aggregate_id uuid [not null]
+  payload jsonb [not null, default: `'{}'::jsonb`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  dispatched_at "timestamp with time zone"
+  attempts integer [not null, default: `0`]
+  last_error text
+
+  Note: 'RLS on(force) · 정책 1 · 트리거 0'
+}
+
+Table app.password_reset_token {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  token_hash bytea [not null, unique]
+  expires_at "timestamp with time zone" [not null]
+  used_at "timestamp with time zone"
+  requested_ip inet
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    `(user_id) WHERE (used_at IS NULL)` [unique, name: 'pwreset_one_open', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS on(force) · 정책 1 · 트리거 0'
+}
+
+Table app.platform_staff {
+  user_id uuid [pk, not null]
+  role text [not null]
+  active boolean [not null, default: `true`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'RLS on(force) · 정책 1 · 트리거 0 · 휴면'
+}
+
+Table app.policy {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  customer_id uuid [not null]
+  insurer_id smallint
+  line app.insurance_line
+  product_name text [not null]
+  policy_number text
+  contractor_customer_id uuid
+  contractor_name text
+  insured_customer_id uuid
+  insured_name text
+  premium_krw bigint
+  contract_date date
+  end_term_code text
+  end_term_text text
+  payment_term_code text
+  payment_term_text text
+  certificate_file_id uuid
+  version integer [not null, default: `1`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+  deleted_at "timestamp with time zone"
+
+  indexes {
+    (tenant_id, id) [unique, name: 'policy_tenant_id_id_key']
+  }
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 1'
+}
+
+Table app.refresh_token {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  session_id uuid [not null]
+  token_hash bytea [not null, unique]
+  parent_id uuid
+  issued_at "timestamp with time zone" [not null, default: `now()`]
+  expires_at "timestamp with time zone" [not null]
+  used_at "timestamp with time zone"
+
+  indexes {
+    `(session_id) WHERE (used_at IS NULL)` [unique, name: 'refresh_one_live', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS on(force) · 정책 1 · 트리거 0'
+}
+
+Table app.sensitive_reentry {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  owner_user_id uuid [not null]
+  entity_type text [not null]
+  entity_id uuid [not null]
+  field text [not null]
+  lost_data_key_id uuid [not null]
+  lost_generation integer [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  resolved_at "timestamp with time zone"
+
+  indexes {
+    (entity_type, entity_id, field) [unique, name: 'sensitive_reentry_entity_type_entity_id_field_key']
+  }
+
+  Note: 'RLS on(force) · 정책 1 · 트리거 0 · 휴면'
+}
+
+Table app.signature {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  claim_id uuid [not null]
+  party_role app.party_role [not null]
+  signer_name text [not null]
+  method text [not null]
+  signature_request_id uuid
+  image_file_id uuid [not null]
+  stroke_enc app.enc_blob
+  preview_sha256 bytea [not null]
+  commitment_sha256 bytea
+  consent_document_ids uuid[] [not null, default: `'{}'::uuid[]`]
+  ip inet
+  user_agent text
+  device jsonb [not null, default: `'{}'::jsonb`]
+  signed_at "timestamp with time zone" [not null]
+  invalidated_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (tenant_id, id) [unique, name: 'signature_tenant_id_id_key']
+    `(claim_id, party_role) WHERE (invalidated_at IS NULL)` [unique, name: 'signature_live', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS on(force) · 정책 6 · 트리거 2'
+}
+
+Table app.signature_request {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  claim_id uuid [not null]
+  token_hash bytea [not null, unique]
+  roles app.party_role[] [not null]
+  second_factor text [not null, default: `'birth_date'::text`]
+  attempts smallint [not null, default: `0`]
+  max_attempts smallint [not null, default: `5`]
+  verified_at "timestamp with time zone"
+  status app.sigreq_status [not null, default: `'pending'::app.sigreq_status`]
+  recipient_phone_last4 character(4)
+  sent_count smallint [not null, default: `0`]
+  last_sent_at "timestamp with time zone"
+  expires_at "timestamp with time zone" [not null]
+  opened_at "timestamp with time zone"
+  submitted_at "timestamp with time zone"
+  created_by uuid [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    `(claim_id) WHERE (status = ANY (ARRAY['pending'::app.sigreq_status, 'opened'::app.sigreq_status]))` [unique, name: 'sigreq_one_open', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS on(force) · 정책 5 · 트리거 1'
+}
+
+Table app.subscription {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  plan_id text [not null]
+  status text [not null]
+  current_period_start date [not null]
+  current_period_end date [not null]
+  cancel_at date
+  pg_billing_key_ref text
+  contract_no text
+  limits_override jsonb [not null, default: `'{}'::jsonb`]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    `(tenant_id) WHERE (status = ANY (ARRAY['trialing'::text, 'active'::text, 'past_due'::text]))` [unique, name: 'sub_one_live', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS on(force) · 정책 3 · 트리거 0 · 휴면'
+}
+
+Table app.support_access_grant {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  tenant_id uuid [not null]
+  staff_user_id uuid [not null]
+  approved_by uuid [not null]
+  reason text [not null]
+  starts_at "timestamp with time zone" [not null]
+  expires_at "timestamp with time zone" [not null]
+  revoked_at "timestamp with time zone"
+
+  Note: 'RLS on(force) · 정책 4 · 트리거 0'
+}
+
+Table app.tenant {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  kind text [not null, default: `'solo'::text`]
+  name text [not null]
+  status text [not null, default: `'active'::text`]
+  escrow_enabled boolean [not null, default: `false`]
+  escrow_quorum smallint [not null, default: `1`]
+  closing_requested_at "timestamp with time zone"
+  purge_after "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'RLS on(force) · 정책 5 · 트리거 1'
+}
+
+Table app.tenant_counter {
+  tenant_id uuid [pk, not null]
+  claim_seq bigint [not null, default: `0`]
+
+  Note: 'RLS on(force) · 정책 2 · 트리거 0'
+}
+
+Table app.tenant_feature_flag {
+  tenant_id uuid [not null]
+  key text [not null]
+  enabled boolean [not null]
+  changed_by uuid
+  changed_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (tenant_id, key) [pk]
+  }
+
+  Note: 'RLS on(force) · 정책 1 · 트리거 0'
+}
+
+Table app.usage_record {
+  id bigint [pk, not null]
+  tenant_id uuid [not null]
+  kind app.usage_kind [not null]
+  qty numeric(12,3) [not null]
+  unit_cost_krw numeric(10,2)
+  ref_type text
+  ref_id uuid
+  period date [not null]
+  idempotency_key text [not null, unique]
+  occurred_at "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'RLS on(force) · 정책 3 · 트리거 1 · 휴면'
+}
+
+Table app.user_totp {
+  user_id uuid [pk, not null]
+  secret_kms_enc bytea [not null]
+  kms_key_version smallint [not null]
+  algorithm text [not null, default: `'SHA1'::text`]
+  digits smallint [not null, default: `6`]
+  period smallint [not null, default: `30`]
+  last_used_step bigint
+  confirmed_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  disabled_at "timestamp with time zone"
+  failed_count smallint [not null, default: `0`]
+  locked_until "timestamp with time zone"
+
+  Note: 'RLS on(force) · 정책 2 · 트리거 0'
+}
+
+Table audit.action_code {
+  code text [pk, not null]
+  description text
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
+}
+
+Table audit.anchor {
+  chain_id uuid [not null]
+  chain_seq bigint [not null]
+  row_hash bytea [not null]
+  s3_object_key text [not null]
+  anchored_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (chain_id, chain_seq) [pk]
+  }
+
+  Note: 'RLS on(force) · 정책 2 · 트리거 1'
+}
+
+Table audit.audit_log {
+  id bigint [pk, not null]
+  chain_id uuid [not null]
+  chain_seq bigint [not null]
+  tenant_id uuid
+  actor_type text [not null]
+  actor_id uuid
+  action text [not null]
+  entity_type text
+  entity_id uuid
+  field text
+  purpose text
+  request_id uuid
+  ip inet
+  user_agent text
+  credential_id bytea
+  meta jsonb [not null, default: `'{}'::jsonb`]
+  at "timestamp with time zone" [not null]
+  hash_version smallint [not null, default: `2`]
+  prev_hash bytea [not null]
+  row_hash bytea [not null]
+
+  indexes {
+    (chain_id, chain_seq) [unique, name: 'audit_log_chain_id_chain_seq_key']
+  }
+
+  Note: 'RLS on(force) · 정책 5 · 트리거 1'
+}
+
+Table audit.chain_head {
+  chain_id uuid [pk, not null]
+  last_seq bigint [not null]
+  last_hash bytea [not null]
+
+  Note: 'RLS on(force) · 정책 2 · 트리거 0'
+}
+
+Table ref.claim_form_layout {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  template_id uuid [not null]
+  insurer_id smallint
+  version integer [not null]
+  base_pdf_key text
+  base_pdf_sha256 bytea
+  field_map jsonb [not null]
+  status text [not null]
+
+  indexes {
+    (template_id, insurer_id, version) [unique, name: 'claim_form_layout_template_id_insurer_id_version_key']
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 1'
+}
+
+Table ref.claim_status_transition {
+  from_status app.claim_status [not null]
+  to_status app.claim_status [not null]
+  crypto_only boolean [not null, default: `false`]
+
+  indexes {
+    (from_status, to_status) [pk]
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
+}
+
+Table ref.claim_target_transition {
+  from_status app.target_status [not null]
+  to_status app.target_status [not null]
+
+  indexes {
+    (from_status, to_status) [pk]
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
+}
+
+Table ref.claim_template {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  line app.insurance_line [not null]
+  version integer [not null]
+  status text [not null]
+  schema jsonb [not null]
+  published_at "timestamp with time zone"
+
+  indexes {
+    (line, version) [unique, name: 'claim_template_line_version_key']
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 1'
+}
+
+Table ref.code {
+  group_code text [not null]
+  code text [not null]
+  label text [not null]
+  parent_code text
+  sort_order smallint [not null, default: `0`]
+  active boolean [not null, default: `true`]
+
+  indexes {
+    (group_code, code) [pk]
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 0 · 휴면'
+}
+
+Table ref.code_group {
+  code text [pk, not null]
+  name text [not null]
+  description text
+
+  Note: 'RLS off · 정책 0 · 트리거 0 · 휴면'
+}
+
+Table ref.code_map {
+  from_group text [not null]
+  from_code text [not null]
+  to_group text [not null]
+  to_code text
+
+  indexes {
+    (from_group, from_code, to_group) [pk]
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 0 · 휴면'
+}
+
+Table ref.consent_document {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  consent_type text [not null]
+  version text [not null]
+  body_sha256 bytea [not null]
+  body_object_key text [not null]
+  requires_reconsent boolean [not null, default: `false`]
+  effective_at "timestamp with time zone" [not null]
+  retired_at "timestamp with time zone"
+
+  indexes {
+    (consent_type, version) [unique, name: 'consent_document_consent_type_version_key']
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
+}
+
+Table ref.enc_field_type {
+  id smallint [pk, not null]
+  code text [not null, unique]
+  description text
+
+  Note: 'RLS off · 정책 0 · 트리거 0 · 휴면'
+}
+
+Table ref.feature_flag {
+  key text [pk, not null]
+  default_enabled boolean [not null]
+  description text
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
+}
+
+Table ref.insurer {
+  id smallint [pk, not null]
+  code text [not null, unique]
+  name text [not null]
+  short_name text [not null]
+  logo_key text
+  active boolean [not null, default: `true`]
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
+}
+
+Table ref.insurer_line {
+  insurer_id smallint [not null]
+  line app.insurance_line [not null]
+  claim_fax_number text
+  is_virtual_fax boolean [not null, default: `false`]
+  fax_unsupported_since date
+  supports_group_insurance boolean [not null, default: `false`]
+  claim_limit_note text
+  source_url text
+  verified_at date
+
+  indexes {
+    (insurer_id, line) [pk]
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
+}
+
+Table ref.kms_key_version {
+  id smallint [pk, not null]
+  purpose text [not null]
+  kms_key_arn text [not null]
+  status text [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    `(purpose) WHERE (status = 'active'::text)` [unique, name: 'kms_one_active', note: '부분·표현식 unique 인덱스']
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
+}
+
+Table ref.permission {
+  name text [pk, not null]
+  sensitive boolean [not null]
+  mfa boolean [not null]
+
+  Note: 'RLS off · 정책 0 · 트리거 0 · 휴면'
+}
+
+Table ref.plan {
+  id text [pk, not null]
+  name text [not null]
+  billing_kind text [not null]
+  monthly_price_krw bigint
+  included jsonb [not null, default: `'{}'::jsonb`]
+  overage_price_krw jsonb [not null, default: `'{}'::jsonb`]
+  seat_limit smallint
+  active boolean [not null, default: `true`]
+
+  Note: 'RLS off · 정책 0 · 트리거 0 · 휴면'
+}
+
+Table ref.role_permission {
+  role app.tenant_role [not null]
+  permission text [not null]
+
+  indexes {
+    (role, permission) [pk]
+  }
+
+  Note: 'RLS off · 정책 0 · 트리거 0 · 휴면'
+}
+
+Ref assistant_assignment_assistant_user_id_fkey: app.assistant_assignment.assistant_user_id > app.app_user.id
+Ref assistant_assignment_planner_user_id_fkey: app.assistant_assignment.planner_user_id > app.app_user.id
+Ref assistant_assignment_tenant_id_fkey: app.assistant_assignment.tenant_id > app.tenant.id
+Ref auth_session_active_tenant_id_fkey: app.auth_session.active_tenant_id > app.tenant.id
+Ref auth_session_device_key_fk: app.auth_session.device_key_id > app.device_key.id
+Ref auth_session_user_id_fkey: app.auth_session.user_id > app.app_user.id
+Ref claim_created_by_user_id_fkey: app.claim.created_by_user_id > app.app_user.id
+Ref claim_owner_user_id_fkey: app.claim.owner_user_id > app.app_user.id
+Ref claim_template_id_fkey: app.claim.template_id > ref.claim_template.id
+Ref claim_tenant_id_fkey: app.claim.tenant_id > app.tenant.id
+Ref claim_tenant_id_insured_customer_id_fkey: app.claim.(tenant_id, insured_customer_id) > app.customer.(tenant_id, id)
+Ref claim_tenant_id_owner_user_id_fkey: app.claim.(tenant_id, owner_user_id) > app.membership.(tenant_id, user_id)
+Ref claim_tenant_id_reclaim_of_id_fkey: app.claim.(tenant_id, reclaim_of_id) > app.claim.(tenant_id, id)
+Ref claim_attachment_tenant_id_claim_id_fkey: app.claim_attachment.(tenant_id, claim_id) > app.claim.(tenant_id, id) [delete: cascade]
+Ref claim_attachment_tenant_id_file_id_fkey: app.claim_attachment.(tenant_id, file_id) > app.file_object.(tenant_id, id)
+Ref claim_attachment_tenant_id_fkey: app.claim_attachment.tenant_id > app.tenant.id
+Ref claim_document_form_layout_id_fkey: app.claim_document.form_layout_id > ref.claim_form_layout.id
+Ref claim_document_generated_by_user_id_fkey: app.claim_document.generated_by_user_id > app.app_user.id
+Ref claim_document_tenant_id_claim_target_id_fkey: app.claim_document.(tenant_id, claim_target_id) > app.claim_target.(tenant_id, id) [delete: cascade]
+Ref claim_document_tenant_id_file_id_fkey: app.claim_document.(tenant_id, file_id) > app.file_object.(tenant_id, id)
+Ref claim_document_tenant_id_fkey: app.claim_document.tenant_id > app.tenant.id
+Ref claim_document_tenant_id_superseded_by_fkey: app.claim_document.(tenant_id, superseded_by) > app.claim_document.(tenant_id, id) // deferrable
+Ref claim_party_tenant_id_claim_id_fkey: app.claim_party.(tenant_id, claim_id) > app.claim.(tenant_id, id) [delete: cascade]
+Ref claim_party_tenant_id_customer_id_fkey: app.claim_party.(tenant_id, customer_id) > app.customer.(tenant_id, id)
+Ref claim_party_tenant_id_fkey: app.claim_party.tenant_id > app.tenant.id
+Ref claim_status_history_tenant_id_claim_id_fkey: app.claim_status_history.(tenant_id, claim_id) > app.claim.(tenant_id, id) [delete: cascade]
+Ref claim_target_form_layout_id_fkey: app.claim_target.form_layout_id > ref.claim_form_layout.id
+Ref claim_target_insurer_id_fkey: app.claim_target.insurer_id > ref.insurer.id
+Ref claim_target_tenant_id_claim_id_fkey: app.claim_target.(tenant_id, claim_id) > app.claim.(tenant_id, id) [delete: cascade]
+Ref claim_target_tenant_id_fkey: app.claim_target.tenant_id > app.tenant.id
+Ref consent_record_collected_by_user_id_fkey: app.consent_record.collected_by_user_id > app.app_user.id
+Ref consent_record_consent_document_id_fkey: app.consent_record.consent_document_id > ref.consent_document.id
+Ref consent_record_tenant_id_customer_id_fkey: app.consent_record.(tenant_id, customer_id) > app.customer.(tenant_id, id)
+Ref consent_record_tenant_id_evidence_file_id_fkey: app.consent_record.(tenant_id, evidence_file_id) > app.file_object.(tenant_id, id)
+Ref consent_record_tenant_id_fkey: app.consent_record.tenant_id > app.tenant.id
+Ref consent_record_tenant_id_signature_id_fkey: app.consent_record.(tenant_id, signature_id) > app.signature.(tenant_id, id)
+Ref customer_created_by_user_id_fkey: app.customer.created_by_user_id > app.app_user.id
+Ref customer_owner_user_id_fkey: app.customer.owner_user_id > app.app_user.id
+Ref customer_tenant_id_fkey: app.customer.tenant_id > app.tenant.id
+Ref customer_tenant_id_owner_user_id_fkey: app.customer.(tenant_id, owner_user_id) > app.membership.(tenant_id, user_id)
+Ref customer_bank_account_tenant_id_customer_id_fkey: app.customer_bank_account.(tenant_id, customer_id) > app.customer.(tenant_id, id)
+Ref customer_bank_account_tenant_id_fkey: app.customer_bank_account.tenant_id > app.tenant.id
+Ref customer_relation_tenant_id_customer_id_fkey: app.customer_relation.(tenant_id, customer_id) > app.customer.(tenant_id, id)
+Ref customer_relation_tenant_id_fkey: app.customer_relation.tenant_id > app.tenant.id
+Ref customer_relation_tenant_id_related_customer_id_fkey: app.customer_relation.(tenant_id, related_customer_id) > app.customer.(tenant_id, id)
+Ref data_key_owner_user_id_fkey: app.data_key.owner_user_id > app.app_user.id
+Ref data_key_owner_user_id_generation_fkey: app.data_key.(owner_user_id, generation) > app.key_generation.(user_id, generation)
+Ref data_key_tenant_id_fkey: app.data_key.tenant_id > app.tenant.id
+Ref data_key_wrap_data_key_id_fkey: app.data_key_wrap.data_key_id > app.data_key.id
+Ref data_key_wrap_device_key_id_fkey: app.data_key_wrap.device_key_id > app.device_key.id
+Ref device_enrollment_approver_device_key_id_fkey: app.device_enrollment.approver_device_key_id > app.device_key.id
+Ref device_enrollment_new_device_key_id_fkey: app.device_enrollment.new_device_key_id > app.device_key.id
+Ref device_enrollment_user_id_fkey: app.device_enrollment.user_id > app.app_user.id
+Ref device_key_approved_by_device_id_fkey: app.device_key.approved_by_device_id > app.device_key.id
+Ref device_key_user_id_fkey: app.device_key.user_id > app.app_user.id
+Ref device_key_user_id_generation_fkey: app.device_key.(user_id, generation) > app.key_generation.(user_id, generation)
+Ref excel_import_job_tenant_id_file_id_fkey: app.excel_import_job.(tenant_id, file_id) > app.file_object.(tenant_id, id)
+Ref excel_import_job_tenant_id_fkey: app.excel_import_job.tenant_id > app.tenant.id
+Ref excel_import_job_tenant_id_user_id_fkey: app.excel_import_job.(tenant_id, user_id) > app.membership.(tenant_id, user_id)
+Ref excel_import_job_user_id_fkey: app.excel_import_job.user_id > app.app_user.id
+Ref file_object_data_key_id_fkey: app.file_object.data_key_id > app.data_key.id
+Ref file_object_owner_user_id_fkey: app.file_object.owner_user_id > app.app_user.id
+Ref file_object_tenant_id_fkey: app.file_object.tenant_id > app.tenant.id
+Ref file_object_tenant_id_owner_user_id_fkey: app.file_object.(tenant_id, owner_user_id) > app.membership.(tenant_id, user_id)
+Ref invitation_created_by_fkey: app.invitation.created_by > app.app_user.id
+Ref invitation_tenant_id_fkey: app.invitation.tenant_id > app.tenant.id
+Ref invoice_tenant_id_fkey: app.invoice.tenant_id > app.tenant.id
+Ref key_generation_user_id_fkey: app.key_generation.user_id > app.app_user.id
+Ref membership_invited_by_fkey: app.membership.invited_by > app.app_user.id
+Ref membership_tenant_id_fkey: app.membership.tenant_id > app.tenant.id
+Ref membership_user_id_fkey: app.membership.user_id > app.app_user.id
+Ref mfa_recovery_code_user_id_fkey: app.mfa_recovery_code.user_id > app.app_user.id
+Ref outbox_event_tenant_id_fkey: app.outbox_event.tenant_id > app.tenant.id
+Ref password_reset_token_user_id_fkey: app.password_reset_token.user_id > app.app_user.id
+Ref platform_staff_user_id_fkey: app.platform_staff.user_id > app.app_user.id
+Ref policy_insurer_id_fkey: app.policy.insurer_id > ref.insurer.id
+Ref policy_tenant_id_certificate_file_id_fkey: app.policy.(tenant_id, certificate_file_id) > app.file_object.(tenant_id, id)
+Ref policy_tenant_id_contractor_customer_id_fkey: app.policy.(tenant_id, contractor_customer_id) > app.customer.(tenant_id, id)
+Ref policy_tenant_id_customer_id_fkey: app.policy.(tenant_id, customer_id) > app.customer.(tenant_id, id)
+Ref policy_tenant_id_fkey: app.policy.tenant_id > app.tenant.id
+Ref policy_tenant_id_insured_customer_id_fkey: app.policy.(tenant_id, insured_customer_id) > app.customer.(tenant_id, id)
+Ref refresh_token_parent_id_fkey: app.refresh_token.parent_id > app.refresh_token.id
+Ref refresh_token_session_id_fkey: app.refresh_token.session_id > app.auth_session.id
+Ref sensitive_reentry_lost_data_key_id_fkey: app.sensitive_reentry.lost_data_key_id > app.data_key.id
+Ref sensitive_reentry_owner_user_id_fkey: app.sensitive_reentry.owner_user_id > app.app_user.id
+Ref sensitive_reentry_tenant_id_fkey: app.sensitive_reentry.tenant_id > app.tenant.id
+Ref signature_signature_request_id_fkey: app.signature.signature_request_id > app.signature_request.id
+Ref signature_tenant_id_claim_id_fkey: app.signature.(tenant_id, claim_id) > app.claim.(tenant_id, id)
+Ref signature_tenant_id_fkey: app.signature.tenant_id > app.tenant.id
+Ref signature_tenant_id_image_file_id_fkey: app.signature.(tenant_id, image_file_id) > app.file_object.(tenant_id, id)
+Ref signature_request_created_by_fkey: app.signature_request.created_by > app.app_user.id
+Ref signature_request_tenant_id_claim_id_fkey: app.signature_request.(tenant_id, claim_id) > app.claim.(tenant_id, id) [delete: cascade]
+Ref signature_request_tenant_id_fkey: app.signature_request.tenant_id > app.tenant.id
+Ref subscription_plan_id_fkey: app.subscription.plan_id > ref.plan.id
+Ref subscription_tenant_id_fkey: app.subscription.tenant_id > app.tenant.id
+Ref support_access_grant_approved_by_fkey: app.support_access_grant.approved_by > app.app_user.id
+Ref support_access_grant_staff_user_id_fkey: app.support_access_grant.staff_user_id > app.app_user.id
+Ref support_access_grant_tenant_id_fkey: app.support_access_grant.tenant_id > app.tenant.id
+Ref tenant_counter_tenant_id_fkey: app.tenant_counter.tenant_id > app.tenant.id
+Ref tenant_feature_flag_changed_by_fkey: app.tenant_feature_flag.changed_by > app.app_user.id
+Ref tenant_feature_flag_key_fkey: app.tenant_feature_flag.key > ref.feature_flag.key
+Ref tenant_feature_flag_tenant_id_fkey: app.tenant_feature_flag.tenant_id > app.tenant.id
+Ref usage_record_tenant_id_fkey: app.usage_record.tenant_id > app.tenant.id
+Ref user_totp_kms_key_version_fkey: app.user_totp.kms_key_version > ref.kms_key_version.id
+Ref user_totp_user_id_fkey: app.user_totp.user_id > app.app_user.id
+Ref audit_log_action_fkey: audit.audit_log.action > audit.action_code.code
+Ref claim_form_layout_insurer_id_fkey: ref.claim_form_layout.insurer_id > ref.insurer.id
+Ref claim_form_layout_template_id_fkey: ref.claim_form_layout.template_id > ref.claim_template.id
+Ref code_group_code_fkey: ref.code.group_code > ref.code_group.code
+Ref code_map_from_group_from_code_fkey: ref.code_map.(from_group, from_code) > ref.code.(group_code, code)
+Ref code_map_to_group_to_code_fkey: ref.code_map.(to_group, to_code) > ref.code.(group_code, code)
+Ref insurer_line_insurer_id_fkey: ref.insurer_line.insurer_id > ref.insurer.id
+Ref role_permission_permission_fkey: ref.role_permission.permission > ref.permission.name

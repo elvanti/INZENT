@@ -1,0 +1,164 @@
+%% 생성 파일: pnpm erd:write (tooling/erd/generate.mjs). 직접 고치지 않는다. 묶음: 고객·계약
+%% 표기: 엔티티 이름 = <스키마>_<테이블>, 휴면 테이블은 접미사 __dormant. 다른 묶음 테이블은 속성 없이 관계로만 나온다(아래 "외부" 주석).
+erDiagram
+  %% app.file_object: RLS on(force) · 정책 8 · 트리거 1
+  app_file_object {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid owner_user_id FK
+    app_file_purpose purpose
+    text storage_key UK
+    text mime
+    bigint size_bytes
+    bigint cipher_bytes
+    uuid data_key_id FK
+    smallint enc_format "default"
+    bytea sha256_cipher
+    smallint page_count "null"
+    date retention_until "null"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone deleted_at "null"
+    timestamp_with_time_zone purged_at "null"
+  }
+  %% app.customer: RLS on(force) · 정책 6 · 트리거 3
+  app_customer {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid owner_user_id FK
+    uuid created_by_user_id FK
+    text customer_type "default"
+    text name
+    text phone "null"
+    date birth_date "null"
+    character_1 gender "null"
+    character_6 rrn_front6 "null"
+    character_1 rrn_back1 "null"
+    app_enc_blob rrn_enc "null"
+    text job_code "null"
+    text job_text "null"
+    text workplace_name "null"
+    text home_address "null"
+    text home_address_detail "null"
+    text office_address "null"
+    text office_address_detail "null"
+    boolean is_driver "null"
+    app_enc_blob medical_note_enc "null"
+    text memo "null"
+    text created_via
+    integer version "default"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone updated_at "default"
+    timestamp_with_time_zone deleted_at "null"
+  }
+  %% app.customer_relation: RLS on(force) · 정책 4 · 트리거 0
+  app_customer_relation {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid customer_id FK
+    uuid related_customer_id FK
+    text relation_code
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.customer_bank_account: RLS on(force) · 정책 6 · 트리거 2 · 휴면
+  app_customer_bank_account__dormant {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid customer_id FK
+    text bank_code
+    app_enc_blob account_enc
+    text label "null"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone deleted_at "null"
+  }
+  %% app.consent_record: RLS on(force) · 정책 4 · 트리거 1
+  app_consent_record {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid customer_id FK
+    uuid consent_document_id FK
+    boolean granted
+    text method
+    uuid signature_id FK "null"
+    uuid evidence_file_id FK "null"
+    uuid collected_by_user_id FK
+    timestamp_with_time_zone granted_at
+    timestamp_with_time_zone expires_at "null"
+    timestamp_with_time_zone revoked_at "null"
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.excel_import_job: RLS on(force) · 정책 4 · 트리거 0 · 휴면
+  app_excel_import_job__dormant {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid user_id FK
+    uuid file_id FK
+    text status "default"
+    integer row_total "null"
+    integer row_ok "null"
+    integer row_error "null"
+    jsonb report "default"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone finished_at "null"
+  }
+  %% app.policy: RLS on(force) · 정책 4 · 트리거 1
+  app_policy {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid customer_id FK
+    smallint insurer_id FK "null"
+    app_insurance_line line "null"
+    text product_name
+    text policy_number "null"
+    uuid contractor_customer_id FK "null"
+    text contractor_name "null"
+    uuid insured_customer_id FK "null"
+    text insured_name "null"
+    bigint premium_krw "null"
+    date contract_date "null"
+    text end_term_code "null"
+    text end_term_text "null"
+    text payment_term_code "null"
+    text payment_term_text "null"
+    uuid certificate_file_id FK "null"
+    integer version "default"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone updated_at "default"
+    timestamp_with_time_zone deleted_at "null"
+  }
+  app_data_key ||--o{ app_file_object : "data_key_id"
+  app_app_user ||--o{ app_file_object : "owner_user_id"
+  app_tenant ||--o{ app_file_object : "tenant_id"
+  app_membership ||--o{ app_file_object : "tenant_id, owner_user_id"
+  app_app_user ||--o{ app_customer : "created_by_user_id"
+  app_app_user ||--o{ app_customer : "owner_user_id"
+  app_tenant ||--o{ app_customer : "tenant_id"
+  app_membership ||--o{ app_customer : "tenant_id, owner_user_id"
+  app_customer ||--o{ app_customer_relation : "tenant_id, customer_id"
+  app_tenant ||--o{ app_customer_relation : "tenant_id"
+  app_customer ||--o{ app_customer_relation : "tenant_id, related_customer_id"
+  app_customer ||--o{ app_customer_bank_account__dormant : "tenant_id, customer_id"
+  app_tenant ||--o{ app_customer_bank_account__dormant : "tenant_id"
+  app_app_user ||--o{ app_consent_record : "collected_by_user_id"
+  ref_consent_document ||--o{ app_consent_record : "consent_document_id"
+  app_customer ||--o{ app_consent_record : "tenant_id, customer_id"
+  app_file_object |o--o{ app_consent_record : "tenant_id, evidence_file_id"
+  app_tenant ||--o{ app_consent_record : "tenant_id"
+  app_signature |o--o{ app_consent_record : "tenant_id, signature_id"
+  app_file_object ||--o{ app_excel_import_job__dormant : "tenant_id, file_id"
+  app_tenant ||--o{ app_excel_import_job__dormant : "tenant_id"
+  app_membership ||--o{ app_excel_import_job__dormant : "tenant_id, user_id"
+  app_app_user ||--o{ app_excel_import_job__dormant : "user_id"
+  ref_insurer |o--o{ app_policy : "insurer_id"
+  app_file_object |o--o{ app_policy : "tenant_id, certificate_file_id"
+  app_customer |o--o{ app_policy : "tenant_id, contractor_customer_id"
+  app_customer ||--o{ app_policy : "tenant_id, customer_id"
+  app_tenant ||--o{ app_policy : "tenant_id"
+  app_customer |o--o{ app_policy : "tenant_id, insured_customer_id"
+  %% 외부(다른 묶음) 테이블:
+  %%   app_app_user -> tenancy-auth.mmd
+  %%   app_data_key -> keys.mmd
+  %%   app_membership -> tenancy-auth.mmd
+  %%   app_signature -> claims.mmd
+  %%   app_tenant -> tenancy-auth.mmd
+  %%   ref_consent_document -> ref.mmd
+  %%   ref_insurer -> ref.mmd

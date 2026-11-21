@@ -1,0 +1,62 @@
+%% 생성 파일: pnpm erd:write (tooling/erd/generate.mjs). 직접 고치지 않는다. 묶음: 감사·이벤트
+%% 표기: 엔티티 이름 = <스키마>_<테이블>, 휴면 테이블은 접미사 __dormant. 다른 묶음 테이블은 속성 없이 관계로만 나온다(아래 "외부" 주석).
+erDiagram
+  %% audit.chain_head: RLS on(force) · 정책 2 · 트리거 0
+  audit_chain_head {
+    uuid chain_id PK
+    bigint last_seq
+    bytea last_hash
+  }
+  %% audit.action_code: RLS off · 정책 0 · 트리거 0
+  audit_action_code {
+    text code PK
+    text description "null"
+  }
+  %% audit.audit_log: RLS on(force) · 정책 5 · 트리거 1
+  audit_audit_log {
+    bigint id PK
+    uuid chain_id
+    bigint chain_seq
+    uuid tenant_id "null"
+    text actor_type
+    uuid actor_id "null"
+    text action FK
+    text entity_type "null"
+    uuid entity_id "null"
+    text field "null"
+    text purpose "null"
+    uuid request_id "null"
+    inet ip "null"
+    text user_agent "null"
+    bytea credential_id "null"
+    jsonb meta "default"
+    timestamp_with_time_zone at
+    smallint hash_version "default"
+    bytea prev_hash
+    bytea row_hash
+  }
+  %% audit.anchor: RLS on(force) · 정책 2 · 트리거 1
+  audit_anchor {
+    uuid chain_id PK
+    bigint chain_seq PK
+    bytea row_hash
+    text s3_object_key
+    timestamp_with_time_zone anchored_at "default"
+  }
+  %% app.outbox_event: RLS on(force) · 정책 1 · 트리거 0
+  app_outbox_event {
+    uuid id PK "default"
+    uuid tenant_id FK
+    text type
+    text aggregate_type
+    uuid aggregate_id
+    jsonb payload "default"
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone dispatched_at "null"
+    integer attempts "default"
+    text last_error "null"
+  }
+  audit_action_code ||--o{ audit_audit_log : "action"
+  app_tenant ||--o{ app_outbox_event : "tenant_id"
+  %% 외부(다른 묶음) 테이블:
+  %%   app_tenant -> tenancy-auth.mmd
