@@ -93,3 +93,26 @@
   - 결정 기록만 하므로 반박 검토는 생략했다. 분석은 schema-review(architect)에 이미 있다.
   - 후속: (가) 0016 마이그레이션(A3+A4+A5, internal_read 사용처 확인 선행), (나) drizzle 정의 삭제, (다) 시드 대조 테스트, (라) ERD 문서 정비.
   - 협업자 알림 필요: 마이그레이션 번호 0016을 이쪽이 쓴다.
+
+## 저녁 — 자율 연속 진행(사용자 "이어서 진행하고 승인 안 받아도 돼, 추천 방식으로, 앞으로 할 것 찾아서 알아서 진행" + "에이전트 사용해서 일해")
+- 원격 확인: origin/main = 97f7979, osqtr 새 커밋 없음(마지막 35f6eaf 13:07).
+- (나) drizzle 정의 삭제(D6): 이전 디스패치의 미커밋 결과를 Master가 검증(back/db 302 passed, tsc·eslint·prettier) → 3b7997c. 테스트가 컬럼 대조에 쓰던 정의는 `back/db/test/support/schema/`로 옮김(D6의 "소비처 0"은 제품 코드 기준으로 해석, 추천 채택(사용자 위임)).
+- 다음 작업 조사(Plan, sonnet, 실사용 14.8만): 후보 C1~C6, 차단 목록, TASK-096 결함 후보 판정(① R45 osqtr, ② 우리(C3), ③ 오픈 뒤 R37, ④ 오픈 뒤 R47 선행 제안, ⑤ 결함 아님 — tsup 번들·Bundler 해석).
+
+| # | 작업 | 에이전트(모델) | 파일 영역 | 상태 |
+|---|---|---|---|---|
+| 5 | (가) 0016 마이그레이션(A3·A4·A5) | coder(sonnet, 5.7만) | back/db/migrations·test, docs/erd | 완료 → code-reviewer(opus) 검수 중 |
+| 6 | (라) schema.md §2 묶음별 5장 | architect(sonnet, 9.1만) | plan/schema.md | 완료, 0016 확정 후 함께 커밋 |
+| 7 | C1 D-050(N51)·D-044/D-046/R60 정정 | architect(sonnet, 6.3만) | decisions·REFACTOR_PLAN·tasks | 완료 → 44f7121 |
+| 8 | C2 docs/api 드리프트 검사 | coder(sonnet, 2.8만) | tooling/docs-api-check | 완료(4/4, 실패 시연) → 55abdee |
+| 9 | C3 5xx 로그 보강 | debugger(sonnet) | back/api/src/errors.ts + 테스트 1 | 진행 |
+| 10 | C4 TASK-051 2차 팩스·명칭 | researcher(sonnet) | data/insurers, info 보고서 | 진행 |
+
+- push 1차(3b7997c) 실패: pre-push 전체 테스트 중 front/web/test/claims.test.tsx 1건 5초 시간 초과. 에이전트 동시 테스트로 인한 부하. 단독 재실행 6/6 통과 → 재시도.
+- 0016 coder 보고: internal_read 사용처 0 확인 후 DROP, bump_version 통합(customer·policy 트리거 재연결). 로컬 node가 TS 타입 제거 미지원이라 `pnpm erd:write/check`가 ERR_NO_TYPESCRIPT → generate.mjs build()로 대체 생성. CI erd:check 확인 필요.
+- 협업자 알림(사용자 전달): 0016 번호를 이쪽이 사용, D-050으로 N51 종결, TASK-096 결함 ①은 R45, ④는 R47 선행 TASK 제안.
+- C3 5xx 로그(debugger, 2.8만) → 75a5dd1. 실제 변화는 status·errCode 평면 필드(err.code는 원래 직렬화기에 있었음).
+- C4 보험사 팩스(researcher, 19.6만): 4/14 채움(삼성·현대해상·KB·DB). 독립 출처 검수(researcher, 3.3만): 3 PASS + DB 조건부, 오염 0. 권고 3건 반영 → 8d603ff. id 1~8만 협회 순번과 일치(코리안리·서울보증 제외로 이후 밀림, id 불변 유지).
+- C5 권한 시드 대조(coder, 4.0만): back/api/test/rbac-seed.test.ts(db→shared 의존 금지 경계 때문), permission 28·role_permission 76 일치 → df6cb39.
+- (가) 0016 검수(code-reviewer opus, 9.8만): PASS, Low 5건 → coder(2.8만) 반영 → 7b575b6(0016 + schema.md §2 + docs/erd + groups.json).
+- 사용자 확인 필요(추가): 카카오페이·신한EZ 명칭 표기, 롯데·NH·메리츠·한화 개인 팩스 브라우저 확인, 현대해상 신번호 콜센터 확인, KB 라벨 확인, 팩스 금액 상한 스키마화 여부(architect 판단).
