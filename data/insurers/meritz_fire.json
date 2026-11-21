@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": 1,
+  "code": "meritz_fire",
+  "name": "메리츠화재해상보험주식회사",
+  "shortName": "메리츠화재",
+  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+}

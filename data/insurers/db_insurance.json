@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 8,
+  "code": "db_insurance",
+  "name": "DB손해보험주식회사",
+  "shortName": "DB손해보험",
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "공식 청구서류 안내 페이지에는 팩스 접수 안내가 없고 등기우편·이메일만 안내됨(택배 접수 불가).",
+      "sourceUrl": "https://www.idbins.com/pc/bizxpress/ct/dc/FWCUSV1301.shtm",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

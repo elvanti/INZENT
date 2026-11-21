@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": 7,
+  "code": "kb_insurance",
+  "name": "KB손해보험주식회사",
+  "shortName": "KB손해보험",
+  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": 6,
+  "code": "hyundai_marine",
+  "name": "현대해상화재보험주식회사",
+  "shortName": "현대해상",
+  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+}

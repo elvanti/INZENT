@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": 12,
+  "code": "nh_insurance",
+  "name": "농협손해보험주식회사",
+  "shortName": "NH농협손해보험",
+  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+}

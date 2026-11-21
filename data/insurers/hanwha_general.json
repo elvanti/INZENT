@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": 2,
+  "code": "hanwha_general",
+  "name": "한화손해보험주식회사",
+  "shortName": "한화손해보험",
+  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+}

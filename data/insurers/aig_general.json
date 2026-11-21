@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": 10,
+  "code": "aig_general",
+  "name": "AIG손해보험주식회사",
+  "shortName": "AIG손해보험",
+  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+}

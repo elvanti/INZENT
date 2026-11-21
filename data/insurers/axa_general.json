@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": 9,
+  "code": "axa_general",
+  "name": "AXA손해보험주식회사",
+  "shortName": "AXA손해보험",
+  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+}

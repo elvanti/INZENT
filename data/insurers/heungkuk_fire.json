@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 4,
+  "code": "heungkuk_fire",
+  "name": "흥국화재해상보험주식회사",
+  "shortName": "흥국화재",
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "장기 질병/상해보험은 고정 팩스번호 없이 콜센터 유선접수 후 안내받는 가상팩스로 접수(발급 후 48시간 이내). 일반팩스번호로는 질병/상해 접수 불가.",
+      "sourceUrl": "https://www.heungkukfire.co.kr/FRW/compensation/accidentInfo.do",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}
