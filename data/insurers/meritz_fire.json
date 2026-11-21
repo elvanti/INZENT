@@ -4,5 +4,11 @@
   "code": "meritz_fire",
   "name": "메리츠화재해상보험주식회사",
   "shortName": "메리츠화재",
-  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확인: 공식 청구 페이지는 동적 본문이라 팩스번호가 읽히지 않고, 공식 PDF(cmdown.meritzfire.com/manager/cm/document/supply.pdf)는 텍스트가 추출되지 않아 번호를 직접 확인하지 못함. 검색 요약상 0505-021-3400/3500(100만원 이하)이 있으나 공식 원문 미확인이라 넣지 않음."
+    }
+  ]
 }

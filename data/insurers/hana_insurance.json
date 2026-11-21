@@ -4,5 +4,13 @@
   "code": "hana_insurance",
   "name": "하나손해보험주식회사",
   "shortName": "하나손해보험",
-  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "개인 일반 청구 팩스 미확인. 공식 PDF '안전보험 보험금 청구서'에 접수센터 팩스 0505-152-0698이 있으나 안전보험 상품 전용이라 일반 개인 청구에 쓰지 않음. 0505-152-0699는 불지급 이의 통보용(검색 요약, 청구용 아님).",
+      "sourceUrl": "https://www.hanainsure.co.kr/download/43f4938d33",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
 }

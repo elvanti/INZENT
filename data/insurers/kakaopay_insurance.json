@@ -4,5 +4,11 @@
   "code": "kakaopay_insurance",
   "name": "주식회사 카카오페이손해보험",
   "shortName": "카카오페이손해보험",
-  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확인: 공식 사이트 열람 실패(응답 없음). 검색에서 팩스 접수 안내는 발견되지 않았고 앱 청구 중심으로 보임(추정)."
+    }
+  ]
 }

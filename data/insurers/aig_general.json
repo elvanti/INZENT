@@ -4,5 +4,13 @@
   "code": "aig_general",
   "name": "AIG손해보험주식회사",
   "shortName": "AIG손해보험",
-  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확인: 공식 청구 접수 페이지에 '1,000만원 이하 팩스 접수 가능' 문구만 있고 번호가 없음. 회사위치안내 페이지의 팩스 (02)2011-4607은 용도 표기가 없어 청구용으로 단정하지 못해 넣지 않음.",
+      "sourceUrl": "https://www.aig.co.kr/wt/dpwtm025.html?menuId=MS216",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
 }

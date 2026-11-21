@@ -4,5 +4,11 @@
   "code": "hanwha_general",
   "name": "한화손해보험주식회사",
   "shortName": "한화손해보험",
-  "lines": [{ "line": "non_life", "claimFaxNumber": null }]
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확인: 개인 청구 접수 팩스를 공식 페이지에서 찾지 못함(홈페이지 본문은 동적). 02-316-0593은 상담·분쟁 안내의 팩스로 청구용 여부 불명, 0502-779-0570은 경기 기후보험 전용으로 모두 넣지 않음."
+    }
+  ]
 }
