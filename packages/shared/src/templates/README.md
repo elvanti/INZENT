@@ -81,6 +81,9 @@ data/claim-templates/
   life/v1.json            # 생명보험 (draft)
   pet/v1.json             # 펫보험 (draft) — 진단·치료 민감 필드, 복수 선택 + '기타'
   liability/v0.json       # 배상책임 (draft, 뼈대만)
+  liability/v1.json       # 배상책임 (draft, 삼성·메리츠·처브 양식 근거 20필드)
+  life/v2.json            # 생명보험 (draft, 카디프·흥국 양식 근거. v1 보존)
+  pet/v2.json             # 펫보험 (draft, 삼성화재·처브 양식 근거. v1 보존)
 test/poc/claim-wizard.old/    # 화면 프로토타입(루트 워크스페이스 밖, npm). 엔진은 위 소스를 그대로 가져다 쓴다
 ```
 
@@ -219,7 +222,7 @@ isVisible(field, scope); isRequired(field, scope);
 ## 6. 테스트
 
 `packages/shared/test/templates.test.ts` (60건)
-- `data/claim-templates` 4종 전부 `parseTemplate` 통과 + 경로↔line/version 일치
+- `data/claim-templates` 7종(liability v0·v1, life v1·v2, non_life v1, pet v1·v2) 전부 `parseTemplate` 통과 + 경로↔line/version 일치
 - 조건식 연산자별 평가
 - 의미 검사 실패 케이스(중복 key, 없는 section, 선택형 options/codeGroup, rrn 비민감, 자기 참조, 순환 참조, insured 비필수 등)
 - 허용 업권: 기본은 DB enum, `lines` 옵션으로 넓히기

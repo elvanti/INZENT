@@ -29,3 +29,6 @@ test/web/**/*.png
 
 # 로컬 비밀 메모(커밋 금지, AGENTS.md §6.1)
 env.md
+
+# 보험사 청구서 원본 PDF(제3자 저작물·대용량, 출처는 data/claim-forms/_base/INVENTORY.md)
+data/claim-forms/**/*.pdf

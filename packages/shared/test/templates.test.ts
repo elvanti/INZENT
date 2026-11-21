@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import liabilityV1 from '../../../data/claim-templates/liability/v1.json' with { type: 'json' };
 import liabilityV0 from '../../../data/claim-templates/liability/v0.json' with { type: 'json' };
 import lifeV1 from '../../../data/claim-templates/life/v1.json' with { type: 'json' };
+import lifeV2 from '../../../data/claim-templates/life/v2.json' with { type: 'json' };
 import nonLifeV1 from '../../../data/claim-templates/non_life/v1.json' with { type: 'json' };
 import petV1 from '../../../data/claim-templates/pet/v1.json' with { type: 'json' };
+import petV2 from '../../../data/claim-templates/pet/v2.json' with { type: 'json' };
 import {
   INSURANCE_LINES,
   buildRenderModel,
@@ -22,9 +25,12 @@ import {
 // data/claim-templates/<line>/v<N>.json. 새 템플릿 파일을 추가하면 여기에도 등록한다.
 const FILES: Record<string, unknown> = {
   'liability/v0.json': liabilityV0,
+  'liability/v1.json': liabilityV1,
   'life/v1.json': lifeV1,
+  'life/v2.json': lifeV2,
   'non_life/v1.json': nonLifeV1,
   'pet/v1.json': petV1,
+  'pet/v2.json': petV2,
 };
 
 function load(rel: string): ClaimTemplate {
@@ -409,5 +415,91 @@ describe('codeGroup 주입 검증', () => {
     expect(validateValues(t, { job: 'zz' }, { codes: { job_claim: ['office'] } }).issues[0]?.code).toBe('invalid_option');
     expect(validateValues(t, { job: 'office' }, { codes: { job_claim: ['office'] } }).ok).toBe(true);
     expect(validateValues(t, { job: 'zz' }).ok).toBe(true);
+  });
+});
+
+describe('신규 템플릿 골든 렌더(D-053 T3-2: liability/v1, life/v2, pet/v2)', () => {
+  const sensKeys = (rel: string) =>
+    load(rel)
+      .fields.filter((f) => f.sensitive)
+      .map((f) => f.key);
+
+  it('민감 필드 목록 고정', () => {
+    expect(sensKeys('liability/v1.json')).toEqual(['victim_id_no']);
+    expect(sensKeys('life/v2.json')).toEqual(['disease_name']);
+    expect(sensKeys('pet/v2.json')).toEqual(['diagnosis', 'treatment_detail', 'diagnosis_code', 'treatment_note']);
+  });
+
+  it('liability/v1: 미성년 단독 친권(부) → 친권자(부)만 필수, 민감 분리', () => {
+    const t = load('liability/v1.json');
+    const values = {
+      receipt_type: 'additional',
+      additional_claim_no: 'A-1',
+      guardian_mode: 'single',
+      guardian_single_relation: 'father',
+      accident_date: '2026-11-01',
+      accident_place: '자택',
+      accident_description: '누수',
+      victim_id_no: '123-45-67890',
+      payee_type: 'other',
+      payee_other: '공업사',
+      notice_methods: ['email'],
+      notice_email: 'a@b.kr',
+    };
+    const m = buildRenderModel(t, values, { context: { insured_is_minor: true } });
+    expect(m.ok).toBe(true);
+    expect(m.parties.filter((p) => p.required).map((p) => p.role)).toEqual(['insured', 'guardian_father', 'contractor']);
+    expect(m.sensitive).toEqual({ victim_id_no: '123-45-67890' });
+    expect(m.plain).not.toHaveProperty('victim_id_no');
+    expect(buildRenderModel(t, {}, { context: { insured_is_minor: false } }).sections.flatMap((s) => s.fields).filter((f) => f.required).map((f) => f.field.key)).toEqual(['receipt_type', 'accident_date', 'accident_place', 'accident_description', 'payee_type']);
+  });
+
+  it('life/v2: 청구사유 기타·일부지급·실손 타사 분기, 건강정보 분리', () => {
+    const t = load('life/v2.json');
+    const ctx = { context: { accident_type: 'injury', insured_is_minor: false } };
+    const bad = buildRenderModel(t, { claim_reasons: ['other'], accident_detail_mode: 'attached' }, ctx);
+    expect(bad.ok).toBe(false);
+    expect(bad.sections.flatMap((s) => s.fields).flatMap((f) => f.issues).map((i) => i.key)).toContain('claim_reason_other');
+    const values = {
+      claim_reasons: ['medical_expense', 'other'],
+      claim_reason_other: '치료',
+      claim_scope: 'all_policies',
+      beneficiary_relation: 'self',
+      disease_name: '골절',
+      accident_detail_mode: 'direct',
+      accident_place: '도로',
+      accident_cause: '낙상',
+      injury_kind: 'fall',
+      other_insurer_indemnity: true,
+      other_insurer_name: 'A생명',
+      other_insurer_count: 2,
+      notice_methods: ['sms'],
+    };
+    const m = buildRenderModel(t, values, ctx);
+    expect(m.ok).toBe(true);
+    expect(m.sensitive).toEqual({ disease_name: '골절' });
+    expect(m.plain).toMatchObject({ injury_kind: 'fall', other_insurer_count: 2 });
+    // 질병이면 재해유형은 숨겨져 값이 버려진다
+    const d = buildRenderModel(t, values, { context: { accident_type: 'disease', insured_is_minor: false } });
+    expect(d.plain).not.toHaveProperty('injury_kind');
+    expect(m.parties.map((p) => p.role)).toEqual(['insured', 'beneficiary', 'guardian_father', 'guardian_mother', 'claimant']);
+  });
+
+  it('pet/v2: 배상 담보 분기, 의료비 라벨, 건강정보 분리', () => {
+    const t = load('pet/v2.json');
+    const base = { claim_type: 'new', pet_name: '초코', claim_collateral: ['medical_expense'] };
+    const liab = buildRenderModel(t, { ...base, pet_accident_type: 'liability', victim_name: '김피해', damage_detail: '물림' }, {});
+    expect(liab.ok).toBe(true);
+    expect(liab.plain).toMatchObject({ victim_name: '김피해' });
+    const dis = buildRenderModel(
+      t,
+      { ...base, pet_accident_type: 'disease', victim_name: '남은값', diagnosis_code: 'RE011', treatment_cost: 50000, treatment_note: '2회차' },
+      {},
+    );
+    expect(dis.ok).toBe(true);
+    expect(dis.plain).not.toHaveProperty('victim_name');
+    expect(dis.sensitive).toEqual({ diagnosis_code: 'RE011', treatment_note: '2회차' });
+    const col = t.fields.find((f) => f.key === 'claim_collateral');
+    expect(col && 'options' in col ? col.options?.map((o) => o.label).slice(0, 5) : []).toEqual(['의료비', '진단', '수술', '사망', '양육자금']);
   });
 });
