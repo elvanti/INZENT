@@ -33,6 +33,33 @@ async function su(database: string, steps: readonly string[]): Promise<void> {
   }
 }
 
+async function suRows<T>(database: string, sql: string): Promise<T[]> {
+  const c = new pg.Client({ connectionString: urlFor(database) });
+  await c.connect();
+  try {
+    return (await c.query(sql)).rows as T[];
+  } finally {
+    await c.end();
+  }
+}
+
+/** 이 테스트가 만들 수 있는 클러스터 전역 역할. 정리할 때는 구성원(bz_migrator)부터 지운다. */
+const ROLES = ['bz_migrator', 'bz_operator', 'bz_jobs', 'bz_crypto', 'bz_app', 'bz_owner'] as const;
+const roleList = (rs: readonly string[]) => rs.map((r) => `'${r}'`).join(',') || "''";
+
+/**
+ * 정리 계획: 이 테스트 전에는 없던 역할만 지우고(DROP OWNED → DROP ROLE), 원래 있던 bz_migrator 에 이 테스트가 준 bz_owner 멤버십은 되돌린다.
+ * 역할은 클러스터 전역이라 남기면 같은 PG 에서 뒤에 도는 테스트(back/db invariants)가 본다(CI 실행 순서와 무관하게 남기지 않는다).
+ */
+function cleanupSteps(database: string, preexisting: readonly string[], migratorWasOwnerMember: boolean): string[] {
+  const steps = [`drop database if exists ${database} with (force)`];
+  for (const r of ROLES) {
+    if (!preexisting.includes(r)) steps.push(`drop owned by ${r}`, `drop role if exists ${r}`);
+    else if (r === 'bz_migrator' && !migratorWasOwnerMember) steps.push('revoke bz_owner from bz_migrator');
+  }
+  return steps;
+}
+
 /** README §최초 1회 준비 ①(클러스터). CREATE DATABASE 는 반드시 단독 문장이다. */
 function clusterSetup(database: string): string[] {
   return [
@@ -75,6 +102,18 @@ describe('실 PG 하네스: 준비 SQL 전송(25001 회귀)', () => {
     // DO 블록 안의 세미콜론 말고는 한 query 에 문장이 하나뿐이다
     for (const q of sent.filter((x) => !x.startsWith('do $$'))) expect(q).not.toContain(';');
   });
+
+  it('정리: 새로 만든 역할만 지우고(구성원 먼저), 원래 있던 역할은 남기되 이 테스트가 준 bz_owner 멤버십은 되돌린다', () => {
+    expect(cleanupSteps('d', [], false)).toEqual([
+      'drop database if exists d with (force)',
+      ...ROLES.flatMap((r) => [`drop owned by ${r}`, `drop role if exists ${r}`]),
+    ]);
+    expect(cleanupSteps('d', [...ROLES], false)).toEqual([
+      'drop database if exists d with (force)',
+      'revoke bz_owner from bz_migrator',
+    ]);
+    expect(cleanupSteps('d', [...ROLES], true)).toEqual(['drop database if exists d with (force)']);
+  });
 });
 
 describe.skipIf(!PG_URL)('jobs CLI 실 PostgreSQL(R44)', () => {
@@ -88,8 +127,21 @@ describe.skipIf(!PG_URL)('jobs CLI 실 PostgreSQL(R44)', () => {
     return { code, errs, last: () => JSON.parse(outs.at(-1)!) as Record<string, unknown> };
   };
 
+  const admin = PG_URL ? new URL(PG_URL).pathname.slice(1) || 'postgres' : 'postgres';
+  let preexisting: string[] = [...ROLES]; // 준비 전에 실패하면 아무 역할도 지우지 않는다
+  let migratorWasOwnerMember = true;
   beforeAll(async () => {
-    const admin = new URL(PG_URL!).pathname.slice(1) || 'postgres';
+    preexisting = (
+      await suRows<{ rolname: string }>(admin, `select rolname from pg_roles where rolname in (${roleList(ROLES)})`)
+    ).map((r) => r.rolname);
+    migratorWasOwnerMember =
+      (
+        await suRows<{ n: number }>(
+          admin,
+          `select count(*)::int n from pg_auth_members a join pg_roles u on u.oid = a.member join pg_roles g on g.oid = a.roleid
+            where u.rolname = 'bz_migrator' and g.rolname = 'bz_owner'`,
+        )
+      )[0]!.n > 0;
     // 역할은 클러스터 전역이라 이미 있을 수 있다(다른 테스트·재실행) — 없을 때만 만든다
     await su(admin, clusterSetup(database));
     await su(database, databaseSetup(database));
@@ -99,8 +151,20 @@ describe.skipIf(!PG_URL)('jobs CLI 실 PostgreSQL(R44)', () => {
       BZ_DATA_DIR: DATA,
     };
   }, 120_000);
+  // 테스트가 실패해도 돈다. 한 단계가 실패해도 나머지를 계속하고, 남은 것이 있으면 마지막에 알린다.
   afterAll(async () => {
-    await su(new URL(PG_URL!).pathname.slice(1) || 'postgres', [`drop database if exists ${database} with (force)`]);
+    const failed: string[] = [];
+    for (const step of cleanupSteps(database, preexisting, migratorWasOwnerMember)) {
+      try {
+        await su(admin, [step]);
+      } catch (e) {
+        failed.push(`${step}: ${(e as Error).message}`);
+      }
+    }
+    const created = ROLES.filter((r) => !preexisting.includes(r));
+    const left = await suRows<{ rolname: string }>(admin, `select rolname from pg_roles where rolname in (${roleList(created)})`);
+    if (failed.length || left.length)
+      throw new Error(`cli-pg 정리 실패(남은 역할: ${left.map((r) => r.rolname).join(',') || '없음'}): ${failed.join(' / ')}`);
   });
 
   it('migrate → bootstrap → seed:import 2회(멱등) → audit:verify 0, 변조 시 3', { timeout: 120_000 }, async () => {

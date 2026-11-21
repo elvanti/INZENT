@@ -63,6 +63,62 @@ describe('보안 불변식', () => {
     }
   });
 
+  // 승인된 예외(bz_migrator ∈ bz_owner, D-029·R44). 역할은 클러스터 전역이라(실 PG 모드) 있던 상태를 기록해 두고 되돌린다.
+  async function withMigrator(setup: string, check: (v: string[]) => void) {
+    const had = (await t.pg.query<{ n: number }>(`select count(*)::int n from pg_roles where rolname = 'bz_migrator'`)).rows[0]!.n > 0;
+    if (!had) await t.pg.exec(`create role bz_migrator login nosuperuser nobypassrls nocreaterole nocreatedb`);
+    const before = (
+      await t.pg.query<{ attrs: string; groups: string[] }>(
+        `select concat_ws(' ', case when rolcanlogin then 'login' else 'nologin' end,
+                case when rolcreaterole then 'createrole' else 'nocreaterole' end,
+                case when rolcreatedb then 'createdb' else 'nocreatedb' end) attrs,
+                array(select g.rolname from pg_auth_members a join pg_roles g on g.oid = a.roleid where a.member = r.oid)::text[] groups
+           from pg_roles r where rolname = 'bz_migrator'`,
+      )
+    ).rows[0]!;
+    try {
+      await t.pg.exec(setup);
+      check(await invariantViolations(t.pg));
+    } finally {
+      if (!had) {
+        await t.pg.exec(`drop owned by bz_migrator; drop role bz_migrator`);
+      } else {
+        await t.pg.exec(`alter role bz_migrator ${before.attrs}`);
+        const now = (
+          await t.pg.query<{ g: string }>(
+            `select g.rolname g from pg_auth_members a join pg_roles g on g.oid = a.roleid join pg_roles u on u.oid = a.member where u.rolname = 'bz_migrator'`,
+          )
+        ).rows.map((r) => r.g);
+        for (const g of now) if (!before.groups.includes(g)) await t.pg.exec(`revoke ${g} from bz_migrator`);
+        for (const g of before.groups) if (!now.includes(g)) await t.pg.exec(`grant ${g} to bz_migrator`);
+      }
+    }
+  }
+  it('예외: LOGIN·무특권 bz_migrator 가 bz_owner 의 구성원인 것은 위반이 아니다(README 방식 A)', SLOW, async () => {
+    await withMigrator(`grant bz_owner to bz_migrator`, (v) => expect(v).toEqual([]));
+  });
+  it('대조: 예외 조건을 어긴 bz_migrator 는 잡는다(CREATEROLE·CREATEDB·NOLOGIN·ADMIN OPTION)', SLOW, async () => {
+    for (const attr of ['createrole', 'createdb'])
+      await withMigrator(`grant bz_owner to bz_migrator; alter role bz_migrator ${attr}`, (v) => {
+        expect(v).toContain('role membership: bz_migrator member of bz_owner');
+        expect(v).toContain('privileged role: bz_migrator');
+      });
+    await withMigrator(`grant bz_owner to bz_migrator; alter role bz_migrator nologin`, (v) =>
+      expect(v).toEqual(['role membership: bz_migrator member of bz_owner']),
+    );
+    await withMigrator(`grant bz_owner to bz_migrator with admin option`, (v) =>
+      expect(v).toEqual(['role membership: bz_migrator member of bz_owner']),
+    );
+  });
+  it('대조: bz_migrator 가 bz_owner 말고 다른 역할(bz_app·bz_crypto)의 구성원이면 잡는다', SLOW, async () => {
+    await withMigrator(`grant bz_owner to bz_migrator; grant bz_app to bz_migrator`, (v) =>
+      expect(v).toEqual(['role membership: bz_migrator member of bz_app']),
+    );
+    await withMigrator(`grant bz_crypto to bz_migrator`, (v) =>
+      expect(v).toEqual(['role membership: bz_migrator member of bz_crypto']),
+    );
+  });
+
   it('대조: tenant_id가 없어도 app 스키마 테이블에 RLS가 없으면 잡는다', SLOW, async () => {
     await t.pg.exec(`create table app.loose (id int); alter table app.loose owner to bz_owner;`);
     expect(await invariantViolations(t.pg)).toEqual(['app table without ENABLE+FORCE RLS: app.loose']);
