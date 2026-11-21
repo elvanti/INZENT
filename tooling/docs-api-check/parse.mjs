@@ -35,3 +35,33 @@ export function openapiOperations(spec) {
     }
   return out;
 }
+
+/** 소스에서 `new HttpError(status, 'code', ...)`(여러 줄 포함)를 추출한다. @returns {{status:number, code:string}[]} */
+export function extractHttpErrors(ts) {
+  return [...ts.matchAll(/new HttpError\(\s*(\d{3})\s*,\s*'([a-z0-9_]+)'/g)].map((m) => ({
+    status: Number(m[1]),
+    code: m[2],
+  }));
+}
+
+/** README 오류 코드 표 행(| 400 | `code` | ...). @returns {{status:number, code:string}[]} */
+export function docErrorCodes(md) {
+  return [...md.matchAll(/^\| (\d{3}) \| `([a-z0-9_]+)` \|/gm)].map((m) => ({ status: Number(m[1]), code: m[2] }));
+}
+
+/** config.ts 의 zod 스키마 키(`    BZ_X: z...` / `    PORT: ...`). @returns {Map<string,string>} */
+export function extractConfigEnvKeys(ts) {
+  const out = new Map();
+  for (const m of ts.matchAll(/^ {4}([A-Z][A-Z0-9_]*):/gm)) out.set(m[1], 'env');
+  return out;
+}
+
+/** environment.md 표의 첫 열 `NAME` 행(§1~6 표). @returns {Map<string,string>} */
+export function docEnvKeys(md) {
+  const out = new Map();
+  for (const m of md.matchAll(/^\| `([A-Z][A-Z0-9_]*)` \| /gm)) {
+    // §7 운영 제약 표의 "위반 예"(`BZ_DEV_PGLITE=1` 등)는 `=`가 있어 매치되지 않지만, 첫 열이 변수명뿐인 행만 센다.
+    out.set(m[1], 'env');
+  }
+  return out;
+}

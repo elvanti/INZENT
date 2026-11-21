@@ -106,6 +106,10 @@
 | 400 | `nothing_to_write` | 쓸 필드가 없음 | sensitive |
 | 400 | `rrn_storage_disabled` | 조직이 주민번호 전체 저장을 켜지 않음 | sensitive |
 | 400 | `bad_roles` | 보조자 배정 역할 오류 | tenant |
+| 400 | `relation_self` | 자기 자신과는 관계를 맺을 수 없음 | customers(관계) |
+| 400 | `relation_self_code` | 관계 코드 '본인'은 다른 고객과의 관계로 쓸 수 없음 | customers(관계) |
+| 400 | `relation_duplicate` | 이미 관계가 등록된 고객(`duplicate`와 달리 400) | customers(관계) |
+| 400 | `relation_cross_tenant` | 다른 조직의 고객과는 관계를 맺을 수 없음 | customers(관계) |
 | 400 | `bad_grant` | 대리 접속 승인 값 오류(본인·24시간 초과) | tenant |
 | 400 | `insured_birth_date_required` | 비대면 확인에 피보험 고객 생년월일 필요 | signing |
 | 400 | `link_unusable` | 서명 링크 사용 불가(없음·만료·잠금·회수) | public-sign |
@@ -124,6 +128,7 @@
 | 403 | `origin_not_allowed` | `Origin`이 허용 목록에 없음 | auth(refresh·logout) |
 | 404 | `not_found` | 자원 없음·다른 조직·경로 없음 | 전체 |
 | 404 | `device_not_found` | 사용할 수 없는 기기 | devices |
+| 404 | `relation_missing_customer` | 관계 대상 고객이 없거나 삭제됨 | customers(관계) |
 | 404 | `owner_not_found` | 수신자 키 대상이 조직 구성원이 아님 | devices |
 | 409 | `email_taken` | 이미 가입된 이메일 | auth |
 | 409 | `refresh_superseded` | 다른 탭이 이미 refresh함 | auth |

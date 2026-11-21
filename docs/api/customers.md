@@ -324,6 +324,7 @@
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
+- 400 `relation_self`·`relation_self_code`·`relation_duplicate`·`relation_cross_tenant`, 404 `relation_missing_customer`(`not_found`가 아니다). 이미 관계가 있어도 409 `duplicate`가 아니라 400 `relation_duplicate`
 
 ### `removeRelation`
 
