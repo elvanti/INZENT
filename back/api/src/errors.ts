@@ -59,7 +59,8 @@ export function errorHandler(err: FastifyError, req: FastifyRequest, reply: Fast
   }
   const status = err.statusCode && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
   if (status >= 500) {
-    req.log.error({ err }, 'unhandled error');
+    // 원인 구분용: 응답은 internal_error로 가리되 로그에는 의도된 code·status를 평면 필드로 남긴다(메시지는 err 직렬화기가 마스킹).
+    req.log.error({ err, status, ...(err.code && { errCode: err.code }) }, 'unhandled error');
     void reply.status(status).send(body(req, 'internal_error', '서버 오류가 발생했습니다.'));
     return;
   }
