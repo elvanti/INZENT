@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 115,
+  "code": "hana_life",
+  "name": "하나생명",
+  "shortName": "하나생명",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "고정 팩스번호 없음: 공식 원문 \"가상팩스번호 발급 후 서류 FAX 전송 (고객센터 1577-1112, 4번 사고보험금)\", 청구금액 500만원 이하, 사망 청구건 팩스 불가. 검색 요약상 별도 페이지의 02-3709-8628은 직접 읽지 못해 미반영(미확인).",
+      "sourceUrl": "https://www.hanalife.co.kr/csc/accidentGuideRenew/accidentReceipt_3.do",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 108,
+  "code": "kdb_life",
+  "name": "KDB생명",
+  "shortName": "KDB생명",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확인: 공식 지급절차 페이지에서 팩스번호·가상팩스 문구를 읽지 못했다(본문 텍스트 깨짐). 검색 요약상 콜센터(팩스) 접수 채널이 있으며 콜센터 1588-4040(미확인).",
+      "sourceUrl": "https://www.kdblife.co.kr/scrId/IISAI005M01P.do",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

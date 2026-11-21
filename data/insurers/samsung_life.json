@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": 103,
+  "code": "samsung_life",
+  "name": "삼성생명",
+  "shortName": "삼성생명",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확인: 공식 안내 페이지(동적 렌더링)와 청구 안내 PDF에서 팩스번호 텍스트를 읽지 못했다. 사고보험금 콜센터 1577-4118(검색 요약 기준, 미확인)."
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 112,
+  "code": "kb_life",
+  "name": "KB라이프생명",
+  "shortName": "KB라이프",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확정: 공식 보험금 청구 안내 페이지 원문은 \"Fax 번호 : 담당 라이프파트너 및 소속 Agency를 통해 확인\"(청구금액 100만원 이하, 사망·장해·진단 제외). 검색 요약상 (구)KB생명 계약용 (02)6220-9912가 있으나 직접 읽지 못해 미반영. 계약 출신(구 KB생명/구 푸르덴셜)별 번호가 다를 수 있어 사람 확인 필요.",
+      "sourceUrl": "https://www.kblife.co.kr/customer-center/benefitClaimMethod.do",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

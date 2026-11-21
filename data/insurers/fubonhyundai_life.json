@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 117,
+  "code": "fubonhyundai_life",
+  "name": "푸본현대생명",
+  "shortName": "푸본현대생명",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확인: 공식 메인 페이지에서 청구 접수·팩스 안내를 찾지 못했다(ARS 1577-3311만 표시). 개인 블로그에만 번호가 있어 공식 출처가 아니므로 미반영.",
+      "sourceUrl": "https://www.fubonhyundai.com/",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

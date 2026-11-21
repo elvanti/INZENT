@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 116,
+  "code": "cardif_life",
+  "name": "BNP파리바카디프생명",
+  "shortName": "카디프생명",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": "0237888939",
+      "claimLimitNote": "공식 보험금 청구 안내 원문 \"팩스번호 : 02-3788-8939\", \"팩스 접수는 청구보험금 100만원 이하 건만 해당되며, 사망·장해·진단건은 금액에 상관없이 접수 불가\". 02-3788-8889는 회사 대표 연락처(prbne401m.do), 청구 안내문 hcwgi001.do는 8939 명시. 청구용 번호는 사람 확인 권장.",
+      "sourceUrl": "https://www.cardif.co.kr/customer-center/hcwgi001.do",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

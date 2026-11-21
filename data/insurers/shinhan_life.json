@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 113,
+  "code": "shinhan_life",
+  "name": "신한라이프생명",
+  "shortName": "신한라이프",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확인: 공식 접수안내 페이지에서 팩스번호를 읽지 못했다(FAX 접수 채널 탭만 표시). 검색 요약상 ARS 4번에서 가상팩스번호를 발급받는 방식, 고객센터 1588-5580(미확인).",
+      "sourceUrl": "https://www.shinhanlife.co.kr/hp/cdhf0020t01.do",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

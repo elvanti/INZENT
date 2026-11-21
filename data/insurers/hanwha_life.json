@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 101,
+  "code": "hanwha_life",
+  "name": "한화생명",
+  "shortName": "한화생명",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "고정 팩스번호 없음: 공식 안내 원문 \"콜센터 상담 후 안내 받은 Fax 번호로 구비서류 송부\"(콜센터 1588-6363). 안내 페이지 기준 실손보험 전건·정액보험 100만원 이하.",
+      "sourceUrl": "http://www.hanwhalife.com/static/main/myPage/insurance/accident/MY_INAP000_P10000.htm",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 109,
+  "code": "db_life",
+  "name": "DB생명",
+  "shortName": "DB생명",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": "05051293134",
+      "claimLimitNote": "공식 원문 \"Fax 번호 : 0505-129-3134 (보험금 신청 전용)\". FAX 신청은 최대 200만원, 초과 시 원본을 우편·방문 제출. 다른 안내문에 300만원·1,000만원 표기가 있다는 검색 요약이 있어 한도 사람 확인 필요(미확인).",
+      "sourceUrl": "https://www.idblife.com/support/guide/acbf_clm",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

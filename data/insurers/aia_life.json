@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 119,
+  "code": "aia_life",
+  "name": "AIA생명",
+  "shortName": "AIA생명",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimLimitNote": "미확인: 공식 개인보험금 청구 페이지에 '우편, 팩스, 방문 신청' 문구만 있고 번호는 없다. 검색 요약상 AIA플러스 청구 안내의 02-2021-4540(직접 열람 시간 초과로 미확인), 사망보험금은 팩스 불가.",
+      "sourceUrl": "https://www.aia.co.kr/ko/customer-support/customer-guide/insurance-guide/personal-insurance.html",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}
