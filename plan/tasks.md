@@ -201,7 +201,7 @@ done_when: **040** 격리·마이그레이션 테스트, 중복 인덱스, N1 �
 | ID | 제목 | 담당 | status | 트랙 | 파일 영역 | 선행 |
 |---|---|---|---|---|---|---|
 | TASK-050 | `data/` 시드 zod 스키마 + 검증 CLI(E4·D-017) | coder | 선행 대기(lockfile 슬롯 4번) | H | `tooling/seed-validate/**`, `data/schema/**` | 004, 019 |
-| TASK-051 | 보험사 마스터·청구 양식 수집(손해 → 생명 → 펫 → 배상책임) | researcher | 선행 대기(050 형식, 사용자 bocare 로그인) | H | `data/insurers/**`, `data/claim-forms/**`, `info/blockers.md` | 050 |
+| TASK-051 | 보험사 마스터·청구 양식 수집(손해 → 생명 → 펫 → 배상책임) | researcher | **손해보험 14곳 완료**(커밋 916b379·팩스 4곳 8d603ff; 생명·펫·배상책임 남음, 사용자 bocare 로그인) | H | `data/insurers/**`, `data/claim-forms/**`, `info/blockers.md` | 050 |
 | TASK-052 | M4 insurers_policies 마이그레이션 + `data/` import 잡 | coder | **환경 대기** | A/H | `packages/db/**`, `apps/jobs/src/import/**` | 040, 050 |
 | TASK-053 | 운영자 콘솔 조회·팩스번호 수정 | coder | 선행 대기 | C/H | `apps/admin/src/features/insurers/**`, `apps/api/src/modules/insurers/**` | 023, 052 |
 
@@ -271,7 +271,7 @@ S2 기본안은 **Lightsail 인스턴스 4GB + docker compose(caddy·api·jobs·
 | TASK-093 | S2 배포: **Lightsail 인스턴스 + compose**(N34 A 가정), 시크릿·KMS(TOTP 비밀·백업 암호화 용도만)·CORS·도메인(`app.`·`admin.`·`api.`)·caddy TLS. **서버 메모리 하드닝(tmpfs·스왑 검증)은 N28 B/C 또는 N19 (1) 채택 시에만 필수**(그 외 선택) | devops | **결정 대기(N34, N21, N22, 도메인)** | I | `infra/aws/**`, `infra/docker/**` | 090, 092, 103 |
 | TASK-094 | Vercel 설정(web·admin) + 보안 헤더(CSP·HSTS) + **Trusted Types·SRI 검토**(P-7 결과) | devops | 선행 대기 | I | `apps/web/vercel.json`, `apps/admin/vercel.json` | 020, 102 |
 | TASK-095 | Expo 셸(`apps/mobile`): 웹뷰·푸시·딥링크·권한·**공유 브릿지**만 | coder | **결정 대기(N32, N37 → TASK-034 결과, N20)** | I | `apps/mobile/**` | 034, 093 |
-| TASK-096 | 배포 문서·API 명세(`docs/`) | doc | 선행 대기(마일스톤 종료마다) | I | `docs/**` | 각 마일스톤 |
+| TASK-096 | 배포 문서·API 명세(`docs/`) | doc | **1차 완료**(커밋 188f0af 77 operation, 드리프트 검사 55abdee·10eec44, 마일스톤마다 갱신) | I | `docs/**` | 각 마일스톤 |
 | TASK-099 | **웹 코드 공급망 절차 통제**(D-024 한계): 배포 2인 승인·배포 감사·SRI/CSP 정책·의존성 고정, 격리 오리진(`vault.<도메인>`) 채택 여부 판단 자료 | devops | 선행 대기(102, 094 이후) | I | `infra/runbooks/**`, `docs/infra/**` | 094, 102 |
 
 done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지에 시크릿 없음, 엔트리포인트 api·jobs 2개만 존재하고 compose에 crypto 서비스 없음(N38 결정 후 확정). **092** 백업→빈 DB 복구→일치 검증 1회 실행·기록. **093** 복구 훈련 통과, CORS가 `app.`·`admin.`만 허용, 시크릿 커밋 0건, 루트 도메인 불변 원칙 문서화, 결정 후 확정. **094** 헤더 점검 PASS, 프리뷰가 스테이징 API만 사용. **095** 웹뷰 키 유지(TASK-034)·공유 브릿지 동작, AASA·assetlinks 게시. **096** 코드·schema와 불일치 0건. **099** 배포 승인 절차 문서와 CI 게이트, 감사 기록 확인.
@@ -283,11 +283,11 @@ done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지�
 | ID | 제목 | 담당(모델) | status | 파일 영역 | 선행 |
 |---|---|---|---|---|---|
 | R01 | 작업 트리 정리(미커밋 3건 처리, `refactor/`·`REFACTOR_*.md`·`key-lifecycle.md` 커밋) | Master | **완료**(커밋 f351530·3ee4f99, main push 완료 2026-11-20). 남은 미커밋은 사용자 파일 2건(`.github/pull_request_template.md`, `key-lifecycle.md`)뿐이며 사용자 결정 대기 | 해당 파일 | - |
-| R02 | 기준선 기록: 검사·CI 결과, 테스트 수, OpenAPI 해시, 엔드포인트별 커버 표, 핸들러별 tx 개수·풀·순서 표, `pg-real.test.ts` 실행 조건 | debugger(sonnet) | **진행 중**(tester 세션 담당, 2026-11-20) | `refactor/baseline.md` | R01 |
-| R02b | 특성화 테스트: 커버가 없거나 부족한 엔드포인트의 상태·오류 코드·audit 행·tx 원자성 추가(1차 대상은 오픈 경로 전부) | debugger(sonnet), 모듈별 2개까지 병렬 | 선행 대기(R02) | `apps/api/test/characterize/<기능>.test.ts`(R10 이후 `back/api/test/modules/<기능>/characterize.test.ts`) | R02 |
+| R02 | 기준선 기록: 검사·CI 결과, 테스트 수, OpenAPI 해시, 엔드포인트별 커버 표, 핸들러별 tx 개수·풀·순서 표, `pg-real.test.ts` 실행 조건 | debugger(sonnet) | **완료**(커밋 711b67b) | `refactor/baseline.md` | R01 |
+| R02b | 특성화 테스트: 커버가 없거나 부족한 엔드포인트의 상태·오류 코드·audit 행·tx 원자성 추가(1차 대상은 오픈 경로 전부) | debugger(sonnet), 모듈별 2개까지 병렬 | **완료**(커밋 f7fe3bf·1f33c5c, 권고 보강 5f88390) | `apps/api/test/characterize/<기능>.test.ts`(R10 이후 `back/api/test/modules/<기능>/characterize.test.ts`) | R02 |
 | R03a | #17(동의 `grantedAt > now`)·#19(`canChangeMemberRole`) 수정(D-038 K2) | coder(#19 rbac는 opus), 판정 code-reviewer(opus) | **완료**(커밋 54527cc, `review/R03a_review.md` PASS, 2026-11-20). 비차단 지적 4건은 R66·R12·R67로 이어짐 | `packages/shared/src/{consents,rbac}/**`, `apps/api/src/modules/tenants/**`, `apps/web/src/features/org/**` | R01 |
 | R03b | #14·#16·#6·#9 재확인 | code-reviewer(sonnet) | **완료**(`review/R03b_recheck.md`, 2026-11-20) | `review/R03b_recheck.md` | R01 |
-| R03c | 미연결 모듈 결함 처리 방침(수정 또는 incubating 격리) | Master | **착수 가능**(R03b 완료) | `refactor/defects.md` | R03b |
+| R03c | 미연결 모듈 결함 처리 방침(수정 또는 incubating 격리) | Master | **완료**(커밋 25f90c3, 후속 R03d f85424a·R03e 995c272) | `refactor/defects.md` | R03b |
 | R04 | 동결 창 공지·합의(F1 1일, F2 2~3일) | Master | **완료**(2026-11-20 사용자가 협업자에게 전달). **잔여**: 협업자 미push 작업 목록 수집과 lockfile 재생성 절차 재공지는 **동결 창 직전에 확인**(R10 착수 조건) | `refactor/freeze.md`는 만들지 않고 D-037 영향·REFACTOR_PROCESS 로그에 남김 | - |
 | R05 | 결정 기록(D-037~D-041, N44~N51), D-012·N34·D-015 개정 표기, PLAN v0.5 | architect | **완료**(2026-11-20). SPECS 47·60행(Vercel 선택 사항) 개정안은 Master 영역이고 (e)(N46) 결정 후 반영 | `plan/decisions.md`, `REFACTOR_PLAN.md` | 사용자 답변 |
 | R10 | **이동 + 경계 lint 갱신을 한 커밋으로**: `git mv`로 `front/*`·`back/*`·`packages/*` 재배치, 워크스페이스·vitest·scripts·CI·`tooling/seed-validate`·eslint·`.prettierignore`·`boundaries.mjs`(예약 이름 `front/admin`·`front/mobile`) 갱신. **TASK-097 반영: `.github/workflows/ci.yml`의 csp-check 단계와 `front/web/security-headers.json` 경로(`vite.config.ts` 포함)를 함께 옮긴다** | coder(sonnet) | **완료**(Master 보고 기준, 이후 문서 경로 정정 커밋 b4dc880) | 이동 대상, 루트 설정, `tooling/eslint/**`, CI | R02b, R03a, R03b, R04 |
@@ -296,7 +296,7 @@ done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지�
 | R12o | `.old` 표식·검사 제외·old-guard: 쓰지 않는 문서 4개·PoC 10개를 참조 전용으로 격리(ARCHITECTURE §9) | coder | **완료**(커밋 9beefe0, 우회 차단 보강 R12o-2 ba38cde) | `tooling/old-guard/**`, `.old` 표식 경로 | R10 |
 | R12 | `packages/shared`에 `test` 스크립트 추가(지금은 `pnpm --filter @bozone/shared test`가 테스트 0건으로 통과). `packages/*/CLAUDE.md`의 테스트 실행 안내도 맞춘다. R03a 지적 4번. R10 done_when ⑤(테스트 수 기준선 동일)를 깨지 않도록 **R10 뒤 별도 TASK**로 둔다(R10은 동작·테스트 불변 이동 커밋) | coder(haiku) | **완료**(커밋 53ceafd, shared 25 files 563 passed) | `packages/shared/package.json`, `packages/*/CLAUDE.md` | R10 |
 | R13 | SW denylist `/v1`, `front/web/README.md` 갱신 | coder(haiku) | **완료**(커밋 2506204) | `front/web/vite.config.ts`, README | R10 |
-| R14 | CI 잡 분리(verify-common·verify-front·verify-back·db-postgres), `branch-name` 제거. **verify-front는 csp-check 단계(TASK-097)를 유지한다** | devops(sonnet) | 선행 대기(R10) | `.github/workflows/ci.yml`, `docs/infra/ci-policy.md` | R10 |
+| R14 | CI 잡 분리(verify-common·verify-front·verify-back·db-postgres), `branch-name` 제거. **verify-front는 csp-check 단계(TASK-097)를 유지한다** | devops(sonnet) | **완료**(커밋 54e42b6) | `.github/workflows/ci.yml`, `docs/infra/ci-policy.md` | R10 |
 | R66 | **동의 기록 정정 절차**(R03a 지적 1번): R03a 이후 미래 시각(`grantedAt > now`) 동의 기록은 그 시각까지 invalid로 남고 재동의·철회가 모두 막힌다. 운영자 정정 경로를 만든다 — jobs CLI 명령(`consent:correct`, 마이그레이터급 또는 전용 역할, audit 행 필수)과 runbook. **오픈 전 필수**로 판단(잘못 입력된 미래 시각 기록이 운영에서 고객 동의를 영구 차단할 수 있고 사후 수단이 DB 직접 수정뿐이라 감사 체인과 충돌). 추천: P4 R44(jobs CLI)에 명령을 추가하고 runbook은 P6 R60과 묶는다 | coder(sonnet, 감사·권한은 opus 검토) | 선행 대기(R44) | `back/jobs/src/tasks/consent-correct.ts`, `infra/runbooks/consent-correction.md` | R44 |
 | R67 | (선택) 시계 오차 전제(NTP) 운영 체크리스트 반영(R03a 지적 2번): 호스트 NTP 동기화(chrony 등) 확인을 R60 호스트 runbook과 오픈 체크리스트에 한 줄 추가. `REFACTOR_PLAN.md` §7 반영은 Master 영역이라 **Master에게 제안만** 한다 | devops(haiku) | 선행 대기(R60) | `infra/runbooks/**`(R60 문서 내) | R60 |
 | R55 | 홈 서버 호스트 준비: PG17 호스트 설치·역할·확장, VPN, TLS, 방화벽, 로컬 비밀, 백업 | devops(sonnet) | **결정 대기(N51)** | `infra/runbooks/staging-host.md`, `infra/staging/**` | N51 |
@@ -309,10 +309,10 @@ done_when: **090** 로컬에서 prod 구성으로 핵심 흐름 E2E, 이미지�
 |---|---|---|---|---|---|
 | R40 | tsup 번들: api `dist/server.js`, jobs `dist/cli.js`, `start`. `MIGRATIONS_DIR`·`BZ_DATA_DIR` 주입(D-046) | coder(sonnet) | **완료**(커밋 dba6418) | `back/{api,jobs,db}/package.json`, `back/{api,jobs}/tsup.config.ts`, `back/db/src/paths.ts`, lockfile | R10 |
 | R46 | outbox 생산자 판정(0이면 worker 비활성) | debugger(sonnet) | **완료**(커밋 58bf950) | `refactor/outbox-status.md` | - |
-| R41 | `S3ObjectStore` + MinIO 테스트, `BZ_OBJECT_STORE`. 운영 모드에서 fs 거부(D-047) | coder(sonnet) | **완료**(커밋 738a780, 로컬 커밋·push 대기) | `back/api/src/adapters/object-store/s3.ts`, `back/api/test/adapters/object-store/**`, `back/api/src/{server,config}.ts` 조립 | R40 |
-| R42 | `SmtpMailer`·`LogMailer`. 운영 모드에서 LogMailer 거부(D-048) | coder(sonnet) | **진행 중**(bozone-coder) | `back/api/src/adapters/mailer/{smtp,log}.ts`, `back/api/test/adapters/mailer/**`, `config.ts` | R40 |
+| R41 | `S3ObjectStore` + MinIO 테스트, `BZ_OBJECT_STORE`. 운영 모드에서 fs 거부(D-047) | coder(sonnet) | **완료**(커밋 738a780, 후속 8ff192e, push 완료) | `back/api/src/adapters/object-store/s3.ts`, `back/api/test/adapters/object-store/**`, `back/api/src/{server,config}.ts` 조립 | R40 |
+| R42 | `SmtpMailer`·`LogMailer`. 운영 모드에서 LogMailer 거부(D-048) | coder(sonnet) | **완료**(커밋 8ca12a1, 테스트 60초 제한 ee2ea09, push 완료) | `back/api/src/adapters/mailer/{smtp,log}.ts`, `back/api/test/adapters/mailer/**`, `config.ts` | R40 |
 | R43★ | 비밀 파일 주입 `BZ_*_FILE` | coder(sonnet), 검토 opus | 선행 대기(R42) | `back/api/src/config.ts`, `back/jobs/src/config.ts`, log-leak 테스트 | R42 |
-| R44 | jobs CLI(`migrate`·`bootstrap`·`seed:import --dir`·`audit:verify`·`outbox:dispatch --loop`), 명령별 DB 역할 분리(D-029) | coder(sonnet) | **완료**(커밋 f4953ab, 로컬 커밋·push 대기). 후속 S3·S4 진행 중 | `back/jobs/src/{cli,config}.ts`, `back/jobs/src/tasks/**` | R40 |
+| R44 | jobs CLI(`migrate`·`bootstrap`·`seed:import --dir`·`audit:verify`·`outbox:dispatch --loop`), 명령별 DB 역할 분리(D-029) | coder(sonnet) | **완료**(커밋 f4953ab, push 완료). 후속 S3·S4 진행 중 | `back/jobs/src/{cli,config}.ts`, `back/jobs/src/tasks/**` | R40 |
 | R45★ | 클라이언트 IP 신뢰 경계: `trustProxy` 고정 CIDR, XFF 덮어쓰기, CORS 미허용 테스트(D-043 같은 출처) | coder(opus) → 반박 검토(opus) | 선행 대기(R43). `front/nginx/default.conf`는 R51(P5)과 순차 | `back/api/src/{app,config}.ts`, health, `front/nginx/default.conf` | R43 |
 | R48★ | 운영 기준 데이터 부트스트랩: ① `bootstrap` 명령의 `ref.kms_key_version` ② 운영 보험사·양식 데이터 작성 주체 결정(D-045) ③ 빈 DB E2E | coder(sonnet), 데이터 researcher(sonnet), 검토 opus | 선행 대기(R44). **② 작성 주체는 사용자 결정 필요** | `back/jobs/src/tasks/bootstrap.ts`, `data/insurers/**`, `test/e2e/bootstrap/**` | R44 |
 

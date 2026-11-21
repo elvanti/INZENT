@@ -16,6 +16,8 @@
 
 `POST /v1/claims/{id}/signing-links` — 비대면 서명 링크를 발급한다(청구 draft → awaiting_signature). 링크 원문은 응답의 `link` #fragment에만 있다. 유효기간 72시간.
 
+청구가 이미 `awaiting_signature`여도 새 링크를 발급할 수 있다. 다만 그 청구에 열린 링크(`pending`·`opened`)가 있으면 409 `link_open`으로 거부되므로, 먼저 `revokeSigningLink`로 회수하거나 만료·잠금되어야 한다. 시간이 지났거나 시도 한도에 닿은 열린 링크는 발급 시점에 `expired`·`locked`로 정리된 뒤 새 링크가 발급된다. 청구가 `draft`·`awaiting_signature`가 아니면 409 `claim_locked`.
+
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `signing_link.send`
 
@@ -93,6 +95,8 @@
 
 `POST /v1/signing-links/{id}/revoke` — 서명 링크를 회수한다.
 
+회수해도 청구 상태는 `awaiting_signature`로 유지된다(`draft`로 되돌리지 않는다). 회수된 링크로는 서명할 수 없다(`link_unusable`). 이어 진행하려면 `issueSigningLink`로 새 링크를 발급한다. `pending`·`opened` 링크만 회수할 수 있고, 이미 회수했거나 없는 링크는 404 `not_found`.
+
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `signing_link.revoke`
 
@@ -125,3 +129,4 @@
 | 날짜 | 내용 |
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096) |
+| 2026-11-21 | `issueSigningLink` 재발급 조건·`revokeSigningLink` 후 청구 상태 명시(D-051 ②, A-4) |
