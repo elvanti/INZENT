@@ -115,7 +115,7 @@ jobs:
       # 역할은 클러스터 전역이라 테스트 파일을 직렬로 돌린다(파일마다 새 데이터베이스)
       - run: pnpm exec vitest run back/db back/jobs/test/cli-pg.test.ts --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
 
-  # R41·R42: 실 S3 호환 서버(MinIO)와 SMTP(mailpit) 통합 테스트. 자격 증명은 CI 안에서만 쓰는 더미 값이다.
+  # R41·R42: 실 S3 호환 서버(SeaweedFS, MinIO 공개 이미지 중단으로 교체)와 SMTP(mailpit) 통합 테스트. 자격 증명은 CI 안에서만 쓰는 더미 값이다.
   integration:
     runs-on: ubuntu-latest
     services:
@@ -141,18 +141,29 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # services 는 command 를 줄 수 없어(MinIO 는 `server /data` 필요) step 에서 직접 띄운다.
-      # TODO(devops): 태그 뒤에 @sha256:<digest> 고정. 태그는 2주 이상 된 정식 릴리스.
-      - name: MinIO 시작
+      # S3 호환 테스트 서버: SeaweedFS(Apache-2.0). MinIO 공개 이미지는 더 이상 익명 pull 이 안 된다(2026-11-21 확인:
+      # Docker Hub minio/minio UNAUTHORIZED·태그 0, quay.io/minio/minio 401, bitnami/minio 태그 0).
+      # 4.52 = 2026-11-02 릴리스(2주 이상), 멀티 아키텍처 index digest 고정. services 는 command·설정 파일을 줄 수 없어 step 에서 띄운다.
+      - name: S3 호환 서버(SeaweedFS) 시작
         run: |
-          docker run -d --name minio -p 9000:9000 \
-            -e MINIO_ROOT_USER="$BZ_S3_TEST_ACCESS_KEY" -e MINIO_ROOT_PASSWORD="$BZ_S3_TEST_SECRET_KEY" \
-            minio/minio:RELEASE.2025-09-07T16-13-09Z server /data
-          for i in $(seq 1 30); do
-            curl -fsS http://127.0.0.1:9000/minio/health/ready && exit 0
+          cat > "$RUNNER_TEMP/s3.json" <<JSON
+          {"identities":[{"name":"ci","credentials":[{"accessKey":"$BZ_S3_TEST_ACCESS_KEY","secretKey":"$BZ_S3_TEST_SECRET_KEY"}],
+            "actions":["Admin","Read","List","Tagging","Write"]}]}
+          JSON
+          chmod 644 "$RUNNER_TEMP/s3.json"
+          docker run -d --name s3 -p 9000:8333 -v "$RUNNER_TEMP/s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59 \
+            server -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+          # 준비 판정: 서명한 요청으로 버킷을 만들 수 있을 때까지(포트만 열리고 filer 가 아직이면 실패한다). 러너 기본 AWS CLI 사용
+          export AWS_ACCESS_KEY_ID="$BZ_S3_TEST_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$BZ_S3_TEST_SECRET_KEY" AWS_DEFAULT_REGION=us-east-1
+          for i in $(seq 1 45); do
+            if aws --endpoint-url http://127.0.0.1:9000 s3api head-bucket --bucket "$BZ_S3_TEST_BUCKET" 2>/dev/null ||
+               aws --endpoint-url http://127.0.0.1:9000 s3api create-bucket --bucket "$BZ_S3_TEST_BUCKET" >/dev/null 2>&1; then
+              echo "S3 준비됨(버킷 $BZ_S3_TEST_BUCKET)" && exit 0
+            fi
             sleep 2
           done
-          docker logs minio
+          docker logs s3
           exit 1
       - name: mailpit 대기
         run: |

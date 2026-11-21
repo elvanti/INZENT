@@ -47,6 +47,8 @@ CLI는 접속한 뒤 역할을 검사한다. `session_user`(로그인 역할)와
 
 0000 마이그레이션은 역할을 만들지만, 역할이 이미 있으면 만들지 않고 속성만 검사한다. 그래서 슈퍼유저는 역할과 DB 권한만 준비하고, 0000부터 모든 마이그레이션은 `bz_migrator`가 적용한다. CLI는 슈퍼유저 URL을 받지 않는다.
 
+**실행 방법**: 아래 SQL은 `psql`로 한 문장씩 실행한다(대화형 입력 또는 `psql -f 파일`). `CREATE DATABASE`는 트랜잭션 안에서 실행할 수 없으므로 **`psql -1`(--single-transaction)이나 여러 문장을 한 번에 넣은 `psql -c "…; …"`로 실행하지 않는다**. 그러면 `CREATE DATABASE cannot run inside a transaction block`(25001)으로 실패한다. 드라이버로 보낼 때도 문장마다 따로 보낸다(`test/cli-pg.test.ts`의 `su`).
+
 ```sql
 -- ① 클러스터(슈퍼유저). 속성은 0000이 검사하는 값과 같아야 한다(다르면 0000이 멈춘다)
 CREATE ROLE bz_owner    NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB;
