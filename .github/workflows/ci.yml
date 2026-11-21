@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+  # main 직행 운영이라 평소 PR 은 없다. 협업자가 PR 을 열면 같은 검사가 돈다(old-guard 는 base.sha..head.sha 로 분기).
   pull_request:
 
 permissions:
@@ -39,6 +40,8 @@ jobs:
       - run: pnpm exec vitest run tooling/
       # ERD 생성물(docs/erd)이 마이그레이션과 일치해야 한다(R15). Node >=22.18(타입 제거로 .ts import)
       - run: pnpm erd:check
+      # 운영 의존성 취약점(high 이상) 차단. 2026-11-21 로컬 실행 결과 0건.
+      - run: pnpm audit --prod --audit-level=high
 
   # 프론트: front/** 테스트, 토큰, web build, CSP
   verify-front:
@@ -85,6 +88,19 @@ jobs:
       - run: pnpm exec vitest run back/ packages/
       - run: pnpm --filter @bozone/api build
       - run: pnpm --filter @bozone/jobs build
+      # back 생성물(openapi.json 스냅샷)을 재생성한 뒤, 테스트·빌드가 남긴 변경과 함께 작업 트리가 깨끗해야 한다(R14-2).
+      # 미추적(untracked) 파일도 잡기 위해 porcelain 출력으로 판정한다.
+      # openapi:write 는 비포맷 JSON 을 쓰므로 커밋본(prettier 포맷)과 비교하려면 prettier 를 거쳐야 한다.
+      - run: pnpm --filter @bozone/api openapi:write && pnpm exec prettier --write back/api/openapi.json
+      - name: 생성물 일치 검사
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            echo "생성물이 커밋본과 다르다 (추적/미추적 포함):"
+            echo "$status"
+            git --no-pager diff
+            exit 1
+          fi
 
   # TASK-004d(D-025): back/db 와 jobs CLI 를 실제 PostgreSQL 17에서 돌린다.
   # PGlite(PG 18, 단일 연결)로 재현할 수 없는 것: 버전 차이, LOGIN 역할 연결, 풀 재사용 누수, session_user 검사(pg-real.test.ts).
@@ -122,8 +138,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mailpit:
-        # TODO(devops): 태그 뒤에 @sha256:<digest> 고정(docs/infra/ci-policy.md 9항). 태그는 2주 이상 된 정식 릴리스.
-        image: axllent/mailpit:v1.27.0
+        # 태그는 2주 이상 된 정식 릴리스, index digest 고정(docs/infra/ci-policy.md 9항).
+        image: axllent/mailpit:v1.27.0@sha256:fb84cfb1c3a33007cfdee8ba5a77b8c6c894de5b1a368372ddc5c965cf5c0b6d # v1.27.0 (2026-11-21 조회)
         ports:
           - 1025:1025
           - 8025:8025
