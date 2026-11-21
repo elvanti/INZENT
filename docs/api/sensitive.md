@@ -1,0 +1,295 @@
+# sensitive — 민감 경로(암호문)
+
+> 원천: back/api/openapi.json (커밋 c513d87)
+
+> 기본 경로·인증·공통 오류 형식은 [README](./README.md) 참조. 본문 스키마는 TypeScript 유사 표기이며 `?`는 선택 필드, `|`는 둘 중 하나다.
+
+서버는 평문을 보지도 만들지도 않는다. 봉투(`*Enc`, `envelope`)는 클라이언트가 만든 암호문의 base64url 문자열이며 서버는 헤더(형식·알고리즘·필드 종류·DEK id)만 검사한다. 이 문서의 예시 값은 모두 가짜다.
+
+| operationId | 메서드·경로 |
+|---|---|
+| `putCustomerSensitive` | `PUT /v1/customers/{id}/sensitive` |
+| `getCustomerSensitive` | `GET /v1/customers/{id}/sensitive` |
+| `getFileKey` | `GET /v1/files/{id}/key` |
+| `getSignatureStroke` | `GET /v1/claims/{id}/signatures/{signatureId}/stroke` |
+| `registerClaimDocuments` | `POST /v1/claims/{id}/documents` |
+| `claimDocumentReady` | `POST /v1/claims/{id}/document-ready` |
+
+### `putCustomerSensitive`
+
+`PUT /v1/customers/{id}/sensitive` — 고객 민감 필드(주민번호·병력 메모) 쓰기. 클라이언트가 만든 암호문 봉투와 DEK 래핑본을 받는다. `null`=지움, 생략=유지.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `customer.write`
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  version: integer(>0);
+  dataKey?: {
+    id: string(uuid);
+    generation: integer(>0);
+    wraps: {
+      deviceKeyId: string(uuid);
+      alg: string;
+      enc: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$);
+      wrappedDek: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$);
+    }[]  /* 1..10개 */;
+  };
+  rrnEnc?: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$) | null;
+  medicalNoteEnc?: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$) | null;
+}
+```
+
+**요청 예시**(암호문·키 값은 모두 가짜)
+
+```json
+{
+  "version": 3,
+  "dataKey": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "generation": 1,
+    "wraps": [
+      { "deviceKeyId": "00000000-0000-4000-8000-0000000000d1", "alg": "ECDH-P256-HKDF-A256GCM(예시)", "enc": "FAKE_ENC_BASE64URL", "wrappedDek": "FAKE_WRAPPED_DEK_BASE64URL" }
+    ]
+  },
+  "rrnEnc": "FAKE_ENVELOPE_BASE64URL",
+  "medicalNoteEnc": null
+}
+```
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  id: string(uuid);
+  version: integer;
+  hasRrn: boolean;
+  hasMedicalNote: boolean;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
+- 이 경로: 400 `nothing_to_write`, 404 `not_found`
+
+### `getCustomerSensitive`
+
+`GET /v1/customers/{id}/sensitive` — 고객 민감 필드 암호문과 요청 기기 앞 래핑본을 받는다. 소유 planner 본인 + 세션 기기(`dev`) + 최근 5분 MFA 필요.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `customer.sensitive.read`(MFA 신선) + 세션 기기(`dev`)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  rrnEnc: string | null;
+  medicalNoteEnc: string | null;
+  wraps: {
+    dataKeyId: string(uuid);
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+  }[];
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
+- 이 경로: 403 `device_required`, 403 `mfa_required`, 404 `not_found`
+
+### `getFileKey`
+
+`GET /v1/files/{id}/key` — 파일 복호화 키(요청 기기 앞 래핑본). 파일 소유 planner 본인 + 세션 기기 + 최근 5분 MFA.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: 역할 권한 없음. 파일 소유 planner 본인 + 세션 기기 + MFA 신선
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  dataKeyId: string(uuid);
+  alg: string;
+  enc: string;
+  wrappedDek: string;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
+- 이 경로: 403 `device_required`, 403 `mfa_required`, 404 `not_found`
+
+### `getSignatureStroke`
+
+`GET /v1/claims/{id}/signatures/{signatureId}/stroke` — 대면 서명 획(증빙) 암호문과 요청 기기 앞 래핑본. 소유 planner 본인 + 세션 기기 + 최근 5분 MFA.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: 역할 권한 없음. 소유 planner 본인 + 세션 기기 + MFA 신선
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+| `signatureId` | path | 예 | `string(uuid)` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  strokeEnc: string;
+  dataKeyId: string(uuid);
+  alg: string;
+  enc: string;
+  wrappedDek: string;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
+- 이 경로: 403 `device_required`, 403 `mfa_required`, 404 `not_found`
+
+### `registerClaimDocuments`
+
+`POST /v1/claims/{id}/documents` — 청구 보험사별 문서 행과 파일을 등록한다(문서 본문은 `uploadFileContent`로 올린다). 소유 planner 본인 + 세션 기기 + 최근 5분 MFA.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `claim.write` + 세션 기기(`dev`) + MFA 신선
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  dataKey: {
+    id: string(uuid);
+    generation: integer(>0);
+    wraps: {
+      deviceKeyId: string(uuid);
+      alg: string;
+      enc: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$);
+      wrappedDek: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$);
+    }[]  /* 1..10개 */;
+  };
+  documents: {
+    targetSeq: integer(1..3);
+    kind: "fax_bundle" | "claim_form" | "consent" | "delegation";
+    cipherBytes: integer(49..20971520);
+    sizeBytes: integer(1..20971520);
+    sha256Cipher: string(pattern ^[0-9a-f]{64}$);
+    pdfSha256: string(pattern ^[0-9a-f]{64}$);
+    pageCount: integer(1..200);
+    commitmentVerified?: boolean;
+  }[]  /* 1..12개 */;
+}
+```
+
+**응답**
+
+- `201` (`application/json`)
+
+```text
+{
+  items: {
+    documentId: string(uuid);
+    fileId: string(uuid);
+    targetSeq: integer;
+    uploadPath: string;
+  }[];
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
+- 이 경로: 400 `bad_target`, 403 `device_required`, 403 `mfa_required`, 404 `not_found`
+
+### `claimDocumentReady`
+
+`POST /v1/claims/{id}/document-ready` — 모든 문서 본문이 올라갔는지 확인하고 청구를 document_ready로 전이한다. 소유 planner 본인 + 세션 기기 + 최근 5분 MFA.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `claim.write` + 세션 기기(`dev`) + MFA 신선
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  status: string;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
+- 이 경로: 403 `device_required`, 403 `mfa_required`, 404 `not_found`, 409 `documents_missing`, 409 `documents_not_uploaded`, 409 `illegal_transition`
+
+## 모듈 공통 오류
+
+이 모듈의 여러 경로에서 DB 규칙·정책 위반이 아래 코드로 변환될 수 있다(경로별 목록에 없어도 발생 가능).
+
+| 상태 | code | 의미 |
+|---|---|---|
+| 400 | `invalid` | 제약 위반(DB) |
+| 403 | `forbidden` | DB 정책 거부 |
+| 409 | `rule_violation` | 청구·문서 규칙 위반(서명 전 문서 등록 등) |
+| 409 | `wraps_incomplete` | 소유 planner의 모든 기기에 DEK를 래핑해야 함 |
+| 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 |
+
+## 변경 이력
+
+| 날짜 | 내용 |
+|---|---|
+| 2026-11-21 | 최초 작성(TASK-096) |

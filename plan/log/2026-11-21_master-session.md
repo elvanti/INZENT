@@ -1,0 +1,76 @@
+# Master 세션 로그 — 2026-11-21
+
+## 오전(새벽) — 다른 창(workspace-d4)
+- 사용자 지시: "왜 멈췄냐" → "계속해". main = 1cdf11f에서 R11b를 coder로 디스패치. 같은 시각 협업자(osqtr)가 R11b를 먼저 올려(0013592) 이 초안은 백업 후 폐기했다. 커밋 없음.
+- 사용자 지시(지속 권한): "이제 작업부터는 나한테 승인 받지말고 계속진행해 승인을 받아야하는것들은 너가 추천하는방식으로 계속진행하고 설치필요한거있으면 전부 설치해서 사용해" → 미결 결정은 추천안을 채택하고 로그·decisions에 '추천 채택(사용자 위임)'으로 적는다. 필요한 도구는 설치해도 된다.
+- 12:3x 사용자가 창 두 개를 하나로 합치라고 했다. d4는 종료했고, 이 세션(e1)이 이어받는다.
+
+## 오후 — 재개 점검(사용자 "우리 작업할거 정리해서 리펙터링한거 참고해서 들어가자")
+- pull: main = origin/main = 35f6eaf(11-21 13:07), CI 초록. node v22.22.1(요구 ≥22.18 충족).
+- 리팩터 진행(osqtr): P0·P1 완료(R10·R11a·R11b·R12·R12o·R13·R14). P4 중 R40·R41·R42·R44·R46 완료, R15(ERD 자동 생성 `docs/erd/`)와 schema-review(사용자 결정 D1~D8) 추가. 남은 P4는 R43★·R45★·R48★·R66. 그다음은 P5·P6.
+- 바뀐 운영 규칙(협업자가 이미 AGENTS·SPECS·`.claude/agents`에 반영): 로드맵 원천은 `REFACTOR_PLAN.md` §5. 코드 위치·의존·기능 추가 순서는 `ARCHITECTURE.md`를 따르고 새 파일은 `tooling/templates/`로 시작한다. `.old` 경로는 참조 전용. 워커의 git 쓰기는 전부 금지(Master만). 위임 전 ListAgents로 피어 세션을 먼저 확인한다(없으면 서브에이전트). 에이전트 정의는 추가로 바꿀 것이 없다.
+- ListAgents: 피어 세션 없음 → 서브에이전트를 쓴다.
+
+## 우리 작업 정리
+| 구분 | 작업 | 판단 |
+|---|---|---|
+| 지금 착수 | TASK-096 API 명세 문서(`docs/api/**`, `back/api/openapi.json` 기준) | 파일 영역이 협업자 P4와 겹치지 않는다. D-042(OpenAPI가 계약 원천)를 따른다 |
+| 지금 착수 | R48 ②·TASK-051 손해보험 보험사 마스터·청구 접수 정보 수집(`data/insurers/**`) | 오픈 차단 항목인데 `data/insurers`가 비어 있다. 작성은 researcher가 맡는다(REFACTOR_PLAN R48). ①(bootstrap)·③(E2E)은 협업자 몫이라 건드리지 않는다 |
+| 보류 | values_enc(D-013), TASK-067·047·083·066, 새 front feature | J2: 오픈 전 sensitive 경로 변경 금지, 새 front feature 전에 R47 선행 |
+| 보류 | tasks.md 상태 갱신 | 협업자 Master가 R 트랙을 관리 중이다. 두 Master가 같은 파일을 고치지 않는다 |
+| 사용자 결정 | schema-review D1~D8, R48 ② 작성 주체, 오픈 범위(구독 과금·계좌 저장 포함 여부) | 사용자에게 올린다 |
+| 사용자 협조 | TASK-071b·102b·103b 실기기 검증 | 기기·도메인 필요 |
+
+협업자에게 알릴 것(사용자 전달): 이쪽이 `docs/api/**`와 `data/insurers/**`를 맡는다. R43·R45·R48 ①③·R66과 P5는 협업자 쪽.
+
+## 디스패치
+| # | 작업 | 에이전트(모델) | 파일 영역 | 예상 토큰 | 상태 |
+|---|---|---|---|---|---|
+| 1 | TASK-096 API 명세 | doc(sonnet) | `docs/api/**` | 12만 | 완료(실사용 12.4만, 보완 포함) → 커밋 |
+| 4 | TASK-096 검수 | code-reviewer(sonnet) | 읽기 전용 | 5만 | 조건부 PASS(실사용 9.0만) → 보완 5건 반영 |
+| 2 | TASK-051 손해보험 보험사 데이터 | researcher(sonnet) | `data/insurers/**`, `info/` 보고서 1개 | 15만 | 1차 완료(실사용 7.0만) → 검수 중 |
+| 3 | TASK-051 검수 | code-reviewer(sonnet) | 읽기 전용 | 4만 | 조건부 PASS(실사용 2.8만) |
+
+게이트(§8): 1은 doc → code-reviewer(sonnet, 명세·코드 대조) → Master 커밋. 2는 researcher → `validateSeedFiles` 검증 → code-reviewer(sonnet, 출처 대조) → Master 커밋.
+
+## 경과
+- 16:00 TASK-051 1차 결과
+  - 손해보험협회 회원사 16곳 중 14곳의 시드를 만들었다. 제외는 코리안리(재보험), 서울보증(보증 전업), 에이스아메리칸(준회원).
+  - 공식 출처에서 직접 확인한 팩스번호는 0건이라 전부 null이다. 대형사 청구 안내 페이지에 팩스 표기가 없고, 롯데·NH 사이트는 열람에 실패했다. 검색 요약에서 나온 번호는 넣지 않았다.
+  - Master 검증: `pnpm exec vitest run tooling/seed-validate` → 2 passed.
+  - 미결: 한 회사가 용도별 팩스(단체·기업·배상·일반)를 따로 두는 경우를 `non_life` 1줄로 표현할 수 없다. architect 판단이 필요하다. 팩스를 채우려면 브라우저 렌더링 조사(2차)가 필요하다.
+- TASK-096 결과
+  - `docs/api/` 16개(README, tag별 14개, environment)를 만들었다.
+  - Master 검증: operationId 77/77이 1:1로 일치하고, prettier를 통과했다.
+  - 작성자가 보고한 코드 측 이상(검수에서 확인 중):
+    - ① `app.ts`에 trustProxy가 없다(R45 범위, 협업자).
+    - ② `500 template_broken`이 `internal_error`로 가려진다.
+    - ③ refresh 401이 쿠키 없음과 쿠키 무효를 구분하지 못한다.
+    - ④ openapi에 오류 응답 스키마가 없다.
+  - `environment.md`는 지금 config 기준이라 R43(`BZ_*_FILE`)이 들어오면 갱신해야 한다.
+- TASK-051 검수: 조건부 PASS
+  - 형식, id 연속성, code 규칙, 팩스 0건 날조 없음, DB·흥국 출처 내용 일치를 확인했다.
+  - 확인하지 못한 것:
+    - ① 손해보험협회 회원사 페이지(curl 403)라 정식 명칭과 id 순서의 근거를 대조하지 못했다.
+    - ② 제외 3곳의 표기를 확인하지 못했다.
+    - ⑤ AXA손해보험의 현재 상호를 확인하지 못했다.
+  - 헤드리스 브라우저 재확인 요청은 자동 모드 안전 판정에서 거부됐다(403 사이트 우회로 판단). 우회하지 않는다.
+  - id는 한 번 정하면 바꾸지 않는 값이다. 그래서 `data/insurers`는 사용자가 협회 페이지를 확인할 때까지 커밋을 보류한다.
+- TASK-096 검수: 조건부 PASS
+  - 표본 6개 operation, 오류 코드 7개, 인증, environment.md가 코드와 일치한다. 비밀은 없다.
+  - 문서 보완 5건을 doc에 돌려보냈다:
+    - registerFile의 dataKey/dataKeyId 중 하나만 허용
+    - claims 공통 오류 안내
+    - link_unusable
+    - 예시 토큰 길이
+    - Origin 헤더 없음·bad_request
+  - 코드 측 결함 후보(사실 확인됨). 커밋 후 협업자 쪽에 넘길 목록:
+    - ① trustProxy 없음(High, R45)
+    - ② template_broken 5xx 은닉(관측성)
+    - ③ refresh 401 미구분 + rotated/superseded 외 outcome이 전부 session_revoked로 처리됨(오분류 가능)
+    - ④ openapi에 오류 응답 스키마 없음(ErrorBodySchema 미연결, Medium)
+    - ⑤ app.ts의 `./modules/sensitive` import에 .js 확장자가 없음(ESM 빌드 위험)
+- TASK-096 보완 5건 반영
+  - Master 재검증: prettier 통과, operationId 77/77, link_unusable 반영, 비밀 패턴 0.
+  - `docs/api/**`와 이 로그를 커밋한다. `data/insurers/**`와 `info/2026-11-21_nonlife-insurers.md`는 사용자 확인 전까지 보류(미커밋).
+- 토큰 실사용 합계: 약 31만(doc 12.4만 + researcher 7.0만 + 검수 2.8만·9.0만). 예상 31만(12+15+4)과 같다.

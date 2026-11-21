@@ -1,0 +1,205 @@
+# bozone API 명세
+
+> 원천: back/api/openapi.json (커밋 c513d87)
+
+이 문서는 `back/api/openapi.json`(zod 스키마에서 생성되는 계약, D-042)과 `back/api/src/**` 코드를 대조해 작성했다. 웹과 앱(React Native) 클라이언트가 같은 명세를 쓰도록 플랫폼 중립으로 적었다. 불일치가 있으면 코드와 openapi.json이 기준이다.
+
+## 1. 기본 규칙
+
+| 항목 | 내용 |
+|---|---|
+| 기본 경로 | 모든 경로는 `/v1` 아래. 운영 출처는 같은 출처 리버스 프록시(D-043)라 CORS 없이 상대 경로 `/v1/...`로 호출한다. API 서버는 CORS 헤더를 내지 않는다. |
+| 형식 | 요청·응답 본문은 `application/json`(UTF-8). 예외는 `uploadFileContent`·`downloadFileContent`(`application/octet-stream`). |
+| 요청 크기 | 기본 본문 한도 1MiB. 파일 본문 업로드는 20MiB(`20971520`바이트). |
+| 요청 ID | 모든 응답에 `x-request-id` 헤더가 붙고 오류 본문의 `requestId`와 같다. 문의 시 이 값을 전달한다. |
+| 시각·ID | 시각은 ISO 8601 문자열, ID는 UUID(예외: `listAudit`의 `id`·`before`는 정수). |
+| 헬스체크 | `GET /v1/health`(인증 없음) → `{ status: "ok", version }`. |
+
+## 2. 인증
+
+1. **로그인**: `POST /v1/auth/login` → `{ accessToken, expiresIn }` 또는 2단계 인증 계정이면 `{ mfaRequired: true, mfaToken }`. 후자는 `POST /v1/auth/login/mfa`로 마친다.
+2. **액세스 토큰**: 모든 보호 경로에 `Authorization: Bearer <accessToken>` 헤더로 보낸다. 쿠키로는 받지 않는다. TTL 10분(`expiresIn` = 600초).
+3. **refresh 쿠키**: 로그인 성공 시 `__Host-rt=<opaque>; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=1209600`(14일)이 설정된다. 스크립트에서 읽을 수 없으며 `POST /v1/auth/refresh`·`logout`에만 쓰인다. 브라우저는 `credentials: 'same-origin'`(기본)으로 호출한다. 쿠키를 직접 다루는 클라이언트(앱)는 `Secure` 쿠키 규칙과 아래 Origin 검사를 따라야 한다.
+4. **401 → refresh → 재시도**: 보호 경로가 `401`(`unauthorized`)이면 `POST /v1/auth/refresh`(본문 없음)로 새 액세스 토큰을 받아 원래 요청을 한 번만 재시도한다. refresh도 실패하면 로그인 화면으로 보낸다.
+   - `refresh`는 쿠키가 회전된다. 같은 쿠키로 동시에 두 번 호출하면 나중 것은 `409 refresh_superseded`(다른 탭이 이미 갱신) → 잠시 뒤 다시 시도하거나 이미 갱신된 토큰을 쓴다.
+   - 이미 쓴 refresh 쿠키가 재사용되면 `401 session_revoked`로 세션이 폐기되고 쿠키가 지워진다(탈취 의심).
+5. **Origin 검사(CSRF)**: 쿠키만으로 동작하는 `refresh`·`logout`은 `Origin` 헤더가 허용 목록(`BZ_ALLOWED_ORIGINS`)에 없거나 **헤더가 아예 없어도** `403 origin_not_allowed`. 앱 등 비브라우저 클라이언트는 허용된 출처 값을 `Origin` 헤더로 직접 보내야 한다.
+6. **MFA step-up(재인증)**: 민감 권한은 최근 5분 이내 MFA가 필요하다. 없으면 `403 mfa_required` → `POST /v1/auth/totp/verify`로 코드 확인 후 받은 새 액세스 토큰으로 재시도한다. (토큰의 `mfa_at`이 현재보다 60초 넘게 미래이면 신선하지 않은 것으로 본다.)
+7. **기기 키**: 민감 경로(복호화 키 수령 등)는 세션에 기기(`dev` 클레임)가 있어야 한다. 없으면 `403 device_required` → `POST /v1/devices/{id}/use`로 기기를 선택해 새 액세스 토큰을 받는다.
+8. **공개 경로**: `signup`, `login`, `login/mfa`, `password-reset/*`, `health`와 `public/sign/*`(링크 토큰을 본문으로)는 액세스 토큰이 필요 없다.
+
+## 3. 테넌트(조직) 선택
+
+- 한 사용자는 여러 조직에 속할 수 있다. 액세스 토큰의 `tid` 클레임이 현재 조직이다.
+- 로그인 직후 `GET /v1/me`로 소속 조직 목록을 받고 `POST /v1/me/active-tenant`(`switchTenant`)로 조직을 고르면 `tid`가 든 새 액세스 토큰이 나온다. 요청마다 조직을 헤더·경로로 지정하지 않는다.
+- 조직 범위 경로는 `tid`가 없으면 `403 tenant_required`, 그 조직의 active 구성원이 아니면 `403 not_member`.
+- **역할은 토큰에 넣지 않는다.** 매 요청마다 그 조직의 현재 active membership 역할로 인가하므로 역할 변경·정지가 다음 요청부터 바로 반영된다.
+- 다른 조직의 자원은 존재 여부를 숨기려고 `404 not_found`로 응답한다.
+
+### 역할과 권한
+
+조직 역할은 `owner`, `admin`, `planner`, `assistant`다(권한 원천: `packages/shared/src/rbac/matrix.ts`). 각 모듈 문서의 "권한"은 아래 권한 이름이다. 역할이 권한을 갖지 않으면 `403 forbidden`.
+
+| 권한 | 의미 | owner | admin | planner | assistant |
+|---|---|---|---|---|---|
+| `customer.read` | 고객 조회(비민감) | O | O | O | O |
+| `customer.write` | 고객 등록·수정 | O | O | O | O |
+| `customer.delete` | 고객 삭제 | O | O | O | - |
+| `customer.sensitive.read`(MFA) | 주민번호·계좌 원문 열람 | O | - | O | - |
+| `consent.record` | 동의·위임 기록 | O | O | O | O |
+| `policy.read` / `policy.write` | 보험내역 조회 / 등록·수정 | O | O | O | O |
+| `claim.read` / `claim.write` | 청구 조회 / 작성·수정·재청구 | O | O | O | O |
+| `claim.delete` | 청구 삭제 | O | O | O | - |
+| `claim.send`(MFA) | 청구서 전송 | O | - | O | - |
+| `signing_link.send` / `signing_link.revoke` | 비대면 서명 링크 발송 / 회수 | O | O | O | - |
+| `member.invite` | 구성원 초대 | O | O | - | - |
+| `member.manage` | 구성원 역할 변경·보조자 배정·대리 접속 승인 | O | O | - | - |
+| `audit.read` | 감사 로그 전체 | O | O | - | - |
+| `audit.read_self` | 내 감사 로그 | O | O | O | O |
+
+(MFA) 표시는 최근 5분 MFA가 필요한 권한이다. 이 표는 이 API 문서가 쓰는 권한만 추렸다. 전체 목록(`customer.import`, `claim.export`, `tenant.*` 등)은 위 원천 파일을 본다. 표는 `matrix.ts`의 규칙(admin = 소유자 전용·민감 권한 제외)에서 도출했고, 코드가 바뀌면 이 표가 낡을 수 있으니 원천 파일이 기준이다.
+
+## 4. 오류 형식
+
+모든 오류 응답의 본문:
+
+```json
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "요청 형식이 올바르지 않습니다.",
+    "requestId": "00000000-0000-4000-8000-000000000000",
+    "issues": [{ "path": "body.email", "code": "invalid_format" }]
+  }
+}
+```
+
+- `code`: 기계가 분기에 쓰는 안정된 식별자. `message`: 사용자에게 보여 줄 수 있는 한국어 문장(주민번호 모양은 가려진다).
+- `issues`는 `400 validation_failed`일 때만 있다. `path`는 `body.`·`params.`·`querystring.` 접두어가 붙고, 입력 값 자체는 담지 않는다.
+- `5xx`는 내부 메시지를 숨기고 `internal_error`만 돌려준다.
+- 없는 경로는 `404 not_found`. Fastify가 자체로 내는 오류(예: 본문 크기 초과)는 Fastify의 `code`(`FST_ERR_*`)를 그대로 `code`로 쓴다(이 경우 목록에 없는 코드가 올 수 있다).
+- `409 duplicate_candidates`(`createCustomer`)만 본문에 `duplicateIds: string[]`가 추가로 붙는다.
+
+### 오류 코드 표
+
+코드에 실제로 있는 코드만 적었다(`back/api/src/**`). "경로"는 대표 발생 위치이며 자세한 대응은 모듈 문서의 각 operationId에 있다.
+
+| 상태 | code | 의미 | 주 발생 모듈 |
+|---|---|---|---|
+| 400 | `validation_failed` | 요청 스키마 검증 실패(`issues` 동반) | 전체 |
+| 400 | `invalid_customer` | 고객 필드 검증 실패 | customers |
+| 400 | `invalid_policy` | 보험내역 필드 검증 실패 | policies |
+| 400 | `invalid_consent` | 동의 기록 검증 실패 | consents |
+| 400 | `invalid_values` | 청구 양식 값 검증 실패 | claims |
+| 400 | `sensitive_values_not_supported` | 민감 항목을 일반 경로로 저장 시도 | claims |
+| 400 | `template_unavailable` | 게시된 청구 양식 없음 | claims |
+| 400 | `claim_invalid` | 청구 제약 위반 | claims |
+| 400 | `duplicate_insurer` | 청구 대상에 같은 보험사 중복 | claims |
+| 400 | `invalid` | 값 제약 위반(DB 제약) | claims·consents·policies·sensitive |
+| 400 | `bad_file` | 이 담당자의 파일이 아님 | claims(첨부·서명) |
+| 400 | `bad_order` | 첨부 순서 목록이 올바르지 않음 | claims |
+| 400 | `bad_evidence` | 동의 근거 파일이 이 고객 담당자의 것이 아님 | consents |
+| 400 | `bad_public_key` | 기기 공개키 형식 오류 | devices |
+| 400 | `bad_envelope` | 암호문 봉투 헤더 형식 오류 | files·public-sign·sensitive |
+| 400 | `content_mismatch` | 업로드 본문이 등록한 크기·sha256과 다름 | files |
+| 400 | `bad_target` | 청구 문서 대상 오류 | sensitive |
+| 400 | `nothing_to_write` | 쓸 필드가 없음 | sensitive |
+| 400 | `rrn_storage_disabled` | 조직이 주민번호 전체 저장을 켜지 않음 | sensitive |
+| 400 | `bad_roles` | 보조자 배정 역할 오류 | tenant |
+| 400 | `bad_grant` | 대리 접속 승인 값 오류(본인·24시간 초과) | tenant |
+| 400 | `insured_birth_date_required` | 비대면 확인에 피보험 고객 생년월일 필요 | signing |
+| 400 | `link_unusable` | 서명 링크 사용 불가(없음·만료·잠금·회수) | public-sign |
+| 400 | `reset_invalid` | 비밀번호 재설정 토큰 만료·사용됨 | auth |
+| 400 | `invitation_invalid` | 초대 만료·사용 불가 | auth |
+| 401 | `unauthorized` | 액세스 토큰 없음·무효·만료, refresh 쿠키 없음·무효 | 전체 |
+| 401 | `invalid_credentials` | 이메일 또는 비밀번호 불일치 | auth |
+| 401 | `invalid_code` | TOTP·백업 코드 불일치 | auth |
+| 401 | `mfa_expired` | `mfaToken` 만료·무효 | auth |
+| 401 | `session_revoked` | refresh 재사용 감지로 세션 폐기 | auth |
+| 403 | `forbidden` | 역할 권한 없음 또는 DB 정책 거부 | 조직 범위 전체 |
+| 403 | `tenant_required` | 조직 미선택(`tid` 없음) | 조직 범위 전체 |
+| 403 | `not_member` | 해당 조직의 active 구성원 아님 | 조직 범위 전체, switchTenant |
+| 403 | `mfa_required` | 최근 5분 MFA 필요(step-up) | 민감 권한 |
+| 403 | `device_required` | 세션에 기기(`dev`) 없음 | sensitive |
+| 403 | `origin_not_allowed` | `Origin`이 허용 목록에 없음 | auth(refresh·logout) |
+| 404 | `not_found` | 자원 없음·다른 조직·경로 없음 | 전체 |
+| 404 | `device_not_found` | 사용할 수 없는 기기 | devices |
+| 404 | `owner_not_found` | 수신자 키 대상이 조직 구성원이 아님 | devices |
+| 409 | `email_taken` | 이미 가입된 이메일 | auth |
+| 409 | `refresh_superseded` | 다른 탭이 이미 refresh함 | auth |
+| 409 | `totp_already_enabled` | 이미 TOTP 사용 중 | auth |
+| 409 | `version_conflict` | `version` 불일치(낙관적 잠금) | customers·claims·policies·sensitive |
+| 409 | `duplicate_candidates` | 중복 고객 후보(`duplicateIds` 동반) | customers |
+| 409 | `duplicate` | 이미 등록됨 | customers(관계)·policies |
+| 409 | `claim_locked` | draft가 아니라 수정 불가 등 | claims·signing |
+| 409 | `claim_sending` | 전송 중인 청구는 삭제 불가 | claims |
+| 409 | `claim_rule` | 그 밖의 청구 규칙 위반 | claims |
+| 409 | `illegal_transition` | 허용되지 않는 상태 전이 | claims·sensitive |
+| 409 | `not_reclaimable` | 재청구할 수 없는 상태 | claims |
+| 409 | `documents_missing` | 보험사 문서 미완비 | claims·sensitive |
+| 409 | `documents_not_uploaded` | 문서 본문이 아직 업로드되지 않음 | sensitive |
+| 409 | `too_many_pages` | 첨부 합계 50장 초과 | claims |
+| 409 | `already_signed` | 이 역할의 서명이 이미 있음 | claims |
+| 409 | `rule_violation` | 청구·문서 규칙 위반 | sensitive |
+| 409 | `wraps_incomplete` | 소유자의 모든 기기에 DEK를 래핑하지 않음 | sensitive·files |
+| 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files |
+| 409 | `keys_already_set_up` | 이미 기기 키가 등록됨 | devices |
+| 409 | `no_device` | 등록된 기기 없음 | devices |
+| 409 | `already_assigned` | 이미 배정됨 | tenant |
+| 409 | `link_open` | 이미 열려 있는 서명 링크 있음 | signing |
+| 409 | `planner_keys_missing` | 설계사 기기 키 없음(서명 제출 불가) | public-sign |
+| 415 | `octet_stream_required` | `application/octet-stream` 본문 필요 | files |
+| 429 | `rate_limited` | 요청 과다. `Retry-After`(초) 헤더 | auth·public-sign |
+| 429 | `totp_locked` | TOTP 실패 누적 잠금 | auth |
+| 4xx | `bad_request` | `code`가 없는 4xx 오류의 기본 코드(Fastify 등 프레임워크가 낸 오류. `FST_ERR_*` 코드가 있으면 그 코드) | 전체 |
+| 500 | `internal_error` | 서버 오류(내부 메시지 비공개). 응답 스키마 불일치도 이 코드 | 전체 |
+
+## 5. 레이트 리밋
+
+고정 창 카운터, 프로세스 메모리 보관(단일 API 인스턴스 기준). 한도를 넘으면 `429 rate_limited`와 `Retry-After`(남은 초) 헤더. 값은 코드의 `[제안]` 값이며 바뀔 수 있다.
+
+| 대상 | 키 | 한도 |
+|---|---|---|
+| `login` | IP | 15분 100회 |
+| `login` | email | 15분 10회 |
+| `loginMfa` | IP | 15분 100회(`login`과 같은 IP 카운터) |
+| `loginMfa` | 사용자 | 15분 10회 |
+| `passwordResetRequest` | IP | 1시간 20회 |
+| `passwordResetRequest` | email | 1시간 3회 |
+| `public/sign/*` 4개 | IP | 15분 120회(경로 합산) |
+
+TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 totp_locked`.
+
+주의: 속도 제한 키는 `req.ip`다. 리버스 프록시 뒤에서 API 서버의 `trustProxy` 설정이 없으면 모든 요청이 프록시 IP로 보일 수 있다(코드 확인 필요, 보고 사항 참조).
+
+## 6. 모듈별 문서
+
+| 파일 | tag | operationId 수 |
+|---|---|---|
+| [system.md](./system.md) | system | 1 |
+| [auth.md](./auth.md) | auth | 11 |
+| [me.md](./me.md) | me | 3 |
+| [tenant.md](./tenant.md) | tenant | 10 |
+| [customers.md](./customers.md) | customers | 8 |
+| [policies.md](./policies.md) | policies | 4 |
+| [claims.md](./claims.md) | claims | 14 |
+| [devices.md](./devices.md) | devices | 5 |
+| [sensitive.md](./sensitive.md) | sensitive | 6 |
+| [files.md](./files.md) | files | 3 |
+| [consents.md](./consents.md) | consents | 4 |
+| [signing.md](./signing.md) | signing | 3 |
+| [public-sign.md](./public-sign.md) | public-sign | 4 |
+| [reference.md](./reference.md) | reference | 1 |
+| [environment.md](./environment.md) | (환경변수) | - |
+
+합계 operationId 77개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+
+## 7. 미구현(계획)
+
+openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석에서 확인된 미구현: 두 번째 기기부터의 승인·재래핑 경로(`devices` 모듈 주석: N29 결정 후 TASK-038), 서명 링크 문자 발송(설계사가 링크를 직접 전달, N35 벤더 결정 전).
+
+## 8. 변경 이력
+
+| 날짜 | 내용 |
+|---|---|
+| 2026-11-21 | 최초 작성(TASK-096). openapi.json 77개 operationId 기준 |
