@@ -4,11 +4,14 @@
   "code": "heungkuk_life",
   "name": "흥국생명",
   "shortName": "흥국생명",
+  "callCenterPhone": "15882288",
   "lines": [
     {
       "line": "life",
       "claimFaxNumber": "05045718400",
-      "claimLimitNote": "공식 보험금 청구서(문서번호 06101) 원문: 당사지급기준 30만원 미만 시 팩스접수 가능, 팩스 050-4571-8400, 이용시간 평일 09:00~17:00. 같은 사 전자금융 피해접수용 팩스는 청구용 아님.",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-2288. 사용자 표는 고정번호를 적지 않았고 고객센터 문의로 안내(공식 안내와 다름, 확인 필요). 공식 번호 유지. 공식 보험금 청구서(문서번호 06101) 원문: 당사지급기준 30만원 미만 시 팩스접수 가능, 팩스 050-4571-8400, 이용시간 평일 09:00~17:00. 같은 사 전자금융 피해접수용 팩스는 청구용 아님.",
       "sourceUrl": "https://www.heungkuklife.co.kr/jsps/cyber/file/request_accept.pdf",
       "verifiedAt": "2026-11-21"
     }

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": 18,
+  "code": "carrot_general",
+  "name": "캐롯손해보험",
+  "shortName": "캐롯손해보험",
+  "callCenterPhone": "15660300",
+  "active": false,
+  "mergedInto": "hanwha_general",
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1566-0300. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 한화손해보험에 합병(사용자 제공). 신규 청구 대상 아님."
+    }
+  ]
+}

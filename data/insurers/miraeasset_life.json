@@ -4,11 +4,13 @@
   "code": "miraeasset_life",
   "name": "미래에셋생명",
   "shortName": "미래에셋생명",
+  "callCenterPhone": "15880220",
   "lines": [
     {
       "line": "life",
       "claimFaxNumber": null,
-      "claimLimitNote": "미확인: 공식 페이지·청구서에서 팩스번호를 직접 읽지 못했다(검색 요약에도 번호 없음)."
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-0220. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 미확인: 공식 페이지·청구서에서 팩스번호를 직접 읽지 못했다(검색 요약에도 번호 없음)."
     }
   ]
 }

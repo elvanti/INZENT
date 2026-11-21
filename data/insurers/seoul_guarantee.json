@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 16,
+  "code": "seoul_guarantee",
+  "name": "서울보증보험주식회사",
+  "shortName": "서울보증보험",
+  "callCenterPhone": null,
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "unknown",
+      "claimLimitNote": "사용자 제공 표(2026-11-21)에 없는 회사로 팩스·고객센터 미확인. 보증보험 전업사로 소비자 보험금 청구 대상이 아님."
+    }
+  ]
+}

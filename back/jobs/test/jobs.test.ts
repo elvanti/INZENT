@@ -40,7 +40,7 @@ describe('data/ 시드 import(TASK-052)', () => {
   });
 
   const nonLife = () => repoFiles().find((f) => f.path === 'claim-templates/non_life/v1.json')!;
-  const insurer = { path: 'insurers/ganada.json', data: { schemaVersion: 1, id: 7, code: 'ganada', name: '가나다손해보험', shortName: '가나다', lines: [{ line: 'non_life', claimFaxNumber: '0212345678', sourceUrl: 'https://example.com', verifiedAt: '2026-11-01' }] } };
+  const insurer = { path: 'insurers/ganada.json', data: { schemaVersion: 1, id: 7, code: 'ganada', name: '가나다손해보험', shortName: '가나다', callCenterPhone: '15881234', kind: 'mutual_aid', lines: [{ line: 'non_life', claimFaxNumber: '0212345678', claimFaxMode: 'fixed', faxSource: 'official', sourceUrl: 'https://example.com', verifiedAt: '2026-11-01' }] } };
   const layout = (status: string) => ({
     path: 'claim-forms/non_life/ganada/v1.json',
     data: { schemaVersion: 1, templateLine: 'non_life', templateVersion: 1, insurer: 'ganada', version: 1, status, basePdf: null, fieldMap: [{ source: 'field.accident_detail_mode', kind: 'check', page: 1, x: 1, y: 1, value: 'attached' }] },

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 17,
+  "code": "lina_general",
+  "name": "라이나손해보험",
+  "shortName": "라이나손해보험",
+  "callCenterPhone": "15665800",
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 보험금청구 FAX 클릭 (별도 문의), 고객센터 1566-5800. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 기존 제외 목록의 에이스아메리칸화재해상보험(Chubb)과 같은 회사인지 공식 출처로 확인하지 못해 별도 항목으로 둔다(확인 필요)."
+    }
+  ]
+}

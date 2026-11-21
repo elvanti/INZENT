@@ -4,11 +4,13 @@
   "code": "meritz_fire",
   "name": "메리츠화재해상보험주식회사",
   "shortName": "메리츠화재",
+  "callCenterPhone": "15667711",
   "lines": [
     {
       "line": "non_life",
       "claimFaxNumber": null,
-      "claimLimitNote": "미확인: 공식 청구 페이지는 동적 본문이라 팩스번호가 읽히지 않고, 공식 PDF(cmdown.meritzfire.com/manager/cm/document/supply.pdf)는 텍스트가 추출되지 않아 번호를 직접 확인하지 못함. 검색 요약상 0505-021-3400/3500(100만원 이하)이 있으나 공식 원문 미확인이라 넣지 않음."
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 보험금청구 FAX 클릭 (별도 문의), 고객센터 1566-7711. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 미확인: 공식 청구 페이지는 동적 본문이라 팩스번호가 읽히지 않고, 공식 PDF(cmdown.meritzfire.com/manager/cm/document/supply.pdf)는 텍스트가 추출되지 않아 번호를 직접 확인하지 못함. 검색 요약상 0505-021-3400/3500(100만원 이하)이 있으나 공식 원문 미확인이라 넣지 않음."
     }
   ]
 }

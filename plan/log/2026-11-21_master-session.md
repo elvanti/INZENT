@@ -116,3 +116,26 @@
 - C5 권한 시드 대조(coder, 4.0만): back/api/test/rbac-seed.test.ts(db→shared 의존 금지 경계 때문), permission 28·role_permission 76 일치 → df6cb39.
 - (가) 0016 검수(code-reviewer opus, 9.8만): PASS, Low 5건 → coder(2.8만) 반영 → 7b575b6(0016 + schema.md §2 + docs/erd + groups.json).
 - 사용자 확인 필요(추가): 카카오페이·신한EZ 명칭 표기, 롯데·NH·메리츠·한화 개인 팩스 브라우저 확인, 현대해상 신번호 콜센터 확인, KB 라벨 확인, 팩스 금액 상한 스키마화 여부(architect 판단).
+
+## 저녁 2차 — 2차 백로그(Plan sonnet 16.8만: N1~N12) 처리
+| # | 작업 | 에이전트(모델, 실사용) | 결과 |
+|---|---|---|---|
+| 11 | N6 D-051 결정(감사 기준·A-4·R42-M1·생명 시드·명칭) | architect(sonnet, 9.4만) | e317b77. R42-M1은 J2 예외 허용이나 소유는 osqtr |
+| 12 | N1 docs/api 드리프트 2차(4xx 70개·env 31개) | coder(sonnet, 5.8만) | 10eec44. relation_* 5개 문서 누락 실제 발견·보완 |
+| 13 | N4 경계 검사(R9 우회 fixture, 패키지 test 경로, CI 필터 커버리지) | coder(sonnet, 3.6만) | c7308fd. 위반 0 |
+| 14 | N2+N3 특성화 3건·.old 필터 | debugger(sonnet, 6.2만) | 5f88390. 복제 필터 3곳은 export 안 돼 미검(P2/P3 후보) |
+| 15 | N12 불변식 L1 | debugger(sonnet, 3.4만) | cf1e257. 실제 구멍(비-bz 역할의 bz_ 그룹 가입 미검출) 수정 |
+| 16 | (사) signing.md·N10 README·N7 tasks/progress | doc(sonnet, 6.5만) | ce6ced3 |
+| 17 | N8+N9 생명보험 20곳·명칭 2건 | researcher(sonnet, 12.4만) + 독립 검수(5.2만) | 93e27d9. 팩스 7/20(메트라이프 FAIL→null) |
+
+- push: 3b7997c~e317b77(CI 44891684193 전부 초록 — db-postgres 실 PG로 0016 확인), e317b77~93e27d9.
+- 교훈: pre-push 훅은 커밋이 아니라 작업 트리를 검사한다 → 에이전트 작업 중 push는 미완성 파일에 걸린다(2회 실패). 에이전트가 쉬는 시점에 push. 또 push는 훅 종료 후 ref를 읽어 훅 도중 만든 커밋도 같이 올라간다.
+- 남은 것(우리 쪽 착수 불가 또는 합의 필요): N5 CI 보강(ci.yml, osqtr R53과 같은 파일 — 합의 필요), C6/R55·R60~R67 runbook(osqtr 소유 합의), isOldPath 단일화(P2/P3), N11(R39b와 충돌, 가치 낮음).
+- 협업자(osqtr) 전달 목록: 0016 사용, D-050·D-051, R42-M1(J2 예외 허용·반박 검토 필수), TASK-096 결함 ①(R45 trustProxy)·④(openapi 오류 스키마, R47 선행 TASK 제안), N5·R55 소유 합의.
+- 사용자 확인 목록: 손보 롯데·NH·메리츠·한화 팩스, 현대해상 신번호, KB 라벨; 생명 iM 한도·카디프 8939, 미확인 후보 번호, 생명 name 표기 통일(협회 약칭 vs 정식 상호), 준회원 교보라이프플래닛·IBK연금 포함 여부; 팩스 금액 상한 스키마화; 본인 MFA 등록 audit이 조직 audit에 안 보이는 정책; 첫 영속 DB 적재 전 id 협회 대조.
+
+## 밤 — 사용자 보험사 연락처 반영(D-052)
+- 외부 대화형 rebase가 로컬 main 이력을 다시 씀(내용 동일). 사용자 "최신거를 써" → 원격 93e27d9로 맞춤(git reset --keep, 트리 동일 확인), 재작성 이력은 backup/rebased-local-2026-11-21 브랜치에 보존. force push 없음.
+- 사용자 제공 41곳 팩스·고객센터 원본 → info/2026-11-21_insurer-contacts-user.md(Master 작성).
+- D-052(architect sonnet 4.5만, 흥국생명 서술 역전 1회 반려·수정): faxSource official|user, claimFaxMode fixed|customer_issued|online_only|unknown, callCenterPhone·kind·mergedInto, 준회원·재보험·보증·합병·공제 포함, DB 변경 없음.
+- 구현(coder sonnet 6.3만): shared 시드 스키마 + 테스트, data/insurers 45곳(손보 19·생보 23·공제 5), fixed 26(official 11·user 15)·customer_issued 15·online_only 1·unknown 5. 충돌 2건(삼성화재·흥국생명)은 공식 번호 유지. Master 검증: 관련 테스트 52 통과, tsc·eslint·prettier, openapi 불변.

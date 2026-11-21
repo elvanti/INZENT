@@ -4,11 +4,13 @@
   "code": "axa_general",
   "name": "AXA손해보험주식회사",
   "shortName": "AXA손해보험",
+  "callCenterPhone": null,
   "lines": [
     {
       "line": "non_life",
       "claimFaxNumber": null,
-      "claimLimitNote": "고정 팩스번호 없음. 공식 청구서(상해질병用)에 'FAX 서류접수: 사고접수 후 문자 메시지로 전달받은 가상 FAX번호 사용'으로 안내됨(가상팩스, 번호는 건별 발급).",
+      "claimFaxMode": "unknown",
+      "claimLimitNote": "사용자 제공 표(2026-11-21)에 없는 회사라 고객센터 번호 미기재. 고정 팩스번호 없음. 공식 청구서(상해질병用)에 'FAX 서류접수: 사고접수 후 문자 메시지로 전달받은 가상 FAX번호 사용'으로 안내됨(가상팩스, 번호는 건별 발급).",
       "sourceUrl": "https://www.axa.co.kr/AsianPlatformInternet/doc/internet/claim_invoice_accident_illness.pdf",
       "verifiedAt": "2026-11-21"
     }

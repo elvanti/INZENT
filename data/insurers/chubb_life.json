@@ -4,11 +4,14 @@
   "code": "chubb_life",
   "name": "처브라이프생명",
   "shortName": "처브라이프",
+  "callCenterPhone": "15994600",
   "lines": [
     {
       "line": "life",
       "claimFaxNumber": "0234807801",
-      "claimLimitNote": "공식 접수안내 원문 \"FAX 02-3480-7801\", \"지급 금액 300만원 이하 청구 시 FAX 접수가 가능합니다\". 같은 페이지 하단의 F.02-2107-4700은 청구용 안내가 아니라 제외.",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 02-3480-7801, 고객센터 1599-4600. 공식 접수안내 원문 \"FAX 02-3480-7801\", \"지급 금액 300만원 이하 청구 시 FAX 접수가 가능합니다\". 같은 페이지 하단의 F.02-2107-4700은 청구용 안내가 아니라 제외.",
       "sourceUrl": "https://www.chubblife.co.kr/front/ctmcenter/insurance/list.do",
       "verifiedAt": "2026-11-21"
     }

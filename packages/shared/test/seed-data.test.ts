@@ -16,7 +16,7 @@ const insurer = (over: Record<string, unknown> = {}, line: Record<string, unknow
   code: 'ganada',
   name: '가나다손해보험',
   shortName: '가나다',
-  lines: [{ line: 'non_life', claimFaxNumber: '0212345678', sourceUrl: 'https://example.com/claim', verifiedAt: '2026-11-18', ...line }],
+  lines: [{ line: 'non_life', claimFaxNumber: '0212345678', faxSource: 'official', sourceUrl: 'https://example.com/claim', verifiedAt: '2026-11-18', ...line }],
   ...over,
 });
 const layout = (over: Record<string, unknown> = {}) => ({
@@ -47,7 +47,39 @@ describe('보험사 시드', () => {
     expect(run(INS(insurer({}, { claimFaxNumber: '02-1234-5678' })))).toHaveLength(1);
     expect(run(INS(insurer({}, { verifiedAt: null })))[0]).toContain('출처');
     expect(run(INS(insurer({}, { sourceUrl: null })))[0]).toContain('출처');
-    expect(run(INS(insurer({}, { claimFaxNumber: null, sourceUrl: null, verifiedAt: null })))).toEqual([]); // 미확인은 null
+    expect(run(INS(insurer({}, { claimFaxNumber: null, faxSource: null, sourceUrl: null, verifiedAt: null })))).toEqual([]); // 미확인은 null
+  });
+
+  it('D-052 팩스 방식·출처 규칙', () => {
+    const U = 'https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md';
+    const nul = { claimFaxNumber: null, faxSource: null, sourceUrl: null, verifiedAt: null };
+    // 통과
+    expect(run(INS(insurer({}, { claimFaxMode: 'fixed' })))).toEqual([]);
+    expect(run(INS(insurer({}, { faxSource: 'user', sourceUrl: U, verifiedAt: '2026-11-21' })))).toEqual([]);
+    for (const m of ['customer_issued', 'online_only', 'unknown']) expect(run(INS(insurer({}, { ...nul, claimFaxMode: m })))).toEqual([]);
+    expect(validateSeedFiles([INS(insurer({}, nul))]).data.insurers[0]!.lines[0]!.claimFaxMode).toBe('unknown');
+    expect(validateSeedFiles([INS(insurer())]).data.insurers[0]!.lines[0]!.claimFaxMode).toBe('fixed');
+    // 거부
+    expect(run(INS(insurer({}, { claimFaxMode: 'customer_issued' }))).join()).toContain('null이어야');
+    expect(run(INS(insurer({}, { claimFaxMode: 'online_only' }))).join()).toContain('null이어야');
+    expect(run(INS(insurer({}, { ...nul, claimFaxMode: 'fixed' }))).join()).toContain('fixed');
+    expect(run(INS(insurer({}, { claimFaxMode: 'unknown' }))).join()).toContain('fixed');
+    expect(run(INS(insurer({}, { claimFaxMode: 'bogus' })))).toHaveLength(1);
+    expect(run(INS(insurer({}, { faxSource: null }))).join()).toContain('faxSource');
+    expect(run(INS(insurer({}, { ...nul, faxSource: 'official' }))).join()).toContain('faxSource');
+    expect(run(INS(insurer({}, { faxSource: 'user' }))).join()).toContain('사용자 원본');
+  });
+
+  it('D-052 callCenterPhone·kind·mergedInto', () => {
+    expect(run(INS(insurer({ callCenterPhone: '15885114', kind: 'mutual_aid' })))).toEqual([]);
+    expect(run(INS(insurer({ callCenterPhone: '1588-5114' })))).toHaveLength(1);
+    expect(run(INS(insurer({ callCenterPhone: '1234567' })))).toHaveLength(1);
+    expect(run(INS(insurer({ kind: 'bank' })))).toHaveLength(1);
+    const parent = INS(insurer({ code: 'parent', id: 2 }), 'parent');
+    expect(run(INS(insurer({ active: false, mergedInto: 'parent' })), parent)).toEqual([]);
+    expect(run(INS(insurer({ mergedInto: 'parent' })), parent).join()).toContain('active=false');
+    expect(run(INS(insurer({ active: false, mergedInto: 'nope' }))).join()).toContain('mergedInto nope');
+    expect(run(INS(insurer({ active: false, mergedInto: 'ganada' }))).join()).toContain('자기 자신');
   });
 
   it('파일 이름 = code, id·code 유일, 업권 중복 금지', () => {

@@ -4,11 +4,13 @@
   "code": "hanwha_life",
   "name": "한화생명",
   "shortName": "한화생명",
+  "callCenterPhone": "15886363",
   "lines": [
     {
       "line": "life",
       "claimFaxNumber": null,
-      "claimLimitNote": "고정 팩스번호 없음: 공식 안내 원문 \"콜센터 상담 후 안내 받은 Fax 번호로 구비서류 송부\"(콜센터 1588-6363). 안내 페이지 기준 실손보험 전건·정액보험 100만원 이하.",
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-6363. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 고정 팩스번호 없음: 공식 안내 원문 \"콜센터 상담 후 안내 받은 Fax 번호로 구비서류 송부\"(콜센터 1588-6363). 안내 페이지 기준 실손보험 전건·정액보험 100만원 이하.",
       "sourceUrl": "http://www.hanwhalife.com/static/main/myPage/insurance/accident/MY_INAP000_P10000.htm",
       "verifiedAt": "2026-11-21"
     }

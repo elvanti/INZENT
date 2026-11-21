@@ -96,6 +96,10 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
     }
   }
 
+  for (const { i, path } of insurerByCode.values())
+    if (i.mergedInto !== null && !insurerByCode.has(i.mergedInto))
+      add(path, `mergedInto ${i.mergedInto}가 없는 보험사 code`);
+
   const seenLayout = new Map<string, string>();
   for (const { l, path } of layoutsAt) {
     const key = `${l.templateLine}/${l.templateVersion}/${l.insurer ?? '_generic'}/${l.version}`;

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 122,
+  "code": "kyobo_lifeplanet",
+  "name": "교보라이프플래닛생명",
+  "shortName": "교보라이프플래닛",
+  "callCenterPhone": null,
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "unknown",
+      "claimLimitNote": "사용자 제공 표(2026-11-21)에 없는 회사로 팩스·고객센터 미확인. 생보협회 준회원(온라인 생보). 사용자 표에 없어 미확인."
+    }
+  ]
+}

@@ -9,10 +9,22 @@ const TEXT = z.string().trim().min(1);
 /** 팩스번호: 숫자만 8~12자리(ref.insurer_line CHECK와 같음). */
 export const SEED_FAX_NUMBER = /^[0-9]{8,12}$/;
 
+/** 사용자 제공 원본 기록(저장소). faxSource 'user'의 sourceUrl·verifiedAt은 이 값으로 고정(D-052). */
+export const SEED_USER_FAX_SOURCE_URL =
+  'https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md';
+export const SEED_USER_FAX_VERIFIED_AT = '2026-11-21';
+/** 청구 팩스 방식: fixed 고정번호 | customer_issued 고객이 고객센터·웹에서 가상팩스 발급 | online_only 팩스 없음(온라인 청구만) | unknown */
+export const SEED_FAX_MODES = ['fixed', 'customer_issued', 'online_only', 'unknown'] as const;
+export const SEED_INSURER_KINDS = ['insurer', 'reinsurer', 'mutual_aid'] as const;
+
 export const SeedInsurerLineSchema = z
   .object({
     line: z.enum(INSURANCE_LINES),
     claimFaxNumber: z.string().regex(SEED_FAX_NUMBER, '숫자만 8~12자리').nullable().default(null),
+    /** 생략 시 번호가 있으면 fixed, 없으면 unknown. */
+    claimFaxMode: z.enum(SEED_FAX_MODES).optional(),
+    /** 번호 출처: official(공식 안내) | user(사용자 제공). 번호가 있으면 필수. */
+    faxSource: z.enum(['official', 'user']).nullable().default(null),
     isVirtualFax: z.boolean().default(false),
     faxUnsupportedSince: DATE.nullable().default(null),
     supportsGroupInsurance: z.boolean().default(false),
@@ -28,7 +40,25 @@ export const SeedInsurerLineSchema = z
       ctx.addIssue({ code: 'custom', message: '팩스번호는 출처(sourceUrl)·검증일(verifiedAt)과 함께만 둔다' });
     if (v.isVirtualFax && v.claimFaxNumber === null)
       ctx.addIssue({ code: 'custom', message: '가상팩스 표시는 팩스번호가 있을 때만' });
-  });
+    if ((v.claimFaxNumber !== null) !== (v.faxSource !== null))
+      ctx.addIssue({ code: 'custom', message: 'faxSource는 팩스번호가 있을 때만, 있으면 필수' });
+    if (
+      v.faxSource === 'user' &&
+      (v.sourceUrl !== SEED_USER_FAX_SOURCE_URL || v.verifiedAt !== SEED_USER_FAX_VERIFIED_AT)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        message: "faxSource 'user'는 sourceUrl·verifiedAt이 사용자 원본 기록 값이어야 한다",
+      });
+    const mode = v.claimFaxMode ?? (v.claimFaxNumber !== null ? 'fixed' : 'unknown');
+    if (mode === 'fixed' && v.claimFaxNumber === null)
+      ctx.addIssue({ code: 'custom', message: "claimFaxMode 'fixed'는 claimFaxNumber가 필요하다" });
+    if ((mode === 'customer_issued' || mode === 'online_only') && v.claimFaxNumber !== null)
+      ctx.addIssue({ code: 'custom', message: `claimFaxMode '${mode}'는 claimFaxNumber가 null이어야 한다` });
+    if (mode === 'unknown' && v.claimFaxNumber !== null)
+      ctx.addIssue({ code: 'custom', message: "claimFaxNumber가 있으면 claimFaxMode는 'fixed'" });
+  })
+  .transform((v) => ({ ...v, claimFaxMode: v.claimFaxMode ?? (v.claimFaxNumber !== null ? 'fixed' : 'unknown') }));
 
 export const SeedInsurerSchema = z
   .object({
@@ -41,9 +71,23 @@ export const SeedInsurerSchema = z
     shortName: TEXT,
     logoKey: TEXT.nullable().default(null),
     active: z.boolean().default(true),
+    /** 고객센터 전화(숫자만 8~12자리). 시드 전용 — DB 컬럼 없음(D-052). */
+    callCenterPhone: z.string().regex(SEED_FAX_NUMBER, '숫자만 8~12자리').nullable().default(null),
+    kind: z.enum(SEED_INSURER_KINDS).default('insurer'),
+    /** 합병된 보험사의 흡수 대상 code. 있으면 active=false. 존재 여부는 validateSeedFiles가 본다. */
+    mergedInto: z
+      .string()
+      .regex(/^[a-z0-9_]{2,30}$/)
+      .nullable()
+      .default(null),
     lines: z.array(SeedInsurerLineSchema).min(1),
   })
-  .strict();
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.mergedInto !== null && v.active)
+      ctx.addIssue({ code: 'custom', message: 'mergedInto가 있으면 active=false' });
+    if (v.mergedInto === v.code) ctx.addIssue({ code: 'custom', message: 'mergedInto가 자기 자신' });
+  });
 
 export const SEED_LAYOUT_KINDS = ['text', 'check', 'signature', 'digits'] as const;
 
