@@ -37,6 +37,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm exec vitest run tooling/
+      # ERD 생성물(docs/erd)이 마이그레이션과 일치해야 한다(R15). Node >=22.18(타입 제거로 .ts import)
+      - run: pnpm erd:check
 
   # 프론트: front/** 테스트, 토큰, web build, CSP
   verify-front:

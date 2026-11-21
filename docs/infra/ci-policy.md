@@ -15,12 +15,13 @@
 
 | 잡 | 내용 | 서비스 | 실패 조건 |
 |---|---|---|---|
-| verify-common | old-guard(fetch-depth 0, before..sha), lint, format:check, typecheck, `vitest run tooling/` | 없음 | `.old` 경로 비-rename 변경, 린트·포맷·타입 오류, tooling 테스트 실패 |
+| verify-common | old-guard(fetch-depth 0, before..sha), lint, format:check, typecheck, `vitest run tooling/`, `erd:check` | 없음 | `.old` 경로 비-rename 변경, 린트·포맷·타입 오류, tooling 테스트 실패, ERD 생성물 불일치 |
 | verify-front | `vitest run front/`, tokens:build·check·check:spec, web build, csp-check(TASK-097), 생성물 일치 | 없음 | front 테스트 실패, 토큰 불일치, 빌드 오류, CSP 위반, 생성물이 커밋본과 다름 |
 | verify-back | `vitest run back/ packages/`(DB는 PGlite), api·jobs build | 없음 | back·packages 테스트 실패, tsup 빌드 오류 |
 | db-postgres | `back/db` + `back/jobs/test/cli-pg.test.ts` 직렬 실행. `BZ_PG_URL`(슈퍼유저). cli-pg 가 `bz_migrator`·`bz_jobs` 역할을 스스로 만들므로 준비 단계 없음 | postgres:17(digest 고정) | 실 PG에서만 드러나는 실패(역할 연결, 풀 누수, session_user, jobs CLI 역할 분리) |
-| integration | MinIO(step 에서 `docker run`, `/minio/health/ready` 대기)·mailpit(services 1025·8025). `back/api/test/adapters/object-store`·`mailer` 직렬 | MinIO, mailpit | S3ObjectStore·SmtpMailer 실서버 계약 실패, 서비스 기동 실패(헬스체크 60초 초과) |
+| integration | S3 호환 서버 SeaweedFS(step 에서 `docker run`, 버킷 생성 성공까지 대기. MinIO 공개 이미지 배포 중단으로 교체)·mailpit(services 1025·8025). `back/api/test/adapters/object-store`·`mailer` 직렬 | SeaweedFS, mailpit | S3ObjectStore·SmtpMailer 실서버 계약 실패, 서비스 기동 실패(헬스체크 60초 초과) |
 
 - 이 잡 초록이 TASK-014 착수 전 게이트(db-postgres, TASK-004d·D-025)다. 로컬(PRoot)은 PGlite로만 돈다.
+- 스키마 마이그레이션(`back/db/migrations/`)을 바꾸면 `pnpm erd:write`로 `docs/erd/` 생성물을 **같은 커밋에서** 갱신한다(verify-common 의 `erd:check` 가 불일치를 잡는다).
 - 서비스 필요 테스트는 env(`BZ_PG_URL`, `BZ_S3_TEST_URL`, `BZ_SMTP_TEST_URL`)가 없으면 skip 되므로 verify-* 잡에서는 건너뛴다.
 - `branch-name` 잡(PR 전용 probe 브랜치 차단)은 main 일자 운영 전환으로 제거했다.

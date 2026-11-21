@@ -71,7 +71,8 @@ describe('보안 불변식', () => {
       await t.pg.query<{ attrs: string; groups: string[] }>(
         `select concat_ws(' ', case when rolcanlogin then 'login' else 'nologin' end,
                 case when rolcreaterole then 'createrole' else 'nocreaterole' end,
-                case when rolcreatedb then 'createdb' else 'nocreatedb' end) attrs,
+                case when rolcreatedb then 'createdb' else 'nocreatedb' end,
+                case when rolreplication then 'replication' else 'noreplication' end) attrs,
                 array(select g.rolname from pg_auth_members a join pg_roles g on g.oid = a.roleid where a.member = r.oid)::text[] groups
            from pg_roles r where rolname = 'bz_migrator'`,
       )
@@ -94,18 +95,17 @@ describe('보안 불변식', () => {
       }
     }
   }
-  it('예외: LOGIN·무특권 bz_migrator 가 bz_owner 의 구성원인 것은 위반이 아니다(README 방식 A)', SLOW, async () => {
+  it('예외: 무특권 bz_migrator 가 bz_owner 의 구성원인 것은 위반이 아니다(README 방식 A, LOGIN·NOLOGIN 둘 다)', SLOW, async () => {
     await withMigrator(`grant bz_owner to bz_migrator`, (v) => expect(v).toEqual([]));
+    // 배포가 아닐 때 NOLOGIN 으로 잠근 상태도 허용한다(R44-inv M1)
+    await withMigrator(`grant bz_owner to bz_migrator; alter role bz_migrator nologin`, (v) => expect(v).toEqual([]));
   });
-  it('대조: 예외 조건을 어긴 bz_migrator 는 잡는다(CREATEROLE·CREATEDB·NOLOGIN·ADMIN OPTION)', SLOW, async () => {
-    for (const attr of ['createrole', 'createdb'])
+  it('대조: 예외 조건을 어긴 bz_migrator 는 잡는다(CREATEROLE·CREATEDB·REPLICATION·ADMIN OPTION)', SLOW, async () => {
+    for (const attr of ['createrole', 'createdb', 'replication'])
       await withMigrator(`grant bz_owner to bz_migrator; alter role bz_migrator ${attr}`, (v) => {
         expect(v).toContain('role membership: bz_migrator member of bz_owner');
         expect(v).toContain('privileged role: bz_migrator');
       });
-    await withMigrator(`grant bz_owner to bz_migrator; alter role bz_migrator nologin`, (v) =>
-      expect(v).toEqual(['role membership: bz_migrator member of bz_owner']),
-    );
     await withMigrator(`grant bz_owner to bz_migrator with admin option`, (v) =>
       expect(v).toEqual(['role membership: bz_migrator member of bz_owner']),
     );
@@ -150,6 +150,14 @@ describe('보안 불변식', () => {
     expect(await invariantViolations(t.pg)).toEqual(['SECURITY DEFINER function without fixed search_path: app.zz_definer()']);
   });
 
+  it('대조: REPLICATION 이 붙은 앱 역할을 잡는다(L2)', SLOW, async () => {
+    await t.pg.exec(`alter role bz_app replication`);
+    try {
+      expect(await invariantViolations(t.pg)).toEqual(['privileged role: bz_app']);
+    } finally {
+      await t.pg.exec(`alter role bz_app noreplication`);
+    }
+  });
   it('대조: BYPASSRLS가 붙은 앱 역할을 잡는다', SLOW, async () => {
     await t.pg.exec(`alter role bz_jobs bypassrls`);
     try {

@@ -8,20 +8,21 @@ export async function invariantViolations(pg: SqlRunner): Promise<string[]> {
   const out: string[] = [];
   const priv = await pg.query<{ rolname: string }>(
     `select rolname from pg_roles where rolname in ('bz_app','bz_crypto','bz_jobs','bz_operator','bz_owner','bz_migrator')
-       and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)`,
+       and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication)`,
   );
   for (const r of priv.rows) out.push(`privileged role: ${r.rolname}`);
 
   // 역할 분리: bz_* 역할은 다른 역할의 권한을 물려받지 않는다(예: bz_app ⊂ bz_crypto면 암호문 열람 가능)
   // 승인된 예외 하나: bz_migrator ∈ bz_owner. 마이그레이션을 슈퍼유저 대신 소유자 권한으로 적용하는 LOGIN 역할이다
   // (D-029, back/jobs/README.md 최초 1회 준비 방식 A, review/R44_review.md S1·S3). 예외 조건은 R44-S3 과 같다:
-  //   LOGIN 이고 SUPERUSER·BYPASSRLS·CREATEROLE·CREATEDB 가 없으며, ADMIN OPTION 없이(남에게 bz_owner 를 줄 수 없게) bz_owner 의 구성원이다.
+  //   SUPERUSER·BYPASSRLS·CREATEROLE·CREATEDB·REPLICATION 이 없고, ADMIN OPTION 없이(남에게 bz_owner 를 줄 수 없게) bz_owner 의 구성원이다.
+//   LOGIN 은 조건이 아니다: 배포가 아닐 때 NOLOGIN 으로 잠가 두는 편이 더 안전하다(review/R44-inv_review.md M1).
   //   조건을 어기면 이 멤버십도 위반으로 남고, bz_owner 말고 다른 역할의 구성원이면 그 멤버십은 그대로 위반이다.
   // 운영 경계(이 URL 은 일회성 배포 작업에만, 상주 컨테이너 금지)는 api config 거부(R43)와 P5 compose 검사(R52)가 맡는다.
   const members = await pg.query<{ m: string; g: string; ok: boolean }>(
     `select u.rolname m, g.rolname g,
-            (u.rolname = 'bz_migrator' and g.rolname = 'bz_owner' and u.rolcanlogin and not a.admin_option
-             and not (u.rolsuper or u.rolbypassrls or u.rolcreaterole or u.rolcreatedb)) ok
+            (u.rolname = 'bz_migrator' and g.rolname = 'bz_owner' and not a.admin_option
+             and not (u.rolsuper or u.rolbypassrls or u.rolcreaterole or u.rolcreatedb or u.rolreplication)) ok
        from pg_auth_members a
        join pg_roles u on u.oid = a.member join pg_roles g on g.oid = a.roleid
       where u.rolname like 'bz\\_%' order by 1, 2`,
