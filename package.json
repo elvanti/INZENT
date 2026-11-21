@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@11.28.9",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.15"
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",

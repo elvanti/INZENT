@@ -2,6 +2,12 @@
 # pre-push: push 전 old-guard, lint/format:check/typecheck/test (AGENTS.md §6.1, 2026-11-18 main 일자 운영).
 # main 직접 push를 허용한다. 대신 검사가 실패하면 push를 막는다. --no-verify로 건너뛰지 않는다.
 # PREPUSH_DRY_RUN=1 이면 old-guard만 실제로 돌리고(빠름), 나머지 검사 명령은 echo만 한다.
+# Node >=22.15 필요(구버전은 WebCrypto 차이로 front 테스트가 원인 불명으로 실패한다)
+node_ver="$(node -p 'process.versions.node' 2>/dev/null)"
+if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=15)?0:1)' 2>/dev/null; then
+  echo "Node >=22.15 필요(현재 ${node_ver:-없음}). \`nvm use\` 후 다시 push"
+  exit 1
+fi
 checks=0
 guard_failed=0
 while read -r local_ref local_sha remote_ref remote_sha; do

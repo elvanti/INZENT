@@ -287,9 +287,24 @@ describe('설정 glob 실경로 매치', { timeout: 120_000 }, () => {
 
   it('CI 의 경로 인자(db-postgres 대상, csp-check 입력)가 실제 경로를 가리킨다', () => {
     const ci = readFileSync(`${root}.github/workflows/ci.yml`, 'utf8');
-    const vitestTargets = [...ci.matchAll(/vitest run (\S+)/g)].map((m) => m[1]);
-    expect(vitestTargets).toEqual(['back/db']);
-    for (const t of vitestTargets) expect(matching(`${t}/test/**/*.test.ts`).length).toBeGreaterThan(0);
+    // CI 가 실행하는 vitest 경로마다 테스트 파일이 1개 이상 있어야 한다(조용한 0건 통과 방지)
+    const lines = ci.split('\n').filter((l) => /vitest run /.test(l));
+    const vitestTargets = lines.flatMap((l) =>
+      l
+        .split('vitest run ')[1]
+        .split(/\s+/)
+        .filter((a) => a && !a.startsWith('--')),
+    );
+    expect(vitestTargets.length).toBeGreaterThan(0);
+    for (const t of vitestTargets) {
+      expect(existsSync(`${root}${t}`), `${t} 가 없다`).toBe(true);
+      const tests = repoFiles.filter(
+        (f) => (f === t || f.startsWith(t.endsWith('/') ? t : `${t}/`)) && /\.test\.[a-z]+$/.test(f),
+      );
+      expect(tests.length, `${t} 에 테스트 파일이 없다`).toBeGreaterThan(0);
+    }
+    const dbLine = lines.find((l) => l.includes('back/db'));
+    expect(dbLine, 'db-postgres 잡이 back/db 를 돈다').toBeTruthy();
     const csp = /csp-check\/check\.mjs (\S+) (\S+)/.exec(ci);
     expect(csp?.[1]).toBe('front/web/dist');
     expect(existsSync(`${root}${csp?.[2]}`)).toBe(true);

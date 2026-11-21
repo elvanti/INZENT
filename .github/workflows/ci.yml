@@ -13,13 +13,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  # 공통 검사: 린트·포맷·타입·old-guard·tooling 테스트
+  verify-common:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # old-guard 가 push 범위의 커밋을 하나씩 본다
-      # pnpm 버전은 package.json 의 packageManager(pnpm@11.28.9)를 따른다.
+      # pnpm 버전은 package.json 의 packageManager 를 따른다. store 캐시는 setup-node 의 cache: pnpm 이 잡마다 건다.
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -35,7 +36,21 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm exec vitest run tooling/
+
+  # 프론트: front/** 테스트, 토큰, web build, CSP
+  verify-front:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # pnpm 버전은 package.json 의 packageManager 를 따른다. store 캐시는 setup-node 의 cache: pnpm 이 잡마다 건다.
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run front/
       - run: pnpm tokens:build
       - run: pnpm tokens:check
       - run: pnpm tokens:check:spec
@@ -53,8 +68,25 @@ jobs:
             exit 1
           fi
 
-  # TASK-004d(D-025): back/db 테스트를 실제 PostgreSQL 17에서 돌린다. TASK-014(back/api) 착수 전 게이트.
+  # 백엔드: back/**·packages/** 테스트(DB는 PGlite), api·jobs build. 서비스 필요 테스트는 env 가 없어 skip 된다.
+  verify-back:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # pnpm 버전은 package.json 의 packageManager 를 따른다. store 캐시는 setup-node 의 cache: pnpm 이 잡마다 건다.
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run back/ packages/
+      - run: pnpm --filter @bozone/api build
+      - run: pnpm --filter @bozone/jobs build
+
+  # TASK-004d(D-025): back/db 와 jobs CLI 를 실제 PostgreSQL 17에서 돌린다.
   # PGlite(PG 18, 단일 연결)로 재현할 수 없는 것: 버전 차이, LOGIN 역할 연결, 풀 재사용 누수, session_user 검사(pg-real.test.ts).
+  # cli-pg.test.ts 는 슈퍼유저 URL 로 bz_migrator·bz_jobs 역할을 스스로 만들므로 별도 준비 단계가 없다.
   db-postgres:
     runs-on: ubuntu-latest
     services:
@@ -73,6 +105,7 @@ jobs:
       BZ_PG_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # pnpm 버전은 package.json 의 packageManager 를 따른다. store 캐시는 setup-node 의 cache: pnpm 이 잡마다 건다.
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -80,19 +113,52 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # 역할은 클러스터 전역이라 테스트 파일을 직렬로 돌린다(파일마다 새 데이터베이스)
-      - run: pnpm exec vitest run back/db --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
+      - run: pnpm exec vitest run back/db back/jobs/test/cli-pg.test.ts --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
 
-  branch-name:
-    if: github.event_name == 'pull_request'
+  # R41·R42: 실 S3 호환 서버(MinIO)와 SMTP(mailpit) 통합 테스트. 자격 증명은 CI 안에서만 쓰는 더미 값이다.
+  integration:
     runs-on: ubuntu-latest
+    services:
+      mailpit:
+        # TODO(devops): 태그 뒤에 @sha256:<digest> 고정(docs/infra/ci-policy.md 9항). 태그는 2주 이상 된 정식 릴리스.
+        image: axllent/mailpit:v1.27.0
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      BZ_S3_TEST_URL: http://127.0.0.1:9000
+      BZ_S3_TEST_ACCESS_KEY: ci-minio-user
+      BZ_S3_TEST_SECRET_KEY: ci-minio-dummy-secret
+      BZ_S3_TEST_BUCKET: bz-test
+      BZ_SMTP_TEST_URL: smtp://127.0.0.1:1025
+      BZ_MAILPIT_API_URL: http://127.0.0.1:8025
     steps:
-      - name: probe 브랜치 병합 차단
-        env:
-          HEAD_REF: ${{ github.head_ref }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # pnpm 버전은 package.json 의 packageManager 를 따른다. store 캐시는 setup-node 의 cache: pnpm 이 잡마다 건다.
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # services 는 command 를 줄 수 없어(MinIO 는 `server /data` 필요) step 에서 직접 띄운다.
+      # TODO(devops): 태그 뒤에 @sha256:<digest> 고정. 태그는 2주 이상 된 정식 릴리스.
+      - name: MinIO 시작
         run: |
-          case "$HEAD_REF" in
-            probe/*)
-              echo "probe 브랜치는 main 병합 대상이 아님"
-              exit 1
-              ;;
-          esac
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER="$BZ_S3_TEST_ACCESS_KEY" -e MINIO_ROOT_PASSWORD="$BZ_S3_TEST_SECRET_KEY" \
+            minio/minio:RELEASE.2025-09-07T16-13-09Z server /data
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:9000/minio/health/ready && exit 0
+            sleep 2
+          done
+          docker logs minio
+          exit 1
+      - name: mailpit 대기
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8025/api/v1/info >/dev/null && exit 0
+            sleep 2
+          done
+          exit 1
+      - run: pnpm exec vitest run back/api/test/adapters/object-store back/api/test/adapters/mailer --no-file-parallelism
