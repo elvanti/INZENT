@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deviceKey } from './support/schema/app';
-import { affected, asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
+import { expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, asUser, ctx, DA1, DA2, DAP, DB1, inTenant, KA, OA, OB, P256, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
 
 const golden = JSON.parse(
@@ -183,15 +183,6 @@ describe('refresh_token', () => {
     await expect(
       t.pg.query(`insert into app.refresh_token (session_id, token_hash, expires_at) values ($1, '\\x02', now() + interval '14 days')`, [s]),
     ).rejects.toMatchObject({ code: '23505' });
-  });
-});
-
-describe('sensitive_reentry', () => {
-  it('bz_app은 재입력 완료만 표시할 수 있다', SLOW, async () => {
-    const r = await inTenant(t.db, planner, (tx) => tx.execute(sql`update app.sensitive_reentry set resolved_at = now()`));
-    expect(affected(r)).toBe(1);
-    await expectPgError(inTenant(t.db, planner, (tx) => tx.execute(sql`update app.sensitive_reentry set field = 'x'`)), '42501');
-    await expectPgError(asRole(t.db, 'bz_app', (tx) => tx.execute(sql`delete from app.sensitive_reentry`)), '42501');
   });
 });
 

@@ -110,14 +110,14 @@ describe('M0 base', () => {
     await expect(t.pg.query(`select ('\\x0000' || repeat('01', 47))::bytea::app.enc_blob`)).rejects.toMatchObject({ code: '23514' });
   });
 
-  it('ENUM 9종이 schema §3-0 값 그대로', async () => {
+  it('ENUM 8종이 schema §3-0 값 그대로', async () => {
     const r = await one<{ v: string[] }>(`select enum_range(null::app.claim_status)::text[] v`);
     expect(r.v).toEqual(['draft', 'awaiting_signature', 'signed', 'document_ready', 'sending', 'sent', 'partially_failed', 'failed', 'canceled']);
     const names = await t.pg.query<{ n: string }>(
       `select t.typname n from pg_type t join pg_namespace s on s.oid=t.typnamespace where s.nspname='app' and t.typtype='e'`,
     );
     expect(names.rows.map((r) => r.n)).toEqual(
-      expect.arrayContaining(['insurance_line', 'tenant_role', 'claim_status', 'target_status', 'fax_status', 'sigreq_status', 'party_role', 'file_purpose', 'usage_kind']),
+      expect.arrayContaining(['insurance_line', 'tenant_role', 'claim_status', 'target_status', 'sigreq_status', 'party_role', 'file_purpose', 'usage_kind']),
     );
   });
 });
@@ -146,5 +146,19 @@ describe('M1 key_infra', () => {
     // ARN은 비밀이 아니고 API가 TOTP 키 버전을 알아야 한다 → 읽기 허용, 쓰기 금지
     await asRole(t.db, 'bz_app', (tx) => tx.execute(sql`select kms_key_arn from ref.kms_key_version`));
     await expectPgError(asRole(t.db, 'bz_app', (tx) => tx.execute(sql`delete from ref.kms_key_version`)), '42501');
+  });
+});
+
+describe('0016 schema cleanup 회귀', () => {
+  it('fax_status·device_enrollment·sensitive_reentry·internal_read·구 bump 함수가 없고 app.bump_version이 있다', SLOW, async () => {
+    expect((await t.pg.query(`select 1 from pg_type where typnamespace = 'app'::regnamespace and typname = 'fax_status'`)).rows).toHaveLength(0);
+    expect(
+      (await t.pg.query(`select 1 from pg_class where relnamespace = 'app'::regnamespace and relname in ('device_enrollment', 'sensitive_reentry')`)).rows,
+    ).toHaveLength(0);
+    expect(
+      (await t.pg.query(`select 1 from pg_policies where schemaname = 'app' and tablename = 'customer_bank_account' and 'bz_owner' = any(roles)`)).rows,
+    ).toHaveLength(0);
+    const fns = (await t.pg.query<{ proname: string }>(`select proname from pg_proc where pronamespace = 'app'::regnamespace and proname in ('customer_bump_version', 'policy_bump_version', 'bump_version')`)).rows;
+    expect(fns.map((f) => f.proname)).toEqual(['bump_version']);
   });
 });

@@ -12,17 +12,6 @@ Enum app.claim_status {
   "canceled"
 }
 
-Enum app.fax_status {
-  "queued"
-  "submitting"
-  "submitted"
-  "sending"
-  "delivered"
-  "failed"
-  "cancel_requested"
-  "canceled"
-}
-
 Enum app.file_purpose {
   "claim_attachment"
   "claim_document"
@@ -358,7 +347,7 @@ Table app.customer_bank_account {
   created_at "timestamp with time zone" [not null, default: `now()`]
   deleted_at "timestamp with time zone"
 
-  Note: 'RLS on(force) · 정책 6 · 트리거 2 · 휴면'
+  Note: 'RLS on(force) · 정책 5 · 트리거 2 · 휴면'
 }
 
 Table app.customer_relation {
@@ -403,23 +392,6 @@ Table app.data_key_wrap {
   }
 
   Note: 'RLS on(force) · 정책 5 · 트리거 1'
-}
-
-Table app.device_enrollment {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  user_id uuid [not null]
-  new_device_key_id uuid [not null, unique]
-  code_hash bytea [not null]
-  attempts smallint [not null, default: `0`]
-  expires_at "timestamp with time zone" [not null]
-  approver_device_key_id uuid
-  status text [not null, default: `'pending'::text`]
-  rewrap_total integer
-  rewrap_done integer [not null, default: `0`]
-  created_at "timestamp with time zone" [not null, default: `now()`]
-  completed_at "timestamp with time zone"
-
-  Note: 'RLS on(force) · 정책 2 · 트리거 0 · 휴면'
 }
 
 Table app.device_key {
@@ -654,25 +626,6 @@ Table app.refresh_token {
   }
 
   Note: 'RLS on(force) · 정책 1 · 트리거 0'
-}
-
-Table app.sensitive_reentry {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  tenant_id uuid [not null]
-  owner_user_id uuid [not null]
-  entity_type text [not null]
-  entity_id uuid [not null]
-  field text [not null]
-  lost_data_key_id uuid [not null]
-  lost_generation integer [not null]
-  created_at "timestamp with time zone" [not null, default: `now()`]
-  resolved_at "timestamp with time zone"
-
-  indexes {
-    (entity_type, entity_id, field) [unique, name: 'sensitive_reentry_entity_type_entity_id_field_key']
-  }
-
-  Note: 'RLS on(force) · 정책 1 · 트리거 0 · 휴면'
 }
 
 Table app.signature {
@@ -1138,9 +1091,6 @@ Ref data_key_owner_user_id_generation_fkey: app.data_key.(owner_user_id, generat
 Ref data_key_tenant_id_fkey: app.data_key.tenant_id > app.tenant.id
 Ref data_key_wrap_data_key_id_fkey: app.data_key_wrap.data_key_id > app.data_key.id
 Ref data_key_wrap_device_key_id_fkey: app.data_key_wrap.device_key_id > app.device_key.id
-Ref device_enrollment_approver_device_key_id_fkey: app.device_enrollment.approver_device_key_id > app.device_key.id
-Ref device_enrollment_new_device_key_id_fkey: app.device_enrollment.new_device_key_id > app.device_key.id
-Ref device_enrollment_user_id_fkey: app.device_enrollment.user_id > app.app_user.id
 Ref device_key_approved_by_device_id_fkey: app.device_key.approved_by_device_id > app.device_key.id
 Ref device_key_user_id_fkey: app.device_key.user_id > app.app_user.id
 Ref device_key_user_id_generation_fkey: app.device_key.(user_id, generation) > app.key_generation.(user_id, generation)
@@ -1171,9 +1121,6 @@ Ref policy_tenant_id_fkey: app.policy.tenant_id > app.tenant.id
 Ref policy_tenant_id_insured_customer_id_fkey: app.policy.(tenant_id, insured_customer_id) > app.customer.(tenant_id, id)
 Ref refresh_token_parent_id_fkey: app.refresh_token.parent_id > app.refresh_token.id
 Ref refresh_token_session_id_fkey: app.refresh_token.session_id > app.auth_session.id
-Ref sensitive_reentry_lost_data_key_id_fkey: app.sensitive_reentry.lost_data_key_id > app.data_key.id
-Ref sensitive_reentry_owner_user_id_fkey: app.sensitive_reentry.owner_user_id > app.app_user.id
-Ref sensitive_reentry_tenant_id_fkey: app.sensitive_reentry.tenant_id > app.tenant.id
 Ref signature_signature_request_id_fkey: app.signature.signature_request_id > app.signature_request.id
 Ref signature_tenant_id_claim_id_fkey: app.signature.(tenant_id, claim_id) > app.claim.(tenant_id, id)
 Ref signature_tenant_id_fkey: app.signature.tenant_id > app.tenant.id

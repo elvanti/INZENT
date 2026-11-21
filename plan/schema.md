@@ -11,6 +11,7 @@
 | v0.8 | 2026-11-18 | 협업자 PR 검토 결정 반영. **D-026** §4 권한 부여 테이블 공통 원칙(쓰기 owner/admin, invited→active는 수락 DEFINER만, member_read는 active만, self_read 예외 §4-2). **D-027** `tenant_feature_flag` 쓰기 = 운영자·시드만(§0 A1, §3-2). **D-030** `support_access_grant` 24h 상한·자기 승인 금지 CHECK, 역할 변경 규칙. **D-031** `signature_request.locked_until` 삭제·`verified_at` 추가·만료 선행 갱신(§3-5, §5-2). **D-032** 감사 해시 v2(`jsonb_build_array`) + `hash_version`, S1(`chain_head` 초기값 bytea) 수정(§3-9). **D-033** `premium_krw` 월 가정(N40 대기). **D-034** 팩스 멱등 키 `fax:<tenant>:<번호>`, invoice draft 전용(§3-8, §5-2). **D-028/D-029** §7 M2 → 0002/0003 분할, 마이그레이션 실행 역할. **D-025** §4-2 격리 테스트 실행 환경 | 아키텍트 |
 | v0.7 | 2026-11-11 | TASK-101 반영: `device_key.alg`·`data_key_wrap.alg` 값을 HPKE 스위트 문자열(`hpke-p256-sha256-aes256gcm`, X25519는 옵션)로 통일, 래핑 info·AAD에 tenant_id 결합 [제안], §1-1에 `alg` 서술 추가 | 아키텍트 |
 | v0.9 | 2026-11-20 | 2026-11-20 R10 경로 표기 정정: §3-0 주석(158행)·§4-1 본문(1134행)의 `apps/api` → `back/api`. DDL·설계 변경 없음 | 아키텍트 |
+| v1.0 | 2026-11-21 | D-049 A1: §2를 손그림 단일 mermaid에서 migrations 기준 묶음별 5장 요약 + `docs/erd/*.mmd` 링크로 교체, 휴면·0016 제거 예정 표기, 테이블·FK 대조 기록(§2-6). §3 이하 DDL 설계는 변경 없음 | 아키텍트 |
 
 - 상태: **초안**. DB 엔진 **PostgreSQL 확정(D-009)**, 버전 17 기준. 호스팅은 **D-012: RDS 보류, 같은 서버에서 운영 후 추후 분리**(분리 대비 규칙 `plan/stack-proposal.md` §5-1: 연결 문자열 외부화, 슈퍼유저·호스트 결합 기능 금지, 확장은 pgcrypto·citext·pg_trgm만). 청구 필드 모델·암호문 형식은 **D-013으로 승인**. 나머지 테이블 세부는 구현 중 조정 가능(변경 규칙: `plan/extensibility.md` §4).
 - 표기: **[추정]** 관측이 아닌 추론 / **[확인필요]** 추가 조사 / **[법률·보안 검토]** 전문가 검토 / **[가정 Nx]** 미결 N1~N6의 추천안을 잠정 적용한 부분.
@@ -75,68 +76,87 @@ AAD = "bz1" | tenant_id | dek_id | field_type_id
 
 ---
 
-## 2. ERD (mermaid, 핵심 컬럼만)
+## 2. ERD (migrations 기준 묶음별 5장, D-049 A1)
 
-```mermaid
-erDiagram
-  tenant ||--o{ membership : has
-  app_user ||--o{ membership : joins
-  app_user ||--o{ webauthn_credential : owns
-  app_user ||--o| user_totp : "login MFA (D-002b)"
-  app_user ||--o{ password_reset_token : "email recovery (D-002a)"
-  app_user ||--o{ key_generation : "D-024 generations"
-  key_generation ||--o{ device_key : "devices of gen"
-  app_user ||--o{ auth_session : logs_in
-  device_key |o--o{ auth_session : "bound device (dev claim)"
-  auth_session ||--o{ refresh_token : "rotation family"
-  device_key ||--o{ device_enrollment : "approves / enrolls"
-  data_key ||--|{ data_key_wrap : "wrapped per device"
-  device_key ||--o{ data_key_wrap : receives
-  data_key ||--o{ sensitive_reentry : "shredded -> reentry"
-  tenant ||--o{ customer : has
-  customer ||--o{ customer_relation : from
-  customer ||--o{ consent_record : gives
-  customer ||--o{ policy : holds
-  insurer ||--o{ policy : issues
-  insurer ||--o{ insurer_line : "per line"
-  claim_template ||--o{ claim_form_layout : "rendered by"
-  insurer ||--o{ claim_form_layout : overrides
-  tenant ||--o{ claim : has
-  claim_template ||--o{ claim : pins
-  claim ||--o{ claim_party : "roles"
-  customer |o--o{ claim_party : "snapshot source"
-  claim ||--|{ claim_target : "1..3 insurers"
-  insurer ||--o{ claim_target : receives
-  claim ||--o{ claim_attachment : has
-  claim ||--o{ signature_request : "untact link"
-  claim ||--o{ signature : has
-  claim_target ||--o{ claim_document : generates
-  claim_target ||--o{ fax_transmission : sends
-  fax_sender ||--o{ fax_transmission : from
-  file_object ||--o{ claim_attachment : stores
-  file_object ||--o{ claim_document : stores
-  tenant ||--o{ subscription : has
-  plan ||--o{ subscription : defines
-  tenant ||--o{ usage_record : meters
-  tenant ||--o{ audit_log : "hash chain"
+**원천은 `back/db/migrations/0000~0016`** 하나다. 상세 ERD(컬럼·FK·RLS/정책/트리거 주석)는 `docs/erd/`의 자동 생성물이 가진다(`pnpm erd:write`, 생성기 설명 `docs/erd/README.md`, 묶음 정의 `tooling/erd/groups.json`). 이 절은 **장별 요약과 링크만** 두고 ERD를 복붙하지 않는다(원천 이중화 금지). 전체 그림은 [`docs/erd/schema.dbml`](../docs/erd/schema.dbml). 이전의 손으로 그린 mermaid(핵심 컬럼만, 한 장)는 migrations와 어긋나 삭제했다.
 
-  tenant { uuid id PK; text type; text status; bool escrow_enabled }
-  app_user { uuid id PK; citext email UK; text password_hash }
-  membership { uuid tenant_id FK; uuid user_id FK; tenant_role role }
-  webauthn_credential { uuid id PK; bytea credential_id UK; bool prf_supported }
-  key_generation { uuid id PK; uuid user_id; int generation; text status }
-  device_key { uuid id PK; uuid user_id; int generation; bytea public_key; text status }
-  data_key { uuid id PK; uuid tenant_id; uuid owner_user_id; int generation; text status }
-  data_key_wrap { uuid data_key_id PK; uuid device_key_id PK; bytea enc; bytea wrapped_dek }
-  refresh_token { uuid id PK; uuid session_id; bytea token_hash; timestamptz used_at }
-  customer { uuid id PK; uuid tenant_id; uuid owner_user_id; text name; enc_blob rrn_enc }
-  user_totp { uuid user_id PK; bytea secret_kms_enc; timestamptz confirmed_at }
-  claim { uuid id PK; insurance_line line; claim_status status; jsonb values; enc_blob values_enc }
-  claim_party { uuid id PK; party_role role; enc_blob rrn_enc; uuid customer_id FK }
-  claim_target { uuid id PK; uuid insurer_id FK; target_status status }
-  fax_transmission { uuid id PK; text vendor_receipt_no UK; fax_status status }
-  audit_log { bigint id PK; uuid chain_id; bigint chain_seq; bytea row_hash }
-```
+- 기준 시점: 0015 적용 시 **59개** 테이블, 0016(`0016_m9_schema_cleanup.sql`)이 2개를 DROP해 **57개**(app 37·audit 4·ref 16, 아래 §2-6 집계 참조). `docs/erd/*`는 0016 반영 재생성 완료, 대조 결과 테이블 57·FK 107 일치(검수 카탈로그 조회).
+- 표기: **대기** = 오픈 범위 외 휴면 테이블(D-049 D4, 테이블은 유지하고 기능만 끈다. 오픈 범위는 decisions D-049 "오픈 범위" 항목) / **사용처 0** = 오픈 범위에는 들지만 현재 api·jobs 코드가 쓰지 않음(`groups.json` `dormant`, 근거 `refactor/schema-review.md` §1-2) / **제거 예정** = 0016이 DROP.
+- 아직 migrations에 없는 설계상 테이블(`fax_sender`·`fax_transmission`·`message_dispatch`·`vendor_event`(M7, §3-7), `webauthn_credential`)은 ERD에 없다. 생성되면 해당 장에 더한다.
+- RLS 공통: 모든 `app` 도메인 테이블은 ENABLE+FORCE RLS, `tenant_isolation`(§4). 장별 문단은 그 위의 **추가 요점**만 적는다. 정책·트리거 수는 각 .mmd의 `%% <테이블>: RLS · 정책 · 트리거` 주석이 정본이다.
+
+### 2-1. 장 1 테넌시·인증 (14개) — [`docs/erd/tenancy-auth.mmd`](../docs/erd/tenancy-auth.mmd)
+
+| 구분 | 테이블 |
+|---|---|
+| 테넌시 | `app.tenant`, `app.app_user`, `app.membership`, `app.assistant_assignment`, `app.invitation`, `app.support_access_grant`, `app.tenant_feature_flag`, `app.tenant_counter`(청구 번호 카운터, tenant 1:1) |
+| 인증 | `app.auth_session`, `app.refresh_token`, `app.password_reset_token`, `app.user_totp`(app_user 1:1), `app.mfa_recovery_code` |
+| 대기 | `app.platform_staff` (운영자 콘솔 대기, 오픈 범위 외, D-049 D4) |
+
+- 핵심 FK: `membership`(tenant, app_user) / `assistant_assignment`(tenant, app_user×2) / `invitation`·`support_access_grant`(tenant, app_user) / `auth_session`(app_user, tenant, `device_key` — 0003에서 ALTER로 추가한 장 2 참조) / `refresh_token`(auth_session, 자기 부모) / `user_totp`(app_user, `ref.kms_key_version`) / `tenant_feature_flag`(tenant, `ref.feature_flag`).
+- RLS 요점: 권한 부여 테이블(`membership`·`assistant_assignment`·`invitation`·`support_access_grant`·`tenant_feature_flag`)은 §4-0(D-026·D-027·D-030) — 쓰기 owner/admin, `invited→active`는 수락 DEFINER만, 열람은 active만, `membership.self_read` 예외(§4-2). 토큰류(`refresh_token`·`password_reset_token`·`mfa_recovery_code`)는 SECURITY DEFINER 경유가 기본.
+
+### 2-2. 장 2 키·감사 (9개) — [`docs/erd/keys.mmd`](../docs/erd/keys.mmd), [`docs/erd/audit-events.mmd`](../docs/erd/audit-events.mmd)
+
+| 구분 | 테이블 |
+|---|---|
+| 키(D-024) | `app.key_generation`, `app.device_key`, `app.data_key`, `app.data_key_wrap` |
+| 제거 예정 | `app.device_enrollment`(N29), `app.sensitive_reentry`(N31): **0016에서 제거 예정(D-049 D3·A3), TASK-038·039 착수 시 재설계** |
+| 감사·이벤트 | `audit.chain_head`, `audit.action_code`, `audit.audit_log`(해시 체인 v2, D-032), `audit.anchor`(WORM 앵커), `app.outbox_event` |
+
+- 핵심 FK: `device_key`→`key_generation(user_id, generation)`, 자기 승인 기기 / `data_key`→(tenant, app_user, `key_generation`) / `data_key_wrap`(data_key, device_key) 복합 PK / `audit_log.action`→`action_code`. `audit_log`·`chain_head`·`anchor`는 tenant FK 없음(체인 독립), `outbox_event`→tenant.
+- RLS 요점: 기기·세대는 본인만(`self_only`). `data_key_wrap`은 `bz_crypto`만 SELECT하고 요청 기기 앞 행만(`own_device_wrap`, §4). 감사는 `deny_mutation` 트리거로 UPDATE/DELETE 불가, 열람은 owner/admin 전체·그 외 본인 행위(`audit_read`). 0016이 `app.fax_status` enum도 DROP(M7에서 재정의).
+- 장 묶음 근거: A1이 말한 5장 구분에 감사가 없어 보안 경계로 같이 다루는 키 장에 붙였다(schema-review §3 "감사·키 묶음 일체").
+
+### 2-3. 장 3 고객·계약 (7개) — [`docs/erd/customers.mmd`](../docs/erd/customers.mmd)
+
+| 구분 | 테이블 |
+|---|---|
+| 사용 | `app.file_object`(암호화 파일 메타, 공통), `app.customer`, `app.customer_relation`, `app.consent_record`(0013 증거 트리거), `app.policy` |
+| 대기 | `app.customer_bank_account`(기능 플래그 `customer_account_storage` 기본 off), `app.excel_import_job` — 오픈 범위 외(D-049 D4·"오픈 범위") |
+
+- 핵심 FK: 대부분 (tenant_id, …) 복합 FK로 테넌트 일치를 강제. `customer`·`file_object`→`membership(tenant, owner_user)` / `policy`→`customer`×3·`ref.insurer`·`file_object` / `consent_record`→`customer`·`ref.consent_document`·`file_object`·`signature`(0007에서 ALTER 추가) / `file_object`→`data_key`.
+- RLS 요점: `owner_scope`(소유자·owner/admin·배정된 assistant, §4). `*_enc`는 bz_app SELECT 불가(§4-1). `customer.rrn_enc`는 플래그 `customer_rrn_storage` 트리거(A1 가정). 0016이 `customer_bank_account.internal_read` 정책을 DROP하고 `customer_bump_version`·`policy_bump_version`을 `app.bump_version()` 하나로 통합(동작 동일).
+
+### 2-4. 장 4 청구·문서·서명 (8개) — [`docs/erd/claims.mmd`](../docs/erd/claims.mmd)
+
+| 구분 | 테이블 |
+|---|---|
+| 사용 | `app.claim`, `app.claim_target`(1~3), `app.claim_attachment`, `app.signature_request`, `app.signature`(불변), `app.claim_status_history`(append-only), `app.claim_document`(불변·대체) |
+| 사용처 0 | `app.claim_party`(당사자 스냅숏) — 오픈 범위에 드는 테이블이며 대기 아님(D-049 D4 목록에 없음) |
+
+- 핵심 FK: `claim`→(tenant, `membership` owner, `customer`, `ref.claim_template`, 자기 `reclaim_of`) / 자식(`claim_party`·`claim_target`·`claim_attachment`·`signature_request`·`claim_status_history`)→`claim(tenant, id)` ON DELETE CASCADE(`signature`는 CASCADE 아님) / `claim_target`→`ref.insurer`·`ref.claim_form_layout` / `claim_document`→`claim_target`·`file_object`·자기 `superseded_by`(DEFERRABLE) / `signature`→`signature_request`·`file_object`.
+- RLS 요점: `claim.owner_user_id` 기준 `owner_scope` 동일 패턴을 자식에 상속. 상태 전이는 `ref.claim_status_transition`·`claim_target_transition` 표와 트리거로 강제(§5). `document_ready` 전이는 `bz_crypto`만(§4-1). `signature`·`claim_document`·`claim_status_history`는 불변 트리거.
+
+### 2-5. 장 5 과금·ref (19개) — [`docs/erd/billing.mmd`](../docs/erd/billing.mmd), [`docs/erd/ref.mmd`](../docs/erd/ref.mmd)
+
+| 구분 | 테이블 |
+|---|---|
+| 대기(과금) | `app.subscription`, `app.usage_record`, `app.invoice`(draft 전용, D-034), `ref.plan` — 구독 과금 오픈 범위 외(D-049 D4). 단 `usage_record` 계량 기존 경로(원가 분석용)는 유지 |
+| 대기(코드) | `ref.code_group`, `ref.code`, `ref.code_map` — 시드 M10 전, 사용처 0(D-049 D4) |
+| 사용처 0 | `ref.enc_field_type`(문서·대조용), `ref.permission`, `ref.role_permission`(E3, `role_can` 호출 0, D5 시드 대조 테스트 대상) — 대기 표기 대상 아님 |
+| 사용 | `ref.kms_key_version`, `ref.feature_flag`, `ref.consent_document`, `ref.insurer`, `ref.insurer_line`, `ref.claim_template`, `ref.claim_form_layout`, `ref.claim_status_transition`, `ref.claim_target_transition` |
+
+- 핵심 FK: `subscription`→tenant·`ref.plan` / `usage_record`·`invoice`→tenant / `insurer_line`→`insurer` / `claim_form_layout`→`claim_template`·`insurer` / `code`→`code_group`, `code_map`→`code`×2 / `role_permission`→`permission`.
+- RLS 요점: `ref.*`는 tenant_id가 없는 플랫폼 마스터로 쓰기는 마이그레이션·시드 전용(정책 수는 .mmd 주석 참조). 과금 3개는 테넌트 격리 + `usage_record` append-only, `invoice` draft 가드. `claim_template`·`claim_form_layout`은 게시본 freeze 트리거.
+
+### 2-6. 대조 기록 (2026-11-21, 0000~0016)
+
+수단: 실행 환경에 셸이 없어 스크립트 대신 grep(ripgrep)과 수기 합산으로 셌다. 생성기 테스트(`npx vitest run tooling/erd`)는 Master가 0016 반영 후 재생성과 함께 돌려 교차 확인할 것.
+
+| 항목 | 방법 | 수치 |
+|---|---|---|
+| 테이블, 0015 시점 | `CREATE TABLE` 행을 마이그레이션별로 합산(0001 2 + 0002 13 + 0003 7 + 0004 7 + 0005 10 + 0006 3 + 0007 12 + 0008 1 + 0009 4). 0010~0015는 CREATE TABLE 0건 | **59** |
+| 교차 확인 | `docs/erd/schema.dbml`의 `Table` 행 수(0016 이전 생성물) | 59 일치 |
+| 테이블, 0016 후 | 59 − DROP 2(`device_enrollment`, `sensitive_reentry`) | **57** (app 37·audit 4·ref 16) |
+| 묶음 합산 | `groups.json` 7묶음: 14 + 키 4(0016 후) + 감사 5 + 고객 7 + 청구 8 + 과금 4 + ref 15. 장 구성: 14 + 9 + 7 + 8 + 19 | 57 일치, 누락·중복 0 |
+| FK, 0015 시점 | migrations에서 `REFERENCES`·`FOREIGN KEY` 포함 행 112 + 한 행에 2개(0002:142) 1 | **113** |
+| 교차 확인 | `schema.dbml`의 `Ref` 행 수 | 113 일치 |
+| FK, 0016 후 | 113 − DROP 테이블 소속 6(0003의 `device_enrollment` 3, `sensitive_reentry` 3) | **107** |
+| 장별 FK(자식 테이블 기준, 0016 후) | dbml `Ref`를 자식 테이블로 분류: 장1 25, 장2 11(키 9 + 감사 2), 장3 29, 장4 31, 장5 11(과금 4 + ref 7) | 합 107 일치 |
+
+- 보조 사실: 0016은 정책 1개(`internal_read`)·enum 1개(`app.fax_status`)·함수 2개(`*_bump_version`)를 지우고 `app.bump_version()` 1개를 만든다. 테이블·FK 수에는 영향이 없다.
+- `docs/erd/*`·`groups.json`은 0016 반영 재생성 완료, 대조 결과 테이블 57·FK 107 일치(검수 카탈로그 조회).
 
 ---
 

@@ -1,5 +1,5 @@
 {
-  "$comment": "사람이 고치는 파일. ERD 묶음(docs/erd/<id>.mmd)과 휴면 표시. 테이블은 '<스키마>.<테이블>'이고 한 묶음에만 둔다. 어느 묶음에도 없는 테이블은 _unassigned.mmd로 가고 생성기가 경고한다. 초안 근거: refactor/schema-review.md §1-2(묶음)·§2-1(휴면 16개).",
+  "$comment": "사람이 고치는 파일. ERD 묶음(docs/erd/<id>.mmd)과 휴면 표시. 테이블은 '<스키마>.<테이블>'이고 한 묶음에만 둔다. 어느 묶음에도 없는 테이블은 _unassigned.mmd로 가고 생성기가 경고한다. 초안 근거: refactor/schema-review.md §1-2(묶음)·§2-1(휴면 14개).",
   "groups": [
     {
       "id": "tenancy-auth",
@@ -24,14 +24,7 @@
     {
       "id": "keys",
       "title": "키·암호",
-      "tables": [
-        "app.key_generation",
-        "app.device_key",
-        "app.device_enrollment",
-        "app.data_key",
-        "app.data_key_wrap",
-        "app.sensitive_reentry"
-      ]
+      "tables": ["app.key_generation", "app.device_key", "app.data_key", "app.data_key_wrap"]
     },
     {
       "id": "customers",
@@ -94,8 +87,6 @@
   ],
   "dormant": [
     "app.platform_staff",
-    "app.device_enrollment",
-    "app.sensitive_reentry",
     "app.customer_bank_account",
     "app.excel_import_job",
     "app.claim_party",
