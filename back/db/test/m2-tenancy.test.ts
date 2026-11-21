@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { appUser, membership } from '../src/schema/app';
+import { appUser, membership } from './support/schema/app';
 import { affected, asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, asUser, ctx, inTenant, NEW, OA, OB, PA, SA, SEED_M2, STAFF, TA, TB } from './fixtures-m2';
 

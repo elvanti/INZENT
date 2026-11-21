@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { invoice, subscription, usageRecord } from '../src/schema/app';
-import { plan } from '../src/schema/ref';
+import { invoice, subscription, usageRecord } from './support/schema/app';
+import { plan } from './support/schema/ref';
 import { asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, ctx, inTenant, OA, PA, SEED_M2, TA, TB } from './fixtures-m2';
 import { SEED_M8 } from './fixtures-m8';

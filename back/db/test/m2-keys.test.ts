@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { deviceKey } from '../src/schema/app';
+import { deviceKey } from './support/schema/app';
 import { affected, asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, asUser, ctx, DA1, DA2, DAP, DB1, inTenant, KA, OA, OB, P256, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
 

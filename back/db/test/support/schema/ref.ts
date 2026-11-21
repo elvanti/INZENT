@@ -1,3 +1,4 @@
+// 테스트 전용 쿼리 빌더 정의. 원천은 migrations. 앱 코드에서 import 금지(D-049 D6)
 import {
   boolean,
   date,

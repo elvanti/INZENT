@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { claimDocument } from '../src/schema/app';
+import { claimDocument } from './support/schema/app';
 import { expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { ctx, inTenant, KA, OA, PA, SA, SEED_M2, TA } from './fixtures-m2';
 import { FA, SEED_M3 } from './fixtures-m3';

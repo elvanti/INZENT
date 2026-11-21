@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadMigrations, migrate, MigrationError } from '../src/migrate';
-import { encFieldType } from '../src/schema/ref';
+import { encFieldType } from './support/schema/ref';
 import { asRole, emptyDb, expectPgError, freshDb, MIGRATIONS_DIR, REAL_PG, SLOW, type TestDb } from './harness';
 
 // schema.md §7 마이그레이션 단계 순서. 한 단계를 여러 파일로 나눌 수 있으나(M2 = 012·036) 순서를 거스를 수 없다.

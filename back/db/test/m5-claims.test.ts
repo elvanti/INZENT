@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { claim, claimAttachment, claimParty, claimStatusHistory, claimTarget, signature, signatureRequest } from '../src/schema/app';
-import { claimFormLayout, claimTemplate } from '../src/schema/ref';
+import { claim, claimAttachment, claimParty, claimStatusHistory, claimTarget, signature, signatureRequest } from './support/schema/app';
+import { claimFormLayout, claimTemplate } from './support/schema/ref';
 import { asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, ctx, inTenant, KA, KB, OA, PA, SA, SEED_M2, TA } from './fixtures-m2';
 import { CA1, CAO, encBlob, FA, SEED_M3 } from './fixtures-m3';

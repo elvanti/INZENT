@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { policy } from '../src/schema/app';
-import { insurer, insurerLine } from '../src/schema/ref';
+import { policy } from './support/schema/app';
+import { insurer, insurerLine } from './support/schema/ref';
 import { asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, ctx, inTenant, OA, PA, SA, SEED_M2, TA } from './fixtures-m2';
 import { CA1, CA2, CAO, CB1, FA, SEED_M3 } from './fixtures-m3';

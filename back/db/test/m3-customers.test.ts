@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { consentRecord, customer, customerBankAccount, customerRelation, excelImportJob, fileObject } from '../src/schema/app';
-import { code, codeGroup, codeMap, consentDocument } from '../src/schema/ref';
+import { consentRecord, customer, customerBankAccount, customerRelation, excelImportJob, fileObject } from './support/schema/app';
+import { code, codeGroup, codeMap, consentDocument } from './support/schema/ref';
 import { expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, ctx, inTenant, KA, KB, OA, PA, SA, SEED_M2, TA } from './fixtures-m2';
 import { CA1, CA2, CAO, CB1, DOC, encBlob, FA, SEED_M3 } from './fixtures-m3';
