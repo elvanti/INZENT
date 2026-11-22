@@ -17,7 +17,7 @@ function dist(files) {
     'index.html':
       '<html><head><script type="module" src="/assets/a.js"></script><link rel="stylesheet" href="/assets/a.css"></head><body></body></html>',
     'assets/a.js':
-      'const ns="http://www.w3.org/2000/svg";console.log("see https://react.dev/errors/1");fetch("/v1/me")',
+      'const ns="http://www.w3.org/2000/svg";console.log("see https://react.dev/errors/1");console.warn("load a polyfill such as https://github.com/ungap/url-search-params.");fetch("/v1/me")',
     'assets/a.css': '.x{background:url(/icon.svg)}',
   };
   for (const [p, t] of Object.entries({ ...base, ...files })) writeFileSync(join(d, p), t);
@@ -61,6 +61,13 @@ describe('빌드 산출물', () => {
     ],
     ['인라인 스크립트', { 'index.html': '<html><head><script>alert(1)</script></head></html>' }, /인라인 스크립트/],
     ['인라인 이벤트', { 'index.html': '<html><body><img src="/a.png" onerror="x()"></body></html>' }, /인라인 이벤트/],
+    // 정확 일치 항목은 같은 호스트의 다른 경로를 허용하지 않는다
+    ['허용 정확 일치 옆 경로', { 'assets/a.js': 'x("https://github.com/ungap/other")' }, /외부 URL/],
+    [
+      '허용 정확 일치 뒤에 경로를 더 붙임',
+      { 'assets/a.js': 'x("https://github.com/ungap/url-search-params.evil/x")' },
+      /외부 URL/,
+    ],
     ['분석 SDK URL', { 'assets/a.js': 'loadScript("https://www.googletagmanager.com/gtag/js?id=G-1")' }, /외부 URL/],
     ['CSS 외부 글꼴', { 'assets/a.css': '@font-face{src:url(https://fonts.gstatic.com/x.woff2)}' }, /CSS 외부 url/],
     ['CSS 외부 import', { 'assets/a.css': '@import "https://fonts.googleapis.com/css2";' }, /CSS 외부 @import/],

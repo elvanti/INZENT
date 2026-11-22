@@ -19,6 +19,10 @@ export const ALLOWED_URL_STRINGS = [
   { prefix: 'https://redux-toolkit.js.org/Errors', why: 'Redux Toolkit 운영 오류 안내 링크 문자열(R47)' },
   { exact: 'https://bit.ly/3cXEKWf', why: 'Immer(RTK 의존) 운영 오류 안내 문구(R47)' },
   { exact: 'http://localhost', why: 'React Router가 상대 URL 해석용 기준으로 쓰는 값' },
+  {
+    exact: 'https://github.com/ungap/url-search-params',
+    why: 'React Router useSearchParams 미지원 브라우저 안내 문구(요청 안 함, D-053 T1-3)',
+  },
 ];
 
 const URL_RE =
@@ -63,8 +67,11 @@ export function checkPolicy(csp) {
 
 const walk = (d) =>
   readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
-const allowed = (u) =>
-  ALLOWED_URL_STRINGS.some((a) => (a.exact ? u === a.exact || u === `${a.exact}/` : u.startsWith(a.prefix)));
+// 문장 안의 URL 은 끝의 마침표·쉼표 등이 함께 잡힌다(예: "…such as https://github.com/ungap/url-search-params."). 대조할 때만 뗀다
+const allowed = (raw) => {
+  const u = raw.replace(/[.,;:!?]+$/, '');
+  return ALLOWED_URL_STRINGS.some((a) => (a.exact ? u === a.exact || u === `${a.exact}/` : u.startsWith(a.prefix)));
+};
 const external = (ref) => /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(ref.trim());
 
 export function checkDist(dist) {
