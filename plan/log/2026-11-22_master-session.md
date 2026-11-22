@@ -84,3 +84,5 @@
 - R39b 후속 반영(M1·L1·L2·L3·L5, 181 통과) → 893925f(T2-2 파일 분리). L1 단언이 생성 엔드포인트 87개를 고정 → T2-2 generated.ts와 함께 push(R39b 단독 검증은 push worktree에서).
 - T2-2 재검토 FAIL(경미): db typecheck(Role 타입) 1줄. VW 새 노출 없음, m5-claims 교체는 G3 대상 아님·강화, BZD 충돌 없음. R-L1(document_ready 시점 양식 재확인 소실) → 복원 채택(추천, 0007 보장 유지). M3 테스트 픽스처 격리. 원 coder에 수정 지시.
 - T2-2 경미 수정 반영(원 coder 2만): Role 타입, R-L1 문서 생성 시점 양식 재확인 복원, M3 픽스처 격리. Master 검증: db·api typecheck 통과, m9-delivery·m5-claims 39 통과 → 재검토 지적 그대로 반영이라 추가 검토 생략(검토자 '다음 재검토는 typecheck만' 판단).
+- T2-2 커밋 0a6d5e5 후 원격 확인: osqtr 93cd9dc(R17 멱등성, 마이그레이션 0019_m9_idempotency_keys — 우리 0019와 번호 충돌)·218041e. rebase 중 R39b에서 front 3파일 충돌 → coder(sonnet)에 해결 위임, 우리 마이그레이션은 0020으로 개명(추천 채택: 원격 선점 번호 존중, 적용 전 파일).
+- rebase 결과(coder sonnet 8만): R39b 충돌 3건(CustomerForm·org/api·OrganizationPage) — osqtr I-5 UUID v7·I-3 mailSent 처리 보존, R39b 구조로 이식(OrganizationPanel). T2-2 → 0020_m9_claim_transmission(git mv). 0019 file_once 인덱스와 m9-delivery 헬퍼 해시 충돌 → 7402b8e fix. 커밋 제목의 "0019"는 amend 금지로 유지(실제 파일 0020).
