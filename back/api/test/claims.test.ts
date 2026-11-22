@@ -33,8 +33,8 @@ beforeAll(async () => {
   await t.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 1, 'published', $1::jsonb, now())`, [tpl]);
   await t.pg.exec(`insert into ref.insurer (id, code, name, short_name) values (1, 'ga', '가나손해보험', '가나'), (2, 'da', '다라손해보험', '다라'),
                      (3, 'ma', '마바손해보험', '마바'), (4, 'sa', '사아손해보험', '사아');
-                   insert into ref.insurer_line (insurer_id, line, claim_fax_number, source_url, verified_at) values
-                     (1, 'non_life', '0212345678', 'https://example.com', '2026-11-01'), (2, 'non_life', null, null, null)`);
+                   insert into ref.insurer_line (insurer_id, line, claim_fax_number, source_url, verified_at, claim_fax_mode) values
+                     (1, 'non_life', '0212345678', 'https://example.com', '2026-11-01', 'fixed'), (2, 'non_life', null, null, null, 'unknown')`);
   const o = await signup('own@cl.com');
   owner = { ...o, token: await sw(o.token, o.tenantId) };
   planner = await member('p@cl.com', 'planner');

@@ -71,7 +71,7 @@ export const SeedInsurerSchema = z
     shortName: TEXT,
     logoKey: TEXT.nullable().default(null),
     active: z.boolean().default(true),
-    /** 고객센터 전화(숫자만 8~12자리). 시드 전용 — DB 컬럼 없음(D-052). */
+    /** 고객센터 전화(숫자만 8~12자리). DB 컬럼 claim_fax_mode·call_center_phone(0021)으로 적재. */
     callCenterPhone: z.string().regex(SEED_FAX_NUMBER, '숫자만 8~12자리').nullable().default(null),
     kind: z.enum(SEED_INSURER_KINDS).default('insurer'),
     /** 합병된 보험사의 흡수 대상 code. 있으면 active=false. 존재 여부는 validateSeedFiles가 본다. */

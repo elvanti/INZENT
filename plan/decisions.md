@@ -563,6 +563,7 @@
 
 **⑤ DB 반영 범위 — 이번에는 시드 JSON·shared 스키마만**
 - 결정: 새 필드(`faxSource`, `claimFaxMode`, `callCenterPhone`, `kind`, `mergedInto`)는 **`data/insurers/*.json`과 shared 스키마(검증)에만** 둔다. `seed:import`는 새 필드를 **무시**한다(DB 컬럼 없음). `ref.insurer`·`ref.insurer_line`의 컬럼 추가는 이 값을 청구 화면에서 쓰는 TASK(R47 이후)에서 **0017 이후 전진 마이그레이션**으로 하고 그때 **별도 결정을 기록**한다(0017은 D-051 (마)가 먼저 쓸 수 있으므로 번호는 그때 정한다).
+  - (개정 2026-11-22 D-053 T2-3: claimFaxMode·callCenterPhone은 0021로 DB 적재)
 - 근거: D-049 D1·D2(스키마 변경 최소, 0016 1개 한정)와 같은 취지다. 사용처 없는 컬럼은 D-049 D3처럼 휴면 부담만 만든다. 시드가 DB보다 앞서 가는 것은 `seed:import`의 알 수 없는 키 무시 동작에 의존하므로 coder가 이를 테스트로 고정한다.
 - 되돌림 조건: 청구 화면 착수가 R64 전이면 마이그레이션 번호·RLS 영향을 architect와 code-reviewer가 함께 본다. seed:import가 알 수 없는 키를 거부하는 것으로 확인되면 shared 스키마에서 DB용 필드와 시드 전용 필드를 분리한다.
 

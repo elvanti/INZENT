@@ -55,6 +55,34 @@ describe('data/ 시드 import(TASK-052)', () => {
     expect((await pg.query<{ f: string }>(`select claim_fax_number f from ref.insurer_line where insurer_id = 7`)).rows[0]!.f).toBe('0299998888');
   });
 
+  it('실제 data/ 보험사 시드를 적재하고 mode별 건수·고객센터 번호가 시드와 일치한다(D-053 T2-3)', async () => {
+    const files = repoFiles().filter((f) => f.path.startsWith('insurers/') && !isOldPath(f.path));
+    const want: Record<string, number> = {};
+    for (const f of files)
+      for (const l of (f.data as { lines: { claimFaxMode?: string; claimFaxNumber: string | null }[] }).lines) {
+        const m = l.claimFaxMode ?? (l.claimFaxNumber ? 'fixed' : 'unknown');
+        want[m] = (want[m] ?? 0) + 1;
+      }
+    await importSeed(pg, [nonLife(), ...files]);
+    const ids = files.map((f) => (f.data as { id: number }).id);
+    const rows = (await pg.query<{ m: string; n: number }>(`select claim_fax_mode m, count(*)::int n from ref.insurer_line where insurer_id = any($1::int[]) group by 1`, [ids])).rows;
+    const phones = (await pg.query<{ c: string | null }>(`select call_center_phone c from ref.insurer_line where insurer_id = any($1::int[])`, [ids])).rows.map((r) => r.c).sort();
+    const wantPhones = files.flatMap((f) => { const d = f.data as { callCenterPhone?: string | null; lines: unknown[] }; return d.lines.map(() => d.callCenterPhone ?? null); }).sort();
+    expect(phones).toEqual(wantPhones);
+    expect(Object.fromEntries(rows.map((r) => [r.m, r.n]))).toEqual(want);
+    expect((await pg.query<{ n: number }>(`select count(*)::int n from ref.insurer_line where insurer_id = any($1::int[]) and claim_fax_mode = 'fixed' and claim_fax_number is null`, [ids])).rows[0]!.n).toBe(0);
+    expect((await pg.query<{ n: number }>(`select count(*)::int n from ref.insurer_line where insurer_id = any($1::int[]) and claim_fax_mode = 'customer_issued' and claim_fax_number is not null`, [ids])).rows[0]!.n).toBe(0);
+  });
+
+  it('두 컬럼 CHECK: fixed는 팩스 필수, customer_issued는 NULL 허용, 고객센터 번호 형식', async () => {
+    await importSeed(pg, [nonLife(), insurer]);
+    expect((await pg.query<{ m: string; c: string }>(`select claim_fax_mode m, call_center_phone c from ref.insurer_line where insurer_id = 7`)).rows[0]).toEqual({ m: 'fixed', c: '15881234' });
+    await pg.query(`update ref.insurer_line set claim_fax_mode = 'customer_issued', claim_fax_number = null where insurer_id = 7`);
+    await expect(pg.query(`update ref.insurer_line set claim_fax_mode = 'fixed' where insurer_id = 7`)).rejects.toThrow(/insurer_line_fax_mode_number/);
+    await expect(pg.query(`update ref.insurer_line set claim_fax_number = '0212345678' where insurer_id = 7`)).rejects.toThrow(/insurer_line_fax_mode_number/);
+    await expect(pg.query(`update ref.insurer_line set call_center_phone = '02-1' where insurer_id = 7`)).rejects.toThrow(/call_center_phone_check/);
+  });
+
   it('검증 실패면 아무것도 쓰지 않는다, 게시된 템플릿 내용을 바꾸면 실패(새 버전 필요)', async () => {
     const bad = { ...insurer, data: { ...insurer.data, lines: [{ line: 'non_life', claimFaxNumber: '02-1234' }] } };
     await expect(importSeed(pg, [nonLife(), bad])).rejects.toThrow(SeedImportError);

@@ -99,7 +99,7 @@ describe('보험사 마스터', () => {
   it('앱은 읽기만, 운영자는 접수 정보(팩스번호·검증일)만 고친다', SLOW, async () => {
     await expectPgError(asRole(t.db, 'bz_app', (tx) => tx.execute(sql`update ref.insurer_line set claim_fax_number = null`)), '42501');
     await asRole(t.db, 'bz_operator', (tx) =>
-      tx.execute(sql`update ref.insurer_line set claim_fax_number = '0311112222', verified_at = '2026-11-18'
+      tx.execute(sql`update ref.insurer_line set claim_fax_number = '0311112222', verified_at = '2026-11-18', claim_fax_mode = 'fixed'
                      where insurer_id = ${INS_LIFE} and line = 'life'`),
     );
     await expectPgError(asRole(t.db, 'bz_operator', (tx) => tx.execute(sql`update ref.insurer set name = 'x'`)), '42501');

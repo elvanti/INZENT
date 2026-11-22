@@ -34,6 +34,8 @@
     shortName: string;
     faxAvailable: boolean;
     supportsGroupInsurance: boolean;
+    claimFaxMode: 'fixed' | 'customer_issued' | 'online_only' | 'unknown';
+    callCenterPhone: string | null;
   }[];
 }
 ```

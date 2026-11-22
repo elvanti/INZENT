@@ -1829,6 +1829,8 @@ export type ListInsurersApiResponse = /** status 200 Default Response */ {
     shortName: string;
     faxAvailable: boolean;
     supportsGroupInsurance: boolean;
+    claimFaxMode: 'fixed' | 'customer_issued' | 'online_only' | 'unknown';
+    callCenterPhone: string | null;
   }[];
 };
 export type ListInsurersApiArg = {

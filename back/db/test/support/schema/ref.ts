@@ -111,6 +111,8 @@ export const insurerLine = ref.table(
     claimLimitNote: text('claim_limit_note'),
     sourceUrl: text('source_url'),
     verifiedAt: date('verified_at'),
+    claimFaxMode: text('claim_fax_mode').notNull(),
+    callCenterPhone: text('call_center_phone'),
   },
   (t) => [primaryKey({ columns: [t.insurerId, t.line] })],
 );

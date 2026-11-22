@@ -86,11 +86,12 @@ export async function importSeed(db: Sql, all: readonly SeedFile[]): Promise<See
       for (const l of ins.lines) {
         await db.query(
           `insert into ref.insurer_line (insurer_id, line, claim_fax_number, is_virtual_fax, fax_unsupported_since, supports_group_insurance,
-             claim_limit_note, source_url, verified_at)
-           values ($1, $2::app.insurance_line, $3, $4, $5::date, $6, $7, $8, $9::date)
+             claim_limit_note, source_url, verified_at, claim_fax_mode, call_center_phone)
+           values ($1, $2::app.insurance_line, $3, $4, $5::date, $6, $7, $8, $9::date, $10, $11)
            on conflict (insurer_id, line) do update set claim_fax_number = excluded.claim_fax_number, is_virtual_fax = excluded.is_virtual_fax,
              fax_unsupported_since = excluded.fax_unsupported_since, supports_group_insurance = excluded.supports_group_insurance,
-             claim_limit_note = excluded.claim_limit_note, source_url = excluded.source_url, verified_at = excluded.verified_at`,
+             claim_limit_note = excluded.claim_limit_note, source_url = excluded.source_url, verified_at = excluded.verified_at,
+             claim_fax_mode = excluded.claim_fax_mode, call_center_phone = excluded.call_center_phone`,
           [
             ins.id,
             l.line,
@@ -101,6 +102,8 @@ export async function importSeed(db: Sql, all: readonly SeedFile[]): Promise<See
             l.claimLimitNote,
             l.sourceUrl,
             l.verifiedAt,
+            l.claimFaxMode,
+            ins.callCenterPhone,
           ],
         );
         report.insurerLines += 1;

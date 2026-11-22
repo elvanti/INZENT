@@ -62,7 +62,7 @@ describe.skipIf(!PG_URL)('멱등성 동시 요청(실 PG)', { timeout: 120_000 }
       [tpl],
     );
     await t.pg.exec(`insert into ref.insurer (id, code, name, short_name) values (1, 'ga', '가나손해보험', '가나');
-                     insert into ref.insurer_line (insurer_id, line, claim_fax_number, source_url, verified_at) values (1, 'non_life', '0200000000', 'https://x', now())`);
+                     insert into ref.insurer_line (insurer_id, line, claim_fax_number, source_url, verified_at, claim_fax_mode) values (1, 'non_life', '0200000000', 'https://x', now(), 'fixed')`);
   }, 180_000);
   afterAll(async () => {
     await t?.close();

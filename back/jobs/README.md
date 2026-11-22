@@ -23,6 +23,8 @@ pnpm --filter @bozone/jobs dev migrate      # 빌드 후 실행. BZ_MIGRATIONS_D
 
 stdout에는 결과 JSON 한 줄, stderr에는 경고·오류 JSON 한 줄을 쓴다. 오류 메시지 안의 접속 URL은 가린다.
 
+**0021 적용 직후 `seed:import`를 실행한다**(기존 줄의 `claim_fax_mode`·`call_center_phone`을 시드 값으로 채운다. 그 전에는 번호 없는 줄이 모두 unknown).
+
 ## 명령별 DB 역할 (D-029)
 
 | 명령                                        | 접속 URL env         | 역할                                 | 필요한 권한                                                                                                                     |

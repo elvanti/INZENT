@@ -30,6 +30,8 @@ export function insurerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                   shortName: z.string(),
                   faxAvailable: z.boolean(),
                   supportsGroupInsurance: z.boolean(),
+                  claimFaxMode: z.enum(['fixed', 'customer_issued', 'online_only', 'unknown']),
+                  callCenterPhone: z.string().nullable(),
                 }),
               ),
             }),
@@ -47,10 +49,13 @@ export function insurerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             shortName: string;
             faxAvailable: boolean;
             supportsGroupInsurance: boolean;
+            claimFaxMode: 'fixed' | 'customer_issued' | 'online_only' | 'unknown';
+            callCenterPhone: string | null;
           }>(
             await tx.execute(sql`select i.id, i.code, i.name, i.short_name as "shortName",
                                         (l.claim_fax_number is not null and l.fax_unsupported_since is null) as "faxAvailable",
-                                        l.supports_group_insurance as "supportsGroupInsurance"
+                                        l.supports_group_insurance as "supportsGroupInsurance",
+                                        l.claim_fax_mode as "claimFaxMode", l.call_center_phone as "callCenterPhone"
                                    from ref.insurer i join ref.insurer_line l on l.insurer_id = i.id and l.line = ${req.query.line}::app.insurance_line
                                   where i.active order by i.short_name`),
           ),

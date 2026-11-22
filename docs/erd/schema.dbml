@@ -1100,6 +1100,8 @@ Table ref.insurer_line {
   claim_limit_note text
   source_url text
   verified_at date
+  claim_fax_mode text [not null, default: `'unknown'::text`]
+  call_center_phone text
 
   indexes {
     (insurer_id, line) [pk]

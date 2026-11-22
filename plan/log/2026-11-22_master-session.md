@@ -86,3 +86,14 @@
 - T2-2 경미 수정 반영(원 coder 2만): Role 타입, R-L1 문서 생성 시점 양식 재확인 복원, M3 픽스처 격리. Master 검증: db·api typecheck 통과, m9-delivery·m5-claims 39 통과 → 재검토 지적 그대로 반영이라 추가 검토 생략(검토자 '다음 재검토는 typecheck만' 판단).
 - T2-2 커밋 0a6d5e5 후 원격 확인: osqtr 93cd9dc(R17 멱등성, 마이그레이션 0019_m9_idempotency_keys — 우리 0019와 번호 충돌)·218041e. rebase 중 R39b에서 front 3파일 충돌 → coder(sonnet)에 해결 위임, 우리 마이그레이션은 0020으로 개명(추천 채택: 원격 선점 번호 존중, 적용 전 파일).
 - rebase 결과(coder sonnet 8만): R39b 충돌 3건(CustomerForm·org/api·OrganizationPage) — osqtr I-5 UUID v7·I-3 mailSent 처리 보존, R39b 구조로 이식(OrganizationPanel). T2-2 → 0020_m9_claim_transmission(git mv). 0019 file_once 인덱스와 m9-delivery 헬퍼 해시 충돌 → 7402b8e fix. 커밋 제목의 "0019"는 amend 금지로 유지(실제 파일 0020).
+- push 218041e..9079aa0(R39b·T2-2·rebase fix·log) 성공, pre-push 1816 통과. CI 확인 중.
+
+## W1 화면·W2 계속
+| 11 | T1-3 기기·분실 화면 + keystore enroll(+T1-2 R1 401 매핑) | coder(opus) | front keystore/enroll·features/{devices,key-loss,security}·pages·routes·sensitive.ts, back devices/routes.ts(R1) | 진행 |
+| 12 | T2-3 insurer_line claim_fax_mode·call_center_phone(0021) + seed import | coder(sonnet, 9만) → 검수 opus | back/db 0021·back/jobs seed·보험사 조회 API(노출 기본) | 완료 → 검수 진행 |
+| 13 | 기능정의서 v1.4 | doc(sonnet) | docs/spec | 진행 |
+- 추천 채택(사용자 위임): 마이그레이션 0021 = T2-3, N1(풀 수 없는 DEK) 처리 정책은 T1-3에서 안내만 하고 DB 정책은 별도 후속, 보험사 fax mode는 API에 노출(T2-5 화면 필요).
+- CI 9079aa0 전부 성공(db-postgres로 0019 osqtr + 0020 우리 실 PG 확인). 기능정의서 v1.4(doc 5.6만) → d094744(미push).
+- T2-3 보고: text CHECK 4값(기본 unknown), 기존 번호 행 fixed 보정 후 fixed_needs_fax CHECK, GET /v1/insurers에 claimFaxMode·callCenterPhone 노출. data 실측 47곳·52줄(fixed 26·customer_issued 19·unknown 6·online_only 1) — 디스패치 수치(45곳)와 다름, 문서에는 실측 사용.
+- T2-3 검수 PASS(code-reviewer opus 4.5만, 456 통과): M1 CHECK 양방향(번호 있는 customer_issued 오발송 방지) 커밋 전 반영, L1·L2 테스트, L3 운영 절차(0021 직후 seed:import), L4 shared 주석, L5 D-052 ⑤ 개정 표기, L6 T2-5 faxAvailable 우선 → 원 coder 반영(추천 채택).
+- T2-3 반영(원 coder): M1 양방향 CHECK(insurer_line_fax_mode_number) + 번호 있는 fixture에 mode fixed 명시(fixtures-m4·m4-policies·api claims·idempotency 테스트), L1~L6. 484 통과.

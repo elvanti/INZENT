@@ -8017,9 +8017,25 @@
                           },
                           "supportsGroupInsurance": {
                             "type": "boolean"
+                          },
+                          "claimFaxMode": {
+                            "type": "string",
+                            "enum": ["fixed", "customer_issued", "online_only", "unknown"]
+                          },
+                          "callCenterPhone": {
+                            "type": ["string", "null"]
                           }
                         },
-                        "required": ["id", "code", "name", "shortName", "faxAvailable", "supportsGroupInsurance"],
+                        "required": [
+                          "id",
+                          "code",
+                          "name",
+                          "shortName",
+                          "faxAvailable",
+                          "supportsGroupInsurance",
+                          "claimFaxMode",
+                          "callCenterPhone"
+                        ],
                         "additionalProperties": false
                       }
                     }

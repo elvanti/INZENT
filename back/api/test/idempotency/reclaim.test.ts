@@ -17,7 +17,7 @@ beforeAll(async () => {
   const tpl = readFileSync(fileURLToPath(new URL('../../../../data/claim-templates/non_life/v1.json', import.meta.url)), 'utf8');
   await t.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 1, 'published', $1::jsonb, now())`, [tpl]);
   await t.pg.exec(`insert into ref.insurer (id, code, name, short_name) values (1, 'ga', '가나손해보험', '가나');
-                   insert into ref.insurer_line (insurer_id, line, claim_fax_number, source_url, verified_at) values (1, 'non_life', '0200000000', 'https://x', now())`);
+                   insert into ref.insurer_line (insurer_id, line, claim_fax_number, source_url, verified_at, claim_fax_mode) values (1, 'non_life', '0200000000', 'https://x', now(), 'fixed')`);
   const s = await t.app.inject({ method: 'POST', url: '/v1/auth/signup', payload: { email: 'own@idem-rc.com', password: PW, name: 'o' } });
   const ol = await t.app.inject({ method: 'POST', url: '/v1/auth/login', payload: { email: 'own@idem-rc.com', password: PW } });
   const ownerTok = (await t.app.inject({ method: 'POST', url: '/v1/me/active-tenant', headers: bearer(ol.json().accessToken), payload: { tenantId: s.json().tenantId } })).json().accessToken;
