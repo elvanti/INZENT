@@ -60,7 +60,7 @@ erDiagram
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone updated_at "default"
   }
-  %% app.claim_target: RLS on(force) · 정책 5 · 트리거 1
+  %% app.claim_target: RLS on(force) · 정책 7 · 트리거 1
   app_claim_target {
     uuid id PK "default"
     uuid tenant_id FK
@@ -74,7 +74,7 @@ erDiagram
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone updated_at "default"
   }
-  %% app.claim_attachment: RLS on(force) · 정책 5 · 트리거 1
+  %% app.claim_attachment: RLS on(force) · 정책 7 · 트리거 1
   app_claim_attachment {
     uuid id PK "default"
     uuid tenant_id FK
@@ -158,6 +158,25 @@ erDiagram
     uuid superseded_by FK "null"
     timestamp_with_time_zone invalidated_at "null"
   }
+  %% app.claim_transmission: RLS on(force) · 정책 5 · 트리거 2
+  app_claim_transmission {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid claim_target_id FK
+    uuid claim_document_id FK
+    app_delivery_channel channel
+    text request_no
+    app_delivery_status status "default"
+    smallint attempt "default"
+    uuid retry_of_id FK "null"
+    text receiver_number "null"
+    text result_note "null"
+    uuid evidence_file_id FK "null"
+    uuid recorded_by_user_id FK
+    timestamp_with_time_zone created_at "default"
+    timestamp_with_time_zone updated_at "default"
+    timestamp_with_time_zone completed_at "null"
+  }
   app_app_user ||--o{ app_claim : "created_by_user_id"
   app_app_user ||--o{ app_claim : "owner_user_id"
   ref_claim_template ||--o{ app_claim : "template_id"
@@ -189,6 +208,12 @@ erDiagram
   app_file_object ||--o{ app_claim_document : "tenant_id, file_id"
   app_tenant ||--o{ app_claim_document : "tenant_id"
   app_claim_document |o--o{ app_claim_document : "tenant_id, superseded_by"
+  app_app_user ||--o{ app_claim_transmission : "recorded_by_user_id"
+  app_claim_document ||--o{ app_claim_transmission : "tenant_id, claim_document_id"
+  app_claim_target ||--o{ app_claim_transmission : "tenant_id, claim_target_id"
+  app_file_object |o--o{ app_claim_transmission : "tenant_id, evidence_file_id"
+  app_tenant ||--o{ app_claim_transmission : "tenant_id"
+  app_claim_transmission |o--o{ app_claim_transmission : "tenant_id, retry_of_id"
   %% 외부(다른 묶음) 테이블:
   %%   app_app_user -> tenancy-auth.mmd
   %%   app_customer -> customers.mmd

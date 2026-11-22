@@ -58,7 +58,8 @@
         "app.signature_request",
         "app.signature",
         "app.claim_status_history",
-        "app.claim_document"
+        "app.claim_document",
+        "app.claim_transmission"
       ]
     },
     {
@@ -89,7 +90,8 @@
         "ref.claim_template",
         "ref.claim_form_layout",
         "ref.claim_status_transition",
-        "ref.claim_target_transition"
+        "ref.claim_target_transition",
+        "ref.delivery_status_transition"
       ]
     }
   ],

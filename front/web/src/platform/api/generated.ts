@@ -116,6 +116,16 @@ const injectedRtkApi = api.injectEndpoints({
     reclaimClaim: build.mutation<ReclaimClaimApiResponse, ReclaimClaimApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/reclaim`, method: 'POST' }),
     }),
+    recordDeliveryOutcome: build.mutation<RecordDeliveryOutcomeApiResponse, RecordDeliveryOutcomeApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/claim-targets/${queryArg.targetId}/transmissions`,
+        method: 'POST',
+        body: queryArg.body,
+      }),
+    }),
+    getClaimDelivery: build.query<GetClaimDeliveryApiResponse, GetClaimDeliveryApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.claimId}/delivery` }),
+    }),
     listRelations: build.query<ListRelationsApiResponse, ListRelationsApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/relations` }),
     }),
@@ -925,6 +935,111 @@ export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
 };
 export type ReclaimClaimApiArg = {
   id: string;
+};
+export type RecordDeliveryOutcomeApiResponse =
+  | /** status 200 Default Response */ {
+      transmission: {
+        id: string;
+        claimTargetId: string;
+        channel: 'self_manual';
+        requestNo: string;
+        status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+        attempt: number;
+        receiverNumber: string | null;
+        note: string | null;
+        evidenceFileId: string | null;
+        recordedAt: string;
+      };
+      replayed: boolean;
+      targetStatus: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+      claimStatus:
+        | 'draft'
+        | 'awaiting_signature'
+        | 'signed'
+        | 'document_ready'
+        | 'sending'
+        | 'sent'
+        | 'partially_failed'
+        | 'failed'
+        | 'canceled';
+    }
+  | /** status 201 Default Response */ {
+      transmission: {
+        id: string;
+        claimTargetId: string;
+        channel: 'self_manual';
+        requestNo: string;
+        status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+        attempt: number;
+        receiverNumber: string | null;
+        note: string | null;
+        evidenceFileId: string | null;
+        recordedAt: string;
+      };
+      replayed: boolean;
+      targetStatus: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+      claimStatus:
+        | 'draft'
+        | 'awaiting_signature'
+        | 'signed'
+        | 'document_ready'
+        | 'sending'
+        | 'sent'
+        | 'partially_failed'
+        | 'failed'
+        | 'canceled';
+    };
+export type RecordDeliveryOutcomeApiArg = {
+  targetId: string;
+  body: {
+    requestNo: string;
+    channel?: 'self_manual';
+    outcome: 'delivered' | 'failed';
+    receiverNumber?: string | null;
+    note?: string | null;
+    evidenceFileId?: string | null;
+  };
+};
+export type GetClaimDeliveryApiResponse = /** status 200 Default Response */ {
+  claimId: string;
+  claimStatus:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  summary: {
+    total: number;
+    delivered: number;
+    failed: number;
+    canceled: number;
+    inProgress: number;
+  };
+  targets: {
+    claimTargetId: string;
+    seq: number;
+    insurerId: number;
+    status: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+    transmissions: {
+      id: string;
+      claimTargetId: string;
+      channel: 'self_manual';
+      requestNo: string;
+      status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+      attempt: number;
+      receiverNumber: string | null;
+      note: string | null;
+      evidenceFileId: string | null;
+      recordedAt: string;
+    }[];
+  }[];
+};
+export type GetClaimDeliveryApiArg = {
+  claimId: string;
 };
 export type ListRelationsApiResponse = /** status 200 Default Response */ {
   items: {

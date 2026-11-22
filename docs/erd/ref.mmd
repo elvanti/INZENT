@@ -117,6 +117,11 @@ erDiagram
     app_target_status from_status PK
     app_target_status to_status PK
   }
+  %% ref.delivery_status_transition: RLS off · 정책 0 · 트리거 0
+  ref_delivery_status_transition {
+    app_delivery_status from_status PK
+    app_delivery_status to_status PK
+  }
   ref_permission__dormant ||--o{ ref_role_permission__dormant : "permission"
   ref_code_group__dormant ||--o{ ref_code__dormant : "group_code"
   ref_code__dormant ||--o{ ref_code_map__dormant : "from_group, from_code"

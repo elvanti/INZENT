@@ -262,11 +262,14 @@ describe('대상·첨부·당사자', () => {
   it('대상 상태는 전이 표대로, 대상 추가는 draft에서만', SLOW, async () => {
     const { id } = await newClaim(planner);
     await addTarget(planner, id, 1, INS_NL);
-    const st = (s: string, role: 'bz_app' | 'bz_jobs' = 'bz_app') =>
+    // 0020: 대상 상태는 bz_app·bz_jobs가 직접 못 바꾼다(문서 경로 bz_crypto·전송 기록 트리거만)
+    const st = (s: string, role: 'bz_app' | 'bz_jobs' | 'bz_crypto' = 'bz_crypto') =>
       inTenant(t.db, planner, (tx) => tx.execute(sql`update app.claim_target set status = ${s}::app.target_status where claim_id = ${id}`), role);
     await expectPgError(st('sending'), 'P0001');
     await st('document_ready');
-    await st('queued', 'bz_jobs');
+    await st('queued');
+    await expectPgError(st('sending', 'bz_app'), '42501');
+    await expectPgError(st('sending', 'bz_jobs'), '42501');
     await setStatus(planner, id, 'signed');
     await expectPgError(addTarget(planner, id, 2, INS_LIFE), 'P0001');
   });

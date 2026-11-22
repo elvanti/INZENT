@@ -31,6 +31,7 @@ export type AuditAction =
   | 'download'
   | 'doc_upload'
   | 'sigreq_create'
+  | 'delivery_record'
   | 'support_access';
 
 /** meta 허용 키. 값도 코드·역할 이름 같은 비개인정보만 넣는다. */

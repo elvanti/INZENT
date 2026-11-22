@@ -99,6 +99,9 @@
 | 400 | `invalid` | 값 제약 위반(DB 제약) | claims·consents·policies·sensitive |
 | 400 | `bad_file` | 이 담당자의 파일이 아님 | claims(첨부·서명) |
 | 400 | `bad_order` | 첨부 순서 목록이 올바르지 않음 | claims |
+| 400 | `bad_evidence_file` | 전달 증빙 파일이 이 청구 담당자의 사용 가능한 파일이 아님 | delivery |
+| 400 | `receiver_invalid` | 보낸 곳 번호 형식 오류 | delivery |
+| 400 | `delivery_invalid` | 전달 결과 값 제약 위반 | delivery |
 | 400 | `key_loss_link_invalid` | 분실 선언·취소 메일 링크가 만료·사용됨 | key-loss |
 | 400 | `bad_evidence` | 동의 근거 파일이 이 고객 담당자의 것이 아님 | consents |
 | 400 | `bad_public_key` | 기기 공개키 형식 오류 | devices |
@@ -146,7 +149,7 @@
 | 409 | `claim_rule` | 그 밖의 청구 규칙 위반 | claims |
 | 409 | `illegal_transition` | 허용되지 않는 상태 전이 | claims·sensitive |
 | 409 | `not_reclaimable` | 재청구할 수 없는 상태 | claims |
-| 409 | `documents_missing` | 보험사 문서 미완비 | claims·sensitive |
+| 409 | `documents_missing` | 보험사 문서 미완비 | claims·sensitive·delivery |
 | 409 | `documents_not_uploaded` | 문서 본문이 아직 업로드되지 않음 | sensitive |
 | 409 | `too_many_pages` | 첨부 합계 50장 초과 | claims |
 | 409 | `already_signed` | 이 역할의 서명이 이미 있음 | claims |
@@ -158,6 +161,12 @@
 | 409 | `file_conflict` | 같은 DEK·같은 암호문이 다른 정보로 이미 등록됨(같은 정보의 재전송은 201 같은 fileId) | files |
 | 409 | `data_key_exists` | 새 DEK로 보낸 id 가 이미 등록된 키(파일을 새로 암호화한다) | files |
 | 409 | `customer_id_conflict` | 같은 고객 id 를 다른 내용으로 다시 씀(같은 내용의 재전송은 201 첫 고객) | customers |
+| 409 | `claim_not_sending` | 청구가 전송 중(sending)이 아니라 전달 결과를 기록할 수 없음 | delivery |
+| 409 | `target_not_sendable` | 대상이 document_ready·failed가 아님(이미 끝났거나 문서 준비 전) | delivery |
+| 409 | `delivery_in_progress` | 대상에 진행 중인 전달 기록이 있음 | delivery |
+| 409 | `delivery_final` | 끝난 전달 기록은 바꿀 수 없음 | delivery |
+| 409 | `delivery_rule` | 그 밖의 전달 기록 규칙 위반 | delivery |
+| 409 | `request_no_conflict` | 같은 requestNo로 다른 내용·다른 대상이 이미 기록됨(멱등 충돌) | delivery |
 | 409 | `rule_violation` | 청구·문서 규칙 위반 | sensitive |
 | 409 | `wraps_incomplete` | 소유자의 모든 기기에 DEK를 래핑하지 않음 | sensitive·files |
 | 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files·devices(재래핑) |
@@ -217,6 +226,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [policies.md](./policies.md) | policies | 4 |
 | [claims.md](./claims.md) | claims | 14 |
 | [devices.md](./devices.md) | devices | 13 |
+| [delivery.md](./delivery.md) | delivery | 2 |
 | [key-loss.md](./key-loss.md) | key-loss | 5 |
 | [sensitive.md](./sensitive.md) | sensitive | 6 |
 | [files.md](./files.md) | files | 3 |
@@ -226,7 +236,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 90개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 92개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
@@ -239,3 +249,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-21 | 최초 작성(TASK-096). openapi.json 77개 operationId 기준 |
 | 2026-11-22 | 기기 추가·폐기 8개 operation(D-053 T1-1), 오류 코드 9개·레이트 리밋 2행 추가. 합계 85개 |
 | 2026-11-22 | 키 분실 선언·취소·상태 5개 operation(D-053 T1-2, key-loss.md), 오류 코드 4개(`keys_loss_pending` 423은 전 경로 공통)·레이트 리밋 2행 추가. 합계 90개 |
+| 2026-11-22 | 청구서 전달 기록 2개 operation(D-053 T2-2, delivery.md: `recordDeliveryOutcome`·`getClaimDelivery`), 오류 코드 9개 추가. 합계 92개 |

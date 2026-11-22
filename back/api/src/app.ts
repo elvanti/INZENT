@@ -23,6 +23,7 @@ import { deviceRoutes } from './modules/devices/routes.js';
 import { fileRoutes } from './modules/files/routes.js';
 import { sensitiveRoutes } from './modules/sensitive';
 import { insurerRoutes } from './modules/insurers/routes.js';
+import { deliveryRoutes } from './modules/delivery/index.js';
 import { keyLossRoutes } from './modules/key-loss/index.js';
 import { memberRoutes } from './modules/members/routes.js';
 import { signingRoutes } from './modules/signing/routes.js';
@@ -68,6 +69,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(tenantRoutes(opts.auth));
         await v1.register(customerRoutes(opts.auth));
         await v1.register(claimRoutes(opts.auth));
+        await v1.register(deliveryRoutes(opts.auth));
         await v1.register(customerRecordRoutes(opts.auth));
         await v1.register(deviceRoutes(opts.auth));
         await v1.register(deviceEnrollmentRoutes(opts.auth));

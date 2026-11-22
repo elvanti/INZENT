@@ -65,3 +65,22 @@
 - R39a 재검토 PASS(code-reviewer opus, 18.9만 누계) → 5abaff5(T1-2 파일 분리 스테이징, HEAD generated.ts로 web typecheck 확인). 새 지적: sensitive.ts `as never` → satisfies(R39b·R71), 기기 등록 front 사용 시 listEnrollmentRewrap·getDeviceEnrollment를 SENSITIVE_ENDPOINTS에(T1-3 done_when).
 - 검토자 보고: 지난번 잔류 vite는 setsid fork로 PID 오기록 + grep 패턴 불일치가 원인. 앞으로 디스패치에 "포트 응답 없음까지 확인" 명시.
 - T1-2 재검토 PASS: 733 통과. 새 지적 R1(세션 폐기+MFA 최근 토큰의 재시작이 500 → 401 매핑) → T1-3 앞 소규모 수정 후보, 선언 후 세션 재로그인·메일 미도착 안내 → T1-3 화면.
+
+## W1 마무리·W2 착수
+- 커밋: 4ebee55(T1-2), 1f1a7bf(log). push 대기(5abaff5 push 중).
+| 9 | R39b auth·security·org·coverage·sign RTK 이전 + 이월(M3·L5·L7, R47 L5·L6, satisfies) | coder(sonnet, 15.8만) | front/web/src(features 5종·pages·app·state·platform/api 일부), tooling/eslint allowlist | 완료(신규 14건, allowlist MAX 22→7, 헤드리스 5경로 오류 0) → 검토(code-reviewer opus) 진행 |
+| 10 | T2-2 claim_transmission(0020)·delivery 모듈(self_manual) | coder(sonnet, 22만) → G1 검수 opus | back/db 0020·back/api delivery·openapi·docs/api·generated.ts | 완료(db·api 688 통과, operation 92) → 검수 진행 |
+- 추천 채택(사용자 위임): T1-3(기기·분실 화면, keystore enroll)은 R39b 뒤 — 같은 features/security·app/routes를 건드려 재작업 방지. 그동안 back 쪽 T2-2 병행. T1-2 R1(재시작 500→401)은 T1-3 직전 소규모 수정.
+- push 5abaff5(R39a)·1f1a7bf(T1-2) 성공, CI 전부 초록(db-postgres로 0018 실 PG 확인).
+- T2-2 보고: 0020 enum delivery_channel(self_manual)·delivery_status, 전이 표, claim_transmission(request_no 멱등, 대상당 열린 기록 1, 종결 불변), 집계 트리거. API 2개(recordDeliveryOutcome·getClaimDelivery).
+  - 추천 채택(사용자 위임): 결과 기록 = claim.write(MFA 불요, 전송 시작은 기존 claim.send+MFA), self_manual 한 요청에 queued→sending→결과, 증빙 파일 용도는 기존 claim_attachment, 레이트 리밋 없음, 전송 취소 API는 자동 채널 도입 때.
+  - 발견(범위 밖): 0007 claim_target via_claim_write RESTRICTIVE ALL이 SELECT에도 owner_writable → owner·admin이 남의 청구 대상을 못 봄(청구 상세 targets 비는 원인 추정) → 검수자에게 재현·판정 요청.
+- R39b 결정(추천 채택): authApi 독립 fetch 유지, org 응답은 민감 목록 제외, StepUp·device는 store 싱글턴, deep import 경로 유지. react-query·zustand 의존성·호환 훅 제거는 R71.
+- 17:50 리셋 대기(5시간 한도)로 R39b·T2-2 검토 중단 → 18:41 사용자 '계속진행해' 후 SendMessage로 재개.
+- T2-2 G1 FAIL(code-reviewer opus, 18.2만): 보안 경계 통과. M1 claim_target.status 직접 UPDATE로 전송 기록 없이 집계, M2 동시 같은 requestNo 409, M3 양식 retired 시 결과 기록 차단. VW: 0007 via_claim_write가 owner·admin 열람까지 막는 결함(schema.md:1107·1147과 불일치, 의도 아님) 확인.
+  - 추천 채택(사용자 위임): M1·M2·M3·VW 모두 0020에 포함(미적용 파일, 번호 순서 유지), L1·L4 같이, L2·L3 메모. 원 coder에 수정 지시.
+- T2-2 수정(원 coder, 6만): M1·M2·M3·VW·L1·L4 반영, db·api 693 통과. m5-claims 테스트 1건 UPDATE 역할 bz_crypto로 변경(권한 회수 반영) → 재검토에서 G3 판정 요청.
+- R39b 검토 PASS(code-reviewer opus, 15만): front+tooling 313 통과, 돌연변이 10건 중 9 검출, /sign 쿠키·Authorization null 실측, 순환 0. M1(L7 드리프트 정규식이 union 응답 누락)·L1·L2·L3·L5·문구 정정은 커밋 전 원 coder가 반영(추천 채택). L4(조직 캐시 60초)·.prettierignore test/ 범위 → 남은 이슈.
+- R39b 후속 반영(M1·L1·L2·L3·L5, 181 통과) → 893925f(T2-2 파일 분리). L1 단언이 생성 엔드포인트 87개를 고정 → T2-2 generated.ts와 함께 push(R39b 단독 검증은 push worktree에서).
+- T2-2 재검토 FAIL(경미): db typecheck(Role 타입) 1줄. VW 새 노출 없음, m5-claims 교체는 G3 대상 아님·강화, BZD 충돌 없음. R-L1(document_ready 시점 양식 재확인 소실) → 복원 채택(추천, 0007 보장 유지). M3 테스트 픽스처 격리. 원 coder에 수정 지시.
+- T2-2 경미 수정 반영(원 coder 2만): Role 타입, R-L1 문서 생성 시점 양식 재확인 복원, M3 픽스처 격리. Master 검증: db·api typecheck 통과, m9-delivery·m5-claims 39 통과 → 재검토 지적 그대로 반영이라 추가 검토 생략(검토자 '다음 재검토는 typecheck만' 판단).
