@@ -48,7 +48,14 @@ export function DevicesPanel() {
     setBusy(true);
     setError(null);
     try {
-      await dispatch(revokeDevice(target.id, target.active ? reason : 'user_revoked', { stepUp: ensureStepUp }));
+      await dispatch(
+        revokeDevice(
+          target.id,
+          target.active ? reason : 'user_revoked',
+          { stepUp: ensureStepUp },
+          { active: target.active },
+        ),
+      );
       setTarget(null);
     } catch (e) {
       setError(describeError(e));
@@ -79,6 +86,9 @@ export function DevicesPanel() {
         <ul className={styles.list} aria-label="기기 목록">
           {items.map((d) => {
             const name = d.label ?? PLATFORM_LABEL[d.platform] ?? d.platform;
+            // active 기기 폐기는 이 세션 기기(남는 기기)의 소지 증명이 필요하다(T1-4 H1): '이 기기'·기기 없는 세션은 폐기할 수 없다
+            const active = d.status === 'active';
+            const blocked = active ? (d.id === here ? 'self' : here === null ? 'nodev' : null) : null;
             return (
               <li key={d.id} className={styles.item}>
                 <div className={styles.itemMain}>
@@ -93,13 +103,25 @@ export function DevicesPanel() {
                     {d.id === here ? <Badge tone="info">이 기기</Badge> : null}
                   </div>
                 </div>
-                <Button
-                  variant="secondary"
-                  onClick={() => setTarget({ id: d.id, name, active: d.status === 'active' })}
-                  aria-label={`${name} ${d.status === 'pending' ? '등록 취소' : '폐기'}`}
-                >
-                  {d.status === 'pending' ? '등록 취소' : '폐기'}
-                </Button>
+                <div className={styles.itemAction}>
+                  <Button
+                    variant="secondary"
+                    disabled={blocked !== null}
+                    onClick={() => setTarget({ id: d.id, name, active })}
+                    aria-label={`${name} ${d.status === 'pending' ? '등록 취소' : '폐기'}`}
+                  >
+                    {d.status === 'pending' ? '등록 취소' : '폐기'}
+                  </Button>
+                  {blocked === 'self' ? (
+                    <span className={styles.muted}>
+                      이 기기는 다른 기기에서 폐기하세요. 쓸 수 있는 기기가 없다면{' '}
+                      <Link to="/security/key-loss">분실 선언</Link>
+                    </span>
+                  ) : null}
+                  {blocked === 'nodev' ? (
+                    <span className={styles.muted}>기기가 연결된 세션에서만 폐기할 수 있습니다.</span>
+                  ) : null}
+                </div>
               </li>
             );
           })}
@@ -148,7 +170,7 @@ export function DevicesPanel() {
         title={target?.active ? '기기 폐기' : '등록 취소'}
         description={
           target?.active
-            ? '폐기한 기기로는 더 이상 고객 민감 정보를 열 수 없습니다. 되돌릴 수 없습니다.'
+            ? '폐기한 기기로는 더 이상 고객 민감 정보를 열 수 없습니다. 되돌릴 수 없습니다. 지금 쓰는 이 기기의 키로 확인하며, 폐기 뒤에는 남은 기기로만 열 수 있습니다.'
             : '승인 대기 중인 등록을 취소합니다.'
         }
       >

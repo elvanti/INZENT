@@ -132,6 +132,9 @@
 | 403 | `mfa_required` | 최근 5분 MFA 필요(step-up) | 민감 권한 |
 | 403 | `device_required` | 세션에 기기(`dev`) 없음 | sensitive·devices(승인) |
 | 403 | `approver_proof_invalid` | 승인 기기 소지 증명 실패(등록이 취소됨) | devices |
+| 403 | `approver_proof_required` | confirm 뒤 단계(재래핑 조회·제출·활성화)에 승인 기기 소지 증명(`x-approver-proof`)이 없거나 틀림(등록은 유지) | devices |
+| 403 | `device_proof_required` | active 기기 폐기에 남는 다른 기기의 소지 증명(`proof`·`issuedAt`) 또는 세션 기기가 없음 | devices |
+| 403 | `device_proof_invalid` | 폐기 소지 증명이 틀리거나 만료(5분)·세션 기기가 active가 아님 | devices |
 | 403 | `origin_not_allowed` | `Origin`이 허용 목록에 없음 | auth(refresh·logout) |
 | 404 | `not_found` | 자원 없음·다른 조직·경로 없음 | 전체 |
 | 404 | `device_not_found` | 사용할 수 없는 기기 | devices |
@@ -180,6 +183,7 @@
 | 409 | `fingerprint_mismatch` | 새 기기 공개키 지문 불일치 | devices |
 | 409 | `rewrap_incomplete` | 새 기기로 재래핑하지 않은 DEK가 남음 | devices |
 | 409 | `last_device` | 마지막 active 기기는 폐기 불가 | devices |
+| 409 | `self_revoke` | 세션 기기 자신은 폐기 불가(다른 기기에서 폐기하거나 분실 선언) | devices |
 | 409 | `already_assigned` | 이미 배정됨 | tenant |
 | 409 | `link_open` | 이미 열려 있는 서명 링크 있음 | signing |
 | 409 | `planner_keys_missing` | 설계사 기기 키 없음(서명 제출 불가) | public-sign |

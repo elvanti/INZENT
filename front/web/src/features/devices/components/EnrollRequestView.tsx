@@ -35,6 +35,9 @@ type Phase =
   | { kind: 'done' }
   | { kind: 'closed'; message: string };
 
+/** 코드 만료를 단말 시계로 판정할 때의 여유(ms) */
+const EXPIRY_GRACE_MS = 2 * 60_000;
+
 const platformOf = (): DevicePlatform =>
   typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches ? 'pwa' : 'browser';
 const defaultLabel = () => (navigator.userAgent.includes('Mobile') ? '휴대폰 브라우저' : '데스크톱 브라우저');
@@ -113,7 +116,8 @@ export function EnrollRequestView() {
           return;
         }
         // 코드 대조 전 만료는 서버가 다음 대조 때에야 표시하므로 여기서 대기 기기를 폐기하고 정리한다
-        if (st.status === 'pending' && Date.now() > Date.parse(waiting.expiresAt)) {
+        // 단말 시계가 빨라도 막 만든 요청을 스스로 끊지 않도록 2분 여유(T1-3 재검토 R1). 실제 만료 판정은 서버가 한다
+        if (st.status === 'pending' && Date.now() > Date.parse(waiting.expiresAt) + EXPIRY_GRACE_MS) {
           await dispatch(discardPendingDevice(waiting.deviceId, { revokeOnServer: true }));
           if (alive) setPhase({ kind: 'closed', message: '코드 사용 시간(10분)이 지났습니다.' });
           return;

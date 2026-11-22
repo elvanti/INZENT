@@ -6,6 +6,8 @@ export {
   fingerprintOf,
   localKeys,
   openApproverChallenge,
+  openRevokeChallenge,
+  REVOKE_CHALLENGE_FIELD_TYPE,
   rewrapForNewDevice,
   type ApproverChallenge,
   type EnrollRequestBody,

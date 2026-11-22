@@ -1,8 +1,9 @@
 // 기기 추가(D-053 T1-3, FN-056·N29 A)의 암호 부분. 서버 API 모양(base64url 문자열)에 맞춘 얇은 도우미이고 UI·store 비의존이다.
 // - 새 기기(요청 측): 키쌍(extractable:false) 생성 → 서버 등록 → 이 기기 키스토어의 **대기 행**에 저장(사용 중 키 슬롯은 건드리지 않는다,
 //   검토 M1). 개인키·CryptoKey는 이 모듈 밖으로 나가지 않는다.
-// - 승인 기기: 코드 대조 응답의 소지 증명 challenge를 열어 approverProof를 만들고(연 뒤 DEK 즉시 폐기), 자기 앞 래핑본을 풀어
-//   새 기기 공개키로 다시 래핑한다. 평문 DEK는 함수 안에서만 쓰고 disposeDataKey로 폐기한다.
+// - 승인 기기: 코드 대조 응답(재개는 재봉인 GET)의 소지 증명 challenge를 열어 approverProof를 만들고(연 뒤 DEK 즉시 폐기), 자기 앞
+//   래핑본을 풀어 새 기기 공개키로 다시 래핑한다. 평문 DEK는 함수 안에서만 쓰고 disposeDataKey로 폐기한다.
+// - 남는 기기: active 기기 폐기 challenge를 열어 proof를 만든다(T1-4 H1, 같은 봉인 방식·다른 문맥).
 // 새 암호 원시 함수는 만들지 않는다(crypto-core 공개 API만). 페이지 단위 재래핑 반복·재개는 ./rewrap.ts, 공개 면은 ./index.ts.
 import {
   CryptoCoreError,
@@ -16,6 +17,8 @@ import { keystore, sha256Hex, WRAP_ALG_P256 } from '..';
 
 /** 소지 증명 봉투의 필드 유형 id(서버 APPROVER_CHALLENGE_FIELD_TYPE과 같다. 실제 민감 필드 id 범위 밖) */
 export const APPROVER_CHALLENGE_FIELD_TYPE = 255;
+/** 폐기 소지 증명 봉투의 필드 유형 id(서버 REVOKE_CHALLENGE_FIELD_TYPE과 같다) */
+export const REVOKE_CHALLENGE_FIELD_TYPE = 254;
 const PROOF_LEN = 32;
 
 /** 공개키(base64url, P-256 비압축 65바이트)의 SHA-256 소문자 hex 64자. 서버 fingerprint와 같은 정의 */
@@ -84,40 +87,59 @@ export interface ApproverChallenge {
 }
 
 /**
- * 승인 기기: 코드 대조 응답의 approverChallenge를 이 기기 개인키로 연다 → approverProof(base64url 43자).
+ * 승인 기기: 코드 대조 응답(또는 재봉인 GET)의 approverChallenge를 이 기기 개인키로 연다 → approverProof(base64url 43자).
  * 문맥의 tenantId 자리는 enrollmentId(서버 봉인과 같다). 임시 DEK는 연 직후 폐기하고, 연 바이트도 인코딩 뒤 0으로 지운다.
  * 이 기기 키로 열 수 없으면(세션 기기와 다른 키 등) 오류 — 서버는 틀린 증명을 받으면 등록을 끝내므로 보내지 않는다.
  */
-export async function openApproverChallenge(
+export function openApproverChallenge(userId: string, enrollmentId: string, ch: ApproverChallenge): Promise<string> {
+  return openSealed(
+    userId,
+    enrollmentId,
+    APPROVER_CHALLENGE_FIELD_TYPE,
+    ch,
+    '이 기기의 키로 승인 확인 값을 열 수 없습니다. 이 기기가 로그인한 세션의 기기인지 확인해 주세요.',
+  );
+}
+
+/**
+ * 기기 폐기(T1-4 H1): 남는 기기(이 세션 기기)가 폐기 challenge를 자기 개인키로 연다 → proof(base64url 43자).
+ * 문맥의 tenantId 자리는 폐기 대상 기기 id(호출자가 고른 값, 서버 값이 아님), 필드 유형은 254 — 승인 challenge(등록 id, 255)·실제
+ * 민감 필드와 문맥이 겹치지 않아 범용 복호화 오라클이 되지 않는다.
+ */
+export function openRevokeChallenge(userId: string, targetDeviceId: string, ch: ApproverChallenge): Promise<string> {
+  return openSealed(
+    userId,
+    targetDeviceId,
+    REVOKE_CHALLENGE_FIELD_TYPE,
+    ch,
+    '이 기기의 키로 폐기 확인 값을 열 수 없습니다. 이 브라우저의 기기 키가 지금 세션의 기기인지 확인해 주세요.',
+  );
+}
+
+/** 서버가 이 기기 공개키로 봉인한 32바이트(임시 DEK 래핑 + 봉투)를 연다. scope = 문맥 tenantId 자리, fieldTypeId = 용도 */
+async function openSealed(
   userId: string,
-  enrollmentId: string,
+  scope: string,
+  fieldTypeId: number,
   ch: ApproverChallenge,
+  unwrapFailed: string,
 ): Promise<string> {
   const device = await keystore.forUser(userId).loadDevice();
   let dek;
   try {
     dek = await unwrapDek({ alg: ch.alg, enc: fromB64url(ch.enc), wrappedDek: fromB64url(ch.wrappedDek) }, device, {
-      tenantId: enrollmentId,
+      tenantId: scope,
       dataKeyId: ch.dataKeyId,
     });
   } catch (e) {
-    if (e instanceof CryptoCoreError)
-      throw new Error(
-        '이 기기의 키로 승인 확인 값을 열 수 없습니다. 이 기기가 로그인한 세션의 기기인지 확인해 주세요.',
-        {
-          cause: e, // CryptoCoreError: 코드별 고정 문구(키 재료·입력값 없음)
-        },
-      );
+    // CryptoCoreError: 코드별 고정 문구(키 재료·입력값 없음)
+    if (e instanceof CryptoCoreError) throw new Error(unwrapFailed, { cause: e });
     throw e;
   }
   try {
-    const c = await decryptField(
-      dek,
-      { tenantId: enrollmentId, fieldTypeId: APPROVER_CHALLENGE_FIELD_TYPE },
-      fromB64url(ch.envelope),
-    );
+    const c = await decryptField(dek, { tenantId: scope, fieldTypeId }, fromB64url(ch.envelope));
     try {
-      if (c.length !== PROOF_LEN) throw new Error('승인 확인 값의 형식이 올바르지 않습니다.');
+      if (c.length !== PROOF_LEN) throw new Error('확인 값의 형식이 올바르지 않습니다.');
       return b64url(c);
     } finally {
       c.fill(0);

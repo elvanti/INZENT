@@ -17,9 +17,11 @@
 | `getDeviceEnrollment` | `GET /v1/devices/enrollments/{id}` |
 | `verifyDeviceEnrollmentCode` | `POST /v1/devices/enrollments/verify` |
 | `confirmDeviceEnrollment` | `POST /v1/devices/enrollments/{id}/confirm` |
+| `getEnrollmentChallenge` | `GET /v1/devices/enrollments/{id}/challenge` |
 | `listEnrollmentRewrap` | `GET /v1/devices/enrollments/{id}/rewrap` |
 | `submitEnrollmentRewrap` | `POST /v1/devices/enrollments/{id}/rewrap` |
 | `activateDeviceEnrollment` | `POST /v1/devices/enrollments/{id}/activate` |
+| `getRevokeChallenge` | `POST /v1/devices/{id}/revoke/challenge` |
 | `revokeDevice` | `POST /v1/devices/{id}/revoke` |
 
 ### `registerFirstDevice`
@@ -189,7 +191,10 @@
   - 값 c = HMAC-SHA256(`BZ_DEVICE_CODE_PEPPER`, `"bozone/device-approve-pop/v1\0"` ‖ enrollment_id ‖ `\0` ‖ 승인 기기 id ‖ `\0` ‖ code_verified_at(UTC, `YYYY-MM-DDTHH:MM:SS.ffffff`)), 32바이트. 서버는 저장하지 않고 confirm 때 다시 계산해 상수시간 비교한다.
   - 봉인(crypto-core 공개 API): 서버가 임시 DEK(`dataKeyId`)로 c를 봉투 암호화(`envelope`, 필드 유형 id 255)하고 그 DEK를 승인 기기에 래핑(`alg`·`enc`·`wrappedDek`)한다. 래핑·봉투 문맥의 `tenantId` 자리에는 `enrollmentId`를 쓴다.
   - 여는 법: `unwrapDek({alg, enc, wrappedDek}, {deviceKeyId: 승인 기기 id, keyPair}, {tenantId: enrollmentId, dataKeyId})` → `decryptField(dek, {tenantId: enrollmentId, fieldTypeId: 255}, envelope)` → 32바이트를 base64url로 `approverProof`에 넣는다.
-  - 틀리면 403 `approver_proof_invalid`이고 등록이 끝난다(새 기기 폐기·등록 취소, 감사 `device_approve` outcome `proof_mismatch`). 새 기기에서 다시 요청해야 한다. challenge는 코드 대조 응답에 한 번만 온다(잃으면 새로 요청).
+  - 틀리면 403 `approver_proof_invalid`이고 등록이 끝난다(새 기기 폐기·등록 취소, 감사 `device_approve` outcome `proof_mismatch`). 새 기기에서 다시 요청해야 한다.
+  - **confirm 뒤 단계도 같은 c를 다시 낸다**(T1-4 M2): `listEnrollmentRewrap`·`submitEnrollmentRewrap`·`activateDeviceEnrollment`는 요청 헤더 `x-approver-proof`(confirm의 `approverProof`와 같은 값)를 요구한다. 없거나 틀리면 403 `approver_proof_required`이고 등록은 유지된다. `useDevice`로 `dev`만 얻은 세션이 진행 중인 등록을 쓰레기 래핑본으로 선점·활성화하는 것을 막는다. 헤더라 URL·접근 로그에 남지 않는다.
+  - c는 결정적이므로 challenge를 잃어도(새로고침·재로그인) `getEnrollmentChallenge`로 같은 c를 다시 봉인해 받는다. 지문 확인 전(`code_verified`) 재개도 된다.
+- 새 기기가 활성화되면 커밋 뒤 본인에게 알림 메일을 보낸다(개인정보 없음: 기기 이름·id·IP 없이 안내만. 실패해도 활성화는 유지, warn).
 
 ### `requestDeviceEnrollment`
 
@@ -350,6 +355,53 @@
 - 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
 - 이 경로: 403 `approver_proof_invalid`(등록 취소됨), 404 `not_found`, 409 `fingerprint_mismatch`, 409 `enroll_state`, 410 `enroll_expired`(코드 대조 후 10분 경과)
 
+### `getEnrollmentChallenge`
+
+`GET /v1/devices/enrollments/{id}/challenge` — 재개용 재봉인. 승인 기기 소지 증명 c(위 정의, 결정적)를 승인 기기 공개키로 다시 봉인해 준다. 지문 확인 전(`code_verified`)이면 이 응답의 `newDevice`로 지문을 다시 대조한 뒤 `confirmDeviceEnrollment`, 재래핑 중(`rewrapping`)이면 연 값을 `x-approver-proof`로 써서 이어 간다.
+
+- 인증: 액세스 토큰 + 세션 기기(`dev`, 없거나 active가 아니면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
+- 승인 기기 = 액세스 토큰의 `dev`. 코드를 확인한 기기가 아니면 409 `enroll_state`
+- 응답 헤더: `Cache-Control: no-store`
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  enrollmentId: string(uuid);
+  status: "code_verified" | "rewrapping";
+  newDevice: {
+    id: string(uuid);
+    alg: string;
+    publicKey: string;
+    fingerprint: string(hex 64자);
+    platform: string;
+    label: string | null;
+  };
+  approverChallenge: { // verify 응답과 같은 형식·같은 c(봉인은 매번 새로)
+    dataKeyId: string(uuid);
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
+- 이 경로: 404 `not_found`, 409 `enroll_state`(코드 대조 전·끝난 등록·승인 기기가 아님)
+
 ### `listEnrollmentRewrap`
 
 `GET /v1/devices/enrollments/{id}/rewrap` — 새 기기 래핑본이 아직 없는 DEK 페이지(id 순)와 이 기기(승인 기기) 앞 래핑본. 브라우저가 풀어서 `newDevice.publicKey`로 다시 래핑한다(래핑 문맥의 tenantId는 항목의 `tenantId`).
@@ -364,6 +416,7 @@
 | 이름 | 위치 | 필수 | 형식·제약 |
 |---|---|---|---|
 | `id` | path | 예 | `string(uuid)` |
+| `x-approver-proof` | header | 재래핑 중이면 예 | `string`, base64url 43자. confirm의 `approverProof`와 같은 값(없거나 틀리면 403 `approver_proof_required`) |
 | `after` | query | 아니오 | `string(uuid)`. 이전 페이지의 `nextAfter` |
 | `limit` | query | 아니오 | `integer`, 1..500, 기본 100 |
 
@@ -396,7 +449,7 @@
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`
-- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`, 403 `approver_proof_required`
 - 이 경로: 404 `not_found`, 409 `enroll_state`(재래핑 단계가 아님·승인 기기가 아님)
 
 ### `submitEnrollmentRewrap`
@@ -411,6 +464,7 @@
 | 이름 | 위치 | 필수 | 형식·제약 |
 |---|---|---|---|
 | `id` | path | 예 | `string(uuid)` |
+| `x-approver-proof` | header | 재래핑 중이면 예 | `string`, base64url 43자. confirm의 `approverProof`와 같은 값(없거나 틀리면 403 `approver_proof_required`) |
 
 **요청 본문** (`application/json`, 필수: 예)
 
@@ -444,12 +498,12 @@
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`
-- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`, 403 `approver_proof_required`
 - 이 경로: 404 `not_found`, 409 `enroll_state`, 409 `bad_data_key`(다른 조직·남의 DEK·없는 DEK, 알고리즘 불일치 — 문구 "이 기기 등록으로 옮길 수 있는 키가 아닙니다.")
 
 ### `activateDeviceEnrollment`
 
-`POST /v1/devices/enrollments/{id}/activate` — 현재 키 세대의 active DEK 전부에 새 기기 래핑본이 있을 때만 새 기기를 active로 바꾼다(DB가 세대 잠금으로 원자성 보장).
+`POST /v1/devices/enrollments/{id}/activate` — 현재 키 세대의 active DEK 전부에 새 기기 래핑본이 있을 때만 새 기기를 active로 바꾼다(DB가 세대 잠금으로 원자성 보장). 커밋 뒤 알림 메일(개인정보 없음).
 
 - 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
 - 승인 기기 = 액세스 토큰의 `dev`. 본문에 기기 id를 넣어도 무시한다(M1). 코드를 확인한 기기가 아니면 409 `enroll_state`
@@ -459,6 +513,7 @@
 | 이름 | 위치 | 필수 | 형식·제약 |
 |---|---|---|---|
 | `id` | path | 예 | `string(uuid)` |
+| `x-approver-proof` | header | 재래핑 중이면 예 | `string`, base64url 43자. confirm의 `approverProof`와 같은 값(없거나 틀리면 403 `approver_proof_required`) |
 
 **응답**
 
@@ -474,16 +529,64 @@
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`
-- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`, 403 `approver_proof_required`
 - 이 경로: 404 `not_found`, 409 `rewrap_incomplete`, 409 `device_limit`, 409 `no_active_keys`, 409 `enroll_state`
+
+### `getRevokeChallenge`
+
+`POST /v1/devices/{id}/revoke/challenge` — active 기기 폐기용 소지 증명 challenge. 남는 다른 active 기기(세션 `dev`)의 공개키로 봉인한 c를 준다(T1-4 H1). 서버는 상태를 저장하지 않는다.
+
+- 인증: 액세스 토큰 + 최근 5분 MFA(403 `mfa_required`) + 세션 기기(`dev`, 없거나 active가 아니면 403 `device_required`). 조직 선택(tid)은 필요 없음
+- 대상이 세션 기기 자신이면 409 `self_revoke`(그 기기는 다른 기기에서 폐기하거나, 쓸 수 있는 기기가 없으면 분실 선언 경로)
+- 값 c = HMAC-SHA256(`BZ_DEVICE_CODE_PEPPER`, `"bozone/device-revoke-pop/v1\0"` ‖ user_id ‖ `\0` ‖ 세션 id ‖ `\0` ‖ 대상 기기 id ‖ `\0` ‖ 세션 기기 id ‖ `\0` ‖ issuedAt(ms 정수 10진)), 32바이트. 세션·대상·증명 기기에 묶여 다른 세션·대상에 재사용할 수 없다. 유효 5분.
+- 봉인은 승인 challenge와 같은 방식이고 문맥만 다르다: 래핑·봉투 문맥의 `tenantId` 자리 = **대상 기기 id**, 봉투 필드 유형 id **254**. 여는 법: `unwrapDek({alg, enc, wrappedDek}, {deviceKeyId: 세션 기기 id, keyPair}, {tenantId: 대상 기기 id, dataKeyId})` → `decryptField(dek, {tenantId: 대상 기기 id, fieldTypeId: 254}, envelope)` → base64url을 `revokeDevice`의 `proof`로.
+- 응답 헤더: `Cache-Control: no-store`
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)`. 폐기할 active 기기 |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  deviceId: string(uuid);
+  issuedAt: integer; // 발급 시각(epoch ms). 폐기 본문에 그대로 보낸다
+  expiresAt: string; // issuedAt + 5분
+  challenge: {
+    dataKeyId: string(uuid);
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `mfa_required`, 403 `device_required`
+- 이 경로: 404 `device_not_found`(없음·남의 기기·active 아님), 409 `self_revoke`
 
 ### `revokeDevice`
 
 `POST /v1/devices/{id}/revoke` — 내 기기(pending·active)를 폐기한다. 그 기기 앞 래핑본 삭제, 그 기기에 연결된 세션 폐기, 그 기기가 낀 열린 등록 취소는 DB가 한다. pending 기기 폐기는 등록 취소와 같다.
 
-- 인증: 액세스 토큰(`Authorization: Bearer`). active 기기 폐기는 최근 5분 MFA 필요(403 `mfa_required`)
-- 마지막 active 기기는 폐기할 수 없다(409 `last_device`). 기기를 모두 잃었으면 분실 선언 경로를 쓴다
+- 인증: 액세스 토큰(`Authorization: Bearer`) + 최근 5분 MFA(403 `mfa_required`, pending 기기 포함 — T1-4 L2)
+- **active 기기 폐기**(T1-4 H1): 비밀번호+TOTP만으로 쓸 수 있는 기기를 지워 민감정보를 유예 없이 잃게 만드는 것을 막는다.
+  - 남는 다른 active 기기(세션 `dev`)의 소지 증명 `proof`·`issuedAt`(`getRevokeChallenge`)이 필요하다. 없으면(기기 없는 세션 포함) 403 `device_proof_required`, 틀리거나 5분이 지났거나 세션 기기가 active가 아니면 403 `device_proof_invalid`. 서버는 다시 계산해 상수시간 비교한다.
+  - 대상이 세션 기기 자신이면 409 `self_revoke`.
+  - 같은 트랜잭션에서 세션이 살아 있는지 다시 확인한다(폐기·만료된 세션이면 401 `unauthorized` — 비밀번호 재설정 뒤 남은 무상태 access 토큰 차단).
+  - 커밋 뒤 본인에게 알림 메일(개인정보 없음, 실패해도 폐기는 유지·warn).
+- 마지막 active 기기는 폐기할 수 없다(409 `last_device`). 기기를 모두 잃었거나 쓸 수 있는 기기가 없으면 분실 선언 경로를 쓴다
 - 같은 사용자의 폐기 요청은 사용자 단위 advisory 잠금으로 줄을 세운다(동시 폐기 두 건이 함께 마지막 검사를 통과하지 않게)
+- 검사 순서: 대상(404) → 최근 MFA(403) → (active) 마지막 기기(409) → 증명 유무(403) → 자기 폐기(409) → 증명 대조(403) → 세션 생존(401)
 
 **파라미터**
 
@@ -496,6 +599,8 @@
 ```text
 {
   reason?: "user_revoked" | "lost" | "storage_cleared"; // 기본 user_revoked
+  proof?: string; // active 기기 폐기에 필수. getRevokeChallenge challenge를 연 32바이트, base64url 43자
+  issuedAt?: integer; // active 기기 폐기에 필수. getRevokeChallenge 응답 값 그대로
 }
 ```
 
@@ -513,9 +618,9 @@
 **오류**
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
-- 인증·인가: 401 `unauthorized`
-- 인증·인가(추가): 403 `mfa_required`
-- 이 경로: 404 `device_not_found`(없음·남의 기기·이미 폐기), 409 `last_device`
+- 인증·인가: 401 `unauthorized`(세션 폐기·만료 포함)
+- 인증·인가(추가): 403 `mfa_required`, 403 `device_proof_required`, 403 `device_proof_invalid`
+- 이 경로: 404 `device_not_found`(없음·남의 기기·이미 폐기), 409 `last_device`, 409 `self_revoke`
 
 ## 변경 이력
 
@@ -525,3 +630,4 @@
 | 2026-11-22 | 기기 추가(등록·코드 대조·지문 확인·재래핑·활성화)와 폐기 8개 operation 추가(D-053 T1-1) |
 | 2026-11-22 | `registerFirstDevice`: 키 세대가 모두 파기된 뒤 다음 세대로 재시작 허용(D-053 T1-2), 재시작은 최근 TOTP·알림 메일·감사(반박 검토 H1) |
 | 2026-11-22 | 반박 검토 반영: 승인 기기 소지 증명(`approverChallenge`·`approverProof`, 403 `approver_proof_invalid`), 재래핑 `skipped`, 폐기 직렬화 |
+| 2026-11-23 | T1-4 반박 검토 반영: active 기기 폐기에 남는 기기의 소지 증명(`getRevokeChallenge`, `proof`·`issuedAt`, 403 `device_proof_required`·`device_proof_invalid`, 409 `self_revoke`)과 세션 생존 확인(401), 모든 폐기에 최근 MFA, confirm 뒤 단계의 `x-approver-proof`(403 `approver_proof_required`)와 재봉인 `getEnrollmentChallenge`, 활성화·폐기 알림 메일 |

@@ -4,6 +4,7 @@
 // - 403 mfa_required(최근 MFA 5분 경과): stepUp() 뒤 같은 요청을 다시. 거절되면 'paused'(mfa)로 멈춘다.
 // - 503 retry(40P01·40001, 트랜잭션 롤백): 잠깐 뒤 같은 요청을 다시(제출은 서버가 멱등, 건너뛴 수는 skipped).
 // - 페이지마다 새 기기 공개키 지문을 사람이 대조한 값과 다시 비교한다(서버가 중간에 다른 키를 내밀면 중단).
+// - 처음 진행인데 옮길 키가 있었고(confirm의 rewrapTotal > 0) 내가 낸 래핑본이 0이면 이상 신호로 활성화하지 않는다(T1-4 S3: 누군가 먼저 채움).
 import { RecoveryStop, withRecovery, type Recovery } from '../../api/recovery';
 import { fingerprintOf, rewrapForNewDevice, type NewDeviceKey, type RewrapItem, type RewrapOut } from './crypto';
 
@@ -30,6 +31,8 @@ export interface RewrapProgress {
 export type RewrapResult =
   /** 누락 0: 활성화할 수 있다. skippedUnexpected = 처음 진행인데(재개·재시도 아님) 이미 올라간 래핑본이 있었다(이상 신호) */
   | { kind: 'complete'; progress: RewrapProgress; skippedUnexpected: boolean }
+  /** 처음 진행인데 옮길 키가 있었는데도 내가 낸 래핑본이 0(누군가 먼저 채웠다). 활성화하지 말고 등록을 취소해야 한다(T1-4 S3) */
+  | { kind: 'suspicious'; progress: RewrapProgress }
   /** 이 기기로 풀 수 없는 DEK가 남아 활성화가 막힌다(N1, 안내만) */
   | { kind: 'incomplete'; progress: RewrapProgress; unrecoverable: string[] }
   /** 중단(재인증 거절·서버 혼잡·사용자 중단). 같은 등록으로 다시 부르면 남은 것부터 이어 간다 */
@@ -48,16 +51,23 @@ export class FingerprintMismatch extends Error {
 /**
  * 승인 기기의 재래핑 한 바퀴. expected는 사람이 두 화면에서 대조한 새 기기(id·지문)다.
  * resumed: 이미 일부를 올린 등록을 이어 가는 중인가(skipped를 정상으로 본다).
+ * expectedTotal: 처음 진행일 때 confirm 응답의 rewrapTotal(옮겨야 할 DEK 수). 재개면 모른다.
  */
 export async function runRewrap(
   userId: string,
   expected: { fingerprint: string; deviceId: string },
   port: RewrapPort,
-  opts: { resumed: boolean; onProgress?: (p: RewrapProgress) => void; signal?: AbortSignal } = { resumed: false },
+  opts: {
+    resumed: boolean;
+    expectedTotal?: number;
+    onProgress?: (p: RewrapProgress) => void;
+    signal?: AbortSignal;
+  } = { resumed: false },
 ): Promise<RewrapResult> {
   const progress: RewrapProgress = { done: 0, total: null, skipped: 0, unrecoverable: 0 };
   const unrecoverable: string[] = [];
   let retried = false;
+  let submitted = 0;
   let after: string | undefined;
   const fp = expected.fingerprint.toLowerCase();
   const stop = (reason: 'mfa' | 'retry' | 'aborted'): RewrapResult => ({ kind: 'paused', reason, progress });
@@ -84,6 +94,7 @@ export async function runRewrap(
         progress.done = r.rewrapDone;
         progress.total = r.rewrapTotal;
         progress.skipped += r.skipped;
+        submitted += wraps.length;
       }
       opts.onProgress?.({ ...progress });
       if (!page.nextAfter) break;
@@ -94,5 +105,6 @@ export async function runRewrap(
     throw e;
   }
   if (unrecoverable.length > 0) return { kind: 'incomplete', progress, unrecoverable };
+  if (!opts.resumed && (opts.expectedTotal ?? 0) > 0 && submitted === 0) return { kind: 'suspicious', progress };
   return { kind: 'complete', progress, skippedUnexpected: progress.skipped > 0 && !opts.resumed && !retried };
 }

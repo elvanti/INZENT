@@ -185,9 +185,15 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.body,
       }),
     }),
+    getEnrollmentChallenge: build.query<GetEnrollmentChallengeApiResponse, GetEnrollmentChallengeApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/enrollments/${queryArg.id}/challenge` }),
+    }),
     listEnrollmentRewrap: build.query<ListEnrollmentRewrapApiResponse, ListEnrollmentRewrapApiArg>({
       query: (queryArg) => ({
         url: `/v1/devices/enrollments/${queryArg.id}/rewrap`,
+        headers: {
+          'x-approver-proof': queryArg['x-approver-proof'],
+        },
         params: {
           after: queryArg.after,
           limit: queryArg.limit,
@@ -199,10 +205,22 @@ const injectedRtkApi = api.injectEndpoints({
         url: `/v1/devices/enrollments/${queryArg.id}/rewrap`,
         method: 'POST',
         body: queryArg.body,
+        headers: {
+          'x-approver-proof': queryArg['x-approver-proof'],
+        },
       }),
     }),
     activateDeviceEnrollment: build.mutation<ActivateDeviceEnrollmentApiResponse, ActivateDeviceEnrollmentApiArg>({
-      query: (queryArg) => ({ url: `/v1/devices/enrollments/${queryArg.id}/activate`, method: 'POST' }),
+      query: (queryArg) => ({
+        url: `/v1/devices/enrollments/${queryArg.id}/activate`,
+        method: 'POST',
+        headers: {
+          'x-approver-proof': queryArg['x-approver-proof'],
+        },
+      }),
+    }),
+    getRevokeChallenge: build.mutation<GetRevokeChallengeApiResponse, GetRevokeChallengeApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/${queryArg.id}/revoke/challenge`, method: 'POST' }),
     }),
     revokeDevice: build.mutation<RevokeDeviceApiResponse, RevokeDeviceApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/${queryArg.id}/revoke`, method: 'POST', body: queryArg.body }),
@@ -1314,6 +1332,28 @@ export type ConfirmDeviceEnrollmentApiArg = {
     approverProof: string;
   };
 };
+export type GetEnrollmentChallengeApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  status: 'code_verified' | 'rewrapping';
+  newDevice: {
+    id: string;
+    alg: string;
+    publicKey: string;
+    fingerprint: string;
+    platform: string;
+    label: string | null;
+  };
+  approverChallenge: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+};
+export type GetEnrollmentChallengeApiArg = {
+  id: string;
+};
 export type ListEnrollmentRewrapApiResponse = /** status 200 Default Response */ {
   enrollmentId: string;
   newDevice: {
@@ -1336,6 +1376,7 @@ export type ListEnrollmentRewrapApiArg = {
   after?: string;
   limit?: number;
   id: string;
+  'x-approver-proof'?: string;
 };
 export type SubmitEnrollmentRewrapApiResponse = /** status 200 Default Response */ {
   enrollmentId: string;
@@ -1346,6 +1387,7 @@ export type SubmitEnrollmentRewrapApiResponse = /** status 200 Default Response 
 };
 export type SubmitEnrollmentRewrapApiArg = {
   id: string;
+  'x-approver-proof'?: string;
   body: {
     wraps: {
       dataKeyId: string;
@@ -1361,6 +1403,22 @@ export type ActivateDeviceEnrollmentApiResponse = /** status 200 Default Respons
 };
 export type ActivateDeviceEnrollmentApiArg = {
   id: string;
+  'x-approver-proof'?: string;
+};
+export type GetRevokeChallengeApiResponse = /** status 200 Default Response */ {
+  deviceId: string;
+  issuedAt: number;
+  expiresAt: string;
+  challenge: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+};
+export type GetRevokeChallengeApiArg = {
+  id: string;
 };
 export type RevokeDeviceApiResponse = /** status 200 Default Response */ {
   deviceId: string;
@@ -1370,6 +1428,8 @@ export type RevokeDeviceApiArg = {
   id: string;
   body: {
     reason?: 'user_revoked' | 'lost' | 'storage_cleared';
+    proof?: string;
+    issuedAt?: number;
   };
 };
 export type GetKeyLossStatusApiResponse = /** status 200 Default Response */ {

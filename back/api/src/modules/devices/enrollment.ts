@@ -4,7 +4,11 @@
 //   승인 기기 = access 토큰의 dev 클레임(M1). 요청 본문의 기기 인자는 받지 않는다(zod가 모르는 키를 버린다)
 //   dev는 본인 active 기기 id만 맞으면 /devices/:id/use로 아무 세션에나 붙으므로 소지 증명이 아니다 → 코드 대조 응답에 승인 기기 공개키로
 //   봉인한 challenge를 싣고, 지문 확인(confirm, 재래핑 진입 관문)에서 기기가 개인키로 연 값을 대조한다(반박 검토 H1, 아래 approverChallenge)
-// - 폐기: 래핑본 삭제·세션 폐기·열린 등록 취소는 DB 트리거. active 기기 폐기는 최근 MFA, 마지막 active 기기는 거부(분실 선언 경로)
+//   confirm 뒤 단계(재래핑 조회·제출·활성화)도 같은 c를 헤더로 다시 받는다(T1-4 M2: /use로 dev만 얻은 세션의 선점 차단). c는 결정적이라
+//   재개용 재봉인 GET(/devices/enrollments/:id/challenge)이 상태 없이 같은 값을 다시 봉인한다
+// - 폐기: 래핑본 삭제·세션 폐기·열린 등록 취소는 DB 트리거. 모든 폐기는 최근 MFA(T1-4 L2), 마지막 active 기기는 거부(분실 선언 경로).
+//   active 기기 폐기는 남는 다른 active 기기(세션 dev)의 소지 증명 + 세션 생존 확인이 필요하다(T1-4 H1, 아래 revokeChallenge)
+// - 알림 메일(커밋 뒤, 개인정보 없음): 새 기기 활성화(T1-4 M1)·active 기기 폐기(T1-4 H1)
 import { createHash, createHmac, randomInt, randomUUID } from 'node:crypto';
 import { createDataKey, disposeDataKey, encryptField, wrapDek } from '@bozone/crypto-core';
 import type { FastifyRequest } from 'fastify';
@@ -54,8 +58,44 @@ export function approverChallenge(
     .update(`${enrollmentId}\0${approverId}\0${codeVerifiedAt}`)
     .digest();
 }
+
+/** 폐기 소지 증명 봉투의 필드 유형 id(승인 challenge 255와 다르고 ENC_FIELD_TYPE_IDS 밖). 봉투·래핑 문맥의 tenantId 자리에는 폐기 대상 기기 id */
+export const REVOKE_CHALLENGE_FIELD_TYPE = 254;
+/** 폐기 challenge 유효 시간(발급 시각 기준) */
+export const REVOKE_PROOF_TTL_MS = 5 * 60_000;
+
+/**
+ * 폐기 소지 증명 값 c = HMAC-SHA256(페퍼, 라벨 ‖ user ‖ 세션 sid ‖ 대상 기기 ‖ 증명 기기(dev) ‖ 발급 시각 ms).
+ * 상태를 저장하지 않는다: 폐기 요청의 issuedAt으로 다시 계산해 대조한다. 세션·대상·기기에 묶여 다른 세션·대상에 재사용할 수 없다(T1-4 H1).
+ */
+export function revokeChallenge(
+  pepper: Uint8Array,
+  p: { userId: string; sid: string; targetId: string; deviceId: string; issuedAt: number },
+): Buffer {
+  return createHmac('sha256', pepper)
+    .update('bozone/device-revoke-pop/v1\0')
+    .update(`${p.userId}\0${p.sid}\0${p.targetId}\0${p.deviceId}\0${p.issuedAt}`)
+    .digest();
+}
+
 // code_verified_at을 세션 시간대·DateStyle과 무관한 고정 문자열로
 const VERIFIED_AT = sql.raw(`to_char(e.code_verified_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US')`);
+
+/** 알림 메일 본문(개인정보 없음: 이메일·이름·기기 이름·id·IP를 넣지 않는다) */
+export const DEVICE_MAILS = {
+  activated: {
+    subject: '[보존] 새 기기가 추가되었습니다',
+    text:
+      '계정에 새 기기가 추가되어 이제 그 기기에서도 고객 민감정보를 열 수 있습니다.\n' +
+      '본인이 한 것이 아니라면 바로 [보안 > 내 기기]에서 모르는 기기를 폐기하고 비밀번호를 바꿔 주세요.',
+  },
+  revoked: {
+    subject: '[보존] 기기가 폐기되었습니다',
+    text:
+      '계정에서 사용 중이던 기기 1대가 폐기되었습니다. 그 기기로는 더 이상 고객 민감정보를 열 수 없습니다.\n' +
+      '본인이 한 것이 아니라면 바로 비밀번호를 바꾸고 [보안 > 내 기기]에서 남은 기기를 확인해 주세요.',
+  },
+} as const;
 
 const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 
@@ -95,6 +135,15 @@ function mapEnrollError(e: unknown): never {
   throw e;
 }
 
+const selfRevoke = () =>
+  new HttpError(
+    409,
+    'self_revoke',
+    '지금 쓰고 있는 이 기기는 여기서 폐기할 수 없습니다. 다른 기기에서 폐기하거나, 쓸 수 있는 기기가 없다면 분실 선언을 이용해 주세요.',
+  );
+const proofInvalid = () =>
+  new HttpError(403, 'device_proof_invalid', '기기 확인 값이 맞지 않거나 만료되었습니다. 처음부터 다시 시도해 주세요.');
+
 /** 재래핑 제출: 대상·DEK 검사(0017 data_key_wrap_check, assert_dek_owner) 거부를 등록 맥락 문구로(L4). 나머지는 mapEnrollError */
 function mapRewrapError(e: unknown): never {
   const c = pg(e);
@@ -126,6 +175,9 @@ const ApproverChallenge = z.object({
   wrappedDek: z.string(),
   envelope: z.string(),
 });
+const Proof = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+/** confirm 뒤 단계의 승인 기기 소지 증명(confirm의 approverProof와 같은 값). 헤더라 URL·접근 로그에 남지 않는다 */
+const ProofHeaders = z.looseObject({ 'x-approver-proof': Proof.optional() });
 const Progress = z.object({
   enrollmentId: z.uuid(),
   status: z.string(),
@@ -135,6 +187,11 @@ const Progress = z.object({
 
 interface ApproverKey {
   verifiedAt: string;
+  alg: string;
+  publicKey: Uint8Array;
+}
+
+interface DeviceKeyRow {
   alg: string;
   publicKey: Uint8Array;
 }
@@ -177,19 +234,15 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     return e;
   };
   /**
-   * c를 승인 기기 공개키로 봉인: 서버 임시 DEK로 c를 봉투 암호화하고 그 DEK를 승인 기기에 래핑(crypto-core 공개 API만).
-   * 문맥 tenantId = enrollment_id(HPKE info·AAD와 봉투 AAD에 들어가 다른 등록·실제 DEK 래핑본과 섞이지 않는다). 연 쪽은 unwrapDek → decryptField
+   * c를 기기 공개키로 봉인: 서버 임시 DEK로 c를 봉투 암호화하고 그 DEK를 그 기기에 래핑(crypto-core 공개 API만).
+   * 문맥 tenantId 자리(scope)와 필드 유형으로 용도를 나눈다: 승인 = (enrollment_id, 255), 폐기 = (대상 기기 id, 254).
+   * HPKE info·AAD와 봉투 AAD에 들어가 다른 용도·실제 DEK 래핑본과 섞이지 않는다. 연 쪽은 unwrapDek → decryptField
    */
-  const sealChallenge = async (enrollmentId: string, approverId: string, k: ApproverKey) => {
-    const c = approverChallenge(pepper, enrollmentId, approverId, k.verifiedAt);
+  const seal = async (c: Buffer, deviceId: string, k: DeviceKeyRow, scope: string, fieldTypeId: number) => {
     const dek = await createDataKey(randomUUID());
     try {
-      const w = await wrapDek(
-        dek,
-        { deviceKeyId: approverId, alg: k.alg, publicKey: k.publicKey },
-        { tenantId: enrollmentId },
-      );
-      const env = await encryptField(dek, { tenantId: enrollmentId, fieldTypeId: APPROVER_CHALLENGE_FIELD_TYPE }, c);
+      const w = await wrapDek(dek, { deviceKeyId: deviceId, alg: k.alg, publicKey: k.publicKey }, { tenantId: scope });
+      const env = await encryptField(dek, { tenantId: scope, fieldTypeId }, c);
       return {
         dataKeyId: dek.id,
         alg: w.alg,
@@ -202,6 +255,41 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       c.fill(0);
     }
   };
+  const sealChallenge = (enrollmentId: string, approverId: string, k: ApproverKey) =>
+    seal(
+      approverChallenge(pepper, enrollmentId, approverId, k.verifiedAt),
+      approverId,
+      k,
+      enrollmentId,
+      APPROVER_CHALLENGE_FIELD_TYPE,
+    );
+  /** confirm 뒤 단계(재래핑 조회·제출·활성화)의 승인 기기 소지 증명(T1-4 M2). 틀려도 등록은 유지한다(confirm과 달리 종료하지 않음) */
+  const assertApproverProof = (e: EnrollmentRow, dev: string, proof: string | undefined) => {
+    if (!proof || !e.codeVerifiedAt)
+      throw new HttpError(
+        403,
+        'approver_proof_required',
+        '승인한 기기의 확인 값이 필요합니다. 승인 화면을 다시 열어 주세요.',
+      );
+    const expected = approverChallenge(pepper, e.id, dev, e.codeVerifiedAt);
+    const ok = safeEqual(fromB64url(proof), expected);
+    expected.fill(0);
+    if (!ok)
+      throw new HttpError(
+        403,
+        'approver_proof_required',
+        '승인한 기기의 확인 값이 필요합니다. 승인 화면을 다시 열어 주세요.',
+      );
+  };
+  /** 커밋 뒤 알림(개인정보 없음: 기기 이름·id·IP 없이 안내만). 실패해도 처리는 유지(warn) */
+  const notify = async (req: FastifyRequest, to: string | null, m: { subject: string; text: string }, what: string) => {
+    if (!to) return;
+    await deps.mailer.send({ to, ...m }).catch(() => req.log.warn({ mail: what }, 'device mail failed after commit'));
+  };
+  const emailOf = async (tx: Tx, userId: string) =>
+    rowsOf<{ email: string }>(
+      await tx.execute(sql`select email::text as email from app.app_user where id = ${userId}`),
+    )[0]?.email ?? null;
   const assertApprover = (e: EnrollmentRow, dev: string) => {
     if (e.approver !== dev)
       throw new HttpError(409, 'enroll_state', '이 등록은 코드를 확인한 기기에서만 이어서 진행할 수 있습니다.');
@@ -481,6 +569,65 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
     );
 
+    // 3-1) 재봉인(재개): c는 결정적이라 상태 없이 같은 값을 다시 봉인한다(T1-1 재검토 R3·T1-3 L4). 지문 확인 전(code_verified)이면
+    //      새 기기 정보로 지문을 대조한 뒤 confirm한다. 승인 기기 = 세션 dev, 승인 기기 공개키로만 열린다
+    app.get(
+      '/devices/enrollments/:id/challenge',
+      {
+        preHandler: authed,
+        schema: {
+          operationId: 'getEnrollmentChallenge',
+          tags: ['devices'],
+          params: EnrollmentParams,
+          response: {
+            200: z.object({
+              enrollmentId: z.uuid(),
+              status: z.enum(['code_verified', 'rewrapping']),
+              newDevice: NewDevice,
+              approverChallenge: ApproverChallenge,
+            }),
+          },
+        },
+      },
+      async (req, reply) => {
+        const a = req.auth!;
+        const dev = approverGate(req);
+        const r = await deps.db
+          .user(a.sub, async (tx) => {
+            const e = await loadEnrollment(tx, a.sub, req.params.id);
+            assertApprover(e, dev);
+            if ((e.status !== 'code_verified' && e.status !== 'rewrapping') || !e.codeVerifiedAt)
+              throw new HttpError(409, 'enroll_state', '기기 등록이 이 단계를 진행할 수 있는 상태가 아닙니다.');
+            const n = rowsOf<{ sha: Uint8Array; platform: string; label: string | null }>(
+              await tx.execute(
+                sql`select public_key_sha256 as sha, platform, label from app.device_key where id = ${e.newDeviceId}`,
+              ),
+            )[0]!;
+            const k = rowsOf<DeviceKeyRow>(
+              await tx.execute(sql`select alg, public_key as "publicKey" from app.device_key
+                                    where id = ${dev} and user_id = ${a.sub} and status = 'active'`),
+            )[0];
+            if (!k) throw new HttpError(403, 'device_required', '승인은 이미 쓰고 있는 기기에서 해 주세요.');
+            return { e, n, k, verifiedAt: e.codeVerifiedAt };
+          })
+          .catch(mapEnrollError);
+        void reply.header('cache-control', 'no-store');
+        return {
+          enrollmentId: r.e.id,
+          status: r.e.status as 'code_verified' | 'rewrapping',
+          newDevice: {
+            id: r.e.newDeviceId,
+            alg: r.e.alg,
+            publicKey: b64url(r.e.publicKey),
+            fingerprint: hex(r.n.sha),
+            platform: r.n.platform,
+            label: r.n.label,
+          },
+          approverChallenge: await sealChallenge(r.e.id, dev, { ...r.k, verifiedAt: r.verifiedAt }),
+        };
+      },
+    );
+
     // 4) 재래핑할 DEK 페이지 + 이 기기(승인 기기) 앞 래핑본. approverWrap이 null이면 이 기기로 풀 수 없는 DEK(N1, 처리 정책은 T1-3)
     app.get(
       '/devices/enrollments/:id/rewrap',
@@ -490,6 +637,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           operationId: 'listEnrollmentRewrap',
           tags: ['devices'],
           params: EnrollmentParams,
+          headers: ProofHeaders,
           querystring: z.object({
             after: z.uuid().optional(),
             limit: z.coerce.number().int().min(1).max(500).default(100),
@@ -517,6 +665,8 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           .user(a.sub, async (tx) => {
             const e = await loadEnrollment(tx, a.sub, req.params.id);
             assertApprover(e, dev);
+            // 재래핑 단계가 아니면 아래 DB 함수가 409 enroll_state로 거부한다(기존 동작)
+            if (e.status === 'rewrapping') assertApproverProof(e, dev, req.headers['x-approver-proof']);
             const missing = rowsOf<{ dataKeyId: string; tenantId: string }>(
               await tx.execute(sql`select data_key_id as "dataKeyId", tenant_id as "tenantId"
                 from app.device_enroll_missing(${req.params.id}, ${req.query.after ?? null}::uuid, ${req.query.limit})`),
@@ -558,6 +708,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           operationId: 'submitEnrollmentRewrap',
           tags: ['devices'],
           params: EnrollmentParams,
+          headers: ProofHeaders,
           body: z.object({
             wraps: z
               .array(z.object({ dataKeyId: z.uuid(), tenantId: z.uuid(), alg: z.string(), enc: B64, wrappedDek: B64 }))
@@ -577,6 +728,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             assertApprover(e, dev);
             if (e.status !== 'rewrapping')
               throw new HttpError(409, 'enroll_state', '지문 확인을 마친 등록만 재래핑할 수 있습니다.');
+            assertApproverProof(e, dev, req.headers['x-approver-proof']);
             const roles = new Map(
               rowsOf<{ tenantId: string; role: TenantRole }>(
                 await tx.execute(
@@ -620,7 +772,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
     );
 
-    // 6) 활성화: 누락 0일 때만(DB가 세대 잠금으로 원자성 보장)
+    // 6) 활성화: 누락 0일 때만(DB가 세대 잠금으로 원자성 보장). 커밋 뒤 알림 메일(T1-4 M1)
     app.post(
       '/devices/enrollments/:id/activate',
       {
@@ -629,16 +781,19 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           operationId: 'activateDeviceEnrollment',
           tags: ['devices'],
           params: EnrollmentParams,
+          headers: ProofHeaders,
           response: { 200: z.object({ deviceId: z.uuid() }) },
         },
       },
       async (req) => {
         const a = req.auth!;
         const dev = approverGate(req);
-        const id = await deps.db
+        const r = await deps.db
           .user(a.sub, async (tx) => {
             const e = await loadEnrollment(tx, a.sub, req.params.id);
             assertApprover(e, dev);
+            // 재래핑 단계가 아니면 아래 DB 함수가 거부한다(기존 동작: enroll_state·no_active_keys)
+            if (e.status === 'rewrapping') assertApproverProof(e, dev, req.headers['x-approver-proof']);
             const d = rowsOf<{ id: string }>(
               await tx.execute(sql`select app.device_enroll_activate(${req.params.id}) id`),
             )[0]!.id;
@@ -648,14 +803,71 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               entityType: 'device_key',
               entityId: d,
             });
-            return d;
+            return { id: d, to: await emailOf(tx, a.sub) };
           })
           .catch(mapEnrollError);
-        return { deviceId: id };
+        await notify(req, r.to, DEVICE_MAILS.activated, 'device_activated');
+        return { deviceId: r.id };
       },
     );
 
-    // 기기 폐기(본인). active 기기는 최근 MFA 필요, 마지막 active 기기는 거부(남은 기기가 없으면 데이터를 영구히 잃는다)
+    // 폐기 소지 증명 challenge(T1-4 H1): 남는 다른 active 기기(세션 dev)의 공개키로 봉인한 c. 상태 없이 발급 시각으로 다시 계산한다.
+    // dev = 대상(자기 폐기)은 거부 — '이 기기'는 다른 기기에서 폐기하거나, 쓸 수 있는 기기가 없으면 분실 선언(유예) 경로
+    app.post(
+      '/devices/:id/revoke/challenge',
+      {
+        preHandler: authed,
+        schema: {
+          operationId: 'getRevokeChallenge',
+          tags: ['devices'],
+          params: z.object({ id: z.uuid() }),
+          response: {
+            200: z.object({
+              deviceId: z.uuid(),
+              issuedAt: z.number().int(),
+              expiresAt: z.string(),
+              challenge: ApproverChallenge,
+            }),
+          },
+        },
+      },
+      async (req, reply) => {
+        const a = req.auth!;
+        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        if (!a.dev) throw new HttpError(403, 'device_required', '기기 폐기는 이미 쓰고 있는 다른 기기에서 해 주세요.');
+        const dev = a.dev;
+        if (dev === req.params.id) throw selfRevoke();
+        const k = await deps.db.user(a.sub, async (tx) => {
+          const ds = rowsOf<{ id: string } & DeviceKeyRow>(
+            await tx.execute(sql`select id, alg, public_key as "publicKey" from app.device_key
+                                  where user_id = ${a.sub} and status = 'active' and id in (${req.params.id}, ${dev})`),
+          );
+          if (!ds.some((d) => d.id === req.params.id))
+            throw new HttpError(404, 'device_not_found', '폐기할 수 있는 기기가 아닙니다.');
+          const k = ds.find((d) => d.id === dev);
+          if (!k) throw new HttpError(403, 'device_required', '기기 폐기는 이미 쓰고 있는 다른 기기에서 해 주세요.');
+          return k;
+        });
+        const issuedAt = now();
+        const c = revokeChallenge(pepper, {
+          userId: a.sub,
+          sid: a.sid,
+          targetId: req.params.id,
+          deviceId: dev,
+          issuedAt,
+        });
+        void reply.header('cache-control', 'no-store');
+        return {
+          deviceId: req.params.id,
+          issuedAt,
+          expiresAt: new Date(issuedAt + REVOKE_PROOF_TTL_MS).toISOString(),
+          challenge: await seal(c, dev, k, req.params.id, REVOKE_CHALLENGE_FIELD_TYPE),
+        };
+      },
+    );
+
+    // 기기 폐기(본인). 최근 MFA 필요(pending 포함, T1-4 L2), 마지막 active 기기는 거부(남은 기기가 없으면 데이터를 영구히 잃는다).
+    // active 기기는 남는 다른 active 기기의 소지 증명(proof·issuedAt) + 세션 생존 확인(T1-4 H1). 커밋 뒤 알림 메일
     app.post(
       '/devices/:id/revoke',
       {
@@ -664,14 +876,20 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           operationId: 'revokeDevice',
           tags: ['devices'],
           params: z.object({ id: z.uuid() }),
-          body: z.object({ reason: z.enum(['user_revoked', 'lost', 'storage_cleared']).default('user_revoked') }),
+          body: z.object({
+            reason: z.enum(['user_revoked', 'lost', 'storage_cleared']).default('user_revoked'),
+            // active 기기 폐기에만 필요: getRevokeChallenge의 challenge를 세션 기기 개인키로 연 32바이트와 그 issuedAt
+            proof: Proof.optional(),
+            issuedAt: z.number().int().optional(),
+          }),
           response: { 200: z.object({ deviceId: z.uuid(), status: z.literal('revoked') }) },
         },
       },
       async (req) => {
         const a = req.auth!;
-        const reason = req.body.reason;
-        await deps.db
+        const { reason, proof, issuedAt } = req.body;
+        const at = now();
+        const to = await deps.db
           .user(a.sub, async (tx) => {
             // 사용자 단위 직렬화: 동시 폐기 두 건이 각자 'active 2대'를 보고 둘 다 통과해 0대가 되지 않게(M1, 0007:428 선례).
             // READ COMMITTED라 잠금 뒤 select는 앞선 폐기 커밋을 본다
@@ -683,15 +901,37 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             );
             const target = ds.find((d) => d.id === req.params.id);
             if (!target) throw new HttpError(404, 'device_not_found', '폐기할 수 있는 기기가 아닙니다.');
-            if (target.status === 'active') {
-              if (!isMfaFresh(a.mfa_at, now()))
-                throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+            if (!isMfaFresh(a.mfa_at, at)) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+            const active = target.status === 'active';
+            if (active) {
               if (ds.filter((d) => d.status === 'active').length <= 1)
                 throw new HttpError(
                   409,
                   'last_device',
                   '마지막 기기는 폐기할 수 없습니다. 기기를 잃었다면 분실 선언을 이용해 주세요.',
                 );
+              const dev = a.dev;
+              if (!dev || !proof || issuedAt === undefined)
+                throw new HttpError(
+                  403,
+                  'device_proof_required',
+                  '기기 폐기는 남아 있는 다른 기기에서 확인해야 합니다. 그 기기에서 다시 시도해 주세요.',
+                );
+              if (dev === target.id) throw selfRevoke();
+              if (!ds.some((d) => d.id === dev && d.status === 'active')) throw proofInvalid();
+              if (issuedAt > at || at - issuedAt > REVOKE_PROOF_TTL_MS) throw proofInvalid();
+              const expected = revokeChallenge(pepper, {
+                userId: a.sub,
+                sid: a.sid,
+                targetId: target.id,
+                deviceId: dev,
+                issuedAt,
+              });
+              const ok = safeEqual(fromB64url(proof), expected);
+              expected.fill(0);
+              if (!ok) throw proofInvalid();
+              // 세션 생존 확인: 같은 dev를 다시 기록(동작 변화 없음). 폐기·만료된 세션이면 예외 → 401(무상태 access만 남은 경우, S1b)
+              await tx.execute(sql`select app.auth_session_bind_device(${a.sid}, ${dev})`);
             }
             await tx.execute(sql`select app.device_revoke(${req.params.id}, ${reason})`);
             await audit(tx, req, {
@@ -701,12 +941,18 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               entityId: req.params.id,
               meta: { reason },
             });
+            return active ? emailOf(tx, a.sub) : null;
           })
           .catch((e: unknown) => {
-            if (pg(e).message?.includes('not a live device'))
+            const m = pg(e).message ?? '';
+            if (m.includes('not a live device'))
               throw new HttpError(404, 'device_not_found', '폐기할 수 있는 기기가 아닙니다.');
+            if (m.includes('bind device: session not found'))
+              throw new HttpError(401, 'unauthorized', '다시 로그인해 주세요.');
+            if (m.includes('bind device: not an active device')) throw proofInvalid();
             return mapEnrollError(e);
           });
+        await notify(req, to, DEVICE_MAILS.revoked, 'device_revoked');
         return { deviceId: req.params.id, status: 'revoked' as const };
       },
     );

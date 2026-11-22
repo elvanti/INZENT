@@ -49,6 +49,25 @@ const MAP: Record<string, EnrollErrorView> = {
     message: '마지막 기기는 폐기할 수 없습니다. 기기를 모두 잃었다면 분실 선언을 해 주세요.',
     action: 'key_loss',
   },
+  approver_proof_required: {
+    message:
+      '승인한 기기의 확인 값이 맞지 않습니다. 이 등록을 승인한 기기에서 [내 기기]의 진행 중인 승인으로 다시 열어 주세요.',
+    action: 'none',
+  },
+  device_proof_required: {
+    message:
+      '기기 폐기는 남아 있는 다른 기기에서 확인해야 합니다. 그 기기에서 다시 시도하거나, 쓸 수 있는 기기가 없다면 분실 선언을 해 주세요.',
+    action: 'key_loss',
+  },
+  device_proof_invalid: {
+    message: '기기 확인 값이 맞지 않거나 만료되었습니다. 처음부터 다시 시도해 주세요.',
+    action: 'none',
+  },
+  self_revoke: {
+    message:
+      '지금 쓰고 있는 이 기기는 여기서 폐기할 수 없습니다. 다른 기기에서 폐기하거나, 쓸 수 있는 기기가 없다면 분실 선언을 해 주세요.',
+    action: 'key_loss',
+  },
   mfa_required: { message: '이 작업은 2단계 인증 확인이 필요합니다.', action: 'totp' },
   device_required: {
     message: '이 세션에 연결된 기기가 없습니다. 등록된 기기에서 다시 로그인해 주세요.',

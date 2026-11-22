@@ -254,7 +254,8 @@ describe('요청 측 사용 중 키 보존(검토 M1·S4, L3)', () => {
   });
 });
 
-/** 승인 기기 쪽 가짜 서버: A 앞 래핑 DEK n개, 코드 대조 시 A 공개키로 소지 증명 challenge 봉인, 누락 목록 페이지(2개씩) */
+/** 승인 기기 쪽 가짜 서버: A 앞 래핑 DEK n개, 코드 대조 시 A 공개키로 소지 증명 challenge 봉인, 누락 목록 페이지(2개씩).
+ *  confirm 뒤 목록·제출·활성화는 x-approver-proof 헤더가 c와 같아야 한다(T1-4 M2). 재봉인 GET은 같은 c를 다시 봉인한다 */
 async function approverServer(n: number) {
   const a = await keystore.generate();
   await keystore.save({ userId: USER, deviceId: A, alg: ALG, keyPair: a.keyPair });
@@ -275,6 +276,7 @@ async function approverServer(n: number) {
   const s = {
     status: 'pending',
     proof: '',
+    c: null as Uint8Array | null,
     challenge: null as null | { dataKeyId: string; alg: string; enc: string; wrappedDek: string; envelope: string },
     got: new Map<string, { alg: string; enc: string; wrappedDek: string }>(),
     fail: [] as [RegExp, [number, unknown]][],
@@ -289,15 +291,25 @@ async function approverServer(n: number) {
     const i = s.fail.findIndex(([re]) => re.test(key));
     return i < 0 ? undefined : s.fail.splice(i, 1)[0]![1];
   };
+  /** c(없으면 새로)를 A 공개키로 봉인 */
+  const seal = async () => {
+    if (!s.c) {
+      s.c = new Uint8Array(randomBytes(32));
+      s.proof = b64(s.c);
+    }
+    const dek = await createDataKey(uuidV7());
+    const envelope = await encryptField(dek, { tenantId: ENR, fieldTypeId: 255 }, s.c);
+    const w = await wrapDek(dek, { deviceKeyId: A, alg: ALG, publicKey: unb64(a.publicKey) }, { tenantId: ENR });
+    s.challenge = { dataKeyId: dek.id, alg: w.alg, enc: b64(w.enc), wrappedDek: b64(w.wrappedDek), envelope: b64(envelope) };
+    return s.challenge;
+  };
+  const proofOk = (init: RequestInit) => new Headers(init.headers).get('x-approver-proof') === s.proof && s.proof !== '';
+  const noProof = err(403, 'approver_proof_required');
   const routes: [RegExp, Handler][] = [
     [/^POST \/v1\/devices\/enrollments\/verify$/, async (b) => {
       if ((b as { code: string }).code !== CODE) return err(400, 'enroll_code_invalid', '코드가 맞지 않습니다. 남은 시도 4회');
-      const c = new Uint8Array(randomBytes(32));
-      s.proof = b64(c);
-      const dek = await createDataKey(uuidV7());
-      const envelope = await encryptField(dek, { tenantId: ENR, fieldTypeId: 255 }, c);
-      const w = await wrapDek(dek, { deviceKeyId: A, alg: ALG, publicKey: unb64(a.publicKey) }, { tenantId: ENR });
-      s.challenge = { dataKeyId: dek.id, alg: w.alg, enc: b64(w.enc), wrappedDek: b64(w.wrappedDek), envelope: b64(envelope) };
+      s.c = null;
+      await seal();
       s.status = 'code_verified';
       return [200, { enrollmentId: ENR, remainingAttempts: 5, newDevice: { id: B, alg: ALG, publicKey: bPub, fingerprint: await fingerprintOf(bPub), platform: 'browser', label: '내 태블릿' }, approverChallenge: s.challenge }];
     }],
@@ -308,15 +320,20 @@ async function approverServer(n: number) {
       s.status = 'rewrapping';
       return [200, { enrollmentId: ENR, rewrapTotal: n }];
     }],
+    [/^GET \/v1\/devices\/enrollments\/6.*\/challenge$/, async () =>
+      s.status === 'code_verified' || s.status === 'rewrapping'
+        ? [200, { enrollmentId: ENR, status: s.status, newDevice: { id: B, alg: ALG, publicKey: s.listPub, fingerprint: await fingerprintOf(s.listPub), platform: 'browser', label: '내 태블릿' }, approverChallenge: await seal() }]
+        : err(409, 'enroll_state')],
     [/^GET \/v1\/devices\/enrollments\/6[^/]*$/, () => [200, { enrollmentId: ENR, status: s.status, rewrapTotal: n, rewrapDone: s.got.size }]],
     // 본인 확인(TOTP) 다이얼로그: 새 토큰과 내 정보(시험에서는 MFA가 계속 오래된 것으로)
     [/^POST \/v1\/auth\/totp\/verify$/, () => [200, { accessToken: 'f1', expiresIn: 900 }]],
     [/^GET \/v1\/me$/, () => [200, s.me]],
   ];
   // 목록·제출·활성화는 쿼리(after·limit)·상태를 봐야 해서 아래 Proxy에서 키 전체로 판단한다
-  const list = (key: string): [number, unknown] => {
+  const list = (key: string, init: RequestInit): [number, unknown] => {
     const f = failOnce(key);
     if (f) return f;
+    if (!proofOk(init)) return noProof;
     const q = new URLSearchParams(key.split('?')[1] ?? '');
     const after = q.get('after');
     const limit = Math.min(Number(q.get('limit') ?? 100), 2);
@@ -324,18 +341,20 @@ async function approverServer(n: number) {
     const page = missing.slice(0, limit);
     return [200, { enrollmentId: ENR, newDevice: { id: B, alg: ALG, publicKey: s.listPub }, items: page.map((d) => ({ dataKeyId: d.id, tenantId: T1, approverWrap: d.wrap })), nextAfter: missing.length > page.length ? page.at(-1)!.id : null }];
   };
-  const submit = (key: string, b: unknown): [number, unknown] => {
+  const submit = (key: string, b: unknown, init: RequestInit): [number, unknown] => {
     const f = failOnce(key);
     if (f) return f;
+    if (!proofOk(init)) return noProof;
     let skipped = 0;
     for (const w of (b as { wraps: { dataKeyId: string; alg: string; enc: string; wrappedDek: string }[] }).wraps)
       if (s.got.has(w.dataKeyId)) skipped++;
       else s.got.set(w.dataKeyId, w);
     return [200, { enrollmentId: ENR, status: s.status, rewrapTotal: n, rewrapDone: s.got.size, skipped }];
   };
-  const activate = (key: string): [number, unknown] => {
+  const activate = (key: string, init: RequestInit): [number, unknown] => {
     const f = failOnce(key);
     if (f) return f;
+    if (!proofOk(init)) return noProof;
     if (s.got.size < n) return err(409, 'rewrap_incomplete');
     s.status = 'done';
     return [200, { deviceId: B }];
@@ -343,9 +362,9 @@ async function approverServer(n: number) {
   const table = new Proxy({} as Record<string, Handler>, {
     get: (_t, key) => {
       if (typeof key !== 'string') return undefined;
-      if (/^GET \/v1\/devices\/enrollments\/6.*\/rewrap/.test(key)) return () => list(key);
-      if (/^POST \/v1\/devices\/enrollments\/6.*\/rewrap$/.test(key)) return (b: unknown) => submit(key, b);
-      if (/^POST \/v1\/devices\/enrollments\/6.*\/activate$/.test(key)) return () => activate(key);
+      if (/^GET \/v1\/devices\/enrollments\/6.*\/rewrap/.test(key)) return (_b: unknown, i: RequestInit) => list(key, i);
+      if (/^POST \/v1\/devices\/enrollments\/6.*\/rewrap$/.test(key)) return (b: unknown, i: RequestInit) => submit(key, b, i);
+      if (/^POST \/v1\/devices\/enrollments\/6.*\/activate$/.test(key)) return (_b: unknown, i: RequestInit) => activate(key, i);
       if (/^POST \/v1\/devices\/5.*\/revoke$/.test(key)) return () => ((s.status = 'cancelled'), [200, { deviceId: B, status: 'revoked' }]);
       const f = failOnce(key);
       if (f) return () => f;
@@ -458,6 +477,40 @@ describe('승인 기기', () => {
     await checkFingerprintAndApprove('이어서 키 옮기기');
     expect(await screen.findByText(/새 기기를 승인했습니다/)).toBeTruthy();
     expect(s.got.size).toBe(2);
+  });
+
+  it('T1-4 S3: 처음 진행인데 옮길 키가 이미 모두 채워져 있으면(내가 낸 것 0) 활성화하지 않고 등록 취소 안내', async () => {
+    signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
+    const { s, api } = await approverServer(3);
+    renderApp('/security/devices/approve');
+    await enterCodeAndConfirm();
+    await screen.findByLabelText('새 기기 지문');
+    for (const d of s.deks) s.got.set(d.id, { alg: ALG, enc: 'x', wrappedDek: 'garbage' }); // 공격자가 먼저 쓰레기 래핑본을 채움
+    await checkFingerprintAndApprove();
+    expect(await screen.findByText(/옮겨야 할 키가 이미 모두 옮겨져 있었습니다/)).toBeTruthy();
+    expect(api.calls.some((c) => c.key.endsWith('/activate'))).toBe(false);
+    expect(api.calls.some((c) => c.key.startsWith('POST') && c.key.endsWith('/rewrap'))).toBe(false);
+    expect(screen.getByRole('button', { name: '등록 취소(대기 기기 폐기)' })).toBeTruthy();
+    expect(s.status).toBe('rewrapping');
+  });
+
+  it('T1-4 M2·R3: 지문 확인 전(code_verified)에 새로고침해도 재봉인 GET으로 같은 증명을 다시 열어 승인을 이어 간다', async () => {
+    signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
+    const { s, api } = await approverServer(2);
+    renderApp('/security/devices/approve');
+    await enterCodeAndConfirm();
+    await screen.findByLabelText('새 기기 지문');
+    const first = s.proof;
+    cleanup();
+    api.fn.mockClear();
+    renderApp(`/security/devices/approve?e=${ENR}`);
+    expect((await screen.findByLabelText('새 기기 지문')).getAttribute('data-fingerprint')).toBe(await fingerprintOf(s.bPub));
+    await checkFingerprintAndApprove('승인하고 키 옮기기');
+    expect(await screen.findByText(/새 기기를 승인했습니다/)).toBeTruthy();
+    expect(api.calls.some((c) => c.key === `GET /v1/devices/enrollments/${ENR}/challenge`)).toBe(true);
+    expect((api.calls.find((c) => c.key.endsWith('/confirm'))!.body as { approverProof: string }).approverProof).toBe(first);
+    expect(s.got.size).toBe(2);
+    await expectStoreClean([first, s.challenge!.envelope]);
   });
 
   it('L2: 재래핑 중 새 기기 키가 바뀌면 멈추고 "이어서 진행" 대신 등록 취소를 안내', async () => {

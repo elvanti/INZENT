@@ -29,9 +29,16 @@ interface NewDeviceView {
 type Phase =
   | { kind: 'code' }
   | { kind: 'loading' }
-  /** 지문 대조. proof가 있으면 첫 확인(confirm), 없으면 재래핑 재개 전 재대조 */
-  | { kind: 'fingerprint'; enrollmentId: string; device: NewDeviceView; proof: string | null }
-  | { kind: 'rewrap'; enrollmentId: string; deviceId: string; fingerprint: string; resumed: boolean }
+  /** 지문 대조. confirmed가 false면 첫 확인(confirm), true면 재래핑 재개 전 재대조. proof = 승인 기기 소지 증명 c(메모리에만) */
+  | { kind: 'fingerprint'; enrollmentId: string; device: NewDeviceView; proof: string; confirmed: boolean }
+  | {
+      kind: 'rewrap';
+      enrollmentId: string;
+      deviceId: string;
+      fingerprint: string;
+      proof: string;
+      resumed: boolean;
+    }
   | { kind: 'done'; warnSkipped: boolean }
   /** 더 진행할 수 없음. cancelDeviceId가 있으면 그 대기 기기를 폐기(등록 취소)하라고 안내한다(지문 불일치, 검토 L2) */
   | { kind: 'stopped'; message: string; cancelDeviceId?: string; enrollmentId?: string };
@@ -44,8 +51,9 @@ type RunState =
 
 /**
  * 승인 기기(FN-056, N29 A): 새 기기 코드 입력(최근 TOTP) → 소지 증명 challenge 열기 → 사람이 두 화면 지문 대조 → 재래핑(페이지 단위,
- * 중단·재개) → 활성화. 재래핑 중 새로고침해도 주소(?e=등록 id)나 기기 목록의 링크로 이어 간다. confirm 때 확인한 새 기기 id·지문을
- * 키스토어에 남겨 재개 때 자동 대조하고(검토 M2), 기록이 없으면(다른 브라우저) 사람이 새 기기 화면을 다시 열어 대조한다.
+ * 중단·재개) → 활성화. 지문 확인 전·재래핑 중 새로고침해도 주소(?e=등록 id)나 기기 목록의 링크로 이어 간다(재봉인 GET으로 challenge를
+ * 다시 열어 c를 얻는다, T1-4 M2·R3). confirm 때 확인한 새 기기 id·지문을 키스토어에 남겨 재개 때 자동 대조하고(검토 M2), 기록이 없으면
+ * (다른 브라우저) 사람이 새 기기 화면을 다시 열어 대조한다. c는 재래핑 조회·제출·활성화에 다시 내며 화면 상태에만 있다.
  * challenge·증명·DEK는 store에 없다.
  */
 export function EnrollApproveView() {
@@ -65,6 +73,14 @@ export function EnrollApproveView() {
   const recovery = { stepUp: ensureStepUp };
   const ready = Boolean(sec?.totpEnabled && sec.sessionDeviceId);
 
+  const suspiciousStop = (enrollmentId: string, deviceId: string) =>
+    setPhase({
+      kind: 'stopped',
+      message:
+        '처음 진행인데 옮겨야 할 키가 이미 모두 옮겨져 있었습니다. 다른 누군가 이 등록을 진행했을 수 있어 활성화하지 않았습니다. 이 등록을 취소하고 비밀번호를 바꾼 뒤, 본인 기기라면 새 기기에서 다시 요청해 주세요.',
+      cancelDeviceId: deviceId,
+      enrollmentId,
+    });
   const mismatchStop = (enrollmentId: string, deviceId: string) =>
     setPhase({
       kind: 'stopped',
@@ -90,33 +106,34 @@ export function EnrollApproveView() {
     dispatch(loadEnrollmentForResume(resumeId, { stepUp: ensureStepUp }))
       .then((st) => {
         if (!alive) return;
-        if (st.status === 'rewrapping' && st.newDevice && st.approved) {
-          // 이 브라우저가 confirm 때 확인한 값과 자동 대조: 다르면 이어 가지 않는다
-          if (st.approved.newDeviceId !== st.newDevice.id || st.approved.fingerprint !== st.newDevice.fingerprint)
-            return mismatchStop(resumeId, st.approved.newDeviceId);
-          setProgress({ done: st.rewrapDone, total: st.rewrapTotal, skipped: 0, unrecoverable: 0 });
-          setPhase({
-            kind: 'rewrap',
-            enrollmentId: resumeId,
-            deviceId: st.approved.newDeviceId,
-            fingerprint: st.approved.fingerprint,
-            resumed: true,
-          });
-          setRun({ kind: 'paused', message: '확인했던 새 기기 지문과 일치합니다.' });
-        } else if (st.status === 'rewrapping' && st.newDevice)
-          setPhase({
+        if ((st.status === 'rewrapping' || st.status === 'code_verified') && st.newDevice && st.proof) {
+          const nd = st.newDevice;
+          if (st.status === 'rewrapping' && st.approved) {
+            // 이 브라우저가 confirm 때 확인한 값과 자동 대조: 다르면 이어 가지 않는다
+            if (st.approved.newDeviceId !== nd.id || st.approved.fingerprint !== nd.fingerprint)
+              return mismatchStop(resumeId, st.approved.newDeviceId);
+            setProgress({ done: st.rewrapDone, total: st.rewrapTotal, skipped: 0, unrecoverable: 0 });
+            setPhase({
+              kind: 'rewrap',
+              enrollmentId: resumeId,
+              deviceId: st.approved.newDeviceId,
+              fingerprint: st.approved.fingerprint,
+              proof: st.proof,
+              resumed: true,
+            });
+            return setRun({ kind: 'paused', message: '확인했던 새 기기 지문과 일치합니다.' });
+          }
+          // 지문 확인 전(code_verified)이면 첫 확인, 재래핑 중인데 기록이 없으면(다른 브라우저) 사람이 다시 대조
+          return setPhase({
             kind: 'fingerprint',
             enrollmentId: resumeId,
-            device: { id: st.newDevice.id, fingerprint: st.newDevice.fingerprint, label: null, platform: null },
-            proof: null,
+            device: { id: nd.id, fingerprint: nd.fingerprint, label: nd.label, platform: nd.platform },
+            proof: st.proof,
+            confirmed: st.status === 'rewrapping',
           });
-        else if (st.status === 'done') setPhase({ kind: 'done', warnSkipped: false });
+        }
+        if (st.status === 'done') setPhase({ kind: 'done', warnSkipped: false });
         else if (st.status === 'pending') setPhase({ kind: 'code' });
-        else if (st.status === 'code_verified')
-          setPhase({
-            kind: 'stopped',
-            message: '지문 확인 전에 중단된 등록은 이어 갈 수 없습니다. 새 기기에서 다시 요청해 주세요.',
-          });
         else
           setPhase({
             kind: 'stopped',
@@ -138,8 +155,15 @@ export function EnrollApproveView() {
   // 화면을 떠나면 진행 중인 재래핑을 멈춘다(남은 것은 다음에 이어 간다)
   useEffect(() => () => abort.current?.abort(), []);
 
-  const startRewrap = async (enrollmentId: string, deviceId: string, fingerprint: string, resumed: boolean) => {
-    setPhase({ kind: 'rewrap', enrollmentId, deviceId, fingerprint, resumed });
+  const startRewrap = async (
+    enrollmentId: string,
+    deviceId: string,
+    fingerprint: string,
+    proof: string,
+    resumed: boolean,
+    expectedTotal?: number,
+  ) => {
+    setPhase({ kind: 'rewrap', enrollmentId, deviceId, fingerprint, proof, resumed });
     setRun({ kind: 'running' });
     setError(null);
     const ac = new AbortController();
@@ -150,7 +174,9 @@ export function EnrollApproveView() {
           enrollmentId,
           { deviceId, fingerprint },
           {
+            proof,
             resumed,
+            expectedTotal,
             recovery,
             onProgress: setProgress,
             signal: ac.signal,
@@ -168,7 +194,12 @@ export function EnrollApproveView() {
                 : '중단했습니다.',
         });
       if (r.kind === 'incomplete') return setRun({ kind: 'incomplete', count: r.unrecoverable.length });
-      await dispatch(activateEnrollment(enrollmentId, recovery));
+      // 처음 진행인데 내가 낸 것이 0(누군가 먼저 채움): 활성화하지 않고 등록 취소를 안내한다(T1-4 S3)
+      if (r.kind === 'suspicious') {
+        setRun(null);
+        return suspiciousStop(enrollmentId, deviceId);
+      }
+      await dispatch(activateEnrollment(enrollmentId, proof, recovery));
       setRun(null);
       setPhase({ kind: 'done', warnSkipped: r.skippedUnexpected });
     } catch (e) {
@@ -196,6 +227,8 @@ export function EnrollApproveView() {
       const v: VerifiedEnrollment = await dispatch(verifyEnrollmentCode(code.trim(), recovery));
       setCode('');
       setSame(false);
+      // 지문 확인 전에 새로고침해도 재봉인 GET으로 이어 가도록 등록 id(비밀 아님)를 주소에 남긴다(T1-3 L4·R3)
+      setParams({ e: v.enrollmentId }, { replace: true });
       setPhase({
         kind: 'fingerprint',
         enrollmentId: v.enrollmentId,
@@ -206,6 +239,7 @@ export function EnrollApproveView() {
           platform: v.newDevice.platform,
         },
         proof: v.proof,
+        confirmed: false,
       });
     } catch (err) {
       fail(err);
@@ -219,20 +253,30 @@ export function EnrollApproveView() {
     setBusy(true);
     setError(null);
     try {
-      if (phase.proof !== null) {
-        await dispatch(
-          confirmEnrollment(
-            phase.enrollmentId,
-            { id: phase.device.id, fingerprint: phase.device.fingerprint },
-            phase.proof,
-            recovery,
-          ),
-        );
-        // 새로고침해도 이어 가도록 주소에 등록 id(비밀 아님)만 남긴다. 증명은 여기서 버린다
+      let total: number | undefined;
+      if (!phase.confirmed) {
+        total = (
+          await dispatch(
+            confirmEnrollment(
+              phase.enrollmentId,
+              { id: phase.device.id, fingerprint: phase.device.fingerprint },
+              phase.proof,
+              recovery,
+            ),
+          )
+        ).rewrapTotal;
+        // 새로고침해도 이어 가도록 주소에 등록 id(비밀 아님)만 남긴다. 증명은 화면 메모리에만(재개 때는 재봉인으로 다시 연다)
         setParams({ e: phase.enrollmentId }, { replace: true });
       }
       setBusy(false);
-      await startRewrap(phase.enrollmentId, phase.device.id, phase.device.fingerprint, phase.proof === null);
+      await startRewrap(
+        phase.enrollmentId,
+        phase.device.id,
+        phase.device.fingerprint,
+        phase.proof,
+        phase.confirmed,
+        total,
+      );
     } catch (err) {
       setBusy(false);
       fail(err, phase.enrollmentId);
@@ -303,7 +347,7 @@ export function EnrollApproveView() {
             그 새 기기를 지금 본인이 직접 들고 있지 않다면 승인하지 마세요. 누군가 알려 준 코드를 입력했다면 지문이
             같아도 승인하면 안 됩니다. 승인하면 그 기기가 고객 민감 정보를 열 수 있게 됩니다.
           </Notice>
-          {phase.proof === null ? (
+          {phase.confirmed ? (
             <Notice tone="info">
               이 브라우저에 지문 확인 기록이 없어 다시 대조합니다. 새 기기 화면을 지금 다시 열어 지문을 하나씩
               대조하세요.
@@ -314,7 +358,7 @@ export function EnrollApproveView() {
           <Checkbox checked={same} onCheckedChange={setSame} label="새 기기 화면의 지문과 모두 같습니다" />
           <div className={styles.actions}>
             <Button loading={busy} disabled={!same} onClick={() => void approve()}>
-              {phase.proof === null ? '이어서 키 옮기기' : '승인하고 키 옮기기'}
+              {phase.confirmed ? '이어서 키 옮기기' : '승인하고 키 옮기기'}
             </Button>
             <Button variant="danger" disabled={busy} onClick={() => void reject()}>
               지문이 다릅니다 · 등록 취소
@@ -349,7 +393,11 @@ export function EnrollApproveView() {
               <Notice role="alert" tone="warning">
                 {run.message} 남은 키부터 이어서 옮깁니다.
               </Notice>
-              <Button onClick={() => void startRewrap(phase.enrollmentId, phase.deviceId, phase.fingerprint, true)}>
+              <Button
+                onClick={() =>
+                  void startRewrap(phase.enrollmentId, phase.deviceId, phase.fingerprint, phase.proof, true)
+                }
+              >
                 이어서 진행
               </Button>
             </>

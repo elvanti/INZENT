@@ -10,7 +10,7 @@ import {
 import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { totpAt, totpStep } from '../src/auth/totp';
-import { APPROVER_CHALLENGE_FIELD_TYPE } from '../src/modules/devices/enrollment';
+import { APPROVER_CHALLENGE_FIELD_TYPE, REVOKE_CHALLENGE_FIELD_TYPE } from '../src/modules/devices/enrollment';
 import { b64, bearer, claimsOf, encryptFor, orgWithKeyedPlanner, PW, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
 // D-053 T1-1(FN-056, N29 A): 두 번째 기기 등록 → 기존 기기 승인(step-up·코드·지문) → 재래핑 → 활성화, 폐기.
@@ -20,6 +20,9 @@ let t: TestApp;
 const MED = '고혈압 약 복용 중';
 const call = (method: 'GET' | 'POST' | 'PUT', url: string, token: string, payload?: unknown) =>
   t.app.inject({ method, url: `/v1${url}`, headers: bearer(token), payload: payload as object | undefined });
+/** confirm 뒤 단계(재래핑 조회·제출·활성화): 승인 기기 소지 증명 c를 헤더로 다시 낸다(T1-4 M2) */
+const callP = (method: 'GET' | 'POST', url: string, token: string, approverProof: string, payload?: unknown) =>
+  t.app.inject({ method, url: `/v1${url}`, headers: { ...bearer(token), 'x-approver-proof': approverProof }, payload: payload as object | undefined });
 const q = async <T>(s: string, p: unknown[] = []) => (await t.pg.query<T>(s, p)).rows;
 
 let tenantId: string;
@@ -69,6 +72,14 @@ async function openProof(v: Verified, kp: DeviceKeyPair, deviceId: string) {
   );
   return b64(await decryptField(dek, { tenantId: v.enrollmentId, fieldTypeId: APPROVER_CHALLENGE_FIELD_TYPE }, unb64(ch.envelope)));
 }
+/** active 기기 폐기(T1-4 H1): 세션 기기(dev)가 challenge를 자기 개인키로 열어 proof·issuedAt을 만든다 */
+async function revokeProof(token: string, kp: DeviceKeyPair, deviceId: string, target: string) {
+  const r = (await call('POST', `/devices/${target}/revoke/challenge`, token)).json();
+  const ch = r.challenge;
+  const dek = await unwrapDek({ alg: ch.alg, enc: unb64(ch.enc), wrappedDek: unb64(ch.wrappedDek) }, { deviceKeyId: deviceId, keyPair: kp }, { tenantId: target, dataKeyId: ch.dataKeyId });
+  const c = await decryptField(dek, { tenantId: target, fieldTypeId: REVOKE_CHALLENGE_FIELD_TYPE }, unb64(ch.envelope));
+  return { proof: b64(c), issuedAt: r.issuedAt as number };
+}
 const enrollBody = (publicKey: string) => ({ publicKey, alg: 'hpke-p256-sha256-aes256gcm', platform: 'browser', label: '새 노트북' });
 
 /** 승인 기기(token·kp·deviceId)가 등록을 끝까지: 코드 → 지문 → 재래핑 → 활성화 */
@@ -78,11 +89,11 @@ async function approveAll(token: string, kp: DeviceKeyPair, deviceId: string, en
   const id = v.json().enrollmentId as string;
   const approverProof = await openProof(v.json(), kp, deviceId);
   expect((await call('POST', `/devices/enrollments/${id}/confirm`, token, { fingerprint: enr.fingerprint, approverProof })).statusCode).toBe(200);
-  await rewrapAll(token, kp, deviceId, id);
-  return call('POST', `/devices/enrollments/${id}/activate`, token);
+  await rewrapAll(token, kp, deviceId, id, approverProof);
+  return callP('POST', `/devices/enrollments/${id}/activate`, token, approverProof);
 }
-async function rewrapAll(token: string, kp: DeviceKeyPair, deviceId: string, id: string) {
-  const page = (await call('GET', `/devices/enrollments/${id}/rewrap`, token)).json();
+async function rewrapAll(token: string, kp: DeviceKeyPair, deviceId: string, id: string, approverProof: string) {
+  const page = (await callP('GET', `/devices/enrollments/${id}/rewrap`, token, approverProof)).json();
   const wraps = [];
   for (const it of page.items) {
     const w = it.approverWrap;
@@ -94,7 +105,7 @@ async function rewrapAll(token: string, kp: DeviceKeyPair, deviceId: string, id:
     );
     wraps.push({ dataKeyId: it.dataKeyId, tenantId: it.tenantId, alg: nw.alg, enc: b64(nw.enc), wrappedDek: b64(nw.wrappedDek) });
   }
-  if (wraps.length) expect((await call('POST', `/devices/enrollments/${id}/rewrap`, token, { wraps })).statusCode).toBe(200);
+  if (wraps.length) expect((await callP('POST', `/devices/enrollments/${id}/rewrap`, token, approverProof, { wraps })).statusCode).toBe(200);
 }
 
 beforeAll(async () => {
@@ -188,14 +199,14 @@ describe('기기 등록·승인·재래핑 끝-끝(실키)', () => {
   });
 
   it('재래핑: 누락 목록(이 기기 앞 래핑본, 두 테넌트) → 다른 테넌트로 낸 래핑본 거부 → 누락 있으면 활성화 거부 → 나머지 제출 → 활성화', async () => {
-    const page = await call('GET', `/devices/enrollments/${enr.enrollmentId}/rewrap?limit=2`, P.fresh);
+    const page = await callP('GET', `/devices/enrollments/${enr.enrollmentId}/rewrap?limit=2`, P.fresh, proof);
     expect(page.statusCode).toBe(200);
     expect(page.headers['cache-control']).toBe('no-store');
     const p1 = page.json();
     expect(p1.items).toHaveLength(2);
     expect(p1.nextAfter).toBe(p1.items[1].dataKeyId);
     expect(p1.items.every((i: { approverWrap: unknown }) => i.approverWrap !== null)).toBe(true);
-    const p2 = (await call('GET', `/devices/enrollments/${enr.enrollmentId}/rewrap?after=${p1.nextAfter}`, P.fresh)).json();
+    const p2 = (await callP('GET', `/devices/enrollments/${enr.enrollmentId}/rewrap?after=${p1.nextAfter}`, P.fresh, proof)).json();
     const items = [...p1.items, ...p2.items];
     expect(items).toHaveLength(3);
     expect(new Set(items.map((i: { tenantId: string }) => i.tenantId))).toEqual(new Set([tenantId, personalTenantId]));
@@ -213,18 +224,18 @@ describe('기기 등록·승인·재래핑 끝-끝(실키)', () => {
     }
     // 다른 테넌트로 낸 래핑본(조직 DEK를 개인 테넌트로)은 RLS 제출 정책이 거부 → 409 bad_data_key
     const orgWrap = wraps.find((w) => w.tenantId === tenantId)!;
-    const cross = await call('POST', `/devices/enrollments/${enr.enrollmentId}/rewrap`, P.fresh, { wraps: [{ ...orgWrap, tenantId: personalTenantId }] });
+    const cross = await callP('POST', `/devices/enrollments/${enr.enrollmentId}/rewrap`, P.fresh, proof, { wraps: [{ ...orgWrap, tenantId: personalTenantId }] });
     expect([cross.statusCode, cross.json().error.code]).toEqual([409, 'bad_data_key']);
 
     // 알 수 없는 DEK: 등록 맥락 문구(L4)
-    const unknown = await call('POST', `/devices/enrollments/${enr.enrollmentId}/rewrap`, P.fresh, { wraps: [{ ...orgWrap, dataKeyId: '0190a0a0-0000-7000-8000-000000000001' }] });
+    const unknown = await callP('POST', `/devices/enrollments/${enr.enrollmentId}/rewrap`, P.fresh, proof, { wraps: [{ ...orgWrap, dataKeyId: '0190a0a0-0000-7000-8000-000000000001' }] });
     expect([unknown.statusCode, unknown.json().error.code, unknown.json().error.message]).toEqual([409, 'bad_data_key', '이 기기 등록으로 옮길 수 있는 키가 아닙니다.']);
 
-    const part = await call('POST', `/devices/enrollments/${enr.enrollmentId}/rewrap`, P.fresh, { wraps: wraps.slice(0, 2) });
+    const part = await callP('POST', `/devices/enrollments/${enr.enrollmentId}/rewrap`, P.fresh, proof, { wraps: wraps.slice(0, 2) });
     expect(part.json()).toEqual({ enrollmentId: enr.enrollmentId, status: 'rewrapping', rewrapTotal: 3, rewrapDone: 2, skipped: 0 });
-    expect((await call('POST', `/devices/enrollments/${enr.enrollmentId}/activate`, P.fresh)).json().error.code).toBe('rewrap_incomplete');
+    expect((await callP('POST', `/devices/enrollments/${enr.enrollmentId}/activate`, P.fresh, proof)).json().error.code).toBe('rewrap_incomplete');
     // 재개: 이미 낸 것을 다시 내도 건너뛰고, 건너뛴 수를 알린다(L1)
-    const rest = await call('POST', `/devices/enrollments/${enr.enrollmentId}/rewrap`, P.fresh, { wraps });
+    const rest = await callP('POST', `/devices/enrollments/${enr.enrollmentId}/rewrap`, P.fresh, proof, { wraps });
     expect(rest.json()).toMatchObject({ rewrapDone: 3, skipped: 2 });
     expect((await call('GET', `/devices/enrollments/${enr.enrollmentId}`, bToken)).json()).toEqual({
       enrollmentId: enr.enrollmentId,
@@ -232,7 +243,7 @@ describe('기기 등록·승인·재래핑 끝-끝(실키)', () => {
       rewrapTotal: 3,
       rewrapDone: 3,
     });
-    const act = await call('POST', `/devices/enrollments/${enr.enrollmentId}/activate`, P.fresh);
+    const act = await callP('POST', `/devices/enrollments/${enr.enrollmentId}/activate`, P.fresh, proof);
     expect(act.json()).toEqual({ deviceId: enr.deviceId });
     const d = (await q<{ status: string; by: string }>(`select status, approved_by_device_id by from app.device_key where id = $1`, [enr.deviceId]))[0]!;
     expect(d).toEqual({ status: 'active', by: P.deviceId });
@@ -310,6 +321,7 @@ describe('기기 등록·승인·재래핑 끝-끝(실키)', () => {
     expect((await call('POST', `/devices/${revokeTarget}/revoke`, stale, { reason: 'lost' })).json().error.code).toBe('mfa_required');
     expect((await q<{ n: number }>(`select count(*)::int n from app.data_key_wrap where device_key_id = $1`, [revokeTarget]))[0]!.n).toBe(3);
     P.fresh = await approverA();
+    const pop = await revokeProof(P.fresh, P.kp, P.deviceId, revokeTarget); // T1-4 H1: 남는 기기 A의 소지 증명
     // M1: 폐기 트랜잭션이 사용자 단위 advisory 잠금을 쥔 채 기기 행을 바꾸는지(PGlite는 연결 하나라 실제 대기는 실 PG에서만 재현).
     // 슈퍼유저 탐침 트리거가 UPDATE 시점의 pg_locks를 기록한다
     await t.pg.exec(`
@@ -322,7 +334,7 @@ describe('기기 등록·승인·재래핑 끝-끝(실키)', () => {
         return NEW;
       end $$;
       create trigger revoke_lock_probe before update of status on app.device_key for each row execute function public.revoke_lock_probe();`);
-    const r = await call('POST', `/devices/${revokeTarget}/revoke`, P.fresh, { reason: 'lost' });
+    const r = await call('POST', `/devices/${revokeTarget}/revoke`, P.fresh, { reason: 'lost', ...pop });
     await t.pg.exec(`drop trigger revoke_lock_probe on app.device_key; drop function public.revoke_lock_probe();`);
     expect(r.json()).toEqual({ deviceId: revokeTarget, status: 'revoked' });
     expect(await q<{ held: boolean }>(`select held from public.revoke_lock_probe`)).toEqual([{ held: true }]);
@@ -374,7 +386,7 @@ describe('남의 기기·등록, 마지막 기기, 요청 빈도', () => {
     expect((await call('GET', `/devices/enrollments/${e.enrollmentId}`, st)).json().error.code).toBe('not_found');
     expect((await call('POST', `/devices/${e.deviceId}/revoke`, st, {})).json().error.code).toBe('device_not_found');
     expect((await call('POST', `/devices/${P.deviceId}/revoke`, st, {})).json().error.code).toBe('device_not_found');
-    // 본인의 pending 기기 폐기(등록 취소)는 MFA 없이 된다
+    // 본인의 pending 기기 폐기(등록 취소): 소지 증명은 필요 없다(최근 MFA는 필요, T1-4 L2 — login/mfa 직후 세션)
     const own = await loginNewBrowser(tenantId);
     expect((await call('POST', `/devices/${e.deviceId}/revoke`, own, {})).json()).toEqual({ deviceId: e.deviceId, status: 'revoked' });
     expect((await q<{ status: string }>(`select status from app.device_enrollment where id = $1`, [e.enrollmentId]))[0]!.status).toBe('cancelled');
@@ -393,9 +405,9 @@ describe('남의 기기·등록, 마지막 기기, 요청 빈도', () => {
     expect(v.statusCode).toBe(200);
     const approverProof = await openProof(v.json(), A.kp, A.deviceId);
     expect((await call('POST', `/devices/enrollments/${e.enrollmentId}/confirm`, A.fresh, { fingerprint: C.fp, approverProof })).json().rewrapTotal).toBe(1);
-    const page = (await call('GET', `/devices/enrollments/${e.enrollmentId}/rewrap`, A.fresh)).json();
+    const page = (await callP('GET', `/devices/enrollments/${e.enrollmentId}/rewrap`, A.fresh, approverProof)).json();
     expect(page.items).toEqual([{ dataKeyId: x.dataKey.id, tenantId: o.tenantId, approverWrap: null }]);
-    expect((await call('POST', `/devices/enrollments/${e.enrollmentId}/activate`, A.fresh)).json().error.code).toBe('rewrap_incomplete');
+    expect((await callP('POST', `/devices/enrollments/${e.enrollmentId}/activate`, A.fresh, approverProof)).json().error.code).toBe('rewrap_incomplete');
   });
 
   it('마지막 active 기기는 폐기할 수 없다(409 last_device)', async () => {

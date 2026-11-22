@@ -5091,6 +5091,101 @@
         }
       }
     },
+    "/v1/devices/enrollments/{id}/challenge": {
+      "get": {
+        "operationId": "getEnrollmentChallenge",
+        "tags": ["devices"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enrollmentId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["code_verified", "rewrapping"]
+                    },
+                    "newDevice": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "alg": {
+                          "type": "string"
+                        },
+                        "publicKey": {
+                          "type": "string"
+                        },
+                        "fingerprint": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "alg", "publicKey", "fingerprint", "platform", "label"],
+                      "additionalProperties": false
+                    },
+                    "approverChallenge": {
+                      "type": "object",
+                      "properties": {
+                        "dataKeyId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "alg": {
+                          "type": "string"
+                        },
+                        "enc": {
+                          "type": "string"
+                        },
+                        "wrappedDek": {
+                          "type": "string"
+                        },
+                        "envelope": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["dataKeyId", "alg", "enc", "wrappedDek", "envelope"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["enrollmentId", "status", "newDevice", "approverChallenge"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/devices/enrollments/{id}/rewrap": {
       "get": {
         "operationId": "listEnrollmentRewrap",
@@ -5126,6 +5221,15 @@
             "in": "path",
             "name": "id",
             "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            },
+            "in": "header",
+            "name": "x-approver-proof",
+            "required": false
           }
         ],
         "responses": {
@@ -5283,6 +5387,15 @@
             "in": "path",
             "name": "id",
             "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            },
+            "in": "header",
+            "name": "x-approver-proof",
+            "required": false
           }
         ],
         "responses": {
@@ -5347,6 +5460,15 @@
             "in": "path",
             "name": "id",
             "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            },
+            "in": "header",
+            "name": "x-approver-proof",
+            "required": false
           }
         ],
         "responses": {
@@ -5372,6 +5494,77 @@
         }
       }
     },
+    "/v1/devices/{id}/revoke/challenge": {
+      "post": {
+        "operationId": "getRevokeChallenge",
+        "tags": ["devices"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deviceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "issuedAt": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    },
+                    "challenge": {
+                      "type": "object",
+                      "properties": {
+                        "dataKeyId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "alg": {
+                          "type": "string"
+                        },
+                        "enc": {
+                          "type": "string"
+                        },
+                        "wrappedDek": {
+                          "type": "string"
+                        },
+                        "envelope": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["dataKeyId", "alg", "enc", "wrappedDek", "envelope"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["deviceId", "issuedAt", "expiresAt", "challenge"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/devices/{id}/revoke": {
       "post": {
         "operationId": "revokeDevice",
@@ -5387,6 +5580,15 @@
                     "default": "user_revoked",
                     "type": "string",
                     "enum": ["user_revoked", "lost", "storage_cleared"]
+                  },
+                  "proof": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "issuedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   }
                 }
               }

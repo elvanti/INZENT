@@ -21,6 +21,8 @@ export const SENSITIVE_ENDPOINTS = [
   // 기기 추가(D-053 T1-3): 승인 기기 앞 래핑본 페이지, 등록 상태·진행(R39a 재검토 Info-R2)
   'listEnrollmentRewrap',
   'getDeviceEnrollment',
+  // 기기 추가 재개(D-053 T1-4 M2): 승인 기기 공개키로 봉인한 소지 증명 challenge·새 기기 공개키
+  'getEnrollmentChallenge',
 ] as const satisfies readonly (keyof typeof generatedApi.endpoints)[];
 
 generatedApi.enhanceEndpoints({
