@@ -133,7 +133,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # 역할은 클러스터 전역이라 테스트 파일을 직렬로 돌린다(파일마다 새 데이터베이스)
-      - run: pnpm exec vitest run back/db back/jobs/test/cli-pg.test.ts --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
+      - run: pnpm exec vitest run back/db back/jobs/test/cli-pg.test.ts back/api/test/idempotency/concurrency-pg.test.ts --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
 
   # R41·R42: 실 S3 호환 서버(SeaweedFS, MinIO 공개 이미지 중단으로 교체)와 SMTP(mailpit) 통합 테스트. 자격 증명은 CI 안에서만 쓰는 더미 값이다.
   integration:

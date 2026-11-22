@@ -457,6 +457,7 @@ export type ChangeMemberRoleApiArg = {
 export type CreateInvitationApiResponse = /** status 201 Default Response */ {
   invitationId: string;
   expiresAt: string;
+  mailSent: boolean;
 };
 export type CreateInvitationApiArg = {
   body: {
@@ -527,6 +528,7 @@ export type CreateCustomerApiResponse = /** status 201 Default Response */ {
 };
 export type CreateCustomerApiArg = {
   body: {
+    id?: string;
     fields: {
       [key: string]: unknown;
     };

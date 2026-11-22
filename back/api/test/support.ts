@@ -7,7 +7,9 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
 import type { Mailer, MailMessage } from '@bozone/shared';
 import { FakeObjectStore } from '@bozone/shared/fakes';
+import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { drizzle } from 'drizzle-orm/pglite';
+import pgDriver from 'pg';
 import { buildApp, type App } from '../src/app';
 import type { AuthDeps } from '../src/auth/config';
 import { LocalKeyProvider } from '../src/auth/key-provider';
@@ -24,17 +26,49 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
+/**
+ * 실 PostgreSQL(슈퍼유저 URL)에 테스트용 새 데이터베이스를 만들고 풀(max 8)로 연결한다. 풀이라 요청이 실제로 동시에 돈다
+ * (PGlite 는 연결 하나라 직렬). DbRunner 는 PGlite 와 같이 트랜잭션마다 bz_app 으로 내려간다. 닫으면 데이터베이스를 지운다.
+ * 테스트 코드는 PGlite 와 같은 query·exec 표면만 쓴다.
+ */
+async function realPg(url: string): Promise<{ pg: PGlite; db: ReturnType<typeof drizzlePg> }> {
+  const database = `bz_api_${randomBytes(6).toString('hex')}`;
+  const urlFor = (db: string) => Object.assign(new URL(url), { pathname: `/${db}` }).toString();
+  const admin = new pgDriver.Client({ connectionString: url });
+  await admin.connect();
+  await admin.query(`create database ${database}`);
+  await admin.end();
+  const pool = new pgDriver.Pool({ connectionString: urlFor(database), max: 8 });
+  pool.on('error', () => undefined); // drop database … with (force) 가 유휴 연결을 끊을 때
+  const pg = {
+    query: async (q: string, p?: unknown[]) => pool.query(q, p as unknown[] | undefined),
+    exec: async (q: string) => pool.query(q),
+    async close() {
+      await pool.end();
+      const a = new pgDriver.Client({ connectionString: url });
+      await a.connect();
+      await a.query(`drop database if exists ${database} with (force)`);
+      await a.end();
+    },
+  };
+  return { pg: pg as unknown as PGlite, db: drizzlePg({ client: pool }) };
+}
+
 /** 통합 테스트는 모든 요청이 같은 루프백 IP라 IP 축 한도만 넓힌다(계정 축 규칙은 그대로). realRateLimits면 기본값 그대로 */
 export async function startTestApp(
-  opts: { realRateLimits?: boolean; rateRules?: AuthDeps['rateRules']; mailer?: Mailer } = {},
+  opts: { realRateLimits?: boolean; rateRules?: AuthDeps['rateRules']; mailer?: Mailer; pgUrl?: string } = {},
 ): Promise<TestApp> {
-  const pg = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
+  // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
+  const real = opts.pgUrl ? await realPg(opts.pgUrl) : undefined;
+  const pg = real?.pg ?? (await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } }));
   await migrate(pg, loadMigrations(MIGRATIONS_DIR));
   await pg.exec(`insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active')`);
   const mails: MailMessage[] = [];
   const clock = { now: Date.parse('2026-11-18T10:00:00Z') };
   const deps: AuthDeps = {
-    db: createDbRunner(drizzle({ client: pg }), { lowerRole: 'bz_app' }),
+    db: createDbRunner(real ? (real.db as unknown as ReturnType<typeof drizzle>) : drizzle({ client: pg }), {
+      lowerRole: 'bz_app',
+    }),
     jwtSecret: randomBytes(32),
     pepper: randomBytes(32),
     keyProvider: new LocalKeyProvider(randomBytes(32)),

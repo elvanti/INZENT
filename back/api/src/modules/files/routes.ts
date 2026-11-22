@@ -31,6 +31,7 @@ const PURPOSES = [
 ] as const;
 
 const pgCode = (e: unknown) => (e as { cause?: { code?: string } }).cause?.code;
+const pgConstraint = (e: unknown) => (e as { cause?: { constraint?: string } }).cause?.constraint;
 
 export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
@@ -91,18 +92,58 @@ export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         writer(req);
         const b = req.body;
         const owner = b.ownerUserId ?? req.auth!.sub;
-        const id = randomUUID();
+        const dataKeyId = (b.dataKey?.id ?? b.dataKeyId)!;
+        const sha = Buffer.from(b.sha256Cipher, 'hex');
+        let id: string = randomUUID();
         try {
           await deps.db.tenant(ctxOf(req), async (tx) => {
+            // 멱등(I-4): 자연 키 = (DEK, 암호문 sha256). AES-GCM 무작위 nonce 라 다른 업로드는 암호문이 다르므로, 같은 키·같은 암호문은
+            // 같은 업로드의 재전송이다. DEK 단위로 직렬화한 뒤 이미 등록된 파일이 있으면 새 행(·DEK)을 만들지 않고 그 fileId 를 돌려준다
+            await tx.execute(
+              sql`select pg_advisory_xact_lock(hashtextextended(${`file_register:${dataKeyId.toLowerCase()}`}, 0))`,
+            );
+            const prev = rowsOf<{
+              id: string;
+              owner: string;
+              purpose: string;
+              mime: string;
+              size: string;
+              cipher: string;
+            }>(
+              await tx.execute(sql`select id, owner_user_id as owner, purpose::text as purpose, mime, size_bytes::text as size,
+                  cipher_bytes::text as cipher from app.file_object
+                where data_key_id = ${dataKeyId} and sha256_cipher = ${sha}::bytea and deleted_at is null`),
+            )[0];
+            if (prev) {
+              const same =
+                prev.owner === owner &&
+                prev.purpose === b.purpose &&
+                prev.mime === b.mime &&
+                Number(prev.size) === b.sizeBytes &&
+                Number(prev.cipher) === b.cipherBytes;
+              if (!same) throw new HttpError(409, 'file_conflict', '같은 암호문이 다른 정보로 이미 등록되어 있습니다.');
+              id = prev.id;
+              return;
+            }
             if (b.dataKey) await insertDataKey(tx, req, owner, b.dataKey);
             await tx.execute(sql`insert into app.file_object (id, tenant_id, owner_user_id, purpose, storage_key, mime, size_bytes, cipher_bytes,
                 data_key_id, sha256_cipher, page_count)
               values (${id}, ${req.tenant!.tenantId}, ${owner}, ${b.purpose}::app.file_purpose, ${`t/${req.tenant!.tenantId}/${randomUUID()}`},
-                ${b.mime}, ${b.sizeBytes}, ${b.cipherBytes}, ${b.dataKey?.id ?? b.dataKeyId}, ${Buffer.from(b.sha256Cipher, 'hex')}::bytea,
+                ${b.mime}, ${b.sizeBytes}, ${b.cipherBytes}, ${dataKeyId}, ${sha}::bytea,
                 ${b.pageCount ?? null})`);
           });
         } catch (e) {
+          if (e instanceof HttpError) throw e;
           mapKeyError(e);
+          // I-4: DEK id 가 이미 있는데 이 요청자에게 보이는 같은 파일이 없다(다른 용도에 쓰인 DEK, 또는 보이지 않는 파일). 500 대신 409
+          if (pgCode(e) === '23505' && pgConstraint(e) === 'data_key_pkey')
+            throw new HttpError(
+              409,
+              'data_key_exists',
+              '이 암호화 키는 이미 등록되어 있습니다. 파일을 새로 암호화해 주세요.',
+            );
+          if (pgCode(e) === '23505' && pgConstraint(e) === 'file_once')
+            throw new HttpError(409, 'file_conflict', '같은 파일이 이미 등록되어 있습니다.');
           if (pgCode(e) === '42501') throw new HttpError(403, 'forbidden', '이 담당자로 파일을 등록할 수 없습니다.');
           if (pgCode(e) === 'P0001')
             throw new HttpError(409, 'bad_data_key', '암호화 키가 파일 소유자의 현재 키가 아닙니다.');

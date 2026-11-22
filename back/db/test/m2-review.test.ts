@@ -89,12 +89,15 @@ describe('B2: invited→active는 수락 함수만 (D-026 2)', () => {
 });
 
 describe('app.accept_invitation (D-026 2, TASK-015 done_when의 DB 쪽)', () => {
-  const addInvite = (hash: string, email: string, opts: { expires?: string; tenant?: string } = {}) =>
-    su(
+  // 0019 invitation_one_pending: 같은 조직·이메일의 수락 전 초대는 1개라, API(createInvitation)처럼 이전 대기 초대를 지우고 넣는다
+  const addInvite = async (hash: string, email: string, opts: { expires?: string; tenant?: string } = {}) => {
+    await su(`delete from app.invitation where tenant_id = $1 and email = $2 and accepted_at is null`, [opts.tenant ?? TA, email]);
+    return su(
       `insert into app.invitation (tenant_id, email, role, token_hash, expires_at, created_by)
        values ($1, $2, 'assistant', decode($3, 'hex'), now() + $4::interval, $5)`,
       [opts.tenant ?? TA, email, hash, opts.expires ?? '1 day', opts.tenant === TB ? OB : AA],
     );
+  };
   const accept = (user: string, hash: string) =>
     asUser(t.db, user, (tx) => tx.execute<{ tenant_id: string }>(sql`select * from app.accept_invitation(decode(${hash}, 'hex'))`));
   // 실패해도 다음 테스트가 오염되지 않게 NEW의 A 멤버십은 매번 지운다
@@ -262,7 +265,7 @@ describe('역할 변경 규칙 (D-030)', () => {
     const inv = (c: ReturnType<typeof ctx>, by: string, role: string, h: string) =>
       inTenant(t.db, c, (tx) =>
         tx.execute(sql`insert into app.invitation (tenant_id, email, role, token_hash, expires_at, created_by)
-                       values (${TA}, 'z@x.com', ${role}::app.tenant_role, decode(${h}, 'hex'), now() + interval '1 day', ${by})`),
+                       values (${TA}, ${`z-${h}@x.com`}, ${role}::app.tenant_role, decode(${h}, 'hex'), now() + interval '1 day', ${by})`),
       );
     await expectPgError(inv(admin, AA, 'admin', 'd1'), '42501');
     await inv(owner, OA, 'admin', 'd2');

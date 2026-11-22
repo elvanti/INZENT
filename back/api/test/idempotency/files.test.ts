@@ -20,28 +20,45 @@ afterAll(async () => {
   await t?.close();
 });
 
-describe('registerFile 재전송', () => {
-  it('현재 동작(결함 후보): 새 DEK(dataKey)를 실은 같은 본문을 다시 보내면 DEK PK 충돌이 매핑되지 않아 500 internal_error', async () => {
+describe('registerFile 재전송(I-4 수정: 같은 DEK·같은 암호문 = 같은 파일)', () => {
+  it('새 DEK(dataKey)를 실은 같은 본문을 다시 보내면 201, 같은 fileId(500·고아 행 없음)', async () => {
     const e = await encryptFor(t, P.fresh, tenantId, P.userId, new Uint8Array(100).fill(2), 7);
     const body = { purpose: 'claim_attachment', mime: 'image/jpeg', sizeBytes: 100, cipherBytes: e.envelope.length, sha256Cipher: hex(e.envelope), dataKey: e.dataKey };
     const n0 = await fileRows();
     const r1 = await call('POST', '/files', body);
     const r2 = await call('POST', '/files', body);
-    expect(r1.statusCode).toBe(201);
-    expect([r2.statusCode, r2.json().error.code]).toEqual([500, 'internal_error']);
-    expect(await fileRows()).toBe(n0 + 1); // 2번째 tx는 통째로 롤백
+    expect([r1.statusCode, r2.statusCode]).toEqual([201, 201]);
+    expect(r2.json()).toEqual(r1.json());
+    expect(await fileRows()).toBe(n0 + 1);
   });
 
-  it('현재 동작(결함 후보): 기존 DEK(dataKeyId)로 다시 보내면 둘 다 201, 서로 다른 fileId(고아 파일 행이 쌓인다)', async () => {
+  it('기존 DEK(dataKeyId)로 다시 보내도(Promise.all) 같은 fileId, 파일 행은 늘지 않는다', async () => {
     const e = await encryptFor(t, P.fresh, tenantId, P.userId, new Uint8Array(100).fill(3), 7);
     const first = { purpose: 'claim_attachment', mime: 'image/jpeg', sizeBytes: 100, cipherBytes: e.envelope.length, sha256Cipher: hex(e.envelope), dataKey: e.dataKey };
-    expect((await call('POST', '/files', first)).statusCode).toBe(201);
+    const r0 = await call('POST', '/files', first);
+    expect(r0.statusCode).toBe(201);
     const again = { ...first, dataKey: undefined, dataKeyId: e.dataKey.id };
     const n0 = await fileRows();
     const [a, b] = await Promise.all([call('POST', '/files', again), call('POST', '/files', again)]);
     expect([a!.statusCode, b!.statusCode]).toEqual([201, 201]);
-    expect(a!.json().fileId).not.toBe(b!.json().fileId);
-    expect(await fileRows()).toBe(n0 + 2);
+    expect([a!.json().fileId, b!.json().fileId]).toEqual([r0.json().fileId, r0.json().fileId]);
+    expect(await fileRows()).toBe(n0);
+  });
+
+  it('같은 암호문을 다른 정보(용도)로 등록하려 하면 409 file_conflict', async () => {
+    const e = await encryptFor(t, P.fresh, tenantId, P.userId, new Uint8Array(100).fill(5), 7);
+    const body = { purpose: 'claim_attachment', mime: 'image/jpeg', sizeBytes: 100, cipherBytes: e.envelope.length, sha256Cipher: hex(e.envelope), dataKey: e.dataKey };
+    expect((await call('POST', '/files', body)).statusCode).toBe(201);
+    const r = await call('POST', '/files', { ...body, dataKey: undefined, dataKeyId: e.dataKey.id, purpose: 'policy_certificate' });
+    expect([r.statusCode, r.json().error.code]).toEqual([409, 'file_conflict']);
+  });
+
+  it('이미 있는 DEK id 로 다른 암호문을 새 DEK 처럼 다시 보내면 500 이 아니라 409 data_key_exists', async () => {
+    const e = await encryptFor(t, P.fresh, tenantId, P.userId, new Uint8Array(100).fill(6), 7);
+    const body = { purpose: 'claim_attachment', mime: 'image/jpeg', sizeBytes: 100, cipherBytes: e.envelope.length, sha256Cipher: hex(e.envelope), dataKey: e.dataKey };
+    expect((await call('POST', '/files', body)).statusCode).toBe(201);
+    const r = await call('POST', '/files', { ...body, sha256Cipher: 'ab'.repeat(32) });
+    expect([r.statusCode, r.json().error.code]).toEqual([409, 'data_key_exists']);
   });
 });
 

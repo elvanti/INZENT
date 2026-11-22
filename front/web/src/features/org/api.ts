@@ -26,7 +26,10 @@ export const orgApi = {
   changeRole: (userId: string, role: TenantRole) =>
     api.request<{ userId: string; role: TenantRole }>(`/tenant/members/${userId}`, json('PATCH', { role })),
   invite: (email: string, role: Exclude<TenantRole, 'owner'>) =>
-    api.request<{ invitationId: string; expiresAt: string }>('/tenant/invitations', json('POST', { email, role })),
+    api.request<{ invitationId: string; expiresAt: string; mailSent: boolean }>(
+      '/tenant/invitations',
+      json('POST', { email, role }),
+    ),
   assignments: () => api.request<{ items: Assignment[] }>('/tenant/assistant-assignments'),
   assign: (assistantUserId: string, plannerUserId: string) =>
     api.request<unknown>('/tenant/assistant-assignments', json('POST', { assistantUserId, plannerUserId })),

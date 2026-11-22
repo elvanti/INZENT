@@ -33,28 +33,44 @@ afterAll(async () => {
   await t?.close();
 });
 
-describe('addAttachment 재전송', () => {
-  it('현재 동작(결함 후보): 같은 fileId를 순차로 두 번 보내면 둘 다 201, 같은 파일이 첨부 2건(순서 1·2)으로 남는다', async () => {
+describe('addAttachment 재전송(I-1 수정: 같은 청구·같은 파일은 살아 있는 첨부 1개)', () => {
+  it('같은 fileId를 순차로 두 번 보내면 둘 다 201이고 응답이 같다. 첨부는 1건(순서 1), 장수 1', async () => {
     const claimId = await newClaim();
     const fileId = await uploadFile();
     const body = { fileId, pageCount: 1 };
     const r1 = await call('POST', `/claims/${claimId}/attachments`, body);
     const r2 = await call('POST', `/claims/${claimId}/attachments`, body);
     expect([r1.statusCode, r2.statusCode]).toEqual([201, 201]);
-    const items = r2.json().items as { fileId: string; pageOrder: number }[];
-    expect(items.map((i) => [i.fileId, i.pageOrder])).toEqual([
-      [fileId, 1],
-      [fileId, 2],
-    ]);
-    expect(r2.json().totalPages).toBe(2);
+    expect(r2.json()).toEqual(r1.json());
+    expect((r2.json().items as { fileId: string; pageOrder: number }[]).map((i) => [i.fileId, i.pageOrder])).toEqual([[fileId, 1]]);
+    expect(r2.json().totalPages).toBe(1);
   });
 
-  it('현재 동작(결함 후보): Promise.all 동시 2건도(PGlite 직렬) 둘 다 201, 첨부 2건', async () => {
+  it('Promise.all 동시 2건도 둘 다 201, 첨부 1건(청구 단위 잠금 뒤 중복 확인)', async () => {
     const claimId = await newClaim();
     const fileId = await uploadFile();
     const rs = await Promise.all([1, 2].map(() => call('POST', `/claims/${claimId}/attachments`, { fileId, pageCount: 1 })));
     expect(rs.map((r) => r.statusCode)).toEqual([201, 201]);
     const list = (await call('GET', `/claims/${claimId}/attachments`)).json().items as { fileId: string }[];
-    expect(list.filter((i) => i.fileId === fileId)).toHaveLength(2);
+    expect(list.filter((i) => i.fileId === fileId)).toHaveLength(1);
+  });
+
+  it('같은 파일을 다른 설정(장수)으로 다시 붙이면 재전송이 아니므로 409 already_attached, 첨부는 그대로 1건', async () => {
+    const claimId = await newClaim();
+    const fileId = await uploadFile();
+    expect((await call('POST', `/claims/${claimId}/attachments`, { fileId, pageCount: 1 })).statusCode).toBe(201);
+    const r = await call('POST', `/claims/${claimId}/attachments`, { fileId, pageCount: 2 });
+    expect([r.statusCode, r.json().error.code]).toEqual([409, 'already_attached']);
+    expect((await call('GET', `/claims/${claimId}/attachments`)).json().totalPages).toBe(1);
+  });
+
+  it('삭제한 뒤 같은 파일을 다시 붙이는 것은 허용(살아 있는 첨부 기준)', async () => {
+    const claimId = await newClaim();
+    const fileId = await uploadFile();
+    const a = (await call('POST', `/claims/${claimId}/attachments`, { fileId, pageCount: 1 })).json().items[0].id as string;
+    expect((await t.app.inject({ method: 'DELETE', url: `/v1/claims/${claimId}/attachments/${a}`, headers: bearer(P.fresh) })).statusCode).toBe(200);
+    const again = await call('POST', `/claims/${claimId}/attachments`, { fileId, pageCount: 1 });
+    expect(again.statusCode).toBe(201);
+    expect(again.json().items).toHaveLength(1);
   });
 });

@@ -23,6 +23,8 @@ const owner = ctx(TA, OA, 'owner');
 type C = typeof planner;
 type Role = 'bz_app' | 'bz_crypto';
 const h32 = (b: number) => new Uint8Array(32).fill(b);
+// 0019 file_once: 같은 DEK·같은 암호문 해시의 살아 있는 파일은 1개라, 파일 행마다 다른 해시를 쓴다
+const uniqueSha = () => crypto.getRandomValues(new Uint8Array(32));
 
 /** draft 청구 + 대상 2개(손해·생명) */
 const newClaim = (signMode: 'in_person' | 'untact' = 'in_person') =>
@@ -45,7 +47,7 @@ const docFile = (c: C = planner, purpose = 'claim_document', role: Role = 'bz_cr
     async (tx) =>
       (
         await tx.execute<{ id: string }>(sql`insert into app.file_object (tenant_id, owner_user_id, purpose, storage_key, mime, size_bytes, cipher_bytes, data_key_id, sha256_cipher)
-          values (${TA}, ${c.userId}, ${purpose}::app.file_purpose, ${'doc/' + crypto.randomUUID()}, 'application/pdf', 1, 50, ${KA}, ${h32(7)}::bytea) returning id`)
+          values (${TA}, ${c.userId}, ${purpose}::app.file_purpose, ${'doc/' + crypto.randomUUID()}, 'application/pdf', 1, 50, ${KA}, ${uniqueSha()}::bytea) returning id`)
       ).rows[0]!.id,
     role,
   );

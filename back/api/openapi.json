@@ -842,9 +842,12 @@
                     },
                     "expiresAt": {
                       "type": "string"
+                    },
+                    "mailSent": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["invitationId", "expiresAt"],
+                  "required": ["invitationId", "expiresAt", "mailSent"],
                   "additionalProperties": false
                 }
               }
@@ -1102,6 +1105,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                  },
                   "fields": {
                     "type": "object",
                     "propertyNames": {
@@ -1245,36 +1253,64 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
+                  "anyOf": [
+                    {
                       "type": "object",
                       "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": ["duplicate_candidates"]
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["duplicate_candidates"]
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "requestId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["code", "message", "requestId"],
+                          "additionalProperties": false
                         },
-                        "message": {
-                          "type": "string"
-                        },
-                        "requestId": {
-                          "type": "string"
+                        "duplicateIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
                         }
                       },
-                      "required": ["code", "message", "requestId"],
+                      "required": ["error", "duplicateIds"],
                       "additionalProperties": false
                     },
-                    "duplicateIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      }
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": ["customer_id_conflict"]
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "requestId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["code", "message", "requestId"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["error"],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": ["error", "duplicateIds"],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }

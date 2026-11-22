@@ -169,6 +169,7 @@ Table app.claim {
   indexes {
     (tenant_id, claim_no) [unique, name: 'claim_tenant_id_claim_no_key']
     (tenant_id, id) [unique, name: 'claim_tenant_id_id_key']
+    `(reclaim_of_id) WHERE ((reclaim_of_id IS NOT NULL) AND (deleted_at IS NULL) AND (status = ANY (ARRAY['draft'::app.claim_status, 'awaiting_signature'::app.claim_status, 'signed'::app.claim_status, 'document_ready'::app.claim_status, 'sending'::app.claim_status, 'failed'::app.claim_status, 'partially_failed'::app.claim_status])))` [unique, name: 'claim_one_open_reclaim', note: '부분·표현식 unique 인덱스']
   }
 
   Note: 'RLS on(force) · 정책 7 · 트리거 3'
@@ -188,6 +189,7 @@ Table app.claim_attachment {
   deleted_at "timestamp with time zone"
 
   indexes {
+    `(claim_id, file_id) WHERE (deleted_at IS NULL)` [unique, name: 'attach_file_once', note: '부분·표현식 unique 인덱스']
     `(claim_id, page_order) WHERE (deleted_at IS NULL)` [unique, name: 'attach_order', note: '부분·표현식 unique 인덱스']
   }
 
@@ -474,6 +476,7 @@ Table app.file_object {
 
   indexes {
     (tenant_id, id) [unique, name: 'file_object_tenant_id_id_key']
+    `(data_key_id, sha256_cipher) WHERE (deleted_at IS NULL)` [unique, name: 'file_once', note: '부분·표현식 unique 인덱스']
   }
 
   Note: 'RLS on(force) · 정책 9 · 트리거 1'
@@ -489,6 +492,10 @@ Table app.invitation {
   accepted_at "timestamp with time zone"
   created_by uuid [not null]
   created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    `(tenant_id, email) WHERE (accepted_at IS NULL)` [unique, name: 'invitation_one_pending', note: '부분·표현식 unique 인덱스']
+  }
 
   Note: 'RLS on(force) · 정책 4 · 트리거 0'
 }

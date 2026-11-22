@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { validateCustomerInput } from '@bozone/shared';
 import { Button, Checkbox, Notice, RadioGroup, TextField, Textarea } from '@bozone/ui';
 import { errorOf } from '../../claims';
-import { useCreateCustomerMutation, useGetCustomerQuery, useUpdateCustomerMutation } from '../api';
+import { newCustomerId, useCreateCustomerMutation, useGetCustomerQuery, useUpdateCustomerMutation } from '../api';
 import type { CustomerDetail, CustomerFields } from '../model/types';
 import styles from './customers.module.css';
 
@@ -77,6 +77,8 @@ export function CustomerForm({ id }: { id?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [dupes, setDupes] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  // 새 고객의 id 는 폼을 열 때 정한다. 응답을 잃고 다시 눌러도 같은 id 라 서버가 첫 결과를 돌려준다(I-5)
+  const [createId] = useState(newCustomerId);
   useEffect(() => {
     if (detail.data) setF(fromDetail(detail.data));
   }, [detail.data]);
@@ -98,7 +100,7 @@ export function CustomerForm({ id }: { id?: string }) {
     try {
       const saved = id
         ? await updateCustomer({ id, body: { version: detail.data!.version, fields: toFields(f) } }).unwrap()
-        : await createCustomer({ body: { fields: toFields(f), allowDuplicate } }).unwrap();
+        : await createCustomer({ body: { id: createId, fields: toFields(f), allowDuplicate } }).unwrap();
       navigate(`/customers/${saved.id}`, { replace: true });
     } catch (err) {
       const e = errorOf(err);

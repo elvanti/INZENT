@@ -2,9 +2,13 @@
 // 고객 정보·계약·가족 관계·동의·진료 메모(봉투) 응답은 민감하다 → keepUnusedDataFor: 0(D-015, platform/api/sensitive.ts 한 곳에서 설정). 민감 값 자체는 이 파일을 거치지 않는다
 // (flows.ts가 이 기기에서 암호화한 봉투만 보낸다).
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
+import { uuidV7 } from '@bozone/crypto-core';
 import { generatedApi } from '../../platform/api/generated';
 import type { RootState } from '../../state/store';
 import type { CustomerDetail } from './model/types';
+
+/** 고객 생성 멱등 키(멱등성 리뷰 I-5): 폼을 열 때 한 번 만들고, 재전송·중복 확인 후 등록에도 같은 값을 보낸다(서버는 UUID v7 만 받는다) */
+export const newCustomerId = (): string => uuidV7();
 
 const api = generatedApi.enhanceEndpoints({
   addTagTypes: ['Customer', 'Policy', 'Relation', 'Consent'],

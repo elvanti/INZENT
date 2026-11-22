@@ -13,7 +13,7 @@ import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { insertInPersonSignature } from '../sensitive';
 
-const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
+const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string; constraint?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
   if (e instanceof HttpError) throw e;
   const c = pg(e);
@@ -25,7 +25,12 @@ function mapDbError(e: unknown): never {
     throw new HttpError(409, 'claim_locked', '서명을 받을 수 있는 상태가 아닙니다.');
   if (c.code === 'P0001' && c.message?.includes('not a live file'))
     throw new HttpError(400, 'bad_file', '이 청구 담당자의 파일이 아닙니다.');
-  if (c.code === '23505') throw new HttpError(409, 'already_signed', '이 역할의 서명이 이미 있습니다.');
+  // 23505 는 제약 이름으로 나눈다(멱등성 리뷰 I-1: 첨부 경쟁이 '서명이 이미 있음'으로 잘못 나가던 문제)
+  if (c.code === '23505' && c.constraint === 'signature_live')
+    throw new HttpError(409, 'already_signed', '이 역할의 서명이 이미 있습니다.');
+  if (c.code === '23505' && (c.constraint === 'attach_file_once' || c.constraint === 'attach_order'))
+    throw new HttpError(409, 'attachment_conflict', '첨부가 동시에 바뀌었습니다. 목록을 다시 불러와 주세요.');
+  if (c.code === '23505') throw new HttpError(409, 'conflict', '이미 같은 항목이 있습니다.');
   if (c.code === '42501') throw new HttpError(403, 'forbidden', '이 청구를 바꿀 권한이 없습니다.');
   if (c.code === '23503' || c.code === '23514') throw new HttpError(400, 'invalid', '값이 올바르지 않습니다.');
   throw e;
@@ -122,6 +127,25 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           )[0]?.p;
           if (purpose !== 'claim_attachment')
             throw new HttpError(400, 'bad_file', '청구 첨부용으로 올린 파일이 아닙니다.');
+          // 청구 단위로 직렬화한다(트리거와 같은 잠금 키). 순서 계산(max+1)과 중복 확인을 잠금 뒤에 해야 동시 요청이 경쟁하지 않는다
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${`claim_attachment:${req.params.id.toLowerCase()}`}, 0))`, // 트리거 키(claim_id::text)와 같게 소문자(R17-4)
+          );
+          // 멱등(I-1): 같은 파일이 이미 살아 있는 첨부면 새로 붙이지 않고 현재 목록을 그대로 돌려준다(첫 요청과 같은 응답).
+          // 다른 속성(kind·장수·이미지 모드)으로 다시 붙이려는 것은 재전송이 아니므로 409
+          const same = rowsOf<{ kind: string; image_mode: string; page_count: number }>(
+            await tx.execute(sql`select kind, image_mode, page_count from app.claim_attachment
+              where claim_id = ${req.params.id} and file_id = ${req.body.fileId} and deleted_at is null`),
+          )[0];
+          if (same) {
+            if (
+              same.kind !== req.body.kind ||
+              same.image_mode !== req.body.imageMode ||
+              same.page_count !== req.body.pageCount
+            )
+              throw new HttpError(409, 'already_attached', '이 파일은 이미 다른 설정으로 첨부되어 있습니다.');
+            return listOut(await listAttachments(tx, req.params.id));
+          }
           await tx.execute(sql`insert into app.claim_attachment (tenant_id, claim_id, file_id, kind, page_order, image_mode, page_count, uploaded_by)
             values (${req.tenant!.tenantId}, ${req.params.id}, ${req.body.fileId}, ${req.body.kind}, (select coalesce(max(page_order), 0) + 1 from app.claim_attachment
               where claim_id = ${req.params.id} and deleted_at is null), ${req.body.imageMode}, ${req.body.pageCount}, 'planner')`);
@@ -147,6 +171,10 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'claim.write', now());
         return run(req, async (tx) => {
+          // 추가·삭제와 같은 순서로 청구 잠금을 먼저 잡는다(행 잠금 → 트리거 advisory 순서와 엇갈려 교착하지 않게, R17-5)
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${`claim_attachment:${req.params.id.toLowerCase()}`}, 0))`,
+          );
           const cur = await listAttachments(tx, req.params.id);
           const want = req.body.ids;
           if (
@@ -179,6 +207,10 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'claim.write', now());
         return run(req, async (tx) => {
+          // 추가 경로와 같은 키로 먼저 잠근다(R17-5: 삭제 커밋 전 스냅숏을 본 재첨부가 "이미 첨부됨"으로 답한 뒤 첨부가 사라지지 않게)
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${`claim_attachment:${req.params.id.toLowerCase()}`}, 0))`,
+          );
           const r = rowsOf<{ id: string }>(
             await tx.execute(sql`update app.claim_attachment set deleted_at = now()
                                   where id = ${req.params.attachmentId} and claim_id = ${req.params.id} and deleted_at is null returning id`),

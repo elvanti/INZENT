@@ -79,6 +79,7 @@
 - `5xx`는 내부 메시지를 숨기고 `internal_error`만 돌려준다. 예외: DB 교착(40P01)·직렬화 실패(40001)는 `503 retry`(`Retry-After: 1`)다. 트랜잭션은 롤백됐으니 같은 요청을 잠시 뒤 다시 보내면 된다(재시도는 클라이언트 몫). 서버 로그에는 쿼리 바인드 값을 남기지 않는다.
 - 없는 경로는 `404 not_found`. Fastify가 자체로 내는 오류(예: 본문 크기 초과)는 Fastify의 `code`(`FST_ERR_*`)를 그대로 `code`로 쓴다(이 경우 목록에 없는 코드가 올 수 있다).
 - `409 duplicate_candidates`(`createCustomer`)만 본문에 `duplicateIds: string[]`가 추가로 붙는다.
+- 멱등성(refactor/idempotency-review.md I-1~I-5): 첨부 추가·재청구·초대·파일 등록·고객 생성(클라이언트 `id`)은 같은 요청을 다시 보내면 새로 만들지 않고 첫 결과를 돌려준다. 동시 경쟁으로 DB 유일 인덱스(0019)에 걸린 경우만 위 409 코드가 나간다.
 
 ### 오류 코드 표
 
@@ -149,6 +150,14 @@
 | 409 | `documents_not_uploaded` | 문서 본문이 아직 업로드되지 않음 | sensitive |
 | 409 | `too_many_pages` | 첨부 합계 50장 초과 | claims |
 | 409 | `already_signed` | 이 역할의 서명이 이미 있음 | claims |
+| 409 | `already_attached` | 같은 파일이 다른 설정(종류·장수·이미지 모드)으로 이미 첨부됨(같은 설정의 재전송은 201 같은 목록) | claims(첨부) |
+| 409 | `attachment_conflict` | 첨부가 동시에 바뀜(순서·같은 파일 경쟁). 목록을 다시 읽는다 | claims(첨부) |
+| 409 | `conflict` | 그 밖의 유일 제약 충돌 | claims(첨부·서명) |
+| 409 | `reclaim_exists` | 같은 원본의 작성 중 재청구가 동시에 만들어짐(재전송은 201 같은 draft) | claims |
+| 409 | `invitation_pending` | 같은 이메일 초대가 동시에 들어옴(먼저 커밋된 초대가 유효) | tenant |
+| 409 | `file_conflict` | 같은 DEK·같은 암호문이 다른 정보로 이미 등록됨(같은 정보의 재전송은 201 같은 fileId) | files |
+| 409 | `data_key_exists` | 새 DEK로 보낸 id 가 이미 등록된 키(파일을 새로 암호화한다) | files |
+| 409 | `customer_id_conflict` | 같은 고객 id 를 다른 내용으로 다시 씀(같은 내용의 재전송은 201 첫 고객) | customers |
 | 409 | `rule_violation` | 청구·문서 규칙 위반 | sensitive |
 | 409 | `wraps_incomplete` | 소유자의 모든 기기에 DEK를 래핑하지 않음 | sensitive·files |
 | 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files·devices(재래핑) |

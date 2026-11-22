@@ -87,7 +87,7 @@ owner·admin 중심의 조직 관리. 다른 조직의 대상은 404로 응답�
 
 ### `createInvitation`
 
-`POST /v1/tenant/invitations` — 구성원 초대. 토큰은 메일 링크 #fragment로만 전달한다.
+`POST /v1/tenant/invitations` — 구성원 초대. 토큰은 메일 링크 #fragment로만 전달한다. 같은 조직·이메일의 수락 전 초대는 1개다: 다시 보내면 이전 대기 초대(만료 포함)를 지우고 새 토큰으로 재발송한다(이전 링크는 무효, 멱등성 리뷰 I-3). 메일 발송이 실패해도 초대는 만들어지고 `mailSent: false`로 알린다(같은 요청을 다시 보내면 재발송).
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `member.invite`
@@ -109,6 +109,7 @@ owner·admin 중심의 조직 관리. 다른 조직의 대상은 404로 응답�
 {
   invitationId: string(uuid);
   expiresAt: string;
+  mailSent: boolean;
 }
 ```
 
@@ -116,7 +117,7 @@ owner·admin 중심의 조직 관리. 다른 조직의 대상은 404로 응답�
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
-- 이 경로: 403 `forbidden`
+- 이 경로: 403 `forbidden`, 409 `invitation_pending`(같은 이메일 초대가 동시에 들어옴)
 
 ### `listAudit`
 

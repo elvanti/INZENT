@@ -23,6 +23,8 @@ const admin = ctx(TA, AA, 'admin');
 const owner = ctx(TA, OA, 'owner');
 type C = typeof planner;
 const h32 = (b: number) => new Uint8Array(32).fill(b);
+// 0019 file_once: 같은 DEK·같은 암호문 해시의 살아 있는 파일은 1개라, 파일 행마다 다른 해시를 쓴다
+const uniqueSha = () => crypto.getRandomValues(new Uint8Array(32));
 
 const newClaim = (c: C, v: { owner?: string; template?: string; line?: string; insured?: string | null; createdBy?: string } = {}) =>
   inTenant(t.db, c, async (tx) => {
@@ -56,7 +58,7 @@ const registerDocs = (id: string) =>
       for (const tg of targets) {
         const f = (
           await tx.execute<{ id: string }>(sql`insert into app.file_object (tenant_id, owner_user_id, purpose, storage_key, mime, size_bytes, cipher_bytes, data_key_id, sha256_cipher)
-            values (${TA}, ${PA}, 'claim_document', ${'doc/' + crypto.randomUUID()}, 'application/pdf', 1, 50, ${KA}, ${h32(9)}::bytea) returning id`)
+            values (${TA}, ${PA}, 'claim_document', ${'doc/' + crypto.randomUUID()}, 'application/pdf', 1, 50, ${KA}, ${uniqueSha()}::bytea) returning id`)
         ).rows[0]!.id;
         await tx.execute(sql`insert into app.claim_document (tenant_id, claim_target_id, kind, file_id, page_count, pdf_sha256, generated_by_user_id)
                              values (${TA}, ${tg.id}, 'fax_bundle', ${f}, 1, ${h32(8)}::bytea, ${PA})`);
@@ -271,11 +273,21 @@ describe('대상·첨부·당사자', () => {
 
   it('첨부 합계 50장, 남의 파일 불가, draft에서만', SLOW, async () => {
     const { id } = await newClaim(planner);
-    const add = (order: number, pages: number, file = FA) =>
-      inTenant(t.db, planner, (tx) =>
+    // 0019 attach_file_once: 같은 청구에 같은 파일은 첨부 1개라, 첨부마다 새 파일(PA·KA 소유)을 만든다
+    const newFile = async () =>
+      (
+        await inTenant(t.db, planner, (tx) =>
+          tx.execute<{ id: string }>(sql`insert into app.file_object (tenant_id, owner_user_id, purpose, storage_key, mime, size_bytes, cipher_bytes, data_key_id, sha256_cipher)
+            values (${TA}, ${PA}, 'claim_attachment', ${'att/' + crypto.randomUUID()}, 'image/jpeg', 1, 50, ${KA}, ${uniqueSha()}::bytea) returning id`),
+        )
+      ).rows[0]!.id;
+    const add = async (order: number, pages: number, file?: string) => {
+      const f = file ?? (await newFile());
+      return inTenant(t.db, planner, (tx) =>
         tx.execute(sql`insert into app.claim_attachment (tenant_id, claim_id, file_id, page_order, page_count, uploaded_by)
-                       values (${TA}, ${id}, ${file}, ${order}, ${pages}, 'planner')`),
+                       values (${TA}, ${id}, ${f}, ${order}, ${pages}, 'planner')`),
       );
+    };
     await add(1, 30);
     await add(2, 20);
     await expectPgError(add(3, 1), '23514');

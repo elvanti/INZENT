@@ -69,9 +69,12 @@ describe('고객 목록·등록', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('이미 1명');
     fireEvent.click(screen.getByRole('button', { name: '그래도 새로 등록' }));
     expect(await screen.findByRole('heading', { name: '홍길동' })).toBeTruthy();
-    const posts = api.calls.filter((c) => c.key === 'POST /v1/customers').map((c) => c.body as { allowDuplicate: boolean; fields: { rrnFront6: string } });
+    const posts = api.calls.filter((c) => c.key === 'POST /v1/customers').map((c) => c.body as { id: string; allowDuplicate: boolean; fields: { rrnFront6: string } });
     expect(posts.map((p) => p.allowDuplicate)).toEqual([false, true]);
     expect(posts[1]!.fields.rrnFront6).toBe('900101');
+    // 멱등 키(I-5): 폼을 열 때 만든 id 를 중복 확인 뒤 재등록에도 그대로 보낸다
+    expect(posts[0]!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(posts[1]!.id).toBe(posts[0]!.id);
   });
 });
 

@@ -193,6 +193,11 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           operationId: 'createCustomer',
           tags: ['customers'],
           body: z.object({
+            /**
+             * 클라이언트가 폼을 열 때 만든 고객 id(멱등 키, 멱등성 리뷰 I-5). 같은 id 로 다시 보내면 새로 만들지 않고 첫 결과를 돌려준다.
+             * 생략하면 서버가 만든다(이전 클라이언트 호환. 그때는 재전송 중복을 막지 못한다)
+             */
+            id: z.uuid({ version: 'v7' }).optional(), // v7 만(R17-3: nil·고정 id 로 전역 PK 를 선점하지 못하게)
             fields: FieldsIn,
             /** assistant 대리 입력: 배정된 planner id. planner 본인 등록이면 생략 */
             ownerUserId: z.uuid().optional(),
@@ -201,10 +206,24 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           }),
           response: {
             201: CustomerOut,
-            409: z.object({
-              error: z.object({ code: z.literal('duplicate_candidates'), message: z.string(), requestId: z.string() }),
-              duplicateIds: z.array(z.uuid()),
-            }),
+            409: z.union([
+              z.object({
+                error: z.object({
+                  code: z.literal('duplicate_candidates'),
+                  message: z.string(),
+                  requestId: z.string(),
+                }),
+                duplicateIds: z.array(z.uuid()),
+              }),
+              // I-5: 같은 id 를 다른 내용으로 다시 썼다(재전송이 아님)
+              z.object({
+                error: z.object({
+                  code: z.literal('customer_id_conflict'),
+                  message: z.string(),
+                  requestId: z.string(),
+                }),
+              }),
+            ]),
           },
         },
       },
@@ -212,15 +231,37 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'customer.write', now());
         const f = validated(req.body.fields);
         const owner = req.body.ownerUserId ?? req.auth!.sub;
+        const clientId = req.body.id;
+        // 같은 id 로 이미 만들어진 고객: 같은 요청의 재전송이면 첫 결과(201), 다른 내용이면 409(id 재사용)
+        const replay = (row: Row) => {
+          // 정규화한 입력 필드 전부를 비교한다(R17-6: 일부만 비교하면 응답을 잃은 뒤 고친 내용이 201 로 조용히 버려진다)
+          const stored = row as unknown as Record<string, unknown>;
+          const same =
+            row.ownerUserId === owner &&
+            (Object.keys(f) as (keyof typeof f)[]).every((k) => (stored[k] ?? null) === (f[k] ?? null));
+          if (!same) throw new HttpError(409, 'customer_id_conflict', '이 고객 id 는 다른 내용으로 이미 쓰였습니다.');
+          return { kind: 'row' as const, row };
+        };
+        const byId = async (tx: Tx) =>
+          clientId
+            ? rowsOf<Row>(
+                await tx.execute(
+                  sql`select ${COLUMNS} from app.customer where id = ${clientId} and deleted_at is null`,
+                ),
+              )[0]
+            : undefined;
         try {
           const res = await deps.db.tenant(ctxOf(req), async (tx) => {
+            // 멱등(I-5): 재전송은 중복 후보 검사보다 먼저 본다(첫 요청으로 만든 고객이 자기 자신의 중복 후보로 잡히지 않게)
+            const prev = await byId(tx);
+            if (prev) return replay(prev);
             const dups = await duplicatesOf(tx, owner, f);
             if (dups.length && !req.body.allowDuplicate) return { kind: 'dups' as const, dups };
             const r = rowsOf<Row>(
-              await tx.execute(sql`insert into app.customer (tenant_id, owner_user_id, created_by_user_id, customer_type, name, phone,
+              await tx.execute(sql`insert into app.customer (id, tenant_id, owner_user_id, created_by_user_id, customer_type, name, phone,
                   birth_date, gender, rrn_front6, rrn_back1, job_code, job_text, workplace_name, home_address, home_address_detail,
                   office_address, office_address_detail, is_driver, memo, created_via)
-                values (${req.tenant!.tenantId}, ${owner}, ${req.auth!.sub}, ${f.customerType}, ${f.name}, ${f.phone}, ${f.birthDate}::date,
+                values (${clientId ?? sql`gen_random_uuid()`}, ${req.tenant!.tenantId}, ${owner}, ${req.auth!.sub}, ${f.customerType}, ${f.name}, ${f.phone}, ${f.birthDate}::date,
                   ${f.gender}, ${f.rrnFront6}, ${f.rrnBack1}, ${f.jobCode}, ${f.jobText}, ${f.workplaceName}, ${f.homeAddress},
                   ${f.homeAddressDetail}, ${f.officeAddress}, ${f.officeAddressDetail}, ${f.isDriver}, ${f.memo}, 'manual')
                 returning ${COLUMNS}`),
@@ -238,8 +279,15 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             });
           return reply.status(201).send(out(res.row));
         } catch (e) {
-          if ((e as { cause?: { code?: string } }).cause?.code === '42501')
-            throw new HttpError(403, 'forbidden', '이 담당자로 고객을 등록할 수 없습니다.');
+          if (e instanceof HttpError) throw e;
+          const cause = (e as { cause?: { code?: string; constraint?: string } }).cause;
+          if (cause?.code === '42501') throw new HttpError(403, 'forbidden', '이 담당자로 고객을 등록할 수 없습니다.');
+          // 같은 id 가 동시에 두 번 들어왔다(한쪽이 먼저 커밋). 커밋된 행을 읽어 재전송과 같이 처리한다. 보이지 않으면(다른 담당자·조직) 409
+          if (cause?.code === '23505' && cause.constraint === 'customer_pkey' && clientId) {
+            const prev = await deps.db.tenant(ctxOf(req), byId);
+            if (prev) return reply.status(201).send(out(replay(prev).row));
+            throw new HttpError(409, 'customer_id_conflict', '이 고객 id 는 이미 쓰였습니다.');
+          }
           throw e;
         }
       },

@@ -60,7 +60,7 @@
 
 ### `createCustomer`
 
-`POST /v1/customers` — 고객 등록. 같은 이름·생년월일·성별·연락처의 고객이 있으면 409 `duplicate_candidates`와 후보 id를 돌려준다.
+`POST /v1/customers` — 고객 등록. 같은 이름·생년월일·성별·연락처의 고객이 있으면 409 `duplicate_candidates`와 후보 id를 돌려준다. 클라이언트는 폼을 열 때 만든 `id`를 보낸다(멱등 키, I-5): 같은 `id`로 다시 보내면 새로 만들지 않고 첫 고객을 201로 돌려주고, 다른 내용이면 409 `customer_id_conflict`.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `customer.write`
@@ -69,6 +69,7 @@
 
 ```text
 {
+  id?: string(uuid);
   fields: Record<string, any>;
   ownerUserId?: string(uuid);
   allowDuplicate?: boolean;

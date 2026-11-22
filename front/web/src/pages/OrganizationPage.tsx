@@ -116,6 +116,11 @@ function InviteSection({ myRole }: { myRole: TenantRole }) {
     setDone(null);
     try {
       const r = await orgApi.invite(email.trim(), role);
+      if (!r.mailSent) {
+        // 초대는 만들어졌지만 메일이 나가지 않았다. 같은 주소로 다시 보내면 새 링크로 재발송된다(서버가 이전 초대를 교체)
+        setError('초대 메일을 보내지 못했습니다. 잠시 뒤 같은 주소로 다시 보내 주세요.');
+        return;
+      }
       setDone(`초대 메일을 보냈습니다. ${new Date(r.expiresAt).toLocaleDateString('ko-KR')}까지 수락할 수 있습니다.`);
       setEmail('');
     } catch (err) {

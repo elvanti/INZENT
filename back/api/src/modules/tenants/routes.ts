@@ -14,6 +14,11 @@ import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
 const Role = z.enum(['owner', 'admin', 'planner', 'assistant']);
+/** 역할별로 낼 수 있는(= 교체할 수 있는) 초대 역할. DB 정책 admin_write_ins(0002)·D-030 과 같다 */
+const INVITABLE_BY: Partial<Record<string, readonly string[]>> = {
+  owner: ['admin', 'planner', 'assistant'],
+  admin: ['planner', 'assistant'],
+};
 const pgCode = (e: unknown) => (e as { cause?: { code?: string } }).cause?.code;
 const INVITE_TTL_DAYS = 7;
 
@@ -239,7 +244,14 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             email: z.string().trim().toLowerCase().email().max(254),
             role: z.enum(['admin', 'planner', 'assistant']),
           }),
-          response: { 201: z.object({ invitationId: z.uuid(), expiresAt: z.string() }) },
+          response: {
+            201: z.object({
+              invitationId: z.uuid(),
+              expiresAt: z.string(),
+              /** false 면 초대는 만들었지만 메일 발송이 실패했다. 같은 요청을 다시 보내면 새 링크로 재발송한다(I-3) */
+              mailSent: z.boolean(),
+            }),
+          },
         },
       },
       async (req, reply) => {
@@ -249,6 +261,25 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         let row: { id: string; expires_at: string } | undefined;
         try {
           row = await deps.db.tenant({ tenantId: t.tenantId, userId: req.auth!.sub, role: t.role }, async (tx) => {
+            // 멱등(I-3): 같은 조직·이메일의 수락 전 초대는 1개(0019 invitation_one_pending). 다시 요청하면 이전 대기 초대(만료 포함)를
+            // 지우고 새 토큰으로 다시 낸다. 토큰은 해시만 저장해 이전 링크를 다시 보낼 수 없으므로 회전이 곧 재발송이고,
+            // 이전 링크는 이 시점에 무효가 된다(유효 링크는 언제나 최신 1개)
+            // 교체도 초대 권한 범위(D-030) 안에서만: admin 은 planner·assistant 초대만 낼 수 있으므로, 그 밖의 대기 초대(owner 가 낸 admin
+            // 초대)는 admin 이 지우거나 바꾸지 못한다(review/R17-0018_review.md R17-2)
+            const pending = rowsOf<{ role: string }>(
+              await tx.execute(sql`select role::text as role from app.invitation
+                where tenant_id = ${t.tenantId} and email = ${req.body.email} and accepted_at is null`),
+            );
+            if (pending.some((p) => !INVITABLE_BY[t.role]?.includes(p.role)))
+              throw new HttpError(
+                403,
+                'forbidden',
+                '이 이메일에는 관리자 초대가 대기 중입니다. 소유자만 바꿀 수 있습니다.',
+              );
+            const replaced = rowsOf<{ id: string }>(
+              await tx.execute(sql`delete from app.invitation
+                where tenant_id = ${t.tenantId} and email = ${req.body.email} and accepted_at is null returning id`),
+            ).length;
             const inv = rowsOf<{ id: string; expires_at: string }>(
               await tx.execute(sql`insert into app.invitation (tenant_id, email, role, token_hash, expires_at, created_by)
                                    values (${t.tenantId}, ${req.body.email}, ${req.body.role}::app.tenant_role, ${tok.hash}::bytea,
@@ -262,20 +293,41 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               actorId: req.auth!.sub,
               entityType: 'invitation',
               entityId: inv.id,
-              meta: { role: req.body.role },
+              meta: { role: req.body.role, ...(replaced ? { outcome: 'resent' } : {}) },
             });
             return inv;
           });
         } catch (e) {
           if (pgCode(e) === '42501') throw new HttpError(403, 'forbidden', '이 역할로 초대할 수 없습니다.');
+          // 같은 초대 두 건이 동시에 들어온 경우(한쪽이 먼저 커밋). 먼저 커밋된 초대가 유효하다
+          if (
+            pgCode(e) === '23505' &&
+            (e as { cause?: { constraint?: string } }).cause?.constraint === 'invitation_one_pending'
+          )
+            throw new HttpError(
+              409,
+              'invitation_pending',
+              '같은 초대를 방금 보냈습니다. 잠시 뒤 목록을 확인해 주세요.',
+            );
           throw e;
         }
-        await deps.mailer.send({
-          to: req.body.email,
-          subject: '[보존] 조직 초대',
-          text: `조직에 초대되었습니다. ${INVITE_TTL_DAYS}일 안에 아래 링크로 수락해 주세요.\n${deps.webBaseUrl}/invite#token=${tok.raw}`,
-        });
-        return reply.status(201).send({ invitationId: row!.id, expiresAt: new Date(row!.expires_at).toISOString() });
+        // 메일은 커밋 뒤 기다려 보낸다(R42: 관리자가 실패를 알아야 다시 보낼 수 있다). 실패하면 초대·감사 행은 남지만 링크는 아무에게도
+        // 전달되지 않았으므로 쓸 수 없다. 응답 mailSent=false 로 알리고(5xx 는 오류 처리기가 internal_error 로 가려 관리자가 구분할 수 없다),
+        // 같은 요청을 다시 보내면 위 회전으로 새 링크가 발송된다(초대는 쌓이지 않는다)
+        let mailSent = true;
+        try {
+          await deps.mailer.send({
+            to: req.body.email,
+            subject: '[보존] 조직 초대',
+            text: `조직에 초대되었습니다. ${INVITE_TTL_DAYS}일 안에 아래 링크로 수락해 주세요.\n${deps.webBaseUrl}/invite#token=${tok.raw}`,
+          });
+        } catch (e) {
+          req.log.warn({ mailErrorCode: (e as { code?: unknown })?.code ?? 'unknown' }, 'invitation mail failed');
+          mailSent = false;
+        }
+        return reply
+          .status(201)
+          .send({ invitationId: row!.id, expiresAt: new Date(row!.expires_at).toISOString(), mailSent });
       },
     );
 

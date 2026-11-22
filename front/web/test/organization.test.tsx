@@ -32,7 +32,7 @@ describe('/organization', () => {
     const api = fakeApi({
       'GET /v1/tenant/members': () => [200, { members }],
       [`PATCH /v1/tenant/members/${U(5)}`]: (b) => [200, { userId: U(5), ...(b as object) }],
-      'POST /v1/tenant/invitations': () => [201, { invitationId: U(7), expiresAt: '2026-11-26T00:00:00Z' }],
+      'POST /v1/tenant/invitations': () => [201, { invitationId: U(7), expiresAt: '2026-11-26T00:00:00Z', mailSent: true }],
       'GET /v1/tenant/assistant-assignments': () => [200, { items }],
       'POST /v1/tenant/assistant-assignments': (b) => ((items = [{ ...(b as object), createdAt: 'x', revokedAt: null }]), [201, b]),
       'POST /v1/tenant/assistant-assignments/revoke': () => ((items = []), [204, null]),

@@ -33,8 +33,27 @@ const STATUSES = [
   'failed',
   'canceled',
 ] as const;
+/**
+ * 재청구가 "열린" 상태(멱등성 I-2, review/R17-0018_review.md B-1). 같은 원본에서 열린 재청구는 1개이고, 다시 요청하면 그것을 돌려준다.
+ * 0019 claim_one_open_reclaim 인덱스의 WHERE 와 같아야 한다(back/db 0019 테스트가 대조).
+ * - draft·awaiting_signature·signed·document_ready: 보내기 전(draft 로 되돌릴 수 있다)
+ * - sending: 발송 중에 새 재청구를 막는다 / failed: 새 재청구 대신 기존 재청구를 다시 보낸다
+ *   (sending·failed 는 사용자 결정 대기 — Master 추천으로 열림에 넣었다. 바꾸려면 이 목록과 0019 인덱스만 고친다)
+ * - partially_failed: 전이표(partially_failed→sending) 정합성 때문에 열림(R17-8). 닫힘으로 두면 새 재청구 뒤 R1 재발송이 23505 로 막힌다
+ */
+export const OPEN_RECLAIM_STATUSES = [
+  'draft',
+  'awaiting_signature',
+  'signed',
+  'document_ready',
+  'sending',
+  'failed',
+  'partially_failed',
+] as const;
+
 const pgCode = (e: unknown) => (e as { cause?: { code?: string } }).cause?.code;
 const pgMessage = (e: unknown) => (e as { cause?: { message?: string } }).cause?.message ?? '';
+const pgConstraint = (e: unknown) => (e as { cause?: { constraint?: string } }).cause?.constraint;
 
 /** DB 규칙 위반(P0001 트리거)·권한(42501)·제약(23xxx)을 응답으로 */
 function mapDbError(e: unknown): never {
@@ -54,6 +73,9 @@ function mapDbError(e: unknown): never {
   if (c === 'P0001' && m.includes('template'))
     throw new HttpError(400, 'template_unavailable', '게시된 청구 양식이 없습니다.');
   if (c === 'P0001') throw new HttpError(409, 'claim_rule', '청구 규칙에 맞지 않습니다.');
+  // 멱등성 리뷰 I-2: 같은 원본의 열린 재청구 경쟁(잠금 뒤 확인으로 대부분 막히고, 이 인덱스는 마지막 장치)
+  if (c === '23505' && pgConstraint(e) === 'claim_one_open_reclaim')
+    throw new HttpError(409, 'reclaim_exists', '이 청구의 작성 중인 재청구가 이미 있습니다.');
   if (c === '23514' || c === '23505' || c === '23503')
     throw new HttpError(400, 'claim_invalid', '청구 값이 올바르지 않습니다.');
   throw e;
@@ -429,6 +451,16 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           if (!o) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
           if (!RECLAIMABLE_STATUSES.includes(o.status))
             throw new HttpError(409, 'not_reclaimable', '청구 완료된 건만 재청구할 수 있습니다.');
+          // 멱등(I-2): 원본 단위로 직렬화한 뒤, 같은 원본에서 열린 재청구가 있으면 새로 만들지 않고 그것을 돌려준다
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${`claim_reclaim:${o.id.toLowerCase()}`}, 0))`,
+          );
+          const open = rowsOf<{ id: string }>(
+            await tx.execute(sql`select id from app.claim
+              where reclaim_of_id = ${o.id} and deleted_at is null
+                and status = any(${sql.raw(`array[${OPEN_RECLAIM_STATUSES.map((s) => `'${s}'`).join(',')}]`)}::app.claim_status[])`),
+          )[0];
+          if (open) return (await loadClaim(tx, open.id))!;
           const id = rowsOf<{ id: string }>(
             await tx.execute(sql`insert into app.claim (tenant_id, owner_user_id, created_by_user_id, line, template_id, sign_mode, source,
                 reclaim_of_id, insured_customer_id, insured_name, accident_type, accident_date, values)
