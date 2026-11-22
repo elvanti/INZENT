@@ -67,7 +67,8 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | `BZ_MAILER` | 운영 필수 | 개발: 미지정이면 LogMailer | `log` \| `smtp`. `log`는 본문·링크 토큰을 콘솔에 찍는 개발 전용 |
 | `BZ_SMTP_HOST` | `BZ_MAILER=smtp`일 때 필수 | 없음 | SMTP 호스트 |
 | `BZ_SMTP_PORT` | 아니오 | `587` | 1~65535 |
-| `BZ_SMTP_SECURE` | 아니오 | `0` | `1`: 연결부터 TLS(465). `0`: STARTTLS(587). 운영에서 `0`이면 STARTTLS를 강제(`requireTLS`) |
+| `BZ_SMTP_SECURE` | 아니오 | `0` | `1`: 연결부터 TLS(465). `0`: STARTTLS(587). STARTTLS 강제 여부는 `BZ_SMTP_REQUIRE_TLS` |
+| `BZ_SMTP_REQUIRE_TLS` | 아니오 | `1` | `0` \| `1`. `1`이면 `BZ_SMTP_SECURE=0`일 때 STARTTLS 필수(`requireTLS`, 실패하면 보내지 않음). `0`은 비운영(`BZ_ENV`≠`production`)이면서 `BZ_SMTP_HOST`가 loopback(`localhost`·`127.0.0.1`·`::1`, 개발 mailpit)일 때만 허용(R42-M2) |
 | `BZ_SMTP_USER` | 아니오(운영 smtp는 필수) | 없음 | `BZ_SMTP_PASSWORD`와 둘 다 주거나 둘 다 비운다 |
 | `BZ_SMTP_PASSWORD` | 아니오(운영 smtp는 필수) | 없음 | 위와 짝 |
 | `BZ_MAIL_FROM` | `BZ_MAILER=smtp`일 때 필수 | 없음 | 보내는 주소. `이름 <addr@example.com>` 또는 주소만(줄바꿈 불가) |
@@ -87,17 +88,32 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | 운영 SMTP 자격 증명 필수 | `smtp`인데 `BZ_SMTP_USER`·`BZ_SMTP_PASSWORD` 없음 | `BZ_SMTP_USER` |
 | 허용 출처는 https만 | `BZ_ALLOWED_ORIGINS`에 `http://...` | `BZ_ALLOWED_ORIGINS` |
 | 기기 등록 코드 페퍼 필수 | `BZ_DEVICE_CODE_PEPPER` 없음 | `BZ_DEVICE_CODE_PEPPER` |
+| SMTP TLS 강제를 끌 수 없음 | `BZ_SMTP_REQUIRE_TLS=0`(loopback 호스트여도) | `BZ_SMTP_REQUIRE_TLS` |
+| 마이그레이터 URL 금지(일회성 배포 작업 전용, R44-S1) | api 에 `BZ_DB_URL_MIGRATOR` 또는 `BZ_DB_URL_MIGRATOR_FILE` 지정. 비운영에서는 경고만 | `BZ_DB_URL_MIGRATOR` |
 
 모든 모드에 적용되는 교차 제약:
 
 - `BZ_DEV_SEED=1`은 `BZ_DEV_PGLITE=1`일 때만 허용.
 - `BZ_ENV`가 `production`이 아니고 `BZ_DEV_PGLITE`가 `1`이 아니면 `BZ_DB_URL_APP` 필수.
 - `BZ_MAILER=smtp`이면 `BZ_SMTP_HOST`·`BZ_MAIL_FROM` 필수, `BZ_SMTP_USER`·`BZ_SMTP_PASSWORD`는 짝으로만.
+- `BZ_SMTP_REQUIRE_TLS=0`은 비운영 + loopback 호스트에서만(위 §6).
 - `BZ_OBJECT_STORE=s3`이면 `BZ_S3_BUCKET` 필수, `BZ_S3_ACCESS_KEY_ID`·`BZ_S3_SECRET_ACCESS_KEY`는 짝으로만.
 
-## 8. 변경 이력
+## 8. 비밀 파일 주입 (`<이름>_FILE`, R43)
+
+아래 비밀은 값 대신 **파일 경로**를 `<이름>_FILE`로 줄 수 있다(컨테이너 비밀 마운트용). 서버는 시작할 때 파일을 읽어 `<이름>`으로 채운 뒤 위 표의 검증(길이·형식·운영 필수)을 똑같이 적용한다.
+
+- 대상: `BZ_JWT_SECRET`, `BZ_PEPPER`, `BZ_DEVICE_CODE_PEPPER`, `BZ_TOTP_KEY`, `BZ_DB_URL_APP`, `BZ_DB_URL_CRYPTO`, `BZ_SMTP_PASSWORD`, `BZ_S3_ACCESS_KEY_ID`, `BZ_S3_SECRET_ACCESS_KEY`. (back/jobs 는 `BZ_DB_URL_MIGRATOR`·`BZ_DB_URL_JOBS`)
+- 같은 변수를 env 와 `_FILE` 로 **동시에 주면 시작 실패**(어느 값이 쓰였는지 모호해지므로).
+- 파일 끝의 줄바꿈(`\n`·`\r\n`, 여러 개)만 뗀다. 그 밖의 공백은 값의 일부다. 빈 파일·읽을 수 없는 파일은 시작 실패.
+- 파일이 group·other 에 열려 있으면(권한 `& 077`) **경고만** 한다(시작은 계속). 컨테이너 비밀 마운트가 0444 로 보이는 경우가 있어서다. 호스트 원본은 0400 으로 둔다.
+- 오류·경고에는 변수 이름·파일 경로·권한만 나오고 **내용은 나오지 않는다**(log-leak 테스트).
+- S3 자격 증명은 Lightsail(D-044)에 인스턴스 역할이 없을 수 있으므로 운영 기본은 `_FILE` 주입이다(R41-R3).
+
+## 9. 변경 이력
 
 | 날짜 | 내용 |
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096). `back/api/src/config.ts` 기준 |
 | 2026-11-22 | `BZ_DEVICE_CODE_PEPPER` 추가(D-053 T1-1, 운영 필수) |
+| 2026-11-22 | `BZ_SMTP_REQUIRE_TLS`(R42-M2), 비밀 파일 주입 §8(R43), 운영 마이그레이터 URL 거부(R44-S1) |
