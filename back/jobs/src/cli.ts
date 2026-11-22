@@ -12,6 +12,7 @@ import type { Sql } from './sql.js';
 import { FsObjectStore } from './object-store.js';
 import { verifyAllChains } from './tasks/audit-verify.js';
 import { bootstrap } from './tasks/bootstrap.js';
+import { ConsentCorrectError, correctConsent } from './tasks/consent-correct.js';
 import { runMigrate } from './tasks/migrate.js';
 import { runDispatch } from './tasks/outbox-dispatch.js';
 import { runKeyShred } from './tasks/key-shred.js';
@@ -68,6 +69,40 @@ const COMMANDS: Record<string, Command> = {
       const dir = (v.dir as string | undefined) ?? c.BZ_DATA_DIR;
       if (!dir) throw new ConfigError('설정 오류: seed:import 에 --dir 또는 BZ_DATA_DIR 필요');
       d.out(json({ cmd: 'seed:import', ...(await importSeed(db, readSeedDir(dir))) }));
+      return 0;
+    },
+  },
+  'consent:correct': {
+    url: 'BZ_DB_URL_MIGRATOR',
+    role: 'migrator',
+    options: {
+      tenant: { type: 'string' },
+      record: { type: 'string' },
+      'granted-at': { type: 'string' },
+      reason: { type: 'string' },
+      operator: { type: 'string' },
+      'dry-run': { type: 'boolean' },
+    },
+    async run(db, v, _c, d) {
+      const need = (k: string) => {
+        const x = v[k];
+        if (typeof x !== 'string' || !x) throw new UsageError(`--${k} 필요`);
+        return x;
+      };
+      const input = {
+        tenantId: need('tenant'),
+        recordId: need('record'),
+        grantedAt: need('granted-at'),
+        reason: need('reason'),
+        operator: need('operator'),
+        dryRun: v['dry-run'] === true,
+      };
+      try {
+        d.out(json({ cmd: 'consent:correct', ...(await correctConsent(db, input)) }));
+      } catch (e) {
+        if (e instanceof ConsentCorrectError) throw new UsageError(e.message);
+        throw e;
+      }
       return 0;
     },
   },
@@ -152,6 +187,8 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
   migrate                                   BZ_DB_URL_MIGRATOR   마이그레이터(LOGIN, bz_owner 구성원)
   bootstrap                                 BZ_DB_URL_MIGRATOR   마이그레이터
   seed:import [--dir <경로>]                BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR)
+  consent:correct --tenant <id> --record <id> --granted-at <ISO> --reason <text> --operator <text> [--dry-run]
+                                            BZ_DB_URL_MIGRATOR   마이그레이터(미래 granted_at 정정, 감사 consent_correct)
   audit:verify                              BZ_DB_URL_JOBS       bz_jobs
   outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
   key:shred [--batch <n>]                   BZ_DB_URL_JOBS       bz_jobs(분실 유예가 끝난 키 세대 파기, 기본 DEK 100개씩)
@@ -229,8 +266,16 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv, d: D
   let db: Conn | undefined;
   try {
     const cfg = loadConfig(env);
-    db = await d.connect(requireUrl(cfg, cmd.url, name!));
+    const url = requireUrl(cfg, cmd.url, name!);
+    db = await d.connect(url);
     await assertRole(db, cmd.role, name!);
+    // R43-1: 상주 jobs 명령(bz_jobs)에 마이그레이터 URL 이 있으면 안 된다. 운영은 거부, 그 밖은 경고
+    if (cmd.role === 'bz_jobs' && cfg.BZ_DB_URL_MIGRATOR) {
+      const msg =
+        'BZ_DB_URL_MIGRATOR 가 jobs 명령 env 에 있다 — 마이그레이터 URL 은 일회성 배포 작업 컨테이너에만 준다';
+      if (env.BZ_ENV === 'production') throw new ConfigError(`설정 오류: ${msg}`);
+      d.err(json({ level: 'warn', cmd: name, msg }));
+    }
     return await cmd.run(db, values, cfg, d);
   } catch (e) {
     const err = e as Error;

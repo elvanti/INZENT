@@ -62,7 +62,11 @@ function deps(): Deps & { outs: string[]; errs: string[]; last: () => Record<str
 }
 const run = async (...argv: string[]) => {
   const d = deps();
-  const code = await main(argv, ENV, d);
+  // 상주 jobs 명령 env 에는 마이그레이터 URL 이 없다(R43-1)
+  const env = ['audit:verify', 'outbox:dispatch', 'key:shred'].includes(argv[0] ?? '')
+    ? { ...ENV, BZ_DB_URL_MIGRATOR: undefined }
+    : ENV;
+  const code = await main(argv, env, d);
   return { code, ...d };
 };
 
@@ -257,5 +261,34 @@ describe('jobs CLI(R44): outbox·역할·사용법', () => {
     expect(await main(['migrate'], ENV, d)).toBe(1);
     expect(d.errs[0]).not.toMatch(/secret-pw/);
     expect(d.errs[0]).toMatch(/postgres:\/\/\*\*\*/);
+  });
+});
+
+describe('R66 consent:correct CLI 경로 / R43-1', () => {
+  const U = '00000000-0000-4000-8000-000000000001';
+  const base = ['consent:correct', '--tenant', U, '--record', U, '--granted-at', '2026-01-01T00:00:00Z', '--reason', 'r', '--operator', 'op'];
+  const without = (flag: string) => {
+    const i = base.indexOf(flag);
+    return base.filter((_, j) => j !== i && j !== i + 1);
+  };
+  const set = (flag: string, v: string) => base.map((x, j) => (j === base.indexOf(flag) + 1 ? v : x));
+
+  it('인자 누락·잘못된 UUID·잘못된 날짜는 종료 코드 2', async () => {
+    expect((await run(...without('--operator'))).code).toBe(2);
+    expect((await run(...set('--tenant', 'abc'))).code).toBe(2);
+    expect((await run(...set('--granted-at', '1'))).code).toBe(2);
+    expect((await run(...set('--granted-at', '2026-01-01T00:00:00'))).code).toBe(2); // 타임존 없음
+  });
+
+  it('bz_jobs 명령에 마이그레이터 URL 이 있으면 경고, BZ_ENV=production 이면 거부(R43-1)', async () => {
+    const w = deps();
+    expect(await main(['key:shred'], ENV, w)).toBe(0);
+    expect(w.errs.join('')).toMatch(/BZ_DB_URL_MIGRATOR/);
+    const p = deps();
+    expect(await main(['key:shred'], { ...ENV, BZ_ENV: 'production' }, p)).toBe(1);
+    expect(p.errs.join('')).toMatch(/마이그레이터 URL/);
+    expect(p.outs).toEqual([]);
+    const ok = deps();
+    expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'production' }, ok)).toBe(0);
   });
 });

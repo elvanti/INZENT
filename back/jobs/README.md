@@ -32,6 +32,7 @@ stdout에는 결과 JSON 한 줄, stderr에는 경고·오류 JSON 한 줄을 �
 | `migrate`                                   | `BZ_DB_URL_MIGRATOR` | `bz_migrator`(LOGIN, bz_owner 구성원) | bz_owner 구성원(INHERIT·SET), DB `CREATE`(스키마·신뢰 확장), `public` 스키마 `CREATE`(원장 `public.schema_migrations`)           |
 | `bootstrap`                                 | `BZ_DB_URL_MIGRATOR` | `bz_migrator`                        | `ref.kms_key_version` INSERT·SELECT(bz_owner 소유 테이블, 상속)                                                                 |
 | `seed:import [--dir]`                       | `BZ_DB_URL_MIGRATOR` | `bz_migrator`                        | `ref.claim_template`·`insurer`·`insurer_line`·`claim_form_layout` 쓰기(bz_owner 상속). 앱 역할은 `ref` SELECT만                  |
+| `consent:correct --tenant --record --granted-at --reason --operator [--dry-run]` | `BZ_DB_URL_MIGRATOR` | `bz_migrator` | `app.consent_record` UPDATE(bz_owner 소유 상속), `audit.append`(소유자 EXECUTE). `bz_jobs`·`bz_operator`·`bz_app`은 `granted_at`을 못 고친다 |
 | `audit:verify`                              | `BZ_DB_URL_JOBS`     | `bz_jobs`                            | `app.tenant` 목록(jobs_read), 컨텍스트 체인의 `audit.audit_log`·`anchor`·`chain_head` SELECT(0004·0014)                          |
 | `outbox:dispatch [--loop] [--interval <초>]` | `BZ_DB_URL_JOBS`     | `bz_jobs`                            | `app.outbox_event` SELECT, `dispatched_at`·`attempts`·`last_error` UPDATE(0004)                                                 |
 | `key:shred [--batch <n>]`                   | `BZ_DB_URL_JOBS`     | `bz_jobs`                            | `app.key_shred_*` 함수 EXECUTE(0018, DEFINER), `audit.append`                                                                    |
@@ -47,6 +48,30 @@ CLI는 접속한 뒤 역할을 검사한다. `session_user`(로그인 역할)와
 그 밖의 env: `BZ_TOTP_KMS_VERSION`(bootstrap이 넣는 `ref.kms_key_version.id`, 기본 1, api와 같은 값), `BZ_OBJECT_DIR`(key:shred가 객체를 지울 파일 저장소 루트, api와 같은 값).
 
 `key:shred`는 키 분실 유예(24시간)가 끝난 세대를 파기한다(D-053 T1-2, N31). 단계마다 커밋하므로 중간에 멈춰도 다시 돌리면 이어서 하고, 이미 끝난 것은 바꾸지 않는다(멱등). 할 일 세대 전부의 시작 단계(기기·세션 폐기)를 먼저 돌리고, 세대마다 실패를 격리한다(한 세대가 막혀도 다른 세대·객체 삭제는 계속, 실패가 있으면 stderr 오류 줄 + 종료 코드 1). 주기 실행(예: 15분마다)을 전제로 한다. 저장소 객체는 `BZ_OBJECT_DIR`(fs)이 있을 때만 지우고, 없으면 대기 수만 경고로 남긴다(S3 어댑터는 jobs에 SDK 의존성이 없어 아직 없음). 감사 `key_shred`·`purge` meta는 수치만이다.
+
+## consent:correct runbook (R66)
+
+**실행 위치**: 일회성 배포 작업 컨테이너에서만 실행한다(`BZ_DB_URL_MIGRATOR`는 거기에만 준다). 상주 jobs 컨테이너에는 주지 않는다. `audit:verify`·`outbox:dispatch`·`key:shred` 같은 bz_jobs 명령은 env에 마이그레이터 URL이 있으면 경고하고, `BZ_ENV=production`이면 거부한다(R43-1).
+
+**언제**: 마이그레이션·직접 INSERT로 `granted_at`이 서버 시각보다 뒤인 동의 기록이 들어갔을 때만. 그 시각이 지날 때까지 해당 동의 종류가 `invalid`이고, 재동의는 효과가 없으며 철회는 CHECK(`revoked_at >= granted_at`)로 막힌다. API로는 이런 기록이 생기지 않는다.
+
+**사전 확인**(`bz_migrator`로, 테넌트 컨텍스트 필요): `begin; select set_config('app.tenant_id', '<테넌트>', true); select id, customer_id, consent_document_id, granted_at from app.consent_record where granted_at > now(); rollback;` — 실제로 정정할 올바른 시각은 원본 동의서(종이·서명 기록)로 확인한다.
+
+**실행**: 먼저 `--dry-run`으로 이전·이후 값을 본 뒤 같은 인자에서 `--dry-run`만 빼고 실행한다.
+
+```sh
+node back/jobs/dist/cli.js consent:correct --tenant <id> --record <id> --granted-at 2026-11-01T09:00:00+09:00 \
+  --reason "이관 스크립트 시각 오입력" --operator <운영자 식별> --dry-run
+```
+
+- 미래가 아닌 기록, 서버 현재보다 뒤인 `--granted-at`, 다른 테넌트의 기록은 거부한다(종료 코드 2).
+- `--reason`은 1~500자. **개인정보(이름·연락처·주민번호 등)를 적지 않는다**(감사 meta에 그대로 남는다). `--operator`는 필수(운영자 식별자).
+- `--granted-at`은 타임존을 포함한 ISO 8601만 받는다. 허용 구간은 그 동의서 버전의 효력 시작(`ref.consent_document.effective_at`) 이상·은퇴(`retired_at`) 미만이고, `least(서버 now, 그 기록의 created_at)` 이하다. 구간 밖이면 거부한다.
+- `--tenant`·`--record`는 UUID여야 한다. `--reason`에 주민번호 13자리·전화번호·이메일 패턴이 있으면 거부한다.
+- **operator 위조 한계**: `--operator`는 자기 신고라 위조를 막지 못한다. 실행 후 쉘 이력·배포(작업 컨테이너) 로그의 실행 기록과 감사 행의 operator·시각을 대조한다.
+- 한 트랜잭션에서 `granted_at` UPDATE와 감사 `consent_correct`(actor `operator`, meta = record·before·after·reason·operator)를 남긴다.
+
+**결과 확인**: 출력 JSON의 `before`·`after`, `select action, meta from audit.audit_log where action = 'consent_correct' order by id desc limit 1`(테넌트 컨텍스트), 그리고 앱에서 해당 고객의 동의 상태가 `valid`로 돌아왔는지 본다. 종료 코드: 0 성공 / 2 입력·대상 거부 / 1 실행 실패.
 
 ## 최초 1회 준비 (슈퍼유저)
 
