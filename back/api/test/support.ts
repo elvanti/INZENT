@@ -91,7 +91,15 @@ async function realPg(url: string): Promise<{ pg: PGlite; client: SqlClient; db:
 
 /** 통합 테스트는 모든 요청이 같은 루프백 IP라 IP 축 한도만 넓힌다(계정 축 규칙은 그대로). realRateLimits면 기본값 그대로 */
 export async function startTestApp(
-  opts: { realRateLimits?: boolean; rateRules?: AuthDeps['rateRules']; mailer?: Mailer; pgUrl?: string } = {},
+  opts: {
+    realRateLimits?: boolean;
+    rateRules?: AuthDeps['rateRules'];
+    mailer?: Mailer;
+    pgUrl?: string;
+    trustProxyCidrs?: readonly string[];
+    /** 주면 warn 이상 로그 줄(JSON)을 여기에 모은다 */
+    logLines?: string[];
+  } = {},
 ): Promise<TestApp> {
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
   const real = opts.pgUrl ? await realPg(opts.pgUrl) : undefined;
@@ -123,7 +131,10 @@ export async function startTestApp(
       },
     }),
   };
-  const app = await buildApp({ auth: deps });
+  const logger = opts.logLines
+    ? { level: 'warn', stream: { write: (l: string) => void opts.logLines!.push(l) } }
+    : undefined;
+  const app = await buildApp({ auth: deps, trustProxyCidrs: opts.trustProxyCidrs, ...(logger && { logger }) });
   await app.ready();
   return {
     app,

@@ -24,6 +24,7 @@ const prod = {
   ...web,
   ...keys,
   BZ_ENV: 'production',
+  BZ_TRUST_PROXY_CIDRS: '172.30.0.0/24', // R45: 비우면 운영 경고가 난다(이 테스트는 경고 0건을 본다)
   BZ_DEVICE_CODE_PEPPER: key(4),
   BZ_DB_URL_APP: 'postgres://bz_app@db/bz',
   BZ_DB_URL_CRYPTO: 'postgres://bz_crypto@db/bz',

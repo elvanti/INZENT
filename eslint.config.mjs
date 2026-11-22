@@ -36,4 +36,20 @@ export default defineConfig(
     },
   },
   { files: ['front/web/src/platform/keystore/**'], rules: { 'no-restricted-globals': 'off' } },
+  // back/api: req.hostname·req.protocol 은 X-Forwarded-Host·Proto 영향을 받는다. 링크·Origin 은 config(BZ_WEB_BASE_URL·BZ_ALLOWED_ORIGINS)로(R45 P3)
+  {
+    files: ['back/api/src/**'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        ...['req', 'request'].flatMap((object) =>
+          ['hostname', 'protocol', 'host'].map((property) => ({
+            object,
+            property,
+            message: `${object}.${property} 는 X-Forwarded-* 헤더를 따른다. 링크·Origin 은 config 값을 쓴다(R45 P3).`,
+          })),
+        ),
+      ],
+    },
+  },
 );

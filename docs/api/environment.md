@@ -13,7 +13,18 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | `BZ_ENV` | 아니오 | `development` | `development` \| `production` \| `test`. 운영 제약의 스위치 |
 | `PORT` | 아니오 | `8080` | 1~65535 정수 |
 | `HOST` | 아니오 | `127.0.0.1` | 바인드 주소 |
+| `BZ_TRUST_PROXY_ALLOW_PUBLIC` | 아니오 | `0` | `1` 이면 공인 대역 CIDR 도 신뢰 프록시로 받는다(프록시가 다른 호스트에 있을 때만) |
 | `BZ_LOG_LEVEL` | 아니오 | `info` | `fatal` \| `error` \| `warn` \| `info` \| `debug` \| `trace` |
+| `BZ_TRUST_PROXY_CIDRS` | 운영 필수(직접 노출이면 `none`) | 빈 값 | 쉼표로 구분한 CIDR(예: `172.30.0.0/24`) 또는 `none`. 사설·루프백·링크로컬 대역만, 접두 길이 IPv4 `/8`·IPv6 `/32` 이상(`0.0.0.0/0`·`::/0` 거부). 운영에서 비우면 시작 실패(모든 요청이 nginx IP 로 묶여 속도 제한 키가 하나가 되므로). 이 대역에서 온 연결만 `X-Forwarded-For`를 따른다(오른쪽부터 신뢰 대역이 아닌 첫 주소가 클라이언트 IP). 비우면 XFF를 믿지 않는다. 맨 주소·`true`·홉 수는 받지 않는다(R45). 이 값 하나가 감사 체인·세션·비밀번호 재설정·대면 서명 증빙·속도 제한의 IP를 정한다 |
+
+**프록시(nginx, R51) 요건** — `BZ_TRUST_PROXY_CIDRS`가 안전하려면 앞단이 다음을 지켜야 한다.
+
+- `proxy_set_header X-Forwarded-For $remote_addr;` — **덮어쓴다**(`$proxy_add_x_forwarded_for`로 덧붙이지 않는다). 클라이언트가 보낸 XFF를 남기지 않는다. 덧붙이는 설정이어도 API는 오른쪽(nginx가 넣은 값)만 쓰지만, 로그·다른 소비자를 위해 덮어쓴다.
+- `proxy_set_header X-Real-IP $remote_addr;` — 참고용. API는 `X-Real-IP`를 읽지 않는다.
+- `X-Forwarded-Host`·`X-Forwarded-Proto`는 클라이언트 값을 넘기지 않는다(`proxy_set_header X-Forwarded-Host $host;`·`X-Forwarded-Proto $scheme;`로 덮어쓰거나 제거). API는 `req.hostname`·`req.protocol`을 쓰지 않고(lint `no-restricted-properties`) 링크·Origin은 `BZ_WEB_BASE_URL`·`BZ_ALLOWED_ORIGINS`로 만든다.
+- API 쪽 방어: 신뢰 프록시가 넘긴 클라이언트 주소가 IP 가 아니면 연결 주소로 대체하고 경고한다. 신뢰 대역 밖 상대가 보낸 XFF 는 무시하고 표식만 로그에 남긴다(값은 남기지 않는다).
+- compose 네트워크 subnet을 고정하고(예: `172.30.0.0/24`) 그 값을 `BZ_TRUST_PROXY_CIDRS`에 준다. api 포트는 외부에 게시하지 않는다(nginx만 게시). 그래야 신뢰 대역 밖에서 api에 직접 닿는 연결이 없다.
+- CORS는 허용하지 않는다(D-043 같은 출처). nginx도 `Access-Control-Allow-*`를 붙이지 않는다.
 
 ## 2. 데이터베이스
 
@@ -117,3 +128,4 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | 2026-11-21 | 최초 작성(TASK-096). `back/api/src/config.ts` 기준 |
 | 2026-11-22 | `BZ_DEVICE_CODE_PEPPER` 추가(D-053 T1-1, 운영 필수) |
 | 2026-11-22 | `BZ_SMTP_REQUIRE_TLS`(R42-M2), 비밀 파일 주입 §8(R43), 운영 마이그레이터 URL 거부(R44-S1) |
+| 2026-11-23 | `BZ_TRUST_PROXY_CIDRS`(R45), 프록시 요건 |

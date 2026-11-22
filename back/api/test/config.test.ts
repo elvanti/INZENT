@@ -17,6 +17,7 @@ const dev = { ...base, BZ_DEV_PGLITE: '1' };
 const prod = {
   ...base,
   BZ_ENV: 'production',
+  BZ_TRUST_PROXY_CIDRS: '172.30.0.0/24', // R45 P1: 운영 필수
   BZ_DB_URL_APP: 'postgres://bz_app@db/bz',
   BZ_DB_URL_CRYPTO: 'postgres://bz_crypto@db/bz',
   BZ_DEVICE_CODE_PEPPER: key(4),

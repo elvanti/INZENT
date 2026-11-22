@@ -1,5 +1,6 @@
 // 서버 설정(환경 변수). 잘못되면 시작 전에 멈춘다(fail fast). 비밀 값은 env.md·시크릿 저장소로만 주입하고 커밋하지 않는다.
 import { readFileSync, statSync } from 'node:fs';
+import { BlockList, isIP } from 'node:net';
 import { z } from 'zod';
 
 const b64Key = (min: number) =>
@@ -8,6 +9,45 @@ const b64Key = (min: number) =>
     .regex(/^[A-Za-z0-9_-]+={0,2}$/)
     .transform((s) => Buffer.from(s, 'base64url'))
     .refine((b) => b.length >= min, `${min}바이트 이상(base64url)`);
+
+// 신뢰 프록시로 받아 줄 대역(R45 P4): 사설·루프백·링크로컬. 공인 대역은 BZ_TRUST_PROXY_ALLOW_PUBLIC=1 로만 연다
+const PRIVATE_V4 = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '169.254.0.0/16'];
+const PRIVATE_V6 = ['fc00::/7', '::1/128', 'fe80::/10'];
+const MIN_PREFIX = { 4: 8, 6: 32 } as const;
+
+function parseCidr(s: string): { addr: string; v: 4 | 6; n: number } | null {
+  const m = /^([^/]+)\/(\d{1,3})$/.exec(s);
+  if (!m) return null;
+  const v = isIP(m[1]!);
+  const n = Number(m[2]);
+  if ((v === 4 && n <= 32) || (v === 6 && n <= 128)) return { addr: m[1]!, v, n };
+  return null;
+}
+/** 'a.b.c.d/n' 또는 'v6::/n'. 접두 길이는 주소 종류의 범위 안 */
+export function isCidr(s: string): boolean {
+  return parseCidr(s) !== null;
+}
+/** CIDR 이 사설·루프백·링크로컬 대역 안에 들어가는가(네트워크 주소가 그 안이고 접두 길이가 그 대역 이상) */
+export function isPrivateCidr(s: string): boolean {
+  const c = parseCidr(s);
+  if (!c) return false;
+  return (c.v === 4 ? PRIVATE_V4 : PRIVATE_V6).some((r) => {
+    const [ra, rn] = r.split('/') as [string, string];
+    if (c.n < Number(rn)) return false;
+    const bl = new BlockList();
+    bl.addSubnet(ra, Number(rn), c.v === 4 ? 'ipv4' : 'ipv6');
+    return bl.check(c.addr, c.v === 4 ? 'ipv4' : 'ipv6');
+  });
+}
+/** 신뢰 프록시 CIDR 하나의 문제(없으면 null). 접두 하한(IPv4 /8, IPv6 /32)은 0.0.0.0/0·::/0 같은 전체 신뢰를 막는다 */
+export function trustCidrProblem(s: string, allowPublic: boolean): string | null {
+  const c = parseCidr(s);
+  if (!c) return `${s}: CIDR 이 아니다(예: 172.30.0.0/24, fd00::/64)`;
+  if (c.n < MIN_PREFIX[c.v]) return `${s}: 너무 넓다(IPv4 /${MIN_PREFIX[4]} 이상, IPv6 /${MIN_PREFIX[6]} 이상)`;
+  if (!allowPublic && !isPrivateCidr(s))
+    return `${s}: 사설·루프백·링크로컬 대역만 받는다(공인 대역은 BZ_TRUST_PROXY_ALLOW_PUBLIC=1)`;
+  return null;
+}
 
 /** 디렉터리가 있으면 true. 없거나 파일이면 false. */
 export function isDir(p: string): boolean {
@@ -49,6 +89,25 @@ const Env = z
         .map((x) => x.trim())
         .filter(Boolean),
     ),
+    /**
+     * X-Forwarded-For 를 믿을 프록시(nginx) 주소 대역(R45, refactor/plan-review.md H4). 쉼표로 구분한 CIDR(예: 172.30.0.0/24).
+     * 비우거나 `none` 이면 XFF 를 전혀 믿지 않는다(req.ip = TCP 상대). 운영은 비우면 시작을 거부하고(모든 요청이 nginx IP 로 묶여
+     * 속도 제한 키가 하나가 되므로, R45 P1), 프록시 없이 직접 노출할 때만 `none` 을 명시한다. 이 값 하나가 감사 체인·세션·재설정·대면 서명 증빙·속도 제한의 IP 를 정한다.
+     * Fastify trustProxy 에 이 목록만 넘긴다(true·홉 수는 쓰지 않는다: 위조 XFF 가 불변 감사 체인에 들어갈 수 있다)
+     */
+    BZ_TRUST_PROXY_CIDRS: z
+      .string()
+      .default('')
+      .transform((s) =>
+        s.trim() === 'none'
+          ? []
+          : s
+              .split(',')
+              .map((x) => x.trim())
+              .filter(Boolean),
+      ),
+    /** 1 이면 공인 대역 CIDR 도 신뢰 프록시로 받는다(프록시가 다른 호스트에 있을 때만, R45 P4) */
+    BZ_TRUST_PROXY_ALLOW_PUBLIC: z.enum(['0', '1']).default('0'),
     /** 파일 저장소(D-047). fs 는 개발·베타 전용이고 운영(BZ_ENV=production)에서는 시작을 거부한다 */
     BZ_OBJECT_STORE: z.enum(['fs', 's3']).default('fs'),
     /** fs: 암호문 파일 저장 폴더 */
@@ -134,6 +193,10 @@ const Env = z
           path: ['BZ_SMTP_USER'],
           message: 'BZ_SMTP_USER·BZ_SMTP_PASSWORD 는 둘 다 주거나 둘 다 비운다',
         });
+    }
+    for (const c of e.BZ_TRUST_PROXY_CIDRS) {
+      const problem = trustCidrProblem(c, e.BZ_TRUST_PROXY_ALLOW_PUBLIC === '1');
+      if (problem) ctx.addIssue({ code: 'custom', path: ['BZ_TRUST_PROXY_CIDRS'], message: problem });
     }
     if (e.BZ_OBJECT_STORE === 's3') {
       if (!e.BZ_S3_BUCKET) ctx.addIssue({ code: 'custom', path: ['BZ_S3_BUCKET'], message: 's3 저장소는 버킷 필수' });
@@ -230,6 +293,10 @@ export function loadConfig(env: NodeJS.ProcessEnv, opts: { warn?: (message: stri
   for (const w of files.warnings) warn(w);
   const r = Env.safeParse(files.env);
   if (!r.success) issues.push(...r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`));
+  // 운영은 신뢰 프록시를 반드시 정한다(R45 P1): 비어 있으면 nginx 뒤에서 모든 요청이 한 IP 로 묶여 속도 제한 키가 하나가 되고,
+  // 정상 부하나 공격자 한 명이 모두를 429 로 막는다. 프록시 없이 직접 노출하는 구성만 'none' 을 명시한다
+  if (env.BZ_ENV === 'production' && !(files.env.BZ_TRUST_PROXY_CIDRS ?? '').trim())
+    issues.push("BZ_TRUST_PROXY_CIDRS: 운영은 필수(nginx 의 compose 네트워크 CIDR). 프록시 없이 직접 노출하면 'none'");
   if (issues.length) throw new Error(`설정 오류: ${issues.join('; ')}`);
   return r.data!;
 }

@@ -145,6 +145,7 @@ export async function startServer(c: Config): Promise<Server> {
       : new FsObjectStore(c.BZ_OBJECT_DIR);
   const app = await buildApp({
     logger: loggerOptions({ level: c.BZ_LOG_LEVEL }),
+    trustProxyCidrs: c.BZ_TRUST_PROXY_CIDRS,
     auth: {
       db: store.db,
       jwtSecret: c.BZ_JWT_SECRET,
