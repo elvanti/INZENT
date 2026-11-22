@@ -1,0 +1,25 @@
+// 민감 응답 엔드포인트는 캐시를 즉시 버린다: keepUnusedDataFor: 0(D-015의 gcTime: 0 대체, ARCHITECTURE.md §5).
+// feature 로드 여부와 무관하게 적용되도록 한 곳에 모으고, state/store.ts가 import한다(store 없이는 API를 쓸 수 없다).
+// 새 민감 응답 엔드포인트(고객·청구·계약·동의·서명·첨부·파일 키)는 여기에 추가한다. 주입 엔드포인트(listClaimsPage)는 정의에 직접 쓴다.
+import { generatedApi } from './generated';
+
+export const SENSITIVE_ENDPOINTS = [
+  'listCustomers',
+  'getCustomer',
+  'getCustomerSensitive',
+  'listPolicies',
+  'listRelations',
+  'customerConsents',
+  'listClaims',
+  'getClaim',
+  'listAttachments',
+  'listSignatures',
+  'listSigningLinks',
+  'getFileKey',
+  'getSignatureStroke',
+  'downloadFileContent',
+] as const;
+
+generatedApi.enhanceEndpoints({
+  endpoints: Object.fromEntries(SENSITIVE_ENDPOINTS.map((n) => [n, { keepUnusedDataFor: 0 }])) as never,
+});

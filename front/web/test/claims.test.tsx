@@ -3,8 +3,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { queryClient } from '../src/app/queryClient';
-import { nonSensitiveValues } from '../src/features/claims/ClaimForm';
-import { TEMPLATES } from '../src/features/claims/templates';
+import { TEMPLATES, nonSensitiveValues } from '../src/features/claims';
 import { decryptWithDevice, keystore, sha256Hex } from '../src/platform/keystore';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 

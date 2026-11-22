@@ -37,6 +37,21 @@ export const NO_REAUTH: ReadonlySet<string> = new Set([
   'useDevice',
 ]);
 
+/**
+ * reauth 제외 URL(R47 검토 L3). 엔드포인트 이름이 아니라 요청 경로로도 막는다: feature가 injectEndpoints로 다른 이름의 토큰 발급 호출을
+ * 만들어도 빠져나가지 못하게 한다. NO_REAUTH(이름)와 함께 쓴다(어느 쪽이든 해당하면 제외).
+ */
+export const NO_REAUTH_URL: readonly RegExp[] = [
+  /^\/v1\/auth\//, // 로그인·MFA·로그아웃·비밀번호 재설정·TOTP·초대 수락(+ refresh)
+  /^\/v1\/me\/active-tenant$/,
+  /^\/v1\/devices\/first$/,
+  /^\/v1\/devices\/[^/]+\/use$/,
+];
+
+/** 요청 경로(쿼리 제외). baseUrl이 붙기 전 값이라 '/v1/...' 형태다 */
+const pathOf = (args: string | FetchArgs) =>
+  (typeof args === 'string' ? args : args.url).replace(/^https?:\/\/[^/]+/, '').split('?')[0]!;
+
 /** 만료·무효 access 토큰의 401인가(서버 오류 본문 { error: { code } }) */
 const isExpiredAccess = (e: FetchBaseQueryError | undefined) =>
   e?.status === 401 && (e.data as { error?: { code?: unknown } } | null)?.error?.code === 'unauthorized';
@@ -64,6 +79,7 @@ export function createReauthBaseQuery(
     const res = await raw(args, api, extra);
     // 토큰 없이 보낸 요청(sent === null)은 갱신할 대상이 없다(로그아웃 뒤 남은 질의가 refresh·clear를 부르지 않게)
     if (sent === null || !isExpiredAccess(res.error) || NO_REAUTH.has(api.endpoint)) return res;
+    if (NO_REAUTH_URL.some((re) => re.test(pathOf(args)))) return res;
     const current = selectAccessToken(api.getState() as State);
     // 이 요청이 나간 뒤 세션이 끝났으면(로그아웃·refresh 실패) 다시 refresh하지 않는다
     if (current === null) return res;

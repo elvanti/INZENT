@@ -4,9 +4,9 @@ import { parseTemplate, type ClaimTemplate } from '@bozone/shared';
 // .old 표식(참조 전용, ARCHITECTURE.md §9): 디렉터리 `x.old/`와 파일 `v1.old.json`을 뺀다.
 const files = import.meta.glob<unknown>(
   [
-    '../../../../../data/claim-templates/*/v*.json',
-    '!../../../../../data/claim-templates/*.old/**',
-    '!../../../../../data/claim-templates/**/*.old.*',
+    '../../../../../../data/claim-templates/*/v*.json',
+    '!../../../../../../data/claim-templates/*.old/**',
+    '!../../../../../../data/claim-templates/**/*.old.*',
   ],
   {
     eager: true,

@@ -1,14 +1,25 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
 import { Badge, Button, Checkbox, Notice, Select, TextField } from '@bozone/ui';
-import { claimsApi } from '../claims/api';
-import { apiErrorOf } from '../../platform/api';
-import { customersApi } from './api';
-import { consentsApi, recordPaperConsent } from './consents';
-import { recordsApi, RELATION_CODES } from './records';
-import styles from '../../pages/Page.module.css';
+import type { ConsentType } from '@bozone/shared';
+import { useAppDispatch } from '../../../state/store';
+import { errorOf, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
+import {
+  useAddRelationMutation,
+  useCreatePolicyMutation,
+  useCustomerConsentsQuery,
+  useDeletePolicyMutation,
+  useListConsentDocumentsQuery,
+  useListCustomersQuery,
+  useListPoliciesQuery,
+  useListRelationsQuery,
+  useRemoveRelationMutation,
+} from '../api';
+import { recordPaperConsent } from '../flows';
+import { RELATION_CODES } from '../model/records';
+import type { RelationCode } from '../model/types';
+import styles from './customers.module.css';
 
 const LINES = Object.keys(CLAIM_LINE_LABELS) as InsuranceLine[];
 const won = (n: number | null) => (n === null ? null : `${n.toLocaleString('ko-KR')}원`);
@@ -23,7 +34,7 @@ function useRun() {
       await fn();
       return true;
     } catch (e) {
-      setError(apiErrorOf(e).message);
+      setError(errorOf(e).message);
       return false;
     } finally {
       setBusy(false);
@@ -39,33 +50,33 @@ function useRun() {
 
 /** 보험 계약(F05 수동 등록) */
 export function PoliciesPanel({ customerId }: { customerId: string }) {
-  const qc = useQueryClient();
-  const list = useQuery({ queryKey: ['policies', customerId], queryFn: () => recordsApi.policies(customerId) });
+  const list = useListPoliciesQuery({ id: customerId });
+  const [createPolicy] = useCreatePolicyMutation();
+  const [deletePolicy] = useDeletePolicyMutation();
   const [adding, setAdding] = useState(false);
   const [line, setLine] = useState<InsuranceLine | ''>('');
-  const insurers = useQuery({
-    queryKey: ['insurers', line],
-    queryFn: () => claimsApi.insurers(line as InsuranceLine),
-    enabled: Boolean(line),
-    staleTime: 300_000,
-  });
+  const insurers = useListInsurersQuery({ line: line as InsuranceLine }, { skip: !line });
   const [f, setF] = useState({ productName: '', insurerId: '', policyNumber: '', premium: '', contractDate: '' });
   const { run, busy, errorNode } = useRun();
-  const refresh = () => qc.invalidateQueries({ queryKey: ['policies', customerId] });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const ok = await run(() =>
-      recordsApi.addPolicy(customerId, {
-        productName: f.productName.trim(),
-        line: line || null,
-        insurerId: f.insurerId ? Number(f.insurerId) : null,
-        policyNumber: f.policyNumber.trim() || null,
-        premium: f.premium ? Number(f.premium.replace(/\D/g, '')) : null,
-        contractDate: f.contractDate || null,
-      }),
+      createPolicy({
+        id: customerId,
+        body: {
+          // 계약자·피보험자는 기본으로 이 고객(서버 규칙: 고객을 고르거나 이름을 넣어야 함)
+          contractorCustomerId: customerId,
+          insuredCustomerId: customerId,
+          productName: f.productName.trim(),
+          line: line || null,
+          insurerId: f.insurerId ? Number(f.insurerId) : null,
+          policyNumber: f.policyNumber.trim() || null,
+          premium: f.premium ? Number(f.premium.replace(/\D/g, '')) : null,
+          contractDate: f.contractDate || null,
+        },
+      }).unwrap(),
     );
     if (ok) {
-      await refresh();
       setAdding(false);
       setF({ productName: '', insurerId: '', policyNumber: '', premium: '', contractDate: '' });
     }
@@ -94,7 +105,7 @@ export function PoliciesPanel({ customerId }: { customerId: string }) {
                   variant="ghost"
                   aria-label={`${p.productName} 삭제`}
                   disabled={busy}
-                  onClick={() => void run(async () => (await recordsApi.removePolicy(p.id), await refresh()))}
+                  onClick={() => void run(() => deletePolicy({ id: p.id }).unwrap())}
                 >
                   삭제
                 </Button>
@@ -170,17 +181,13 @@ export function PoliciesPanel({ customerId }: { customerId: string }) {
 
 /** 가족·관계(F03): 다른 고객과 연결 */
 export function RelationsPanel({ customerId }: { customerId: string }) {
-  const qc = useQueryClient();
-  const list = useQuery({ queryKey: ['relations', customerId], queryFn: () => recordsApi.relations(customerId) });
+  const list = useListRelationsQuery({ id: customerId });
+  const [addRelation] = useAddRelationMutation();
+  const [removeRelation] = useRemoveRelationMutation();
   const [q, setQ] = useState('');
-  const [code, setCode] = useState<string>('배우자');
-  const found = useQuery({
-    queryKey: ['customers', 'rel', q],
-    queryFn: () => customersApi.list({ q, limit: 5 }),
-    enabled: q.trim().length > 0,
-  });
+  const [code, setCode] = useState<RelationCode>('배우자');
+  const found = useListCustomersQuery({ q, sort: 'name', limit: 5, offset: 0 }, { skip: q.trim().length === 0 });
   const { run, busy, errorNode } = useRun();
-  const refresh = () => qc.invalidateQueries({ queryKey: ['relations', customerId] });
   const linked = new Set((list.data?.items ?? []).map((r) => r.relatedCustomerId));
   return (
     <section className={styles.panel} aria-labelledby="rel-h">
@@ -199,9 +206,7 @@ export function RelationsPanel({ customerId }: { customerId: string }) {
                 aria-label={`${r.relatedName} 관계 해제`}
                 disabled={busy}
                 onClick={() =>
-                  void run(
-                    async () => (await recordsApi.removeRelation(customerId, r.relatedCustomerId), await refresh()),
-                  )
+                  void run(() => removeRelation({ id: customerId, relatedId: r.relatedCustomerId }).unwrap())
                 }
               >
                 해제
@@ -214,7 +219,7 @@ export function RelationsPanel({ customerId }: { customerId: string }) {
         label="관계"
         options={RELATION_CODES.map((c) => ({ value: c, label: c }))}
         value={code}
-        onValueChange={(v) => v && setCode(v)}
+        onValueChange={(v) => v && setCode(v as RelationCode)}
       />
       <TextField label="연결할 고객 찾기" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
       {found.data && q ? (
@@ -228,9 +233,13 @@ export function RelationsPanel({ customerId }: { customerId: string }) {
                   block
                   disabled={busy}
                   onClick={() =>
-                    void run(
-                      async () => (await recordsApi.addRelation(customerId, c.id, code), setQ(''), await refresh()),
-                    )
+                    void run(async () => {
+                      await addRelation({
+                        id: customerId,
+                        body: { relatedCustomerId: c.id, relationCode: code },
+                      }).unwrap();
+                      setQ('');
+                    })
                   }
                 >
                   {c.name}을(를) {code}(으)로 연결
@@ -247,10 +256,7 @@ export function RelationsPanel({ customerId }: { customerId: string }) {
 /** 이 고객의 청구 이력(A07) + 이 고객으로 청구 작성 */
 export function CustomerClaimsPanel({ customerId }: { customerId: string }) {
   const navigate = useNavigate();
-  const list = useQuery({
-    queryKey: ['claims', 'customer', customerId],
-    queryFn: () => claimsApi.list({ customerId, limit: 10 }),
-  });
+  const list = useListClaimsPageQuery({ customerId, limit: 10 });
   return (
     <section className={styles.panel} aria-labelledby="cc-h">
       <h2 id="cc-h" className={styles.subtitle}>
@@ -293,12 +299,14 @@ const CONSENT_STATE: Record<string, { label: string; tone: 'success' | 'warning'
 
 /** 동의(F06): 유형별 상태, 서명된 종이 동의서를 사진으로 올려 기록(이 기기에서 암호화) */
 export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
-  const qc = useQueryClient();
-  const st = useQuery({ queryKey: ['consents', customerId], queryFn: () => consentsApi.statuses(customerId) });
-  const docs = useQuery({ queryKey: ['consent-docs'], queryFn: () => consentsApi.documents(), staleTime: 300_000 });
+  const dispatch = useAppDispatch();
+  const st = useCustomerConsentsQuery({ id: customerId });
+  const docs = useListConsentDocumentsQuery();
   const [picked, setPicked] = useState<string[]>([]);
   const { run, busy, errorNode } = useRun();
-  const needs = (st.data?.statuses ?? []).filter((x) => x.state !== 'valid' || x.outdated).map((x) => x.consentType);
+  const needs = (st.data?.statuses ?? [])
+    .filter((x) => x.state !== 'valid' || x.outdated)
+    .map((x) => x.consentType as string);
   const available = (docs.data?.items ?? []).filter((d) => needs.includes(d.consentType));
   return (
     <section className={styles.panel} aria-labelledby="con-h">
@@ -328,7 +336,7 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
           {available.map((d) => (
             <Checkbox
               key={d.id}
-              label={`${CONSENT_TYPE_LABELS[d.consentType]} (${d.version})`}
+              label={`${CONSENT_TYPE_LABELS[d.consentType as ConsentType]} (${d.version})`}
               checked={picked.includes(d.id)}
               onCheckedChange={(on) => setPicked((p) => (on ? [...p, d.id] : p.filter((x) => x !== d.id)))}
             />
@@ -344,9 +352,8 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
                 e.target.value = '';
                 if (f)
                   void run(async () => {
-                    await recordPaperConsent(customerId, ownerUserId, picked, f);
+                    await dispatch(recordPaperConsent(customerId, ownerUserId, picked, f));
                     setPicked([]);
-                    await qc.invalidateQueries({ queryKey: ['consents', customerId] });
                   });
               }}
             />

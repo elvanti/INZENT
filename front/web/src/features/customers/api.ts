@@ -1,67 +1,86 @@
-// 고객 API(TASK-041/046 서버) 호출. 민감 값은 이 파일을 거치지 않는다 — sensitive.ts가 암호화한 봉투만 보낸다.
-import { api } from '../../platform/api';
+// 고객 API(RTK Query). 생성물(platform/api/generated.ts)에 tags·keepUnusedDataFor를 덧붙이고(enhanceEndpoints) 훅을 export한다.
+// 고객 정보·계약·가족 관계·동의·진료 메모(봉투) 응답은 민감하다 → keepUnusedDataFor: 0(D-015, platform/api/sensitive.ts 한 곳에서 설정). 민감 값 자체는 이 파일을 거치지 않는다
+// (flows.ts가 이 기기에서 암호화한 봉투만 보낸다).
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
+import { generatedApi } from '../../platform/api/generated';
+import type { RootState } from '../../state/store';
+import type { CustomerDetail } from './model/types';
 
-export interface CustomerListItem {
-  id: string;
-  name: string;
-  phone: string | null;
-  birthDate: string | null;
-  gender: 'M' | 'F' | null;
-  rrnMasked: string;
-  ownerUserId: string;
-  updatedAt: string;
-}
-export interface CustomerDetail extends Omit<CustomerListItem, 'updatedAt'> {
-  createdByUserId: string;
-  customerType: string;
-  jobCode: string | null;
-  jobText: string | null;
-  workplaceName: string | null;
-  homeAddress: string | null;
-  homeAddressDetail: string | null;
-  officeAddress: string | null;
-  officeAddressDetail: string | null;
-  isDriver: boolean | null;
-  memo: string | null;
-  createdVia: string;
-  version: number;
-  updatedAt: string;
-}
-/** 서버 검증과 같은 입력 모양(@bozone/shared CustomerInput). 주민번호는 앞 6자리 + 뒷자리 첫 숫자만(평문 열) */
-export interface CustomerFields {
-  name: string;
-  phone?: string | null;
-  birthDate?: string | null;
-  gender?: 'M' | 'F' | null;
-  rrnFront6?: string | null;
-  rrnBack1?: string | null;
-  jobText?: string | null;
-  workplaceName?: string | null;
-  homeAddress?: string | null;
-  homeAddressDetail?: string | null;
-  isDriver?: boolean | null;
-  memo?: string | null;
-}
-
-const json = (body: unknown): RequestInit => ({
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify(body),
+const api = generatedApi.enhanceEndpoints({
+  addTagTypes: ['Customer', 'Policy', 'Relation', 'Consent'],
+  endpoints: {
+    listCustomers: {
+      providesTags: (res) => [
+        { type: 'Customer', id: 'LIST' },
+        ...(res?.items ?? []).map((c) => ({ type: 'Customer' as const, id: c.id })),
+      ],
+    },
+    getCustomer: { providesTags: (_r, _e, a) => [{ type: 'Customer', id: a.id }] },
+    createCustomer: { invalidatesTags: [{ type: 'Customer', id: 'LIST' }] },
+    updateCustomer: { invalidatesTags: [{ type: 'Customer', id: 'LIST' }] },
+    // 상세(id) 태그는 무효화하지 않는다: 마운트된 상세가 삭제된 고객을 다시 조회해 404를 받지 않게(목록만 다시 받는다)
+    deleteCustomer: { invalidatesTags: [{ type: 'Customer', id: 'LIST' }] },
+    // 저장하면 버전이 바뀌므로 상세를 다시 받는다
+    putCustomerSensitive: { invalidatesTags: (_r, _e, a) => [{ type: 'Customer', id: a.id }] },
+    listPolicies: {
+      providesTags: (_r, _e, a) => [
+        { type: 'Policy', id: a.id },
+        { type: 'Policy', id: 'LIST' },
+      ],
+    },
+    createPolicy: { invalidatesTags: (_r, _e, a) => [{ type: 'Policy', id: a.id }] },
+    deletePolicy: { invalidatesTags: [{ type: 'Policy', id: 'LIST' }] },
+    listRelations: { providesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
+    addRelation: { invalidatesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
+    removeRelation: { invalidatesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
+    customerConsents: {
+      providesTags: (_r, _e, a) => [
+        { type: 'Consent', id: a.id },
+        { type: 'Consent', id: 'LIST' },
+      ],
+    },
+    recordConsent: { invalidatesTags: (_r, _e, a) => [{ type: 'Consent', id: a.id }] },
+    revokeConsent: { invalidatesTags: [{ type: 'Consent', id: 'LIST' }] },
+  },
 });
 
-export const customersApi = {
-  list: (p: { q?: string; sort?: 'name' | 'recent'; limit?: number; offset?: number }) => {
-    const qs = new URLSearchParams();
-    if (p.q) qs.set('q', p.q);
-    qs.set('sort', p.sort ?? 'name');
-    qs.set('limit', String(p.limit ?? 20));
-    qs.set('offset', String(p.offset ?? 0));
-    return api.request<{ items: CustomerListItem[]; total: number }>(`/customers?${qs}`);
-  },
-  get: (id: string) => api.request<CustomerDetail>(`/customers/${id}`),
-  create: (fields: CustomerFields, allowDuplicate = false) =>
-    api.request<CustomerDetail>('/customers', { method: 'POST', ...json({ fields, allowDuplicate }) }),
-  update: (id: string, version: number, fields: CustomerFields) =>
-    api.request<CustomerDetail>(`/customers/${id}`, { method: 'PATCH', ...json({ version, fields }) }),
-  remove: (id: string) => api.request<null>(`/customers/${id}`, { method: 'DELETE' }),
-  features: () => api.request<{ features: Record<string, boolean> }>('/me/features'),
+type Started<T> = {
+  dispatch: ThunkDispatch<RootState, unknown, UnknownAction>;
+  queryFulfilled: Promise<{ data: T }>;
 };
+
+// 수정 응답(최신 고객)을 상세 캐시에 바로 반영한다(setQueryData 대신 updateQueryData). 오류는 호출한 쪽이 처리한다.
+api.enhanceEndpoints({
+  endpoints: {
+    updateCustomer: {
+      onQueryStarted: async (a, { dispatch, queryFulfilled }: Started<CustomerDetail>) => {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(api.util.updateQueryData('getCustomer', { id: a.id }, () => data));
+        } catch {
+          /* 호출한 쪽의 unwrap이 오류를 받는다 */
+        }
+      },
+    },
+  },
+});
+
+export const customersApi = api;
+
+export const {
+  useListCustomersQuery,
+  useGetCustomerQuery,
+  useCreateCustomerMutation,
+  useUpdateCustomerMutation,
+  useDeleteCustomerMutation,
+  useGetFeaturesQuery,
+  useListPoliciesQuery,
+  useCreatePolicyMutation,
+  useDeletePolicyMutation,
+  useListRelationsQuery,
+  useAddRelationMutation,
+  useRemoveRelationMutation,
+  useCustomerConsentsQuery,
+  useListConsentDocumentsQuery,
+  useRevokeConsentMutation,
+} = customersApi;

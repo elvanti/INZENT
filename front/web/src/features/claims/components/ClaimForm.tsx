@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { buildRenderModel, type ClaimTemplate, type RenderField } from '@bozone/shared';
 import { Badge, Checkbox, Field, RadioGroup, Select, SensitiveField, TextField, Textarea } from '@bozone/ui';
-import { setFieldValue, type Values } from './formState';
+import { setFieldValue, type Values } from '../model/formState';
 import styles from './ClaimForm.module.css';
 
 const INPUT_TYPE: Partial<Record<string, string>> = { number: 'number', date: 'date', time: 'time', phone: 'tel' };

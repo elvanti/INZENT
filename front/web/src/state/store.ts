@@ -4,6 +4,7 @@
 import { configureStore, type Middleware } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import { baseApi } from '../platform/api/baseApi';
+import '../platform/api/sensitive'; // 민감 응답 keepUnusedDataFor: 0 적용(feature 로드와 무관)
 import { sessionActions, sessionSlice, type SessionData } from './sessionSlice';
 
 // 세션이 끝나거나(clear) 다른 사용자·다른 활성 조직으로 바뀌면(setSession) 서버 상태 캐시를 비운다(이전 세션 데이터 노출 방지)
