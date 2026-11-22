@@ -62,3 +62,26 @@
 - 실 PostgreSQL에서의 실행(로컬 PG 없음). PGlite 테스트·프로브로만 확인했다.
 
 프로브(`review/scripts/R66_cli_probe.test.ts`, `R66_cli_probe.vitest.config.mts`)는 커밋 대상이 아니고 삭제해도 된다.
+
+---
+
+## 재확인 (2026-11-23, 커밋 d6bc9d0)
+
+### 판정: **PASS**. C1~C4 반영 확인. 새 참고 2건
+
+| 항목 | 판정 | 근거 |
+|---|---|---|
+| 실행 `npx vitest run back/jobs` | 통과 | 7 files, 76 passed, 1 skipped, exit 0 |
+| C1 타임존 | 맞다 | 정규식이 날짜·시각·타임존(Z 또는 ±hh:mm)을 모두 요구한다. `'1'`과 타임존 없는 값은 exit 2(cli.test) |
+| C1 하한 | 맞다 | `effective_at <= after AND (retired_at IS NULL OR after < retired_at)`. shared `validate.ts:83` outside_document_period(`granted < effectiveAt \|\| (retiredAt && granted >= retiredAt)`)의 정확한 부정이다. 경계 포함 여부도 같다 |
+| C1 상한 | 맞다 | `after <= least(now(), r.created_at)`. 잠금은 `for update of r` |
+| C2 | 맞다 | `role === 'bz_jobs'`이고 cfg에 MIGRATOR가 있으면 운영은 ConfigError로 거부(exit 1, stdout 0), 그 밖에는 warn이다. `_FILE`로 넣은 값도 loadConfig를 거쳐 같은 cfg에 들어간다. 테스트 3경우(개발 경고, 운영 거부, 없을 때 정상) |
+| C3 | 반영, 오탐 있음 | 주민번호·전화·이메일 패턴을 거부한다. 일반 날짜(`2026-11-01 09:00`, `2026.11.01`), ISO 시각, `09:00 → 08:30`은 통과한다. **오탐:** `OPS-20261123-0042`(티켓 번호), `20261101 0900`, 13자리 숫자(ms 타임스탬프)는 거부된다(직접 확인) |
+| C4 | 맞다 | tenant·record UUID 검사가 exit 2다. CLI 테스트는 인자 누락, 잘못된 UUID, 잘못된·타임존 없는 날짜, R43-1 |
+
+### 참고
+
+| ID | 내용 | 제안 |
+|---|---|---|
+| C7 | C3 정규식이 숫자가 섞인 티켓·배치 번호를 개인정보로 오판한다. 전화 정규식 `0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}`가 `0261123-0042`에 걸린다. 운영자는 표기만 바꾸면 피할 수 있다. 보안 결함은 아니다 | 전화는 `(?<!\d)01[016789]`·`(?<!\d)0[2-6]\d?` 같은 접두와 숫자 경계로, 주민번호는 `(?<!\d)\d{6}-?[1-8]\d{6}(?!\d)`로 좁힌다. 티켓 번호는 별도 인자(`--ticket`)로 받는 것을 검토한다 |
+| C8 | `2026-02-30T00:00:00Z`는 JS가 3월 2일로 넘겨 받는다. `T24:00`도 같다. 마이크로초는 ms로 잘린다 | 파싱 뒤 `toISOString()` 날짜 부분이 입력과 같은지 확인한다. dry-run 출력에 after가 보이므로 낮음 |

@@ -12,7 +12,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** 엄격한 ISO 8601: 날짜·시각·타임존(Z 또는 ±hh:mm) 모두 필수 */
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;
 /** reason 에 넣으면 안 되는 개인정보 패턴: 주민번호 13자리, 전화번호, 이메일 */
-const PII = [/\d{6}\s*-?\s*\d{7}/, /0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/, /[^\s@]+@[^\s@]+\.[^\s@]+/];
+const PII = [
+  /(?<![0-9A-Za-z])\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])-?[1-8]\d{6}(?![0-9A-Za-z])/,
+  /(?<![0-9A-Za-z])(0\d{1,2}[-.\s]\d{3,4}[-.\s]\d{4}|01[016789]\d{7,8})(?![0-9A-Za-z])/,
+  /[^\s@]+@[^\s@]+\.[^\s@]+/,
+];
 
 export class ConsentCorrectError extends Error {
   override name = 'ConsentCorrectError';
@@ -45,6 +49,13 @@ export async function correctConsent(db: Sql, i: ConsentCorrectInput): Promise<C
   if (!UUID.test(i.tenantId)) throw new ConsentCorrectError('--tenant 는 UUID');
   if (!UUID.test(i.recordId)) throw new ConsentCorrectError('--record 는 UUID');
   const after = ISO.test(i.grantedAt) ? new Date(i.grantedAt) : new Date(NaN);
+  // 2026-02-30 같은 없는 날짜가 다음 달로 넘어가는 것을 막는다(날짜 부분을 입력 오프셋 기준으로 다시 만들어 비교)
+  if (!Number.isNaN(after.getTime())) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(i.grantedAt)!;
+    const d = new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!));
+    if (d.getUTCMonth() !== +m[2]! - 1 || d.getUTCDate() !== +m[3]!)
+      throw new ConsentCorrectError('--granted-at 에 없는 날짜');
+  }
   if (Number.isNaN(after.getTime())) throw new ConsentCorrectError('--granted-at 은 타임존을 포함한 ISO 8601');
   const dryRun = i.dryRun === true;
 

@@ -99,9 +99,17 @@ describe('consent:correct 태스크(bz_migrator)', () => {
     await bad({ reason: '연락처 010-1234-5678' }, /개인정보/);
     await bad({ reason: '주민 900101-1234567' }, /개인정보/);
     await bad({ reason: 'a@b.com' }, /개인정보/);
+    await bad({ grantedAt: '2026-02-30T00:00:00Z' }, /없는 날짜/);
+    await bad({ reason: '주민 9001011234567' }, /개인정보/);
+    await bad({ reason: '전화 01012345678' }, /개인정보/);
     await bad({ tenantId: 'abc' }, /UUID/);
     await bad({ recordId: 'abc' }, /UUID/);
     expect(await auditRows()).toEqual([]);
+  });
+
+  it('위양성 방지(C7): 문서·일시·13자리 숫자 reason 은 PII 로 보지 않는다(정정 단계까지 간다)', async () => {
+    for (const reason of ['OPS-20261123-0042', '20261101 0900', '1234567890123', '티켓 2026110109001'])
+      await expect(correctConsent(pg, input({ reason, dryRun: true }))).resolves.toMatchObject({ dryRun: true });
   });
 
   it('dry-run: 변경 0·감사 0, 바뀔 값만 보고', async () => {
