@@ -196,3 +196,66 @@ describe('첨부', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('JPG·PNG 사진 또는 PDF만');
   });
 });
+
+describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
+  const nav = navigator as unknown as Record<string, unknown>;
+  const orig = { clipboard: Object.getOwnPropertyDescriptor(navigator, 'clipboard'), share: Object.getOwnPropertyDescriptor(navigator, 'share') };
+  afterEach(() => {
+    for (const k of ['clipboard', 'share'] as const) {
+      const d = orig[k];
+      if (d) Object.defineProperty(navigator, k, d);
+      else delete nav[k];
+    }
+  });
+  const LINK = 'http://localhost/sign#t=' + 'y'.repeat(43);
+  const setup = () =>
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`POST /v1/claims/${CL}/signing-links`]: () => [201, { requestId: 'l1', link: LINK, expiresAt: '2026-11-22T00:00:00Z' }],
+    });
+  const issue = async () => {
+    renderApp(`/claims/${CL}`);
+    fireEvent.click(await screen.findByRole('button', { name: '서명 링크 만들기' }));
+    await screen.findByLabelText('서명 링크');
+  };
+
+  it('복사: Clipboard API 로 링크를 쓰고, RTK store 에 토큰이 남지 않는다', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    setup();
+    await issue();
+    fireEvent.click(screen.getByRole('button', { name: '링크 복사' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(LINK));
+    expect(screen.queryByLabelText('복사용 서명 링크')).toBeNull();
+    const { store } = await import('../src/state/store');
+    expect(JSON.stringify(store.getState())).not.toContain('y'.repeat(43));
+  });
+
+  it('복사 실패 시 선택 가능한 텍스트로 폴백', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true });
+    setup();
+    await issue();
+    fireEvent.click(screen.getByRole('button', { name: '링크 복사' }));
+    expect(((await screen.findByLabelText('복사용 서명 링크')) as HTMLTextAreaElement).value).toBe(LINK);
+  });
+
+  it('Web Share: navigator.share 가 있을 때만 공유 버튼, 취소(AbortError)는 폴백 없음, 다른 실패는 폴백', async () => {
+    const share = vi.fn().mockRejectedValueOnce(new DOMException('x', 'AbortError')).mockRejectedValueOnce(new Error('fail'));
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    setup();
+    await issue();
+    fireEvent.click(screen.getByRole('button', { name: '공유' }));
+    await waitFor(() => expect(share).toHaveBeenCalledWith({ title: '서명 요청', url: LINK }));
+    expect(screen.queryByLabelText('복사용 서명 링크')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '공유' }));
+    expect(await screen.findByLabelText('복사용 서명 링크')).toBeTruthy();
+  });
+
+  it('navigator.share 가 없으면 공유 버튼 없음', async () => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    setup();
+    await issue();
+    expect(screen.queryByRole('button', { name: '공유' })).toBeNull();
+  });
+});

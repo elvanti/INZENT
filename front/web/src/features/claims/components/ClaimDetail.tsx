@@ -32,6 +32,7 @@ import { STATUS_TONE } from '../model/statusTone';
 import { TEMPLATES } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
 import styles from './claims.module.css';
+import { SigningLinkShare } from './SigningLinkShare';
 
 const EDITABLE = ['draft'];
 const LINKABLE = ['draft', 'awaiting_signature'];
@@ -220,7 +221,6 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
 
 /** 비대면 서명 링크(TASK-075): 발급하면 링크를 설계사가 고객에게 직접 전달(문자 발송은 N35 결정 대기) */
 function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
-  const toast = useToast();
   const links = useListSigningLinksQuery({ id: claim.id });
   const [issueLink] = useIssueSigningLinkMutation();
   const [revokeLink] = useRevokeSigningLinkMutation();
@@ -232,7 +232,13 @@ function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
     setBusy(true);
     setError(null);
     try {
-      setIssued((await issueLink({ id: claim.id, body: { roles: ['insured'] } }).unwrap()).link);
+      // 응답의 링크(토큰)는 로컬 상태로만 들고, RTK mutation 캐시 항목은 곧바로 지운다.
+      const p = issueLink({ id: claim.id, body: { roles: ['insured'] } });
+      try {
+        setIssued((await p.unwrap()).link);
+      } finally {
+        p.reset();
+      }
     } catch (e) {
       setError(errorOf(e).message);
     } finally {
@@ -245,14 +251,6 @@ function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
       setIssued(null);
     } catch (e) {
       setError(errorOf(e).message);
-    }
-  };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(issued!);
-      toast.show({ tone: 'success', title: '링크를 복사했습니다.' });
-    } catch {
-      toast.show({ tone: 'warning', title: '복사하지 못했습니다. 링크를 길게 눌러 복사해 주세요.' });
     }
   };
   return (
@@ -268,12 +266,7 @@ function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
           <Notice tone="success">
             링크를 만들었습니다. 이 화면을 벗어나면 다시 볼 수 없으니 지금 고객에게 전달해 주세요.
           </Notice>
-          <code className={styles.secret} aria-label="서명 링크">
-            {issued}
-          </code>
-          <Button variant="secondary" onClick={() => void copy()}>
-            링크 복사
-          </Button>
+          <SigningLinkShare link={issued} />
         </>
       ) : null}
       {links.data?.items.length ? (
