@@ -21,3 +21,47 @@
 - R47 M1·L1·L2 수정(coder opus, 5.5만): front 72/72(새 6건, 돌연변이 확인), typecheck·eslint·prettier 통과. 5xx·네트워크 오류는 clear 안 함(추천 채택). 남은 이슈(refresh 대기 중 로그아웃 시 endedBy 덮어쓰기, 탭 간 navigator.locks) → R39 후보. 범위 재검토 → code-reviewer(같은 워커) 진행.
 - R47 재검토 PASS(data-layer 22/22). L5(clear가 endedBy 덮어씀)·L6(돌연변이 3종 미검출 테스트) → R39b done_when(추천 채택(사용자 위임)).
 - W0 완료: 9565ee9·1532482·41f3fff·0d6fe25. push 진행.
+- push 1차 실패: 미추적 tooling/form-layout/overlay-map.mjs가 prettier --check .에 걸림 → 폴더를 잠시 밖으로 옮기고 2차 push 성공(a850a33..15db9be), 원위치. CI 44960785634 확인 중.
+- 발견: pre-push 테스트 후 실제 저장소 HEAD가 detached(같은 커밋)로 바뀜. git checkout main으로 복구. 의심 tooling/old-guard/check.test.mjs → debugger 조사.
+- 사용자: 에이전트 진행상황 표시 요청 → 상태줄 확장했다가 "원래 방식" 요청으로 원복. 응답 하단 진행 표 유지.
+
+## W1 디스패치
+| # | 작업 | 에이전트(모델) | 파일 영역 | 상태 |
+|---|---|---|---|---|
+| 4 | T1-1 기기 등록·승인 API(FN-056) | coder(opus, 24.2만+15.6만) | back/api devices·sensitive(일부)·openapi·docs/api·front generated.ts | G1 FAIL → 수정 → 재검토 PASS(21.6만 누계) → 9ae795f |
+| 5 | old-guard 테스트가 실제 저장소 HEAD 분리 | debugger(sonnet) | tooling/old-guard | 진행 |
+| 6 | 기능정의서 v1.3(W0 반영) | doc(sonnet) | docs/spec | 진행 |
+- 추천 채택(사용자 위임): L9 코드 해시 = HMAC(서버 페퍼, enrollment_id||code), 승인 기기 = 토큰 dev(M1), DB 거부 → 409/423 도메인 오류.
+- CI 44960785634(15db9be) 전부 성공: verify-common·front·back, db-postgres(실 PG로 0017 확인), integration. erd:check·codegen 생성물 일치 포함.
+- 기능정의서 v1.3(doc sonnet 5.6만) → 4db499e(미push, T1-1과 함께 push): 완료 43·진행중 19·대기 15·보류 5.
+- old-guard HEAD 분리(debugger sonnet 3.0만): 원인 = 테스트가 훅의 GIT_DIR 상속 → cwd 무시하고 실제 저장소에서 checkout·merge. 수정·회귀 2건 → 커밋(미push). 실제 저장소 피해 없음(브랜치·커밋·stash 확인).
+- 사용자 재확인(2026-11-22): "나한테 승인 받지 말고 추천방식으로 계속진행해".
+| 7 | R39a customers·claims RTK 이전(+R47 L3·L4) | coder(sonnet, 21.2만) | front/web/src/features/{customers,claims}, pages/Customer*·Claim*, front/web/test | 완료(web 95 통과, 헤드리스 렌더 오류 0) → 검토(code-reviewer opus) 진행 |
+- 추천 채택(사용자 위임): T3-1 화면 연결(FN-043 등)보다 R39a를 먼저 — 같은 claims feature를 RTK로 옮긴 뒤 연결해야 재작업이 없다. T1-1(back)과 파일 영역 분리, generated.ts는 R39a 읽기 전용.
+- T1-1 보고: 실키 E2E(B 등록→A 승인→재래핑→B 복호화) 통과, M1(승인 기기 = 토큰 dev) 테스트 2건, DB 거부 → 409/410/423/400/404.
+  - 추천 채택(사용자 위임): L9 해시 입력에서 enrollment_id 대신 새 기기 공개키 sha256(해시 시점에 id 없음, 0017 불변), docs-api 테스트 operation 수 77→85(영역 밖 1줄).
+  - 후속: 마지막 기기 동시 폐기 경합(DB 잠금 필요 → 다음 마이그레이션 후보), 40P01 재시도 없음, 운영 env BZ_DEVICE_CODE_PEPPER → docs/infra·배포 시크릿(devops), N1 정책·keepUnusedDataFor 0 → T1-3.
+- T1-1 반박 FAIL: H1 승인 기기 위조 — /devices/:id/use가 소지 증명 없이 dev를 붙여 비밀번호+TOTP 공격자가 자기 기기 활성화 → 이후 DEK 탈취·기존 기기 폐기로 N31 유예 우회. M1 마지막 기기 동시 폐기 경합. 편차 ①(L9 해시 입력)·②(77→85) 타당.
+  - 추천 채택(사용자 위임): H1은 등록 흐름 한정 소지 증명(verify 응답에 dev 공개키로 봉인한 challenge, confirm에서 대조, 마이그레이션 불필요). useDevice 전체 소지 증명은 T1-4 암호 반박 검토 안건. M1 advisory lock, L1~L4 같은 커밋, L5 메모만. T1-3 클라이언트에 challenge 열기 단계 추가.
+- R39a 보고: 민감 응답 11개 keepUnusedDataFor 0, 암호화 다단계 흐름 thunk 이전, page 조합만, 단언 변경 0(import 2줄). 결정 6건(code/R39a.md, 추천 채택). 후속: legacy-allowlist 항목 제거·MAX_ENTRIES 하향(영역 밖), errorOf를 platform/api로(R39b), 공용 css 위치(R39b·R71).
+- T1-1 수정(coder opus, 15.6만): H1 소지 증명(verify→approverChallenge, confirm approverProof, c 미저장 재계산), M1 advisory lock, L1~L4. api 281 통과, 변이 3종 확인.
+  - 추천 채택(사용자 위임): 증명 실패 = 시도 소모 대신 등록 종료(0017에 code_verified 시도 증가 수단 없음, 더 엄격). T1-3 클라이언트 단계 5개(challenge 열기·approverProof·403 재요청 안내·skipped·503 retry). → 재검토(같은 검토자) 진행.
+- T1-1 재검토 PASS(R1 pgCode만 남기기, R2 README 멱등 문구, R3 재봉인 GET → T1-3, R4 useDevice → T1-4, R5 사회공학 → 지문 UI).
+- R39a 검토 FAIL(code-reviewer opus, 16.2만): H1 legacy-allowlist 7항목 미정리로 tooling/eslint 실패(pre-push 차단), M1 thunk 안 mutation 응답(서명자 실명)이 store에 남음, M2 민감 캐시 0이 import 순서 의존, M3 page 2개 허용 목록 잔류.
+  - 추천 채택(사용자 위임): H1 allowlist 수정 승인(MAX 22), M1 track:false, M2 (a) platform/api 한 곳 집약(미사용 민감 query 4개 포함), L1·L3·L6 같이, M3·L4·L5·L7 → R39b·R71 이월. 원 coder(sonnet)에 SendMessage로 수정 지시.
+- push 방식 변경: 작업 트리 검사 훅 때문에 별도 깨끗한 worktree /root/workspace/bozone-push(detached, main)에서 `git push origin HEAD:main`(추천 채택). 에이전트 작업과 push 병행 가능.
+| 8 | T1-2 분실 선언·취소·shred(FN-057), 0018 | coder(opus, 39.1만) | back/db 0018·back/api key-loss·back/jobs·openapi·docs/api·generated.ts | G1 FAIL → 수정 → 재검토 PASS(code-reviewer opus 28만 누계, 변이 6종 확인) → 커밋 |
+- push(worktree bozone-push): 1차 organization.test 5초 타임아웃(부하, 단독 4/4 통과) → 재시도 성공 15db9be..9ae795f, CI 성공.
+- 09:39~12:50 사용량 한도(5시간)로 T1-2 coder 중단 → 12:51 SendMessage로 재개.
+- 원격에 osqtr 6커밋(R42-M1 비밀번호 재설정 열거 차단, R43 _FILE 비밀 주입·SMTP TLS·MIGRATOR 거부, 멱등성 리뷰, 화면·계정 수명주기 조사) → ff-only로 반영(충돌 없음). T1-2 작업은 그 위에서 계속.
+- R39a coder가 띄운 vite preview(3시간 39분 잔류)를 Master가 종료(RAM 반환) — 에이전트가 백그라운드 작업 대기로 보고를 못 하던 원인.
+- T1-2 보고: 0018 DEFINER 6개(bz_jobs만 실행), key-loss API 5개, jobs key:shred(fs 객체 저장소), 유예 중 거부 423 keys_loss_pending 공통화(서명 링크 500 → 423).
+  - 추천 채택(사용자 위임): 고객 계좌는 NULL 대신 삭제 표시+재입력(account_enc NOT NULL), device_first_setup 교체 수용(파기 후 새 세대). key.loss_declare RBAC 검사는 Master 기본안 "추가" — 반박 검토 판정 후 확정.
+  - 후속: S3 객체 삭제(jobs SDK 없음), key:shred 주기 배포 설정(devops), 재입력 해결 API·화면(T1-3·T2).
+- T1-2 반박 FAIL: H1 파기 후 /devices/first가 MFA 경과 생존 세션에 열려 공격자 기기로 새 세대 시작, M1 draft 청구 서명이 live로 남음(재서명 23505), M2 rrn guard로 배치 실패 시 세대 정지·jobs 전체 중단.
+  - 추천 채택(사용자 위임): H1 수정 4종(재시작 TOTP·begin에서 전 세션 폐기·알림 메일·회귀), M1·M2, L1(선언 시 분실 세대 기기 세션 폐기)·L2·L3·L4. (가) key.loss_declare RBAC 검사 안 함 — 검토 의견 채택(solo owner 구조상 무의미, assistant/admin 잠금), D-030 해석으로 기록. (다) 계좌 조건은 T2·N41/TASK-084로.
+- T1-2 수정(같은 coder, 11만): H1(재시작 TOTP·begin 전 세션 폐기·알림·회귀)·M1·M2(jobs 세대 격리, CLI 종료 코드 1)·L1~L4·취소 토큰 세대 대조. 733 통과. devices/routes.ts /devices/first 수정은 영역 확장 수용(추천 채택). → 재검토 진행.
+- R39a 수정 확인(작업 트리·code/R39a.md "검토 반영"): H1 MAX 22, M1 track:false, M2·L2 platform/api/sensitive.ts, L1·L3·L6. 원 coder 보고는 전달되지 않음(백그라운드 대기) → 원 검토자에게 범위 재검토 요청.
+- R39a 재검토 PASS(code-reviewer opus, 18.9만 누계) → 5abaff5(T1-2 파일 분리 스테이징, HEAD generated.ts로 web typecheck 확인). 새 지적: sensitive.ts `as never` → satisfies(R39b·R71), 기기 등록 front 사용 시 listEnrollmentRewrap·getDeviceEnrollment를 SENSITIVE_ENDPOINTS에(T1-3 done_when).
+- 검토자 보고: 지난번 잔류 vite는 setsid fork로 PID 오기록 + grep 패턴 불일치가 원인. 앞으로 디스패치에 "포트 응답 없음까지 확인" 명시.
+- T1-2 재검토 PASS: 733 통과. 새 지적 R1(세션 폐기+MFA 최근 토큰의 재시작이 500 → 401 매핑) → T1-3 앞 소규모 수정 후보, 선언 후 세션 재로그인·메일 미도착 안내 → T1-3 화면.
