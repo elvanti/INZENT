@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
+import { loadMigrations, migrate, MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
 import type { Mailer, MailMessage } from '@bozone/shared';
 import { FakeObjectStore } from '@bozone/shared/fakes';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
@@ -31,7 +31,42 @@ export interface TestApp {
  * (PGlite 는 연결 하나라 직렬). DbRunner 는 PGlite 와 같이 트랜잭션마다 bz_app 으로 내려간다. 닫으면 데이터베이스를 지운다.
  * 테스트 코드는 PGlite 와 같은 query·exec 표면만 쓴다.
  */
-async function realPg(url: string): Promise<{ pg: PGlite; db: ReturnType<typeof drizzlePg> }> {
+/** pg 풀이 내야 하는 최소 표면(단위 테스트에서 가짜로 바꿀 수 있게) */
+export interface PoolLike {
+  query(q: string, p?: unknown[]): Promise<{ rows: unknown[] } | { rows: unknown[] }[]>;
+  connect(): Promise<{ query(q: string, p?: unknown[]): Promise<{ rows: unknown[] }>; release(): void }>;
+}
+/**
+ * pg 풀을 migrate() 의 SqlClient 로 맞춘다(back/db/test/harness.ts poolRunner 와 같은 방식). transaction 은 연결 하나를 빌려
+ * begin → fn → commit(실패하면 rollback), 끝나면 반환한다. 여러 문장(exec)은 결과 배열이 오므로 마지막 것을 쓴다.
+ */
+export function poolClient(pool: PoolLike): SqlClient {
+  const rowsOf = <T>(r: { rows: unknown[] } | { rows: unknown[] }[]) =>
+    ((Array.isArray(r) ? r.at(-1)?.rows : r.rows) ?? []) as T[];
+  return {
+    query: async <T>(q: string, p?: unknown[]) => ({ rows: rowsOf<T>(await pool.query(q, p)) }),
+    exec: (q: string) => pool.query(q),
+    async transaction<T>(fn: (tx: SqlClient) => Promise<T>): Promise<T> {
+      const c = await pool.connect();
+      try {
+        await c.query('begin');
+        const out = await fn({
+          query: async <R>(q: string, p?: unknown[]) => ({ rows: (await c.query(q, p)).rows as R[] }),
+          exec: (q: string) => c.query(q),
+        } as SqlClient);
+        await c.query('commit');
+        return out;
+      } catch (e) {
+        await c.query('rollback').catch(() => undefined);
+        throw e;
+      } finally {
+        c.release();
+      }
+    },
+  };
+}
+
+async function realPg(url: string): Promise<{ pg: PGlite; client: SqlClient; db: ReturnType<typeof drizzlePg> }> {
   const database = `bz_api_${randomBytes(6).toString('hex')}`;
   const urlFor = (db: string) => Object.assign(new URL(url), { pathname: `/${db}` }).toString();
   const admin = new pgDriver.Client({ connectionString: url });
@@ -40,9 +75,9 @@ async function realPg(url: string): Promise<{ pg: PGlite; db: ReturnType<typeof 
   await admin.end();
   const pool = new pgDriver.Pool({ connectionString: urlFor(database), max: 8 });
   pool.on('error', () => undefined); // drop database … with (force) 가 유휴 연결을 끊을 때
+  const client = poolClient(pool as unknown as PoolLike);
   const pg = {
-    query: async (q: string, p?: unknown[]) => pool.query(q, p as unknown[] | undefined),
-    exec: async (q: string) => pool.query(q),
+    ...client,
     async close() {
       await pool.end();
       const a = new pgDriver.Client({ connectionString: url });
@@ -51,7 +86,7 @@ async function realPg(url: string): Promise<{ pg: PGlite; db: ReturnType<typeof 
       await a.end();
     },
   };
-  return { pg: pg as unknown as PGlite, db: drizzlePg({ client: pool }) };
+  return { pg: pg as unknown as PGlite, client, db: drizzlePg({ client: pool }) };
 }
 
 /** 통합 테스트는 모든 요청이 같은 루프백 IP라 IP 축 한도만 넓힌다(계정 축 규칙은 그대로). realRateLimits면 기본값 그대로 */
@@ -61,7 +96,9 @@ export async function startTestApp(
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
   const real = opts.pgUrl ? await realPg(opts.pgUrl) : undefined;
   const pg = real?.pg ?? (await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } }));
-  await migrate(pg, loadMigrations(MIGRATIONS_DIR));
+  // 실 PG 는 SqlClient 어댑터(transaction 포함)로, PGlite 는 그대로 — 타입으로 SqlClient 를 강제한다
+  const migrator: SqlClient = real?.client ?? pg;
+  await migrate(migrator, loadMigrations(MIGRATIONS_DIR));
   await pg.exec(`insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active')`);
   const mails: MailMessage[] = [];
   const clock = { now: Date.parse('2026-11-18T10:00:00Z') };
