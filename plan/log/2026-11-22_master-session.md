@@ -89,7 +89,7 @@
 - push 218041e..9079aa0(R39b·T2-2·rebase fix·log) 성공, pre-push 1816 통과. CI 확인 중.
 
 ## W1 화면·W2 계속
-| 11 | T1-3 기기·분실 화면 + keystore enroll(+T1-2 R1 401 매핑) | coder(opus) | front keystore/enroll·features/{devices,key-loss,security}·pages·routes·sensitive.ts, back devices/routes.ts(R1) | 진행 |
+| 11 | T1-3 기기·분실 화면 + keystore enroll(+T1-2 R1 401 매핑) | coder(opus, 23만) | front keystore/enroll·features/{devices,key-loss,security}·pages·routes·sensitive.ts, back devices/routes.ts(R1) | 완료(새 테스트 36, 실제 back E2E: B 복호화 성공, 360px 넘침 0) → G1 반박 검토 진행 |
 | 12 | T2-3 insurer_line claim_fax_mode·call_center_phone(0021) + seed import | coder(sonnet, 9만) → 검수 opus | back/db 0021·back/jobs seed·보험사 조회 API(노출 기본) | 완료 → 검수 진행 |
 | 13 | 기능정의서 v1.4 | doc(sonnet) | docs/spec | 진행 |
 - 추천 채택(사용자 위임): 마이그레이션 0021 = T2-3, N1(풀 수 없는 DEK) 처리 정책은 T1-3에서 안내만 하고 DB 정책은 별도 후속, 보험사 fax mode는 API에 노출(T2-5 화면 필요).
@@ -97,3 +97,13 @@
 - T2-3 보고: text CHECK 4값(기본 unknown), 기존 번호 행 fixed 보정 후 fixed_needs_fax CHECK, GET /v1/insurers에 claimFaxMode·callCenterPhone 노출. data 실측 47곳·52줄(fixed 26·customer_issued 19·unknown 6·online_only 1) — 디스패치 수치(45곳)와 다름, 문서에는 실측 사용.
 - T2-3 검수 PASS(code-reviewer opus 4.5만, 456 통과): M1 CHECK 양방향(번호 있는 customer_issued 오발송 방지) 커밋 전 반영, L1·L2 테스트, L3 운영 절차(0021 직후 seed:import), L4 shared 주석, L5 D-052 ⑤ 개정 표기, L6 T2-5 faxAvailable 우선 → 원 coder 반영(추천 채택).
 - T2-3 반영(원 coder): M1 양방향 CHECK(insurer_line_fax_mode_number) + 번호 있는 fixture에 mode fixed 명시(fixtures-m4·m4-policies·api claims·idempotency 테스트), L1~L6. 484 통과.
+- T2-3 커밋 c825a4a, push 9079aa0..c825a4a(1818 통과), CI 확인 중.
+- T1-3 결정(추천 채택): 대기 키는 키스토어 같은 사용자 행(활성화 후 자동 연결, 덮어쓰기 전 서버 확인), 지문은 로컬 재계산. 남은 이슈: 기기 이름 변경 API, R3 재봉인 GET, N1 정책, 423 공통 안내(고객·청구 화면), 503 공통 재시도, docs/api R1 이력.
+- CI c825a4a(T2-3·spec v1.4) 결과 확인.
+- 23:40 리셋 대기(5시간 한도)로 T1-3 검토 중단 → 23:52 사용자 '계속해' 후 재개.
+
+## 2026-11-23(자정 넘김)
+- T1-3 G1 FAIL(code-reviewer opus 11만): 172 통과, 변조 공격 S1a·S1b·S2 차단, S3(재개 시 사람 미대조) M2, S4 /use 실패 후 요청 시 active 키 덮어쓰기 M1(유일 기기면 파기만 남음).
+  - 추천 채택(사용자 위임): M1 최소 가드 + 근본 수정(pending 별도 키스토어 행, 활성화 후 승격) 함께, L3 해소, M2 지문 고정·자동 비교, L1·L2·L4·L5. 원 coder 수정 → M1 중심 재검토 예정.
+- T1-3 수정(원 coder 12만): M1(폼 차단·재조회·pending 별도 행+promotePending), L3, M2(approval 행), L1·L2·L4·L5. 321 통과, E2E S4 차단·B 재로드 console 0. → 재검토(같은 검토자) 진행.
+- T1-3 재검토 PASS(검토자 누계 24.7만): M1 해결, 변조·S4 재현 차단, keystore 호환. 새 지적 R1(단말 시계로 만료 판정 → 자기 등록 취소 DoS, 여유 2분 권장), R2 Info. → 커밋.
