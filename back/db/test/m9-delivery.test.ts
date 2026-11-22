@@ -27,13 +27,14 @@ let n = 0;
 const reqNo = () => `req-${Date.now()}-${++n}`;
 
 const run = <T>(c: typeof planner, fn: Parameters<typeof inTenant<T>>[2], role: Role = 'bz_app') => inTenant(t.db, c, fn, role);
+// 0019 file_once: 같은 DEK·같은 암호문 해시의 살아 있는 파일은 1개라, 파일마다 다른 해시를 쓴다
 const file = (purpose: string, c = planner, role: Role = 'bz_app') =>
   run(
     c,
     async (tx) =>
       (
         await tx.execute<{ id: string }>(sql`insert into app.file_object (tenant_id, owner_user_id, purpose, storage_key, mime, size_bytes, cipher_bytes, data_key_id, sha256_cipher)
-          values (${TA}, ${c.userId}, ${purpose}::app.file_purpose, ${'f/' + crypto.randomUUID()}, 'application/pdf', 1, 50, ${KA}, ${h32(7)}::bytea) returning id`)
+          values (${TA}, ${c.userId}, ${purpose}::app.file_purpose, ${'f/' + crypto.randomUUID()}, 'application/pdf', 1, 50, ${KA}, ${crypto.getRandomValues(new Uint8Array(32))}::bytea) returning id`)
       ).rows[0]!.id,
     role,
   );
