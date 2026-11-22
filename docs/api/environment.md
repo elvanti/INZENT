@@ -30,12 +30,13 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 
 ## 3. 비밀·키 (값은 적지 않음)
 
-세 값 모두 필수이며 기본값이 없다. base64url 문자열(`^[A-Za-z0-9_-]+={0,2}$`)을 디코드한 바이트 길이로 검증한다.
+`BZ_JWT_SECRET`·`BZ_PEPPER`·`BZ_TOTP_KEY`는 필수이며 기본값이 없다. `BZ_DEVICE_CODE_PEPPER`는 운영에서만 필수다. base64url 문자열(`^[A-Za-z0-9_-]+={0,2}$`)을 디코드한 바이트 길이로 검증한다.
 
 | 이름 | 필수 | 기본값 | 검증 | 용도 |
 |---|---|---|---|---|
 | `BZ_JWT_SECRET` | 예 | 없음 | 32바이트 이상 | access·mfa 토큰 서명 키 |
 | `BZ_PEPPER` | 예 | 없음 | 32바이트 이상 | 백업 코드 HMAC 페퍼 |
+| `BZ_DEVICE_CODE_PEPPER` | 운영 필수 | 개발·테스트: 비우면 `BZ_PEPPER`에서 용도별 HMAC으로 파생 | 32바이트 이상 | 기기 등록 6자리 코드 HMAC 페퍼(D-053 T1-1). 코드 해시 = HMAC-SHA256(페퍼, 라벨 ‖ user_id ‖ 새 기기 공개키 sha256 ‖ 코드). 바꾸면 진행 중인 등록 코드만 무효가 된다(10분 수명) |
 | `BZ_TOTP_KEY` | 예 | 없음 | 정확히 32바이트 | TOTP 시크릿 봉투 키(LocalKeyProvider). 운영 KMS 어댑터가 생기기 전까지 사용 |
 | `BZ_TOTP_KMS_VERSION` | 아니오 | `1` | 1 이상 정수 | TOTP 시크릿 키 버전(`ref.kms_key_version.id`, active) |
 
@@ -85,6 +86,7 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | 메일러 지정 필수 | `BZ_MAILER` 미지정(= `smtp` 필수) | `BZ_MAILER` |
 | 운영 SMTP 자격 증명 필수 | `smtp`인데 `BZ_SMTP_USER`·`BZ_SMTP_PASSWORD` 없음 | `BZ_SMTP_USER` |
 | 허용 출처는 https만 | `BZ_ALLOWED_ORIGINS`에 `http://...` | `BZ_ALLOWED_ORIGINS` |
+| 기기 등록 코드 페퍼 필수 | `BZ_DEVICE_CODE_PEPPER` 없음 | `BZ_DEVICE_CODE_PEPPER` |
 
 모든 모드에 적용되는 교차 제약:
 
@@ -98,3 +100,4 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | 날짜 | 내용 |
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096). `back/api/src/config.ts` 기준 |
+| 2026-11-22 | `BZ_DEVICE_CODE_PEPPER` 추가(D-053 T1-1, 운영 필수) |

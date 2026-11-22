@@ -1,5 +1,5 @@
 // 기기 키(TASK-031 서버 부분, scope-draft §5 (a) 온보딩). 개인키는 브라우저 밖으로 나오지 않는다(non-extractable) — 서버는 공개키만 받는다.
-// - 첫 기기: 키가 하나도 없는 본인만(DB 0012). 두 번째 기기부터는 승인·재래핑 경로(N29 결정 후 TASK-038)
+// - 첫 기기: 키가 하나도 없는 본인만(DB 0012). 두 번째 기기부터는 승인·재래핑 경로(enrollment.ts, D-053 T1-1)
 // - 세션 기기 연결: access 토큰의 dev 클레임 = 래핑본을 받을 기기. 본인 active 기기만
 // - 수신자 공개키 목록: 쓰기 암호화용(소유 planner의 현재 세대 active 기기 전부), 같은 조직 active 구성원끼리(DB recipient_keys)
 import { webcrypto } from 'node:crypto';
@@ -18,7 +18,7 @@ import { permit, requireTenant } from '../../plugins/tenant.js';
 export const DEVICE_ALG = 'hpke-p256-sha256-aes256gcm';
 
 /** P-256 비압축 공개키(65바이트)가 곡선 위의 점인지 WebCrypto로 확인 */
-async function assertP256(raw: Buffer): Promise<void> {
+export async function assertP256(raw: Buffer): Promise<void> {
   if (raw.length !== 65 || raw[0] !== 4) throw new HttpError(400, 'bad_public_key', '공개키 형식이 올바르지 않습니다.');
   try {
     await webcrypto.subtle.importKey('raw', raw, { name: 'ECDH', namedCurve: 'P-256' }, true, []);

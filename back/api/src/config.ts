@@ -37,6 +37,8 @@ const Env = z
     BZ_DEV_SEED: z.enum(['0', '1']).default('0'),
     BZ_JWT_SECRET: b64Key(32),
     BZ_PEPPER: b64Key(32),
+    /** 기기 등록 6자리 코드 HMAC 페퍼(D-053 T1-1, 운영 필수). 개발·테스트에서 비우면 BZ_PEPPER에서 파생한다 */
+    BZ_DEVICE_CODE_PEPPER: b64Key(32).optional(),
     /** TOTP 시크릿 봉투 키(LocalKeyProvider, 정확히 32바이트). 운영 KMS 어댑터 전까지 */
     BZ_TOTP_KEY: b64Key(32).refine((b) => b.length === 32, '정확히 32바이트'),
     BZ_TOTP_KMS_VERSION: z.coerce.number().int().min(1).default(1),
@@ -91,6 +93,8 @@ const Env = z
         });
       if (!e.BZ_DB_URL_APP || !e.BZ_DB_URL_CRYPTO)
         ctx.addIssue({ code: 'custom', path: ['BZ_DB_URL_APP'], message: '운영은 bz_app·bz_crypto 접속 URL 필수' });
+      if (!e.BZ_DEVICE_CODE_PEPPER)
+        ctx.addIssue({ code: 'custom', path: ['BZ_DEVICE_CODE_PEPPER'], message: '운영은 기기 등록 코드 페퍼 필수' });
       if (e.BZ_MAILER === 'log')
         ctx.addIssue({ code: 'custom', path: ['BZ_MAILER'], message: '운영에서 log 메일러 금지(토큰이 로그에 남음)' });
       if (!e.BZ_MAILER) ctx.addIssue({ code: 'custom', path: ['BZ_MAILER'], message: '운영은 BZ_MAILER=smtp 필수' });

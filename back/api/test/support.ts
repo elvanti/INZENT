@@ -25,7 +25,9 @@ export interface TestApp {
 }
 
 /** 통합 테스트는 모든 요청이 같은 루프백 IP라 IP 축 한도만 넓힌다(계정 축 규칙은 그대로). realRateLimits면 기본값 그대로 */
-export async function startTestApp(opts: { realRateLimits?: boolean } = {}): Promise<TestApp> {
+export async function startTestApp(
+  opts: { realRateLimits?: boolean; rateRules?: AuthDeps['rateRules'] } = {},
+): Promise<TestApp> {
   const pg = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
   await migrate(pg, loadMigrations(MIGRATIONS_DIR));
   await pg.exec(`insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active')`);
@@ -43,7 +45,11 @@ export async function startTestApp(opts: { realRateLimits?: boolean } = {}): Pro
     allowedOrigins: [ORIGIN],
     now: () => clock.now,
     ...(!opts.realRateLimits && {
-      rateRules: { loginPerIp: { max: 100_000, windowSec: 900 }, resetPerIp: { max: 100_000, windowSec: 3600 } },
+      rateRules: {
+        loginPerIp: { max: 100_000, windowSec: 900 },
+        resetPerIp: { max: 100_000, windowSec: 3600 },
+        ...opts.rateRules,
+      },
     }),
   };
   const app = await buildApp({ auth: deps });

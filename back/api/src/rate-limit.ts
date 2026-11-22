@@ -43,6 +43,9 @@ export const RATE_RULES = {
   loginPerEmail: { max: 10, windowSec: 15 * 60 },
   resetPerIp: { max: 20, windowSec: 60 * 60 },
   resetPerEmail: { max: 3, windowSec: 60 * 60 },
+  /** 기기 등록 요청(새 요청이 이전 등록을 취소하므로 남발 = 정상 등록 방해·pending 기기 행 증가) */
+  enrollPerUser: { max: 10, windowSec: 60 * 60 },
+  enrollPerIp: { max: 100, windowSec: 60 * 60 },
 } as const;
 export type RateRules = { [K in keyof typeof RATE_RULES]: RateRule };
 

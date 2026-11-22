@@ -76,7 +76,7 @@
 
 - `code`: 기계가 분기에 쓰는 안정된 식별자. `message`: 사용자에게 보여 줄 수 있는 한국어 문장(주민번호 모양은 가려진다).
 - `issues`는 `400 validation_failed`일 때만 있다. `path`는 `body.`·`params.`·`querystring.` 접두어가 붙고, 입력 값 자체는 담지 않는다.
-- `5xx`는 내부 메시지를 숨기고 `internal_error`만 돌려준다.
+- `5xx`는 내부 메시지를 숨기고 `internal_error`만 돌려준다. 예외: DB 교착(40P01)·직렬화 실패(40001)는 `503 retry`(`Retry-After: 1`)다. 트랜잭션은 롤백됐으니 같은 요청을 잠시 뒤 다시 보내면 된다(재시도는 클라이언트 몫). 서버 로그에는 쿼리 바인드 값을 남기지 않는다.
 - 없는 경로는 `404 not_found`. Fastify가 자체로 내는 오류(예: 본문 크기 초과)는 Fastify의 `code`(`FST_ERR_*`)를 그대로 `code`로 쓴다(이 경우 목록에 없는 코드가 올 수 있다).
 - `409 duplicate_candidates`(`createCustomer`)만 본문에 `duplicateIds: string[]`가 추가로 붙는다.
 
@@ -100,6 +100,7 @@
 | 400 | `bad_order` | 첨부 순서 목록이 올바르지 않음 | claims |
 | 400 | `bad_evidence` | 동의 근거 파일이 이 고객 담당자의 것이 아님 | consents |
 | 400 | `bad_public_key` | 기기 공개키 형식 오류 | devices |
+| 400 | `enroll_code_invalid` | 기기 등록 코드 불일치(메시지에 남은 시도) | devices |
 | 400 | `bad_envelope` | 암호문 봉투 헤더 형식 오류 | files·public-sign·sensitive |
 | 400 | `content_mismatch` | 업로드 본문이 등록한 크기·sha256과 다름 | files |
 | 400 | `bad_target` | 청구 문서 대상 오류 | sensitive |
@@ -124,18 +125,20 @@
 | 403 | `tenant_required` | 조직 미선택(`tid` 없음) | 조직 범위 전체 |
 | 403 | `not_member` | 해당 조직의 active 구성원 아님 | 조직 범위 전체, switchTenant |
 | 403 | `mfa_required` | 최근 5분 MFA 필요(step-up) | 민감 권한 |
-| 403 | `device_required` | 세션에 기기(`dev`) 없음 | sensitive |
+| 403 | `device_required` | 세션에 기기(`dev`) 없음 | sensitive·devices(승인) |
+| 403 | `approver_proof_invalid` | 승인 기기 소지 증명 실패(등록이 취소됨) | devices |
 | 403 | `origin_not_allowed` | `Origin`이 허용 목록에 없음 | auth(refresh·logout) |
 | 404 | `not_found` | 자원 없음·다른 조직·경로 없음 | 전체 |
 | 404 | `device_not_found` | 사용할 수 없는 기기 | devices |
 | 404 | `relation_missing_customer` | 관계 대상 고객이 없거나 삭제됨 | customers(관계) |
 | 404 | `owner_not_found` | 수신자 키 대상이 조직 구성원이 아님 | devices |
+| 404 | `no_pending_enrollment` | 대조할 기기 등록 요청 없음 | devices |
 | 409 | `email_taken` | 이미 가입된 이메일 | auth |
 | 409 | `refresh_superseded` | 다른 탭이 이미 refresh함 | auth |
 | 409 | `totp_already_enabled` | 이미 TOTP 사용 중 | auth |
 | 409 | `version_conflict` | `version` 불일치(낙관적 잠금) | customers·claims·policies·sensitive |
 | 409 | `duplicate_candidates` | 중복 고객 후보(`duplicateIds` 동반) | customers |
-| 409 | `duplicate` | 이미 등록됨 | customers(관계)·policies |
+| 409 | `duplicate` | 이미 등록됨 | customers(관계)·policies·devices |
 | 409 | `claim_locked` | draft가 아니라 수정 불가 등 | claims·signing |
 | 409 | `claim_sending` | 전송 중인 청구는 삭제 불가 | claims |
 | 409 | `claim_rule` | 그 밖의 청구 규칙 위반 | claims |
@@ -147,14 +150,22 @@
 | 409 | `already_signed` | 이 역할의 서명이 이미 있음 | claims |
 | 409 | `rule_violation` | 청구·문서 규칙 위반 | sensitive |
 | 409 | `wraps_incomplete` | 소유자의 모든 기기에 DEK를 래핑하지 않음 | sensitive·files |
-| 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files |
+| 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files·devices(재래핑) |
 | 409 | `keys_already_set_up` | 이미 기기 키가 등록됨 | devices |
 | 409 | `no_device` | 등록된 기기 없음 | devices |
+| 409 | `no_active_keys` | 첫 기기 미등록 또는 분실 선언 유예 중(기기 추가 불가) | devices |
+| 409 | `device_limit` | 활성 기기 3대 초과 | devices |
+| 409 | `enroll_state` | 기기 등록이 이 단계에 맞지 않음·코드를 확인한 기기가 아님 | devices |
+| 409 | `fingerprint_mismatch` | 새 기기 공개키 지문 불일치 | devices |
+| 409 | `rewrap_incomplete` | 새 기기로 재래핑하지 않은 DEK가 남음 | devices |
+| 409 | `last_device` | 마지막 active 기기는 폐기 불가 | devices |
 | 409 | `already_assigned` | 이미 배정됨 | tenant |
 | 409 | `link_open` | 이미 열려 있는 서명 링크 있음 | signing |
 | 409 | `planner_keys_missing` | 설계사 기기 키 없음(서명 제출 불가) | public-sign |
+| 410 | `enroll_expired` | 기기 등록 요청 만료(10분)·코드 대조 후 10분 경과 | devices |
 | 415 | `octet_stream_required` | `application/octet-stream` 본문 필요 | files |
-| 429 | `rate_limited` | 요청 과다. `Retry-After`(초) 헤더 | auth·public-sign |
+| 423 | `enroll_locked` | 기기 등록 코드 5회 실패로 잠김 | devices |
+| 429 | `rate_limited` | 요청 과다. `Retry-After`(초) 헤더 | auth·public-sign·devices |
 | 429 | `totp_locked` | TOTP 실패 누적 잠금 | auth |
 | 4xx | `bad_request` | `code`가 없는 4xx 오류의 기본 코드(Fastify 등 프레임워크가 낸 오류. `FST_ERR_*` 코드가 있으면 그 코드) | 전체 |
 | 500 | `internal_error` | 서버 오류(내부 메시지 비공개). 응답 스키마 불일치도 이 코드 | 전체 |
@@ -172,6 +183,8 @@
 | `passwordResetRequest` | IP | 1시간 20회 |
 | `passwordResetRequest` | email | 1시간 3회 |
 | `public/sign/*` 4개 | IP | 15분 120회(경로 합산) |
+| `requestDeviceEnrollment` | IP | 1시간 100회 |
+| `requestDeviceEnrollment` | 사용자 | 1시간 10회 |
 
 TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 totp_locked`.
 
@@ -188,7 +201,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [customers.md](./customers.md) | customers | 8 |
 | [policies.md](./policies.md) | policies | 4 |
 | [claims.md](./claims.md) | claims | 14 |
-| [devices.md](./devices.md) | devices | 5 |
+| [devices.md](./devices.md) | devices | 13 |
 | [sensitive.md](./sensitive.md) | sensitive | 6 |
 | [files.md](./files.md) | files | 3 |
 | [consents.md](./consents.md) | consents | 4 |
@@ -197,14 +210,15 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 77개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 85개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
-openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석에서 확인된 미구현: 두 번째 기기부터의 승인·재래핑 경로(`devices` 모듈 주석: N29 결정 후 TASK-038), 서명 링크 문자 발송(설계사가 링크를 직접 전달, N35 벤더 결정 전).
+openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석에서 확인된 미구현: 서명 링크 문자 발송(설계사가 링크를 직접 전달, N35 벤더 결정 전).
 
 ## 8. 변경 이력
 
 | 날짜 | 내용 |
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096). openapi.json 77개 operationId 기준 |
+| 2026-11-22 | 기기 추가·폐기 8개 operation(D-053 T1-1), 오류 코드 9개·레이트 리밋 2행 추가. 합계 85개 |

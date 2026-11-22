@@ -19,6 +19,7 @@ const prod = {
   BZ_ENV: 'production',
   BZ_DB_URL_APP: 'postgres://bz_app@db/bz',
   BZ_DB_URL_CRYPTO: 'postgres://bz_crypto@db/bz',
+  BZ_DEVICE_CODE_PEPPER: key(4),
 };
 const s3 = { BZ_OBJECT_STORE: 's3', BZ_S3_BUCKET: 'bz-files' };
 const errorOf = (env: Record<string, string | undefined>) => {
@@ -111,4 +112,16 @@ describe('SMTP TLS 강제(운영)', () => {
     });
     expect(smtpOptions(loadConfig({ ...dev, ...smtp, BZ_SMTP_PORT: '1025' }))).toMatchObject({ secure: false, requireTLS: false });
   }, 60_000); // 본문의 ../src/server 동적 import가 느린 머신(태블릿)에서 ~15s 걸린다. 단언은 그대로.
+});
+
+describe('설정: 기기 등록 코드 페퍼(D-053 T1-1, L9)', () => {
+  it('개발은 비워도 되고(BZ_PEPPER에서 파생), 운영은 필수·32바이트 이상(값은 오류에 안 나옴)', () => {
+    expect(loadConfig(dev).BZ_DEVICE_CODE_PEPPER).toBeUndefined();
+    expect(loadConfig({ ...dev, BZ_DEVICE_CODE_PEPPER: key(5) }).BZ_DEVICE_CODE_PEPPER).toHaveLength(32);
+    expect(errorOf({ ...prod, ...s3, BZ_DEVICE_CODE_PEPPER: undefined })).toMatch(/BZ_DEVICE_CODE_PEPPER: 운영은 기기 등록 코드 페퍼 필수/);
+    const short = Buffer.alloc(8, 9).toString('base64url');
+    const e = errorOf({ ...dev, BZ_DEVICE_CODE_PEPPER: short });
+    expect(e).toMatch(/BZ_DEVICE_CODE_PEPPER/);
+    expect(e).not.toContain(short);
+  });
 });

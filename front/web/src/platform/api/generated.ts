@@ -157,6 +157,46 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    requestDeviceEnrollment: build.mutation<RequestDeviceEnrollmentApiResponse, RequestDeviceEnrollmentApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/enrollments`, method: 'POST', body: queryArg.body }),
+    }),
+    getDeviceEnrollment: build.query<GetDeviceEnrollmentApiResponse, GetDeviceEnrollmentApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/enrollments/${queryArg.id}` }),
+    }),
+    verifyDeviceEnrollmentCode: build.mutation<VerifyDeviceEnrollmentCodeApiResponse, VerifyDeviceEnrollmentCodeApiArg>(
+      {
+        query: (queryArg) => ({ url: `/v1/devices/enrollments/verify`, method: 'POST', body: queryArg.body }),
+      },
+    ),
+    confirmDeviceEnrollment: build.mutation<ConfirmDeviceEnrollmentApiResponse, ConfirmDeviceEnrollmentApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/devices/enrollments/${queryArg.id}/confirm`,
+        method: 'POST',
+        body: queryArg.body,
+      }),
+    }),
+    listEnrollmentRewrap: build.query<ListEnrollmentRewrapApiResponse, ListEnrollmentRewrapApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/devices/enrollments/${queryArg.id}/rewrap`,
+        params: {
+          after: queryArg.after,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
+    submitEnrollmentRewrap: build.mutation<SubmitEnrollmentRewrapApiResponse, SubmitEnrollmentRewrapApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/devices/enrollments/${queryArg.id}/rewrap`,
+        method: 'POST',
+        body: queryArg.body,
+      }),
+    }),
+    activateDeviceEnrollment: build.mutation<ActivateDeviceEnrollmentApiResponse, ActivateDeviceEnrollmentApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/enrollments/${queryArg.id}/activate`, method: 'POST' }),
+    }),
+    revokeDevice: build.mutation<RevokeDeviceApiResponse, RevokeDeviceApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/${queryArg.id}/revoke`, method: 'POST', body: queryArg.body }),
+    }),
     putCustomerSensitive: build.mutation<PutCustomerSensitiveApiResponse, PutCustomerSensitiveApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/sensitive`, method: 'PUT', body: queryArg.body }),
     }),
@@ -1081,6 +1121,124 @@ export type RecipientKeysApiResponse = /** status 200 Default Response */ {
 };
 export type RecipientKeysApiArg = {
   ownerUserId: string;
+};
+export type RequestDeviceEnrollmentApiResponse = /** status 201 Default Response */ {
+  enrollmentId: string;
+  deviceId: string;
+  code: string;
+  fingerprint: string;
+  expiresAt: string;
+};
+export type RequestDeviceEnrollmentApiArg = {
+  body: {
+    publicKey: string;
+    alg: 'hpke-p256-sha256-aes256gcm';
+    platform: 'browser' | 'pwa' | 'ios_webview' | 'android_webview';
+    label?: string;
+    storagePersisted?: boolean;
+  };
+};
+export type GetDeviceEnrollmentApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  status: string;
+  rewrapTotal: number | null;
+  rewrapDone: number;
+};
+export type GetDeviceEnrollmentApiArg = {
+  id: string;
+};
+export type VerifyDeviceEnrollmentCodeApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  remainingAttempts: number;
+  newDevice: {
+    id: string;
+    alg: string;
+    publicKey: string;
+    fingerprint: string;
+    platform: string;
+    label: string | null;
+  };
+  approverChallenge: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+};
+export type VerifyDeviceEnrollmentCodeApiArg = {
+  body: {
+    code: string;
+  };
+};
+export type ConfirmDeviceEnrollmentApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  rewrapTotal: number;
+};
+export type ConfirmDeviceEnrollmentApiArg = {
+  id: string;
+  body: {
+    fingerprint: string;
+    approverProof: string;
+  };
+};
+export type ListEnrollmentRewrapApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  newDevice: {
+    id: string;
+    alg: string;
+    publicKey: string;
+  };
+  items: {
+    dataKeyId: string;
+    tenantId: string;
+    approverWrap: {
+      alg: string;
+      enc: string;
+      wrappedDek: string;
+    } | null;
+  }[];
+  nextAfter: string | null;
+};
+export type ListEnrollmentRewrapApiArg = {
+  after?: string;
+  limit?: number;
+  id: string;
+};
+export type SubmitEnrollmentRewrapApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  status: string;
+  rewrapTotal: number | null;
+  rewrapDone: number;
+  skipped: number;
+};
+export type SubmitEnrollmentRewrapApiArg = {
+  id: string;
+  body: {
+    wraps: {
+      dataKeyId: string;
+      tenantId: string;
+      alg: string;
+      enc: string;
+      wrappedDek: string;
+    }[];
+  };
+};
+export type ActivateDeviceEnrollmentApiResponse = /** status 200 Default Response */ {
+  deviceId: string;
+};
+export type ActivateDeviceEnrollmentApiArg = {
+  id: string;
+};
+export type RevokeDeviceApiResponse = /** status 200 Default Response */ {
+  deviceId: string;
+  status: 'revoked';
+};
+export type RevokeDeviceApiArg = {
+  id: string;
+  body: {
+    reason?: 'user_revoked' | 'lost' | 'storage_cleared';
+  };
 };
 export type PutCustomerSensitiveApiResponse = /** status 200 Default Response */ {
   id: string;

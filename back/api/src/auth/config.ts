@@ -7,6 +7,8 @@ export interface AuthDeps {
   jwtSecret: Uint8Array;
   /** 백업 코드 HMAC 페퍼 */
   pepper: Uint8Array;
+  /** 기기 등록 코드 HMAC 페퍼(운영은 config가 필수로 검증). 없으면 pepper에서 파생(개발·테스트) */
+  deviceCodePepper?: Uint8Array;
   keyProvider: KeyProvider;
   /** ref.kms_key_version.id (totp_secret 용도, active) */
   totpKmsKeyVersion: number;

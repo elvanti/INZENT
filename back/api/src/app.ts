@@ -18,6 +18,7 @@ import { claimRoutes } from './modules/claims/routes.js';
 import { consentRoutes } from './modules/consents/routes.js';
 import { customerRecordRoutes } from './modules/customer-records/routes.js';
 import { customerRoutes } from './modules/customers/routes.js';
+import { deviceEnrollmentRoutes } from './modules/devices/enrollment.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { fileRoutes } from './modules/files/routes.js';
 import { sensitiveRoutes } from './modules/sensitive';
@@ -68,6 +69,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(claimRoutes(opts.auth));
         await v1.register(customerRecordRoutes(opts.auth));
         await v1.register(deviceRoutes(opts.auth));
+        await v1.register(deviceEnrollmentRoutes(opts.auth));
         await v1.register(sensitiveRoutes(opts.auth));
         await v1.register(fileRoutes(opts.auth));
         await v1.register(claimFileRoutes(opts.auth));

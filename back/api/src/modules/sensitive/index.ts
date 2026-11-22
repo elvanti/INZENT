@@ -15,7 +15,8 @@ import { b64url, fromB64url } from '../../auth/crypto.js';
 import { audit } from '../../audit.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
 import { randomUUID } from 'node:crypto';
-import { rowsOf, type Tx } from '../../db.js';
+import type { TenantCtx } from '@bozone/db';
+import { rowsOf, type DbRunner, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { isMfaFresh, permit, requireTenant } from '../../plugins/tenant.js';
 
@@ -96,6 +97,32 @@ export async function insertInPersonSignature(tx: Tx, i: InPersonSignatureInput)
       returning id, party_role::text as "partyRole", signer_name as "signerName", method, image_file_id as "imageFileId",
         signed_at::text as "signedAt", invalidated_at::text as "invalidatedAt"`),
   )[0]!;
+}
+
+/** 기기 재래핑(D-053 T1-1)용: 요청 세션 기기(ctx.deviceId = access dev) 앞 래핑본. 소유자 본인 DEK만, 테넌트 하나씩(bz_crypto own_device_wrap). */
+export interface DeviceWrap {
+  dataKeyId: string;
+  alg: string;
+  enc: Uint8Array;
+  wrappedDek: Uint8Array;
+}
+export async function ownDeviceWraps(
+  db: DbRunner,
+  ctx: TenantCtx & { deviceId: string },
+  dataKeyIds: string[],
+): Promise<DeviceWrap[]> {
+  if (!dataKeyIds.length) return [];
+  return db.crypto(ctx, async (tx) =>
+    rowsOf<DeviceWrap>(
+      await tx.execute(sql`select w.data_key_id as "dataKeyId", w.alg, w.enc, w.wrapped_dek as "wrappedDek"
+                             from app.data_key_wrap w join app.data_key k on k.id = w.data_key_id
+                            where k.owner_user_id = ${ctx.userId} and w.device_key_id = ${ctx.deviceId}
+                              and w.data_key_id in (${sql.join(
+                                dataKeyIds.map((d) => sql`${d}`),
+                                sql`, `,
+                              )})`),
+    ),
+  );
 }
 
 export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {

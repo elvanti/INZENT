@@ -13,6 +13,14 @@
 | `listDevices` | `GET /v1/devices` |
 | `ackKeySetup` | `POST /v1/me/key-setup-ack` |
 | `recipientKeys` | `GET /v1/recipient-keys` |
+| `requestDeviceEnrollment` | `POST /v1/devices/enrollments` |
+| `getDeviceEnrollment` | `GET /v1/devices/enrollments/{id}` |
+| `verifyDeviceEnrollmentCode` | `POST /v1/devices/enrollments/verify` |
+| `confirmDeviceEnrollment` | `POST /v1/devices/enrollments/{id}/confirm` |
+| `listEnrollmentRewrap` | `GET /v1/devices/enrollments/{id}/rewrap` |
+| `submitEnrollmentRewrap` | `POST /v1/devices/enrollments/{id}/rewrap` |
+| `activateDeviceEnrollment` | `POST /v1/devices/enrollments/{id}/activate` |
+| `revokeDevice` | `POST /v1/devices/{id}/revoke` |
 
 ### `registerFirstDevice`
 
@@ -168,8 +176,350 @@
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
 - 이 경로: 404 `owner_not_found`
 
+## 기기 추가(두 번째 기기부터, D-053 T1-1·N29 A)
+
+흐름: 새 기기(B)가 `requestDeviceEnrollment`로 6자리 코드를 받아 화면에 보인다 → 이미 쓰는 기기(A)가 step-up 후 코드를 넣는다(`verifyDeviceEnrollmentCode`) → A가 응답의 `approverChallenge`를 자기 개인키로 연다 → 두 화면의 공개키 지문을 사람이 대조하고 A가 `confirmDeviceEnrollment`(지문 + 연 값) → A가 `listEnrollmentRewrap`으로 자기 앞 래핑본을 받아 브라우저에서 풀어 B 공개키로 다시 래핑(crypto-core `rewrapDek`)하고 `submitEnrollmentRewrap` → 누락이 0이면 `activateDeviceEnrollment` → B는 `useDevice`로 세션에 기기를 연결한다.
+
+- 코드는 응답에만 있다. DB에는 HMAC-SHA256(서버 페퍼 `BZ_DEVICE_CODE_PEPPER`, 라벨 ‖ user_id ‖ 새 기기 공개키 sha256 ‖ 코드)만 저장한다. `enrollment_id`는 DB 함수가 만들기 때문에 해시 입력에 넣지 못해 등록마다 다른 새 기기 공개키 지문으로 묶었다(0017 `code_hash` 컬럼 주석은 그대로).
+- 코드 수명 10분, 5회 틀리면 잠금(종착). 코드 대조 후 10분 안에 지문을 확인해야 한다. 재래핑 재개에는 기한이 없다.
+- 사용자당 열린 등록은 1개다. 새 요청이 이전 등록을 취소한다. 활성 기기는 3대까지다.
+- 지문(`fingerprint`)은 공개키(비압축 65바이트)의 SHA-256 소문자 hex 64자다.
+- **승인 기기 소지 증명**: 세션의 `dev`는 본인 active 기기 id만 맞으면 `useDevice`로 어느 세션에나 붙으므로 개인키 소지를 증명하지 않는다. 그래서 코드 대조 응답에 승인 기기 공개키로 봉인한 `approverChallenge`를 싣고, `confirmDeviceEnrollment`가 기기가 연 값(`approverProof`)을 대조한다. 재래핑·활성화는 이 확인을 거친 등록(승인 기기 = `dev`)에만 열린다.
+  - 값 c = HMAC-SHA256(`BZ_DEVICE_CODE_PEPPER`, `"bozone/device-approve-pop/v1\0"` ‖ enrollment_id ‖ `\0` ‖ 승인 기기 id ‖ `\0` ‖ code_verified_at(UTC, `YYYY-MM-DDTHH:MM:SS.ffffff`)), 32바이트. 서버는 저장하지 않고 confirm 때 다시 계산해 상수시간 비교한다.
+  - 봉인(crypto-core 공개 API): 서버가 임시 DEK(`dataKeyId`)로 c를 봉투 암호화(`envelope`, 필드 유형 id 255)하고 그 DEK를 승인 기기에 래핑(`alg`·`enc`·`wrappedDek`)한다. 래핑·봉투 문맥의 `tenantId` 자리에는 `enrollmentId`를 쓴다.
+  - 여는 법: `unwrapDek({alg, enc, wrappedDek}, {deviceKeyId: 승인 기기 id, keyPair}, {tenantId: enrollmentId, dataKeyId})` → `decryptField(dek, {tenantId: enrollmentId, fieldTypeId: 255}, envelope)` → 32바이트를 base64url로 `approverProof`에 넣는다.
+  - 틀리면 403 `approver_proof_invalid`이고 등록이 끝난다(새 기기 폐기·등록 취소, 감사 `device_approve` outcome `proof_mismatch`). 새 기기에서 다시 요청해야 한다. challenge는 코드 대조 응답에 한 번만 온다(잃으면 새로 요청).
+
+### `requestDeviceEnrollment`
+
+`POST /v1/devices/enrollments` — 새 기기 공개키로 pending 기기와 등록 요청을 만들고 6자리 코드를 받는다. 이전 열린 등록은 취소된다.
+
+- 인증: 액세스 토큰(`Authorization: Bearer`). 조직 선택(tid)은 필요 없음
+- 응답 헤더: `Cache-Control: no-store`(코드 포함)
+- 속도 제한: 사용자당 1시간 10회, IP당 1시간 100회
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  publicKey: string(80..100자);
+  alg: "hpke-p256-sha256-aes256gcm";
+  platform: "browser" | "pwa" | "ios_webview" | "android_webview";
+  label?: string(50자 이하);
+  storagePersisted?: boolean;
+}
+```
+
+**응답**
+
+- `201` (`application/json`)
+
+```text
+{
+  enrollmentId: string(uuid);
+  deviceId: string(uuid);
+  code: string(6자리 숫자);
+  fingerprint: string(hex 64자);
+  expiresAt: string;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 이 경로: 400 `bad_public_key`, 409 `no_active_keys`(첫 기기 미등록·분실 유예 중), 409 `device_limit`, 409 `duplicate`(이미 등록된 공개키), 429 `rate_limited`
+
+### `getDeviceEnrollment`
+
+`GET /v1/devices/enrollments/{id}` — 내 등록 요청의 상태와 재래핑 진행. 재래핑 중이면 DB가 다시 센다.
+
+- 인증: 액세스 토큰(`Authorization: Bearer`). 조직 선택(tid)은 필요 없음
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  enrollmentId: string(uuid);
+  status: string; // pending | code_verified | rewrapping | done | expired | locked | cancelled
+  rewrapTotal: integer | null;
+  rewrapDone: integer;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 이 경로: 404 `not_found`(없음·남의 등록)
+
+### `verifyDeviceEnrollmentCode`
+
+`POST /v1/devices/enrollments/verify` — 기존 기기에서 새 기기 화면의 코드를 대조한다. 맞으면 새 기기 공개키·지문과 승인 기기 소지 증명 challenge를 돌려준다. 틀린 시도는 커밋된다.
+
+- 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
+- 승인 기기 = 액세스 토큰의 `dev`. 본문에 기기 id를 넣어도 무시한다(M1). 코드를 확인한 기기가 아니면 409 `enroll_state`
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  code: string(6자리 숫자);
+}
+```
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  enrollmentId: string(uuid);
+  remainingAttempts: integer;
+  newDevice: {
+    id: string(uuid);
+    alg: string;
+    publicKey: string;
+    fingerprint: string(hex 64자);
+    platform: string;
+    label: string | null;
+  };
+  approverChallenge: { // 승인 기기 공개키로 봉인한 소지 증명 값(위 '승인 기기 소지 증명')
+    dataKeyId: string(uuid);
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
+- 이 경로: 400 `enroll_code_invalid`(메시지에 남은 시도), 404 `no_pending_enrollment`, 410 `enroll_expired`, 423 `enroll_locked`(5회 실패), 409 `enroll_state`
+
+### `confirmDeviceEnrollment`
+
+`POST /v1/devices/enrollments/{id}/confirm` — 사람이 두 화면의 지문을 대조한 뒤 호출한다. 서버가 승인 기기 소지 증명을 먼저 대조하고(틀리면 등록 종료), 지문을 새 기기 공개키와 다시 대조한 뒤 재래핑을 시작한다. 지문 불일치도 감사에 남는다(`device_approve` outcome `fingerprint_mismatch`).
+
+- 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
+- 승인 기기 = 액세스 토큰의 `dev`. 본문에 기기 id를 넣어도 무시한다(M1). 코드를 확인한 기기가 아니면 409 `enroll_state`
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  fingerprint: string(hex 64자);
+  approverProof: string; // verify 응답 approverChallenge를 연 32바이트, base64url 43자
+}
+```
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  enrollmentId: string(uuid);
+  rewrapTotal: integer;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
+- 이 경로: 403 `approver_proof_invalid`(등록 취소됨), 404 `not_found`, 409 `fingerprint_mismatch`, 409 `enroll_state`, 410 `enroll_expired`(코드 대조 후 10분 경과)
+
+### `listEnrollmentRewrap`
+
+`GET /v1/devices/enrollments/{id}/rewrap` — 새 기기 래핑본이 아직 없는 DEK 페이지(id 순)와 이 기기(승인 기기) 앞 래핑본. 브라우저가 풀어서 `newDevice.publicKey`로 다시 래핑한다(래핑 문맥의 tenantId는 항목의 `tenantId`).
+
+- 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
+- 승인 기기 = 액세스 토큰의 `dev`. 본문에 기기 id를 넣어도 무시한다(M1). 코드를 확인한 기기가 아니면 409 `enroll_state`
+- 응답 헤더: `Cache-Control: no-store`
+- `approverWrap`이 `null`이면 이 기기 앞 래핑본이 없어 이 기기로 풀 수 없는 DEK다. 래핑본이 있어도 브라우저에서 풀리지 않으면 같은 상황이다. 이런 DEK가 있으면 활성화가 막힌다(409 `rewrap_incomplete`). 처리 정책은 미정(T1-3).
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+| `after` | query | 아니오 | `string(uuid)`. 이전 페이지의 `nextAfter` |
+| `limit` | query | 아니오 | `integer`, 1..500, 기본 100 |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  enrollmentId: string(uuid);
+  newDevice: {
+    id: string(uuid);
+    alg: string;
+    publicKey: string;
+  };
+  items: {
+    dataKeyId: string(uuid);
+    tenantId: string(uuid);
+    approverWrap: {
+      alg: string;
+      enc: string;
+      wrappedDek: string;
+    } | null;
+  }[];
+  nextAfter: string(uuid) | null;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
+- 이 경로: 404 `not_found`, 409 `enroll_state`(재래핑 단계가 아님·승인 기기가 아님)
+
+### `submitEnrollmentRewrap`
+
+`POST /v1/devices/enrollments/{id}/rewrap` — 새 기기 앞 재래핑본을 올린다. 대상 기기는 등록 행에서 정한다(본문으로 받지 않음). 조직별로 한 트랜잭션이며, 이미 올린 DEK는 건너뛰고 그 수를 `skipped`로 알린다(중단 후 재개). 이미 올린 래핑본은 바꿀 수 없으므로, 잘못 올린 것이 의심되면 등록을 새로 요청해야 한다.
+
+- 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
+- 승인 기기 = 액세스 토큰의 `dev`. 본문에 기기 id를 넣어도 무시한다(M1). 코드를 확인한 기기가 아니면 409 `enroll_state`
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  wraps: {
+    dataKeyId: string(uuid);
+    tenantId: string(uuid);
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+  }[]; // 1..500개
+}
+```
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  enrollmentId: string(uuid);
+  status: string;
+  rewrapTotal: integer | null;
+  rewrapDone: integer;
+  skipped: integer; // 이미 래핑본이 있어 건너뛴 수
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
+- 이 경로: 404 `not_found`, 409 `enroll_state`, 409 `bad_data_key`(다른 조직·남의 DEK·없는 DEK, 알고리즘 불일치 — 문구 "이 기기 등록으로 옮길 수 있는 키가 아닙니다.")
+
+### `activateDeviceEnrollment`
+
+`POST /v1/devices/enrollments/{id}/activate` — 현재 키 세대의 active DEK 전부에 새 기기 래핑본이 있을 때만 새 기기를 active로 바꾼다(DB가 세대 잠금으로 원자성 보장).
+
+- 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
+- 승인 기기 = 액세스 토큰의 `dev`. 본문에 기기 id를 넣어도 무시한다(M1). 코드를 확인한 기기가 아니면 409 `enroll_state`
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  deviceId: string(uuid);
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`
+- 이 경로: 404 `not_found`, 409 `rewrap_incomplete`, 409 `device_limit`, 409 `no_active_keys`, 409 `enroll_state`
+
+### `revokeDevice`
+
+`POST /v1/devices/{id}/revoke` — 내 기기(pending·active)를 폐기한다. 그 기기 앞 래핑본 삭제, 그 기기에 연결된 세션 폐기, 그 기기가 낀 열린 등록 취소는 DB가 한다. pending 기기 폐기는 등록 취소와 같다.
+
+- 인증: 액세스 토큰(`Authorization: Bearer`). active 기기 폐기는 최근 5분 MFA 필요(403 `mfa_required`)
+- 마지막 active 기기는 폐기할 수 없다(409 `last_device`). 기기를 모두 잃었으면 분실 선언 경로를 쓴다
+- 같은 사용자의 폐기 요청은 사용자 단위 advisory 잠금으로 줄을 세운다(동시 폐기 두 건이 함께 마지막 검사를 통과하지 않게)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  reason?: "user_revoked" | "lost" | "storage_cleared"; // 기본 user_revoked
+}
+```
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  deviceId: string(uuid);
+  status: "revoked";
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `mfa_required`
+- 이 경로: 404 `device_not_found`(없음·남의 기기·이미 폐기), 409 `last_device`
+
 ## 변경 이력
 
 | 날짜 | 내용 |
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096) |
+| 2026-11-22 | 기기 추가(등록·코드 대조·지문 확인·재래핑·활성화)와 폐기 8개 operation 추가(D-053 T1-1) |
+| 2026-11-22 | 반박 검토 반영: 승인 기기 소지 증명(`approverChallenge`·`approverProof`, 403 `approver_proof_invalid`), 재래핑 `skipped`, 폐기 직렬화 |

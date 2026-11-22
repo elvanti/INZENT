@@ -148,6 +148,7 @@ export async function startServer(c: Config): Promise<Server> {
       db: store.db,
       jwtSecret: c.BZ_JWT_SECRET,
       pepper: c.BZ_PEPPER,
+      deviceCodePepper: c.BZ_DEVICE_CODE_PEPPER,
       keyProvider: new LocalKeyProvider(c.BZ_TOTP_KEY),
       totpKmsKeyVersion: c.BZ_TOTP_KMS_VERSION,
       mailer: mailerOf(c),
