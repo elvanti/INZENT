@@ -107,3 +107,14 @@
   - 추천 채택(사용자 위임): M1 최소 가드 + 근본 수정(pending 별도 키스토어 행, 활성화 후 승격) 함께, L3 해소, M2 지문 고정·자동 비교, L1·L2·L4·L5. 원 coder 수정 → M1 중심 재검토 예정.
 - T1-3 수정(원 coder 12만): M1(폼 차단·재조회·pending 별도 행+promotePending), L3, M2(approval 행), L1·L2·L4·L5. 321 통과, E2E S4 차단·B 재로드 console 0. → 재검토(같은 검토자) 진행.
 - T1-3 재검토 PASS(검토자 누계 24.7만): M1 해결, 변조·S4 재현 차단, keystore 호환. 새 지적 R1(단말 시계로 만료 판정 → 자기 등록 취소 DoS, 여유 2분 권장), R2 Info. → 커밋.
+- T2-2 커밋 0a6d5e5 후 원격 확인: osqtr 93cd9dc(R17 멱등성, 마이그레이션 0019_m9_idempotency_keys — 우리 0019와 번호 충돌)·218041e. rebase 중 R39b에서 front 3파일 충돌 → coder(sonnet)에 해결 위임, 우리 마이그레이션은 0020으로 개명(추천 채택: 원격 선점 번호 존중, 적용 전 파일).
+- 8bac840(T1-3)·abef375(log) push 진행.
+| 14 | T1-4 암호 반박 검토(FN-060, useDevice 소지 증명 안건·조합 공격) | code-reviewer(opus, 별도 워커) | review/D053-T1-4_crypto-review.md | 진행 |
+| 15 | T2-6 문자 포트·로그 어댑터·서명 링크 복사/공유 | coder(sonnet) | packages/shared/ports·back adapters/sms·claims 서명 링크 컴포넌트 | 진행 |
+| 16 | T2-1 values_enc(청구 민감 템플릿 필드) | coder(opus) | back claims·sensitive·(0022)·front claims | 진행(머지는 T1-4 PASS 후) |
+- push 8bac840·abef375 실패: pre-push 전체 테스트에서 새 enroll-flow '승인 기기' 4건 findBy 미발견(부하). 단독 21/21 통과 → debugger(sonnet)에 원인 확인·파일 한정 asyncUtilTimeout 수정 위임.
+- T2-6 완료(coder sonnet 4.5만): SmsSender 포트, LogSmsSender(마스킹·광고 규칙 거부·벤더 없음), SigningLinkShare(복사·공유·폴백, unwrap 후 reset). API 연결 없음(N35 계약 전). → 검토(code-reviewer sonnet).
+- T2-6 검토 PASS(code-reviewer sonnet 4만, 보고서 파일 미작성 → 요지 여기 기록): 로그 누출 없음, 토큰 reset 확인, 포트 벤더 호환. 권고 templateId 제한·sendAt 형식 fail-open·야간 경계 테스트·테스트 전역 복원·JSDoc 확장 메모 → 원 coder 반영(추천 채택).
+- T1-4 암호 반박 FAIL(code-reviewer opus 19만): H1 키 사라진 active 기기가 남으면 비밀번호+TOTP만으로 다른 기기 폐기 → 메일·유예 없이 전량 영구 파괴(S1·S1b), M1 활성화 알림 없음(XSS 1회가 영구 열람으로), M2 confirm 이후 단계가 dev만 확인(S3 쓰레기 래핑본 선점), M3 N1을 외부 행위자가 유발(sigreq_submit). 키스토어 XSS 내성 통과. W2 T2-1·T2-4 머지는 H1 재검토 PASS 후.
+  - 추천 채택(사용자 위임): H1 폐기 전용 액션 PoP(남는 다른 기기 증명, dev≠target, 자기 폐기 금지 UX), 세션 생존 재확인, 폐기·활성화 알림 메일, L2 pending 폐기 MFA, M2 proof 재제출+재봉인 GET(R3·L4 해소), T1-3 R1 시계 여유. M3(마이그레이션)·L1·L3·L4는 후속. 수정은 격리 worktree(coder opus) — main 트리의 T2-1 openapi·generated 재생성과 섞이지 않게.
+- push c825a4a..5bb50ab(T1-3·log·enroll-flow 부하 수정) 성공 1871 통과. T2-6 커밋 ff6d146.
