@@ -107,7 +107,8 @@ async function pgPools(c: Config): Promise<{ db: DbRunner; close: () => Promise<
 }
 
 /**
- * SMTP 설정(D-048). 운영에서는 TLS 를 강제한다: 465(SECURE=1)는 연결부터 TLS, 그 밖은 STARTTLS 필수(requireTLS).
+ * SMTP 설정(D-048). TLS 를 강제한다: 465(SECURE=1)는 연결부터 TLS, 그 밖은 BZ_SMTP_REQUIRE_TLS=1(기본)이면 STARTTLS 필수.
+ * 0 은 config 가 개발 loopback(mailpit)에서만 허용한다(R42-M2).
  * 메일 본문에 재설정·초대 토큰이 들어가므로, STARTTLS 를 제거하는 중간자 공격 때 평문으로 떨어지지 않게 한다.
  */
 export function smtpOptions(c: Config): SmtpMailerOptions {
@@ -115,7 +116,7 @@ export function smtpOptions(c: Config): SmtpMailerOptions {
     host: c.BZ_SMTP_HOST!,
     port: c.BZ_SMTP_PORT,
     secure: c.BZ_SMTP_SECURE === '1',
-    requireTLS: c.BZ_ENV === 'production' && c.BZ_SMTP_SECURE !== '1',
+    requireTLS: c.BZ_SMTP_SECURE !== '1' && c.BZ_SMTP_REQUIRE_TLS === '1',
     auth: c.BZ_SMTP_USER && c.BZ_SMTP_PASSWORD ? { user: c.BZ_SMTP_USER, pass: c.BZ_SMTP_PASSWORD } : undefined,
     from: c.BZ_MAIL_FROM!,
   };

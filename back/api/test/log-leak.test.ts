@@ -76,3 +76,55 @@ describe('마스킹 함수', () => {
     expect(loggablePath('/v1/x?phone=01012345678')).toBe('/v1/x?[omitted]');
   });
 });
+
+// R43: 파일로 주입한 비밀은 설정 오류·경고에 내용이 나오지 않는다(파일 경로는 나와도 된다).
+describe('비밀 파일 주입: 오류·경고에 내용 없음', () => {
+  it('짧은 키 파일·동시 지정·열린 권한에서 경로와 변수 이름만 나온다', async () => {
+    const { chmodSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { loadConfig } = await import('../src/config');
+    const dir = mkdtempSync(join(tmpdir(), 'bz-leak-'));
+    const CONTENT = 'U0hPUlQtU0VDUkVULUZJTEUtQ09OVEVOVA';
+    const file = join(dir, 'jwt');
+    writeFileSync(file, `${CONTENT}\n`);
+    chmodSync(file, 0o644);
+    const base = {
+      BZ_PEPPER: Buffer.alloc(32, 2).toString('base64url'),
+      BZ_TOTP_KEY: Buffer.alloc(32, 3).toString('base64url'),
+      BZ_WEB_BASE_URL: 'https://app.example.com',
+      BZ_ALLOWED_ORIGINS: 'https://app.example.com',
+      BZ_DEV_PGLITE: '1',
+    };
+    const out: string[] = [];
+    const device = join(dir, 'device-pepper');
+    writeFileSync(device, `${CONTENT}\n`);
+    chmodSync(device, 0o644);
+    for (const env of [
+      { ...base, BZ_JWT_SECRET_FILE: file },
+      { ...base, BZ_JWT_SECRET_FILE: file, BZ_JWT_SECRET: 'ENV-VALUE-SHOULD-NOT-APPEAR' },
+      // 기기 등록 코드 페퍼(D-053)도 같은 경로: 짧은 내용·운영 필수·동시 지정
+      { ...base, BZ_JWT_SECRET: Buffer.alloc(32, 1).toString('base64url'), BZ_DEVICE_CODE_PEPPER_FILE: device },
+      {
+        ...base,
+        BZ_JWT_SECRET: Buffer.alloc(32, 1).toString('base64url'),
+        BZ_DEVICE_CODE_PEPPER_FILE: device,
+        BZ_DEVICE_CODE_PEPPER: 'ENV-VALUE-SHOULD-NOT-APPEAR',
+      },
+    ]) {
+      try {
+        loadConfig(env, { warn: (w) => out.push(w) });
+      } catch (e) {
+        out.push(String(e));
+      }
+    }
+    rmSync(dir, { recursive: true, force: true });
+    const all = out.join('\n');
+    expect(all).toContain('BZ_JWT_SECRET');
+    expect(all).toContain('BZ_DEVICE_CODE_PEPPER');
+    expect(all).toContain(device);
+    expect(all).toContain(file);
+    expect(all).not.toContain(CONTENT);
+    expect(all).not.toContain('ENV-VALUE-SHOULD-NOT-APPEAR');
+  });
+});

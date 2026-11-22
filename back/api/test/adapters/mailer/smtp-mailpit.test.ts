@@ -44,6 +44,7 @@ describe.skipIf(!smtp)('SmtpMailer(실제 mailpit): 재설정·초대 메일 수
         BZ_SMTP_HOST: smtp!.hostname,
         BZ_SMTP_PORT: smtp!.port || '1025',
         BZ_MAIL_FROM: 'bozone <no-reply@example.com>',
+        BZ_SMTP_REQUIRE_TLS: '0', // mailpit 은 TLS 없음(loopback 에서만 허용)
       }),
     );
   }, 120_000);

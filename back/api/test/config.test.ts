@@ -101,7 +101,7 @@ describe('설정: 메일러(D-048)', () => {
 describe('SMTP TLS 강제(운영)', () => {
   const smtp = { BZ_MAILER: 'smtp', BZ_SMTP_HOST: 'smtp.example.com', BZ_MAIL_FROM: 'a@b.test' };
   const auth = { BZ_SMTP_USER: 'u', BZ_SMTP_PASSWORD: 'p' };
-  it('운영 587(SECURE=0)은 STARTTLS 필수, 465(SECURE=1)는 연결부터 TLS, 개발(mailpit)은 강제하지 않는다', async () => {
+  it('운영 587(SECURE=0)은 STARTTLS 필수, 465(SECURE=1)는 연결부터 TLS, 개발 mailpit 은 BZ_SMTP_REQUIRE_TLS=0 으로만 끈다(R42-M2)', async () => {
     const { smtpOptions } = await import('../src/server');
     expect(smtpOptions(loadConfig({ ...prod, ...s3, ...smtp, ...auth }))).toMatchObject({ port: 587, secure: false, requireTLS: true });
     expect(smtpOptions(loadConfig({ ...prod, ...s3, ...smtp, ...auth, BZ_SMTP_PORT: '465', BZ_SMTP_SECURE: '1' }))).toMatchObject({
@@ -110,7 +110,7 @@ describe('SMTP TLS 강제(운영)', () => {
       requireTLS: false,
       auth: { user: 'u', pass: 'p' },
     });
-    expect(smtpOptions(loadConfig({ ...dev, ...smtp, BZ_SMTP_PORT: '1025' }))).toMatchObject({ secure: false, requireTLS: false });
+    expect(smtpOptions(loadConfig({ ...dev, ...smtp, BZ_SMTP_HOST: '127.0.0.1', BZ_SMTP_PORT: '1025', BZ_SMTP_REQUIRE_TLS: '0' }))).toMatchObject({ secure: false, requireTLS: false });
   }, 60_000); // 본문의 ../src/server 동적 import가 느린 머신(태블릿)에서 ~15s 걸린다. 단언은 그대로.
 });
 

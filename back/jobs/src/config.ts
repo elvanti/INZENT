@@ -1,6 +1,10 @@
 // jobs 설정(환경 변수). api config 와 같은 형식: 잘못되면 명령을 시작하기 전에 멈추고, 오류에는 변수 이름과 이유만 적는다(값 출력 금지).
 // 접속 URL 은 명령마다 다른 역할이다(D-029, back/jobs/README.md 역할 표). 어느 URL 이 필요한지는 명령이 정한다(requireUrl).
+// 비밀(접속 URL)은 `<이름>_FILE` 로도 받는다(R43, api config 의 readSecretFiles 와 같은 규칙. 앱끼리 import 하지 않으려고 복제했다.
+// back/server-core(R20)가 생기면 그쪽으로 합친다).
 // zod 대신 직접 검사한다: jobs 패키지에 zod 의존성이 없다(R44 시점 의존성 추가 금지). 의존성이 생기면 같은 키로 zod 스키마로 바꾼다.
+
+import { readFileSync, statSync } from 'node:fs';
 
 export interface Config {
   /** 마이그레이터 LOGIN 역할(bz_owner 구성원) 접속 URL: migrate·bootstrap·seed:import */
@@ -19,8 +23,50 @@ export class ConfigError extends Error {
   override name = 'ConfigError';
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv): Config {
+/** 파일로도 받는 비밀(R43). 마이그레이터 URL 은 일회성 배포 작업 컨테이너에만 마운트한다(R44-S1). */
+export const SECRET_KEYS = ['BZ_DB_URL_MIGRATOR', 'BZ_DB_URL_JOBS'] as const;
+
+/** `<이름>_FILE` 을 읽어 `<이름>` 으로 채운다. 동시 지정 거부, 끝 줄바꿈 제거, 열린 권한은 경고. 오류·경고에 내용은 쓰지 않는다. */
+export function readSecretFiles(
+  env: NodeJS.ProcessEnv,
+  keys: readonly string[],
+): { env: NodeJS.ProcessEnv; issues: string[]; warnings: string[] } {
+  const out: NodeJS.ProcessEnv = { ...env };
   const issues: string[] = [];
+  const warnings: string[] = [];
+  for (const k of keys) {
+    const path = env[`${k}_FILE`];
+    if (!path) continue;
+    if (env[k]) {
+      issues.push(`${k}: env 와 ${k}_FILE 을 동시에 지정할 수 없다`);
+      continue;
+    }
+    let content: string;
+    try {
+      content = readFileSync(path, 'utf8');
+      const mode = statSync(path).mode & 0o777;
+      if (process.platform !== 'win32' && mode & 0o077)
+        warnings.push(`${k}_FILE: 권한 0${mode.toString(8)} — group·other 가 접근할 수 있다(${path}). 0400 을 권한다`);
+    } catch (e) {
+      issues.push(`${k}_FILE: 읽을 수 없음(${(e as NodeJS.ErrnoException).code ?? 'error'}) ${path}`);
+      continue;
+    }
+    const value = content.replace(/(\r?\n)+$/, '');
+    if (!value) {
+      issues.push(`${k}_FILE: 빈 파일 ${path}`);
+      continue;
+    }
+    out[k] = value;
+    delete out[`${k}_FILE`];
+  }
+  return { env: out, issues, warnings };
+}
+
+export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: string) => void } = {}): Config {
+  const files = readSecretFiles(source, SECRET_KEYS);
+  for (const w of files.warnings) (opts.warn ?? ((m: string) => console.warn(`설정 경고: ${m}`)))(w);
+  const env = files.env;
+  const issues: string[] = [...files.issues];
   const url = (k: DbUrlKey): string | undefined => {
     const v = env[k] || undefined;
     if (v === undefined) return undefined;

@@ -1,5 +1,5 @@
 // 서버 설정(환경 변수). 잘못되면 시작 전에 멈춘다(fail fast). 비밀 값은 env.md·시크릿 저장소로만 주입하고 커밋하지 않는다.
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { z } from 'zod';
 
 const b64Key = (min: number) =>
@@ -58,7 +58,10 @@ const Env = z
     BZ_S3_REGION: z.string().min(1).default('ap-northeast-2'),
     BZ_S3_ENDPOINT: z.string().url().optional(),
     BZ_S3_FORCE_PATH_STYLE: z.enum(['0', '1']).default('0'),
-    /** s3 자격 증명. 둘 다 없으면 SDK 기본 체인(인스턴스 역할 등). 비밀 파일 주입은 R43 */
+    /**
+     * s3 자격 증명. 운영 기본은 비밀 파일 주입(BZ_S3_ACCESS_KEY_ID_FILE·BZ_S3_SECRET_ACCESS_KEY_FILE, R43):
+     * Lightsail 인스턴스(D-044)에는 인스턴스 역할(IAM)이 없을 수 있다(R41-R3). 둘 다 비우면 SDK 기본 체인(AWS_* env·역할).
+     */
     BZ_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
     BZ_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     /** 마이그레이션 SQL 디렉터리(개발 PGlite 경로가 읽음). 없으면 @bozone/db 기본값(소스 실행 기준) */
@@ -71,6 +74,8 @@ const Env = z
     BZ_SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
     /** 1: 연결부터 TLS(465). 0: STARTTLS(587). 운영에서 0 이면 STARTTLS 를 강제한다 */
     BZ_SMTP_SECURE: z.enum(['0', '1']).default('0'),
+    /** 1(기본): STARTTLS 필수(SECURE=0 일 때). 0 은 개발의 loopback(mailpit)에서만 허용한다(R42-M2: 스테이징이 실제 SES 를 써도 낮아지지 않게) */
+    BZ_SMTP_REQUIRE_TLS: z.enum(['0', '1']).default('1'),
     BZ_SMTP_USER: z.string().min(1).optional(),
     BZ_SMTP_PASSWORD: z.string().min(1).optional(),
     /** 보내는 주소. 'bozone <no-reply@example.com>' 또는 주소만 */
@@ -109,6 +114,15 @@ const Env = z
         if (!o.startsWith('https://'))
           ctx.addIssue({ code: 'custom', path: ['BZ_ALLOWED_ORIGINS'], message: `https만: ${o}` });
     }
+    if (e.BZ_MAILER === 'smtp' && e.BZ_SMTP_REQUIRE_TLS === '0') {
+      const loopback = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(e.BZ_SMTP_HOST ?? '');
+      if (e.BZ_ENV === 'production' || !loopback)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BZ_SMTP_REQUIRE_TLS'],
+          message: '0 은 개발의 loopback 호스트(localhost·127.0.0.1·::1, mailpit)에서만 허용한다',
+        });
+    }
     if (e.BZ_MAILER === 'smtp') {
       if (!e.BZ_SMTP_HOST)
         ctx.addIssue({ code: 'custom', path: ['BZ_SMTP_HOST'], message: 'smtp 메일러는 호스트 필수' });
@@ -144,9 +158,78 @@ const Env = z
 export type Config = z.infer<typeof Env>;
 
 /** 오류는 변수 이름과 이유만(값은 출력하지 않는다 — 비밀이 섞일 수 있음) */
-export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  const r = Env.safeParse(env);
-  if (!r.success)
-    throw new Error(`설정 오류: ${r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
-  return r.data;
+/** 파일로도 받는 비밀(R43). `<이름>_FILE` 에 파일 경로를 준다(컨테이너 비밀 마운트). */
+export const SECRET_KEYS = [
+  'BZ_JWT_SECRET',
+  'BZ_PEPPER',
+  'BZ_DEVICE_CODE_PEPPER',
+  'BZ_TOTP_KEY',
+  'BZ_DB_URL_APP',
+  'BZ_DB_URL_CRYPTO',
+  'BZ_SMTP_PASSWORD',
+  'BZ_S3_ACCESS_KEY_ID',
+  'BZ_S3_SECRET_ACCESS_KEY',
+] as const;
+
+/**
+ * `<이름>_FILE` 을 읽어 `<이름>` 으로 채운 env 사본을 만든다. 오류·경고에는 변수 이름·파일 경로·권한만 쓰고 내용은 쓰지 않는다.
+ * - env 와 파일을 동시에 주면 거부한다(어느 값이 쓰였는지 모호해지므로).
+ * - 끝의 줄바꿈(\n·\r\n, 여러 개)만 뗀다. 그 밖의 공백은 값의 일부로 둔다.
+ * - group·other 가 접근할 수 있는 권한이면 경고만 한다. 컨테이너 비밀 마운트(compose secrets 등)는 0444 로 보이는 경우가 있고
+ *   컨테이너 안은 단일 사용자라, 거부하면 정상 배포가 막힌다. 호스트 쪽 원본 파일 0400 은 runbook(R55·R60)에서 지킨다.
+ */
+export function readSecretFiles(
+  env: NodeJS.ProcessEnv,
+  keys: readonly string[],
+): { env: NodeJS.ProcessEnv; issues: string[]; warnings: string[] } {
+  const out: NodeJS.ProcessEnv = { ...env };
+  const issues: string[] = [];
+  const warnings: string[] = [];
+  for (const k of keys) {
+    const path = env[`${k}_FILE`];
+    if (!path) continue;
+    if (env[k]) {
+      issues.push(`${k}: env 와 ${k}_FILE 을 동시에 지정할 수 없다`);
+      continue;
+    }
+    let content: string;
+    try {
+      content = readFileSync(path, 'utf8');
+      const mode = statSync(path).mode & 0o777;
+      if (process.platform !== 'win32' && mode & 0o077)
+        warnings.push(`${k}_FILE: 권한 0${mode.toString(8)} — group·other 가 접근할 수 있다(${path}). 0400 을 권한다`);
+    } catch (e) {
+      issues.push(`${k}_FILE: 읽을 수 없음(${(e as NodeJS.ErrnoException).code ?? 'error'}) ${path}`);
+      continue;
+    }
+    const value = content.replace(/(\r?\n)+$/, '');
+    if (!value) {
+      issues.push(`${k}_FILE: 빈 파일 ${path}`);
+      continue;
+    }
+    out[k] = value;
+    delete out[`${k}_FILE`];
+  }
+  return { env: out, issues, warnings };
+}
+
+/**
+ * 오류는 변수 이름과 이유만(값은 출력하지 않는다 — 비밀이 섞일 수 있음). 경고(비밀 파일 권한 등)는 opts.warn 으로 보낸다.
+ * 마이그레이터 URL(BZ_DB_URL_MIGRATOR)은 일회성 배포 작업 전용이다(R44-S1). api 에 주면 운영은 거부, 그 밖은 경고한다.
+ */
+export function loadConfig(env: NodeJS.ProcessEnv, opts: { warn?: (message: string) => void } = {}): Config {
+  const warn = opts.warn ?? ((m: string) => console.warn(`설정 경고: ${m}`));
+  const files = readSecretFiles(env, SECRET_KEYS);
+  const issues = [...files.issues];
+  if (env.BZ_DB_URL_MIGRATOR || env.BZ_DB_URL_MIGRATOR_FILE) {
+    const msg = '일회성 배포 작업(jobs migrate·bootstrap·seed:import) 전용이다(R44-S1)';
+    if (env.BZ_ENV === 'production') issues.push(`BZ_DB_URL_MIGRATOR: api 에 주지 않는다 — ${msg}`);
+    else warn(`BZ_DB_URL_MIGRATOR: api 는 쓰지 않는다 — ${msg}`);
+  }
+  // 권한 경고는 실패해도 먼저 알린다(같이 고칠 수 있게)
+  for (const w of files.warnings) warn(w);
+  const r = Env.safeParse(files.env);
+  if (!r.success) issues.push(...r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`));
+  if (issues.length) throw new Error(`설정 오류: ${issues.join('; ')}`);
+  return r.data!;
 }
