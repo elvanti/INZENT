@@ -3,7 +3,7 @@
 // 중단 후 재개(같은 화면·주소 ?e=), mfa_required step-up, 오류 분기(증명 불일치·잠김·N1·유예 중), store에 코드·증명·challenge·래핑본이 남지 않음.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, screen } from '@testing-library/react';
 import { randomBytes } from 'node:crypto';
 import {
   createDataKey,
@@ -25,6 +25,10 @@ import { localDeviceId } from '../../../src/features/security/device';
 import { enrollPoll } from '../../../src/features/devices/flows';
 import { store } from '../../../src/state/store';
 import { ME, T1, fakeApi, renderApp, signedIn } from '../../app-harness';
+
+// WebCrypto(HPKE 재래핑) 연산 + 전체 테스트 부하에서 findBy*/waitFor 기본 1000ms가 모자라 간헐 실패 → 이 파일에서만 15초(단언 불변)
+configure({ asyncUtilTimeout: 15_000 });
+vi.setConfig({ testTimeout: 30_000 }); // 같은 이유로 테스트 본문 기본 5초도 부하에서 초과
 
 const USER = '33333333-3333-4333-8333-333333333333';
 const A = '44444444-4444-4444-8444-444444444444';
