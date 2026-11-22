@@ -4,15 +4,16 @@ import { maskPhone } from '@bozone/shared';
 import { Badge, Button, Dialog, MaskedText, Notice, SensitiveField, Textarea, useToast } from '@bozone/ui';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
-import { errorOf } from '../../claims';
+import { useStepUp } from '../../security';
+import { errorOf } from '../../../platform/api/errors';
 import { useDeleteCustomerMutation, useGetCustomerQuery, useGetFeaturesQuery } from '../api';
 import { readSensitive, writeSensitive, type SensitiveValues } from '../flows';
 import type { CustomerDetail as CustomerDetailData } from '../model/types';
 import { ConsentsPanel, CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
 import styles from './customers.module.css';
 
-/** 고객 상세. 재인증(2단계) 확인은 security feature의 훅이라 page가 함수로 넘긴다(공개 면 정리 전, R39b) */
-export function CustomerDetail({ id, ensureStepUp }: { id: string; ensureStepUp: () => Promise<boolean> }) {
+/** 고객 상세. 민감 정보 열람·저장 전 재인증은 security 공개 면의 useStepUp을 직접 쓴다 */
+export function CustomerDetail({ id }: { id: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const detail = useGetCustomerQuery({ id });
@@ -75,7 +76,7 @@ export function CustomerDetail({ id, ensureStepUp }: { id: string; ensureStepUp:
             ))}
           </dl>
         </section>
-        <SensitivePanel customer={c} ensureStepUp={ensureStepUp} />
+        <SensitivePanel customer={c} />
         <ConsentsPanel customerId={c.id} ownerUserId={c.ownerUserId} />
         <CustomerClaimsPanel customerId={c.id} />
         <PoliciesPanel customerId={c.id} />
@@ -105,13 +106,8 @@ export function CustomerDetail({ id, ensureStepUp }: { id: string; ensureStepUp:
 }
 
 /** 진료 메모(항상)·주민번호 전체(조직이 저장을 켠 경우, N1)를 이 기기에서 암호화·복호화 */
-function SensitivePanel({
-  customer,
-  ensureStepUp,
-}: {
-  customer: CustomerDetailData;
-  ensureStepUp: () => Promise<boolean>;
-}) {
+function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
+  const ensureStepUp = useStepUp();
   const dispatch = useAppDispatch();
   const sec = useAppSelector((s) => selectSession(s).me?.security);
   const features = useGetFeaturesQuery();

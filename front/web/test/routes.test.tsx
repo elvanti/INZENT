@@ -3,10 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { Provider } from 'react-redux';
 import { ToastProvider } from '@bozone/ui';
 import { AppRoutes } from '../src/app/routes';
 import { ME, T1, T2, fakeApi, renderApp, signedIn, signedOut } from './app-harness';
 import { useSessionStore } from '../src/state/session';
+import { store } from '../src/state/store';
 
 afterEach(() => {
   cleanup();
@@ -48,11 +50,13 @@ describe('라우트 가드', () => {
     const api = fakeApi({ 'POST /v1/auth/refresh': () => [200, { accessToken: 'r1', expiresIn: 900 }], 'GET /v1/me': () => [200, ME(T1)] });
     render(
       <StrictMode>
-        <ToastProvider>
-          <MemoryRouter initialEntries={['/']}>
-            <AppRoutes />
-          </MemoryRouter>
-        </ToastProvider>
+        <Provider store={store}>
+          <ToastProvider>
+            <MemoryRouter initialEntries={['/']}>
+              <AppRoutes />
+            </MemoryRouter>
+          </ToastProvider>
+        </Provider>
       </StrictMode>,
     );
     expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();

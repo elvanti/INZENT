@@ -1,4 +1,4 @@
-// RTK Query 오류(FetchBaseQueryError·SerializedError)와 흐름(flows)에서 던진 Error를 화면 문구로 바꾼다. UI·React 비의존.
+// RTK Query 오류(FetchBaseQueryError·SerializedError)와 흐름(flows)에서 던진 Error를 화면 문구로 바꾼다. UI·React 비의존. (ApiError를 던지는 authApi 쪽은 client.ts의 apiErrorOf)
 export interface ErrorView {
   status: number | null;
   code: string;

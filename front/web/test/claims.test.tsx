@@ -2,7 +2,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { queryClient } from '../src/app/queryClient';
 import { TEMPLATES, nonSensitiveValues } from '../src/features/claims';
 import { decryptWithDevice, keystore, sha256Hex } from '../src/platform/keystore';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
@@ -15,7 +14,6 @@ const claim = (over = {}) => ({
   values: { accident_detail_mode: 'attached' }, memo: null, version: 1, targets: [], ...over,
 });
 beforeEach(() => {
-  queryClient.clear();
   signedIn();
 });
 afterEach(() => {

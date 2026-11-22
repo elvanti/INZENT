@@ -1,18 +1,15 @@
 // 청구의 여러 단계 흐름(암호화 → 파일 등록 → 암호문 업로드 → 연결). redux-thunk로 store의 dispatch·getState를 쓴다(UI 비의존).
 // 서버·저장소에는 암호문만 간다. 사용 키는 청구 담당 설계사 기기 전부에 래핑한다.
-import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
 import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
 import { encryptBytesForRecipients, envelopeBytes, sha256Hex } from '../../platform/keystore';
 import { selectSession } from '../../state/sessionSlice';
-import type { RootState } from '../../state/store';
+import type { Flow } from '../../state/store';
 import { claimsApi } from './api';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, pagesOf } from './model/attachments';
 import type { AddInPersonSignatureApiArg } from '../../platform/api/generated';
 import type { AttachmentKind, ClaimDetail } from './model/types';
 
 type PartyRole = AddInPersonSignatureApiArg['body']['partyRole'];
-
-export type Flow<R> = ThunkAction<Promise<R>, RootState, unknown, UnknownAction>;
 
 type FilePurpose = 'claim_attachment' | 'consent_evidence' | 'signature_image';
 

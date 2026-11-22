@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AppHeader, Button, useToast, type AppHeaderItem } from '@bozone/ui';
 import { apiErrorOf, authApi } from '../platform/api';
-import { selectActiveMembership, useSessionStore } from '../state/session';
-import { ROLE_LABELS } from '../pages/SelectTenantPage';
+import { ROLE_LABELS } from '../features/auth';
+import { selectActiveMembership, sessionActions } from '../state/sessionSlice';
+import { useAppDispatch, useAppSelector } from '../state/store';
 import styles from './AppLayout.module.css';
 
 const NAV: AppHeaderItem[] = [
@@ -14,9 +15,9 @@ const NAV: AppHeaderItem[] = [
 ];
 
 export function AppLayout() {
-  const clear = useSessionStore((s) => s.clear);
-  const me = useSessionStore((s) => s.me);
-  const active = useSessionStore(selectActiveMembership);
+  const dispatch = useAppDispatch();
+  const me = useAppSelector((s) => s.session.me);
+  const active = useAppSelector(selectActiveMembership);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
@@ -31,7 +32,7 @@ export function AppLayout() {
       toast.show({ tone: 'warning', title: apiErrorOf(e).message });
     } finally {
       // 명시적 로그아웃은 돌아갈 곳을 남기지 않는다(가드가 지금 화면을 기억하지 않게 'logout'으로 표시)
-      clear('logout');
+      dispatch(sessionActions.clear('logout'));
       navigate('/login', { replace: true });
       setBusy(false);
     }

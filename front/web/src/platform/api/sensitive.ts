@@ -18,8 +18,11 @@ export const SENSITIVE_ENDPOINTS = [
   'getFileKey',
   'getSignatureStroke',
   'downloadFileContent',
-] as const;
+] as const satisfies readonly (keyof typeof generatedApi.endpoints)[];
 
 generatedApi.enhanceEndpoints({
-  endpoints: Object.fromEntries(SENSITIVE_ENDPOINTS.map((n) => [n, { keepUnusedDataFor: 0 }])) as never,
+  endpoints: Object.fromEntries(SENSITIVE_ENDPOINTS.map((n) => [n, { keepUnusedDataFor: 0 }])) as Record<
+    (typeof SENSITIVE_ENDPOINTS)[number],
+    { keepUnusedDataFor: 0 }
+  >,
 });

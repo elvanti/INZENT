@@ -1,38 +1,23 @@
-// 조직 관리 API(TASK-016): 구성원·역할·초대·보조자 배정. DB 정책이 최종(owner/admin), 화면은 shared rbac로 먼저 가린다.
-import type { TenantRole } from '../../platform/api/auth';
-import { api } from '../../platform/api';
+// 조직 관리 API(RTK Query): 구성원·역할·초대·보조자 배정. 생성물(platform/api/generated.ts)에 tags를 덧붙이고(enhanceEndpoints) 훅을 export한다.
+// DB 정책이 최종(owner/admin), 화면은 shared rbac로 먼저 가린다. 구성원·배정은 고객 민감 응답이 아니라 기본 캐시 수명을 쓴다.
+import { generatedApi } from '../../platform/api/generated';
 
-export interface Member {
-  userId: string;
-  name: string;
-  email: string;
-  role: TenantRole;
-  status: string;
-}
-export interface Assignment {
-  assistantUserId: string;
-  plannerUserId: string;
-  createdAt: string;
-  revokedAt: string | null;
-}
-const json = (method: string, body: unknown): RequestInit => ({
-  method,
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify(body),
+export const orgApi = generatedApi.enhanceEndpoints({
+  addTagTypes: ['Member', 'Assignment'],
+  endpoints: {
+    listMembers: { providesTags: [{ type: 'Member', id: 'LIST' }] },
+    changeMemberRole: { invalidatesTags: [{ type: 'Member', id: 'LIST' }] },
+    listAssistantAssignments: { providesTags: [{ type: 'Assignment', id: 'LIST' }] },
+    assignAssistant: { invalidatesTags: [{ type: 'Assignment', id: 'LIST' }] },
+    revokeAssistantAssignment: { invalidatesTags: [{ type: 'Assignment', id: 'LIST' }] },
+  },
 });
 
-export const orgApi = {
-  members: () => api.request<{ members: Member[] }>('/tenant/members'),
-  changeRole: (userId: string, role: TenantRole) =>
-    api.request<{ userId: string; role: TenantRole }>(`/tenant/members/${userId}`, json('PATCH', { role })),
-  invite: (email: string, role: Exclude<TenantRole, 'owner'>) =>
-    api.request<{ invitationId: string; expiresAt: string; mailSent: boolean }>(
-      '/tenant/invitations',
-      json('POST', { email, role }),
-    ),
-  assignments: () => api.request<{ items: Assignment[] }>('/tenant/assistant-assignments'),
-  assign: (assistantUserId: string, plannerUserId: string) =>
-    api.request<unknown>('/tenant/assistant-assignments', json('POST', { assistantUserId, plannerUserId })),
-  unassign: (assistantUserId: string, plannerUserId: string) =>
-    api.request<null>('/tenant/assistant-assignments/revoke', json('POST', { assistantUserId, plannerUserId })),
-};
+export const {
+  useListMembersQuery,
+  useChangeMemberRoleMutation,
+  useCreateInvitationMutation,
+  useListAssistantAssignmentsQuery,
+  useAssignAssistantMutation,
+  useRevokeAssistantAssignmentMutation,
+} = orgApi;

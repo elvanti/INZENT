@@ -2,15 +2,13 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@bozone/ui';
-import { QueryClientProvider } from '@tanstack/react-query';
 import { Provider } from 'react-redux';
-import { queryClient } from '../src/app/queryClient';
-import { StepUpProvider } from '../src/features/security/StepUp';
+import { StepUpProvider } from '../src/features/security';
 import { vi } from 'vitest';
 import { AppRoutes } from '../src/app/routes';
 import type { Me, Membership } from '../src/platform/api/auth';
 import { baseApi } from '../src/platform/api/baseApi';
-import { useSessionStore } from '../src/state/session';
+import { sessionActions } from '../src/state/sessionSlice';
 import { store } from '../src/state/store';
 
 // jsdom 보충: Radix(체크박스 등)가 쓰는 ResizeObserver·포인터 캡처
@@ -48,25 +46,23 @@ export const ME = (active: string | null, memberships: Membership[] = [{ tenantI
 });
 
 export function signedIn(me: Me = ME(T1)) {
-  useSessionStore.setState({ status: 'authenticated', accessToken: 'tok', me });
+  store.dispatch(sessionActions.setSession({ accessToken: 'tok', me }));
 }
 export function signedOut() {
-  useSessionStore.setState({ status: 'anonymous', accessToken: null, me: null });
+  store.dispatch(sessionActions.clear());
 }
 
 export function renderApp(path: string) {
   store.dispatch(baseApi.util.resetApiState());
   return render(
     <Provider store={store}>
-      <QueryClientProvider client={queryClient}>
-        <ToastProvider>
-          <StepUpProvider>
-            <MemoryRouter initialEntries={[path]}>
-              <AppRoutes />
-            </MemoryRouter>
-          </StepUpProvider>
-        </ToastProvider>
-      </QueryClientProvider>
+      <ToastProvider>
+        <StepUpProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </StepUpProvider>
+      </ToastProvider>
     </Provider>,
   );
 }

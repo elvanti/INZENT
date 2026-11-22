@@ -4,7 +4,8 @@ import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CONSENT_TYPE_LABELS, type Insur
 import { Badge, Button, Checkbox, Notice, Select, TextField } from '@bozone/ui';
 import type { ConsentType } from '@bozone/shared';
 import { useAppDispatch } from '../../../state/store';
-import { errorOf, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
+import { errorOf } from '../../../platform/api/errors';
+import { useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
 import {
   useAddRelationMutation,
   useCreatePolicyMutation,

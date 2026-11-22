@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
-import { restoreSession } from '../features/auth/flow';
+import { restoreSession } from '../features/auth';
+import { localDeviceId } from '../features/security';
 import { authApi } from '../platform/api';
-import { localDeviceId } from '../features/security/device';
 import { SecurityPage } from '../pages/SecurityPage';
 import { OrganizationPage } from '../pages/OrganizationPage';
-import { useSessionStore } from '../state/session';
+import { sessionActions } from '../state/sessionSlice';
+import { store, useAppSelector } from '../state/store';
 import { AppLayout } from './AppLayout';
 import { LoginPage } from '../pages/LoginPage';
 import { SignupPage } from '../pages/SignupPage';
@@ -31,9 +32,7 @@ let restoring: Promise<void> | null = null;
 export function bootstrapSession(): Promise<void> {
   restoring ??= restoreSession(authApi, localDeviceId)
     .then((r) => {
-      const s = useSessionStore.getState();
-      if (r) s.setSession(r.token, r.me);
-      else s.clear();
+      store.dispatch(r ? sessionActions.setSession({ accessToken: r.token, me: r.me }) : sessionActions.clear());
     })
     .finally(() => {
       restoring = null;
@@ -42,7 +41,7 @@ export function bootstrapSession(): Promise<void> {
 }
 
 function useSessionBootstrap() {
-  const status = useSessionStore((s) => s.status);
+  const status = useAppSelector((s) => s.session.status);
   useEffect(() => {
     if (status === 'unknown') void bootstrapSession();
   }, [status]);
@@ -58,9 +57,9 @@ function Loading() {
 
 // 인증 가드: 확인 중이면 대기, 미인증이면 /login, 조직이 아직 없으면 조직 선택
 function RequireAuth() {
-  const status = useSessionStore((s) => s.status);
-  const hasTenant = useSessionStore((s) => Boolean(s.me?.activeTenantId));
-  const loggedOut = useSessionStore((s) => s.endedBy === 'logout');
+  const status = useAppSelector((s) => s.session.status);
+  const hasTenant = useAppSelector((s) => Boolean(s.session.me?.activeTenantId));
+  const loggedOut = useAppSelector((s) => s.session.endedBy === 'logout');
   const location = useLocation();
   if (status === 'unknown') return <Loading />;
   if (status === 'anonymous')
@@ -70,7 +69,7 @@ function RequireAuth() {
 }
 
 function PublicOnly() {
-  const status = useSessionStore((s) => s.status);
+  const status = useAppSelector((s) => s.session.status);
   return status === 'unknown' ? <Loading /> : <Outlet />;
 }
 

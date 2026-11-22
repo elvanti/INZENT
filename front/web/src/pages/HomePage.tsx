@@ -1,12 +1,13 @@
 import { Link } from 'react-router';
 import { Notice } from '@bozone/ui';
 import { roleCan } from '@bozone/shared';
-import { selectActiveMembership, useSessionStore } from '../state/session';
+import { selectActiveMembership } from '../state/sessionSlice';
+import { useAppSelector } from '../state/store';
 import styles from './Page.module.css';
 
 export function HomePage() {
-  const sec = useSessionStore((s) => s.me?.security);
-  const active = useSessionStore(selectActiveMembership);
+  const sec = useAppSelector((s) => s.session.me?.security);
+  const active = useAppSelector(selectActiveMembership);
   const needsSetup = sec && (!sec.totpEnabled || !sec.sessionDeviceId);
   return (
     <>

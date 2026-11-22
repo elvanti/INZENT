@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { ComponentType } from 'react';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
   CLAIM_LINE_LABELS,
@@ -11,6 +10,7 @@ import {
   type SigningLinkStatus,
 } from '@bozone/shared';
 import { Badge, Button, Checkbox, Dialog, Notice, Select, TextField, useToast } from '@bozone/ui';
+import { PARTY_ROLE_LABELS, SignaturePad } from '../../sign';
 import { useAppDispatch } from '../../../state/store';
 import {
   useGetClaimQuery,
@@ -27,24 +27,18 @@ import {
 } from '../api';
 import { saveInPersonSignature, uploadAttachment } from '../flows';
 import { ATTACHMENT_KIND_LABELS, ATTACHMENT_MAX_PAGES } from '../model/attachments';
-import { errorOf } from '../model/errors';
+import { errorOf } from '../../../platform/api/errors';
 import { STATUS_TONE } from '../model/statusTone';
 import { TEMPLATES } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
 import styles from './claims.module.css';
-
-/** 대면 서명 UI. sign feature가 공개 면(index.ts)을 갖출 때까지(R39b) page가 주입한다 */
-export interface SigningUi {
-  Pad: ComponentType<{ label: string; onChange: (png: Uint8Array | null) => void }>;
-  roleLabels: Record<string, string>;
-}
 
 const EDITABLE = ['draft'];
 const LINKABLE = ['draft', 'awaiting_signature'];
 // 전이 표(0007 claim_status_transition): 취소는 작성 중·비대면 대기·서명 완료에서만(전송 중 취소는 전송 화면 몫)
 const CANCELABLE = ['draft', 'awaiting_signature', 'signed'];
 
-export function ClaimDetail({ id, signing }: { id: string; signing: SigningUi }) {
+export function ClaimDetail({ id }: { id: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const claim = useGetClaimQuery({ id });
@@ -117,7 +111,7 @@ export function ClaimDetail({ id, signing }: { id: string; signing: SigningUi })
         </section>
         <TargetsPanel claim={c} />
         <AttachmentsPanel claim={c} />
-        <SignaturesPanel claim={c} signing={signing} />
+        <SignaturesPanel claim={c} />
         {c.signMode === 'untact' && LINKABLE.includes(c.status) ? <SigningLinksPanel claim={c} /> : null}
         {CANCELABLE.includes(c.status) ? (
           <Button variant="danger" onClick={() => setConfirmCancel(true)}>
@@ -314,8 +308,7 @@ function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
 }
 
 /** 서명 목록(대면·비대면) + 대면 서명 받기(작성 중, 대면 방식) + 서명 완료 표시 */
-function SignaturesPanel({ claim, signing }: { claim: ClaimDetail; signing: SigningUi }) {
-  const { Pad, roleLabels } = signing;
+function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
   const dispatch = useAppDispatch();
   const [transition] = useTransitionClaimMutation();
   const sigs = useListSignaturesQuery({ id: claim.id });
@@ -350,7 +343,7 @@ function SignaturesPanel({ claim, signing }: { claim: ClaimDetail; signing: Sign
           {valid.map((s) => (
             <li key={s.id} className={styles.panelHead}>
               <span>
-                {roleLabels[s.partyRole] ?? s.partyRole} · {s.signerName}
+                {PARTY_ROLE_LABELS[s.partyRole] ?? s.partyRole} · {s.signerName}
               </span>
               <Badge tone="success">{s.method === 'untact' ? '비대면' : '대면'}</Badge>
             </li>
@@ -361,7 +354,7 @@ function SignaturesPanel({ claim, signing }: { claim: ClaimDetail; signing: Sign
         <>
           <Select
             label="서명하는 사람"
-            options={Object.entries(roleLabels)
+            options={Object.entries(PARTY_ROLE_LABELS)
               .filter(([r]) => !valid.some((s) => s.partyRole === r))
               .map(([value, label]) => ({ value, label }))}
             value={role}
@@ -374,7 +367,7 @@ function SignaturesPanel({ claim, signing }: { claim: ClaimDetail; signing: Sign
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <Pad key={padKey} label={roleLabels[role] ?? role} onChange={setPng} />
+          <SignaturePad key={padKey} label={PARTY_ROLE_LABELS[role] ?? role} onChange={setPng} />
           <Button
             loading={busy}
             disabled={!png || !name.trim() || !role}

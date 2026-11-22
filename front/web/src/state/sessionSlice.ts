@@ -29,12 +29,11 @@ export const sessionSlice = createSlice({
     setAccessToken: (s, a: PayloadAction<string>) => {
       if (s.status !== 'anonymous') s.accessToken = a.payload;
     },
-    clear: (_s, a: PayloadAction<'logout' | undefined>) => ({
-      status: 'anonymous',
-      accessToken: null,
-      me: null,
-      endedBy: a.payload ?? null,
-    }),
+    /** 세션 종료. 이미 anonymous이고 이유(payload)가 없으면 기존 endedBy를 유지한다(로그아웃 뒤 늦게 실패한 refresh가 'logout'을 지우지 않게) */
+    clear: (s, a: PayloadAction<'logout' | undefined>) =>
+      s.status === 'anonymous' && a.payload === undefined
+        ? s
+        : { status: 'anonymous', accessToken: null, me: null, endedBy: a.payload ?? null },
     /** 전환 기간 전용(R71에서 삭제): 호환 훅 useSessionStore.setState(zustand setState의 얕은 병합) */
     patch: (s, a: PayloadAction<Partial<SessionData>>) => ({ ...s, ...a.payload }),
   },

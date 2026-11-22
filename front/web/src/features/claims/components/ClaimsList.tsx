@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CLAIM_TAB_LABELS, CLAIM_TABS, type ClaimTab } from '@bozone/shared';
 import { Badge, Button, Notice } from '@bozone/ui';
 import { useListClaimsPageQuery } from '../api';
-import { errorOf } from '../model/errors';
+import { errorOf } from '../../../platform/api/errors';
 import { STATUS_TONE } from '../model/statusTone';
 import styles from './claims.module.css';
 

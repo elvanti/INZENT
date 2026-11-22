@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { queryClient } from '../src/app/queryClient';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
 // TASK-016(웹): 조직 관리 — 소유자·관리자만, 역할 변경(소유자·본인 제외, 관리자는 설계사↔보조자만), 초대, 보조자 배정·해제
@@ -12,7 +11,6 @@ const members = [
   { userId: U(5), name: '박설계', email: 'p@x.com', role: 'planner', status: 'active' },
   { userId: U(6), name: '이보조', email: 'a@x.com', role: 'assistant', status: 'active' },
 ];
-beforeEach(() => queryClient.clear());
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -81,7 +79,6 @@ describe('/organization', () => {
     expect(await screen.findByLabelText(/^박설계 역할/)).toBeTruthy();
     for (const n of ['나', '최소유', '정관리']) expect(screen.queryByLabelText(new RegExp(`^${n} 역할`))).toBeNull();
     cleanup();
-    queryClient.clear();
     as('owner');
     fakeApi(routes);
     renderApp('/organization');

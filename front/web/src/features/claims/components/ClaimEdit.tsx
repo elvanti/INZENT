@@ -9,7 +9,7 @@ import {
 import { Button, Checkbox, Notice, RadioGroup, Select, TextField } from '@bozone/ui';
 import { generatedApi } from '../../../platform/api/generated';
 import { useCreateClaimMutation, useGetClaimQuery, useUpdateClaimMutation } from '../api';
-import { errorOf } from '../model/errors';
+import { errorOf } from '../../../platform/api/errors';
 import type { Values } from '../model/formState';
 import { TEMPLATES } from '../model/templates';
 import type { ClaimContent } from '../model/types';

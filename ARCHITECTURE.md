@@ -168,6 +168,7 @@ features/sign/api.ts  예외: 공개 서명 독립 fetch
 
 - 영속화 금지(redux-persist, localStorage에 토큰 저장 등).
 - `devTools: import.meta.env.DEV`. 운영 빌드에 DevTools 연결 코드가 없어야 한다.
+- `authApi`(토큰 발급·me·devices·logout)는 독립 fetch 예외다: 비밀번호·MFA 코드가 RTK mutations 상태에 남지 않게 한다(생성 `login`·`loginMfa`·`totp*` 훅은 쓰지 않는다).
 - CryptoKey 등 직렬화할 수 없는 값은 store 밖(`platform/keystore`)에 둔다.
 - `/sign`은 `credentials: 'omit'` 독립 fetch(`features/sign/api.ts`)이며 RTK Query·reauth를 쓰지 않는다.
 

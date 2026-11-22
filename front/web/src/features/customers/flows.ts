@@ -6,7 +6,8 @@ import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
 import { decryptEnvelopes, encryptFieldsForRecipients, type WrapForDevice } from '../../platform/keystore';
 import type { PutCustomerSensitiveApiArg } from '../../platform/api/generated';
 import { selectSession } from '../../state/sessionSlice';
-import { claimsApi, uploadEncryptedFile, type Flow } from '../claims';
+import type { Flow } from '../../state/store';
+import { claimsApi, uploadEncryptedFile } from '../claims';
 import { customersApi } from './api';
 
 export interface SensitiveValues {

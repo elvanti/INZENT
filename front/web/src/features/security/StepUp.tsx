@@ -2,7 +2,8 @@
 import { createContext, useCallback, useContext, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Dialog, Notice, TextField } from '@bozone/ui';
 import { apiErrorOf, authApi } from '../../platform/api';
-import { useSessionStore } from '../../state/session';
+import { selectSession, sessionActions } from '../../state/sessionSlice';
+import { store } from '../../state/store';
 
 export const MFA_FRESH_SEC = 5 * 60;
 /** 서버와 시계가 조금 달라도 만료 직전에 요청하지 않도록 30초 여유 */
@@ -26,7 +27,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   const pending = useRef<((ok: boolean) => void) | null>(null);
 
   const ensure = useCallback<Ensure>(() => {
-    const me = useSessionStore.getState().me;
+    const me = selectSession(store.getState()).me;
     if (!me?.security.totpEnabled) return Promise.resolve(false);
     if (isMfaFresh(me.security.mfaAt)) return Promise.resolve(true);
     setCode('');
@@ -44,13 +45,13 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const s = useSessionStore.getState();
-    if (!s.accessToken) return finish(false);
+    const { accessToken } = selectSession(store.getState());
+    if (!accessToken) return finish(false);
     setBusy(true);
     setError(null);
     try {
-      const t = (await authApi.totpVerify(s.accessToken, code.trim())).accessToken;
-      s.setSession(t, await authApi.me(t));
+      const t = (await authApi.totpVerify(accessToken, code.trim())).accessToken;
+      store.dispatch(sessionActions.setSession({ accessToken: t, me: await authApi.me(t) }));
       finish(true);
     } catch (err) {
       setError(apiErrorOf(err).message);

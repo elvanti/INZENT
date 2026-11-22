@@ -1,5 +1,5 @@
 // 고객 공개 서명 API(TASK-075, 로그인 없음). 토큰은 본문으로만 보낸다(경로·쿼리에 두지 않아 로그에 안 남음).
-import { ApiError } from '../../platform/api';
+import { ApiError } from '../../platform/api/client';
 import type { DataKeyBundle, RecipientKey } from '../../platform/keystore';
 
 const base = `${import.meta.env.VITE_API_BASE_URL ?? ''}/v1/public/sign`;

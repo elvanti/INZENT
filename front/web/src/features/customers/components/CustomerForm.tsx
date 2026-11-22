@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { validateCustomerInput } from '@bozone/shared';
 import { Button, Checkbox, Notice, RadioGroup, TextField, Textarea } from '@bozone/ui';
-import { errorOf } from '../../claims';
+import { errorOf } from '../../../platform/api/errors';
 import { newCustomerId, useCreateCustomerMutation, useGetCustomerQuery, useUpdateCustomerMutation } from '../api';
 import type { CustomerDetail, CustomerFields } from '../model/types';
 import styles from './customers.module.css';

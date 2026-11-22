@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { maskPhone } from '@bozone/shared';
 import { Button, Notice, Select, TextField } from '@bozone/ui';
 import { useListCustomersQuery } from '../api';
-import { errorOf } from '../../claims';
+import { errorOf } from '../../../platform/api/errors';
 import styles from './customers.module.css';
 
 const PAGE = 20;

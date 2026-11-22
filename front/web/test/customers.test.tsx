@@ -2,7 +2,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { queryClient } from '../src/app/queryClient';
 import { keystore } from '../src/platform/keystore';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
@@ -20,7 +19,6 @@ const fresh = () => ({ ...ME(T1), security: { totpEnabled: true, keySetupDoneAt:
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 beforeEach(async () => {
-  queryClient.clear();
   await keystore.forget(USER);
 });
 afterEach(() => {
