@@ -3,9 +3,11 @@
 // - 5xx는 내부 메시지를 숨기고 internal_error. 4xx는 그 오류의 code·메시지(주민번호 모양은 가림).
 // - DB 교착(40P01)·직렬화 실패(40001)는 503 retry(트랜잭션은 롤백됨, 재시도는 클라이언트).
 // - 5xx 로그에는 쿼리 바인드 값을 남기지 않는다(drizzle DrizzleQueryError 메시지의 'params:' 이후를 버림).
+// - 키 분실 선언 유예·파기 중 DB 거부(0017 P0001 'under loss declaration')는 경로가 매핑하지 않았어도 423 keys_loss_pending.
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors, isResponseSerializationError } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { keysLossPending } from './keys.js';
 import { maskSensitiveText } from './logging.js';
 
 export const ErrorBodySchema = z.object({
@@ -71,6 +73,12 @@ export function errorHandler(err: FastifyError, req: FastifyRequest, reply: Fast
       'response schema mismatch',
     );
     void reply.status(500).send(body(req, 'internal_error', '서버 오류가 발생했습니다.'));
+    return;
+  }
+  const c = (err as { cause?: { code?: unknown; message?: unknown } }).cause;
+  if (c?.code === 'P0001' && typeof c.message === 'string' && c.message.includes('under loss declaration')) {
+    const e = keysLossPending();
+    void reply.status(e.statusCode).send(body(req, e.code, e.message));
     return;
   }
   const retryCode = pgCode(err);

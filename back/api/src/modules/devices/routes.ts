@@ -1,5 +1,6 @@
 // 기기 키(TASK-031 서버 부분, scope-draft §5 (a) 온보딩). 개인키는 브라우저 밖으로 나오지 않는다(non-extractable) — 서버는 공개키만 받는다.
 // - 첫 기기: 키가 하나도 없는 본인만(DB 0012). 두 번째 기기부터는 승인·재래핑 경로(enrollment.ts, D-053 T1-1)
+//   분실 선언으로 이전 세대가 모두 파기된 뒤의 재시작(DB 0018)은 최근 TOTP 필수 + 알림 메일 + 감사(method restart, T1-2 반박 검토 H1)
 // - 세션 기기 연결: access 토큰의 dev 클레임 = 래핑본을 받을 기기. 본인 active 기기만
 // - 수신자 공개키 목록: 쓰기 암호화용(소유 planner의 현재 세대 active 기기 전부), 같은 조직 active 구성원끼리(DB recipient_keys)
 import { webcrypto } from 'node:crypto';
@@ -13,7 +14,7 @@ import { signJwt } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
 import { rowsOf } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
-import { permit, requireTenant } from '../../plugins/tenant.js';
+import { isMfaFresh, permit, requireTenant } from '../../plugins/tenant.js';
 
 export const DEVICE_ALG = 'hpke-p256-sha256-aes256gcm';
 
@@ -75,8 +76,18 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         await assertP256(pk);
         const a = req.auth!;
         let id: string;
+        let restartTo: string | null = null;
         try {
           id = await deps.db.user(a.sub, async (tx) => {
+            // 이전 세대가 있으면 재시작: 파기 뒤 새 키 슬롯은 기기 승인과 같은 효력이라 최근 TOTP를 요구한다(N25 B)
+            // (살아 있는 세대가 있으면 아래 DB 함수가 거부 → 409 keys_already_set_up, 기존 동작 그대로)
+            const g = rowsOf<{ n: number; live: number }>(
+              await tx.execute(sql`select count(*)::int as n, count(*) filter (where status <> 'shredded')::int as live
+                                     from app.key_generation where user_id = ${a.sub}`),
+            )[0]!;
+            const prior = g.live === 0 ? g.n : 0;
+            if (prior > 0 && !isMfaFresh(a.mfa_at, now()))
+              throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
             const d = rowsOf<{ id: string }>(
               await tx.execute(sql`select app.device_first_setup(${pk}::bytea, ${req.body.alg}, ${req.body.platform},
                                    ${req.body.label ?? null}, ${req.body.storagePersisted ?? null}) id`),
@@ -87,12 +98,18 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               actorId: a.sub,
               entityType: 'device_key',
               entityId: d,
-              meta: { method: 'first_device' },
+              meta: { method: prior > 0 ? 'restart' : 'first_device' },
             });
+            if (prior > 0)
+              restartTo = rowsOf<{ email: string }>(
+                await tx.execute(sql`select email::text as email from app.app_user where id = ${a.sub}`),
+              )[0]!.email;
             return d;
           });
         } catch (e) {
-          if (pgMsg(e).includes('already set up'))
+          if (e instanceof HttpError) throw e;
+          // 동시 재설정(0018 advisory 잠금 밖의 경합 대비): 같은 세대 번호 23505도 이미 설정된 것으로(L3)
+          if (pgMsg(e).includes('already set up') || (e as { cause?: { code?: string } }).cause?.code === '23505')
             throw new HttpError(
               409,
               'keys_already_set_up',
@@ -100,6 +117,17 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             );
           throw e;
         }
+        if (restartTo)
+          // 커밋 뒤 알림. 본문에는 개인정보 없이 안내만, 실패해도 등록은 유지(warn)
+          await deps.mailer
+            .send({
+              to: restartTo,
+              subject: '[보존] 새 키로 다시 시작되었습니다',
+              text:
+                '분실 선언으로 이전 키가 파기된 계정에 새 기기 키가 등록되었습니다. 이후 저장하는 민감정보는 이 기기 키로 암호화됩니다.\n' +
+                '본인이 한 것이 아니라면 바로 비밀번호와 2단계 인증을 바꾸고 다시 분실 선언을 해 주세요.',
+            })
+            .catch(() => req.log.warn({ mail: 'key_restart' }, 'device restart mail failed after commit'));
         return reply.status(201).send({ deviceId: id, ...reissue(req, id) });
       },
     );

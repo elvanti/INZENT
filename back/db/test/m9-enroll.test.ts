@@ -481,28 +481,31 @@ describe('재입력 표시(sensitive_reentry) RLS', () => {
   });
 
   it('열린 표시는 (대상, 필드)당 1개, 해결 뒤에는 같은 필드를 다시 표시할 수 있다', SLOW, async () => {
+    // 세대는 active 그대로(0018 N3 검사는 아래 별도 테스트) — 유일 인덱스만 보도록 트리거를 끄고 넣는다(인덱스는 그대로 걸린다)
     const ins = () =>
-      t.pg.query(
-        `insert into app.sensitive_reentry (tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation)
-         select tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation from app.sensitive_reentry where tenant_id = $1 limit 1`,
-        [TA],
-      );
+      t.pg.transaction(async (tx) => {
+        await tx.query(`set local session_replication_role = replica`);
+        await tx.query(
+          `insert into app.sensitive_reentry (tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation)
+           select tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation from app.sensitive_reentry where tenant_id = $1 limit 1`,
+          [TA],
+        );
+      });
     await ins(); // 기존 행은 해결됨 → 새 열린 표시 허용
     await expect(ins()).rejects.toMatchObject({ code: '23505' });
   });
 
-  it('shred 잡(bz_jobs)의 표시는 잃은 DEK의 테넌트·소유자·세대와 맞아야 한다', SLOW, async () => {
-    const mark = (owner: string, dek: string) =>
-      inTenant(
-        t.db,
-        planner,
-        (tx) =>
-          tx.execute(sql`insert into app.sensitive_reentry (tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation)
-                         values (${TA}, ${owner}, 'customer', gen_random_uuid(), 'rrn_enc', ${dek}, 1)`),
-        'bz_jobs',
-      );
-    await rejects(mark(OB, KB), 'P0001', /does not match/); // TA 컨텍스트에서 TB의 DEK·OB를 가리킴
-    await rejects(mark(PA, KB), 'P0001', /does not match/);
-    await mark(PA, KA);
+  it('표시는 잃은 DEK의 테넌트·소유자·세대와 맞고 그 세대가 파기 중이어야 한다(0018 N3), bz_jobs 직접 INSERT는 회수', SLOW, async () => {
+    // 0018부터 생성 경로는 app.key_shred_batch(DEFINER)뿐이다. 트리거 자체는 슈퍼유저 INSERT에도 걸린다
+    const ins = (owner: string, dek: string) =>
+      `insert into app.sensitive_reentry (tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation)
+       values ('${TA}', '${owner}', 'customer', gen_random_uuid(), 'rrn_enc', '${dek}', 1)`;
+    await rejects(t.pg.query(ins(OB, KB)), 'P0001', /does not match/); // TA 행이 TB의 DEK·OB를 가리킴
+    await rejects(t.pg.query(ins(PA, KB)), 'P0001', /does not match/);
+    await rejects(t.pg.query(ins(PA, KA)), 'P0001', /not being shredded/); // 맞지만 PA 세대는 active
+    await expectPgError(
+      inTenant(t.db, planner, (tx) => tx.execute(sql.raw(ins(PA, KA))), 'bz_jobs'),
+      '42501',
+    );
   });
 });

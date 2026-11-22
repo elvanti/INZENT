@@ -24,6 +24,8 @@ export type AuditAction =
   | 'device_approve'
   | 'device_rewrap_done'
   | 'device_revoke'
+  | 'key_loss_declare'
+  | 'key_loss_cancel'
   | 'key_setup'
   | 'sensitive_fetch'
   | 'download'

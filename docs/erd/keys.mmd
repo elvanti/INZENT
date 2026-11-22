@@ -48,7 +48,7 @@ erDiagram
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone completed_at "null"
   }
-  %% app.data_key: RLS on(force) · 정책 4 · 트리거 2
+  %% app.data_key: RLS on(force) · 정책 5 · 트리거 2
   app_data_key {
     uuid id PK "default"
     uuid tenant_id FK
@@ -80,7 +80,7 @@ erDiagram
     timestamp_with_time_zone used_at "null"
     timestamp_with_time_zone created_at "default"
   }
-  %% app.sensitive_reentry: RLS on(force) · 정책 3 · 트리거 1
+  %% app.sensitive_reentry: RLS on(force) · 정책 5 · 트리거 1
   app_sensitive_reentry {
     uuid id PK "default"
     uuid tenant_id FK

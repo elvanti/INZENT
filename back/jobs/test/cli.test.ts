@@ -156,6 +156,17 @@ describe('jobs CLI(R44): outbox·역할·사용법', () => {
     expect(d.outs.length).toBe(2);
   });
 
+  it('key:shred(bz_jobs): 할 일이 없으면 0과 수치 0, --batch 범위 밖은 2, 마이그레이터 접속은 1', async () => {
+    const r = await run('key:shred');
+    expect(r.code, r.errs.join('\n')).toBe(0);
+    expect(r.last()).toEqual({ cmd: 'key:shred', generations: 0, shredded: 0, dataKeys: 0, objectsDeleted: 0, objectsPending: 0, failed: 0 });
+    expect(r.errs).toEqual([]);
+    expect((await run('key:shred', '--batch', '0')).code).toBe(2);
+    const d = deps();
+    expect(await main(['key:shred'], { ...ENV, BZ_DB_URL_JOBS: ENV.BZ_DB_URL_MIGRATOR }, d)).toBe(1);
+    expect(d.errs[0]).toMatch(/접속 역할 .* 거부/);
+  });
+
   it('역할이 맞지 않으면 1: migrate 를 bz_jobs 로, audit:verify 를 마이그레이터로, 슈퍼유저 거부', async () => {
     const swap = { ...ENV, BZ_DB_URL_MIGRATOR: ENV.BZ_DB_URL_JOBS, BZ_DB_URL_JOBS: ENV.BZ_DB_URL_MIGRATOR };
     for (const c of ['migrate', 'seed:import', 'audit:verify', 'outbox:dispatch']) {

@@ -9,10 +9,12 @@ import { MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
 import pg from 'pg';
 import { ConfigError, loadConfig, requireUrl, type Config, type DbUrlKey } from './config.js';
 import type { Sql } from './sql.js';
+import { FsObjectStore } from './object-store.js';
 import { verifyAllChains } from './tasks/audit-verify.js';
 import { bootstrap } from './tasks/bootstrap.js';
 import { runMigrate } from './tasks/migrate.js';
 import { runDispatch } from './tasks/outbox-dispatch.js';
+import { runKeyShred } from './tasks/key-shred.js';
 import { importSeed, readSeedDir } from './tasks/seed-import.js';
 
 export type Conn = SqlClient & { close(): Promise<void> };
@@ -106,6 +108,42 @@ const COMMANDS: Record<string, Command> = {
       return 0;
     },
   },
+  'key:shred': {
+    url: 'BZ_DB_URL_JOBS',
+    role: 'bz_jobs',
+    options: { batch: { type: 'string' } },
+    async run(db, v, c, d) {
+      const batch = v.batch === undefined ? 100 : Number(v.batch);
+      if (!Number.isInteger(batch) || batch < 1 || batch > 1000) throw new UsageError('--batch 는 1~1000 정수');
+      const store = c.BZ_OBJECT_DIR ? new FsObjectStore(c.BZ_OBJECT_DIR) : null;
+      const r = await runKeyShred(db, store, {
+        batch,
+        // 세대별 실패는 격리하고 이름·짧은 메시지만(접속 URL은 가림). 실패가 있으면 종료 코드 1(다음 실행에서 이어서 한다)
+        onError: ({ stage, error }) =>
+          d.err(
+            json({
+              level: 'error',
+              cmd: 'key:shred',
+              stage,
+              error: redact(
+                `${(error as Error)?.name ?? 'Error'}: ${String((error as Error)?.message ?? '').slice(0, 200)}`,
+              ),
+            }),
+          ),
+      });
+      d.out(json({ cmd: 'key:shred', ...r }));
+      if (r.objectsPending)
+        d.err(
+          json({
+            level: 'warn',
+            cmd: 'key:shred',
+            msg: store ? '지우지 못한 객체(다음 실행에서 재시도)' : 'BZ_OBJECT_DIR 없음: 객체 삭제 대기',
+            count: r.objectsPending,
+          }),
+        );
+      return r.failed ? 1 : 0;
+    },
+  },
 };
 
 export const HELP = `사용법: bozone-jobs <명령> [옵션]
@@ -116,8 +154,9 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
   seed:import [--dir <경로>]                BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR)
   audit:verify                              BZ_DB_URL_JOBS       bz_jobs
   outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
+  key:shred [--batch <n>]                   BZ_DB_URL_JOBS       bz_jobs(분실 유예가 끝난 키 세대 파기, 기본 DEK 100개씩)
 
-그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1)
+그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1), BZ_OBJECT_DIR(key:shred 파일 저장소)
 종료 코드
   0  성공
   1  실행 실패(설정·연결·쿼리·접속 역할 거부)

@@ -98,6 +98,7 @@
 | 400 | `invalid` | 값 제약 위반(DB 제약) | claims·consents·policies·sensitive |
 | 400 | `bad_file` | 이 담당자의 파일이 아님 | claims(첨부·서명) |
 | 400 | `bad_order` | 첨부 순서 목록이 올바르지 않음 | claims |
+| 400 | `key_loss_link_invalid` | 분실 선언·취소 메일 링크가 만료·사용됨 | key-loss |
 | 400 | `bad_evidence` | 동의 근거 파일이 이 고객 담당자의 것이 아님 | consents |
 | 400 | `bad_public_key` | 기기 공개키 형식 오류 | devices |
 | 400 | `enroll_code_invalid` | 기기 등록 코드 불일치(메시지에 남은 시도) | devices |
@@ -153,7 +154,9 @@
 | 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files·devices(재래핑) |
 | 409 | `keys_already_set_up` | 이미 기기 키가 등록됨 | devices |
 | 409 | `no_device` | 등록된 기기 없음 | devices |
-| 409 | `no_active_keys` | 첫 기기 미등록 또는 분실 선언 유예 중(기기 추가 불가) | devices |
+| 409 | `no_active_keys` | 첫 기기 미등록 또는 분실 선언 유예 중(기기 추가·분실 선언 요청 불가) | devices·key-loss |
+| 409 | `key_loss_not_pending` | 취소할 분실 선언 없음(유예 끝·이미 취소) | key-loss |
+| 409 | `key_loss_state` | 그 밖에 분실 선언을 진행할 수 없는 상태 | key-loss |
 | 409 | `device_limit` | 활성 기기 3대 초과 | devices |
 | 409 | `enroll_state` | 기기 등록이 이 단계에 맞지 않음·코드를 확인한 기기가 아님 | devices |
 | 409 | `fingerprint_mismatch` | 새 기기 공개키 지문 불일치 | devices |
@@ -165,7 +168,8 @@
 | 410 | `enroll_expired` | 기기 등록 요청 만료(10분)·코드 대조 후 10분 경과 | devices |
 | 415 | `octet_stream_required` | `application/octet-stream` 본문 필요 | files |
 | 423 | `enroll_locked` | 기기 등록 코드 5회 실패로 잠김 | devices |
-| 429 | `rate_limited` | 요청 과다. `Retry-After`(초) 헤더 | auth·public-sign·devices |
+| 423 | `keys_loss_pending` | 소유자 키가 분실 선언 유예·파기 중이라 민감 쓰기·서명 링크 발급 불가(경로와 무관하게 공통 매핑) | sensitive·signing·files 등 |
+| 429 | `rate_limited` | 요청 과다. `Retry-After`(초) 헤더 | auth·public-sign·devices·key-loss |
 | 429 | `totp_locked` | TOTP 실패 누적 잠금 | auth |
 | 4xx | `bad_request` | `code`가 없는 4xx 오류의 기본 코드(Fastify 등 프레임워크가 낸 오류. `FST_ERR_*` 코드가 있으면 그 코드) | 전체 |
 | 500 | `internal_error` | 서버 오류(내부 메시지 비공개). 응답 스키마 불일치도 이 코드 | 전체 |
@@ -185,6 +189,8 @@
 | `public/sign/*` 4개 | IP | 15분 120회(경로 합산) |
 | `requestDeviceEnrollment` | IP | 1시간 100회 |
 | `requestDeviceEnrollment` | 사용자 | 1시간 10회 |
+| `requestKeyLoss` | 사용자 | 1시간 5회 |
+| `declareKeyLoss`·`cancelKeyLossByToken` | IP | 15분 30회(경로 합산) |
 
 TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 totp_locked`.
 
@@ -202,6 +208,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [policies.md](./policies.md) | policies | 4 |
 | [claims.md](./claims.md) | claims | 14 |
 | [devices.md](./devices.md) | devices | 13 |
+| [key-loss.md](./key-loss.md) | key-loss | 5 |
 | [sensitive.md](./sensitive.md) | sensitive | 6 |
 | [files.md](./files.md) | files | 3 |
 | [consents.md](./consents.md) | consents | 4 |
@@ -210,7 +217,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 85개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 90개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
@@ -222,3 +229,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096). openapi.json 77개 operationId 기준 |
 | 2026-11-22 | 기기 추가·폐기 8개 operation(D-053 T1-1), 오류 코드 9개·레이트 리밋 2행 추가. 합계 85개 |
+| 2026-11-22 | 키 분실 선언·취소·상태 5개 operation(D-053 T1-2, key-loss.md), 오류 코드 4개(`keys_loss_pending` 423은 전 경로 공통)·레이트 리밋 2행 추가. 합계 90개 |

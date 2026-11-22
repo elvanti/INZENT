@@ -24,7 +24,7 @@
 
 ### `registerFirstDevice`
 
-`POST /v1/devices/first` — 본인의 첫 기기 공개키(P-256, 비압축 65바이트)를 등록한다. 키가 하나도 없는 본인만.
+`POST /v1/devices/first` — 본인의 첫 기기 공개키(P-256, 비압축 65바이트)를 등록한다. 키가 하나도 없는 본인만. 분실 선언으로 이전 키 세대가 모두 파기(shredded)됐으면 다음 세대 번호로 다시 시작한다(0018, [key-loss.md](./key-loss.md)). 재시작은 최근 5분 TOTP가 필요하고(403 `mfa_required`), 커밋 뒤 알림 메일(개인정보 없음)을 보내며 감사 `device_register`의 meta는 `{method: 'restart'}`다.
 
 - 인증: 액세스 토큰(`Authorization: Bearer`). 조직 선택(tid)은 필요 없음
 
@@ -56,6 +56,7 @@
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `mfa_required`(파기 뒤 재시작일 때만)
 - 이 경로: 409 `keys_already_set_up`
 
 ### `useDevice`
@@ -522,4 +523,5 @@
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096) |
 | 2026-11-22 | 기기 추가(등록·코드 대조·지문 확인·재래핑·활성화)와 폐기 8개 operation 추가(D-053 T1-1) |
+| 2026-11-22 | `registerFirstDevice`: 키 세대가 모두 파기된 뒤 다음 세대로 재시작 허용(D-053 T1-2), 재시작은 최근 TOTP·알림 메일·감사(반박 검토 H1) |
 | 2026-11-22 | 반박 검토 반영: 승인 기기 소지 증명(`approverChallenge`·`approverProof`, 403 `approver_proof_invalid`), 재래핑 `skipped`, 폐기 직렬화 |

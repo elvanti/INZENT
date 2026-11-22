@@ -34,9 +34,19 @@ export async function insertDataKey(tx: Tx, req: FastifyRequest, ownerUserId: st
 
 const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 
+/** 분실 선언 유예·파기 중 거부(423). errors.ts도 매핑하지 않은 경로(서명 링크 발급 등)에서 같은 응답을 쓴다 */
+export const keysLossPending = () =>
+  new HttpError(
+    423,
+    'keys_loss_pending',
+    '키 분실 선언이 진행 중이라 민감정보 저장·서명 링크 발급을 할 수 없습니다. 선언을 취소하거나 새 키를 설정해 주세요.',
+  );
+
 /** DEK·래핑 규칙 위반을 응답으로(DB 0003·0005 트리거 메시지 기준) */
 export function mapKeyError(e: unknown): void {
   const c = pg(e);
+  // 0017: 소유자 키가 분실 선언 유예·파기 중이면 기존 DEK로도 민감 필드·파일을 쓰지 못한다(N31 (a), 반박 검토 N4)
+  if (c.code === 'P0001' && c.message?.includes('under loss declaration')) throw keysLossPending();
   if (c.code === 'P0001' && c.message?.includes('not wrapped'))
     throw new HttpError(
       409,

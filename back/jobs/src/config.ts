@@ -15,6 +15,8 @@ export interface Config {
   BZ_DATA_DIR?: string;
   /** bootstrap 이 넣는 ref.kms_key_version.id(api 의 같은 이름 변수와 같은 값) */
   BZ_TOTP_KMS_VERSION: number;
+  /** key:shred 가 객체를 지울 파일 저장소 루트(api BZ_OBJECT_DIR 과 같은 값, fs 저장소일 때). 없으면 객체는 남겨 두고 수만 보고 */
+  BZ_OBJECT_DIR?: string;
 }
 
 export type DbUrlKey = 'BZ_DB_URL_MIGRATOR' | 'BZ_DB_URL_JOBS';
@@ -79,6 +81,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: s
     BZ_DB_URL_JOBS: url('BZ_DB_URL_JOBS'),
     BZ_DATA_DIR: env.BZ_DATA_DIR || undefined,
     BZ_TOTP_KMS_VERSION: env.BZ_TOTP_KMS_VERSION ? Number(env.BZ_TOTP_KMS_VERSION) : 1,
+    BZ_OBJECT_DIR: env.BZ_OBJECT_DIR || undefined,
   };
   if (!Number.isInteger(cfg.BZ_TOTP_KMS_VERSION) || cfg.BZ_TOTP_KMS_VERSION < 1 || cfg.BZ_TOTP_KMS_VERSION > 32767)
     issues.push('BZ_TOTP_KMS_VERSION: 1~32767 정수');

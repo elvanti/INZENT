@@ -244,7 +244,7 @@ Table app.claim_party {
     (claim_id, role) [unique, name: 'claim_party_claim_id_role_key']
   }
 
-  Note: 'RLS on(force) · 정책 6 · 트리거 1 · 휴면'
+  Note: 'RLS on(force) · 정책 8 · 트리거 1 · 휴면'
 }
 
 Table app.claim_status_history {
@@ -334,7 +334,7 @@ Table app.customer {
     (tenant_id, id) [unique, name: 'customer_tenant_id_id_key']
   }
 
-  Note: 'RLS on(force) · 정책 6 · 트리거 3'
+  Note: 'RLS on(force) · 정책 7 · 트리거 3'
 }
 
 Table app.customer_bank_account {
@@ -347,7 +347,7 @@ Table app.customer_bank_account {
   created_at "timestamp with time zone" [not null, default: `now()`]
   deleted_at "timestamp with time zone"
 
-  Note: 'RLS on(force) · 정책 5 · 트리거 2 · 휴면'
+  Note: 'RLS on(force) · 정책 7 · 트리거 2 · 휴면'
 }
 
 Table app.customer_relation {
@@ -375,7 +375,7 @@ Table app.data_key {
   created_at "timestamp with time zone" [not null, default: `now()`]
   shredded_at "timestamp with time zone"
 
-  Note: 'RLS on(force) · 정책 4 · 트리거 2'
+  Note: 'RLS on(force) · 정책 5 · 트리거 2'
 }
 
 Table app.data_key_wrap {
@@ -476,7 +476,7 @@ Table app.file_object {
     (tenant_id, id) [unique, name: 'file_object_tenant_id_id_key']
   }
 
-  Note: 'RLS on(force) · 정책 8 · 트리거 1'
+  Note: 'RLS on(force) · 정책 9 · 트리거 1'
 }
 
 Table app.invitation {
@@ -681,7 +681,7 @@ Table app.sensitive_reentry {
     `(entity_type, entity_id, field) WHERE (resolved_at IS NULL)` [unique, name: 'reentry_one_open', note: '부분·표현식 unique 인덱스']
   }
 
-  Note: 'RLS on(force) · 정책 3 · 트리거 1'
+  Note: 'RLS on(force) · 정책 5 · 트리거 1'
 }
 
 Table app.signature {
