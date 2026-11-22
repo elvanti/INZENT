@@ -1,6 +1,6 @@
 // 민감 응답 엔드포인트는 캐시를 즉시 버린다: keepUnusedDataFor: 0(D-015의 gcTime: 0 대체, ARCHITECTURE.md §5).
 // feature 로드 여부와 무관하게 적용되도록 한 곳에 모으고, state/store.ts가 import한다(store 없이는 API를 쓸 수 없다).
-// 새 민감 응답 엔드포인트(고객·청구·계약·동의·서명·첨부·파일 키)는 여기에 추가한다. 주입 엔드포인트(listClaimsPage)는 정의에 직접 쓴다.
+// 새 민감 응답 엔드포인트(고객·청구·계약·동의·서명·첨부·파일 키, 기기 등록 재래핑본·등록 상태)는 여기에 추가한다. 주입 엔드포인트(listClaimsPage)는 정의에 직접 쓴다.
 import { generatedApi } from './generated';
 
 export const SENSITIVE_ENDPOINTS = [
@@ -18,6 +18,9 @@ export const SENSITIVE_ENDPOINTS = [
   'getFileKey',
   'getSignatureStroke',
   'downloadFileContent',
+  // 기기 추가(D-053 T1-3): 승인 기기 앞 래핑본 페이지, 등록 상태·진행(R39a 재검토 Info-R2)
+  'listEnrollmentRewrap',
+  'getDeviceEnrollment',
 ] as const satisfies readonly (keyof typeof generatedApi.endpoints)[];
 
 generatedApi.enhanceEndpoints({

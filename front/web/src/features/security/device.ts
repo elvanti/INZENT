@@ -1,4 +1,4 @@
-// 이 기기 키 등록·연결(TASK-031 웹). 첫 기기만 여기서 등록한다 — 두 번째 기기부터는 기존 기기 승인(N29 결정 대기).
+// 이 기기 키 등록·연결(TASK-031 웹). 첫 기기(또는 분실 파기 뒤 재시작)만 여기서 등록한다 — 두 번째 기기부터는 기존 기기 승인(D-053 T1-3, features/devices).
 import { authApi, type Me } from '../../platform/api';
 import { keystore, WRAP_ALG_P256 } from '../../platform/keystore';
 import { selectSession, sessionActions } from '../../state/sessionSlice';
@@ -8,17 +8,22 @@ export const localDeviceId = async (userId: string) => (await keystore.load(user
 
 export type DeviceState =
   | { kind: 'linked'; deviceId: string } // 이 브라우저에 키가 있고 세션에 연결됨
-  | { kind: 'local_unlinked'; deviceId: string } // 키는 있는데 서버가 연결을 거부(회수 등)
-  | { kind: 'none_first' } // 서버에 기기가 하나도 없음 → 첫 기기로 등록 가능
-  | { kind: 'none_other' }; // 다른 기기가 이미 있음 → 승인 흐름 필요(준비 중)
+  | { kind: 'local_unlinked'; deviceId: string } // 키가 있고 서버에서도 사용 중인데 이 세션에 연결되지 않음
+  | { kind: 'pending'; deviceId: string } // 이 브라우저 키가 기기 추가 승인 대기 중(D-053 T1-3)
+  | { kind: 'none_first' } // 서버에 사용 중인 기기가 없음 → 첫 기기(또는 파기 뒤 재시작)로 등록 가능
+  | { kind: 'none_other' }; // 다른 기기가 이미 있음 → 기존 기기 승인으로 추가
 
 export async function deviceState(token: string, me: Me): Promise<DeviceState> {
-  const local = await keystore.load(me.user.id);
-  if (local)
-    return me.security.sessionDeviceId === local.deviceId
-      ? { kind: 'linked', deviceId: local.deviceId }
-      : { kind: 'local_unlinked', deviceId: local.deviceId };
+  const [local, pending] = await Promise.all([keystore.load(me.user.id), keystore.loadPending(me.user.id)]);
+  if (local && me.security.sessionDeviceId === local.deviceId) return { kind: 'linked', deviceId: local.deviceId };
   const { items } = await authApi.devices(token);
+  // 이 브라우저 키의 서버 상태: 폐기됐거나 없으면(취소된 등록·파기된 세대) 남은 키는 쓸 수 없으니 없는 것으로 본다
+  const status = local ? items.find((d) => d.id === local.deviceId)?.status : undefined;
+  if (local && status === 'active') return { kind: 'local_unlinked', deviceId: local.deviceId };
+  // 기기 추가 대기 키는 키스토어 대기 행에 있다(D-053 T1-3). 승인됐으면 추가 요청 화면이 사용 중 키로 올린다
+  const pendingStatus = pending ? items.find((d) => d.id === pending.deviceId)?.status : undefined;
+  if (pending && (pendingStatus === 'pending' || pendingStatus === 'active'))
+    return { kind: 'pending', deviceId: pending.deviceId };
   return items.some((d) => d.status === 'active') ? { kind: 'none_other' } : { kind: 'none_first' };
 }
 

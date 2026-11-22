@@ -1,0 +1,62 @@
+// 기기 추가·폐기 오류 코드 → 화면 안내(D-053 T1-3). UI 비의존. 서버 문구 대신 다음 행동을 알려 주는 문구가 필요한 코드만 덮어쓴다.
+export type EnrollErrorAction = 'rerequest' | 'totp' | 'key_loss' | 'none';
+
+export interface EnrollErrorView {
+  message: string;
+  /** 다음 행동: 새 기기에서 새 키로 다시 요청, 2단계 인증 등록, 분실 선언 화면 */
+  action: EnrollErrorAction;
+}
+
+const MAP: Record<string, EnrollErrorView> = {
+  approver_proof_invalid: {
+    message:
+      '승인 확인 값이 맞지 않아 이 등록은 취소되었습니다. 새 기기에서 다시 요청해 주세요(새 키로 다시 만듭니다).',
+    action: 'rerequest',
+  },
+  enroll_locked: {
+    message: '코드를 5번 틀려 이 등록이 잠겼습니다. 새 기기에서 다시 요청해 주세요(새 키로 다시 만듭니다).',
+    action: 'rerequest',
+  },
+  enroll_expired: {
+    message: '등록 시간(10분)이 지났습니다. 새 기기에서 다시 요청해 주세요(새 키로 다시 만듭니다).',
+    action: 'rerequest',
+  },
+  no_pending_enrollment: {
+    message: '진행 중인 기기 등록 요청이 없습니다. 새 기기에서 먼저 등록을 요청해 주세요.',
+    action: 'rerequest',
+  },
+  fingerprint_mismatch: {
+    message: '지문이 서버에 등록된 새 기기 키와 다릅니다. 승인하지 말고 새 기기에서 다시 요청해 주세요.',
+    action: 'rerequest',
+  },
+  // N1: 이 기기로 풀 수 없는 키가 남아 있다. 처리 정책(표식 래핑본·재입력 표시)은 후속 결정이라 안내만 한다
+  rewrap_incomplete: {
+    message:
+      '이 기기로 열 수 없는 암호 키가 남아 있어 새 기기를 활성화할 수 없습니다. 그 키를 가진 다른 기기가 있다면 그 기기에서 승인해 주세요.',
+    action: 'none',
+  },
+  keys_loss_pending: {
+    message:
+      '키 분실 선언 유예 중이라 기기를 추가할 수 없습니다. 분실 선언을 취소하거나 유예가 끝날 때까지 기다려 주세요.',
+    action: 'key_loss',
+  },
+  no_active_keys: {
+    message: '사용 중인 키가 없어(첫 기기 미등록 또는 분실 선언 중) 기기를 추가할 수 없습니다.',
+    action: 'key_loss',
+  },
+  device_limit: { message: '사용 중인 기기는 3대까지입니다. 쓰지 않는 기기를 먼저 폐기해 주세요.', action: 'none' },
+  last_device: {
+    message: '마지막 기기는 폐기할 수 없습니다. 기기를 모두 잃었다면 분실 선언을 해 주세요.',
+    action: 'key_loss',
+  },
+  mfa_required: { message: '이 작업은 2단계 인증 확인이 필요합니다.', action: 'totp' },
+  device_required: {
+    message: '이 세션에 연결된 기기가 없습니다. 등록된 기기에서 다시 로그인해 주세요.',
+    action: 'none',
+  },
+};
+
+/** 오류 코드별 안내. 없는 코드는 서버 문구를 그대로 쓴다 */
+export function enrollErrorView(code: string, serverMessage: string): EnrollErrorView {
+  return MAP[code] ?? { message: serverMessage, action: 'none' };
+}

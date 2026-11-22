@@ -108,6 +108,9 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           });
         } catch (e) {
           if (e instanceof HttpError) throw e;
+          // 이 토큰의 세션이 이미 폐기됨(파기 시작·로그아웃 뒤 남은 무상태 액세스 토큰, T1-2 재검토 R1): 롤백됐으니 다시 로그인
+          if (pgMsg(e).includes('bind device: session not found'))
+            throw new HttpError(401, 'unauthorized', '다시 로그인해 주세요.');
           // 동시 재설정(0018 advisory 잠금 밖의 경합 대비): 같은 세대 번호 23505도 이미 설정된 것으로(L3)
           if (pgMsg(e).includes('already set up') || (e as { cause?: { code?: string } }).cause?.code === '23505')
             throw new HttpError(

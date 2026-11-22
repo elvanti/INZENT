@@ -1,0 +1,417 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { Button, Checkbox, Notice, TextField } from '@bozone/ui';
+import { TotpRequiredNotice, useStepUp } from '../../security';
+import { FingerprintMismatch, type RewrapProgress } from '../../../platform/keystore/enroll';
+import { selectSession } from '../../../state/sessionSlice';
+import { useAppDispatch, useAppSelector } from '../../../state/store';
+import {
+  activateEnrollment,
+  confirmEnrollment,
+  forgetApproval,
+  loadEnrollmentForResume,
+  revokeDevice,
+  rewrapEnrollment,
+  verifyEnrollmentCode,
+  type VerifiedEnrollment,
+} from '../flows';
+import { describeError } from '../model/describe';
+import { ENROLL_CLOSED, PLATFORM_LABEL } from '../model/labels';
+import { Fingerprint } from './Fingerprint';
+import styles from './devices.module.css';
+
+interface NewDeviceView {
+  id: string;
+  fingerprint: string;
+  label: string | null;
+  platform: string | null;
+}
+type Phase =
+  | { kind: 'code' }
+  | { kind: 'loading' }
+  /** 지문 대조. proof가 있으면 첫 확인(confirm), 없으면 재래핑 재개 전 재대조 */
+  | { kind: 'fingerprint'; enrollmentId: string; device: NewDeviceView; proof: string | null }
+  | { kind: 'rewrap'; enrollmentId: string; deviceId: string; fingerprint: string; resumed: boolean }
+  | { kind: 'done'; warnSkipped: boolean }
+  /** 더 진행할 수 없음. cancelDeviceId가 있으면 그 대기 기기를 폐기(등록 취소)하라고 안내한다(지문 불일치, 검토 L2) */
+  | { kind: 'stopped'; message: string; cancelDeviceId?: string; enrollmentId?: string };
+
+type RunState =
+  | { kind: 'running' }
+  | { kind: 'paused'; message: string }
+  | { kind: 'incomplete'; count: number }
+  | { kind: 'failed'; message: string };
+
+/**
+ * 승인 기기(FN-056, N29 A): 새 기기 코드 입력(최근 TOTP) → 소지 증명 challenge 열기 → 사람이 두 화면 지문 대조 → 재래핑(페이지 단위,
+ * 중단·재개) → 활성화. 재래핑 중 새로고침해도 주소(?e=등록 id)나 기기 목록의 링크로 이어 간다. confirm 때 확인한 새 기기 id·지문을
+ * 키스토어에 남겨 재개 때 자동 대조하고(검토 M2), 기록이 없으면(다른 브라우저) 사람이 새 기기 화면을 다시 열어 대조한다.
+ * challenge·증명·DEK는 store에 없다.
+ */
+export function EnrollApproveView() {
+  const dispatch = useAppDispatch();
+  const sec = useAppSelector((s) => selectSession(s).me?.security);
+  const ensureStepUp = useStepUp();
+  const [params, setParams] = useSearchParams();
+  const resumeId = params.get('e');
+  const [phase, setPhase] = useState<Phase>(resumeId ? { kind: 'loading' } : { kind: 'code' });
+  const [code, setCode] = useState('');
+  const [same, setSame] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ReturnType<typeof describeError> | null>(null);
+  const [progress, setProgress] = useState<RewrapProgress | null>(null);
+  const [run, setRun] = useState<RunState | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const recovery = { stepUp: ensureStepUp };
+  const ready = Boolean(sec?.totpEnabled && sec.sessionDeviceId);
+
+  const mismatchStop = (enrollmentId: string, deviceId: string) =>
+    setPhase({
+      kind: 'stopped',
+      message:
+        '새 기기의 키가 확인한 지문과 다릅니다. 키를 옮기지 않고 멈췄습니다. 이 등록을 취소하고, 본인 기기라면 새 기기에서 다시 요청해 주세요.',
+      cancelDeviceId: deviceId,
+      enrollmentId,
+    });
+  const fail = (e: unknown, enrollmentId?: string) => {
+    const v = describeError(e);
+    setError(v);
+    // 등록이 끝났다(증명 불일치·잠김·만료): 더 진행할 수 없으니 처음 화면으로
+    if (v.action === 'rerequest') {
+      if (enrollmentId) void dispatch(forgetApproval(enrollmentId)).catch(() => undefined);
+      setPhase({ kind: 'stopped', message: v.message });
+    }
+  };
+
+  // 주소에 등록 id가 있으면(재래핑 재개): 상태를 보고 재래핑 중이면 지문을 다시 대조한 뒤 이어 간다
+  useEffect(() => {
+    if (!resumeId || phase.kind !== 'loading' || !ready) return;
+    let alive = true;
+    dispatch(loadEnrollmentForResume(resumeId, { stepUp: ensureStepUp }))
+      .then((st) => {
+        if (!alive) return;
+        if (st.status === 'rewrapping' && st.newDevice && st.approved) {
+          // 이 브라우저가 confirm 때 확인한 값과 자동 대조: 다르면 이어 가지 않는다
+          if (st.approved.newDeviceId !== st.newDevice.id || st.approved.fingerprint !== st.newDevice.fingerprint)
+            return mismatchStop(resumeId, st.approved.newDeviceId);
+          setProgress({ done: st.rewrapDone, total: st.rewrapTotal, skipped: 0, unrecoverable: 0 });
+          setPhase({
+            kind: 'rewrap',
+            enrollmentId: resumeId,
+            deviceId: st.approved.newDeviceId,
+            fingerprint: st.approved.fingerprint,
+            resumed: true,
+          });
+          setRun({ kind: 'paused', message: '확인했던 새 기기 지문과 일치합니다.' });
+        } else if (st.status === 'rewrapping' && st.newDevice)
+          setPhase({
+            kind: 'fingerprint',
+            enrollmentId: resumeId,
+            device: { id: st.newDevice.id, fingerprint: st.newDevice.fingerprint, label: null, platform: null },
+            proof: null,
+          });
+        else if (st.status === 'done') setPhase({ kind: 'done', warnSkipped: false });
+        else if (st.status === 'pending') setPhase({ kind: 'code' });
+        else if (st.status === 'code_verified')
+          setPhase({
+            kind: 'stopped',
+            message: '지문 확인 전에 중단된 등록은 이어 갈 수 없습니다. 새 기기에서 다시 요청해 주세요.',
+          });
+        else
+          setPhase({
+            kind: 'stopped',
+            message: ENROLL_CLOSED.has(st.status)
+              ? '이 등록은 끝났습니다(만료·잠김·취소). 새 기기에서 다시 요청해 주세요.'
+              : '이어 갈 수 없는 등록입니다.',
+          });
+      })
+      .catch((e: unknown) => {
+        if (!alive) return;
+        setError(describeError(e));
+        setPhase({ kind: 'stopped', message: '등록 상태를 불러오지 못했습니다.' });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [dispatch, ensureStepUp, phase.kind, ready, resumeId]);
+
+  // 화면을 떠나면 진행 중인 재래핑을 멈춘다(남은 것은 다음에 이어 간다)
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const startRewrap = async (enrollmentId: string, deviceId: string, fingerprint: string, resumed: boolean) => {
+    setPhase({ kind: 'rewrap', enrollmentId, deviceId, fingerprint, resumed });
+    setRun({ kind: 'running' });
+    setError(null);
+    const ac = new AbortController();
+    abort.current = ac;
+    try {
+      const r = await dispatch(
+        rewrapEnrollment(
+          enrollmentId,
+          { deviceId, fingerprint },
+          {
+            resumed,
+            recovery,
+            onProgress: setProgress,
+            signal: ac.signal,
+          },
+        ),
+      );
+      if (r.kind === 'paused')
+        return setRun({
+          kind: 'paused',
+          message:
+            r.reason === 'mfa'
+              ? '본인 확인(2단계 인증)이 필요해 멈췄습니다.'
+              : r.reason === 'retry'
+                ? '서버가 바빠 멈췄습니다.'
+                : '중단했습니다.',
+        });
+      if (r.kind === 'incomplete') return setRun({ kind: 'incomplete', count: r.unrecoverable.length });
+      await dispatch(activateEnrollment(enrollmentId, recovery));
+      setRun(null);
+      setPhase({ kind: 'done', warnSkipped: r.skippedUnexpected });
+    } catch (e) {
+      // 지문 불일치는 끝난 상태: "이어서 진행"을 보이지 않고 등록 취소를 안내한다(검토 L2)
+      if (e instanceof FingerprintMismatch) {
+        setRun(null);
+        return mismatchStop(enrollmentId, deviceId);
+      }
+      const v = describeError(e);
+      if (v.code === 'rewrap_incomplete') return setRun({ kind: 'incomplete', count: 0 });
+      setRun({ kind: 'failed', message: v.message });
+      if (v.action === 'rerequest') {
+        void dispatch(forgetApproval(enrollmentId)).catch(() => undefined);
+        setPhase({ kind: 'stopped', message: v.message });
+      }
+    }
+  };
+
+  const verify = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!(await ensureStepUp())) return;
+    setBusy(true);
+    try {
+      const v: VerifiedEnrollment = await dispatch(verifyEnrollmentCode(code.trim(), recovery));
+      setCode('');
+      setSame(false);
+      setPhase({
+        kind: 'fingerprint',
+        enrollmentId: v.enrollmentId,
+        device: {
+          id: v.newDevice.id,
+          fingerprint: v.newDevice.fingerprint,
+          label: v.newDevice.label,
+          platform: v.newDevice.platform,
+        },
+        proof: v.proof,
+      });
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const approve = async () => {
+    if (phase.kind !== 'fingerprint') return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (phase.proof !== null) {
+        await dispatch(
+          confirmEnrollment(
+            phase.enrollmentId,
+            { id: phase.device.id, fingerprint: phase.device.fingerprint },
+            phase.proof,
+            recovery,
+          ),
+        );
+        // 새로고침해도 이어 가도록 주소에 등록 id(비밀 아님)만 남긴다. 증명은 여기서 버린다
+        setParams({ e: phase.enrollmentId }, { replace: true });
+      }
+      setBusy(false);
+      await startRewrap(phase.enrollmentId, phase.device.id, phase.device.fingerprint, phase.proof === null);
+    } catch (err) {
+      setBusy(false);
+      fail(err, phase.enrollmentId);
+    }
+  };
+
+  /** 등록 취소 = 새 기기(pending) 폐기. 지문 단계의 "지문이 다릅니다"와 재래핑 중 지문 불일치 뒤에 쓴다 */
+  const cancelEnrollment = async (deviceId: string, enrollmentId: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await dispatch(revokeDevice(deviceId, 'user_revoked', recovery));
+      await dispatch(forgetApproval(enrollmentId));
+      setPhase({
+        kind: 'stopped',
+        message: '등록을 취소했습니다. 본인 기기가 맞다면 새 기기에서 다시 요청해 주세요.',
+      });
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reject = () =>
+    phase.kind === 'fingerprint' ? cancelEnrollment(phase.device.id, phase.enrollmentId) : undefined;
+
+  if (!sec?.totpEnabled) return <TotpRequiredNotice action="새 기기 승인" />;
+  if (!sec.sessionDeviceId)
+    return (
+      <Notice tone="warning">
+        이 세션에 연결된 기기가 없어 승인할 수 없습니다. 이미 등록된 기기에서 승인해 주세요.{' '}
+        <Link to="/security">보안 설정</Link>
+      </Notice>
+    );
+
+  return (
+    <section className={styles.panel} aria-labelledby="approve-h">
+      <h2 id="approve-h" className={styles.subtitle}>
+        다른 기기 승인
+      </h2>
+      {phase.kind === 'loading' ? <p className={styles.muted}>등록 상태를 확인하는 중…</p> : null}
+      {phase.kind === 'code' ? (
+        <form className={styles.stack} onSubmit={verify} noValidate>
+          <Notice tone="warning">
+            코드는 본인이 직접 들고 있는 새 기기 화면에서만 읽어 입력하세요. 전화·메시지로 코드를 불러 주며 입력을
+            부탁하면 사기입니다. 승인하면 그 기기가 고객 민감 정보를 열 수 있게 됩니다.
+          </Notice>
+          <TextField
+            label="새 기기의 6자리 코드"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <Button type="submit" block loading={busy} disabled={!/^\d{6}$/.test(code.trim())}>
+            코드 확인
+          </Button>
+        </form>
+      ) : null}
+      {phase.kind === 'fingerprint' ? (
+        <div className={styles.stack}>
+          <p className={styles.muted}>
+            {phase.device.label ?? (phase.device.platform ? PLATFORM_LABEL[phase.device.platform] : null) ?? '새 기기'}
+          </p>
+          <Notice tone="warning">
+            그 새 기기를 지금 본인이 직접 들고 있지 않다면 승인하지 마세요. 누군가 알려 준 코드를 입력했다면 지문이
+            같아도 승인하면 안 됩니다. 승인하면 그 기기가 고객 민감 정보를 열 수 있게 됩니다.
+          </Notice>
+          {phase.proof === null ? (
+            <Notice tone="info">
+              이 브라우저에 지문 확인 기록이 없어 다시 대조합니다. 새 기기 화면을 지금 다시 열어 지문을 하나씩
+              대조하세요.
+            </Notice>
+          ) : null}
+          <p className={styles.muted}>새 기기 화면의 지문과 아래 16묶음이 모두 같은지 하나씩 대조하세요.</p>
+          <Fingerprint value={phase.device.fingerprint} label="새 기기 지문" />
+          <Checkbox checked={same} onCheckedChange={setSame} label="새 기기 화면의 지문과 모두 같습니다" />
+          <div className={styles.actions}>
+            <Button loading={busy} disabled={!same} onClick={() => void approve()}>
+              {phase.proof === null ? '이어서 키 옮기기' : '승인하고 키 옮기기'}
+            </Button>
+            <Button variant="danger" disabled={busy} onClick={() => void reject()}>
+              지문이 다릅니다 · 등록 취소
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {phase.kind === 'rewrap' ? (
+        <div className={styles.stack}>
+          <p className={styles.muted}>
+            이 기기가 가진 암호 키를 새 기기용으로 다시 잠그는 중입니다. 화면을 닫아도 이 브라우저의 [내 기기] 화면에서
+            이어 갈 수 있습니다.
+          </p>
+          <progress
+            className={styles.progress}
+            aria-label="키 옮기기 진행"
+            value={progress?.done ?? 0}
+            max={progress?.total ?? undefined}
+          />
+          <p className={styles.muted} role="status">
+            {progress?.total !== null && progress?.total !== undefined
+              ? `${progress.done}/${progress.total}`
+              : '준비 중'}
+          </p>
+          {run?.kind === 'running' ? (
+            <Button variant="secondary" onClick={() => abort.current?.abort()}>
+              중단
+            </Button>
+          ) : null}
+          {run?.kind === 'paused' || run?.kind === 'failed' ? (
+            <>
+              <Notice role="alert" tone="warning">
+                {run.message} 남은 키부터 이어서 옮깁니다.
+              </Notice>
+              <Button onClick={() => void startRewrap(phase.enrollmentId, phase.deviceId, phase.fingerprint, true)}>
+                이어서 진행
+              </Button>
+            </>
+          ) : null}
+          {run?.kind === 'incomplete' ? (
+            <Notice role="alert" tone="warning">
+              이 기기로 열 수 없는 암호 키{run.count > 0 ? ` ${run.count}개` : ''}가 있어 새 기기를 활성화할 수
+              없습니다. 그 키를 가진 다른 기기가 있다면 그 기기에서 승인해 주세요. 처리 방법은 준비 중입니다.
+            </Notice>
+          ) : null}
+        </div>
+      ) : null}
+      {phase.kind === 'done' ? (
+        <>
+          <Notice role="status" tone="success">
+            새 기기를 승인했습니다. 새 기기 화면이 곧 자동으로 연결됩니다. <Link to="/security/devices">내 기기</Link>
+          </Notice>
+          {phase.warnSkipped ? (
+            <Notice tone="warning">
+              처음 진행인데 이미 옮겨진 키가 있었습니다. 본인이 다른 곳에서 승인한 적이 없다면 새 기기를 폐기하고 다시
+              요청하세요.
+            </Notice>
+          ) : null}
+        </>
+      ) : null}
+      {phase.kind === 'stopped' ? (
+        <>
+          <Notice role="alert" tone="warning">
+            {phase.message}
+          </Notice>
+          {phase.cancelDeviceId && phase.enrollmentId ? (
+            <Button
+              variant="danger"
+              loading={busy}
+              onClick={() => void cancelEnrollment(phase.cancelDeviceId!, phase.enrollmentId!)}
+            >
+              등록 취소(대기 기기 폐기)
+            </Button>
+          ) : null}
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setParams({}, { replace: true });
+              setError(null);
+              setPhase({ kind: 'code' });
+            }}
+          >
+            새 코드 입력
+          </Button>
+        </>
+      ) : null}
+      {error && phase.kind !== 'stopped' ? (
+        <Notice role="alert" tone="danger">
+          {error.message}
+          {error.action === 'key_loss' ? (
+            <>
+              {' '}
+              <Link to="/security/key-loss">키 분실 상태 보기</Link>
+            </>
+          ) : null}
+        </Notice>
+      ) : null}
+    </section>
+  );
+}

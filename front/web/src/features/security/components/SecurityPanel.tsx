@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { Badge, Button, MaskedText, Notice, TextField } from '@bozone/ui';
 import { apiErrorOf, authApi } from '../../../platform/api';
 import { keystore } from '../../../platform/keystore';
 import { selectSession, sessionActions } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { deviceState, registerThisDeviceFirst, type DeviceState } from '../device';
+import { useStepUp } from '../StepUp';
 import styles from './security.module.css';
 
 /** 보안 설정: 2단계 인증(TOTP) 등록·복구 코드, 이 기기의 암호 키 등록. 둘 다 있어야 고객 민감 정보를 다룰 수 있다 */
@@ -13,6 +15,10 @@ export function SecurityPanel() {
     <div className={styles.stack}>
       <TotpSection />
       <DeviceSection />
+      <nav className={styles.panel} aria-label="기기·키 관리">
+        <Link to="/security/devices">내 기기 관리(추가·승인·폐기)</Link>
+        <Link to="/security/key-loss">기기를 모두 잃었을 때(키 분실 선언)</Link>
+      </nav>
     </div>
   );
 }
@@ -99,7 +105,10 @@ function TotpSection() {
         </form>
       ) : (
         <>
-          <p className={styles.muted}>고객 민감 정보(주민번호·계좌 등)를 열려면 2단계 인증이 필요합니다.</p>
+          <p className={styles.muted}>
+            고객 민감 정보(주민번호·계좌 등)를 열거나, 새 기기를 승인하거나, 키 분실을 선언하려면 2단계 인증이
+            필요합니다.
+          </p>
           <Button loading={busy} onClick={() => void run(async () => setSetup(await authApi.totpSetup(accessToken)))}>
             설정 시작
           </Button>
@@ -116,6 +125,7 @@ function TotpSection() {
 
 function DeviceSection() {
   const { me, accessToken } = useAppSelector(selectSession);
+  const ensureStepUp = useStepUp();
   const [state, setState] = useState<DeviceState | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,8 +146,16 @@ function DeviceSection() {
   const register = async () => {
     setBusy(true);
     setError(null);
+    const label = navigator.userAgent.includes('Mobile') ? '휴대폰 브라우저' : '데스크톱 브라우저';
     try {
-      await registerThisDeviceFirst(navigator.userAgent.includes('Mobile') ? '휴대폰 브라우저' : '데스크톱 브라우저');
+      try {
+        await registerThisDeviceFirst(label);
+      } catch (e) {
+        // 분실 파기 뒤 재시작은 최근 2단계 인증이 필요하다(서버 403 mfa_required) → 본인 확인 뒤 한 번 다시
+        if (!(e instanceof Error && 'status' in e && apiErrorOf(e).code === 'mfa_required')) throw e;
+        if (!(await ensureStepUp())) throw e;
+        await registerThisDeviceFirst(label);
+      }
     } catch (e) {
       setError(e instanceof Error && !('status' in e) ? e.message : apiErrorOf(e).message);
     } finally {
@@ -166,10 +184,17 @@ function DeviceSection() {
         </Button>
       ) : state?.kind === 'none_other' ? (
         <Notice tone="warning">
-          이미 다른 기기가 등록되어 있습니다. 새 기기를 추가하려면 기존 기기의 승인이 필요합니다(준비 중).
+          이미 다른 기기가 등록되어 있습니다. 새 기기를 추가하려면 기존 기기의 승인이 필요합니다.{' '}
+          <Link to="/security/devices/add">이 기기 추가 요청하기</Link>
+        </Notice>
+      ) : state?.kind === 'pending' ? (
+        <Notice tone="info">
+          이 기기의 추가 요청이 진행 중입니다. <Link to="/security/devices/add">진행 상태 보기</Link>
         </Notice>
       ) : state?.kind === 'local_unlinked' ? (
-        <Notice tone="danger">이 기기의 키가 서버에서 사용 중지되었습니다. 관리자에게 문의하세요.</Notice>
+        <Notice tone="warning">
+          이 기기의 키가 이 세션에 연결되지 않았습니다. <Link to="/security/devices/add">이 기기 연결하기</Link>
+        </Notice>
       ) : null}
       {state?.kind === 'linked' && persisted === false ? (
         <Notice tone="warning">

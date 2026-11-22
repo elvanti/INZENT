@@ -1,7 +1,11 @@
 // 암호 모듈 경계(TASK-031). 키 생성·보관·암복호화는 전부 이 진입점 뒤에 둔다.
 // 앱의 다른 코드는 이 파일만 import 하고, WebCrypto(crypto.subtle) 등을 직접 쓰지 않는다(eslint 로 강제).
 // - 기기 키쌍은 extractable:false CryptoKey로 만들어 IndexedDB에 CryptoKey 그대로(structured clone) 보관한다. 개인키 바이트는 어디에도 없다.
-// - 한 브라우저에 여러 계정이 로그인할 수 있으므로 사용자 id별로 한 행.
+// - 한 브라우저에 여러 계정이 로그인할 수 있으므로 사용자 id별로 한 행(사용 중 키 슬롯).
+// - 기기 추가 요청(D-053 T1-3) 중인 새 키는 별도 행(`pending:<userId>`)에 둔다. 사용 중 키 슬롯은 서버가 활성화를 확인한 뒤
+//   promotePending(비교 후 교체, 한 트랜잭션)으로만 바뀌고, 요청·취소·만료는 대기 행만 건드린다(검토 M1). 로그인 때 기기 연결(load)은
+//   사용 중 키 슬롯만 보므로 대기 키로 /use를 부르지 않는다(검토 L3).
+// - 승인 기기가 지문을 확인한 등록은 `approval:<userId>:<enrollmentId>` 행에 공개값(새 기기 id·지문)만 남긴다(재개 때 자동 대조, 검토 M2).
 // - 저장소 영속 요청(navigator.storage.persist)을 해 두되, 브라우저가 지우면 이 기기 키는 잃는다(복구는 N29·N31 결정 후 기기 승인·분실 선언).
 import {
   createDataKey,
@@ -32,6 +36,31 @@ export interface StoredDevice {
   createdAt: string;
 }
 
+/** 기기 추가 요청 중인 새 키(아직 서버 pending). 사용 중 키 슬롯과 다른 행 */
+export interface PendingDevice {
+  userId: string;
+  deviceId: string;
+  enrollmentId: string;
+  alg: string;
+  keyPair: DeviceKeyPair;
+  /** 등록 코드 만료(코드 대조 전까지만 의미가 있다) */
+  expiresAt: string;
+  createdAt: string;
+}
+interface PendingRow extends Omit<PendingDevice, 'userId'> {
+  userId: string; // 행 키 pending:<userId>
+  ownerUserId: string;
+}
+/** 승인 기기가 사람 대조로 확인한 새 기기(공개값만) */
+export interface ApprovalRecord {
+  enrollmentId: string;
+  newDeviceId: string;
+  fingerprint: string;
+  createdAt: string;
+}
+const pendingKey = (userId: string) => `pending:${userId}`;
+const approvalPrefix = (userId: string) => `approval:${userId}:`;
+
 function idb(): IDBFactory {
   if (typeof indexedDB === 'undefined')
     throw new Error('이 브라우저는 IndexedDB를 쓸 수 없어 기기 키를 보관할 수 없습니다.');
@@ -54,6 +83,26 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
       t.oncomplete = () => resolve(req.result);
       t.onerror = () => reject(t.error);
       t.onabort = () => reject(t.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** 한 readwrite 트랜잭션 안에서 여러 요청(비교 후 쓰기). fn이 fail(msg)를 부르면 트랜잭션을 되돌리고 그 오류로 거부한다 */
+async function rw(fn: (s: IDBObjectStore, fail: (msg: string) => void) => void): Promise<void> {
+  const db = await open();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const t = db.transaction(STORE, 'readwrite');
+      let err: Error | null = null;
+      t.oncomplete = () => resolve();
+      t.onabort = () => reject(err ?? t.error);
+      t.onerror = () => reject(err ?? t.error);
+      fn(t.objectStore(STORE), (msg) => {
+        err = new Error(msg);
+        t.abort();
+      });
     });
   } finally {
     db.close();
@@ -83,6 +132,93 @@ export const keystore = {
   },
   async persisted(): Promise<boolean> {
     return (await navigator.storage?.persisted?.().catch(() => false)) ?? false;
+  },
+  /** 기기 추가 요청 중인 새 키(대기 행). 사용 중 키 슬롯은 건드리지 않는다 */
+  async savePending(d: Omit<PendingDevice, 'createdAt'>): Promise<void> {
+    const row: PendingRow = {
+      ...d,
+      userId: pendingKey(d.userId),
+      ownerUserId: d.userId,
+      createdAt: new Date().toISOString(),
+    };
+    await tx('readwrite', (s) => s.put(row));
+    await navigator.storage?.persist?.().catch(() => false);
+  },
+  async loadPending(userId: string): Promise<PendingDevice | null> {
+    const row = (await tx('readonly', (s) => s.get(pendingKey(userId)))) as PendingRow | undefined;
+    if (!row) return null;
+    if (row.keyPair.privateKey.extractable !== false) throw new Error('저장된 기기 키 형식이 올바르지 않습니다.');
+    const { ownerUserId, ...rest } = row;
+    return { ...rest, userId: ownerUserId };
+  },
+  /** 대기 행 정리(취소·만료·잠김). deviceId를 주면 그 키일 때만 지운다(그 사이 새로 요청한 키를 지우지 않게) */
+  async forgetPending(userId: string, deviceId?: string): Promise<void> {
+    await rw((s) => {
+      const g = s.get(pendingKey(userId));
+      g.onsuccess = () => {
+        const p = g.result as PendingRow | undefined;
+        if (p && (deviceId === undefined || p.deviceId === deviceId)) s.delete(pendingKey(userId));
+      };
+    });
+  },
+  /**
+   * 서버가 활성화를 확인한 대기 키를 사용 중 키 슬롯으로 올린다(한 트랜잭션). 사용 중 키 슬롯이 호출자가 확인한 값
+   * (expectedMainDeviceId: 서버에서 사용 중이 아님을 확인한 옛 키 id, 없으면 null)과 다르면 거부한다 — 살아 있는 키는 덮지 않는다.
+   */
+  async promotePending(userId: string, deviceId: string, expectedMainDeviceId: string | null): Promise<void> {
+    await rw((s, fail) => {
+      const gm = s.get(userId);
+      gm.onsuccess = () => {
+        const main = gm.result as StoredDevice | undefined;
+        if ((main?.deviceId ?? null) !== expectedMainDeviceId)
+          return fail('이 브라우저의 기기 키가 그 사이 바뀌어 새 키로 바꾸지 않았습니다. 화면을 다시 열어 주세요.');
+        const gp = s.get(pendingKey(userId));
+        gp.onsuccess = () => {
+          const p = gp.result as PendingRow | undefined;
+          if (!p || p.deviceId !== deviceId)
+            return fail('승인 대기 중인 키를 찾지 못했습니다. 새 기기에서 다시 요청해 주세요.');
+          const next: StoredDevice = {
+            userId,
+            deviceId: p.deviceId,
+            alg: p.alg,
+            keyPair: p.keyPair,
+            createdAt: new Date().toISOString(),
+          };
+          s.put(next);
+          s.delete(pendingKey(userId));
+        };
+      };
+    });
+  },
+  /** 승인 기기: 사람이 대조한 새 기기 지문(공개값)을 등록별로 남긴다 */
+  async saveApproval(userId: string, r: Omit<ApprovalRecord, 'createdAt'>): Promise<void> {
+    await tx('readwrite', (s) =>
+      s.put({ ...r, userId: `${approvalPrefix(userId)}${r.enrollmentId}`, createdAt: new Date().toISOString() }),
+    );
+  },
+  async loadApproval(userId: string, enrollmentId: string): Promise<ApprovalRecord | null> {
+    const row = (await tx('readonly', (s) => s.get(`${approvalPrefix(userId)}${enrollmentId}`))) as
+      (ApprovalRecord & { userId: string }) | undefined;
+    if (!row) return null;
+    return {
+      enrollmentId: row.enrollmentId,
+      newDeviceId: row.newDeviceId,
+      fingerprint: row.fingerprint,
+      createdAt: row.createdAt,
+    };
+  },
+  async listApprovals(userId: string): Promise<ApprovalRecord[]> {
+    const p = approvalPrefix(userId);
+    const rows = (await tx('readonly', (s) => s.getAll(IDBKeyRange.bound(p, `${p}\uffff`)))) as ApprovalRecord[];
+    return rows.map((r) => ({
+      enrollmentId: r.enrollmentId,
+      newDeviceId: r.newDeviceId,
+      fingerprint: r.fingerprint,
+      createdAt: r.createdAt,
+    }));
+  },
+  async forgetApproval(userId: string, enrollmentId: string): Promise<void> {
+    await tx('readwrite', (s) => s.delete(`${approvalPrefix(userId)}${enrollmentId}`));
   },
   /** crypto-core FieldCrypto에 넘길 키스토어 어댑터 */
   forUser(userId: string): DeviceKeystore {

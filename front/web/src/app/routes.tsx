@@ -24,6 +24,11 @@ import { CoveragePage } from '../pages/CoveragePage';
 import { ClaimsPage } from '../pages/ClaimsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { SignPage } from '../pages/SignPage';
+import { DevicesPage } from '../pages/DevicesPage';
+import { DeviceAddPage } from '../pages/DeviceAddPage';
+import { DeviceApprovePage } from '../pages/DeviceApprovePage';
+import { KeyLossPage } from '../pages/KeyLossPage';
+import { KeyLossCancelPage, KeyLossDeclarePage } from '../pages/KeyLossLinkPage';
 
 // 앱 시작 시 한 번: refresh 쿠키로 세션 복원(성공하면 authenticated, 아니면 anonymous).
 // refresh는 1회용 회전이라 동시에 두 번 부르면 두 번째가 거절된다(409 superseded) — 개발 StrictMode의 effect 두 번 실행·
@@ -86,6 +91,9 @@ export function AppRoutes() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/invite" element={<InvitePage />} />
         <Route path="/select-tenant" element={<SelectTenantPage />} />
+        {/* 키 분실 메일 링크(로그인 불필요, back key-loss 메일 경로) */}
+        <Route path="/key-loss/declare" element={<KeyLossDeclarePage />} />
+        <Route path="/key-loss/cancel" element={<KeyLossCancelPage />} />
       </Route>
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
@@ -100,6 +108,10 @@ export function AppRoutes() {
           <Route path="claims/:id/edit" element={<ClaimEditPage />} />
           <Route path="coverage" element={<CoveragePage />} />
           <Route path="security" element={<SecurityPage />} />
+          <Route path="security/devices" element={<DevicesPage />} />
+          <Route path="security/devices/add" element={<DeviceAddPage />} />
+          <Route path="security/devices/approve" element={<DeviceApprovePage />} />
+          <Route path="security/key-loss" element={<KeyLossPage />} />
           <Route path="organization" element={<OrganizationPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

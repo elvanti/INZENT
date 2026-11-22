@@ -1,0 +1,306 @@
+// 기기 추가·폐기 흐름(D-053 T1-3, FN-056). redux-thunk로 store의 dispatch·getState를 쓰는 UI 비의존 함수.
+// - 등록 코드·소지 증명 challenge·증명·재래핑본은 mutation track:false로만 보낸다(state.api.mutations에 남지 않음).
+//   challenge는 받은 즉시 platform/keystore/enroll이 열어 증명 문자열만 돌려주고, 평문 DEK·CryptoKey는 그 모듈 밖으로 나오지 않는다(G5).
+// - 재래핑 목록은 subscribe:false + 민감 keepUnusedDataFor: 0(sensitive.ts)이라 캐시에 남지 않는다.
+// - mfa_required(최근 MFA 5분 경과)는 호출자가 준 stepUp으로 재인증 뒤 같은 요청을 다시, 503 retry는 잠깐 뒤 다시 보낸다(withRecovery).
+// - 요청 측 키(검토 M1): 새 키는 키스토어 대기 행에만 저장하고, 서버가 활성화를 확인한 뒤에만 사용 중 키 슬롯으로 올린다.
+//   요청 직전에는 이 브라우저의 사용 중 키가 서버에서 active인지 다시 확인하고, active이거나 확인 자체가 실패하면 요청하지 않는다(fail-closed).
+// - 승인 측 지문 고정(검토 M2): confirm에 성공하면 확인한 새 기기 id·지문(공개값)을 키스토어에 등록별로 남겨 재개 때 자동 대조한다.
+import { authApi } from '../../platform/api';
+import type { VerifyDeviceEnrollmentCodeApiResponse } from '../../platform/api/generated';
+import { withRecovery, type Recovery } from '../../platform/api/recovery';
+import { keystore, type ApprovalRecord } from '../../platform/keystore';
+import {
+  enrollThisDevice,
+  fingerprintOf,
+  localKeys,
+  openApproverChallenge,
+  runRewrap,
+  type NewDeviceKey,
+  type RewrapPort,
+  type RewrapProgress,
+  type RewrapResult,
+} from '../../platform/keystore/enroll';
+import { selectSession, sessionActions } from '../../state/sessionSlice';
+import type { Flow, RootState } from '../../state/store';
+import { devicesApi } from './api';
+
+/** 재래핑 한 페이지 크기(서버 1..500, 제출도 500개까지) */
+export const REWRAP_PAGE = 100;
+
+const userIdOf = (s: RootState) => {
+  const me = selectSession(s).me;
+  if (!me) throw new Error('로그인이 필요합니다.');
+  return me.user.id;
+};
+
+export type DevicePlatform = 'browser' | 'pwa' | 'ios_webview' | 'android_webview';
+
+export interface EnrollmentTicket {
+  enrollmentId: string;
+  deviceId: string;
+  /** 6자리 코드: 화면 상태(메모리)에만 둔다 */
+  code: string;
+  fingerprint: string;
+  expiresAt: string;
+}
+
+export interface LocalDeviceState {
+  /** 사용 중 키 슬롯과 그 서버 상태(서버에 없으면 null) */
+  main: { deviceId: string; status: string | null } | null;
+  /** 기기 추가 대기 키와 그 서버 상태 */
+  pending: {
+    deviceId: string;
+    enrollmentId: string;
+    expiresAt: string;
+    fingerprint: string;
+    status: string | null;
+  } | null;
+}
+
+/** 이 브라우저의 키(사용 중 슬롯·대기 행)와 서버 상태. 서버 목록을 못 받으면 오류(호출자는 요청 폼을 열지 않는다) */
+export function localDeviceStatus(): Flow<LocalDeviceState> {
+  return async (dispatch, getState) => {
+    const local = await localKeys(userIdOf(getState()));
+    if (!local.main && !local.pending) return { main: null, pending: null };
+    const list = await dispatch(
+      devicesApi.endpoints.listDevices.initiate(undefined, { subscribe: false, forceRefetch: true }),
+    ).unwrap();
+    const status = (id: string) => list.items.find((d) => d.id === id)?.status ?? null;
+    return {
+      main: local.main ? { ...local.main, status: status(local.main.deviceId) } : null,
+      pending: local.pending ? { ...local.pending, status: status(local.pending.deviceId) } : null,
+    };
+  };
+}
+
+export const ACTIVE_KEY_HERE =
+  '이 브라우저에는 이미 사용 중인 기기 키가 있습니다. 새로 요청하지 말고 이 기기를 연결해 주세요(다시 로그인하면 연결됩니다).';
+
+/**
+ * 새 기기(요청 측): 사용 중 키가 서버에서 active가 아님을 다시 확인 → 새 키쌍 → pending 등록·코드 → 대기 행에 저장.
+ * 확인이 실패하면 그대로 던진다(요청하지 않음). 사용 중 키 슬롯은 어떤 경우에도 여기서 바뀌지 않는다.
+ */
+export function requestEnrollment(input: { label?: string; platform: DevicePlatform }): Flow<EnrollmentTicket> {
+  return async (dispatch, getState) => {
+    const st = await dispatch(localDeviceStatus());
+    if (st.main?.status === 'active') throw new Error(ACTIVE_KEY_HERE);
+    // 대기 키가 방금 승인됐다(경합): 새 요청으로 대기 행을 덮지 않고 연결하게 한다
+    if (st.pending?.status === 'active')
+      throw new Error('이 기기의 요청이 방금 승인되었습니다. 화면을 다시 열어 연결해 주세요.');
+    return enrollThisDevice(userIdOf(getState()), (pub) =>
+      dispatch(
+        devicesApi.endpoints.requestDeviceEnrollment.initiate(
+          { body: { ...pub, platform: input.platform, ...(input.label ? { label: input.label.slice(0, 50) } : {}) } },
+          { track: false },
+        ),
+      ).unwrap(),
+    );
+  };
+}
+
+/** 새 기기: 대기 키가 서버에서 active가 되면 사용 중 키 슬롯으로 올리고(옛 키가 active면 거부) 이 세션에 연결한다 */
+export function activatePendingDevice(deviceId: string): Flow<void> {
+  return async (dispatch, getState) => {
+    const userId = userIdOf(getState());
+    const st = await dispatch(localDeviceStatus());
+    if (!st.pending || st.pending.deviceId !== deviceId || st.pending.status !== 'active')
+      throw new Error('승인된 대기 키를 찾지 못했습니다. 화면을 다시 열어 주세요.');
+    if (st.main?.status === 'active') throw new Error(ACTIVE_KEY_HERE);
+    await keystore.promotePending(userId, deviceId, st.main?.deviceId ?? null);
+    await dispatch(linkEnrolledDevice(deviceId));
+  };
+}
+
+/** 새 기기: 끝난 등록(취소·만료·잠김)의 대기 키 정리. 만료된 pending 기기는 서버에서도 폐기한다(실패해도 대기 행은 지운다) */
+export function discardPendingDevice(deviceId: string, opts: { revokeOnServer: boolean }): Flow<void> {
+  return async (dispatch, getState) => {
+    const userId = userIdOf(getState());
+    if (opts.revokeOnServer)
+      await dispatch(
+        devicesApi.endpoints.revokeDevice.initiate(
+          { id: deviceId, body: { reason: 'user_revoked' } },
+          { track: false },
+        ),
+      )
+        .unwrap()
+        .catch(() => undefined);
+    await keystore.forgetPending(userId, deviceId);
+  };
+}
+
+/** 새 기기 화면의 상태 확인 주기(ms). 테스트에서 줄인다 */
+export const enrollPoll = { ms: 3000 };
+
+/** 새 기기: 내 등록 요청의 상태·진행(코드·키 없음) */
+export function enrollmentStatus(
+  enrollmentId: string,
+): Flow<{ status: string; rewrapTotal: number | null; rewrapDone: number }> {
+  return async (dispatch) =>
+    dispatch(
+      devicesApi.endpoints.getDeviceEnrollment.initiate({ id: enrollmentId }, { subscribe: false, forceRefetch: true }),
+    ).unwrap();
+}
+
+/** 이 세션에 기기 연결(dev가 든 새 access). 사용 중 키 슬롯의 기기만 쓴다 */
+export function linkEnrolledDevice(deviceId: string): Flow<void> {
+  return async (dispatch, getState) => {
+    const token = selectSession(getState()).accessToken;
+    if (!token) throw new Error('로그인이 필요합니다.');
+    const t = (await authApi.useDevice(token, deviceId)).accessToken;
+    dispatch(sessionActions.setSession({ accessToken: t, me: await authApi.me(t) }));
+  };
+}
+
+export interface VerifiedEnrollment {
+  enrollmentId: string;
+  newDevice: Omit<VerifyDeviceEnrollmentCodeApiResponse['newDevice'], 'fingerprint'> & { fingerprint: string };
+  /** 소지 증명(연 challenge). confirm까지 화면 메모리에만 둔다 */
+  proof: string;
+}
+
+/** 승인 기기: 코드 대조 → challenge를 이 기기 키로 열어 증명 생성. 지문은 서버 값이 아니라 공개키로 다시 계산한 값을 쓴다 */
+export function verifyEnrollmentCode(code: string, rec: Recovery): Flow<VerifiedEnrollment> {
+  return async (dispatch, getState) => {
+    const userId = userIdOf(getState());
+    const r = await withRecovery(
+      () =>
+        dispatch(
+          devicesApi.endpoints.verifyDeviceEnrollmentCode.initiate({ body: { code } }, { track: false }),
+        ).unwrap(),
+      rec,
+    );
+    const proof = await openApproverChallenge(userId, r.enrollmentId, r.approverChallenge);
+    const fingerprint = await fingerprintOf(r.newDevice.publicKey);
+    if (fingerprint !== r.newDevice.fingerprint.toLowerCase())
+      throw new Error(
+        '서버가 보낸 새 기기 지문이 공개키와 맞지 않습니다. 승인하지 말고 새 기기에서 다시 요청해 주세요.',
+      );
+    return { enrollmentId: r.enrollmentId, newDevice: { ...r.newDevice, fingerprint }, proof };
+  };
+}
+
+/** 승인 기기: 사람이 지문을 대조한 뒤 확인(증명 동봉) → 재래핑 단계. 확인한 새 기기 id·지문을 등록별로 남긴다(재개 자동 대조) */
+export function confirmEnrollment(
+  enrollmentId: string,
+  newDevice: { id: string; fingerprint: string },
+  proof: string,
+  rec: Recovery,
+): Flow<{ rewrapTotal: number }> {
+  return async (dispatch, getState) => {
+    const r = await withRecovery(
+      () =>
+        dispatch(
+          devicesApi.endpoints.confirmDeviceEnrollment.initiate(
+            { id: enrollmentId, body: { fingerprint: newDevice.fingerprint, approverProof: proof } },
+            { track: false },
+          ),
+        ).unwrap(),
+      rec,
+    );
+    await keystore.saveApproval(userIdOf(getState()), {
+      enrollmentId,
+      newDeviceId: newDevice.id,
+      fingerprint: newDevice.fingerprint,
+    });
+    return r;
+  };
+}
+
+const listPage = (id: string, after: string | undefined, limit: number) =>
+  devicesApi.endpoints.listEnrollmentRewrap.initiate({ id, after, limit }, { subscribe: false, forceRefetch: true });
+
+/** 승인 기기: 재래핑 한 바퀴(누락 목록부터, 재개 가능). 결과가 complete면 activateEnrollment를 부른다 */
+export function rewrapEnrollment(
+  enrollmentId: string,
+  expected: { deviceId: string; fingerprint: string },
+  opts: { resumed: boolean; recovery: Recovery; onProgress?: (p: RewrapProgress) => void; signal?: AbortSignal },
+): Flow<RewrapResult> {
+  return async (dispatch, getState) => {
+    const port: RewrapPort = {
+      ...opts.recovery,
+      listPage: (after) => dispatch(listPage(enrollmentId, after, REWRAP_PAGE)).unwrap(),
+      submit: (wraps) =>
+        dispatch(
+          devicesApi.endpoints.submitEnrollmentRewrap.initiate({ id: enrollmentId, body: { wraps } }, { track: false }),
+        ).unwrap(),
+    };
+    return runRewrap(userIdOf(getState()), expected, port, {
+      resumed: opts.resumed,
+      onProgress: opts.onProgress,
+      signal: opts.signal,
+    });
+  };
+}
+
+/** 승인 기기: 누락 0이면 새 기기 활성화(DB가 세대 잠금으로 확인) */
+export function activateEnrollment(enrollmentId: string, rec: Recovery): Flow<{ deviceId: string }> {
+  return async (dispatch, getState) => {
+    const r = await withRecovery(
+      () =>
+        dispatch(
+          devicesApi.endpoints.activateDeviceEnrollment.initiate({ id: enrollmentId }, { track: false }),
+        ).unwrap(),
+      rec,
+    );
+    await keystore.forgetApproval(userIdOf(getState()), enrollmentId);
+    return r;
+  };
+}
+
+/** 승인 기기: 끝난(취소·완료) 등록의 확인 기록 정리 */
+export function forgetApproval(enrollmentId: string): Flow<void> {
+  return async (_dispatch, getState) => keystore.forgetApproval(userIdOf(getState()), enrollmentId);
+}
+
+/** 승인 기기: 이 브라우저에서 지문을 확인하고 아직 끝나지 않은 등록(기기 목록의 재개 링크, 검토 L4) */
+export function myApprovals(): Flow<ApprovalRecord[]> {
+  return async (_dispatch, getState) => keystore.listApprovals(userIdOf(getState()));
+}
+
+export interface ResumeState {
+  status: string;
+  rewrapTotal: number | null;
+  rewrapDone: number;
+  /** 재래핑 중이면 서버가 준 새 기기 공개키와 그 지문 */
+  newDevice: (NewDeviceKey & { fingerprint: string }) | null;
+  /** 이 브라우저가 confirm 때 확인한 새 기기(있으면 자동 대조, 없으면 사람이 다시 대조) */
+  approved: ApprovalRecord | null;
+}
+
+/** 승인 기기 재개: 등록 상태 → 재래핑 중이면 새 기기 공개키를 받아 지문을 계산한다. 끝난 등록이면 확인 기록을 지운다 */
+export function loadEnrollmentForResume(enrollmentId: string, rec: Recovery): Flow<ResumeState> {
+  return async (dispatch, getState) => {
+    const userId = userIdOf(getState());
+    const st = await dispatch(
+      devicesApi.endpoints.getDeviceEnrollment.initiate({ id: enrollmentId }, { subscribe: false, forceRefetch: true }),
+    ).unwrap();
+    if (st.status !== 'rewrapping') {
+      if (st.status !== 'pending') await keystore.forgetApproval(userId, enrollmentId);
+      return { ...st, newDevice: null, approved: null };
+    }
+    const approved = await keystore.loadApproval(userId, enrollmentId);
+    const page = await withRecovery(() => dispatch(listPage(enrollmentId, undefined, 1)).unwrap(), rec);
+    return {
+      status: st.status,
+      rewrapTotal: st.rewrapTotal,
+      rewrapDone: st.rewrapDone,
+      newDevice: { ...page.newDevice, fingerprint: await fingerprintOf(page.newDevice.publicKey) },
+      approved,
+    };
+  };
+}
+
+/** 기기 폐기(pending = 등록 취소). active 기기는 최근 MFA가 필요하다(stepUp 후 재시도) */
+export function revokeDevice(
+  id: string,
+  reason: 'user_revoked' | 'lost' | 'storage_cleared',
+  rec: Recovery,
+): Flow<void> {
+  return async (dispatch) => {
+    await withRecovery(
+      () => dispatch(devicesApi.endpoints.revokeDevice.initiate({ id, body: { reason } }, { track: false })).unwrap(),
+      rec,
+    );
+  };
+}

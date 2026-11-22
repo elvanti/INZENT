@@ -12,6 +12,7 @@ const NAV: AppHeaderItem[] = [
   { to: '/customers', label: '고객' },
   { to: '/claims', label: '청구' },
   { to: '/coverage', label: '보장분석' },
+  { to: '/security', label: '보안' },
 ];
 
 export function AppLayout() {
