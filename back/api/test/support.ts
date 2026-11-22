@@ -5,7 +5,7 @@ import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
-import type { MailMessage } from '@bozone/shared';
+import type { Mailer, MailMessage } from '@bozone/shared';
 import { FakeObjectStore } from '@bozone/shared/fakes';
 import { drizzle } from 'drizzle-orm/pglite';
 import { buildApp, type App } from '../src/app';
@@ -26,7 +26,7 @@ export interface TestApp {
 
 /** 통합 테스트는 모든 요청이 같은 루프백 IP라 IP 축 한도만 넓힌다(계정 축 규칙은 그대로). realRateLimits면 기본값 그대로 */
 export async function startTestApp(
-  opts: { realRateLimits?: boolean; rateRules?: AuthDeps['rateRules'] } = {},
+  opts: { realRateLimits?: boolean; rateRules?: AuthDeps['rateRules']; mailer?: Mailer } = {},
 ): Promise<TestApp> {
   const pg = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
   await migrate(pg, loadMigrations(MIGRATIONS_DIR));
@@ -39,7 +39,7 @@ export async function startTestApp(
     pepper: randomBytes(32),
     keyProvider: new LocalKeyProvider(randomBytes(32)),
     totpKmsKeyVersion: 1,
-    mailer: { send: async (m) => (mails.push(m), { messageId: String(mails.length) }) },
+    mailer: opts.mailer ?? { send: async (m) => (mails.push(m), { messageId: String(mails.length) }) },
     objectStore: new FakeObjectStore(),
     webBaseUrl: ORIGIN,
     allowedOrigins: [ORIGIN],

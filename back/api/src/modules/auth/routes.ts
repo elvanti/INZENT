@@ -366,12 +366,22 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           await audit(tx, req, { action: 'password_reset_request', meta: { outcome: ok ? 'sent' : 'no_account' } });
           return ok;
         });
+        // 계정 열거 방지(R42-M1): 발송을 응답과 분리한다. 계정 유무·발송 성공/실패/지연과 무관하게 같은 202 를 바로 돌려준다.
+        // 실패는 경고 로그만(수신자·토큰·오류 원문 없이 코드만). 한계: 응답 뒤 프로세스가 종료되면 진행 중인 발송은 유실된다
+        // (사용자는 재요청한다). 영속 재시도가 필요해지면 outbox 생산자+처리기로 옮긴다(R46).
         if (sent)
-          await deps.mailer.send({
-            to: req.body.email,
-            subject: '[보존] 비밀번호 재설정',
-            text: `아래 링크는 30분 동안 한 번만 쓸 수 있습니다.\n${deps.webBaseUrl}/reset-password#token=${t.raw}\n요청하지 않았다면 이 메일을 무시하세요. 비밀번호를 바꿔도 암호화된 고객 정보와 TOTP는 그대로입니다.`,
-          });
+          void deps.mailer
+            .send({
+              to: req.body.email,
+              subject: '[보존] 비밀번호 재설정',
+              text: `아래 링크는 30분 동안 한 번만 쓸 수 있습니다.\n${deps.webBaseUrl}/reset-password#token=${t.raw}\n요청하지 않았다면 이 메일을 무시하세요. 비밀번호를 바꿔도 암호화된 고객 정보와 TOTP는 그대로입니다.`,
+            })
+            .catch((e: unknown) =>
+              req.log.warn(
+                { mailErrorCode: (e as { code?: unknown })?.code ?? 'unknown' },
+                'password reset mail failed',
+              ),
+            );
         return reply.status(202).send(null);
       },
     );
