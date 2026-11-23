@@ -10,7 +10,10 @@ if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.e
 fi
 checks=0
 guard_failed=0
+push_lines=""
 while read -r local_ref local_sha remote_ref remote_sha; do
+  push_lines="$push_lines$local_ref $local_sha $remote_ref $remote_sha
+"
   # 브랜치 삭제 push(로컬 sha가 전부 0)는 검사 생략
   case "$local_sha" in
     *[!0]*)
@@ -27,9 +30,26 @@ if [ "$guard_failed" = 1 ]; then
 fi
 if [ "${PREPUSH_DRY_RUN:-}" = 1 ]; then
   echo "[dry-run] pnpm lint && pnpm format:check && pnpm typecheck && pnpm test"
-  exit 0
+else
+  pnpm lint && pnpm format:check && pnpm typecheck && pnpm test || {
+    echo "pre-push 검사 실패: push 중단"
+    exit 1
+  }
 fi
-pnpm lint && pnpm format:check && pnpm typecheck && pnpm test || {
-  echo "pre-push 검사 실패: push 중단"
-  exit 1
-}
+# front·packages·tooling·루트 설정 변경이 있는 push 만 CI verify-front 의 build + csp-check 를 돌린다(BZ_PREPUSH_BUILD=1 이면 강제).
+# 판정 실패(종료 코드 1 이외)는 안전하게 실행으로 본다.
+run_build=1
+if [ "${BZ_PREPUSH_BUILD:-}" != 1 ]; then
+  printf '%s' "$push_lines" | node tooling/prepush-scope/check.mjs
+  [ "$?" = 1 ] && run_build=0
+fi
+if [ "$run_build" = 0 ]; then
+  echo "build·csp-check 생략(변경 없음)"
+elif [ "${PREPUSH_DRY_RUN:-}" = 1 ]; then
+  echo "[dry-run] pnpm --filter @bozone/web build && node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json"
+else
+  pnpm --filter @bozone/web build && node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json || {
+    echo "pre-push 검사 실패(build·csp-check): push 중단"
+    exit 1
+  }
+fi

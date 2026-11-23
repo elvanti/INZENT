@@ -77,6 +77,7 @@
 - **main 일자 운영(2026-11-18 전환):** 기능 브랜치·PR을 만들지 않고 main에 직접 커밋·push한다. 이력은 일자로 유지한다(병합 커밋 금지).
 - push 순서: 커밋 → `pnpm lint`·`pnpm format:check`·`pnpm typecheck`·`pnpm test` 통과 → `git pull --rebase origin main` → push. 원격에 새 커밋이 있으면 rebase로 받아 충돌을 풀고 검사를 다시 돌린 뒤 올린다.
 - `.githooks/pre-push`가 push 전에 lint·format:check·typecheck·test를 돌리고 실패하면 push를 막는다. `pnpm install` 때 자동으로 설치된다. `--no-verify`로 검사를 건너뛰지 않는다.
+  push 범위에 `front/`·`packages/`·`tooling/`·루트 `package.json`·`pnpm-lock.yaml`·`pnpm-workspace.yaml` 변경이 있으면 CI verify-front와 같은 `@bozone/web` build + csp-check도 돌린다(약 1.5분). 그 밖(문서 등)은 "build·csp-check 생략(변경 없음)"을 출력하고 건너뛴다. `BZ_PREPUSH_BUILD=1`이면 강제 실행한다.
 - main CI(push 트리거)가 실패하면 다른 작업보다 먼저 고친다.
 - `--force`·`--force-with-lease` push, 이미 push한 커밋의 `--amend`·rebase는 하지 않는다. 되돌릴 때는 `git revert`.
 - 커밋 단위는 완결된 작업 하나. 메시지에 작업 식별자를 남긴다(예: `feat(TASK-003): …`). 본문에 실행한 검증(명령과 결과)을 적는다.
