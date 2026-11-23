@@ -6,6 +6,7 @@
 //   봉인한 challenge를 싣고, 지문 확인(confirm, 재래핑 진입 관문)에서 기기가 개인키로 연 값을 대조한다(반박 검토 H1, 아래 approverChallenge)
 //   confirm 뒤 단계(재래핑 조회·제출·활성화)도 같은 c를 헤더로 다시 받는다(T1-4 M2: /use로 dev만 얻은 세션의 선점 차단). c는 결정적이라
 //   재개용 재봉인 GET(/devices/enrollments/:id/challenge)이 상태 없이 같은 값을 다시 봉인한다
+//   승인 기기가 열 수 없는 DEK(N1)는 같은 게이트의 건너뛰기(rewrap/skip)로 '복구 불가' 표식 + 재입력 표시 후 활성화한다(T1-4 M3, D-055, 0025)
 // - 폐기: 래핑본 삭제·세션 폐기·열린 등록 취소는 DB 트리거. 모든 폐기는 최근 MFA(T1-4 L2), 마지막 active 기기는 거부(분실 선언 경로).
 //   active 기기 폐기는 남는 다른 active 기기(세션 dev)의 소지 증명 + 세션 생존 확인이 필요하다(T1-4 H1, 아래 revokeChallenge)
 // - 알림 메일(커밋 뒤, 개인정보 없음): 새 기기 활성화(T1-4 M1)·active 기기 폐기(T1-4 H1)
@@ -147,6 +148,8 @@ const proofInvalid = () =>
 /** 재래핑 제출: 대상·DEK 검사(0017 data_key_wrap_check, assert_dek_owner) 거부를 등록 맥락 문구로(L4). 나머지는 mapEnrollError */
 function mapRewrapError(e: unknown): never {
   const c = pg(e);
+  if (c.code === 'P0001' && c.message?.includes('already rewrapped'))
+    throw new HttpError(409, 'already_rewrapped', '이 키는 이미 새 기기로 옮겼습니다. 건너뛸 필요가 없습니다.');
   if (c.code === 'P0001' && (c.message?.includes('wrap target') || c.message?.includes('data key')))
     throw new HttpError(409, 'bad_data_key', '이 기기 등록으로 옮길 수 있는 키가 아닙니다.');
   return mapEnrollError(e);
@@ -628,7 +631,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
     );
 
-    // 4) 재래핑할 DEK 페이지 + 이 기기(승인 기기) 앞 래핑본. approverWrap이 null이면 이 기기로 풀 수 없는 DEK(N1, 처리 정책은 T1-3)
+    // 4) 재래핑할 DEK 페이지 + 이 기기(승인 기기) 앞 래핑본. approverWrap이 null이면 이 기기로 풀 수 없는 DEK(N1, 처리는 5-1 건너뛰기, D-055)
     app.get(
       '/devices/enrollments/:id/rewrap',
       {
@@ -769,6 +772,55 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           .catch(mapEnrollError);
         // skipped: 이미 래핑본이 있어 건너뛴 수(L1). 앞서 낸 래핑본은 바꿀 수 없다 — 잘못 냈다면 등록을 다시 요청해야 한다
         return { enrollmentId: req.params.id, ...p[0]!, skipped };
+      },
+    );
+
+    // 5-1) 열 수 없는 DEK 건너뛰기(T1-4 M3, D-055): 승인 기기가 자기 래핑본을 열지 못한 DEK를 새 기기에 대해 '복구 불가'로 표식하고
+    //      그 DEK의 필드를 재입력 대상으로 만든다(0025, 감사는 DB). 게이트는 재래핑 제출과 같다(세션 dev + 최근 MFA + x-approver-proof).
+    //      다른 active 기기가 열 수 있을 수 있으면 건너뛰지 않고 409 other_device_can_open(승인 기기의 알림은 커밋한다)
+    app.post(
+      '/devices/enrollments/:id/rewrap/skip',
+      {
+        preHandler: authed,
+        schema: {
+          operationId: 'skipUnrecoverableDataKey',
+          tags: ['devices'],
+          params: EnrollmentParams,
+          headers: ProofHeaders,
+          body: z.object({ dataKeyId: z.uuid() }),
+          response: { 200: Progress.extend({ reentries: z.number().int() }) },
+        },
+      },
+      async (req) => {
+        const a = req.auth!;
+        const dev = approverGate(req);
+        const r = await deps.db
+          .user(a.sub, async (tx) => {
+            const e = await loadEnrollment(tx, a.sub, req.params.id);
+            assertApprover(e, dev);
+            if (e.status !== 'rewrapping')
+              throw new HttpError(409, 'enroll_state', '지문 확인을 마친 등록만 재래핑할 수 있습니다.');
+            assertApproverProof(e, dev, req.headers['x-approver-proof']);
+            const s = rowsOf<{ outcome: 'skipped' | 'other_device'; reentries: number }>(
+              await tx.execute(sql`select outcome, reentries
+                from app.device_enroll_skip_unrecoverable(${req.params.id}, ${dev}, ${req.body.dataKeyId})`),
+            )[0]!;
+            if (s.outcome === 'other_device') return null;
+            const p = rowsOf<{ status: string; rewrapTotal: number | null; rewrapDone: number }>(
+              await tx.execute(sql`select status, rewrap_total as "rewrapTotal", rewrap_done as "rewrapDone"
+                                     from app.device_enroll_progress(${req.params.id})`),
+            )[0]!;
+            return { ...p, reentries: s.reentries };
+          })
+          .catch(mapRewrapError);
+        // 승인 기기의 '열 수 없음' 알림은 커밋됐다. 그 DEK를 열 수 있을지 모르는 다른 기기에서 승인을 다시 하게 안내한다
+        if (r === null)
+          throw new HttpError(
+            409,
+            'other_device_can_open',
+            '다른 기기에 이 키가 있습니다. 그 기기로 이 키를 열 수 있을 수 있으니, 새 기기에서 등록을 다시 요청하고 그 기기에서 승인해 주세요.',
+          );
+        return { enrollmentId: req.params.id, ...r };
       },
     );
 

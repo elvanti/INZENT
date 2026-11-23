@@ -260,6 +260,21 @@ describe('재래핑 반복(runRewrap)', () => {
     expect(r).toMatchObject({ kind: 'incomplete', unrecoverable: [s.deks[1]!.item.dataKeyId] });
   });
 
+  it('D-055: 옮길 키가 모두 풀 수 없는 키면(처음 진행, 낸 것 0) 이상 신호가 아니라 incomplete', async () => {
+    const s = await fakeServer(2);
+    for (const d of s.deks) d.item.approverWrap = null as never;
+    const r = await runRewrap(USER, await exp(), s.port, { resumed: false, expectedTotal: 2 });
+    expect(r).toMatchObject({ kind: 'incomplete' });
+    expect((r as { unrecoverable: string[] }).unrecoverable).toHaveLength(2);
+  });
+
+  it('D-055: 풀 수 없는 키가 있어도, 옮길 수 있던 나머지를 누가 먼저 채웠으면(낸 것 0) suspicious가 먼저다', async () => {
+    const s = await fakeServer(3);
+    s.deks[0]!.item.approverWrap = null as never;
+    for (const d of s.deks.slice(1)) s.got.set(d.item.dataKeyId, { ...d.item, alg: ALG, enc: 'x', wrappedDek: 'x' });
+    expect(await runRewrap(USER, await exp(), s.port, { resumed: false, expectedTotal: 3 })).toMatchObject({ kind: 'suspicious' });
+  });
+
   it('목록의 새 기기 공개키·id가 사람이 대조한 것과 다르면 아무것도 올리지 않고 FingerprintMismatch', async () => {
     const s = await fakeServer(2);
     s.setNewPub(b64(await exportDevicePublicKey(await generateDeviceKeyPair())));

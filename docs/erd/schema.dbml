@@ -420,6 +420,21 @@ Table app.data_key {
   Note: 'RLS on(force) · 정책 5 · 트리거 2'
 }
 
+Table app.data_key_unrecoverable {
+  data_key_id uuid [not null]
+  device_key_id uuid [not null]
+  owner_user_id uuid [not null]
+  kind text [not null]
+  enrollment_id uuid [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (data_key_id, device_key_id) [pk]
+  }
+
+  Note: 'RLS on(force) · 정책 2 · 트리거 0'
+}
+
 Table app.data_key_wrap {
   data_key_id uuid [not null]
   recipient app.wrap_recipient [not null, default: `'device'::app.wrap_recipient`]
@@ -1211,6 +1226,10 @@ Ref customer_relation_tenant_id_related_customer_id_fkey: app.customer_relation.
 Ref data_key_owner_user_id_fkey: app.data_key.owner_user_id > app.app_user.id
 Ref data_key_owner_user_id_generation_fkey: app.data_key.(owner_user_id, generation) > app.key_generation.(user_id, generation)
 Ref data_key_tenant_id_fkey: app.data_key.tenant_id > app.tenant.id
+Ref data_key_unrecoverable_data_key_id_fkey: app.data_key_unrecoverable.data_key_id > app.data_key.id
+Ref data_key_unrecoverable_device_key_id_fkey: app.data_key_unrecoverable.device_key_id > app.device_key.id
+Ref data_key_unrecoverable_enrollment_id_fkey: app.data_key_unrecoverable.enrollment_id > app.device_enrollment.id
+Ref data_key_unrecoverable_owner_user_id_fkey: app.data_key_unrecoverable.owner_user_id > app.app_user.id
 Ref data_key_wrap_data_key_id_fkey: app.data_key_wrap.data_key_id > app.data_key.id
 Ref data_key_wrap_device_key_id_fkey: app.data_key_wrap.device_key_id > app.device_key.id
 Ref device_enrollment_approver_device_key_id_fkey: app.device_enrollment.approver_device_key_id > app.device_key.id

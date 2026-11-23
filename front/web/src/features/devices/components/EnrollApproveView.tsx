@@ -12,6 +12,7 @@ import {
   loadEnrollmentForResume,
   revokeDevice,
   rewrapEnrollment,
+  skipUnrecoverable,
   verifyEnrollmentCode,
   type VerifiedEnrollment,
 } from '../flows';
@@ -46,7 +47,8 @@ type Phase =
 type RunState =
   | { kind: 'running' }
   | { kind: 'paused'; message: string }
-  | { kind: 'incomplete'; count: number }
+  /** 이 기기로 풀 수 없는 DEK(N1). 사람이 확인하면 건너뛰기(D-055) 뒤 다시 돌린다 */
+  | { kind: 'incomplete'; ids: string[] }
   | { kind: 'failed'; message: string };
 
 /**
@@ -54,6 +56,7 @@ type RunState =
  * 중단·재개) → 활성화. 지문 확인 전·재래핑 중 새로고침해도 주소(?e=등록 id)나 기기 목록의 링크로 이어 간다(재봉인 GET으로 challenge를
  * 다시 열어 c를 얻는다, T1-4 M2·R3). confirm 때 확인한 새 기기 id·지문을 키스토어에 남겨 재개 때 자동 대조하고(검토 M2), 기록이 없으면
  * (다른 브라우저) 사람이 새 기기 화면을 다시 열어 대조한다. c는 재래핑 조회·제출·활성화에 다시 내며 화면 상태에만 있다.
+ * 이 기기로 풀 수 없는 키(N1)는 사람이 "복구할 수 없음, 재입력 대상으로 표시하고 계속"을 확인하면 건너뛰기(D-055) 뒤 활성화까지 이어 간다.
  * challenge·증명·DEK는 store에 없다.
  */
 export function EnrollApproveView() {
@@ -193,7 +196,7 @@ export function EnrollApproveView() {
                 ? '서버가 바빠 멈췄습니다.'
                 : '중단했습니다.',
         });
-      if (r.kind === 'incomplete') return setRun({ kind: 'incomplete', count: r.unrecoverable.length });
+      if (r.kind === 'incomplete') return setRun({ kind: 'incomplete', ids: r.unrecoverable });
       // 처음 진행인데 내가 낸 것이 0(누군가 먼저 채움): 활성화하지 않고 등록 취소를 안내한다(T1-4 S3)
       if (r.kind === 'suspicious') {
         setRun(null);
@@ -209,13 +212,38 @@ export function EnrollApproveView() {
         return mismatchStop(enrollmentId, deviceId);
       }
       const v = describeError(e);
-      if (v.code === 'rewrap_incomplete') return setRun({ kind: 'incomplete', count: 0 });
+      // 활성화 직전에 새 키가 생겼다: 다시 돌리면 남은 키부터 옮긴다(풀 수 없는 키면 확인 단계로)
+      if (v.code === 'rewrap_incomplete') return setRun({ kind: 'paused', message: v.message });
       setRun({ kind: 'failed', message: v.message });
       if (v.action === 'rerequest') {
         void dispatch(forgetApproval(enrollmentId)).catch(() => undefined);
         setPhase({ kind: 'stopped', message: v.message });
       }
     }
+  };
+
+  /** N1(D-055): 사람이 확인한 풀 수 없는 키를 '복구 불가' 표식 + 재입력 대상으로 → 남은 것을 다시 돌려 활성화. 다른 기기가 열 수 있으면 멈춘다 */
+  const skipAndContinue = async (ids: string[]) => {
+    if (phase.kind !== 'rewrap') return;
+    const { enrollmentId, deviceId, fingerprint, proof } = phase;
+    setRun({ kind: 'running' });
+    setError(null);
+    try {
+      await dispatch(skipUnrecoverable(enrollmentId, ids, proof, recovery));
+    } catch (e) {
+      const v = describeError(e);
+      if (v.code === 'other_device_can_open') {
+        setRun(null);
+        return setPhase({ kind: 'stopped', message: v.message, cancelDeviceId: deviceId, enrollmentId });
+      }
+      setRun({ kind: 'failed', message: v.message });
+      if (v.action === 'rerequest') {
+        void dispatch(forgetApproval(enrollmentId)).catch(() => undefined);
+        setPhase({ kind: 'stopped', message: v.message });
+      }
+      return;
+    }
+    await startRewrap(enrollmentId, deviceId, fingerprint, proof, true);
   };
 
   const verify = async (e: FormEvent) => {
@@ -403,10 +431,14 @@ export function EnrollApproveView() {
             </>
           ) : null}
           {run?.kind === 'incomplete' ? (
-            <Notice role="alert" tone="warning">
-              이 기기로 열 수 없는 암호 키{run.count > 0 ? ` ${run.count}개` : ''}가 있어 새 기기를 활성화할 수
-              없습니다. 그 키를 가진 다른 기기가 있다면 그 기기에서 승인해 주세요. 처리 방법은 준비 중입니다.
-            </Notice>
+            <>
+              <Notice role="alert" tone="warning">
+                이 기기로 열 수 없는 암호 키 {run.ids.length}개가 있습니다. 이 항목은 복구할 수 없습니다. 재입력
+                대상으로 표시하고 계속하면 새 기기를 활성화하고, 그 키로 저장된 고객 정보는 다시 입력해야 합니다. 그
+                키를 열 수 있는 다른 기기가 있다면 계속하지 말고 그 기기에서 승인해 주세요.
+              </Notice>
+              <Button onClick={() => void skipAndContinue(run.ids)}>재입력 대상으로 표시하고 계속</Button>
+            </>
           ) : null}
         </div>
       ) : null}

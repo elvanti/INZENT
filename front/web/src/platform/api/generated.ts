@@ -210,6 +210,16 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    skipUnrecoverableDataKey: build.mutation<SkipUnrecoverableDataKeyApiResponse, SkipUnrecoverableDataKeyApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/devices/enrollments/${queryArg.id}/rewrap/skip`,
+        method: 'POST',
+        body: queryArg.body,
+        headers: {
+          'x-approver-proof': queryArg['x-approver-proof'],
+        },
+      }),
+    }),
     activateDeviceEnrollment: build.mutation<ActivateDeviceEnrollmentApiResponse, ActivateDeviceEnrollmentApiArg>({
       query: (queryArg) => ({
         url: `/v1/devices/enrollments/${queryArg.id}/activate`,
@@ -1427,6 +1437,20 @@ export type SubmitEnrollmentRewrapApiArg = {
       enc: string;
       wrappedDek: string;
     }[];
+  };
+};
+export type SkipUnrecoverableDataKeyApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  status: string;
+  rewrapTotal: number | null;
+  rewrapDone: number;
+  reentries: number;
+};
+export type SkipUnrecoverableDataKeyApiArg = {
+  id: string;
+  'x-approver-proof'?: string;
+  body: {
+    dataKeyId: string;
   };
 };
 export type ActivateDeviceEnrollmentApiResponse = /** status 200 Default Response */ {

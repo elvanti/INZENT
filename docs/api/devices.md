@@ -20,6 +20,7 @@
 | `getEnrollmentChallenge` | `GET /v1/devices/enrollments/{id}/challenge` |
 | `listEnrollmentRewrap` | `GET /v1/devices/enrollments/{id}/rewrap` |
 | `submitEnrollmentRewrap` | `POST /v1/devices/enrollments/{id}/rewrap` |
+| `skipUnrecoverableDataKey` | `POST /v1/devices/enrollments/{id}/rewrap/skip` |
 | `activateDeviceEnrollment` | `POST /v1/devices/enrollments/{id}/activate` |
 | `getRevokeChallenge` | `POST /v1/devices/{id}/revoke/challenge` |
 | `revokeDevice` | `POST /v1/devices/{id}/revoke` |
@@ -194,6 +195,7 @@
   - 틀리면 403 `approver_proof_invalid`이고 등록이 끝난다(새 기기 폐기·등록 취소, 감사 `device_approve` outcome `proof_mismatch`). 새 기기에서 다시 요청해야 한다.
   - **confirm 뒤 단계도 같은 c를 다시 낸다**(T1-4 M2): `listEnrollmentRewrap`·`submitEnrollmentRewrap`·`activateDeviceEnrollment`는 요청 헤더 `x-approver-proof`(confirm의 `approverProof`와 같은 값)를 요구한다. 없거나 틀리면 403 `approver_proof_required`이고 등록은 유지된다. `useDevice`로 `dev`만 얻은 세션이 진행 중인 등록을 쓰레기 래핑본으로 선점·활성화하는 것을 막는다. 헤더라 URL·접근 로그에 남지 않는다.
   - c는 결정적이므로 challenge를 잃어도(새로고침·재로그인) `getEnrollmentChallenge`로 같은 c를 다시 봉인해 받는다. 지문 확인 전(`code_verified`) 재개도 된다.
+- **열 수 없는 DEK(N1, D-055)**: 승인 기기가 풀지 못한 DEK는 `skipUnrecoverableDataKey`로 새 기기에 대해 '복구 불가' 표식(별도 표 `app.data_key_unrecoverable`, 래핑본은 만들지 않는다)을 남기고, 그 DEK로 암호화된 필드를 재입력 대상(`sensitive_reentry`)으로 만든다. 표식된 DEK는 누락 목록·활성화 누락 검사에서 빠진다. 다른 active 기기에 그 DEK 래핑본이 있고 그 기기가 열 수 없다고 알린 적이 없으면 건너뛰지 않는다(409 `other_device_can_open`, 그 기기에서 승인을 다시 한다).
 - 새 기기가 활성화되면 커밋 뒤 본인에게 알림 메일을 보낸다(개인정보 없음: 기기 이름·id·IP 없이 안내만. 실패해도 활성화는 유지, warn).
 
 ### `requestDeviceEnrollment`
@@ -409,7 +411,7 @@
 - 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
 - 승인 기기 = 액세스 토큰의 `dev`. 본문에 기기 id를 넣어도 무시한다(M1). 코드를 확인한 기기가 아니면 409 `enroll_state`
 - 응답 헤더: `Cache-Control: no-store`
-- `approverWrap`이 `null`이면 이 기기 앞 래핑본이 없어 이 기기로 풀 수 없는 DEK다. 래핑본이 있어도 브라우저에서 풀리지 않으면 같은 상황이다. 이런 DEK가 있으면 활성화가 막힌다(409 `rewrap_incomplete`). 처리 정책은 미정(T1-3).
+- `approverWrap`이 `null`이면 이 기기 앞 래핑본이 없어 이 기기로 풀 수 없는 DEK다. 래핑본이 있어도 브라우저에서 풀리지 않으면 같은 상황이다. 이런 DEK가 있으면 활성화가 막힌다(409 `rewrap_incomplete`). 처리는 `skipUnrecoverableDataKey`(D-055): 복구 불가로 표식하고 재입력 대상으로 만든 뒤 활성화한다. 표식된 DEK는 이 목록에서 빠진다.
 
 **파라미터**
 
@@ -501,9 +503,55 @@
 - 인증·인가(추가): 403 `device_required`, 403 `mfa_required`, 403 `approver_proof_required`
 - 이 경로: 404 `not_found`, 409 `enroll_state`, 409 `bad_data_key`(다른 조직·남의 DEK·없는 DEK, 알고리즘 불일치 — 문구 "이 기기 등록으로 옮길 수 있는 키가 아닙니다.")
 
+### `skipUnrecoverableDataKey`
+
+`POST /v1/devices/enrollments/{id}/rewrap/skip` — 승인 기기가 열 수 없는 DEK(N1) 1개를 이 등록의 새 기기에 대해 '복구 불가'로 표식하고, 그 DEK로 암호화된 필드를 재입력 대상으로 만든다(D-055, 마이그레이션 0025). 래핑본은 만들지 않으므로 정상 래핑본과 섞이지 않는다. 표식된 DEK는 `listEnrollmentRewrap` 목록과 활성화 누락 검사에서 빠진다. 같은 DEK를 다시 보내면 `reentries` 0으로 같은 결과다(재시도 멱등).
+
+- 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
+- 승인 기기 = 액세스 토큰의 `dev`. 코드를 확인한 기기가 아니면 409 `enroll_state`. 재래핑 단계(`rewrapping`)에서만 된다
+- 다른 active 기기(승인 기기·새 기기 제외)에 그 DEK 래핑본이 있고, 그 기기가 열 수 없다고 알린 적이 없으면 건너뛰지 않는다: 409 `other_device_can_open`. 이때도 이 승인 기기의 '열 수 없음' 알림은 남는다(다른 기기에서 다시 승인할 때 서로를 근거로 거부하지 않게)
+- 재입력 대상: 그 DEK를 쓴 고객 주민번호·진료 메모(삭제되지 않은 고객), 고객 계좌, 진행 중 청구(draft·awaiting_signature·signed·document_ready)의 민감 값·계좌·당사자 주민번호·신분증, 재업로드가 필요한 파일. 값은 바꾸지 않는다
+- 감사 `device_rewrap_skip`(DB가 기록, 플랫폼 체인): meta `{outcome, enrollment_id, data_key_id, approver_device_key_id, reentries?}`(id·수치만)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+| `x-approver-proof` | header | 예 | `string`, base64url 43자. confirm의 `approverProof`와 같은 값(없거나 틀리면 403 `approver_proof_required`) |
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  dataKeyId: string(uuid);
+}
+```
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  enrollmentId: string(uuid);
+  status: string;
+  rewrapTotal: integer | null;
+  rewrapDone: integer; // 래핑본 또는 복구 불가 표식이 있는 DEK 수
+  reentries: integer; // 이번에 새로 만든 재입력 표시 수
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`, 403 `approver_proof_required`
+- 이 경로: 404 `not_found`, 409 `enroll_state`, 409 `no_active_keys`, 409 `bad_data_key`(이 세대의 내 active DEK가 아님), 409 `already_rewrapped`, 409 `other_device_can_open`
+
 ### `activateDeviceEnrollment`
 
-`POST /v1/devices/enrollments/{id}/activate` — 현재 키 세대의 active DEK 전부에 새 기기 래핑본이 있을 때만 새 기기를 active로 바꾼다(DB가 세대 잠금으로 원자성 보장). 커밋 뒤 알림 메일(개인정보 없음).
+`POST /v1/devices/enrollments/{id}/activate` — 현재 키 세대의 active DEK 전부에 새 기기 래핑본(또는 복구 불가 표식, D-055)이 있을 때만 새 기기를 active로 바꾼다(DB가 세대 잠금으로 원자성 보장). 커밋 뒤 알림 메일(개인정보 없음).
 
 - 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
 - 승인 기기 = 액세스 토큰의 `dev`. 본문에 기기 id를 넣어도 무시한다(M1). 코드를 확인한 기기가 아니면 409 `enroll_state`

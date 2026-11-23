@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // D-053 T1-3(FN-056): 기기 추가 화면 — 새 기기 요청(코드·지문·대기·연결), 승인 기기(코드 → challenge 열기 → 지문 대조 → 재래핑 → 활성화),
-// 중단 후 재개(같은 화면·주소 ?e=), mfa_required step-up, 오류 분기(증명 불일치·잠김·N1·유예 중), store에 코드·증명·challenge·래핑본이 남지 않음.
+// 중단 후 재개(같은 화면·주소 ?e=), mfa_required step-up, 오류 분기(증명 불일치·잠김·N1 건너뛰기(D-055)·유예 중), store에 코드·증명·challenge·래핑본이 남지 않음.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, configure, fireEvent, screen } from '@testing-library/react';
@@ -279,6 +279,9 @@ async function approverServer(n: number) {
     c: null as Uint8Array | null,
     challenge: null as null | { dataKeyId: string; alg: string; enc: string; wrappedDek: string; envelope: string },
     got: new Map<string, { alg: string; enc: string; wrappedDek: string }>(),
+    /** 복구 불가로 건너뛴 DEK(D-055)와, 다른 기기가 열 수 있다고 거부할 DEK */
+    skipped: new Set<string>(),
+    otherDevice: new Set<string>(),
     fail: [] as [RegExp, [number, unknown]][],
     deks,
     bKp,
@@ -337,7 +340,7 @@ async function approverServer(n: number) {
     const q = new URLSearchParams(key.split('?')[1] ?? '');
     const after = q.get('after');
     const limit = Math.min(Number(q.get('limit') ?? 100), 2);
-    const missing = s.deks.filter((d) => !s.got.has(d.id) && (!after || d.id > after));
+    const missing = s.deks.filter((d) => !s.got.has(d.id) && !s.skipped.has(d.id) && (!after || d.id > after));
     const page = missing.slice(0, limit);
     return [200, { enrollmentId: ENR, newDevice: { id: B, alg: ALG, publicKey: s.listPub }, items: page.map((d) => ({ dataKeyId: d.id, tenantId: T1, approverWrap: d.wrap })), nextAfter: missing.length > page.length ? page.at(-1)!.id : null }];
   };
@@ -355,15 +358,25 @@ async function approverServer(n: number) {
     const f = failOnce(key);
     if (f) return f;
     if (!proofOk(init)) return noProof;
-    if (s.got.size < n) return err(409, 'rewrap_incomplete');
+    if (s.got.size + s.skipped.size < n) return err(409, 'rewrap_incomplete');
     s.status = 'done';
     return [200, { deviceId: B }];
+  };
+  const skip = (key: string, b: unknown, init: RequestInit): [number, unknown] => {
+    const f = failOnce(key);
+    if (f) return f;
+    if (!proofOk(init)) return noProof;
+    const id = (b as { dataKeyId: string }).dataKeyId;
+    if (s.otherDevice.has(id)) return err(409, 'other_device_can_open');
+    s.skipped.add(id);
+    return [200, { enrollmentId: ENR, status: s.status, rewrapTotal: n, rewrapDone: s.got.size + s.skipped.size, reentries: 1 }];
   };
   const table = new Proxy({} as Record<string, Handler>, {
     get: (_t, key) => {
       if (typeof key !== 'string') return undefined;
       if (/^GET \/v1\/devices\/enrollments\/6.*\/rewrap/.test(key)) return (_b: unknown, i: RequestInit) => list(key, i);
       if (/^POST \/v1\/devices\/enrollments\/6.*\/rewrap$/.test(key)) return (b: unknown, i: RequestInit) => submit(key, b, i);
+      if (/^POST \/v1\/devices\/enrollments\/6.*\/rewrap\/skip$/.test(key)) return (b: unknown, i: RequestInit) => skip(key, b, i);
       if (/^POST \/v1\/devices\/enrollments\/6.*\/activate$/.test(key)) return (_b: unknown, i: RequestInit) => activate(key, i);
       if (/^POST \/v1\/devices\/5.*\/revoke$/.test(key)) return () => ((s.status = 'cancelled'), [200, { deviceId: B, status: 'revoked' }]);
       const f = failOnce(key);
@@ -597,15 +610,44 @@ describe('승인 기기', () => {
     expect(s.status).toBe('cancelled');
   });
 
-  it('N1: 이 기기로 풀 수 없는 키가 있으면 활성화하지 않고 안내만', async () => {
+  it('N1(D-055): 풀 수 없는 키가 있으면 확인 전에는 활성화하지 않고, "재입력 대상으로 표시하고 계속"을 누르면 건너뛰기 → 활성화. store에 비밀 없음', async () => {
     signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
-    const { s, api } = await approverServer(3);
-    s.deks[1]!.wrap = null;
+    const { s, api, decryptAllAsB } = await approverServer(3);
+    const bad = s.deks[1]!;
+    bad.wrap = { ...bad.wrap!, wrappedDek: b64(new Uint8Array(randomBytes(48))) }; // 쓰레기 래핑본(서명 링크 고객 등)
     renderApp('/security/devices/approve');
     await enterCodeAndConfirm();
     await checkFingerprintAndApprove();
-    expect(await screen.findByText(/이 기기로 열 수 없는 암호 키 1개가 있어/)).toBeTruthy();
+    expect(await screen.findByText(/이 기기로 열 수 없는 암호 키 1개가 있습니다\. 이 항목은 복구할 수 없습니다/)).toBeTruthy();
     expect(api.calls.some((c) => c.key.endsWith('/activate'))).toBe(false);
+    expect(api.calls.some((c) => c.key.endsWith('/skip'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '재입력 대상으로 표시하고 계속' }));
+    expect(await screen.findByText(/새 기기를 승인했습니다/)).toBeTruthy();
+    const skips = api.calls.filter((c) => c.key.endsWith('/rewrap/skip'));
+    expect(skips.map((c) => c.body)).toEqual([{ dataKeyId: bad.id }]);
+    expect([...s.skipped]).toEqual([bad.id]); // 가짜 서버는 x-approver-proof가 c와 같을 때만 받는다
+    expect(api.calls.filter((c) => c.key.endsWith('/activate'))).toHaveLength(1);
+    // 나머지 키는 새 기기가 연다
+    const opened = s.deks.filter((d) => d.id !== bad.id).map((d) => d.text);
+    s.deks = s.deks.filter((d) => d.id !== bad.id);
+    expect(await decryptAllAsB()).toEqual(opened);
+    await expectStoreClean([CODE, s.proof, s.challenge!.envelope, bad.wrap.wrappedDek, ...[...s.got.values()].map((w) => w.wrappedDek)]);
+  });
+
+  it('N1(D-055): 다른 기기가 그 키를 열 수 있으면(409 other_device_can_open) 멈추고 그 기기에서 승인하도록 안내, 활성화 없음', async () => {
+    signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
+    const { s, api } = await approverServer(2);
+    s.deks[0]!.wrap = null;
+    s.otherDevice.add(s.deks[0]!.id);
+    renderApp('/security/devices/approve');
+    await enterCodeAndConfirm();
+    await checkFingerprintAndApprove();
+    fireEvent.click(await screen.findByRole('button', { name: '재입력 대상으로 표시하고 계속' }));
+    expect(await screen.findByText(/그 다른 기기에서 승인해 주세요/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '등록 취소(대기 기기 폐기)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '이어서 진행' })).toBeNull();
+    expect(api.calls.some((c) => c.key.endsWith('/activate'))).toBe(false);
+    expect(s.skipped.size).toBe(0);
   });
 
   it('TOTP 미등록이면 승인 대신 2단계 인증 등록 유도(N25), 세션 기기가 없으면 안내', async () => {

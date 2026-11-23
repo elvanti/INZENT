@@ -8,6 +8,7 @@
 // - 승인 측 지문 고정(검토 M2): confirm에 성공하면 확인한 새 기기 id·지문(공개값)을 키스토어에 등록별로 남겨 재개 때 자동 대조한다.
 // - 승인 기기 소지 증명 c(T1-4 M2): confirm 뒤 재래핑 조회·제출·활성화에도 x-approver-proof 헤더로 다시 낸다. c는 화면 메모리에만 두고,
 //   재개할 때는 재봉인 GET(getEnrollmentChallenge)을 이 기기 키로 다시 연다(c는 결정적이라 같은 값).
+// - 승인 기기가 열 수 없는 DEK(N1, D-055): 사람이 확인하면 skipUnrecoverable로 '복구 불가' 표식 + 재입력 대상, 다시 재래핑을 돌려 활성화한다.
 // - active 기기 폐기(T1-4 H1): 이 세션 기기(남는 기기)가 폐기 challenge를 열어 proof·issuedAt을 함께 보낸다. '이 기기' 자신은 폐기 불가.
 import { authApi } from '../../platform/api';
 import type { VerifyDeviceEnrollmentCodeApiResponse } from '../../platform/api/generated';
@@ -250,6 +251,35 @@ export function rewrapEnrollment(
       onProgress: opts.onProgress,
       signal: opts.signal,
     });
+  };
+}
+
+/**
+ * 승인 기기: 이 기기로 풀 수 없는 DEK(N1)를 사람이 확인한 뒤 '복구 불가' 표식 + 재입력 대상으로(D-055). 하나씩 보낸다(서버 멱등).
+ * 다른 기기가 열 수 있을 수 있으면 서버가 409 other_device_can_open으로 거부한다(그대로 던진다). 증명은 헤더로만, track:false
+ */
+export function skipUnrecoverable(
+  enrollmentId: string,
+  dataKeyIds: string[],
+  proof: string,
+  rec: Recovery,
+): Flow<{ reentries: number }> {
+  return async (dispatch) => {
+    let reentries = 0;
+    for (const dataKeyId of dataKeyIds) {
+      const r = await withRecovery(
+        () =>
+          dispatch(
+            devicesApi.endpoints.skipUnrecoverableDataKey.initiate(
+              { id: enrollmentId, 'x-approver-proof': proof, body: { dataKeyId } },
+              { track: false },
+            ),
+          ).unwrap(),
+        rec,
+      );
+      reentries += r.reentries;
+    }
+    return { reentries };
   };
 }
 

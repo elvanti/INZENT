@@ -1,10 +1,12 @@
 // 재래핑 배치 반복(D-053 T1-3, N29 요건 2: 중단 후 재개). UI·store·전송 비의존: 목록·제출·step-up은 포트로 받는다.
 // - 서버 목록(listEnrollmentRewrap)은 "새 기기 래핑본이 아직 없는 DEK"만 id 순으로 준다. 그래서 재개 = 처음부터 다시 돌기(누락 목록부터).
-//   이 기기로 풀 수 없는 DEK(N1)는 계속 목록에 남으므로 커서(nextAfter)로 지나가며 모은다.
+//   이 기기로 풀 수 없는 DEK(N1)는 계속 목록에 남으므로 커서(nextAfter)로 지나가며 모은다. 모은 것은 'incomplete'로 돌려주고, 호출자가
+//   사람의 확인을 받아 건너뛰기(복구 불가 표식 + 재입력 표시, D-055)를 한 뒤 다시 돌린다(표식된 DEK는 서버 목록에서 빠진다).
 // - 403 mfa_required(최근 MFA 5분 경과): stepUp() 뒤 같은 요청을 다시. 거절되면 'paused'(mfa)로 멈춘다.
 // - 503 retry(40P01·40001, 트랜잭션 롤백): 잠깐 뒤 같은 요청을 다시(제출은 서버가 멱등, 건너뛴 수는 skipped).
 // - 페이지마다 새 기기 공개키 지문을 사람이 대조한 값과 다시 비교한다(서버가 중간에 다른 키를 내밀면 중단).
-// - 처음 진행인데 옮길 키가 있었고(confirm의 rewrapTotal > 0) 내가 낸 래핑본이 0이면 이상 신호로 활성화하지 않는다(T1-4 S3: 누군가 먼저 채움).
+// - 처음 진행인데 옮길 수 있는 키가 있었고(confirm의 rewrapTotal > 풀 수 없는 수) 내가 낸 래핑본이 0이면 이상 신호로 활성화하지 않는다
+//   (T1-4 S3: 누군가 먼저 채움). 풀 수 없는 키가 있어도 이 판정이 먼저다(건너뛰기로 S3를 덮지 않게).
 import { RecoveryStop, withRecovery, type Recovery } from '../../api/recovery';
 import { fingerprintOf, rewrapForNewDevice, type NewDeviceKey, type RewrapItem, type RewrapOut } from './crypto';
 
@@ -33,7 +35,7 @@ export type RewrapResult =
   | { kind: 'complete'; progress: RewrapProgress; skippedUnexpected: boolean }
   /** 처음 진행인데 옮길 키가 있었는데도 내가 낸 래핑본이 0(누군가 먼저 채웠다). 활성화하지 말고 등록을 취소해야 한다(T1-4 S3) */
   | { kind: 'suspicious'; progress: RewrapProgress }
-  /** 이 기기로 풀 수 없는 DEK가 남아 활성화가 막힌다(N1, 안내만) */
+  /** 이 기기로 풀 수 없는 DEK가 남아 활성화가 막힌다(N1). 사람이 확인하면 건너뛰기(D-055) 뒤 다시 돌린다 */
   | { kind: 'incomplete'; progress: RewrapProgress; unrecoverable: string[] }
   /** 중단(재인증 거절·서버 혼잡·사용자 중단). 같은 등록으로 다시 부르면 남은 것부터 이어 간다 */
   | { kind: 'paused'; reason: 'mfa' | 'retry' | 'aborted'; progress: RewrapProgress };
@@ -104,7 +106,8 @@ export async function runRewrap(
     if (e instanceof RecoveryStop) return stop(e.reason);
     throw e;
   }
+  if (!opts.resumed && (opts.expectedTotal ?? 0) > unrecoverable.length && submitted === 0)
+    return { kind: 'suspicious', progress };
   if (unrecoverable.length > 0) return { kind: 'incomplete', progress, unrecoverable };
-  if (!opts.resumed && (opts.expectedTotal ?? 0) > 0 && submitted === 0) return { kind: 'suspicious', progress };
   return { kind: 'complete', progress, skippedUnexpected: progress.skipped > 0 && !opts.resumed && !retried };
 }

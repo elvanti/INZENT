@@ -30,6 +30,7 @@
         "app.device_enrollment",
         "app.data_key",
         "app.data_key_wrap",
+        "app.data_key_unrecoverable",
         "app.key_loss_token",
         "app.sensitive_reentry"
       ]

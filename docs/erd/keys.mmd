@@ -69,6 +69,15 @@ erDiagram
     bytea wrapped_dek
     timestamp_with_time_zone created_at "default"
   }
+  %% app.data_key_unrecoverable: RLS on(force) · 정책 2 · 트리거 0
+  app_data_key_unrecoverable {
+    uuid data_key_id PK, FK
+    uuid device_key_id PK, FK
+    uuid owner_user_id FK
+    text kind
+    uuid enrollment_id FK
+    timestamp_with_time_zone created_at "default"
+  }
   %% app.key_loss_token: RLS on(force) · 정책 1 · 트리거 0
   app_key_loss_token {
     uuid id PK "default"
@@ -106,6 +115,10 @@ erDiagram
   app_tenant ||--o{ app_data_key : "tenant_id"
   app_data_key ||--o{ app_data_key_wrap : "data_key_id"
   app_device_key ||--o{ app_data_key_wrap : "device_key_id"
+  app_data_key ||--o{ app_data_key_unrecoverable : "data_key_id"
+  app_device_key ||--o{ app_data_key_unrecoverable : "device_key_id"
+  app_device_enrollment ||--o{ app_data_key_unrecoverable : "enrollment_id"
+  app_app_user ||--o{ app_data_key_unrecoverable : "owner_user_id"
   app_key_generation ||--o{ app_key_loss_token : "user_id, generation"
   app_data_key ||--o{ app_sensitive_reentry : "lost_data_key_id"
   app_app_user ||--o{ app_sensitive_reentry : "owner_user_id"
