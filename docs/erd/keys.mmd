@@ -75,7 +75,7 @@ erDiagram
     uuid device_key_id PK, FK
     uuid owner_user_id FK
     text kind
-    uuid enrollment_id FK
+    uuid enrollment_id PK, FK
     timestamp_with_time_zone created_at "default"
   }
   %% app.key_loss_token: RLS on(force) · 정책 1 · 트리거 0

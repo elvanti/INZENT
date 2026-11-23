@@ -27,6 +27,7 @@ import { SignPage } from '../pages/SignPage';
 import { DevicesPage } from '../pages/DevicesPage';
 import { DeviceAddPage } from '../pages/DeviceAddPage';
 import { DeviceApprovePage } from '../pages/DeviceApprovePage';
+import { DeviceWitnessPage } from '../pages/DeviceWitnessPage';
 import { KeyLossPage } from '../pages/KeyLossPage';
 import { KeyLossCancelPage, KeyLossDeclarePage } from '../pages/KeyLossLinkPage';
 
@@ -111,6 +112,7 @@ export function AppRoutes() {
           <Route path="security/devices" element={<DevicesPage />} />
           <Route path="security/devices/add" element={<DeviceAddPage />} />
           <Route path="security/devices/approve" element={<DeviceApprovePage />} />
+          <Route path="security/devices/witness" element={<DeviceWitnessPage />} />
           <Route path="security/key-loss" element={<KeyLossPage />} />
           <Route path="organization" element={<OrganizationPage />} />
           <Route path="*" element={<NotFoundPage />} />

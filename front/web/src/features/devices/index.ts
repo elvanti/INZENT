@@ -2,3 +2,4 @@
 export { DevicesPanel } from './components/DevicesPanel';
 export { EnrollRequestView } from './components/EnrollRequestView';
 export { EnrollApproveView } from './components/EnrollApproveView';
+export { EnrollWitnessView } from './components/EnrollWitnessView';

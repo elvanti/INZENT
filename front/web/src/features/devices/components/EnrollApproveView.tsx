@@ -49,6 +49,8 @@ type RunState =
   | { kind: 'paused'; message: string }
   /** 이 기기로 풀 수 없는 DEK(N1). 사람이 확인하면 건너뛰기(D-055) 뒤 다시 돌린다 */
   | { kind: 'incomplete'; ids: string[] }
+  /** 다른 기기에 래핑본이 있어 건너뛰지 못한 DEK(D-055 L2). 그 기기의 증인 확인 뒤 다시 시도. done = 앞서 이미 건너뛴 수(I8) */
+  | { kind: 'blocked'; ids: string[]; done: number }
   | { kind: 'failed'; message: string };
 
 /**
@@ -229,13 +231,10 @@ export function EnrollApproveView() {
     setRun({ kind: 'running' });
     setError(null);
     try {
-      await dispatch(skipUnrecoverable(enrollmentId, ids, proof, recovery));
+      const r = await dispatch(skipUnrecoverable(enrollmentId, ids, proof, recovery));
+      if (r.blocked.length > 0) return setRun({ kind: 'blocked', ids: r.blocked, done: r.done });
     } catch (e) {
       const v = describeError(e);
-      if (v.code === 'other_device_can_open') {
-        setRun(null);
-        return setPhase({ kind: 'stopped', message: v.message, cancelDeviceId: deviceId, enrollmentId });
-      }
       setRun({ kind: 'failed', message: v.message });
       if (v.action === 'rerequest') {
         void dispatch(forgetApproval(enrollmentId)).catch(() => undefined);
@@ -434,10 +433,31 @@ export function EnrollApproveView() {
             <>
               <Notice role="alert" tone="warning">
                 이 기기로 열 수 없는 암호 키 {run.ids.length}개가 있습니다. 이 항목은 복구할 수 없습니다. 재입력
-                대상으로 표시하고 계속하면 새 기기를 활성화하고, 그 키로 저장된 고객 정보는 다시 입력해야 합니다. 그
-                키를 열 수 있는 다른 기기가 있다면 계속하지 말고 그 기기에서 승인해 주세요.
+                대상으로 표시하고 계속하면 새 기기를 활성화하고, 그 키로 저장된 고객 정보는 다시 입력해야 합니다. 이
+                등록에서만 복구 불가로 처리됩니다. 그 키를 열 수 있는 다른 기기가 있다면 계속하지 말고 그 기기에서
+                승인해 주세요.
               </Notice>
               <Button onClick={() => void skipAndContinue(run.ids)}>재입력 대상으로 표시하고 계속</Button>
+            </>
+          ) : null}
+          {run?.kind === 'blocked' ? (
+            <>
+              <Notice role="alert" tone="warning">
+                {run.done > 0 ? `앞서 ${run.done}개 항목은 이미 이 등록에서 재입력 대상으로 표시했습니다. ` : ''}
+                남은 {run.ids.length}개 키는 다른 기기에도 있어 건너뛰지 않았습니다. 그 기기의 [보안 &gt; 내 기기 &gt;
+                열 수 없는 키 확인]에서 확인한 뒤 여기서 다시 시도해 주세요. 그 기기가 키를 열 수 있으면 이 등록을
+                취소하고 새 기기에서 다시 요청해 그 기기에서 승인해 주세요.
+              </Notice>
+              <div className={styles.actions}>
+                <Button onClick={() => void skipAndContinue(run.ids)}>다시 시도</Button>
+                <Button
+                  variant="danger"
+                  loading={busy}
+                  onClick={() => void cancelEnrollment(phase.deviceId, phase.enrollmentId)}
+                >
+                  등록 취소(대기 기기 폐기)
+                </Button>
+              </div>
             </>
           ) : null}
         </div>

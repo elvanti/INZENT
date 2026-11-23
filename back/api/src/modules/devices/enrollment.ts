@@ -6,7 +6,8 @@
 //   봉인한 challenge를 싣고, 지문 확인(confirm, 재래핑 진입 관문)에서 기기가 개인키로 연 값을 대조한다(반박 검토 H1, 아래 approverChallenge)
 //   confirm 뒤 단계(재래핑 조회·제출·활성화)도 같은 c를 헤더로 다시 받는다(T1-4 M2: /use로 dev만 얻은 세션의 선점 차단). c는 결정적이라
 //   재개용 재봉인 GET(/devices/enrollments/:id/challenge)이 상태 없이 같은 값을 다시 봉인한다
-//   승인 기기가 열 수 없는 DEK(N1)는 같은 게이트의 건너뛰기(rewrap/skip)로 '복구 불가' 표식 + 재입력 표시 후 활성화한다(T1-4 M3, D-055, 0025)
+//   승인 기기가 열 수 없는 DEK(N1)는 같은 게이트의 건너뛰기(rewrap/skip)로 '복구 불가' 표식 + 재입력 표시 후 활성화한다(T1-4 M3, D-055, 0025).
+//   다른 active 기기에 그 DEK 래핑본이 있으면 그 기기가 같은 등록에서 증인(witness)으로 "나도 열 수 없다"고 알려야 건너뛸 수 있다(표식은 그 등록에서만 유효)
 // - 폐기: 래핑본 삭제·세션 폐기·열린 등록 취소는 DB 트리거. 모든 폐기는 최근 MFA(T1-4 L2), 마지막 active 기기는 거부(분실 선언 경로).
 //   active 기기 폐기는 남는 다른 active 기기(세션 dev)의 소지 증명 + 세션 생존 확인이 필요하다(T1-4 H1, 아래 revokeChallenge)
 // - 알림 메일(커밋 뒤, 개인정보 없음): 새 기기 활성화(T1-4 M1)·active 기기 폐기(T1-4 H1)
@@ -57,6 +58,22 @@ export function approverChallenge(
   return createHmac('sha256', pepper)
     .update('bozone/device-approve-pop/v1\0')
     .update(`${enrollmentId}\0${approverId}\0${codeVerifiedAt}`)
+    .digest();
+}
+
+/**
+ * 증인 소지 증명 값 c = HMAC-SHA256(페퍼, 라벨 ‖ enrollment_id ‖ 증인 기기 id ‖ code_verified_at). 승인 c와 라벨이 달라 서로 대신할 수 없다.
+ * 봉인 문맥은 승인 challenge와 같다(scope = enrollment_id, 필드 유형 255) — 증인 기기 공개키로만 열린다(D-055 L2)
+ */
+export function witnessChallenge(
+  pepper: Uint8Array,
+  enrollmentId: string,
+  deviceId: string,
+  codeVerifiedAt: string,
+): Buffer {
+  return createHmac('sha256', pepper)
+    .update('bozone/device-witness-pop/v1\0')
+    .update(`${enrollmentId}\0${deviceId}\0${codeVerifiedAt}`)
     .digest();
 }
 
@@ -148,6 +165,12 @@ const proofInvalid = () =>
 /** 재래핑 제출: 대상·DEK 검사(0017 data_key_wrap_check, assert_dek_owner) 거부를 등록 맥락 문구로(L4). 나머지는 mapEnrollError */
 function mapRewrapError(e: unknown): never {
   const c = pg(e);
+  if (c.code === 'P0001' && c.message?.includes('witness must be another active device'))
+    throw new HttpError(
+      409,
+      'witness_not_allowed',
+      '이 기기는 이 등록을 확인할 수 없습니다(승인 중인 기기·새 기기는 확인 기기가 될 수 없습니다).',
+    );
   if (c.code === 'P0001' && c.message?.includes('already rewrapped'))
     throw new HttpError(409, 'already_rewrapped', '이 키는 이미 새 기기로 옮겼습니다. 건너뛸 필요가 없습니다.');
   if (c.code === 'P0001' && (c.message?.includes('wrap target') || c.message?.includes('data key')))
@@ -788,7 +811,10 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           params: EnrollmentParams,
           headers: ProofHeaders,
           body: z.object({ dataKeyId: z.uuid() }),
-          response: { 200: Progress.extend({ reentries: z.number().int() }) },
+          response: {
+            // reentries = 새 재입력 표시, reentriesDeferred = 진행 중 비-draft 청구라 표시를 보류한 필드 수(검토 L1)
+            200: Progress.extend({ reentries: z.number().int(), reentriesDeferred: z.number().int() }),
+          },
         },
       },
       async (req) => {
@@ -801,8 +827,8 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             if (e.status !== 'rewrapping')
               throw new HttpError(409, 'enroll_state', '지문 확인을 마친 등록만 재래핑할 수 있습니다.');
             assertApproverProof(e, dev, req.headers['x-approver-proof']);
-            const s = rowsOf<{ outcome: 'skipped' | 'other_device'; reentries: number }>(
-              await tx.execute(sql`select outcome, reentries
+            const s = rowsOf<{ outcome: 'skipped' | 'other_device'; reentries: number; deferred: number }>(
+              await tx.execute(sql`select outcome, reentries, deferred
                 from app.device_enroll_skip_unrecoverable(${req.params.id}, ${dev}, ${req.body.dataKeyId})`),
             )[0]!;
             if (s.outcome === 'other_device') return null;
@@ -810,17 +836,128 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               await tx.execute(sql`select status, rewrap_total as "rewrapTotal", rewrap_done as "rewrapDone"
                                      from app.device_enroll_progress(${req.params.id})`),
             )[0]!;
-            return { ...p, reentries: s.reentries };
+            return { ...p, reentries: s.reentries, reentriesDeferred: s.deferred };
           })
           .catch(mapRewrapError);
-        // 승인 기기의 '열 수 없음' 알림은 커밋됐다. 그 DEK를 열 수 있을지 모르는 다른 기기에서 승인을 다시 하게 안내한다
+        // 승인 기기의 '열 수 없음' 알림은 커밋됐다. 다른 기기가 이 등록에서 확인(증인)하거나, 그 기기에서 승인을 다시 하게 안내한다
         if (r === null)
           throw new HttpError(
             409,
             'other_device_can_open',
-            '다른 기기에 이 키가 있습니다. 그 기기로 이 키를 열 수 있을 수 있으니, 새 기기에서 등록을 다시 요청하고 그 기기에서 승인해 주세요.',
+            '다른 기기에 이 키가 있습니다. 그 기기에서 [내 기기 > 열 수 없는 키 확인]을 하거나, 새 기기에서 다시 요청해 그 기기에서 승인해 주세요.',
           );
         return { enrollmentId: req.params.id, ...r };
+      },
+    );
+
+    // 5-2) 증인 확인(D-055 L2): 같은 사용자의 다른 active 기기(승인 기기·새 기기 아님)가 열린 등록에서 승인 기기가 열 수 없다고 알린 DEK를
+    //      자기 래핑본으로 열어 본다. 응답 = 이 기기 공개키로 봉인한 증인 c + 확인할 DEK와 이 기기 앞 래핑본. 확인할 것이 없으면 404
+    app.get(
+      '/devices/enrollments/witness',
+      {
+        preHandler: authed,
+        schema: {
+          operationId: 'getEnrollmentWitness',
+          tags: ['devices'],
+          response: {
+            200: z.object({
+              enrollmentId: z.uuid(),
+              challenge: ApproverChallenge,
+              items: z.array(
+                z.object({
+                  dataKeyId: z.uuid(),
+                  tenantId: z.uuid(),
+                  wrap: z.object({ alg: z.string(), enc: z.string(), wrappedDek: z.string() }),
+                }),
+              ),
+            }),
+          },
+        },
+      },
+      async (req, reply) => {
+        const a = req.auth!;
+        const dev = approverGate(req);
+        const r = await deps.db.user(a.sub, async (tx) => {
+          const items = rowsOf<{ enrollmentId: string; dataKeyId: string; tenantId: string }>(
+            await tx.execute(sql`select enrollment_id as "enrollmentId", data_key_id as "dataKeyId", tenant_id as "tenantId"
+                                   from app.device_enroll_witness_items(${dev})`),
+          );
+          if (!items.length) return null;
+          const e = await loadEnrollment(tx, a.sub, items[0]!.enrollmentId);
+          const k = rowsOf<DeviceKeyRow>(
+            await tx.execute(sql`select alg, public_key as "publicKey" from app.device_key
+                                  where id = ${dev} and user_id = ${a.sub} and status = 'active'`),
+          )[0]!;
+          const roles = new Map(
+            rowsOf<{ tenantId: string; role: TenantRole }>(
+              await tx.execute(
+                sql`select tenant_id as "tenantId", role::text as role from app.membership where user_id = ${a.sub}`,
+              ),
+            ).map((m) => [m.tenantId, m.role]),
+          );
+          return { e, k, items, roles };
+        });
+        if (!r || !r.e.codeVerifiedAt)
+          throw new HttpError(404, 'not_found', '이 기기에서 확인할 열 수 없는 키가 없습니다.');
+        const wraps = new Map<string, { alg: string; enc: string; wrappedDek: string }>();
+        for (const tenantId of new Set(r.items.map((m) => m.tenantId))) {
+          const role = r.roles.get(tenantId);
+          if (!role) continue;
+          const ids = r.items.filter((m) => m.tenantId === tenantId).map((m) => m.dataKeyId);
+          for (const w of await ownDeviceWraps(deps.db, { tenantId, userId: a.sub, role, deviceId: dev }, ids))
+            wraps.set(w.dataKeyId, { alg: w.alg, enc: b64url(w.enc), wrappedDek: b64url(w.wrappedDek) });
+        }
+        void reply.header('cache-control', 'no-store');
+        return {
+          enrollmentId: r.e.id,
+          challenge: await seal(
+            witnessChallenge(pepper, r.e.id, dev, r.e.codeVerifiedAt),
+            dev,
+            r.k,
+            r.e.id,
+            APPROVER_CHALLENGE_FIELD_TYPE,
+          ),
+          items: r.items.flatMap((m) => {
+            const wrap = wraps.get(m.dataKeyId);
+            return wrap ? [{ dataKeyId: m.dataKeyId, tenantId: m.tenantId, wrap }] : [];
+          }),
+        };
+      },
+    );
+
+    // 5-3) 증인 알림: 이 기기도 그 DEK를 열 수 없다(증인 c 대조 뒤 DB가 같은 등록 안에서만 유효한 표식을 남긴다). 승인 기기가 다시 건너뛰면 통과한다
+    app.post(
+      '/devices/enrollments/witness',
+      {
+        preHandler: authed,
+        schema: {
+          operationId: 'reportUnopenableDataKey',
+          tags: ['devices'],
+          body: z.object({ enrollmentId: z.uuid(), dataKeyId: z.uuid(), proof: Proof }),
+          response: { 200: z.object({ enrollmentId: z.uuid(), dataKeyId: z.uuid(), recorded: z.boolean() }) },
+        },
+      },
+      async (req) => {
+        const a = req.auth!;
+        const dev = approverGate(req);
+        const { enrollmentId, dataKeyId, proof } = req.body;
+        const recorded = await deps.db
+          .user(a.sub, async (tx) => {
+            const e = await loadEnrollment(tx, a.sub, enrollmentId);
+            if (e.status !== 'rewrapping' || !e.codeVerifiedAt)
+              throw new HttpError(409, 'enroll_state', '기기 등록이 이 단계를 진행할 수 있는 상태가 아닙니다.');
+            const expected = witnessChallenge(pepper, e.id, dev, e.codeVerifiedAt);
+            const ok = safeEqual(fromB64url(proof), expected);
+            expected.fill(0);
+            if (!ok) throw proofInvalid();
+            return rowsOf<{ ok: boolean }>(
+              await tx.execute(
+                sql`select app.device_enroll_report_unopenable(${enrollmentId}, ${dev}, ${dataKeyId}) ok`,
+              ),
+            )[0]!.ok;
+          })
+          .catch(mapRewrapError);
+        return { enrollmentId, dataKeyId, recorded };
       },
     );
 

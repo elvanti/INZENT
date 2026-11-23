@@ -161,6 +161,7 @@ export function DevicesPanel() {
         <div className={styles.actions}>
           <Link to="/security/devices/add">이 기기 추가 요청(새 기기)</Link>
           <Link to="/security/devices/approve">다른 기기 승인(이미 쓰는 기기)</Link>
+          <Link to="/security/devices/witness">열 수 없는 키 확인(다른 기기가 승인 중일 때)</Link>
         </div>
       </section>
 

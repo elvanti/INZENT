@@ -88,11 +88,11 @@ async function rewrapWhatOpens(token: string, enr: { id: string; proof: string }
   if (wraps.length) expect((await callP('POST', `/devices/enrollments/${enr.id}/rewrap`, token, enr.proof, { wraps })).statusCode).toBe(200);
   return bad;
 }
-/** A 앞 래핑본을 같은 길이의 쓰레기로(슈퍼유저 — sigreq_submit이 검증 없이 넣는 고객 래핑본 흉내) */
-const garbageForA = (dek: string) =>
+/** 그 기기 앞 래핑본을 같은 길이의 쓰레기로(슈퍼유저 — sigreq_submit이 검증 없이 넣는 고객 래핑본 흉내) */
+const garbageFor = (dek: string, deviceId = A.deviceId) =>
   t.pg.query(`update app.data_key_wrap set wrapped_dek = $3 where data_key_id = $1 and device_key_id = $2`, [
     dek,
-    A.deviceId,
+    deviceId,
     randomBytes(48),
   ]);
 async function addCustomer(token: string, med: string) {
@@ -109,7 +109,7 @@ beforeAll(async () => {
   A = o.planner;
   await addCustomer(A.fresh, MED[0]!);
   await addCustomer(A.fresh, MED[1]!);
-  await garbageForA(customers[1]!.dek);
+  await garbageFor(customers[1]!.dek);
 }, 240_000);
 afterAll(async () => {
   await t?.close();
@@ -152,7 +152,7 @@ describe('skipUnrecoverableDataKey(실키)', () => {
     expect([done.statusCode, done.json().error.code]).toEqual([409, 'already_rewrapped']);
     const r = await callP('POST', `/devices/enrollments/${B.id}/rewrap/skip`, tok, B.proof, { dataKeyId: bad[0] });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toEqual({ enrollmentId: B.id, status: 'rewrapping', rewrapTotal: 2, rewrapDone: 2, reentries: 1 });
+    expect(r.json()).toEqual({ enrollmentId: B.id, status: 'rewrapping', rewrapTotal: 2, rewrapDone: 2, reentries: 1, reentriesDeferred: 0 });
     // 재시도 멱등
     expect((await callP('POST', `/devices/enrollments/${B.id}/rewrap/skip`, tok, B.proof, { dataKeyId: bad[0] })).json().reentries).toBe(0);
     expect((await callP('GET', `/devices/enrollments/${B.id}/rewrap`, tok, B.proof)).json().items).toEqual([]);
@@ -165,14 +165,19 @@ describe('skipUnrecoverableDataKey(실키)', () => {
     expect(await q(`select 1 from app.data_key_wrap where data_key_id = $1 and device_key_id = $2`, [bad[0], B.deviceId])).toEqual([]);
     const a = await q<{ meta: Record<string, unknown> }>(`select meta from audit.audit_log where action = 'device_rewrap_skip' order by id`);
     expect(a.map((x) => x.meta)).toEqual([
-      { outcome: 'skipped', enrollment_id: B.id, data_key_id: bad[0], approver_device_key_id: A.deviceId, reentries: 1 },
+      { outcome: 'skipped', enrollment_id: B.id, data_key_id: bad[0], approver_device_key_id: A.deviceId, reentries: 1, deferred: 0 },
     ]);
   });
 
-  it('B가 나머지 필드를 복호화하고, 건너뛴 필드는 래핑본이 없으며 재입력 대상으로 표시돼 있다', async () => {
-    let bTok = (await call('POST', `/devices/${B.deviceId}/use`, tok)).json().accessToken as string;
+  /** dev = B, 최근 MFA 세션 */
+  const asB = async () => {
+    const bTok = (await call('POST', `/devices/${B.deviceId}/use`, (await freshA()).noDev)).json().accessToken as string;
     t.clock.now += 30_000;
-    bTok = (await call('POST', '/auth/totp/verify', bTok, { code: totpAt(A.totp, totpStep(t.clock.now)) })).json().accessToken as string;
+    return (await call('POST', '/auth/totp/verify', bTok, { code: totpAt(A.totp, totpStep(t.clock.now)) })).json().accessToken as string;
+  };
+
+  it('B가 나머지 필드를 복호화하고, 건너뛴 필드는 래핑본이 없으며 재입력 대상으로 표시돼 있다', async () => {
+    const bTok = await asB();
     const ok = (await call('GET', `/customers/${customers[0]!.id}/sensitive`, bTok)).json();
     const w = ok.wraps[0];
     const dek = await unwrapDek(
@@ -189,25 +194,68 @@ describe('skipUnrecoverableDataKey(실키)', () => {
     ).toEqual([{ entity_type: 'customer', entity_id: customers[1]!.id, field: 'medical_note_enc' }]);
   });
 
-  it('다른 active 기기(B)가 열 수 있으면 409 other_device_can_open(A의 알림은 남음), 모든 기기가 못 여는 DEK는 다음 등록에서도 건너뛸 수 있다', async () => {
-    await addCustomer(tok, MED[2]!); // A·B에 정상 래핑
+  it('다른 active 기기(B)에 래핑본이 있으면 409 other_device_can_open. B가 같은 등록에서 증인으로 확인: 열 수 있는 키는 그대로, 못 여는 키만 알리면 A의 건너뛰기 통과(L2)', async () => {
+    await addCustomer(tok, MED[2]!); // A·B에 정상 래핑 → A 것만 쓰레기(B는 열 수 있다)
     const x3 = customers[2]!.dek;
-    await garbageForA(x3);
+    await garbageFor(x3);
+    await addCustomer(tok, MED[2]!); // A·B 둘 다 쓰레기(아무도 못 연다)
+    const x4 = customers[3]!.dek;
+    await garbageFor(x4);
+    await garbageFor(x4, B.deviceId);
     const D = await enrollAndConfirm(tok);
     const bad = await rewrapWhatOpens(tok, D);
-    expect(bad.sort()).toEqual([customers[1]!.dek, x3].sort());
-    const r = await callP('POST', `/devices/enrollments/${D.id}/rewrap/skip`, tok, D.proof, { dataKeyId: x3 });
-    expect([r.statusCode, r.json().error.code]).toEqual([409, 'other_device_can_open']);
-    expect(await q(`select device_key_id::text d, kind from app.data_key_unrecoverable where data_key_id = $1`, [x3])).toEqual([
-      { d: A.deviceId, kind: 'approver_unopenable' },
-    ]);
-    expect(await q(`select 1 from app.sensitive_reentry where lost_data_key_id = $1`, [x3])).toEqual([]);
-    // B에는 표식만 있고 래핑본이 없다(아무 기기도 못 여는 DEK) → 건너뛸 수 있다
+    expect(bad.sort()).toEqual([customers[1]!.dek, x3, x4].sort());
+    for (const k of [x3, x4]) {
+      const r = await callP('POST', `/devices/enrollments/${D.id}/rewrap/skip`, tok, D.proof, { dataKeyId: k });
+      expect([r.statusCode, r.json().error.code]).toEqual([409, 'other_device_can_open']);
+    }
+    // B에는 래핑본이 없다(앞 등록에서 건너뜀, 아무 기기도 못 여는 DEK) → 바로 건너뛸 수 있다
     const r2 = await callP('POST', `/devices/enrollments/${D.id}/rewrap/skip`, tok, D.proof, { dataKeyId: customers[1]!.dek });
     expect(r2.statusCode).toBe(200);
     expect(r2.json().reentries).toBe(0); // 이미 열린 재입력 표시가 있다
+
+    // 증인: 승인 기기 A 자신은 확인할 것이 없다(404). B는 x3·x4를 받아 자기 키로 열어 본다
+    expect((await call('GET', '/devices/enrollments/witness', tok)).json().error.code).toBe('not_found');
+    const bTok = await asB();
+    const w = await call('GET', '/devices/enrollments/witness', bTok);
+    expect(w.statusCode).toBe(200);
+    expect(w.headers['cache-control']).toBe('no-store');
+    expect(w.json().enrollmentId).toBe(D.id);
+    expect(w.json().items.map((i: { dataKeyId: string }) => i.dataKeyId).sort()).toEqual([x3, x4].sort());
+    const ch = w.json().challenge;
+    const cd = await unwrapDek({ alg: ch.alg, enc: unb64(ch.enc), wrappedDek: unb64(ch.wrappedDek) }, { deviceKeyId: B.deviceId, keyPair: B.kp }, { tenantId: D.id, dataKeyId: ch.dataKeyId });
+    const proof = b64(await decryptField(cd, { tenantId: D.id, fieldTypeId: APPROVER_CHALLENGE_FIELD_TYPE }, unb64(ch.envelope)));
+    expect(proof).not.toBe(D.proof); // 승인 c와 다른 값(라벨·기기 분리)
+    const opens: string[] = [];
+    for (const it of w.json().items) {
+      try {
+        await unwrapDek({ alg: it.wrap.alg, enc: unb64(it.wrap.enc), wrappedDek: unb64(it.wrap.wrappedDek) }, { deviceKeyId: B.deviceId, keyPair: B.kp }, { tenantId: it.tenantId, dataKeyId: it.dataKeyId });
+        opens.push(it.dataKeyId);
+      } catch (e) {
+        expect((e as { code?: string }).code).toBe('UNWRAP_FAILED');
+      }
+    }
+    expect(opens).toEqual([x3]);
+    // 증명 틀림 403, 승인 기기의 증명으로 대신할 수 없다, 승인 기기 세션은 증인이 될 수 없다
+    const url = '/devices/enrollments/witness';
+    expect((await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof: b64(new Uint8Array(32)) })).json().error.code).toBe('device_proof_invalid');
+    expect((await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof: D.proof })).json().error.code).toBe('device_proof_invalid');
+    expect((await call('POST', url, tok, { enrollmentId: D.id, dataKeyId: x4, proof: D.proof })).json().error.code).toBe('device_proof_invalid');
+    const rep = await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof });
+    expect(rep.json()).toEqual({ enrollmentId: D.id, dataKeyId: x4, recorded: true });
+    expect((await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof })).json().recorded).toBe(false);
+    // 이제 A의 건너뛰기: x4는 통과, x3은 B가 열 수 있으므로 여전히 거부
+    const s4 = await callP('POST', `/devices/enrollments/${D.id}/rewrap/skip`, tok, D.proof, { dataKeyId: x4 });
+    expect([s4.statusCode, s4.json().reentries]).toEqual([200, 1]);
+    expect((await callP('POST', `/devices/enrollments/${D.id}/rewrap/skip`, tok, D.proof, { dataKeyId: x3 })).json().error.code).toBe('other_device_can_open');
     expect((await callP('POST', `/devices/enrollments/${D.id}/activate`, tok, D.proof)).json().error.code).toBe('rewrap_incomplete');
     const outcomes = (await q<{ o: string }>(`select meta->>'outcome' o from audit.audit_log where action = 'device_rewrap_skip' order by id`)).map((x) => x.o);
-    expect(outcomes).toEqual(['skipped', 'other_device', 'skipped']);
+    // L3: x3 두 번째 거부는 같은 등록의 같은 알림이라 감사를 다시 남기지 않는다
+    expect(outcomes).toEqual(['skipped', 'other_device', 'other_device', 'skipped', 'witness', 'skipped']);
+
+    // L2: 새 등록(E)에서는 D에서 B가 남긴 알림이 효력이 없다 → x4도 다시 거부
+    const E = await enrollAndConfirm(tok);
+    await rewrapWhatOpens(tok, E);
+    expect((await callP('POST', `/devices/enrollments/${E.id}/rewrap/skip`, tok, E.proof, { dataKeyId: x4 })).json().error.code).toBe('other_device_can_open');
   });
 });

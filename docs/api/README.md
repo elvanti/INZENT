@@ -134,7 +134,7 @@
 | 403 | `approver_proof_invalid` | 승인 기기 소지 증명 실패(등록이 취소됨) | devices |
 | 403 | `approver_proof_required` | confirm 뒤 단계(재래핑 조회·제출·활성화)에 승인 기기 소지 증명(`x-approver-proof`)이 없거나 틀림(등록은 유지) | devices |
 | 403 | `device_proof_required` | active 기기 폐기에 남는 다른 기기의 소지 증명(`proof`·`issuedAt`) 또는 세션 기기가 없음 | devices |
-| 403 | `device_proof_invalid` | 폐기 소지 증명이 틀리거나 만료(5분)·세션 기기가 active가 아님 | devices |
+| 403 | `device_proof_invalid` | 폐기 소지 증명이 틀리거나 만료(5분)·세션 기기가 active가 아님, 증인 소지 증명이 틀림 | devices |
 | 403 | `origin_not_allowed` | `Origin`이 허용 목록에 없음 | auth(refresh·logout) |
 | 404 | `not_found` | 자원 없음·다른 조직·경로 없음 | 전체 |
 | 404 | `device_not_found` | 사용할 수 없는 기기 | devices |
@@ -183,7 +183,8 @@
 | 409 | `fingerprint_mismatch` | 새 기기 공개키 지문 불일치 | devices |
 | 409 | `rewrap_incomplete` | 새 기기로 재래핑하지 않은 DEK가 남음 | devices |
 | 409 | `already_rewrapped` | 이미 새 기기로 재래핑한 DEK는 건너뛸 수 없음 | devices |
-| 409 | `other_device_can_open` | 다른 active 기기가 그 DEK를 열 수 있을 수 있어 건너뛰지 않음(그 기기에서 승인을 다시) | devices |
+| 409 | `other_device_can_open` | 다른 active 기기가 그 DEK를 열 수 있을 수 있어 건너뛰지 않음(그 기기가 이 등록에서 증인으로 확인하거나 그 기기에서 승인을 다시) | devices |
+| 409 | `witness_not_allowed` | 승인 중인 기기·새 기기·active가 아닌 기기는 증인이 될 수 없음 | devices |
 | 409 | `last_device` | 마지막 active 기기는 폐기 불가 | devices |
 | 409 | `self_revoke` | 세션 기기 자신은 폐기 불가(다른 기기에서 폐기하거나 분실 선언) | devices |
 | 409 | `already_assigned` | 이미 배정됨 | tenant |
@@ -259,4 +260,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-23 | 청구 민감 템플릿 값(D-053 T2-1): `getClaimSensitiveValues` 1개 operation(sensitive.md), `createClaim`·`updateClaim` 본문에 `valuesEnc`·`dataKey`, 청구 응답에 `hasSensitiveValues`. 기존 오류 코드(`bad_envelope`·`nothing_to_write`·`bad_data_key`·`wraps_incomplete`·`keys_loss_pending`)가 claims에서도 난다. T1-4(dfc0e54) devices 2개와 합쳐 합계 95개 |
 | 2026-11-23 | 브라우저 청구 PDF 조립(D-053 T2-4): `getClaimSensitiveValues` 응답에 `signatures`(commitment 대조용) 추가. operation 수 변화 없음(합계 95개) |
 | 2026-11-23 | D-053 T2-4 검토 M1: `registerClaimDocuments`·`claimDocumentReady`에 선택 `expectedVersion`(불일치 409 `version_conflict`). operation 수 변화 없음(합계 95개) |
-| 2026-11-23 | 열 수 없는 DEK 건너뛰기(D-053 T1-4 M3, D-055): `skipUnrecoverableDataKey` 1개 operation(devices.md), 오류 코드 2개(`already_rewrapped`·`other_device_can_open`) 추가. 합계 96개 |
+| 2026-11-23 | 열 수 없는 DEK 건너뛰기(D-053 T1-4 M3, D-055): `skipUnrecoverableDataKey`·`getEnrollmentWitness`·`reportUnopenableDataKey` 3개 operation(devices.md), 오류 코드 3개(`already_rewrapped`·`other_device_can_open`·`witness_not_allowed`) 추가. 합계 98개 |

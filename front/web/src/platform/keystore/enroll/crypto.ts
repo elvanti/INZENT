@@ -169,7 +169,8 @@ export interface RewrapOut {
 
 /**
  * 승인 기기: 한 페이지의 DEK를 자기 래핑본으로 풀어 새 기기 공개키로 다시 래핑한다.
- * 이 기기 앞 래핑본이 없거나(approverWrap null) 풀리지 않는 DEK는 unrecoverable로 돌려준다(N1: 이 기기로 옮길 수 없는 키, 처리 정책은 후속).
+ * 이 기기 앞 래핑본이 없거나(approverWrap null) 풀리지 않는 DEK는 unrecoverable로 돌려준다(N1: 이 기기로 옮길 수 없는 키 — 사람 확인 뒤
+ * 건너뛰기(복구 불가 표식 + 재입력 표시, D-055)로 처리한다).
  * 새 기기 공개키 쪽 오류(형식 등)는 DEK 문제가 아니므로 그대로 던진다.
  */
 export async function rewrapForNewDevice(
@@ -213,6 +214,34 @@ export async function rewrapForNewDevice(
     }
   }
   return { wraps, unrecoverable };
+}
+
+/**
+ * 증인 기기(D-055): 승인 기기가 열 수 없다고 한 DEK를 이 기기 래핑본으로 열어 본다. 열린 DEK는 즉시 폐기하고 id만 나눠 돌려준다.
+ * 열 수 있는 키가 있으면 그 키는 알리지 않는다(이 기기에서 승인해야 하는 상황).
+ */
+export async function checkUnopenable(
+  userId: string,
+  items: { dataKeyId: string; tenantId: string; wrap: { alg: string; enc: string; wrappedDek: string } }[],
+): Promise<{ unopenable: string[]; openable: string[] }> {
+  const device = await keystore.forUser(userId).loadDevice();
+  const unopenable: string[] = [];
+  const openable: string[] = [];
+  for (const it of items) {
+    try {
+      const dek = await unwrapDek(
+        { alg: it.wrap.alg, enc: fromB64url(it.wrap.enc), wrappedDek: fromB64url(it.wrap.wrappedDek) },
+        device,
+        { tenantId: it.tenantId, dataKeyId: it.dataKeyId },
+      );
+      disposeDataKey(dek);
+      openable.push(it.dataKeyId);
+    } catch (e) {
+      if (!(e instanceof CryptoCoreError)) throw e;
+      unopenable.push(it.dataKeyId);
+    }
+  }
+  return { unopenable, openable };
 }
 
 function b64url(b: Uint8Array): string {

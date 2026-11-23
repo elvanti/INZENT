@@ -619,6 +619,7 @@ describe('승인 기기', () => {
     await enterCodeAndConfirm();
     await checkFingerprintAndApprove();
     expect(await screen.findByText(/이 기기로 열 수 없는 암호 키 1개가 있습니다\. 이 항목은 복구할 수 없습니다/)).toBeTruthy();
+    expect(screen.getByText(/이 등록에서만\s*복구 불가로 처리됩니다/)).toBeTruthy();
     expect(api.calls.some((c) => c.key.endsWith('/activate'))).toBe(false);
     expect(api.calls.some((c) => c.key.endsWith('/skip'))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '재입력 대상으로 표시하고 계속' }));
@@ -634,20 +635,30 @@ describe('승인 기기', () => {
     await expectStoreClean([CODE, s.proof, s.challenge!.envelope, bad.wrap.wrappedDek, ...[...s.got.values()].map((w) => w.wrappedDek)]);
   });
 
-  it('N1(D-055): 다른 기기가 그 키를 열 수 있으면(409 other_device_can_open) 멈추고 그 기기에서 승인하도록 안내, 활성화 없음', async () => {
+  it('N1(D-055 L2·I8): 다른 기기에 래핑본이 있는 키는 막히고(409) 나머지는 건너뛴다 → "앞서 1개 항목" 안내 + 다시 시도·등록 취소, 증인 확인 뒤 다시 시도하면 활성화', async () => {
     signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
-    const { s, api } = await approverServer(2);
+    const { s, api } = await approverServer(3);
     s.deks[0]!.wrap = null;
+    s.deks[1]!.wrap = null;
     s.otherDevice.add(s.deks[0]!.id);
     renderApp('/security/devices/approve');
     await enterCodeAndConfirm();
     await checkFingerprintAndApprove();
     fireEvent.click(await screen.findByRole('button', { name: '재입력 대상으로 표시하고 계속' }));
-    expect(await screen.findByText(/그 다른 기기에서 승인해 주세요/)).toBeTruthy();
+    expect(await screen.findByText(/앞서 1개 항목은 이미 이 등록에서 재입력 대상으로 표시했습니다/)).toBeTruthy();
+    expect(screen.getByText(/남은 1개 키는 다른 기기에도 있어 건너뛰지 않았습니다/)).toBeTruthy();
     expect(screen.getByRole('button', { name: '등록 취소(대기 기기 폐기)' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '이어서 진행' })).toBeNull();
     expect(api.calls.some((c) => c.key.endsWith('/activate'))).toBe(false);
-    expect(s.skipped.size).toBe(0);
+    // 막힌 키도 서버에 알림이 남도록 두 키 모두 보냈다
+    expect(api.calls.filter((c) => c.key.endsWith('/rewrap/skip'))).toHaveLength(2);
+    expect([...s.skipped]).toEqual([s.deks[1]!.id]);
+    // 다른 기기가 증인으로 알렸다(서버 상태 변화) → 다시 시도하면 건너뛰기 → 재래핑 → 활성화
+    s.otherDevice.clear();
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(await screen.findByText(/새 기기를 승인했습니다/)).toBeTruthy();
+    expect(s.skipped.size).toBe(2);
+    expect(api.calls.filter((c) => c.key.endsWith('/activate'))).toHaveLength(1);
   });
 
   it('TOTP 미등록이면 승인 대신 2단계 인증 등록 유도(N25), 세션 기기가 없으면 안내', async () => {
@@ -660,5 +671,58 @@ describe('승인 기기', () => {
     signedIn(me({ totpEnabled: true, sessionDeviceId: null }));
     renderApp('/security/devices/approve');
     expect(await screen.findByText(/이 세션에 연결된 기기가 없어 승인할 수 없습니다/)).toBeTruthy();
+  });
+});
+
+describe('증인 기기(D-055 L2)', () => {
+  /** 이 기기(A) 키로 봉인한 증인 challenge + 확인할 키 2개(하나는 열림, 하나는 쓰레기) */
+  async function witnessServer() {
+    const a = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: A, alg: ALG, keyPair: a.keyPair });
+    const c = new Uint8Array(randomBytes(32));
+    const proof = b64(c);
+    const cdek = await createDataKey(uuidV7());
+    const cw = await wrapDek(cdek, { deviceKeyId: A, alg: ALG, publicKey: unb64(a.publicKey) }, { tenantId: ENR });
+    const challenge = {
+      dataKeyId: cdek.id,
+      alg: cw.alg,
+      enc: b64(cw.enc),
+      wrappedDek: b64(cw.wrappedDek),
+      envelope: b64(await encryptField(cdek, { tenantId: ENR, fieldTypeId: 255 }, c)),
+    };
+    const items = [];
+    for (const garbage of [false, true]) {
+      const dek = await createDataKey(uuidV7());
+      const w = await wrapDek(dek, { deviceKeyId: A, alg: ALG, publicKey: unb64(a.publicKey) }, { tenantId: T1 });
+      items.push({ dataKeyId: dek.id, tenantId: T1, wrap: { alg: w.alg, enc: b64(w.enc), wrappedDek: garbage ? b64(new Uint8Array(randomBytes(w.wrappedDek.length))) : b64(w.wrappedDek) } });
+    }
+    return { proof, challenge, items };
+  }
+
+  it('열 수 있는 키는 알리지 않고 이 기기에서 승인하도록 안내, 열 수 없는 키만 알린다. store에 비밀 없음', async () => {
+    signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
+    const w = await witnessServer();
+    const api = patternApi([
+      [/^GET \/v1\/devices\/enrollments\/witness$/, () => [200, { enrollmentId: ENR, challenge: w.challenge, items: w.items }]],
+      [/^POST \/v1\/devices\/enrollments\/witness$/, (b) => [200, { ...(b as object), recorded: true }]],
+    ]);
+    renderApp('/security/devices/witness');
+    fireEvent.click(await screen.findByRole('button', { name: '이 기기로 확인' }));
+    expect(await screen.findByText(/이 기기는 키 1개를 열 수 있습니다/)).toBeTruthy();
+    expect(screen.getByText(/이 기기로도 열 수 없는 키가 1개 있습니다/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '이 기기도 열 수 없다고 알리기' }));
+    expect(await screen.findByText(/키 1개를 알렸습니다/)).toBeTruthy();
+    const posts = api.calls.filter((x) => x.key === 'POST /v1/devices/enrollments/witness');
+    expect(posts.map((x) => x.body)).toEqual([{ enrollmentId: ENR, dataKeyId: w.items[1]!.dataKeyId, proof: w.proof }]);
+    await expectStoreClean([w.proof, w.challenge.envelope, w.challenge.wrappedDek, ...w.items.map((i) => i.wrap.wrappedDek)]);
+    expect(Object.keys(store.getState().api.queries).filter((k) => k.startsWith('getEnrollmentWitness'))).toEqual([]);
+  });
+
+  it('확인할 키가 없으면(404) 안내만', async () => {
+    signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
+    patternApi([[/^GET \/v1\/devices\/enrollments\/witness$/, () => err(404, 'not_found')]]);
+    renderApp('/security/devices/witness');
+    fireEvent.click(await screen.findByRole('button', { name: '이 기기로 확인' }));
+    expect(await screen.findByText(/지금 이 기기에서 확인할 키가 없습니다/)).toBeTruthy();
   });
 });

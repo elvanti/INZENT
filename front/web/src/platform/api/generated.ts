@@ -220,6 +220,12 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    getEnrollmentWitness: build.query<GetEnrollmentWitnessApiResponse, GetEnrollmentWitnessApiArg>({
+      query: () => ({ url: `/v1/devices/enrollments/witness` }),
+    }),
+    reportUnopenableDataKey: build.mutation<ReportUnopenableDataKeyApiResponse, ReportUnopenableDataKeyApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/enrollments/witness`, method: 'POST', body: queryArg.body }),
+    }),
     activateDeviceEnrollment: build.mutation<ActivateDeviceEnrollmentApiResponse, ActivateDeviceEnrollmentApiArg>({
       query: (queryArg) => ({
         url: `/v1/devices/enrollments/${queryArg.id}/activate`,
@@ -1445,12 +1451,45 @@ export type SkipUnrecoverableDataKeyApiResponse = /** status 200 Default Respons
   rewrapTotal: number | null;
   rewrapDone: number;
   reentries: number;
+  reentriesDeferred: number;
 };
 export type SkipUnrecoverableDataKeyApiArg = {
   id: string;
   'x-approver-proof'?: string;
   body: {
     dataKeyId: string;
+  };
+};
+export type GetEnrollmentWitnessApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  challenge: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+  items: {
+    dataKeyId: string;
+    tenantId: string;
+    wrap: {
+      alg: string;
+      enc: string;
+      wrappedDek: string;
+    };
+  }[];
+};
+export type GetEnrollmentWitnessApiArg = void;
+export type ReportUnopenableDataKeyApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  dataKeyId: string;
+  recorded: boolean;
+};
+export type ReportUnopenableDataKeyApiArg = {
+  body: {
+    enrollmentId: string;
+    dataKeyId: string;
+    proof: string;
   };
 };
 export type ActivateDeviceEnrollmentApiResponse = /** status 200 Default Response */ {

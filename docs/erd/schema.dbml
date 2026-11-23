@@ -429,7 +429,7 @@ Table app.data_key_unrecoverable {
   created_at "timestamp with time zone" [not null, default: `now()`]
 
   indexes {
-    (data_key_id, device_key_id) [pk]
+    (data_key_id, device_key_id, enrollment_id) [pk]
   }
 
   Note: 'RLS on(force) · 정책 2 · 트리거 0'

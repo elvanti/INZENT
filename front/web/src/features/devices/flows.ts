@@ -8,13 +8,15 @@
 // - 승인 측 지문 고정(검토 M2): confirm에 성공하면 확인한 새 기기 id·지문(공개값)을 키스토어에 등록별로 남겨 재개 때 자동 대조한다.
 // - 승인 기기 소지 증명 c(T1-4 M2): confirm 뒤 재래핑 조회·제출·활성화에도 x-approver-proof 헤더로 다시 낸다. c는 화면 메모리에만 두고,
 //   재개할 때는 재봉인 GET(getEnrollmentChallenge)을 이 기기 키로 다시 연다(c는 결정적이라 같은 값).
-// - 승인 기기가 열 수 없는 DEK(N1, D-055): 사람이 확인하면 skipUnrecoverable로 '복구 불가' 표식 + 재입력 대상, 다시 재래핑을 돌려 활성화한다.
+// - 승인 기기가 열 수 없는 DEK(N1, D-055): 사람이 확인하면 skipUnrecoverable로 '복구 불가' 표식 + 재입력 대상(이 등록에서만), 다시 재래핑을 돌려
+//   활성화한다. 다른 기기에 래핑본이 있으면 그 기기가 증인(loadWitness·reportUnopenable)으로 확인한 뒤 다시 시도한다.
 // - active 기기 폐기(T1-4 H1): 이 세션 기기(남는 기기)가 폐기 challenge를 열어 proof·issuedAt을 함께 보낸다. '이 기기' 자신은 폐기 불가.
 import { authApi } from '../../platform/api';
 import type { VerifyDeviceEnrollmentCodeApiResponse } from '../../platform/api/generated';
 import { withRecovery, type Recovery } from '../../platform/api/recovery';
 import { keystore, type ApprovalRecord } from '../../platform/keystore';
 import {
+  checkUnopenable,
   enrollThisDevice,
   fingerprintOf,
   localKeys,
@@ -29,6 +31,7 @@ import {
 import { selectSession, sessionActions } from '../../state/sessionSlice';
 import type { Flow, RootState } from '../../state/store';
 import { devicesApi } from './api';
+import { describeError } from './model/describe';
 
 /** 재래핑 한 페이지 크기(서버 1..500, 제출도 500개까지) */
 export const REWRAP_PAGE = 100;
@@ -254,32 +257,113 @@ export function rewrapEnrollment(
   };
 }
 
+export interface SkipResult {
+  /** 이번에 건너뛴(복구 불가 표식) 수 */
+  done: number;
+  /** 다른 기기에 래핑본이 있어 건너뛰지 못한 DEK(409 other_device_can_open). 그 기기의 증인 확인 뒤 다시 시도한다 */
+  blocked: string[];
+  reentries: number;
+  /** 진행 중 비-draft 청구라 재입력 표시를 보류한 필드 수 */
+  deferred: number;
+}
+
 /**
- * 승인 기기: 이 기기로 풀 수 없는 DEK(N1)를 사람이 확인한 뒤 '복구 불가' 표식 + 재입력 대상으로(D-055). 하나씩 보낸다(서버 멱등).
- * 다른 기기가 열 수 있을 수 있으면 서버가 409 other_device_can_open으로 거부한다(그대로 던진다). 증명은 헤더로만, track:false
+ * 승인 기기: 이 기기로 풀 수 없는 DEK(N1)를 사람이 확인한 뒤 '복구 불가' 표식 + 재입력 대상으로(D-055, 이 등록에서만). 하나씩 보낸다(서버 멱등).
+ * 다른 기기가 열 수 있을 수 있는 DEK(409 other_device_can_open)는 blocked로 모으고 나머지는 계속 보낸다 — 모든 DEK의 '열 수 없음' 알림이
+ * 남아야 다른 기기가 한 번에 증인 확인을 할 수 있다. 그 밖의 오류는 던진다. 증명은 헤더로만, track:false
  */
 export function skipUnrecoverable(
   enrollmentId: string,
   dataKeyIds: string[],
   proof: string,
   rec: Recovery,
-): Flow<{ reentries: number }> {
+): Flow<SkipResult> {
   return async (dispatch) => {
-    let reentries = 0;
+    const out: SkipResult = { done: 0, blocked: [], reentries: 0, deferred: 0 };
     for (const dataKeyId of dataKeyIds) {
-      const r = await withRecovery(
+      try {
+        const r = await withRecovery(
+          () =>
+            dispatch(
+              devicesApi.endpoints.skipUnrecoverableDataKey.initiate(
+                { id: enrollmentId, 'x-approver-proof': proof, body: { dataKeyId } },
+                { track: false },
+              ),
+            ).unwrap(),
+          rec,
+        );
+        out.done++;
+        out.reentries += r.reentries;
+        out.deferred += r.reentriesDeferred;
+      } catch (e) {
+        if (describeError(e).code !== 'other_device_can_open') throw e;
+        out.blocked.push(dataKeyId);
+      }
+    }
+    return out;
+  };
+}
+
+export interface WitnessCheck {
+  enrollmentId: string;
+  /** 증인 소지 증명 c(화면 메모리에만) */
+  proof: string;
+  /** 이 기기로도 열 수 없는 DEK(알릴 대상) */
+  unopenable: string[];
+  /** 이 기기로 열 수 있는 DEK(알리지 않는다 — 이 기기에서 승인해야 한다) */
+  openable: string[];
+}
+
+/**
+ * 증인 기기(D-055): 열린 등록에서 승인 기기가 열 수 없다고 한 DEK를 이 기기 키로 열어 본다. 확인할 것이 없으면 null.
+ * challenge·래핑본은 sensitive keepUnusedDataFor 0 + subscribe:false로 캐시에 남지 않는다
+ */
+export function loadWitness(rec: Recovery): Flow<WitnessCheck | null> {
+  return async (dispatch, getState) => {
+    const userId = userIdOf(getState());
+    let w;
+    try {
+      w = await withRecovery(
         () =>
           dispatch(
-            devicesApi.endpoints.skipUnrecoverableDataKey.initiate(
-              { id: enrollmentId, 'x-approver-proof': proof, body: { dataKeyId } },
+            devicesApi.endpoints.getEnrollmentWitness.initiate(undefined, { subscribe: false, forceRefetch: true }),
+          ).unwrap(),
+        rec,
+      );
+    } catch (e) {
+      if (describeError(e).code === 'not_found') return null;
+      throw e;
+    }
+    // 증인 c도 승인 challenge와 같은 문맥(scope = 등록 id, 필드 255)으로 봉인된다(값은 라벨이 달라 다르다)
+    const proof = await openApproverChallenge(userId, w.enrollmentId, w.challenge);
+    const { unopenable, openable } = await checkUnopenable(userId, w.items);
+    return { enrollmentId: w.enrollmentId, proof, unopenable, openable };
+  };
+}
+
+/** 증인 기기: 이 기기로도 열 수 없는 DEK를 알린다(이 등록에서만 유효). 증명은 본문, track:false */
+export function reportUnopenable(
+  enrollmentId: string,
+  dataKeyIds: string[],
+  proof: string,
+  rec: Recovery,
+): Flow<number> {
+  return async (dispatch) => {
+    let n = 0;
+    for (const dataKeyId of dataKeyIds) {
+      await withRecovery(
+        () =>
+          dispatch(
+            devicesApi.endpoints.reportUnopenableDataKey.initiate(
+              { body: { enrollmentId, dataKeyId, proof } },
               { track: false },
             ),
           ).unwrap(),
         rec,
       );
-      reentries += r.reentries;
+      n++;
     }
-    return { reentries };
+    return n;
   };
 }
 

@@ -17,6 +17,7 @@ const api = generatedApi.enhanceEndpoints({
     confirmDeviceEnrollment: { invalidatesTags: (_r, _e, a) => [{ type: 'Enrollment', id: a.id }] },
     submitEnrollmentRewrap: { invalidatesTags: (_r, _e, a) => [{ type: 'Enrollment', id: a.id }] },
     skipUnrecoverableDataKey: { invalidatesTags: (_r, _e, a) => [{ type: 'Enrollment', id: a.id }] },
+    reportUnopenableDataKey: { invalidatesTags: [] },
     activateDeviceEnrollment: {
       invalidatesTags: (_r, _e, a) => [
         { type: 'Enrollment', id: a.id },
