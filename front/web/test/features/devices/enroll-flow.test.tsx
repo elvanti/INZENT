@@ -367,6 +367,7 @@ async function approverServer(n: number) {
     if (f) return f;
     if (!proofOk(init)) return noProof;
     const id = (b as { dataKeyId: string }).dataKeyId;
+    if (s.got.has(id)) return err(409, 'already_rewrapped');
     if (s.otherDevice.has(id)) return err(409, 'other_device_can_open');
     s.skipped.add(id);
     return [200, { enrollmentId: ENR, status: s.status, rewrapTotal: n, rewrapDone: s.got.size + s.skipped.size, reentries: 1 }];
@@ -648,8 +649,11 @@ describe('승인 기기', () => {
     expect(await screen.findByText(/앞서 1개 항목은 이미 이 등록에서 재입력 대상으로 표시했습니다/)).toBeTruthy();
     expect(screen.getByText(/남은 1개 키는 다른 기기에도 있어 건너뛰지 않았습니다/)).toBeTruthy();
     expect(screen.getByRole('button', { name: '등록 취소(대기 기기 폐기)' })).toBeTruthy();
-    // 교차 쓰레기 교착(재검토 M1)의 탈출 경로: 한쪽 기기 폐기 안내 + 기기 관리 링크
-    expect(screen.getByText(/한쪽 기기를\s*폐기한 뒤 진행해 주세요/)).toBeTruthy();
+    // 먼저 그 기기에서 확인(알림·새 기기로 옮기기, D053-M3a). 폐기는 그 기기를 쓸 수 없을 때의 최후 수단 — 어느 기기·되돌릴 수 없음(검토 Low)
+    expect(screen.getByText(/열 수 있는 키는 새 기기 지문을\s*대조한 뒤 새 기기로 옮깁니다/)).toBeTruthy();
+    expect(screen.getByText(/그 다른 기기를 더 쓸 수 없을 때\(분실·고장\)만/)).toBeTruthy();
+    expect(screen.getByText(/이 키를 가진 다른 기기, 지금 쓰는 이 기기 아님/)).toBeTruthy();
+    expect(screen.getByText(/폐기는 되돌릴 수 없고/)).toBeTruthy();
     expect(screen.getByRole('link', { name: '기기 관리' }).getAttribute('href')).toBe('/security/devices');
     expect(screen.queryByRole('button', { name: '이어서 진행' })).toBeNull();
     expect(api.calls.some((c) => c.key.endsWith('/activate'))).toBe(false);
@@ -662,6 +666,29 @@ describe('승인 기기', () => {
     expect(await screen.findByText(/새 기기를 승인했습니다/)).toBeTruthy();
     expect(s.skipped.size).toBe(2);
     expect(api.calls.filter((c) => c.key.endsWith('/activate'))).toHaveLength(1);
+  });
+
+  it('교차 쓰레기(D053-M3a): 막힌 키를 다른 기기가 증인으로 새 기기에 옮기면 다시 시도에서 already_rewrapped를 옮긴 것으로 보고 활성화, B가 모두 복호화', async () => {
+    signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
+    const { s, api, decryptAllAsB } = await approverServer(2);
+    const k2 = s.deks[1]!;
+    const realWrap = k2.wrap!;
+    k2.wrap = { ...realWrap, wrappedDek: b64(new Uint8Array(randomBytes(48))) }; // A 앞은 쓰레기, 다른 기기(C)는 연다
+    s.otherDevice.add(k2.id);
+    renderApp('/security/devices/approve');
+    await enterCodeAndConfirm();
+    await checkFingerprintAndApprove();
+    fireEvent.click(await screen.findByRole('button', { name: '재입력 대상으로 표시하고 계속' }));
+    expect(await screen.findByText(/남은 1개 키는 다른 기기에도 있어 건너뛰지 않았습니다/)).toBeTruthy();
+    // 증인 C가 k2를 B 공개키로 재래핑해 냈다(서버 상태 변화)
+    const dek = await unwrapDek({ alg: realWrap.alg, enc: unb64(realWrap.enc), wrappedDek: unb64(realWrap.wrappedDek) }, await keystore.forUser(USER).loadDevice(), { tenantId: T1, dataKeyId: k2.id });
+    const bw = await wrapDek(dek, { deviceKeyId: B, alg: ALG, publicKey: unb64(s.bPub) }, { tenantId: T1 });
+    s.got.set(k2.id, { alg: bw.alg, enc: b64(bw.enc), wrappedDek: b64(bw.wrappedDek) });
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(await screen.findByText(/새 기기를 승인했습니다/)).toBeTruthy();
+    expect(s.skipped.size).toBe(0); // 아무것도 건너뛰지 않았다(재입력 없음)
+    expect(api.calls.filter((c) => c.key.endsWith('/activate'))).toHaveLength(1);
+    expect(await decryptAllAsB()).toEqual(s.deks.map((d) => d.text));
   });
 
   it('TOTP 미등록이면 승인 대신 2단계 인증 등록 유도(N25), 세션 기기가 없으면 안내', async () => {
@@ -699,14 +726,18 @@ describe('증인 기기(D-055 L2)', () => {
       const w = await wrapDek(dek, { deviceKeyId: A, alg: ALG, publicKey: unb64(a.publicKey) }, { tenantId: T1 });
       items.push({ dataKeyId: dek.id, tenantId: T1, wrap: { alg: w.alg, enc: b64(w.enc), wrappedDek: garbage ? b64(new Uint8Array(randomBytes(w.wrappedDek.length))) : b64(w.wrappedDek) } });
     }
-    return { proof, challenge, items };
+    const bKp = await generateDeviceKeyPair();
+    const bPub = b64(await exportDevicePublicKey(bKp));
+    const newDevice = { id: B, alg: ALG, publicKey: bPub, fingerprint: await fingerprintOf(bPub), platform: 'browser', label: '내 태블릿' };
+    return { proof, challenge, items, newDevice, bKp };
   }
+  const witnessGet = (w: Awaited<ReturnType<typeof witnessServer>>) => (): [number, unknown] => [200, { enrollmentId: ENR, challenge: w.challenge, newDevice: w.newDevice, items: w.items }];
 
-  it('열 수 있는 키는 알리지 않고 이 기기에서 승인하도록 안내, 열 수 없는 키만 알린다. store에 비밀 없음', async () => {
+  it('열 수 있는 키는 알리지 않고(새 기기로 옮기기 안내), 열 수 없는 키만 알린다. store에 비밀 없음', async () => {
     signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
     const w = await witnessServer();
     const api = patternApi([
-      [/^GET \/v1\/devices\/enrollments\/witness$/, () => [200, { enrollmentId: ENR, challenge: w.challenge, items: w.items }]],
+      [/^GET \/v1\/devices\/enrollments\/witness$/, witnessGet(w)],
       [/^POST \/v1\/devices\/enrollments\/witness$/, (b) => [200, { ...(b as object), recorded: true }]],
     ]);
     renderApp('/security/devices/witness');
@@ -714,7 +745,9 @@ describe('증인 기기(D-055 L2)', () => {
     expect(await screen.findByText(/이 기기는 키 1개를 열 수 있습니다/)).toBeTruthy();
     expect(screen.getByText(/이 기기로도 열 수 없는 키가 1개 있습니다/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '이 기기도 열 수 없다고 알리기' }));
-    expect(await screen.findByText(/키 1개를 알렸습니다/)).toBeTruthy();
+    expect(await screen.findByText(/열 수 없는 키 1개를 알렸습니다/)).toBeTruthy();
+    // 열 수 있는 키는 아직 옮기지 않았으므로 '다시 시도' 안내는 아직 없다
+    expect(screen.queryByText(/승인 중인 기기에서 \[다시 시도\]/)).toBeNull();
     const posts = api.calls.filter((x) => x.key === 'POST /v1/devices/enrollments/witness');
     expect(posts.map((x) => x.body)).toEqual([{ enrollmentId: ENR, dataKeyId: w.items[1]!.dataKeyId, proof: w.proof }]);
     await expectStoreClean([w.proof, w.challenge.envelope, w.challenge.wrappedDek, ...w.items.map((i) => i.wrap.wrappedDek)]);
@@ -725,24 +758,92 @@ describe('증인 기기(D-055 L2)', () => {
     signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
     const wrong = await witnessServer(255);
     const api = patternApi([
-      [/^GET \/v1\/devices\/enrollments\/witness$/, () => [200, { enrollmentId: ENR, challenge: wrong.challenge, items: wrong.items }]],
+      [/^GET \/v1\/devices\/enrollments\/witness$/, witnessGet(wrong)],
     ]);
     renderApp('/security/devices/witness');
     fireEvent.click(await screen.findByRole('button', { name: '이 기기로 확인' }));
-    expect(await screen.findByText(/이 기기의 키로 증인 확인 값을 열 수 없습니다/)).toBeTruthy();
+    // Info Ia: 기기 키로는 열렸지만 봉투 문맥이 다르다 — 기기 키 문제와 다른 문구·코드
+    expect(await screen.findByText(/서버가 보낸 증인 확인 값의 봉투가 이 용도와 맞지 않습니다\(기기 키 문제가 아닙니다\).*\[CONTEXT_MISMATCH\]/)).toBeTruthy();
+    expect(screen.queryByText(/이 기기의 키로 증인 확인 값을 열 수 없습니다/)).toBeNull();
     expect(api.calls.some((x) => x.key === 'POST /v1/devices/enrollments/witness')).toBe(false);
     cleanup();
     const w = await witnessServer();
     patternApi([
-      [/^GET \/v1\/devices\/enrollments\/witness$/, () => [200, { enrollmentId: ENR, challenge: w.challenge, items: w.items }]],
-      [/^POST \/v1\/devices\/enrollments\/witness$/, () => err(403, 'device_proof_invalid')],
+      [/^GET \/v1\/devices\/enrollments\/witness$/, witnessGet(w)],
+      [/^POST \/v1\/devices\/enrollments\/witness$/, () => err(403, 'witness_proof_invalid', '서버 문구')],
     ]);
     renderApp('/security/devices/witness');
     fireEvent.click(await screen.findByRole('button', { name: '이 기기로 확인' }));
-    // 열 수 있는 키가 있을 때도 교차 쓰레기 탈출 경로(기기 관리) 안내(재검토 M1)
+    // 최후 수단(승인 중인 기기 폐기) 안내: 어느 기기·되돌릴 수 없음·등록 취소(검토 Low)
     expect((await screen.findByRole('link', { name: '기기 관리' })).getAttribute('href')).toBe('/security/devices');
+    expect(screen.getByText(/승인 중인 기기를\s*폐기하면 진행 중인 이 등록도 취소되므로/)).toBeTruthy();
+    expect(screen.getByText(/폐기는 되돌릴 수 없고/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '이 기기도 열 수 없다고 알리기' }));
     expect(await screen.findByText(/증인 확인 값이 맞지 않습니다/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '이 기기로 확인' })).toBeTruthy();
+  });
+
+  it('D053-M3a: 열 수 있는 키는 지문 대조(체크) 전에는 옮길 수 없고, 대조 뒤 새 기기 공개키로 재래핑해 낸다(재개 목록 404로 끝) → 다시 시도 안내. store에 비밀 없음', async () => {
+    signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
+    const w = await witnessServer();
+    let moved = false;
+    const api = patternApi([
+      [/^GET \/v1\/devices\/enrollments\/witness$/, () => (moved ? err(404, 'not_found') : witnessGet(w)())],
+      [/^POST \/v1\/devices\/enrollments\/witness$/, (b) => [200, { ...(b as object), recorded: true }]],
+      [/^POST \/v1\/devices\/enrollments\/witness\/rewrap$/, (b) => ((moved = true), [200, { enrollmentId: ENR, rewrapped: (b as { wraps: unknown[] }).wraps.length, skipped: 0 }])],
+    ]);
+    renderApp('/security/devices/witness');
+    fireEvent.click(await screen.findByRole('button', { name: '이 기기로 확인' }));
+    // 승인 측과 같은 지문 표시(공개키로 다시 계산한 값)
+    const fp = await screen.findByRole('list', { name: '새 기기 지문' });
+    expect(fp.getAttribute('data-fingerprint')).toBe(w.newDevice.fingerprint);
+    expect(screen.getByText('내 태블릿')).toBeTruthy();
+    const moveBtn = screen.getByRole('button', { name: '열 수 있는 키 1개를 새 기기로 옮기기' });
+    expect((moveBtn as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(moveBtn);
+    expect(api.calls.some((x) => x.key === 'POST /v1/devices/enrollments/witness/rewrap')).toBe(false);
+    fireEvent.click(screen.getByRole('checkbox', { name: '새 기기 화면의 지문과 모두 같습니다' }));
+    fireEvent.click(screen.getByRole('button', { name: '열 수 있는 키 1개를 새 기기로 옮기기' }));
+    expect(await screen.findByText(/키 1개를 새 기기로 옮겼습니다/)).toBeTruthy();
+    const post = api.calls.filter((x) => x.key === 'POST /v1/devices/enrollments/witness/rewrap');
+    expect(post).toHaveLength(1);
+    const body = post[0]!.body as { enrollmentId: string; proof: string; fingerprint: string; wraps: { dataKeyId: string; alg: string; enc: string; wrappedDek: string }[] };
+    expect([body.enrollmentId, body.proof, body.fingerprint]).toEqual([ENR, w.proof, w.newDevice.fingerprint]);
+    expect(body.wraps.map((x) => Object.keys(x).sort())).toEqual([['alg', 'dataKeyId', 'enc', 'wrappedDek']]);
+    // 새 기기(B) 개인키로 열린다 = 이 기기가 연 DEK를 B 공개키로 다시 래핑했다
+    const x = body.wraps[0]!;
+    expect(x.dataKeyId).toBe(w.items[0]!.dataKeyId);
+    await unwrapDek({ alg: x.alg, enc: unb64(x.enc), wrappedDek: unb64(x.wrappedDek) }, { deviceKeyId: B, keyPair: w.bKp }, { tenantId: T1, dataKeyId: x.dataKeyId });
+    // 열 수 없는 키도 알리면 '다시 시도' 안내
+    fireEvent.click(screen.getByRole('button', { name: '이 기기도 열 수 없다고 알리기' }));
+    expect(await screen.findByText(/승인 중인 기기에서 \[다시 시도\]를 눌러 주세요/)).toBeTruthy();
+    await expectStoreClean([w.proof, w.challenge.envelope, w.challenge.wrappedDek, x.wrappedDek, ...w.items.map((i) => i.wrap.wrappedDek)]);
+    expect(Object.keys(store.getState().api.queries).filter((k) => k.startsWith('getEnrollmentWitness'))).toEqual([]);
+  });
+
+  it('D053-M3a 키 바꿔치기: 서버 지문이 공개키와 다르면 확인에서 중단, 옮기는 중 새 기기 공개키가 바뀌면(대조한 지문과 다름) 내지 않는다', async () => {
+    signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
+    const w = await witnessServer();
+    const evil = b64(await exportDevicePublicKey(await generateDeviceKeyPair()));
+    const lie = { ...w, newDevice: { ...w.newDevice, publicKey: evil } }; // 지문은 진짜 B 것, 공개키는 공격자 것
+    const api = patternApi([[/^GET \/v1\/devices\/enrollments\/witness$/, witnessGet(lie)]]);
+    renderApp('/security/devices/witness');
+    fireEvent.click(await screen.findByRole('button', { name: '이 기기로 확인' }));
+    expect(await screen.findByText(/서버가 보낸 새 기기 지문이 공개키와 맞지 않습니다/)).toBeTruthy();
+    cleanup();
+    let n = 0;
+    const swapped = { ...w, newDevice: { ...w.newDevice, publicKey: evil, fingerprint: await fingerprintOf(evil) } };
+    const api2 = patternApi([
+      // 첫 조회(사람이 대조)는 진짜 B, 옮길 때 다시 받은 목록은 공격자 키(지문도 그에 맞춤)
+      [/^GET \/v1\/devices\/enrollments\/witness$/, () => (n++ === 0 ? witnessGet(w)() : witnessGet(swapped)())],
+      [/^POST \/v1\/devices\/enrollments\/witness\/rewrap$/, () => [200, { enrollmentId: ENR, rewrapped: 1, skipped: 0 }]],
+    ]);
+    renderApp('/security/devices/witness');
+    fireEvent.click(await screen.findByRole('button', { name: '이 기기로 확인' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: '새 기기 화면의 지문과 모두 같습니다' }));
+    fireEvent.click(screen.getByRole('button', { name: '열 수 있는 키 1개를 새 기기로 옮기기' }));
+    expect(await screen.findByText(/새 기기의 키가 대조한 지문과 다릅니다\. 키를 옮기지 않았습니다/)).toBeTruthy();
+    expect(api.calls.concat(api2.calls).some((x) => x.key === 'POST /v1/devices/enrollments/witness/rewrap')).toBe(false);
     expect(screen.getByRole('button', { name: '이 기기로 확인' })).toBeTruthy();
   });
 

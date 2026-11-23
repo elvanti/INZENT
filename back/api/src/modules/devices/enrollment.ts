@@ -7,7 +7,8 @@
 //   confirm 뒤 단계(재래핑 조회·제출·활성화)도 같은 c를 헤더로 다시 받는다(T1-4 M2: /use로 dev만 얻은 세션의 선점 차단). c는 결정적이라
 //   재개용 재봉인 GET(/devices/enrollments/:id/challenge)이 상태 없이 같은 값을 다시 봉인한다
 //   승인 기기가 열 수 없는 DEK(N1)는 같은 게이트의 건너뛰기(rewrap/skip)로 '복구 불가' 표식 + 재입력 표시 후 활성화한다(T1-4 M3, D-055, 0025).
-//   다른 active 기기에 그 DEK 래핑본이 있으면 그 기기가 같은 등록에서 증인(witness)으로 "나도 열 수 없다"고 알려야 건너뛸 수 있다(표식은 그 등록에서만 유효)
+//   다른 active 기기에 그 DEK 래핑본이 있으면 그 기기가 같은 등록에서 증인(witness)으로 "나도 열 수 없다"고 알려야 건너뛸 수 있다(표식은 그 등록에서만 유효).
+//   증인이 열 수 있는 키는 증인이 사람의 새 기기 지문 대조 뒤 새 기기 공개키로 재래핑해 낸다(D053-M3a, 0026 — 교차 쓰레기 래핑본 교착 해소)
 // - 폐기: 래핑본 삭제·세션 폐기·열린 등록 취소는 DB 트리거. 모든 폐기는 최근 MFA(T1-4 L2), 마지막 active 기기는 거부(분실 선언 경로).
 //   active 기기 폐기는 남는 다른 active 기기(세션 dev)의 소지 증명 + 세션 생존 확인이 필요하다(T1-4 H1, 아래 revokeChallenge)
 // - 알림 메일(커밋 뒤, 개인정보 없음): 새 기기 활성화(T1-4 M1)·active 기기 폐기(T1-4 H1)
@@ -164,11 +165,11 @@ const selfRevoke = () =>
   );
 const proofInvalid = () =>
   new HttpError(403, 'device_proof_invalid', '기기 확인 값이 맞지 않거나 만료되었습니다. 처음부터 다시 시도해 주세요.');
-/** 증인 소지 증명 불일치(코드는 폐기 PoP와 같고 문구만 증인 경로에 맞춘다, 재검토 I1) */
+/** 증인 소지 증명 불일치(폐기 PoP의 device_proof_invalid와 코드를 나눈다, D-055 재검토 Ib) */
 const witnessProofInvalid = () =>
   new HttpError(
     403,
-    'device_proof_invalid',
+    'witness_proof_invalid',
     '증인 확인 값이 맞지 않습니다. 이 기기에서 [열 수 없는 키 확인]을 처음부터 다시 해 주세요.',
   );
 
@@ -329,6 +330,17 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const assertApprover = (e: EnrollmentRow, dev: string) => {
     if (e.approver !== dev)
       throw new HttpError(409, 'enroll_state', '이 등록은 코드를 확인한 기기에서만 이어서 진행할 수 있습니다.');
+  };
+  /** 증인 경로(알림·재래핑) 공통: 본인의 재래핑 중인 등록 + 증인 c(이 등록·이 기기·code_verified_at에 묶임) 대조. 증인 자격은 DB가 본다 */
+  const loadWitnessEnrollment = async (tx: Tx, userId: string, enrollmentId: string, dev: string, proof: string) => {
+    const e = await loadEnrollment(tx, userId, enrollmentId);
+    if (e.status !== 'rewrapping' || !e.codeVerifiedAt)
+      throw new HttpError(409, 'enroll_state', '기기 등록이 이 단계를 진행할 수 있는 상태가 아닙니다.');
+    const expected = witnessChallenge(pepper, e.id, dev, e.codeVerifiedAt);
+    const ok = safeEqual(fromB64url(proof), expected);
+    expected.fill(0);
+    if (!ok) throw witnessProofInvalid();
+    return e;
   };
 
   return async (app) => {
@@ -861,7 +873,8 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     );
 
     // 5-2) 증인 확인(D-055 L2): 같은 사용자의 다른 active 기기(승인 기기·새 기기 아님)가 열린 등록에서 승인 기기가 열 수 없다고 알린 DEK를
-    //      자기 래핑본으로 열어 본다. 응답 = 이 기기 공개키로 봉인한 증인 c + 확인할 DEK와 이 기기 앞 래핑본. 확인할 것이 없으면 404
+    //      자기 래핑본으로 열어 본다. 응답 = 이 기기 공개키로 봉인한 증인 c + 확인할 DEK와 이 기기 앞 래핑본 + 새 기기(공개키·지문, 열 수 있는
+    //      키를 옮길 때 브라우저가 지문을 공개키로 다시 계산하고 사람이 새 기기 화면과 대조한다, D053-M3a). 확인할 것이 없으면 404
     app.get(
       '/devices/enrollments/witness',
       {
@@ -873,6 +886,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             200: z.object({
               enrollmentId: z.uuid(),
               challenge: ApproverChallenge,
+              newDevice: NewDevice,
               items: z.array(
                 z.object({
                   dataKeyId: z.uuid(),
@@ -894,6 +908,11 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           );
           if (!items.length) return null;
           const e = await loadEnrollment(tx, a.sub, items[0]!.enrollmentId);
+          const n = rowsOf<{ sha: Uint8Array; platform: string; label: string | null }>(
+            await tx.execute(
+              sql`select public_key_sha256 as sha, platform, label from app.device_key where id = ${e.newDeviceId}`,
+            ),
+          )[0]!;
           const k = rowsOf<DeviceKeyRow>(
             await tx.execute(sql`select alg, public_key as "publicKey" from app.device_key
                                   where id = ${dev} and user_id = ${a.sub} and status = 'active'`),
@@ -905,7 +924,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               ),
             ).map((m) => [m.tenantId, m.role]),
           );
-          return { e, k, items, roles };
+          return { e, n, k, items, roles };
         });
         if (!r || !r.e.codeVerifiedAt)
           throw new HttpError(404, 'not_found', '이 기기에서 확인할 열 수 없는 키가 없습니다.');
@@ -927,6 +946,14 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             r.e.id,
             WITNESS_CHALLENGE_FIELD_TYPE,
           ),
+          newDevice: {
+            id: r.e.newDeviceId,
+            alg: r.e.alg,
+            publicKey: b64url(r.e.publicKey),
+            fingerprint: hex(r.n.sha),
+            platform: r.n.platform,
+            label: r.n.label,
+          },
           items: r.items.flatMap((m) => {
             const wrap = wraps.get(m.dataKeyId);
             return wrap ? [{ dataKeyId: m.dataKeyId, tenantId: m.tenantId, wrap }] : [];
@@ -953,13 +980,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const { enrollmentId, dataKeyId, proof } = req.body;
         const recorded = await deps.db
           .user(a.sub, async (tx) => {
-            const e = await loadEnrollment(tx, a.sub, enrollmentId);
-            if (e.status !== 'rewrapping' || !e.codeVerifiedAt)
-              throw new HttpError(409, 'enroll_state', '기기 등록이 이 단계를 진행할 수 있는 상태가 아닙니다.');
-            const expected = witnessChallenge(pepper, e.id, dev, e.codeVerifiedAt);
-            const ok = safeEqual(fromB64url(proof), expected);
-            expected.fill(0);
-            if (!ok) throw witnessProofInvalid();
+            await loadWitnessEnrollment(tx, a.sub, enrollmentId, dev, proof);
             return rowsOf<{ ok: boolean }>(
               await tx.execute(
                 sql`select app.device_enroll_report_unopenable(${enrollmentId}, ${dev}, ${dataKeyId}) ok`,
@@ -968,6 +989,55 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           })
           .catch(mapRewrapError);
         return { enrollmentId, dataKeyId, recorded };
+      },
+    );
+
+    // 5-4) 증인 재래핑(D053-M3a, 0026): 증인이 열 수 있는 키(승인 기기가 이 등록에서 열 수 없다고 알린 DEK)를 새 기기 공개키로 재래핑해 낸다.
+    //      게이트 = 세션 dev(증인) + 최근 MFA + 증인 c(5-3과 같은 값). fingerprint = 증인 브라우저가 공개키로 다시 계산하고 사람이 새 기기 화면과
+    //      대조한 지문 — DB가 새 기기 지문과 같은지 본다. 대상 기기는 등록 행에서 정한다. 한 트랜잭션, 이미 있는 래핑본은 건너뛴다(재개)
+    app.post(
+      '/devices/enrollments/witness/rewrap',
+      {
+        preHandler: authed,
+        schema: {
+          operationId: 'submitWitnessRewrap',
+          tags: ['devices'],
+          body: z.object({
+            enrollmentId: z.uuid(),
+            proof: Proof,
+            fingerprint: Fingerprint,
+            wraps: z
+              .array(z.object({ dataKeyId: z.uuid(), alg: z.string(), enc: B64, wrappedDek: B64 }))
+              .min(1)
+              .max(500),
+          }),
+          response: {
+            200: z.object({ enrollmentId: z.uuid(), rewrapped: z.number().int(), skipped: z.number().int() }),
+          },
+        },
+      },
+      async (req) => {
+        const a = req.auth!;
+        const dev = approverGate(req);
+        const { enrollmentId, proof, fingerprint, wraps } = req.body;
+        const fp = Buffer.from(fingerprint, 'hex');
+        const rewrapped = await deps.db
+          .user(a.sub, async (tx) => {
+            await loadWitnessEnrollment(tx, a.sub, enrollmentId, dev, proof);
+            let n = 0;
+            for (const w of wraps)
+              if (
+                rowsOf<{ ok: boolean }>(
+                  await tx.execute(sql`select app.device_enroll_witness_rewrap(${enrollmentId}, ${dev}, ${fp}::bytea,
+                    ${w.dataKeyId}, ${w.alg}, ${fromB64url(w.enc)}::bytea, ${fromB64url(w.wrappedDek)}::bytea) ok`),
+                )[0]!.ok
+              )
+                n++;
+            return n;
+          })
+          .catch(mapRewrapError);
+        // skipped: 새 기기 래핑본이 이미 있어 바꾸지 않은 수(재시도·승인 기기가 먼저 낸 경우)
+        return { enrollmentId, rewrapped, skipped: wraps.length - rewrapped };
       },
     );
 

@@ -241,9 +241,9 @@ describe('skipUnrecoverableDataKey(실키)', () => {
     // 증명 틀림 403, 승인 기기의 증명으로 대신할 수 없다, 승인 기기 세션은 증인이 될 수 없다
     const url = '/devices/enrollments/witness';
     const wrongProof = (await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof: b64(new Uint8Array(32)) })).json().error;
-    expect([wrongProof.code, wrongProof.message.startsWith('증인 확인 값')]).toEqual(['device_proof_invalid', true]);
-    expect((await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof: D.proof })).json().error.code).toBe('device_proof_invalid');
-    expect((await call('POST', url, tok, { enrollmentId: D.id, dataKeyId: x4, proof: D.proof })).json().error.code).toBe('device_proof_invalid');
+    expect([wrongProof.code, wrongProof.message.startsWith('증인 확인 값')]).toEqual(['witness_proof_invalid', true]);
+    expect((await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof: D.proof })).json().error.code).toBe('witness_proof_invalid');
+    expect((await call('POST', url, tok, { enrollmentId: D.id, dataKeyId: x4, proof: D.proof })).json().error.code).toBe('witness_proof_invalid');
     const rep = await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof });
     expect(rep.json()).toEqual({ enrollmentId: D.id, dataKeyId: x4, recorded: true });
     expect((await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof })).json().recorded).toBe(false);

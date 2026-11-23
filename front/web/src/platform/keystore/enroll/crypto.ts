@@ -4,6 +4,8 @@
 // - 승인 기기: 코드 대조 응답(재개는 재봉인 GET)의 소지 증명 challenge를 열어 approverProof를 만들고(연 뒤 DEK 즉시 폐기), 자기 앞
 //   래핑본을 풀어 새 기기 공개키로 다시 래핑한다. 평문 DEK는 함수 안에서만 쓰고 disposeDataKey로 폐기한다.
 // - 남는 기기: active 기기 폐기 challenge를 열어 proof를 만든다(T1-4 H1, 같은 봉인 방식·다른 문맥).
+// - 증인 기기(D-055·D053-M3a): 증인 challenge를 열고, 승인 기기가 열 수 없다고 한 키를 자기 래핑본으로 열어 보고, 열리는 키는 사람이
+//   지문을 대조한 새 기기 공개키로 다시 래핑한다(rewrapForNewDevice 재사용).
 // 새 암호 원시 함수는 만들지 않는다(crypto-core 공개 API만). 페이지 단위 재래핑 반복·재개는 ./rewrap.ts, 공개 면은 ./index.ts.
 import {
   CryptoCoreError,
@@ -99,6 +101,7 @@ export function openApproverChallenge(userId: string, enrollmentId: string, ch: 
     enrollmentId,
     APPROVER_CHALLENGE_FIELD_TYPE,
     ch,
+    '승인',
     '이 기기의 키로 승인 확인 값을 열 수 없습니다. 이 기기가 로그인한 세션의 기기인지 확인해 주세요.',
   );
 }
@@ -113,6 +116,7 @@ export function openWitnessChallenge(userId: string, enrollmentId: string, ch: A
     enrollmentId,
     WITNESS_CHALLENGE_FIELD_TYPE,
     ch,
+    '증인',
     '이 기기의 키로 증인 확인 값을 열 수 없습니다. 이 브라우저의 기기 키가 지금 세션의 기기인지 확인해 주세요.',
   );
 }
@@ -128,16 +132,22 @@ export function openRevokeChallenge(userId: string, targetDeviceId: string, ch: 
     targetDeviceId,
     REVOKE_CHALLENGE_FIELD_TYPE,
     ch,
+    '폐기',
     '이 기기의 키로 폐기 확인 값을 열 수 없습니다. 이 브라우저의 기기 키가 지금 세션의 기기인지 확인해 주세요.',
   );
 }
 
-/** 서버가 이 기기 공개키로 봉인한 32바이트(임시 DEK 래핑 + 봉투)를 연다. scope = 문맥 tenantId 자리, fieldTypeId = 용도 */
+/**
+ * 서버가 이 기기 공개키로 봉인한 32바이트(임시 DEK 래핑 + 봉투)를 연다. scope = 문맥 tenantId 자리, fieldTypeId = 용도.
+ * 실패를 둘로 나눈다(D-055 재검토 Info Ia): 임시 DEK를 이 기기 키로 못 엶(기기 키 불일치 — 경로별 문구) / 연 DEK로 봉투를 못 엶
+ * (봉투 문맥·용도 불일치 — 서버 봉투 이상 신호, 기기 키 문제가 아님). 두 문구 끝에 crypto-core 오류 코드를 붙인다(키 재료·입력값 없음).
+ */
 async function openSealed(
   userId: string,
   scope: string,
   fieldTypeId: number,
   ch: ApproverChallenge,
+  purpose: '승인' | '증인' | '폐기',
   unwrapFailed: string,
 ): Promise<string> {
   const device = await keystore.forUser(userId).loadDevice();
@@ -148,14 +158,18 @@ async function openSealed(
       dataKeyId: ch.dataKeyId,
     });
   } catch (e) {
-    // CryptoCoreError: 코드별 고정 문구(키 재료·입력값 없음)
-    if (e instanceof CryptoCoreError) throw new Error(unwrapFailed, { cause: e });
+    if (e instanceof CryptoCoreError) throw new Error(`${unwrapFailed} [${e.code}]`, { cause: e });
     throw e;
   }
   try {
-    // 봉투 문맥(필드 유형)이 용도와 다르면 여기서 실패한다 — 같은 경로별 문구로(D-055 재검토 I1)
+    // 봉투 문맥(필드 유형)이 용도와 다르면 여기서 실패한다(D-055 재검토 I1) — 기기 키는 맞았으므로 다른 문구로
     const c = await decryptField(dek, { tenantId: scope, fieldTypeId }, fromB64url(ch.envelope)).catch((e: unknown) => {
-      throw e instanceof CryptoCoreError ? new Error(unwrapFailed, { cause: e }) : e;
+      throw e instanceof CryptoCoreError
+        ? new Error(
+            `서버가 보낸 ${purpose} 확인 값의 봉투가 이 용도와 맞지 않습니다(기기 키 문제가 아닙니다). 진행하지 말고 처음부터 다시 시도해 주세요. [${e.code}]`,
+            { cause: e },
+          )
+        : e;
     });
     try {
       if (c.length !== PROOF_LEN) throw new Error('확인 값의 형식이 올바르지 않습니다.');
@@ -237,7 +251,7 @@ export async function rewrapForNewDevice(
 
 /**
  * 증인 기기(D-055): 승인 기기가 열 수 없다고 한 DEK를 이 기기 래핑본으로 열어 본다. 열린 DEK는 즉시 폐기하고 id만 나눠 돌려준다.
- * 열 수 있는 키가 있으면 그 키는 알리지 않는다(이 기기에서 승인해야 하는 상황).
+ * 열 수 있는 키는 알리지 않는다 — 사람이 새 기기 지문을 대조한 뒤 rewrapForNewDevice로 새 기기에 옮긴다(D053-M3a).
  */
 export async function checkUnopenable(
   userId: string,

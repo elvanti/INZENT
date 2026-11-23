@@ -23,6 +23,7 @@
 | `skipUnrecoverableDataKey` | `POST /v1/devices/enrollments/{id}/rewrap/skip` |
 | `getEnrollmentWitness` | `GET /v1/devices/enrollments/witness` |
 | `reportUnopenableDataKey` | `POST /v1/devices/enrollments/witness` |
+| `submitWitnessRewrap` | `POST /v1/devices/enrollments/witness/rewrap` |
 | `activateDeviceEnrollment` | `POST /v1/devices/enrollments/{id}/activate` |
 | `getRevokeChallenge` | `POST /v1/devices/{id}/revoke/challenge` |
 | `revokeDevice` | `POST /v1/devices/{id}/revoke` |
@@ -511,7 +512,7 @@
 
 - 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
 - 승인 기기 = 액세스 토큰의 `dev`. 코드를 확인한 기기가 아니면 409 `enroll_state`. 재래핑 단계(`rewrapping`)에서만 된다
-- 다른 active 기기(승인 기기·새 기기 제외)에 그 DEK 래핑본이 있고, 그 기기가 **이 등록에서** 열 수 없다고 알리지 않았으면(`reportUnopenableDataKey`) 건너뛰지 않는다: 409 `other_device_can_open`. 이때도 이 승인 기기의 '열 수 없음' 알림은 남아 다른 기기의 확인 목록(`getEnrollmentWitness`)이 된다. 지난 등록의 알림은 효력이 없다(다른 등록에서는 안전망이 다시 적용된다)
+- 다른 active 기기(승인 기기·새 기기 제외)에 그 DEK 래핑본이 있고, 그 기기가 **이 등록에서** 열 수 없다고 알리지 않았으면(`reportUnopenableDataKey`) 건너뛰지 않는다: 409 `other_device_can_open`. 이때도 이 승인 기기의 '열 수 없음' 알림은 남아 다른 기기의 확인 목록(`getEnrollmentWitness`)이 된다. 지난 등록의 알림은 효력이 없다(다른 등록에서는 안전망이 다시 적용된다). 그 기기가 열 수 있는 키는 증인 재래핑(`submitWitnessRewrap`, D053-M3a)으로 새 기기에 옮겨지고, 그 뒤 이 호출은 409 `already_rewrapped`다
 - 재입력 대상: 청구가 아닌 엔티티는 0018 파기와 같은 규칙(삭제되지 않은 고객의 주민번호·진료 메모, 고객 계좌, 고객 서류 파일). 청구 쪽(민감 값·계좌·당사자 주민번호·신분증·청구 첨부)은 **draft 청구만** 표시한다. 진행 중 비-draft 청구(awaiting_signature·signed·document_ready)는 표시하지 않고 `reentriesDeferred` 수로만 알린다(서명 무효·draft 복귀는 후속). 값은 바꾸지 않는다
 - 감사 `device_rewrap_skip`(DB가 기록, 플랫폼 체인): meta `{outcome, enrollment_id, data_key_id, approver_device_key_id, reentries?, deferred?}`(id·수치만). 알림이나 표식이 새로 생긴 호출만 기록한다(재시도 멱등)
 
@@ -554,11 +555,12 @@
 
 ### `getEnrollmentWitness`
 
-`GET /v1/devices/enrollments/witness` — 증인 확인 목록(D-055). 본인의 재래핑 중인 등록에서 승인 기기가 열 수 없다고 알렸고(`skipUnrecoverableDataKey`가 409 `other_device_can_open`을 낸 DEK), 이 기기(세션 `dev`) 앞 래핑본이 있으며 이 기기가 아직 알리지 않은 DEK와 그 래핑본을 준다. 브라우저가 자기 키로 열어 보고, 열 수 없는 것만 `reportUnopenableDataKey`로 알린다.
+`GET /v1/devices/enrollments/witness` — 증인 확인 목록(D-055). 본인의 재래핑 중인 등록에서 승인 기기가 열 수 없다고 알렸고(`skipUnrecoverableDataKey`가 409 `other_device_can_open`을 낸 DEK), 이 기기(세션 `dev`) 앞 래핑본이 있으며 이 기기가 아직 알리지 않았고 새 기기 래핑본이 아직 없는 DEK와 그 래핑본을 준다. 브라우저가 자기 키로 열어 보고, 열 수 없는 것은 `reportUnopenableDataKey`로 알리고, 열 수 있는 것은 사람이 새 기기 지문을 대조한 뒤 `submitWitnessRewrap`으로 새 기기에 옮긴다(D053-M3a).
 
 - 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
 - 세션 기기가 그 등록의 승인 기기·새 기기이거나 확인할 DEK가 없으면 404 `not_found`
 - 증인 소지 증명 c = HMAC-SHA256(`BZ_DEVICE_CODE_PEPPER`, `"bozone/device-witness-pop/v1\0"` ‖ enrollment_id ‖ `\0` ‖ 이 기기 id ‖ `\0` ‖ code_verified_at), 32바이트. 승인 c와 라벨이 달라 서로 대신할 수 없다. 봉인 문맥은 `tenantId` 자리 = `enrollmentId`, 봉투 필드 유형 id **253**(승인 challenge 255·폐기 254와 분리). 여는 법: `unwrapDek({alg, enc, wrappedDek}, {deviceKeyId: 이 기기 id, keyPair}, {tenantId: enrollmentId, dataKeyId})` → `decryptField(dek, {tenantId: enrollmentId, fieldTypeId: 253}, envelope)`
+- `newDevice`: 새 기기 공개키와 지문(D053-M3a). 브라우저는 `fingerprint`를 믿지 않고 `publicKey`(P-256 비압축 65바이트)의 SHA-256 hex로 다시 계산해 서로 다르면 중단하고, 사람이 새 기기 화면의 지문과 대조한다(서버 공개키 바꿔치기 방지, 승인 측 `verifyDeviceEnrollmentCode`와 같은 방식)
 - 응답 헤더: `Cache-Control: no-store`
 
 **응답**
@@ -574,6 +576,14 @@
     enc: string;
     wrappedDek: string;
     envelope: string;
+  };
+  newDevice: {
+    id: string(uuid);
+    alg: string;
+    publicKey: string; // base64url
+    fingerprint: string; // 공개키 SHA-256 hex 64자
+    platform: string;
+    label: string | null;
   };
   items: {
     dataKeyId: string(uuid);
@@ -599,7 +609,7 @@
 `POST /v1/devices/enrollments/witness` — 이 기기(증인)도 그 DEK를 자기 래핑본으로 열 수 없다고 알린다(D-055). 그 등록 안에서만 유효한 표식이 남고, 승인 기기가 `skipUnrecoverableDataKey`를 다시 부르면 통과한다(모든 기기가 쓰레기 래핑본을 가진 경우의 교착 해소). 다른 등록에서는 효력이 없다. 같은 요청을 다시 보내면 `recorded: false`다.
 
 - 인증: 액세스 토큰 + 세션 기기(`dev`) + 최근 5분 MFA. 조직 선택(tid)은 필요 없음
-- `proof`는 `getEnrollmentWitness` challenge를 이 기기 개인키로 연 32바이트(base64url). 틀리면 403 `device_proof_invalid`(문구는 "증인 확인 값이 맞지 않습니다…")
+- `proof`는 `getEnrollmentWitness` challenge를 이 기기 개인키로 연 32바이트(base64url). 틀리면 403 `witness_proof_invalid`(폐기 소지 증명의 `device_proof_invalid`와 코드를 나눈다, D-055 재검토 Ib)
 - 감사 `device_rewrap_skip` outcome `witness`(새로 남긴 경우만)
 
 **요청 본문** (`application/json`, 필수: 예)
@@ -628,8 +638,54 @@
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`
-- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`, 403 `device_proof_invalid`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`, 403 `witness_proof_invalid`
 - 이 경로: 404 `not_found`, 409 `enroll_state`, 409 `no_active_keys`, 409 `witness_not_allowed`, 409 `bad_data_key`(승인 기기가 이 등록에서 알리지 않은 DEK)
+
+### `submitWitnessRewrap`
+
+`POST /v1/devices/enrollments/witness/rewrap` — 증인 재래핑(D053-M3a, 0026). 이 기기(증인)가 자기 래핑본으로 열 수 있는 DEK를 새 기기 공개키로 다시 래핑해 낸다. 교차 쓰레기 래핑본 교착(k1은 승인 기기만, k2는 증인만 열 수 있음)을 푸는 경로다. 낸 래핑본은 승인 기기가 낸 것과 같은 정상 래핑본이라 진행·누락·활성화가 그대로 '옮긴 키'로 센다. 그 뒤 승인 기기가 그 DEK를 `skipUnrecoverableDataKey`로 다시 보내면 409 `already_rewrapped`(옮겨짐)다.
+
+- 인증: 액세스 토큰 + 세션 기기(`dev` = 증인, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
+- `proof`는 `reportUnopenableDataKey`와 같은 증인 c(`getEnrollmentWitness` challenge를 이 기기 개인키로 연 32바이트). 틀리거나 다른 등록·다른 기기의 c, 승인 c·폐기 c면 403 `witness_proof_invalid`
+- `fingerprint`는 증인 브라우저가 `newDevice.publicKey`로 다시 계산하고 사람이 새 기기 화면과 대조한 지문(64자 hex). 새 기기 지문과 다르면 409 `fingerprint_mismatch`(키 바꿔치기 신호, 아무것도 넣지 않음)
+- DB(DEFINER `app.device_enroll_witness_rewrap`)가 강제한다: 본인의 재래핑 중 등록, 세대 active(잠금 순서 세대 → 등록), 증인 = 승인 기기·새 기기가 아닌 본인 active 기기(아니면 409 `witness_not_allowed`), 대상 DEK = 본인 현재 세대 active DEK이고 승인 기기가 **이 등록에서** 열 수 없다고 알린 것, 증인 기기에 그 DEK 래핑본이 있음, 그 증인이 이 등록에서 '열 수 없음'을 알리지 않았고 이미 건너뛴 DEK가 아님(위반은 409 `bad_data_key`), 래핑 alg = 새 기기 alg. 새 기기 래핑본이 이미 있으면 바꾸지 않고 `skipped`로 센다(재시도·재개 멱등)
+- 한 요청은 한 트랜잭션이다(하나라도 거부되면 아무것도 넣지 않는다). 대상 기기는 등록 행에서 정한다(본문으로 받지 않음)
+- 감사 `device_witness_rewrap`(DB 기록, 플랫폼 체인): meta `{outcome: 'rewrapped', enrollment_id, data_key_id, witness_device_key_id}`, 새로 넣은 경우만
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  enrollmentId: string(uuid);
+  proof: string; // base64url 43자
+  fingerprint: string; // 64자 hex
+  wraps: {
+    dataKeyId: string(uuid);
+    alg: string;
+    enc: string; // base64url
+    wrappedDek: string; // base64url
+  }[]; // 1..500개
+}
+```
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  enrollmentId: string(uuid);
+  rewrapped: number; // 새로 넣은 수
+  skipped: number; // 새 기기 래핑본이 이미 있어 바꾸지 않은 수
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`
+- 인증·인가(추가): 403 `device_required`, 403 `mfa_required`, 403 `witness_proof_invalid`
+- 이 경로: 404 `not_found`, 409 `enroll_state`, 409 `no_active_keys`, 409 `witness_not_allowed`, 409 `fingerprint_mismatch`, 409 `bad_data_key`
 
 ### `activateDeviceEnrollment`
 
@@ -760,4 +816,5 @@
 | 2026-11-22 | 기기 추가(등록·코드 대조·지문 확인·재래핑·활성화)와 폐기 8개 operation 추가(D-053 T1-1) |
 | 2026-11-22 | `registerFirstDevice`: 키 세대가 모두 파기된 뒤 다음 세대로 재시작 허용(D-053 T1-2), 재시작은 최근 TOTP·알림 메일·감사(반박 검토 H1) |
 | 2026-11-22 | 반박 검토 반영: 승인 기기 소지 증명(`approverChallenge`·`approverProof`, 403 `approver_proof_invalid`), 재래핑 `skipped`, 폐기 직렬화 |
+| 2026-11-24 | 증인 재래핑(D053-M3a, D-055 범위 재검토 M1): `submitWitnessRewrap` 추가, `getEnrollmentWitness` 응답에 `newDevice`(목록에서 새 기기 래핑본이 생긴 DEK 제외), 증인 증명 불일치 코드 `device_proof_invalid` → `witness_proof_invalid`(재검토 Ib) |
 | 2026-11-23 | T1-4 반박 검토 반영: active 기기 폐기에 남는 기기의 소지 증명(`getRevokeChallenge`, `proof`·`issuedAt`, 403 `device_proof_required`·`device_proof_invalid`, 409 `self_revoke`)과 세션 생존 확인(401), 모든 폐기에 최근 MFA, confirm 뒤 단계의 `x-approver-proof`(403 `approver_proof_required`)와 재봉인 `getEnrollmentChallenge`, 활성화·폐기 알림 메일 |

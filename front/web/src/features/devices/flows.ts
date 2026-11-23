@@ -10,6 +10,7 @@
 //   재개할 때는 재봉인 GET(getEnrollmentChallenge)을 이 기기 키로 다시 연다(c는 결정적이라 같은 값).
 // - 승인 기기가 열 수 없는 DEK(N1, D-055): 사람이 확인하면 skipUnrecoverable로 '복구 불가' 표식 + 재입력 대상(이 등록에서만), 다시 재래핑을 돌려
 //   활성화한다. 다른 기기에 래핑본이 있으면 그 기기가 증인(loadWitness·reportUnopenable)으로 확인한 뒤 다시 시도한다.
+//   증인이 열 수 있는 키는 증인 화면에서 사람이 새 기기 지문을 대조한 뒤 새 기기로 옮긴다(moveOpenableKeys, D053-M3a — 교차 쓰레기 교착 해소).
 // - active 기기 폐기(T1-4 H1): 이 세션 기기(남는 기기)가 폐기 challenge를 열어 proof·issuedAt을 함께 보낸다. '이 기기' 자신은 폐기 불가.
 import { authApi } from '../../platform/api';
 import type { VerifyDeviceEnrollmentCodeApiResponse } from '../../platform/api/generated';
@@ -18,11 +19,13 @@ import { keystore, type ApprovalRecord } from '../../platform/keystore';
 import {
   checkUnopenable,
   enrollThisDevice,
+  FingerprintMismatch,
   fingerprintOf,
   localKeys,
   openApproverChallenge,
   openRevokeChallenge,
   openWitnessChallenge,
+  rewrapForNewDevice,
   runRewrap,
   type NewDeviceKey,
   type RewrapPort,
@@ -261,6 +264,8 @@ export function rewrapEnrollment(
 export interface SkipResult {
   /** 이번에 건너뛴(복구 불가 표식) 수 */
   done: number;
+  /** 그 사이 다른 기기(증인)가 새 기기로 옮겨 건너뛸 필요가 없어진 수(409 already_rewrapped, D053-M3a) */
+  moved: number;
   /** 다른 기기에 래핑본이 있어 건너뛰지 못한 DEK(409 other_device_can_open). 그 기기의 증인 확인 뒤 다시 시도한다 */
   blocked: string[];
   reentries: number;
@@ -280,7 +285,7 @@ export function skipUnrecoverable(
   rec: Recovery,
 ): Flow<SkipResult> {
   return async (dispatch) => {
-    const out: SkipResult = { done: 0, blocked: [], reentries: 0, deferred: 0 };
+    const out: SkipResult = { done: 0, moved: 0, blocked: [], reentries: 0, deferred: 0 };
     for (const dataKeyId of dataKeyIds) {
       try {
         const r = await withRecovery(
@@ -297,8 +302,10 @@ export function skipUnrecoverable(
         out.reentries += r.reentries;
         out.deferred += r.reentriesDeferred;
       } catch (e) {
-        if (describeError(e).code !== 'other_device_can_open') throw e;
-        out.blocked.push(dataKeyId);
+        const code = describeError(e).code;
+        if (code === 'already_rewrapped') out.moved++;
+        else if (code === 'other_device_can_open') out.blocked.push(dataKeyId);
+        else throw e;
       }
     }
     return out;
@@ -311,9 +318,14 @@ export interface WitnessCheck {
   proof: string;
   /** 이 기기로도 열 수 없는 DEK(알릴 대상) */
   unopenable: string[];
-  /** 이 기기로 열 수 있는 DEK(알리지 않는다 — 이 기기에서 승인해야 한다) */
+  /** 이 기기로 열 수 있는 DEK(알리지 않는다 — 사람이 지문을 대조한 뒤 새 기기로 옮긴다, D053-M3a) */
   openable: string[];
+  /** 서버가 준 새 기기. fingerprint는 공개키로 다시 계산한 값(서버 값과 다르면 loadWitness가 중단) */
+  newDevice: NewDeviceKey & { fingerprint: string; platform: string; label: string | null };
 }
+
+const SERVER_FP_MISMATCH =
+  '서버가 보낸 새 기기 지문이 공개키와 맞지 않습니다. 키를 옮기지 말고 승인 중인 기기에서 등록을 취소해 주세요.';
 
 /**
  * 증인 기기(D-055): 열린 등록에서 승인 기기가 열 수 없다고 한 DEK를 이 기기 키로 열어 본다. 확인할 것이 없으면 null.
@@ -337,8 +349,88 @@ export function loadWitness(rec: Recovery): Flow<WitnessCheck | null> {
     }
     // 증인 c는 scope = 등록 id, 필드 253으로 봉인된다(승인 challenge 255와 문맥·라벨 모두 분리)
     const proof = await openWitnessChallenge(userId, w.enrollmentId, w.challenge);
+    const fingerprint = await fingerprintOf(w.newDevice.publicKey);
+    if (fingerprint !== w.newDevice.fingerprint.toLowerCase()) throw new Error(SERVER_FP_MISMATCH);
     const { unopenable, openable } = await checkUnopenable(userId, w.items);
-    return { enrollmentId: w.enrollmentId, proof, unopenable, openable };
+    const { id, alg, publicKey, platform, label } = w.newDevice;
+    return {
+      enrollmentId: w.enrollmentId,
+      proof,
+      unopenable,
+      openable,
+      newDevice: { id, alg, publicKey, platform, label, fingerprint },
+    };
+  };
+}
+
+export interface MoveResult {
+  /** 이번에 새 기기로 옮긴 수 */
+  moved: number;
+  /** 새 기기 래핑본이 이미 있어 바꾸지 않은 수(재시도·재개) */
+  skipped: number;
+}
+
+/**
+ * 증인 기기(D053-M3a): 이 기기로 열 수 있는 키를 새 기기 공개키로 재래핑해 낸다. confirmed = 사람이 새 기기 화면과 대조한 새 기기(id·지문).
+ * 목록을 매번 다시 받아(옮긴 키는 서버 목록에서 빠짐 = 재개) 새 기기 id·공개키 지문이 대조한 값과 같은지 다시 보고(다르면 FingerprintMismatch,
+ * 서버 공개키 바꿔치기), 100개씩 낸다. 증명·래핑본은 track:false로만 보내고 store에 남지 않는다. 확인할 키가 없어지면(404) 끝
+ */
+export function moveOpenableKeys(
+  enrollmentId: string,
+  confirmed: { deviceId: string; fingerprint: string },
+  rec: Recovery,
+): Flow<MoveResult> {
+  return async (dispatch, getState) => {
+    const userId = userIdOf(getState());
+    const out: MoveResult = { moved: 0, skipped: 0 };
+    // 옮긴 키는 다음 목록에서 빠진다. 서버가 같은 키를 계속 돌려주는 이상 상황에서 끝없이 돌지 않게 횟수를 제한한다
+    for (let round = 0; round < 20; round++) {
+      let w;
+      try {
+        w = await withRecovery(
+          () =>
+            dispatch(
+              devicesApi.endpoints.getEnrollmentWitness.initiate(undefined, { subscribe: false, forceRefetch: true }),
+            ).unwrap(),
+          rec,
+        );
+      } catch (e) {
+        if (describeError(e).code === 'not_found') return out;
+        throw e;
+      }
+      if (w.enrollmentId !== enrollmentId)
+        throw new Error('진행 중인 등록이 바뀌었습니다. [이 기기로 확인]부터 다시 해 주세요.');
+      if (
+        w.newDevice.id !== confirmed.deviceId ||
+        (await fingerprintOf(w.newDevice.publicKey)) !== confirmed.fingerprint.toLowerCase()
+      )
+        throw new FingerprintMismatch();
+      const proof = await openWitnessChallenge(userId, w.enrollmentId, w.challenge);
+      const { wraps } = await rewrapForNewDevice(
+        userId,
+        w.newDevice,
+        w.items.map((i) => ({ dataKeyId: i.dataKeyId, tenantId: i.tenantId, approverWrap: i.wrap })),
+      );
+      if (wraps.length === 0) return out;
+      for (let i = 0; i < wraps.length; i += REWRAP_PAGE) {
+        const batch = wraps
+          .slice(i, i + REWRAP_PAGE)
+          .map(({ dataKeyId, alg, enc, wrappedDek }) => ({ dataKeyId, alg, enc, wrappedDek }));
+        const r = await withRecovery(
+          () =>
+            dispatch(
+              devicesApi.endpoints.submitWitnessRewrap.initiate(
+                { body: { enrollmentId, proof, fingerprint: confirmed.fingerprint, wraps: batch } },
+                { track: false },
+              ),
+            ).unwrap(),
+          rec,
+        );
+        out.moved += r.rewrapped;
+        out.skipped += r.skipped;
+      }
+    }
+    throw new Error('새 기기로 옮길 키 목록이 줄지 않습니다. 잠시 뒤 다시 시도해 주세요.');
   };
 }
 

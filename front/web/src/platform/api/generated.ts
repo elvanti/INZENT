@@ -226,6 +226,9 @@ const injectedRtkApi = api.injectEndpoints({
     reportUnopenableDataKey: build.mutation<ReportUnopenableDataKeyApiResponse, ReportUnopenableDataKeyApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/enrollments/witness`, method: 'POST', body: queryArg.body }),
     }),
+    submitWitnessRewrap: build.mutation<SubmitWitnessRewrapApiResponse, SubmitWitnessRewrapApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/enrollments/witness/rewrap`, method: 'POST', body: queryArg.body }),
+    }),
     activateDeviceEnrollment: build.mutation<ActivateDeviceEnrollmentApiResponse, ActivateDeviceEnrollmentApiArg>({
       query: (queryArg) => ({
         url: `/v1/devices/enrollments/${queryArg.id}/activate`,
@@ -1470,6 +1473,14 @@ export type GetEnrollmentWitnessApiResponse = /** status 200 Default Response */
     wrappedDek: string;
     envelope: string;
   };
+  newDevice: {
+    id: string;
+    alg: string;
+    publicKey: string;
+    fingerprint: string;
+    platform: string;
+    label: string | null;
+  };
   items: {
     dataKeyId: string;
     tenantId: string;
@@ -1491,6 +1502,24 @@ export type ReportUnopenableDataKeyApiArg = {
     enrollmentId: string;
     dataKeyId: string;
     proof: string;
+  };
+};
+export type SubmitWitnessRewrapApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  rewrapped: number;
+  skipped: number;
+};
+export type SubmitWitnessRewrapApiArg = {
+  body: {
+    enrollmentId: string;
+    proof: string;
+    fingerprint: string;
+    wraps: {
+      dataKeyId: string;
+      alg: string;
+      enc: string;
+      wrappedDek: string;
+    }[];
   };
 };
 export type ActivateDeviceEnrollmentApiResponse = /** status 200 Default Response */ {

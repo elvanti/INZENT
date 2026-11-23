@@ -134,7 +134,8 @@
 | 403 | `approver_proof_invalid` | 승인 기기 소지 증명 실패(등록이 취소됨) | devices |
 | 403 | `approver_proof_required` | confirm 뒤 단계(재래핑 조회·제출·활성화)에 승인 기기 소지 증명(`x-approver-proof`)이 없거나 틀림(등록은 유지) | devices |
 | 403 | `device_proof_required` | active 기기 폐기에 남는 다른 기기의 소지 증명(`proof`·`issuedAt`) 또는 세션 기기가 없음 | devices |
-| 403 | `device_proof_invalid` | 폐기 소지 증명이 틀리거나 만료(5분)·세션 기기가 active가 아님, 증인 소지 증명이 틀림 | devices |
+| 403 | `device_proof_invalid` | 폐기 소지 증명이 틀리거나 만료(5분)·세션 기기가 active가 아님 | devices |
+| 403 | `witness_proof_invalid` | 증인 소지 증명(증인 c)이 틀림 — 다른 등록·다른 기기의 c, 승인 c·폐기 c 포함 | devices |
 | 403 | `origin_not_allowed` | `Origin`이 허용 목록에 없음 | auth(refresh·logout) |
 | 404 | `not_found` | 자원 없음·다른 조직·경로 없음 | 전체 |
 | 404 | `device_not_found` | 사용할 수 없는 기기 | devices |
@@ -183,7 +184,7 @@
 | 409 | `fingerprint_mismatch` | 새 기기 공개키 지문 불일치 | devices |
 | 409 | `rewrap_incomplete` | 새 기기로 재래핑하지 않은 DEK가 남음 | devices |
 | 409 | `already_rewrapped` | 이미 새 기기로 재래핑한 DEK는 건너뛸 수 없음 | devices |
-| 409 | `other_device_can_open` | 다른 active 기기가 그 DEK를 열 수 있을 수 있어 건너뛰지 않음(그 기기가 이 등록에서 증인으로 확인하거나 그 기기에서 승인을 다시) | devices |
+| 409 | `other_device_can_open` | 다른 active 기기가 그 DEK를 열 수 있을 수 있어 건너뛰지 않음(그 기기가 이 등록에서 증인으로 확인 — 열 수 없으면 알리고, 열 수 있으면 새 기기로 옮김) | devices |
 | 409 | `witness_not_allowed` | 승인 중인 기기·새 기기·active가 아닌 기기는 증인이 될 수 없음 | devices |
 | 409 | `last_device` | 마지막 active 기기는 폐기 불가 | devices |
 | 409 | `self_revoke` | 세션 기기 자신은 폐기 불가(다른 기기에서 폐기하거나 분실 선언) | devices |
@@ -232,7 +233,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [customers.md](./customers.md) | customers | 8 |
 | [policies.md](./policies.md) | policies | 4 |
 | [claims.md](./claims.md) | claims | 14 |
-| [devices.md](./devices.md) | devices | 15 |
+| [devices.md](./devices.md) | devices | 19 |
 | [delivery.md](./delivery.md) | delivery | 2 |
 | [key-loss.md](./key-loss.md) | key-loss | 5 |
 | [sensitive.md](./sensitive.md) | sensitive | 7 |
@@ -243,7 +244,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 95개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 99개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
@@ -262,3 +263,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-23 | D-053 T2-4 검토 M1: `registerClaimDocuments`·`claimDocumentReady`에 선택 `expectedVersion`(불일치 409 `version_conflict`). operation 수 변화 없음(합계 95개) |
 | 2026-11-23 | 열 수 없는 DEK 건너뛰기(D-053 T1-4 M3, D-055): `skipUnrecoverableDataKey`·`getEnrollmentWitness`·`reportUnopenableDataKey` 3개 operation(devices.md), 오류 코드 3개(`already_rewrapped`·`other_device_can_open`·`witness_not_allowed`) 추가. 합계 98개 |
 | 2026-11-24 | D-055 범위 재검토 I1: `getEnrollmentWitness` challenge 봉투 필드 유형 255 → 253(승인 challenge와 문맥 분리), 증인 증명 불일치 문구 분리(코드 `device_proof_invalid` 그대로). operation 수 변화 없음(합계 98개) |
+| 2026-11-24 | 증인 재래핑(D053-M3a): `submitWitnessRewrap` 1개 operation(devices.md), 오류 코드 `witness_proof_invalid`(403) 추가 — 증인 증명 불일치는 이제 이 코드(재검토 Ib). 합계 99개 |
