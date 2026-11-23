@@ -100,3 +100,66 @@
 
 ## 탐침
 - 임시 파일 `back/db/test/zz-probe-d0536.test.ts`(P1~P8)를 만들어 실행한 뒤 삭제했다(커밋 없음). 재현이 필요하면 각 지적의 "재현" 절차를 그대로 따른다.
+
+---
+
+## 재검토(5f09b63)
+
+- 대상: 커밋 `5f09b63`(부모 `60c09a1`). 범위는 M1 (a)·L3·Info-6 반영분이다.
+  - 0024: 첨부 트리거, claim_id 불변 검사
+  - `back/api/src/modules/claim-files/routes.ts`: lockClaim, 같은 순서 PUT order 생략
+  - 테스트: `m9-claim-content`, `claim-files`
+  - 문서: D-054 보완, `code/D053-6.md`
+- 검토자: code-reviewer(opus, 별도 워커, 코드 수정 없음) / 2026-11-23
+
+### 판정: **PASS** (High 0건, Medium 0건)
+
+앞 판정의 조건이던 M1은 (a)안으로 해소됐다. L3과 Info-6도 해소됐다. L1·L2는 D-054 보완에 후속 TASK로 기록됐으므로 조건으로 두지 않는다.
+
+### 실행 검증
+- 관련 테스트(`--maxWorkers=2`): **8파일, 103 통과 / 1 skip**
+  - db: `m9-claim-content`, `m5-claims`, `m9-shred`, `m9-claim-values`
+  - api: `claim-files`, `characterize/claim-files`, `idempotency/claim-attachments`, `claims-sensitive`
+- 불변식·마이그레이션 테스트: `invariants`, `migrate`, `m9-audit-guard` **3파일, 33 통과**
+- 임시 API 탐침 `back/api/test/zz-probe-d0536b.test.ts`(Q1·Q2)는 실행 후 삭제했다. 결과는 아래 3)·4)에 적었다.
+- PGlite만 사용했다. 남은 vitest 프로세스는 0개다.
+
+### 항목별 확인
+1. **첨부 트리거와 감사**
+   - `claim_child_after_content('created_at')`라서 page_order·kind·image_mode·deleted_at(소프트 삭제)·file_id·page_count·uploaded_by가 모두 내용으로 잡힌다. file_id·page_count·claim_id는 0007 가드가 원래 불변으로 막는다.
+   - 감사 source가 `claim_attachment`(TG_TABLE_NAME)라서 다른 자식 테이블과 규칙이 같다. 채택은 타당하다.
+   - 삭제 API는 소프트 삭제 뒤 번호를 다시 매긴다. 첫 UPDATE(`fields: ['deleted_at']`)에서 무효화되고 감사가 1행 남는다. 이어지는 재번호 UPDATE는 0건이라 기록되지 않는다. 그래서 감사 op는 `update`가 되며, 테스트가 이 동작을 고정한다.
+   - 같은 파일을 다시 첨부하는 멱등 응답은 쓰기가 없으므로 서명이 유지된다.
+2. **claim_id 불변**
+   - UPDATE 첫머리에서 `NEW.claim_id IS DISTINCT FROM OLD.claim_id`면 P0001로 거부한다. 당사자·대상·첨부 세 테이블에 모두 적용된다(첨부는 0007 가드가 먼저 거부).
+   - 테스트는 bz_app의 42501과 슈퍼유저 직접 변경 시의 P0001을 함께 확인한다. 열 GRANT에만 기대던 L3의 불변식이 트리거로 고정됐다.
+3. **lockClaim(청구 행 FOR NO KEY UPDATE)을 핸들러 첫머리로**
+   - **잠금 순서**: 추가·순서·삭제 세 경로 모두 청구 행 → advisory(`claim_attachment:<id>`) → 첨부 행 → 트리거 재잠금(같은 트랜잭션이라 대기 없음) 순서다.
+     - `claim_attachment`를 쓰는 곳은 이 세 핸들러뿐이다. jobs·0018·서명 경로에는 쓰기가 없다(grep으로 확인). 그래서 advisory → 청구 순서로 잠그는 경로가 없고 순환도 없다.
+     - 서명 삽입(FOR SHARE)과 PATCH·PUT targets(청구 행만 잠금)도 advisory를 잡지 않으므로 교착이 없다.
+     - 0018은 청구 FOR UPDATE를 먼저 잡고 첨부는 쓰지 않는다.
+   - **RLS 0행**
+     - FOR NO KEY UPDATE에는 UPDATE 정책(owner_writable)이 걸린다. 그래서 쓸 수 없는 청구에서는 0행이 나오고 잠금 없이 기존 경로로 간다.
+     - 탐침 Q1(같은 조직 owner, 쓰기 권한 없음, 서명 1건): 같은 순서 PUT은 200, 다른 순서 PUT도 200이지만 순서는 [1,2] 그대로였고, 삭제는 404였다. 서명은 1건이 유지됐다. 403·404·409 응답 형태는 변경 전과 같다.
+     - 쓸 수 없는데 PUT order가 200을 주는 조용한 무변경은 변경 전부터 있던 동작이다(Info-7).
+   - 쓸 수 없는 경로에서는 RLS 때문에 쓰기가 0행이라 트리거가 돌지 않는다. 따라서 advisory를 잡은 뒤 청구를 잠그는 상황도 생기지 않는다.
+4. **PUT attachments/order "같은 순서면 쓰지 않음"**
+   - 생략 조건은 `claim?.draft`, 즉 lockClaim이 행을 돌려줬고(= 쓸 수 있음) 그 행이 draft일 때다. 여기에 400 검증(전부를 한 번씩)을 통과하고 순서가 현재와 같아야 한다.
+   - 생략 경로는 쓰기 없이, 이미 RLS로 볼 수 있는 목록만 돌려준다. 그래서 조건이 어떻게 판정되든 권한 우회나 정보 노출은 없다.
+   - 탐침 Q2(signed 청구에 같은 순서 PUT): 409 `claim_locked`가 나왔고 서명이 유지됐다. 생략 경로를 타지 않고 기존 DB 잠금 응답이 그대로 나온다.
+5. **D-054 보완 문구**
+   - 다음 내용이 정확하게 기록돼 있다.
+     - 첨부 포함과 근거(0007 잠금)
+     - source 규칙과 잠금 순서
+     - 같은 순서 생략
+     - T2-4 요건: 스냅숏 4개 테이블만 읽고 `app.customer`·`app.customer_bank_account` 원본은 읽지 않는다
+     - claim_id 불변
+     - 후속 TASK L1(당사자 API의 청구 선잠금)과 L2(0023 경로의 링크 회수)
+   - 요약표의 D-054 보완 행과 본문이 일치한다.
+
+### 새 지적(Info, 차단 아님)
+- **Info-7**: 쓰기 권한이 없는 사용자의 PUT attachments/order는 RLS로 0행이 갱신되는데 200과 현재 목록을 돌려준다. 같은 조건에서 DELETE는 404, 추가는 403이다. 변경 전부터 있던 동작이고 이번 변경과 무관하다.
+  - 재현: 탐침 Q1. owner 토큰으로 `PUT /v1/claims/:id/attachments/order {ids:[b2,b1]}`를 보내면 200이 오고 page_order는 그대로다.
+  - 권고: 후속으로 lockClaim이 0행이면 403(보이지 않으면 404)을 돌려준다. characterize 단언이 있으면 G3 절차대로 교체한다.
+- **Info-8(절차)**: 이 검토서 `review/D053-6_review.md`가 커밋 5f09b63에 함께 커밋됐다. 검토자는 커밋하지 않도록 지시받았으므로, 검토서를 커밋할지는 Master 판단에 맡긴다. 이번 재검토 절은 커밋하지 않은 수정으로 남겨 두었다.
+- 앞 검토의 Info-1~5는 그대로 유효하다(차단 아님).

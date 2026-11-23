@@ -134,3 +134,12 @@
   - **실수 기록**: Master의 T2-1 커밋(17bc509)에 미추적 tooling/form-layout(별도 TASK)이 섞여 들어감 → push 전 재커밋으로 분리(42744d4, 백업 브랜치 t21-backup). 교훈: 커밋은 경로 지정 `git add`만, `-A` 금지.
   - 범위 한정 재검토(원 검토자): 0023 신규 DB 코드·FOR SHARE·support.ts 병합. PASS 후 push·CI 감시. 실 PG 동시성(M1)은 CI db-postgres에서 확인.
 - T2-1 범위 재검토 PASS(rebase 후 42744d4, 321 통과): 0023 DEFINER·RLS·감사 무평문·경합 해소, 신규 데드락 없음, support.ts 병합 의미 불변, 상수 95·90 일치. 후속 Low-R1(logStream+logLines 동시 지정 가드), Info-R2(40P01→409 재시도 안내), Info-R3(실 PG "서명 먼저" 순서 테스트). → push.
+- push 791f98c..dbe6900(T2-1·로그·재검토) 1971 통과, CI 5잡 성공(db-postgres 실 PG 경합 테스트 포함). 커밋 혼입 분리 백업 브랜치 삭제.
+- 사용자 지시로 유휴 셸 정리: 31h 멈춘 stdin 대기 셸, 20h 지난 대기 루프 2개(자기 자신을 pgrep하던 mutate 루프 포함) 종료. 진행 중 에이전트 프로세스는 유지.
+- ⑥ 0024 완료(coder opus 24만, 60c09a1): claim 12열·claim_party·claim_target 내용이 draft에서 바뀌면 서명 무효 + 서명 요청 회수 + 감사 claim_content_change(열 이름만). 0023과는 트리거 이름순으로 이중 감사 없음. PUT targets 같은 목록이면 쓰기 생략. D-054 기록. db·api 811 통과. 남은 이슈: 첨부 범위, 저장 전 "서명 무효" 확인 UI, 당사자 동시 수정 교착(현재 API 경로 없음). → G1 반박 검토(code-reviewer opus).
+- 0024 G1 반박 PASS(조건부, code-reviewer opus 15만, 811 통과·탐침 8건): 우회 0, DEFINER·감사 위생 통과, PUT targets 생략 권한 유지, G3 저촉 없음. 조건 M1 첨부가 범위 밖(0007은 첨부도 잠금). L1 잠금 순서(당사자→청구 vs 0018), L2 0023 경로 링크 미회수, L3 자식 행 claim_id 변경 불변식.
+  - 추천 채택(사용자 위임): M1 (a) 첨부에도 같은 트리거, L3 claim_id 변경 트리거 거부, line·template_id 테스트 → 원 coder가 0024(미push)에 반영 후 범위 재검토. T2-4 요건 추가: 서명 문서는 claim·party·target·attachment 스냅숏만 읽는다(고객·계좌 원본 금지). L1·L2는 후속.
+- 0024 반박 반영(5f09b63): 첨부 트리거(created_at만 제외, source=claim_attachment 테이블명 규칙 채택), 자식 claim_id 불변, 첨부 API 청구 행 선잠금·같은 순서 쓰기 생략, line·template_id 테스트, D-054 보완. 817 통과. → 범위 재검토.
+- T2-4 완료(coder opus 32만, 39da939): signed 청구 "청구서 PDF 만들기"(step-up) — 민감 값 복호화 + 브라우저 commitment 대조(비대면 불일치 중단), 서명·첨부 복호화, 보험사별 자체 서식 조립(front/pdf blankForm·assembleBundle), 평문 sha256, 새 DEK로 담당 active 기기 래핑·file 봉투 업로드·document-ready. getClaimSensitiveValues 응답에 signatures 추가(op 95 유지). 817 통과, 골든 2장, 요청 본문 평문 0, 50장 headless 31초(복호화 20초). 스냅숏만 읽음 고정.
+  - 추천 채택(사용자 위임): 자체 서식(원본 양식 field_map API는 후속 = tooling/form-layout TASK와 연결), 글꼴은 Noto Sans KR 정적 TTF(OFL)를 배포 자산으로(devops·N28 후속), 계좌·주민번호 청구서 포함은 읽기 API(sensitive 게이트) 후속 TASK. → G1 반박 검토(code-reviewer opus). 머지 순서 0024 → T2-4.
+- 0024 범위 재검토 PASS(5f09b63, 103+33 통과, 탐침 Q1·Q2): 첨부 트리거·claim_id 불변·청구 선잠금 교착 없음·같은 순서 생략 우회 없음, D-054 문구 일치. 후속 Info-7(쓸 권한 없는 PUT attachments/order가 200 무변경 → 403/404, 기존 동작). → main cherry-pick·push.
