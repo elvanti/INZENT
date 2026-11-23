@@ -112,3 +112,38 @@
 ## 결론
 - 차단 0, **PASS(조건부)**. 조건은 M1을 후속 TASK로 등록하고, D-055 한계와 front blocked 안내에 교차 쓰레기와 폐기 탈출 경로를 적는 것이다. 오픈 전 처리를 권한다.
 - L1은 재입력 UI TASK 착수 전에 정한다. Info는 다음 관련 변경 때 함께 처리한다.
+
+## 36c48bc 범위 확인(2026-11-24, `git diff 6850987 36c48bc`만)
+
+### 판정: **PASS**(조건 M1(b) 충족, M1(a)는 `plan/tasks.md` D053-M3a로 등록됨)
+차단 0. 아래 Low 1건과 Info 2건은 문구·진단 개선이고 머지를 막지 않는다.
+
+### 실행
+- `npx vitest run back/api/test/{device-enroll-skip,device-enrollment,device-revoke-pop}.test.ts front/web/test/features/devices --maxWorkers=2` → **6파일·78건 통과**, EXIT 0(HEAD 36c48bc).
+- typecheck·lint는 다시 돌리지 않았다(Master·coder 검증에 맡김).
+
+### 중점 1. 253 분리
+- 서버 `seal(..., WITNESS_CHALLENGE_FIELD_TYPE)`과 front `openWitnessChallenge(…, 253)`가 짝을 이룬다. 상수는 서버·front 양쪽에 253으로 같다.
+- crypto-core `decryptField`는 두 겹으로 막는다. 먼저 헤더의 field_type_id를 문맥과 비교해 다르면 `CONTEXT_MISMATCH`로 거부한다(`envelope.ts:78`). 다음으로 AAD = `bz1 ‖ tenantId ‖ dekId ‖ fieldTypeId`에도 들어가 있다.
+  - 승인(255)과 증인(253): scope는 둘 다 등록 id지만 필드 유형이 달라 서로 열리지 않는다. API 테스트가 255로 증인 봉투를 열면 거부되는 것을, front 테스트가 255로 봉인한 증인 봉투가 증인 문구로 중단되고 POST 0건인 것을 단언한다.
+  - 폐기(254): scope(대상 기기 id)와 필드 유형이 모두 달라 이중으로 분리된다.
+- `ENC_FIELD_TYPE_IDS`는 1~7이다. 253은 `assertFieldType`의 허용 범위(1~255) 안이면서 실 필드와 겹치지 않는다. 코드베이스의 다른 253 사용은 없다(grep).
+- HMAC 라벨 분리(재검토 1차)와 함께 이중 분리가 됐다. 서버 대조는 그대로 라벨 기반이다.
+
+### 중점 2. openSealed 변경(범위 초과분)
+- `decryptField`의 `CryptoCoreError`만 `new Error(경로 문구, { cause })`로 바꾸고, 다른 오류는 그대로 다시 던진다. 32바이트 길이 검사는 catch 밖이라 영향이 없다.
+- 호출자 3곳(`verifyEnrollmentCode`, 재개 `loadEnrollmentForResume`, `revokeDevice`)은 `describeError` → `errorOf`를 거친다. 변경 전에도 `CryptoCoreError`는 `instanceof Error`라 code `client`였고 지금도 `client`다. 그래서 `enrollErrorView`의 action(`rerequest` 등)과 화면 분기가 바뀌지 않는다. features에서 `instanceof CryptoCoreError`로 분기하는 곳도 없다(grep).
+- **S3 suspicious·N1 분류에는 영향이 없다.** 그 판정은 `runRewrap`과 `rewrapForNewDevice`(unwrap 실패 → unrecoverable)에 있고, 이 커밋의 crypto.ts diff는 openSealed 한 곳뿐이다.
+- 진단: `cause`에 원 오류가 남는다. 화면 문구에서는 "unwrap 실패(기기 키 불일치)"와 "봉투 문맥 불일치(서버 봉투 이상)"를 더는 구분하지 않는다(Info Ia).
+
+### 중점 3. 안내 문구(폐기 탈출)
+- 세 곳(승인 blocked, `other_device_can_open`, 증인 화면의 열 수 있는 키 안내) 모두 조건부다. "그 기기에서 승인해도 다른 키 때문에 막히면"을 붙여, 단순 사례(그 기기에서 승인하면 해결)에서 곧바로 폐기하지 않게 순서를 둔다. 손실 범위(폐기한 기기만 열던 항목은 재입력)도 적었다.
+- 서버 측 안전장치는 그대로다. 마지막 active 기기 폐기 거부, 자기 기기 폐기 불가, active 폐기에는 남는 기기의 PoP와 최근 MFA가 필요하다. 승인 기기가 아닌 C를 폐기하면 A의 열린 등록은 유지되므로(0017 `device_key_revoke_cleanup`은 승인·새 기기만 취소) "다시 시도"로 이어 갈 수 있다. 증인 화면(C)에서 A를 폐기하면 등록이 취소되고 C에서 다시 요청해야 한다.
+
+### 지적
+- **L(Low). 폐기 안내가 "어느 쪽을" 폐기할지, 되돌릴 수 없다는 점을 말하지 않는다.**
+  - 위치: `EnrollApproveView.tsx` blocked, `EnrollWitnessView.tsx` openable 안내, `model/errors.ts` `other_device_can_open`.
+  - 문제: "한쪽 기기"가 모호하다. 기기가 3대일 때나, 사용자가 더 많은 키를 여는 기기를 폐기해 손실을 키우는 경우를 막지 못한다. 폐기는 래핑본 삭제·세션 폐기가 따르는 비가역 조치다.
+  - 권고: "폐기는 되돌릴 수 없습니다. 열 수 있는 키가 더 적은(또는 덜 쓰는) 기기를 폐기하세요" 한 줄과, 증인 화면에서 A를 폐기하면 등록이 취소된다는 점을 덧붙인다. 위험한 행동으로 직접 유도하지는 않으므로(조건부·마지막 순서) Low.
+- **Ia(Info).** openSealed가 unwrap 실패와 봉투 문맥 불일치를 같은 문구로 보여 준다. 봉투 문맥 불일치는 기기 키 문제가 아니라 서버 봉투 이상(용도 혼동·변조)의 신호다. 문구 끝에 코드(`cause.code`)를 붙이거나, 봉투 실패는 "서버가 보낸 확인 값의 형식이 다릅니다"로 나누길 권한다. 보안 판단은 바뀌지 않는다.
+- **Ib(Info).** 증인 증명 불일치는 서버(`witnessProofInvalid`)와 front(`EnrollWitnessView`, 코드 `device_proof_invalid`면 고정 문구 후 idle)가 각각 문구를 정한다. 폐기 PoP와 코드를 공유하므로, 나중에 코드를 분리하면(예: `witness_proof_invalid`) 문구 분기를 없앨 수 있다. 기능상 문제는 없다.
