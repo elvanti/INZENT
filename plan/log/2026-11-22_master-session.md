@@ -133,3 +133,4 @@
 - T2-1 rebase(coder opus 42만): 충돌 3건(test/support.ts 옵션 공존, docs-api 95·generated 90 상수) 해결, openapi·codegen 재생성 바이트 동일, docs/api 합계 95·devices 15 정정. vitest 1177 통과·15 skip, typecheck·eslint·prettier 통과. 0021→0022(osqtr)→0023 순서, ERD diff 0.
   - **실수 기록**: Master의 T2-1 커밋(17bc509)에 미추적 tooling/form-layout(별도 TASK)이 섞여 들어감 → push 전 재커밋으로 분리(42744d4, 백업 브랜치 t21-backup). 교훈: 커밋은 경로 지정 `git add`만, `-A` 금지.
   - 범위 한정 재검토(원 검토자): 0023 신규 DB 코드·FOR SHARE·support.ts 병합. PASS 후 push·CI 감시. 실 PG 동시성(M1)은 CI db-postgres에서 확인.
+- T2-1 범위 재검토 PASS(rebase 후 42744d4, 321 통과): 0023 DEFINER·RLS·감사 무평문·경합 해소, 신규 데드락 없음, support.ts 병합 의미 불변, 상수 95·90 일치. 후속 Low-R1(logStream+logLines 동시 지정 가드), Info-R2(40P01→409 재시도 안내), Info-R3(실 PG "서명 먼저" 순서 테스트). → push.

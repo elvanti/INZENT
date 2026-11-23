@@ -124,3 +124,46 @@
 3. (⑥ 결정) "draft 내용 변경 시 서명 무효"를 일반화하는 결정 기록 + 0023(G1) TASK를 만든다. T2-4·오픈 전.
 4. (L1·L2) 기존 청구에 민감 값을 처음 입력할 때 열기를 요구하지 않는 경로, assistant 안내 문구.
 5. (L4) 재청구 UI TASK 요건에 민감 값 브라우저 복사 또는 안내를 넣는다. code 문서의 "DEFINER 필요" 문장을 고친다.
+
+## 재검토(rebase 후) — 커밋 42744d4
+
+- 범위: 이전 검토 이후 바뀐 것만 본다. ① `0023_m9_claim_values_commitment.sql`(0022 번호를 osqtr `0022_m9_consent_correct`에 넘겨 재번호), ② `back/api/test/support.ts` 병합, ③ docs/api 합계와 드리프트 상수.
+- 판정: **PASS** — 차단 0, Medium 0, Low 1, Info 3. 이전 M1·M2는 해소됐다.
+
+### 실행 검증
+| 항목 | 결과 |
+|---|---|
+| `npx vitest run`: back/db m9-claim-values·m9-shred·m9-sigreq·m5-claims·invariants·migrate·m9-consent·m2a-audit·m9-audit-guard, back/api claims-sensitive·claims·trust-proxy·characterize·openapi, front claims-sensitive·auth-security-org-sign, tooling/docs-api-check·tooling/erd (`--maxWorkers=2`) | **29파일 통과 / 321건 통과, 1건 skip(실 PG 전용 동시성 테스트, BZ_PG_URL 없음), EXIT 0** |
+| 수치 대조 | openapi operation 95(operationId 고유 95). docs/api 파일별 `### \`` 헤딩 합계 95. devices.md 15. generated.ts `build.query·mutation` 90(= 95 − public-sign 4 − refresh 1) |
+| 프로세스 | 이 검토가 띄운 서버·브라우저는 없다. vitest 단발 실행이 끝난 뒤 이 워커 소속 프로세스 0. 남아 있는 vitest는 `.claude/worktrees/agent-…` 소속 다른 워커 것이라 건드리지 않았다 |
+
+### ① 0023
+- **DEFINER 규칙**: `signature_guard`(CREATE OR REPLACE)와 새 `claim_after_values_enc` 모두 `SECURITY DEFINER SET search_path = pg_catalog, pg_temp`다. 파일 끝에 `REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA app FROM PUBLIC`이 있고, 소유자는 DO 블록이 bz_owner로 바꾼다(0017·0020·0021과 같은 블록). invariants·migrate 테스트 통과. → 충족
+- **RLS 우회 여부**: 우회하지 않는다.
+  - guard의 `FOR SHARE`는 bz_owner로 실행된다. bz_owner는 테이블 소유자이고 `internal_read`(SELECT)·`internal_customer_link`(UPDATE, 0015:16) 정책이 있어 잠금 조건(UPDATE USING)을 통과한다. 이 두 정책은 원래 있던 것이고 새로 연 것이 아니다.
+  - 무효화 UPDATE는 `internal_invalidate`(0007:592)와 `signature_immutable`의 bz_owner 한 번 표시 규칙을 그대로 쓴다.
+  - `has_sensitive_values`는 bz_app·bz_jobs에 SELECT만 준다. 그래서 values_enc 열 GRANT(§4-1)는 그대로다.
+- **감사에 평문·키가 없는지**: `audit.append(tenant, 'user'|'system', current_user_id, 'claim_sensitive_change', 'claim', id, 'values_enc', NULL…, meta{reason, op(set|replace|clear), invalidated, delegate})`. 평문·암호문·DEK·해시가 모두 없다. 행위자는 `app.current_user_id()`라 0011 가드(행위자 = 현재 사용자, tenant = 현재 테넌트)를 통과한다. API 경로에서는 tenant 컨텍스트가 NEW.tenant_id와 같다. 파기 잡 경로(0018)는 서명을 먼저 무효화하므로 n=0이고, 사용자 컨텍스트가 비어 있어 delegate=false다. 그래서 감사를 호출하지 않아 0011 가드에 걸리지 않는다(m9-shred 통과).
+- **FOR SHARE의 데드락·경쟁**
+  - 경쟁(이전 M1): 해소됐다.
+    - 서명 삽입이 진행 중인 UPDATE의 커밋을 기다린 뒤 최신 행으로 판정한다. 서명이 먼저 잠그면 UPDATE가 기다리고, 그 뒤 AFTER 트리거가 커밋된 서명을 본다.
+    - PGlite 탐침 테스트가 BEFORE 단계에서 행이 이미 잠겼는지(xmax)를 고정한다.
+    - 실 PG 테스트(pool max 4, 서로 다른 연결)가 대기와 새 commitment를 고정한다. 단 이 테스트는 BZ_PG_URL이 있는 CI에서만 돈다.
+  - 데드락: 대면 서명 경로는 잠금을 올리지 않으므로(SHARE → UPDATE 없음) 새로 생기는 순환이 없다.
+    - `sigreq_submit`은 signature_request FOR UPDATE → 청구 FOR SHARE → (awaiting이면) 청구 UPDATE 순서다. 같은 청구에 대해 동시에 PATCH revertToDraft(청구 UPDATE → `claim_after_status`가 signature_request UPDATE)가 오면 순환이 생길 수 있다.
+    - 그러나 이 순환은 0023 이전에도 `sigreq_submit`의 청구 UPDATE 단계에서 똑같이 성립했다(기존). 0023은 대기 지점을 앞으로 당겼을 뿐이다. PG가 40P01로 한쪽을 되돌리므로 무결성 문제는 없다(Info-R2).
+- **0022(osqtr) 충돌**: 0022는 `audit.action_code`에 `consent_correct` 1행만 추가한다. 0023은 다른 코드(`claim_sensitive_change`)와 다른 객체를 다룬다. 겹치는 함수·테이블·정책이 없다. migrate 테스트 통과.
+- 생성 열 `has_sensitive_values`(values_enc IS NOT NULL, STORED): 내용 잠금·version 증가·재청구 INSERT(열 목록 명시)에 영향이 없다. ERD 생성물에 반영돼 있다. 노출되는 것은 "민감 값이 있다/없다" 불리언뿐이다. 청구 응답을 받는 같은 조직 사용자(assistant·owner 포함)가 보지만 개인정보·암호문 정보는 없다(Info-R1).
+
+### ② support.ts 병합
+- 옵션 4개(`trustProxyCidrs`·`logLines`·`logStream`·`bodies`)는 모두 선택이다. 기본값(아무것도 주지 않음)에서는 logger를 넘기지 않고 hook도 달지 않으므로 기존 호출의 의미가 그대로다.
+- `logLines`(warn 이상)는 trust-proxy.test만 쓰고 통과한다. `logStream`·`bodies`는 claims-sensitive만 쓴다.
+- **Low-R1**: `logStream`과 `logLines`를 함께 주면 `logStream`이 우선하고 `logLines`는 조용히 비어 있다. 지금 둘을 함께 쓰는 곳은 없다. 함께 주면 throw하거나 두 스트림을 합치도록 주석이나 가드를 다는 정도로 충분하다(비차단).
+
+### ③ 수치
+- docs/api README 합계 95, devices 15. 파일별 헤딩 수 합(1+11+3+10+8+4+14+15+2+5+7+3+4+3+4+1)이 95로 openapi와 같다. `docs-api.test.mjs` 95, `auth-security-org-sign.test.ts:85` 90 모두 실제 생성물과 맞고, 테스트가 통과한다.
+
+### Info
+- **Info-R1**: `hasSensitiveValues`는 청구 응답에 실리는 메타다. 민감 값 존재 여부를 조직 안에서 알 수 있지만, 이는 L1 해소를 위한 의도된 노출이다.
+- **Info-R2**: 위 `sigreq_submit` ↔ revertToDraft 데드락 가능성은 기존부터 있었다. API가 40P01을 409 재시도 안내로 매핑하면 사용자 경험이 나아진다.
+- **Info-R3**: 실 PG 동시성 테스트는 UPDATE가 먼저인 순서만 고정한다. 서명이 먼저 잠그는 순서(그 뒤 UPDATE의 AFTER 트리거가 무효화)는 PG 규칙상 성립하지만 테스트는 없다. 다음에 db-postgres 잡을 손볼 때 추가할 것을 권한다.
