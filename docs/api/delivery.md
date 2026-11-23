@@ -83,6 +83,7 @@
   targets: {
     claimTargetId: string; seq: integer; insurerId: integer;
     status: "pending" | "document_ready" | "queued" | "sending" | "delivered" | "failed" | "canceled";
+    documentFileId: string | null; // 살아 있는 fax_bundle 문서의 파일 id(T2-5: 이 기기에서 복호화해 내려받는 데 쓴다)
     transmissions: Transmission[]; // recordDeliveryOutcome의 transmission과 같은 모양
   }[];
 }

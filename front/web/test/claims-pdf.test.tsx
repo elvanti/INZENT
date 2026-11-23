@@ -223,6 +223,9 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
       new RegExp(`^GET /v1/recipient-keys\\?ownerUserId=${USER}$`),
       new RegExp(`^POST /v1/claims/${CL}/(documents|document-ready)$`),
       /^PUT \/v1\/files\/d0000000-[0-9a-f-]+\/content$/,
+      // document_ready 뒤 나타나는 수동 발송 화면(T2-5)의 읽기(전달 현황·보험사 마스터). 조립 흐름의 요청이 아니다
+      new RegExp(`^GET /v1/claims/${CL}/delivery$`),
+      /^GET \/v1\/insurers\?line=pet$/,
     ];
     const keys = s.api.calls.map((c) => c.key);
     expect(keys.filter((k) => !ALLOWED.some((r) => r.test(k)))).toEqual([]);

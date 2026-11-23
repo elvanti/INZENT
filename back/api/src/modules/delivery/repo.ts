@@ -104,9 +104,17 @@ export async function claimStatus(tx: Tx, claimId: string): Promise<string | und
 }
 
 export async function targetsOf(tx: Tx, claimId: string) {
-  return rowsOf<{ claimTargetId: string; seq: number; insurerId: number; status: string }>(
-    await tx.execute(sql`select id as "claimTargetId", seq::int as seq, insurer_id::int as "insurerId", status::text as status
-                           from app.claim_target where claim_id = ${claimId} order by seq`),
+  return rowsOf<{
+    claimTargetId: string;
+    seq: number;
+    insurerId: number;
+    status: string;
+    documentFileId: string | null;
+  }>(
+    await tx.execute(sql`select t.id as "claimTargetId", t.seq::int as seq, t.insurer_id::int as "insurerId", t.status::text as status,
+                                (select d.file_id from app.claim_document d where d.claim_target_id = t.id and d.kind = 'fax_bundle'
+                                    and d.superseded_by is null and d.invalidated_at is null) as "documentFileId"
+                           from app.claim_target t where t.claim_id = ${claimId} order by t.seq`),
   );
 }
 

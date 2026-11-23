@@ -7,3 +7,6 @@ export { ClaimDetail } from './components/ClaimDetail';
 export { ClaimFields, countIssues, nonSensitiveValues } from './components/ClaimForm';
 export { TEMPLATES } from './model/templates';
 export type { ClaimContent, ClaimSummary, Insurer } from './model/types';
+// 수동 발송(delivery feature, D-053 T2-5)이 쓰는 면: 파일 암호문 받기·증빙 첨부 상수
+export { claimPdfApi } from './pdf/api';
+export { ATTACHMENT_MIMES, ATTACHMENT_MAX_BYTES } from './model/attachments';

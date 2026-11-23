@@ -24,7 +24,7 @@ import {
   type DeviceKeystore,
 } from '@bozone/crypto-core';
 
-export { WRAP_ALG_P256 };
+export { WRAP_ALG_P256, uuidV7 };
 const DB_NAME = 'bozone-keystore';
 const STORE = 'device';
 

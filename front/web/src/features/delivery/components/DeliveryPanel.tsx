@@ -1,0 +1,332 @@
+import { useRef, useState } from 'react';
+import { Badge, Button, Notice, RadioGroup, TextField, useToast } from '@bozone/ui';
+import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi } from '../../claims';
+import { errorOf } from '../../../platform/api/errors';
+import { selectSession } from '../../../state/sessionSlice';
+import { useAppDispatch, useAppSelector } from '../../../state/store';
+import { useStepUp } from '../../security';
+import { useGetClaimDeliveryQuery } from '../api';
+import { canSharePdf, copyText, downloadPdf, sharePdf } from '../browser';
+import { openDeliveryPdf, recordTargetOutcome, uploadEvidence } from '../flows';
+import { faxGuideOf, newRequestNo, pdfFileName, receiverNumberError, type InsurerInfo } from '../model';
+import styles from './delivery.module.css';
+
+/** 청구서 PDF가 만들어진 뒤(document_ready) 보낸 뒤까지 보여 준다 */
+const VISIBLE = ['document_ready', 'sending', 'sent', 'partially_failed', 'failed'];
+
+type Target = NonNullable<ReturnType<typeof useGetClaimDeliveryQuery>['data']>['targets'][number];
+
+const MESSAGES: Record<string, string> = {
+  claim_not_sending: '청구 상태가 바뀌어 기록하지 못했습니다. 화면을 새로 확인한 뒤 다시 시도해 주세요.',
+  target_not_sendable: '이 보험사는 지금 기록할 수 없는 상태입니다. 화면을 새로 확인해 주세요.',
+  delivery_final: '이미 결과가 기록된 건입니다. 화면을 새로 확인해 주세요.',
+  delivery_in_progress: '다른 기록이 진행 중입니다. 잠시 뒤 화면을 새로 확인해 주세요.',
+  request_no_conflict: '같은 요청 번호로 다른 내용이 기록되어 있습니다. 화면을 새로 확인한 뒤 다시 시도해 주세요.',
+  documents_missing: '청구서 PDF가 없습니다. 청구서를 먼저 만들어 주세요.',
+};
+const messageOf = (e: unknown) => {
+  const v = errorOf(e);
+  return MESSAGES[v.code] ?? v.message;
+};
+
+/**
+ * 수동 발송(D-053 T2-5, FN-065·041): 이 기기에서 복호화한 청구서 PDF를 받아(다운로드·공유) 직접 보내고, 결과를 기록한다.
+ * 서버는 보내지 않는다. PDF 평문은 메모리 Blob URL로만 쓰고 저장소·서버로 보내지 않는다.
+ */
+export function DeliveryPanel({ claimId }: { claimId: string }) {
+  const claim = claimsApi.endpoints.getClaim.useQuery({ id: claimId });
+  const delivery = useGetClaimDeliveryQuery({ claimId }, { skip: !claim.data || !VISIBLE.includes(claim.data.status) });
+  const insurers = claimsApi.endpoints.listInsurers.useQuery(
+    { line: claim.data?.line ?? 'non_life' },
+    { skip: !claim.data || !VISIBLE.includes(claim.data.status) },
+  );
+  const me = useAppSelector((s) => selectSession(s).me);
+  const c = claim.data;
+  if (!c || !VISIBLE.includes(c.status)) return null;
+  const isOwner = c.ownerUserId === me?.user.id;
+  return (
+    <section className={styles.stack} aria-labelledby="delivery-h">
+      <h2 id="delivery-h" className={styles.subtitle}>
+        청구서 보내기
+      </h2>
+      <p className={styles.muted}>
+        청구서 PDF를 받아 보험사에 직접 보내고(팩스 등), 보낸 결과를 여기에 기록합니다. 서버는 청구서를 보내지 않으며
+        PDF는 이 기기에서만 풀립니다.
+      </p>
+      {!isOwner ? <Notice tone="info">담당 설계사의 기기에서만 청구서를 받고 결과를 기록할 수 있습니다.</Notice> : null}
+      {delivery.isError ? (
+        <Notice tone="danger" role="alert">
+          {messageOf(delivery.error)}
+        </Notice>
+      ) : null}
+      {delivery.data?.targets.map((t) => {
+        const ct = c.targets.find((x) => x.seq === t.seq);
+        return (
+          <TargetCard
+            key={t.claimTargetId}
+            claimId={c.id}
+            claimStatus={c.status}
+            claimNo={c.claimNo}
+            ownerUserId={c.ownerUserId}
+            isOwner={isOwner}
+            name={ct?.insurerName ?? `보험사 ${t.insurerId}`}
+            snapshotFax={ct?.faxNumber ?? null}
+            insurer={insurers.data?.items.find((i) => i.id === t.insurerId)}
+            target={t}
+          />
+        );
+      })}
+    </section>
+  );
+}
+
+function TargetCard({
+  claimId,
+  claimStatus,
+  claimNo,
+  ownerUserId,
+  isOwner,
+  name,
+  snapshotFax,
+  insurer,
+  target,
+}: {
+  claimId: string;
+  claimStatus: string;
+  claimNo: number;
+  ownerUserId: string;
+  isOwner: boolean;
+  name: string;
+  snapshotFax: string | null;
+  insurer: InsurerInfo | undefined;
+  target: Target;
+}) {
+  const dispatch = useAppDispatch();
+  const toast = useToast();
+  const ensureStepUp = useStepUp();
+  const guide = faxGuideOf(insurer, snapshotFax);
+  const [pdfBusy, setPdfBusy] = useState<'download' | 'share' | null>(null);
+  const [outcome, setOutcome] = useState<'delivered' | 'failed'>('delivered');
+  const [number, setNumber] = useState(guide.kind === 'fixed' ? guide.number : '');
+  const [note, setNote] = useState('');
+  const [evidence, setEvidence] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [numberError, setNumberError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [justRecorded, setJustRecorded] = useState<'delivered' | 'failed' | null>(null);
+  // 같은 내용으로 다시 누르면(네트워크 오류 뒤 재시도) 같은 requestNo를 써서 서버가 재생한다. 내용이 바뀌면 새로 만든다.
+  const req = useRef<{ sig: string; no: string; fileId: string | null }>({ sig: '', no: '', fileId: null });
+
+  const done = target.status === 'delivered';
+  const canRecord = isOwner && (target.status === 'document_ready' || target.status === 'failed');
+  const last = target.transmissions[target.transmissions.length - 1];
+  const fileName = pdfFileName(claimNo, name);
+
+  const withPdf = async (kind: 'download' | 'share') => {
+    if (!target.documentFileId) return;
+    setError(null);
+    setPdfBusy(kind);
+    try {
+      const bytes = await dispatch(openDeliveryPdf(target.documentFileId));
+      if (kind === 'download') {
+        downloadPdf(bytes, fileName);
+        return;
+      }
+      const r = await sharePdf(bytes, fileName, `청구서 ${name}`);
+      if (r === 'unsupported') {
+        downloadPdf(bytes, fileName);
+        toast.show({ tone: 'info', title: '이 기기에서는 공유할 수 없어 파일로 받았습니다.' });
+      }
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setPdfBusy(null);
+    }
+  };
+
+  const copy = async (v: string) =>
+    toast.show(
+      (await copyText(v))
+        ? { tone: 'success', title: '번호를 복사했습니다.' }
+        : { tone: 'warning', title: '복사하지 못했습니다. 번호를 길게 눌러 복사해 주세요.' },
+    );
+
+  const submit = async () => {
+    setError(null);
+    const trimmed = number.trim();
+    // customer_issued는 받은 번호가 기록의 핵심이라 성공 기록에는 필수, 그 밖에는 적었을 때만 형식을 본다
+    const required = guide.kind === 'customer_issued' && outcome === 'delivered';
+    const ne = trimmed || required ? receiverNumberError(trimmed) : null;
+    setNumberError(ne);
+    if (ne) return;
+    if (
+      evidence &&
+      (!(ATTACHMENT_MIMES as readonly string[]).includes(evidence.type) || evidence.size > ATTACHMENT_MAX_BYTES)
+    )
+      return setError('증빙은 JPG·PNG 사진 또는 PDF, 20MB 이하만 올릴 수 있습니다.');
+    // 청구가 sending이 아니면 이 기록이 전송 시작이다(2단계 인증 필요)
+    if (claimStatus !== 'sending' && !(await ensureStepUp()))
+      return setError('결과를 기록하려면 2단계 인증이 필요합니다.');
+    setBusy(true);
+    try {
+      const sig = JSON.stringify([target.claimTargetId, outcome, trimmed, note.trim(), evidence?.name, evidence?.size]);
+      if (req.current.sig !== sig) req.current = { sig, no: newRequestNo(), fileId: null };
+      if (evidence && !req.current.fileId)
+        req.current.fileId = await dispatch(
+          uploadEvidence(ownerUserId, evidence.type, new Uint8Array(await evidence.arrayBuffer())),
+        );
+      await dispatch(
+        recordTargetOutcome({
+          claimId,
+          targetId: target.claimTargetId,
+          requestNo: req.current.no,
+          outcome,
+          receiverNumber: trimmed || null,
+          note: note.trim() || null,
+          evidenceFileId: req.current.fileId,
+        }),
+      );
+      setJustRecorded(outcome);
+      setNote('');
+      setEvidence(null);
+      req.current = { sig: '', no: '', fileId: null };
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className={styles.panel} aria-label={`${name} 발송`}>
+      <div className={styles.actions}>
+        <h3 className={styles.subtitle}>{name}</h3>
+        <Badge tone={done ? 'success' : target.status === 'failed' ? 'danger' : 'neutral'}>
+          {done ? '발송 기록됨' : target.status === 'failed' ? '발송 실패 기록' : '발송 전'}
+        </Badge>
+      </div>
+
+      {isOwner && target.documentFileId ? (
+        <div className={styles.actions}>
+          <Button loading={pdfBusy === 'download'} disabled={pdfBusy !== null} onClick={() => void withPdf('download')}>
+            청구서 PDF 받기
+          </Button>
+          {canSharePdf() ? (
+            <Button
+              variant="secondary"
+              loading={pdfBusy === 'share'}
+              disabled={pdfBusy !== null}
+              onClick={() => void withPdf('share')}
+            >
+              공유
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {guide.kind === 'fixed' ? (
+        <div>
+          <p className={styles.muted}>이 보험사의 청구 접수 팩스 번호입니다.</p>
+          <div className={styles.actions}>
+            <span className={styles.number} aria-label="보험사 팩스 번호">
+              {guide.number}
+            </span>
+            <Button variant="secondary" onClick={() => void copy(guide.number)}>
+              번호 복사
+            </Button>
+          </div>
+        </div>
+      ) : guide.kind === 'customer_issued' ? (
+        <Notice tone="info">
+          이 보험사는 청구할 때마다 팩스 번호를 따로 알려 줍니다. 보험사에 청구 접수를 문의해 받은 팩스 번호로 보낸 뒤,
+          아래에 그 번호를 입력해 기록해 주세요.
+          {guide.callCenter ? ` 콜센터 ${guide.callCenter}` : ''}
+        </Notice>
+      ) : (
+        <Notice tone="warning">
+          {guide.online
+            ? '이 보험사는 팩스 접수 대신 온라인 접수만 받습니다.'
+            : '이 보험사는 지금 팩스로 보낼 수 없거나 팩스 번호를 확인하지 못했습니다.'}{' '}
+          {guide.callCenter ? `콜센터 ${guide.callCenter}로 접수 방법을 확인하거나, ` : ''}
+          보험사 앱·웹사이트·우편 등 다른 경로로 보낸 뒤 결과를 기록해 주세요.
+        </Notice>
+      )}
+
+      {done ? (
+        <Notice tone="success">
+          발송 기록됨{last?.receiverNumber ? ` · 보낸 곳 ${last.receiverNumber}` : ''}
+          {last ? ` (${last.attempt}번째 기록)` : ''}
+        </Notice>
+      ) : null}
+      {justRecorded === 'failed' && target.status === 'failed' ? (
+        <Notice tone="warning">
+          실패로 기록했습니다. 다시 보낸 뒤 이 화면에서 결과를 한 번 더 기록해 주세요(재시도).
+        </Notice>
+      ) : null}
+
+      {canRecord ? (
+        <form
+          noValidate
+          className={styles.panel}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          {target.status === 'failed' ? (
+            <p className={styles.muted}>이전 시도가 실패로 기록되어 있습니다. 다시 보낸 뒤 새 결과를 기록해 주세요.</p>
+          ) : null}
+          <RadioGroup
+            legend="보낸 결과"
+            value={outcome}
+            onValueChange={(v) => setOutcome(v as 'delivered' | 'failed')}
+            options={[
+              { value: 'delivered', label: '보냈습니다(성공)' },
+              { value: 'failed', label: '보내지 못했습니다(실패)' },
+            ]}
+          />
+          <TextField
+            label={guide.kind === 'customer_issued' ? '받은 팩스 번호' : '보낸 곳 번호(선택)'}
+            inputMode="tel"
+            value={number}
+            error={numberError ?? undefined}
+            onChange={(e) => setNumber(e.target.value)}
+            required={guide.kind === 'customer_issued' && outcome === 'delivered'}
+          />
+          <TextField
+            label="메모(선택)"
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            help="접수 확인 내용 등. 감사 기록에는 남지 않습니다."
+          />
+          <div>
+            <label>
+              발송 증빙(선택){' '}
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.pdf"
+                onChange={(e) => setEvidence(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <p className={styles.muted}>팩스 전송 확인서 사진 등. 이 기기에서 암호화해 올립니다.</p>
+          </div>
+          <div className={styles.actions}>
+            <Button type="submit" loading={busy}>
+              결과 기록
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
+      {!isOwner || target.documentFileId ? null : (
+        <Notice tone="warning">청구서 PDF가 없습니다. 청구 상세에서 청구서를 먼저 만들어 주세요.</Notice>
+      )}
+      {error ? (
+        <Notice role="alert" tone="danger">
+          {error}
+        </Notice>
+      ) : null}
+    </article>
+  );
+}

@@ -70,6 +70,8 @@ export const ClaimDeliveryOut = z.object({
       seq: z.number().int(),
       insurerId: z.number().int(),
       status: z.enum(TARGET_STATUSES),
+      /** 살아 있는 fax_bundle 문서의 파일 id(없으면 null). 암호문은 files 키·본문 API로 받아 이 기기에서 복호화한다 */
+      documentFileId: z.uuid().nullable(),
       transmissions: z.array(TransmissionOut),
     }),
   ),

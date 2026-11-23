@@ -108,6 +108,9 @@ describe('수기 결과 기록(self_manual)', () => {
     expect(r2.statusCode).toBe(201);
     expect(r2.json()).toMatchObject({ targetStatus: 'delivered', claimStatus: 'sent', transmission: { attempt: 2 } });
     expect((await call('GET', `/claims/${c.id}/delivery`, P.token)).json().targets[1].transmissions.map((x: { attempt: number }) => x.attempt)).toEqual([1, 2]);
+    // T2-5: 대상별 살아 있는 fax_bundle 파일 id(화면이 이 기기에서 복호화해 내려받는 데 쓴다)
+    const docIds = await q<{ f: string }>(`select d.file_id as f from app.claim_document d join app.claim_target t on t.id = d.claim_target_id where t.claim_id = $1 order by t.seq`, [c.id]);
+    expect((await call('GET', `/claims/${c.id}/delivery`, P.token)).json().targets.map((x: { documentFileId: string }) => x.documentFileId)).toEqual(docIds.map((x) => x.f));
   });
 
   it('멱등: 같은 requestNo + 같은 내용 → 200 같은 결과(새 행 없음), 다른 내용·다른 대상 → 409', async () => {

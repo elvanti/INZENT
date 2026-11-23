@@ -1089,6 +1089,7 @@ export type GetClaimDeliveryApiResponse = /** status 200 Default Response */ {
     seq: number;
     insurerId: number;
     status: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+    documentFileId: string | null;
     transmissions: {
       id: string;
       claimTargetId: string;
