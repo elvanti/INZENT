@@ -169,7 +169,15 @@ function TargetCard({
       return setError('결과를 기록하려면 2단계 인증이 필요합니다.');
     setBusy(true);
     try {
-      const sig = JSON.stringify([target.claimTargetId, outcome, trimmed, note.trim(), evidence?.name, evidence?.size]);
+      const sig = JSON.stringify([
+        target.claimTargetId,
+        outcome,
+        trimmed,
+        note.trim(),
+        evidence?.name,
+        evidence?.size,
+        evidence?.lastModified,
+      ]);
       if (req.current.sig !== sig) req.current = { sig, no: newRequestNo(), fileId: null };
       if (evidence && !req.current.fileId)
         req.current.fileId = await dispatch(
@@ -306,7 +314,10 @@ function TargetCard({
               <input
                 type="file"
                 accept=".jpg,.jpeg,.png,.pdf"
-                onChange={(e) => setEvidence(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  req.current.fileId = null; // 다른 파일로 바꾸면 이전 업로드 id를 재사용하지 않는다(검토 L1)
+                  setEvidence(e.target.files?.[0] ?? null);
+                }}
               />
             </label>
             <p className={styles.muted}>팩스 전송 확인서 사진 등. 이 기기에서 암호화해 올립니다.</p>

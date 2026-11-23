@@ -38,6 +38,7 @@ type Tx = { id: string; claimTargetId: string; channel: 'self_manual'; requestNo
 
 let cipher: Uint8Array;
 let key: ReturnType<typeof wrapOf>;
+let pub: string;
 
 beforeEach(async () => {
   const k = await keystore.generate();
@@ -46,6 +47,7 @@ beforeEach(async () => {
     { tenantId: T1, generation: 1, recipients: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey: k.publicKey }] },
     [{ fieldTypeId: 7, bytes: PDF }],
   );
+  pub = k.publicKey;
   cipher = envelopeBytes(e.envelopes[0]!);
   key = wrapOf(e.dataKey);
 });
@@ -65,6 +67,7 @@ function server(o: { status?: string; fail?: [number, string] | null; owner?: st
       { status: 'document_ready', tx: [] as Tx[] },
     ],
     fail: o.fail ?? null,
+    uploads: 0,
     order: [] as string[],
     requestNos: [] as string[],
   };
@@ -94,6 +97,11 @@ function server(o: { status?: string; fail?: [number, string] | null; owner?: st
       s.version += 1;
       return [200, claim()];
     },
+    [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey: pub }] }],
+    'POST /v1/files': () => [201, { fileId: `e0000000-0000-4000-8000-00000000000${++s.uploads}`, uploadPath: 'x' }],
+    ...Object.fromEntries(
+      [1, 2, 3].map((n) => [`PUT /v1/files/e0000000-0000-4000-8000-00000000000${n}/content`, () => [204, null]]),
+    ),
     ...Object.fromEntries(FILE.flatMap((id) => [[`GET /v1/files/${id}/key`, () => [200, key]], [`GET /v1/files/${id}/content`, () => [200, cipher]]])),
   } as never;
   TG.forEach((id, i) => {
@@ -259,6 +267,23 @@ describe('수동 발송 화면', () => {
     fireEvent.click(a.getByRole('button', { name: '결과 기록' }));
     await waitFor(() => expect(s.requestNos).toHaveLength(3));
     expect(s.requestNos[2]).not.toBe(s.requestNos[0]);
+  });
+
+  it('L1: 같은 이름·크기의 다른 증빙 파일로 바꾸고 재시도하면 새로 업로드한다', async () => {
+    signedIn(fresh());
+    const { s } = server({ fail: [409, 'claim_not_sending'] });
+    renderApp(`/claims/${CL}`);
+    const a = await card('가나손해보험');
+    const input = (await a.findByLabelText(/발송 증빙/)) as HTMLInputElement;
+    const f = (c: string, t: number) => new File([c], 'proof.png', { type: 'image/png', lastModified: t });
+    fireEvent.change(input, { target: { files: [f('aaaa', 1)] } });
+    fireEvent.click(a.getByRole('button', { name: '결과 기록' }));
+    await waitFor(() => expect(s.requestNos).toHaveLength(1));
+    expect(s.uploads).toBe(1);
+    fireEvent.change(input, { target: { files: [f('bbbb', 2)] } });
+    fireEvent.click(a.getByRole('button', { name: '결과 기록' }));
+    await waitFor(() => expect(s.requestNos).toHaveLength(2));
+    expect(s.uploads).toBe(2);
   });
 
   it('담당 설계사가 아니면 PDF·기록 없이 안내만', async () => {
