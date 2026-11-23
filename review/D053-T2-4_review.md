@@ -167,3 +167,100 @@ G5 평문 누출 경로, 비대면 commitment 중단, DEK 래핑, document-ready
 - **I4**: `getClaimSensitiveValues` 확장은 게이트를 바꾸지 않았고 새로 노출하는 정보도 없다(위 2).
 - **I5**: `fetchFileCipher`는 `SENSITIVE_ENDPOINTS` 밖의 mutation이다. 나중에 `track:false` 없이 부르면 mutations에 암호문이 남는다(평문은 아님). 주석이 요건을 적고 있다.
 - **I6**: 0024와의 상호작용은 안전하다(위 5). 0024가 머지된 뒤에는 commitment 정의가 그대로이므로 `readClaimSensitiveForDocument`를 바꿀 필요가 없다. 0024는 values_enc 경로를 0023에 맡긴다.
+
+---
+
+## 재검토(f7acd40) — 2026-11-24
+
+- 대상: `419fd0d`(원 구현, rebase 후) + `f7acd40`(지적 반영). 기준은 main `3eed1d0`(0024 포함)이다. 변경 메모는 `code/D053-T2-4.md`의 "반박 검토 반영" 절이다.
+- 범위: M1·L1·L2·L3 반영분과 새 누출·우회 여부. L4·L5·L6은 반영 내역만 확인했다.
+
+### 판정: PASS — 새 Medium 이상 0, Info 4
+
+### 실행 결과(검토자가 직접 실행)
+
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run back/api/test/claim-pdf-documents.test.ts back/api/test/claims-sensitive.test.ts back/api/test/characterize/sensitive.test.ts back/api/test/characterize/claims.test.ts front/web/test/claims-pdf.test.tsx front/web/test/claims-pdf-model.test.ts front/pdf --testTimeout=60000 --hookTimeout=180000 --maxWorkers=2` | 9 files: 8 통과, 1 skip(bench) / 64 tests: 62 통과, 2 skip, 실패 0 |
+| `git diff --stat 3eed1d0 f7acd40 -- back/api/test/characterize back/db` | 0 (G3, 마이그레이션 변경 없음) |
+
+- 이번 재검토에서는 임시 탐침을 만들지 않았다. 띄운 프로세스도 없다(inject + PGlite).
+
+### 1) M1 — 해소. expectedVersion을 선택 필드로 둔 판단은 안전하다(조건 없음, I-R1 권고)
+
+**흐름(`front/web/src/features/claims/pdf/flow.ts`)**
+- 첫머리에서 `getClaim`을 forceRefetch로 다시 받는다. 조립에 쓰는 비민감 값, 대상, 피보험자, signMode, version, owner는 모두 이 새 스냅숏에서 가져온다.
+- 아래 경우에는 중단한다.
+  - `status !== 'signed'`
+  - `version !== shown.version`
+  - 소유자 불일치
+- 새로 받은 값이 같은 캐시 키에 들어가므로 화면도 함께 갱신된다.
+- 테스트 `M1:`이 version 변경과 signed가 아닌 경우를 고정한다.
+
+**서버(`back/api/src/modules/sensitive/index.ts`)**
+- `assertClaimVersion`이 crypto 트랜잭션에서 청구 행을 `FOR UPDATE`로 잠근 뒤 version을 대조한다. 같은 트랜잭션 안에서 문서 등록과 상태 전이가 끝난다.
+- 등록 쪽은 DEK를 넣기 전(tenant tx)에도 한 번 대조한다.
+- 테스트 ④가 다음을 고정한다.
+  - stale이면 409이고 문서 행이 0이다.
+  - 등록해도 version이 오르지 않는다.
+  - document-ready도 stale이면 409이고 signed가 유지된다.
+
+**version이 "서명 대상 내용 불변"을 대변하는 근거**
+- 0007 `claim_before_update`가 claim UPDATE마다 version을 +1 한다.
+- 내용 잠금(0007)과 0024 때문에 claim, 당사자, 대상, 첨부는 draft에서만 바뀐다. draft로 가려면 status UPDATE가 필요하다.
+- 따라서 같은 version이면 그동안 signed가 끊기지 않았고 서명 대상 내용도 그대로다.
+- 결과적으로 getClaim 이후에 생긴 변경(첨부 목록, 서명 목록, 민감 값 조회 사이의 TOCTOU 포함)은 서버 대조가 잡는다. getClaim 이전의 변경은 클라이언트 대조가 잡는다. 앞 검토에서 남긴 서버 쪽 창은 닫혔다.
+
+**선택 필드 판단: 안전하다**
+- 등록과 document-ready를 부를 수 있는 사람은 소유 planner 본인뿐이다(본인 기기, 5분 MFA, `owner_user_id = a.sub`, crypto RLS).
+- 그 사람은 원래 PDF 내용을 마음대로 만들 수 있다. 서버는 평문을 검증할 수 없기 때문이다(D-024). 그러므로 expectedVersion이 막는 것은 악의가 아니라 **정직한 클라이언트의 캐시 지연**뿐이다.
+- 그 클라이언트(웹)는 항상 이 값을 보내고, 테스트가 이를 고정한다.
+  - `claims-pdf.test.tsx:183`: 등록 본문의 `expectedVersion`이 `[5,5]`
+  - `claims-pdf.test.tsx:184`: ready 본문이 `{expectedVersion:5}`
+- 필드를 생략해서 얻는 공격 이득이 없고, characterize(G3)는 그대로 둘 수 있다.
+- 남는 위험은 앞으로 생길 클라이언트(RN 포팅, T2-5 재생성 경로)가 이 값을 빠뜨리는 회귀다. 아래 I-R1로 권고한다.
+
+### 2) L1 — 해소
+- `front/pdf/src/bundle.ts`의 처리
+  - 첨부 PDF는 `PDFDocument.load` 직후, `copyPages` **전에** 쪽의 `/AA`와 `/Annots` 키를 지운다. 그래서 동작 객체가 결과 문서에 복사되지 않는다.
+  - 결과 문서 catalog에서도 `OpenAction`, `AA`, `Names`, `AcroForm`을 지운다. 결과 문서는 새로 만든 것이라 사실상 이중 방어다.
+- 테스트 `L1:`이 결과를 확인한다.
+  - 쪽 `/AA`와 `/Annots`(빈 배열만 허용), catalog 4개 키가 모두 없다.
+  - **간접 객체 전수 조사**에서 `/S`나 Link를 가진 dict가 0이다.
+  - 바이트에 `evil.example`이 0이다.
+- 앞 검토의 Node 탐침(쪽 `/AA` JS와 Link URI)과 같은 시나리오이고, 지금은 막힌다.
+- `/AA`와 `/Annots`는 상속되는 쪽 속성이 아니다(Resources, MediaBox 등만 상속된다). 따라서 부모 Pages 노드를 이용한 우회는 표준 뷰어 기준으로 해당하지 않는다.
+
+### 3) L2 — 해소. 0008과 DB 트리거에 부합한다
+- **사전 상한**: 복호화 전에 `attList.totalPages + 1 > maxPages`이면 중단한다. 테스트가 이때 파일·민감 값 요청이 0임을 고정한다. 조립 후 상한 검사도 그대로 남아 있다(신고 쪽 수와 실제 쪽 수가 다를 때 대비).
+- **서명 PNG**: `pngSize`(IHDR)로 한 변 4000 이하, 2MB 이하인지 `embedPng` 디코드 전에 검사한다. IHDR이 없으면 거부한다. 최악의 디코드가 약 64MB(RGBA)로 제한된다.
+- **이미지 오류 문구**: `imagesToPdf`를 try로 감싸 "첨부 N~M번 이미지를 읽지 못했습니다"라는 한국어 문구를 낸다(테스트 있음).
+- **보험사별 순차 처리**: 조립 → 해시 → 새 DEK(`encryptBytesForRecipients` 1회, finally에서 폐기) → 등록(문서 1건, dataKey 1개) → 업로드 순으로 한 부씩 처리하고, 평문 PDF는 `sealOne` 범위에서만 살아 있다. 0008·DB 트리거와의 정합은 다음과 같다.
+  - 래핑: 각 등록의 `insertDataKey`마다 DB(0003/0005 `not wrapped`·`wrap target`)가 "소유자의 현재 세대 active 기기 전부, 그 밖은 거부"를 따로 강제한다. 수신자 목록은 루프 전에 1회 받으므로, 루프 도중 기기 구성이 바뀌면 `wraps_incomplete` 409로 실패한다. 이는 안전한 쪽이다.
+  - document_ready: 0008은 "모든 대상에 살아 있는 fax_bundle"을 요구한다. 루프가 모든 대상을 등록·업로드한 뒤에만 ready를 부르므로 충족한다. 일부 실패 후 다시 만들면 새 등록이 (대상, 종류)의 옛 문서를 대체하므로 정합성이 유지된다.
+  - 비대면 `commitment_verified IS TRUE`(0008): 문서마다 같은 `sensitive.commitmentVerified`를 보내고, 비대면에서 false면 그 전에 중단한다.
+  - 0024: 이 흐름이 쓰는 것은 claim_document·file_object INSERT, claim_target status, claim `signed→document_ready`다. 0024 트리거 조건(draft→draft, target status 열 제외)에 걸리지 않는다. 등록이 version을 올리지 않는다는 점은 테스트 ④가 고정하므로, 보험사별 다중 등록이 서로 version 충돌을 일으키지 않는다.
+- **잠금 순서**: register와 ready는 claim FOR UPDATE를 먼저 잡는다. 0024 첨부 API(claim FOR NO KEY UPDATE 먼저), 서명 삽입(claim FOR SHARE)과 같은 "청구 행 먼저" 순서라 교착 위험이 늘지 않는다.
+
+### 4) L3 — 해소
+- sensitive-values가 대조한 서명 id 집합(`signatureIds`)과 listSignatures의 살아 있는 id 집합이 다르면 중단한다(정렬 후 비교).
+- 대면 불일치는 0008 기준대로 `commitmentVerified:false`로 기록하고, 그 근거를 주석으로 남겼다. I1(정직한 서버 전제)도 `flows.ts` 주석에 반영됐다.
+- 테스트 `L3:`과 비대면 엣지 `it.each`(서명 0건, null commitment, 2건 중 1건 불일치)가 이를 고정한다.
+
+### 5) G5 — 새 누출·우회 없음
+- **새 요청과 필드**: `getClaim` 재조회는 비민감 값이고 `SENSITIVE_ENDPOINTS`(keepUnusedDataFor 0)에 들어 있다. `expectedVersion`은 정수다.
+- **오류 문구**: 쪽 수·크기 숫자와 첨부 순번만 담는다.
+- **기존 보장 유지**: 평문 PDF는 `sealOne` 지역 변수에만 있다. 요청은 모두 `track:false`다. 첫 테스트의 원문 본문 검사(민감 값, `%PDF`, PNG 머리 0)와 store 덤프 검사(평문, `JVBERi0` 0)도 그대로다.
+- **결과 객체**: 쪽 수, 크기, 시간만 담는다.
+- **서버 응답**: 409 문구에 내용 정보가 없다.
+
+### Info(재검토)
+- **I-R1**(권고, 비차단) — `expectedVersion` 생략 회귀 방지
+  - 앞으로 생길 클라이언트(RN, T2-5 재생성)가 생략하면 대조 없이 통과한다.
+  - 다음 중 하나를 후속으로 둘 만하다.
+    - (a) 생략한 호출을 감사 meta나 서버 로그에 `expectedVersion: absent`로 남긴다.
+    - (b) characterize를 의도적으로 갱신할 수 있는 시점(G3 절차)에 필수로 바꾼다.
+  - 지금 웹 경로는 테스트로 고정되어 있다.
+- **I-R2**: 등록 1차(tenant tx)에서 DEK를 넣은 뒤 2차(crypto tx) 대조에서 409가 나면 그 DEK와 래핑본이 고아로 남는다. 두 대조 사이의 경합에서만 생긴다. `bad_target`도 같은 구조인 기존 패턴이다. 파기 잡이 고아 DEK를 다루는지는 별도로 확인할 일이다. 또 `docs/api/sensitive.md`의 "409 `version_conflict`, DEK·문서 행을 넣지 않음"은 이 경합에서는 정확하지 않다. DEK는 이미 들어가 있다.
+- **I-R3**: `assertClaimVersion`은 `FOR UPDATE`다. 쓰는 것이 status뿐이므로 `FOR NO KEY UPDATE`로도 충분하다. 지금 방식은 그 청구를 참조하는 FK 삽입(KEY SHARE)도 잠깐 기다리게 한다. 문서 생성 빈도가 낮아 실익은 작다.
+- **I-R4**: 이번 변경으로 DEK가 보험사 수(최대 3)만큼 생긴다. 0008 정의와 충돌하지 않는다. 변경 메모에는 반영됐지만 `docs/api/sensitive.md`에는 브라우저가 보험사별로 1건씩 등록한다는 사용 방식이 적혀 있지 않다. API 계약 자체는 바뀌지 않았으므로 문서 보완은 선택이다.
