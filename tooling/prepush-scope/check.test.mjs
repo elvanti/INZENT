@@ -3,12 +3,15 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { changedFiles, needsFrontBuild } from './check.mjs';
 
 const ZERO = '0'.repeat(40);
 // 훅에서 상속될 수 있는 git 저장소 선택 환경 변수를 제거한다(old-guard 테스트와 같은 이유).
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+// check.mjs 의 git() 도 process.env 를 그대로 물려받으므로, 테스트 중에는 프로세스 환경에서도 GIT_* 를 지우고 afterAll 에서 복원한다.
+const isGitEnv = (k) => k.startsWith('GIT_');
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !isGitEnv(k)));
+const savedEnv = { ...process.env };
 let repo;
 let base;
 const git = (...args) =>
@@ -27,12 +30,16 @@ const commitFile = (p, s) => {
 const line = (local, remote) => `refs/heads/main ${local} refs/heads/main ${remote}\n`;
 
 beforeEach(() => {
+  for (const k of Object.keys(process.env)) if (isGitEnv(k)) delete process.env[k];
   repo = mkdtempSync(join(tmpdir(), 'prepush-scope-'));
   git('init', '-q', '-b', 'main');
   base = commitFile('README.md', 'a');
   git('update-ref', 'refs/remotes/origin/main', base);
 });
 afterEach(() => rmSync(repo, { recursive: true, force: true }));
+afterAll(() => {
+  Object.assign(process.env, savedEnv);
+});
 
 describe('needsFrontBuild', () => {
   it('front·packages·tooling·루트 설정 파일이면 true', () => {
@@ -51,6 +58,11 @@ describe('needsFrontBuild', () => {
 });
 
 describe('changedFiles', () => {
+  it('회귀: 훅이 GIT_DIR 을 상속해도 임시 저장소를 본다', () => {
+    expect(Object.keys(process.env).filter(isGitEnv)).toEqual([]);
+    const head = commitFile('front/web/a.ts', 'x');
+    expect(changedFiles(repo, line(head, ZERO))).toEqual(['front/web/a.ts']);
+  });
   it('새 브랜치(remote sha 0)는 origin/main merge-base 기준', () => {
     commitFile('plan/a.md', 'x');
     const head = commitFile('front/web/a.ts', 'x');
