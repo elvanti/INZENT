@@ -446,7 +446,9 @@ export function EnrollApproveView() {
                 {run.done > 0 ? `앞서 ${run.done}개 항목은 이미 이 등록에서 재입력 대상으로 표시했습니다. ` : ''}
                 남은 {run.ids.length}개 키는 다른 기기에도 있어 건너뛰지 않았습니다. 그 기기의 [보안 &gt; 내 기기 &gt;
                 열 수 없는 키 확인]에서 확인한 뒤 여기서 다시 시도해 주세요. 그 기기가 키를 열 수 있으면 이 등록을
-                취소하고 새 기기에서 다시 요청해 그 기기에서 승인해 주세요.
+                취소하고 새 기기에서 다시 요청해 그 기기에서 승인해 주세요. 그 기기에서 승인해도 다른 키 때문에
+                막히면(두 기기가 서로 다른 키만 열 수 있는 경우) <Link to="/security/devices">기기 관리</Link>에서 한쪽
+                기기를 폐기한 뒤 진행해 주세요. 폐기한 기기만 열 수 있던 항목은 다시 입력해야 합니다.
               </Notice>
               <div className={styles.actions}>
                 <Button onClick={() => void skipAndContinue(run.ids)}>다시 시도</Button>

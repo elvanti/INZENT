@@ -10,7 +10,7 @@ import {
 import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { totpAt, totpStep } from '../src/auth/totp';
-import { APPROVER_CHALLENGE_FIELD_TYPE } from '../src/modules/devices/enrollment';
+import { APPROVER_CHALLENGE_FIELD_TYPE, WITNESS_CHALLENGE_FIELD_TYPE } from '../src/modules/devices/enrollment';
 import { b64, bearer, encryptFor, orgWithKeyedPlanner, PW, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
 // D-053 T1-4 M3(D-055, 0025): 승인 기기가 열 수 없는 DEK(N1) 건너뛰기 — 실키 끝-끝.
@@ -224,7 +224,9 @@ describe('skipUnrecoverableDataKey(실키)', () => {
     expect(w.json().items.map((i: { dataKeyId: string }) => i.dataKeyId).sort()).toEqual([x3, x4].sort());
     const ch = w.json().challenge;
     const cd = await unwrapDek({ alg: ch.alg, enc: unb64(ch.enc), wrappedDek: unb64(ch.wrappedDek) }, { deviceKeyId: B.deviceId, keyPair: B.kp }, { tenantId: D.id, dataKeyId: ch.dataKeyId });
-    const proof = b64(await decryptField(cd, { tenantId: D.id, fieldTypeId: APPROVER_CHALLENGE_FIELD_TYPE }, unb64(ch.envelope)));
+    // 증인 봉투는 승인 challenge와 다른 필드 유형(253)으로 봉인된다 — 승인 문맥(255)으로는 열리지 않는다(재검토 I1)
+    await expect(decryptField(cd, { tenantId: D.id, fieldTypeId: APPROVER_CHALLENGE_FIELD_TYPE }, unb64(ch.envelope))).rejects.toThrow();
+    const proof = b64(await decryptField(cd, { tenantId: D.id, fieldTypeId: WITNESS_CHALLENGE_FIELD_TYPE }, unb64(ch.envelope)));
     expect(proof).not.toBe(D.proof); // 승인 c와 다른 값(라벨·기기 분리)
     const opens: string[] = [];
     for (const it of w.json().items) {
@@ -238,7 +240,8 @@ describe('skipUnrecoverableDataKey(실키)', () => {
     expect(opens).toEqual([x3]);
     // 증명 틀림 403, 승인 기기의 증명으로 대신할 수 없다, 승인 기기 세션은 증인이 될 수 없다
     const url = '/devices/enrollments/witness';
-    expect((await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof: b64(new Uint8Array(32)) })).json().error.code).toBe('device_proof_invalid');
+    const wrongProof = (await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof: b64(new Uint8Array(32)) })).json().error;
+    expect([wrongProof.code, wrongProof.message.startsWith('증인 확인 값')]).toEqual(['device_proof_invalid', true]);
     expect((await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof: D.proof })).json().error.code).toBe('device_proof_invalid');
     expect((await call('POST', url, tok, { enrollmentId: D.id, dataKeyId: x4, proof: D.proof })).json().error.code).toBe('device_proof_invalid');
     const rep = await call('POST', url, bTok, { enrollmentId: D.id, dataKeyId: x4, proof });

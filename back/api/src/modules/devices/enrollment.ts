@@ -63,7 +63,8 @@ export function approverChallenge(
 
 /**
  * 증인 소지 증명 값 c = HMAC-SHA256(페퍼, 라벨 ‖ enrollment_id ‖ 증인 기기 id ‖ code_verified_at). 승인 c와 라벨이 달라 서로 대신할 수 없다.
- * 봉인 문맥은 승인 challenge와 같다(scope = enrollment_id, 필드 유형 255) — 증인 기기 공개키로만 열린다(D-055 L2)
+ * 봉인 문맥은 scope = enrollment_id, 필드 유형 253(WITNESS_CHALLENGE_FIELD_TYPE) — 승인 challenge(255)와 문맥도 분리하고(재검토 I1)
+ * 증인 기기 공개키로만 열린다(D-055 L2)
  */
 export function witnessChallenge(
   pepper: Uint8Array,
@@ -79,6 +80,8 @@ export function witnessChallenge(
 
 /** 폐기 소지 증명 봉투의 필드 유형 id(승인 challenge 255와 다르고 ENC_FIELD_TYPE_IDS 밖). 봉투·래핑 문맥의 tenantId 자리에는 폐기 대상 기기 id */
 export const REVOKE_CHALLENGE_FIELD_TYPE = 254;
+/** 증인 소지 증명 봉투의 필드 유형 id(승인 255·폐기 254와 다르고 ENC_FIELD_TYPE_IDS 밖). 문맥의 tenantId 자리에는 enrollment_id(D-055 L2, 재검토 I1) */
+export const WITNESS_CHALLENGE_FIELD_TYPE = 253;
 /** 폐기 challenge 유효 시간(발급 시각 기준) */
 export const REVOKE_PROOF_TTL_MS = 5 * 60_000;
 
@@ -161,6 +164,13 @@ const selfRevoke = () =>
   );
 const proofInvalid = () =>
   new HttpError(403, 'device_proof_invalid', '기기 확인 값이 맞지 않거나 만료되었습니다. 처음부터 다시 시도해 주세요.');
+/** 증인 소지 증명 불일치(코드는 폐기 PoP와 같고 문구만 증인 경로에 맞춘다, 재검토 I1) */
+const witnessProofInvalid = () =>
+  new HttpError(
+    403,
+    'device_proof_invalid',
+    '증인 확인 값이 맞지 않습니다. 이 기기에서 [열 수 없는 키 확인]을 처음부터 다시 해 주세요.',
+  );
 
 /** 재래핑 제출: 대상·DEK 검사(0017 data_key_wrap_check, assert_dek_owner) 거부를 등록 맥락 문구로(L4). 나머지는 mapEnrollError */
 function mapRewrapError(e: unknown): never {
@@ -915,7 +925,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             dev,
             r.k,
             r.e.id,
-            APPROVER_CHALLENGE_FIELD_TYPE,
+            WITNESS_CHALLENGE_FIELD_TYPE,
           ),
           items: r.items.flatMap((m) => {
             const wrap = wraps.get(m.dataKeyId);
@@ -949,7 +959,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             const expected = witnessChallenge(pepper, e.id, dev, e.codeVerifiedAt);
             const ok = safeEqual(fromB64url(proof), expected);
             expected.fill(0);
-            if (!ok) throw proofInvalid();
+            if (!ok) throw witnessProofInvalid();
             return rowsOf<{ ok: boolean }>(
               await tx.execute(
                 sql`select app.device_enroll_report_unopenable(${enrollmentId}, ${dev}, ${dataKeyId}) ok`,

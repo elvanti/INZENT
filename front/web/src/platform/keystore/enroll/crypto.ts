@@ -19,6 +19,8 @@ import { keystore, sha256Hex, WRAP_ALG_P256 } from '..';
 export const APPROVER_CHALLENGE_FIELD_TYPE = 255;
 /** 폐기 소지 증명 봉투의 필드 유형 id(서버 REVOKE_CHALLENGE_FIELD_TYPE과 같다) */
 export const REVOKE_CHALLENGE_FIELD_TYPE = 254;
+/** 증인 소지 증명 봉투의 필드 유형 id(서버 WITNESS_CHALLENGE_FIELD_TYPE과 같다. 승인 255와 문맥 분리, D-055 재검토 I1) */
+export const WITNESS_CHALLENGE_FIELD_TYPE = 253;
 const PROOF_LEN = 32;
 
 /** 공개키(base64url, P-256 비압축 65바이트)의 SHA-256 소문자 hex 64자. 서버 fingerprint와 같은 정의 */
@@ -102,6 +104,20 @@ export function openApproverChallenge(userId: string, enrollmentId: string, ch: 
 }
 
 /**
+ * 증인 기기(D-055): 증인 확인 GET의 challenge를 이 기기 개인키로 연다 → 증인 proof(base64url 43자).
+ * 문맥은 scope = enrollmentId, 필드 유형 253 — 승인 challenge(255)와 문맥이 겹치지 않는다.
+ */
+export function openWitnessChallenge(userId: string, enrollmentId: string, ch: ApproverChallenge): Promise<string> {
+  return openSealed(
+    userId,
+    enrollmentId,
+    WITNESS_CHALLENGE_FIELD_TYPE,
+    ch,
+    '이 기기의 키로 증인 확인 값을 열 수 없습니다. 이 브라우저의 기기 키가 지금 세션의 기기인지 확인해 주세요.',
+  );
+}
+
+/**
  * 기기 폐기(T1-4 H1): 남는 기기(이 세션 기기)가 폐기 challenge를 자기 개인키로 연다 → proof(base64url 43자).
  * 문맥의 tenantId 자리는 폐기 대상 기기 id(호출자가 고른 값, 서버 값이 아님), 필드 유형은 254 — 승인 challenge(등록 id, 255)·실제
  * 민감 필드와 문맥이 겹치지 않아 범용 복호화 오라클이 되지 않는다.
@@ -137,7 +153,10 @@ async function openSealed(
     throw e;
   }
   try {
-    const c = await decryptField(dek, { tenantId: scope, fieldTypeId }, fromB64url(ch.envelope));
+    // 봉투 문맥(필드 유형)이 용도와 다르면 여기서 실패한다 — 같은 경로별 문구로(D-055 재검토 I1)
+    const c = await decryptField(dek, { tenantId: scope, fieldTypeId }, fromB64url(ch.envelope)).catch((e: unknown) => {
+      throw e instanceof CryptoCoreError ? new Error(unwrapFailed, { cause: e }) : e;
+    });
     try {
       if (c.length !== PROOF_LEN) throw new Error('확인 값의 형식이 올바르지 않습니다.');
       return b64url(c);

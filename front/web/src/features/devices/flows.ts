@@ -22,6 +22,7 @@ import {
   localKeys,
   openApproverChallenge,
   openRevokeChallenge,
+  openWitnessChallenge,
   runRewrap,
   type NewDeviceKey,
   type RewrapPort,
@@ -334,8 +335,8 @@ export function loadWitness(rec: Recovery): Flow<WitnessCheck | null> {
       if (describeError(e).code === 'not_found') return null;
       throw e;
     }
-    // 증인 c도 승인 challenge와 같은 문맥(scope = 등록 id, 필드 255)으로 봉인된다(값은 라벨이 달라 다르다)
-    const proof = await openApproverChallenge(userId, w.enrollmentId, w.challenge);
+    // 증인 c는 scope = 등록 id, 필드 253으로 봉인된다(승인 challenge 255와 문맥·라벨 모두 분리)
+    const proof = await openWitnessChallenge(userId, w.enrollmentId, w.challenge);
     const { unopenable, openable } = await checkUnopenable(userId, w.items);
     return { enrollmentId: w.enrollmentId, proof, unopenable, openable };
   };

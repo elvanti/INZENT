@@ -261,3 +261,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-23 | 브라우저 청구 PDF 조립(D-053 T2-4): `getClaimSensitiveValues` 응답에 `signatures`(commitment 대조용) 추가. operation 수 변화 없음(합계 95개) |
 | 2026-11-23 | D-053 T2-4 검토 M1: `registerClaimDocuments`·`claimDocumentReady`에 선택 `expectedVersion`(불일치 409 `version_conflict`). operation 수 변화 없음(합계 95개) |
 | 2026-11-23 | 열 수 없는 DEK 건너뛰기(D-053 T1-4 M3, D-055): `skipUnrecoverableDataKey`·`getEnrollmentWitness`·`reportUnopenableDataKey` 3개 operation(devices.md), 오류 코드 3개(`already_rewrapped`·`other_device_can_open`·`witness_not_allowed`) 추가. 합계 98개 |
+| 2026-11-24 | D-055 범위 재검토 I1: `getEnrollmentWitness` challenge 봉투 필드 유형 255 → 253(승인 challenge와 문맥 분리), 증인 증명 불일치 문구 분리(코드 `device_proof_invalid` 그대로). operation 수 변화 없음(합계 98개) |

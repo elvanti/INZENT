@@ -648,6 +648,9 @@ describe('승인 기기', () => {
     expect(await screen.findByText(/앞서 1개 항목은 이미 이 등록에서 재입력 대상으로 표시했습니다/)).toBeTruthy();
     expect(screen.getByText(/남은 1개 키는 다른 기기에도 있어 건너뛰지 않았습니다/)).toBeTruthy();
     expect(screen.getByRole('button', { name: '등록 취소(대기 기기 폐기)' })).toBeTruthy();
+    // 교차 쓰레기 교착(재검토 M1)의 탈출 경로: 한쪽 기기 폐기 안내 + 기기 관리 링크
+    expect(screen.getByText(/한쪽 기기를\s*폐기한 뒤 진행해 주세요/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: '기기 관리' }).getAttribute('href')).toBe('/security/devices');
     expect(screen.queryByRole('button', { name: '이어서 진행' })).toBeNull();
     expect(api.calls.some((c) => c.key.endsWith('/activate'))).toBe(false);
     // 막힌 키도 서버에 알림이 남도록 두 키 모두 보냈다
@@ -676,7 +679,7 @@ describe('승인 기기', () => {
 
 describe('증인 기기(D-055 L2)', () => {
   /** 이 기기(A) 키로 봉인한 증인 challenge + 확인할 키 2개(하나는 열림, 하나는 쓰레기) */
-  async function witnessServer() {
+  async function witnessServer(fieldTypeId = 253) {
     const a = await keystore.generate();
     await keystore.save({ userId: USER, deviceId: A, alg: ALG, keyPair: a.keyPair });
     const c = new Uint8Array(randomBytes(32));
@@ -688,7 +691,7 @@ describe('증인 기기(D-055 L2)', () => {
       alg: cw.alg,
       enc: b64(cw.enc),
       wrappedDek: b64(cw.wrappedDek),
-      envelope: b64(await encryptField(cdek, { tenantId: ENR, fieldTypeId: 255 }, c)),
+      envelope: b64(await encryptField(cdek, { tenantId: ENR, fieldTypeId }, c)),
     };
     const items = [];
     for (const garbage of [false, true]) {
@@ -716,6 +719,31 @@ describe('증인 기기(D-055 L2)', () => {
     expect(posts.map((x) => x.body)).toEqual([{ enrollmentId: ENR, dataKeyId: w.items[1]!.dataKeyId, proof: w.proof }]);
     await expectStoreClean([w.proof, w.challenge.envelope, w.challenge.wrappedDek, ...w.items.map((i) => i.wrap.wrappedDek)]);
     expect(Object.keys(store.getState().api.queries).filter((k) => k.startsWith('getEnrollmentWitness'))).toEqual([]);
+  });
+
+  it('증인 봉투는 필드 253 문맥으로만 열린다(승인 255로 봉인하면 증인 문구로 중단), 증인 증명 불일치는 증인 문구로 안내', async () => {
+    signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
+    const wrong = await witnessServer(255);
+    const api = patternApi([
+      [/^GET \/v1\/devices\/enrollments\/witness$/, () => [200, { enrollmentId: ENR, challenge: wrong.challenge, items: wrong.items }]],
+    ]);
+    renderApp('/security/devices/witness');
+    fireEvent.click(await screen.findByRole('button', { name: '이 기기로 확인' }));
+    expect(await screen.findByText(/이 기기의 키로 증인 확인 값을 열 수 없습니다/)).toBeTruthy();
+    expect(api.calls.some((x) => x.key === 'POST /v1/devices/enrollments/witness')).toBe(false);
+    cleanup();
+    const w = await witnessServer();
+    patternApi([
+      [/^GET \/v1\/devices\/enrollments\/witness$/, () => [200, { enrollmentId: ENR, challenge: w.challenge, items: w.items }]],
+      [/^POST \/v1\/devices\/enrollments\/witness$/, () => err(403, 'device_proof_invalid')],
+    ]);
+    renderApp('/security/devices/witness');
+    fireEvent.click(await screen.findByRole('button', { name: '이 기기로 확인' }));
+    // 열 수 있는 키가 있을 때도 교차 쓰레기 탈출 경로(기기 관리) 안내(재검토 M1)
+    expect((await screen.findByRole('link', { name: '기기 관리' })).getAttribute('href')).toBe('/security/devices');
+    fireEvent.click(screen.getByRole('button', { name: '이 기기도 열 수 없다고 알리기' }));
+    expect(await screen.findByText(/증인 확인 값이 맞지 않습니다/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '이 기기로 확인' })).toBeTruthy();
   });
 
   it('확인할 키가 없으면(404) 안내만', async () => {

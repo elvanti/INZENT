@@ -49,7 +49,11 @@ export function EnrollWitnessView() {
       const n = await dispatch(reportUnopenable(c.enrollmentId, c.unopenable, c.proof, recovery));
       setState({ kind: 'reported', count: n, openable: c.openable.length });
     } catch (e) {
-      setError(describeError(e).message);
+      const v = describeError(e);
+      if (v.code !== 'device_proof_invalid') return setError(v.message);
+      // 증인 증명 불일치는 폐기 PoP와 코드가 같다(device_proof_invalid) — 증인 경로 문구로, 확인부터 다시
+      setError('증인 확인 값이 맞지 않습니다. [이 기기로 확인]부터 다시 해 주세요.');
+      setState({ kind: 'idle' });
     } finally {
       setBusy(false);
     }
@@ -88,7 +92,9 @@ export function EnrollWitnessView() {
           {state.check.openable.length > 0 ? (
             <Notice role="alert" tone="warning">
               이 기기는 키 {state.check.openable.length}개를 열 수 있습니다. 그 키는 알리지 않습니다. 승인 중인 등록을
-              취소하고 새 기기에서 다시 요청한 뒤 이 기기에서 승인해 주세요.
+              취소하고 새 기기에서 다시 요청한 뒤 이 기기에서 승인해 주세요. 이 기기에서 승인해도 다른 키 때문에
+              막히면(두 기기가 서로 다른 키만 열 수 있는 경우) <Link to="/security/devices">기기 관리</Link>에서 한쪽
+              기기를 폐기한 뒤 진행해 주세요. 폐기한 기기만 열 수 있던 항목은 다시 입력해야 합니다.
             </Notice>
           ) : null}
           {state.check.unopenable.length > 0 ? (

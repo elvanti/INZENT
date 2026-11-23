@@ -164,6 +164,7 @@ done_when: 020 — dev 구동·API 헬스 호출·PWA 설치성·오프라인 �
 | TASK-039 | **분실 선언·덮어쓰기**: 선언 인증(TOTP+이메일 링크 확인), 24시간 유예·취소, 새 key_generation, 옛 DEK·암호문 crypto-shred 잡, 지연 재입력 표시(`sensitive_reentry`), 진행 중 청구 처리(민감 필드 비움·draft 복귀·열린 비대면 링크 폐기), 감사 `key_loss_declare/cancel`·`key_shred` | coder | **결정 대기(N31 추천안은 잠정 기준)** | D | `apps/api/src/modules/key-loss/**`, `apps/jobs/src/shred/**`, `apps/web/src/features/key-loss/**` | 031, 033, 036, 017 |
 | TASK-085b | 조직 에스크로 키(조직 테넌트 옵션, 기본 off, 관리자 기기 2대·2인 승인). MVP는 없음(A)이며 스키마 ENUM 확장만 허용 | coder | **결정 대기(N30)** | D | 미정 | N30 |
 | TASK-035 | 암호화 **반박 검토**: 키 계층·AAD·래핑 재사용·XSS로 인한 키 사용·세션 탈취(`mfa_at` 우회)·기기 분실·승인 흐름 위조·덮어쓰기 악용(비밀번호+TOTP 동시 탈취로 데이터 파괴)·웹 코드 공급망 | code-reviewer(별도 워커) | 선행 대기 | D | `review/**` | 030, 031, 033, 038 |
+| (번호 미부여) D053-M3a | **증인 재래핑**(D-055 M3 범위 재검토 M1, 교차 쓰레기 래핑본 교착 해소): 같은 등록에서 증인 기기가 자기가 열 수 있는 키를 새 기기 공개키로 재래핑해 제출한다. 증인 c(필드 253)로 게이트하고, 증인 쪽에서도 사람이 새 기기 지문을 대조한다(서버 공개키 바꿔치기 방지). 그때까지 교착 탈출은 한쪽 기기 폐기(그 기기만 열던 필드는 재입력) — D-055 한계·front 막힘 안내에 기록됨 | coder | 선행 대기 | D | `back/db/migrations/**`(새 번호), `back/api/src/modules/devices/enrollment.ts`, `front/web/src/features/devices/**`, `front/web/src/platform/keystore/enroll/**` | D-055, 0025 |
 
 done_when:
 - **030**: RFC 9180 벡터로 HPKE base(P-256) 구현 검증, `alg` 값이 모르는 값이면 명시적 실패, 고정 입력의 골든 벡터 통과(형식 버전 병행 대비), 같은 봉투를 Node 22와 Chromium(WebCrypto)에서 모두 복호화, AAD(tenant·dek·field_type) 하나라도 다르면 복호화 실패, 개인키 export 시도가 거부되고 API 타입에 개인키 바이트가 노출되지 않음, DEK 재래핑 후 본문 재암호화 없이 새 기기가 복호화, 평문이 예외 메시지·로그에 안 나옴, 쓰기 배치 DEK 재사용 상한.

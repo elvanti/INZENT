@@ -558,7 +558,7 @@
 
 - 인증: 액세스 토큰 + 세션 기기(`dev`, 없으면 403 `device_required`) + 최근 5분 MFA(없으면 403 `mfa_required`). 조직 선택(tid)은 필요 없음
 - 세션 기기가 그 등록의 승인 기기·새 기기이거나 확인할 DEK가 없으면 404 `not_found`
-- 증인 소지 증명 c = HMAC-SHA256(`BZ_DEVICE_CODE_PEPPER`, `"bozone/device-witness-pop/v1\0"` ‖ enrollment_id ‖ `\0` ‖ 이 기기 id ‖ `\0` ‖ code_verified_at), 32바이트. 승인 c와 라벨이 달라 서로 대신할 수 없다. 봉인 문맥은 승인 challenge와 같다(`tenantId` 자리 = `enrollmentId`, 필드 유형 255). 여는 법도 같다
+- 증인 소지 증명 c = HMAC-SHA256(`BZ_DEVICE_CODE_PEPPER`, `"bozone/device-witness-pop/v1\0"` ‖ enrollment_id ‖ `\0` ‖ 이 기기 id ‖ `\0` ‖ code_verified_at), 32바이트. 승인 c와 라벨이 달라 서로 대신할 수 없다. 봉인 문맥은 `tenantId` 자리 = `enrollmentId`, 봉투 필드 유형 id **253**(승인 challenge 255·폐기 254와 분리). 여는 법: `unwrapDek({alg, enc, wrappedDek}, {deviceKeyId: 이 기기 id, keyPair}, {tenantId: enrollmentId, dataKeyId})` → `decryptField(dek, {tenantId: enrollmentId, fieldTypeId: 253}, envelope)`
 - 응답 헤더: `Cache-Control: no-store`
 
 **응답**
@@ -599,7 +599,7 @@
 `POST /v1/devices/enrollments/witness` — 이 기기(증인)도 그 DEK를 자기 래핑본으로 열 수 없다고 알린다(D-055). 그 등록 안에서만 유효한 표식이 남고, 승인 기기가 `skipUnrecoverableDataKey`를 다시 부르면 통과한다(모든 기기가 쓰레기 래핑본을 가진 경우의 교착 해소). 다른 등록에서는 효력이 없다. 같은 요청을 다시 보내면 `recorded: false`다.
 
 - 인증: 액세스 토큰 + 세션 기기(`dev`) + 최근 5분 MFA. 조직 선택(tid)은 필요 없음
-- `proof`는 `getEnrollmentWitness` challenge를 이 기기 개인키로 연 32바이트(base64url). 틀리면 403 `device_proof_invalid`
+- `proof`는 `getEnrollmentWitness` challenge를 이 기기 개인키로 연 32바이트(base64url). 틀리면 403 `device_proof_invalid`(문구는 "증인 확인 값이 맞지 않습니다…")
 - 감사 `device_rewrap_skip` outcome `witness`(새로 남긴 경우만)
 
 **요청 본문** (`application/json`, 필수: 예)
