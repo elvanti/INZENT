@@ -157,3 +157,23 @@
 - push 3eed1d0..7968f2b(T2-4) 2019 통과, **CI verify-front 실패**(나머지 4잡 성공): csp-check가 메인 index 청크의 iconv-lite 위키 URL 2건 차단 — T2-4의 front/pdf가 초기 번들에 정적 포함된 것으로 추정. pre-push가 build·csp-check를 안 돌려 놓침(T1-3 때와 같은 유형). → debugger(sonnet, worktree): 원인 확인, PDF 조립 지연 로드 우선·필요 시 허용 목록, 훅 비용 보고.
 - CI 수정(debugger sonnet 4만, c4a1150): 원인 = ClaimPdfPanel·attachments.ts가 @bozone/pdf를 정적 import → pdf-lib·fontkit(→restructure→iconv-lite)가 index 청크로. PDF 조립·쪽 수 계산을 dynamic import로 분리(index 1,914kB→769kB, gzip 737→226kB), 지연 청크에 남는 iconv-lite wiki 문자열만 csp 허용 목록(prefix, f1a58d0 선례). Master diff 직접 확인(17줄, 선례 동일)으로 게이트 갈음.
   - 추천 채택(사용자 위임): 같은 유형 CI 놓침 2회 → pre-push에 front/packages/tooling/csp-check 변경 시에만 build + csp-check 조건부 실행(약 1.5분) 추가 TASK.
+- 11-24 새 Master 세션 재개(사용자 '계속해'). 이전 M3 coder 세션은 커밋 전 끊김(worktree agent-a08a…, 미커밋 25파일).
+  - M3 마무리 위임(coder opus): 미커밋 보완(L1·L2·L3·I1·I7·I8) 대조·완성 → 커밋 → main eddeadd 위 rebase(op 상수 재조정) → 검증·헤드리스. 이후 범위 재검토.
+  - pre-push 조건부 build·csp-check 위임(coder sonnet, 격리 worktree): push 범위에 front/packages/tooling·루트 매니페스트 변경 시에만 실행, BZ_PREPUSH_BUILD=1 강제.
+- pre-push 조건부 build·csp-check 완료(coder sonnet 약 12만, 976b830): tooling/prepush-scope/check.mjs(범위 판정, 테스트 7), 판정 실패 시 실행, BZ_PREPUSH_BUILD=1 강제, AGENTS §6.1 한 줄. 수동 실행 문서만 → 생략, tooling 변경 → build·csp 통과. Master diff 직접 확인으로 게이트 갈음(훅 스크립트, 보안 경로 아님). 71993fc로 push·CI 감시.
+- 자동 재개: 사용자 지시로 20분 간격 세션 cron 점검(할당량 리셋 후 자동 재개).
+- 71993fc push 실패: pre-push 전체 테스트 1파일 4건 실패(2023 통과, 932초). 출력 tail만 남겨 파일명 미확인(실수 — 다음부터 전체 로그 보존). M3 coder 동시 실행 중이라 부하 의심(11-23 enroll-flow 4건과 같은 건수). M3 종료 후 전체 로그 남겨 재시도, 재현 시 debugger.
+- M3 마무리 완료(coder opus 약 15만): 격리 정책상 원 worktree git 불가 → agent-a680… worktree 새 브랜치 d053-m3-review-fix에 미커밋분 복사(diff 동일) → cd3758a·c0f4060(반박 반영)·6850987(docs), eddeadd 위 충돌 0. L1·L2(PK에 enrollment, 증인 GET/POST /devices/enrollments/witness, 증인 c 라벨 분리)·L3·I1·I7·I8 반영. op 98·엔드포인트 93. vitest 1043 통과(부하 worker 타임아웃 1파일 단독 재실행 통과), typecheck·eslint·prettier·openapi·ERD·build·csp 통과, 헤드리스 3컨텍스트(N1·증인) console 0.
+  - 부작용: pnpm install prepare가 공유 core.hooksPath를 절대경로 → `.githooks`(상대)로 바꿈. 상대경로도 worktree별로 동작하므로 그대로 둠(사용자 보고).
+  - 다음: 범위 재검토(code-reviewer opus, 증인 경로 중점) — 71993fc push 끝난 뒤 디스패치(부하 회피).
+- 71993fc 재시도 push 실패(전체 로그 scratchpad push-71993fc.log): 새 prepush-scope 테스트 4건이 훅 안에서만 실패(merge-base: Not a valid commit) — 훅 GIT_DIR 상속 가설(old-guard d49bc84 동형). → debugger(sonnet, 격리 worktree) 재현·수정.
+- M3 범위 재검토 디스패치(code-reviewer opus, 증인 경로 중점, review/D053-M3_rereview.md).
+- prepush-scope 테스트 수정(debugger sonnet 약 1.5만, 8d2a76e): 원인 확정 — check.mjs git()이 process.env GIT_DIR 상속, 테스트가 프로세스 환경 GIT_* 미격리. beforeEach 제거·afterAll 복원(old-guard 선례), 회귀 1건(8/8). 71993fc+fix를 push 훅 전체 검증으로 push 중.
+- M3 범위 재검토 PASS(조건부, code-reviewer opus 약 16만, 탐침 27): C/H 0, 증인 c·승인 c 상호 대체 불가, 위조 불가, DEFINER 위생·H1 회귀 없음. 조건 M1(비회귀) 교차 쓰레기 래핑본 → A·C 모두 other_device_can_open 교착, 탈출은 한쪽 폐기뿐. L1 취소 등록 재입력 표시 잔존, I1 증인 봉인 문맥이 승인 challenge와 같음, I2 증인 주장 무검증, I3~I7.
+  - 추천 채택(사용자 위임): M1 (b) D-055 한계·front 막힘 안내(폐기 탈출 경로) 지금, (a) 증인 측 재래핑은 후속 TASK D053-M3a. I1 별도 필드 유형·문구, I2 한계 문구 지금(미push라 0025 안에서). L1·I3~I7 기록. 원 coder 재개.
+- push eddeadd..3a75584(pre-push 조건부 build·csp + 테스트 GIT_* 격리) 2028 통과, CI 5잡 성공. 참고: core.hooksPath가 절대경로(/root/workspace/bozone/.githooks)로 복구돼 있어 이번 push는 main 트리의 옛 훅으로 검사됨 → main 트리 ff(3a75584)로 다음 push부터 새 훅 적용.
+- M3 조건 반영(원 coder, 36c48bc): M1(b) D-055 한계·front 3곳 폐기 탈출 안내, D053-M3a 등록, I1 증인 필드 유형 253·문구, openSealed 복호화 실패 고정 문구(범위 초과 1), I2 한계. 294 통과, build·csp·헤드리스 통과. → 원 검토자 36c48bc 범위 확인 중.
+- 기능정의서 v1.5(doc sonnet 약 6만, 미커밋): FN-056 완료·FN-058 진행중·FN-060 완료, 비고 20행 갱신, 집계 완료45·진행20·대기13·보류4. `<M3_HASH>` 자리표시자 2곳(xlsx·md 각각) — M3 push 후 치환해 함께 커밋.
+  - 추천 채택(사용자 위임): FN-059 대기 유지(N25·TOTP만으로 근거 부족), FN-060 완료 유지(후속 Low·Info는 비고), 0024 → FN-032·036·037 매핑 수용. D-055 본문은 M3 커밋에 포함.
+- 36c48bc 범위 확인 PASS(원 검토자 약 3만): 253 분리 crypto-core 이중 차단(헤더 CONTEXT_MISMATCH·AAD), openSealed 변경은 문구만(cause 보존·코드 client 동일), 안내 문구 조건부·서버 안전장치 유지. 후속 Low 폐기 안내에 대상 기기·비가역·승인 기기 폐기 시 등록 취소 한 줄, Info Ia 키 실패/문맥 불일치 구분, Ib witness_proof_invalid 분리 — 추천 채택: D053-M3a와 같은 파동 후속.
+- M3 5커밋 push worktree에서 3a75584 위 cherry-pick(충돌 0): c88d983·280721f·3798e2a·043761b·3784046. 기능정의서 v1.5 `<M3_HASH>` → c88d983·280721f·043761b 치환(xlsx 2·md 2) 후 spec·로그 커밋과 함께 push(새 훅: build·csp 포함).
