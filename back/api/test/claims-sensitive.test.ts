@@ -60,6 +60,10 @@ beforeAll(async () => {
   });
   const tpl = readFileSync(fileURLToPath(new URL('../../../data/claim-templates/pet/v2.json', import.meta.url)), 'utf8');
   await t.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('pet', 2, 'published', $1::jsonb, now())`, [tpl]);
+  // 대상 보험사(PUT targets) 테스트용: 팩스 스냅숏이 있는 줄과 없는 줄
+  await t.pg.exec(`insert into ref.insurer (id, code, name, short_name) values (1, 'ga', '가나손해보험', '가나'), (2, 'da', '다라손해보험', '다라');
+                   insert into ref.insurer_line (insurer_id, line, claim_fax_number, source_url, verified_at, claim_fax_mode) values
+                     (1, 'pet', '0212345678', 'https://example.com', '2026-11-01', 'fixed')`);
   const a = await orgWithKeyedPlanner(t, 'cs');
   tenantId = a.tenantId;
   ownerToken = a.ownerToken;
@@ -176,14 +180,42 @@ describe('읽기: sensitive 게이트(기기 + 최근 MFA, 소유자 본인)', (
 });
 
 describe('편집 왕복·재서명(0023 commitment)·감사', () => {
-  it('비민감 값만 고치면(valuesEnc 생략) 민감 값·서명 유지, 감사 없음', async () => {
+  it('같은 내용으로 저장하면(valuesEnc 생략) 서명 유지·감사 없음, 비민감 값이 바뀌면 민감 값은 그대로지만 서명 무효(0024, D-054)', async () => {
     const c = await secretClaim();
     await signNow(c.id, c.dek);
-    const r = await patch(c.id, c.version, { values: { ...PLAIN_VALUES, pet_name: '초코2' } });
-    expect(r.statusCode).toBe(200);
+    const same = await patch(c.id, c.version);
+    expect(same.statusCode).toBe(200);
     expect(await live(c.id)).toBe(1);
+    const r = await patch(c.id, same.json().version, { values: { ...PLAIN_VALUES, pet_name: '초코2' } });
+    expect(r.statusCode).toBe(200);
+    expect(await live(c.id)).toBe(0);
     expect(await openValues(P, tenantId, await readValues(c.id))).toEqual(SECRET);
     expect((await t.pg.query(`select 1 from audit.audit_log where action = 'claim_sensitive_change' and entity_id = $1`, [c.id])).rows).toHaveLength(0);
+    const a = await t.pg.query<{ actor_id: string; meta: object }>(
+      `select actor_id, meta from audit.audit_log where action = 'claim_content_change' and entity_id = $1`,
+      [c.id],
+    );
+    expect(a.rows.map((x) => ({ ...x }))).toEqual([
+      { actor_id: P.userId, meta: { reason: 'content_changed', source: 'claim', op: 'update', fields: ['values'], invalidated: 1, revoked: 0 } },
+    ]);
+  });
+
+  it('대상 보험사(PUT targets): 같은 목록이면 교체하지 않아 서명 유지, 바뀌면 서명 무효(0024, D-054)', async () => {
+    const c = await secretClaim();
+    const put = (targets: object[]) => call('PUT', `/claims/${c.id}/targets`, P.token, { targets });
+    expect((await put([{ insurerId: 1 }, { insurerId: 2, isGroupInsurance: true }])).statusCode).toBe(200);
+    await signNow(c.id, c.dek);
+    const same = await put([{ insurerId: 1 }, { insurerId: 2, isGroupInsurance: true }]);
+    expect(same.statusCode).toBe(200);
+    expect(same.json().targets.map((x: { insurerId: number }) => x.insurerId)).toEqual([1, 2]);
+    expect(await live(c.id)).toBe(1);
+    // 쓸 권한이 없는 같은 조직 owner는 같은 목록이어도 예전처럼 403(무변경 생략은 쓸 수 있는 사용자만)
+    const byOwner = await call('PUT', `/claims/${c.id}/targets`, ownerToken, { targets: [{ insurerId: 1 }, { insurerId: 2, isGroupInsurance: true }] });
+    expect(byOwner.statusCode).toBe(403);
+    expect(await live(c.id)).toBe(1);
+    const changed = await put([{ insurerId: 2, isGroupInsurance: true }, { insurerId: 1 }]);
+    expect(changed.json().targets.map((x: { insurerId: number }) => x.insurerId)).toEqual([2, 1]);
+    expect(await live(c.id)).toBe(0);
   });
 
   it('불러오기 → 복호화 → 수정 → 새 DEK로 재암호화 → 다시 열면 새 값, 서명 무효(재서명 필요) + 감사(사유·건수·행위자)', async () => {

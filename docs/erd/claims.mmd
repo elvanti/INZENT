@@ -1,7 +1,7 @@
 %% 생성 파일: pnpm erd:write (tooling/erd/generate.mjs). 직접 고치지 않는다. 묶음: 청구·문서·서명
 %% 표기: 엔티티 이름 = <스키마>_<테이블>, 휴면 테이블은 접미사 __dormant. 다른 묶음 테이블은 속성 없이 관계로만 나온다(아래 "외부" 주석).
 erDiagram
-  %% app.claim: RLS on(force) · 정책 7 · 트리거 4
+  %% app.claim: RLS on(force) · 정책 7 · 트리거 5
   app_claim {
     uuid id PK "default"
     uuid tenant_id FK
@@ -37,7 +37,7 @@ erDiagram
     timestamp_with_time_zone deleted_at "null"
     boolean has_sensitive_values "null, default"
   }
-  %% app.claim_party: RLS on(force) · 정책 8 · 트리거 1 · 휴면
+  %% app.claim_party: RLS on(force) · 정책 8 · 트리거 2 · 휴면
   app_claim_party__dormant {
     uuid id PK "default"
     uuid tenant_id FK
@@ -61,7 +61,7 @@ erDiagram
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone updated_at "default"
   }
-  %% app.claim_target: RLS on(force) · 정책 7 · 트리거 1
+  %% app.claim_target: RLS on(force) · 정책 7 · 트리거 2
   app_claim_target {
     uuid id PK "default"
     uuid tenant_id FK

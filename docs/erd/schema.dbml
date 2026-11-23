@@ -185,7 +185,7 @@ Table app.claim {
     `(reclaim_of_id) WHERE ((reclaim_of_id IS NOT NULL) AND (deleted_at IS NULL) AND (status = ANY (ARRAY['draft'::app.claim_status, 'awaiting_signature'::app.claim_status, 'signed'::app.claim_status, 'document_ready'::app.claim_status, 'sending'::app.claim_status, 'failed'::app.claim_status, 'partially_failed'::app.claim_status])))` [unique, name: 'claim_one_open_reclaim', note: '부분·표현식 unique 인덱스']
   }
 
-  Note: 'RLS on(force) · 정책 7 · 트리거 4'
+  Note: 'RLS on(force) · 정책 7 · 트리거 5'
 }
 
 Table app.claim_attachment {
@@ -259,7 +259,7 @@ Table app.claim_party {
     (claim_id, role) [unique, name: 'claim_party_claim_id_role_key']
   }
 
-  Note: 'RLS on(force) · 정책 8 · 트리거 1 · 휴면'
+  Note: 'RLS on(force) · 정책 8 · 트리거 2 · 휴면'
 }
 
 Table app.claim_status_history {
@@ -295,7 +295,7 @@ Table app.claim_target {
     (tenant_id, id) [unique, name: 'claim_target_tenant_id_id_key']
   }
 
-  Note: 'RLS on(force) · 정책 7 · 트리거 1'
+  Note: 'RLS on(force) · 정책 7 · 트리거 2'
 }
 
 Table app.claim_transmission {

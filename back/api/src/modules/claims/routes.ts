@@ -4,6 +4,7 @@
 // 민감 템플릿 값(D-053 T2-1): 평문은 받지 않는다(values에 민감 필드가 오면 400). 브라우저가 DEK로 암호화한 봉투(valuesEnc)와
 // 새 DEK 래핑본(dataKey)을 같은 요청으로 받아 같은 트랜잭션에 저장한다. 봉투 검사·열 이름은 sensitive 모듈(R9), 소유자·유예 검사는 DB.
 // 민감 값이 바뀌면 DB(0023)가 commitment가 맞지 않는 서명을 무효 표시한다(재서명). 읽기는 GET /claims/:id/sensitive-values(sensitive).
+// 서명 뒤 draft의 비민감 내용·대상·당사자가 실제로 바뀌어도 DB(0024)가 서명을 무효화하고 열린 서명 링크를 회수한다(D-054).
 import {
   claimTabOf,
   CLAIM_TABS,
@@ -416,14 +417,46 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         return run(req, async (tx) => {
           const cur = await loadClaim(tx, req.params.id);
           if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          type Row = {
+            seq: number;
+            insurerId: number;
+            formLayoutId: string | null;
+            faxNumber: string | null;
+            isGroupInsurance: boolean;
+          };
+          const want = rowsOf<Row>(
+            await tx.execute(
+              sql`${sql.join(
+                req.body.targets.map(
+                  (t, i) => sql`select ${i + 1}::int as seq, ${t.insurerId}::int as "insurerId",
+                  (select l.id::text from ref.claim_form_layout l where l.template_id = ${cur.templateId} and l.status = 'published'
+                     and (l.insurer_id = ${t.insurerId} or l.insurer_id is null) order by l.insurer_id nulls last, l.version desc limit 1) as "formLayoutId",
+                  (select il.claim_fax_number from ref.insurer_line il where il.insurer_id = ${t.insurerId} and il.line = ${cur.line}::app.insurance_line) as "faxNumber",
+                  ${t.isGroupInsurance}::boolean as "isGroupInsurance"`,
+                ),
+                sql` union all `,
+              )} order by seq`,
+            ),
+          );
+          const have = rowsOf<Row>(
+            await tx.execute(sql`select seq::int as seq, insurer_id::int as "insurerId", form_layout_id::text as "formLayoutId",
+                fax_number_snapshot as "faxNumber", is_group_insurance as "isGroupInsurance"
+              from app.claim_target where claim_id = ${req.params.id} order by seq`),
+          );
+          // 같은 대상(순번·보험사·양식·팩스 스냅숏·단체 여부)이면 지우고 다시 넣지 않는다: 행 삭제·추가는 DB(0024)가 서명 대상 변경으로 보고
+          // 서명을 무효화한다(D-054). draft가 아니거나 쓸 권한(owner_writable)이 없으면 그대로 교체를 시도해 기존 응답(409 claim_locked·403)을 받는다.
+          if (cur.status === 'draft' && JSON.stringify(want) === JSON.stringify(have)) {
+            const writable = rowsOf<{ ok: boolean }>(
+              await tx.execute(
+                sql`select app.owner_writable(owner_user_id) as ok from app.claim where id = ${req.params.id}`,
+              ),
+            )[0]?.ok;
+            if (writable) return cur;
+          }
           await tx.execute(sql`delete from app.claim_target where claim_id = ${req.params.id}`);
-          for (const [i, t] of req.body.targets.entries()) {
+          for (const w of want) {
             await tx.execute(sql`insert into app.claim_target (tenant_id, claim_id, seq, insurer_id, form_layout_id, fax_number_snapshot, is_group_insurance)
-              select ${req.tenant!.tenantId}, ${req.params.id}, ${i + 1}, ${t.insurerId},
-                (select l.id from ref.claim_form_layout l where l.template_id = ${cur.templateId} and l.status = 'published'
-                   and (l.insurer_id = ${t.insurerId} or l.insurer_id is null) order by l.insurer_id nulls last, l.version desc limit 1),
-                (select il.claim_fax_number from ref.insurer_line il where il.insurer_id = ${t.insurerId} and il.line = ${cur.line}::app.insurance_line),
-                ${t.isGroupInsurance}`);
+              values (${req.tenant!.tenantId}, ${req.params.id}, ${w.seq}, ${w.insurerId}, ${w.formLayoutId}::uuid, ${w.faxNumber}, ${w.isGroupInsurance})`);
           }
           return (await loadClaim(tx, req.params.id))!;
         });

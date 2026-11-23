@@ -77,11 +77,12 @@ describe('values_enc 쓰기: assert_dek_owner(0007·0017)', () => {
 });
 
 describe('서명 commitment(0023)', () => {
-  it('대면 서명은 그때의 values_enc sha256에 묶이고, 민감 값이 바뀌면 무효(재서명), 비민감 값 변경·같은 암호문은 유지', SLOW, async () => {
+  // 비민감 값이 실제로 바뀌면 0024가 서명을 무효화한다(D-054, m9-claim-content.test.ts). 여기서는 같은 값 갱신만 본다
+  it('대면 서명은 그때의 values_enc sha256에 묶이고, 민감 값이 바뀌면 무효(재서명), 같은 비민감 값·같은 암호문 갱신은 유지', SLOW, async () => {
     const id = await newClaim(planner, blob(KA, 10));
     await sign(id);
     expect(await sigs(id)).toEqual([{ role: 'insured', c: sha(blob(KA, 10)), inv: false }]);
-    await setValues(id, { accident_detail_mode: 'attached' });
+    await setValues(id, {}); // 기본값 '{}'과 같은 값
     await setEnc(planner, id, blob(KA, 10)); // 같은 값이면 트리거 조건(IS DISTINCT FROM) 밖
     expect((await sigs(id))[0]!.inv).toBe(false);
     await setEnc(planner, id, blob(KA, 11));
