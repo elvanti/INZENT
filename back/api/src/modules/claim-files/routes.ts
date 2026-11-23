@@ -1,6 +1,7 @@
 // 청구 첨부(F11, TASK-065)·대면 서명(F10, TASK-064). 이미지·PDF는 브라우저가 암호화해 /v1/files로 올린 파일을 연결만 한다.
 // DB가 강제(0007): 첨부는 draft에서만·파일 = 청구 소유자 것·살아 있는 첨부 합계 50장·순서 유일, 서명은 draft·awaiting_signature에서만·
 // 이미지 = 청구 소유자 파일·불변(무효화 표시만)·역할당 살아 있는 서명 1개. 비대면 서명은 링크 검증 경로(TASK-075) 전용.
+// 서명 뒤 draft에서 첨부가 바뀌면(추가·삭제·순서 등) DB(0024)가 서명을 무효화하고 열린 서명 링크를 회수한다(D-054).
 import { CLAIM_ATTACHMENT_IMAGE_MODES, CLAIM_ATTACHMENT_KINDS, PARTY_ROLES } from '@bozone/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -73,6 +74,12 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const claimExists = async (tx: Tx, id: string) =>
     rowsOf<{ id: string }>(await tx.execute(sql`select id from app.claim where id = ${id} and deleted_at is null`))
       .length === 1;
+  // 첨부를 바꾸기 전에 청구 행을 먼저 잠근다(D-054 잠금 순서: 청구 → 첨부. 0024 트리거가 같은 행을 다시 잠가도 같은 트랜잭션이라 대기 없음).
+  // FOR NO KEY UPDATE는 RLS UPDATE 정책(owner_writable)을 따르므로 쓸 수 없는 청구는 0행 → 그대로 진행해 기존 응답(403·404·409)을 받는다
+  const lockClaim = async (tx: Tx, id: string) =>
+    rowsOf<{ draft: boolean }>(
+      await tx.execute(sql`select status = 'draft' as draft from app.claim where id = ${id} for no key update`),
+    )[0];
 
   return async (app) => {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
@@ -122,6 +129,7 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const out = await run(req, async (tx) => {
           if (!(await claimExists(tx, req.params.id)))
             throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          await lockClaim(tx, req.params.id);
           const purpose = rowsOf<{ p: string }>(
             await tx.execute(sql`select purpose::text as p from app.file_object where id = ${req.body.fileId}`),
           )[0]?.p;
@@ -172,6 +180,7 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'claim.write', now());
         return run(req, async (tx) => {
           // 추가·삭제와 같은 순서로 청구 잠금을 먼저 잡는다(행 잠금 → 트리거 advisory 순서와 엇갈려 교착하지 않게, R17-5)
+          const claim = await lockClaim(tx, req.params.id);
           await tx.execute(
             sql`select pg_advisory_xact_lock(hashtextextended(${`claim_attachment:${req.params.id.toLowerCase()}`}, 0))`,
           );
@@ -183,6 +192,9 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             !want.every((id) => cur.some((a) => a.id === id))
           )
             throw new HttpError(400, 'bad_order', '살아 있는 첨부 전부를 한 번씩 보내야 합니다.');
+          // 같은 순서면 쓰지 않는다: 두 단계 이동(+1000 → 제자리)도 0024가 내용 변경으로 보고 서명을 무효화한다(D-054).
+          // draft가 아니거나 쓸 수 없는 청구는 기존 경로로 DB 잠금·권한 응답을 받는다
+          if (claim?.draft && want.every((id, i) => cur[i]!.id === id)) return listOut(cur);
           await tx.execute(
             sql`update app.claim_attachment set page_order = page_order + 1000 where claim_id = ${req.params.id} and deleted_at is null`,
           );
@@ -208,6 +220,7 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'claim.write', now());
         return run(req, async (tx) => {
           // 추가 경로와 같은 키로 먼저 잠근다(R17-5: 삭제 커밋 전 스냅숏을 본 재첨부가 "이미 첨부됨"으로 답한 뒤 첨부가 사라지지 않게)
+          await lockClaim(tx, req.params.id);
           await tx.execute(
             sql`select pg_advisory_xact_lock(hashtextextended(${`claim_attachment:${req.params.id.toLowerCase()}`}, 0))`,
           );

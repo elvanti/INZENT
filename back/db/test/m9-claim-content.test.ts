@@ -5,9 +5,9 @@ import { affected, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { ctx, inTenant, KA, OA, PA, SA, SEED_M2, TA } from './fixtures-m2';
 import { CA1, encBlob, FA, SEED_M3 } from './fixtures-m3';
 import { INS_LIFE, INS_NL, SEED_M4 } from './fixtures-m4';
-import { SEED_M5, TPL_NL } from './fixtures-m5';
+import { SEED_M5, TPL_LIFE, TPL_NL } from './fixtures-m5';
 
-// D-053 ⑥·D-054(0024): 서명 뒤 draft 청구의 서명 대상 내용(비민감 열·당사자·대상)이 실제로 바뀌면 살아 있는 서명 무효 + 열린 서명 링크 회수
+// D-053 ⑥·D-054(0024): 서명 뒤 draft 청구의 서명 대상 내용(비민감 열·당사자·대상·첨부)이 실제로 바뀌면 살아 있는 서명 무효 + 열린 서명 링크 회수
 // + 감사 claim_content_change. 민감 값(values_enc) 단독 변경은 0023 경로만 탄다.
 let t: TestDb;
 beforeAll(async () => {
@@ -24,6 +24,24 @@ const owner = ctx(TA, OA, 'owner');
 type C = typeof planner;
 const as = <T>(c: C, q: ReturnType<typeof sql>) => inTenant(t.db, c, (tx) => tx.execute<T & Record<string, unknown>>(q));
 
+/** 자식 행이 없는 draft 청구 */
+const bareClaim = async () =>
+  (
+    await as<{ id: string }>(
+      planner,
+      sql`insert into app.claim (tenant_id, owner_user_id, created_by_user_id, line, template_id, sign_mode, insured_name)
+          values (${TA}, ${PA}, ${PA}, 'non_life', ${TPL_NL}, 'in_person', '김고객') returning id`,
+    )
+  ).rows[0]!.id;
+/** 청구 소유자(PA)의 첨부용 파일(첨부는 청구당 같은 살아 있는 파일 1번만, attach_file_once) */
+const newFile = async () =>
+  (
+    await t.pg.query<{ id: string }>(
+      `insert into app.file_object (tenant_id, owner_user_id, purpose, storage_key, mime, size_bytes, cipher_bytes, data_key_id, sha256_cipher)
+       values ($1, $2, 'claim_attachment', $3, 'image/png', 1, 50, $4, $5) returning id`,
+      [TA, PA, `att/${randomBytes(8).toString('hex')}`, KA, randomBytes(32)],
+    )
+  ).rows[0]!.id;
 /** 당사자(insured)·대상(손보 1사)이 있는 draft 청구 */
 const newClaim = async () => {
   const id = (
@@ -235,6 +253,102 @@ describe('당사자·대상(0024 claim_child_after_content)', () => {
       return r.rows[0]!.locked;
     });
     expect(locked).toBe(true);
+  });
+});
+
+describe('청구 line·template_id(검토 Info-6)', () => {
+  it('line+template_id를 다른 게시 템플릿으로, template_id만 같은 업권 새 게시본으로 바꿔도 무효(fields에 열 이름)', SLOW, async () => {
+    const a = await newClaim();
+    await sign(a);
+    await as(planner, sql`update app.claim set line = 'life', template_id = ${TPL_LIFE} where id = ${a}`);
+    expect((await state(a)).live).toBe(0);
+    const tpl3 = (
+      await t.pg.query<{ id: string }>(
+        `insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 3, 'published', '{"fields":[]}', now()) returning id`,
+      )
+    ).rows[0]!.id;
+    const b = await newClaim();
+    await sign(b);
+    await as(planner, sql`update app.claim set template_id = ${tpl3} where id = ${b}`);
+    expect((await state(b)).live).toBe(0);
+    expect([...(await audits(a)), ...(await audits(b))].map((x) => x.meta)).toEqual([
+      meta('claim', 'update', ['line', 'template_id'], 1, 0),
+      meta('claim', 'update', ['template_id'], 1, 0),
+    ]);
+  });
+});
+
+describe('첨부(0024 claim_attachment_after_content, D-054 보완 M1 (a))', () => {
+  const attach = async (id: string, order: number, kind = 'document') => {
+    const f = await newFile();
+    return (
+      await as<{ id: string }>(
+        planner,
+        sql`insert into app.claim_attachment (tenant_id, claim_id, file_id, kind, page_order, uploaded_by)
+            values (${TA}, ${id}, ${f}, ${kind}, ${order}, 'planner') returning id`,
+      )
+    ).rows[0]!.id;
+  };
+
+  it('추가 → 무효·회수·감사(source claim_attachment, op insert)', SLOW, async () => {
+    const id = await signed();
+    await attach(id, 1, 'id_card');
+    expect(await state(id)).toEqual({ live: 0, links: ['revoked'] });
+    expect((await audits(id)).map((x) => x.meta)).toEqual([meta('claim_attachment', 'insert', [])]);
+  });
+
+  it('순서 변경·삭제 표시(deleted_at) → 무효, 같은 값 갱신은 유지', SLOW, async () => {
+    const id = await newClaim();
+    const a1 = await attach(id, 1);
+    const a2 = await attach(id, 2);
+    await sign(id);
+    await as(planner, sql`update app.claim_attachment set page_order = page_order, kind = 'document', image_mode = 'original' where claim_id = ${id}`);
+    expect((await state(id)).live).toBe(1);
+    await as(planner, sql`update app.claim_attachment set page_order = 3 where id = ${a1}`);
+    expect((await state(id)).live).toBe(0);
+    await sign(id);
+    await as(planner, sql`update app.claim_attachment set deleted_at = now() where id = ${a2}`);
+    expect((await state(id)).live).toBe(0);
+    expect((await audits(id)).map((x) => x.meta)).toEqual([
+      meta('claim_attachment', 'update', ['page_order'], 1, 0),
+      meta('claim_attachment', 'update', ['deleted_at'], 1, 0),
+    ]);
+  });
+
+  it('signed 이후 첨부 추가·순서·삭제는 0007 가드가 거부(P0001), 서명·감사 변화 없음', SLOW, async () => {
+    const id = await newClaim();
+    const a1 = await attach(id, 1);
+    await sign(id);
+    await as(planner, sql`update app.claim set status = 'signed' where id = ${id}`);
+    await expectPgError(attach(id, 2), 'P0001');
+    await expectPgError(as(planner, sql`update app.claim_attachment set page_order = 5 where id = ${a1}`), 'P0001');
+    await expectPgError(as(planner, sql`update app.claim_attachment set deleted_at = now() where id = ${a1}`), 'P0001');
+    expect((await state(id)).live).toBe(1);
+    expect(await audits(id)).toEqual([]);
+  });
+});
+
+describe('자식 행 claim_id 불변(검토 L3)', () => {
+  it('당사자·대상·첨부의 claim_id 변경은 앱 역할이면 열 권한(42501), 권한이 있어도 트리거가 거부(P0001) — 서명된 청구에서 행을 빼낼 수 없다', SLOW, async () => {
+    const from = await newClaim();
+    await as(planner, sql`insert into app.claim_attachment (tenant_id, claim_id, file_id, page_order, uploaded_by) values (${TA}, ${from}, ${FA}, 1, 'planner')`);
+    await sign(from);
+    const to = await bareClaim();
+    for (const tbl of ['claim_party', 'claim_target', 'claim_attachment']) {
+      await expectPgError(as(planner, sql`update ${sql.raw(`app.${tbl}`)} set claim_id = ${to} where claim_id = ${from}`), '42501');
+      // 열 GRANT가 넓어진 경우를 흉내: 소유자 권한(슈퍼유저 세션)으로 직접 바꿔도 거부
+      let msg = '';
+      await expectPgError(
+        t.pg.query(`update app.${tbl} set claim_id = $1 where claim_id = $2`, [to, from]).catch((e: { message?: string }) => {
+          msg = e.message ?? '';
+          throw e;
+        }),
+        'P0001',
+      );
+      // 당사자·대상은 0024 트리거, 첨부는 0007 가드(claim/file/page_count 불변)가 먼저 거부한다
+      expect(msg).toContain(tbl === 'claim_attachment' ? 'are immutable' : `${tbl}: claim_id is immutable`);
+    }
+    expect((await state(from)).live).toBe(1);
   });
 });
 

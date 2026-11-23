@@ -206,7 +206,7 @@ Table app.claim_attachment {
     `(claim_id, page_order) WHERE (deleted_at IS NULL)` [unique, name: 'attach_order', note: '부분·표현식 unique 인덱스']
   }
 
-  Note: 'RLS on(force) · 정책 7 · 트리거 1'
+  Note: 'RLS on(force) · 정책 7 · 트리거 2'
 }
 
 Table app.claim_document {

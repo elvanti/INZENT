@@ -85,3 +85,37 @@ describe('대면 서명(F10)', () => {
     expect((await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: await uploadFile('signature_image'), previewSha256: 'd'.repeat(64) })).statusCode).toBe(201);
   });
 });
+
+describe('서명 뒤 첨부 변경(D-054, 0024)', () => {
+  const live = async (id: string) =>
+    (await call('GET', `/claims/${id}/signatures`)).json().items.filter((x: { invalidatedAt: string | null }) => !x.invalidatedAt).length;
+  const signIt = async (id: string) =>
+    expect((await call('POST', `/claims/${id}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: await uploadFile('signature_image'), previewSha256: 'e'.repeat(64) })).statusCode).toBe(201);
+
+  it('같은 순서 PUT order는 쓰지 않아 서명 유지, 순서를 바꾸거나 추가·삭제하면 서명 무효 + 감사(source claim_attachment)', async () => {
+    const id = (await call('POST', '/claims', { line: 'non_life', signMode: 'in_person', insuredName: '홍길동', accidentType: 'disease', values: { accident_detail_mode: 'attached' } })).json().id as string;
+    await call('POST', `/claims/${id}/attachments`, { fileId: await uploadFile('claim_attachment') });
+    const [b1, b2] = (await call('POST', `/claims/${id}/attachments`, { fileId: await uploadFile('claim_attachment') })).json().items.map((x: { id: string }) => x.id);
+    await signIt(id);
+    const same = await call('PUT', `/claims/${id}/attachments/order`, { ids: [b1, b2] });
+    expect(same.statusCode).toBe(200);
+    expect(await live(id)).toBe(1);
+    expect((await call('PUT', `/claims/${id}/attachments/order`, { ids: [b2, b1] })).statusCode).toBe(200);
+    expect(await live(id)).toBe(0);
+    await signIt(id);
+    expect((await call('POST', `/claims/${id}/attachments`, { fileId: await uploadFile('claim_attachment') })).statusCode).toBe(201);
+    expect(await live(id)).toBe(0);
+    await signIt(id);
+    expect((await call('DELETE', `/claims/${id}/attachments/${b1}`)).statusCode).toBe(200);
+    expect(await live(id)).toBe(0);
+    const a = await t.pg.query<{ meta: { source: string; op: string; invalidated: number } }>(
+      `select meta from audit.audit_log where action = 'claim_content_change' and entity_id = $1 order by id`,
+      [id],
+    );
+    expect(a.rows.map((r) => [r.meta.source, r.meta.op, r.meta.invalidated])).toEqual([
+      ['claim_attachment', 'update', 1],
+      ['claim_attachment', 'insert', 1],
+      ['claim_attachment', 'update', 1],
+    ]);
+  });
+});
