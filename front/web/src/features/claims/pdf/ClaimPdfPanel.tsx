@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
 import styles from '../components/claims.module.css';
 import type { ClaimDetail } from '../model/types';
-import { generateClaimDocuments, type ClaimDocumentsResult } from './flow';
+import type { ClaimDocumentsResult } from './flow';
 import { loadClaimFont } from './font';
 
 /**
@@ -36,6 +36,8 @@ export function ClaimPdfPanel({
     if (!(await ensureStepUp())) return setError('청구서를 만들려면 2단계 인증이 필요합니다.');
     setBusy(true);
     try {
+      // PDF 조립(pdf-lib·fontkit)은 이 버튼을 누를 때만 필요하다 — 별도 청크로 지연 로드해 초기 번들에서 뺀다.
+      const { generateClaimDocuments } = await import('./flow');
       setDone(await dispatch(generateClaimDocuments(claim, { loadFont })));
     } catch (e) {
       setError(errorOf(e).message);

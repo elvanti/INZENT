@@ -1,5 +1,4 @@
 // 첨부 규칙(TASK-065 웹): 한도·형식·종류 라벨. 파일 이름은 서버로 보내지 않는다(이름에 고객 정보가 섞이기 쉬움).
-import { countPdfPages } from '@bozone/pdf';
 import type { AttachmentKind } from './types';
 
 export const ATTACHMENT_MAX_PAGES = 50;
@@ -12,5 +11,8 @@ export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
 };
 
 export async function pagesOf(file: File, bytes: Uint8Array): Promise<number> {
-  return file.type === 'application/pdf' ? countPdfPages(bytes) : 1;
+  if (file.type !== 'application/pdf') return 1;
+  // pdf-lib·fontkit(iconv-lite 포함)은 크다 — PDF 첨부를 고를 때만 별도 청크로 불러온다(초기 번들 제외).
+  const { countPdfPages } = await import('@bozone/pdf');
+  return countPdfPages(bytes);
 }

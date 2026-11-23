@@ -23,6 +23,10 @@ export const ALLOWED_URL_STRINGS = [
     exact: 'https://github.com/ungap/url-search-params',
     why: 'React Router useSearchParams 미지원 브라우저 안내 문구(요청 안 함, D-053 T1-3)',
   },
+  {
+    prefix: 'https://github.com/ashtuchkin/iconv-lite/wiki/',
+    why: 'iconv-lite(fontkit→restructure 의존) 경고 문구 — 요청 안 함. PDF 지연 청크에만 있고 초기 번들에는 없다(D-053 T2-4)',
+  },
 ];
 
 const URL_RE =

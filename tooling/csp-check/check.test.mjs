@@ -17,7 +17,7 @@ function dist(files) {
     'index.html':
       '<html><head><script type="module" src="/assets/a.js"></script><link rel="stylesheet" href="/assets/a.css"></head><body></body></html>',
     'assets/a.js':
-      'const ns="http://www.w3.org/2000/svg";console.log("see https://react.dev/errors/1");console.warn("load a polyfill such as https://github.com/ungap/url-search-params.");fetch("/v1/me")',
+      'const ns="http://www.w3.org/2000/svg";console.log("see https://react.dev/errors/1");console.warn("load a polyfill such as https://github.com/ungap/url-search-params.");console.warn("https://github.com/ashtuchkin/iconv-lite/wiki/Use-Buffers-when-decoding");fetch("/v1/me")',
     'assets/a.css': '.x{background:url(/icon.svg)}',
   };
   for (const [p, t] of Object.entries({ ...base, ...files })) writeFileSync(join(d, p), t);
@@ -62,6 +62,11 @@ describe('빌드 산출물', () => {
     ['인라인 스크립트', { 'index.html': '<html><head><script>alert(1)</script></head></html>' }, /인라인 스크립트/],
     ['인라인 이벤트', { 'index.html': '<html><body><img src="/a.png" onerror="x()"></body></html>' }, /인라인 이벤트/],
     // 정확 일치 항목은 같은 호스트의 다른 경로를 허용하지 않는다
+    [
+      'iconv-lite wiki 밖의 다른 저장소 경로',
+      { 'assets/a.js': 'x("https://github.com/ashtuchkin/other/wiki/x")' },
+      /외부 URL/,
+    ],
     ['허용 정확 일치 옆 경로', { 'assets/a.js': 'x("https://github.com/ungap/other")' }, /외부 URL/],
     [
       '허용 정확 일치 뒤에 경로를 더 붙임',
