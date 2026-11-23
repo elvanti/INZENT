@@ -2,7 +2,7 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { imagesToPdf, mergePdfs, renderOverlay } from '../src';
+import { assembleBundle, blankForm, imagesToPdf, mergePdfs, renderOverlay } from '../src';
 import { FONT, sampleFields, sampleForm, signaturePng } from './helpers';
 
 const MB = (n: number) => +(n / 2 ** 20).toFixed(1);
@@ -48,5 +48,21 @@ describe.skipIf(!process.env.BENCH)('50장 병합 측정', () => {
         arrayBuffers: `${MB(m0.arrayBuffers)} → ${MB(m1.arrayBuffers)} MB`,
       }),
     );
+  }, 300_000);
+
+  it('D-053 T2-4 assembleBundle: 자체 서식 + JPEG 50장(보험사 3곳이면 3회)', async () => {
+    const jpgs = Array.from({ length: 50 }, (_, i) => scanJpeg(i + 1));
+    const form = await blankForm(1, [{ page: 0, x: 40, y: 600, width: 515, height: 200 }]);
+    globalThis.gc?.();
+    const m0 = process.memoryUsage();
+    const runs = [];
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      const r = await assembleBundle({ form: { template: form, font: FONT, fields: sampleFields(signaturePng()) }, attachments: jpgs });
+      runs.push(Math.round(performance.now() - t0));
+      expect(r.pageCount).toBe(51);
+    }
+    const m1 = process.memoryUsage();
+    console.log(JSON.stringify({ case: 'assembleBundle', node: process.version, arch: process.arch, ms: runs, rss: `${MB(m0.rss)} → ${MB(m1.rss)} MB` }));
   }, 300_000);
 });

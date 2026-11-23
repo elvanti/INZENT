@@ -31,6 +31,7 @@ import { errorOf } from '../../../platform/api/errors';
 import { STATUS_TONE } from '../model/statusTone';
 import { TEMPLATES } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
+import { ClaimPdfPanel } from '../pdf/ClaimPdfPanel';
 import styles from './claims.module.css';
 import { SigningLinkShare } from './SigningLinkShare';
 
@@ -113,6 +114,7 @@ export function ClaimDetail({ id }: { id: string }) {
         <TargetsPanel claim={c} />
         <AttachmentsPanel claim={c} />
         <SignaturesPanel claim={c} />
+        <ClaimPdfPanel claim={c} />
         {c.signMode === 'untact' && LINKABLE.includes(c.status) ? <SigningLinksPanel claim={c} /> : null}
         {CANCELABLE.includes(c.status) ? (
           <Button variant="danger" onClick={() => setConfirmCancel(true)}>

@@ -297,6 +297,9 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               wraps: z.array(
                 z.object({ dataKeyId: z.uuid(), alg: z.string(), enc: z.string(), wrappedDek: z.string() }),
               ),
+              // 살아 있는 서명의 commitment(= 서명 시점 values_enc 암호문 sha256 hex, 값이 없었으면 null, 0023).
+              // 브라우저가 받은 valuesEnc의 해시와 대조해 문서 commitment_verified를 정한다(D-053 T2-4, 비대면 청구 문서는 일치 필수 0008)
+              signatures: z.array(z.object({ id: z.uuid(), commitmentSha256: z.string().nullable() })),
             }),
           },
         },
@@ -319,6 +322,10 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                                       where data_key_id = ${readEnvelopeHeader(c.v).dekId}`),
               )
             : [];
+          const sigs = rowsOf<{ id: string; commitment: Uint8Array | null }>(
+            await tx.execute(sql`select id, commitment_sha256 as commitment from app.signature
+                                  where claim_id = ${req.params.id} and invalidated_at is null order by signed_at, id`),
+          );
           await audit(tx, req, {
             action: 'sensitive_fetch',
             tenantId: req.tenant!.tenantId,
@@ -326,7 +333,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             entityType: 'claim',
             entityId: req.params.id,
           });
-          return { v: c.v, wraps };
+          return { v: c.v, wraps, sigs };
         });
         void reply.header('cache-control', 'no-store');
         return {
@@ -336,6 +343,10 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             alg: w.alg,
             enc: b64url(w.enc),
             wrappedDek: b64url(w.wrappedDek),
+          })),
+          signatures: out.sigs.map((x) => ({
+            id: x.id,
+            commitmentSha256: x.commitment ? Buffer.from(x.commitment).toString('hex') : null,
           })),
         };
       },

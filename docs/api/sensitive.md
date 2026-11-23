@@ -138,7 +138,7 @@
 
 **응답**
 
-- `200` (`application/json`). 민감 값이 없으면 `{ valuesEnc: null, wraps: [] }`
+- `200` (`application/json`). 민감 값이 없으면 `valuesEnc: null, wraps: []`. `signatures`는 살아 있는(무효 표시 없는) 서명의 commitment(서명 시점 `values_enc` 암호문 sha256 hex, 값이 없었으면 null, 0023)다. 클라이언트는 받은 `valuesEnc`의 sha256과 대조해 `registerClaimDocuments`의 `commitmentVerified`를 정한다(D-053 T2-4, 비대면 청구 문서는 일치 필수)
 
 ```text
 {
@@ -148,6 +148,10 @@
     alg: string;
     enc: string;
     wrappedDek: string;
+  }[];
+  signatures: {
+    id: string(uuid);
+    commitmentSha256: string | null;
   }[];
 }
 ```
@@ -331,3 +335,4 @@
 | 날짜 | 내용 |
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096) |
+| 2026-11-23 | `getClaimSensitiveValues` 응답에 `signatures`(살아 있는 서명 commitment) 추가 — 브라우저 청구 PDF 조립의 commitment 대조(D-053 T2-4) |

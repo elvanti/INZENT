@@ -1541,6 +1541,10 @@ export type GetClaimSensitiveValuesApiResponse = /** status 200 Default Response
     enc: string;
     wrappedDek: string;
   }[];
+  signatures: {
+    id: string;
+    commitmentSha256: string | null;
+  }[];
 };
 export type GetClaimSensitiveValuesApiArg = {
   id: string;

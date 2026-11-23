@@ -1,0 +1,98 @@
+// 청구 전송 묶음(D-053 T2-4, FN-040): 자체 서식(빈 A4 + 칸 테두리) 위 오버레이 → 첨부(PDF·JPEG·PNG)를 순서대로 이어 붙인 한 PDF.
+// 브라우저·Node 겸용. 평문(값·첨부·결과 PDF)은 호출자 메모리에서만 다루고 이 모듈은 저장·전송·로깅을 하지 않는다.
+import { PDFDocument, rgb } from 'pdf-lib';
+import { saveDeterministic, type PdfMeta } from './doc';
+import { A4, imagesToPdf, type ImageInput } from './merge';
+import { renderOverlay, type OverlayInput } from './overlay';
+
+/** 칸 테두리(pt, 왼쪽 아래 원점). page는 0부터 */
+export interface FormBox {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** 빈 A4 pages쪽 + 칸 테두리(보험사 원본 양식이 없을 때 쓰는 자체 서식의 바탕) */
+export async function blankForm(pages: number, boxes: FormBox[] = [], meta?: PdfMeta): Promise<Uint8Array> {
+  if (!Number.isInteger(pages) || pages < 1) throw new RangeError('blankForm: 1쪽 이상');
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const ps = Array.from({ length: pages }, () => doc.addPage([A4.width, A4.height]));
+  for (const b of boxes) {
+    const p = ps[b.page];
+    if (!p) throw new RangeError(`blankForm: page ${b.page} 없음(${pages}쪽)`);
+    p.drawRectangle({
+      x: b.x,
+      y: b.y,
+      width: b.width,
+      height: b.height,
+      borderColor: rgb(0.45, 0.45, 0.45),
+      borderWidth: 0.8,
+    });
+  }
+  return saveDeterministic(doc, meta);
+}
+
+export type AttachmentType = 'pdf' | 'jpg' | 'png';
+
+/** 첨부 바이트 형식(머리 바이트). 모르면 null */
+export function sniffAttachment(b: Uint8Array): AttachmentType | null {
+  if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return 'pdf'; // %PDF
+  if (b[0] === 0xff && b[1] === 0xd8) return 'jpg';
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'png';
+  return null;
+}
+
+export interface BundleInput {
+  /** 청구서(양식 + 오버레이 필드) */
+  form: OverlayInput;
+  /** 첨부 평문 바이트(순서 그대로). 이미지는 A4 한 쪽씩, PDF는 모든 쪽 */
+  attachments: Uint8Array[];
+  meta?: PdfMeta;
+}
+export interface BundleResult {
+  bytes: Uint8Array;
+  pageCount: number;
+  /** 청구서 오버레이에서 칸을 넘친 텍스트 필드 인덱스(조용히 자르지 않는다) */
+  overflow: number[];
+}
+
+/** 청구서 + 첨부 → 한 PDF. 연속한 이미지는 한 번에 A4로 바꾼다(JPEG 재인코딩 없음). 읽을 수 없는·암호 걸린 PDF는 TypeError */
+export async function assembleBundle(input: BundleInput): Promise<BundleResult> {
+  const form = await renderOverlay(input.form);
+  const out = await PDFDocument.create({ updateMetadata: false });
+  const append = async (bytes: Uint8Array, n: number) => {
+    let pages;
+    try {
+      const src = await PDFDocument.load(bytes, { updateMetadata: false });
+      pages = await out.copyPages(src, src.getPageIndices());
+    } catch {
+      throw new TypeError(
+        n < 0 ? '청구서 PDF를 읽지 못했습니다.' : `첨부 ${n + 1}번 PDF를 읽지 못했습니다(암호가 걸렸거나 손상).`,
+      );
+    }
+    for (const pg of pages) out.addPage(pg);
+  };
+  await append(form.bytes, -1);
+  let run: ImageInput[] = [];
+  let runStart = 0;
+  const flush = async () => {
+    if (!run.length) return;
+    await append(await imagesToPdf(run), runStart);
+    run = [];
+  };
+  for (const [n, b] of input.attachments.entries()) {
+    const t = sniffAttachment(b);
+    if (!t) throw new TypeError(`첨부 ${n + 1}번은 PDF·JPEG·PNG가 아닙니다.`);
+    if (t === 'pdf') {
+      await flush();
+      await append(b, n);
+    } else {
+      if (!run.length) runStart = n;
+      run.push({ type: t, bytes: b });
+    }
+  }
+  await flush();
+  return { bytes: await saveDeterministic(out, input.meta), pageCount: out.getPageCount(), overflow: form.overflow };
+}

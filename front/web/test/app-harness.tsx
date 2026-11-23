@@ -88,7 +88,8 @@ export function fakeApi(routes: Record<string, Handler>) {
     const h = routes[key];
     if (!h) return new Response(JSON.stringify({ error: { code: 'not_found', message: `없음 ${key}` } }), { status: 404 });
     const [status, out] = await h(body, effInit);
-    return new Response(out === null ? null : JSON.stringify(out), { status });
+    // 바이너리 응답(파일 암호문·글꼴)은 Uint8Array를 그대로 돌려준다
+    return new Response(out === null ? null : out instanceof Uint8Array ? out.slice() : JSON.stringify(out), { status });
   });
   vi.stubGlobal('fetch', fn);
   return { calls, fn };

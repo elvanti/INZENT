@@ -244,7 +244,7 @@ describe('편집 왕복·재서명(0023 commitment)·감사', () => {
     const r = await patch(c.id, c.version, { valuesEnc: null });
     expect(r.statusCode).toBe(200);
     expect(r.json().hasSensitiveValues).toBe(false);
-    expect(await readValues(c.id)).toEqual({ valuesEnc: null, wraps: [] });
+    expect(await readValues(c.id)).toEqual({ valuesEnc: null, wraps: [], signatures: [] });
     expect(await live(c.id)).toBe(0);
     await signNow(c.id, c.dek);
     const v = (await call('POST', `/claims/${c.id}/status`, P.token, { to: 'signed', version: r.json().version })).json().version;

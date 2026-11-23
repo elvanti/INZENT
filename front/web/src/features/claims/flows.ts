@@ -136,16 +136,30 @@ export function saveInPersonSignature(
 
 /** 청구 민감 값 불러오기: 암호문·이 기기 래핑본(기기 + 최근 MFA) → 이 기기에서 복호화. 없으면 {} */
 export function readClaimSensitiveValues(claimId: string, template: ClaimTemplate): Flow<Values> {
+  return async (dispatch) => (await dispatch(readClaimSensitiveForDocument(claimId, template))).values;
+}
+
+/**
+ * 문서 생성용(D-053 T2-4): 민감 값 복호화 + 서명 commitment 대조. commitmentVerified = 살아 있는 서명이 1건 이상이고
+ * 모두 지금 복호화한 암호문의 sha256(값이 없으면 null)과 같다(0023: commitment = 서명 시점 values_enc 해시).
+ */
+export function readClaimSensitiveForDocument(
+  claimId: string,
+  template: ClaimTemplate,
+): Flow<{ values: Values; commitmentVerified: boolean }> {
   return async (dispatch, getState) => {
     const s = selectSession(getState());
     const r = await dispatch(
       claimsApi.endpoints.getClaimSensitiveValues.initiate({ id: claimId }, { subscribe: false, forceRefetch: true }),
     ).unwrap();
-    if (!r.valuesEnc) return {};
+    const hash = r.valuesEnc ? await sha256Hex(envelopeBytes(r.valuesEnc)) : null;
+    const sigs = r.signatures ?? [];
+    const commitmentVerified = sigs.length > 0 && sigs.every((x) => x.commitmentSha256 === hash);
+    if (!r.valuesEnc) return { values: {}, commitmentVerified };
     const [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
       { fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, envelope: r.valuesEnc },
     ]);
-    return decodeSensitiveValues(template, plain!);
+    return { values: decodeSensitiveValues(template, plain!), commitmentVerified };
   };
 }
 
