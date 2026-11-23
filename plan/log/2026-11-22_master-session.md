@@ -118,3 +118,18 @@
 - T1-4 암호 반박 FAIL(code-reviewer opus 19만): H1 키 사라진 active 기기가 남으면 비밀번호+TOTP만으로 다른 기기 폐기 → 메일·유예 없이 전량 영구 파괴(S1·S1b), M1 활성화 알림 없음(XSS 1회가 영구 열람으로), M2 confirm 이후 단계가 dev만 확인(S3 쓰레기 래핑본 선점), M3 N1을 외부 행위자가 유발(sigreq_submit). 키스토어 XSS 내성 통과. W2 T2-1·T2-4 머지는 H1 재검토 PASS 후.
   - 추천 채택(사용자 위임): H1 폐기 전용 액션 PoP(남는 다른 기기 증명, dev≠target, 자기 폐기 금지 UX), 세션 생존 재확인, 폐기·활성화 알림 메일, L2 pending 폐기 MFA, M2 proof 재제출+재봉인 GET(R3·L4 해소), T1-3 R1 시계 여유. M3(마이그레이션)·L1·L3·L4는 후속. 수정은 격리 worktree(coder opus) — main 트리의 T2-1 openapi·generated 재생성과 섞이지 않게.
 - push c825a4a..5bb50ab(T1-3·log·enroll-flow 부하 수정) 성공 1871 통과. T2-6 커밋 ff6d146.
+- push 5bb50ab..9f9f636(T2-6·log) 1883 통과. 04:50 리셋 대기로 T1-4 수정·T2-1 중단 → 08:10 사용자 '계속 진행해' 후 재개.
+- T2-1 완료(coder opus 33만): 0022 claim_values_commitment(signature_guard 교체 — commitment=sha256(values_enc) 자동, claim_after_values_enc 트리거로 변경 시 불일치 서명 무효화), API valuesEnc·dataKey(claim_values 봉투, sensitive 모듈 경계), GET /claims/:id/sensitive-values(기기·MFA·소유자, no-store, 감사), front saveClaim·readClaimSensitiveValues thunk(track:false, 값 미변경 시 재전송 안 함). E2E 펫 청구 왕복 복호화. 루트 /api.pid(죽은 PID 22560 기록, 6바이트) — 안전 검사로 삭제 차단, 사용자 수동 삭제 요청.
+  - 결정 대기 → 검토자 권고 후 확정: draft 서명 후 비민감 값 변경 시 서명 유지 여부. 재청구 민감 값 미복사(DEFINER 필요)는 후속.
+  - G1 반박 검토(code-reviewer opus) 진행. 머지는 T1-4 재검토 PASS 후.
+- T1-4 수정(coder opus 25만, 격리 worktree 166a099): H1 폐기 challenge(필드 254, sid 포함, 5분, dev≠대상)·세션 생존 재확인·알림, L2, M1, M2 헤더 proof·재봉인 GET(R3·L4 해소), S3 suspicious, R1. operation 94. 결정: 증명 실패 시 등록 유지(공격자 DoS 방지), c는 헤더. → 원 검토자 재검토.
+- T2-1 G1 PASS(조건부, code-reviewer opus 15만, 925 통과): 평문 누출·commitment 위조 경로 없음. M1 서명 삽입과 값 변경 경합(signature_guard FOR SHARE), M2 서명 무효화 감사 없음, L1 민감 값 첫 입력에도 TOTP, L2 assistant 안내, L4 재청구 복사는 브라우저로 가능(문서 정정).
+  - 추천 채택(사용자 위임): M1·M2·L1·L2·L3·L4 반영 후 머지(T1-4 PASS 전제). ⑥ "서명 후 draft 내용(비민감 포함) 변경 시 서명 무효" 채택 → 0023 별도 TASK(0007 내용 잠금 열 목록·party·target 변경 트리거, G1), T2-4·오픈 전 반영. D-054 결정 기록 예정.
+- T1-4 재검토 PASS(검토자 누계 30만): S1·S1b·S3·/use 우회·리플레이·문맥 분리 직접 재현 모두 차단. 결정 3(증명 실패 시 등록 유지) 타당. W2 머지 허용. 새 Low R1(부분 선점 신호), Info(증명 실패 감사, docs/infra에 x-approver-proof 프록시 로그 금지 한 줄). 오픈 전 필수: M3(N1 skip-unrecoverable).
+- 166a099를 push worktree에서 origin/main 위로 cherry-pick → dfc0e54 + 리뷰 문서 791f98c, push·CI 감시.
+- **실수 기록**: 5bb50ab·9f9f636 push 후 main CI를 확인하지 않음 → verify-front 빨강(csp-check가 React Router useSearchParams 안내 URL 차단, T1-3 번들) — osqtr가 f1a58d0으로 해소. 교훈: push마다 CI 감시를 같은 명령에 묶는다(이번 push부터 적용).
+- osqtr 신규: R66 consent:correct(마이그레이션 0022 사용), R45 trust proxy CIDR, csp-check 수정. → T2-1 마이그레이션은 0023으로 개명 지시, ⑥ 서명 무효 확장은 0024.
+- push f1a58d0..791f98c(T1-4 수정·리뷰) 1941 통과, CI 전부 성공. 에이전트 worktree 정리(166a099는 dfc0e54로 반영).
+- T2-1 rebase(coder opus 42만): 충돌 3건(test/support.ts 옵션 공존, docs-api 95·generated 90 상수) 해결, openapi·codegen 재생성 바이트 동일, docs/api 합계 95·devices 15 정정. vitest 1177 통과·15 skip, typecheck·eslint·prettier 통과. 0021→0022(osqtr)→0023 순서, ERD diff 0.
+  - **실수 기록**: Master의 T2-1 커밋(17bc509)에 미추적 tooling/form-layout(별도 TASK)이 섞여 들어감 → push 전 재커밋으로 분리(42744d4, 백업 브랜치 t21-backup). 교훈: 커밋은 경로 지정 `git add`만, `-A` 금지.
+  - 범위 한정 재검토(원 검토자): 0023 신규 DB 코드·FOR SHARE·support.ts 병합. PASS 후 push·CI 감시. 실 PG 동시성(M1)은 CI db-postgres에서 확인.
