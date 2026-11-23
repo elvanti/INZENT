@@ -14,7 +14,7 @@ function FieldInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode
     required: rf.required,
     help: field.helpText,
     error,
-    badge: sensitive ? <Badge tone="warning">민감 · 저장 안 됨</Badge> : undefined,
+    badge: sensitive ? <Badge tone="warning">민감 · 이 기기에서 암호화</Badge> : undefined,
   };
   const str = (value as string | undefined) ?? '';
   switch (field.type) {
@@ -109,7 +109,8 @@ function FieldInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode
 
 /**
  * 템플릿 엔진(buildRenderModel)으로 그린 청구 항목 편집기. 컨텍스트(사고 유형·미성년)는 청구 고정 칸에서 받는다.
- * 민감 항목(sensitive)은 암호화 입력 경로가 준비될 때까지 비활성 안내만 보이고 값에 넣지 않는다.
+ * 민감 항목(sensitive)은 가림 입력(SensitiveField)으로 받고, 저장할 때 이 기기에서 암호화한다(flows.saveClaim).
+ * sensitiveLocked가 있으면(기존 민감 값을 아직 열지 않음) 민감 항목은 입력 대신 그 안내를 보인다.
  */
 export function ClaimFields({
   template,
@@ -117,12 +118,14 @@ export function ClaimFields({
   onValues,
   context,
   showAll,
+  sensitiveLocked,
 }: {
   template: ClaimTemplate;
   values: Values;
   onValues: (v: Values) => void;
   context: Record<string, string | boolean>;
   showAll: boolean;
+  sensitiveLocked?: ReactNode;
 }) {
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const model = useMemo(() => buildRenderModel(template, values, { context }), [template, values, context]);
@@ -137,19 +140,11 @@ export function ClaimFields({
           <h2 className={styles.sectionTitle}>{s.label}</h2>
           {s.description && <p className={styles.help}>{s.description}</p>}
           {s.fields.map((rf) => {
-            if (rf.field.sensitive)
+            if (rf.field.sensitive && sensitiveLocked)
               return (
                 <div key={rf.field.key} data-testid={`field-${rf.field.key}`}>
-                  <Field
-                    label={rf.field.label}
-                    labelAs="span"
-                    badge={<Badge tone="warning">민감 · 암호화 입력 준비 중</Badge>}
-                  >
-                    {() => (
-                      <p className={styles.help}>
-                        이 항목은 암호화 입력이 준비되면 채울 수 있습니다. 지금은 저장되지 않습니다.
-                      </p>
-                    )}
+                  <Field label={rf.field.label} labelAs="span" badge={<Badge tone="warning">민감 · 잠김</Badge>}>
+                    {() => <p className={styles.help}>{sensitiveLocked}</p>}
                   </Field>
                 </div>
               );
@@ -170,14 +165,17 @@ export function ClaimFields({
   );
 }
 
-/** 비민감 항목 문제 수(민감 항목은 아직 입력할 수 없으므로 세지 않는다) */
+/** 항목 문제 수. 민감 항목은 열려 있을 때만 센다(잠겨 있으면 값이 화면에 없다) */
 export function countIssues(
   template: ClaimTemplate,
   values: Values,
   context: Record<string, string | boolean>,
+  opts: { sensitive?: boolean } = {},
 ): number {
   const m = buildRenderModel(template, values, { context });
-  return m.sections.flatMap((s) => s.fields).filter((f) => !f.field.sensitive && f.issues.length > 0).length;
+  return m.sections
+    .flatMap((s) => s.fields)
+    .filter((f) => (opts.sensitive || !f.field.sensitive) && f.issues.length > 0).length;
 }
 
 /** 저장할 값: 민감 항목 제거 */

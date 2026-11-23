@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
   CLAIM_LINE_LABELS,
@@ -8,9 +8,14 @@ import {
 } from '@bozone/shared';
 import { Button, Checkbox, Notice, RadioGroup, Select, TextField } from '@bozone/ui';
 import { generatedApi } from '../../../platform/api/generated';
-import { useCreateClaimMutation, useGetClaimQuery, useUpdateClaimMutation } from '../api';
+import { selectSession } from '../../../state/sessionSlice';
+import { useAppDispatch, useAppSelector } from '../../../state/store';
+import { useStepUp } from '../../security';
+import { useGetClaimQuery } from '../api';
+import { readClaimSensitiveValues, saveClaim } from '../flows';
 import { errorOf } from '../../../platform/api/errors';
 import type { Values } from '../model/formState';
+import { sensitiveKeysOf, sensitiveValuesOf } from '../model/sensitiveValues';
 import { TEMPLATES } from '../model/templates';
 import type { ClaimContent } from '../model/types';
 import { ClaimFields, countIssues, nonSensitiveValues } from './ClaimForm';
@@ -25,12 +30,20 @@ function latestTemplateOf(line: string) {
 }
 const LINES = [...new Set(TEMPLATES.map((t) => t.template.line))] as InsuranceLine[];
 
-/** 청구 작성(/claims/new, ?customerId=)·수정(/claims/:id/edit, 작성 중만). 저장하면 상세로 */
+/**
+ * 청구 작성(/claims/new, ?customerId=)·수정(/claims/:id/edit, 작성 중만). 저장하면 상세로.
+ * 민감 항목(D-053 T2-1): 새 청구는 바로 입력, 기존 청구는 "민감 항목 열기"(2단계 인증 + 이 기기 키)로 복호화한 뒤 고친다.
+ * 열지 않고 저장하면 민감 값은 그대로 둔다. 평문은 이 화면 상태에만 있다.
+ */
 export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }) {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const ensureStepUp = useStepUp();
+  const me = useAppSelector((s) => selectSession(s).me);
   const existing = useGetClaimQuery({ id: id! }, { skip: !id });
-  const [createClaim] = useCreateClaimMutation();
-  const [updateClaim] = useUpdateClaimMutation();
+  /** 불러온 민감 값(새 청구 {}). null = 아직 열지 않음(잠김) */
+  const [sensOriginal, setSensOriginal] = useState<Values | null>(id ? null : {});
+  const [sensBusy, setSensBusy] = useState(false);
   const [line, setLine] = useState<InsuranceLine>(LINES.includes('non_life') ? 'non_life' : LINES[0]!);
   const [customerQ, setCustomerQ] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(preset);
@@ -61,7 +74,11 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     setSignMode(c.signMode);
     setAccidentType(c.accidentType);
     setAccidentDate(c.accidentDate ?? '');
-    setValues(c.values as Values);
+    // 다시 받아도 이미 열어 둔 민감 값(화면 상태)은 지우지 않는다(지우면 저장 때 민감 값 삭제로 보인다)
+    const t = latestTemplateOf(c.line)?.template;
+    setValues((cur) => ({ ...(t ? sensitiveValuesOf(t, cur) : {}), ...(c.values as Values) }));
+    // 저장된 민감 값이 없으면 열기(복호화) 없이 바로 입력한다(검토 L1: TOTP·기기 없이도 처음 입력은 가능, N25)
+    if (c.hasSensitiveValues === false) setSensOriginal((o) => o ?? {});
   }, [existing.data]);
 
   const entry = latestTemplateOf(line);
@@ -77,7 +94,29 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
       </Notice>
     );
   if (!entry) return <Notice tone="danger">사용 가능한 청구 양식이 없습니다.</Notice>;
-  const issues = countIssues(entry.template, values, context);
+  const hasSensitive = sensitiveKeysOf(entry.template).size > 0;
+  const sensOpen = sensOriginal !== null || !hasSensitive;
+  const issues = countIssues(entry.template, values, context, { sensitive: sensOpen });
+  const keyReady = Boolean(me?.security.totpEnabled && me.security.sessionDeviceId);
+  // 민감 값은 청구 담당 설계사의 기기 키로만 풀린다(대리 작성 assistant·조직 관리자는 서버가 404)
+  const isOwner = !existing.data || existing.data.ownerUserId === me?.user.id;
+  const OWNER_ONLY = '담당 설계사만 열람할 수 있습니다. 담당 설계사의 기기에서 열어 주세요.';
+
+  const openSensitive = async () => {
+    setError(null);
+    if (!(await ensureStepUp())) return setError('민감 항목을 열려면 2단계 인증이 필요합니다.');
+    setSensBusy(true);
+    try {
+      const v = await dispatch(readClaimSensitiveValues(id!, entry.template));
+      setValues((cur) => ({ ...cur, ...v }));
+      setSensOriginal(v);
+    } catch (err) {
+      const e = errorOf(err);
+      setError(e.status === 404 ? OWNER_ONLY : e.message);
+    } finally {
+      setSensBusy(false);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -96,9 +135,17 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
       values: nonSensitiveValues(entry.template, values),
     };
     try {
-      const saved = id
-        ? await updateClaim({ id, body: { ...content, version: existing.data!.version } }).unwrap()
-        : await createClaim({ body: { ...content, line } }).unwrap();
+      const saved = await dispatch(
+        saveClaim({
+          ...(id ? { id, version: existing.data!.version } : {}),
+          line,
+          ownerUserId: existing.data?.ownerUserId ?? me!.user.id,
+          content,
+          ...(sensOpen && sensOriginal
+            ? { sensitive: { current: sensitiveValuesOf(entry.template, values), original: sensOriginal } }
+            : {}),
+        }),
+      );
       navigate(`/claims/${saved.id}`, { replace: true });
     } catch (err) {
       setError(errorOf(err).message);
@@ -182,12 +229,35 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
           />
           <Checkbox label="피보험자가 미성년자입니다" checked={minor} onCheckedChange={setMinor} />
         </section>
+        {id && hasSensitive ? (
+          <section className={styles.panel} aria-label="민감 항목">
+            {sensOpen ? (
+              <p className={styles.muted}>민감 항목을 바꾸면 이미 받은 서명은 무효가 되어 다시 받아야 합니다.</p>
+            ) : !isOwner ? (
+              <Notice tone="info">{OWNER_ONLY}</Notice>
+            ) : keyReady ? (
+              <Button variant="secondary" loading={sensBusy} onClick={() => void openSensitive()}>
+                민감 항목 열기(이 기기에서 복호화)
+              </Button>
+            ) : (
+              <Notice tone="warning">
+                민감 항목을 보거나 고치려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다.{' '}
+                <Link to="/security">보안 설정</Link>
+              </Notice>
+            )}
+          </section>
+        ) : null}
         <ClaimFields
           template={entry.template}
           values={values}
           onValues={setValues}
           context={context}
           showAll={showAll}
+          sensitiveLocked={
+            sensOpen
+              ? undefined
+              : '저장된 값은 암호화되어 있습니다. 위의 "민감 항목 열기"로 불러온 뒤 고칠 수 있습니다.'
+          }
         />
         {error ? (
           <Notice role="alert" tone="danger">

@@ -51,6 +51,17 @@ function checkEnvelope(b64: string, fieldType: keyof typeof ENC_FIELD_TYPE_IDS, 
   return raw;
 }
 
+/**
+ * 청구 민감 템플릿 값(D-053 T2-1, claim.values_enc) 쓰기 조각(claims 라우트가 생성·수정 SQL에 끼운다). 암호문 열 이름은 이 모듈에만 둔다(R9).
+ * 봉투 헤더(형식·항목 종류 claim_values·함께 낸 DEK id)만 검사하고, 소유자·테넌트·active DEK·분실 유예는 DB(assert_dek_owner)가 강제한다.
+ * undefined = 바꾸지 않음, null = 지움.
+ */
+export function claimValuesEncWrite(b64: string | null | undefined, dekId: string | null) {
+  if (b64 === undefined) return null;
+  const v = b64 === null ? null : checkEnvelope(b64, 'claim_values', dekId);
+  return { column: sql`, values_enc`, value: sql`, ${v}::bytea`, set: sql`, values_enc = ${v}::bytea` };
+}
+
 /** 대면 서명 행 삽입(claim-files가 부른다). 서명 획 봉투는 서명 이미지와 같은 DEK·항목 종류 signature_stroke인지 헤더만 검사. */
 type PartyRole = (typeof PARTY_ROLES)[number];
 export interface InPersonSignatureInput {
@@ -261,6 +272,65 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         return {
           rrnEnc: out.c.rrn ? b64url(out.c.rrn) : null,
           medicalNoteEnc: out.c.med ? b64url(out.c.med) : null,
+          wraps: out.wraps.map((w) => ({
+            dataKeyId: w.dataKeyId,
+            alg: w.alg,
+            enc: b64url(w.enc),
+            wrappedDek: b64url(w.wrappedDek),
+          })),
+        };
+      },
+    );
+
+    // 청구 민감 템플릿 값 읽기(D-053 T2-1): 암호문과 이 세션 기기 앞 래핑본만. 브라우저가 풀어 위자드에 채운다(평문은 서버에 없다).
+    app.get(
+      '/claims/:id/sensitive-values',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getClaimSensitiveValues',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid() }),
+          response: {
+            200: z.object({
+              valuesEnc: z.string().nullable(),
+              wraps: z.array(
+                z.object({ dataKeyId: z.uuid(), alg: z.string(), enc: z.string(), wrappedDek: z.string() }),
+              ),
+            }),
+          },
+        },
+      },
+      async (req, reply) => {
+        const a = req.auth!;
+        if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
+        permit(req, 'claim.read', now());
+        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        const out = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+          const c = rowsOf<{ v: Uint8Array | null }>(
+            await tx.execute(
+              sql`select values_enc as v from app.claim where id = ${req.params.id} and deleted_at is null`,
+            ),
+          )[0];
+          if (!c) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          const wraps = c.v
+            ? rowsOf<{ dataKeyId: string; alg: string; enc: Uint8Array; wrappedDek: Uint8Array }>(
+                await tx.execute(sql`select data_key_id as "dataKeyId", alg, enc, wrapped_dek as "wrappedDek" from app.data_key_wrap
+                                      where data_key_id = ${readEnvelopeHeader(c.v).dekId}`),
+              )
+            : [];
+          await audit(tx, req, {
+            action: 'sensitive_fetch',
+            tenantId: req.tenant!.tenantId,
+            actorId: a.sub,
+            entityType: 'claim',
+            entityId: req.params.id,
+          });
+          return { v: c.v, wraps };
+        });
+        void reply.header('cache-control', 'no-store');
+        return {
+          valuesEnc: out.v ? b64url(out.v) : null,
           wraps: out.wraps.map((w) => ({
             dataKeyId: w.dataKeyId,
             alg: w.alg,

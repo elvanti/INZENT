@@ -10,6 +10,7 @@
 |---|---|
 | `putCustomerSensitive` | `PUT /v1/customers/{id}/sensitive` |
 | `getCustomerSensitive` | `GET /v1/customers/{id}/sensitive` |
+| `getClaimSensitiveValues` | `GET /v1/claims/{id}/sensitive-values` |
 | `getFileKey` | `GET /v1/files/{id}/key` |
 | `getSignatureStroke` | `GET /v1/claims/{id}/signatures/{signatureId}/stroke` |
 | `registerClaimDocuments` | `POST /v1/claims/{id}/documents` |
@@ -119,6 +120,43 @@
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
 - 이 경로: 403 `device_required`, 403 `mfa_required`, 404 `not_found`
+
+### `getClaimSensitiveValues`
+
+`GET /v1/claims/{id}/sensitive-values` — 청구 민감 템플릿 값(`sensitive: true` 필드 묶음) 암호문과 요청 기기 앞 래핑본(D-053 T2-1). 청구 소유 planner 본인 + 세션 기기(`dev`) + 최근 5분 MFA 필요. 응답에 `Cache-Control: no-store`. 감사 `sensitive_fetch`(entity `claim`) 1행.
+
+클라이언트는 래핑본으로 DEK를 풀고 `valuesEnc`를 항목 종류 `claim_values`(5)로 복호화한다. 평문은 템플릿 민감 필드 key → 값의 JSON 객체(UTF-8)다. 쓰기는 `createClaim`·`updateClaim`의 `valuesEnc`·`dataKey`(claims.md).
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `claim.read` + 최근 MFA(5분) + 세션 기기(`dev`)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**응답**
+
+- `200` (`application/json`). 민감 값이 없으면 `{ valuesEnc: null, wraps: [] }`
+
+```text
+{
+  valuesEnc: string | null;
+  wraps: {
+    dataKeyId: string(uuid);
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+  }[];
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
+- 이 경로: 403 `device_required`, 403 `mfa_required`, 404 `not_found`(없음·삭제됨·소유자가 아님 — 같은 조직 owner·다른 planner·대리 작성 assistant도 404)
 
 ### `getFileKey`
 

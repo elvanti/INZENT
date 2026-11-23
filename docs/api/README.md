@@ -92,7 +92,7 @@
 | 400 | `invalid_policy` | 보험내역 필드 검증 실패 | policies |
 | 400 | `invalid_consent` | 동의 기록 검증 실패 | consents |
 | 400 | `invalid_values` | 청구 양식 값 검증 실패 | claims |
-| 400 | `sensitive_values_not_supported` | 민감 항목을 일반 경로로 저장 시도 | claims |
+| 400 | `sensitive_values_not_supported` | 민감 항목 평문을 `values`로 저장 시도(`valuesEnc`로만) | claims |
 | 400 | `template_unavailable` | 게시된 청구 양식 없음 | claims |
 | 400 | `claim_invalid` | 청구 제약 위반 | claims |
 | 400 | `duplicate_insurer` | 청구 대상에 같은 보험사 중복 | claims |
@@ -106,10 +106,10 @@
 | 400 | `bad_evidence` | 동의 근거 파일이 이 고객 담당자의 것이 아님 | consents |
 | 400 | `bad_public_key` | 기기 공개키 형식 오류 | devices |
 | 400 | `enroll_code_invalid` | 기기 등록 코드 불일치(메시지에 남은 시도) | devices |
-| 400 | `bad_envelope` | 암호문 봉투 헤더 형식 오류 | files·public-sign·sensitive |
+| 400 | `bad_envelope` | 암호문 봉투 헤더 형식 오류 | files·public-sign·sensitive·claims |
 | 400 | `content_mismatch` | 업로드 본문이 등록한 크기·sha256과 다름 | files |
 | 400 | `bad_target` | 청구 문서 대상 오류 | sensitive |
-| 400 | `nothing_to_write` | 쓸 필드가 없음 | sensitive |
+| 400 | `nothing_to_write` | 쓸 필드가 없음 | sensitive·claims |
 | 400 | `rrn_storage_disabled` | 조직이 주민번호 전체 저장을 켜지 않음 | sensitive |
 | 400 | `bad_roles` | 보조자 배정 역할 오류 | tenant |
 | 400 | `relation_self` | 자기 자신과는 관계를 맺을 수 없음 | customers(관계) |
@@ -171,8 +171,8 @@
 | 409 | `delivery_rule` | 그 밖의 전달 기록 규칙 위반 | delivery |
 | 409 | `request_no_conflict` | 같은 requestNo로 다른 내용·다른 대상이 이미 기록됨(멱등 충돌) | delivery |
 | 409 | `rule_violation` | 청구·문서 규칙 위반 | sensitive |
-| 409 | `wraps_incomplete` | 소유자의 모든 기기에 DEK를 래핑하지 않음 | sensitive·files |
-| 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files·devices(재래핑) |
+| 409 | `wraps_incomplete` | 소유자의 모든 기기에 DEK를 래핑하지 않음 | sensitive·files·claims |
+| 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files·devices(재래핑)·claims |
 | 409 | `keys_already_set_up` | 이미 기기 키가 등록됨 | devices |
 | 409 | `no_device` | 등록된 기기 없음 | devices |
 | 409 | `no_active_keys` | 첫 기기 미등록 또는 분실 선언 유예 중(기기 추가·분실 선언 요청 불가) | devices·key-loss |
@@ -229,10 +229,10 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [customers.md](./customers.md) | customers | 8 |
 | [policies.md](./policies.md) | policies | 4 |
 | [claims.md](./claims.md) | claims | 14 |
-| [devices.md](./devices.md) | devices | 13 |
+| [devices.md](./devices.md) | devices | 15 |
 | [delivery.md](./delivery.md) | delivery | 2 |
 | [key-loss.md](./key-loss.md) | key-loss | 5 |
-| [sensitive.md](./sensitive.md) | sensitive | 6 |
+| [sensitive.md](./sensitive.md) | sensitive | 7 |
 | [files.md](./files.md) | files | 3 |
 | [consents.md](./consents.md) | consents | 4 |
 | [signing.md](./signing.md) | signing | 3 |
@@ -240,7 +240,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 92개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 95개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
@@ -254,3 +254,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-22 | 기기 추가·폐기 8개 operation(D-053 T1-1), 오류 코드 9개·레이트 리밋 2행 추가. 합계 85개 |
 | 2026-11-22 | 키 분실 선언·취소·상태 5개 operation(D-053 T1-2, key-loss.md), 오류 코드 4개(`keys_loss_pending` 423은 전 경로 공통)·레이트 리밋 2행 추가. 합계 90개 |
 | 2026-11-22 | 청구서 전달 기록 2개 operation(D-053 T2-2, delivery.md: `recordDeliveryOutcome`·`getClaimDelivery`), 오류 코드 9개 추가. 합계 92개 |
+| 2026-11-23 | 청구 민감 템플릿 값(D-053 T2-1): `getClaimSensitiveValues` 1개 operation(sensitive.md), `createClaim`·`updateClaim` 본문에 `valuesEnc`·`dataKey`, 청구 응답에 `hasSensitiveValues`. 기존 오류 코드(`bad_envelope`·`nothing_to_write`·`bad_data_key`·`wraps_incomplete`·`keys_loss_pending`)가 claims에서도 난다. T1-4(dfc0e54) devices 2개와 합쳐 합계 95개 |

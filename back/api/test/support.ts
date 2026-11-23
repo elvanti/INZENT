@@ -1,5 +1,6 @@
 // 통합 테스트 공통: 실제 마이그레이션을 적용한 PGlite + bz_app 권한 DbRunner + 조립한 앱.
 import { randomBytes } from 'node:crypto';
+import type { Writable } from 'node:stream';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
@@ -14,6 +15,7 @@ import { buildApp, type App } from '../src/app';
 import type { AuthDeps } from '../src/auth/config';
 import { LocalKeyProvider } from '../src/auth/key-provider';
 import { createDbRunner } from '../src/db';
+import { loggerOptions } from '../src/logging';
 
 export const ORIGIN = 'https://app.example.com';
 export const PW = 'correct horse battery';
@@ -99,6 +101,10 @@ export async function startTestApp(
     trustProxyCidrs?: readonly string[];
     /** 주면 warn 이상 로그 줄(JSON)을 여기에 모은다 */
     logLines?: string[];
+    /** 서버 로그(trace)를 받을 스트림(G5 평문 누출 검사) */
+    logStream?: Writable;
+    /** 서버가 검증 뒤 받은 요청 본문을 모은다(G5: 서버가 받은 본문에 평문 없음) */
+    bodies?: unknown[];
   } = {},
 ): Promise<TestApp> {
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
@@ -131,10 +137,19 @@ export async function startTestApp(
       },
     }),
   };
-  const logger = opts.logLines
-    ? { level: 'warn', stream: { write: (l: string) => void opts.logLines!.push(l) } }
-    : undefined;
+  // 로그 수집: logStream(trace 전체, G5) 또는 logLines(warn 이상 줄)
+  const logger = opts.logStream
+    ? loggerOptions({ level: 'trace', stream: opts.logStream })
+    : opts.logLines
+      ? { level: 'warn', stream: { write: (l: string) => void opts.logLines!.push(l) } }
+      : undefined;
   const app = await buildApp({ auth: deps, trustProxyCidrs: opts.trustProxyCidrs, ...(logger && { logger }) });
+  if (opts.bodies) {
+    const bodies = opts.bodies;
+    app.addHook('preHandler', async (req) => {
+      if (req.body !== undefined) bodies.push(req.body);
+    });
+  }
   await app.ready();
   return {
     app,

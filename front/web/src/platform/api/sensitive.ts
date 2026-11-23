@@ -12,6 +12,7 @@ export const SENSITIVE_ENDPOINTS = [
   'customerConsents',
   'listClaims',
   'getClaim',
+  'getClaimSensitiveValues',
   'listAttachments',
   'listSignatures',
   'listSigningLinks',

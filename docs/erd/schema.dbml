@@ -177,6 +177,7 @@ Table app.claim {
   created_at "timestamp with time zone" [not null, default: `now()`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
   deleted_at "timestamp with time zone"
+  has_sensitive_values boolean [default: `(values_enc IS NOT NULL)`, note: 'generated']
 
   indexes {
     (tenant_id, claim_no) [unique, name: 'claim_tenant_id_claim_no_key']
@@ -184,7 +185,7 @@ Table app.claim {
     `(reclaim_of_id) WHERE ((reclaim_of_id IS NOT NULL) AND (deleted_at IS NULL) AND (status = ANY (ARRAY['draft'::app.claim_status, 'awaiting_signature'::app.claim_status, 'signed'::app.claim_status, 'document_ready'::app.claim_status, 'sending'::app.claim_status, 'failed'::app.claim_status, 'partially_failed'::app.claim_status])))` [unique, name: 'claim_one_open_reclaim', note: '부분·표현식 unique 인덱스']
   }
 
-  Note: 'RLS on(force) · 정책 7 · 트리거 3'
+  Note: 'RLS on(force) · 정책 7 · 트리거 4'
 }
 
 Table app.claim_attachment {

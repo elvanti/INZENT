@@ -1,7 +1,9 @@
 // 청구 API(TASK-062): 작성 중 청구 생성·수정, 대상 보험사(1~3), 상태 전이, 재청구(A03), 목록(F15 탭)·상세, soft 삭제.
 // 규칙의 최종 강제는 DB(0007·0008: 전이 표, draft에서만 내용 수정, 대상 1~3사, crypto 전용 전이, 전송 중 삭제 금지)다.
 // API는 템플릿 값 검증(shared validateValues)·권한(shared rbac)으로 먼저 막고, DB 오류를 의미 있는 응답으로 바꾼다.
-// 민감 템플릿 값(암호문 열)은 브라우저 암호화 경로(TASK-046) 전이라 받지 않는다 — 민감 필드에 값이 오면 400.
+// 민감 템플릿 값(D-053 T2-1): 평문은 받지 않는다(values에 민감 필드가 오면 400). 브라우저가 DEK로 암호화한 봉투(valuesEnc)와
+// 새 DEK 래핑본(dataKey)을 같은 요청으로 받아 같은 트랜잭션에 저장한다. 봉투 검사·열 이름은 sensitive 모듈(R9), 소유자·유예 검사는 DB.
+// 민감 값이 바뀌면 DB(0023)가 commitment가 맞지 않는 서명을 무효 표시한다(재서명). 읽기는 GET /claims/:id/sensitive-values(sensitive).
 import {
   claimTabOf,
   CLAIM_TABS,
@@ -18,8 +20,10 @@ import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { audit } from '../../audit.js';
 import { rowsOf, type Tx } from '../../db.js';
+import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
+import { claimValuesEncWrite } from '../sensitive';
 
 const LINES = ['non_life', 'life', 'pet', 'liability'] as const;
 const STATUSES = [
@@ -57,6 +61,8 @@ const pgConstraint = (e: unknown) => (e as { cause?: { constraint?: string } }).
 
 /** DB 규칙 위반(P0001 트리거)·권한(42501)·제약(23xxx)을 응답으로 */
 function mapDbError(e: unknown): never {
+  if (e instanceof HttpError) throw e;
+  mapKeyError(e); // 민감 값 DEK: 분실 유예 423, 남의·옛 DEK 409(keys.ts)
   const c = pgCode(e);
   const m = pgMessage(e);
   if (c === '42501') throw new HttpError(403, 'forbidden', '이 청구를 바꿀 권한이 없습니다.');
@@ -109,6 +115,8 @@ const ClaimOut = ClaimSummaryOut.extend({
   accidentType: z.enum(['disease', 'injury', 'traffic']).nullable(),
   accidentDate: z.string().nullable(),
   values: z.record(z.string(), z.unknown()),
+  /** 민감 템플릿 값(암호문)이 저장돼 있는지. 값·암호문은 sensitive GET /claims/:id/sensitive-values로만 */
+  hasSensitiveValues: z.boolean(),
   memo: z.string().nullable(),
   version: z.number().int(),
   targets: z.array(TargetOut),
@@ -145,13 +153,15 @@ async function loadClaim(tx: Tx, id: string) {
       accidentType: 'disease' | 'injury' | 'traffic' | null;
       accidentDate: string | null;
       values: Record<string, unknown>;
+      hasSensitiveValues: boolean;
       memo: string | null;
       version: number;
       deletedAt: string | null;
     }
   >(
     await tx.execute(sql`select ${SUMMARY}, c.template_id as "templateId", c.sign_mode as "signMode", c.source, c.reclaim_of_id as "reclaimOfId",
-        c.accident_type as "accidentType", c.accident_date::text as "accidentDate", c.values, c.memo, c.version, c.deleted_at::text as "deletedAt"
+        c.accident_type as "accidentType", c.accident_date::text as "accidentDate", c.values,
+        c.has_sensitive_values as "hasSensitiveValues", c.memo, c.version, c.deleted_at::text as "deletedAt"
       from app.claim c where c.id = ${id}`),
   )[0];
   if (!c || c.deletedAt) return null;
@@ -181,7 +191,7 @@ async function latestTemplate(tx: Tx, line: string) {
   return t;
 }
 
-/** 템플릿 값 검증(비민감만). 민감 필드 값은 암호화 경로 전이라 거부. */
+/** 템플릿 값 검증(비민감만). 민감 필드 평문은 거부(valuesEnc로만). 민감 필드의 필수 여부는 서버가 볼 수 없어 브라우저가 검사한다. */
 function checkValues(schema: unknown, values: Record<string, unknown>, context: Record<string, unknown>) {
   const p = parseTemplate(schema, { lines: 'any' });
   if (!p.ok) throw new HttpError(500, 'template_broken', '청구 양식 정의가 올바르지 않습니다.');
@@ -190,11 +200,27 @@ function checkValues(schema: unknown, values: Record<string, unknown>, context: 
     throw new HttpError(
       400,
       'sensitive_values_not_supported',
-      `민감 항목(${Object.keys(sensitive).join(', ')})은 암호화 입력 경로로만 저장합니다.`,
+      `민감 항목(${Object.keys(sensitive).join(', ')})은 이 기기에서 암호화(valuesEnc)해서만 저장합니다.`,
     );
+  const secret = new Set(p.template.fields.filter((f) => f.sensitive).map((f) => f.key));
   const v = validateValues(p.template, values, { context });
-  if (!v.ok) throw new HttpError(400, 'invalid_values', v.issues.map((i) => `${i.key}:${i.code}`).join(', '));
+  const issues = v.issues.filter((i) => !secret.has(i.key));
+  if (issues.length) throw new HttpError(400, 'invalid_values', issues.map((i) => `${i.key}:${i.code}`).join(', '));
   return v.values;
+}
+
+/** 민감 값 쓰기 준비: 봉투 검사(sensitive) → 새 DEK가 있으면 청구 소유자 앞으로 넣는다 */
+async function prepareValuesEnc(
+  tx: Tx,
+  req: FastifyRequest,
+  ownerUserId: string,
+  b: { valuesEnc?: string | null; dataKey?: DataKeyBundle },
+) {
+  if (b.dataKey && b.valuesEnc == null)
+    throw new HttpError(400, 'nothing_to_write', '새 키(dataKey)는 민감 값(valuesEnc)과 함께 보냅니다.');
+  const enc = claimValuesEncWrite(b.valuesEnc, b.dataKey?.id ?? null);
+  if (b.dataKey) await insertDataKey(tx, req, ownerUserId, b.dataKey);
+  return enc;
 }
 
 const ContentIn = z.object({
@@ -209,6 +235,10 @@ const ContentIn = z.object({
     .optional(),
   insuredIsMinor: z.boolean().optional(),
   values: z.record(z.string(), z.unknown()).default({}),
+  /** 민감 템플릿 값 봉투(브라우저 암호화, 항목 종류 claim_values). null = 지움, 생략 = 그대로 */
+  valuesEnc: B64.nullable().optional(),
+  /** valuesEnc를 새 DEK로 만들었으면 그 DEK와 청구 소유 planner의 active 기기 래핑본 */
+  dataKey: DataKeyBundle.optional(),
 });
 
 export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
@@ -293,12 +323,14 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             accident_type: b.accidentType ?? null,
             insured_is_minor: b.insuredIsMinor ?? false,
           });
+          const owner = b.ownerUserId ?? req.auth!.sub;
+          const enc = await prepareValuesEnc(tx, req, owner, b);
           const id = rowsOf<{ id: string }>(
             await tx.execute(sql`insert into app.claim (tenant_id, owner_user_id, created_by_user_id, line, template_id, sign_mode,
-                insured_customer_id, insured_name, accident_type, accident_date, values)
-              values (${req.tenant!.tenantId}, ${b.ownerUserId ?? req.auth!.sub}, ${req.auth!.sub}, ${b.line}::app.insurance_line, ${t.id},
+                insured_customer_id, insured_name, accident_type, accident_date, values ${enc?.column ?? sql``})
+              values (${req.tenant!.tenantId}, ${owner}, ${req.auth!.sub}, ${b.line}::app.insurance_line, ${t.id},
                 ${b.signMode}, ${b.insuredCustomerId ?? null}, ${b.insuredName}, ${b.accidentType ?? null}, ${b.accidentDate ?? null}::date,
-                ${JSON.stringify(values)}::jsonb)
+                ${JSON.stringify(values)}::jsonb ${enc?.value ?? sql``})
               returning id`),
           )[0]!.id;
           return (await loadClaim(tx, id))!;
@@ -337,11 +369,13 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             accident_type: b.accidentType ?? null,
             insured_is_minor: b.insuredIsMinor ?? false,
           });
+          const enc = await prepareValuesEnc(tx, req, cur.ownerUserId, b);
           const n = rowsOf<{ id: string }>(
             await tx.execute(sql`update app.claim set
                 ${b.revertToDraft ? sql`status = 'draft',` : sql``}
                 sign_mode = ${b.signMode}, insured_customer_id = ${b.insuredCustomerId ?? null}, insured_name = ${b.insuredName},
                 accident_type = ${b.accidentType ?? null}, accident_date = ${b.accidentDate ?? null}::date, values = ${JSON.stringify(values)}::jsonb
+                ${enc?.set ?? sql``}
                 ${b.memo !== undefined ? sql`, memo = ${b.memo}` : sql``}
               where id = ${req.params.id} and version = ${b.version} returning id`),
           );

@@ -246,6 +246,9 @@ const injectedRtkApi = api.injectEndpoints({
     getCustomerSensitive: build.query<GetCustomerSensitiveApiResponse, GetCustomerSensitiveApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/sensitive` }),
     }),
+    getClaimSensitiveValues: build.query<GetClaimSensitiveValuesApiResponse, GetClaimSensitiveValuesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/sensitive-values` }),
+    }),
     getFileKey: build.query<GetFileKeyApiResponse, GetFileKeyApiArg>({
       query: (queryArg) => ({ url: `/v1/files/${queryArg.id}/key` }),
     }),
@@ -685,6 +688,7 @@ export type CreateClaimApiResponse = /** status 201 Default Response */ {
   values: {
     [key: string]: unknown;
   };
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: number;
   targets: {
@@ -706,6 +710,17 @@ export type CreateClaimApiArg = {
     insuredIsMinor?: boolean;
     values?: {
       [key: string]: unknown;
+    };
+    valuesEnc?: string | null;
+    dataKey?: {
+      id: string;
+      generation: number;
+      wraps: {
+        deviceKeyId: string;
+        alg: string;
+        enc: string;
+        wrappedDek: string;
+      }[];
     };
     line: 'non_life' | 'life' | 'pet' | 'liability';
     ownerUserId?: string;
@@ -740,6 +755,7 @@ export type GetClaimApiResponse = /** status 200 Default Response */ {
   values: {
     [key: string]: unknown;
   };
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: number;
   targets: {
@@ -783,6 +799,7 @@ export type UpdateClaimApiResponse = /** status 200 Default Response */ {
   values: {
     [key: string]: unknown;
   };
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: number;
   targets: {
@@ -805,6 +822,17 @@ export type UpdateClaimApiArg = {
     insuredIsMinor?: boolean;
     values?: {
       [key: string]: unknown;
+    };
+    valuesEnc?: string | null;
+    dataKey?: {
+      id: string;
+      generation: number;
+      wraps: {
+        deviceKeyId: string;
+        alg: string;
+        enc: string;
+        wrappedDek: string;
+      }[];
     };
     version: number;
     revertToDraft?: boolean;
@@ -844,6 +872,7 @@ export type SetClaimTargetsApiResponse = /** status 200 Default Response */ {
   values: {
     [key: string]: unknown;
   };
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: number;
   targets: {
@@ -893,6 +922,7 @@ export type TransitionClaimApiResponse = /** status 200 Default Response */ {
   values: {
     [key: string]: unknown;
   };
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: number;
   targets: {
@@ -940,6 +970,7 @@ export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
   values: {
     [key: string]: unknown;
   };
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: number;
   targets: {
@@ -1500,6 +1531,18 @@ export type GetCustomerSensitiveApiResponse = /** status 200 Default Response */
   }[];
 };
 export type GetCustomerSensitiveApiArg = {
+  id: string;
+};
+export type GetClaimSensitiveValuesApiResponse = /** status 200 Default Response */ {
+  valuesEnc: string | null;
+  wraps: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+  }[];
+};
+export type GetClaimSensitiveValuesApiArg = {
   id: string;
 };
 export type GetFileKeyApiResponse = /** status 200 Default Response */ {

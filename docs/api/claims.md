@@ -69,7 +69,7 @@
 
 ### `createClaim`
 
-`POST /v1/claims` — 청구 작성(draft). 민감 항목은 이 경로로 저장하지 않는다.
+`POST /v1/claims` — 청구 작성(draft). 템플릿 민감 항목(`sensitive: true`)은 평문 `values`로 받지 않고, 클라이언트가 DEK로 암호화한 봉투 `valuesEnc`(항목 종류 `claim_values`, 평문 = 민감 필드 key → 값 JSON)와 새 DEK 래핑본 `dataKey`로 같은 요청에 받는다(D-053 T2-1). 서버는 봉투 헤더만 검사하고 DEK 소유자(= 청구 소유 planner)·테넌트·분실 유예는 DB가 강제한다. 읽기는 sensitive.md `getClaimSensitiveValues`.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `claim.write`
@@ -85,6 +85,17 @@
   accidentDate?: string(pattern ^\d{4}-\d{2}-\d{2}$) | null;
   insuredIsMinor?: boolean;
   values?: Record<string, any>;
+  valuesEnc?: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$) | null;
+  dataKey?: {
+    id: string(uuid);
+    generation: integer(>0);
+    wraps: {
+      deviceKeyId: string(uuid);
+      alg: string;
+      enc: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$);
+      wrappedDek: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$);
+    }[]  /* 1..10개 */;
+  };
   line: "non_life" | "life" | "pet" | "liability";
   ownerUserId?: string(uuid);
 }
@@ -113,6 +124,7 @@
   accidentType: "disease" | "injury" | "traffic" | null;
   accidentDate: string | null;
   values: Record<string, any>;
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: integer;
   targets: {
@@ -168,6 +180,7 @@
   accidentType: "disease" | "injury" | "traffic" | null;
   accidentDate: string | null;
   values: Record<string, any>;
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: integer;
   targets: {
@@ -190,7 +203,7 @@
 
 ### `updateClaim`
 
-`PATCH /v1/claims/{id}` — 청구 수정. draft 상태에서만, `version` 낙관적 잠금.
+`PATCH /v1/claims/{id}` — 청구 수정. draft 상태에서만, `version` 낙관적 잠금. `valuesEnc`: 생략 = 민감 값 유지, `null` = 지움, 봉투 = 교체. 민감 값이 바뀌면 그 청구의 살아 있는 서명 중 commitment(서명 당시 `valuesEnc` 암호문의 sha256)가 맞지 않는 것을 DB가 무효 표시한다(재서명 필요, 0023).
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `claim.write`
@@ -212,6 +225,17 @@
   accidentDate?: string(pattern ^\d{4}-\d{2}-\d{2}$) | null;
   insuredIsMinor?: boolean;
   values?: Record<string, any>;
+  valuesEnc?: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$) | null;
+  dataKey?: {
+    id: string(uuid);
+    generation: integer(>0);
+    wraps: {
+      deviceKeyId: string(uuid);
+      alg: string;
+      enc: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$);
+      wrappedDek: string(200000자 이하, pattern ^[A-Za-z0-9_-]+$);
+    }[]  /* 1..10개 */;
+  };
   version: integer(>0);
   revertToDraft?: boolean;
   memo?: string(4000자 이하) | null;
@@ -241,6 +265,7 @@
   accidentType: "disease" | "injury" | "traffic" | null;
   accidentDate: string | null;
   values: Record<string, any>;
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: integer;
   targets: {
@@ -332,6 +357,7 @@
   accidentType: "disease" | "injury" | "traffic" | null;
   accidentDate: string | null;
   values: Record<string, any>;
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: integer;
   targets: {
@@ -397,6 +423,7 @@
   accidentType: "disease" | "injury" | "traffic" | null;
   accidentDate: string | null;
   values: Record<string, any>;
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: integer;
   targets: {
@@ -453,6 +480,7 @@
   accidentType: "disease" | "injury" | "traffic" | null;
   accidentDate: string | null;
   values: Record<string, any>;
+  hasSensitiveValues: boolean;
   memo: string | null;
   version: integer;
   targets: {
@@ -742,7 +770,12 @@
 | 상태 | code | 의미 |
 |---|---|---|
 | 400 | `invalid_values` | 양식 값 검증 실패 |
-| 400 | `sensitive_values_not_supported` | 민감 항목은 이 경로로 저장 불가 |
+| 400 | `sensitive_values_not_supported` | 민감 항목 평문을 `values`로 보냄(`valuesEnc`로만) |
+| 400 | `bad_envelope` | `valuesEnc` 봉투 헤더 오류(형식·항목 종류·함께 낸 `dataKey`와 다른 DEK) |
+| 400 | `nothing_to_write` | `dataKey`만 있고 `valuesEnc`가 없음 |
+| 409 | `bad_data_key` | `valuesEnc`의 DEK가 청구 소유 planner의 현재 키가 아님(남의·다른 조직 DEK, 남의 기기 래핑) |
+| 409 | `wraps_incomplete` | 새 DEK를 소유 planner의 active 기기 전부에 래핑하지 않음 |
+| 423 | `keys_loss_pending` | 소유자 키 분실 선언 유예 중(민감 값 쓰기 불가) |
 | 400 | `template_unavailable` | 게시된 청구 양식 없음 |
 | 400 | `claim_invalid` | 제약 위반(DB) |
 | 403 | `forbidden` | 이 청구를 바꿀 권한 없음(DB 정책) |
@@ -762,3 +795,4 @@
 | 날짜 | 내용 |
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096) |
+| 2026-11-23 | D-053 T2-1: `createClaim`·`updateClaim`에 `valuesEnc`·`dataKey`(민감 템플릿 값), 청구 응답에 `hasSensitiveValues`(저장된 민감 값 유무, 암호문 아님), 민감 값 변경 시 서명 무효·감사 `claim_sensitive_change`(0023) |

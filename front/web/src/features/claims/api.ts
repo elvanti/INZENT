@@ -1,5 +1,6 @@
 // 청구 API(RTK Query). 생성물(platform/api/generated.ts)에 tags·keepUnusedDataFor를 덧붙이고(enhanceEndpoints) 훅을 export한다.
-// 청구·첨부·서명·서명 링크 응답은 민감하다 → keepUnusedDataFor: 0(D-015). 생성 엔드포인트의 0 설정은 platform/api/sensitive.ts 한 곳에 있다. 템플릿 값은 비민감만 보낸다(서버가 민감 항목을 거부).
+// 청구·첨부·서명·서명 링크 응답은 민감하다 → keepUnusedDataFor: 0(D-015). 생성 엔드포인트의 0 설정은 platform/api/sensitive.ts 한 곳에 있다.
+// 템플릿 값 values는 비민감만 보낸다(서버가 민감 평문을 거부). 민감 값은 flows.saveClaim이 암호화(valuesEnc)해 track:false로 보낸다.
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 import { generatedApi } from '../../platform/api/generated';
 import type { ListClaimsApiArg, ListClaimsApiResponse } from '../../platform/api/generated';
@@ -17,7 +18,13 @@ const api = generatedApi.enhanceEndpoints({
       ],
     },
     createClaim: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
-    updateClaim: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
+    // 민감 값이 바뀌면 서버가 서명을 무효 표시한다(0023 commitment) → 서명 목록을 다시 받는다
+    updateClaim: {
+      invalidatesTags: (_r, _e, a) => [
+        { type: 'Claim', id: 'LIST' },
+        { type: 'Signature', id: a.id },
+      ],
+    },
     setClaimTargets: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
     transitionClaim: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
     listAttachments: {

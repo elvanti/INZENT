@@ -1,13 +1,23 @@
 // 청구의 여러 단계 흐름(암호화 → 파일 등록 → 암호문 업로드 → 연결). redux-thunk로 store의 dispatch·getState를 쓴다(UI 비의존).
 // 서버·저장소에는 암호문만 간다. 사용 키는 청구 담당 설계사 기기 전부에 래핑한다.
-import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
-import { encryptBytesForRecipients, envelopeBytes, sha256Hex } from '../../platform/keystore';
+// 민감 템플릿 값(D-053 T2-1): 저장·불러오기 모두 여기서 암복호화하고, 평문은 호출한 화면의 상태로만 돌려준다(요청은 track:false).
+import { ENC_FIELD_TYPE_IDS, type ClaimTemplate, type InsuranceLine } from '@bozone/shared';
+import {
+  decryptEnvelopes,
+  encryptBytesForRecipients,
+  encryptFieldsForRecipients,
+  envelopeBytes,
+  sha256Hex,
+  type WrapForDevice,
+} from '../../platform/keystore';
 import { selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
 import { claimsApi } from './api';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, pagesOf } from './model/attachments';
 import type { AddInPersonSignatureApiArg } from '../../platform/api/generated';
-import type { AttachmentKind, ClaimDetail } from './model/types';
+import type { Values } from './model/formState';
+import { decodeSensitiveValues, encodeSensitiveValues, sensitiveChange } from './model/sensitiveValues';
+import type { AttachmentKind, ClaimContent, ClaimDetail } from './model/types';
 
 type PartyRole = AddInPersonSignatureApiArg['body']['partyRole'];
 
@@ -121,5 +131,70 @@ export function saveInPersonSignature(
         { track: false },
       ),
     ).unwrap();
+  };
+}
+
+/** 청구 민감 값 불러오기: 암호문·이 기기 래핑본(기기 + 최근 MFA) → 이 기기에서 복호화. 없으면 {} */
+export function readClaimSensitiveValues(claimId: string, template: ClaimTemplate): Flow<Values> {
+  return async (dispatch, getState) => {
+    const s = selectSession(getState());
+    const r = await dispatch(
+      claimsApi.endpoints.getClaimSensitiveValues.initiate({ id: claimId }, { subscribe: false, forceRefetch: true }),
+    ).unwrap();
+    if (!r.valuesEnc) return {};
+    const [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
+      { fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, envelope: r.valuesEnc },
+    ]);
+    return decodeSensitiveValues(template, plain!);
+  };
+}
+
+export interface SaveClaimInput {
+  /** 있으면 수정(version 필수), 없으면 작성 */
+  id?: string;
+  version?: number;
+  line: InsuranceLine;
+  /** 민감 값 DEK를 래핑할 청구 소유 planner(작성이면 나) */
+  ownerUserId: string;
+  /** 비민감 내용(values는 비민감만) */
+  content: ClaimContent;
+  /** 민감 값: current = 화면 값, original = 불러온 값(새 청구 {}). 생략 = 잠김(보내지 않음) */
+  sensitive?: { current: Values; original: Values };
+}
+
+/** 청구 저장: 민감 값이 바뀌었으면 새 DEK로 암호화(valuesEnc)해 같은 요청으로. 바뀌지 않았으면 보내지 않는다(서명 유지) */
+export function saveClaim(i: SaveClaimInput): Flow<ClaimDetail> {
+  return async (dispatch, getState) => {
+    const change = i.sensitive ? sensitiveChange(i.sensitive.current, i.sensitive.original) : undefined;
+    let enc: Pick<ClaimContent, 'valuesEnc' | 'dataKey'> = {};
+    if (change === null) enc = { valuesEnc: null };
+    else if (change) {
+      const rk = await dispatch(
+        claimsApi.endpoints.recipientKeys.initiate(
+          { ownerUserId: i.ownerUserId },
+          { subscribe: false, forceRefetch: true },
+        ),
+      ).unwrap();
+      if (!rk.generation || rk.keys.length === 0)
+        throw new Error(
+          '담당 설계사의 기기 키가 없어 민감 항목을 암호화해 저장할 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
+        );
+      const { dataKey, envelopes } = await encryptFieldsForRecipients(
+        { tenantId: selectSession(getState()).me!.activeTenantId!, generation: rk.generation, recipients: rk.keys },
+        [{ fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, plaintext: encodeSensitiveValues(change) }],
+      );
+      enc = { valuesEnc: envelopes[0]!, dataKey };
+    }
+    const body = { ...i.content, ...enc };
+    return i.id
+      ? dispatch(
+          claimsApi.endpoints.updateClaim.initiate(
+            { id: i.id, body: { ...body, version: i.version! } },
+            { track: false },
+          ),
+        ).unwrap()
+      : dispatch(
+          claimsApi.endpoints.createClaim.initiate({ body: { ...body, line: i.line } }, { track: false }),
+        ).unwrap();
   };
 }
