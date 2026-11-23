@@ -142,11 +142,13 @@ export function readClaimSensitiveValues(claimId: string, template: ClaimTemplat
 /**
  * 문서 생성용(D-053 T2-4): 민감 값 복호화 + 서명 commitment 대조. commitmentVerified = 살아 있는 서명이 1건 이상이고
  * 모두 지금 복호화한 암호문의 sha256(값이 없으면 null)과 같다(0023: commitment = 서명 시점 values_enc 해시).
+ * 전제(검토 I1): 서버가 valuesEnc와 commitment를 함께 주므로 정직한 서버·DB 0023 불변식을 다시 확인하는 일관성 검사다.
+ * signatureIds = 대조한 서명 id(문서에 넣는 서명 집합과 같아야 한다, 검토 L3).
  */
 export function readClaimSensitiveForDocument(
   claimId: string,
   template: ClaimTemplate,
-): Flow<{ values: Values; commitmentVerified: boolean }> {
+): Flow<{ values: Values; commitmentVerified: boolean; signatureIds: string[] }> {
   return async (dispatch, getState) => {
     const s = selectSession(getState());
     const r = await dispatch(
@@ -155,11 +157,12 @@ export function readClaimSensitiveForDocument(
     const hash = r.valuesEnc ? await sha256Hex(envelopeBytes(r.valuesEnc)) : null;
     const sigs = r.signatures ?? [];
     const commitmentVerified = sigs.length > 0 && sigs.every((x) => x.commitmentSha256 === hash);
-    if (!r.valuesEnc) return { values: {}, commitmentVerified };
+    const signatureIds = sigs.map((x) => x.id);
+    if (!r.valuesEnc) return { values: {}, commitmentVerified, signatureIds };
     const [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
       { fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, envelope: r.valuesEnc },
     ]);
-    return { values: decodeSensitiveValues(template, plain!), commitmentVerified };
+    return { values: decodeSensitiveValues(template, plain!), commitmentVerified, signatureIds };
   };
 }
 

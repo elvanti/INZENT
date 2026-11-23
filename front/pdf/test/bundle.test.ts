@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createCanvas } from '@napi-rs/canvas';
-import { PDFDocument } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { PNG } from 'pngjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { assembleBundle, blankForm, sniffAttachment, type FormBox, type OverlayField } from '../src';
@@ -91,5 +91,38 @@ describe('청구 전송 묶음(assembleBundle)', () => {
     const base = { form: { template: form, font: FONT, fields: [] } };
     await expect(assembleBundle({ ...base, attachments: [jpg, new TextEncoder().encode('GIF89a')] })).rejects.toThrow('첨부 2번');
     await expect(assembleBundle({ ...base, attachments: [new TextEncoder().encode('%PDF-1.7 깨진 문서')] })).rejects.toThrow('첨부 1번 PDF');
+  });
+
+  it('L1: 첨부 PDF의 쪽 동작(/AA JavaScript)·주석(/Annots 링크)·문서 OpenAction·Names(JavaScript)는 결과에 객체째 없다', async () => {
+    const evil = await PDFDocument.create({ updateMetadata: false });
+    const page = evil.addPage([595.28, 841.89]);
+    const ctx = evil.context;
+    const js = ctx.obj({ S: 'JavaScript', JS: PDFString.of('app.alert(1)') });
+    page.node.set(PDFName.of('AA'), ctx.obj({ O: js }));
+    const link = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 100, 100], A: { S: 'URI', URI: PDFString.of('http://evil.example/') } }));
+    page.node.set(PDFName.of('Annots'), ctx.obj([link]));
+    evil.catalog.set(PDFName.of('OpenAction'), js);
+    evil.catalog.set(PDFName.of('Names'), ctx.obj({ JavaScript: ctx.obj({ Names: [PDFString.of('x'), js] }) }));
+    const r = await assembleBundle({ form: { template: form, font: FONT, fields: [] }, attachments: [await evil.save()] });
+    const out = await PDFDocument.load(r.bytes);
+    expect(out.getPageCount()).toBe(2);
+    for (const p of out.getPages()) {
+      expect(p.node.get(PDFName.of('AA'))).toBeUndefined();
+      const annots = p.node.lookup(PDFName.of('Annots'));
+      expect(annots === undefined || (annots instanceof PDFArray && annots.size() === 0)).toBe(true); // pdf-lib가 쪽 정규화 때 빈 배열을 둘 수 있다
+    }
+    for (const k of ['OpenAction', 'AA', 'Names', 'AcroForm']) expect(out.catalog.get(PDFName.of(k))).toBeUndefined();
+    const actions = out.context
+      .enumerateIndirectObjects()
+      .filter(([, o]) => o instanceof PDFDict && (o.get(PDFName.of('S')) !== undefined || o.get(PDFName.of('Subtype')) === PDFName.of('Link')));
+    expect(actions).toEqual([]);
+    expect(Buffer.from(r.bytes).includes('evil.example')).toBe(false);
+  });
+
+  it('L2: 깨진 이미지 첨부는 pdf-lib 원문이 아니라 몇 번째인지 알리는 한국어 TypeError', async () => {
+    const broken = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    await expect(assembleBundle({ form: { template: form, font: FONT, fields: [] }, attachments: [jpg, broken] })).rejects.toThrow(
+      '첨부 1~2번 이미지를 읽지 못했습니다',
+    );
   });
 });

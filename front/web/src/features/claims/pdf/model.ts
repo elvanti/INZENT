@@ -60,7 +60,7 @@ function estLines(text: string, size: number, maxWidth: number): number {
 }
 
 /** PNG 머리(IHDR)의 가로·세로. 읽지 못하면 null */
-function pngSize(png: Uint8Array): { w: number; h: number } | null {
+export function pngSize(png: Uint8Array): { w: number; h: number } | null {
   if (png.length < 24 || png[12] !== 0x49 || png[13] !== 0x48 || png[14] !== 0x44 || png[15] !== 0x52) return null;
   const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
   return { w: dv.getUint32(16), h: dv.getUint32(20) };

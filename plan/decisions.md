@@ -26,6 +26,7 @@
 | 2026-11-21 | **D-053**(사용자 직접 지시 "협업자 신경 안 쓰고 진행"으로 **D-037 J2 제약 해제**(게이트 G1~G5 유지·강화, P2·P3 이동은 기능 트랙 비목표 유지, R47 당김) + 상시 위임에 따른 추천 채택: **N25(B)·N29(A, 3대)·N31((a)B (b)B)·N28(A)·N7(손해→생명→펫→배상책임, D-007 결번)**, 부분 확정 **N19(포트 + `self_manual` 1차 채널)·N35(포트 + 로그 어댑터)**. N1·N26·N30·N41은 법률 대기 유지. 기능정의서 구현 TASK 초안 W0~W3). D-051 (마)의 0017 번호는 D-053 ③으로 재배정 | 아키텍트 |
 | 2026-11-23 | **D-054**(D-053 ⑥: 서명 후 draft 청구 내용(비민감·당사자·대상 포함)이 바뀌면 서명 무효 + 열린 서명 링크 회수, 마이그레이션 0024, 추천 채택(사용자 위임)). 0023(values_enc commitment)은 유지 | 아키텍트 |
 | 2026-11-23 | **D-054 보완**(0024 G1 반박 검토 PASS(조건부) 반영: 첨부(claim_attachment)도 서명 범위, 자식 행 claim_id 불변, T2-4 요건 "서명 문서는 claim·claim_party·claim_target·claim_attachment 스냅숏만 읽는다", 후속 L1·L2, 추천 채택(사용자 위임)) | 아키텍트 |
+| 2026-11-23 | **D-053 T2-4 done_when 비고**(G1 반박 검토 PASS(조건부) L5·L6, 추천 채택(사용자 위임)): "50장 첨부 데스크톱 Chrome 성공 시간 기록"은 **TASK-071b로 넘긴다**(이 환경 기록은 arm64 PRoot 헤드리스 Chromium 수치, `code/D053-T2-4.md`). 운영 글꼴(Noto Sans KR 정적 TTF, OFL, sha256 고정, `/fonts/claim-ko.ttf`)은 후속 TASK로 `plan/tasks.md` M6에 등록(devops, 번호 미부여). 검토 M1 반영으로 `registerClaimDocuments`·`claimDocumentReady`에 선택 `expectedVersion`(불일치 409 `version_conflict`) | 아키텍트(Master 지시 대행) |
 
 ---
 

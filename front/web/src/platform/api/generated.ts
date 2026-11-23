@@ -259,7 +259,7 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/documents`, method: 'POST', body: queryArg.body }),
     }),
     claimDocumentReady: build.mutation<ClaimDocumentReadyApiResponse, ClaimDocumentReadyApiArg>({
-      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/document-ready`, method: 'POST' }),
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/document-ready`, method: 'POST', body: queryArg.body }),
     }),
     registerFile: build.mutation<RegisterFileApiResponse, RegisterFileApiArg>({
       query: (queryArg) => ({ url: `/v1/files`, method: 'POST', body: queryArg.body }),
@@ -1600,6 +1600,7 @@ export type RegisterClaimDocumentsApiArg = {
       pageCount: number;
       commitmentVerified?: boolean;
     }[];
+    expectedVersion?: number;
   };
 };
 export type ClaimDocumentReadyApiResponse = /** status 200 Default Response */ {
@@ -1607,6 +1608,9 @@ export type ClaimDocumentReadyApiResponse = /** status 200 Default Response */ {
 };
 export type ClaimDocumentReadyApiArg = {
   id: string;
+  body: {
+    expectedVersion?: number;
+  } | null;
 };
 export type RegisterFileApiResponse = /** status 201 Default Response */ {
   fileId: string;

@@ -1,6 +1,6 @@
 // 청구 전송 묶음(D-053 T2-4, FN-040): 자체 서식(빈 A4 + 칸 테두리) 위 오버레이 → 첨부(PDF·JPEG·PNG)를 순서대로 이어 붙인 한 PDF.
 // 브라우저·Node 겸용. 평문(값·첨부·결과 PDF)은 호출자 메모리에서만 다루고 이 모듈은 저장·전송·로깅을 하지 않는다.
-import { PDFDocument, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, rgb } from 'pdf-lib';
 import { saveDeterministic, type PdfMeta } from './doc';
 import { A4, imagesToPdf, type ImageInput } from './merge';
 import { renderOverlay, type OverlayInput } from './overlay';
@@ -58,41 +58,57 @@ export interface BundleResult {
   overflow: number[];
 }
 
-/** 청구서 + 첨부 → 한 PDF. 연속한 이미지는 한 번에 A4로 바꾼다(JPEG 재인코딩 없음). 읽을 수 없는·암호 걸린 PDF는 TypeError */
+/** 쪽의 능동 콘텐츠: 열기·닫기 동작(/AA)과 주석(/Annots: 링크·양식 필드의 /A·JavaScript). 팩스용 묶음에는 필요 없다 */
+const PAGE_ACTIVE = ['AA', 'Annots'].map((k) => PDFName.of(k));
+/** 문서 수준 능동 콘텐츠: 열 때 동작, 문서 동작, 이름 트리(JavaScript·EmbeddedFiles), 양식(AcroForm) */
+const DOC_ACTIVE = ['OpenAction', 'AA', 'Names', 'AcroForm'].map((k) => PDFName.of(k));
+
+/**
+ * 청구서 + 첨부 → 한 PDF. 연속한 이미지는 한 번에 A4로 바꾼다(JPEG 재인코딩 없음). 읽을 수 없는·암호 걸린 PDF·이미지는 몇 번째인지 알리는 TypeError.
+ * 첨부 PDF 쪽은 복사하기 전에 /AA·/Annots를 지워(L1) 링크·스크립트 객체가 결과에 아예 들어오지 않게 한다. 결과 문서의 OpenAction·Names 등도 지운다.
+ */
 export async function assembleBundle(input: BundleInput): Promise<BundleResult> {
   const form = await renderOverlay(input.form);
   const out = await PDFDocument.create({ updateMetadata: false });
-  const append = async (bytes: Uint8Array, n: number) => {
+  const append = async (bytes: Uint8Array, what: string, strip: boolean) => {
     let pages;
     try {
       const src = await PDFDocument.load(bytes, { updateMetadata: false });
+      if (strip) for (const p of src.getPages()) for (const k of PAGE_ACTIVE) p.node.delete(k);
       pages = await out.copyPages(src, src.getPageIndices());
     } catch {
-      throw new TypeError(
-        n < 0 ? '청구서 PDF를 읽지 못했습니다.' : `첨부 ${n + 1}번 PDF를 읽지 못했습니다(암호가 걸렸거나 손상).`,
-      );
+      throw new TypeError(`${what}를 읽지 못했습니다(암호가 걸렸거나 손상).`);
     }
     for (const pg of pages) out.addPage(pg);
   };
-  await append(form.bytes, -1);
+  await append(form.bytes, '청구서 PDF', false);
   let run: ImageInput[] = [];
   let runStart = 0;
   const flush = async () => {
     if (!run.length) return;
-    await append(await imagesToPdf(run), runStart);
+    const what =
+      run.length > 1 ? `첨부 ${runStart + 1}~${runStart + run.length}번 이미지` : `첨부 ${runStart + 1}번 이미지`;
+    let pdf: Uint8Array;
+    try {
+      pdf = await imagesToPdf(run);
+    } catch {
+      throw new TypeError(`${what}를 읽지 못했습니다(손상되었거나 지원하지 않는 형식).`);
+    }
     run = [];
+    await append(pdf, what, false);
   };
   for (const [n, b] of input.attachments.entries()) {
     const t = sniffAttachment(b);
     if (!t) throw new TypeError(`첨부 ${n + 1}번은 PDF·JPEG·PNG가 아닙니다.`);
     if (t === 'pdf') {
       await flush();
-      await append(b, n);
+      await append(b, `첨부 ${n + 1}번 PDF`, true);
     } else {
       if (!run.length) runStart = n;
       run.push({ type: t, bytes: b });
     }
   }
   await flush();
+  for (const k of DOC_ACTIVE) out.catalog.delete(k);
   return { bytes: await saveDeterministic(out, input.meta), pageCount: out.getPageCount(), overflow: form.overflow };
 }

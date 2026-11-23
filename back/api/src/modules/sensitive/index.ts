@@ -136,6 +136,19 @@ export async function ownDeviceWraps(
   );
 }
 
+/**
+ * 청구 version 대조(D-053 T2-4 M1): 브라우저가 문서를 조립할 때 읽은 version과 지금 version이 같아야 한다.
+ * 행을 잠가(FOR UPDATE, bz_crypto는 status UPDATE 권한) 같은 트랜잭션의 문서 등록·상태 전이가 끝날 때까지 청구 변경을 막는다.
+ */
+const VERSION_CONFLICT = '청구가 바뀌었습니다. 내용을 다시 확인한 뒤 청구서를 만들어 주세요.';
+async function assertClaimVersion(tx: Tx, claimId: string, expected: number): Promise<void> {
+  const c = rowsOf<{ version: number }>(
+    await tx.execute(sql`select version from app.claim where id = ${claimId} and deleted_at is null for update`),
+  )[0];
+  if (!c) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+  if (c.version !== expected) throw new HttpError(409, 'version_conflict', VERSION_CONFLICT);
+}
+
 export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
   const ctxOf = (req: FastifyRequest) => ({
@@ -484,6 +497,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               )
               .min(1)
               .max(12),
+            // 조립 때 읽은 청구 version(D-053 T2-4 M1). 있으면 지금 version과 같아야 한다(다르면 409 version_conflict — 내용이 바뀐 청구로 만든 문서 거부)
+            expectedVersion: z.number().int().positive().optional(),
           }),
           response: {
             201: z.object({
@@ -508,11 +523,15 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         //    (문서 소유자 = 청구 소유 planner = 요청자 본인 — 문서 행 정책이 강제). 청구 상태 규칙(409 rule_violation)은 2)의 문서 행 트리거가 검사한다.
         await deps.db
           .tenant(ctxOf(req), async (tx) => {
-            const seqs = rowsOf<{ seq: number }>(
-              await tx.execute(sql`select t.seq from app.claim_target t join app.claim c on c.id = t.claim_id
+            const rows = rowsOf<{ seq: number; version: number }>(
+              await tx.execute(sql`select t.seq, c.version from app.claim_target t join app.claim c on c.id = t.claim_id
                                     where t.claim_id = ${req.params.id} and c.deleted_at is null and c.owner_user_id = ${a.sub}`),
-            ).map((x) => x.seq);
+            );
+            const seqs = rows.map((x) => x.seq);
             if (!seqs.length) throw new HttpError(404, 'not_found', '청구(또는 대상 보험사)를 찾을 수 없습니다.');
+            // version이 다르면 DEK를 넣기 전에 거부한다(2)에서 잠근 뒤 한 번 더 대조)
+            if (req.body.expectedVersion !== undefined && rows[0]!.version !== req.body.expectedVersion)
+              throw new HttpError(409, 'version_conflict', VERSION_CONFLICT);
             for (const d of req.body.documents)
               if (!seqs.includes(d.targetSeq))
                 throw new HttpError(400, 'bad_target', `대상 ${d.targetSeq}번이 없습니다.`);
@@ -522,6 +541,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         // 2) 파일·문서 행
         const items = await deps.db
           .crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+            if (req.body.expectedVersion !== undefined)
+              await assertClaimVersion(tx, req.params.id, req.body.expectedVersion);
             const targets = rowsOf<{ id: string; seq: number }>(
               await tx.execute(sql`select t.id, t.seq from app.claim_target t join app.claim c on c.id = t.claim_id
                                     where t.claim_id = ${req.params.id} and c.deleted_at is null`),
@@ -570,6 +591,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           operationId: 'claimDocumentReady',
           tags: ['sensitive'],
           params: z.object({ id: z.uuid() }),
+          // 본문 생략 가능(기존 호출 호환). expectedVersion이 있으면 지금 청구 version과 같아야 한다(D-053 T2-4 M1)
+          body: z.object({ expectedVersion: z.number().int().positive().optional() }).nullish(),
           response: { 200: z.object({ status: z.string() }) },
         },
       },
@@ -580,6 +603,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         return deps.db
           .crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+            if (req.body?.expectedVersion !== undefined)
+              await assertClaimVersion(tx, req.params.id, req.body.expectedVersion);
             const keys = rowsOf<{ key: string }>(
               await tx.execute(sql`select f.storage_key as key from app.claim_document d join app.claim_target t on t.id = d.claim_target_id
                                      join app.file_object f on f.id = d.file_id

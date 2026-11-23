@@ -131,4 +131,27 @@ describe('브라우저 청구 PDF 조립 — 서버 쪽 고정(D-053 T2-4)', () 
     expect(bodies.length).toBeGreaterThan(3);
     for (const x of PLAINS) expect(all).not.toContain(x);
   });
+
+  it('④ expectedVersion(조립 때 읽은 청구 version)이 지금과 다르면 문서 등록·document-ready 모두 409 version_conflict, 같으면 통과', async () => {
+    const { id } = await signedClaim();
+    const v = (await call('GET', `/claims/${id}`)).json().version as number;
+    const { body, sealed } = await sealDocs([
+      { seq: 1, kind: 'fax_bundle', pdf: pdf(1) },
+      { seq: 2, kind: 'fax_bundle', pdf: pdf(2) },
+    ]);
+    const stale = await call('POST', `/claims/${id}/documents`, { ...body, expectedVersion: v - 1 });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json().error.code).toBe('version_conflict');
+    const docs = await t.pg.query(`select count(*)::int as n from app.claim_document d join app.claim_target t on t.id = d.claim_target_id where t.claim_id = $1`, [id]);
+    expect(docs.rows[0]).toEqual({ n: 0 });
+    const reg = await call('POST', `/claims/${id}/documents`, { ...body, expectedVersion: v });
+    expect(reg.statusCode).toBe(201);
+    for (const [i, it] of (reg.json().items as { fileId: string }[]).entries()) expect((await putContent(it.fileId, sealed[i]!)).statusCode).toBe(204);
+    expect((await call('GET', `/claims/${id}`)).json().version).toBe(v); // 문서 등록은 청구 version을 올리지 않는다
+    const r = await call('POST', `/claims/${id}/document-ready`, { expectedVersion: v + 1 });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().error.code).toBe('version_conflict');
+    expect((await call('GET', `/claims/${id}`)).json().status).toBe('signed');
+    expect((await call('POST', `/claims/${id}/document-ready`, { expectedVersion: v })).json()).toEqual({ status: 'document_ready' });
+  });
 });

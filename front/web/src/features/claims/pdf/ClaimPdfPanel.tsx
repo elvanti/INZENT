@@ -36,7 +36,7 @@ export function ClaimPdfPanel({
     if (!(await ensureStepUp())) return setError('청구서를 만들려면 2단계 인증이 필요합니다.');
     setBusy(true);
     try {
-      setDone(await dispatch(generateClaimDocuments(claim, loadFont)));
+      setDone(await dispatch(generateClaimDocuments(claim, { loadFont })));
     } catch (e) {
       setError(errorOf(e).message);
     } finally {

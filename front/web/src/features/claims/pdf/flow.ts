@@ -21,17 +21,27 @@ import { readClaimSensitiveForDocument } from '../flows';
 import { TEMPLATES } from '../model/templates';
 import type { ClaimDetail } from '../model/types';
 import { claimPdfApi } from './api';
-import { claimFormRows, layoutClaimForm } from './model';
+import { claimFormRows, layoutClaimForm, pngSize, type FormSignature } from './model';
 
 /** 서버 상한(registerClaimDocuments cipherBytes·파일 본문 20MB, pageCount 200) */
 export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
 export const DOCUMENT_MAX_PAGES = 200;
+/** 서명 PNG 상한(검토 L2): 비대면 서명 이미지는 고객이 올리므로 디코드(embedPng) 전에 IHDR 치수·바이트를 본다 */
+export const SIGNATURE_MAX_SIDE = 4000;
+export const SIGNATURE_MAX_BYTES = 2 * 1024 * 1024;
+
+export interface GenerateOptions {
+  loadFont: () => Promise<Uint8Array>;
+  /** 테스트용 상한 덮어쓰기(기본 = 서버 상한) */
+  maxBytes?: number;
+  maxPages?: number;
+}
 
 export interface ClaimDocumentsResult {
   status: string;
   documents: { targetSeq: number; pageCount: number; sizeBytes: number }[];
-  /** 단계별 시간(ms): 복호화(값·서명·첨부), 조립(보험사 전부), 암호화·업로드·document_ready */
-  timings: { decrypt: number; assemble: number; upload: number; total: number };
+  /** 단계별 시간(ms): 복호화(값·서명·첨부), 보험사별 조립·암호화·업로드 합, 전체 */
+  timings: { decrypt: number; perTarget: number; total: number };
 }
 
 const now = () => performance.now();
@@ -64,50 +74,88 @@ function openFile(fileId: string): Flow<Uint8Array> {
 /**
  * 서명이 끝난(signed) 청구의 보험사별 전송 묶음(fax_bundle)을 만들어 암호화 저장하고 document_ready로 바꾼다.
  * 호출 전에 2단계 인증(step-up)을 마쳐야 한다(서버가 최근 MFA·이 세션 기기를 요구).
+ * shown = 화면에 보이던 청구. 서버에서 새로 받은 스냅숏으로만 조립하고(검토 M1), 화면과 version이 다르면 중단한다(화면은 새 값으로 갱신된다).
  */
-export function generateClaimDocuments(
-  claim: ClaimDetail,
-  loadFont: () => Promise<Uint8Array>,
-): Flow<ClaimDocumentsResult> {
+export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions): Flow<ClaimDocumentsResult> {
   return async (dispatch, getState) => {
     const t0 = now();
+    const maxBytes = opts.maxBytes ?? DOCUMENT_MAX_BYTES;
+    const maxPages = opts.maxPages ?? DOCUMENT_MAX_PAGES;
     const me = selectSession(getState()).me!;
-    if (claim.status !== 'signed') throw new Error('서명이 끝난 청구만 청구서 PDF를 만들 수 있습니다.');
-    if (claim.targets.length === 0) throw new Error('청구할 보험사를 먼저 골라 주세요.');
-    if (claim.ownerUserId !== me.user.id)
+    if (shown.ownerUserId !== me.user.id)
       throw new Error('담당 설계사만 청구서를 만들 수 있습니다. 담당 설계사의 기기에서 만들어 주세요.');
     if (!me.security.sessionDeviceId) throw new Error('이 기기의 암호 키를 먼저 등록해 주세요.');
+    // 0) 새 스냅숏: 화면 캐시가 아니라 지금 서버의 청구(비민감 값·대상·피보험자·서명 방식·version)로 만든다
+    const claim = await dispatch(
+      claimsApi.endpoints.getClaim.initiate({ id: shown.id }, { subscribe: false, forceRefetch: true }),
+    ).unwrap();
+    if (claim.status !== 'signed')
+      throw new Error('서명이 끝난 청구만 청구서 PDF를 만들 수 있습니다. 화면을 다시 확인해 주세요.');
+    if (claim.version !== shown.version)
+      throw new Error('청구가 바뀌었습니다. 바뀐 내용을 확인한 뒤 다시 만들어 주세요.');
+    if (claim.ownerUserId !== me.user.id)
+      throw new Error('담당 설계사만 청구서를 만들 수 있습니다. 담당 설계사의 기기에서 만들어 주세요.');
+    if (claim.targets.length === 0) throw new Error('청구할 보험사를 먼저 골라 주세요.');
     const template = TEMPLATES.filter((x) => x.template.line === claim.line).sort(
       (a, b) => b.template.version - a.template.version,
     )[0]?.template;
     if (!template) throw new Error('이 보험 종류의 청구 양식이 없습니다.');
 
-    // 1) 복호화: 민감 값(+ 서명 commitment 대조), 서명 이미지, 첨부
-    const sensitive = await dispatch(readClaimSensitiveForDocument(claim.id, template));
-    if (claim.signMode === 'untact' && !sensitive.commitmentVerified)
-      throw new Error('서명한 뒤 청구 내용이 바뀌어 서명과 맞지 않습니다. 서명을 다시 받아 주세요.');
-    const sigList = await dispatch(
-      claimsApi.endpoints.listSignatures.initiate({ id: claim.id }, { subscribe: false, forceRefetch: true }),
-    ).unwrap();
-    const signatures = [];
-    for (const s of sigList.items.filter((x) => !x.invalidatedAt))
-      signatures.push({
-        label: `${PARTY_ROLE_LABELS[s.partyRole] ?? s.partyRole} · ${s.signerName}`,
-        png: await dispatch(openFile(s.imageFileId)),
-      });
+    // 1) 첨부 쪽 수로 상한을 먼저 본다(복호화 전, 검토 L2). 청구서는 최소 1쪽
     const attList = await dispatch(
       claimsApi.endpoints.listAttachments.initiate({ id: claim.id }, { subscribe: false, forceRefetch: true }),
     ).unwrap();
+    if (attList.totalPages + 1 > maxPages)
+      throw new Error(`첨부가 ${attList.totalPages}쪽이라 청구서가 ${maxPages}쪽을 넘습니다. 첨부를 줄여 주세요.`);
+
+    // 2) 복호화: 민감 값(+ 서명 commitment 대조), 서명 이미지, 첨부
+    const sensitive = await dispatch(readClaimSensitiveForDocument(claim.id, template));
+    if (claim.signMode === 'untact' && !sensitive.commitmentVerified)
+      throw new Error('서명한 뒤 청구 내용이 바뀌어 서명과 맞지 않습니다. 서명을 다시 받아 주세요.');
+    // 대면 청구의 불일치는 0008 기준(commitment_verified 필수는 비대면만)대로 막지 않고 commitmentVerified:false로 기록한다
+    const sigList = await dispatch(
+      claimsApi.endpoints.listSignatures.initiate({ id: claim.id }, { subscribe: false, forceRefetch: true }),
+    ).unwrap();
+    const live = sigList.items.filter((x) => !x.invalidatedAt);
+    const same = (a: string[], b: string[]) =>
+      a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
+    if (
+      !same(
+        live.map((x) => x.id),
+        sensitive.signatureIds,
+      )
+    )
+      throw new Error('서명 목록이 바뀌었습니다. 화면을 다시 확인한 뒤 만들어 주세요.');
+    const signatures: FormSignature[] = [];
+    for (const s of live) {
+      const png = await dispatch(openFile(s.imageFileId));
+      const size = pngSize(png);
+      if (!size || png.length > SIGNATURE_MAX_BYTES || size.w > SIGNATURE_MAX_SIDE || size.h > SIGNATURE_MAX_SIDE)
+        throw new Error('서명 이미지가 너무 크거나 올바르지 않습니다. 서명을 다시 받아 주세요.');
+      signatures.push({ label: `${PARTY_ROLE_LABELS[s.partyRole] ?? s.partyRole} · ${s.signerName}`, png });
+    }
     const attachments: Uint8Array[] = [];
     for (const a of [...attList.items].sort((x, y) => x.pageOrder - y.pageOrder))
       attachments.push(await dispatch(openFile(a.fileId)));
-    const font = await loadFont();
+    const font = await opts.loadFont();
+    const rows = claimFormRows(claim, template, { ...claim.values, ...sensitive.values }, attList.totalPages);
+    const rk = await dispatch(
+      claimsApi.endpoints.recipientKeys.initiate(
+        { ownerUserId: claim.ownerUserId },
+        { subscribe: false, forceRefetch: true },
+      ),
+    ).unwrap();
+    if (!rk.generation || rk.keys.length === 0)
+      throw new Error(
+        '담당 설계사의 기기 키가 없어 청구서를 암호화할 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
+      );
+    const generation = rk.generation;
     const t1 = now();
 
-    // 2) 보험사별 조립(수신처 표시만 다르다)
-    const rows = claimFormRows(claim, template, { ...claim.values, ...sensitive.values }, attList.totalPages);
-    const bundles = [];
-    for (const target of claim.targets) {
+    // 3) 보험사마다: 조립 → 평문 해시 → 새 DEK로 암호화 → 문서 등록(version 대조) → 업로드. 한 부씩 처리하고 평문 참조를 놓아 메모리 최고치를 낮춘다(L2)
+    const documents: ClaimDocumentsResult['documents'] = [];
+    /** 한 부 조립 → 평문 해시 → 새 DEK로 암호화. 평문 PDF는 이 함수 안에서만 살아 있고 밖으로는 암호문 쪽 값만 나간다 */
+    const sealOne = async (target: (typeof claim.targets)[number]) => {
       const insurer = target.insurerName ?? `보험사 ${target.insurerId}`;
       const layout = layoutClaimForm({
         title: template.title,
@@ -125,56 +173,61 @@ export function generateClaimDocuments(
         throw new Error(
           `칸을 넘는 항목이 있어 청구서를 만들 수 없습니다: ${[...new Set(r.overflow.map((i) => layout.labels[i]))].join(', ')}`,
         );
-      if (r.pageCount > DOCUMENT_MAX_PAGES)
-        throw new Error(`청구서가 ${DOCUMENT_MAX_PAGES}쪽을 넘습니다(${r.pageCount}쪽). 첨부를 줄여 주세요.`);
-      bundles.push({ seq: target.seq, bytes: r.bytes, pageCount: r.pageCount, pdfSha256: await sha256Hex(r.bytes) });
-    }
-    const t2 = now();
-
-    // 3) 새 DEK로 암호화(담당 설계사 기기 전부) → 문서 등록 → 암호문 업로드 → document_ready
-    const rk = await dispatch(
-      claimsApi.endpoints.recipientKeys.initiate(
-        { ownerUserId: claim.ownerUserId },
-        { subscribe: false, forceRefetch: true },
-      ),
-    ).unwrap();
-    if (!rk.generation || rk.keys.length === 0)
-      throw new Error(
-        '담당 설계사의 기기 키가 없어 청구서를 암호화할 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
+      if (r.pageCount > maxPages)
+        throw new Error(`청구서가 ${maxPages}쪽을 넘습니다(${r.pageCount}쪽). 첨부를 줄여 주세요.`);
+      const { dataKey, envelopes } = await encryptBytesForRecipients(
+        { tenantId: me.activeTenantId!, generation, recipients: rk.keys },
+        [{ fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: r.bytes }],
       );
-    const { dataKey, envelopes } = await encryptBytesForRecipients(
-      { tenantId: me.activeTenantId!, generation: rk.generation, recipients: rk.keys },
-      bundles.map((b) => ({ fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: b.bytes })),
-    );
-    const ciphers = envelopes.map(envelopeBytes);
-    if (ciphers.some((c) => c.length > DOCUMENT_MAX_BYTES))
-      throw new Error('청구서 파일이 20MB를 넘습니다. 첨부를 줄이거나 낮은 해상도로 다시 올려 주세요.');
-    const documents = [];
-    for (const [i, b] of bundles.entries())
-      documents.push({
-        targetSeq: b.seq,
-        kind: 'fax_bundle' as const,
-        cipherBytes: ciphers[i]!.length,
-        sizeBytes: b.bytes.length,
-        sha256Cipher: await sha256Hex(ciphers[i]!),
-        pdfSha256: b.pdfSha256,
-        pageCount: b.pageCount,
-        commitmentVerified: sensitive.commitmentVerified,
-      });
-    const reg = await dispatch(
-      claimsApi.endpoints.registerClaimDocuments.initiate(
-        { id: claim.id, body: { dataKey, documents } },
-        { track: false },
-      ),
-    ).unwrap();
-    for (const it of reg.items) {
-      const i = bundles.findIndex((b) => b.seq === it.targetSeq);
-      await dispatch(
-        claimsApi.endpoints.uploadFileBytes.initiate({ id: it.fileId, bytes: ciphers[i]! }, { track: false }),
+      return {
+        dataKey,
+        envelope: envelopes[0]!,
+        sizeBytes: r.bytes.length,
+        pageCount: r.pageCount,
+        pdfSha256: await sha256Hex(r.bytes),
+      };
+    };
+    for (const target of claim.targets) {
+      const { dataKey, envelope, sizeBytes, pageCount, pdfSha256 } = await sealOne(target);
+      const cipher = envelopeBytes(envelope);
+      if (cipher.length > maxBytes)
+        throw new Error(
+          `청구서 파일이 ${Math.round(maxBytes / 2 ** 20)}MB를 넘습니다. 첨부를 줄이거나 낮은 해상도로 다시 올려 주세요.`,
+        );
+      const reg = await dispatch(
+        claimsApi.endpoints.registerClaimDocuments.initiate(
+          {
+            id: claim.id,
+            body: {
+              dataKey,
+              expectedVersion: claim.version,
+              documents: [
+                {
+                  targetSeq: target.seq,
+                  kind: 'fax_bundle',
+                  cipherBytes: cipher.length,
+                  sizeBytes,
+                  sha256Cipher: await sha256Hex(cipher),
+                  pdfSha256,
+                  pageCount,
+                  commitmentVerified: sensitive.commitmentVerified,
+                },
+              ],
+            },
+          },
+          { track: false },
+        ),
       ).unwrap();
+      await dispatch(
+        claimsApi.endpoints.uploadFileBytes.initiate({ id: reg.items[0]!.fileId, bytes: cipher }, { track: false }),
+      ).unwrap();
+      documents.push({ targetSeq: target.seq, pageCount, sizeBytes });
     }
     const ready = await dispatch(
-      claimsApi.endpoints.claimDocumentReady.initiate({ id: claim.id }, { track: false }),
+      claimsApi.endpoints.claimDocumentReady.initiate(
+        { id: claim.id, body: { expectedVersion: claim.version } },
+        { track: false },
+      ),
     ).unwrap();
     dispatch(
       claimsApi.util.invalidateTags([
@@ -182,11 +235,7 @@ export function generateClaimDocuments(
         { type: 'Claim', id: 'LIST' },
       ]),
     );
-    const t3 = now();
-    return {
-      status: ready.status,
-      documents: bundles.map((b) => ({ targetSeq: b.seq, pageCount: b.pageCount, sizeBytes: b.bytes.length })),
-      timings: { decrypt: t1 - t0, assemble: t2 - t1, upload: t3 - t2, total: t3 - t0 },
-    };
+    const t2 = now();
+    return { status: ready.status, documents, timings: { decrypt: t1 - t0, perTarget: t2 - t1, total: t2 - t0 } };
   };
 }

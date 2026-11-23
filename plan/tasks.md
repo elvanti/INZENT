@@ -235,6 +235,7 @@ done_when: **060** 게시 후 수정 거부, 템플릿 데이터만 추가해 �
 | TASK-075 | 비대면 서명 링크(F16): 1회성 토큰·만료·2차 확인·시도 제한, **고객 페이지가 설계사 활성 기기 공개키로 브라우저에서 암호화해 제출**(서버는 평문 불가) | coder | 선행 대기 | G | `apps/api/src/modules/signing-links/**`, `apps/web/src/features/public-sign/**` | 062, 064, 070, 030 |
 | TASK-076 | 거래성 문자/알림톡(F17) 어댑터+발신번호 | coder | **결정 대기(N35)** | G | `…/delivery/adapters/sms/**` | 070 |
 | TASK-077 | 일괄 전송(A08)·청구내역 엑셀(A05, 마스킹 기본)·고객별 이력(A07) | coder | 선행 대기 | G | `apps/api/src/modules/claims/**`, `apps/web/src/features/claim-history/**` | 067, 074 |
+| (번호 미부여) D053-T2-4F | **운영 청구서 글꼴 배포**(D-053 T2-4 검토 L6): Noto Sans KR **정적 TrueType(glyf)** 1벌(OFL 1.1, 출처·버전·sha256 고정)을 배포 산출물 `/fonts/claim-ko.ttf`(같은 출처, CSP `connect-src 'self'`)에 넣는다. CFF OTF는 front/pdf fontkit 패치가 TypeError(`_addGlyph`)라 불가. 저장소에 폰트를 커밋할지·빌드 시 내려받을지·캐시 정책은 이 TASK에서 정한다. 글꼴이 바뀌면 같은 입력의 `pdfSha256`도 바뀐다(결정성 기준 갱신) | devops | 선행 대기 | G | `infra/**`·배포 설정, `front/web/public/fonts/**`(채택 시) | D-053 T2-4, 071b |
 
 done_when: **070** 도메인에 벤더 SDK import 0건, Fake로 제출→완료 통합 테스트, 어댑터 계약 테스트 틀. **078** golden 렌더 비교 통과(Node·브라우저 바이트 동일), 패치 없는 의존성으로 되돌리면 테스트가 실패, 50장 병합 측정 기록. **072** golden PDF, 평문이 서버·로그로 가지 않음(네트워크 점검), 대용량 메모리 상한 — 결정 후 확정. **074** 다운로드·상태 수기 입력·감사(내보내기 이벤트 기록). **073/076** 070 계약 테스트 통과, 결정 후 세부. **075** 만료·재사용·시도 초과 거부, 2차 확인 실패 시 정보 미노출, 토큰이 URL 로그에 안 남음, 서버·DB에 평문 없음, 보안 반박 검토. 2026-11-18 추가(D-031, #18 T1~T3):
   - (T1) 2차 확인 결과 저장은 조건부 `UPDATE … WHERE id=$id AND attempts=$prev AND status='opened'`(0행이면 재조회·재검증). 동시 요청 N개로 1회 시도에 N번 추측할 수 없음을 통합 테스트로 고정.

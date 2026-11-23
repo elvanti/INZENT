@@ -265,8 +265,11 @@
     pageCount: integer(1..200);
     commitmentVerified?: boolean;
   }[]  /* 1..12개 */;
+  expectedVersion?: integer(>0);
 }
 ```
+
+`expectedVersion`(D-053 T2-4): 브라우저가 문서를 조립할 때 읽은 청구 version. 있으면 지금 version과 같아야 한다(다르면 409 `version_conflict`, DEK·문서 행을 넣지 않음). 생략하면 대조하지 않는다(기존 호출 호환).
 
 **응답**
 
@@ -287,7 +290,7 @@
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
-- 이 경로: 400 `bad_target`, 403 `device_required`, 403 `mfa_required`, 404 `not_found`
+- 이 경로: 400 `bad_target`, 403 `device_required`, 403 `mfa_required`, 404 `not_found`, 409 `version_conflict`
 
 ### `claimDocumentReady`
 
@@ -301,6 +304,16 @@
 | 이름 | 위치 | 필수 | 형식·제약 |
 |---|---|---|---|
 | `id` | path | 예 | `string(uuid)` |
+
+**요청 본문** (`application/json`, 필수: 아니요)
+
+```text
+{
+  expectedVersion?: integer(>0);
+} | null
+```
+
+`expectedVersion`(D-053 T2-4): 있으면 지금 청구 version과 같아야 한다(다르면 409 `version_conflict`, 상태 그대로). 청구 행을 잠근 채 대조·전이한다.
 
 **응답**
 
@@ -316,7 +329,7 @@
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
-- 이 경로: 403 `device_required`, 403 `mfa_required`, 404 `not_found`, 409 `documents_missing`, 409 `documents_not_uploaded`, 409 `illegal_transition`
+- 이 경로: 403 `device_required`, 403 `mfa_required`, 404 `not_found`, 409 `documents_missing`, 409 `documents_not_uploaded`, 409 `illegal_transition`, 409 `version_conflict`
 
 ## 모듈 공통 오류
 
@@ -336,3 +349,4 @@
 |---|---|
 | 2026-11-21 | 최초 작성(TASK-096) |
 | 2026-11-23 | `getClaimSensitiveValues` 응답에 `signatures`(살아 있는 서명 commitment) 추가 — 브라우저 청구 PDF 조립의 commitment 대조(D-053 T2-4) |
+| 2026-11-23 | `registerClaimDocuments`·`claimDocumentReady`에 선택 `expectedVersion`(청구 version 대조, 불일치 409 `version_conflict`) — D-053 T2-4 검토 M1 |

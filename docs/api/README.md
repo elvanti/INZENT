@@ -256,3 +256,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-22 | 청구서 전달 기록 2개 operation(D-053 T2-2, delivery.md: `recordDeliveryOutcome`·`getClaimDelivery`), 오류 코드 9개 추가. 합계 92개 |
 | 2026-11-23 | 청구 민감 템플릿 값(D-053 T2-1): `getClaimSensitiveValues` 1개 operation(sensitive.md), `createClaim`·`updateClaim` 본문에 `valuesEnc`·`dataKey`, 청구 응답에 `hasSensitiveValues`. 기존 오류 코드(`bad_envelope`·`nothing_to_write`·`bad_data_key`·`wraps_incomplete`·`keys_loss_pending`)가 claims에서도 난다. T1-4(dfc0e54) devices 2개와 합쳐 합계 95개 |
 | 2026-11-23 | 브라우저 청구 PDF 조립(D-053 T2-4): `getClaimSensitiveValues` 응답에 `signatures`(commitment 대조용) 추가. operation 수 변화 없음(합계 95개) |
+| 2026-11-23 | D-053 T2-4 검토 M1: `registerClaimDocuments`·`claimDocumentReady`에 선택 `expectedVersion`(불일치 409 `version_conflict`). operation 수 변화 없음(합계 95개) |
