@@ -134,6 +134,17 @@ export function saveInPersonSignature(
   };
 }
 
+/**
+ * 저장된 민감 값을 이 기기에서 풀 수 없다(이 기기 앞 래핑본 없음 — 복구 불가 건너뛰기(D-055) 뒤 새 기기 등 — 또는 이 기기 키 분실·손상).
+ * 서버 응답 오류(권한·MFA 등)와 구분해 화면이 재입력을 안내한다(FN-058).
+ */
+export class ClaimSensitiveUnreadableError extends Error {
+  constructor() {
+    super('이 기기에서 저장된 민감 항목을 열 수 없습니다.');
+    this.name = 'ClaimSensitiveUnreadableError';
+  }
+}
+
 /** 청구 민감 값 불러오기: 암호문·이 기기 래핑본(기기 + 최근 MFA) → 이 기기에서 복호화. 없으면 {} */
 export function readClaimSensitiveValues(claimId: string, template: ClaimTemplate): Flow<Values> {
   return async (dispatch) => (await dispatch(readClaimSensitiveForDocument(claimId, template))).values;
@@ -159,9 +170,14 @@ export function readClaimSensitiveForDocument(
     const commitmentVerified = sigs.length > 0 && sigs.every((x) => x.commitmentSha256 === hash);
     const signatureIds = sigs.map((x) => x.id);
     if (!r.valuesEnc) return { values: {}, commitmentVerified, signatureIds };
-    const [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
-      { fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, envelope: r.valuesEnc },
-    ]);
+    let plain: string | undefined;
+    try {
+      [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
+        { fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, envelope: r.valuesEnc },
+      ]);
+    } catch {
+      throw new ClaimSensitiveUnreadableError();
+    }
     return { values: decodeSensitiveValues(template, plain!), commitmentVerified, signatureIds };
   };
 }

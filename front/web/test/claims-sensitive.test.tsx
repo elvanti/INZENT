@@ -253,3 +253,150 @@ describe('위자드 편집 왕복', () => {
     expect(screen.queryByLabelText(/^진단명/)).toBeNull();
   });
 });
+
+// FN-058 청구 작성 화면 연결: 복호화 불가 안내·재입력, 서명 무효 확인(D-054), 화면 이탈 시 평문 제거
+describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
+  const SIG = (over = {}) => ({
+    id: '88888888-8888-4888-8888-888888888888', partyRole: 'insured', signerName: '홍길동', method: 'in_person',
+    imageFileId: '99999999-9999-4999-8999-999999999990', signedAt: '2026-11-24T00:00:00Z', invalidatedAt: null, ...over,
+  });
+  async function seeded() {
+    signedIn(fresh());
+    const { saveClaim } = await import('../src/features/claims/flows');
+    let posted: Body | null = null;
+    fakeApi({
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: keys,
+      'POST /v1/claims': (b) => ((posted = b as Body), [201, claim()]),
+    });
+    await store.dispatch(
+      saveClaim({
+        line: 'pet',
+        ownerUserId: USER,
+        content: { signMode: 'in_person', insuredName: '홍길동', values: PLAIN },
+        sensitive: { current: { diagnosis: DIAG, treatment_detail: NOTE }, original: {} },
+      }),
+    );
+    vi.unstubAllGlobals();
+    return asStored(posted!);
+  }
+
+  it('이 기기에서 풀 수 없으면(래핑본 없음) 안내 → 새로 입력해 통째로 대체 암호화 저장(평문 0)', async () => {
+    const stored = await seeded();
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, { ...stored, wraps: [], signatures: [] }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: keys,
+      [`PATCH /v1/claims/${CL}`]: () => [200, claim({ version: 4 })],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    fireEvent.click(await screen.findByRole('button', { name: '민감 항목 열기(이 기기에서 복호화)' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('이 기기에서 저장된 민감 항목을 열 수 없습니다');
+    expect(screen.queryByLabelText(/^진단명/)).toBeNull();
+    // 아무것도 하지 않고 저장하면 저장된 암호문은 그대로(valuesEnc 없음)
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(api.calls.filter((c) => c.key === `PATCH /v1/claims/${CL}`)).toHaveLength(1));
+    expect(api.calls.find((c) => c.key === `PATCH /v1/claims/${CL}`)!.body).not.toHaveProperty('valuesEnc');
+    cleanup();
+    api.calls.length = 0;
+    renderApp(`/claims/${CL}/edit`);
+    fireEvent.click(await screen.findByRole('button', { name: '민감 항목 열기(이 기기에서 복호화)' }));
+    fireEvent.click(await screen.findByRole('button', { name: '민감 항목 새로 입력하기' }));
+    expect(screen.getByText(/새로 입력한 값이 저장된 민감 항목 전체를 대체합니다/)).toBeTruthy();
+    const diag = (await screen.findByLabelText(/^진단명/)) as HTMLInputElement;
+    expect(diag.value).toBe('');
+    fireEvent.change(diag, { target: { value: DIAG2 } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === `PATCH /v1/claims/${CL}`)).toBe(true));
+    const patch = api.calls.find((c) => c.key === `PATCH /v1/claims/${CL}`)!.body as Body;
+    expect(await open(patch)).toEqual({ diagnosis: DIAG2 });
+    for (const x of [DIAG, DIAG2, NOTE]) expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain(x);
+    noPlainInStore(DIAG, DIAG2, NOTE);
+  });
+
+  it('살아 있는 서명이 있으면 민감 값을 바꾼 저장 전에 "서명 N건 무효" 확인, 취소하면 요청 0, 확인하면 암호화 저장', async () => {
+    const stored = await seeded();
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, stored],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: keys,
+      [`PATCH /v1/claims/${CL}`]: () => [200, claim({ version: 4 })],
+      [`GET /v1/claims/${CL}/signatures`]: () => [
+        200,
+        { items: [SIG(), SIG({ id: '88888888-8888-4888-8888-888888888889', invalidatedAt: '2026-11-24T01:00:00Z' })] },
+      ],
+      [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/claims/${CL}/signatures`)).toBe(true));
+    fireEvent.click(await screen.findByRole('button', { name: '민감 항목 열기(이 기기에서 복호화)' }));
+    fireEvent.change(await screen.findByLabelText(/^진단명/), { target: { value: DIAG2 } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    const dlg = await screen.findByRole('dialog', { name: '받은 서명 1건이 무효가 됩니다' });
+    expect(dlg.textContent).toContain('이미 받은 서명은 무효가 되어 다시 받아야 합니다');
+    fireEvent.click(within(dlg).getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.calls.some((c) => c.key === `PATCH /v1/claims/${CL}`)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '저장하고 서명 다시 받기' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === `PATCH /v1/claims/${CL}`)).toBe(true));
+    const patch = api.calls.find((c) => c.key === `PATCH /v1/claims/${CL}`)!.body as Body;
+    expect(await open(patch)).toEqual({ diagnosis: DIAG2, treatment_detail: NOTE });
+    for (const x of [DIAG, DIAG2, NOTE]) expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain(x);
+  });
+
+  it('살아 있는 서명이 있어도 아무것도 바꾸지 않으면 확인 없이 저장하고 민감 값은 재전송하지 않는다', async () => {
+    const stored = await seeded();
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, stored],
+      [`PATCH /v1/claims/${CL}`]: () => [200, claim({ version: 4 })],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [SIG()] }],
+      [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/claims/${CL}/signatures`)).toBe(true));
+    fireEvent.click(await screen.findByRole('button', { name: '민감 항목 열기(이 기기에서 복호화)' }));
+    await screen.findByLabelText(/^진단명/);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === `PATCH /v1/claims/${CL}`)).toBe(true));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const patch = api.calls.find((c) => c.key === `PATCH /v1/claims/${CL}`)!.body as Record<string, unknown>;
+    expect(patch).not.toHaveProperty('valuesEnc');
+    expect(api.calls.some((c) => c.key.startsWith('GET /v1/recipient-keys'))).toBe(false);
+  });
+
+  it('살아 있는 서명이 있고 비민감 내용만 바꿔도 확인을 받는다(D-054)', async () => {
+    signedIn(fresh());
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`PATCH /v1/claims/${CL}`]: () => [200, claim({ version: 4 })],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [SIG()] }],
+      [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/claims/${CL}/signatures`)).toBe(true));
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '초코2' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByRole('dialog', { name: '받은 서명 1건이 무효가 됩니다' })).toBeTruthy();
+    expect(api.calls.some((c) => c.key === `PATCH /v1/claims/${CL}`)).toBe(false);
+  });
+
+  it('화면을 떠나면 복호화한 값은 화면(DOM)·store에 남지 않는다', async () => {
+    const stored = await seeded();
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, stored],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    fireEvent.click(await screen.findByRole('button', { name: '민감 항목 열기(이 기기에서 복호화)' }));
+    expect(((await screen.findByLabelText(/^진단명/)) as HTMLInputElement).value).toBe(DIAG);
+    fireEvent.click(screen.getAllByRole('link', { name: '청구' })[0]!);
+    await waitFor(() => expect(screen.queryByRole('heading', { name: '청구 7번 수정' })).toBeNull());
+    expect(document.body.innerHTML).not.toContain(DIAG);
+    noPlainInStore(DIAG, NOTE);
+  });
+});
