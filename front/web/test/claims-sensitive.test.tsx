@@ -352,6 +352,57 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     expect(((await screen.findByLabelText(/^진단명/)) as HTMLInputElement).value).toBe(DIAG);
   });
 
+  it('L4: 래핑본이 손상되면 첫 실패는 재시도 안내, 두 번째부터 새로 입력할 수 있다(대체 확인은 그대로)', async () => {
+    const stored = await seeded();
+    const w = stored.wraps[0]!;
+    const bad = { ...w, wrappedDek: (w.wrappedDek[0] === 'A' ? 'B' : 'A') + w.wrappedDek.slice(1) };
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, { ...stored, wraps: [bad], signatures: [] }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: keys,
+      [`PATCH /v1/claims/${CL}`]: () => [200, claim({ version: 4 })],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    fireEvent.click(await screen.findByRole('button', { name: OPEN }));
+    expect((await screen.findByRole('alert')).textContent).toContain('[DECRYPT_FAILED]');
+    expect(screen.queryByRole('button', { name: '민감 항목 새로 입력하기' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: OPEN }));
+    const reenter = await screen.findByRole('button', { name: '민감 항목 새로 입력하기' });
+    expect(screen.getByRole('alert').textContent).toContain('암호 검증에 실패했습니다');
+    fireEvent.click(reenter);
+    fireEvent.change(await screen.findByLabelText(/^진단명/), { target: { value: DIAG2 } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    const dlg = await screen.findByRole('dialog', { name: '저장된 민감 항목을 대체합니다' });
+    expect(patched(api)).toHaveLength(0);
+    fireEvent.click(within(dlg).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(patched(api)).toHaveLength(1));
+    expect(await open(patched(api)[0]!.body as Body)).toEqual({ diagnosis: DIAG2 });
+  });
+
+  it('L4: 이 기기 키 저장소 오류는 반복돼도 새로 입력 안내를 열지 않는다', async () => {
+    const stored = await seeded();
+    const api = fakeApi({ [`GET /v1/claims/${CL}`]: () => [200, claim()], [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, stored] });
+    const { keystore: ks } = await import('../src/platform/keystore');
+    const spy = vi.spyOn(ks, 'forUser').mockReturnValue({ loadDevice: () => Promise.reject(new Error('x')) } as ReturnType<typeof ks.forUser>);
+    renderApp(`/claims/${CL}/edit`);
+    for (let i = 1; i <= 3; i++) {
+      fireEvent.click(await screen.findByRole('button', { name: OPEN }));
+      await waitFor(() => expect(api.calls.filter((c) => c.key.endsWith('/sensitive-values'))).toHaveLength(i));
+      await screen.findByRole('alert');
+    }
+    expect(screen.queryByRole('button', { name: '민감 항목 새로 입력하기' })).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('I7: base64url이 아닌 봉투는 원문 예외 대신 [BAD_ENVELOPE]', async () => {
+    const stored = await seeded();
+    fakeApi({ [`GET /v1/claims/${CL}`]: () => [200, claim()], [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, { ...stored, valuesEnc: '!!!' }] });
+    renderApp(`/claims/${CL}/edit`);
+    fireEvent.click(await screen.findByRole('button', { name: OPEN }));
+    expect((await screen.findByRole('alert')).textContent).toContain('[BAD_ENVELOPE]');
+  });
+
   it('P6·I6: 새로 입력은 화면에 남은 민감 키 값을 비우고 시작, 취소하면 잠김 안내로 돌아간다', async () => {
     const stored = await seeded();
     const api = fakeApi({

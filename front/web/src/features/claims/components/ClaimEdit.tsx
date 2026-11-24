@@ -14,6 +14,7 @@ import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
 import { useGetClaimQuery } from '../api';
 import {
+  ClaimSensitiveDecryptError,
   ClaimSensitiveUnreadableError,
   claimSaveImpact,
   readClaimSensitiveValues,
@@ -56,6 +57,9 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
   const [sensBusy, setSensBusy] = useState(false);
   /** 저장된 민감 값을 이 기기에서 풀 수 없음(안내·재입력 유도). 'reentry' = 새로 입력해 대체하는 중 */
   const [unreadable, setUnreadable] = useState<false | 'notice' | 'reentry'>(false);
+  // 암호 검증 실패가 이어진 횟수(검토 L4). 2회면 손상으로 보고 재입력 길을 연다(저장소 일시 오류는 세지 않는다)
+  const [damagedTries, setDamagedTries] = useState(0);
+  const damaged = damagedTries >= 2;
   /** 확인(서명 무효·링크 회수·민감 값 대체)을 기다리는 저장 요청 */
   const [pending, setPending] = useState<{
     input: SaveClaimInput;
@@ -128,8 +132,16 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
       setValues((cur) => ({ ...cur, ...v }));
       setSensOriginal(v);
       setUnreadable(false);
+      setDamagedTries(0);
     } catch (err) {
-      if (err instanceof ClaimSensitiveUnreadableError) return setUnreadable('notice');
+      if (err instanceof ClaimSensitiveUnreadableError) {
+        setDamagedTries(0);
+        return setUnreadable('notice');
+      }
+      if (err instanceof ClaimSensitiveDecryptError && err.persistent) {
+        setDamagedTries(damagedTries + 1);
+        if (damagedTries >= 1) return setUnreadable('notice');
+      }
       const e = errorOf(err);
       setError(e.status === 404 ? OWNER_ONLY : e.message);
     } finally {
@@ -295,8 +307,12 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
               <p className={styles.muted}>민감 항목을 바꾸면 이미 받은 서명은 무효가 되어 다시 받아야 합니다.</p>
             ) : unreadable === 'notice' ? (
               <Notice role="alert" tone="warning">
-                이 기기에서 저장된 민감 항목을 열 수 없습니다. 서버에 이 기기 앞으로 암호화된 사본이 없습니다. 이 값을
-                열 수 있는 다른 등록 기기에서 고치거나, 새로 입력해 저장할 수 있습니다.{' '}
+                이 기기에서 저장된 민감 항목을 열 수 없습니다.{' '}
+                {damaged
+                  ? '여러 번 시도했지만 암호 검증에 실패했습니다(저장된 값이나 이 기기의 키 사본이 손상됐을 수 있음).'
+                  : '서버에 이 기기 앞으로 암호화된 사본이 없습니다.'}{' '}
+                먼저 다른 등록 기기에서 열리는지 확인해 주세요. 이 값을 열 수 있는 다른 등록 기기에서 고치거나, 새로
+                입력해 저장할 수 있습니다.{' '}
                 <Button variant="secondary" loading={sensBusy} onClick={() => void openSensitive()}>
                   다시 열기
                 </Button>{' '}

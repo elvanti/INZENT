@@ -1,6 +1,7 @@
 // 청구의 여러 단계 흐름(암호화 → 파일 등록 → 암호문 업로드 → 연결). redux-thunk로 store의 dispatch·getState를 쓴다(UI 비의존).
 // 서버·저장소에는 암호문만 간다. 사용 키는 청구 담당 설계사 기기 전부에 래핑한다.
 // 민감 템플릿 값(D-053 T2-1): 저장·불러오기 모두 여기서 암복호화하고, 평문은 호출한 화면의 상태로만 돌려준다(요청은 track:false).
+import { CryptoCoreError } from '@bozone/crypto-core';
 import { ENC_FIELD_TYPE_IDS, type ClaimTemplate, type InsuranceLine } from '@bozone/shared';
 import {
   decryptEnvelopes,
@@ -153,7 +154,11 @@ export class ClaimSensitiveUnreadableError extends Error {
  * 원 예외는 버리고(평문·키 정보가 섞이지 않게) 분류 코드만 남긴다(검토 I1).
  */
 export class ClaimSensitiveDecryptError extends Error {
-  constructor(readonly code: 'BAD_ENVELOPE' | 'DECRYPT_FAILED') {
+  /** persistent = 암호 검증 자체가 실패(손상된 래핑본·암호문, 다시 해도 같을 수 있음). 저장소 일시 오류는 false(검토 L4) */
+  constructor(
+    readonly code: 'BAD_ENVELOPE' | 'DECRYPT_FAILED',
+    readonly persistent = false,
+  ) {
     super(`민감 항목을 이 기기에서 여는 중 문제가 생겼습니다. 잠시 뒤 다시 열어 주세요. [${code}]`);
     this.name = 'ClaimSensitiveDecryptError';
   }
@@ -179,17 +184,21 @@ export function readClaimSensitiveForDocument(
     const r = await dispatch(
       claimsApi.endpoints.getClaimSensitiveValues.initiate({ id: claimId }, { subscribe: false, forceRefetch: true }),
     ).unwrap();
-    const hash = r.valuesEnc ? await sha256Hex(envelopeBytes(r.valuesEnc)) : null;
+    // 봉투 형식 오류는 원문 예외 대신 분류 코드로(검토 I7)
+    let hash: string | null = null;
+    let dekId = '';
+    try {
+      if (r.valuesEnc) {
+        hash = await sha256Hex(envelopeBytes(r.valuesEnc));
+        dekId = envelopeDekId(r.valuesEnc);
+      }
+    } catch {
+      throw new ClaimSensitiveDecryptError('BAD_ENVELOPE', true);
+    }
     const sigs = r.signatures ?? [];
     const commitmentVerified = sigs.length > 0 && sigs.every((x) => x.commitmentSha256 === hash);
     const signatureIds = sigs.map((x) => x.id);
     if (!r.valuesEnc) return { values: {}, commitmentVerified, signatureIds };
-    let dekId: string;
-    try {
-      dekId = envelopeDekId(r.valuesEnc);
-    } catch {
-      throw new ClaimSensitiveDecryptError('BAD_ENVELOPE');
-    }
     // 래핑본 없음만 "이 기기에서 열 수 없음"으로 확정한다(decryptEnvelopes와 같은 대조)
     if (!r.wraps.some((w) => w.dataKeyId.toLowerCase() === dekId)) throw new ClaimSensitiveUnreadableError();
     let plain: string | undefined;
@@ -197,8 +206,9 @@ export function readClaimSensitiveForDocument(
       [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
         { fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, envelope: r.valuesEnc },
       ]);
-    } catch {
-      throw new ClaimSensitiveDecryptError('DECRYPT_FAILED');
+    } catch (e) {
+      const damaged = e instanceof CryptoCoreError && (e.code === 'UNWRAP_FAILED' || e.code === 'DECRYPT_FAILED');
+      throw new ClaimSensitiveDecryptError('DECRYPT_FAILED', damaged);
     }
     return { values: decodeSensitiveValues(template, plain!), commitmentVerified, signatureIds };
   };
