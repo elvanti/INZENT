@@ -131,7 +131,7 @@ export function ClaimDetail({ id }: { id: string }) {
             </Button>
           ) : null}
         </section>
-        <PartiesPanel key={`parties-${c.id}`} claimId={c.id} />
+        <PartiesPanel key={`parties-${c.id}`} claimId={c.id} claimStatus={c.status} />
         <TargetsPanel claim={c} />
         <AttachmentsPanel claim={c} />
         <SignaturesPanel claim={c} />

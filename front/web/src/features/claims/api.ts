@@ -40,7 +40,12 @@ const api = generatedApi.enhanceEndpoints({
     // 상세(id) 태그는 무효화하지 않는다: 마운트된 상세가 삭제된 청구를 다시 조회해 404를 받지 않게(목록만 다시 받는다)
     deleteClaim: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
     setClaimTargets: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
-    transitionClaim: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
+    transitionClaim: {
+      invalidatesTags: (_r, _e, a) => [
+        { type: 'Claim', id: 'LIST' },
+        { type: 'Party', id: a.id },
+      ],
+    },
     listAttachments: {
       providesTags: (_r, _e, a) => [{ type: 'Attachment', id: a.id }],
     },
@@ -58,6 +63,7 @@ const api = generatedApi.enhanceEndpoints({
       invalidatesTags: (_r, _e, a) => [
         { type: 'SigningLink', id: a.id },
         { type: 'Claim', id: 'DETAIL' },
+        { type: 'Party', id: a.id },
       ],
     },
     revokeSigningLink: {

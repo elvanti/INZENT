@@ -367,6 +367,34 @@
 |---|---|---|---|
 | `id` | path | 예 | `string(uuid)` |
 
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  roles: {
+    role: PartyRole;   // "insured" | "guardian_father" | "guardian_mother" | "contractor" | "beneficiary" | "reward_recipient" | "claimant" | "account_holder" | "vet"
+    label: string;
+    required: boolean;
+    sameAs: PartyRole[];
+  }[];
+  items: {
+    role: PartyRole;
+    sameAsRole: PartyRole | null;
+    customerId: string(uuid) | null;
+    name: string | null;
+    phone: string | null;
+    relationCode: string | null;
+    jobText: string | null;
+    workplace: string | null;
+    address: string | null;
+  }[];
+  revision: string;
+  editable: boolean;
+}
+```
+
 **오류**
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
@@ -386,6 +414,31 @@
 |---|---|---|---|
 | `id` | path | 예 | `string(uuid)` |
 
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  items: {
+    role: PartyRole;
+    sameAsRole: PartyRole | null;
+    customerId: string(uuid) | null;
+    name: string | null;
+    phone: string | null;
+    relationCode: string | null;
+    jobText: string | null;
+    workplace: string | null;
+    address: string | null;
+  }[];
+  notices: {
+    role: PartyRole;
+    code: string;
+    message: string;
+  }[];
+}
+```
+
 **오류**
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
@@ -394,7 +447,7 @@
 
 ### `setClaimParties`
 
-`PUT /v1/claims/{id}/parties` — 당사자 전체 교체(draft만). 바뀐 행만 쓴다: 같은 내용이면 서명이 유지되고, 바뀌면 서명 무효·열린 링크 회수(0024). 고객을 고르면 주민번호 앞자리를 서버가 복사하고, 다른 사람이 되면 남지 않는다. `revision`은 조회 응답 값.
+`PUT /v1/claims/{id}/parties` — 당사자 전체 교체(draft만). 바뀐 행만 쓴다: 같은 내용이면 서명이 유지되고, 바뀌면 서명 무효·열린 링크 회수(0024). 고객을 고르면 주민번호 앞자리를 서버가 복사하고, 다른 사람이 되면 남지 않는다. `revision`은 조회 응답 값. `Cache-Control: no-store`.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `claim.write`(담당자 쓰기 범위)
@@ -409,18 +462,46 @@
 
 ```text
 {
-  revision: string;
+  revision: string(64자 이하);
   items: {
     role: PartyRole;
-    sameAsRole?: PartyRole | null;   // "동일"이면 다른 값은 모두 비운다
-    customerId?: string(uuid) | null; // 청구 담당자의 고객
-    name?: string | null;             // "동일"이 아니면 필수
-    phone?: string | null;
-    relationCode?: string | null;
-    jobText?: string | null;
-    workplace?: string | null;
-    address?: string | null;
+    sameAsRole?: PartyRole | null;                  // "동일"이면 다른 값은 모두 비운다(연쇄 동일 불가)
+    customerId?: string(uuid) | null;                // 청구 담당자의 활성 고객
+    name?: string(100자 이하) | null;                // "동일"이 아니면 필수
+    phone?: string(30자 이하, 숫자 8~12자리) | null; // 허용 문자 [0-9\s\-()+.]
+    relationCode?: string(20자 이하) | null;
+    jobText?: string(100자 이하) | null;
+    workplace?: string(100자 이하) | null;
+    address?: string(300자 이하) | null;
+  }[]  /* 9개 이하 */;
+}
+```
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  roles: {
+    role: PartyRole;
+    label: string;
+    required: boolean;
+    sameAs: PartyRole[];
   }[];
+  items: {
+    role: PartyRole;
+    sameAsRole: PartyRole | null;
+    customerId: string(uuid) | null;
+    name: string | null;
+    phone: string | null;
+    relationCode: string | null;
+    jobText: string | null;
+    workplace: string | null;
+    address: string | null;
+  }[];
+  revision: string;
+  editable: boolean;
 }
 ```
 

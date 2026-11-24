@@ -15,7 +15,7 @@ import type { AuthDeps } from './auth/config.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { claimFileRoutes } from './modules/claim-files/routes.js';
-import { claimPartyRoutes } from './modules/claim-parties/routes.js';
+import { claimPartyRoutes } from './modules/claim-parties/index.js';
 import { claimRoutes } from './modules/claims/routes.js';
 import { consentRoutes } from './modules/consents/routes.js';
 import { customerRecordRoutes } from './modules/customer-records/routes.js';

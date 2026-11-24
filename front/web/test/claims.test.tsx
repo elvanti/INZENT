@@ -8,6 +8,7 @@ import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
 // TASK-063/067(웹): 청구 작성(엔진 렌더·조건부 항목·저장), 목록 탭, 상세(보험사 선택·비대면 서명 링크·취소)
 const CL = '77777777-7777-4777-8777-777777777777';
+const emptyParties = (editable = true): [number, unknown] => [200, { roles: [], items: [], revision: 'r0', editable }];
 const claim = (over = {}) => ({
   id: CL, claimNo: 12, line: 'non_life', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: null, ownerUserId: 'u', targetCount: 0,
   updatedAt: '2026-11-19T00:00:00Z', templateId: 't', signMode: 'untact', source: 'manual', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
@@ -31,7 +32,11 @@ describe('템플릿', () => {
 
 describe('청구 작성', () => {
   it('미성년·교통사고에 따라 항목이 나타나고, 필수 누락은 저장 전에 막고, 저장하면 상세로', async () => {
-    const api = fakeApi({ 'POST /v1/claims': () => [201, claim({ signMode: 'in_person' })], [`GET /v1/claims/${CL}`]: () => [200, claim()] });
+    const api = fakeApi({
+      'POST /v1/claims': () => [201, claim({ signMode: 'in_person' })],
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+    });
     renderApp('/claims/new');
     expect(screen.queryByTestId('field-guardian_mode')).toBeNull();
     fireEvent.click(screen.getByText('피보험자가 미성년자입니다'));
@@ -74,6 +79,7 @@ describe('청구 목록·상세', () => {
     let links: object[] = [];
     const api = fakeApi({
       [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(cur.status === 'draft'),
       'GET /v1/insurers?line=non_life': () => [200, { items: [1, 2, 3, 4].map((id) => ({ id, code: `c${id}`, name: `보험${id}`, shortName: `보${id}`, faxAvailable: id !== 4, supportsGroupInsurance: false })) }],
       [`PUT /v1/claims/${CL}/targets`]: (b) => ((cur = claim({ targets: (b as { targets: { insurerId: number }[] }).targets.map((t, i) => ({ seq: i + 1, insurerId: t.insurerId, insurerName: `보험${t.insurerId}`, status: 'pending', isGroupInsurance: false })) })), [200, cur]),
       [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: links }],
@@ -119,6 +125,7 @@ describe('대면 서명', () => {
     let uploaded: Uint8Array | null = null;
     const api = fakeApi({
       [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(cur.status === 'draft'),
       [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: sigs }],
       'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
       'POST /v1/files': () => [201, { fileId: '88888888-8888-4888-8888-888888888888', uploadPath: '/v1/files/x/content' }],
@@ -161,6 +168,7 @@ describe('첨부', () => {
     const out = () => [200, { items, totalPages: items.reduce((a, b) => a + b.pageCount, 0) }] as [number, unknown];
     const api = fakeApi({
       [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'in_person' })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
       [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
       [`GET /v1/claims/${CL}/attachments`]: out,
       'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
@@ -211,6 +219,7 @@ describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
   const setup = () =>
     fakeApi({
       [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
       [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
       [`POST /v1/claims/${CL}/signing-links`]: () => [201, { requestId: 'l1', link: LINK, expiresAt: '2026-11-22T00:00:00Z' }],
     });

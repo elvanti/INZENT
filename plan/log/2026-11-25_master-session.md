@@ -1,0 +1,23 @@
+# 2026-11-25 Master 세션 로그
+
+- 사용자 요청: `main` 최신 pull(`ba3e7aa..6b9a848`) → `work/2026-11-24` 브랜치 생성·전환 → `back/jobs` `pnpm install` 완료(`@aws-sdk/client-s3 3.1164.0`) → FN-043(청구 당사자 1단계, `79470f4`) cherry-pick(`84fa63e`).
+- 초기 리뷰 반영(Master 전환 전 직접 수정): 권한별 `editable`(`owner_writable`), `phone` 엄격 검증(30자 상한·비숫자 차단), 고객 미연결 미성년 `guardian_mode` 맥락 복원, 기연결 삭제 고객 유지, `PUT` `Cache-Control: no-store`, 프론트 `transitionClaim`/`issueSigningLink` `Party` 태그 무효화, 409 충돌 `refetch`·"최신 값 불러오기", 360px `<fieldset>` 스타일 보완.
+  - `openapi:write`·`codegen`·관련 테스트(`claim-parties.test.ts`, `claim-parties.test.tsx`, `docs-api.test.mjs`)·`lint`·`typecheck` 통과. `back/api/openapi.json` prettier 미정리 1건 남음(후속 `coder` 위임 예정).
+- 사용자 지시: `AGENTS.md` 규칙대로 에이전트 운영 전환.
+- 위임(병렬 2건):
+  - `code-reviewer`(pro, 예상 4~7만 토큰): FN-043 전체 변경분(`main..HEAD` + 워킹 트리 수정) 독립 반박 검토 → `review/FN-043_review.md`.
+  - `web-tester`(inherit, 예상 3~5만 토큰): 360px 모바일 뷰포트에서 `PartiesPanel`(보기·편집·자동 채움·오류) 레이아웃 실측·콘솔/네트워크 점검 → `test/web/2026-11-25_FN-043-parties.md`.
+- `web-tester` 360px 실점검 PASS(`test/web/2026-11-25_FN-043-parties.md`): `360×800` 전 시나리오 `scrollWidth = 360`, 터치 `44px`·폰트 `16px`, 콘솔/CSP 오류 0건. 경미 2건(409 버튼 여백 2px, 피보험자 관계 라벨 중복).
+- `code-reviewer` 반박 검토 FAIL(`review/FN-043_review.md`): H1(`openapi.json` prettier), H2(`409 claim_locked` 강제 언마운트), H3(`life` 연쇄 `sameAsRole`), M1(백엔드 모듈 구조 분리), M2(클라이언트 검증·`prefill` 길이 상한), M3(`canEdit` 전환 시 `editing` 리셋), L1~L5·I1~I2.
+- 위임: `coder`(pro, 예상 8~12만 토큰) — H1~H3, M1~M3, L1~L3·L5 및 `web-tester` 경미 2건 일괄 반영, `openapi:write`·`prettier`·`codegen`·관련 테스트 확인.
+- `coder` 완료: H1(`openapi.json` prettier), M1(`claim-parties` 4파일 분리 + `app.ts` `index.js` import), M2(`prefill` 상한 보정 + `validateParties`), H2·M3·I2(`409 version_conflict`/`claim_locked` 분기·`locked` 언마운트 방지·`canEdit` 리셋), H3(`life` 연쇄 `sameAsRole` 옵션 제외·차단), L1(`docs/api/claims.md`), L2·L3·모바일 경미 2건(`.noticeAction`·`피보험자 관계`·`Select placeholder`), L5 회귀 테스트. 관련 테스트 5파일 115/115, `lint`·`format:check`·`typecheck` 통과.
+- 위임(병렬 2건, 기존 세션 재개):
+  - `code-reviewer`(예상 2~4만 토큰): 범위 재검토 및 `review/FN-043_review.md` 갱신.
+  - `web-tester`(예상 2~3만 토큰): 변경된 `PartiesPanel` 360px 재실측 및 `test/web/2026-11-25_FN-043-parties.md` 갱신.
+- `code-reviewer` 범위 재검토 PASS(`review/FN-043_review.md`): H1~H3·M1~M3·L1~L3·L5 해소, `lint`·`format:check`·`typecheck`·관련 5파일 115/115 통과.
+- `web-tester` 360×800 재실측 PASS(`test/web/2026-11-25_FN-043-parties.md`): `.noticeAction` 간격 10px, `409 claim_locked` 유지·닫기 복귀, 라벨·`Select`·`life` 연쇄 옵션 제외, 전 시나리오 `scrollWidth = 360`, 콘솔/CSP 오류 0건.
+- 위임: `debugger`(inherit, 예상 2~4만 토큰) — 유휴 상태에서 전체 테스트(`pnpm test`)·정적 검사·전체 빌드·CSP·ERD·토큰 검증.
+- `debugger` 전체 검증: `lint`·`format:check`·`typecheck`·`web`/`api`/`jobs` build·`csp-check`(12파일)·`tokens:check`·`tokens:check:spec` 전부 PASS. `pnpm test` 169/170 통과(2141 passed, 6 skipped), 1건 실패(`front/web/test/claims.test.tsx:196` — `PartiesPanel` `GET /parties` 목 누락으로 404 `role="alert"` 선출현). `erd:check`는 마이그레이션 미변경 + 로컬 Node `typescript: false` 제약(CI 확인 대상).
+- 위임: `coder`(기존 세션 재개, 예상 1~2만 토큰) — `front/web/test/claims.test.tsx`에 `GET /v1/claims/:id/parties` 목 보강 및 테스트·정적 검사 확인.
+- `coder` 회귀 수정 완료(`front/web/test/claims.test.tsx`): `emptyParties` 헬퍼로 `ClaimDetail` 테스트 5곳에 `GET /parties` 목 추가. `claims.test.tsx`(10/10)·`claim-parties.test.tsx`(7/7)·`lint`·`format:check`·`typecheck` 통과.
+- Master 커밋·`main` fast-forward·push 및 CI 확인 진행.

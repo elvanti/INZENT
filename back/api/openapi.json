@@ -8699,7 +8699,15 @@
                           ]
                         },
                         "phone": {
-                          "type": ["string", "null"]
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 30
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "relationCode": {
                           "anyOf": [
