@@ -838,6 +838,10 @@ export type UpdateClaimApiResponse = /** status 200 Default Response */ {
     isGroupInsurance: boolean;
     status: string;
   }[];
+  effects: {
+    invalidatedSignatures: number;
+    revokedLinks: number;
+  };
 };
 export type UpdateClaimApiArg = {
   id: string;

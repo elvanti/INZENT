@@ -276,6 +276,10 @@
     isGroupInsurance: boolean;
     status: string;
   }[];
+  effects: {
+    invalidatedSignatures: integer; // 이 저장으로 무효가 된 서명 수
+    revokedLinks: integer; // 이 저장으로 회수된 서명 링크 수
+  };
 }
 ```
 

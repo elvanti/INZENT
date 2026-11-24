@@ -210,6 +210,32 @@ function checkValues(schema: unknown, values: Record<string, unknown>, context: 
   return v.values;
 }
 
+/** 이 저장이 실제로 무효로 한 서명·회수한 서명 링크 수(FN-058 I9). 저장 전 조회와 저장 사이에 바뀐 것까지 포함한다 */
+const EffectsOut = z.object({ invalidatedSignatures: z.number().int(), revokedLinks: z.number().int() });
+
+/**
+ * 청구 행을 먼저 잠그고(0024 잠금 순서: 청구 행이 먼저, 쓸 권한이 없으면 0행이라 잠그지 않는다) 회수된 링크 수를 센다.
+ * 돌려준 함수를 쓰기 뒤에 부르면 이 트랜잭션의 무효·회수 건수. 무효화 트리거는 invalidated_at = now()(트랜잭션 시각)를 쓴다.
+ */
+async function trackEffects(tx: Tx, claimId: string) {
+  const revoked = async () =>
+    rowsOf<{ n: number }>(
+      await tx.execute(
+        sql`select count(*)::int as n from app.signature_request where claim_id = ${claimId} and status = 'revoked'`,
+      ),
+    )[0]!.n;
+  await tx.execute(sql`select 1 from app.claim where id = ${claimId} for no key update`);
+  const before = await revoked();
+  return async (): Promise<z.infer<typeof EffectsOut>> => ({
+    invalidatedSignatures: rowsOf<{ n: number }>(
+      await tx.execute(
+        sql`select count(*)::int as n from app.signature where claim_id = ${claimId} and invalidated_at = now()`,
+      ),
+    )[0]!.n,
+    revokedLinks: (await revoked()) - before,
+  });
+}
+
 /** 민감 값 쓰기 준비: 봉투 검사(sensitive) → 새 DEK가 있으면 청구 소유자 앞으로 넣는다 */
 async function prepareValuesEnc(
   tx: Tx,
@@ -354,7 +380,7 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             revertToDraft: z.boolean().default(false),
             memo: z.string().max(4000).nullable().optional(),
           }),
-          response: { 200: ClaimOut },
+          response: { 200: ClaimOut.extend({ effects: EffectsOut }) },
         },
       },
       async (req) => {
@@ -371,6 +397,8 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             insured_is_minor: b.insuredIsMinor ?? false,
           });
           const enc = await prepareValuesEnc(tx, req, cur.ownerUserId, b);
+          // DEK 저장(키 세대 잠금) 뒤에 청구를 잠근다: 파기 잡(0018)과 같은 순서
+          const effects = await trackEffects(tx, req.params.id);
           const n = rowsOf<{ id: string }>(
             await tx.execute(sql`update app.claim set
                 ${b.revertToDraft ? sql`status = 'draft',` : sql``}
@@ -387,7 +415,7 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               cur.version !== b.version ? '다른 곳에서 먼저 수정했습니다.' : '이 청구를 수정할 권한이 없습니다.',
             );
           await resolveClaimReentry(tx, req, req.params.id, b.dataKey?.id, enc?.envelope);
-          return (await loadClaim(tx, req.params.id))!;
+          return { ...(await loadClaim(tx, req.params.id))!, effects: await effects() };
         });
       },
     );

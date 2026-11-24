@@ -539,6 +539,25 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     expect(patched(api)).toHaveLength(0);
   });
 
+  it('I9: 저장 결과로 실제 무효·회수 건수를 알리고, 저장 중에는 입력을 잠근다', async () => {
+    signedIn(fresh());
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`PATCH /v1/claims/${CL}`]: async () => (await gate, [200, { ...claim({ version: 4 }), effects: { invalidatedSignatures: 2, revokedLinks: 1 } }]),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+    });
+    const { container } = renderApp(`/claims/${CL}/edit`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '초코2' } });
+    expect(container.querySelector('form')!.hasAttribute('inert')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(container.querySelector('form')!.hasAttribute('inert')).toBe(true));
+    release();
+    expect(await screen.findByText(/서명 2건이 무효가 되었습니다\. 서명 링크 1건이 취소되었습니다\./)).toBeTruthy();
+  });
+
   it('I8: 영향 조회가 응답하지 않으면 제한 시간 뒤 "확인하지 못함" 확인을 띄우고 저장할 수 있다', async () => {
     const { impactTimeout } = await import('../src/features/claims/flows');
     const before = impactTimeout.ms;

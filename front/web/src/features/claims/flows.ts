@@ -288,8 +288,11 @@ export interface SaveClaimInput {
   sensitive?: { current: Values; original: Values };
 }
 
+/** 저장 결과. 수정이면 effects = 실제로 무효가 된 서명·회수된 링크 수(검토 I9) */
+export type SavedClaim = ClaimDetail & { effects?: { invalidatedSignatures: number; revokedLinks: number } };
+
 /** 청구 저장: 민감 값이 바뀌었으면 새 DEK로 암호화(valuesEnc)해 같은 요청으로. 바뀌지 않았으면 보내지 않는다(서명 유지) */
-export function saveClaim(i: SaveClaimInput): Flow<ClaimDetail> {
+export function saveClaim(i: SaveClaimInput): Flow<SavedClaim> {
   return async (dispatch, getState) => {
     const change = i.sensitive ? sensitiveChange(i.sensitive.current, i.sensitive.original) : undefined;
     let enc: Pick<ClaimContent, 'valuesEnc' | 'dataKey'> = {};

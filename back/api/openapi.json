@@ -2620,6 +2620,23 @@
                         "required": ["seq", "insurerId", "insurerName", "faxNumber", "isGroupInsurance", "status"],
                         "additionalProperties": false
                       }
+                    },
+                    "effects": {
+                      "type": "object",
+                      "properties": {
+                        "invalidatedSignatures": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "revokedLinks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["invalidatedSignatures", "revokedLinks"],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -2643,7 +2660,8 @@
                     "hasSensitiveValues",
                     "memo",
                     "version",
-                    "targets"
+                    "targets",
+                    "effects"
                   ],
                   "additionalProperties": false
                 }

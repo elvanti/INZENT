@@ -238,6 +238,26 @@ describe('편집 왕복·재서명(0023 commitment)·감사', () => {
     expect(await live(c.id)).toBe(1);
   });
 
+  it('I9: PATCH 응답 effects는 이 저장이 무효로 한 서명·회수한 링크만 센다(이전 무효·회수는 빼고)', async () => {
+    const c = await secretClaim();
+    const link = (status: string) =>
+      t.pg.query(
+        `insert into app.signature_request (tenant_id, claim_id, token_hash, expires_at, status, roles, created_by)
+         values ($1, $2, $3, now() + interval '1 day', $4, '{insured}', $5)`,
+        [tenantId, c.id, randomBytes(32), status, P.userId],
+      );
+    await signNow(c.id, c.dek);
+    const a = await patch(c.id, c.version, { insuredName: '홍길순' });
+    expect(a.statusCode).toBe(200);
+    expect(a.json().effects).toEqual({ invalidatedSignatures: 1, revokedLinks: 0 });
+    const same = await patch(c.id, a.json().version, { insuredName: '홍길순' });
+    expect(same.json().effects).toEqual({ invalidatedSignatures: 0, revokedLinks: 0 });
+    await link('revoked');
+    await link('pending');
+    const b = await patch(c.id, same.json().version, { insuredName: '홍길동' });
+    expect(b.json().effects).toEqual({ invalidatedSignatures: 0, revokedLinks: 1 });
+  });
+
   it('null이면 민감 값을 지우고(서명 무효, hasSensitiveValues false), 서명 완료(signed) 뒤에는 민감 값 변경이 409 claim_locked', async () => {
     const c = await secretClaim();
     await signNow(c.id, c.dek);

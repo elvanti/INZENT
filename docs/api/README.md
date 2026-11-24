@@ -265,3 +265,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-24 | D-055 범위 재검토 I1: `getEnrollmentWitness` challenge 봉투 필드 유형 255 → 253(승인 challenge와 문맥 분리), 증인 증명 불일치 문구 분리(코드 `device_proof_invalid` 그대로). operation 수 변화 없음(합계 98개) |
 | 2026-11-24 | 증인 재래핑(D053-M3a): `submitWitnessRewrap` 1개 operation(devices.md), 오류 코드 `witness_proof_invalid`(403) 추가 — 증인 증명 불일치는 이제 이 코드(재검토 Ib). 합계 99개 |
 | 2026-11-24 | 재입력 표시 조회(FN-057): `listSensitiveReentries` 1개 operation(sensitive.md). 표시는 `putCustomerSensitive`·`updateClaim`이 새 키로 저장할 때 닫힌다(감사 `reentry_resolved`). 합계 100개 |
+| 2026-11-24 | `updateClaim` 응답에 `effects`(무효 서명·회수 링크 수, FN-058 I9) 추가. operation 수 변화 없음(합계 100개) |

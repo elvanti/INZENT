@@ -7,7 +7,7 @@ import {
   type ClaimAccidentType,
   type InsuranceLine,
 } from '@bozone/shared';
-import { Button, Checkbox, Dialog, Notice, RadioGroup, Select, TextField } from '@bozone/ui';
+import { Button, Checkbox, Dialog, Notice, RadioGroup, Select, TextField, useToast } from '@bozone/ui';
 import { generatedApi } from '../../../platform/api/generated';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
@@ -56,6 +56,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
   const [sensOriginal, setSensOriginal] = useState<Values | null>(id ? null : {});
   const [sensBusy, setSensBusy] = useState(false);
   /** 저장된 민감 값을 이 기기에서 풀 수 없음(안내·재입력 유도). 'reentry' = 새로 입력해 대체하는 중 */
+  const toast = useToast();
   const [unreadable, setUnreadable] = useState<false | 'notice' | 'reentry'>(false);
   // 암호 검증 실패가 이어진 횟수(검토 L4). 2회면 손상으로 보고 재입력 길을 연다(저장소 일시 오류는 세지 않는다)
   const [damagedTries, setDamagedTries] = useState(0);
@@ -170,6 +171,13 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     setError(null);
     try {
       const saved = await dispatch(saveClaim(input));
+      // 확인한 뒤 저장까지 사이에 바뀐 것도 있을 수 있어 서버가 센 실제 결과를 알린다(검토 I9)
+      const fx = saved.effects;
+      const done = [
+        fx?.invalidatedSignatures ? `서명 ${fx.invalidatedSignatures}건이 무효가 되었습니다.` : '',
+        fx?.revokedLinks ? `서명 링크 ${fx.revokedLinks}건이 취소되었습니다.` : '',
+      ].filter(Boolean);
+      if (done.length) toast.show({ tone: 'warning', title: `저장했습니다. ${done.join(' ')}` });
       navigate(`/claims/${saved.id}`, { replace: true });
     } catch (err) {
       setError(operationError(err));
@@ -220,7 +228,8 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
   return (
     <>
       <h1 className={styles.title}>{id ? `청구 ${existing.data?.claimNo}번 수정` : '청구 작성'}</h1>
-      <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
+      {/* 저장 중 바꾼 입력은 저장되지 않으므로 잠근다(제출 시점 값을 보낸다, 검토 I9) */}
+      <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate inert={busy}>
         <section className={styles.panel} aria-label="기본 정보">
           {id ? (
             <p className={styles.muted}>{CLAIM_LINE_LABELS[line]}</p>
