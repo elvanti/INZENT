@@ -165,7 +165,7 @@
 
 ### `listSensitiveReentries`
 
-`GET /v1/sensitive-reentries` — 잃은 키 때문에 다시 입력해야 하는 열린 필드 이름(FN-057). 암호문·키 id는 없다. 응답은 `Cache-Control: no-store`. 닫는 API는 따로 없고, `putCustomerSensitive`·`updateClaim`이 잃은 DEK가 아닌 키로 새 값을 저장한 트랜잭션에서 닫는다(감사 `reentry_resolved`). `null`로 지우면 닫히지 않는다.
+`GET /v1/sensitive-reentries` — 잃은 키 때문에 다시 입력해야 하는 열린 필드 이름(FN-057). 암호문·키 id는 없다. 응답은 `Cache-Control: no-store`. 닫는 API는 따로 없고, `putCustomerSensitive`·`updateClaim`이 같은 요청의 새 `dataKey`로 새 값을 저장한 트랜잭션에서 닫는다(감사 `reentry_resolved`). `null`로 지우면 닫히지 않는다.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 보이는 범위는 담당자 가시성(고객과 같은 규칙), 밖이면 빈 목록
 - 권한: `customer.read`(customer) 또는 `claim.read`(claim)

@@ -77,7 +77,8 @@ export function CustomerDetail({ id }: { id: string }) {
             ))}
           </dl>
         </section>
-        <SensitivePanel customer={c} />
+        {/* key: 고객을 옮기면 열어 둔·입력 중인 평문을 버린다 */}
+        <SensitivePanel key={c.id} customer={c} />
         <ConsentsPanel customerId={c.id} ownerUserId={c.ownerUserId} />
         <CustomerClaimsPanel customerId={c.id} />
         <PoliciesPanel customerId={c.id} />
@@ -135,30 +136,32 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
       setBusy(false);
     }
   };
+  // 보낼 항목만 정한다. 입력도 없고 열어 본 기존 메모도 없으면 메모는 보내지 않는다(빈 값이 기존 메모를 덮거나 재입력 표시를 닫지 않게)
+  const writeNote = Boolean(note || values?.medicalNote);
+  const writeRrn = rrnEnabled && rrn.length === 13;
+  const canSave = (writeNote || writeRrn) && !(rrnEnabled && rrn.length > 0 && !writeRrn);
   const save = async () => {
     setBusy(true);
     setError(null);
+    const rrnText = `${rrn.slice(0, 6)}-${rrn.slice(6)}`;
     try {
       await dispatch(
         writeSensitive(customer.id, customer.ownerUserId, customer.version, {
-          // 열어 보지 않고 새로 쓰는데 메모가 비었으면 메모는 건드리지 않는다(빈 값이 기존 메모를 덮거나 재입력 표시를 닫지 않게)
-          ...(values || note ? { medicalNote: note } : {}),
-          ...(rrnEnabled && rrn ? { rrn: `${rrn.slice(0, 6)}-${rrn.slice(6)}` } : {}),
+          ...(writeNote ? { medicalNote: note } : {}),
+          ...(writeRrn ? { rrn: rrnText } : {}),
         }),
       );
-      setValues({
-        medicalNote: values || note ? note : null,
-        rrn: rrnEnabled && rrn ? `${rrn.slice(0, 6)}-${rrn.slice(6)}` : (values?.rrn ?? null),
-      });
+      // 열어 보지 않고 저장했으면 나머지 값은 모르므로 다시 '보기' 전 상태로 둔다
+      setValues((v) => v && { medicalNote: writeNote ? note : v.medicalNote, rrn: writeRrn ? rrnText : v.rrn });
       setEditing(false);
       setRrn('');
+      setNote('');
     } catch (e) {
       setError(operationError(e));
     } finally {
       setBusy(false);
     }
   };
-
   return (
     <section className={styles.panel} aria-labelledby="sens-h">
       <div className={styles.panelHead}>
@@ -185,16 +188,10 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
             />
           ) : null}
           <div className={styles.pager}>
-            <Button variant="secondary" onClick={() => setEditing(false)}>
+            <Button variant="secondary" onClick={() => (setEditing(false), setRrn(''), setNote(''))}>
               취소
             </Button>
-            <Button
-              loading={busy}
-              onClick={() => void save()}
-              disabled={
-                (rrnEnabled && rrn.length > 0 && rrn.length !== 13) || (!values && !note && !(rrnEnabled && rrn))
-              }
-            >
+            <Button loading={busy} onClick={() => void save()} disabled={!canSave}>
               암호화해 저장
             </Button>
           </div>

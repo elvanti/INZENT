@@ -386,7 +386,7 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               cur.version !== b.version ? 'version_conflict' : 'forbidden',
               cur.version !== b.version ? '다른 곳에서 먼저 수정했습니다.' : '이 청구를 수정할 권한이 없습니다.',
             );
-          await resolveReentries(tx, req, 'claim', req.params.id, { values_enc: enc?.envelope });
+          await resolveReentries(tx, req, 'claim', req.params.id, b.dataKey?.id, { values_enc: enc?.envelope });
           return (await loadClaim(tx, req.params.id))!;
         });
       },

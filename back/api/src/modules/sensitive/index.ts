@@ -52,23 +52,25 @@ function checkEnvelope(b64: string, fieldType: keyof typeof ENC_FIELD_TYPE_IDS, 
 }
 
 /**
- * 재입력 표시 닫기(FN-057, N31 (b)): 값을 쓴 같은 트랜잭션에서, 잃은 DEK가 아닌 키로 쓴 필드만 닫는다.
- * 지움(null)·잃은 DEK로 다시 쓰기는 해결이 아니다. 테넌트·담당자 쓰기 범위·열린 행 한 번은 RLS(0017 owner_scope_upd)가 강제한다.
+ * 재입력 표시 닫기(FN-057, N31 (b)): 값을 쓴 같은 트랜잭션에서, 이 요청이 새로 등록한 DEK(insertDataKey — 커밋 때 active 기기 전부 래핑을 DB가 보장)로 쓴 필드만 닫는다.
+ * 지움(null)·기존 DEK(다른 복구 불가 DEK 포함)로 다시 쓰기는 해결이 아니다. 테넌트·담당자 쓰기 범위·열린 행 한 번은 RLS(0017 owner_scope_upd)가 강제한다.
  */
 export async function resolveReentries(
   tx: Tx,
   req: FastifyRequest,
   entityType: 'customer' | 'claim',
   entityId: string,
+  newDekId: string | undefined,
   written: Record<string, Buffer | null | undefined>,
 ): Promise<void> {
+  if (!newDekId) return;
   let n = 0;
   for (const [field, env] of Object.entries(written)) {
-    if (!env) continue;
+    if (!env || readEnvelopeHeader(env).dekId !== newDekId.toLowerCase()) continue;
     n += rowsOf<{ id: string }>(
       await tx.execute(sql`update app.sensitive_reentry set resolved_at = now(), resolved_via = 'planner_input'
         where entity_type = ${entityType} and entity_id = ${entityId} and field = ${field} and resolved_at is null
-          and lost_data_key_id <> ${readEnvelopeHeader(env).dekId}::uuid
+          and lost_data_key_id <> ${newDekId}::uuid
         returning id`),
     ).length;
   }
@@ -253,7 +255,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 cur.version !== b.version ? 'version_conflict' : 'forbidden',
                 '수정할 수 없습니다.',
               );
-            await resolveReentries(tx, req, 'customer', r.id, { rrn_enc: rrn, medical_note_enc: med });
+            await resolveReentries(tx, req, 'customer', r.id, b.dataKey?.id, { rrn_enc: rrn, medical_note_enc: med });
             return {
               id: r.id,
               version: r.version,

@@ -70,6 +70,14 @@ describe('고객 재입력', () => {
     expect(await audits(id)).toBe(0);
   });
 
+  it('새로 등록하지 않은 다른 기존 DEK로 쓰면(복구 불가일 수 있다) 저장은 되지만 닫히지 않는다', async () => {
+    const { id } = await lostCustomer();
+    const other = (await lostCustomer()).dek;
+    const e = await encryptField(other, { tenantId, fieldTypeId: ENC_FIELD_TYPE_IDS.medical_note }, text('x'));
+    expect((await call('PUT', `/customers/${id}/sensitive`, P.token, { version: await version(id), medicalNoteEnc: b64(e) })).statusCode).toBe(200);
+    expect(await fields('customer', id)).toEqual(['medical_note_enc']);
+  });
+
   it('저장이 실패하면(version 충돌) 표시도 그대로다', async () => {
     const { id } = await lostCustomer();
     const s = await seal(ENC_FIELD_TYPE_IDS.medical_note);

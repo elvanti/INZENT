@@ -115,11 +115,11 @@ describe('고객 상세', () => {
     fireEvent.click(await screen.findByRole('button', { name: '새로 쓰기' }));
     type('진료 메모', NOTE);
     fireEvent.click(screen.getByRole('button', { name: '암호화해 저장' }));
-    await screen.findByRole('button', { name: '가리기' });
+    // 열어 보지 않고 저장하면 다시 잠긴 상태(FN-057 검토 H1: 열지 않은 값을 빈 값으로 착각하지 않게)
+    await screen.findByRole('button', { name: '보기' });
     const put = api.calls.find((c) => c.key.startsWith('PUT'))!;
     expect(JSON.stringify(put.body)).not.toContain('요추');
     expect(put.body).toMatchObject({ version: 1 });
-    fireEvent.click(screen.getByRole('button', { name: '가리기' }));
     expect(screen.queryByText(NOTE)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '보기' }));
     expect(await screen.findByText(NOTE)).toBeTruthy();
