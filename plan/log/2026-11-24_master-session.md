@@ -32,3 +32,7 @@
   - 범위 재검토(원 검토자) 진행. push worktree에 8c1b114·9982b0a cherry-pick(충돌 0), doc이 v1.5 FN-058·화면명세(UI-10·POL-04·POL-01) 갱신 중. 이후 에이전트 유휴 시 M3a+타임아웃+FN-058 일괄 push.
 - FN-058 31a5fe2 범위 재검토 PASS(원 검토자 약 4만, 33 통과·탐침 Q1~Q4): P3~P6 차단 확인, signing-links 권한·캐시 정상, envelopeDekId 헤더 파서 검사 후 읽기. 후속(추천 채택: FN-058 후속 TASK로 기록): L4 손상 래핑본이면 DECRYPT_FAILED 재시도만(새로 입력 경로 없음, 가용성), I7 봉투 해시 base64 오류 원문 노출, I8 영향 조회 시간 제한 없음, I9 조회·저장 사이 틈(PATCH 응답에 무효·회수 건수 → L3와 함께), I10 링크 만료 클라이언트 시계.
 - 기능정의서 v1.5(doc): FN-058 진행중 → 완료, 화면명세 UI-10·POL-01·POL-04 갱신, 집계 완료47·진행18·대기13·보류4.
+- 일괄 push(7커밋, ba3e7aa..c5f4eaa) 훅 통과(2076·912초·csp 12) 후 전송 중 "send-pack: unexpected disconnect" 재발(13시와 동일). 가설: 훅 총 소요 ~20분 동안 원격 연결 유휴 끊김(성공 push는 테스트 ~680초). GIT_TRACE로 재시도해 단계 시각 확인. 재발 시 debugger에 원인·대책(훅 단축 등) 위임.
+- GIT_TRACE 재시도 실패: trace가 훅 테스트를 1254초로 늘려 eslint boundaries 60초 타임아웃(진단 설정 탓, **실수 기록**: GIT_TRACE는 훅·테스트 git 호출까지 전파됨). 전송 끊김(2회, 테스트 ~910초+)과 훅 장기화가 구조 문제 → debugger(opus, 격리 worktree): 가설 확인(원격 쓰기 실험 금지) + 검사 약화 없는 대책(추천: 사전 verify가 트리·스크립트 해시 표식 기록, 훅은 일치 시 재실행 생략·old-guard 항상). FN-057 착수는 push 해소 후.
+- 일괄 push(7커밋) 성공: 다른 작업 없이 유휴 상태에서 훅 약 14분(테스트 621초, 2076 통과), CI 5잡 성공. 훅 장기화·전송 끊김의 원인은 확인하지 않음(유휴 때만 push).
+- FN-057 423 안내(17bc884) push·CI 성공. 재입력 해결(a6ad6fc) 반박 검토 FAIL(H1·H2·M1·L1) → 7ca5061 수정 → 범위 재검토 PASS(`review/FN-057-reentry_review.md`, 누계 약 28.9만 토큰).
