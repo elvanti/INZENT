@@ -19,6 +19,7 @@ import type { AuthDeps } from '../../auth/config.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
+import { resolveConsentEvidenceReentries } from '../sensitive';
 
 const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
@@ -188,12 +189,15 @@ export function consentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           };
           const issues = validateConsentRecord(draft, await documents(tx));
           if (issues.length) throw new HttpError(400, 'invalid_consent', issues.map((i) => i.message).join(' / '));
-          return rowsOf<{ id: string }>(
+          const rid = rowsOf<{ id: string }>(
             await tx.execute(sql`insert into app.consent_record (tenant_id, customer_id, consent_document_id, granted, method, signature_id, evidence_file_id,
                                    collected_by_user_id, granted_at, expires_at)
               values (${req.tenant!.tenantId}, ${req.params.id}, ${b.consentDocumentId}, ${b.granted}, ${b.method}, ${b.signatureId ?? null},
                 ${b.evidenceFileId ?? null}, ${req.auth!.sub}, ${at}::timestamptz, ${b.expiresAt ?? null}::timestamptz) returning id`),
           )[0]!.id;
+          // 잃은 키의 증빙으로 받은 동의를 새 증빙으로 다시 받았으면 재입력 표시를 닫는다(FN-057)
+          if (b.evidenceFileId) await resolveConsentEvidenceReentries(tx, req, req.params.id);
+          return rid;
         });
         return reply.status(201).send({ id });
       },

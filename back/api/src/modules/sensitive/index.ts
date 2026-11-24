@@ -8,7 +8,7 @@ import { readEnvelopeHeader } from '@bozone/crypto-core';
 import { ENC_FIELD_TYPE_IDS, type PARTY_ROLES } from '@bozone/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { b64url, fromB64url } from '../../auth/crypto.js';
@@ -93,6 +93,53 @@ export const resolveClaimReentry = (
   newDekId: string | undefined,
   envelope: Buffer | null | undefined,
 ) => resolveReentries(tx, req, 'claim', claimId, newDekId, { values_enc: envelope });
+
+/**
+ * 파일 재입력 표시 닫기(FN-057): 잃은 키의 파일(file_object 'content')은 같은 자리에 새 파일을 건 트랜잭션에서만 닫는다(떼기·삭제는 해결이 아니다).
+ * 새 파일 = 살아 있고, DEK가 잃은 DEK가 아니며 표시 뒤에 만들어졌고(그때 active 기기 전부 래핑을 DB가 보장) 복구 불가 표식이 없다.
+ * cond는 sensitive_reentry 별칭 r 기준 조건이다.
+ */
+async function closeFileReentries(tx: Tx, req: FastifyRequest, cond: SQL): Promise<void> {
+  const closed = rowsOf<{ id: string }>(
+    await tx.execute(sql`update app.sensitive_reentry r set resolved_at = now(), resolved_via = 'planner_input'
+      where r.entity_type = 'file_object' and r.field = 'content' and r.resolved_at is null and ${cond}
+      returning r.entity_id::text as id`),
+  );
+  for (const { id } of closed)
+    await audit(tx, req, {
+      action: 'reentry_resolved',
+      tenantId: req.tenant!.tenantId,
+      actorId: req.auth!.sub,
+      entityType: 'file_object',
+      entityId: id,
+      meta: { method: 'planner_input' },
+    });
+}
+const freshFile = (
+  fileId: SQL,
+) => sql`exists (select 1 from app.file_object f join app.data_key k on k.id = f.data_key_id
+  where f.id = ${fileId} and f.deleted_at is null and k.status = 'active' and k.id <> r.lost_data_key_id and k.created_at > r.created_at
+    and not exists (select 1 from app.data_key_unrecoverable u where u.data_key_id = k.id))`;
+
+/** 자리(증권·청구 첨부)의 파일을 새 파일로 바꿨을 때 이전 파일의 재입력 표시를 닫는다 */
+export const resolveReplacedFileReentry = (tx: Tx, req: FastifyRequest, oldFileId: string, newFileId: string) =>
+  closeFileReentries(tx, req, sql`r.entity_id = ${oldFileId}::uuid and ${freshFile(sql`${newFileId}::uuid`)}`);
+
+/**
+ * 동의 증빙: 한 파일이 여러 동의(종류)의 증빙일 수 있으므로, 그 파일을 쓰는 살아 있는 동의의 종류마다
+ * 표시 뒤 새 증빙 파일로 다시 받은 기록이 있을 때 닫는다(recordConsent가 기록한 트랜잭션에서 부른다)
+ */
+export const resolveConsentEvidenceReentries = (tx: Tx, req: FastifyRequest, customerId: string) =>
+  closeFileReentries(
+    tx,
+    req,
+    sql`r.entity_id in (select evidence_file_id from app.consent_record where customer_id = ${customerId} and evidence_file_id is not null)
+      and not exists (select 1 from app.consent_record o join ref.consent_document d on d.id = o.consent_document_id
+        where o.evidence_file_id = r.entity_id and o.revoked_at is null
+          and not exists (select 1 from app.consent_record n join ref.consent_document nd on nd.id = n.consent_document_id
+            where n.customer_id = o.customer_id and nd.consent_type = d.consent_type and n.revoked_at is null
+              and n.created_at > r.created_at and ${freshFile(sql`n.evidence_file_id`)}))`,
+  );
 
 /**
  * 청구 민감 템플릿 값(D-053 T2-1, claim.values_enc) 쓰기 조각(claims 라우트가 생성·수정 SQL에 끼운다). 암호문 열 이름은 이 모듈에만 둔다(R9).
@@ -285,20 +332,37 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           operationId: 'listSensitiveReentries',
           tags: ['sensitive'],
           querystring: z.object({ entityType: z.enum(['customer', 'claim']), entityId: z.uuid() }),
-          response: { 200: z.object({ items: z.array(z.object({ field: z.string(), createdAt: z.string() })) }) },
+          response: {
+            200: z.object({
+              items: z.array(z.object({ field: z.string(), createdAt: z.string(), refId: z.uuid().optional() })),
+            }),
+          },
         },
       },
       async (req, reply) => {
         const q = req.query;
         permit(req, q.entityType === 'customer' ? 'customer.read' : 'claim.read', now());
-        const items = await deps.db.tenant(ctxOf(req), async (tx) =>
-          rowsOf<{ field: string; createdAt: string }>(
-            await tx.execute(sql`select field, created_at::text as "createdAt" from app.sensitive_reentry
-              where entity_type = ${q.entityType} and entity_id = ${q.entityId} and resolved_at is null order by field`),
+        // 파일은 그 파일이 걸린 자리(계약 증권·살아 있는 동의 증빙·청구 첨부)로 보여 준다. refId = 그 자리 행 id(파일 id 아님)
+        const open = sql`r.entity_type = 'file_object' and r.resolved_at is null`;
+        const files =
+          q.entityType === 'customer'
+            ? sql`select 'policy_certificate', r.created_at, p.id from app.sensitive_reentry r join app.policy p on p.certificate_file_id = r.entity_id
+                    where ${open} and p.customer_id = ${q.entityId} and p.deleted_at is null
+                  union all
+                  select 'consent_evidence', r.created_at, c.id from app.sensitive_reentry r join app.consent_record c on c.evidence_file_id = r.entity_id
+                    where ${open} and c.customer_id = ${q.entityId} and c.revoked_at is null`
+            : sql`select 'claim_attachment', r.created_at, a.id from app.sensitive_reentry r join app.claim_attachment a on a.file_id = r.entity_id
+                    where ${open} and a.claim_id = ${q.entityId} and a.deleted_at is null`;
+        const rows = await deps.db.tenant(ctxOf(req), async (tx) =>
+          rowsOf<{ field: string; createdAt: string; refId: string | null }>(
+            await tx.execute(sql`select field, created_at::text as "createdAt", ref::text as "refId" from (
+                select field, created_at, null::uuid as ref from app.sensitive_reentry
+                  where entity_type = ${q.entityType} and entity_id = ${q.entityId} and resolved_at is null
+                union all ${files}) x order by field, ref`),
           ),
         );
         void reply.header('cache-control', 'no-store');
-        return { items };
+        return { items: rows.map(({ refId, ...i }) => (refId ? { ...i, refId } : i)) };
       },
     );
 

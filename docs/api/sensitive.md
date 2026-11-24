@@ -167,6 +167,8 @@
 
 `GET /v1/sensitive-reentries` — 잃은 키 때문에 다시 입력해야 하는 열린 필드 이름(FN-057). 암호문·키 id는 없다. 응답은 `Cache-Control: no-store`. 닫는 API는 따로 없고, `putCustomerSensitive`·`updateClaim`이 같은 요청의 새 `dataKey`로 새 값을 저장한 트랜잭션에서 닫는다(감사 `reentry_resolved`). `null`로 지우면 닫히지 않는다.
 
+잃은 키의 파일은 그 파일이 걸린 자리로 보여 준다: `customer`는 계약 증권(`field` `policy_certificate`, `refId` = 계약 id)·철회되지 않은 동의의 증빙(`consent_evidence`, `refId` = 동의 기록 id), `claim`은 살아 있는 첨부(`claim_attachment`, `refId` = 첨부 id). 파일 표시는 `setPolicyCertificate`(새 파일로 바꾸기)·`addAttachment`(`replacesAttachmentId`)·`recordConsent`(새 증빙)가 닫는다. 새 파일은 표시 뒤 만든, 잃은 키가 아니고 복구 불가 표식이 없는 키여야 한다. 고객 계좌(`customer_bank_account`)·청구 계좌(`account_enc`)·당사자 민감 값(`claim_party`)은 아직 쓰기 API가 없어 이 목록으로 닫을 수 없다.
+
 - 인증: 액세스 토큰 + 조직 선택(tid). 보이는 범위는 담당자 가시성(고객과 같은 규칙), 밖이면 빈 목록
 - 권한: `customer.read`(customer) 또는 `claim.read`(claim)
 
@@ -186,6 +188,7 @@
   items: {
     field: string;
     createdAt: string;
+    refId?: string(uuid);
   }[];
 }
 ```

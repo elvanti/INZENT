@@ -68,6 +68,7 @@ const api = generatedApi.enhanceEndpoints({
     listAttachments: {
       providesTags: (_r, _e, a) => [{ type: 'Attachment', id: a.id }],
     },
+    // 바꾸기(replacesAttachmentId)는 잃은 키의 첨부 재입력 표시를 닫는다(FN-057)
     addAttachment: {
       invalidatesTags: (_r, _e, a) =>
         _e
@@ -75,6 +76,7 @@ const api = generatedApi.enhanceEndpoints({
           : [
               { type: 'Signature', id: a.id },
               { type: 'SigningLink', id: a.id },
+              { type: 'Reentry', id: a.id },
             ],
     },
     reorderAttachments: {
@@ -93,6 +95,7 @@ const api = generatedApi.enhanceEndpoints({
           : [
               { type: 'Signature', id: a.id },
               { type: 'SigningLink', id: a.id },
+              { type: 'Reentry', id: a.id },
             ],
     },
     listSignatures: {

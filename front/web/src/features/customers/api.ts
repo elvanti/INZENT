@@ -38,8 +38,19 @@ const api = generatedApi.enhanceEndpoints({
       ],
     },
     createPolicy: { invalidatesTags: (_r, _e, a) => [{ type: 'Policy', id: a.id }] },
-    setPolicyCertificate: { invalidatesTags: [{ type: 'Policy', id: 'LIST' }] },
-    deletePolicy: { invalidatesTags: [{ type: 'Policy', id: 'LIST' }] },
+    // 잃은 키의 증권을 바꾸면 서버가 재입력 표시를 닫는다(FN-057). 고객 id를 모르므로 LIST
+    setPolicyCertificate: {
+      invalidatesTags: [
+        { type: 'Policy', id: 'LIST' },
+        { type: 'Reentry', id: 'LIST' },
+      ],
+    },
+    deletePolicy: {
+      invalidatesTags: [
+        { type: 'Policy', id: 'LIST' },
+        { type: 'Reentry', id: 'LIST' },
+      ],
+    },
     listRelations: { providesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
     addRelation: { invalidatesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
     removeRelation: { invalidatesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
@@ -49,8 +60,18 @@ const api = generatedApi.enhanceEndpoints({
         { type: 'Consent', id: 'LIST' },
       ],
     },
-    recordConsent: { invalidatesTags: (_r, _e, a) => [{ type: 'Consent', id: a.id }] },
-    revokeConsent: { invalidatesTags: [{ type: 'Consent', id: 'LIST' }] },
+    recordConsent: {
+      invalidatesTags: (_r, _e, a) => [
+        { type: 'Consent', id: a.id },
+        { type: 'Reentry', id: a.id },
+      ],
+    },
+    revokeConsent: {
+      invalidatesTags: [
+        { type: 'Consent', id: 'LIST' },
+        { type: 'Reentry', id: 'LIST' },
+      ],
+    },
   },
 });
 

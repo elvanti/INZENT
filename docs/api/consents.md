@@ -81,7 +81,7 @@
 
 ### `recordConsent`
 
-`POST /v1/customers/{id}/consents` — 동의·위임을 기록한다.
+`POST /v1/customers/{id}/consents` — 동의·위임을 기록한다. 증빙 파일을 주면, 잃은 키의 증빙 파일(FN-057 재입력 표시)을 쓰던 살아 있는 동의의 종류마다 표시 뒤 새 키의 증빙으로 다시 받은 기록이 생긴 때 그 파일의 표시를 닫는다(감사 `reentry_resolved`).
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `consent.record`

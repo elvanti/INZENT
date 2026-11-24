@@ -755,7 +755,7 @@
 
 ### `addAttachment`
 
-`POST /v1/claims/{id}/attachments` — 등록·업로드가 끝난 파일을 청구 첨부로 추가한다(합계 50장 한도).
+`POST /v1/claims/{id}/attachments` — 등록·업로드가 끝난 파일을 청구 첨부로 추가한다(합계 50장 한도). `replacesAttachmentId`를 주면 그 살아 있는 첨부를 지우고 같은 순서에 넣는다(바꾸기, 없으면 404). 바꾼 첨부의 파일에 열린 재입력 표시(FN-057)가 있고 새 파일이 표시 뒤 만든 다른 키로 암호화돼 있으면 같은 트랜잭션에서 닫는다(감사 `reentry_resolved`, file_object). 삭제(`removeAttachment`)만으로는 닫히지 않는다.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `claim.write`
@@ -774,6 +774,7 @@
   kind?: "document" | "fax_memo" | "id_card";
   imageMode?: "original" | "scan";
   pageCount?: integer(1..50, 기본 1);
+  replacesAttachmentId?: string(uuid);
 }
 ```
 

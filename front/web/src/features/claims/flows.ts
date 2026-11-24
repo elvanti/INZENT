@@ -71,12 +71,13 @@ export function uploadEncryptedFile(
   };
 }
 
-/** 사진·PDF 첨부: 검증 → 암호화 업로드 → 청구에 연결(갱신된 첨부 목록은 리듀서가 캐시에 반영) */
+/** 사진·PDF 첨부: 검증 → 암호화 업로드 → 청구에 연결(갱신된 첨부 목록은 리듀서가 캐시에 반영). replacesAttachmentId면 그 첨부를 같은 자리에서 바꾼다(FN-057 재입력) */
 export function uploadAttachment(
   claim: ClaimDetail,
   file: File,
   kind: AttachmentKind,
   imageMode: 'original' | 'scan',
+  replacesAttachmentId?: string,
 ): Flow<void> {
   return async (dispatch) => {
     if (!(ATTACHMENT_MIMES as readonly string[]).includes(file.type))
@@ -96,7 +97,7 @@ export function uploadAttachment(
     );
     await dispatch(
       claimsApi.endpoints.addAttachment.initiate(
-        { id: claim.id, body: { fileId, kind, imageMode, pageCount } },
+        { id: claim.id, body: { fileId, kind, imageMode, pageCount, replacesAttachmentId } },
         { track: false },
       ),
     ).unwrap();

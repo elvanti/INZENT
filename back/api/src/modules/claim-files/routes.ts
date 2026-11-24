@@ -12,7 +12,7 @@ import { B64 } from '../../keys.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
-import { insertInPersonSignature } from '../sensitive';
+import { insertInPersonSignature, resolveReplacedFileReentry } from '../sensitive';
 
 const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string; constraint?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
@@ -120,6 +120,8 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             kind: z.enum(CLAIM_ATTACHMENT_KINDS).default('document'),
             imageMode: z.enum(CLAIM_ATTACHMENT_IMAGE_MODES).default('original'),
             pageCount: z.number().int().min(1).max(50).default(1),
+            /** 이 살아 있는 첨부를 새 파일로 바꾼다(같은 자리, FN-057 재입력) */
+            replacesAttachmentId: z.uuid().optional(),
           }),
           response: { 201: List },
         },
@@ -154,9 +156,23 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               throw new HttpError(409, 'already_attached', '이 파일은 이미 다른 설정으로 첨부되어 있습니다.');
             return listOut(await listAttachments(tx, req.params.id));
           }
+          // 바꾸기: 이전 첨부를 지우고 그 순서에 넣는다. 잃은 키의 파일이었으면 재입력 표시를 닫는다
+          const old = req.body.replacesAttachmentId
+            ? rowsOf<{ po: number; fid: string }>(
+                await tx.execute(sql`update app.claim_attachment set deleted_at = now()
+                  where id = ${req.body.replacesAttachmentId} and claim_id = ${req.params.id} and deleted_at is null
+                  returning page_order as po, file_id::text as fid`),
+              )[0]
+            : undefined;
+          if (req.body.replacesAttachmentId && !old) throw new HttpError(404, 'not_found', '첨부를 찾을 수 없습니다.');
           await tx.execute(sql`insert into app.claim_attachment (tenant_id, claim_id, file_id, kind, page_order, image_mode, page_count, uploaded_by)
-            values (${req.tenant!.tenantId}, ${req.params.id}, ${req.body.fileId}, ${req.body.kind}, (select coalesce(max(page_order), 0) + 1 from app.claim_attachment
-              where claim_id = ${req.params.id} and deleted_at is null), ${req.body.imageMode}, ${req.body.pageCount}, 'planner')`);
+            values (${req.tenant!.tenantId}, ${req.params.id}, ${req.body.fileId}, ${req.body.kind}, ${
+              old
+                ? sql`${old.po}`
+                : sql`(select coalesce(max(page_order), 0) + 1 from app.claim_attachment
+              where claim_id = ${req.params.id} and deleted_at is null)`
+            }, ${req.body.imageMode}, ${req.body.pageCount}, 'planner')`);
+          if (old) await resolveReplacedFileReentry(tx, req, old.fid, req.body.fileId);
           return listOut(await listAttachments(tx, req.params.id));
         });
         return reply.status(201).send(out);

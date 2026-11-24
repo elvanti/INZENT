@@ -1784,6 +1784,7 @@ export type ListSensitiveReentriesApiResponse = /** status 200 Default Response 
   items: {
     field: string;
     createdAt: string;
+    refId?: string;
   }[];
 };
 export type ListSensitiveReentriesApiArg = {
@@ -1944,6 +1945,7 @@ export type AddAttachmentApiArg = {
     kind?: 'document' | 'fax_memo' | 'id_card';
     imageMode?: 'original' | 'scan';
     pageCount?: number;
+    replacesAttachmentId?: string;
   };
 };
 export type ReorderAttachmentsApiResponse = /** status 200 Default Response */ {
