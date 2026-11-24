@@ -10,6 +10,7 @@ import pg from 'pg';
 import { ConfigError, loadConfig, requireUrl, type Config, type DbUrlKey } from './config.js';
 import type { Sql } from './sql.js';
 import { FsObjectStore } from './object-store.js';
+import { S3ObjectDeleter } from './s3-object-store.js';
 import { verifyAllChains } from './tasks/audit-verify.js';
 import { bootstrap } from './tasks/bootstrap.js';
 import { ConsentCorrectError, correctConsent } from './tasks/consent-correct.js';
@@ -150,7 +151,7 @@ const COMMANDS: Record<string, Command> = {
     async run(db, v, c, d) {
       const batch = v.batch === undefined ? 100 : Number(v.batch);
       if (!Number.isInteger(batch) || batch < 1 || batch > 1000) throw new UsageError('--batch 는 1~1000 정수');
-      const store = c.BZ_OBJECT_DIR ? new FsObjectStore(c.BZ_OBJECT_DIR) : null;
+      const store = c.s3 ? S3ObjectDeleter.create(c.s3) : c.BZ_OBJECT_DIR ? new FsObjectStore(c.BZ_OBJECT_DIR) : null;
       const r = await runKeyShred(db, store, {
         batch,
         // 세대별 실패는 격리하고 이름·짧은 메시지만(접속 URL은 가림). 실패가 있으면 종료 코드 1(다음 실행에서 이어서 한다)
@@ -172,7 +173,9 @@ const COMMANDS: Record<string, Command> = {
           json({
             level: 'warn',
             cmd: 'key:shred',
-            msg: store ? '지우지 못한 객체(다음 실행에서 재시도)' : 'BZ_OBJECT_DIR 없음: 객체 삭제 대기',
+            msg: store
+              ? '지우지 못한 객체(다음 실행에서 재시도)'
+              : '저장소 설정 없음(BZ_OBJECT_STORE=s3 또는 BZ_OBJECT_DIR): 객체 삭제 대기',
             count: r.objectsPending,
           }),
         );
@@ -193,7 +196,7 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
   outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
   key:shred [--batch <n>]                   BZ_DB_URL_JOBS       bz_jobs(분실 유예가 끝난 키 세대 파기, 기본 DEK 100개씩)
 
-그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1), BZ_OBJECT_DIR(key:shred 파일 저장소)
+그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1), BZ_OBJECT_STORE·BZ_S3_*·BZ_OBJECT_DIR(key:shred 저장소)
 종료 코드
   0  성공
   1  실행 실패(설정·연결·쿼리·접속 역할 거부)

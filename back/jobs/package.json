@@ -12,6 +12,7 @@
     "dev": "tsup --silent && BZ_MIGRATIONS_DIR=\"${BZ_MIGRATIONS_DIR:-../db/migrations}\" BZ_DATA_DIR=\"${BZ_DATA_DIR:-../../data}\" node dist/cli.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1164.0",
     "@bozone/db": "workspace:*",
     "@bozone/shared": "workspace:*",
     "drizzle-orm": "0.45.4",

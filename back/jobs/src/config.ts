@@ -4,6 +4,7 @@
 // back/server-core(R20)가 생기면 그쪽으로 합친다).
 // zod 대신 직접 검사한다: jobs 패키지에 zod 의존성이 없다(R44 시점 의존성 추가 금지). 의존성이 생기면 같은 키로 zod 스키마로 바꾼다.
 
+import type { S3Config } from './s3-object-store.js';
 import { readFileSync, statSync } from 'node:fs';
 
 export interface Config {
@@ -17,6 +18,8 @@ export interface Config {
   BZ_TOTP_KMS_VERSION: number;
   /** key:shred 가 객체를 지울 파일 저장소 루트(api BZ_OBJECT_DIR 과 같은 값, fs 저장소일 때). 없으면 객체는 남겨 두고 수만 보고 */
   BZ_OBJECT_DIR?: string;
+  /** key:shred 가 객체를 지울 S3 저장소(BZ_OBJECT_STORE=s3, api 와 같은 BZ_S3_* 값) */
+  s3?: S3Config;
 }
 
 export type DbUrlKey = 'BZ_DB_URL_MIGRATOR' | 'BZ_DB_URL_JOBS';
@@ -26,7 +29,12 @@ export class ConfigError extends Error {
 }
 
 /** 파일로도 받는 비밀(R43). 마이그레이터 URL 은 일회성 배포 작업 컨테이너에만 마운트한다(R44-S1). */
-export const SECRET_KEYS = ['BZ_DB_URL_MIGRATOR', 'BZ_DB_URL_JOBS'] as const;
+export const SECRET_KEYS = [
+  'BZ_DB_URL_MIGRATOR',
+  'BZ_DB_URL_JOBS',
+  'BZ_S3_ACCESS_KEY_ID',
+  'BZ_S3_SECRET_ACCESS_KEY',
+] as const;
 
 /** `<이름>_FILE` 을 읽어 `<이름>` 으로 채운다. 동시 지정 거부, 끝 줄바꿈 제거, 열린 권한은 경고. 오류·경고에 내용은 쓰지 않는다. */
 export function readSecretFiles(
@@ -64,6 +72,27 @@ export function readSecretFiles(
   return { env: out, issues, warnings };
 }
 
+function s3Config(env: NodeJS.ProcessEnv, issues: string[]): S3Config | undefined {
+  const bucket = env.BZ_S3_BUCKET || undefined;
+  const id = env.BZ_S3_ACCESS_KEY_ID || undefined;
+  const secret = env.BZ_S3_SECRET_ACCESS_KEY || undefined;
+  const endpoint = env.BZ_S3_ENDPOINT || undefined;
+  const pathStyle = env.BZ_S3_FORCE_PATH_STYLE || '0';
+  if (!bucket) issues.push('BZ_S3_BUCKET: s3 저장소는 버킷 필수');
+  if (!id !== !secret)
+    issues.push('BZ_S3_ACCESS_KEY_ID: BZ_S3_ACCESS_KEY_ID·BZ_S3_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다');
+  if (endpoint && !URL.canParse(endpoint)) issues.push('BZ_S3_ENDPOINT: URL 형식이어야 한다');
+  if (pathStyle !== '0' && pathStyle !== '1') issues.push('BZ_S3_FORCE_PATH_STYLE: 0 | 1');
+  if (!bucket) return undefined;
+  return {
+    bucket,
+    region: env.BZ_S3_REGION || 'ap-northeast-2',
+    ...(endpoint && { endpoint }),
+    forcePathStyle: pathStyle === '1',
+    ...(id && secret && { credentials: { accessKeyId: id, secretAccessKey: secret } }),
+  };
+}
+
 export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: string) => void } = {}): Config {
   const files = readSecretFiles(source, SECRET_KEYS);
   for (const w of files.warnings) (opts.warn ?? ((m: string) => console.warn(`설정 경고: ${m}`)))(w);
@@ -83,6 +112,12 @@ export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: s
     BZ_TOTP_KMS_VERSION: env.BZ_TOTP_KMS_VERSION ? Number(env.BZ_TOTP_KMS_VERSION) : 1,
     BZ_OBJECT_DIR: env.BZ_OBJECT_DIR || undefined,
   };
+  const kind = env.BZ_OBJECT_STORE || 'fs';
+  if (kind !== 'fs' && kind !== 's3') issues.push('BZ_OBJECT_STORE: fs | s3');
+  if (kind === 's3') cfg.s3 = s3Config(env, issues);
+  // 운영은 s3 만(api 와 같은 규칙). fs 로 잘못 두면 없는 파일 삭제가 성공으로 처리돼 S3 객체가 남은 채 '삭제됨'으로 기록된다
+  else if (env.BZ_ENV === 'production' && cfg.BZ_OBJECT_DIR)
+    issues.push('BZ_OBJECT_DIR: 운영에서는 fs 저장소를 쓰지 않는다(BZ_OBJECT_STORE=s3)');
   if (!Number.isInteger(cfg.BZ_TOTP_KMS_VERSION) || cfg.BZ_TOTP_KMS_VERSION < 1 || cfg.BZ_TOTP_KMS_VERSION > 32767)
     issues.push('BZ_TOTP_KMS_VERSION: 1~32767 정수');
   if (issues.length) throw new ConfigError(`설정 오류: ${issues.join('; ')}`);

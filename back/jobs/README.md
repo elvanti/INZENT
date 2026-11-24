@@ -45,7 +45,9 @@ CLI는 접속한 뒤 역할을 검사한다. `session_user`(로그인 역할)와
 
 `outbox:dispatch`는 처리기가 0개다(생산자 0건, `refactor/outbox-status.md`). 운영에서는 돌리지 않아도 된다. 돌리면 처리기 없는 이벤트를 경고로만 남긴다.
 
-그 밖의 env: `BZ_TOTP_KMS_VERSION`(bootstrap이 넣는 `ref.kms_key_version.id`, 기본 1, api와 같은 값), `BZ_OBJECT_DIR`(key:shred가 객체를 지울 파일 저장소 루트, api와 같은 값).
+그 밖의 env: `BZ_TOTP_KMS_VERSION`(bootstrap이 넣는 `ref.kms_key_version.id`, 기본 1, api와 같은 값), key:shred 저장소: `BZ_OBJECT_STORE`(`fs` 기본 또는 `s3`), `fs`면 `BZ_OBJECT_DIR`, `s3`면 `BZ_S3_BUCKET`·`BZ_S3_REGION`·`BZ_S3_ENDPOINT`·`BZ_S3_FORCE_PATH_STYLE`·`BZ_S3_ACCESS_KEY_ID`·`BZ_S3_SECRET_ACCESS_KEY`(뒤 둘은 `_FILE` 가능). **api와 반드시 같은 값**을 준다: S3는 없는 키 삭제도 성공이라 다른 버킷을 가리키면 객체가 남은 채 삭제로 기록된다. 운영(`BZ_ENV=production`)에서 fs 저장소는 거부한다. jobs 자격 증명은 그 버킷의 `s3:DeleteObject`만 있으면 된다. 버전 관리 버킷이면 이전 버전이 남으므로 수명 주기 규칙으로 지운다.
+
+주기 실행 예(실제 배포 환경이 정해지면 그에 맞춘다): `*/15 * * * * flock -n /run/bz-key-shred.lock node /srv/bozone/back/jobs/dist/cli.js key:shred`. 종료 코드 1은 경보로 보낸다.
 
 `key:shred`는 키 분실 유예(24시간)가 끝난 세대를 파기한다(D-053 T1-2, N31). 단계마다 커밋하므로 중간에 멈춰도 다시 돌리면 이어서 하고, 이미 끝난 것은 바꾸지 않는다(멱등). 할 일 세대 전부의 시작 단계(기기·세션 폐기)를 먼저 돌리고, 세대마다 실패를 격리한다(한 세대가 막혀도 다른 세대·객체 삭제는 계속, 실패가 있으면 stderr 오류 줄 + 종료 코드 1). 주기 실행(예: 15분마다)을 전제로 한다. 저장소 객체는 `BZ_OBJECT_DIR`(fs)이 있을 때만 지우고, 없으면 대기 수만 경고로 남긴다(S3 어댑터는 jobs에 SDK 의존성이 없어 아직 없음). 감사 `key_shred`·`purge` meta는 수치만이다.
 

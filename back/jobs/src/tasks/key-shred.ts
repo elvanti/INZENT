@@ -83,7 +83,7 @@ async function shredAudit(
 
 export async function runKeyShred(
   db: Sql,
-  store: ObjectStore | null,
+  store: Pick<ObjectStore, 'delete'> | null,
   opts: { batch?: number; role?: 'bz_jobs'; onError?: (e: { stage: 'begin' | 'batch'; error: unknown }) => void } = {},
 ): Promise<ShredReport> {
   const batch = opts.batch ?? 100;

@@ -1,5 +1,5 @@
 // ObjectStore(shared 포트)의 파일 시스템 구현 — 단일 서버(api FsObjectStore와 같은 디렉터리·키 규칙)에서 key:shred가 객체를 지울 때만 쓴다.
-// S3 어댑터는 jobs에 SDK 의존성이 없어 아직 없다(의존성 추가 승인 대기). 키는 서버가 만든 무작위 경로라 '..'·절대 경로를 거부한다.
+// S3는 s3-object-store.ts. 키는 서버가 만든 무작위 경로라 '..'·절대 경로를 거부한다.
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { ObjectStore } from '@bozone/shared';

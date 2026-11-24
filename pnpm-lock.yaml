@@ -112,6 +112,9 @@ importers:
 
   back/jobs:
     dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.1164.0
+        version: 3.1164.0
       '@bozone/db':
         specifier: workspace:*
         version: link:../db
