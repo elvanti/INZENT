@@ -87,3 +87,43 @@
 | P4 | 서명 목록 500 + 비민감 변경 저장 | 다이얼로그 없음, PATCH 1 → M1 |
 | P5 | loadDevice 일시 오류 | "키를 잃었습니다" 안내 + 새로 입력 버튼, 재시도 버튼 없음 → M2 |
 | P6 | 응답 values에 민감 키 주입 + 재입력 무입력 저장 | 주입 값이 칸에 표시되고 valuesEnc로 대체 저장(평문 전송 0) → L2 |
+
+## 31a5fe2 범위 재검토 (`git diff dd362dd 31a5fe2`)
+
+판정: **PASS**. M1·M2·L1·L2·I1·I6 반영을 확인했다. 새 C/H/M은 없고, 남은 것은 L 1건과 Info뿐이다(후속 TASK로 처리 가능).
+검증 범위:
+- 테스트: `claims-sensitive.test.tsx`·`claims.test.tsx`·`routes.test.tsx` 3파일 33건 통과(--maxWorkers=2).
+- 탐침: 재검토용 임시 탐침 4개 시나리오(Q1~Q4, Q3은 봉투 3종)를 실행 후 삭제했다. 작업 트리 변경 0.
+
+### 앞선 발견의 재현 여부
+- **P3(M1)**:
+  - 저장 직전 `claimSaveImpact`가 서명 목록을 `forceRefetch`로 다시 받는다. 화면을 연 뒤 생긴 서명도 센다(추가된 테스트).
+  - 응답이 오지 않으면(Q1) PATCH 0이고, 저장 버튼은 busy·disabled 상태로 남는다. 조용히 저장되는 경로는 막혔다.
+- **P4(M1)**: 목록을 받지 못하면 null로 보고 "서명 상태를 확인하지 못했습니다" 확인을 띄운다. PATCH 0(테스트).
+- **P5(M2)**: 키 저장소가 일시 오류를 내면 `[DECRYPT_FAILED]` 재시도 안내만 나온다. 재입력 버튼은 없고, 원 예외 문구는 노출되지 않으며, 다시 열면 복호화된다(테스트).
+- **P6(L2)**: startReentry와 cancelReentry가 모두 `nonSensitiveValues`로 민감 키를 비운다. 주입값은 미리 채워지지 않고 valuesEnc도 0이다(테스트).
+- **M2(c)**: 재입력 값을 저장하면 "저장된 민감 항목을 대체합니다" 확인이 뜬다. 서명이 함께 있으면 한 다이얼로그에 두 문구가 같이 나오고(Q4), 취소하면 PATCH 0이다.
+- **평문**: Q4 흐름 뒤 store에 평문 0, mutations 0이다.
+
+### 중점 확인
+- **signing-links 조회**: 서버 `listSigningLinks`는 `permit claim.read` + `deps.db.tenant` RLS를 거친다. `listSignatures`와 같은 권한 범위다. 응답(LinkOut)은 id·roles·status·attempts·시각뿐이고 토큰·연락처·평문은 없다. `SENSITIVE_ENDPOINTS`에 들어 있어 keepUnusedDataFor 0이고, `subscribe:false`로 조회한다. 조회는 비민감 내용이 바뀔 때만 하며(0024 회수 경로와 일치), 민감 값만 바뀌면 조회 0이다(테스트). 문제 없다.
+- **envelopeDekId**:
+  - keystore 안의 헤더 해석 래퍼일 뿐이라 키 재료가 노출되지 않는다. crypto-core 격리 경계는 그대로다.
+  - `readEnvelopeHeader`는 magic·버전·최소 길이·alg를 검사하고 dekId를 고정 오프셋(5..21)에서 읽는다(길이 검사 뒤). 변조 봉투 'AAAA'·'QlpaWg'는 `[BAD_ENVELOPE]`로 분류된다(Q3).
+  - NO_WRAP 판정은 decryptEnvelopes와 같은 소문자 비교다. 서버가 wraps를 비워 NO_WRAP을 유도할 수는 있다. 하지만 서버는 원래 데이터를 지울 수 있고, 이제 대체 전에 확인을 받으므로 새 능력이 아니다.
+- **기존 T2-1 테스트**: 한 건("열었지만 민감 값을 바꾸지 않으면…")에 `signing-links` 200 응답만 추가됐다. 이 테스트는 비민감 이름을 바꾸므로 새 영향 조회가 필요하다. 응답이 없으면 404 → null → 확인 다이얼로그 때문에 PATCH가 막힌다. 단언 5개는 그대로라 약화가 아니다. FN-058 테스트의 문구 단언 교체("이미 받은 서명은…" → "받은 서명 1건이 무효가 되고…")는 문구 변경에 따른 것이고, 다음 단언이 새로 늘었다.
+  - "잃었습니다" 부재
+  - "다시 열기" 존재
+  - 링크 문구·조회 부재
+
+### 발견
+- **L4 — 손상 래핑본(같은 dekId, 쓰레기 내용)이면 재입력 경로가 사라짐**
+  - 위치: `flows.ts:228-237`, `ClaimEdit.tsx`(DECRYPT_FAILED는 setError만 하고 재입력 버튼이 없다).
+  - 근거(Q2): 래핑본의 wrappedDek를 1바이트 바꾸면 계속 `[DECRYPT_FAILED]` "잠시 뒤 다시"만 나온다. D-055 M1(서명 링크 고객·assistant가 쓰레기 래핑본을 만들 수 있음)이나 실제 키 손상이면 이 기기에서는 영원히 재입력할 수 없다. 모든 기기가 쓰레기 래핑본이면 청구의 민감 값을 고칠 방법이 화면에 없다. 가용성 문제이고 기밀성·무결성 영향은 없다.
+  - 권고(후속 가능):
+    - DECRYPT_FAILED가 반복되면(예: 같은 화면에서 2회) 보조 안내로 "다른 기기에서도 열리지 않으면 새로 입력" 버튼을 노출한다. 이미 대체 확인이 있으므로 위험이 제한된다.
+    - 또는 D053-M3a와 함께 다룬다.
+- **I7**: `readClaimSensitiveForDocument`의 commitment 해시 계산(`envelopeBytes(r.valuesEnc)`)이 분류 try 밖에 있다. 그래서 base64url이 아닌 봉투('!!!')는 atob의 원문 "Invalid character"가 그대로 오류로 보인다(Q3). 평문·키 정보는 아니지만 I1의 분류 원칙에서 빠진다. 해시 계산을 BAD_ENVELOPE 분류 안으로 옮기기를 권한다.
+- **I8**: 영향 조회에 시간 제한이 없다. 서명 목록이 응답하지 않으면 저장 버튼이 무기한 busy다(Q1, 안전한 쪽). `AbortSignal.timeout` 등으로 끊고 null("확인하지 못함")로 처리하기를 권한다.
+- **I9**: 영향 조회와 PATCH 사이에는 TOCTOU가 남는다(그 사이 서명이 완료되는 경우). 또 조회를 기다리는 동안 바꾼 입력은 저장되는 input(제출 시점 스냅숏)에 들어가지 않는다. 서버가 PATCH 응답으로 무효·회수 건수를 돌려주면 둘 다 사후 확정할 수 있다(첫 검토 M1 후속 제안과 같음).
+- **I10**: 링크 만료 판정은 클라이언트 시계(`Date.now()`)로 한다. 0024는 만료 여부와 관계없이 pending·opened를 회수하므로, 시계가 틀리면 링크 문구가 빠질 수 있다. 만료된 링크는 원래 쓸 수 없어서 영향은 미미하다.

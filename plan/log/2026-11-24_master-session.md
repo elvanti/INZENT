@@ -18,3 +18,17 @@
 - 다음(추천 채택): FN-058(P1) 청구 작성 화면 values_enc 연결 → coder(opus, 격리 worktree), 이후 G1 반박 검토. 파일 영역 features/claims(M3a devices와 분리).
 - M3a 반박 반영(원 coder 약 4만, d711cc8): L2 지문 불일치 별도 트랜잭션 감사(device_witness_rewrap outcome fingerprint_mismatch, confirm 동형) — Master diff 확인으로 범위 재검토 갈음(감사 추가만, 암호 경로 불변). L1 D-055 한계 + ReportedDeviceName 보조 표시. 108 통과, build·csp 통과.
 - push worktree: ba3e7aa 위 3403b66·3ad5b67 cherry-pick 충돌 0, openapi:write·codegen 재생성 바이트 동일(documentFileId·submitWitnessRewrap 공존). 기능정의서 v1.5 M3a 반영(doc) 후 push.
+- M3a push 1차 실패: old-guard 테스트 4건 5초 타임아웃(6~15초, FN-058 coder 동시 부하). 코드 무관 → 재시도. 후속 후보: old-guard 테스트 git spawn 많은 케이스 timeout 상향(부하 내성).
+- FN-058 화면 연결 완료(coder opus 약 15만, dd362dd): 복호화 불가 ClaimSensitiveUnreadableError + 재입력(전체 대체, 빈 값 저장은 기존 유지), D-054 서명 무효 확인 다이얼로그(민감·비민감 변경, model/contentChange.ts), ClaimEditPage key 재마운트. 216+142 통과, typecheck·eslint·prettier·build·csp 통과, 헤드리스 저장→복호화→수정→서명→확인→무효 평문 0·console 0·360px 넘침 0.
+  - 추천 채택(coder): 복호화 불가 클라이언트 판정, 재입력 전체 대체, 확인은 민감·비민감 모두. 남은: 민감 값만 변경 시 서명 링크 미회수(D-054 L2), 상세 화면 변경 확인 없음, 재입력 미리 표시 API 없음, 화면명세 UI-10·POL-04 갱신 필요.
+  - G1 반박 검토(code-reviewer opus) 진행.
+- M3a push 2차 실패: old-guard 다른 3건 5초 타임아웃(12~16초, FN-058 검토자 동시 부하). 반복 → debugger(sonnet)에 old-guard·prepush-scope 테스트 부하 타임아웃 근본 수정 위임, 그 커밋을 M3a와 함께 push.
+- old-guard·prepush-scope 테스트 부하 타임아웃 수정(debugger sonnet 약 2.4만, fa538d8 → push worktree 803577e): beforeEach git init + 테스트당 git spawn 다수라 CPU 경합 시 5초 초과, 단언 실패 0. vi.setConfig testTimeout·hookTimeout 60초(api 선례), CPU 부하 8개 하 25/25 통과. M3a와 함께 push 3차 시도.
+- 13시경 네트워크 장애(EAI_AGAIN): M3a push 3차는 훅 통과(2067·csp 12) 후 전송 중 끊김(origin 미반영) → 4차 재시도. FN-058 반박 검토 에이전트도 중단 → SendMessage 재개. 사용자 '계속해'.
+- FN-058 화면 반박 PASS(조건부, code-reviewer opus 약 11만, 탐침 7): C/H 0. M1 서명 수를 낡은 목록으로 셈 → 확인 없이 서명 무효(P3·P4), M2 복호화 모든 예외를 '열 수 없음'으로 → 일시 오류에 영구 덮어쓰기 유도(P5). L1 링크 회수 안내 부재·경로별 차이, L2 재입력 시 잔존 민감 키(P6), L3 정규화 차 과잉 확인. Info I1 진단 코드, I2 minor 미저장(기존), I3 password 타입 저장 제안(기존), I4 화면명세 UI-10·POL-04·POL-01 불일치, I5 조건부 필수, I6 재입력 취소.
+  - 추천 채택(사용자 위임): M1·M2·L1·L2·I1·I6 지금 반영(원 coder 재개), L3·I2·I3·I5 기록, I4는 doc이 화면명세 갱신.
+- M3a push 4차 실패: 단언 실패 0(2048 통과), vitest 워커 기동 타임아웃 2건(claims-pdf·key-loss, FN-058 coder 동시 부하). 결정: 에이전트 유휴 시점에만 push — FN-058 반영 끝나면 M3a+FN-058 함께 push. 후속 후보: pre-push 테스트 워커 수 제한(--maxWorkers) 검토.
+- FN-058 반박 반영(원 coder 약 9만, 31a5fe2): M1 저장 직전 서명 forceRefetch·실패 시 확인, L1 비민감 변경 시 열린 링크 재조회·saveConfirmation, M2 NO_WRAP만 Unreadable(BAD_ENVELOPE·DECRYPT_FAILED 재시도)·재입력 대체 확인·단정 문구 제거, L2·I1·I6. keystore envelopeDekId 1줄. 285 통과, build·csp, 헤드리스 평문 0·console 0.
+  - 범위 재검토(원 검토자) 진행. push worktree에 8c1b114·9982b0a cherry-pick(충돌 0), doc이 v1.5 FN-058·화면명세(UI-10·POL-04·POL-01) 갱신 중. 이후 에이전트 유휴 시 M3a+타임아웃+FN-058 일괄 push.
+- FN-058 31a5fe2 범위 재검토 PASS(원 검토자 약 4만, 33 통과·탐침 Q1~Q4): P3~P6 차단 확인, signing-links 권한·캐시 정상, envelopeDekId 헤더 파서 검사 후 읽기. 후속(추천 채택: FN-058 후속 TASK로 기록): L4 손상 래핑본이면 DECRYPT_FAILED 재시도만(새로 입력 경로 없음, 가용성), I7 봉투 해시 base64 오류 원문 노출, I8 영향 조회 시간 제한 없음, I9 조회·저장 사이 틈(PATCH 응답에 무효·회수 건수 → L3와 함께), I10 링크 만료 클라이언트 시계.
+- 기능정의서 v1.5(doc): FN-058 진행중 → 완료, 화면명세 UI-10·POL-01·POL-04 갱신, 집계 완료47·진행18·대기13·보류4.
