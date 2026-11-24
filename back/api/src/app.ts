@@ -15,6 +15,7 @@ import type { AuthDeps } from './auth/config.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { claimFileRoutes } from './modules/claim-files/routes.js';
+import { claimPartyRoutes } from './modules/claim-parties/routes.js';
 import { claimRoutes } from './modules/claims/routes.js';
 import { consentRoutes } from './modules/consents/routes.js';
 import { customerRecordRoutes } from './modules/customer-records/routes.js';
@@ -112,6 +113,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(sensitiveRoutes(opts.auth));
         await v1.register(fileRoutes(opts.auth));
         await v1.register(claimFileRoutes(opts.auth));
+        await v1.register(claimPartyRoutes(opts.auth));
         await v1.register(consentRoutes(opts.auth));
         await v1.register(signingRoutes(opts.auth));
         await v1.register(memberRoutes(opts.auth));

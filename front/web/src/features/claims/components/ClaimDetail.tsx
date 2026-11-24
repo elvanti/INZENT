@@ -35,6 +35,7 @@ import { TEMPLATES } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
 import { ClaimPdfPanel } from '../pdf/ClaimPdfPanel';
 import styles from './claims.module.css';
+import { PartiesPanel } from './PartiesPanel';
 import { NotesPanel } from './NotesPanel';
 import { SigningLinkShare } from './SigningLinkShare';
 
@@ -130,6 +131,7 @@ export function ClaimDetail({ id }: { id: string }) {
             </Button>
           ) : null}
         </section>
+        <PartiesPanel key={`parties-${c.id}`} claimId={c.id} />
         <TargetsPanel claim={c} />
         <AttachmentsPanel claim={c} />
         <SignaturesPanel claim={c} />

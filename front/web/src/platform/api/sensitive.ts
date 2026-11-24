@@ -17,6 +17,8 @@ export const SENSITIVE_ENDPOINTS = [
   'listSignatures',
   'listSigningLinks',
   'listSensitiveReentries',
+  'listClaimParties',
+  'prefillClaimParties',
   'getFileKey',
   'getSignatureStroke',
   'downloadFileContent',

@@ -325,6 +325,15 @@ const injectedRtkApi = api.injectEndpoints({
     addInPersonSignature: build.mutation<AddInPersonSignatureApiResponse, AddInPersonSignatureApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/signatures`, method: 'POST', body: queryArg.body }),
     }),
+    listClaimParties: build.query<ListClaimPartiesApiResponse, ListClaimPartiesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/parties` }),
+    }),
+    setClaimParties: build.mutation<SetClaimPartiesApiResponse, SetClaimPartiesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/parties`, method: 'PUT', body: queryArg.body }),
+    }),
+    prefillClaimParties: build.query<PrefillClaimPartiesApiResponse, PrefillClaimPartiesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/party-prefill` }),
+    }),
     listConsentDocuments: build.query<ListConsentDocumentsApiResponse, ListConsentDocumentsApiArg>({
       query: () => ({ url: `/v1/consent-documents` }),
     }),
@@ -2011,6 +2020,220 @@ export type AddInPersonSignatureApiArg = {
     consentDocumentIds?: string[];
     strokeEnc?: string;
   };
+};
+export type ListClaimPartiesApiResponse = /** status 200 Default Response */ {
+  roles: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    label: string;
+    required: boolean;
+    sameAs: (
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet'
+    )[];
+  }[];
+  items: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    sameAsRole:
+      | (
+          | 'insured'
+          | 'guardian_father'
+          | 'guardian_mother'
+          | 'contractor'
+          | 'beneficiary'
+          | 'reward_recipient'
+          | 'claimant'
+          | 'account_holder'
+          | 'vet'
+        )
+      | null;
+    customerId: string | null;
+    name: string | null;
+    phone: string | null;
+    relationCode: string | null;
+    jobText: string | null;
+    workplace: string | null;
+    address: string | null;
+  }[];
+  revision: string;
+  editable: boolean;
+};
+export type ListClaimPartiesApiArg = {
+  id: string;
+};
+export type SetClaimPartiesApiResponse = /** status 200 Default Response */ {
+  roles: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    label: string;
+    required: boolean;
+    sameAs: (
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet'
+    )[];
+  }[];
+  items: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    sameAsRole:
+      | (
+          | 'insured'
+          | 'guardian_father'
+          | 'guardian_mother'
+          | 'contractor'
+          | 'beneficiary'
+          | 'reward_recipient'
+          | 'claimant'
+          | 'account_holder'
+          | 'vet'
+        )
+      | null;
+    customerId: string | null;
+    name: string | null;
+    phone: string | null;
+    relationCode: string | null;
+    jobText: string | null;
+    workplace: string | null;
+    address: string | null;
+  }[];
+  revision: string;
+  editable: boolean;
+};
+export type SetClaimPartiesApiArg = {
+  id: string;
+  body: {
+    revision: string;
+    items: {
+      role:
+        | 'insured'
+        | 'guardian_father'
+        | 'guardian_mother'
+        | 'contractor'
+        | 'beneficiary'
+        | 'reward_recipient'
+        | 'claimant'
+        | 'account_holder'
+        | 'vet';
+      sameAsRole?:
+        | (
+            | 'insured'
+            | 'guardian_father'
+            | 'guardian_mother'
+            | 'contractor'
+            | 'beneficiary'
+            | 'reward_recipient'
+            | 'claimant'
+            | 'account_holder'
+            | 'vet'
+          )
+        | null;
+      customerId?: string | null;
+      name?: string | null;
+      phone?: string | null;
+      relationCode?: string | null;
+      jobText?: string | null;
+      workplace?: string | null;
+      address?: string | null;
+    }[];
+  };
+};
+export type PrefillClaimPartiesApiResponse = /** status 200 Default Response */ {
+  items: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    sameAsRole:
+      | (
+          | 'insured'
+          | 'guardian_father'
+          | 'guardian_mother'
+          | 'contractor'
+          | 'beneficiary'
+          | 'reward_recipient'
+          | 'claimant'
+          | 'account_holder'
+          | 'vet'
+        )
+      | null;
+    customerId: string | null;
+    name: string | null;
+    phone: string | null;
+    relationCode: string | null;
+    jobText: string | null;
+    workplace: string | null;
+    address: string | null;
+  }[];
+  notices: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    code: string;
+    message: string;
+  }[];
+};
+export type PrefillClaimPartiesApiArg = {
+  id: string;
 };
 export type ListConsentDocumentsApiResponse = /** status 200 Default Response */ {
   items: {

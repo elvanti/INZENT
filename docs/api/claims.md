@@ -14,6 +14,9 @@
 | `updateClaim` | `PATCH /v1/claims/{id}` |
 | `deleteClaim` | `DELETE /v1/claims/{id}` |
 | `setClaimNotes` | `PUT /v1/claims/{id}/notes` |
+| `listClaimParties` | `GET /v1/claims/{id}/parties` |
+| `prefillClaimParties` | `GET /v1/claims/{id}/party-prefill` |
+| `setClaimParties` | `PUT /v1/claims/{id}/parties` |
 | `setClaimTargets` | `PUT /v1/claims/{id}/targets` |
 | `transitionClaim` | `POST /v1/claims/{id}/status` |
 | `reclaimClaim` | `POST /v1/claims/{id}/reclaim` |
@@ -350,6 +353,82 @@
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`(권한 판정)
 - 이 경로: 400 `nothing_to_write`·`invalid_notes`, 404 `not_found`, 409 `version_conflict`·`paid_before_sent`
+
+### `listClaimParties`
+
+`GET /v1/claims/{id}/parties` — 청구 당사자(FN-043). 양식의 역할·필수 여부와 저장된 값. 주민번호는 담지 않는다. `Cache-Control: no-store`.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `claim.read`
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`(권한 판정)
+- 이 경로: 404 `not_found`
+
+### `prefillClaimParties`
+
+`GET /v1/claims/{id}/party-prefill` — 피보험자 고객과 관계에서 만든 자동 채움 초안. 저장하지 않는다. `Cache-Control: no-store`.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `claim.read`
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`(권한 판정)
+- 이 경로: 404 `not_found`, 409 `no_insured_customer`
+
+### `setClaimParties`
+
+`PUT /v1/claims/{id}/parties` — 당사자 전체 교체(draft만). 바뀐 행만 쓴다: 같은 내용이면 서명이 유지되고, 바뀌면 서명 무효·열린 링크 회수(0024). 고객을 고르면 주민번호 앞자리를 서버가 복사하고, 다른 사람이 되면 남지 않는다. `revision`은 조회 응답 값.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `claim.write`(담당자 쓰기 범위)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  revision: string;
+  items: {
+    role: PartyRole;
+    sameAsRole?: PartyRole | null;   // "동일"이면 다른 값은 모두 비운다
+    customerId?: string(uuid) | null; // 청구 담당자의 고객
+    name?: string | null;             // "동일"이 아니면 필수
+    phone?: string | null;
+    relationCode?: string | null;
+    jobText?: string | null;
+    workplace?: string | null;
+    address?: string | null;
+  }[];
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`(권한 판정)
+- 이 경로: 400 `invalid_party`, 404 `not_found`, 409 `version_conflict`·`claim_locked`
 
 ### `setClaimTargets`
 

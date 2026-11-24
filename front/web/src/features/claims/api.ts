@@ -8,7 +8,7 @@ import type { RootState } from '../../state/store';
 import type { AttachmentList, ClaimDetail } from './model/types';
 
 const api = generatedApi.enhanceEndpoints({
-  addTagTypes: ['Claim', 'Attachment', 'Signature', 'SigningLink', 'Reentry'],
+  addTagTypes: ['Claim', 'Attachment', 'Signature', 'SigningLink', 'Reentry', 'Party'],
   endpoints: {
     getClaim: {
       // DETAIL: 서명 링크 발급·회수처럼 청구 id를 모르는 변경이 상세만 다시 받게 하는 꼬리표
@@ -24,6 +24,16 @@ const api = generatedApi.enhanceEndpoints({
         { type: 'Claim', id: 'LIST' },
         { type: 'Signature', id: a.id },
         { type: 'Reentry', id: a.id },
+        { type: 'Party', id: a.id },
+      ],
+    },
+    listClaimParties: { providesTags: (_r, _e, a) => [{ type: 'Party', id: a.id }] },
+    // 당사자가 바뀌면 서버가 서명을 무효로 하고 링크를 회수한다(0024)
+    setClaimParties: {
+      invalidatesTags: (_r, _e, a) => [
+        { type: 'Party', id: a.id },
+        { type: 'Signature', id: a.id },
+        { type: 'SigningLink', id: a.id },
       ],
     },
     setClaimNotes: { invalidatesTags: (_r, _e, a) => [{ type: 'Claim', id: a.id }] },
@@ -128,6 +138,8 @@ export const {
   useCreateClaimMutation,
   useUpdateClaimMutation,
   useDeleteClaimMutation,
+  useListClaimPartiesQuery,
+  useSetClaimPartiesMutation,
   useSetClaimNotesMutation,
   useSetClaimTargetsMutation,
   useTransitionClaimMutation,

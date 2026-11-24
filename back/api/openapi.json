@@ -8447,6 +8447,631 @@
         }
       }
     },
+    "/v1/claims/{id}/parties": {
+      "get": {
+        "operationId": "listClaimParties",
+        "tags": ["claims"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "insured",
+                              "guardian_father",
+                              "guardian_mother",
+                              "contractor",
+                              "beneficiary",
+                              "reward_recipient",
+                              "claimant",
+                              "account_holder",
+                              "vet"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "required": {
+                            "type": "boolean"
+                          },
+                          "sameAs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "insured",
+                                "guardian_father",
+                                "guardian_mother",
+                                "contractor",
+                                "beneficiary",
+                                "reward_recipient",
+                                "claimant",
+                                "account_holder",
+                                "vet"
+                              ]
+                            }
+                          }
+                        },
+                        "required": ["role", "label", "required", "sameAs"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "insured",
+                              "guardian_father",
+                              "guardian_mother",
+                              "contractor",
+                              "beneficiary",
+                              "reward_recipient",
+                              "claimant",
+                              "account_holder",
+                              "vet"
+                            ]
+                          },
+                          "sameAsRole": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "insured",
+                                  "guardian_father",
+                                  "guardian_mother",
+                                  "contractor",
+                                  "beneficiary",
+                                  "reward_recipient",
+                                  "claimant",
+                                  "account_holder",
+                                  "vet"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "customerId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": ["string", "null"]
+                          },
+                          "phone": {
+                            "type": ["string", "null"]
+                          },
+                          "relationCode": {
+                            "type": ["string", "null"]
+                          },
+                          "jobText": {
+                            "type": ["string", "null"]
+                          },
+                          "workplace": {
+                            "type": ["string", "null"]
+                          },
+                          "address": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": [
+                          "role",
+                          "sameAsRole",
+                          "customerId",
+                          "name",
+                          "phone",
+                          "relationCode",
+                          "jobText",
+                          "workplace",
+                          "address"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "revision": {
+                      "type": "string"
+                    },
+                    "editable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["roles", "items", "revision", "editable"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setClaimParties",
+        "tags": ["claims"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "items": {
+                    "maxItems": 9,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "insured",
+                            "guardian_father",
+                            "guardian_mother",
+                            "contractor",
+                            "beneficiary",
+                            "reward_recipient",
+                            "claimant",
+                            "account_holder",
+                            "vet"
+                          ]
+                        },
+                        "sameAsRole": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "insured",
+                                "guardian_father",
+                                "guardian_mother",
+                                "contractor",
+                                "beneficiary",
+                                "reward_recipient",
+                                "claimant",
+                                "account_holder",
+                                "vet"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "customerId": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "name": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "phone": {
+                          "type": ["string", "null"]
+                        },
+                        "relationCode": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 20
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "jobText": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "workplace": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "address": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["role"]
+                    }
+                  }
+                },
+                "required": ["revision", "items"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "insured",
+                              "guardian_father",
+                              "guardian_mother",
+                              "contractor",
+                              "beneficiary",
+                              "reward_recipient",
+                              "claimant",
+                              "account_holder",
+                              "vet"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "required": {
+                            "type": "boolean"
+                          },
+                          "sameAs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "insured",
+                                "guardian_father",
+                                "guardian_mother",
+                                "contractor",
+                                "beneficiary",
+                                "reward_recipient",
+                                "claimant",
+                                "account_holder",
+                                "vet"
+                              ]
+                            }
+                          }
+                        },
+                        "required": ["role", "label", "required", "sameAs"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "insured",
+                              "guardian_father",
+                              "guardian_mother",
+                              "contractor",
+                              "beneficiary",
+                              "reward_recipient",
+                              "claimant",
+                              "account_holder",
+                              "vet"
+                            ]
+                          },
+                          "sameAsRole": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "insured",
+                                  "guardian_father",
+                                  "guardian_mother",
+                                  "contractor",
+                                  "beneficiary",
+                                  "reward_recipient",
+                                  "claimant",
+                                  "account_holder",
+                                  "vet"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "customerId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": ["string", "null"]
+                          },
+                          "phone": {
+                            "type": ["string", "null"]
+                          },
+                          "relationCode": {
+                            "type": ["string", "null"]
+                          },
+                          "jobText": {
+                            "type": ["string", "null"]
+                          },
+                          "workplace": {
+                            "type": ["string", "null"]
+                          },
+                          "address": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": [
+                          "role",
+                          "sameAsRole",
+                          "customerId",
+                          "name",
+                          "phone",
+                          "relationCode",
+                          "jobText",
+                          "workplace",
+                          "address"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "revision": {
+                      "type": "string"
+                    },
+                    "editable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["roles", "items", "revision", "editable"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/claims/{id}/party-prefill": {
+      "get": {
+        "operationId": "prefillClaimParties",
+        "tags": ["claims"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "insured",
+                              "guardian_father",
+                              "guardian_mother",
+                              "contractor",
+                              "beneficiary",
+                              "reward_recipient",
+                              "claimant",
+                              "account_holder",
+                              "vet"
+                            ]
+                          },
+                          "sameAsRole": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "insured",
+                                  "guardian_father",
+                                  "guardian_mother",
+                                  "contractor",
+                                  "beneficiary",
+                                  "reward_recipient",
+                                  "claimant",
+                                  "account_holder",
+                                  "vet"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "customerId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": ["string", "null"]
+                          },
+                          "phone": {
+                            "type": ["string", "null"]
+                          },
+                          "relationCode": {
+                            "type": ["string", "null"]
+                          },
+                          "jobText": {
+                            "type": ["string", "null"]
+                          },
+                          "workplace": {
+                            "type": ["string", "null"]
+                          },
+                          "address": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": [
+                          "role",
+                          "sameAsRole",
+                          "customerId",
+                          "name",
+                          "phone",
+                          "relationCode",
+                          "jobText",
+                          "workplace",
+                          "address"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "insured",
+                              "guardian_father",
+                              "guardian_mother",
+                              "contractor",
+                              "beneficiary",
+                              "reward_recipient",
+                              "claimant",
+                              "account_holder",
+                              "vet"
+                            ]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["role", "code", "message"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items", "notices"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/consent-documents": {
       "get": {
         "operationId": "listConsentDocuments",
