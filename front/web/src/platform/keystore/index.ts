@@ -360,6 +360,9 @@ export async function decryptEnvelopes(
   return out;
 }
 
+/** base64url 봉투 헤더의 DEK id(소문자). 형식이 틀리면 throw */
+export const envelopeDekId = (b64: string): string => readEnvelopeHeader(fromB64url(b64)).dekId;
+
 /** base64url 봉투 → 바이트(암호문 업로드용) */
 export const envelopeBytes = (b64: string): Uint8Array => fromB64url(b64);
 

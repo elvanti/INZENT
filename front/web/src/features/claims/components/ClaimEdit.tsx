@@ -11,11 +11,17 @@ import { generatedApi } from '../../../platform/api/generated';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
-import { useGetClaimQuery, useListSignaturesQuery } from '../api';
-import { ClaimSensitiveUnreadableError, readClaimSensitiveValues, saveClaim, type SaveClaimInput } from '../flows';
+import { useGetClaimQuery } from '../api';
+import {
+  ClaimSensitiveUnreadableError,
+  claimSaveImpact,
+  readClaimSensitiveValues,
+  saveClaim,
+  type SaveClaimInput,
+} from '../flows';
 import { errorOf } from '../../../platform/api/errors';
 import type { Values } from '../model/formState';
-import { claimContentChanged } from '../model/contentChange';
+import { claimContentChanged, saveConfirmation } from '../model/contentChange';
 import { sensitiveChange, sensitiveKeysOf, sensitiveValuesOf } from '../model/sensitiveValues';
 import { TEMPLATES } from '../model/templates';
 import type { ClaimContent } from '../model/types';
@@ -35,8 +41,8 @@ const LINES = [...new Set(TEMPLATES.map((t) => t.template.line))] as InsuranceLi
  * 청구 작성(/claims/new, ?customerId=)·수정(/claims/:id/edit, 작성 중만). 저장하면 상세로.
  * 민감 항목(D-053 T2-1): 새 청구는 바로 입력, 기존 청구는 "민감 항목 열기"(2단계 인증 + 이 기기 키)로 복호화한 뒤 고친다.
  * 열지 않고 저장하면 민감 값은 그대로 둔다. 평문은 이 화면 상태에만 있다(화면을 떠나면 사라진다. 청구가 바뀌면 ClaimEditPage가 key로 새로 그린다).
- * 이 기기에서 풀 수 없으면(FN-058: 래핑본 없음·키 분실) 안내 후 새로 입력해 통째로 대체할 수 있다.
- * 살아 있는 서명이 있는데 내용이 바뀌면 저장 전에 서명 무효를 확인받는다(D-054, DB가 무효 표시).
+ * 이 기기 앞 래핑본이 없으면(FN-058) 안내 후 다시 열기 또는 새로 입력해 통째로 대체(저장 전 확인)할 수 있다. 그 밖의 복호화 오류는 재시도 안내.
+ * 내용이 바뀌면 저장 직전에 서명·열린 서명 링크를 다시 받아 무효·회수를 확인받는다(D-054, DB가 무효 표시·회수. 못 받으면 "있을 수 있음").
  */
 export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }) {
   const navigate = useNavigate();
@@ -44,15 +50,16 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
   const ensureStepUp = useStepUp();
   const me = useAppSelector((s) => selectSession(s).me);
   const existing = useGetClaimQuery({ id: id! }, { skip: !id });
-  const sigs = useListSignaturesQuery({ id: id! }, { skip: !id });
-  const liveSigs = (sigs.data?.items ?? []).filter((x) => !x.invalidatedAt).length;
   /** 불러온 민감 값(새 청구 {}). null = 아직 열지 않음(잠김) */
   const [sensOriginal, setSensOriginal] = useState<Values | null>(id ? null : {});
   const [sensBusy, setSensBusy] = useState(false);
   /** 저장된 민감 값을 이 기기에서 풀 수 없음(안내·재입력 유도). 'reentry' = 새로 입력해 대체하는 중 */
   const [unreadable, setUnreadable] = useState<false | 'notice' | 'reentry'>(false);
-  /** 서명 무효 확인을 기다리는 저장 요청 */
-  const [pending, setPending] = useState<SaveClaimInput | null>(null);
+  /** 확인(서명 무효·링크 회수·민감 값 대체)을 기다리는 저장 요청 */
+  const [pending, setPending] = useState<{
+    input: SaveClaimInput;
+    confirm: NonNullable<ReturnType<typeof saveConfirmation>>;
+  } | null>(null);
   const [line, setLine] = useState<InsuranceLine>(LINES.includes('non_life') ? 'non_life' : LINES[0]!);
   const [customerQ, setCustomerQ] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(preset);
@@ -129,11 +136,18 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     }
   };
 
-  /** 풀 수 없는 민감 값을 새로 입력해 대체(빈 값에서 시작, 아무것도 넣지 않고 저장하면 기존 암호문은 그대로) */
+  /** 풀 수 없는 민감 값을 새로 입력해 대체(빈 값에서 시작 — 화면에 남은 민감 키도 비운다(검토 L2), 아무것도 넣지 않고 저장하면 기존 암호문은 그대로) */
   const startReentry = () => {
     setError(null);
+    setValues((cur) => nonSensitiveValues(entry.template, cur));
     setSensOriginal({});
     setUnreadable('reentry');
+  };
+  /** 새로 입력 취소(검토 I6): 입력한 민감 값을 버리고 잠김(안내) 상태로 */
+  const cancelReentry = () => {
+    setValues((cur) => nonSensitiveValues(entry.template, cur));
+    setSensOriginal(null);
+    setUnreadable('notice');
   };
 
   const save = async (input: SaveClaimInput) => {
@@ -150,7 +164,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     }
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     setShowAll(true);
     if (!insuredName.trim()) return setError('피보험자를 고르거나 이름을 입력해 주세요.');
@@ -176,18 +190,23 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
       content,
       ...(sensitive ? { sensitive } : {}),
     };
-    const changed =
-      (sensitive !== undefined && sensitiveChange(sensitive.current, sensitive.original) !== undefined) ||
-      (existing.data !== undefined && claimContentChanged(content, existing.data));
-    // 살아 있는 서명이 있으면 바뀐 내용 저장 = 서명 무효(D-054) → 먼저 확인
-    if (id && liveSigs > 0 && changed) return setPending(input);
+    const sensitiveChanged =
+      sensitive !== undefined && sensitiveChange(sensitive.current, sensitive.original) !== undefined;
+    const contentChanged = existing.data !== undefined && claimContentChanged(content, existing.data);
+    if (!id || !(sensitiveChanged || contentChanged)) return void save(input);
+    // 바뀐 내용 저장 = 서명 무효·링크 회수(D-054) → 저장 직전 서버에서 다시 센 뒤 확인(검토 M1·L1)
+    setBusy(true);
+    const impact = await dispatch(claimSaveImpact(id, contentChanged));
+    setBusy(false);
+    const confirm = saveConfirmation({ sensitiveChanged, contentChanged, reentry: unreadable === 'reentry' }, impact);
+    if (confirm) return setPending({ input, confirm });
     void save(input);
   };
 
   return (
     <>
       <h1 className={styles.title}>{id ? `청구 ${existing.data?.claimNo}번 수정` : '청구 작성'}</h1>
-      <form className={styles.stack} onSubmit={submit} noValidate>
+      <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
         <section className={styles.panel} aria-label="기본 정보">
           {id ? (
             <p className={styles.muted}>{CLAIM_LINE_LABELS[line]}</p>
@@ -263,16 +282,22 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
           <section className={styles.panel} aria-label="민감 항목">
             {unreadable === 'reentry' ? (
               <Notice tone="warning">
-                새로 입력한 값이 저장된 민감 항목 전체를 대체합니다. 아무것도 입력하지 않고 저장하면 저장된 값은 그대로
-                둡니다.
+                새로 입력한 값이 저장된 민감 항목 전체를 대체합니다(다른 기기에서 열 수 있었던 값도 사라짐). 아무것도
+                입력하지 않고 저장하면 저장된 값은 그대로 둡니다.{' '}
+                <Button variant="secondary" onClick={cancelReentry}>
+                  새로 입력 취소
+                </Button>
               </Notice>
             ) : null}
             {sensOpen ? (
               <p className={styles.muted}>민감 항목을 바꾸면 이미 받은 서명은 무효가 되어 다시 받아야 합니다.</p>
             ) : unreadable === 'notice' ? (
               <Notice role="alert" tone="warning">
-                이 기기에서 저장된 민감 항목을 열 수 없습니다(이 기기 키로 풀 수 있는 사본이 없거나 키를 잃었습니다). 이
-                값을 열 수 있는 다른 등록 기기에서 고치거나, 새로 입력해 저장해 주세요.{' '}
+                이 기기에서 저장된 민감 항목을 열 수 없습니다. 서버에 이 기기 앞으로 암호화된 사본이 없습니다. 이 값을
+                열 수 있는 다른 등록 기기에서 고치거나, 새로 입력해 저장할 수 있습니다.{' '}
+                <Button variant="secondary" loading={sensBusy} onClick={() => void openSensitive()}>
+                  다시 열기
+                </Button>{' '}
                 <Button variant="secondary" onClick={startReentry}>
                   민감 항목 새로 입력하기
                 </Button>
@@ -319,15 +344,15 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
         onOpenChange={(o) => {
           if (!o) setPending(null);
         }}
-        title={`받은 서명 ${liveSigs}건이 무효가 됩니다`}
-        description="서명한 뒤 청구 내용(민감 항목 포함)을 바꾸면 이미 받은 서명은 무효가 되어 다시 받아야 합니다. 저장할까요?"
+        title={pending?.confirm.title}
+        description={pending ? `${pending.confirm.lines.join(' ')} 저장할까요?` : undefined}
         footer={
           <>
             <Button variant="secondary" onClick={() => setPending(null)}>
               취소
             </Button>
-            <Button variant="danger" loading={busy} onClick={() => void save(pending!)}>
-              저장하고 서명 다시 받기
+            <Button variant="danger" loading={busy} onClick={() => void save(pending!.input)}>
+              {pending?.confirm.resign ? '저장하고 서명 다시 받기' : '저장'}
             </Button>
           </>
         }

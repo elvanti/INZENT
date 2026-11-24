@@ -7,6 +7,7 @@ import {
   encryptBytesForRecipients,
   encryptFieldsForRecipients,
   envelopeBytes,
+  envelopeDekId,
   sha256Hex,
   type WrapForDevice,
 } from '../../platform/keystore';
@@ -15,6 +16,7 @@ import type { Flow } from '../../state/store';
 import { claimsApi } from './api';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, pagesOf } from './model/attachments';
 import type { AddInPersonSignatureApiArg } from '../../platform/api/generated';
+import type { SaveImpact } from './model/contentChange';
 import type { Values } from './model/formState';
 import { decodeSensitiveValues, encodeSensitiveValues, sensitiveChange } from './model/sensitiveValues';
 import type { AttachmentKind, ClaimContent, ClaimDetail } from './model/types';
@@ -135,13 +137,25 @@ export function saveInPersonSignature(
 }
 
 /**
- * 저장된 민감 값을 이 기기에서 풀 수 없다(이 기기 앞 래핑본 없음 — 복구 불가 건너뛰기(D-055) 뒤 새 기기 등 — 또는 이 기기 키 분실·손상).
- * 서버 응답 오류(권한·MFA 등)와 구분해 화면이 재입력을 안내한다(FN-058).
+ * 저장된 민감 값을 이 기기에서 풀 수 없다고 확정된 경우: 서버가 이 기기 앞 래핑본을 주지 않았다(복구 불가 건너뛰기(D-055) 뒤 새 기기 등).
+ * 화면은 이것만 재입력 안내 대상으로 본다(FN-058, 검토 M2). 원인 원문은 싣지 않고 비민감 분류 코드만 둔다(검토 I1).
  */
 export class ClaimSensitiveUnreadableError extends Error {
+  readonly code = 'NO_WRAP';
   constructor() {
-    super('이 기기에서 저장된 민감 항목을 열 수 없습니다.');
+    super('이 기기에서 저장된 민감 항목을 열 수 없습니다. [NO_WRAP]');
     this.name = 'ClaimSensitiveUnreadableError';
+  }
+}
+
+/**
+ * 복호화 중 그 밖의 실패(봉투 형식, 이 기기 키 저장소(IndexedDB) 읽기·unwrap·복호화 오류 등). 일시적일 수 있어 재시도를 안내한다.
+ * 원 예외는 버리고(평문·키 정보가 섞이지 않게) 분류 코드만 남긴다(검토 I1).
+ */
+export class ClaimSensitiveDecryptError extends Error {
+  constructor(readonly code: 'BAD_ENVELOPE' | 'DECRYPT_FAILED') {
+    super(`민감 항목을 이 기기에서 여는 중 문제가 생겼습니다. 잠시 뒤 다시 열어 주세요. [${code}]`);
+    this.name = 'ClaimSensitiveDecryptError';
   }
 }
 
@@ -170,15 +184,49 @@ export function readClaimSensitiveForDocument(
     const commitmentVerified = sigs.length > 0 && sigs.every((x) => x.commitmentSha256 === hash);
     const signatureIds = sigs.map((x) => x.id);
     if (!r.valuesEnc) return { values: {}, commitmentVerified, signatureIds };
+    let dekId: string;
+    try {
+      dekId = envelopeDekId(r.valuesEnc);
+    } catch {
+      throw new ClaimSensitiveDecryptError('BAD_ENVELOPE');
+    }
+    // 래핑본 없음만 "이 기기에서 열 수 없음"으로 확정한다(decryptEnvelopes와 같은 대조)
+    if (!r.wraps.some((w) => w.dataKeyId.toLowerCase() === dekId)) throw new ClaimSensitiveUnreadableError();
     let plain: string | undefined;
     try {
       [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
         { fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, envelope: r.valuesEnc },
       ]);
     } catch {
-      throw new ClaimSensitiveUnreadableError();
+      throw new ClaimSensitiveDecryptError('DECRYPT_FAILED');
     }
     return { values: decodeSensitiveValues(template, plain!), commitmentVerified, signatureIds };
+  };
+}
+
+/**
+ * 저장 직전 영향 조회(검토 M1·L1): 살아 있는 서명 수와(withLinks면) 열린 서명 링크 수를 캐시가 아니라 서버에서 다시 받는다.
+ * 받지 못하면 null(화면은 "있을 수 있음"으로 확인을 띄운다). 링크는 pending·opened이고 만료 전인 것만 센다.
+ */
+export function claimSaveImpact(claimId: string, withLinks: boolean): Flow<SaveImpact> {
+  return async (dispatch) => {
+    const opts = { subscribe: false, forceRefetch: true } as const;
+    const signatures = await dispatch(claimsApi.endpoints.listSignatures.initiate({ id: claimId }, opts))
+      .unwrap()
+      .then((r) => r.items.filter((x) => !x.invalidatedAt).length)
+      .catch(() => null);
+    const now = Date.now();
+    const openLinks = withLinks
+      ? await dispatch(claimsApi.endpoints.listSigningLinks.initiate({ id: claimId }, opts))
+          .unwrap()
+          .then(
+            (r) =>
+              r.items.filter((x) => (x.status === 'pending' || x.status === 'opened') && Date.parse(x.expiresAt) > now)
+                .length,
+          )
+          .catch(() => null)
+      : 0;
+    return { signatures, openLinks };
   };
 }
 
