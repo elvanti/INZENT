@@ -228,135 +228,137 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
   return (
     <>
       <h1 className={styles.title}>{id ? `청구 ${existing.data?.claimNo}번 수정` : '청구 작성'}</h1>
-      {/* 저장 중 바꾼 입력은 저장되지 않으므로 잠근다(제출 시점 값을 보낸다, 검토 I9) */}
-      <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate inert={busy}>
-        <section className={styles.panel} aria-label="기본 정보">
-          {id ? (
-            <p className={styles.muted}>{CLAIM_LINE_LABELS[line]}</p>
-          ) : (
-            <Select
-              label="보험 종류"
-              required
-              options={LINES.map((l) => ({ value: l, label: CLAIM_LINE_LABELS[l] }))}
-              value={line}
-              onValueChange={(v) => v && (setLine(v as InsuranceLine), setValues({}))}
-            />
-          )}
-          <TextField
-            label="피보험자 찾기"
-            type="search"
-            help="고객 이름이나 전화번호로 찾아 고르세요"
-            value={customerQ}
-            onChange={(e) => setCustomerQ(e.target.value)}
-          />
-          {found.data && customerQ ? (
-            <ul className={styles.list} aria-label="고객 검색 결과">
-              {found.data.items.map((c) => (
-                <li key={c.id}>
-                  <Button
-                    variant={c.id === customerId ? 'primary' : 'secondary'}
-                    block
-                    onClick={() => (setCustomerId(c.id), setInsuredName(c.name), setCustomerQ(''))}
-                  >
-                    {c.name} {c.rrnMasked ? `· ${c.rrnMasked.slice(0, 6)}` : ''}
-                  </Button>
-                </li>
-              ))}
-              {found.data.items.length === 0 ? (
-                <li className={styles.muted}>찾는 고객이 없습니다. 아래에 이름을 직접 입력할 수 있습니다.</li>
-              ) : null}
-            </ul>
-          ) : null}
-          <TextField
-            label="피보험자 이름"
-            required
-            maxLength={100}
-            help={customerId ? '등록된 고객과 연결됨' : '고객으로 등록하지 않고 이름만 적을 수도 있습니다'}
-            value={insuredName}
-            onChange={(e) => (setInsuredName(e.target.value), setCustomerId(null))}
-          />
-          <RadioGroup
-            legend="서명 방식"
-            value={signMode}
-            onValueChange={(v) => setSignMode(v as 'in_person' | 'untact')}
-            options={[
-              { value: 'in_person', label: '대면 서명(이 기기에서)' },
-              { value: 'untact', label: '비대면 서명(고객에게 링크)' },
-            ]}
-          />
-          <RadioGroup
-            legend="사고 유형"
-            value={accidentType ?? undefined}
-            onValueChange={(v) => setAccidentType(v as ClaimAccidentType)}
-            options={(Object.keys(CLAIM_ACCIDENT_TYPE_LABELS) as ClaimAccidentType[]).map((k) => ({
-              value: k,
-              label: CLAIM_ACCIDENT_TYPE_LABELS[k],
-            }))}
-          />
-          <TextField
-            label="사고일"
-            type="date"
-            value={accidentDate}
-            onChange={(e) => setAccidentDate(e.target.value)}
-          />
-          <Checkbox label="피보험자가 미성년자입니다" checked={minor} onCheckedChange={setMinor} />
-        </section>
-        {id && hasSensitive ? (
-          <section className={styles.panel} aria-label="민감 항목">
-            <ReentryNotice entityType="claim" entityId={id} />
-            {unreadable === 'reentry' ? (
-              <Notice tone="warning">
-                새로 입력한 값이 저장된 민감 항목 전체를 대체합니다(다른 기기에서 열 수 있었던 값도 사라짐). 아무것도
-                입력하지 않고 저장하면 저장된 값은 그대로 둡니다.{' '}
-                <Button variant="secondary" onClick={cancelReentry}>
-                  새로 입력 취소
-                </Button>
-              </Notice>
-            ) : null}
-            {sensOpen ? (
-              <p className={styles.muted}>민감 항목을 바꾸면 이미 받은 서명은 무효가 되어 다시 받아야 합니다.</p>
-            ) : unreadable === 'notice' ? (
-              <Notice role="alert" tone="warning">
-                이 기기에서 저장된 민감 항목을 열 수 없습니다.{' '}
-                {damaged
-                  ? '여러 번 시도했지만 암호 검증에 실패했습니다(저장된 값이나 이 기기의 키 사본이 손상됐을 수 있음). 먼저 다른 등록 기기에서 열리는지 확인해 주세요.'
-                  : '서버에 이 기기 앞으로 암호화된 사본이 없습니다.'}{' '}
-                이 값을 열 수 있는 다른 등록 기기에서 고치거나, 새로 입력해 저장할 수 있습니다.{' '}
-                <Button variant="secondary" loading={sensBusy} onClick={() => void openSensitive()}>
-                  다시 열기
-                </Button>{' '}
-                <Button variant="secondary" onClick={startReentry}>
-                  민감 항목 새로 입력하기
-                </Button>
-              </Notice>
-            ) : !isOwner ? (
-              <Notice tone="info">{OWNER_ONLY}</Notice>
-            ) : keyReady ? (
-              <Button variant="secondary" loading={sensBusy} onClick={() => void openSensitive()}>
-                민감 항목 열기(이 기기에서 복호화)
-              </Button>
+      <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
+        {/* 저장 중 바꾼 입력은 저장되지 않으므로 잠근다(제출 시점 값을 보낸다, 검토 I9). 저장 버튼은 밖에 둬 포커스·진행 상태를 유지 */}
+        <div className={styles.stack} inert={busy} data-testid="claim-inputs">
+          <section className={styles.panel} aria-label="기본 정보">
+            {id ? (
+              <p className={styles.muted}>{CLAIM_LINE_LABELS[line]}</p>
             ) : (
-              <Notice tone="warning">
-                민감 항목을 보거나 고치려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다.{' '}
-                <Link to="/security">보안 설정</Link>
-              </Notice>
+              <Select
+                label="보험 종류"
+                required
+                options={LINES.map((l) => ({ value: l, label: CLAIM_LINE_LABELS[l] }))}
+                value={line}
+                onValueChange={(v) => v && (setLine(v as InsuranceLine), setValues({}))}
+              />
             )}
+            <TextField
+              label="피보험자 찾기"
+              type="search"
+              help="고객 이름이나 전화번호로 찾아 고르세요"
+              value={customerQ}
+              onChange={(e) => setCustomerQ(e.target.value)}
+            />
+            {found.data && customerQ ? (
+              <ul className={styles.list} aria-label="고객 검색 결과">
+                {found.data.items.map((c) => (
+                  <li key={c.id}>
+                    <Button
+                      variant={c.id === customerId ? 'primary' : 'secondary'}
+                      block
+                      onClick={() => (setCustomerId(c.id), setInsuredName(c.name), setCustomerQ(''))}
+                    >
+                      {c.name} {c.rrnMasked ? `· ${c.rrnMasked.slice(0, 6)}` : ''}
+                    </Button>
+                  </li>
+                ))}
+                {found.data.items.length === 0 ? (
+                  <li className={styles.muted}>찾는 고객이 없습니다. 아래에 이름을 직접 입력할 수 있습니다.</li>
+                ) : null}
+              </ul>
+            ) : null}
+            <TextField
+              label="피보험자 이름"
+              required
+              maxLength={100}
+              help={customerId ? '등록된 고객과 연결됨' : '고객으로 등록하지 않고 이름만 적을 수도 있습니다'}
+              value={insuredName}
+              onChange={(e) => (setInsuredName(e.target.value), setCustomerId(null))}
+            />
+            <RadioGroup
+              legend="서명 방식"
+              value={signMode}
+              onValueChange={(v) => setSignMode(v as 'in_person' | 'untact')}
+              options={[
+                { value: 'in_person', label: '대면 서명(이 기기에서)' },
+                { value: 'untact', label: '비대면 서명(고객에게 링크)' },
+              ]}
+            />
+            <RadioGroup
+              legend="사고 유형"
+              value={accidentType ?? undefined}
+              onValueChange={(v) => setAccidentType(v as ClaimAccidentType)}
+              options={(Object.keys(CLAIM_ACCIDENT_TYPE_LABELS) as ClaimAccidentType[]).map((k) => ({
+                value: k,
+                label: CLAIM_ACCIDENT_TYPE_LABELS[k],
+              }))}
+            />
+            <TextField
+              label="사고일"
+              type="date"
+              value={accidentDate}
+              onChange={(e) => setAccidentDate(e.target.value)}
+            />
+            <Checkbox label="피보험자가 미성년자입니다" checked={minor} onCheckedChange={setMinor} />
           </section>
-        ) : null}
-        <ClaimFields
-          template={entry.template}
-          values={values}
-          onValues={setValues}
-          context={context}
-          showAll={showAll}
-          sensitiveLocked={
-            sensOpen
-              ? undefined
-              : unreadable
-                ? '이 기기에서 열 수 없습니다. 위의 안내를 확인해 주세요.'
-                : '저장된 값은 암호화되어 있습니다. 위의 "민감 항목 열기"로 불러온 뒤 고칠 수 있습니다.'
-          }
-        />
+          {id && hasSensitive ? (
+            <section className={styles.panel} aria-label="민감 항목">
+              <ReentryNotice entityType="claim" entityId={id} />
+              {unreadable === 'reentry' ? (
+                <Notice tone="warning">
+                  새로 입력한 값이 저장된 민감 항목 전체를 대체합니다(다른 기기에서 열 수 있었던 값도 사라짐). 아무것도
+                  입력하지 않고 저장하면 저장된 값은 그대로 둡니다.{' '}
+                  <Button variant="secondary" onClick={cancelReentry}>
+                    새로 입력 취소
+                  </Button>
+                </Notice>
+              ) : null}
+              {sensOpen ? (
+                <p className={styles.muted}>민감 항목을 바꾸면 이미 받은 서명은 무효가 되어 다시 받아야 합니다.</p>
+              ) : unreadable === 'notice' ? (
+                <Notice role="alert" tone="warning">
+                  이 기기에서 저장된 민감 항목을 열 수 없습니다.{' '}
+                  {damaged
+                    ? '여러 번 시도했지만 암호 검증에 실패했습니다(저장된 값이나 이 기기의 키 사본이 손상됐을 수 있음). 먼저 다른 등록 기기에서 열리는지 확인해 주세요.'
+                    : '서버에 이 기기 앞으로 암호화된 사본이 없습니다.'}{' '}
+                  이 값을 열 수 있는 다른 등록 기기에서 고치거나, 새로 입력해 저장할 수 있습니다.{' '}
+                  <Button variant="secondary" loading={sensBusy} onClick={() => void openSensitive()}>
+                    다시 열기
+                  </Button>{' '}
+                  <Button variant="secondary" onClick={startReentry}>
+                    민감 항목 새로 입력하기
+                  </Button>
+                </Notice>
+              ) : !isOwner ? (
+                <Notice tone="info">{OWNER_ONLY}</Notice>
+              ) : keyReady ? (
+                <Button variant="secondary" loading={sensBusy} onClick={() => void openSensitive()}>
+                  민감 항목 열기(이 기기에서 복호화)
+                </Button>
+              ) : (
+                <Notice tone="warning">
+                  민감 항목을 보거나 고치려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다.{' '}
+                  <Link to="/security">보안 설정</Link>
+                </Notice>
+              )}
+            </section>
+          ) : null}
+          <ClaimFields
+            template={entry.template}
+            values={values}
+            onValues={setValues}
+            context={context}
+            showAll={showAll}
+            sensitiveLocked={
+              sensOpen
+                ? undefined
+                : unreadable
+                  ? '이 기기에서 열 수 없습니다. 위의 안내를 확인해 주세요.'
+                  : '저장된 값은 암호화되어 있습니다. 위의 "민감 항목 열기"로 불러온 뒤 고칠 수 있습니다.'
+            }
+          />
+        </div>
         {error ? (
           <Notice role="alert" tone="danger">
             {error}

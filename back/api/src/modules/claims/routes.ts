@@ -215,6 +215,7 @@ const EffectsOut = z.object({ invalidatedSignatures: z.number().int(), revokedLi
 
 /**
  * 청구 행을 먼저 잠그고(0024 잠금 순서: 청구 행이 먼저, 쓸 권한이 없으면 0행이라 잠그지 않는다) 회수된 링크 수를 센다.
+ * 회수 수는 전후 차이라 두 조회 사이에 다른 트랜잭션(설계사 회수·파기 잡)이 회수한 링크가 섞일 수 있다(알림 문구에만 쓴다).
  * 돌려준 함수를 쓰기 뒤에 부르면 이 트랜잭션의 무효·회수 건수. 무효화 트리거는 invalidated_at = now()(트랜잭션 시각)를 쓴다.
  */
 async function trackEffects(tx: Tx, claimId: string) {

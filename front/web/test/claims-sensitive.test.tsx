@@ -549,11 +549,12 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
       [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
       [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
     });
-    const { container } = renderApp(`/claims/${CL}/edit`);
+    renderApp(`/claims/${CL}/edit`);
     fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '초코2' } });
-    expect(container.querySelector('form')!.hasAttribute('inert')).toBe(false);
+    expect(screen.getByTestId('claim-inputs').hasAttribute('inert')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    await waitFor(() => expect(container.querySelector('form')!.hasAttribute('inert')).toBe(true));
+    await waitFor(() => expect(screen.getByTestId('claim-inputs').hasAttribute('inert')).toBe(true));
+    expect(screen.getByRole('button', { name: /저장/ }).closest('[inert]')).toBeNull();
     release();
     expect(await screen.findByText(/서명 2건이 무효가 되었습니다\. 서명 링크 1건이 취소되었습니다\./)).toBeTruthy();
   });
