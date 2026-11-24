@@ -539,6 +539,32 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     expect(patched(api)).toHaveLength(0);
   });
 
+  it('I8: 영향 조회가 응답하지 않으면 제한 시간 뒤 "확인하지 못함" 확인을 띄우고 저장할 수 있다', async () => {
+    const { impactTimeout } = await import('../src/features/claims/flows');
+    const before = impactTimeout.ms;
+    impactTimeout.ms = 50;
+    try {
+      const stored = await seeded();
+      const never = () => new Promise<[number, unknown]>(() => undefined);
+      const api = fakeApi({
+        [`GET /v1/claims/${CL}`]: () => [200, claim()],
+        [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, stored],
+        [`GET /v1/claims/${CL}/signatures`]: never,
+        [`GET /v1/claims/${CL}/signing-links`]: never,
+        [`PATCH /v1/claims/${CL}`]: () => [200, claim({ version: 4 })],
+      });
+      renderApp(`/claims/${CL}/edit`);
+      fireEvent.change(await screen.findByLabelText(/^피보험자 이름/), { target: { value: '김길동' } });
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      const dlg = await screen.findByRole('dialog', { name: '서명 상태를 확인하지 못했습니다' });
+      expect(patched(api)).toHaveLength(0);
+      fireEvent.click(within(dlg).getByRole('button', { name: /저장/ }));
+      await waitFor(() => expect(patched(api)).toHaveLength(1));
+    } finally {
+      impactTimeout.ms = before;
+    }
+  });
+
   it('P4(M1): 서명·링크 목록을 받지 못하면 "있을 수 있음" 확인을 띄운다(요청 0)', async () => {
     signedIn(fresh());
     const api = fakeApi({

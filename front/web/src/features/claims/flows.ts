@@ -232,23 +232,47 @@ export function readClaimSensitiveForDocument(
 export function claimSaveImpact(claimId: string, withLinks: boolean): Flow<SaveImpact> {
   return async (dispatch) => {
     const opts = { subscribe: false, forceRefetch: true } as const;
-    const signatures = await dispatch(claimsApi.endpoints.listSignatures.initiate({ id: claimId }, opts))
-      .unwrap()
-      .then((r) => r.items.filter((x) => !x.invalidatedAt).length)
-      .catch(() => null);
     const now = Date.now();
-    const openLinks = withLinks
-      ? await dispatch(claimsApi.endpoints.listSigningLinks.initiate({ id: claimId }, opts))
-          .unwrap()
-          .then(
+    const [signatures, openLinks] = await Promise.all([
+      orNull(
+        dispatch(claimsApi.endpoints.listSignatures.initiate({ id: claimId }, opts)),
+        (r) => r.items.filter((x) => !x.invalidatedAt).length,
+      ),
+      withLinks
+        ? orNull(
+            dispatch(claimsApi.endpoints.listSigningLinks.initiate({ id: claimId }, opts)),
             (r) =>
               r.items.filter((x) => (x.status === 'pending' || x.status === 'opened') && Date.parse(x.expiresAt) > now)
                 .length,
           )
-          .catch(() => null)
-      : 0;
+        : 0,
+    ]);
     return { signatures, openLinks };
   };
+}
+
+/** 영향 조회 제한 시간(ms, 검토 I8). 테스트에서 줄인다 */
+export const impactTimeout = { ms: 10_000 };
+
+/** 조회가 실패하거나 제한 시간 안에 오지 않으면 요청을 끊고 null */
+async function orNull<T>(
+  req: { unwrap(): Promise<T>; abort(): void },
+  count: (r: T) => number,
+): Promise<number | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      req.abort();
+      resolve(null);
+    }, impactTimeout.ms);
+  });
+  try {
+    return await Promise.race([req.unwrap().then(count), late]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface SaveClaimInput {
