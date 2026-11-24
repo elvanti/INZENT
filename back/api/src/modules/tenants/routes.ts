@@ -12,6 +12,7 @@ import { audit } from '../../audit.js';
 import { rowsOf } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
+import { myLegalStatus } from '../legal/index.js';
 
 const Role = z.enum(['owner', 'admin', 'planner', 'assistant']);
 /** 역할별로 낼 수 있는(= 교체할 수 있는) 초대 역할. DB 정책 admin_write_ins(0002)·D-030 과 같다 */
@@ -49,6 +50,8 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 sessionDeviceId: z.uuid().nullable(),
                 mfaAt: z.number().int().nullable(),
               }),
+              /** 시행 중인 약관·처리방침·위탁 문서에 동의(재동의)가 필요하다(FN-070). 화면이 동의 화면을 먼저 띄운다 */
+              legalPending: z.boolean(),
             }),
           },
         },
@@ -76,6 +79,7 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               sessionDeviceId: a.dev ?? null,
               mfaAt: a.mfa_at ?? null,
             },
+            legalPending: (await myLegalStatus(tx, a.sub, new Date(now()).toISOString())).pending,
           };
         });
       },

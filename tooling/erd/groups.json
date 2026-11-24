@@ -18,7 +18,8 @@
         "app.refresh_token",
         "app.password_reset_token",
         "app.user_totp",
-        "app.mfa_recovery_code"
+        "app.mfa_recovery_code",
+        "app.user_legal_acceptance"
       ]
     },
     {

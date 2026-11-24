@@ -30,6 +30,8 @@ import { DeviceApprovePage } from '../pages/DeviceApprovePage';
 import { DeviceWitnessPage } from '../pages/DeviceWitnessPage';
 import { KeyLossPage } from '../pages/KeyLossPage';
 import { KeyLossCancelPage, KeyLossDeclarePage } from '../pages/KeyLossLinkPage';
+import { LegalPage } from '../pages/LegalPage';
+import { LegalConsentGate } from '../features/legal';
 
 // 앱 시작 시 한 번: refresh 쿠키로 세션 복원(성공하면 authenticated, 아니면 anonymous).
 // refresh는 1회용 회전이라 동시에 두 번 부르면 두 번째가 거절된다(409 superseded) — 개발 StrictMode의 effect 두 번 실행·
@@ -61,15 +63,17 @@ function Loading() {
   );
 }
 
-// 인증 가드: 확인 중이면 대기, 미인증이면 /login, 조직이 아직 없으면 조직 선택
+// 인증 가드: 확인 중이면 대기, 미인증이면 /login, 약관 동의(재동의)가 필요하면 동의 화면(FN-070), 조직이 아직 없으면 조직 선택
 function RequireAuth() {
   const status = useAppSelector((s) => s.session.status);
+  const legalPending = useAppSelector((s) => s.session.me?.legalPending === true);
   const hasTenant = useAppSelector((s) => Boolean(s.session.me?.activeTenantId));
   const loggedOut = useAppSelector((s) => s.session.endedBy === 'logout');
   const location = useLocation();
   if (status === 'unknown') return <Loading />;
   if (status === 'anonymous')
     return <Navigate to="/login" replace state={loggedOut ? undefined : { from: location.pathname }} />;
+  if (legalPending) return <LegalConsentGate />;
   if (!hasTenant) return <Navigate to="/select-tenant" replace state={{ from: location.pathname }} />;
   return <Outlet />;
 }
@@ -85,6 +89,9 @@ export function AppRoutes() {
     <Routes>
       {/* 고객용(로그인 없음, 세션 복원과 무관) */}
       <Route path="/sign" element={<SignPage />} />
+      {/* 약관·처리방침·위탁(공개, FN-070) */}
+      <Route path="/legal" element={<Navigate to="/legal/planner_terms" replace />} />
+      <Route path="/legal/:type" element={<LegalPage />} />
       <Route element={<PublicOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />

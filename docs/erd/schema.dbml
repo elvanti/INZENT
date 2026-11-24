@@ -885,6 +885,19 @@ Table app.usage_record {
   Note: 'RLS on(force) · 정책 3 · 트리거 1 · 휴면'
 }
 
+Table app.user_legal_acceptance {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  consent_document_id uuid [not null]
+  accepted_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+    (user_id, consent_document_id) [unique, name: 'user_legal_acceptance_user_id_consent_document_id_key']
+  }
+
+  Note: 'RLS on(force) · 정책 2 · 트리거 1'
+}
+
 Table app.user_totp {
   user_id uuid [pk, not null]
   secret_kms_enc bytea [not null]
@@ -1060,12 +1073,13 @@ Table ref.consent_document {
   requires_reconsent boolean [not null, default: `false`]
   effective_at "timestamp with time zone" [not null]
   retired_at "timestamp with time zone"
+  body_text text
 
   indexes {
     (consent_type, version) [unique, name: 'consent_document_consent_type_version_key']
   }
 
-  Note: 'RLS off · 정책 0 · 트리거 0'
+  Note: 'RLS off · 정책 0 · 트리거 1'
 }
 
 Table ref.delivery_status_transition {
@@ -1287,6 +1301,8 @@ Ref tenant_feature_flag_changed_by_fkey: app.tenant_feature_flag.changed_by > ap
 Ref tenant_feature_flag_key_fkey: app.tenant_feature_flag.key > ref.feature_flag.key
 Ref tenant_feature_flag_tenant_id_fkey: app.tenant_feature_flag.tenant_id > app.tenant.id
 Ref usage_record_tenant_id_fkey: app.usage_record.tenant_id > app.tenant.id
+Ref user_legal_acceptance_consent_document_id_fkey: app.user_legal_acceptance.consent_document_id > ref.consent_document.id
+Ref user_legal_acceptance_user_id_fkey: app.user_legal_acceptance.user_id > app.app_user.id
 Ref user_totp_kms_key_version_fkey: app.user_totp.kms_key_version > ref.kms_key_version.id
 Ref user_totp_user_id_fkey: app.user_totp.user_id > app.app_user.id
 Ref audit_log_action_fkey: audit.audit_log.action > audit.action_code.code

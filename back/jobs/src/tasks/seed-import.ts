@@ -4,7 +4,8 @@
 // 게시본 보호: 이미 published/retired인 템플릿·양식의 내용이 data/와 다르면 실패한다(DB 트리거도 막음) — 새 버전 파일을 추가해야 한다.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { validateSeedFiles, type SeedFile } from '@bozone/shared';
+import { createHash } from 'node:crypto';
+import { legalBodyText, validateSeedFiles, type SeedFile } from '@bozone/shared';
 import type { Sql } from '../sql.js';
 
 export interface SeedImportReport {
@@ -12,6 +13,7 @@ export interface SeedImportReport {
   insurers: number;
   insurerLines: number;
   layouts: { inserted: number; updated: number; unchanged: number };
+  legal: { inserted: number; unchanged: number };
 }
 
 export class SeedImportError extends Error {
@@ -35,6 +37,7 @@ export async function importSeed(db: Sql, all: readonly SeedFile[]): Promise<See
     insurers: 0,
     insurerLines: 0,
     layouts: { inserted: 0, updated: 0, unchanged: 0 },
+    legal: { inserted: 0, unchanged: 0 },
   };
   await db.query('begin');
   try {
@@ -144,6 +147,43 @@ export async function importSeed(db: Sql, all: readonly SeedFile[]): Promise<See
         l.status,
       ]);
       report.layouts.updated += 1;
+    }
+    // 약관류 문서(FN-070, 0027): 한 번 넣은 버전은 바꿀 수 없다(DB 트리거도 막음) — 개정은 새 버전 파일.
+    for (const d of data.legal) {
+      const body = legalBodyText(d);
+      const sha = createHash('sha256').update(body, 'utf8').digest();
+      const cur = (
+        await db.query<{ body_sha256: Uint8Array; effective_at: string; requires_reconsent: boolean }>(
+          `select body_sha256, effective_at::text, requires_reconsent from ref.consent_document where consent_type = $1 and version = $2`,
+          [d.consentType, d.version],
+        )
+      ).rows[0];
+      if (!cur) {
+        await db.query(
+          `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, body_text, requires_reconsent, effective_at)
+           values ($1, $2, $3, $4, $5, $6, $7::timestamptz)`,
+          [
+            d.consentType,
+            d.version,
+            sha,
+            `seed:legal/${d.consentType}/${d.version}`,
+            body,
+            d.requiresReconsent,
+            d.effectiveAt,
+          ],
+        );
+        report.legal.inserted += 1;
+        continue;
+      }
+      const same =
+        Buffer.from(cur.body_sha256).equals(sha) &&
+        new Date(cur.effective_at).getTime() === new Date(d.effectiveAt).getTime() &&
+        cur.requires_reconsent === d.requiresReconsent;
+      if (!same)
+        throw new SeedImportError(
+          `약관 문서 ${d.consentType}/${d.version}은 이미 있어 내용을 바꿀 수 없다 — 새 버전 파일을 추가`,
+        );
+      report.legal.unchanged += 1;
     }
     await db.query('commit');
     return report;

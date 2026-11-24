@@ -2,6 +2,7 @@
 // 보험사별 PDF 양식 배치(→ ref.claim_form_layout, 0007). 청구 템플릿 형식은 templates/dsl.ts(TemplateSchema)가 원천이다.
 // DB CHECK와 같은 규칙을 먼저 여기서 막는다(시드 import 잡이 DB 오류로 중간에 멈추지 않게).
 import { z } from 'zod';
+import { PLANNER_CONSENT_TYPES } from '../consents/types.js';
 import { INSURANCE_LINES } from '../templates/dsl.js';
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
@@ -135,6 +136,26 @@ export const SeedClaimFormLayoutSchema = z
   })
   .strict();
 
+/**
+ * 설계사 약관류 문서(FN-070, → ref.consent_document, 0027). 파일 `legal/<consentType>/<version>.json`.
+ * 본문은 문단 배열(줄바꿈으로 이어 붙인 문자열이 DB body_text, 그 sha256이 body_sha256). 한 번 넣은 버전은 바꿀 수 없다.
+ */
+export const SeedLegalDocumentSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    consentType: z.enum(PLANNER_CONSENT_TYPES),
+    version: z.string().regex(/^v\d+$/, 'v<숫자>'),
+    effectiveAt: z.iso.datetime({ offset: true }),
+    /** 직전 버전 동의로 충족되지 않고 다시 동의받아야 하는 개정인가(첫 버전은 무관) */
+    requiresReconsent: z.boolean().default(false),
+    body: z.array(z.string()).min(1),
+  })
+  .strict();
+
+/** 대외 표기 필수 문구(SPECS.md 대외 표기, decisions 키 분실 원칙). 서비스 이용약관 본문에 반드시 들어간다. */
+export const LEGAL_REQUIRED_NOTICES = ['키 분실 시 민감정보 복구 불가', '웹 코드 공급망'] as const;
+
+export type SeedLegalDocument = z.infer<typeof SeedLegalDocumentSchema>;
 export type SeedInsurerLine = z.infer<typeof SeedInsurerLineSchema>;
 export type SeedInsurer = z.infer<typeof SeedInsurerSchema>;
 export type SeedLayoutItem = z.infer<typeof SeedLayoutItemSchema>;

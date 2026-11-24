@@ -600,9 +600,12 @@
                       },
                       "required": ["totpEnabled", "keySetupDoneAt", "sessionDeviceId", "mfaAt"],
                       "additionalProperties": false
+                    },
+                    "legalPending": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["user", "activeTenantId", "memberships", "security"],
+                  "required": ["user", "activeTenantId", "memberships", "security", "legalPending"],
                   "additionalProperties": false
                 }
               }
@@ -10250,6 +10253,369 @@
                     }
                   },
                   "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/legal/documents": {
+      "get": {
+        "operationId": "listLegalDocuments",
+        "tags": ["legal"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "consentType": {
+                            "type": "string",
+                            "enum": ["planner_terms", "privacy_policy", "processing_entrustment"]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "effectiveAt": {
+                            "type": "string"
+                          },
+                          "retiredAt": {
+                            "type": ["string", "null"]
+                          },
+                          "requiresReconsent": {
+                            "type": "boolean"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "bodySha256": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "consentType",
+                          "title",
+                          "version",
+                          "effectiveAt",
+                          "retiredAt",
+                          "requiresReconsent",
+                          "body",
+                          "bodySha256"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "consentType": {
+                            "type": "string",
+                            "enum": ["planner_terms", "privacy_policy", "processing_entrustment"]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "effectiveAt": {
+                            "type": "string"
+                          },
+                          "retiredAt": {
+                            "type": ["string", "null"]
+                          },
+                          "requiresReconsent": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "consentType",
+                          "title",
+                          "version",
+                          "effectiveAt",
+                          "retiredAt",
+                          "requiresReconsent"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items", "versions"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/legal/documents/{id}": {
+      "get": {
+        "operationId": "getLegalDocument",
+        "tags": ["legal"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "consentType": {
+                      "type": "string",
+                      "enum": ["planner_terms", "privacy_policy", "processing_entrustment"]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "effectiveAt": {
+                      "type": "string"
+                    },
+                    "retiredAt": {
+                      "type": ["string", "null"]
+                    },
+                    "requiresReconsent": {
+                      "type": "boolean"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "bodySha256": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "consentType",
+                    "title",
+                    "version",
+                    "effectiveAt",
+                    "retiredAt",
+                    "requiresReconsent",
+                    "body",
+                    "bodySha256"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/legal": {
+      "get": {
+        "operationId": "getMyLegal",
+        "tags": ["legal"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pending": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "consentType": {
+                            "type": "string",
+                            "enum": ["planner_terms", "privacy_policy", "processing_entrustment"]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "current": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "version": {
+                                    "type": "string"
+                                  },
+                                  "effectiveAt": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["id", "version", "effectiveAt"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "acceptedVersion": {
+                            "type": ["string", "null"]
+                          },
+                          "acceptedAt": {
+                            "type": ["string", "null"]
+                          },
+                          "pending": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["consentType", "title", "current", "acceptedVersion", "acceptedAt", "pending"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["pending", "items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/legal/acceptances": {
+      "post": {
+        "operationId": "acceptLegalDocuments",
+        "tags": ["legal"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "consentDocumentIds": {
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": ["consentDocumentIds"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pending": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "consentType": {
+                            "type": "string",
+                            "enum": ["planner_terms", "privacy_policy", "processing_entrustment"]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "current": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "version": {
+                                    "type": "string"
+                                  },
+                                  "effectiveAt": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["id", "version", "effectiveAt"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "acceptedVersion": {
+                            "type": ["string", "null"]
+                          },
+                          "acceptedAt": {
+                            "type": ["string", "null"]
+                          },
+                          "pending": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["consentType", "title", "current", "acceptedVersion", "acceptedAt", "pending"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["pending", "items"],
                   "additionalProperties": false
                 }
               }

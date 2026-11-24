@@ -54,7 +54,7 @@ erDiagram
     text to_group PK, FK
     text to_code FK "null"
   }
-  %% ref.consent_document: RLS off · 정책 0 · 트리거 0
+  %% ref.consent_document: RLS off · 정책 0 · 트리거 1
   ref_consent_document {
     uuid id PK "default"
     text consent_type
@@ -64,6 +64,7 @@ erDiagram
     boolean requires_reconsent "default"
     timestamp_with_time_zone effective_at
     timestamp_with_time_zone retired_at "null"
+    text body_text "null"
   }
   %% ref.insurer: RLS off · 정책 0 · 트리거 0
   ref_insurer {

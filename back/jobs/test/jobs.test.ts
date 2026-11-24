@@ -165,3 +165,29 @@ describe('감사 체인 검증(TASK-017, D-032)', () => {
     expect(r.problems[0]).toMatchObject({ code: 'seq_gap', seq: 5 }); // 3 다음 4가 없음
   });
 });
+
+describe('약관류 문서 시드(FN-070, 0027)', () => {
+  const legal = () => repoFiles().filter((f) => f.path.startsWith('legal/'));
+  it('data/legal을 넣고 다시 돌리면 그대로, 본문 해시는 DB CHECK와 같다', async () => {
+    const files = legal();
+    expect(files.length).toBe(3);
+    await importSeed(pg, files);
+    expect((await importSeed(pg, files)).legal).toEqual({ inserted: 0, unchanged: files.length });
+    const rows = (
+      await pg.query<{ ok: boolean }>(
+        `select body_sha256 = sha256(convert_to(body_text, 'UTF8')) ok from ref.consent_document where body_text is not null`,
+      )
+    ).rows;
+    expect(rows.length).toBe(files.length);
+    expect(rows.every((r) => r.ok)).toBe(true);
+  });
+
+  it('이미 넣은 버전의 본문을 바꾸면 실패한다(새 버전 파일을 추가해야), 행 직접 수정도 DB가 막는다', async () => {
+    const f = legal().find((x) => x.path === 'legal/planner_terms/v0.json')!;
+    const data = f.data as { body: string[] };
+    await expect(importSeed(pg, [{ ...f, data: { ...data, body: [...data.body, '추가 문단'] } }])).rejects.toThrow(/새 버전/);
+    await expect(
+      pg.query(`update ref.consent_document set body_object_key = 'x' where consent_type = 'planner_terms'`),
+    ).rejects.toThrow(/immutable/);
+  });
+});

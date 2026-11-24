@@ -40,6 +40,7 @@
     sessionDeviceId: string(uuid) | null;
     mfaAt: integer | null;
   };
+  legalPending: boolean; // 시행 중 약관류 문서에 동의(재동의)가 필요(FN-070, legal.md)
 }
 ```
 

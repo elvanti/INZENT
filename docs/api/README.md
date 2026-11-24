@@ -106,6 +106,7 @@
 | 400 | `delivery_invalid` | 전달 결과 값 제약 위반 | delivery |
 | 400 | `key_loss_link_invalid` | 분실 선언·취소 메일 링크가 만료·사용됨 | key-loss |
 | 400 | `bad_evidence` | 동의 근거 파일이 이 고객 담당자의 것이 아님 | consents |
+| 400 | `not_current` | 지금 시행 중이 아닌 약관류 문서에 동의 시도 | legal |
 | 400 | `bad_public_key` | 기기 공개키 형식 오류 | devices |
 | 400 | `enroll_code_invalid` | 기기 등록 코드 불일치(메시지에 남은 시도) | devices |
 | 400 | `bad_envelope` | 암호문 봉투 헤더 형식 오류 | files·public-sign·sensitive·claims |
@@ -243,12 +244,13 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [sensitive.md](./sensitive.md) | sensitive | 8 |
 | [files.md](./files.md) | files | 3 |
 | [consents.md](./consents.md) | consents | 4 |
+| [legal.md](./legal.md) | legal | 4 |
 | [signing.md](./signing.md) | signing | 3 |
 | [public-sign.md](./public-sign.md) | public-sign | 4 |
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 105개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 109개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
@@ -273,3 +275,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-24 | 청구 메모·지급액(FN-064): `setClaimNotes` 1개 operation, 청구 응답에 `paidAmountKrw`·`paidAt`. 합계 101개 |
 | 2026-11-24 | 증권 파일(FN-061): `setPolicyCertificate` 1개 operation, 계약 응답에 `certificate`. 합계 102개 |
 | 2026-11-24 | 청구 당사자(FN-043 1단계, 비민감): `listClaimParties`·`prefillClaimParties`·`setClaimParties` 3개 operation. 합계 105개 |
+| 2026-11-25 | 약관·처리방침·위탁 동의 버전(FN-070, legal.md): `listLegalDocuments`·`getLegalDocument`(공개)·`getMyLegal`·`acceptLegalDocuments` 4개 operation, `getMe` 응답에 `legalPending`, 오류 코드 `not_current`(400) 추가. 합계 109개 |

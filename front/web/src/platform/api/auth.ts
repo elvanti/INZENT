@@ -22,6 +22,8 @@ export interface Me {
   activeTenantId: string | null;
   memberships: Membership[];
   security: SecurityStatus;
+  /** 시행 중 약관류 문서에 동의(재동의)가 필요(FN-070). 있으면 앱 대신 동의 화면 */
+  legalPending?: boolean;
 }
 export interface TokenResponse {
   accessToken: string;

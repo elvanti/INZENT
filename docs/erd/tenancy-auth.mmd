@@ -153,6 +153,13 @@ erDiagram
     timestamp_with_time_zone used_at "null"
     timestamp_with_time_zone created_at "default"
   }
+  %% app.user_legal_acceptance: RLS on(force) · 정책 2 · 트리거 1
+  app_user_legal_acceptance {
+    uuid id PK "default"
+    uuid user_id FK
+    uuid consent_document_id FK
+    timestamp_with_time_zone accepted_at "default"
+  }
   app_app_user |o--o{ app_membership : "invited_by"
   app_tenant ||--o{ app_membership : "tenant_id"
   app_app_user ||--o{ app_membership : "user_id"
@@ -178,7 +185,10 @@ erDiagram
   ref_kms_key_version ||--o{ app_user_totp : "kms_key_version"
   app_app_user ||--o| app_user_totp : "user_id"
   app_app_user ||--o{ app_mfa_recovery_code : "user_id"
+  ref_consent_document ||--o{ app_user_legal_acceptance : "consent_document_id"
+  app_app_user ||--o{ app_user_legal_acceptance : "user_id"
   %% 외부(다른 묶음) 테이블:
   %%   app_device_key -> keys.mmd
+  %%   ref_consent_document -> ref.mmd
   %%   ref_feature_flag -> ref.mmd
   %%   ref_kms_key_version -> ref.mmd

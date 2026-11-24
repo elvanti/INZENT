@@ -94,6 +94,10 @@ export function SignupView() {
             {error}
           </Notice>
         ) : null}
+        <p className={styles.muted}>
+          가입 직후 <Link to="/legal">서비스 이용약관·개인정보 처리방침·처리 위탁</Link>에 동의해야 서비스를 쓸 수
+          있습니다.
+        </p>
         <Button type="submit" block size="lg" loading={busy} disabled={!ok}>
           가입하기
         </Button>

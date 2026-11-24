@@ -381,6 +381,18 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    listLegalDocuments: build.query<ListLegalDocumentsApiResponse, ListLegalDocumentsApiArg>({
+      query: () => ({ url: `/v1/legal/documents` }),
+    }),
+    getLegalDocument: build.query<GetLegalDocumentApiResponse, GetLegalDocumentApiArg>({
+      query: (queryArg) => ({ url: `/v1/legal/documents/${queryArg.id}` }),
+    }),
+    getMyLegal: build.query<GetMyLegalApiResponse, GetMyLegalApiArg>({
+      query: () => ({ url: `/v1/me/legal` }),
+    }),
+    acceptLegalDocuments: build.mutation<AcceptLegalDocumentsApiResponse, AcceptLegalDocumentsApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/legal/acceptances`, method: 'POST', body: queryArg.body }),
+    }),
   }),
   overrideExisting: false,
 });
@@ -491,6 +503,7 @@ export type GetMeApiResponse = /** status 200 Default Response */ {
     sessionDeviceId: string | null;
     mfaAt: number | null;
   };
+  legalPending: boolean;
 };
 export type GetMeApiArg = void;
 export type SwitchTenantApiResponse = /** status 200 Default Response */ {
@@ -2404,4 +2417,77 @@ export type ListInsurersApiResponse = /** status 200 Default Response */ {
 };
 export type ListInsurersApiArg = {
   line: 'non_life' | 'life' | 'pet' | 'liability';
+};
+export type ListLegalDocumentsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+    title: string;
+    version: string;
+    effectiveAt: string;
+    retiredAt: string | null;
+    requiresReconsent: boolean;
+    body: string;
+    bodySha256: string;
+  }[];
+  versions: {
+    id: string;
+    consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+    title: string;
+    version: string;
+    effectiveAt: string;
+    retiredAt: string | null;
+    requiresReconsent: boolean;
+  }[];
+};
+export type ListLegalDocumentsApiArg = void;
+export type GetLegalDocumentApiResponse = /** status 200 Default Response */ {
+  id: string;
+  consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+  title: string;
+  version: string;
+  effectiveAt: string;
+  retiredAt: string | null;
+  requiresReconsent: boolean;
+  body: string;
+  bodySha256: string;
+};
+export type GetLegalDocumentApiArg = {
+  id: string;
+};
+export type GetMyLegalApiResponse = /** status 200 Default Response */ {
+  pending: boolean;
+  items: {
+    consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+    title: string;
+    current: {
+      id: string;
+      version: string;
+      effectiveAt: string;
+    } | null;
+    acceptedVersion: string | null;
+    acceptedAt: string | null;
+    pending: boolean;
+  }[];
+};
+export type GetMyLegalApiArg = void;
+export type AcceptLegalDocumentsApiResponse = /** status 200 Default Response */ {
+  pending: boolean;
+  items: {
+    consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+    title: string;
+    current: {
+      id: string;
+      version: string;
+      effectiveAt: string;
+    } | null;
+    acceptedVersion: string | null;
+    acceptedAt: string | null;
+    pending: boolean;
+  }[];
+};
+export type AcceptLegalDocumentsApiArg = {
+  body: {
+    consentDocumentIds: string[];
+  };
 };

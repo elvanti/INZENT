@@ -2,7 +2,15 @@
 // 파일 읽기는 호출하는 쪽(테스트·CLI·import 잡)이 한다. 이 모듈은 순수 함수다.
 import { parseTemplate } from '../templates/engine.js';
 import type { ClaimTemplate } from '../templates/dsl.js';
-import { SeedClaimFormLayoutSchema, SeedInsurerSchema, type SeedClaimFormLayout, type SeedInsurer } from './schemas.js';
+import {
+  LEGAL_REQUIRED_NOTICES,
+  SeedClaimFormLayoutSchema,
+  SeedInsurerSchema,
+  SeedLegalDocumentSchema,
+  type SeedClaimFormLayout,
+  type SeedInsurer,
+  type SeedLegalDocument,
+} from './schemas.js';
 
 /** data/ 기준 상대 경로(구분자 '/')와 JSON 내용. */
 export interface SeedFile {
@@ -19,15 +27,20 @@ export interface SeedData {
   templates: ClaimTemplate<string>[];
   insurers: SeedInsurer[];
   layouts: SeedClaimFormLayout[];
+  legal: SeedLegalDocument[];
 }
 
 const TEMPLATE_PATH = /^claim-templates\/([a-z_]+)\/v(\d+)\.json$/;
 const INSURER_PATH = /^insurers\/([a-z0-9_]+)\.json$/;
 const LAYOUT_PATH = /^claim-forms\/([a-z_]+)\/([a-z0-9_]+)\/v(\d+)\.json$/;
+const LEGAL_PATH = /^legal\/([a-z_]+)\/(v\d+)\.json$/;
+
+/** 약관류 문서 본문(DB body_text): 문단을 줄바꿈으로 잇는다. seed import·테스트가 같은 규칙을 쓴다. */
+export const legalBodyText = (d: Pick<SeedLegalDocument, 'body'>): string => d.body.join('\n');
 
 /** 이 검증기가 다루는 시드 파일인가(그 외 README·AGENTS.md 등은 무시). */
 export function isSeedJsonPath(path: string): boolean {
-  return TEMPLATE_PATH.test(path) || INSURER_PATH.test(path) || LAYOUT_PATH.test(path);
+  return TEMPLATE_PATH.test(path) || INSURER_PATH.test(path) || LAYOUT_PATH.test(path) || LEGAL_PATH.test(path);
 }
 
 /**
@@ -40,7 +53,8 @@ export function isSeedJsonPath(path: string): boolean {
 export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIssue[]; data: SeedData } {
   const issues: SeedIssue[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
-  const data: SeedData = { templates: [], insurers: [], layouts: [] };
+  const data: SeedData = { templates: [], insurers: [], layouts: [], legal: [] };
+  const legalAt = new Map<string, string>();
   const templateAt = new Map<string, { t: ClaimTemplate<string>; path: string }>();
   const insurerByCode = new Map<string, { i: SeedInsurer; path: string }>();
   const insurerById = new Map<number, string>();
@@ -88,10 +102,26 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
         add(f.path, `경로(${m[1]}/${m[2]}/v${m[3]})와 내용(${l.templateLine}/${folder}/v${l.version})이 다르다`);
       layoutsAt.push({ l, path: f.path });
       data.layouts.push(l);
+    } else if ((m = LEGAL_PATH.exec(f.path))) {
+      const r = SeedLegalDocumentSchema.safeParse(f.data);
+      if (!r.success) {
+        for (const i of r.error.issues) add(f.path, `${i.path.join('.') || '(root)'}: ${i.message}`);
+        continue;
+      }
+      const d = r.data;
+      if (d.consentType !== m[1] || d.version !== m[2])
+        add(f.path, `경로(${m[1]}/${m[2]})와 내용(${d.consentType}/${d.version})이 다르다`);
+      const key = `${d.consentType}/${d.version}`;
+      if (legalAt.has(key)) add(f.path, `약관 문서 ${key} 중복(${legalAt.get(key)})`);
+      else legalAt.set(key, f.path);
+      if (d.consentType === 'planner_terms')
+        for (const notice of LEGAL_REQUIRED_NOTICES)
+          if (!legalBodyText(d).includes(notice)) add(f.path, `필수 대외 표기 문구 없음: "${notice}"`);
+      data.legal.push(d);
     } else if (f.path.endsWith('.json')) {
       add(
         f.path,
-        '알 수 없는 시드 경로(claim-templates/<line>/v<N>.json, insurers/<code>.json, claim-forms/<line>/<insurer|_generic>/v<N>.json)',
+        '알 수 없는 시드 경로(claim-templates/<line>/v<N>.json, insurers/<code>.json, claim-forms/<line>/<insurer|_generic>/v<N>.json, legal/<type>/v<N>.json)',
       );
     }
   }
