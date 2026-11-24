@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { keystore } from '../src/platform/keystore';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
@@ -211,9 +211,11 @@ describe('증권 파일(FN-061)', () => {
     expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain('증권.pdf');
     expect(new TextDecoder().decode(cipher)).not.toContain('증권 비밀');
     fireEvent.click(screen.getByRole('button', { name: '건강보험 증권 떼기' }));
+    expect(cert).not.toBeNull();
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '떼기' }));
     expect(await screen.findByLabelText('건강보험 증권 올리기')).toBeTruthy();
   });
-  it('담당자가 아니면 받기 버튼이 없고, 허용하지 않는 형식은 올리지 않는다', async () => {
+  it('남의 고객이면 조직 owner는 받기·떼기·올리기가 없고, assistant는 올릴 수 있되 형식을 검사한다', async () => {
     signedIn(fresh());
     const other = '12121212-1212-4212-8212-121212121212';
     const api = fakeApi({
@@ -224,7 +226,10 @@ describe('증권 파일(FN-061)', () => {
     renderApp(`/customers/${C1}`);
     expect(await screen.findByText('증권 있음')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '건강보험 증권 받기' })).toBeNull();
-    fireEvent.change(screen.getByLabelText('암보험 증권 올리기'), { target: { files: [new File(['x'], 'a.html', { type: 'text/html' })] } });
+    expect(screen.queryByRole('button', { name: '건강보험 증권 떼기' })).toBeNull();
+    expect(screen.queryByLabelText('암보험 증권 올리기')).toBeNull();
+    act(() => signedIn({ ...fresh(), memberships: [{ tenantId: T1, tenantName: 'x', kind: 'organization', role: 'assistant' }] }));
+    fireEvent.change(await screen.findByLabelText('암보험 증권 올리기'), { target: { files: [new File(['x'], 'a.html', { type: 'text/html' })] } });
     expect(await screen.findByText('JPG·PNG 사진 또는 PDF만 올릴 수 있습니다.')).toBeTruthy();
     expect(api.calls.some((c) => c.key === 'POST /v1/files')).toBe(false);
   });

@@ -136,7 +136,14 @@
   font: var(--font-label-md);
   color: var(--color-text-primary);
 }
+.fileLabel,
+.memberRow > * {
+  min-width: 0;
+  max-width: 100%;
+}
 .fileLabel input {
+  min-width: 0;
+  max-width: 100%;
   min-height: var(--size-tap-min);
   font: var(--font-input);
 }

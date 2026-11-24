@@ -393,29 +393,49 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'policy.write', now());
         const { version, fileId } = req.body;
-        const row = await run(req, async (tx) => {
-          const cur = rowsOf<{ version: number; owner: string }>(
-            await tx.execute(sql`select p.version, c.owner_user_id as owner from app.policy p join app.customer c on c.id = p.customer_id
-                                  where p.id = ${req.params.id} and p.deleted_at is null`),
+        // 고객 담당자의 증권 파일만: 다른 용도·다른 담당자의 파일을 걸면 담당자가 열지 못하거나 용도별 파기 규칙(0018)과 어긋난다
+        const check = async (tx: Tx) => {
+          const cur = rowsOf<{ version: number; owner: string; old: string | null }>(
+            await tx.execute(sql`select p.version, c.owner_user_id as owner, p.certificate_file_id as old
+                                   from app.policy p join app.customer c on c.id = p.customer_id
+                                  where p.id = ${req.params.id} and p.deleted_at is null and c.deleted_at is null`),
           )[0];
           if (!cur) throw new HttpError(404, 'not_found', '보험내역을 찾을 수 없습니다.');
           if (cur.version !== version) throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정했습니다.');
-          if (fileId) {
-            // 고객 담당자의 증권 파일만: 다른 용도·다른 담당자의 파일을 걸면 담당자가 열지 못하거나 용도별 파기 규칙(0018)과 어긋난다
-            const f = rowsOf<{ key: string }>(
-              await tx.execute(sql`select storage_key as key from app.file_object where id = ${fileId} and deleted_at is null
-                                    and purpose = 'policy_certificate' and owner_user_id = ${cur.owner}`),
-            )[0];
-            if (!f) throw new HttpError(404, 'not_found', '증권 파일을 찾을 수 없습니다.');
-            if (!(await deps.objectStore.exists(f.key)))
-              throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 파일입니다.');
-          }
+          if (!fileId) return { ...cur, key: null };
+          const f = rowsOf<{ key: string }>(
+            await tx.execute(sql`select storage_key as key from app.file_object where id = ${fileId} and deleted_at is null
+                                  and purpose = 'policy_certificate' and owner_user_id = ${cur.owner}
+                                  and mime in ('image/jpeg', 'image/png', 'application/pdf')`),
+          )[0];
+          if (!f) throw new HttpError(404, 'not_found', '증권 파일을 찾을 수 없습니다.');
+          return { ...cur, key: f.key };
+        };
+        // 저장소 확인은 DB 연결을 잡지 않고 한 뒤, 쓰기 트랜잭션에서 조건을 다시 본다
+        const { key } = await run(req, check);
+        if (key && !(await deps.objectStore.exists(key)))
+          throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 파일입니다.');
+        const row = await run(req, async (tx) => {
+          const cur = await check(tx);
           const r = rowsOf<PolicyRowOut>(
             await tx.execute(sql`with up as (update app.policy set certificate_file_id = ${fileId}::uuid
                 where id = ${req.params.id} and version = ${version} and deleted_at is null returning *)
                 select ${POLICY_COLS} from up p`),
           )[0];
-          if (!r) throw new HttpError(403, 'forbidden', '수정할 수 없습니다.');
+          if (!r) {
+            await check(tx); // 그 사이 바뀌었으면 404·409
+            throw new HttpError(403, 'forbidden', '수정할 수 없습니다.');
+          }
+          // 떼거나 바꾸면 화면에서 이전 파일을 다시 걸 수 없으므로 어떤 파일이었는지 남긴다
+          if (cur.old && cur.old !== fileId)
+            await audit(tx, req, {
+              action: 'delete',
+              tenantId: req.tenant!.tenantId,
+              actorId: req.auth!.sub,
+              entityType: 'file_object',
+              entityId: cur.old,
+              meta: { reason: 'certificate_detached' },
+            });
           return r;
         });
         return policyOut(row);

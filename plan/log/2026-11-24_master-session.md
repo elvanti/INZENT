@@ -39,3 +39,4 @@
 - FN-057 재입력 4커밋·xlsx push·CI 성공(1차 push는 R9 경계 테스트 1건 실패로 차단 → 1fe37fd). 사용자 '승인 안 받고 진행' → S3 객체 삭제(420d170, jobs에 SDK, pnpm-lock은 importer 3줄)·FN-058 L4·I7(6056545). 반박 검토 둘 다 1차 FAIL → 38e430a·8ab1457 → PASS(`review/FN-057-s3-FN-058-L4_review.md`).
 - osqtr에게 공유 파일(pnpm-lock.yaml) 변경을 따로 알리지 않음(커밋 메시지에만 기재) — 사용자 전달 필요.
 - FN-058 후속 I8~I10·L3 완료(b8d4a0c·60cdf55·1ae02c5·6ae4e65, CI 성공). FN-064 완료(0bc3af7 → 반박 검토 FAIL H1·M1 → 11ab78b → PASS). 기능정의서 FN-061·070 보류 사유(J2·R47) 해소로 대기 전환. FN-043은 당사자 저장 API가 없어 후순위.
+- FN-061 완료(e7bdf5d, 반박 검토 PASS, M1·L1~L5 반영). FN-070은 REFACTOR_PLAN §법·정책('약관·처리방침은 사용자가 판단')에 따라 착수하지 않음.

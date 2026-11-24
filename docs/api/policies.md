@@ -200,7 +200,7 @@
 
 ### `setPolicyCertificate`
 
-`PUT /v1/policies/{id}/certificate` — 증권 파일 연결(FN-061), `fileId: null`이면 해제. 파일은 먼저 `registerFile`(purpose `policy_certificate`, 고객 담당자 소유)·`uploadFileContent`로 올린다. 이전 파일은 연결만 끊는다. 응답은 `updatePolicy`와 같다.
+`PUT /v1/policies/{id}/certificate` — 증권 파일 연결(FN-061), `fileId: null`이면 해제. 파일은 먼저 `registerFile`(purpose `policy_certificate`, 고객 담당자 소유)·`uploadFileContent`로 올린다. MIME은 JPG·PNG·PDF만. 이전 파일은 연결만 끊고 감사(`delete`, file_object, reason `certificate_detached`)를 남긴다. 응답은 `updatePolicy`와 같다.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `policy.write`(담당자 쓰기 범위)

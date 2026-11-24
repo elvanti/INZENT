@@ -2,12 +2,12 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { operationError } from '../../key-loss';
 import { Link, useNavigate } from 'react-router';
 import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
-import { Badge, Button, Checkbox, Notice, Select, TextField } from '@bozone/ui';
+import { Badge, Button, Checkbox, Dialog, Notice, Select, TextField } from '@bozone/ui';
 import type { ConsentType } from '@bozone/shared';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { openEncryptedFile, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
 import { useStepUp } from '../../security';
-import { selectSession } from '../../../state/sessionSlice';
+import { selectActiveMembership, selectSession } from '../../../state/sessionSlice';
 import {
   useAddRelationMutation,
   useCreatePolicyMutation,
@@ -59,6 +59,10 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
   const ensureStepUp = useStepUp();
   // 파일은 담당 설계사의 기기 키로만 풀린다
   const isOwner = useAppSelector((st) => selectSession(st).me?.user.id) === ownerUserId;
+  // 조직 owner·admin은 남의 고객 기록을 쓸 수 없다(서버 403). 배정 여부는 서버가 판단한다
+  const isAssistant = useAppSelector((st) => selectActiveMembership(st)?.role === 'assistant');
+  const canWrite = isOwner || isAssistant;
+  const [detach, setDetach] = useState<{ id: string; version: number; productName: string } | null>(null);
   const [setCertificate] = useSetPolicyCertificateMutation();
   const list = useListPoliciesQuery({ id: customerId });
   const [createPolicy] = useCreatePolicyMutation();
@@ -130,20 +134,18 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
                     ) : (
                       <Badge tone="info">증권 있음</Badge>
                     )}
-                    <Button
-                      variant="ghost"
-                      aria-label={`${p.productName} 증권 떼기`}
-                      disabled={busy}
-                      onClick={() =>
-                        void run(() =>
-                          setCertificate({ id: p.id, body: { version: p.version, fileId: null } }).unwrap(),
-                        )
-                      }
-                    >
-                      증권 떼기
-                    </Button>
+                    {canWrite ? (
+                      <Button
+                        variant="ghost"
+                        aria-label={`${p.productName} 증권 떼기`}
+                        disabled={busy}
+                        onClick={() => setDetach(p)}
+                      >
+                        증권 떼기
+                      </Button>
+                    ) : null}
                   </>
-                ) : (
+                ) : canWrite ? (
                   <label className={styles.fileLabel}>
                     <span>증권 올리기(이 기기에서 암호화)</span>
                     <input
@@ -158,7 +160,7 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
                       }}
                     />
                   </label>
-                )}
+                ) : null}
                 {p.maturingSoon ? <Badge tone="warning">만기 임박</Badge> : null}
                 <Button
                   variant="ghost"
@@ -175,6 +177,32 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
       ) : list.isSuccess ? (
         <p className={styles.muted}>등록한 계약이 없습니다.</p>
       ) : null}
+      <Dialog
+        open={detach !== null}
+        onOpenChange={(o) => {
+          if (!o) setDetach(null);
+        }}
+        title="증권 파일을 뗄까요?"
+        description="이 계약에서 파일이 사라지고 화면에서 다시 붙일 수 없습니다. 필요하면 먼저 받아 두세요."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDetach(null)}>
+              취소
+            </Button>
+            <Button
+              variant="danger"
+              loading={busy}
+              onClick={() =>
+                void run(() =>
+                  setCertificate({ id: detach!.id, body: { version: detach!.version, fileId: null } }).unwrap(),
+                ).then(() => setDetach(null))
+              }
+            >
+              떼기
+            </Button>
+          </>
+        }
+      />
       {adding ? (
         <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
           <TextField
