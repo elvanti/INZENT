@@ -55,7 +55,7 @@ function checkEnvelope(b64: string, fieldType: keyof typeof ENC_FIELD_TYPE_IDS, 
  * 재입력 표시 닫기(FN-057, N31 (b)): 값을 쓴 같은 트랜잭션에서, 이 요청이 새로 등록한 DEK(insertDataKey — 커밋 때 active 기기 전부 래핑을 DB가 보장)로 쓴 필드만 닫는다.
  * 지움(null)·기존 DEK(다른 복구 불가 DEK 포함)로 다시 쓰기는 해결이 아니다. 테넌트·담당자 쓰기 범위·열린 행 한 번은 RLS(0017 owner_scope_upd)가 강제한다.
  */
-export async function resolveReentries(
+async function resolveReentries(
   tx: Tx,
   req: FastifyRequest,
   entityType: 'customer' | 'claim',
@@ -84,6 +84,15 @@ export async function resolveReentries(
       meta: { method: 'planner_input' },
     });
 }
+
+/** 청구 민감 값 쓰기의 재입력 표시 닫기(claims 라우트가 부른다). 암호문 열 이름은 이 모듈에만 둔다(R9) */
+export const resolveClaimReentry = (
+  tx: Tx,
+  req: FastifyRequest,
+  claimId: string,
+  newDekId: string | undefined,
+  envelope: Buffer | null | undefined,
+) => resolveReentries(tx, req, 'claim', claimId, newDekId, { values_enc: envelope });
 
 /**
  * 청구 민감 템플릿 값(D-053 T2-1, claim.values_enc) 쓰기 조각(claims 라우트가 생성·수정 SQL에 끼운다). 암호문 열 이름은 이 모듈에만 둔다(R9).
