@@ -7,8 +7,7 @@ import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { loadWitness, moveOpenableKeys, reportUnopenable, type WitnessCheck } from '../flows';
 import { describeError } from '../model/describe';
-import { PLATFORM_LABEL } from '../model/labels';
-import { Fingerprint } from './Fingerprint';
+import { Fingerprint, ReportedDeviceName } from './Fingerprint';
 import styles from './devices.module.css';
 
 type State =
@@ -158,12 +157,11 @@ export function EnrollWitnessView() {
               <Notice role="alert" tone="warning">
                 이 기기는 키 {c.check.openable.length}개를 열 수 있습니다. 이 키는 알리지 않고 새 기기로 옮깁니다. 새
                 기기를 지금 본인이 직접 들고 있을 때만, 새 기기 화면의 지문과 아래 16묶음이 모두 같은지 하나씩 대조한 뒤
-                옮기세요. 다르면 옮기지 말고 승인 중인 기기에서 등록을 취소하세요.
+                옮기세요. 판단 기준은 지문뿐입니다(기기 이름은 새 기기가 정한 값). 다르면 옮기지 말고 승인 중인 기기에서
+                등록을 취소하세요.
               </Notice>
-              <p className={styles.muted}>
-                {c.check.newDevice.label ?? PLATFORM_LABEL[c.check.newDevice.platform] ?? '새 기기'}
-              </p>
               <Fingerprint value={c.check.newDevice.fingerprint} label="새 기기 지문" />
+              <ReportedDeviceName label={c.check.newDevice.label} platform={c.check.newDevice.platform} />
               <Checkbox checked={same} onCheckedChange={setSame} label="새 기기 화면의 지문과 모두 같습니다" />
               <Button loading={busy} disabled={!same} onClick={() => void move(c)}>
                 열 수 있는 키 {c.check.openable.length}개를 새 기기로 옮기기

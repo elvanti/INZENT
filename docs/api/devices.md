@@ -650,7 +650,7 @@
 - `fingerprint`는 증인 브라우저가 `newDevice.publicKey`로 다시 계산하고 사람이 새 기기 화면과 대조한 지문(64자 hex). 새 기기 지문과 다르면 409 `fingerprint_mismatch`(키 바꿔치기 신호, 아무것도 넣지 않음)
 - DB(DEFINER `app.device_enroll_witness_rewrap`)가 강제한다: 본인의 재래핑 중 등록, 세대 active(잠금 순서 세대 → 등록), 증인 = 승인 기기·새 기기가 아닌 본인 active 기기(아니면 409 `witness_not_allowed`), 대상 DEK = 본인 현재 세대 active DEK이고 승인 기기가 **이 등록에서** 열 수 없다고 알린 것, 증인 기기에 그 DEK 래핑본이 있음, 그 증인이 이 등록에서 '열 수 없음'을 알리지 않았고 이미 건너뛴 DEK가 아님(위반은 409 `bad_data_key`), 래핑 alg = 새 기기 alg. 새 기기 래핑본이 이미 있으면 바꾸지 않고 `skipped`로 센다(재시도·재개 멱등)
 - 한 요청은 한 트랜잭션이다(하나라도 거부되면 아무것도 넣지 않는다). 대상 기기는 등록 행에서 정한다(본문으로 받지 않음)
-- 감사 `device_witness_rewrap`(DB 기록, 플랫폼 체인): meta `{outcome: 'rewrapped', enrollment_id, data_key_id, witness_device_key_id}`, 새로 넣은 경우만
+- 감사 `device_witness_rewrap`(DB 기록, 플랫폼 체인): meta `{outcome: 'rewrapped', enrollment_id, data_key_id, witness_device_key_id}`, 새로 넣은 경우만. 지문 불일치(409 `fingerprint_mismatch`, 키 바꿔치기 신호)는 요청이 롤백되므로 별도 트랜잭션으로 meta `{outcome: 'fingerprint_mismatch'}`(대상 = 새 기기)를 남긴다(confirm과 같음)
 
 **요청 본문** (`application/json`, 필수: 예)
 
@@ -816,5 +816,5 @@
 | 2026-11-22 | 기기 추가(등록·코드 대조·지문 확인·재래핑·활성화)와 폐기 8개 operation 추가(D-053 T1-1) |
 | 2026-11-22 | `registerFirstDevice`: 키 세대가 모두 파기된 뒤 다음 세대로 재시작 허용(D-053 T1-2), 재시작은 최근 TOTP·알림 메일·감사(반박 검토 H1) |
 | 2026-11-22 | 반박 검토 반영: 승인 기기 소지 증명(`approverChallenge`·`approverProof`, 403 `approver_proof_invalid`), 재래핑 `skipped`, 폐기 직렬화 |
-| 2026-11-24 | 증인 재래핑(D053-M3a, D-055 범위 재검토 M1): `submitWitnessRewrap` 추가, `getEnrollmentWitness` 응답에 `newDevice`(목록에서 새 기기 래핑본이 생긴 DEK 제외), 증인 증명 불일치 코드 `device_proof_invalid` → `witness_proof_invalid`(재검토 Ib) |
+| 2026-11-24 | 증인 재래핑(D053-M3a, D-055 범위 재검토 M1): `submitWitnessRewrap` 추가, `getEnrollmentWitness` 응답에 `newDevice`(목록에서 새 기기 래핑본이 생긴 DEK 제외), 증인 증명 불일치 코드 `device_proof_invalid` → `witness_proof_invalid`(재검토 Ib). 반박 검토 L2: 지문 불일치 별도 트랜잭션 감사 |
 | 2026-11-23 | T1-4 반박 검토 반영: active 기기 폐기에 남는 기기의 소지 증명(`getRevokeChallenge`, `proof`·`issuedAt`, 403 `device_proof_required`·`device_proof_invalid`, 409 `self_revoke`)과 세션 생존 확인(401), 모든 폐기에 최근 MFA, confirm 뒤 단계의 `x-approver-proof`(403 `approver_proof_required`)와 재봉인 `getEnrollmentChallenge`, 활성화·폐기 알림 메일 |

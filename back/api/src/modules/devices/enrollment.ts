@@ -1021,9 +1021,10 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const dev = approverGate(req);
         const { enrollmentId, proof, fingerprint, wraps } = req.body;
         const fp = Buffer.from(fingerprint, 'hex');
+        let newDeviceId: string | undefined;
         const rewrapped = await deps.db
           .user(a.sub, async (tx) => {
-            await loadWitnessEnrollment(tx, a.sub, enrollmentId, dev, proof);
+            newDeviceId = (await loadWitnessEnrollment(tx, a.sub, enrollmentId, dev, proof)).newDeviceId;
             let n = 0;
             for (const w of wraps)
               if (
@@ -1035,7 +1036,24 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 n++;
             return n;
           })
-          .catch(mapRewrapError);
+          .catch(async (err: unknown) => {
+            // 지문 불일치(키 바꿔치기 신호)는 함수 거부로 롤백되므로 confirm과 같이 감사를 별도 트랜잭션에 남긴다(M3a 검토 L2)
+            if (newDeviceId && pg(err).message?.includes('fingerprint mismatch')) {
+              const entityId = newDeviceId;
+              await deps.db
+                .user(a.sub, (tx) =>
+                  audit(tx, req, {
+                    action: 'device_witness_rewrap',
+                    actorId: a.sub,
+                    entityType: 'device_key',
+                    entityId,
+                    meta: { outcome: 'fingerprint_mismatch' },
+                  }),
+                )
+                .catch(() => req.log.warn('device_witness_rewrap fingerprint_mismatch audit failed'));
+            }
+            return mapRewrapError(err);
+          });
         // skipped: 새 기기 래핑본이 이미 있어 바꾸지 않은 수(재시도·승인 기기가 먼저 낸 경우)
         return { enrollmentId, rewrapped, skipped: wraps.length - rewrapped };
       },

@@ -216,7 +216,10 @@ describe('submitWitnessRewrap(실키, 교차 쓰레기 교착 해소)', () => {
     asC = await session(C.deviceId);
     // 아무것도 들어가지 않았다(한 트랜잭션)
     expect(await q(`select 1 from app.data_key_wrap where device_key_id = $1 and data_key_id in ($2, $3)`, [B.deviceId, k2(), k3()])).toEqual([]);
-    expect(await q(`select 1 from audit.audit_log where action = 'device_witness_rewrap'`)).toEqual([]);
+    // 검토 L2: 지문 불일치(키 바꿔치기 신호)만 별도 트랜잭션 감사 1행(meta는 결과 코드, 대상 = 새 기기). 다른 거부는 감사 없음
+    expect(
+      await q(`select actor_id::text a, entity_type t, entity_id::text e, meta from audit.audit_log where action = 'device_witness_rewrap'`),
+    ).toEqual([{ a: A.userId, t: 'device_key', e: B.deviceId, meta: { outcome: 'fingerprint_mismatch' } }]);
   });
 
   it('증인 재래핑 → 재시도 멱등 → A 건너뛰기는 already_rewrapped(k2)·skipped(k3) → 활성화 → B가 k1·k2 모두 복호화', async () => {
@@ -254,6 +257,9 @@ describe('submitWitnessRewrap(실키, 교차 쓰레기 교착 해소)', () => {
     // k3은 건너뛰었다(래핑본 없음, 재입력 표시)
     expect((await call('GET', `/customers/${customers[2]!.id}/sensitive`, bTok0)).json().wraps).toEqual([]);
     const a = await q<{ meta: Record<string, unknown> }>(`select meta from audit.audit_log where action = 'device_witness_rewrap' order by id`);
-    expect(a.map((x) => x.meta)).toEqual([{ outcome: 'rewrapped', enrollment_id: B.id, data_key_id: k2(), witness_device_key_id: C.deviceId }]);
+    expect(a.map((x) => x.meta)).toEqual([
+      { outcome: 'fingerprint_mismatch' },
+      { outcome: 'rewrapped', enrollment_id: B.id, data_key_id: k2(), witness_device_key_id: C.deviceId },
+    ]);
   });
 });

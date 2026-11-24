@@ -17,8 +17,8 @@ import {
   type VerifiedEnrollment,
 } from '../flows';
 import { describeError } from '../model/describe';
-import { ENROLL_CLOSED, PLATFORM_LABEL } from '../model/labels';
-import { Fingerprint } from './Fingerprint';
+import { ENROLL_CLOSED } from '../model/labels';
+import { Fingerprint, ReportedDeviceName } from './Fingerprint';
 import styles from './devices.module.css';
 
 interface NewDeviceView {
@@ -367,9 +367,6 @@ export function EnrollApproveView() {
       ) : null}
       {phase.kind === 'fingerprint' ? (
         <div className={styles.stack}>
-          <p className={styles.muted}>
-            {phase.device.label ?? (phase.device.platform ? PLATFORM_LABEL[phase.device.platform] : null) ?? '새 기기'}
-          </p>
           <Notice tone="warning">
             그 새 기기를 지금 본인이 직접 들고 있지 않다면 승인하지 마세요. 누군가 알려 준 코드를 입력했다면 지문이
             같아도 승인하면 안 됩니다. 승인하면 그 기기가 고객 민감 정보를 열 수 있게 됩니다.
@@ -380,8 +377,11 @@ export function EnrollApproveView() {
               대조하세요.
             </Notice>
           ) : null}
-          <p className={styles.muted}>새 기기 화면의 지문과 아래 16묶음이 모두 같은지 하나씩 대조하세요.</p>
+          <p className={styles.muted}>
+            새 기기 화면의 지문과 아래 16묶음이 모두 같은지 하나씩 대조하세요. 판단 기준은 지문뿐입니다.
+          </p>
           <Fingerprint value={phase.device.fingerprint} label="새 기기 지문" />
+          <ReportedDeviceName label={phase.device.label} platform={phase.device.platform} />
           <Checkbox checked={same} onCheckedChange={setSame} label="새 기기 화면의 지문과 모두 같습니다" />
           <div className={styles.actions}>
             <Button loading={busy} disabled={!same} onClick={() => void approve()}>

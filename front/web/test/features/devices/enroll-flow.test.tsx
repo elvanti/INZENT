@@ -418,7 +418,8 @@ describe('승인 기기', () => {
     renderApp('/security/devices/approve');
     await enterCodeAndConfirm();
     expect((await screen.findByLabelText('새 기기 지문')).getAttribute('data-fingerprint')).toBe(await fingerprintOf(s.bPub));
-    expect(screen.getByText('내 태블릿')).toBeTruthy();
+    // 기기 이름은 지문 아래 보조 텍스트로만, 판단 기준이 아님을 밝힌다(M3a 검토 L1)
+    expect(screen.getByText(/기기가 보고한 이름: 내 태블릿 — 새 기기가 정한 값이라 확인 기준이 아닙니다/)).toBeTruthy();
     await checkFingerprintAndApprove();
     expect(await screen.findByText(/새 기기를 승인했습니다/)).toBeTruthy();
     const confirm = api.calls.find((c) => c.key.endsWith('/confirm'))!.body as { fingerprint: string; approverProof: string };
@@ -797,7 +798,11 @@ describe('증인 기기(D-055 L2)', () => {
     // 승인 측과 같은 지문 표시(공개키로 다시 계산한 값)
     const fp = await screen.findByRole('list', { name: '새 기기 지문' });
     expect(fp.getAttribute('data-fingerprint')).toBe(w.newDevice.fingerprint);
-    expect(screen.getByText('내 태블릿')).toBeTruthy();
+    // 기기 이름은 지문 아래 보조 텍스트로만, 판단 기준이 아님을 밝힌다(M3a 검토 L1)
+    const name = screen.getByText(/기기가 보고한 이름: 내 태블릿 — 새 기기가 정한 값이라 확인 기준이 아닙니다/);
+    expect(name.tagName).toBe('SMALL');
+    expect(fp.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // 지문 뒤(덜 눈에 띄게)
+    expect(screen.getByText(/판단 기준은 지문뿐입니다/)).toBeTruthy();
     const moveBtn = screen.getByRole('button', { name: '열 수 있는 키 1개를 새 기기로 옮기기' });
     expect((moveBtn as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(moveBtn);

@@ -23,6 +23,7 @@ export type AuditAction =
   | 'device_enroll_request'
   | 'device_approve'
   | 'device_rewrap_done'
+  | 'device_witness_rewrap'
   | 'device_revoke'
   | 'key_loss_declare'
   | 'key_loss_cancel'
