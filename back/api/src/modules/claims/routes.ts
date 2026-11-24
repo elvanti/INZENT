@@ -24,7 +24,7 @@ import { rowsOf, type Tx } from '../../db.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
-import { claimValuesEncWrite } from '../sensitive';
+import { claimValuesEncWrite, resolveReentries } from '../sensitive';
 
 const LINES = ['non_life', 'life', 'pet', 'liability'] as const;
 const STATUSES = [
@@ -386,6 +386,7 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               cur.version !== b.version ? 'version_conflict' : 'forbidden',
               cur.version !== b.version ? '다른 곳에서 먼저 수정했습니다.' : '이 청구를 수정할 권한이 없습니다.',
             );
+          await resolveReentries(tx, req, 'claim', req.params.id, { values_enc: enc?.envelope });
           return (await loadClaim(tx, req.params.id))!;
         });
       },

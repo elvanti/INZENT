@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { operationError } from '../../key-loss';
+import { operationError, ReentryNotice } from '../../key-loss';
 import { Link, useNavigate } from 'react-router';
 import { maskPhone } from '@bozone/shared';
 import { Badge, Button, Dialog, MaskedText, Notice, SensitiveField, Textarea, useToast } from '@bozone/ui';
@@ -141,12 +141,13 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
     try {
       await dispatch(
         writeSensitive(customer.id, customer.ownerUserId, customer.version, {
-          medicalNote: note,
+          // 열어 보지 않고 새로 쓰는데 메모가 비었으면 메모는 건드리지 않는다(빈 값이 기존 메모를 덮거나 재입력 표시를 닫지 않게)
+          ...(values || note ? { medicalNote: note } : {}),
           ...(rrnEnabled && rrn ? { rrn: `${rrn.slice(0, 6)}-${rrn.slice(6)}` } : {}),
         }),
       );
       setValues({
-        medicalNote: note,
+        medicalNote: values || note ? note : null,
         rrn: rrnEnabled && rrn ? `${rrn.slice(0, 6)}-${rrn.slice(6)}` : (values?.rrn ?? null),
       });
       setEditing(false);
@@ -166,6 +167,7 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
         </h2>
         <Badge tone="info">이 기기에서만 열림</Badge>
       </div>
+      <ReentryNotice entityType="customer" entityId={customer.id} />
       {!ready ? (
         <Notice tone="warning">
           열람하려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다. <Link to="/security">보안 설정</Link>
@@ -189,7 +191,9 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
             <Button
               loading={busy}
               onClick={() => void save()}
-              disabled={rrnEnabled && rrn.length > 0 && rrn.length !== 13}
+              disabled={
+                (rrnEnabled && rrn.length > 0 && rrn.length !== 13) || (!values && !note && !(rrnEnabled && rrn))
+              }
             >
               암호화해 저장
             </Button>

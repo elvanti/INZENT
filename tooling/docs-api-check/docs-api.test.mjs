@@ -31,7 +31,7 @@ const fmt = (missingInDocs, missingInSpec) =>
 
 describe('docs/api 드리프트', () => {
   it('openapi operationId 집합 == 문서 헤딩 operationId 집합', () => {
-    expect(spec.size).toBe(99);
+    expect(spec.size).toBe(100);
     const a = diff(spec, docHeads);
     const b = diff(docHeads, spec);
     expect(a.length + b.length, fmt(a, b)).toBe(0);

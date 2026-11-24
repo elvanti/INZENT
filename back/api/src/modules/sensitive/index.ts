@@ -52,6 +52,38 @@ function checkEnvelope(b64: string, fieldType: keyof typeof ENC_FIELD_TYPE_IDS, 
 }
 
 /**
+ * 재입력 표시 닫기(FN-057, N31 (b)): 값을 쓴 같은 트랜잭션에서, 잃은 DEK가 아닌 키로 쓴 필드만 닫는다.
+ * 지움(null)·잃은 DEK로 다시 쓰기는 해결이 아니다. 테넌트·담당자 쓰기 범위·열린 행 한 번은 RLS(0017 owner_scope_upd)가 강제한다.
+ */
+export async function resolveReentries(
+  tx: Tx,
+  req: FastifyRequest,
+  entityType: 'customer' | 'claim',
+  entityId: string,
+  written: Record<string, Buffer | null | undefined>,
+): Promise<void> {
+  let n = 0;
+  for (const [field, env] of Object.entries(written)) {
+    if (!env) continue;
+    n += rowsOf<{ id: string }>(
+      await tx.execute(sql`update app.sensitive_reentry set resolved_at = now(), resolved_via = 'planner_input'
+        where entity_type = ${entityType} and entity_id = ${entityId} and field = ${field} and resolved_at is null
+          and lost_data_key_id <> ${readEnvelopeHeader(env).dekId}::uuid
+        returning id`),
+    ).length;
+  }
+  if (n)
+    await audit(tx, req, {
+      action: 'reentry_resolved',
+      tenantId: req.tenant!.tenantId,
+      actorId: req.auth!.sub,
+      entityType,
+      entityId,
+      meta: { method: 'planner_input' },
+    });
+}
+
+/**
  * 청구 민감 템플릿 값(D-053 T2-1, claim.values_enc) 쓰기 조각(claims 라우트가 생성·수정 SQL에 끼운다). 암호문 열 이름은 이 모듈에만 둔다(R9).
  * 봉투 헤더(형식·항목 종류 claim_values·함께 낸 DEK id)만 검사하고, 소유자·테넌트·active DEK·분실 유예는 DB(assert_dek_owner)가 강제한다.
  * undefined = 바꾸지 않음, null = 지움.
@@ -59,7 +91,7 @@ function checkEnvelope(b64: string, fieldType: keyof typeof ENC_FIELD_TYPE_IDS, 
 export function claimValuesEncWrite(b64: string | null | undefined, dekId: string | null) {
   if (b64 === undefined) return null;
   const v = b64 === null ? null : checkEnvelope(b64, 'claim_values', dekId);
-  return { column: sql`, values_enc`, value: sql`, ${v}::bytea`, set: sql`, values_enc = ${v}::bytea` };
+  return { envelope: v, column: sql`, values_enc`, value: sql`, ${v}::bytea`, set: sql`, values_enc = ${v}::bytea` };
 }
 
 /** 대면 서명 행 삽입(claim-files가 부른다). 서명 획 봉투는 서명 이미지와 같은 DEK·항목 종류 signature_stroke인지 헤더만 검사. */
@@ -189,8 +221,9 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'customer.write', now());
         const b = req.body;
         const dekId = b.dataKey?.id ?? null;
-        const rrn = b.rrnEnc ? checkEnvelope(b.rrnEnc, 'rrn', dekId) : b.rrnEnc;
-        const med = b.medicalNoteEnc ? checkEnvelope(b.medicalNoteEnc, 'medical_note', dekId) : b.medicalNoteEnc;
+        const rrn = b.rrnEnc == null ? b.rrnEnc : checkEnvelope(b.rrnEnc, 'rrn', dekId);
+        const med =
+          b.medicalNoteEnc == null ? b.medicalNoteEnc : checkEnvelope(b.medicalNoteEnc, 'medical_note', dekId);
         if (rrn === undefined && med === undefined)
           throw new HttpError(400, 'nothing_to_write', '바꿀 민감 항목이 없습니다.');
         return deps.db
@@ -220,6 +253,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 cur.version !== b.version ? 'version_conflict' : 'forbidden',
                 '수정할 수 없습니다.',
               );
+            await resolveReentries(tx, req, 'customer', r.id, { rrn_enc: rrn, medical_note_enc: med });
             return {
               id: r.id,
               version: r.version,
@@ -228,6 +262,32 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             };
           })
           .catch(mapDbError);
+      },
+    );
+
+    // 재입력 필요 표시(FN-057): 열린 필드 이름만. 암호문·키 id는 담지 않는다. 닫기는 새 값 저장(resolveReentries)뿐이다
+    app.get(
+      '/sensitive-reentries',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'listSensitiveReentries',
+          tags: ['sensitive'],
+          querystring: z.object({ entityType: z.enum(['customer', 'claim']), entityId: z.uuid() }),
+          response: { 200: z.object({ items: z.array(z.object({ field: z.string(), createdAt: z.string() })) }) },
+        },
+      },
+      async (req, reply) => {
+        const q = req.query;
+        permit(req, q.entityType === 'customer' ? 'customer.read' : 'claim.read', now());
+        const items = await deps.db.tenant(ctxOf(req), async (tx) =>
+          rowsOf<{ field: string; createdAt: string }>(
+            await tx.execute(sql`select field, created_at::text as "createdAt" from app.sensitive_reentry
+              where entity_type = ${q.entityType} and entity_id = ${q.entityId} and resolved_at is null order by field`),
+          ),
+        );
+        void reply.header('cache-control', 'no-store');
+        return { items };
       },
     );
 

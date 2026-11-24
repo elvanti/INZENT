@@ -2,3 +2,4 @@
 export { KeyLossPanel } from './components/KeyLossPanel';
 export { KeyLossLinkView } from './components/KeyLossLinkView';
 export { operationError } from './components/operationError';
+export { ReentryNotice } from './components/ReentryNotice';

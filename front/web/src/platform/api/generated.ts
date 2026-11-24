@@ -265,6 +265,15 @@ const injectedRtkApi = api.injectEndpoints({
     getCustomerSensitive: build.query<GetCustomerSensitiveApiResponse, GetCustomerSensitiveApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/sensitive` }),
     }),
+    listSensitiveReentries: build.query<ListSensitiveReentriesApiResponse, ListSensitiveReentriesApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/sensitive-reentries`,
+        params: {
+          entityType: queryArg.entityType,
+          entityId: queryArg.entityId,
+        },
+      }),
+    }),
     getClaimSensitiveValues: build.query<GetClaimSensitiveValuesApiResponse, GetClaimSensitiveValuesApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/sensitive-values` }),
     }),
@@ -1625,6 +1634,16 @@ export type GetCustomerSensitiveApiResponse = /** status 200 Default Response */
 };
 export type GetCustomerSensitiveApiArg = {
   id: string;
+};
+export type ListSensitiveReentriesApiResponse = /** status 200 Default Response */ {
+  items: {
+    field: string;
+    createdAt: string;
+  }[];
+};
+export type ListSensitiveReentriesApiArg = {
+  entityType: 'customer' | 'claim';
+  entityId: string;
 };
 export type GetClaimSensitiveValuesApiResponse = /** status 200 Default Response */ {
   valuesEnc: string | null;

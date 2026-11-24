@@ -8,7 +8,7 @@ import type { RootState } from '../../state/store';
 import type { AttachmentList, ClaimDetail } from './model/types';
 
 const api = generatedApi.enhanceEndpoints({
-  addTagTypes: ['Claim', 'Attachment', 'Signature', 'SigningLink'],
+  addTagTypes: ['Claim', 'Attachment', 'Signature', 'SigningLink', 'Reentry'],
   endpoints: {
     getClaim: {
       // DETAIL: 서명 링크 발급·회수처럼 청구 id를 모르는 변경이 상세만 다시 받게 하는 꼬리표
@@ -23,6 +23,7 @@ const api = generatedApi.enhanceEndpoints({
       invalidatesTags: (_r, _e, a) => [
         { type: 'Claim', id: 'LIST' },
         { type: 'Signature', id: a.id },
+        { type: 'Reentry', id: a.id },
       ],
     },
     setClaimTargets: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },

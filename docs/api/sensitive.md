@@ -11,6 +11,7 @@
 | `putCustomerSensitive` | `PUT /v1/customers/{id}/sensitive` |
 | `getCustomerSensitive` | `GET /v1/customers/{id}/sensitive` |
 | `getClaimSensitiveValues` | `GET /v1/claims/{id}/sensitive-values` |
+| `listSensitiveReentries` | `GET /v1/sensitive-reentries` |
 | `getFileKey` | `GET /v1/files/{id}/key` |
 | `getSignatureStroke` | `GET /v1/claims/{id}/signatures/{signatureId}/stroke` |
 | `registerClaimDocuments` | `POST /v1/claims/{id}/documents` |
@@ -161,6 +162,38 @@
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
 - 이 경로: 403 `device_required`, 403 `mfa_required`, 404 `not_found`(없음·삭제됨·소유자가 아님 — 같은 조직 owner·다른 planner·대리 작성 assistant도 404)
+
+### `listSensitiveReentries`
+
+`GET /v1/sensitive-reentries` — 잃은 키 때문에 다시 입력해야 하는 열린 필드 이름(FN-057). 암호문·키 id는 없다. 응답은 `Cache-Control: no-store`. 닫는 API는 따로 없고, `putCustomerSensitive`·`updateClaim`이 잃은 DEK가 아닌 키로 새 값을 저장한 트랜잭션에서 닫는다(감사 `reentry_resolved`). `null`로 지우면 닫히지 않는다.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 보이는 범위는 담당자 가시성(고객과 같은 규칙), 밖이면 빈 목록
+- 권한: `customer.read`(customer) 또는 `claim.read`(claim)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `entityType` | query | 예 | `customer` 또는 `claim` |
+| `entityId` | query | 예 | `string(uuid)` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  items: {
+    field: string;
+    createdAt: string;
+  }[];
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`(권한 판정)
 
 ### `getFileKey`
 

@@ -236,7 +236,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [devices.md](./devices.md) | devices | 19 |
 | [delivery.md](./delivery.md) | delivery | 2 |
 | [key-loss.md](./key-loss.md) | key-loss | 5 |
-| [sensitive.md](./sensitive.md) | sensitive | 7 |
+| [sensitive.md](./sensitive.md) | sensitive | 8 |
 | [files.md](./files.md) | files | 3 |
 | [consents.md](./consents.md) | consents | 4 |
 | [signing.md](./signing.md) | signing | 3 |
@@ -244,7 +244,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 99개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 100개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
@@ -264,3 +264,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-23 | 열 수 없는 DEK 건너뛰기(D-053 T1-4 M3, D-055): `skipUnrecoverableDataKey`·`getEnrollmentWitness`·`reportUnopenableDataKey` 3개 operation(devices.md), 오류 코드 3개(`already_rewrapped`·`other_device_can_open`·`witness_not_allowed`) 추가. 합계 98개 |
 | 2026-11-24 | D-055 범위 재검토 I1: `getEnrollmentWitness` challenge 봉투 필드 유형 255 → 253(승인 challenge와 문맥 분리), 증인 증명 불일치 문구 분리(코드 `device_proof_invalid` 그대로). operation 수 변화 없음(합계 98개) |
 | 2026-11-24 | 증인 재래핑(D053-M3a): `submitWitnessRewrap` 1개 operation(devices.md), 오류 코드 `witness_proof_invalid`(403) 추가 — 증인 증명 불일치는 이제 이 코드(재검토 Ib). 합계 99개 |
+| 2026-11-24 | 재입력 표시 조회(FN-057): `listSensitiveReentries` 1개 operation(sensitive.md). 표시는 `putCustomerSensitive`·`updateClaim`이 새 키로 저장할 때 닫힌다(감사 `reentry_resolved`). 합계 100개 |

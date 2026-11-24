@@ -29,6 +29,7 @@ export type AuditAction =
   | 'key_loss_cancel'
   | 'key_setup'
   | 'sensitive_fetch'
+  | 'reentry_resolved'
   | 'download'
   | 'doc_upload'
   | 'sigreq_create'

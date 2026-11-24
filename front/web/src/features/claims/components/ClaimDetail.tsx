@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { operationError } from '../../key-loss';
+import { operationError, ReentryNotice } from '../../key-loss';
 import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
@@ -106,6 +106,7 @@ export function ClaimDetail({ id }: { id: string }) {
               </div>
             ))}
           </dl>
+          {EDITABLE.includes(c.status) ? <ReentryNotice entityType="claim" entityId={c.id} /> : null}
           {EDITABLE.includes(c.status) ? (
             <Button variant="secondary" onClick={() => navigate(`/claims/${c.id}/edit`)}>
               내용 수정

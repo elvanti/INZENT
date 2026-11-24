@@ -16,6 +16,7 @@ export const SENSITIVE_ENDPOINTS = [
   'listAttachments',
   'listSignatures',
   'listSigningLinks',
+  'listSensitiveReentries',
   'getFileKey',
   'getSignatureStroke',
   'downloadFileContent',
