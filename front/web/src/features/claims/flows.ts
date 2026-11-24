@@ -9,6 +9,7 @@ import {
   encryptFieldsForRecipients,
   envelopeBytes,
   envelopeDekId,
+  keystore,
   sha256Hex,
   type WrapForDevice,
 } from '../../platform/keystore';
@@ -154,12 +155,16 @@ export class ClaimSensitiveUnreadableError extends Error {
  * 원 예외는 버리고(평문·키 정보가 섞이지 않게) 분류 코드만 남긴다(검토 I1).
  */
 export class ClaimSensitiveDecryptError extends Error {
-  /** persistent = 암호 검증 자체가 실패(손상된 래핑본·암호문, 다시 해도 같을 수 있음). 저장소 일시 오류는 false(검토 L4) */
+  /** persistent = 이 기기 키로 암호 검증이 실패(손상된 래핑본·암호문으로 추정). WebCrypto 일시 오류와 완전히 가르지는 못해 화면이 이어서 2회를 요구한다. 그 밖은 false(검토 L4) */
   constructor(
-    readonly code: 'BAD_ENVELOPE' | 'DECRYPT_FAILED',
+    readonly code: 'BAD_ENVELOPE' | 'DECRYPT_FAILED' | 'DEVICE_MISMATCH',
     readonly persistent = false,
   ) {
-    super(`민감 항목을 이 기기에서 여는 중 문제가 생겼습니다. 잠시 뒤 다시 열어 주세요. [${code}]`);
+    super(
+      code === 'DEVICE_MISMATCH'
+        ? '이 브라우저에 저장된 키가 지금 로그인한 기기의 것이 아닙니다. 보안 > 내 기기에서 이 기기를 다시 연결해 주세요. [DEVICE_MISMATCH]'
+        : `민감 항목을 이 기기에서 여는 중 문제가 생겼습니다. 잠시 뒤 다시 열어 주세요. [${code}]`,
+    );
     this.name = 'ClaimSensitiveDecryptError';
   }
 }
@@ -193,7 +198,8 @@ export function readClaimSensitiveForDocument(
         dekId = envelopeDekId(r.valuesEnc);
       }
     } catch {
-      throw new ClaimSensitiveDecryptError('BAD_ENVELOPE', true);
+      // 해시 일시 오류·새 봉투 형식(앱이 오래됨)일 수 있어 손상으로 단정하지 않는다(L4 검토 M2)
+      throw new ClaimSensitiveDecryptError('BAD_ENVELOPE');
     }
     const sigs = r.signatures ?? [];
     const commitmentVerified = sigs.length > 0 && sigs.every((x) => x.commitmentSha256 === hash);
@@ -207,8 +213,13 @@ export function readClaimSensitiveForDocument(
         { fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, envelope: r.valuesEnc },
       ]);
     } catch (e) {
-      const damaged = e instanceof CryptoCoreError && (e.code === 'UNWRAP_FAILED' || e.code === 'DECRYPT_FAILED');
-      throw new ClaimSensitiveDecryptError('DECRYPT_FAILED', damaged);
+      if (!(e instanceof CryptoCoreError) || (e.code !== 'UNWRAP_FAILED' && e.code !== 'DECRYPT_FAILED'))
+        throw new ClaimSensitiveDecryptError('DECRYPT_FAILED');
+      // 이 브라우저의 키가 이 세션의 기기 것이 아니면 정상 사본도 풀리지 않는다 → 손상이 아니다(L4 검토 M1)
+      const local = await keystore.load(s.me!.user.id).catch(() => null);
+      if (!local || local.deviceId !== s.me!.security.sessionDeviceId)
+        throw new ClaimSensitiveDecryptError('DEVICE_MISMATCH');
+      throw new ClaimSensitiveDecryptError('DECRYPT_FAILED', true);
     }
     return { values: decodeSensitiveValues(template, plain!), commitmentVerified, signatureIds };
   };

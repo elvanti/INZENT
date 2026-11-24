@@ -395,6 +395,40 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     spy.mockRestore();
   });
 
+  it.each([
+    ['일시 오류가 끼면 처음부터 센다', 'mix'],
+    ['이 브라우저 키가 세션 기기 것이 아니면 손상으로 보지 않는다', 'device'],
+    ['봉투 형식 오류는 반복돼도 열지 않는다', 'envelope'],
+  ])('L4 검토: %s', async (_n, kind) => {
+    const stored = await seeded();
+    const w = stored.wraps[0]!;
+    const bad = { ...stored, wraps: [{ ...w, wrappedDek: (w.wrappedDek[0] === 'A' ? 'B' : 'A') + w.wrappedDek.slice(1) }], signatures: [] };
+    let n = 0;
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/sensitive-values`]: () => {
+        n += 1;
+        if (kind === 'envelope') return [200, { ...stored, valuesEnc: '!!!' }];
+        if (kind === 'mix' && n === 2) return [503, { error: { code: 'retry', message: '잠시 뒤' } }];
+        return [200, bad];
+      },
+    });
+    if (kind === 'device') {
+      const f = fresh();
+      signedIn({ ...f, security: { ...f.security, sessionDeviceId: '44444444-4444-4444-8444-4444444444ff' } });
+    }
+    renderApp(`/claims/${CL}/edit`);
+    for (let i = 1; i <= 3; i++) {
+      const btn = (await screen.findByRole('button', { name: OPEN })) as HTMLButtonElement;
+      await waitFor(() => expect(btn.disabled || btn.getAttribute('aria-busy') === 'true').toBe(false));
+      fireEvent.click(btn);
+      await waitFor(() => expect(api.calls.filter((c) => c.key.endsWith('/sensitive-values'))).toHaveLength(i));
+      await screen.findByRole('alert');
+    }
+    if (kind === 'device') expect(screen.getByRole('alert').textContent).toContain('[DEVICE_MISMATCH]');
+    expect(screen.queryByRole('button', { name: '민감 항목 새로 입력하기' })).toBeNull();
+  });
+
   it('I7: base64url이 아닌 봉투는 원문 예외 대신 [BAD_ENVELOPE]', async () => {
     const stored = await seeded();
     fakeApi({ [`GET /v1/claims/${CL}`]: () => [200, claim()], [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, { ...stored, valuesEnc: '!!!' }] });

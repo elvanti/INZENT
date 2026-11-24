@@ -138,10 +138,11 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
         setDamagedTries(0);
         return setUnreadable('notice');
       }
-      if (err instanceof ClaimSensitiveDecryptError && err.persistent) {
-        setDamagedTries(damagedTries + 1);
-        if (damagedTries >= 1) return setUnreadable('notice');
-      }
+      // 이어진 실패만 센다: 다른 실패가 끼면 처음부터
+      const persistent = err instanceof ClaimSensitiveDecryptError && err.persistent;
+      setDamagedTries(persistent ? damagedTries + 1 : 0);
+      if (persistent && damagedTries >= 1) return setUnreadable('notice');
+      if (persistent || damaged) setUnreadable(false);
       const e = errorOf(err);
       setError(e.status === 404 ? OWNER_ONLY : e.message);
     } finally {
@@ -309,10 +310,9 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
               <Notice role="alert" tone="warning">
                 이 기기에서 저장된 민감 항목을 열 수 없습니다.{' '}
                 {damaged
-                  ? '여러 번 시도했지만 암호 검증에 실패했습니다(저장된 값이나 이 기기의 키 사본이 손상됐을 수 있음).'
+                  ? '여러 번 시도했지만 암호 검증에 실패했습니다(저장된 값이나 이 기기의 키 사본이 손상됐을 수 있음). 먼저 다른 등록 기기에서 열리는지 확인해 주세요.'
                   : '서버에 이 기기 앞으로 암호화된 사본이 없습니다.'}{' '}
-                먼저 다른 등록 기기에서 열리는지 확인해 주세요. 이 값을 열 수 있는 다른 등록 기기에서 고치거나, 새로
-                입력해 저장할 수 있습니다.{' '}
+                이 값을 열 수 있는 다른 등록 기기에서 고치거나, 새로 입력해 저장할 수 있습니다.{' '}
                 <Button variant="secondary" loading={sensBusy} onClick={() => void openSensitive()}>
                   다시 열기
                 </Button>{' '}
