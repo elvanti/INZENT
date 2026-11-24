@@ -83,6 +83,24 @@ describe('청구 메모·지급·삭제', () => {
     fireEvent.click(screen.getByRole('button', { name: '메모·지급 저장' }));
     await waitFor(() => expect(puts(api)).toEqual([{ version: 8, memo: '내 메모' }]));
   });
+  it('L4·L5: 지급 칸이 숨으면 지급 변경만으로는 저장할 수 없고, 저장 중에는 입력을 잠근다', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let cur = claim({ status: 'sent' });
+    setup(cur, { [`GET /v1/claims/${ID}`]: () => [200, cur], [`PUT /v1/claims/${ID}/notes`]: (async () => (await gate, [200, claim({ status: 'sending', memo: 'm', version: 5 })])) as never });
+    fireEvent.change(await screen.findByLabelText(/^지급액/), { target: { value: '1000' } });
+    cur = claim({ status: 'sending', version: 4 });
+    await act(async () => void (await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: ID }, { subscribe: false, forceRefetch: true }))));
+    await waitFor(() => expect(screen.queryByLabelText(/^지급액/)).toBeNull());
+    const btn = screen.getByRole('button', { name: '메모·지급 저장' }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/^청구 메모/), { target: { value: 'm' } });
+    expect(btn.disabled).toBe(false);
+    fireEvent.click(btn);
+    await waitFor(() => expect(screen.getByTestId('notes-inputs').hasAttribute('inert')).toBe(true));
+    release();
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+  });
   it('삭제는 확인 뒤 목록으로, 실패하면 남아 있다', async () => {
     let ok = false;
     const api = setup(claim(), {

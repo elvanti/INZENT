@@ -38,3 +38,4 @@
 - FN-057 423 안내(17bc884) push·CI 성공. 재입력 해결(a6ad6fc) 반박 검토 FAIL(H1·H2·M1·L1) → 7ca5061 수정 → 범위 재검토 PASS(`review/FN-057-reentry_review.md`, 누계 약 28.9만 토큰).
 - FN-057 재입력 4커밋·xlsx push·CI 성공(1차 push는 R9 경계 테스트 1건 실패로 차단 → 1fe37fd). 사용자 '승인 안 받고 진행' → S3 객체 삭제(420d170, jobs에 SDK, pnpm-lock은 importer 3줄)·FN-058 L4·I7(6056545). 반박 검토 둘 다 1차 FAIL → 38e430a·8ab1457 → PASS(`review/FN-057-s3-FN-058-L4_review.md`).
 - osqtr에게 공유 파일(pnpm-lock.yaml) 변경을 따로 알리지 않음(커밋 메시지에만 기재) — 사용자 전달 필요.
+- FN-058 후속 I8~I10·L3 완료(b8d4a0c·60cdf55·1ae02c5·6ae4e65, CI 성공). FN-064 완료(0bc3af7 → 반박 검토 FAIL H1·M1 → 11ab78b → PASS). 기능정의서 FN-061·070 보류 사유(J2·R47) 해소로 대기 전환. FN-043은 당사자 저장 API가 없어 후순위.

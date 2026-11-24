@@ -27,6 +27,10 @@ export function NotesPanel({ claim }: { claim: ClaimDetail }) {
   const [error, setError] = useState<string | null>(null);
   const server = notesOf(claim);
   const dirty = !same(form, base.notes);
+  // 지금 상태에서 보낼 수 있는 변경(지급 칸이 숨겨진 상태면 메모만)
+  const sendable =
+    form.memo !== base.notes.memo ||
+    (payable && (form.amount !== base.notes.amount || form.paidAt !== base.notes.paidAt));
   const changedElsewhere = claim.version > base.version && !same(server, base.notes);
   // 편집 중이 아니면 최신 값으로, 다른 칸(대상 등) 때문에 version만 올랐으면 기준 version만 따라간다
   if (claim.version > base.version && (!dirty || !changedElsewhere)) {
@@ -57,7 +61,8 @@ export function NotesPanel({ claim }: { claim: ClaimDetail }) {
       const saved = await setNotes({ id: claim.id, body }).unwrap();
       const notes = notesOf(saved);
       setBase({ version: saved.version, notes });
-      setForm(notes);
+      // 지급 칸이 숨겨져 보내지 않은 입력은 남긴다
+      setForm((f) => (payable ? notes : { ...notes, amount: f.amount, paidAt: f.paidAt }));
       toast.show({ tone: 'success', title: '저장했습니다.' });
     } catch (err) {
       setError(errorOf(err).message);
@@ -69,24 +74,27 @@ export function NotesPanel({ claim }: { claim: ClaimDetail }) {
       <h2 id="notes-h" className={styles.subtitle}>
         메모·지급
       </h2>
-      <Textarea
-        label="청구 메모"
-        maxLength={4000}
-        value={memo}
-        onChange={(e) => set({ memo: e.target.value })}
-        help="암호화되지 않습니다. 주민번호·병력 같은 민감한 내용은 적지 마세요"
-      />
-      {payable ? (
-        <>
-          <TextField
-            label="지급액(원)"
-            inputMode="numeric"
-            value={amount}
-            onChange={(e) => set({ amount: e.target.value })}
-          />
-          <TextField label="지급일" type="date" value={paidAt} onChange={(e) => set({ paidAt: e.target.value })} />
-        </>
-      ) : null}
+      {/* 저장 중 바꾼 입력은 응답이 덮으므로 잠근다 */}
+      <div className={styles.panel} inert={isLoading} data-testid="notes-inputs">
+        <Textarea
+          label="청구 메모"
+          maxLength={4000}
+          value={memo}
+          onChange={(e) => set({ memo: e.target.value })}
+          help="암호화되지 않습니다. 주민번호·병력 같은 민감한 내용은 적지 마세요"
+        />
+        {payable ? (
+          <>
+            <TextField
+              label="지급액(원)"
+              inputMode="numeric"
+              value={amount}
+              onChange={(e) => set({ amount: e.target.value })}
+            />
+            <TextField label="지급일" type="date" value={paidAt} onChange={(e) => set({ paidAt: e.target.value })} />
+          </>
+        ) : null}
+      </div>
       {changedElsewhere && dirty ? (
         <Notice role="alert" tone="warning">
           다른 곳에서 메모·지급 내용이 바뀌었습니다. 최신 값을 불러온 뒤 다시 적어 주세요(입력한 내용은 사라집니다).{' '}
@@ -100,7 +108,7 @@ export function NotesPanel({ claim }: { claim: ClaimDetail }) {
           {error}
         </Notice>
       ) : null}
-      <Button type="submit" variant="secondary" loading={isLoading} disabled={!dirty || (changedElsewhere && dirty)}>
+      <Button type="submit" variant="secondary" loading={isLoading} disabled={!sendable || (changedElsewhere && dirty)}>
         메모·지급 저장
       </Button>
     </form>
