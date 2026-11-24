@@ -6,8 +6,8 @@ export function ClaimDetailPage() {
   const { id } = useParams();
   return (
     <>
-      <ClaimDetail id={id!} />
-      <DeliveryPanel claimId={id!} />
+      <ClaimDetail key={id} id={id!} />
+      <DeliveryPanel key={`delivery-${id}`} claimId={id!} />
     </>
   );
 }

@@ -68,6 +68,7 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
   ))
     for (const f of readdirSync(`${dir}${line.name}`).filter((x) => /^v\d+\.json$/.test(x))) {
       const raw = JSON.parse(readFileSync(`${dir}${line.name}/${f}`, 'utf8')) as { line: string; version: number };
+      if (raw.version < 1) continue;
       await p.query(
         `insert into ref.claim_template (line, version, status, schema, published_at) values ($1::app.insurance_line, $2, 'published', $3::jsonb, now())`,
         [raw.line, raw.version, JSON.stringify(raw)],

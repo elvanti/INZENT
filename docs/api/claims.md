@@ -122,6 +122,7 @@
   targetCount: integer;
   updatedAt: string;
   templateId: string(uuid);
+  templateVersion: integer;
   signMode: "in_person" | "untact";
   source: string;
   reclaimOfId: string(uuid) | null;
@@ -180,6 +181,7 @@
   targetCount: integer;
   updatedAt: string;
   templateId: string(uuid);
+  templateVersion: integer;
   signMode: "in_person" | "untact";
   source: string;
   reclaimOfId: string(uuid) | null;
@@ -267,6 +269,7 @@
   targetCount: integer;
   updatedAt: string;
   templateId: string(uuid);
+  templateVersion: integer;
   signMode: "in_person" | "untact";
   source: string;
   reclaimOfId: string(uuid) | null;
@@ -552,6 +555,7 @@
   targetCount: integer;
   updatedAt: string;
   templateId: string(uuid);
+  templateVersion: integer;
   signMode: "in_person" | "untact";
   source: string;
   reclaimOfId: string(uuid) | null;
@@ -620,6 +624,7 @@
   targetCount: integer;
   updatedAt: string;
   templateId: string(uuid);
+  templateVersion: integer;
   signMode: "in_person" | "untact";
   source: string;
   reclaimOfId: string(uuid) | null;
@@ -679,6 +684,7 @@
   targetCount: integer;
   updatedAt: string;
   templateId: string(uuid);
+  templateVersion: integer;
   signMode: "in_person" | "untact";
   source: string;
   reclaimOfId: string(uuid) | null;

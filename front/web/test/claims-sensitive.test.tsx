@@ -33,7 +33,7 @@ const fresh = (over: Partial<ReturnType<typeof ME>['security']> = {}) => ({
 });
 const claim = (over = {}) => ({
   id: CL, claimNo: 7, line: 'pet', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: null, ownerUserId: USER, targetCount: 0,
-  updatedAt: '2026-11-23T00:00:00Z', templateId: 't', signMode: 'in_person', source: 'planner', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
+  updatedAt: '2026-11-23T00:00:00Z', templateId: 't', templateVersion: 2, signMode: 'in_person', source: 'planner', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
   values: PLAIN, hasSensitiveValues: true, memo: null, version: 3, targets: [], ...over,
 });
 type Body = { valuesEnc?: string | null; dataKey?: { id: string; wraps: { alg: string; enc: string; wrappedDek: string }[] }; values: Record<string, unknown> };
@@ -643,5 +643,43 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: '청구 7번 수정' })).toBeNull());
     expect(document.body.innerHTML).not.toContain(DIAG);
     noPlainInStore(DIAG, NOTE);
+  });
+
+  it('409 version_conflict 후 최신 값 불러오기를 누르면 최신 version·sensOriginal·안내를 재동기화한다', async () => {
+    const stored = await seeded();
+    let cur = claim({ version: 3, hasSensitiveValues: true });
+    let conflict = true;
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, { ...stored, wraps: [], signatures: [] }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: keys,
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+      [`PATCH /v1/claims/${CL}`]: () => {
+        if (conflict) {
+          conflict = false;
+          cur = claim({ version: 4, insuredName: '새고객', hasSensitiveValues: false });
+          return [409, { error: { code: 'version_conflict', message: '다른 곳에서 먼저 수정했습니다.' } }];
+        }
+        return [200, cur];
+      },
+    });
+    renderApp(`/claims/${CL}/edit`);
+    fireEvent.click(await screen.findByRole('button', { name: OPEN }));
+    fireEvent.click(await screen.findByRole('button', { name: '민감 항목 새로 입력하기' }));
+    fireEvent.change(await screen.findByLabelText(/^진단명/), { target: { value: DIAG2 } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: '저장된 민감 항목을 대체합니다' })).getByRole('button', { name: '저장' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('다른 곳에서 먼저 수정했습니다.');
+    expect((screen.getByLabelText(/^진단명/) as HTMLInputElement).value).toBe(DIAG2);
+    fireEvent.click(within(alert).getByRole('button', { name: '최신 값 불러오기' }));
+    await waitFor(() => expect((screen.getByLabelText(/^피보험자 이름/) as HTMLInputElement).value).toBe('새고객'));
+    expect(screen.queryByText(/새로 입력한 값이 저장된 민감 항목 전체를 대체합니다/)).toBeNull();
+    expect((screen.getByLabelText(/^진단명/) as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() =>
+      expect(patched(api).at(-1)?.body).toMatchObject({ version: 4, insuredName: '새고객' }),
+    );
   });
 });

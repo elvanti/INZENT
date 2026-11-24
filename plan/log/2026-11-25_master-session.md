@@ -21,3 +21,7 @@
 - 위임: `coder`(기존 세션 재개, 예상 1~2만 토큰) — `front/web/test/claims.test.tsx`에 `GET /v1/claims/:id/parties` 목 보강 및 테스트·정적 검사 확인.
 - `coder` 회귀 수정 완료(`front/web/test/claims.test.tsx`): `emptyParties` 헬퍼로 `ClaimDetail` 테스트 5곳에 `GET /parties` 목 추가. `claims.test.tsx`(10/10)·`claim-parties.test.tsx`(7/7)·`lint`·`format:check`·`typecheck` 통과.
 - Master 커밋·`main` fast-forward·push 및 CI 확인 진행.
+- FN-043 `main` push(`6b9a848..855a31f`) 및 CI(`45490087684`) 5잡 성공.
+- 청구 화면 구버전 참조 조사(`research`): CRITICAL 1(`ClaimDetail` 첫 항목 구버전 선택), HIGH 1(`ClaimEdit`·`pdf/flow` `templateVersion` 미매칭·`devSeed` `v0`), MEDIUM 3(대상/첨부 서명·링크 캐시 무효화, 409 `version` 고착, `ClaimDetailPage` `key={id}`·`SignaturesPanel` 동기화).
+- `coder` 수정 완료: `ClaimOut.templateVersion` 추가, `findTemplate`/`latestTemplateOf`, `devSeed` `version >= 1`, 캐시 무효화, `ClaimEdit`·`transitionClaim` 409 복구, `ClaimDetailPage` `key={id}`·`SignaturesPanel` 동기화. 관련 12파일 117테스트·`lint`·`format:check`·`typecheck` 통과.
+- 위임(병렬 2건): `code-reviewer`(pro, 예상 3~5만) → `review/claim-version-fix_review.md`, `web-tester`(inherit, 예상 2~3만) → `test/web/2026-11-25_claim-version-fix.md`.

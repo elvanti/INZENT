@@ -73,7 +73,7 @@ function server(o: { status?: string; fail?: [number, string] | null; owner?: st
   };
   const claim = () => ({
     id: CL, claimNo: 7, line: 'non_life', status: s.status, tab: null, insuredName: '홍길동', insuredCustomerId: null, ownerUserId: o.owner ?? USER, targetCount: 3,
-    updatedAt: '2026-11-24T00:00:00Z', templateId: 't', signMode: 'in_person', source: 'planner', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
+    updatedAt: '2026-11-24T00:00:00Z', templateId: 't', templateVersion: 1, signMode: 'in_person', source: 'planner', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
     values: {}, hasSensitiveValues: false, memo: null, version: s.version,
     targets: [
       { seq: 1, insurerId: 1, insurerName: '가나손해보험', faxNumber: '02-1234-5678', isGroupInsurance: false, status: s.targets[0]!.status },

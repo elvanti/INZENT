@@ -51,7 +51,7 @@ describe('생성', () => {
   it('최신 게시 템플릿으로 draft 생성, 테넌트 번호 부여, 숨겨진 필드 값은 버림', async () => {
     const r = await create(planner.token, { values: { accident_detail_mode: 'attached', accident_place: '집' } });
     expect(r.statusCode).toBe(201);
-    expect(r.json()).toMatchObject({ status: 'draft', tab: 'drafting', claimNo: 1, line: 'non_life', ownerUserId: planner.userId, version: 1 });
+    expect(r.json()).toMatchObject({ status: 'draft', tab: 'drafting', claimNo: 1, line: 'non_life', templateVersion: 1, ownerUserId: planner.userId, version: 1 });
     expect(r.json().values).toEqual({ accident_detail_mode: 'attached' });
   });
 
@@ -59,6 +59,27 @@ describe('생성', () => {
     expect((await create(planner.token, { values: {} })).json().error.code).toBe('invalid_values');
     expect((await create(planner.token, { values: { accident_detail_mode: 'attached', nope: 1 } })).json().error.code).toBe('invalid_values');
     expect((await create(planner.token, { line: 'pet' })).json().error.code).toBe('template_unavailable');
+  });
+
+  it('새 버전 템플릿이 게시되어도 기존 청구는 생성 당시 templateVersion을 유지한다', async () => {
+    const lifeV1 = readFileSync(fileURLToPath(new URL('../../../data/claim-templates/life/v1.json', import.meta.url)), 'utf8');
+    const lifeV2 = readFileSync(fileURLToPath(new URL('../../../data/claim-templates/life/v2.json', import.meta.url)), 'utf8');
+    await t.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('life', 1, 'published', $1::jsonb, now())`, [lifeV1]);
+    const oldClaim = await create(planner.token, { line: 'life', values: { accident_detail_mode: 'attached' } });
+    expect(oldClaim.statusCode).toBe(201);
+    expect(oldClaim.json().templateVersion).toBe(1);
+    await t.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('life', 2, 'published', $1::jsonb, now())`, [lifeV2]);
+    const newClaim = await create(planner.token, { line: 'life', values: { claim_reasons: ['hospitalization'], accident_detail_mode: 'attached' } });
+    expect(newClaim.statusCode).toBe(201);
+    expect(newClaim.json().templateVersion).toBe(2);
+    expect((await call('GET', `/claims/${oldClaim.json().id}`, planner.token)).json().templateVersion).toBe(1);
+    const patchedOld = await call('PATCH', `/claims/${oldClaim.json().id}`, planner.token, {
+      ...base,
+      version: oldClaim.json().version,
+      insuredName: '박구버전',
+    });
+    expect(patchedOld.statusCode).toBe(200);
+    expect(patchedOld.json().templateVersion).toBe(1);
   });
 });
 

@@ -26,7 +26,29 @@ export function loadTemplates(raws: Record<string, unknown> = files): TemplateEn
       if (!r.ok) throw new Error(`템플릿 오류 ${file}: ${r.issues.join('; ')}`);
       return { id: `${r.template.line}/v${r.template.version}`, template: r.template as ClaimTemplate };
     })
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .sort((a, b) => a.template.line.localeCompare(b.template.line) || a.template.version - b.template.version);
 }
 
 export const TEMPLATES = loadTemplates();
+
+export function latestTemplateOf(
+  line: string,
+  templates: readonly TemplateEntry[] = TEMPLATES,
+): TemplateEntry | undefined {
+  const ofLine = templates.filter((t) => t.template.line === line);
+  const published = ofLine.filter((t) => t.template.status === 'published');
+  return [...(published.length > 0 ? published : ofLine)].sort((a, b) => b.template.version - a.template.version)[0];
+}
+
+export function findTemplate(
+  line: string,
+  version?: number | null,
+  opts?: { exact?: boolean; templates?: readonly TemplateEntry[] },
+): TemplateEntry | undefined {
+  const templates = opts?.templates ?? TEMPLATES;
+  if (version != null) {
+    const exact = templates.find((t) => t.template.line === line && t.template.version === version);
+    if (exact || opts?.exact) return exact;
+  }
+  return latestTemplateOf(line, templates);
+}

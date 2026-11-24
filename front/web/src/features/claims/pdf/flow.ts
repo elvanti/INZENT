@@ -18,7 +18,7 @@ import type { Flow } from '../../../state/store';
 import { PARTY_ROLE_LABELS } from '../../sign';
 import { claimsApi } from '../api';
 import { readClaimSensitiveForDocument } from '../flows';
-import { TEMPLATES } from '../model/templates';
+import { findTemplate } from '../model/templates';
 import type { ClaimDetail } from '../model/types';
 import { claimPdfApi } from './api';
 import { claimFormRows, layoutClaimForm, pngSize, type FormSignature } from './model';
@@ -96,10 +96,8 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
     if (claim.ownerUserId !== me.user.id)
       throw new Error('담당 설계사만 청구서를 만들 수 있습니다. 담당 설계사의 기기에서 만들어 주세요.');
     if (claim.targets.length === 0) throw new Error('청구할 보험사를 먼저 골라 주세요.');
-    const template = TEMPLATES.filter((x) => x.template.line === claim.line).sort(
-      (a, b) => b.template.version - a.template.version,
-    )[0]?.template;
-    if (!template) throw new Error('이 보험 종류의 청구 양식이 없습니다.');
+    const template = findTemplate(claim.line, claim.templateVersion, { exact: true })?.template;
+    if (!template) throw new Error('새 버전 양식입니다. 화면을 새로고침해 주세요.');
 
     // 1) 첨부 쪽 수로 상한을 먼저 본다(복호화 전, 검토 L2). 청구서는 최소 1쪽
     const attList = await dispatch(

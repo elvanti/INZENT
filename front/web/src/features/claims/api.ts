@@ -2,6 +2,7 @@
 // 청구·첨부·서명·서명 링크 응답은 민감하다 → keepUnusedDataFor: 0(D-015). 생성 엔드포인트의 0 설정은 platform/api/sensitive.ts 한 곳에 있다.
 // 템플릿 값 values는 비민감만 보낸다(서버가 민감 평문을 거부). 민감 값은 flows.saveClaim이 암호화(valuesEnc)해 track:false로 보낸다.
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
+import { errorOf } from '../../platform/api/errors';
 import { generatedApi } from '../../platform/api/generated';
 import type { ListClaimsApiArg, ListClaimsApiResponse } from '../../platform/api/generated';
 import type { RootState } from '../../state/store';
@@ -20,12 +21,16 @@ const api = generatedApi.enhanceEndpoints({
     createClaim: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
     // 민감 값이 바뀌면 서버가 서명을 무효 표시한다(0023 commitment) → 서명 목록을 다시 받는다
     updateClaim: {
-      invalidatesTags: (_r, _e, a) => [
-        { type: 'Claim', id: 'LIST' },
-        { type: 'Signature', id: a.id },
-        { type: 'Reentry', id: a.id },
-        { type: 'Party', id: a.id },
-      ],
+      invalidatesTags: (_r, _e, a) =>
+        _e
+          ? []
+          : [
+              { type: 'Claim', id: 'LIST' },
+              { type: 'Signature', id: a.id },
+              { type: 'SigningLink', id: a.id },
+              { type: 'Reentry', id: a.id },
+              { type: 'Party', id: a.id },
+            ],
     },
     listClaimParties: { providesTags: (_r, _e, a) => [{ type: 'Party', id: a.id }] },
     // 당사자가 바뀌면 서버가 서명을 무효로 하고 링크를 회수한다(0024)
@@ -39,15 +44,56 @@ const api = generatedApi.enhanceEndpoints({
     setClaimNotes: { invalidatesTags: (_r, _e, a) => [{ type: 'Claim', id: a.id }] },
     // 상세(id) 태그는 무효화하지 않는다: 마운트된 상세가 삭제된 청구를 다시 조회해 404를 받지 않게(목록만 다시 받는다)
     deleteClaim: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
-    setClaimTargets: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
+    setClaimTargets: {
+      invalidatesTags: (_r, _e, a) =>
+        _e
+          ? []
+          : [
+              { type: 'Claim', id: 'LIST' },
+              { type: 'Signature', id: a.id },
+              { type: 'SigningLink', id: a.id },
+            ],
+    },
     transitionClaim: {
-      invalidatesTags: (_r, _e, a) => [
-        { type: 'Claim', id: 'LIST' },
-        { type: 'Party', id: a.id },
-      ],
+      invalidatesTags: (_r, _e, a) =>
+        _e
+          ? []
+          : [
+              { type: 'Claim', id: 'LIST' },
+              { type: 'Party', id: a.id },
+              { type: 'Signature', id: a.id },
+              { type: 'SigningLink', id: a.id },
+            ],
     },
     listAttachments: {
       providesTags: (_r, _e, a) => [{ type: 'Attachment', id: a.id }],
+    },
+    addAttachment: {
+      invalidatesTags: (_r, _e, a) =>
+        _e
+          ? []
+          : [
+              { type: 'Signature', id: a.id },
+              { type: 'SigningLink', id: a.id },
+            ],
+    },
+    reorderAttachments: {
+      invalidatesTags: (_r, _e, a) =>
+        _e
+          ? []
+          : [
+              { type: 'Signature', id: a.id },
+              { type: 'SigningLink', id: a.id },
+            ],
+    },
+    removeAttachment: {
+      invalidatesTags: (_r, _e, a) =>
+        _e
+          ? []
+          : [
+              { type: 'Signature', id: a.id },
+              { type: 'SigningLink', id: a.id },
+            ],
     },
     listSignatures: {
       providesTags: (_r, _e, a) => [{ type: 'Signature', id: a.id }],
@@ -103,7 +149,17 @@ api.enhanceEndpoints({
     updateClaim: { onQueryStarted: syncClaim },
     setClaimNotes: { onQueryStarted: syncClaim },
     setClaimTargets: { onQueryStarted: syncClaim },
-    transitionClaim: { onQueryStarted: syncClaim },
+    transitionClaim: {
+      onQueryStarted: async (a, { dispatch, queryFulfilled }: Started<ClaimDetail>) => {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(api.util.updateQueryData('getClaim', { id: a.id }, () => data));
+        } catch (err) {
+          const cause = err && typeof err === 'object' && 'error' in err ? err.error : err;
+          if (errorOf(cause).status === 409) dispatch(api.util.invalidateTags([{ type: 'Claim', id: a.id }]));
+        }
+      },
+    },
     addAttachment: { onQueryStarted: syncAttachments },
     reorderAttachments: { onQueryStarted: syncAttachments },
     removeAttachment: { onQueryStarted: syncAttachments },

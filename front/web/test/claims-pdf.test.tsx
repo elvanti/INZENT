@@ -44,7 +44,7 @@ const fresh = () => ({
 });
 const claim = (over = {}) => ({
   id: CL, claimNo: 7, line: 'pet', status: 'signed', tab: null, insuredName: '홍길동', insuredCustomerId: null, ownerUserId: USER, targetCount: 2,
-  updatedAt: '2026-11-23T00:00:00Z', templateId: 't', signMode: 'in_person', source: 'planner', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
+  updatedAt: '2026-11-23T00:00:00Z', templateId: 't', templateVersion: 2, signMode: 'in_person', source: 'planner', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
   values: PLAIN, hasSensitiveValues: true, memo: null, version: 5,
   targets: [
     { seq: 1, insurerId: 1, insurerName: '가나손해보험', faxNumber: null, isGroupInsurance: false, status: 'pending' },
@@ -354,5 +354,15 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     renderApp(`/claims/${CL}`);
     expect(await screen.findByRole('heading', { name: '청구 7번 · 홍길동' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: '청구서 PDF' })).toBeNull();
+  });
+
+  it('번들에 없는 templateVersion이면 폴백 없이 새로고침 안내로 중단한다', async () => {
+    const { generateClaimDocuments } = await import('../src/features/claims/pdf/flow');
+    signedIn(fresh());
+    const s = server({ claim: { templateVersion: 99 } });
+    await expect(store.dispatch(generateClaimDocuments(asClaim(), { loadFont: async () => FONT }))).rejects.toThrow(
+      '새 버전 양식입니다. 화면을 새로고침해 주세요.',
+    );
+    expect(s.raw).toEqual([]);
   });
 });

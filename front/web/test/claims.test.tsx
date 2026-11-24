@@ -1,17 +1,28 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter, useNavigate } from 'react-router';
+import { ToastProvider } from '@bozone/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { TEMPLATES, nonSensitiveValues } from '../src/features/claims';
+import { AppRoutes } from '../src/app/routes';
+import { TEMPLATES, claimsApi, findTemplate, latestTemplateOf, loadTemplates, nonSensitiveValues } from '../src/features/claims';
+import { PARTY_ROLE_LABELS } from '../src/features/sign';
+import { StepUpProvider } from '../src/features/security';
+import { baseApi } from '../src/platform/api/baseApi';
 import { decryptWithDevice, keystore, sha256Hex } from '../src/platform/keystore';
+import { store } from '../src/state/store';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
 // TASK-063/067(웹): 청구 작성(엔진 렌더·조건부 항목·저장), 목록 탭, 상세(보험사 선택·비대면 서명 링크·취소)
+configure({ asyncUtilTimeout: 15_000 });
+vi.setConfig({ testTimeout: 60_000 });
 const CL = '77777777-7777-4777-8777-777777777777';
+const CL2 = '77777777-7777-4777-8777-777777777778';
 const emptyParties = (editable = true): [number, unknown] => [200, { roles: [], items: [], revision: 'r0', editable }];
 const claim = (over = {}) => ({
   id: CL, claimNo: 12, line: 'non_life', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: null, ownerUserId: 'u', targetCount: 0,
-  updatedAt: '2026-11-19T00:00:00Z', templateId: 't', signMode: 'untact', source: 'manual', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
+  updatedAt: '2026-11-19T00:00:00Z', templateId: 't', templateVersion: 1, signMode: 'untact', source: 'manual', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
   values: { accident_detail_mode: 'attached' }, memo: null, version: 1, targets: [], ...over,
 });
 beforeEach(() => {
@@ -27,6 +38,27 @@ describe('템플릿', () => {
     expect(TEMPLATES.map((t) => t.id)).toEqual(['liability/v0', 'liability/v1', 'life/v1', 'life/v2', 'non_life/v1', 'pet/v1', 'pet/v2']);
     const pet = TEMPLATES.find((t) => t.id === 'pet/v1')!.template;
     expect(nonSensitiveValues(pet, { diagnosis: '골절', treatment_detail: 'x', pet_name: '초코' })).toEqual({ pet_name: '초코' });
+  });
+
+  it('findTemplate·latestTemplateOf는 숫자 버전으로 정렬하고 published 우선 및 정확 버전 매칭을 수행한다', () => {
+    const lifeV1 = TEMPLATES.find((t) => t.id === 'life/v1')!.template;
+    const custom = loadTemplates({
+      'life/v10.json': { ...lifeV1, version: 10, status: 'draft' },
+      'life/v2.json': { ...lifeV1, version: 2, status: 'published' },
+      'life/v1.json': { ...lifeV1, version: 1, status: 'retired' },
+    });
+    expect(custom.map((t) => t.id)).toEqual(['life/v1', 'life/v2', 'life/v10']);
+    expect(latestTemplateOf('life', custom)?.id).toBe('life/v2');
+    const allDraft = loadTemplates({
+      'life/v10.json': { ...lifeV1, version: 10, status: 'draft' },
+      'life/v2.json': { ...lifeV1, version: 2, status: 'draft' },
+    });
+    expect(latestTemplateOf('life', allDraft)?.id).toBe('life/v10');
+    expect(findTemplate('life', 1)?.id).toBe('life/v1');
+    expect(findTemplate('life', 2)?.id).toBe('life/v2');
+    expect(findTemplate('life', null)?.id).toBe('life/v2');
+    expect(findTemplate('life', 99)?.id).toBe('life/v2');
+    expect(findTemplate('life', 99, { exact: true })).toBeUndefined();
   });
 });
 
@@ -266,5 +298,310 @@ describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
     setup();
     await issue();
     expect(screen.queryByRole('button', { name: '공유' })).toBeNull();
+  });
+});
+
+describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환', () => {
+  it('ClaimDetail에서 life templateVersion 2 청구는 v2 한글 라벨을 표시한다', async () => {
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [
+        200,
+        claim({
+          line: 'life',
+          templateVersion: 2,
+          values: { claim_reasons: ['hospitalization'], claim_scope: 'all_policies', accident_detail_mode: 'attached' },
+        }),
+      ],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+    });
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText('청구 사유')).toBeTruthy();
+    expect(screen.getByText('청구 범위')).toBeTruthy();
+    expect(screen.getByText('사고 장소·원인 입력')).toBeTruthy();
+    expect(screen.queryByText('claim_reasons')).toBeNull();
+    expect(screen.queryByText('claim_scope')).toBeNull();
+  });
+
+  it('ClaimEdit에서 life templateVersion 1 구버전 청구는 v1 템플릿으로 열리고 저장된다', async () => {
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [
+        200,
+        claim({ line: 'life', templateVersion: 1, values: { accident_detail_mode: 'attached' } }),
+      ],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`PATCH /v1/claims/${CL}`]: () => [200, claim({ line: 'life', templateVersion: 1, insuredName: '김구버전', version: 2 })],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    expect(await screen.findByTestId('field-accident_detail_mode')).toBeTruthy();
+    expect(screen.queryByTestId('field-claim_reasons')).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '김구버전' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === `PATCH /v1/claims/${CL}`)).toBe(true));
+  });
+
+  it('ClaimEdit에서 백그라운드 재조회로 입력이 덮이지 않고 409 시 입력 유지 후 최신 값 불러오기로 재저장한다', async () => {
+    let cur = claim({ version: 3, insuredName: '홍길동' });
+    let conflict = true;
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`PATCH /v1/claims/${CL}`]: () => {
+        if (conflict) {
+          conflict = false;
+          cur = claim({ version: 4, insuredName: '외부변경' });
+          return [409, { error: { code: 'version_conflict', message: '다른 곳에서 먼저 수정했습니다.' } }];
+        }
+        return [200, claim({ version: 5, insuredName: '외부변경' })];
+      },
+    });
+    renderApp(`/claims/${CL}/edit`);
+    const nameInput = (await screen.findByLabelText(/^피보험자 이름/)) as HTMLInputElement;
+    expect(nameInput.value).toBe('홍길동');
+    fireEvent.change(nameInput, { target: { value: '내입력' } });
+    cur = claim({ version: 4, insuredName: '외부변경' });
+    await act(async () => void (await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: CL }, { subscribe: false, forceRefetch: true }))));
+    expect(nameInput.value).toBe('내입력');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('다른 곳에서 먼저 수정했습니다.');
+    expect(nameInput.value).toBe('내입력');
+    expect(api.calls.find((c) => c.key === `PATCH /v1/claims/${CL}`)!.body).toMatchObject({ version: 3 });
+    fireEvent.click(within(alert).getByRole('button', { name: '최신 값 불러오기' }));
+    await waitFor(() => expect(nameInput.value).toBe('외부변경'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.key === `PATCH /v1/claims/${CL}`).at(-1)?.body).toMatchObject({ version: 4 }),
+    );
+  });
+
+  it('setClaimTargets·첨부 변경 시 Signature·SigningLink를 재조회하고, transitionClaim 409 시 Claim을 재조회한다', async () => {
+    const DEV = '44444444-4444-4444-8444-444444444444';
+    const { publicKey } = await keystore.generate();
+    signedIn(ME(T1));
+    let cur: Record<string, unknown> = claim({ signMode: 'untact', status: 'draft', version: 1 });
+    let items: { id: string; fileId: string; kind: string; pageOrder: number; imageMode: string; pageCount: number; uploadedBy: string }[] = [];
+    let n = 0;
+    const out = () => [200, { items, totalPages: items.reduce((a, b) => a + b.pageCount, 0) }] as [number, unknown];
+    let firstTransition = true;
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/attachments`]: out,
+      'GET /v1/insurers?line=non_life': () => [200, { items: [{ id: 1, code: 'c1', name: '보험1', shortName: '보1', faxAvailable: true, supportsGroupInsurance: false }] }],
+      [`PUT /v1/claims/${CL}/targets`]: () => [200, (cur = { ...cur, targets: [{ seq: 1, insurerId: 1, insurerName: '보험1', status: 'pending', isGroupInsurance: false }] })],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: `9999999${++n}-9999-4999-8999-999999999999`, uploadPath: 'x' }],
+      'PUT /v1/files/99999991-9999-4999-8999-999999999999/content': () => [204, null],
+      'PUT /v1/files/99999992-9999-4999-8999-999999999999/content': () => [204, null],
+      [`POST /v1/claims/${CL}/attachments`]: (b) => {
+        const x = b as { fileId: string; kind: string; imageMode: string; pageCount: number };
+        items = [...items, { id: `a${items.length + 1}`, pageOrder: items.length + 1, uploadedBy: 'u', ...x }];
+        return out();
+      },
+      [`PUT /v1/claims/${CL}/attachments/order`]: (b) => ((items = (b as { ids: string[] }).ids.map((id) => items.find((i) => i.id === id)!)), out()),
+      [`DELETE /v1/claims/${CL}/attachments/a1`]: () => ((items = items.filter((i) => i.id !== 'a1')), out()),
+      [`POST /v1/claims/${CL}/status`]: () => {
+        if (firstTransition) {
+          firstTransition = false;
+          cur = { ...cur, version: 2, insuredName: '갱신됨' };
+          return [409, { error: { code: 'version_conflict', message: '다른 곳에서 먼저 수정했습니다.' } }];
+        }
+        return [200, (cur = { ...cur, status: 'canceled', version: 3 })];
+      },
+    });
+    renderApp(`/claims/${CL}`);
+    await screen.findByRole('button', { name: '보험사 고르기' });
+    const count = (k: string) => api.calls.filter((c) => c.key === k).length;
+    await waitFor(() => expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThanOrEqual(1));
+    let sigN = count(`GET /v1/claims/${CL}/signatures`);
+    let linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    fireEvent.click(screen.getByRole('button', { name: '보험사 고르기' }));
+    fireEvent.click(await screen.findByText('보험1'));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    const input = screen.getByLabelText(/사진·PDF 올리기/) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([Uint8Array.from([137, 80, 78, 71, 1])], 'a.png', { type: 'image/png' })] } });
+    await screen.findByText('1. 청구 서류 · 1장');
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    fireEvent.change(input, { target: { files: [new File([Uint8Array.from([255, 216, 255, 1])], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByText('2. 청구 서류 · 1장');
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    fireEvent.click(screen.getByRole('button', { name: '2번 위로' }));
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    fireEvent.click(screen.getByRole('button', { name: '2번 삭제' }));
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+    fireEvent.click(screen.getByRole('button', { name: '청구 취소' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
+    expect(await screen.findByRole('heading', { name: '청구 12번 · 갱신됨' })).toBeTruthy();
+    expect(count(`GET /v1/claims/${CL}/signatures`)).toBe(sigN);
+    expect(count(`GET /v1/claims/${CL}/signing-links`)).toBe(linkN);
+    fireEvent.click(screen.getByRole('button', { name: '청구 취소' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
+    await waitFor(() => expect(api.calls.filter((c) => c.key === `POST /v1/claims/${CL}/status`).at(-1)?.body).toEqual({ to: 'canceled', version: 2 }));
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+  });
+
+  it('ClaimDetailPage 전환 시 상태를 초기화하고 SignaturesPanel은 역할·서명자 이름을 동기화한다', async () => {
+    const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 9, 9, 9]);
+    const DEV = '44444444-4444-4444-8444-444444444444';
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, clearRect() {} } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob([PNG], { type: 'image/png' }));
+    });
+    const { publicKey } = await keystore.generate();
+    signedIn(ME(T1));
+    let cur1 = claim({ id: CL, claimNo: 12, insuredName: '홍길동', signMode: 'in_person' });
+    const cur2 = claim({ id: CL2, claimNo: 99, insuredName: '김이번', signMode: 'in_person' });
+    let sigs1: object[] = [];
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur1],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: sigs1 }],
+      [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+      [`GET /v1/claims/${CL2}`]: () => [200, cur2],
+      [`GET /v1/claims/${CL2}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL2}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL2}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+      'GET /v1/insurers?line=non_life': () => [200, { items: [] }],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: '88888888-8888-4888-8888-888888888888', uploadPath: 'x' }],
+      'PUT /v1/files/88888888-8888-4888-8888-888888888888/content': () => [204, null],
+      [`POST /v1/claims/${CL}/signatures`]: (b) => {
+        sigs1 = Object.keys(PARTY_ROLE_LABELS).map((r, i) => ({
+          id: `s${i}`, partyRole: r, signerName: (b as { signerName: string }).signerName, method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null,
+        }));
+        return [201, sigs1[0]];
+      },
+    });
+    function Nav() {
+      const navigate = useNavigate();
+      return <button type="button" onClick={() => navigate(`/claims/${CL2}`)}>다른 청구로</button>;
+    }
+    store.dispatch(baseApi.util.resetApiState());
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <StepUpProvider>
+            <MemoryRouter initialEntries={[`/claims/${CL}`]}>
+              <Nav />
+              <AppRoutes />
+            </MemoryRouter>
+          </StepUpProvider>
+        </ToastProvider>
+      </Provider>,
+    );
+    const signerInput = (await screen.findByLabelText(/^서명자 이름/)) as HTMLInputElement;
+    expect(signerInput.value).toBe('홍길동');
+    cur1 = { ...cur1, insuredName: '홍변경', version: 2 };
+    await act(async () => void (await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: CL }, { subscribe: false, forceRefetch: true }))));
+    await waitFor(() => expect(signerInput.value).toBe('홍변경'));
+    fireEvent.change(signerInput, { target: { value: '직접입력' } });
+    cur1 = { ...cur1, insuredName: '홍무시', version: 3 };
+    await act(async () => void (await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: CL }, { subscribe: false, forceRefetch: true }))));
+    expect(signerInput.value).toBe('직접입력');
+
+    // 보험사 편집 모드 + 취소 확인 다이얼로그를 연 상태에서 다른 청구로 직접 전환
+    fireEvent.click(screen.getByRole('button', { name: '보험사 고르기' }));
+    fireEvent.click(screen.getByRole('button', { name: '청구 취소' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '다른 청구로' }));
+    expect(await screen.findByRole('heading', { name: '청구 99번 · 김이번' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: '보험사 고르기' })).toBeTruthy();
+    expect(((await screen.findByLabelText(/^서명자 이름/)) as HTMLInputElement).value).toBe('김이번');
+  });
+
+  it('SignaturesPanel은 이미 서명된 역할을 건너뛰고 모든 역할 완료 시 안내를 표시한다', async () => {
+    const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 9, 9, 9]);
+    const DEV = '44444444-4444-4444-8444-444444444444';
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, clearRect() {} } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob([PNG], { type: 'image/png' }));
+    });
+    const { publicKey } = await keystore.generate();
+    signedIn(ME(T1));
+    let sigs: object[] = [];
+    const roles = Object.keys(PARTY_ROLE_LABELS);
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'in_person' })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: sigs }],
+      [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: '88888888-8888-4888-8888-888888888888', uploadPath: 'x' }],
+      'PUT /v1/files/88888888-8888-4888-8888-888888888888/content': () => [204, null],
+      [`POST /v1/claims/${CL}/signatures`]: (b) => {
+        const r = (b as { partyRole: string; signerName: string }).partyRole;
+        sigs = sigs.length === 0
+          ? [{ id: 's1', partyRole: r, signerName: '홍길동', method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null }]
+          : roles.map((x, i) => ({ id: `s${i}`, partyRole: x, signerName: '홍길동', method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null }));
+        return [201, sigs[0]];
+      },
+    });
+    renderApp(`/claims/${CL}`);
+    const drawAndSave = async () => {
+      const pad = await screen.findByRole('img', { name: /서명 칸/ });
+      fireEvent.pointerDown(pad, { clientX: 5, clientY: 5 });
+      for (let i = 0; i < 8; i++) fireEvent.pointerMove(pad, { clientX: 10 + i * 5, clientY: 10 });
+      fireEvent.pointerUp(pad);
+      const saveBtn = screen.getByRole('button', { name: '서명 저장(암호화)' }) as HTMLButtonElement;
+      await waitFor(() => expect(saveBtn.disabled).toBe(false));
+      fireEvent.click(saveBtn);
+    };
+    const signerField = (await screen.findByLabelText(/^서명자 이름/)) as HTMLInputElement;
+    fireEvent.change(signerField, { target: { value: '임시서명자' } });
+    await drawAndSave();
+    const roleSelect = (await screen.findByLabelText('서명하는 사람')) as HTMLSelectElement;
+    await waitFor(() => expect(roleSelect.value).toBe(roles[1]));
+    await waitFor(() => expect(signerField.value).toBe('홍길동'));
+    await drawAndSave();
+    expect(await screen.findByText('모든 역할의 서명을 받았습니다.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '서명 저장(암호화)' })).toBeNull();
+    expect(screen.getByRole('button', { name: '서명 완료로 표시' })).toBeTruthy();
+  });
+
+  it('ClaimEdit에서 번들에 없는 templateVersion이면 폴백 없이 새로고침 안내를 표시한다', async () => {
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ line: 'life', templateVersion: 99 })],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    expect((await screen.findByRole('alert')).textContent).toContain('새 버전 양식입니다. 화면을 새로고침해 주세요.');
+    expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
   });
 });

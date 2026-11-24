@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { operationError, ReentryNotice } from '../../key-loss';
 import { Link, useNavigate } from 'react-router';
 import {
@@ -31,7 +31,7 @@ import { saveInPersonSignature, uploadAttachment } from '../flows';
 import { ATTACHMENT_KIND_LABELS, ATTACHMENT_MAX_PAGES } from '../model/attachments';
 import { errorOf } from '../../../platform/api/errors';
 import { STATUS_TONE } from '../model/statusTone';
-import { TEMPLATES } from '../model/templates';
+import { findTemplate } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
 import { ClaimPdfPanel } from '../pdf/ClaimPdfPanel';
 import styles from './claims.module.css';
@@ -54,9 +54,9 @@ export function ClaimDetail({ id }: { id: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const labels = useMemo(() => {
-    const t = TEMPLATES.find((x) => x.template.line === claim.data?.line);
+    const t = claim.data ? findTemplate(claim.data.line, claim.data.templateVersion) : undefined;
     return new Map((t?.template.fields ?? []).map((f) => [f.key, f.label]));
-  }, [claim.data?.line]);
+  }, [claim.data]);
 
   if (!claim.data && !claim.isError) return <p role="status">불러오는 중…</p>;
   if (claim.isError)
@@ -352,12 +352,21 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
   const sigs = useListSignaturesQuery({ id: claim.id });
   const valid = (sigs.data?.items ?? []).filter((s) => !s.invalidatedAt);
   const canSign = claim.signMode === 'in_person' && claim.status === 'draft';
+  const availableRoles = Object.entries(PARTY_ROLE_LABELS).filter(([r]) => !valid.some((s) => s.partyRole === r));
   const [role, setRole] = useState('insured');
+  const effectiveRole = availableRoles.some(([r]) => r === role) ? role : (availableRoles[0]?.[0] ?? '');
   const [name, setName] = useState(claim.insuredName);
+  const [nameEdited, setNameEdited] = useState(false);
   const [png, setPng] = useState<Uint8Array | null>(null);
   const [padKey, setPadKey] = useState(0);
   const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (effectiveRole !== role) setRole(effectiveRole);
+  }, [effectiveRole, role]);
+  useEffect(() => {
+    if (!nameEdited) setName(claim.insuredName);
+  }, [claim.insuredName, nameEdited]);
   const preview = `bozone 대면 서명\n청구 ${claim.claimNo}번\n피보험자 ${claim.insuredName}\n보험사 ${claim.targets.map((t) => t.insurerName ?? t.insurerId).join(', ')}`;
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -390,35 +399,43 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
       ) : null}
       {canSign ? (
         <>
-          <Select
-            label="서명하는 사람"
-            options={Object.entries(PARTY_ROLE_LABELS)
-              .filter(([r]) => !valid.some((s) => s.partyRole === r))
-              .map(([value, label]) => ({ value, label }))}
-            value={role}
-            onValueChange={setRole}
-          />
-          <TextField
-            label="서명자 이름"
-            required
-            maxLength={50}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <SignaturePad key={padKey} label={PARTY_ROLE_LABELS[role] ?? role} onChange={setPng} />
-          <Button
-            loading={busy}
-            disabled={!png || !name.trim() || !role}
-            onClick={() =>
-              void run(async () => {
-                await dispatch(saveInPersonSignature(claim, role, name.trim(), png!, preview));
-                setPng(null);
-                setPadKey((k) => k + 1);
-              })
-            }
-          >
-            서명 저장(암호화)
-          </Button>
+          {availableRoles.length ? (
+            <>
+              <Select
+                label="서명하는 사람"
+                options={availableRoles.map(([value, label]) => ({ value, label }))}
+                value={effectiveRole}
+                onValueChange={setRole}
+              />
+              <TextField
+                label="서명자 이름"
+                required
+                maxLength={50}
+                value={name}
+                onChange={(e) => {
+                  setNameEdited(true);
+                  setName(e.target.value);
+                }}
+              />
+              <SignaturePad key={padKey} label={PARTY_ROLE_LABELS[effectiveRole] ?? effectiveRole} onChange={setPng} />
+              <Button
+                loading={busy}
+                disabled={!png || !name.trim() || !effectiveRole}
+                onClick={() =>
+                  void run(async () => {
+                    await dispatch(saveInPersonSignature(claim, effectiveRole, name.trim(), png!, preview));
+                    setPng(null);
+                    setPadKey((k) => k + 1);
+                    setNameEdited(false);
+                  })
+                }
+              >
+                서명 저장(암호화)
+              </Button>
+            </>
+          ) : (
+            <Notice tone="info">모든 역할의 서명을 받았습니다.</Notice>
+          )}
           {valid.length ? (
             <Button
               variant="secondary"

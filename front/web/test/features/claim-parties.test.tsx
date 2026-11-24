@@ -31,6 +31,7 @@ const claim = {
   targetCount: 0,
   updatedAt: '2026-11-19T00:00:00Z',
   templateId: 't',
+  templateVersion: 2,
   signMode: 'in_person',
   source: 'manual',
   reclaimOfId: null,

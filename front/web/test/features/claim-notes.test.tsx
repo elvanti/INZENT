@@ -10,7 +10,7 @@ import { store } from '../../src/state/store';
 const ID = '77777777-7777-4777-8777-777777777777';
 const claim = (over = {}) => ({
   id: ID, claimNo: 12, line: 'non_life', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: null, ownerUserId: 'u', targetCount: 0,
-  updatedAt: '2026-11-19T00:00:00Z', templateId: 't', signMode: 'in_person', source: 'manual', reclaimOfId: null, accidentType: null, accidentDate: null,
+  updatedAt: '2026-11-19T00:00:00Z', templateId: 't', templateVersion: 1, signMode: 'in_person', source: 'manual', reclaimOfId: null, accidentType: null, accidentDate: null,
   values: {}, hasSensitiveValues: false, memo: null, paidAmountKrw: null, paidAt: null, version: 3, targets: [], ...over,
 });
 afterEach(() => {

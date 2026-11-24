@@ -40,7 +40,7 @@ describe('청구 상세 화면', () => {
   it('서명 링크 발급이 423이면 링크가 그 자리에 보이고, 다시 성공하면 사라진다', async () => {
     const c = {
       id: '77777777-7777-4777-8777-777777777777', claimNo: 12, line: 'non_life', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: null,
-      ownerUserId: 'u', targetCount: 1, updatedAt: '2026-11-19T00:00:00Z', templateId: 't', signMode: 'untact', source: 'manual', reclaimOfId: null,
+      ownerUserId: 'u', targetCount: 1, updatedAt: '2026-11-19T00:00:00Z', templateId: 't', templateVersion: 1, signMode: 'untact', source: 'manual', reclaimOfId: null,
       accidentType: 'disease', accidentDate: null, values: {}, memo: null, version: 1, targets: [],
     };
     let blocked = true;

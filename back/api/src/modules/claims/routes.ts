@@ -111,6 +111,7 @@ const TargetOut = z.object({
 });
 const ClaimOut = ClaimSummaryOut.extend({
   templateId: z.uuid(),
+  templateVersion: z.number().int(),
   signMode: z.enum(['in_person', 'untact']),
   source: z.string(),
   reclaimOfId: z.uuid().nullable(),
@@ -152,6 +153,7 @@ async function loadClaim(tx: Tx, id: string) {
   const c = rowsOf<
     SummaryRow & {
       templateId: string;
+      templateVersion: number;
       signMode: 'in_person' | 'untact';
       source: string;
       reclaimOfId: string | null;
@@ -166,11 +168,11 @@ async function loadClaim(tx: Tx, id: string) {
       deletedAt: string | null;
     }
   >(
-    await tx.execute(sql`select ${SUMMARY}, c.template_id as "templateId", c.sign_mode as "signMode", c.source, c.reclaim_of_id as "reclaimOfId",
+    await tx.execute(sql`select ${SUMMARY}, c.template_id as "templateId", t.version as "templateVersion", c.sign_mode as "signMode", c.source, c.reclaim_of_id as "reclaimOfId",
         c.accident_type as "accidentType", c.accident_date::text as "accidentDate", c.values,
         c.has_sensitive_values as "hasSensitiveValues", c.memo, c.paid_amount_krw::float8 as "paidAmountKrw", c.paid_at::text as "paidAt",
         c.version, c.deleted_at::text as "deletedAt"
-      from app.claim c where c.id = ${id}`),
+      from app.claim c join ref.claim_template t on t.id = c.template_id where c.id = ${id}`),
   )[0];
   if (!c || c.deletedAt) return null;
   const targets = rowsOf<z.infer<typeof TargetOut>>(

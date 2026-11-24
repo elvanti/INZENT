@@ -723,6 +723,7 @@ export type CreateClaimApiResponse = /** status 201 Default Response */ {
   targetCount: number;
   updatedAt: string;
   templateId: string;
+  templateVersion: number;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -792,6 +793,7 @@ export type GetClaimApiResponse = /** status 200 Default Response */ {
   targetCount: number;
   updatedAt: string;
   templateId: string;
+  templateVersion: number;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -838,6 +840,7 @@ export type UpdateClaimApiResponse = /** status 200 Default Response */ {
   targetCount: number;
   updatedAt: string;
   templateId: string;
+  templateVersion: number;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -917,6 +920,7 @@ export type SetClaimNotesApiResponse = /** status 200 Default Response */ {
   targetCount: number;
   updatedAt: string;
   templateId: string;
+  templateVersion: number;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -969,6 +973,7 @@ export type SetClaimTargetsApiResponse = /** status 200 Default Response */ {
   targetCount: number;
   updatedAt: string;
   templateId: string;
+  templateVersion: number;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -1021,6 +1026,7 @@ export type TransitionClaimApiResponse = /** status 200 Default Response */ {
   targetCount: number;
   updatedAt: string;
   templateId: string;
+  templateVersion: number;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -1071,6 +1077,7 @@ export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
   targetCount: number;
   updatedAt: string;
   templateId: string;
+  templateVersion: number;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
