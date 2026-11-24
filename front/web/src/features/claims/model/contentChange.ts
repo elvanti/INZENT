@@ -41,8 +41,13 @@ export function saveConfirmation(
     title = '서명 상태를 확인하지 못했습니다';
     lines.push('이미 받은 서명이 있다면 무효가 되어 다시 받아야 합니다.');
   } else if (sigs > 0) {
-    title = `받은 서명 ${sigs}건이 무효가 됩니다`;
-    lines.push(`청구 내용(민감 항목 포함)이 바뀌어 받은 서명 ${sigs}건이 무효가 되고 다시 받아야 합니다.`);
+    // 비민감만 바뀌었으면 서버가 정규화한 결과가 같아 무효가 아닐 수 있다(검토 L3). 실제 건수는 저장 응답 effects로 알린다
+    title = c.sensitiveChanged ? `받은 서명 ${sigs}건이 무효가 됩니다` : `받은 서명 ${sigs}건이 무효가 될 수 있습니다`;
+    lines.push(
+      c.sensitiveChanged
+        ? `청구 내용(민감 항목 포함)이 바뀌어 받은 서명 ${sigs}건이 무효가 되고 다시 받아야 합니다.`
+        : `청구 내용이 바뀌면 받은 서명 ${sigs}건이 무효가 되고 다시 받아야 합니다.`,
+    );
   }
   const links = c.contentChanged ? impact.openLinks : 0;
   if (links === null) {

@@ -227,12 +227,11 @@ export function readClaimSensitiveForDocument(
 
 /**
  * 저장 직전 영향 조회(검토 M1·L1): 살아 있는 서명 수와(withLinks면) 열린 서명 링크 수를 캐시가 아니라 서버에서 다시 받는다.
- * 받지 못하면 null(화면은 "있을 수 있음"으로 확인을 띄운다). 링크는 pending·opened이고 만료 전인 것만 센다.
+ * 받지 못하면 null(화면은 "있을 수 있음"으로 확인을 띄운다). 링크는 pending·opened를 모두 센다(0024는 만료와 무관하게 회수한다. 기기 시계로 만료를 판정하지 않는다, 검토 I10).
  */
 export function claimSaveImpact(claimId: string, withLinks: boolean): Flow<SaveImpact> {
   return async (dispatch) => {
     const opts = { subscribe: false, forceRefetch: true } as const;
-    const now = Date.now();
     const [signatures, openLinks] = await Promise.all([
       orNull(
         dispatch(claimsApi.endpoints.listSignatures.initiate({ id: claimId }, opts)),
@@ -241,9 +240,7 @@ export function claimSaveImpact(claimId: string, withLinks: boolean): Flow<SaveI
       withLinks
         ? orNull(
             dispatch(claimsApi.endpoints.listSigningLinks.initiate({ id: claimId }, opts)),
-            (r) =>
-              r.items.filter((x) => (x.status === 'pending' || x.status === 'opened') && Date.parse(x.expiresAt) > now)
-                .length,
+            (r) => r.items.filter((x) => x.status === 'pending' || x.status === 'opened').length,
           )
         : 0,
     ]);

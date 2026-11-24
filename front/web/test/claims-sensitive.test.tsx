@@ -535,7 +535,7 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/claims/${CL}/signatures`)).toBe(true));
     expect(patched(api)).toHaveLength(0);
     release();
-    expect(await screen.findByRole('dialog', { name: '받은 서명 1건이 무효가 됩니다' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: '받은 서명 1건이 무효가 될 수 있습니다' })).toBeTruthy();
     expect(patched(api)).toHaveLength(0);
   });
 
@@ -602,7 +602,7 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     expect(patched(api)).toHaveLength(0);
   });
 
-  it('L1: 서명이 없어도 비민감 내용을 바꾸면 열린 서명 링크 회수를 확인(만료·제출 링크는 세지 않음)', async () => {
+  it('L1: 서명이 없어도 비민감 내용을 바꾸면 열린 서명 링크 회수를 확인(제출 링크는 빼고, 만료 시각이 지난 열린 링크는 서버도 회수하므로 센다 — I10)', async () => {
     signedIn(fresh());
     const api = fakeApi({
       [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'untact' })],
@@ -622,8 +622,8 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     renderApp(`/claims/${CL}/edit`);
     fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '초코2' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    const dlg = await screen.findByRole('dialog', { name: '보낸 서명 링크 1건이 취소됩니다' });
-    expect(dlg.textContent).toContain('고객에게 보낸 서명 링크 1건도 취소됩니다');
+    const dlg = await screen.findByRole('dialog', { name: '보낸 서명 링크 2건이 취소됩니다' });
+    expect(dlg.textContent).toContain('고객에게 보낸 서명 링크 2건도 취소됩니다');
     expect(dlg.textContent).not.toContain('받은 서명');
     fireEvent.click(within(dlg).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(patched(api)).toHaveLength(1));
