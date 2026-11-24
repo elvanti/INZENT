@@ -165,6 +165,8 @@ const COMMANDS: Record<string, Command> = {
         storeError = true;
         d.err(json({ level: 'error', cmd: 'key:shred', stage: 'store', error: redact((e as Error).message) }));
       }
+      // 운영에서 저장소를 아예 설정하지 않았는데 지울 객체가 있으면 경보(종료 코드 1)
+      const unset = !store && !storeError && d.env?.BZ_ENV === 'production';
       const objectErrors = new Map<string, number>();
       const r = await runKeyShred(db, store, {
         batch,
@@ -201,7 +203,7 @@ const COMMANDS: Record<string, Command> = {
             count: r.objectsPending,
           }),
         );
-      return r.failed || storeError || objectErrors.size ? 1 : 0;
+      return r.failed || storeError || objectErrors.size || (unset && r.objectsPending) ? 1 : 0;
     },
   },
 };

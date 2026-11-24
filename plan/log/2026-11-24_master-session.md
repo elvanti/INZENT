@@ -36,3 +36,5 @@
 - GIT_TRACE 재시도 실패: trace가 훅 테스트를 1254초로 늘려 eslint boundaries 60초 타임아웃(진단 설정 탓, **실수 기록**: GIT_TRACE는 훅·테스트 git 호출까지 전파됨). 전송 끊김(2회, 테스트 ~910초+)과 훅 장기화가 구조 문제 → debugger(opus, 격리 worktree): 가설 확인(원격 쓰기 실험 금지) + 검사 약화 없는 대책(추천: 사전 verify가 트리·스크립트 해시 표식 기록, 훅은 일치 시 재실행 생략·old-guard 항상). FN-057 착수는 push 해소 후.
 - 일괄 push(7커밋) 성공: 다른 작업 없이 유휴 상태에서 훅 약 14분(테스트 621초, 2076 통과), CI 5잡 성공. 훅 장기화·전송 끊김의 원인은 확인하지 않음(유휴 때만 push).
 - FN-057 423 안내(17bc884) push·CI 성공. 재입력 해결(a6ad6fc) 반박 검토 FAIL(H1·H2·M1·L1) → 7ca5061 수정 → 범위 재검토 PASS(`review/FN-057-reentry_review.md`, 누계 약 28.9만 토큰).
+- FN-057 재입력 4커밋·xlsx push·CI 성공(1차 push는 R9 경계 테스트 1건 실패로 차단 → 1fe37fd). 사용자 '승인 안 받고 진행' → S3 객체 삭제(420d170, jobs에 SDK, pnpm-lock은 importer 3줄)·FN-058 L4·I7(6056545). 반박 검토 둘 다 1차 FAIL → 38e430a·8ab1457 → PASS(`review/FN-057-s3-FN-058-L4_review.md`).
+- osqtr에게 공유 파일(pnpm-lock.yaml) 변경을 따로 알리지 않음(커밋 메시지에만 기재) — 사용자 전달 필요.
