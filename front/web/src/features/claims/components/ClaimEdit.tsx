@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { operationError } from '../../key-loss';
 import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
@@ -70,7 +71,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
   const [minor, setMinor] = useState(false);
   const [values, setValues] = useState<Values>({});
   const [showAll, setShowAll] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
 
   const found = useListCustomersQuery(
@@ -158,7 +159,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
       const saved = await dispatch(saveClaim(input));
       navigate(`/claims/${saved.id}`, { replace: true });
     } catch (err) {
-      setError(errorOf(err).message);
+      setError(operationError(err));
     } finally {
       setBusy(false);
     }

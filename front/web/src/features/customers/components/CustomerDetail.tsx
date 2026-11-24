@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { operationError } from '../../key-loss';
 import { Link, useNavigate } from 'react-router';
 import { maskPhone } from '@bozone/shared';
 import { Badge, Button, Dialog, MaskedText, Notice, SensitiveField, Textarea, useToast } from '@bozone/ui';
@@ -116,7 +117,7 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState('');
   const [rrn, setRrn] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   // 화면을 떠나면 평문을 버린다
   useEffect(() => () => setValues(null), []);
@@ -129,7 +130,7 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
     try {
       setValues(await dispatch(readSensitive(customer.id)));
     } catch (e) {
-      setError(errorOf(e).message);
+      setError(operationError(e));
     } finally {
       setBusy(false);
     }
@@ -151,7 +152,7 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
       setEditing(false);
       setRrn('');
     } catch (e) {
-      setError(errorOf(e).message);
+      setError(operationError(e));
     } finally {
       setBusy(false);
     }

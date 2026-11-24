@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { operationError } from '../../key-loss';
 import { Link, useNavigate } from 'react-router';
 import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
 import { Badge, Button, Checkbox, Notice, Select, TextField } from '@bozone/ui';
 import type { ConsentType } from '@bozone/shared';
 import { useAppDispatch } from '../../../state/store';
-import { errorOf } from '../../../platform/api/errors';
 import { useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
 import {
   useAddRelationMutation,
@@ -26,7 +26,7 @@ const LINES = Object.keys(CLAIM_LINE_LABELS) as InsuranceLine[];
 const won = (n: number | null) => (n === null ? null : `${n.toLocaleString('ko-KR')}원`);
 
 function useRun() {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -35,7 +35,7 @@ function useRun() {
       await fn();
       return true;
     } catch (e) {
-      setError(errorOf(e).message);
+      setError(operationError(e));
       return false;
     } finally {
       setBusy(false);

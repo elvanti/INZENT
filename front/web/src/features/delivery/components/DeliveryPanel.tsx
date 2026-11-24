@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { operationError } from '../../key-loss';
 import { Badge, Button, Notice, RadioGroup, TextField, useToast } from '@bozone/ui';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi } from '../../claims';
 import { errorOf } from '../../../platform/api/errors';
@@ -110,7 +111,7 @@ function TargetCard({
   const [number, setNumber] = useState(guide.kind === 'fixed' ? guide.number : '');
   const [note, setNote] = useState('');
   const [evidence, setEvidence] = useState<File | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [numberError, setNumberError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [justRecorded, setJustRecorded] = useState<'delivered' | 'failed' | null>(null);
@@ -138,7 +139,7 @@ function TargetCard({
         toast.show({ tone: 'info', title: '이 기기에서는 공유할 수 없어 파일로 받았습니다.' });
       }
     } catch (e) {
-      setError(messageOf(e));
+      setError(operationError(e, MESSAGES));
     } finally {
       setPdfBusy(null);
     }
@@ -199,7 +200,7 @@ function TargetCard({
       setEvidence(null);
       req.current = { sig: '', no: '', fileId: null };
     } catch (e) {
-      setError(messageOf(e));
+      setError(operationError(e, MESSAGES));
     } finally {
       setBusy(false);
     }

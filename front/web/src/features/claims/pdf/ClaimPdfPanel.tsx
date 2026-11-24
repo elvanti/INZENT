@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { operationError } from '../../key-loss';
 import { Link } from 'react-router';
 import { Button, Notice } from '@bozone/ui';
-import { errorOf } from '../../../platform/api/errors';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
@@ -25,7 +25,7 @@ export function ClaimPdfPanel({
   const ensureStepUp = useStepUp();
   const me = useAppSelector((s) => selectSession(s).me);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [done, setDone] = useState<ClaimDocumentsResult | null>(null);
   if (claim.status !== 'signed' && !done) return null;
   const isOwner = claim.ownerUserId === me?.user.id;
@@ -40,7 +40,7 @@ export function ClaimPdfPanel({
       const { generateClaimDocuments } = await import('./flow');
       setDone(await dispatch(generateClaimDocuments(claim, { loadFont })));
     } catch (e) {
-      setError(errorOf(e).message);
+      setError(operationError(e));
     } finally {
       setBusy(false);
     }

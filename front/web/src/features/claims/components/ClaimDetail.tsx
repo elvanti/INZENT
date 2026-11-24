@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { operationError } from '../../key-loss';
 import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
@@ -148,7 +149,7 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
   const editable = LINKABLE.includes(claim.status);
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState<number[]>(claim.targets.map((t) => t.insurerId));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const insurers = useListInsurersQuery({ line: claim.line }, { skip: !editing });
   const save = async () => {
@@ -158,7 +159,7 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
       await setTargets({ id: claim.id, body: { targets: picked.map((insurerId) => ({ insurerId })) } }).unwrap();
       setEditing(false);
     } catch (e) {
-      setError(errorOf(e).message);
+      setError(operationError(e));
     } finally {
       setBusy(false);
     }
@@ -227,7 +228,7 @@ function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
   const [issueLink] = useIssueSigningLinkMutation();
   const [revokeLink] = useRevokeSigningLinkMutation();
   const [issued, setIssued] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const open = links.data?.items.find((l) => l.status === 'pending' || l.status === 'opened');
   const issue = async () => {
@@ -242,7 +243,7 @@ function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
         p.reset();
       }
     } catch (e) {
-      setError(errorOf(e).message);
+      setError(operationError(e));
     } finally {
       setBusy(false);
     }
@@ -252,7 +253,7 @@ function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
       await revokeLink({ id }).unwrap();
       setIssued(null);
     } catch (e) {
-      setError(errorOf(e).message);
+      setError(operationError(e));
     }
   };
   return (
@@ -313,7 +314,7 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
   const [name, setName] = useState(claim.insuredName);
   const [png, setPng] = useState<Uint8Array | null>(null);
   const [padKey, setPadKey] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const preview = `bozone 대면 서명\n청구 ${claim.claimNo}번\n피보험자 ${claim.insuredName}\n보험사 ${claim.targets.map((t) => t.insurerName ?? t.insurerId).join(', ')}`;
   const run = async (fn: () => Promise<void>) => {
@@ -322,7 +323,7 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
     try {
       await fn();
     } catch (e) {
-      setError(errorOf(e).message);
+      setError(operationError(e));
     } finally {
       setBusy(false);
     }
@@ -410,7 +411,7 @@ function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
   const editable = claim.status === 'draft';
   const [kind, setKind] = useState<AttachmentKind>('document');
   const [scan, setScan] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -418,7 +419,7 @@ function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
     try {
       await fn();
     } catch (e) {
-      setError(errorOf(e).message);
+      setError(operationError(e));
     } finally {
       setBusy(false);
     }
