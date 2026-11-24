@@ -82,7 +82,7 @@ describe('L7 NO_REAUTH_URL 드리프트 검사: 생성물의 토큰 발급 엔�
     .map((m) => m[1]![0]!.toLowerCase() + m[1]!.slice(1));
 
   it('엔드포인트·URL을 읽을 수 있다', () => {
-    expect(urlOf.size).toBe(95); // 생성물의 엔드포인트 94개 전부(여러 줄 포맷 포함). 생성물이 늘면 이 숫자를 갱신한다
+    expect(urlOf.size).toBe(96); // 생성물의 엔드포인트 94개 전부(여러 줄 포맷 포함). 생성물이 늘면 이 숫자를 갱신한다
     expect(urlOf.size).toBe([...gen.matchAll(/: build\.(?:query|mutation)</g)].length);
     expect(issuing.length).toBeGreaterThanOrEqual(5);
     expect(issuing).toContain('login'); // union 응답(토큰 | mfaRequired)도 검사 대상

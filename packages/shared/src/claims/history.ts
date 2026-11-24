@@ -112,7 +112,14 @@ export interface ClaimNotePatch {
 
 export type ClaimNoteError = 'deleted' | 'memo_too_long' | 'invalid_amount' | 'invalid_date' | 'paid_before_sent';
 
-export type ClaimNoteResult = { ok: true; claim: ClaimRecord } | { ok: false; errors: ClaimNoteError[] };
+/** 메모·지급액 규칙이 보는 열(서버 행·화면 응답이 그대로 쓸 수 있게 ClaimRecord의 일부) */
+export type ClaimNoteFields = Pick<
+  ClaimRecord,
+  'status' | 'deletedAt' | 'memo' | 'paidAmountKrw' | 'paidAt' | 'updatedAt' | 'version'
+>;
+
+export type ClaimNoteResult<T extends ClaimNoteFields = ClaimRecord> =
+  { ok: true; claim: T } | { ok: false; errors: ClaimNoteError[] };
 
 const isDate = (s: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
@@ -125,7 +132,11 @@ const isDate = (s: string) => {
  * 메모·지급액·지급일 수정. 상태와 상관없이 메모는 고칠 수 있고(sent 종단에서도 허용, §5-1),
  * 지급액·지급일은 청구 완료(sent)·일부 실패(partially_failed)에서만 적는다. [제안]
  */
-export function updateClaimNotes(claim: ClaimRecord, patch: ClaimNotePatch, at: string): ClaimNoteResult {
+export function updateClaimNotes<T extends ClaimNoteFields>(
+  claim: T,
+  patch: ClaimNotePatch,
+  at: string,
+): ClaimNoteResult<T> {
   const errors: ClaimNoteError[] = [];
   if (claim.deletedAt !== null) return { ok: false, errors: ['deleted'] };
   const memo = patch.memo !== undefined ? patch.memo.trim() : claim.memo;

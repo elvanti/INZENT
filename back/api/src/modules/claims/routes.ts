@@ -13,6 +13,7 @@ import {
   splitBySensitivity,
   validateValues,
   type ClaimStatus,
+  updateClaimNotes,
 } from '@bozone/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -119,6 +120,9 @@ const ClaimOut = ClaimSummaryOut.extend({
   /** 민감 템플릿 값(암호문)이 저장돼 있는지. 값·암호문은 sensitive GET /claims/:id/sensitive-values로만 */
   hasSensitiveValues: z.boolean(),
   memo: z.string().nullable(),
+  /** 지급액(원)·지급일(FN-064). 청구 완료(sent·partially_failed) 뒤에만 적는다 */
+  paidAmountKrw: z.number().int().nullable(),
+  paidAt: z.string().nullable(),
   version: z.number().int(),
   targets: z.array(TargetOut),
 });
@@ -156,13 +160,16 @@ async function loadClaim(tx: Tx, id: string) {
       values: Record<string, unknown>;
       hasSensitiveValues: boolean;
       memo: string | null;
+      paidAmountKrw: number | null;
+      paidAt: string | null;
       version: number;
       deletedAt: string | null;
     }
   >(
     await tx.execute(sql`select ${SUMMARY}, c.template_id as "templateId", c.sign_mode as "signMode", c.source, c.reclaim_of_id as "reclaimOfId",
         c.accident_type as "accidentType", c.accident_date::text as "accidentDate", c.values,
-        c.has_sensitive_values as "hasSensitiveValues", c.memo, c.version, c.deleted_at::text as "deletedAt"
+        c.has_sensitive_values as "hasSensitiveValues", c.memo, c.paid_amount_krw::float8 as "paidAmountKrw", c.paid_at::text as "paidAt",
+        c.version, c.deleted_at::text as "deletedAt"
       from app.claim c where c.id = ${id}`),
   )[0];
   if (!c || c.deletedAt) return null;
@@ -417,6 +424,53 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             );
           await resolveClaimReentry(tx, req, req.params.id, b.dataKey?.id, enc?.envelope);
           return { ...(await loadClaim(tx, req.params.id))!, effects: await effects() };
+        });
+      },
+    );
+
+    // 메모·지급액(FN-064). 서명이 덮는 내용이 아니라(0024 제외 열) 상태와 관계없이 고치고 서명은 그대로다. 규칙은 shared updateClaimNotes.
+    app.put(
+      '/claims/:id/notes',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'setClaimNotes',
+          tags: ['claims'],
+          params: z.object({ id: z.uuid() }),
+          body: z.object({
+            version: z.number().int().positive(),
+            memo: z.string().max(4000).optional(),
+            paidAmountKrw: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().optional(),
+            paidAt: z
+              .string()
+              .regex(/^\d{4}-\d{2}-\d{2}$/)
+              .nullable()
+              .optional(),
+          }),
+          response: { 200: ClaimOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.write', now());
+        const { version, ...patch } = req.body;
+        if (Object.values(patch).every((x) => x === undefined))
+          throw new HttpError(400, 'nothing_to_write', '바꿀 값이 없습니다.');
+        return run(req, async (tx) => {
+          const cur = await loadClaim(tx, req.params.id);
+          if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          if (cur.version !== version) throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정했습니다.');
+          const r = updateClaimNotes({ ...cur, memo: cur.memo ?? '', deletedAt: null }, patch, cur.updatedAt);
+          if (!r.ok)
+            throw r.errors.includes('paid_before_sent')
+              ? new HttpError(409, 'paid_before_sent', '지급액은 청구를 보낸 뒤에 적을 수 있습니다.')
+              : new HttpError(400, 'invalid_notes', r.errors.join(', '));
+          const n = rowsOf<{ id: string }>(
+            await tx.execute(sql`update app.claim set memo = ${r.claim.memo || null}, paid_amount_krw = ${r.claim.paidAmountKrw}::bigint,
+                paid_at = ${r.claim.paidAt}::date
+              where id = ${req.params.id} and version = ${version} and deleted_at is null returning id`),
+          );
+          if (!n[0]) throw new HttpError(403, 'forbidden', '이 청구를 수정할 권한이 없습니다.');
+          return (await loadClaim(tx, req.params.id))!;
         });
       },
     );

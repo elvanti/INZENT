@@ -129,6 +129,27 @@ describe('재청구·목록·가시성·삭제', () => {
     expect((await call('GET', `/claims/${id}`, owner.token)).statusCode).toBe(200);
   });
 
+  it('메모·지급액(FN-064): 메모는 상태와 무관, 지급액은 보낸 뒤에만, version·권한·빈 요청', async () => {
+    const c = (await create()).json();
+    const put = (body: object, token = planner.token) => call('PUT', `/claims/${c.id}/notes`, token, body);
+    const m = await put({ version: c.version, memo: '  통화함  ' });
+    expect(m.json()).toMatchObject({ memo: '통화함', paidAmountKrw: null, paidAt: null });
+    const v = m.json().version as number;
+    expect((await put({ version: c.version, memo: 'x' })).json().error.code).toBe('version_conflict');
+    expect((await put({ version: v, paidAmountKrw: 1000 })).json().error.code).toBe('paid_before_sent');
+    expect((await put({ version: v })).json().error.code).toBe('nothing_to_write');
+    expect((await put({ version: v, memo: 'x' }, planner2.token)).statusCode).toBe(404);
+    expect((await put({ version: v, memo: 'x' }, owner.token)).statusCode).toBe(403);
+    await t.pg.exec(`alter table app.claim disable trigger claim_before_update; update app.claim set status = 'sent' where id = '${c.id}';
+                     alter table app.claim enable trigger claim_before_update`);
+    const cur = (await call('GET', `/claims/${c.id}`, planner.token)).json();
+    expect((await put({ version: cur.version, paidAt: '2026-02-30' })).json().error.code).toBe('invalid_notes');
+    const p = await put({ version: cur.version, paidAmountKrw: 3_000_000_000, paidAt: '2026-11-24' });
+    expect(p.json()).toMatchObject({ memo: '통화함', paidAmountKrw: 3_000_000_000, paidAt: '2026-11-24', status: 'sent' });
+    const z = await put({ version: p.json().version, memo: '', paidAmountKrw: null, paidAt: null });
+    expect(z.json()).toMatchObject({ memo: null, paidAmountKrw: null, paidAt: null });
+  });
+
   it('삭제는 soft(감사 기록), 이후 404', async () => {
     const id = (await create()).json().id;
     expect((await call('DELETE', `/claims/${id}`, planner.token)).statusCode).toBe(204);

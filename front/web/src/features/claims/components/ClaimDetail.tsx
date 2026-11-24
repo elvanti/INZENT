@@ -14,6 +14,7 @@ import { Badge, Button, Checkbox, Dialog, Notice, Select, TextField, useToast } 
 import { PARTY_ROLE_LABELS, SignaturePad } from '../../sign';
 import { useAppDispatch } from '../../../state/store';
 import {
+  useDeleteClaimMutation,
   useGetClaimQuery,
   useIssueSigningLinkMutation,
   useListAttachmentsQuery,
@@ -34,6 +35,7 @@ import { TEMPLATES } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
 import { ClaimPdfPanel } from '../pdf/ClaimPdfPanel';
 import styles from './claims.module.css';
+import { NotesPanel } from './NotesPanel';
 import { SigningLinkShare } from './SigningLinkShare';
 
 const EDITABLE = ['draft'];
@@ -46,7 +48,9 @@ export function ClaimDetail({ id }: { id: string }) {
   const toast = useToast();
   const claim = useGetClaimQuery({ id });
   const [transition] = useTransitionClaimMutation();
+  const [remove] = useDeleteClaimMutation();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const labels = useMemo(() => {
     const t = TEMPLATES.find((x) => x.template.line === claim.data?.line);
@@ -71,6 +75,19 @@ export function ClaimDetail({ id }: { id: string }) {
     } finally {
       setBusy(false);
       setConfirmCancel(false);
+    }
+  };
+  const del = async () => {
+    setBusy(true);
+    try {
+      await remove({ id: c.id }).unwrap();
+      toast.show({ tone: 'success', title: '청구를 삭제했습니다.' });
+      navigate('/claims', { replace: true });
+    } catch (e) {
+      toast.show({ tone: 'danger', title: errorOf(e).message });
+      setConfirmDelete(false);
+    } finally {
+      setBusy(false);
     }
   };
   const valueText = (v: unknown) => (Array.isArray(v) ? v.join(', ') : v === true ? '예' : String(v));
@@ -118,12 +135,34 @@ export function ClaimDetail({ id }: { id: string }) {
         <SignaturesPanel claim={c} />
         <ClaimPdfPanel claim={c} />
         {c.signMode === 'untact' && LINKABLE.includes(c.status) ? <SigningLinksPanel claim={c} /> : null}
+        <NotesPanel key={c.id} claim={c} />
         {CANCELABLE.includes(c.status) ? (
           <Button variant="danger" onClick={() => setConfirmCancel(true)}>
             청구 취소
           </Button>
         ) : null}
+        {c.status !== 'sending' ? (
+          <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+            청구 삭제
+          </Button>
+        ) : null}
       </div>
+      <Dialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="청구를 삭제할까요?"
+        description="목록과 상세에서 사라지며 화면에서 되돌릴 수 없습니다. 기록은 보관 기간 동안 서버에 남습니다."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
+              닫기
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => void del()}>
+              삭제
+            </Button>
+          </>
+        }
+      />
       <Dialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}

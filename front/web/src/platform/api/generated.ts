@@ -107,6 +107,9 @@ const injectedRtkApi = api.injectEndpoints({
     deleteClaim: build.mutation<DeleteClaimApiResponse, DeleteClaimApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}`, method: 'DELETE' }),
     }),
+    setClaimNotes: build.mutation<SetClaimNotesApiResponse, SetClaimNotesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/notes`, method: 'PUT', body: queryArg.body }),
+    }),
     setClaimTargets: build.mutation<SetClaimTargetsApiResponse, SetClaimTargetsApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/targets`, method: 'PUT', body: queryArg.body }),
     }),
@@ -718,6 +721,8 @@ export type CreateClaimApiResponse = /** status 201 Default Response */ {
   };
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
   version: number;
   targets: {
     seq: number;
@@ -785,6 +790,8 @@ export type GetClaimApiResponse = /** status 200 Default Response */ {
   };
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
   version: number;
   targets: {
     seq: number;
@@ -829,6 +836,8 @@ export type UpdateClaimApiResponse = /** status 200 Default Response */ {
   };
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
   version: number;
   targets: {
     seq: number;
@@ -875,6 +884,58 @@ export type DeleteClaimApiResponse = unknown;
 export type DeleteClaimApiArg = {
   id: string;
 };
+export type SetClaimNotesApiResponse = /** status 200 Default Response */ {
+  id: string;
+  claimNo: number;
+  line: 'non_life' | 'life' | 'pet' | 'liability';
+  status:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  tab: string | null;
+  insuredName: string;
+  insuredCustomerId: string | null;
+  ownerUserId: string;
+  targetCount: number;
+  updatedAt: string;
+  templateId: string;
+  signMode: 'in_person' | 'untact';
+  source: string;
+  reclaimOfId: string | null;
+  accidentType: ('disease' | 'injury' | 'traffic') | null;
+  accidentDate: string | null;
+  values: {
+    [key: string]: unknown;
+  };
+  hasSensitiveValues: boolean;
+  memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
+  version: number;
+  targets: {
+    seq: number;
+    insurerId: number;
+    insurerName: string;
+    faxNumber: string | null;
+    isGroupInsurance: boolean;
+    status: string;
+  }[];
+};
+export type SetClaimNotesApiArg = {
+  id: string;
+  body: {
+    version: number;
+    memo?: string;
+    paidAmountKrw?: number | null;
+    paidAt?: string | null;
+  };
+};
 export type SetClaimTargetsApiResponse = /** status 200 Default Response */ {
   id: string;
   claimNo: number;
@@ -906,6 +967,8 @@ export type SetClaimTargetsApiResponse = /** status 200 Default Response */ {
   };
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
   version: number;
   targets: {
     seq: number;
@@ -956,6 +1019,8 @@ export type TransitionClaimApiResponse = /** status 200 Default Response */ {
   };
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
   version: number;
   targets: {
     seq: number;
@@ -1004,6 +1069,8 @@ export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
   };
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
   version: number;
   targets: {
     seq: number;

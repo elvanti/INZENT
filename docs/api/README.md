@@ -92,6 +92,7 @@
 | 400 | `invalid_policy` | 보험내역 필드 검증 실패 | policies |
 | 400 | `invalid_consent` | 동의 기록 검증 실패 | consents |
 | 400 | `invalid_values` | 청구 양식 값 검증 실패 | claims |
+| 400 | `invalid_notes` | 메모·지급액·지급일 값이 규칙에 맞지 않음 | claims |
 | 400 | `sensitive_values_not_supported` | 민감 항목 평문을 `values`로 저장 시도(`valuesEnc`로만) | claims |
 | 400 | `template_unavailable` | 게시된 청구 양식 없음 | claims |
 | 400 | `claim_invalid` | 청구 제약 위반 | claims |
@@ -153,6 +154,7 @@
 | 409 | `claim_rule` | 그 밖의 청구 규칙 위반 | claims |
 | 409 | `illegal_transition` | 허용되지 않는 상태 전이 | claims·sensitive |
 | 409 | `not_reclaimable` | 재청구할 수 없는 상태 | claims |
+| 409 | `paid_before_sent` | 지급액은 청구를 보낸 뒤에 적는다 | claims |
 | 409 | `documents_missing` | 보험사 문서 미완비 | claims·sensitive·delivery |
 | 409 | `documents_not_uploaded` | 문서 본문이 아직 업로드되지 않음 | sensitive |
 | 409 | `too_many_pages` | 첨부 합계 50장 초과 | claims |
@@ -232,7 +234,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [tenant.md](./tenant.md) | tenant | 10 |
 | [customers.md](./customers.md) | customers | 8 |
 | [policies.md](./policies.md) | policies | 4 |
-| [claims.md](./claims.md) | claims | 14 |
+| [claims.md](./claims.md) | claims | 15 |
 | [devices.md](./devices.md) | devices | 19 |
 | [delivery.md](./delivery.md) | delivery | 2 |
 | [key-loss.md](./key-loss.md) | key-loss | 5 |
@@ -244,7 +246,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 100개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 101개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
@@ -266,3 +268,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-24 | 증인 재래핑(D053-M3a): `submitWitnessRewrap` 1개 operation(devices.md), 오류 코드 `witness_proof_invalid`(403) 추가 — 증인 증명 불일치는 이제 이 코드(재검토 Ib). 합계 99개 |
 | 2026-11-24 | 재입력 표시 조회(FN-057): `listSensitiveReentries` 1개 operation(sensitive.md). 표시는 `putCustomerSensitive`·`updateClaim`이 새 키로 저장할 때 닫힌다(감사 `reentry_resolved`). 합계 100개 |
 | 2026-11-24 | `updateClaim` 응답에 `effects`(무효 서명·회수 링크 수, FN-058 I9) 추가. operation 수 변화 없음(합계 100개) |
+| 2026-11-24 | 청구 메모·지급액(FN-064): `setClaimNotes` 1개 operation, 청구 응답에 `paidAmountKrw`·`paidAt`. 합계 101개 |

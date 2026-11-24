@@ -13,6 +13,7 @@
 | `getClaim` | `GET /v1/claims/{id}` |
 | `updateClaim` | `PATCH /v1/claims/{id}` |
 | `deleteClaim` | `DELETE /v1/claims/{id}` |
+| `setClaimNotes` | `PUT /v1/claims/{id}/notes` |
 | `setClaimTargets` | `PUT /v1/claims/{id}/targets` |
 | `transitionClaim` | `POST /v1/claims/{id}/status` |
 | `reclaimClaim` | `POST /v1/claims/{id}/reclaim` |
@@ -126,6 +127,8 @@
   values: Record<string, any>;
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: integer | null;
+  paidAt: string | null;
   version: integer;
   targets: {
     seq: integer;
@@ -182,6 +185,8 @@
   values: Record<string, any>;
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: integer | null;
+  paidAt: string | null;
   version: integer;
   targets: {
     seq: integer;
@@ -267,6 +272,8 @@
   values: Record<string, any>;
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: integer | null;
+  paidAt: string | null;
   version: integer;
   targets: {
     seq: integer;
@@ -313,6 +320,36 @@
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
 - 이 경로: 404 `not_found`
 - 모듈 공통 오류(파일 끝 표: 409 `version_conflict`·`illegal_transition`·`claim_locked`·`documents_missing` 등)도 적용
+
+### `setClaimNotes`
+
+`PUT /v1/claims/{id}/notes` — 청구 메모·지급액·지급일(FN-064). 서명이 덮는 내용이 아니라 서명은 그대로다. 메모는 상태와 관계없이, 지급액·지급일은 `sent`·`partially_failed`에서만. 생략=유지, `null`=지움(메모는 빈 문자열). 응답은 `getClaim`과 같다.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `claim.write`(담당자 쓰기 범위)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  version: integer;
+  memo?: string(4000자 이하);
+  paidAmountKrw?: integer(0 이상) | null;
+  paidAt?: string(YYYY-MM-DD) | null;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`(권한 판정)
+- 이 경로: 400 `nothing_to_write`·`invalid_notes`, 404 `not_found`, 409 `version_conflict`·`paid_before_sent`
 
 ### `setClaimTargets`
 
@@ -363,6 +400,8 @@
   values: Record<string, any>;
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: integer | null;
+  paidAt: string | null;
   version: integer;
   targets: {
     seq: integer;
@@ -429,6 +468,8 @@
   values: Record<string, any>;
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: integer | null;
+  paidAt: string | null;
   version: integer;
   targets: {
     seq: integer;
@@ -486,6 +527,8 @@
   values: Record<string, any>;
   hasSensitiveValues: boolean;
   memo: string | null;
+  paidAmountKrw: integer | null;
+  paidAt: string | null;
   version: integer;
   targets: {
     seq: integer;
