@@ -6,11 +6,12 @@ import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
+import type { ObjectStore } from '@bozone/shared';
 import pg from 'pg';
-import { ConfigError, loadConfig, requireUrl, type Config, type DbUrlKey } from './config.js';
+import { ConfigError, loadConfig, loadObjectStore, requireUrl, type Config, type DbUrlKey } from './config.js';
 import type { Sql } from './sql.js';
 import { FsObjectStore } from './object-store.js';
-import { S3ObjectDeleter } from './s3-object-store.js';
+import { ObjectStoreError, S3ObjectDeleter } from './s3-object-store.js';
 import { verifyAllChains } from './tasks/audit-verify.js';
 import { bootstrap } from './tasks/bootstrap.js';
 import { ConsentCorrectError, correctConsent } from './tasks/consent-correct.js';
@@ -26,6 +27,8 @@ export interface Deps {
   err(line: string): void;
   /** outbox:dispatch --loop 중지 신호(SIGTERM·SIGINT) */
   signal?: AbortSignal;
+  /** 명령 env(main 이 채운다). key:shred 저장소 설정에 쓴다 */
+  env?: NodeJS.ProcessEnv;
   /** 기본 @bozone/db MIGRATIONS_DIR(BZ_MIGRATIONS_DIR) */
   migrationsDir?: string;
 }
@@ -151,9 +154,26 @@ const COMMANDS: Record<string, Command> = {
     async run(db, v, c, d) {
       const batch = v.batch === undefined ? 100 : Number(v.batch);
       if (!Number.isInteger(batch) || batch < 1 || batch > 1000) throw new UsageError('--batch 는 1~1000 정수');
-      const store = c.s3 ? S3ObjectDeleter.create(c.s3) : c.BZ_OBJECT_DIR ? new FsObjectStore(c.BZ_OBJECT_DIR) : null;
+      // 저장소 설정이 틀려도 키 파기(기기·세션 폐기)는 진행하고, 객체는 대기로 남긴 뒤 종료 코드 1
+      let store: Pick<ObjectStore, 'delete'> | null = null;
+      let storeError = false;
+      try {
+        const o = loadObjectStore(d.env ?? {});
+        if (o?.kind === 's3') store = S3ObjectDeleter.create(o.s3, d.signal);
+        else if (o) store = new FsObjectStore(o.dir);
+      } catch (e) {
+        storeError = true;
+        d.err(json({ level: 'error', cmd: 'key:shred', stage: 'store', error: redact((e as Error).message) }));
+      }
+      const objectErrors = new Map<string, number>();
       const r = await runKeyShred(db, store, {
         batch,
+        ...(d.signal && { signal: d.signal }),
+        // 이름·상태만 센다(키·경로가 들어갈 수 있는 원문은 쓰지 않는다)
+        onObjectError: (e) => {
+          const k = e instanceof ObjectStoreError ? e.message : ((e as NodeJS.ErrnoException)?.code ?? 'Error');
+          objectErrors.set(k, (objectErrors.get(k) ?? 0) + 1);
+        },
         // 세대별 실패는 격리하고 이름·짧은 메시지만(접속 URL은 가림). 실패가 있으면 종료 코드 1(다음 실행에서 이어서 한다)
         onError: ({ stage, error }) =>
           d.err(
@@ -168,6 +188,8 @@ const COMMANDS: Record<string, Command> = {
           ),
       });
       d.out(json({ cmd: 'key:shred', ...r }));
+      if (objectErrors.size)
+        d.err(json({ level: 'error', cmd: 'key:shred', stage: 'objects', errors: Object.fromEntries(objectErrors) }));
       if (r.objectsPending)
         d.err(
           json({
@@ -179,7 +201,7 @@ const COMMANDS: Record<string, Command> = {
             count: r.objectsPending,
           }),
         );
-      return r.failed ? 1 : 0;
+      return r.failed || storeError || objectErrors.size ? 1 : 0;
     },
   },
 };
@@ -279,7 +301,7 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv, d: D
       if (env.BZ_ENV === 'production') throw new ConfigError(`설정 오류: ${msg}`);
       d.err(json({ level: 'warn', cmd: name, msg }));
     }
-    return await cmd.run(db, values, cfg, d);
+    return await cmd.run(db, values, cfg, { ...d, env });
   } catch (e) {
     const err = e as Error;
     d.err(json({ level: 'error', cmd: name, error: redact(`${err.name ?? 'Error'}: ${err.message ?? String(e)}`) }));

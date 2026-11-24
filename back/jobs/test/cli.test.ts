@@ -290,5 +290,10 @@ describe('R66 consent:correct CLI 경로 / R43-1', () => {
     expect(p.outs).toEqual([]);
     const ok = deps();
     expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'production' }, ok)).toBe(0);
+    // 저장소 설정 오류: 키 파기는 돌고(결과 출력) 종료 코드 1
+    const bad = deps();
+    expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_OBJECT_STORE: 's3' }, bad)).toBe(1);
+    expect(bad.outs.join('')).toContain('"cmd":"key:shred"');
+    expect(bad.errs.join('')).toContain('BZ_S3_BUCKET');
   });
 });

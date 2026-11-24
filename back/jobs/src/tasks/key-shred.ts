@@ -84,7 +84,15 @@ async function shredAudit(
 export async function runKeyShred(
   db: Sql,
   store: Pick<ObjectStore, 'delete'> | null,
-  opts: { batch?: number; role?: 'bz_jobs'; onError?: (e: { stage: 'begin' | 'batch'; error: unknown }) => void } = {},
+  opts: {
+    batch?: number;
+    role?: 'bz_jobs';
+    onError?: (e: { stage: 'begin' | 'batch'; error: unknown }) => void;
+    /** 객체 하나의 삭제 실패(대기로 남는다) */
+    onObjectError?: (error: unknown) => void;
+    /** 끊기면 객체 삭제를 멈춘다(나머지는 다음 실행) */
+    signal?: AbortSignal;
+  } = {},
 ): Promise<ShredReport> {
   const batch = opts.batch ?? 100;
   const role = opts.role;
@@ -216,12 +224,22 @@ export async function runKeyShred(
       break;
     }
     const done: typeof objs = [];
-    for (const o of objs) {
+    for (const [i, o] of objs.entries()) {
+      if (opts.signal?.aborted) {
+        report.objectsPending += objs.length - i;
+        break;
+      }
       try {
         await store.delete(o.storage_key);
         done.push(o);
-      } catch {
+      } catch (e) {
         report.objectsPending += 1;
+        opts.onObjectError?.(e);
+        // 저장소가 응답하지 않으면 남은 객체마다 제한 시간을 기다리지 않는다
+        if ((e as { unreachable?: boolean } | null)?.unreachable) {
+          report.objectsPending += objs.length - i - 1;
+          break;
+        }
       }
     }
     await inTx(db, role, async () => {
