@@ -9,6 +9,7 @@
 | `listPolicies` | `GET /v1/customers/{id}/policies` |
 | `createPolicy` | `POST /v1/customers/{id}/policies` |
 | `updatePolicy` | `PATCH /v1/policies/{id}` |
+| `setPolicyCertificate` | `PUT /v1/policies/{id}/certificate` |
 | `deletePolicy` | `DELETE /v1/policies/{id}` |
 
 ### `listPolicies`
@@ -47,6 +48,7 @@
     endTermText: string | null;
     paymentTermCode: string | null;
     paymentTermText: string | null;
+    certificate: { fileId: string(uuid); mime: string } | null;
     version: integer;
     status: string;
     maturityDate: string | null;
@@ -118,6 +120,7 @@
   endTermText: string | null;
   paymentTermCode: string | null;
   paymentTermText: string | null;
+  certificate: { fileId: string(uuid); mime: string } | null;
   version: integer;
 }
 ```
@@ -184,6 +187,7 @@
   endTermText: string | null;
   paymentTermCode: string | null;
   paymentTermText: string | null;
+  certificate: { fileId: string(uuid); mime: string } | null;
   version: integer;
 }
 ```
@@ -193,6 +197,34 @@
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
 - 이 경로: 404 `not_found`
+
+### `setPolicyCertificate`
+
+`PUT /v1/policies/{id}/certificate` — 증권 파일 연결(FN-061), `fileId: null`이면 해제. 파일은 먼저 `registerFile`(purpose `policy_certificate`, 고객 담당자 소유)·`uploadFileContent`로 올린다. 이전 파일은 연결만 끊는다. 응답은 `updatePolicy`와 같다.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `policy.write`(담당자 쓰기 범위)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+
+**요청 본문** (`application/json`, 필수: 예)
+
+```text
+{
+  version: integer;
+  fileId: string(uuid) | null;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`(권한 판정)
+- 이 경로: 404 `not_found`(계약, 또는 용도·담당자가 맞지 않는 파일), 409 `version_conflict`·`documents_not_uploaded`
 
 ### `deletePolicy`
 

@@ -7,7 +7,7 @@ import { decryptEnvelopes, encryptFieldsForRecipients, type WrapForDevice } from
 import type { PutCustomerSensitiveApiArg } from '../../platform/api/generated';
 import { selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
-import { claimsApi, uploadEncryptedFile } from '../claims';
+import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi, uploadEncryptedFile } from '../claims';
 import { customersApi } from './api';
 
 export interface SensitiveValues {
@@ -108,5 +108,35 @@ export function recordPaperConsent(
           { track: false },
         ),
       ).unwrap();
+  };
+}
+
+/** 증권 파일(policy_certificate) 암호화 업로드 → 계약에 연결(FN-061) */
+export function attachCertificate(
+  policy: { id: string; version: number },
+  ownerUserId: string,
+  file: File,
+): Flow<void> {
+  return async (dispatch) => {
+    if (!(ATTACHMENT_MIMES as readonly string[]).includes(file.type))
+      throw new Error('JPG·PNG 사진 또는 PDF만 올릴 수 있습니다.');
+    // 암호문(봉투)도 서버 상한 안에 들어가야 한다
+    if (file.size === 0 || file.size > ATTACHMENT_MAX_BYTES - 64)
+      throw new Error('20MB보다 작은 파일만 올릴 수 있습니다.');
+    const fileId = await dispatch(
+      uploadEncryptedFile(
+        ownerUserId,
+        'policy_certificate',
+        file.type,
+        new Uint8Array(await file.arrayBuffer()),
+        '담당 설계사의 기기 키가 없어 올릴 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
+      ),
+    );
+    await dispatch(
+      customersApi.endpoints.setPolicyCertificate.initiate(
+        { id: policy.id, body: { version: policy.version, fileId } },
+        { track: false },
+      ),
+    ).unwrap();
   };
 }

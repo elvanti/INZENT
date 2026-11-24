@@ -4,8 +4,10 @@ import { Link, useNavigate } from 'react-router';
 import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
 import { Badge, Button, Checkbox, Notice, Select, TextField } from '@bozone/ui';
 import type { ConsentType } from '@bozone/shared';
-import { useAppDispatch } from '../../../state/store';
-import { useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
+import { useAppDispatch, useAppSelector } from '../../../state/store';
+import { openEncryptedFile, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
+import { useStepUp } from '../../security';
+import { selectSession } from '../../../state/sessionSlice';
 import {
   useAddRelationMutation,
   useCreatePolicyMutation,
@@ -16,8 +18,10 @@ import {
   useListPoliciesQuery,
   useListRelationsQuery,
   useRemoveRelationMutation,
+  useSetPolicyCertificateMutation,
 } from '../api';
-import { recordPaperConsent } from '../flows';
+import { downloadFile } from '../browser';
+import { attachCertificate, recordPaperConsent } from '../flows';
 import { RELATION_CODES } from '../model/records';
 import type { RelationCode } from '../model/types';
 import styles from './customers.module.css';
@@ -50,7 +54,12 @@ function useRun() {
 }
 
 /** 보험 계약(F05 수동 등록) */
-export function PoliciesPanel({ customerId }: { customerId: string }) {
+export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
+  const dispatch = useAppDispatch();
+  const ensureStepUp = useStepUp();
+  // 파일은 담당 설계사의 기기 키로만 풀린다
+  const isOwner = useAppSelector((st) => selectSession(st).me?.user.id) === ownerUserId;
+  const [setCertificate] = useSetPolicyCertificateMutation();
   const list = useListPoliciesQuery({ id: customerId });
   const [createPolicy] = useCreatePolicyMutation();
   const [deletePolicy] = useDeletePolicyMutation();
@@ -101,6 +110,55 @@ export function PoliciesPanel({ customerId }: { customerId: string }) {
                 </span>
               </span>
               <span className={styles.pager}>
+                {p.certificate ? (
+                  <>
+                    {isOwner ? (
+                      <Button
+                        variant="ghost"
+                        aria-label={`${p.productName} 증권 받기`}
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            const { fileId, mime } = p.certificate!;
+                            if (!(await ensureStepUp())) throw new Error('증권을 열려면 2단계 인증이 필요합니다.');
+                            downloadFile(await dispatch(openEncryptedFile(fileId)), mime, '증권');
+                          })
+                        }
+                      >
+                        증권 받기
+                      </Button>
+                    ) : (
+                      <Badge tone="info">증권 있음</Badge>
+                    )}
+                    <Button
+                      variant="ghost"
+                      aria-label={`${p.productName} 증권 떼기`}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(() =>
+                          setCertificate({ id: p.id, body: { version: p.version, fileId: null } }).unwrap(),
+                        )
+                      }
+                    >
+                      증권 떼기
+                    </Button>
+                  </>
+                ) : (
+                  <label className={styles.fileLabel}>
+                    <span>증권 올리기(이 기기에서 암호화)</span>
+                    <input
+                      type="file"
+                      aria-label={`${p.productName} 증권 올리기`}
+                      accept="image/jpeg,image/png,application/pdf"
+                      disabled={busy}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) void run(() => dispatch(attachCertificate(p, ownerUserId, file)));
+                      }}
+                    />
+                  </label>
+                )}
                 {p.maturingSoon ? <Badge tone="warning">만기 임박</Badge> : null}
                 <Button
                   variant="ghost"

@@ -150,6 +150,9 @@ const injectedRtkApi = api.injectEndpoints({
     deletePolicy: build.mutation<DeletePolicyApiResponse, DeletePolicyApiArg>({
       query: (queryArg) => ({ url: `/v1/policies/${queryArg.id}`, method: 'DELETE' }),
     }),
+    setPolicyCertificate: build.mutation<SetPolicyCertificateApiResponse, SetPolicyCertificateApiArg>({
+      query: (queryArg) => ({ url: `/v1/policies/${queryArg.id}/certificate`, method: 'PUT', body: queryArg.body }),
+    }),
     registerFirstDevice: build.mutation<RegisterFirstDeviceApiResponse, RegisterFirstDeviceApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/first`, method: 'POST', body: queryArg.body }),
     }),
@@ -1259,6 +1262,10 @@ export type ListPoliciesApiResponse = /** status 200 Default Response */ {
     endTermText: string | null;
     paymentTermCode: string | null;
     paymentTermText: string | null;
+    certificate: {
+      fileId: string;
+      mime: string;
+    } | null;
     version: number;
     status: string;
     maturityDate: string | null;
@@ -1287,6 +1294,10 @@ export type CreatePolicyApiResponse = /** status 201 Default Response */ {
   endTermText: string | null;
   paymentTermCode: string | null;
   paymentTermText: string | null;
+  certificate: {
+    fileId: string;
+    mime: string;
+  } | null;
   version: number;
 };
 export type CreatePolicyApiArg = {
@@ -1325,6 +1336,10 @@ export type UpdatePolicyApiResponse = /** status 200 Default Response */ {
   endTermText: string | null;
   paymentTermCode: string | null;
   paymentTermText: string | null;
+  certificate: {
+    fileId: string;
+    mime: string;
+  } | null;
   version: number;
 };
 export type UpdatePolicyApiArg = {
@@ -1350,6 +1365,36 @@ export type UpdatePolicyApiArg = {
 export type DeletePolicyApiResponse = unknown;
 export type DeletePolicyApiArg = {
   id: string;
+};
+export type SetPolicyCertificateApiResponse = /** status 200 Default Response */ {
+  id: string;
+  customerId: string;
+  insurerId: number | null;
+  line: string | null;
+  productName: string;
+  policyNumber: string | null;
+  contractorCustomerId: string | null;
+  contractorName: string | null;
+  insuredCustomerId: string | null;
+  insuredName: string | null;
+  premiumKrw: number | null;
+  contractDate: string | null;
+  endTermCode: string | null;
+  endTermText: string | null;
+  paymentTermCode: string | null;
+  paymentTermText: string | null;
+  certificate: {
+    fileId: string;
+    mime: string;
+  } | null;
+  version: number;
+};
+export type SetPolicyCertificateApiArg = {
+  id: string;
+  body: {
+    version: number;
+    fileId: string | null;
+  };
 };
 export type RegisterFirstDeviceApiResponse = /** status 201 Default Response */ {
   deviceId: string;

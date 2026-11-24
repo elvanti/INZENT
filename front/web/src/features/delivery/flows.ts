@@ -3,35 +3,11 @@
 //   (파일 키는 민감 응답이라 keepUnusedDataFor 0, 암호문은 track:false 변이로 받아 mutations에 남지 않는다)
 // - recordTargetOutcome: 청구가 sending이 아니면 transitionClaim(sending, claim.send + 최근 MFA는 호출 전에 확보) → recordDeliveryOutcome.
 //   같은 requestNo로 다시 불러도 안전하다(전이는 상태가 sending이 아닐 때만, 기록은 서버 멱등).
-import { createFieldCrypto, envelopeBytes, keystore } from '../../platform/keystore';
-import { selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
-import { claimPdfApi, claimsApi, uploadEncryptedFile } from '../claims';
+import { claimsApi, openEncryptedFile, uploadEncryptedFile } from '../claims';
 import { deliveryApi } from './api';
 
-export function openDeliveryPdf(fileId: string): Flow<Uint8Array> {
-  return async (dispatch, getState) => {
-    const me = selectSession(getState()).me!;
-    const key = await dispatch(
-      claimsApi.endpoints.getFileKey.initiate({ id: fileId }, { subscribe: false, forceRefetch: true }),
-    ).unwrap();
-    const cipher = await dispatch(
-      claimPdfApi.endpoints.fetchFileCipher.initiate({ id: fileId }, { track: false }),
-    ).unwrap();
-    return createFieldCrypto(keystore.forUser(me.user.id)).decryptField({
-      tenantId: me.activeTenantId!,
-      fieldType: 'file',
-      envelope: envelopeBytes(cipher),
-      wrap: {
-        dataKeyId: key.dataKeyId,
-        deviceKeyId: me.security.sessionDeviceId ?? '',
-        alg: key.alg,
-        enc: envelopeBytes(key.enc),
-        wrappedDek: envelopeBytes(key.wrappedDek),
-      },
-    });
-  };
-}
+export const openDeliveryPdf = (fileId: string): Flow<Uint8Array> => openEncryptedFile(fileId);
 
 /** 증빙 파일(claim_attachment 용도): 담당 설계사 기기 키로 암호화해 올리고 파일 id를 돌려준다 */
 export function uploadEvidence(ownerUserId: string, mime: string, bytes: Uint8Array): Flow<string> {

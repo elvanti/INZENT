@@ -169,6 +169,67 @@ describe('고객 부가 기록', () => {
   });
 });
 
+describe('증권 파일(FN-061)', () => {
+  const FILE = '99999999-9999-4999-8999-999999999999';
+  const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '건강보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, premiumKrw: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, status: 'active', maturityDate: null, maturingSoon: false };
+  it('이 기기에서 암호화해 올리고 연결 → 받기는 복호화해 저장 → 떼기', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(fresh());
+    let cert: object | null = null;
+    let version = 1;
+    let cipher = new Uint8Array();
+    let key: Record<string, string> = {};
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: [{ ...base, certificate: cert, version }], monthlyPremiumKrw: 0, unknownCount: 0 }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': (b) => {
+        const k = (b as { dataKey: { id: string; wraps: { alg: string; enc: string; wrappedDek: string }[] } }).dataKey;
+        key = { dataKeyId: k.id, alg: k.wraps[0]!.alg, enc: k.wraps[0]!.enc, wrappedDek: k.wraps[0]!.wrappedDek };
+        return [201, { fileId: FILE, uploadPath: 'x' }];
+      },
+      [`PUT /v1/files/${FILE}/content`]: (_b, init) => ((cipher = new Uint8Array(init.body as ArrayBuffer)), [204, null]),
+      [`GET /v1/files/${FILE}/key`]: () => [200, key],
+      'PUT /v1/policies/p1/certificate': (b) => ((cert = (b as { fileId: string | null }).fileId ? { fileId: FILE, mime: 'application/pdf' } : null), version++, [200, { ...base, certificate: cert, version }]),
+    });
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', (i: Request, o?: RequestInit) => (i instanceof Request && i.url.endsWith(`/files/${FILE}/content`) && i.method === 'GET' ? Promise.resolve(new Response(cipher.slice().buffer)) : inner(i, o)));
+    const saved: Blob[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => (saved.push(b), 'blob:x'), revokeObjectURL: () => undefined }));
+    renderApp(`/customers/${C1}`);
+    const input = (await screen.findByLabelText('건강보험 증권 올리기')) as HTMLInputElement;
+    const f = new File(['증권 비밀 내용'], '홍길동_증권.pdf', { type: 'application/pdf' });
+    Object.assign(f, { arrayBuffer: async () => new TextEncoder().encode('증권 비밀 내용').buffer });
+    fireEvent.change(input, { target: { files: [f] } });
+    fireEvent.click(await screen.findByRole('button', { name: '건강보험 증권 받기' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.type).toBe('application/pdf');
+    expect(saved[0]!.size).toBe(new TextEncoder().encode('증권 비밀 내용').length);
+    expect(api.calls.find((c) => c.key === 'POST /v1/files')!.body).toMatchObject({ purpose: 'policy_certificate', ownerUserId: USER });
+    expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain('증권.pdf');
+    expect(new TextDecoder().decode(cipher)).not.toContain('증권 비밀');
+    fireEvent.click(screen.getByRole('button', { name: '건강보험 증권 떼기' }));
+    expect(await screen.findByLabelText('건강보험 증권 올리기')).toBeTruthy();
+  });
+  it('담당자가 아니면 받기 버튼이 없고, 허용하지 않는 형식은 올리지 않는다', async () => {
+    signedIn(fresh());
+    const other = '12121212-1212-4212-8212-121212121212';
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail({ ownerUserId: other })],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: [{ ...base, certificate: { fileId: FILE, mime: 'application/pdf' }, version: 1 }, { ...base, id: 'p2', productName: '암보험', certificate: null, version: 1 }], monthlyPremiumKrw: 0, unknownCount: 0 }],
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByText('증권 있음')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '건강보험 증권 받기' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('암보험 증권 올리기'), { target: { files: [new File(['x'], 'a.html', { type: 'text/html' })] } });
+    expect(await screen.findByText('JPG·PNG 사진 또는 PDF만 올릴 수 있습니다.')).toBeTruthy();
+    expect(api.calls.some((c) => c.key === 'POST /v1/files')).toBe(false);
+  });
+});
+
 describe('동의', () => {
   it('없는 동의 항목을 골라 서명된 종이 동의서를 올리면 근거 파일(암호화)과 함께 항목마다 기록', async () => {
     const { publicKey } = await keystore.generate();

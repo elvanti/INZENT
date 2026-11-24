@@ -87,6 +87,8 @@ const PolicyOut = z.object({
   endTermText: z.string().nullable(),
   paymentTermCode: z.string().nullable(),
   paymentTermText: z.string().nullable(),
+  /** 증권 파일(암호문, FN-061). 없거나 삭제(키 파기 포함)됐으면 null. 본문은 GET /files/:id/content, 키는 /files/:id/key */
+  certificate: z.object({ fileId: z.uuid(), mime: z.string() }).nullable(),
   version: z.number().int(),
 });
 type PolicyRowOut = z.infer<typeof PolicyOut> & { deletedAt: string | null; insuredBirthDate: string | null };
@@ -96,6 +98,8 @@ const POLICY_COLS =
   p.insured_customer_id as "insuredCustomerId", p.insured_name as "insuredName", p.premium_krw::int as "premiumKrw",
   p.contract_date::text as "contractDate", p.end_term_code as "endTermCode", p.end_term_text as "endTermText",
   p.payment_term_code as "paymentTermCode", p.payment_term_text as "paymentTermText", p.version, p.deleted_at::text as "deletedAt",
+  (select json_build_object('fileId', f.id, 'mime', f.mime) from app.file_object f
+    where f.id = p.certificate_file_id and f.deleted_at is null) as certificate,
   (select birth_date::text from app.customer ic where ic.id = coalesce(p.insured_customer_id, p.customer_id)) as "insuredBirthDate"`);
 const policyOut = (r: PolicyRowOut) => {
   const { deletedAt: _x, insuredBirthDate: _y, ...rest } = r;
@@ -367,6 +371,51 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               cur.version !== req.body.version ? 'version_conflict' : 'forbidden',
               '수정할 수 없습니다.',
             );
+          return r;
+        });
+        return policyOut(row);
+      },
+    );
+
+    // 증권 파일 연결·해제(FN-061). 파일은 브라우저가 암호화해 POST /files(policy_certificate)로 먼저 올린다. 이전 파일은 연결만 끊는다.
+    app.put(
+      '/policies/:id/certificate',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'setPolicyCertificate',
+          tags: ['policies'],
+          params: Id,
+          body: z.object({ version: z.number().int().positive(), fileId: z.uuid().nullable() }),
+          response: { 200: PolicyOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'policy.write', now());
+        const { version, fileId } = req.body;
+        const row = await run(req, async (tx) => {
+          const cur = rowsOf<{ version: number; owner: string }>(
+            await tx.execute(sql`select p.version, c.owner_user_id as owner from app.policy p join app.customer c on c.id = p.customer_id
+                                  where p.id = ${req.params.id} and p.deleted_at is null`),
+          )[0];
+          if (!cur) throw new HttpError(404, 'not_found', '보험내역을 찾을 수 없습니다.');
+          if (cur.version !== version) throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정했습니다.');
+          if (fileId) {
+            // 고객 담당자의 증권 파일만: 다른 용도·다른 담당자의 파일을 걸면 담당자가 열지 못하거나 용도별 파기 규칙(0018)과 어긋난다
+            const f = rowsOf<{ key: string }>(
+              await tx.execute(sql`select storage_key as key from app.file_object where id = ${fileId} and deleted_at is null
+                                    and purpose = 'policy_certificate' and owner_user_id = ${cur.owner}`),
+            )[0];
+            if (!f) throw new HttpError(404, 'not_found', '증권 파일을 찾을 수 없습니다.');
+            if (!(await deps.objectStore.exists(f.key)))
+              throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 파일입니다.');
+          }
+          const r = rowsOf<PolicyRowOut>(
+            await tx.execute(sql`with up as (update app.policy set certificate_file_id = ${fileId}::uuid
+                where id = ${req.params.id} and version = ${version} and deleted_at is null returning *)
+                select ${POLICY_COLS} from up p`),
+          )[0];
+          if (!r) throw new HttpError(403, 'forbidden', '수정할 수 없습니다.');
           return r;
         });
         return policyOut(row);

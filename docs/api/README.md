@@ -156,7 +156,7 @@
 | 409 | `not_reclaimable` | 재청구할 수 없는 상태 | claims |
 | 409 | `paid_before_sent` | 지급액은 청구를 보낸 뒤에 적는다 | claims |
 | 409 | `documents_missing` | 보험사 문서 미완비 | claims·sensitive·delivery |
-| 409 | `documents_not_uploaded` | 문서 본문이 아직 업로드되지 않음 | sensitive |
+| 409 | `documents_not_uploaded` | 문서·파일 본문이 아직 업로드되지 않음 | sensitive·policies |
 | 409 | `too_many_pages` | 첨부 합계 50장 초과 | claims |
 | 409 | `already_signed` | 이 역할의 서명이 이미 있음 | claims |
 | 409 | `already_attached` | 같은 파일이 다른 설정(종류·장수·이미지 모드)으로 이미 첨부됨(같은 설정의 재전송은 201 같은 목록) | claims(첨부) |
@@ -233,7 +233,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [me.md](./me.md) | me | 3 |
 | [tenant.md](./tenant.md) | tenant | 10 |
 | [customers.md](./customers.md) | customers | 8 |
-| [policies.md](./policies.md) | policies | 4 |
+| [policies.md](./policies.md) | policies | 5 |
 | [claims.md](./claims.md) | claims | 15 |
 | [devices.md](./devices.md) | devices | 19 |
 | [delivery.md](./delivery.md) | delivery | 2 |
@@ -246,7 +246,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 101개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 102개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
@@ -269,3 +269,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-24 | 재입력 표시 조회(FN-057): `listSensitiveReentries` 1개 operation(sensitive.md). 표시는 `putCustomerSensitive`·`updateClaim`이 새 키로 저장할 때 닫힌다(감사 `reentry_resolved`). 합계 100개 |
 | 2026-11-24 | `updateClaim` 응답에 `effects`(무효 서명·회수 링크 수, FN-058 I9) 추가. operation 수 변화 없음(합계 100개) |
 | 2026-11-24 | 청구 메모·지급액(FN-064): `setClaimNotes` 1개 operation, 청구 응답에 `paidAmountKrw`·`paidAt`. 합계 101개 |
+| 2026-11-24 | 증권 파일(FN-061): `setPolicyCertificate` 1개 operation, 계약 응답에 `certificate`. 합계 102개 |

@@ -81,7 +81,7 @@ export function CustomerDetail({ id }: { id: string }) {
         <SensitivePanel key={c.id} customer={c} />
         <ConsentsPanel customerId={c.id} ownerUserId={c.ownerUserId} />
         <CustomerClaimsPanel customerId={c.id} />
-        <PoliciesPanel customerId={c.id} />
+        <PoliciesPanel key={`policies-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
         <RelationsPanel customerId={c.id} />
         <Button variant="danger" onClick={() => setConfirmDelete(true)}>
           고객 삭제
