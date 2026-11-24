@@ -1,0 +1,25 @@
+# graphify 시범 도입(2026-11-25, 코드 전용). 문서·데이터·비밀은 그래프에 넣지 않는다.
+env.md
+*.env
+.env*
+*.md
+*.old
+*.old/
+info/
+plan/
+review/
+refactor/
+docs/
+data/
+design/
+code/
+debug/
+test/poc/
+test/web/
+node_modules/
+dist/
+graphify-out/
+*.json
+*.png
+*.ttf
+*.pdf
