@@ -3,8 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { changedFiles, needsFrontBuild } from './check.mjs';
+
+// git 임시 저장소를 매 테스트마다 만들고 git 을 여러 번 spawn 하므로 시간이 부하에 비례한다. 부하(pre-push 전체 테스트) 시 5초 기본값을 넘기므로 60초(앱 빌드 테스트 관례)로 올린다.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const ZERO = '0'.repeat(40);
 // 훅에서 상속될 수 있는 git 저장소 선택 환경 변수를 제거한다(old-guard 테스트와 같은 이유).

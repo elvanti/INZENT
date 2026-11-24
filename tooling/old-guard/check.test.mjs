@@ -4,8 +4,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, renameSync, unlinkSync }
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isOldPath, violations } from './check.mjs';
+
+// git 임시 저장소를 매 테스트마다 만들고 git 을 여러 번 spawn 하므로 시간이 부하에 비례한다. 부하(pre-push 전체 테스트) 시 5초 기본값을 넘기므로 60초(앱 빌드 테스트 관례)로 올린다.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const CHECK = fileURLToPath(new URL('./check.mjs', import.meta.url));
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
