@@ -151,7 +151,7 @@ export function ClaimDetail({ id }: { id: string }) {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="청구를 삭제할까요?"
-        description="목록과 상세에서 사라지며 화면에서 되돌릴 수 없습니다. 기록은 보관 기간 동안 서버에 남습니다."
+        description="목록과 상세에서 사라지며 화면에서 되돌릴 수 없습니다. 보낸 서명 링크는 취소됩니다. 기록은 보관 기간 동안 서버에 남습니다."
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirmDelete(false)}>

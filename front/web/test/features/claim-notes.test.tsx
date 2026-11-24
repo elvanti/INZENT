@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { fakeApi, renderApp, signedIn } from '../app-harness';
+import { claimsApi } from '../../src/features/claims/api';
+import { store } from '../../src/state/store';
 
 // FN-064: 청구 메모·지급액·삭제
 const ID = '77777777-7777-4777-8777-777777777777';
@@ -42,12 +44,44 @@ describe('청구 메모·지급·삭제', () => {
     const api = setup(claim({ status: 'sent', tab: 'completed' }), { [`PUT /v1/claims/${ID}/notes`]: () => [200, claim({ status: 'sent', version: 4 })] });
     fireEvent.change(await screen.findByLabelText(/^지급액/), { target: { value: '백만원쯤' } });
     fireEvent.click(screen.getByRole('button', { name: '메모·지급 저장' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('지급액은');
+    expect(await screen.findByText(/지급액은 0 이상의/)).toBeTruthy();
     expect(puts(api)).toEqual([]);
     fireEvent.change(screen.getByLabelText(/^지급액/), { target: { value: '1,200,000' } });
     fireEvent.change(screen.getByLabelText(/^지급일/), { target: { value: '2026-11-24' } });
     fireEvent.click(screen.getByRole('button', { name: '메모·지급 저장' }));
-    await waitFor(() => expect(puts(api)).toEqual([{ version: 3, memo: '', paidAmountKrw: 1_200_000, paidAt: '2026-11-24' }]));
+    await waitFor(() => expect(puts(api)).toEqual([{ version: 3, paidAmountKrw: 1_200_000, paidAt: '2026-11-24' }]));
+  });
+  it('H1: 고치지 않았으면 저장할 수 없고 최신 값으로 바뀌며, 편집 중 남이 바꾸면 덮지 않고 불러오게 한다', async () => {
+    let cur = claim({ status: 'sent', memo: '처음' });
+    const api = setup(cur, { [`GET /v1/claims/${ID}`]: () => [200, cur] });
+    const memo = (await screen.findByLabelText(/^청구 메모/)) as HTMLTextAreaElement;
+    const saveBtn = () => screen.getByRole('button', { name: '메모·지급 저장' }) as HTMLButtonElement;
+    const refetch = () => act(async () => void (await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: ID }, { subscribe: false, forceRefetch: true }))));
+    expect(saveBtn().disabled).toBe(true);
+    cur = claim({ status: 'sent', memo: '남이 씀', paidAmountKrw: 500_000, version: 4 });
+    await refetch();
+    await waitFor(() => expect(memo.value).toBe('남이 씀'));
+    fireEvent.change(memo, { target: { value: '내 메모' } });
+    cur = claim({ status: 'sent', memo: '또 바꿈', paidAmountKrw: 500_000, version: 5 });
+    await refetch();
+    const reload = await screen.findByRole('button', { name: '최신 값 불러오기' });
+    expect(memo.value).toBe('내 메모');
+    expect(saveBtn().disabled).toBe(true);
+    fireEvent.click(reload);
+    expect(memo.value).toBe('또 바꿈');
+    expect(puts(api)).toEqual([]);
+  });
+  it('H1: 다른 칸 때문에 version만 오르면 편집을 유지하고 새 version으로 바뀐 칸만 보낸다', async () => {
+    let cur = claim({ memo: '처음' });
+    const api = setup(cur, { [`GET /v1/claims/${ID}`]: () => [200, cur], [`PUT /v1/claims/${ID}/notes`]: () => [200, (cur = claim({ memo: '내 메모', version: 9 }))] });
+    fireEvent.change(await screen.findByLabelText(/^청구 메모/), { target: { value: '내 메모' } });
+    cur = claim({ memo: '처음', version: 8 });
+    await act(async () => {
+      await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: ID }, { subscribe: false, forceRefetch: true }));
+      await new Promise((r) => setTimeout(r, 100)); // RTK autoBatch 알림을 기다린다
+    });
+    fireEvent.click(screen.getByRole('button', { name: '메모·지급 저장' }));
+    await waitFor(() => expect(puts(api)).toEqual([{ version: 8, memo: '내 메모' }]));
   });
   it('삭제는 확인 뒤 목록으로, 실패하면 남아 있다', async () => {
     let ok = false;

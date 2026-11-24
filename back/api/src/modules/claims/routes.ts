@@ -439,11 +439,16 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           params: z.object({ id: z.uuid() }),
           body: z.object({
             version: z.number().int().positive(),
-            memo: z.string().max(4000).optional(),
+            // NUL은 text 열에 넣을 수 없다
+            memo: z
+              .string()
+              .max(4000)
+              .refine((x) => !x.includes('\u0000'), '메모에 쓸 수 없는 문자가 있습니다.')
+              .optional(),
             paidAmountKrw: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().optional(),
             paidAt: z
               .string()
-              .regex(/^\d{4}-\d{2}-\d{2}$/)
+              .regex(/^(19|20)\d{2}-\d{2}-\d{2}$/)
               .nullable()
               .optional(),
           }),
@@ -469,7 +474,13 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 paid_at = ${r.claim.paidAt}::date
               where id = ${req.params.id} and version = ${version} and deleted_at is null returning id`),
           );
-          if (!n[0]) throw new HttpError(403, 'forbidden', '이 청구를 수정할 권한이 없습니다.');
+          if (!n[0]) {
+            // 사전 확인과 쓰기 사이에 바뀌었으면 409, 아니면 권한(RLS)
+            const after = await loadClaim(tx, req.params.id);
+            if (!after || after.version !== version)
+              throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정했습니다.');
+            throw new HttpError(403, 'forbidden', '이 청구를 수정할 권한이 없습니다.');
+          }
           return (await loadClaim(tx, req.params.id))!;
         });
       },
@@ -646,7 +657,11 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               sql`update app.claim set deleted_at = now() where id = ${req.params.id} and deleted_at is null returning id`,
             ),
           );
-          if (r[0])
+          if (r[0]) {
+            // 삭제한 청구의 서명 링크로 고객이 들어오지 못하게 같은 트랜잭션에서 회수한다
+            await tx.execute(
+              sql`update app.signature_request set status = 'revoked' where claim_id = ${r[0].id} and status in ('pending', 'opened')`,
+            );
             await audit(tx, req, {
               action: 'delete',
               tenantId: req.tenant!.tenantId,
@@ -654,6 +669,7 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               entityType: 'claim',
               entityId: r[0].id,
             });
+          }
           return r.length;
         });
         if (n !== 1) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');

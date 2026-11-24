@@ -85,6 +85,7 @@ async function syncAttachments(a: { id: string }, { dispatch, queryFulfilled }: 
 api.enhanceEndpoints({
   endpoints: {
     updateClaim: { onQueryStarted: syncClaim },
+    setClaimNotes: { onQueryStarted: syncClaim },
     setClaimTargets: { onQueryStarted: syncClaim },
     transitionClaim: { onQueryStarted: syncClaim },
     addAttachment: { onQueryStarted: syncAttachments },

@@ -150,6 +150,21 @@ describe('재청구·목록·가시성·삭제', () => {
     expect(z.json()).toMatchObject({ memo: null, paidAmountKrw: null, paidAt: null });
   });
 
+  it('삭제하면 열린 서명 링크를 회수한다(끝난 링크는 그대로), 메모 NUL·이상한 날짜는 400', async () => {
+    const c = (await create()).json();
+    for (const bad of [{ memo: 'a\u0000b' }, { paidAt: '0000-01-01' }])
+      expect((await call('PUT', `/claims/${c.id}/notes`, planner.token, { version: c.version, ...bad })).statusCode).toBe(400);
+    for (const [i, st] of ['pending', 'expired'].entries())
+      await t.pg.query(
+        `insert into app.signature_request (tenant_id, claim_id, token_hash, expires_at, status, roles, created_by)
+         values ($1, $2, $3, now() + interval '1 day', $4::app.sigreq_status, '{insured}', $5)`,
+        [owner.tenantId, c.id, new Uint8Array(32).fill(200 + i), st, planner.userId],
+      );
+    expect((await call('DELETE', `/claims/${c.id}`, planner.token)).statusCode).toBe(204);
+    const rows = (await t.pg.query<{ s: string }>(`select status::text s from app.signature_request where claim_id = $1 order by s`, [c.id])).rows;
+    expect(rows.map((x) => x.s)).toEqual(['expired', 'revoked']);
+  });
+
   it('삭제는 soft(감사 기록), 이후 404', async () => {
     const id = (await create()).json().id;
     expect((await call('DELETE', `/claims/${id}`, planner.token)).statusCode).toBe(204);

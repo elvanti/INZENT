@@ -299,7 +299,7 @@
 
 ### `deleteClaim`
 
-`DELETE /v1/claims/{id}` — 청구 삭제. 전송 중이면 거부.
+`DELETE /v1/claims/{id}` — 청구 삭제. 전송 중이면 거부. 열린 서명 링크(pending·opened)는 같은 트랜잭션에서 회수한다.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `claim.delete`
@@ -341,7 +341,7 @@
   version: integer;
   memo?: string(4000자 이하);
   paidAmountKrw?: integer(0 이상) | null;
-  paidAt?: string(YYYY-MM-DD) | null;
+  paidAt?: string(YYYY-MM-DD, 1900~2099년) | null;
 }
 ```
 
