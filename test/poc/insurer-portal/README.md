@@ -5,7 +5,7 @@
 
 ```
 npm install
-npm run logos        # 보험사 로고를 public/logos 로 받는다(처음 한 번)
+npm run logos        # 보험사 로고를 public/logos 로 받는다(처음 한 번, Chrome 필요)
 npm run dev          # 개발 서버
 npm run check        # 타입 검사 + 빌드
 npm run build && npm run preview   # 다른 터미널에서 npm run smoke (헤드리스 Chrome 점검, 스크린샷 out/smoke)
@@ -13,5 +13,5 @@ npm run build && npm run preview   # 다른 터미널에서 npm run smoke (헤�
 
 - 분류 탭(전체·손보·생보·공제/디지털·즐겨찾기), 이름·초성 검색, 카드 → 상세 모달(설계페이지·고객센터·약관·청구 팩스)
 - 전화번호는 `tel:` 링크, 주소·번호는 복사 버튼, 즐겨찾기는 localStorage(`bozone_insurer_portal_favorites_v1`)
-- 로고: 각 보험사 홈페이지 아이콘(43곳 중 39곳). 로고가 없는 곳은 이름 글자 배지로 표시한다: 삼성화재·DB손보(받으면 다른 계열사 이름이 찍혀 나와서 뺌), 롯데손보(접속 안 됨)·신협(60주년 엠블럼뿐). 로고는 각 사 상표라 커밋하지 않는다(.gitignore). 정식 CI 파일을 받으면 `public/logos` 에 넣고 `logos.json` 만 고친다.
+- 타일은 로고만 보인다(이름은 화면 읽기용 aria-label·마우스 올림 title). 로고 43곳은 `npm run logos` 가 gaworld.kr/t-fs 의 로고 타일에서 받는다(35곳은 이미지 파일, 공제·디지털 8곳은 페이지가 그리는 로고를 Chrome 으로 찍음). 각 사 홈페이지에서 정식 로고를 자동으로 받는 것은 실패했다(스크립트로 그리거나 자동 접속 차단). 로고는 각 사 상표이고 이미지는 gaworld 가 만든 것이라 커밋하지 않는다(.gitignore). 로고를 못 받으면 이름 글자로 보인다.
 - 클래스는 모두 `.ins-portal-*` 라 메인 앱에 붙여도 기존 스타일과 겹치지 않는다.

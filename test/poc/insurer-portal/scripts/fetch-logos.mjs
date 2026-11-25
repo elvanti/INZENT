@@ -1,115 +1,100 @@
-// 보험사 로고(공식 홈페이지 아이콘)를 public/logos/ 에 받고 public/logos/logos.json(id → 파일)을 쓴다.
+// 보험사 로고를 public/logos/ 에 받고 public/logos/logos.json(id → 파일)을 쓴다.
 //   npm run logos
-// 로고는 각 보험사 상표다. 사용·배포 여부를 팀이 정하기 전까지 커밋하지 않는다(.gitignore).
-// shortcut: 홈페이지 아이콘(apple-touch-icon·favicon)을 쓴다. 정식 CI 파일을 받으면 public/logos 에 넣고 logos.json 만 고친다.
+// 출처: gaworld.kr/t-fs(모두의 전산) 로고 타일 이미지. 각 사 홈페이지는 로고를 스크립트로 그리거나 자동 접속을 막아
+// 자동으로 받을 수 없었다(2026-11-17 확인). 로고는 각 보험사 상표이고 이미지 파일은 gaworld 가 만든 것이라
+// 사용·배포 여부를 정하기 전까지 커밋하지 않는다(.gitignore).
+// shortcut: 남의 사이트 이미지 주소에 기대므로 주소가 바뀌면 깨진다. 정식 CI 파일을 받으면 public/logos 에 넣고 logos.json 만 고친다.
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SITES = {
-  'samsung-fire': 'www.samsungfire.com', 'hyundai-marine': 'www.hi.co.kr', 'db-insurance': 'www.idbins.com',
-  'kb-insurance': 'www.kbinsure.co.kr', 'meritz-fire': 'www.meritzfire.com', 'hanwha-general': 'www.hwgeneralins.com',
-  'lotte-insurance': 'www.lotteins.co.kr', 'heungkuk-fire': 'www.heungkukfire.co.kr', 'nh-fire': 'www.nhfire.co.kr',
-  'hana-insurance': 'www.hanainsure.co.kr', 'aig-general': 'www.aig.co.kr', 'lina-general': 'www.chubb.com',
-  'yebyeol-general': 'www.mggeneralins.com',
-  'samsung-life': 'www.samsunglife.com', 'hanwha-life': 'www.hanwhalife.com', 'kyobo-life': 'www.kyobo.com',
-  'shinhan-life': 'www.shinhanlife.co.kr', 'nh-life': 'www.nhlife.co.kr', 'tongyang-life': 'www.myangel.co.kr',
-  'mirae-life': 'life.miraeasset.com', 'kb-life': 'www.kblife.co.kr', 'db-life': 'www.idblife.com',
-  'heungkuk-life': 'www.heungkuklife.co.kr', 'lina-life': 'www.lina.co.kr', metlife: 'www.metlife.co.kr',
-  'aia-life': 'www.aia.co.kr', 'kdb-life': 'www.kdblife.co.kr', 'im-life': 'www.imlifeins.co.kr',
-  'abl-life': 'www.abllife.co.kr', 'hana-life': 'www.hanalife.co.kr', 'ibk-pension': 'www.ibki.co.kr',
-  'fubon-hyundai-life': 'www.fubonhyundai.com', 'chubb-life': 'www.chubblife.co.kr', 'cardif-life': 'www.cardif.co.kr',
-  'epost-life': 'www.epostlife.go.kr', 'mg-kfcc': 'www.kfcc.co.kr', suhyup: 'www.suhyup.co.kr', 'cu-mutual': 'www.cu.co.kr',
-  'axa-general': 'www.axa.co.kr', carrot: 'www.carrotins.com', 'kakaopay-ins': 'kakaopayinscorp.co.kr',
-  'shinhan-ez': 'www.shinhanez.co.kr', lifeplanet: 'www.lifeplanet.co.kr',
-};
-
-// 홈페이지가 스크립트로 아이콘을 그려서 자동으로는 못 찾는 곳: 실제 브라우저로 열어 찾은 주소.
-const DIRECT = {
-  'im-life': 'https://www.imlifeins.co.kr/favicon.ico',
-  'mg-kfcc': 'https://kfcc.in.or.kr/inuploads/officesite/kfcc/logo.png',
-};
-// 홈페이지에서 못 받으면 더 볼 주소.
-const MORE_HOSTS = {
-  'lotte-insurance': ['lotteins.co.kr', 'lottero.lotteins.co.kr'], 'mirae-life': ['www.miraeasset.com'],
-  'im-life': ['www.dgbfnlife.com', 'fgs.imlifeins.co.kr'], 'epost-life': ['www.epost.go.kr', 'epostlife.go.kr'],
-  'mg-kfcc': ['kfcc.in.or.kr', 'www.kfcc.co.kr'], suhyup: ['ins.suhyup.co.kr', 'www.suhyup-bank.com'], 'cu-mutual': ['www.cu.co.kr', 'cu.co.kr'],
-};
-// 그래도 없으면 같은 그룹 로고를 쓴다. 다른 회사 이름이 박힌 로고(삼성생명·DB생명)는 빌리지 않는다.
-const SAME_GROUP = {
-  'hanwha-general': 'hanwha-life',
-  'heungkuk-life': 'heungkuk-fire', 'nh-life': 'nh-fire', 'chubb-life': 'lina-general',
+const CDN = 'https://cdn.imweb.me/thumbnail/';
+const LOGOS = {
+  'kb-insurance': '20250406/35b1a73f72aa2.png', 'heungkuk-fire': '20250406/36efe9b5439ac.png',
+  'samsung-fire': '20250406/51d6ab2e63cf9.jpg', 'meritz-fire': '20250406/5215bfefda8d1.png',
+  'db-insurance': '20250406/ae592ed957eb3.png', 'hyundai-marine': '20250406/8686a18dc6d55.png',
+  'lotte-insurance': '20250406/5410261c3a32c.jpg', 'hanwha-general': '20250406/dd3a588f03f4a.png',
+  'yebyeol-general': '20261019/b7fd2c9f1132a.png', 'nh-fire': '20250406/79591f0672108.png',
+  'aig-general': '20250406/ed22adc06928f.png', 'hana-insurance': '20250406/5950194539602.png',
+  'lina-general': '20250406/c6524d3906127.jpg', 'axa-general': '20250406/0022a68d5c762.jpg',
+  'samsung-life': '20230831/dc63f1cdc3bf4.png', 'hanwha-life': '20230831/127b7da42bc0f.png',
+  'kyobo-life': '20230831/d66bcc7f1cf44.png', metlife: '20230831/c6bdebb6d2198.png',
+  'mirae-life': '20230831/cb1eb08952daf.png', 'db-life': '20230831/9635606de1013.jpg',
+  'heungkuk-life': '20230831/eeeb05c804df0.png', 'nh-life': '20230831/17defa7ffd754.png',
+  'hana-life': '20230831/e5b2d978d302a.jpg', 'kb-life': '20230831/43515992aee67.jpg',
+  'shinhan-life': '20230831/17eed36240992.png', 'im-life': '20250406/b131ad60ec1e2.jpg',
+  'kdb-life': '20230831/407a7a1623664.png', 'cardif-life': '20230831/36cf14fc3c424.png',
+  'lina-life': '20230831/3db772a46c918.png', 'tongyang-life': '20230831/fbe453f05ccdb.png',
+  'abl-life': '20230831/9ac3396c34762.png', 'fubon-hyundai-life': '20230831/0e7e64eed3eb7.jpg',
+  'aia-life': '20230831/937f7604279a5.jpg', 'chubb-life': '20230831/61e7d3eef0fee.jpg',
+  'ibk-pension': '20230831/2df322fa14dde.jpg',
+  'epost-life': '20230610/bdcff45c21d0e.png', 'mg-kfcc': '20230610/2316a49341e6d.png',
+  suhyup: '20230610/349f85d07d82d.png', 'cu-mutual': '20230610/2f6ba0f31e193.png',
+  carrot: '20261019/503fc876d0adc.png', 'shinhan-ez': '20261019/835354f1383ad.png',
+  lifeplanet: '20261019/12e42688943e4.png', 'kakaopay-ins': '20261019/98d72f6d16453.png',
 };
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'logos');
+fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-const UA = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' };
 
-async function get(url) {
+// 이 8곳은 이미지 파일이 빈 배경이고 로고는 페이지가 그린다. 화면 없는 Chrome 으로 페이지를 열어 타일을 4배로 찍는다.
+const CAPTURE = ['epost-life', 'mg-kfcc', 'suhyup', 'cu-mutual', 'carrot', 'shinhan-ez', 'lifeplanet', 'kakaopay-ins'];
+
+async function captureTiles(ids) {
+  const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome']
+    .find((p) => p && fs.existsSync(p));
+  if (!CHROME) return console.log('Chrome 이 없어 공제·디지털 8곳은 이름으로 표시한다(CHROME_PATH 로 지정 가능).');
+  const PORT = 9345;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${fs.mkdtempSync(path.join(os.tmpdir(), 'logos-'))}`, '--no-first-run', '--window-size=1280,900', 'about:blank']);
   try {
-    const res = await fetch(url, { headers: UA, redirect: 'follow', signal: AbortSignal.timeout(10000) });
-    return res.ok ? { buf: Buffer.from(await res.arrayBuffer()), url: res.url } : null;
-  } catch {
-    return null;
+    for (let i = 0; i < 50; i++) if (await fetch(`http://127.0.0.1:${PORT}/json/version`).then(() => true).catch(() => sleep(200))) break;
+    const target = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: 'PUT' })).json();
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((res) => (ws.onopen = res));
+    let seq = 0;
+    const pending = new Map();
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id); } };
+    const send = (method, params = {}) => new Promise((res) => { const id = ++seq; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+    const evaluate = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true }))?.result?.value;
+    await send('Page.navigate', { url: 'https://gaworld.kr/t-fs' });
+    await sleep(8000);
+    for (const id of ids) {
+      const find = `[...document.querySelectorAll('img')].find(i => (i.currentSrc || i.src).includes(${JSON.stringify(path.parse(LOGOS[id]).name)}) && i.getBoundingClientRect().width > 50)`;
+      await evaluate(`${find}?.scrollIntoView({ block: 'center' })`);
+      await sleep(800);
+      const r = await evaluate(`(() => { const r = ${find}?.getBoundingClientRect(); return r && { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }; })()`);
+      if (!r) continue;
+      const pad = 7; // 타일 모서리(회색 둥근 테두리)는 빼고 찍는다
+      const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: r.x + pad, y: r.y + pad, width: r.w - pad * 2, height: r.h - pad * 2, scale: 4 } });
+      if (shot?.data) {
+        fs.writeFileSync(path.join(OUT, `${id}.png`), Buffer.from(shot.data, 'base64'));
+        manifest[id] = `${id}.png`;
+      }
+    }
+  } finally {
+    chrome.kill();
   }
-}
-
-/** 그림 종류와 가로 크기. 모르는 형식이면 null. */
-function inspect(buf) {
-  if (buf.subarray(1, 4).toString() === 'PNG') return { ext: 'png', w: buf.readUInt32BE(16) };
-  if (buf.readUInt32BE(0) === 0x00000100) return { ext: 'ico', w: buf[6] || 256 };
-  if (buf[0] === 0xff && buf[1] === 0xd8) return { ext: 'jpg', w: 64 }; // shortcut: JPEG 크기는 안 읽는다
-  if (buf.subarray(0, 4).toString() === 'GIF8') return { ext: 'gif', w: buf.readUInt16LE(6) };
-  if (/<svg[\s>]/i.test(buf.subarray(0, 2000).toString())) return { ext: 'svg', w: 999 };
-  return null;
-}
-
-/** 홈페이지 HTML 의 아이콘 링크. 큰 것(apple-touch-icon)부터. */
-function iconLinks(html, base) {
-  const links = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]);
-  const pick = (re) => links.filter((l) => re.test(l)).map((l) => l.match(/href=["']([^"']+)/i)?.[1]).filter(Boolean);
-  return [...pick(/rel=["'][^"']*apple-touch-icon/i), ...pick(/rel=["'](shortcut )?icon["']/i)].map((h) => new URL(h, base).href);
-}
-
-async function candidates(host) {
-  const home = await get(`https://${host}/`);
-  return [
-    ...(home ? iconLinks(home.buf.toString('utf8'), home.url) : []),
-    `https://${host}/apple-touch-icon.png`,
-    `https://www.google.com/s2/favicons?domain=${host}&sz=128`,
-    `https://www.google.com/s2/favicons?domain=${host.replace(/^www\./, '')}&sz=128`,
-    `https://${host}/favicon.ico`,
-  ];
 }
 
 const manifest = {};
-for (const [id, host] of Object.entries(SITES)) {
-  let best = null;
-  for (const h of [host, ...(MORE_HOSTS[id] ?? [])]) {
-    for (const url of [...(DIRECT[id] ? [DIRECT[id]] : []), ...(await candidates(h))]) {
-      const r = await get(url);
-      const info = r && inspect(r.buf);
-      if (info && info.w >= 32 && (!best || info.w > best.w)) best = { ...info, buf: r.buf, url };
-      if (best && best.w >= 120) break;
-    }
-    if (best) break;
-  }
-  for (const f of fs.readdirSync(OUT)) if (f.startsWith(`${id}.`)) fs.rmSync(path.join(OUT, f));
-  if (!best) {
-    console.log(`SKIP  ${id} (${host}) — 아이콘 없음`);
+for (const [id, file] of Object.entries(LOGOS)) {
+  if (CAPTURE.includes(id)) continue;
+  const res = await fetch(CDN + file).catch(() => null);
+  const buf = res?.ok ? Buffer.from(await res.arrayBuffer()) : null;
+  // 그림이 맞는지(PNG·JPEG 머리) 확인하고 저장한다.
+  if (!buf || !(buf.subarray(1, 4).toString() === 'PNG' || (buf[0] === 0xff && buf[1] === 0xd8))) {
+    console.log(`FAIL  ${id} — ${res?.status ?? '접속 안 됨'}: 이름 글자 배지로 표시`);
     continue;
   }
-  const file = `${id}.${best.ext}`;
-  fs.writeFileSync(path.join(OUT, file), best.buf);
-  manifest[id] = file;
-  console.log(`OK    ${id} ${best.w}px ${best.url}`);
+  const name = `${id}${path.extname(file)}`;
+  fs.writeFileSync(path.join(OUT, name), buf);
+  manifest[id] = name;
 }
-for (const [id, sibling] of Object.entries(SAME_GROUP)) {
-  if (!manifest[id] && manifest[sibling]) {
-    manifest[id] = manifest[sibling];
-    console.log(`GROUP ${id} ← ${sibling}`);
-  }
-}
-for (const id of Object.keys(SITES)) if (!manifest[id]) console.log(`BADGE ${id}: 로고 없음, 이름 글자 배지로 표시`);
+await captureTiles(CAPTURE);
+for (const id of Object.keys(LOGOS)) if (!manifest[id]) console.log(`FAIL  ${id}: 이름 글자로 표시`);
 fs.writeFileSync(path.join(OUT, 'logos.json'), JSON.stringify(manifest, null, 2) + '\n');
-console.log(`\n${Object.keys(manifest).length}/${Object.keys(SITES).length} 저장`);
+console.log(`${Object.keys(manifest).length}/${Object.keys(LOGOS).length} 저장`);
