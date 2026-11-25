@@ -92,6 +92,6 @@ describe('LogMailer(개발 전용)', () => {
     expect(lines[0]).toContain(TOKEN);
   });
   it('운영 환경 이름으로는 만들 수 없다(config 거부와 이중 장치)', () => {
-    expect(() => new LogMailer('production')).toThrow(/운영에서 쓸 수 없다/);
+    expect(() => new LogMailer('production')).toThrow(/개발·테스트에서만/);
   });
 });

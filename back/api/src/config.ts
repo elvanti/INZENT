@@ -61,9 +61,24 @@ export function isDir(p: string): boolean {
 /** 실행 시 읽는 디렉터리(번들 실행에서는 주입 필수, R40). 지정했는데 없으면 시작 전에 "경로 없음"으로 멈춘다. */
 const dirPath = z.string().min(1).refine(isDir, '경로 없음(디렉터리여야 함)').optional();
 
+/**
+ * 실행 모드. staging(공개 스테이징, R52-S1)은 production 과 같은 가드를 쓴다. 예외는 `stagingMailException` 둘과
+ * jobs 의 `--publish-drafts` 뿐이다. 가드 판정은 반드시 isProdLike 로 한다('production' 직접 비교 금지, test/env-staging.test.ts 가 검사).
+ */
+export const BZ_ENVS = ['development', 'staging', 'production', 'test'] as const;
+export type BzEnv = (typeof BZ_ENVS)[number];
+export function isProdLike(env: string | undefined): boolean {
+  return env === 'production' || env === 'staging';
+}
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]'];
+/** staging 예외(R52-S1 ①②): 같은 네트워크 이름공간의 loopback mailpit 에서만 TLS 없음·자격 생략을 허용한다. production 은 열지 않는다 */
+function stagingMailException(env: BzEnv, host: string | undefined): boolean {
+  return env === 'staging' && LOOPBACK_HOSTS.includes(host ?? '');
+}
+
 const Env = z
   .object({
-    BZ_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    BZ_ENV: z.enum(BZ_ENVS).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(8080),
     HOST: z.string().default('127.0.0.1'),
     BZ_LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
@@ -144,7 +159,7 @@ const Env = z
       .optional(),
   })
   .superRefine((e, ctx) => {
-    if (e.BZ_ENV === 'production') {
+    if (isProdLike(e.BZ_ENV)) {
       if (e.BZ_DEV_PGLITE === '1')
         ctx.addIssue({ code: 'custom', path: ['BZ_DEV_PGLITE'], message: '운영에서 PGlite 금지' });
       if (e.BZ_DEV_SEED === '1')
@@ -163,7 +178,11 @@ const Env = z
         ctx.addIssue({ code: 'custom', path: ['BZ_MAILER'], message: '운영에서 log 메일러 금지(토큰이 로그에 남음)' });
       if (!e.BZ_MAILER) ctx.addIssue({ code: 'custom', path: ['BZ_MAILER'], message: '운영은 BZ_MAILER=smtp 필수' });
       // 운영 SMTP 는 자격 증명 필수(SES SMTP). TLS 는 SmtpMailer 생성 시 강제한다(secure 또는 requireTLS).
-      if (e.BZ_MAILER === 'smtp' && !(e.BZ_SMTP_USER && e.BZ_SMTP_PASSWORD))
+      if (
+        e.BZ_MAILER === 'smtp' &&
+        !(e.BZ_SMTP_USER && e.BZ_SMTP_PASSWORD) &&
+        !stagingMailException(e.BZ_ENV, e.BZ_SMTP_HOST)
+      )
         ctx.addIssue({
           code: 'custom',
           path: ['BZ_SMTP_USER'],
@@ -174,12 +193,13 @@ const Env = z
           ctx.addIssue({ code: 'custom', path: ['BZ_ALLOWED_ORIGINS'], message: `https만: ${o}` });
     }
     if (e.BZ_MAILER === 'smtp' && e.BZ_SMTP_REQUIRE_TLS === '0') {
-      const loopback = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(e.BZ_SMTP_HOST ?? '');
-      if (e.BZ_ENV === 'production' || !loopback)
+      const loopback = LOOPBACK_HOSTS.includes(e.BZ_SMTP_HOST ?? '');
+      const allowed = isProdLike(e.BZ_ENV) ? stagingMailException(e.BZ_ENV, e.BZ_SMTP_HOST) : loopback;
+      if (!allowed)
         ctx.addIssue({
           code: 'custom',
           path: ['BZ_SMTP_REQUIRE_TLS'],
-          message: '0 은 개발의 loopback 호스트(localhost·127.0.0.1·::1, mailpit)에서만 허용한다',
+          message: '0 은 개발·스테이징의 loopback 호스트(localhost·127.0.0.1·::1, mailpit)에서만 허용한다',
         });
     }
     if (e.BZ_MAILER === 'smtp') {
@@ -213,7 +233,7 @@ const Env = z
         path: ['BZ_DEV_SEED'],
         message: '개발 시드는 인메모리 PGlite(BZ_DEV_PGLITE=1)에서만',
       });
-    if (e.BZ_ENV !== 'production' && e.BZ_DEV_PGLITE !== '1' && !e.BZ_DB_URL_APP) {
+    if (!isProdLike(e.BZ_ENV) && e.BZ_DEV_PGLITE !== '1' && !e.BZ_DB_URL_APP) {
       ctx.addIssue({ code: 'custom', path: ['BZ_DB_URL_APP'], message: 'BZ_DB_URL_APP 또는 BZ_DEV_PGLITE=1' });
     }
   });
@@ -286,7 +306,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, opts: { warn?: (message: stri
   const issues = [...files.issues];
   if (env.BZ_DB_URL_MIGRATOR || env.BZ_DB_URL_MIGRATOR_FILE) {
     const msg = '일회성 배포 작업(jobs migrate·bootstrap·seed:import) 전용이다(R44-S1)';
-    if (env.BZ_ENV === 'production') issues.push(`BZ_DB_URL_MIGRATOR: api 에 주지 않는다 — ${msg}`);
+    if (isProdLike(env.BZ_ENV)) issues.push(`BZ_DB_URL_MIGRATOR: api 에 주지 않는다 — ${msg}`);
     else warn(`BZ_DB_URL_MIGRATOR: api 는 쓰지 않는다 — ${msg}`);
   }
   // 권한 경고는 실패해도 먼저 알린다(같이 고칠 수 있게)
@@ -295,7 +315,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, opts: { warn?: (message: stri
   if (!r.success) issues.push(...r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`));
   // 운영은 신뢰 프록시를 반드시 정한다(R45 P1): 비어 있으면 nginx 뒤에서 모든 요청이 한 IP 로 묶여 속도 제한 키가 하나가 되고,
   // 정상 부하나 공격자 한 명이 모두를 429 로 막는다. 프록시 없이 직접 노출하는 구성만 'none' 을 명시한다
-  if (env.BZ_ENV === 'production' && !(files.env.BZ_TRUST_PROXY_CIDRS ?? '').trim())
+  if (isProdLike(env.BZ_ENV) && !(files.env.BZ_TRUST_PROXY_CIDRS ?? '').trim())
     issues.push("BZ_TRUST_PROXY_CIDRS: 운영은 필수(nginx 의 compose 네트워크 CIDR). 프록시 없이 직접 노출하면 'none'");
   if (issues.length) throw new Error(`설정 오류: ${issues.join('; ')}`);
   return r.data!;

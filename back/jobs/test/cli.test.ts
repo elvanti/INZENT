@@ -1,6 +1,8 @@
 // R44: jobs CLI. 빈 DB(PGlite)에서 README 의 최초 1회 슈퍼유저 준비만 한 뒤, 명령마다 지정 역할로 내려 실행한다.
 // PGlite 는 슈퍼유저 연결 하나라 connect(url) 가 URL 의 사용자 이름으로 SET SESSION AUTHORIZATION 한다(session_user·current_user
 // 모두 그 역할 = LOGIN 접속과 같다). URL 의 options=-c role=X 는 실 PG 처럼 그 뒤 SET ROLE X 로 흉내 낸다(S3 우회 재현).
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
@@ -306,5 +308,85 @@ describe('R66 consent:correct CLI 경로 / R43-1', () => {
     expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_OBJECT_STORE: 's3' }, bad)).toBe(1);
     expect(bad.outs.join('')).toContain('"cmd":"key:shred"');
     expect(bad.errs.join('')).toContain('BZ_S3_BUCKET');
+  });
+
+  // R52-S1: 공개 스테이징은 운영과 같은 가드(R43-1 마이그레이터 거부, D1 저장소 필수). 오타는 비운영으로 새지 않고 거부
+  it('BZ_ENV=staging 은 production 과 같은 가드, 알 수 없는 BZ_ENV 는 거부', async () => {
+    const m = deps();
+    expect(await main(['key:shred'], { ...ENV, BZ_ENV: 'staging' }, m)).toBe(1);
+    expect(m.errs.join('')).toMatch(/설정 오류.*마이그레이터 URL/);
+    const noStore = deps();
+    expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'staging' }, noStore)).toBe(1);
+    expect(noStore.errs.join('')).toMatch(/"stage":"store".*BZ_OBJECT_STORE/);
+    const fs = deps();
+    expect(
+      await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'staging', BZ_OBJECT_DIR: '/tmp' }, fs),
+    ).toBe(1);
+    expect(fs.errs.join('')).toMatch(/s3 필수/);
+    for (const mode of ['prod', 'Production', 'stage']) {
+      const t = deps();
+      expect(await main(['audit:verify'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: mode }, t), mode).toBe(1);
+      expect(t.errs.join(''), mode).toMatch(/BZ_ENV: development \| staging \| production \| test/);
+    }
+  });
+
+  it("가드 판정은 isProdLike 하나: src 에서 'production' 문자열 비교는 config.ts 의 정의 한 곳뿐", () => {
+    const src = join(import.meta.dirname, '../src');
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'));
+    const hits = files.flatMap((f) =>
+      (readFileSync(join(src, f), 'utf8').match(/[=!]==\s*'production'|'production'\s*[=!]==/g) ?? []).map(() => f),
+    );
+    expect(hits).toEqual(['config.ts']);
+  });
+});
+
+// R52: 스테이징은 data/ 템플릿이 모두 draft 라 seed:import 만으로는 게시본이 0개(청구 생성 불가). --publish-drafts 는 비운영 전용
+describe('seed:import --publish-drafts(R52, 비운영 전용)', () => {
+  const STAGING = { ...ENV, BZ_ENV: 'staging' };
+  const published = async () =>
+    (await pg.query<{ n: number }>(`select count(*)::int n from ref.claim_template where status = 'published'`)).rows[0]!.n;
+
+  // S6: 허용 목록(development·staging·test 명시)만. BZ_ENV 를 빠뜨린 운영(미설정)·production·오타는 되돌릴 수 없으므로 거부
+  // 오타·대문자는 그보다 앞서 설정 검사(BZ_ENV 값 목록)가 exit 1 로 막는다
+  const ALLOW = '--publish-drafts 는 BZ_ENV=development|staging|test';
+  const ENUM = 'BZ_ENV: development | staging | production | test';
+  it.each([
+    ['미설정', undefined, 2, ALLOW],
+    ['빈 값', '', 2, ALLOW],
+    ['production', 'production', 2, ALLOW],
+    ['오타(prod)', 'prod', 1, ENUM],
+    ['대문자(STAGING)', 'STAGING', 1, ENUM],
+  ])('BZ_ENV %s 이면 거부(exit %i)하고 아무것도 바꾸지 않는다', async (_n, mode, code, msg) => {
+    const before = await published();
+    const d = deps();
+    const env = mode === undefined ? ENV : { ...ENV, BZ_ENV: mode };
+    expect(await main(['seed:import', '--publish-drafts'], env, d)).toBe(code);
+    expect(d.errs.join('')).toContain(msg);
+    expect(d.outs.join('')).not.toContain('"cmd":"seed:import"');
+    expect(await published()).toBe(before);
+  });
+
+  it('BZ_ENV=staging: draft 템플릿·양식을 게시본으로 넣고, 결과(publishedDrafts)와 경고 로그에 남긴다. 다시 돌리면 변경 0', async () => {
+    const drafts = (await pg.query<{ n: number }>(`select count(*)::int n from ref.claim_template where status = 'draft'`))
+      .rows[0]!.n;
+    expect(drafts).toBeGreaterThan(0); // 앞선 일반 seed:import 가 draft 로 넣었다
+    const a = deps();
+    expect(await main(['seed:import', '--publish-drafts'], STAGING, a)).toBe(0);
+    const out = a.last();
+    expect(out).toMatchObject({ cmd: 'seed:import', publishedDrafts: { templates: drafts } });
+    expect(a.errs.join('')).toMatch(/"level":"warn".*"publishDrafts":true/);
+    expect((await pg.query<{ n: number }>(`select count(*)::int n from ref.claim_template where status = 'draft'`)).rows[0]!.n).toBe(0);
+    expect((await pg.query<{ n: number }>(`select count(*)::int n from ref.claim_template where status = 'published' and published_at is null`)).rows[0]!.n).toBe(0);
+    const b = deps();
+    expect(await main(['seed:import', '--publish-drafts'], STAGING, b)).toBe(0);
+    expect(b.last()).toMatchObject({ templates: { inserted: 0, updated: 0 } });
+  });
+
+  it('옵션이 없으면 결과에 publishedDrafts 가 없다(기존 동작 그대로)', async () => {
+    const d = deps();
+    // 위에서 게시본이 됐으므로 옵션 없이 돌리면 draft 로 되돌리려다 게시본 보호에 막힌다(스테이징은 계속 옵션을 쓴다)
+    const code = await main(['seed:import'], ENV, d);
+    expect(d.outs.join('')).not.toContain('publishedDrafts');
+    expect([code, d.errs.join('')]).toEqual([1, expect.stringMatching(/published|게시|draft/)]);
   });
 });

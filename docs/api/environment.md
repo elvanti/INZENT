@@ -4,13 +4,13 @@
 
 API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증한다. 하나라도 잘못되면 변수 이름과 이유만 출력하고 시작하지 않는다(fail fast, 값은 출력하지 않는다). **비밀 값은 이 문서에 적지 않는다.** 비밀은 시크릿 저장소·`env.md`(커밋 금지)로만 주입한다. 이 파일 외에 서버 코드가 직접 읽는 환경변수는 없다.
 
-`BZ_ENV`가 `production`이면 아래 "운영 제약"이 추가로 적용된다.
+`BZ_ENV`가 `production` 또는 `staging`이면 아래 "운영 제약"(§7)이 추가로 적용된다. `staging`의 예외는 §7 끝에 있다.
 
 ## 1. 서버·로그
 
 | 이름 | 필수 | 기본값 | 형식·설명 |
 |---|---|---|---|
-| `BZ_ENV` | 아니오 | `development` | `development` \| `production` \| `test`. 운영 제약의 스위치 |
+| `BZ_ENV` | 아니오(compose 는 필수) | `development` | `development` \| `staging` \| `production` \| `test`. 운영 제약의 스위치. `staging`(공개 스테이징, R52-S1)은 `production`과 같은 제약을 쓰고 예외는 셋뿐이다(§7). 그 밖의 값(오타)은 시작 거부 |
 | `PORT` | 아니오 | `8080` | 1~65535 정수 |
 | `HOST` | 아니오 | `127.0.0.1` | 바인드 주소 |
 | `BZ_TRUST_PROXY_ALLOW_PUBLIC` | 아니오 | `0` | `1` 이면 공인 대역 CIDR 도 신뢰 프록시로 받는다(프록시가 다른 호스트에 있을 때만) |
@@ -40,7 +40,7 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
   - `$host`는 Caddy가 사이트 주소로 매칭한 Host 값이다.
   - API는 `req.hostname`·`req.protocol`을 쓰지 않고(lint `no-restricted-properties`), 링크·Origin은 `BZ_WEB_BASE_URL`·`BZ_ALLOWED_ORIGINS`로 만든다.
 - API 쪽 방어: 신뢰 프록시가 넘긴 클라이언트 주소가 IP 가 아니면 연결 주소로 대체하고 경고한다. 신뢰 대역 밖 상대가 보낸 XFF 는 무시하고 표식만 로그에 남긴다(값은 남기지 않는다).
-- compose 네트워크 subnet을 고정하고(`172.31.250.0/24`, R52) 그 값을 `BZ_TRUST_PROXY_CIDRS=172.31.250.0/24`로 준다. api 포트는 외부에 게시하지 않는다(nginx만 127.0.0.1에 게시). 그래야 신뢰 대역 밖에서 api에 직접 닿는 연결이 없다.
+- compose 네트워크 subnet을 고정하고(`172.31.250.0/24`, R52) nginx(web) 주소를 `172.31.250.10`으로 고정해 `BZ_TRUST_PROXY_CIDRS=172.31.250.10/32`로 준다(B-1: 망 전체를 믿으면 같은 망의 다른 컨테이너가 XFF 를 위조할 수 있다). api 포트는 외부에 게시하지 않는다(nginx만 127.0.0.1에 게시). 그래야 신뢰 대역 밖에서 api에 직접 닿는 연결이 없다.
 - CORS는 허용하지 않는다(D-043 같은 출처). nginx도 `Access-Control-Allow-*`를 붙이지 않는다.
 - **그 밖의 nginx 설정**
   - 업로드 한도: `client_max_body_size 20m`(api `FILE_MAX_BYTES` 20MiB와 같다).
@@ -109,12 +109,12 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | `BZ_SMTP_HOST` | `BZ_MAILER=smtp`일 때 필수 | 없음 | SMTP 호스트 |
 | `BZ_SMTP_PORT` | 아니오 | `587` | 1~65535 |
 | `BZ_SMTP_SECURE` | 아니오 | `0` | `1`: 연결부터 TLS(465). `0`: STARTTLS(587). STARTTLS 강제 여부는 `BZ_SMTP_REQUIRE_TLS` |
-| `BZ_SMTP_REQUIRE_TLS` | 아니오 | `1` | `0` \| `1`. `1`이면 `BZ_SMTP_SECURE=0`일 때 STARTTLS 필수(`requireTLS`, 실패하면 보내지 않음). `0`은 비운영(`BZ_ENV`≠`production`)이면서 `BZ_SMTP_HOST`가 loopback(`localhost`·`127.0.0.1`·`::1`, 개발 mailpit)일 때만 허용(R42-M2) |
+| `BZ_SMTP_REQUIRE_TLS` | 아니오 | `1` | `0` \| `1`. `1`이면 `BZ_SMTP_SECURE=0`일 때 STARTTLS 필수(`requireTLS`, 실패하면 보내지 않음). `0`은 `development`·`test`·`staging`이면서 `BZ_SMTP_HOST`가 loopback(`localhost`·`127.0.0.1`·`::1`, mailpit)일 때만 허용(R42-M2·R52-S1). `production`은 불가 |
 | `BZ_SMTP_USER` | 아니오(운영 smtp는 필수) | 없음 | `BZ_SMTP_PASSWORD`와 둘 다 주거나 둘 다 비운다 |
 | `BZ_SMTP_PASSWORD` | 아니오(운영 smtp는 필수) | 없음 | 위와 짝 |
 | `BZ_MAIL_FROM` | `BZ_MAILER=smtp`일 때 필수 | 없음 | 보내는 주소. `이름 <addr@example.com>` 또는 주소만(줄바꿈 불가) |
 
-## 7. 운영 제약 (`BZ_ENV=production`)
+## 7. 운영 제약 (`BZ_ENV=production`·`staging`)
 
 아래를 어기면 서버가 시작되지 않는다.
 
@@ -132,12 +132,20 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | SMTP TLS 강제를 끌 수 없음 | `BZ_SMTP_REQUIRE_TLS=0`(loopback 호스트여도) | `BZ_SMTP_REQUIRE_TLS` |
 | 마이그레이터 URL 금지(일회성 배포 작업 전용, R44-S1) | api 에 `BZ_DB_URL_MIGRATOR` 또는 `BZ_DB_URL_MIGRATOR_FILE` 지정. 비운영에서는 경고만 | `BZ_DB_URL_MIGRATOR` |
 
+`staging` 예외(R52-S1, 이 셋 말고는 `production`과 같다. `back/api/test/env-staging.test.ts`가 고정):
+
+1. `BZ_SMTP_HOST`가 loopback(같은 네트워크 이름공간의 mailpit)이면 `BZ_SMTP_REQUIRE_TLS=0` 허용.
+2. 같은 조건에서 SMTP 자격 증명(`BZ_SMTP_USER`·`BZ_SMTP_PASSWORD`) 생략 허용. loopback 이 아닌 호스트는 `staging`에서도 둘 다 필수.
+3. jobs `seed:import --publish-drafts` 허용(`BZ_ENV`가 `development`·`staging`·`test`로 명시됐을 때만. 미설정·`production` 거부, `jobs --help`).
+
+가드 판정은 코드에서 `isProdLike(BZ_ENV)` 하나로 한다(`production` 직접 비교 금지). `LogMailer`는 `development`·`test`에서만 만들어진다.
+
 모든 모드에 적용되는 교차 제약:
 
 - `BZ_DEV_SEED=1`은 `BZ_DEV_PGLITE=1`일 때만 허용.
-- `BZ_ENV`가 `production`이 아니고 `BZ_DEV_PGLITE`가 `1`이 아니면 `BZ_DB_URL_APP` 필수.
+- `BZ_ENV`가 `production`·`staging`이 아니고 `BZ_DEV_PGLITE`가 `1`이 아니면 `BZ_DB_URL_APP` 필수.
 - `BZ_MAILER=smtp`이면 `BZ_SMTP_HOST`·`BZ_MAIL_FROM` 필수, `BZ_SMTP_USER`·`BZ_SMTP_PASSWORD`는 짝으로만.
-- `BZ_SMTP_REQUIRE_TLS=0`은 비운영 + loopback 호스트에서만(위 §6).
+- `BZ_SMTP_REQUIRE_TLS=0`은 `production`이 아닌 모드 + loopback 호스트에서만(위 §6).
 - `BZ_OBJECT_STORE=s3`이면 `BZ_S3_BUCKET` 필수, `BZ_S3_ACCESS_KEY_ID`·`BZ_S3_SECRET_ACCESS_KEY`는 짝으로만.
 
 ## 8. 비밀 파일 주입 (`<이름>_FILE`, R43)

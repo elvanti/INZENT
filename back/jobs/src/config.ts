@@ -22,6 +22,20 @@ export interface Config {
 
 export type DbUrlKey = 'BZ_DB_URL_MIGRATOR' | 'BZ_DB_URL_JOBS';
 
+/**
+ * 실행 모드(api config 와 같은 값). staging(공개 스테이징, R52-S1)은 production 과 같은 가드를 쓴다.
+ * 가드 판정은 반드시 isProdLike 로 한다('production' 직접 비교 금지, test/cli.test.ts 가 검사).
+ */
+export const BZ_ENVS = ['development', 'staging', 'production', 'test'] as const;
+export function isProdLike(env: string | undefined): boolean {
+  return env === 'production' || env === 'staging';
+}
+/**
+ * 되돌릴 수 없는 비운영 전용 동작(seed:import --publish-drafts, R52-S6)의 허용 목록. 명시한 값만 허용한다:
+ * BZ_ENV 를 빠뜨린 운영(미설정)이나 오타는 거부한다(기본값 development 로 열리지 않게).
+ */
+export const PUBLISH_DRAFTS_ENVS: readonly string[] = ['development', 'staging', 'test'];
+
 export class ConfigError extends Error {
   override name = 'ConfigError';
 }
@@ -91,6 +105,8 @@ export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: s
   for (const w of files.warnings) (opts.warn ?? ((m: string) => console.warn(`설정 경고: ${m}`)))(w);
   const env = files.env;
   const issues: string[] = [...files.issues];
+  // 오타(prod 등)가 가드 밖(비운영)으로 새지 않게 값을 검사한다. 미설정은 development
+  if (env.BZ_ENV && !(BZ_ENVS as readonly string[]).includes(env.BZ_ENV)) issues.push(`BZ_ENV: ${BZ_ENVS.join(' | ')}`);
   const url = (k: DbUrlKey): string | undefined => {
     const v = env[k] || undefined;
     if (v === undefined) return undefined;
@@ -118,8 +134,8 @@ export function loadObjectStore(
 ): { kind: 's3'; s3: S3Config } | { kind: 'fs'; dir: string } | null {
   const kind = source.BZ_OBJECT_STORE || 'fs';
   const issues: string[] = [];
-  if (!['development', 'production', 'test'].includes(source.BZ_ENV || 'development'))
-    issues.push('BZ_ENV: development | production | test');
+  if (!(BZ_ENVS as readonly string[]).includes(source.BZ_ENV || 'development'))
+    issues.push(`BZ_ENV: ${BZ_ENVS.join(' | ')}`);
   if (kind !== 'fs' && kind !== 's3') issues.push('BZ_OBJECT_STORE: fs | s3');
   let s3: S3Config | undefined;
   if (kind === 's3') {
@@ -127,7 +143,7 @@ export function loadObjectStore(
     for (const w of files.warnings) (opts.warn ?? ((m: string) => console.warn(`설정 경고: ${m}`)))(w);
     issues.push(...files.issues);
     s3 = s3Config(files.env, issues);
-  } else if (source.BZ_ENV === 'production') {
+  } else if (isProdLike(source.BZ_ENV)) {
     // 운영은 s3 만(api 와 같은 규칙, D1). fs 로 잘못 두면 없는 파일 삭제가 성공해 S3 객체가 남은 채 '삭제됨'으로 기록되고,
     // 아예 비우면 저장소 없음(null)이 되어 파기된 키의 암호문 객체가 영구히 남는데도 명령은 성공으로 보인다
     issues.push('BZ_OBJECT_STORE: 운영에서는 s3 필수(fs·BZ_OBJECT_DIR·미설정 금지)');

@@ -147,7 +147,7 @@ describe('SMTP TLS(R42-M2): BZ_SMTP_REQUIRE_TLS 기본 1, 0 은 개발 loopback(
         requireTLS: false,
       });
     expect(run({ ...dev, ...smtp, BZ_SMTP_HOST: 'smtp.example.com', BZ_SMTP_REQUIRE_TLS: '0' }).error).toMatch(
-      /BZ_SMTP_REQUIRE_TLS: 0 은 개발의 loopback/,
+      /BZ_SMTP_REQUIRE_TLS: 0 은 개발·스테이징의 loopback/,
     );
     expect(run({ ...prod, BZ_SMTP_HOST: '127.0.0.1', BZ_SMTP_REQUIRE_TLS: '0' }).error).toMatch(/BZ_SMTP_REQUIRE_TLS/);
   });

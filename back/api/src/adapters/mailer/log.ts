@@ -8,7 +8,9 @@ export class LogMailer implements Mailer {
     env: string,
     private readonly write: (line: string) => void = (line) => console.info(line),
   ) {
-    if (env === 'production') throw new Error('LogMailer 는 운영에서 쓸 수 없다(토큰이 로그에 남는다)');
+    // 허용 목록: 개발·테스트만(staging·production·오타 모두 거부, R52-S1)
+    if (env !== 'development' && env !== 'test')
+      throw new Error('LogMailer 는 개발·테스트에서만 쓴다(토큰이 로그에 남는다)');
   }
 
   async send(m: MailMessage): Promise<{ messageId: string }> {
