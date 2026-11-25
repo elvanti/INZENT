@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { openPdf } from './pdf.mjs';
 
 const [, , file, pageArg, out, layoutFile, crop] = process.argv;
 if (!file || !pageArg || !out) {
@@ -12,7 +12,7 @@ if (!file || !pageArg || !out) {
   process.exit(2);
 }
 const n = Number(pageArg);
-const doc = await getDocument({ data: new Uint8Array(fs.readFileSync(file)), verbosity: 0 }).promise;
+const doc = await openPdf(file);
 const page = await doc.getPage(n);
 const base = page.getViewport({ scale: 1 });
 const [W, H] = [base.width, base.height];

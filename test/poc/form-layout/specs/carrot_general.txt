@@ -1,0 +1,25 @@
+non_life carrot_general 캐롯손해보험.pdf 1
+# 1쪽 청구서 (보험금청구권자 = 피보험자)
+1 113 730 party.insured.name w=135
+1 309 730 party.insured.address w=250 size=8
+1 120 709 party.insured.rrn w=245
+1 120 687 party.insured.phone w=215
+1 113 666 party.insured.job w=135
+1 397 548 field.accident_place w=160
+1 113 471 field.accident_cause w=200
+1 209 451 field.auto_insurance_processed c size=9 value=true
+1 242 451 field.auto_insurance_processed c size=9 value=false
+1 351 452 field.manager_company w=75 size=8
+1 496 452 field.manager_contact w=60 size=8
+1 202 434 field.car_number w=110
+1 110 352 party.beneficiary.bank_name w=105
+1 303 352 party.beneficiary.account_number w=255
+1 110 333 party.beneficiary.account_holder w=105
+1 400 141 party.insured.name w=110
+1 515 136 party.insured.signature s w=50 size=9
+1 515 113 party.guardian_father.signature s w=50 size=9
+# 3쪽 동의서 서명
+3 435 146 party.insured.name w=90
+3 527 141 party.insured.signature s w=45 size=9
+3 435 123 party.guardian_father.name w=90
+3 527 118 party.guardian_father.signature s w=45 size=9

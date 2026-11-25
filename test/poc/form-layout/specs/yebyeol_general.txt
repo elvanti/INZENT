@@ -1,0 +1,28 @@
+non_life yebyeol_general 예별손해보험.pdf 1
+# 1쪽 청구서
+1 143 742 party.insured.name w=68
+1 267 742 party.insured.rrn w=185
+1 143 724 party.insured.phone w=215
+1 415 724 party.insured.job w=140
+1 143 704 party.insured.address w=410 size=9
+1 143 667 party.contractor.name w=68
+1 267 667 party.contractor.rrn w=185
+1 144 648 party.insured.name c size=7
+1 281 648 party.insured.name w=100
+1 143 629 party.insured.phone w=155
+1 377 461 field.accident_place w=178
+1 134 430 field.accident_cause w=420
+1 179 349 field.auto_insurance_processed c size=7 value=true
+1 223 349 field.auto_insurance_processed c size=7 value=false
+1 305 350 field.manager_company w=90 size=8
+1 160 332 field.car_number w=150
+1 97 205 party.beneficiary.bank_name w=105
+1 266 205 party.beneficiary.account_number w=162
+1 474 205 party.beneficiary.account_holder w=80
+1 366 103 party.beneficiary.name w=130
+1 508 98 party.beneficiary.signature s w=46 size=9
+# 5쪽 동의서 서명
+5 390 113 party.insured.name w=110
+5 505 108 party.insured.signature s w=50 size=9
+5 390 83 party.guardian_father.name w=110
+5 505 78 party.guardian_father.signature s w=50 size=9

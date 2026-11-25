@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "non_life",
+  "templateVersion": 1,
+  "insurer": "samsung_fire",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "samsung_fire/general.pdf",
+    "sha256": "d7dbded705789e292e262fa0543b4611dfb3f17d0f59ec9374500e1c2f89e8ec"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 124, "y": 664, "w": 82 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 271, "y": 664, "w": 125 },
+    { "source": "party.insured.job", "kind": "text", "page": 1, "x": 472, "y": 664, "w": 70, "size": 8 },
+    { "source": "party.contractor.name", "kind": "text", "page": 1, "x": 124, "y": 644, "w": 82 },
+    { "source": "party.contractor.rrn", "kind": "text", "page": 1, "x": 271, "y": 644, "w": 125 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 189, "y": 624, "w": 76 },
+    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 312, "y": 624, "w": 85 },
+    { "source": "field.accident_place", "kind": "text", "page": 1, "x": 331, "y": 506, "w": 210 },
+    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 110, "y": 486, "w": 430 },
+    { "source": "field.car_number", "kind": "text", "page": 1, "x": 171, "y": 446, "w": 98 },
+    {
+      "source": "field.auto_insurance_processed",
+      "kind": "check",
+      "page": 1,
+      "x": 212,
+      "y": 426,
+      "size": 7,
+      "value": "false"
+    },
+    {
+      "source": "field.auto_insurance_processed",
+      "kind": "check",
+      "page": 1,
+      "x": 244,
+      "y": 426,
+      "size": 7,
+      "value": "true"
+    },
+    { "source": "field.manager_company", "kind": "text", "page": 1, "x": 304, "y": 427, "w": 80, "size": 8 },
+    { "source": "field.manager_contact", "kind": "text", "page": 1, "x": 436, "y": 427, "w": 85, "size": 8 },
+    { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 187, "y": 335, "w": 72 },
+    { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 304, "y": 335, "w": 128 },
+    { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 471, "y": 335, "w": 70 },
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 434, "y": 176, "w": 80 },
+    { "source": "party.insured.signature", "kind": "signature", "page": 1, "x": 518, "y": 172, "w": 42, "size": 7 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 1, "x": 434, "y": 162, "w": 80 },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 1,
+      "x": 518,
+      "y": 158,
+      "w": 42,
+      "size": 7
+    },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 434, "y": 148, "w": 80 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 518, "y": 144, "w": 42, "size": 7 },
+    { "source": "party.insured.name", "kind": "text", "page": 5, "x": 408, "y": 440, "w": 105 },
+    { "source": "party.insured.signature", "kind": "signature", "page": 5, "x": 516, "y": 435, "w": 45, "size": 9 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 5, "x": 408, "y": 420, "w": 105 },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 5,
+      "x": 516,
+      "y": 415,
+      "w": 45,
+      "size": 9
+    },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 5, "x": 408, "y": 400, "w": 105 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 5, "x": 516, "y": 395, "w": 45, "size": 9 },
+    { "source": "party.insured.name", "kind": "text", "page": 6, "x": 403, "y": 331, "w": 110 },
+    { "source": "party.insured.signature", "kind": "signature", "page": 6, "x": 516, "y": 327, "w": 45, "size": 9 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 6, "x": 403, "y": 311, "w": 110 },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 6,
+      "x": 516,
+      "y": 307,
+      "w": 45,
+      "size": 9
+    },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 6, "x": 403, "y": 291, "w": 110 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 6, "x": 516, "y": 287, "w": 45, "size": 9 }
+  ]
+}

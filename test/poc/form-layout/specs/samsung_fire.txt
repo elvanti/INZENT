@@ -1,0 +1,38 @@
+non_life samsung_fire 삼성화재.pdf 1
+# 1쪽 청구서 (글꼴이 한글 cMap 을 써서 cMap 없이는 안 보였음 — scripts/pdf.mjs)
+1 124 664 party.insured.name w=82
+1 271 664 party.insured.rrn w=125
+1 472 664 party.insured.job w=70 size=8
+1 124 644 party.contractor.name w=82
+1 271 644 party.contractor.rrn w=125
+1 189 624 party.beneficiary.name w=76
+1 312 624 party.beneficiary.phone w=85
+1 331 506 field.accident_place w=210
+1 110 486 field.accident_cause w=430
+1 171 446 field.car_number w=98
+1 212 426 field.auto_insurance_processed c size=7 value=false
+1 244 426 field.auto_insurance_processed c size=7 value=true
+1 304 427 field.manager_company w=80 size=8
+1 436 427 field.manager_contact w=85 size=8
+1 187 335 party.beneficiary.bank_name w=72
+1 304 335 party.beneficiary.account_number w=128
+1 471 335 party.beneficiary.account_holder w=70
+1 434 176 party.insured.name w=80
+1 518 172 party.insured.signature s w=42 size=7
+1 434 162 party.guardian_father.name w=80
+1 518 158 party.guardian_father.signature s w=42 size=7
+1 434 148 party.beneficiary.name w=80
+1 518 144 party.beneficiary.signature s w=42 size=7
+# 5·6쪽 동의서 서명
+5 408 440 party.insured.name w=105
+5 516 435 party.insured.signature s w=45 size=9
+5 408 420 party.guardian_father.name w=105
+5 516 415 party.guardian_father.signature s w=45 size=9
+5 408 400 party.beneficiary.name w=105
+5 516 395 party.beneficiary.signature s w=45 size=9
+6 403 331 party.insured.name w=110
+6 516 327 party.insured.signature s w=45 size=9
+6 403 311 party.guardian_father.name w=110
+6 516 307 party.guardian_father.signature s w=45 size=9
+6 403 291 party.beneficiary.name w=110
+6 516 287 party.beneficiary.signature s w=45 size=9

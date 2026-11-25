@@ -2,7 +2,7 @@
 //   node scripts/extract.mjs <pdf> [쪽] [찾을 글자(정규식)]
 // 쪽을 주지 않으면 모든 쪽. 글자가 없는 쪽(스캔 이미지)은 render.mjs 격자 이미지로 잰다.
 import fs from 'node:fs';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { openPdf } from './pdf.mjs';
 
 const [, , file, pageArg, pattern] = process.argv;
 if (!file) {
@@ -10,7 +10,7 @@ if (!file) {
   process.exit(2);
 }
 const re = pattern ? new RegExp(pattern) : null;
-const doc = await getDocument({ data: new Uint8Array(fs.readFileSync(file)), verbosity: 0 }).promise;
+const doc = await openPdf(file);
 const pages = pageArg ? [Number(pageArg)] : Array.from({ length: doc.numPages }, (_, i) => i + 1);
 for (const n of pages) {
   const page = await doc.getPage(n);

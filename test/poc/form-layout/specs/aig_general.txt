@@ -1,0 +1,32 @@
+non_life aig_general AIG손해보험.pdf 1
+# 1쪽 청구서(스캔 이미지라 격자로 잼)
+1 117 715 party.insured.name w=160
+1 354 715 party.insured.rrn w=208
+1 117 695 party.insured.phone w=160
+1 354 695 party.insured.job w=82 size=8
+1 117 650 party.beneficiary.name w=78
+1 296 650 party.beneficiary.rrn w=138
+1 297 624 party.insured.name c size=7
+1 106 466 field.accident_cause w=190 size=9
+1 439 454 field.accident_place w=125
+1 179 413 field.auto_insurance_processed c size=7 value=true
+1 207 413 field.auto_insurance_processed c size=7 value=false
+1 357 413 field.manager_company w=75 size=8
+1 166 393 field.car_number w=130
+1 82 322 party.beneficiary.bank_name w=105
+1 244 322 party.beneficiary.account_holder w=100
+1 399 322 party.beneficiary.account_number w=165
+1 82 303 party.beneficiary.address w=262 size=8
+1 399 303 party.beneficiary.phone w=165
+1 509 59 party.insured.name c size=8
+1 412 35 party.beneficiary.name w=110
+1 525 31 party.beneficiary.signature s w=40 size=8
+# 5·6쪽 동의서 서명(글꼴에 글자 정보가 없어 이미지로 잼)
+5 118 322 party.insured.name w=95
+5 250 314 party.insured.signature s w=50 size=10
+5 118 288 party.beneficiary.name w=95
+5 250 280 party.beneficiary.signature s w=50 size=10
+6 118 90 party.insured.name w=95
+6 250 82 party.insured.signature s w=50 size=10
+6 372 90 party.guardian_father.name w=95
+6 505 82 party.guardian_father.signature s w=50 size=10

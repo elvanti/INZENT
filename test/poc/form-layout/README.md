@@ -40,3 +40,15 @@ node scripts/render.mjs <pdf> <쪽> out/a.png [layout.json|-] [x0,y0,x1,y1]   # 
 | 하나손해보험 | non_life | 1 · 5 서명 | draft, 미리보기 확인 |
 | NH농협손해보험 | non_life | 1 · 5 서명 | draft, 미리보기 확인 |
 | 카카오페이손해보험 | non_life | 1 · 4 서명 | draft, 미리보기 확인 |
+| 캐롯손해보험 | non_life | 1 · 3 서명 | draft, 미리보기 확인 |
+| 한화손해보험 | non_life | 1 · 3 서명(캐롯과 같은 양식) | draft, 미리보기 확인 |
+| 신한EZ손해보험 | non_life | 1 · 5 서명(쪽 540x780pt) | draft, 미리보기 확인 |
+| AIG손해보험 | non_life | 1(스캔) · 5·6 서명(글자 정보 없는 글꼴) | draft, 미리보기 확인 |
+| 라이나손해보험 | non_life | 1 · 4 서명 | draft, 미리보기 확인 |
+| 예별손해보험 | non_life | 1 · 5 서명 | draft, 미리보기 확인 |
+| 롯데손해보험 | non_life | 1(스캔) · 5·6 서명 | draft, 미리보기 확인 |
+| 삼성화재 | non_life | 1 · 5·6 서명 | draft, 미리보기 확인 |
+
+- `scripts/pdf.mjs`: 한글 CID 글꼴(삼성화재·하나생명·DB생명·푸본현대 등)은 pdf.js 에 cMap 경로를 **파일 경로**로 줘야 그려지고 추출된다(URL 로 주면 한글 폴더 이름이 퍼센트 인코딩돼 못 읽음).
+- `scripts/sheet.mjs`: 여러 쪽을 작게 한 장에 모아 서명 칸이 있는 쪽을 찾는다.
+- 진짜 스캔(글자 없음): AIG 1쪽·롯데·AIA생명·한화생명·신협, 수협·MG 2쪽 이후.

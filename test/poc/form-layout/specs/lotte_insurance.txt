@@ -1,0 +1,26 @@
+non_life lotte_insurance 롯데손해보험.pdf 1
+# 1쪽 청구서(스캔 이미지라 격자로 잼)
+1 163 613 party.insured.name w=80
+1 317 613 party.insured.rrn w=230
+1 163 591 party.insured.job w=80
+1 163 568 party.contractor.name w=80
+1 317 568 party.contractor.rrn w=230
+1 163 546 party.insured.name w=80
+1 317 546 party.insured.phone w=205
+1 312 501 party.insured.address w=240 size=8
+1 104 426 field.accident_place w=270
+1 104 404 field.accident_cause w=270
+1 163 382 field.car_number w=80
+1 313 382 field.manager_company w=63 size=8
+1 461 381 field.auto_insurance_processed c size=10 value=true
+1 490 381 field.auto_insurance_processed c size=10 value=false
+1 104 255 party.beneficiary.account_holder w=140
+1 104 232 party.beneficiary.bank_name w=140
+1 317 232 party.beneficiary.account_number w=230
+1 313 110 party.beneficiary.name w=120
+1 445 104 party.beneficiary.signature s w=100 size=10
+# 5쪽(필수)·6쪽(선택) 동의서 서명 — 본인·법정대리인 서명 칸
+5 45 152 party.insured.signature s w=130 size=7
+5 215 152 party.guardian_father.signature s w=130 size=7
+6 45 307 party.insured.signature s w=130 size=7
+6 215 307 party.guardian_father.signature s w=130 size=7
