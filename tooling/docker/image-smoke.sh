@@ -64,15 +64,21 @@ SEC=$(mktemp -d)
 cleanup() { sudo_ rm -rf "$SEC"; docker rm -f bz-smoke-web >/dev/null 2>&1 || true; }
 sudo_() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 trap cleanup EXIT
+# 순서: 권한은 러너 사용자가 소유한 동안 파일 이름을 직접 적어 바꾸고, 소유자(10001) 변경은 맨 마지막에 한다.
+# (전에는 디렉터리를 먼저 10001 로 넘겨 러너가 목록을 못 읽었고, 펼쳐지지 않은 glob '*' 가 chmod 에 그대로 넘어가 실패했다)
+SECRET_FILES=(db_url_app db_url_crypto jwt_secret pepper device_code_pepper totp_key smtp_password s3_access_key_id s3_secret_access_key)
 printf 'postgres://bz_app:x@127.0.0.1:59999/bz' >"$SEC/db_url_app"
 printf 'postgres://bz_crypto:x@127.0.0.1:59999/bz' >"$SEC/db_url_crypto"
 for f in jwt_secret pepper device_code_pepper totp_key; do key >"$SEC/$f"; done
 printf 'smtp-pw' >"$SEC/smtp_password"
 printf 'AKIDSMOKE' >"$SEC/s3_access_key_id"
 printf 'smoke-secret' >"$SEC/s3_secret_access_key"
-sudo_ chown -R 10001:10001 "$SEC"
-sudo_ chmod 0400 "$SEC"/*
-sudo_ chmod 0500 "$SEC"
+for f in "${SECRET_FILES[@]}"; do
+  [ -f "$SEC/$f" ] || fail "비밀 파일을 만들지 못했다: $f"
+  chmod 0400 "$SEC/$f"
+done
+chmod 0500 "$SEC"
+sudo_ chown -R 10001:10001 "$SEC" # 컨테이너 uid 10001 이 0400 파일을 읽는다(S2 와 같은 조건)
 set +e
 out=$(timeout 60 docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   -v "$SEC:/run/secrets:ro" \
