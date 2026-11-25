@@ -40,7 +40,8 @@ describe('data/ 시드 import(TASK-052)', () => {
   });
 
   const nonLife = () => repoFiles().find((f) => f.path === 'claim-templates/non_life/v1.json')!;
-  const insurer = { path: 'insurers/ganada.json', data: { schemaVersion: 1, id: 7, code: 'ganada', name: '가나다손해보험', shortName: '가나다', callCenterPhone: '15881234', kind: 'mutual_aid', lines: [{ line: 'non_life', claimFaxNumber: '0212345678', claimFaxMode: 'fixed', faxSource: 'official', sourceUrl: 'https://example.com', verifiedAt: '2026-11-01' }] } };
+  // 실제 data/ 보험사 id(손보 1~99·생명 101~199·공제 201~)와 겹치지 않게 — 앞 테스트가 실제 시드(양식 배치 포함)를 이미 넣어 둔다
+  const insurer = { path: 'insurers/ganada.json', data: { schemaVersion: 1, id: 9001, code: 'ganada', name: '가나다손해보험', shortName: '가나다', callCenterPhone: '15881234', kind: 'mutual_aid', lines: [{ line: 'non_life', claimFaxNumber: '0212345678', claimFaxMode: 'fixed', faxSource: 'official', sourceUrl: 'https://example.com', verifiedAt: '2026-11-01' }] } };
   const layout = (status: string) => ({
     path: 'claim-forms/non_life/ganada/v1.json',
     data: { schemaVersion: 1, templateLine: 'non_life', templateVersion: 1, insurer: 'ganada', version: 1, status, basePdf: null, fieldMap: [{ source: 'field.accident_detail_mode', kind: 'check', page: 1, x: 1, y: 1, value: 'attached' }] },
@@ -52,7 +53,7 @@ describe('data/ 시드 import(TASK-052)', () => {
     expect(r).toMatchObject({ insurers: 1, insurerLines: 1, layouts: { inserted: 1 } });
     const changed = { ...insurer, data: { ...insurer.data, lines: [{ ...insurer.data.lines[0], claimFaxNumber: '0299998888' }] } };
     await importSeed(pg, [tpl, changed, layout('draft')]);
-    expect((await pg.query<{ f: string }>(`select claim_fax_number f from ref.insurer_line where insurer_id = 7`)).rows[0]!.f).toBe('0299998888');
+    expect((await pg.query<{ f: string }>(`select claim_fax_number f from ref.insurer_line where insurer_id = 9001`)).rows[0]!.f).toBe('0299998888');
   });
 
   it('실제 data/ 보험사 시드를 적재하고 mode별 건수·고객센터 번호가 시드와 일치한다(D-053 T2-3)', async () => {
@@ -76,11 +77,11 @@ describe('data/ 시드 import(TASK-052)', () => {
 
   it('두 컬럼 CHECK: fixed는 팩스 필수, customer_issued는 NULL 허용, 고객센터 번호 형식', async () => {
     await importSeed(pg, [nonLife(), insurer]);
-    expect((await pg.query<{ m: string; c: string }>(`select claim_fax_mode m, call_center_phone c from ref.insurer_line where insurer_id = 7`)).rows[0]).toEqual({ m: 'fixed', c: '15881234' });
-    await pg.query(`update ref.insurer_line set claim_fax_mode = 'customer_issued', claim_fax_number = null where insurer_id = 7`);
-    await expect(pg.query(`update ref.insurer_line set claim_fax_mode = 'fixed' where insurer_id = 7`)).rejects.toThrow(/insurer_line_fax_mode_number/);
-    await expect(pg.query(`update ref.insurer_line set claim_fax_number = '0212345678' where insurer_id = 7`)).rejects.toThrow(/insurer_line_fax_mode_number/);
-    await expect(pg.query(`update ref.insurer_line set call_center_phone = '02-1' where insurer_id = 7`)).rejects.toThrow(/call_center_phone_check/);
+    expect((await pg.query<{ m: string; c: string }>(`select claim_fax_mode m, call_center_phone c from ref.insurer_line where insurer_id = 9001`)).rows[0]).toEqual({ m: 'fixed', c: '15881234' });
+    await pg.query(`update ref.insurer_line set claim_fax_mode = 'customer_issued', claim_fax_number = null where insurer_id = 9001`);
+    await expect(pg.query(`update ref.insurer_line set claim_fax_mode = 'fixed' where insurer_id = 9001`)).rejects.toThrow(/insurer_line_fax_mode_number/);
+    await expect(pg.query(`update ref.insurer_line set claim_fax_number = '0212345678' where insurer_id = 9001`)).rejects.toThrow(/insurer_line_fax_mode_number/);
+    await expect(pg.query(`update ref.insurer_line set call_center_phone = '02-1' where insurer_id = 9001`)).rejects.toThrow(/call_center_phone_check/);
   });
 
   it('검증 실패면 아무것도 쓰지 않는다, 게시된 템플릿 내용을 바꾸면 실패(새 버전 필요)', async () => {

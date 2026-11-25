@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { legalBodyText, validateSeedFiles, type SeedFile } from '@bozone/shared';
 import type { Sql } from '../sql.js';
 
@@ -157,7 +158,8 @@ export async function importSeed(
         report.layouts.inserted += 1;
         continue;
       }
-      const same = JSON.stringify(cur.field_map) === JSON.stringify(l.fieldMap);
+      // jsonb 는 객체 키 순서를 바꿔 저장하므로 문자열 비교는 늘 "다름"이 된다(배열 순서는 그대로 비교)
+      const same = isDeepStrictEqual(cur.field_map, l.fieldMap);
       if (same && cur.status === l.status) {
         report.layouts.unchanged += 1;
         continue;
