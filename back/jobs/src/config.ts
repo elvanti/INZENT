@@ -127,9 +127,10 @@ export function loadObjectStore(
     for (const w of files.warnings) (opts.warn ?? ((m: string) => console.warn(`설정 경고: ${m}`)))(w);
     issues.push(...files.issues);
     s3 = s3Config(files.env, issues);
-  } else if (source.BZ_ENV === 'production' && source.BZ_OBJECT_DIR) {
-    // 운영은 s3 만(api 와 같은 규칙). fs 로 잘못 두면 없는 파일 삭제가 성공해 S3 객체가 남은 채 '삭제됨'으로 기록된다
-    issues.push('BZ_OBJECT_DIR: 운영에서는 fs 저장소를 쓰지 않는다(BZ_OBJECT_STORE=s3)');
+  } else if (source.BZ_ENV === 'production') {
+    // 운영은 s3 만(api 와 같은 규칙, D1). fs 로 잘못 두면 없는 파일 삭제가 성공해 S3 객체가 남은 채 '삭제됨'으로 기록되고,
+    // 아예 비우면 저장소 없음(null)이 되어 파기된 키의 암호문 객체가 영구히 남는데도 명령은 성공으로 보인다
+    issues.push('BZ_OBJECT_STORE: 운영에서는 s3 필수(fs·BZ_OBJECT_DIR·미설정 금지)');
   }
   if (issues.length) throw new ConfigError(`설정 오류: ${issues.join('; ')}`);
   if (s3) return { kind: 's3', s3 };

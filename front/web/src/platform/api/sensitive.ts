@@ -13,6 +13,8 @@ export const SENSITIVE_ENDPOINTS = [
   'listClaims',
   'getClaim',
   'getClaimSensitiveValues',
+  // 전송 현황: 수신 번호·자유 메모(D6에서 누락 발견, test/features/sensitive-cache-coverage.test.ts)
+  'getClaimDelivery',
   'listAttachments',
   'listSignatures',
   'listSigningLinks',

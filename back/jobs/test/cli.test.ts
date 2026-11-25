@@ -288,8 +288,19 @@ describe('R66 consent:correct CLI 경로 / R43-1', () => {
     expect(await main(['key:shred'], { ...ENV, BZ_ENV: 'production' }, p)).toBe(1);
     expect(p.errs.join('')).toMatch(/마이그레이터 URL/);
     expect(p.outs).toEqual([]);
+    // D1(refactor/dedup-back.md): 운영에서 저장소(s3)를 빠뜨리면 지울 객체가 없어도 종료 코드 1(키 파기 자체는 돈다)
+    const noStore = deps();
+    expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'production' }, noStore)).toBe(1);
+    expect(noStore.outs.join('')).toContain('"cmd":"key:shred"');
+    expect(noStore.errs.join('')).toMatch(/"stage":"store".*BZ_OBJECT_STORE/);
     const ok = deps();
-    expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'production' }, ok)).toBe(0);
+    expect(
+      await main(
+        ['key:shred'],
+        { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'production', BZ_OBJECT_STORE: 's3', BZ_S3_BUCKET: 'bz-objects' },
+        ok,
+      ),
+    ).toBe(0);
     // 저장소 설정 오류: 키 파기는 돌고(결과 출력) 종료 코드 1
     const bad = deps();
     expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_OBJECT_STORE: 's3' }, bad)).toBe(1);
