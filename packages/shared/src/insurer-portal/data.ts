@@ -103,7 +103,7 @@ export const INSURERS: readonly Insurer[] = [
       L('공식', 'https://www.meritzfire.com/'),
     ],
     phones: tel('1566-7711', '1577-7711', '02-3786-2777'),
-    fax: [N('질병', '0505-021-3400'), N('상해', '0505-021-3500')],
+    fax: [N('청구', '0505-021-3400')],
   },
   {
     id: 'hanwha-general',
@@ -169,7 +169,7 @@ export const INSURERS: readonly Insurer[] = [
     design: [L('설계전산', 'https://ga.linagi.com'), L('에이스전산', 'http://itm.aceinsurance.co.kr/')],
     policy: [L('처브/라이나 상품공시실', 'https://www.chubb.com/kr-kr/disclosure/product-disclosure.html')],
     phones: tel('1566-5800', '1833-9513', '02-6922-5100'),
-    fax: [N('질병·상해', '02-6742-3992'), N('치아', '02-6742-3991')],
+    fax: [N('청구', '02-6742-3992')],
   },
   {
     id: 'yebyeol-general',
@@ -248,7 +248,7 @@ export const INSURERS: readonly Insurer[] = [
     policy: [L('상품공시실', 'https://pbano.myangel.co.kr/'), L('공식', 'https://www.myangel.co.kr/')],
     phones: tel('1577-1004', '080-899-1004', '02-728-9900'),
     fax: [],
-    faxNote: '모바일 링크 접수(팩스 종료)',
+    faxNote: VIRTUAL,
   },
   {
     id: 'mirae-life',
@@ -295,7 +295,7 @@ export const INSURERS: readonly Insurer[] = [
     design: [L('설계전산', 'https://ga.lina.co.kr/')],
     policy: [L('공식/상품공시실', 'https://www.lina.co.kr/')],
     phones: tel('1588-0058', '1588-2442', '02-3781-2006'),
-    fax: [N('설계사 대리접수', '02-6944-1201'), N('고객', '02-6944-1200')],
+    fax: [N('청구', '02-6944-1201')],
   },
   {
     id: 'metlife',
@@ -367,7 +367,8 @@ export const INSURERS: readonly Insurer[] = [
     design: [L('설계전산', 'https://vpn.ibkinsu.co.kr/'), L('sf.ibki.co.kr', 'https://sf.ibki.co.kr')],
     policy: [L('공식/상품공시실', 'https://www.ibki.co.kr/')],
     phones: tel('1577-4117', '02-2270-1661', '02-2270-1692'),
-    fax: [N('청구', '02-2270-1577')],
+    fax: [],
+    faxNote: '연금보험 전용 — 보험금 팩스 청구 없음',
   },
   {
     id: 'fubon-hyundai-life',
