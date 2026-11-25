@@ -42,6 +42,7 @@ describe('getMe', () => {
       activeTenantId: owner.tenantId,
       memberships: expect.arrayContaining([{ tenantId: owner.tenantId, tenantName: expect.any(String), kind: expect.any(String), role: 'planner' }]),
       security: { totpEnabled: false, keySetupDoneAt: null, sessionDeviceId: null, mfaAt: null },
+      legalPending: false,
     });
     // 가입하면 본인 조직도 생기므로 planner의 멤버십은 2개(본인 조직 owner + 초대 조직 planner)
     expect(r.json().memberships).toHaveLength(2);
