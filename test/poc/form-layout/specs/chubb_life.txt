@@ -1,0 +1,33 @@
+life chubb_life 처브라이프.pdf 2
+# 1쪽 청구서 (사고일시는 년·월·일 칸 분리라 못 찍음)
+1 168 735 party.insured.name w=170
+1 405 735 party.insured.phone w=150
+1 168 715 party.insured.rrn w=385
+1 110 696 field.claim_reasons c size=7 value=hospitalization
+1 147 696 field.claim_reasons c size=7 value=surgery
+1 184 696 field.claim_reasons c size=7 value=diagnosis
+1 221 696 field.claim_reasons c size=7 value=disability
+1 258 696 field.claim_reasons c size=7 value=death_general
+1 422 696 field.claim_reasons c size=7 value=other
+1 420 659 field.accident_place w=135 size=8
+1 158 642 field.accident_cause w=395 size=8
+1 168 634 party.beneficiary.name w=170
+1 405 634 party.beneficiary.rrn w=150
+1 168 617 party.beneficiary.address w=170 size=8
+1 405 617 party.beneficiary.phone w=150
+1 150 597 party.beneficiary.bank_name w=100
+1 300 597 party.beneficiary.account_number w=150
+1 490 597 party.beneficiary.account_holder w=65
+1 100 307 party.insured.name w=150
+1 258 304 party.insured.signature s w=34 size=8
+1 340 307 party.beneficiary.name w=165
+1 513 304 party.beneficiary.signature s w=34 size=8
+# 3쪽 동의서 서명
+3 100 110 party.insured.name w=110
+3 214 107 party.insured.signature s w=34 size=7
+3 100 96 party.beneficiary.name w=110
+3 214 93 party.beneficiary.signature s w=34 size=7
+3 335 110 party.guardian_father.name w=100
+3 438 108 party.guardian_father.signature s w=34 size=7
+3 335 96 party.guardian_mother.name w=100
+3 438 93 party.guardian_mother.signature s w=34 size=7

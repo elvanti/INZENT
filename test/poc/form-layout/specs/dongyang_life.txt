@@ -1,0 +1,41 @@
+life dongyang_life 동양생명.pdf 2
+# 1쪽 청구서 (사고일시는 년·월·일 칸 분리라 못 찍음)
+1 70 708 party.insured.name w=80
+1 230 708 party.insured.rrn w=75
+1 445 708 party.insured.phone w=110
+1 120 646 party.beneficiary.name w=85
+1 270 646 party.beneficiary.rrn w=50
+1 120 631 party.beneficiary.phone w=85
+1 410 631 party.beneficiary.email w=145 size=9
+1 120 611 party.beneficiary.address w=240 size=8
+1 170 593 party.beneficiary.bank_name w=75
+1 285 593 party.beneficiary.account_number w=120
+1 455 593 party.beneficiary.account_holder w=100
+1 445 532 party.beneficiary.job w=110 size=8
+1 70 689 party.insured.job w=80 size=8
+1 115 379 field.claim_reasons c size=6 value=hospitalization
+1 153 379 field.claim_reasons c size=6 value=surgery
+1 191 379 field.claim_reasons c size=6 value=diagnosis
+1 229 379 field.claim_reasons c size=6 value=disability
+1 267 379 field.claim_reasons c size=6 value=death_general
+1 305 379 field.claim_reasons c size=6 value=fracture
+1 381 379 field.claim_reasons c size=6 value=medical_expense
+1 457 379 field.claim_reasons c size=6 value=other
+1 115 364 field.claim_scope c size=6 value=partial
+1 195 364 field.claim_scope_note w=150 size=8
+1 385 347 field.accident_place w=170 size=8
+1 175 337 field.accident_cause w=140 size=8
+1 412 337 field.disease_name w=145 size=8
+1 135 296 field.other_insurer_name w=110 size=8
+1 522 239 party.beneficiary.name c size=7
+1 375 191 party.beneficiary.name w=95
+1 500 187 party.beneficiary.signature s w=40 size=9
+# 4쪽 동의서 서명
+4 103 168 party.insured.name w=85
+4 210 164 party.insured.signature s w=60 size=9
+4 103 145 party.beneficiary.name w=85
+4 210 141 party.beneficiary.signature s w=60 size=9
+4 383 168 party.guardian_father.name w=70
+4 475 164 party.guardian_father.signature s w=60 size=9
+4 383 145 party.guardian_mother.name w=70
+4 475 141 party.guardian_mother.signature s w=60 size=9

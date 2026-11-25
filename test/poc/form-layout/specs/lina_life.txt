@@ -1,0 +1,41 @@
+life lina_life 라이나생명.pdf 2
+# 1쪽 청구서 (사고일시는 년·월·일 칸 분리라 못 찍음)
+1 82 664 party.insured.name w=65
+1 210 664 party.insured.rrn w=150
+1 403 664 party.insured.phone w=150
+1 82 604 party.beneficiary.name w=65
+1 210 604 party.beneficiary.rrn w=150
+1 403 604 party.beneficiary.phone w=150
+1 82 584 party.beneficiary.job w=60 size=8
+1 120 538 party.beneficiary.address w=230 size=8
+1 117 505 party.beneficiary.bank_name w=85
+1 250 505 party.beneficiary.account_number w=110
+1 400 465 party.beneficiary.email w=150 size=8
+1 102 344 field.claim_reasons c size=6 value=death_general
+1 139 344 field.claim_reasons c size=6 value=disability
+1 175 344 field.claim_reasons c size=6 value=diagnosis
+1 272 344 field.claim_reasons c size=6 value=surgery
+1 308 344 field.claim_reasons c size=6 value=hospitalization
+1 382 344 field.claim_reasons c size=6 value=medical_expense
+1 102 333 field.claim_reasons c size=6 value=fracture
+1 158 297 field.accident_cause w=395 size=8
+1 102 276 field.claim_scope c size=6 value=all_policies
+1 233 276 field.claim_scope c size=6 value=partial
+1 290 276 field.claim_scope_note w=210 size=8
+1 115 66 party.insured.name w=90
+1 215 62 party.insured.signature s w=60 size=8
+1 115 48 party.beneficiary.name w=90
+1 215 44 party.beneficiary.signature s w=60 size=8
+1 385 66 party.guardian_father.name w=100
+1 490 62 party.guardian_father.signature s w=60 size=8
+1 385 48 party.guardian_mother.name w=100
+1 490 44 party.guardian_mother.signature s w=60 size=8
+# 4쪽 동의서 서명(이미지 표)
+4 115 112 party.insured.name w=95
+4 215 108 party.insured.signature s w=60 size=9
+4 115 87 party.beneficiary.name w=95
+4 215 83 party.beneficiary.signature s w=60 size=9
+4 385 112 party.guardian_father.name w=100
+4 485 108 party.guardian_father.signature s w=60 size=9
+4 385 87 party.guardian_mother.name w=100
+4 485 83 party.guardian_mother.signature s w=60 size=9

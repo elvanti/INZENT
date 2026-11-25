@@ -1,0 +1,36 @@
+life im_life iM라이프생명.pdf 2
+# 1쪽 청구서 (사고일시는 년·월·일 칸 분리라 못 찍음). 청구사유 □ 는 글자로 그려져 있어 글자 폭으로 위치를 잡음
+1 97 673 field.claim_reasons c size=6 value=death_general
+1 124 673 field.claim_reasons c size=6 value=disability
+1 151 673 field.claim_reasons c size=6 value=diagnosis
+1 178 673 field.claim_reasons c size=6 value=hospitalization
+1 205 673 field.claim_reasons c size=6 value=surgery
+1 259 673 field.claim_reasons c size=6 value=medical_expense
+1 307 673 field.claim_reasons c size=6 value=other
+1 457 646 field.accident_place w=105 size=8
+1 198 619 field.accident_cause w=360 size=8
+1 198 607 field.disease_name w=58 size=8
+1 438 593 field.other_insurer_name w=120 size=8
+1 102 497 party.insured.name w=100
+1 267 497 party.insured.rrn w=130
+1 455 497 party.insured.phone w=105
+1 102 481 party.insured.address w=295 size=8
+1 455 481 party.insured.job w=105 size=8
+1 102 445 party.beneficiary.name w=230
+1 418 445 party.beneficiary.rrn w=145
+1 418 428 party.beneficiary.phone w=145
+1 102 412 party.beneficiary.address w=460 size=9
+1 158 380 party.beneficiary.bank_name w=95
+1 318 380 party.beneficiary.account_number w=105
+1 480 380 party.beneficiary.account_holder w=80
+1 84 125 party.beneficiary.name w=70
+1 158 120 party.beneficiary.signature s w=25 size=8
+# 4쪽 동의서 서명
+4 80 214 party.insured.name w=40
+4 120 210 party.insured.signature s w=20 size=8
+4 80 187 party.beneficiary.name w=40
+4 120 183 party.beneficiary.signature s w=20 size=8
+4 205 214 party.guardian_father.name w=50
+4 253 210 party.guardian_father.signature s w=20 size=8
+4 205 187 party.guardian_mother.name w=50
+4 253 183 party.guardian_mother.signature s w=20 size=8
