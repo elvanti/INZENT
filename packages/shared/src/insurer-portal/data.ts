@@ -420,6 +420,15 @@ export const INSURERS: readonly Insurer[] = [
     fax: [N('청구', '02-3016-7674')],
   },
   {
+    id: 'thek',
+    category: 'mutual_digital',
+    name: 'The·K (한국교직원공제회)',
+    design: [L('공식 홈페이지', 'https://www.ktcu.or.kr')],
+    policy: [L('공식 홈페이지', 'https://www.ktcu.or.kr')],
+    phones: [N('대표', '1577-3993')],
+    fax: [N('청구', '02-3278-9696')],
+  },
+  {
     id: 'suhyup',
     category: 'mutual_digital',
     name: '수협공제 (수협보험)',
