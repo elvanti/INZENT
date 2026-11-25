@@ -91,7 +91,7 @@ describe('BZ_ENV=staging(R52-S1)', () => {
     const walk = (d: string): string[] =>
       readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
     const hits = walk(src)
-      .filter((f) => f.endsWith('.ts') && !f.endsWith('/config.ts'))
+      .filter((f) => f.endsWith('.ts') && !f.replaceAll('\\', '/').endsWith('/config.ts'))
       .filter((f) => /[=!]==\s*'production'|'production'\s*[=!]==/.test(readFileSync(f, 'utf8')));
     expect(hits).toEqual([]);
     const cfg = readFileSync(join(src, 'config.ts'), 'utf8');

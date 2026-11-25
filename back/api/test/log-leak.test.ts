@@ -79,7 +79,8 @@ describe('마스킹 함수', () => {
 
 // R43: 파일로 주입한 비밀은 설정 오류·경고에 내용이 나오지 않는다(파일 경로는 나와도 된다).
 describe('비밀 파일 주입: 오류·경고에 내용 없음', () => {
-  it('짧은 키 파일·동시 지정·열린 권한에서 경로와 변수 이름만 나온다', async () => {
+  // Windows 는 chmod 로 group·other 권한을 만들 수 없어 권한 경고가 안 난다. Linux CI 에서는 돈다.
+  it.skipIf(process.platform === 'win32')('짧은 키 파일·동시 지정·열린 권한에서 경로와 변수 이름만 나온다', async () => {
     const { chmodSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');

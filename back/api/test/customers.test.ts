@@ -125,7 +125,7 @@ describe('평문 암호화 필드 경로 없음(코드 검색)', () => {
     const SRC = fileURLToPath(new URL('../src', import.meta.url));
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
     const hits = walk(SRC)
-      .filter((f) => f.endsWith('.ts') && !f.includes(`${'modules'}/sensitive/`))
+      .filter((f) => f.endsWith('.ts') && !f.replaceAll('\\', '/').includes(`${'modules'}/sensitive/`))
       .flatMap((f) => (/\b(rrn_enc|medical_note_enc|account_enc|values_enc|id_card_enc|stroke_enc)\b/.test(readFileSync(f, 'utf8')) ? [f] : []));
     expect(hits).toEqual([]);
   });

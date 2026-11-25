@@ -24,7 +24,9 @@ afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
 describe('readSecretFiles 공유 표(D2)', () => {
   it('표가 비어 있지 않다', () => expect(cases.length).toBeGreaterThanOrEqual(8));
 
-  it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
+  // Windows 는 chmod 로 group·other 권한을 만들 수 없어 권한 경고가 안 난다. Linux CI 에서는 돈다.
+  const runnable = cases.filter((c) => !(process.platform === 'win32') || Object.values(c.files).every((f) => (Number.parseInt(f.mode, 8) & 0o077) === 0));
+  it.each(runnable.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     const dir = mkdtempSync(join(tmpdir(), 'bz-secret-shared-'));
     dirs.push(dir);
     const paths: [string, string][] = []; // [placeholder, 실제 경로] — 파일 경로가 {dir} 보다 먼저 되돌려지도록 파일부터

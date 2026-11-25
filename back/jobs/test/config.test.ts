@@ -45,7 +45,8 @@ describe('jobs 비밀 파일 주입(R43)', () => {
     expect(bad.error).toMatch(/BZ_DB_URL_JOBS: postgres:\/\//);
     expect(bad.error).not.toContain('SECRET-PW');
   });
-  it('group·other 가 접근할 수 있는 파일은 경고만 한다', () => {
+  // Windows 는 chmod 로 group·other 권한을 만들 수 없어 권한 경고가 안 난다. Linux CI 에서는 돈다.
+  it.skipIf(process.platform === 'win32')('group·other 가 접근할 수 있는 파일은 경고만 한다', () => {
     const r = run({ BZ_DB_URL_JOBS_FILE: secret('open', 'postgres://bz_jobs@db/bz', 0o644) });
     expect(r.error).toBe('');
     expect(r.warnings).toEqual([expect.stringMatching(/BZ_DB_URL_JOBS_FILE: 권한 0644/)]);

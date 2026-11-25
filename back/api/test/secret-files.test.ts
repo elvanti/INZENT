@@ -108,7 +108,8 @@ describe('비밀 파일 주입(BZ_*_FILE, R43)', () => {
     expect(run({ ...noPepper, BZ_PEPPER_FILE: secret('empty', '\n') }).error).toMatch(/BZ_PEPPER_FILE: 빈 파일/);
   });
 
-  it('group·other 가 읽을 수 있는 파일은 경고(거부하지 않음), 0400·0600 은 경고 없음', () => {
+  // Windows 는 chmod 로 group·other 권한을 만들 수 없어 권한 경고가 안 난다. Linux CI 에서는 돈다.
+  it.skipIf(process.platform === 'win32')('group·other 가 읽을 수 있는 파일은 경고(거부하지 않음), 0400·0600 은 경고 없음', () => {
     const { BZ_PEPPER, ...noPepper } = dev;
     void BZ_PEPPER;
     const open = run({ ...noPepper, BZ_PEPPER_FILE: secret('pepper-644', key(2), 0o644) });

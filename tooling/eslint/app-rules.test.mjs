@@ -304,7 +304,7 @@ describe('tooling/templates 복사본 lint', { timeout: 120_000 }, () => {
       'packages/shared/src/incubating/tpl-sample',
       'packages/shared/test/tpl-sample',
     ]);
-    const files = results.map((r) => r.filePath.slice(tmp.length + 1)).sort();
+    const files = results.map((r) => r.filePath.slice(tmp.length + 1).replaceAll('\\', '/')).sort();
     expect(files).toEqual([
       'back/api/src/modules/tpl-sample/index.ts',
       'back/api/src/modules/tpl-sample/repo.ts',
