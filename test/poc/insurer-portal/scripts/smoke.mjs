@@ -97,7 +97,7 @@ try {
   check('새로고침 후 즐겨찾기 유지', (await evaluate('document.querySelector(".ins-portal-tile")?.getAttribute("aria-label")')) === '삼성화재');
 
   await evaluate(`document.querySelector('[data-tab="all"]').click(); document.querySelector('[data-open="epost-life"]').click()`);
-  check('우체국 지역별 팩스 10개', (await evaluate(`document.querySelectorAll('#detail .ins-portal-sec')[3].querySelectorAll('.ins-portal-row').length`)) === 10);
+  check('우체국은 고정 팩스 없이 가상번호 안내', (await evaluate(`(() => { const s = document.querySelectorAll('#detail .ins-portal-sec')[3]; return s.querySelectorAll('.ins-portal-row').length + ':' + s.querySelector('.ins-portal-hint')?.textContent; })()`)) === '0:콜센터 상담 후 가상번호 부여');
   await evaluate(`document.querySelector('#detail').close()`);
 
   await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 800, deviceScaleFactor: 2, mobile: true });
