@@ -29,3 +29,6 @@
 - 사용자 지시: 에이전트로 승인 없이 추천 방식 연속 진행. 다음 파동(병렬 2건, 격리 worktree): `coder` FN-070(약관·처리방침·위탁 동의 버전, TASK-083, 마이그레이션 0027), `coder` FN-057 잔여(계좌·당사자·파일 재입력, 필요 시 0028).
 - FN-070 반박 검토 FAIL(M1 서버 동의 미강제·열린 세션 재동의 미감지, L1~L7) → coder 반영(fa8db0c: `plugins/legal.ts` requireTenant 403 `legal_pending`, baseQuery `/me` 재조회, 시드 순서·초안 규칙, 대체 버전 거부) → 재검토 PASS(L8 시계 `deps.now` 전달, L9 FN-072 runbook에 `GET /v1/legal/documents` 3건 확인 필수 — 후속). main 반영: dd2a077·4a4490f(0027).
 - FN-057 파일 재입력(f4bb376) 반박 검토 FAIL(M1 공유 자리 조기 닫힘, M2 미업로드 파일로 닫힘) → coder 반영(6377372, 0028 DEFINER `file_slot_live`·`dek_unrecoverable`) → 재검토 진행 중. 0028은 0027 선행.
+- FN-057 재검토 PASS(R-L1 DEFINER 함수 DB 테스트 보강 후속). main 반영: eccca5e·0bde655(0028). 0027+0028 합본 main에서 정적 검사·관련 7파일 69/69 통과.
+- 후속 TASK 후보(재검토 발견, 기존 결함 Medium): assistant는 `GET /recipient-keys`에서 `generation: null`(key_generation self_read) → 대리 암호화 업로드 불가. `app.recipient_keys()` 세대 포함 또는 쓰기 범위 DEFINER로 해결 + 화면 회귀 테스트.
+- 위임: `coder` FN-040 원본 양식 field_map(tooling/form-layout 연결, 격리 worktree).

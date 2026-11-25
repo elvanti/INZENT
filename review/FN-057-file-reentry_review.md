@@ -1,6 +1,7 @@
 # 코드 리뷰 보고서: FN-057 파일 재입력 (`f4bb376`)
 
-- **판정**: **FAIL** (Medium 2건 — 수정 후 재검토)
+- **판정(최종, 재검토 `6377372`)**: **PASS (조건부)** — M1·M2·L1~L7 해소. 남은 지적은 Low·Info뿐이고 병합 조건은 0027(FN-070) 선행 병합뿐(§4 참조)
+- 1차 판정(`f4bb376`): FAIL (Medium 2건)
 - **검토 대상**: `git show f4bb376` (22 files, +412 / -36)
   - Backend: `back/api/src/modules/sensitive/index.ts`(`closeFileReentries`·`freshFile`·`resolveReplacedFileReentry`·`resolveConsentEvidenceReentries`·`listSensitiveReentries`), `claim-files/routes.ts`(`addAttachment` `replacesAttachmentId`), `customer-records/routes.ts`(`setPolicyCertificate`), `consents/routes.ts`(`recordConsent`)
   - Spec / Docs: `back/api/openapi.json`, `front/web/src/platform/api/generated.ts`, `docs/api/{claims,consents,policies,sensitive}.md`, 기능정의서 v1.5 FN-057 행
@@ -135,3 +136,49 @@
 | 화면 테스트 `features/key-loss/*`(5)·`claims.test.tsx`·`customers.test.tsx`·`claims-sensitive.test.tsx` | `vitest run --no-file-parallelism` | **PASS** (`8/8 files, 72/72 tests`) | `file-reentry.test.tsx` 2건 포함 |
 | M1·M2 재현 프로브(`back/api/test/zz-probe-reentry.test.ts`, 임시) | 단독 실행 후 **삭제** | 재현됨 | M1: B 목록 표시 사라짐·표시 닫힘 / M2: 미업로드 파일로 닫힘. 작업 트리에 남은 변경 없음(이 보고서만) |
 | 360px 실제 렌더링 | 미실시 | - | CSS 정적 검토만(I4) |
+
+
+---
+
+## 4. 재검토 (`6377372`)
+
+### 4-1) 지적별 해소 여부
+| 지적 | 반영 | 판정 |
+|---|---|---|
+| M1 공유 자리 | `closeFileReentries`에 `and not app.file_slot_live(r.entity_id)` 추가(0028 DEFINER). 바꾼 이전 자리는 같은 트랜잭션에서 먼저 지우거나 떼므로 함수에 잡히지 않는다(같은 트랜잭션의 변경이 보인다). 진행 중 청구(draft~document_ready)와 살아 있는 계약(고객도 살아 있음)만 센다. 보낸 청구는 0018 표시 규칙과 같이 세지 않는다. 공유 첨부와 공유 증권 테스트 모두 있음 | **해소** |
+| M2 본문 미업로드 | `addAttachment`(바꾸기일 때)와 `recordConsent`(증빙 있을 때)가 트랜잭션 전에 `storage_key`를 읽고 `objectStore.exists`를 확인해 없으면 409 `documents_not_uploaded`. 보이지 않는 파일은 키가 없어 검사를 건너뛰지만, 그 경우 뒤의 DB 트리거나 가드가 거절한다. `storage_key`는 바뀌지 않으므로 TOCTOU 문제가 없다. 첨부·동의 모두 테스트 있음 | **해소** |
+| L1 철회 동의 | 대상을 "새 기록 `nr`와 같은 고객·같은 종류의 살아 있는 다른 기록이 쓰던 증빙"으로 좁혔다. 철회만 남은 파일은 닫히지 않는다(테스트 있음, 문서에 한계로 적음) | **해소** |
+| L2 assistant의 복구 불가 검사 | `app.dek_unrecoverable(k.id)`(DEFINER)로 바꿨다 | **해소**(테스트 공백 R-L1) |
+| L3 403/404 | UPDATE가 0행이면 읽기 RLS로 다시 조회해 보이면 403, 아니면 404. 다른 조직은 404, 같은 조직이지만 쓸 수 없는 사용자는 403(테스트 있음) | **해소** |
+| L4 무응답 성공 | `same` 분기에서 바꿀 첨부가 아직 살아 있으면 409 `already_attached`. 재전송은 이전 첨부가 이미 지워져 있어 현재 목록을 돌려준다 | **해소** |
+| L5 감사 meta | `slot`·`slot_id`·`new_file_id`를 넣고 `AUDIT_META_KEYS`에 추가했다. 모두 행 id라 개인정보가 아니다 | **해소** |
+| L6 실패 시 캐시 | 404·409면 `Attachment`·`Reentry` 태그를 무효화한다 | **해소** |
+| L7 테스트 | 격리, assistant, 비-draft 409, 표시 이전 키, D-054 서명 무효, M1, M2, L1, 감사 meta, 화면 동의 배지가 추가됐다 | **대체로 해소**(R-L1) |
+| I4 CSS | `.fileLabel` 중복 규칙을 하나로 합쳤다 | 해소 |
+
+### 4-2) DEFINER 함수 점검 (`0028_m9_file_reentry_checks.sql`)
+- **search_path**: `SET search_path = pg_catalog, pg_temp`이고 본문의 객체는 모두 `app.` 스키마로 한정해 부른다. `app.current_tenant()`도 한정 호출이라 하이재킹 경로가 없다.
+- **권한**: 소유자는 `bz_owner`(NOBYPASSRLS)이고 `PUBLIC` EXECUTE는 회수, `bz_app`에만 부여했다. `invariants.test.ts`가 통과했다.
+- **테넌트 도출**: 인자로 받지 않고 세션 GUC `app.current_tenant()`에서 얻는다. 본문에서 `x.tenant_id`·`p.tenant_id`·`k.tenant_id`로 직접 거르고, 소유자 `bz_owner`에게도 permissive `tenant_isolation`(대상 역할 없음)이 적용되므로 이중으로 막힌다. 다른 테넌트 id를 넣으면 항상 `false`다.
+- **오라클 가능성**: 불리언만 돌려준다. 이 함수를 부를 수 있는 것은 서버 코드(`bz_app`)뿐이고 API 사용자는 SQL을 직접 실행할 수 없다. API를 통해 관찰할 수 있는 것은 "내 표시가 닫혔는가"뿐인데, 파일·자리 소유자는 DB가 같게 강제하므로(첨부 가드·증권 `check()`) 호출자가 원래 볼 수 있는 자리 이상을 알 수 없다. 남는 정보는 같은 테넌트 안에서 추측 불가능한 uuid의 사용 여부뿐이라 실해가 없다(Info).
+- **실패 방향(Info)**: 테넌트 GUC가 비어 있으면 두 함수 모두 `false`가 되어 판정만 놓고 보면 닫는 쪽(fail-open)이다. 그러나 같은 문장의 `sensitive_reentry` UPDATE도 `tenant_isolation`에 막혀 0행이므로 실해는 없다. 방어적으로 `app.current_tenant() IS NULL`이면 `file_slot_live`가 `true`, `dek_unrecoverable`이 `true`를 돌려주게(fail-closed) 하는 것을 다음 마이그레이션 때 고려할 만하다.
+
+### 4-3) 재검토에서 새로 나온 지적
+- **[R-L1] DEFINER 판정 자체를 검증하는 테스트가 없다 (Low)**: `dek_unrecoverable`이 실제로 닫기를 막는지(플래너·assistant 각각), 그리고 0028 두 함수가 다른 테넌트 id에 `false`를 돌려주는지를 확인하는 DB 테스트가 없다. assistant 닫기 테스트는 정상 경로만 본다. `back/db/test`에 0028 단위 테스트를 추가하는 것을 권장한다(병합을 막지는 않음).
+- **[R-I1] 동의 재수집 경로 제한 (Info)**: 닫기는 증빙 파일을 붙인 `recordConsent`에서만 일어난다. 대면 서명처럼 증빙 없이 다시 받으면 표시가 남는다. 화면은 종이 동의서 업로드만 제공하므로 지금은 문제가 없다.
+- **[R-I2] 동작 변경 (Info)**: `recordConsent`는 이제 표시가 없어도 본문 미업로드 증빙을 409로 거절한다(문서에 반영됨). 화면 흐름은 업로드 뒤에 기록하므로 영향이 없다.
+
+### 4-4) 기존 결함 평가 — assistant가 `GET /recipient-keys`에서 `generation: null`을 받음
+- **사실 확인**: `back/api/src/modules/devices/routes.ts` `recipientKeys`는 `app.key_generation`을 `bz_app`으로 직접 조회한다. 0003 `self_read`(`user_id = app.current_user_id()`) 때문에 assistant가 배정 플래너의 세대를 읽지 못해 `null`이 나온다. 화면 `uploadEncryptedFile`은 `!rk.generation`이면 `noKeyMessage`를 던지므로, **assistant는 화면에서 대리 암호화 업로드(첨부·증권·동의 증빙)와 새 DEK 생성을 전혀 할 수 없다.** FN-057의 다시 올리기 입력도 assistant에게는 보이지만 누르면 안내 오류로 끝난다.
+- **심각도**: **Medium(별도 결함)**. 보안 문제는 아니다(fail-closed, 데이터 노출 없음). 대신 문서화된 assistant 대리 입력 기능의 가용성 결함이다. `f4bb376` 이전부터 있던 문제이고 이번 변경이 만들거나 악화시키지 않았다. 서버 쪽 assistant 닫기 경로는 API 테스트로 검증됐다.
+- **이번 병합 차단 여부**: **차단하지 않는다.** 별도 TASK로 처리한다. 개선 방향은 `app.recipient_keys()`가 세대를 함께 돌려주거나, `owner_writable` 범위에서만 답하는 DEFINER `app.recipient_generation(owner)`를 두는 것이다. 화면 assistant 업로드 회귀 테스트도 함께 추가한다.
+
+### 4-5) 재검토 검증 실행 내역
+| 항목 | 조건 | 결과 |
+|---|---|---|
+| `pnpm lint` · `pnpm format:check` · `pnpm typecheck` | 0027 임시 복사 상태 | **PASS** (`exit 0`) |
+| vitest: API `sensitive-reentry`·`claim-files`·`customer-certificate`·`consents`·`idempotency/claim-attachments`·`openapi`·`audit`, DB `invariants`·`migrate`, 화면 `features/key-loss/*`(5)·`claims`·`customers` | `--no-file-parallelism` | **PASS** (`16/16 files, 119/119 tests`) |
+| 0027 임시 파일 | 실행 뒤 삭제, 스테이징 안 함 | `git status`에는 이 보고서 수정만 남음 |
+
+### 4-6) 최종 판정
+**PASS (조건부)**. 조건: 0028이 0027 다음 번호라 FN-070의 0027이 먼저 병합돼야 한다. 남은 Low(R-L1)와 Info는 후속으로 처리해도 된다. assistant `recipient-keys` 세대 결함(Medium)은 FN-057과 별개의 기존 결함으로 따로 TASK를 만든다.
