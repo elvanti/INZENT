@@ -167,7 +167,9 @@
 
 `GET /v1/sensitive-reentries` — 잃은 키 때문에 다시 입력해야 하는 열린 필드 이름(FN-057). 암호문·키 id는 없다. 응답은 `Cache-Control: no-store`. 닫는 API는 따로 없고, `putCustomerSensitive`·`updateClaim`이 같은 요청의 새 `dataKey`로 새 값을 저장한 트랜잭션에서 닫는다(감사 `reentry_resolved`). `null`로 지우면 닫히지 않는다.
 
-잃은 키의 파일은 그 파일이 걸린 자리로 보여 준다: `customer`는 계약 증권(`field` `policy_certificate`, `refId` = 계약 id)·철회되지 않은 동의의 증빙(`consent_evidence`, `refId` = 동의 기록 id), `claim`은 살아 있는 첨부(`claim_attachment`, `refId` = 첨부 id). 파일 표시는 `setPolicyCertificate`(새 파일로 바꾸기)·`addAttachment`(`replacesAttachmentId`)·`recordConsent`(새 증빙)가 닫는다. 새 파일은 표시 뒤 만든, 잃은 키가 아니고 복구 불가 표식이 없는 키여야 한다. 고객 계좌(`customer_bank_account`)·청구 계좌(`account_enc`)·당사자 민감 값(`claim_party`)은 아직 쓰기 API가 없어 이 목록으로 닫을 수 없다.
+잃은 키의 파일은 그 파일이 걸린 자리로 보여 준다: `customer`는 계약 증권(`field` `policy_certificate`, `refId` = 계약 id)·철회되지 않은 동의의 증빙(`consent_evidence`, `refId` = 동의 기록 id), `claim`은 살아 있는 첨부(`claim_attachment`, `refId` = 첨부 id). 파일 표시는 `setPolicyCertificate`(새 파일로 바꾸기)·`addAttachment`(`replacesAttachmentId`)·`recordConsent`(새 증빙)가 닫는다. 새 파일은 본문까지 올렸고, 표시 뒤 만든, 잃은 키가 아니고 복구 불가 표식(0025)이 없는 키여야 한다. 표시는 파일당 하나라서 그 파일을 쓰는 다른 살아 있는 자리(진행 중 청구의 첨부·계약 증권)가 남아 있으면 닫지 않는다. 두 판정은 RLS와 상관없이 DEFINER 함수(0028 `app.file_slot_live`·`app.dek_unrecoverable`)로 하므로 배정 assistant가 바꿔도 같다.
+
+한계: 자리가 없는 파일 표시(용도 `id_card`, 떼거나 지운 자리, 삭제된 계약, 철회된 동의만 쓰던 증빙)는 목록에 나오지 않고 닫히지도 않는다. 서버는 새 파일의 봉투 헤더(키 id)만 확인하므로, 닫힘은 '새 키로 무언가를 다시 올렸다'까지만 보장하고 내용이 같은 서류인지는 알 수 없다. 고객 계좌(`customer_bank_account`)·청구 계좌(`account_enc`)·당사자 민감 값(`claim_party`)은 아직 쓰기 API가 없어 이 목록으로 닫을 수 없다.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 보이는 범위는 담당자 가시성(고객과 같은 규칙), 밖이면 빈 목록
 - 권한: `customer.read`(customer) 또는 `claim.read`(claim)

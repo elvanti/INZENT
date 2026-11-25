@@ -97,12 +97,19 @@ export const resolveClaimReentry = (
 /**
  * 파일 재입력 표시 닫기(FN-057): 잃은 키의 파일(file_object 'content')은 같은 자리에 새 파일을 건 트랜잭션에서만 닫는다(떼기·삭제는 해결이 아니다).
  * 새 파일 = 살아 있고, DEK가 잃은 DEK가 아니며 표시 뒤에 만들어졌고(그때 active 기기 전부 래핑을 DB가 보장) 복구 불가 표식이 없다.
- * cond는 sensitive_reentry 별칭 r 기준 조건이다.
+ * 표시는 파일당 하나이므로 그 파일을 아직 쓰는 다른 살아 있는 자리(첨부·증권)가 있으면 닫지 않는다(0028 file_slot_live, DEFINER).
+ * 본문 업로드 확인은 호출한 라우트가 트랜잭션 전에 한다. cond는 sensitive_reentry 별칭 r 기준 조건이다.
  */
-async function closeFileReentries(tx: Tx, req: FastifyRequest, cond: SQL): Promise<void> {
+async function closeFileReentries(
+  tx: Tx,
+  req: FastifyRequest,
+  cond: SQL,
+  meta: { slot: 'policy_certificate' | 'claim_attachment' | 'consent_evidence'; slotId: string; newFileId: string },
+): Promise<void> {
   const closed = rowsOf<{ id: string }>(
     await tx.execute(sql`update app.sensitive_reentry r set resolved_at = now(), resolved_via = 'planner_input'
       where r.entity_type = 'file_object' and r.field = 'content' and r.resolved_at is null and ${cond}
+        and not app.file_slot_live(r.entity_id)
       returning r.entity_id::text as id`),
   );
   for (const { id } of closed)
@@ -112,33 +119,49 @@ async function closeFileReentries(tx: Tx, req: FastifyRequest, cond: SQL): Promi
       actorId: req.auth!.sub,
       entityType: 'file_object',
       entityId: id,
-      meta: { method: 'planner_input' },
+      meta: { method: 'planner_input', slot: meta.slot, slot_id: meta.slotId, new_file_id: meta.newFileId },
     });
 }
 const freshFile = (
   fileId: SQL,
 ) => sql`exists (select 1 from app.file_object f join app.data_key k on k.id = f.data_key_id
   where f.id = ${fileId} and f.deleted_at is null and k.status = 'active' and k.id <> r.lost_data_key_id and k.created_at > r.created_at
-    and not exists (select 1 from app.data_key_unrecoverable u where u.data_key_id = k.id))`;
+    and not app.dek_unrecoverable(k.id))`;
 
 /** 자리(증권·청구 첨부)의 파일을 새 파일로 바꿨을 때 이전 파일의 재입력 표시를 닫는다 */
-export const resolveReplacedFileReentry = (tx: Tx, req: FastifyRequest, oldFileId: string, newFileId: string) =>
-  closeFileReentries(tx, req, sql`r.entity_id = ${oldFileId}::uuid and ${freshFile(sql`${newFileId}::uuid`)}`);
+export const resolveReplacedFileReentry = (
+  tx: Tx,
+  req: FastifyRequest,
+  slot: 'policy_certificate' | 'claim_attachment',
+  slotId: string,
+  oldFileId: string,
+  newFileId: string,
+) =>
+  closeFileReentries(tx, req, sql`r.entity_id = ${oldFileId}::uuid and ${freshFile(sql`${newFileId}::uuid`)}`, {
+    slot,
+    slotId,
+    newFileId,
+  });
 
 /**
- * 동의 증빙: 한 파일이 여러 동의(종류)의 증빙일 수 있으므로, 그 파일을 쓰는 살아 있는 동의의 종류마다
- * 표시 뒤 새 증빙 파일로 다시 받은 기록이 있을 때 닫는다(recordConsent가 기록한 트랜잭션에서 부른다)
+ * 동의 증빙(recordConsent가 새 증빙 기록 recordId를 넣은 트랜잭션에서 부른다): 새 기록과 같은 고객·같은 동의 종류의 살아 있는 기록이 쓰던
+ * 증빙 파일의 표시만 대상이다(관계없는 기록·철회된 기록만 남은 파일은 닫지 않는다, L1). 한 파일이 여러 동의(종류)의 증빙일 수 있으므로
+ * 그 파일을 쓰는 살아 있는 동의의 종류마다 표시 뒤 새 증빙으로 다시 받은 기록이 있어야 닫는다.
  */
-export const resolveConsentEvidenceReentries = (tx: Tx, req: FastifyRequest, customerId: string) =>
+export const resolveConsentEvidenceReentries = (tx: Tx, req: FastifyRequest, recordId: string, newFileId: string) =>
   closeFileReentries(
     tx,
     req,
-    sql`r.entity_id in (select evidence_file_id from app.consent_record where customer_id = ${customerId} and evidence_file_id is not null)
+    sql`r.entity_id in (select o.evidence_file_id from app.consent_record nr join ref.consent_document nd on nd.id = nr.consent_document_id
+          join app.consent_record o on o.customer_id = nr.customer_id and o.id <> nr.id and o.revoked_at is null and o.evidence_file_id is not null
+          join ref.consent_document d on d.id = o.consent_document_id and d.consent_type = nd.consent_type
+        where nr.id = ${recordId})
       and not exists (select 1 from app.consent_record o join ref.consent_document d on d.id = o.consent_document_id
         where o.evidence_file_id = r.entity_id and o.revoked_at is null
           and not exists (select 1 from app.consent_record n join ref.consent_document nd on nd.id = n.consent_document_id
             where n.customer_id = o.customer_id and nd.consent_type = d.consent_type and n.revoked_at is null
               and n.created_at > r.created_at and ${freshFile(sql`n.evidence_file_id`)}))`,
+    { slot: 'consent_evidence', slotId: recordId, newFileId },
   );
 
 /**

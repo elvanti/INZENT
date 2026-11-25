@@ -81,4 +81,29 @@ describe('파일 재입력', () => {
     await waitFor(() => expect(screen.queryByText('증권 다시 올리기 필요')).toBeNull());
     expect(api.calls.find((c) => c.key === 'PUT /v1/policies/p1/certificate')!.body).toEqual({ version: 1, fileId: NEW });
   });
+
+  it('동의 증빙: 유효한 동의라도 증빙을 잃었으면 배지와 다시 받기 항목을 보이고, 새 증빙으로 기록하면 사라진다', async () => {
+    signedIn(ME(T1));
+    let open = [{ field: 'consent_evidence', createdAt: 'x', refId: 'r1' }];
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, {
+        id: C1, ownerUserId: USER, createdByUserId: USER, customerType: 'managed', name: '홍길동', phone: '01012345678', birthDate: '1990-01-01', gender: 'M',
+        rrnMasked: null, jobCode: null, jobText: null, workplaceName: null, homeAddress: null, homeAddressDetail: null, officeAddress: null,
+        officeAddressDetail: null, isDriver: false, memo: null, createdVia: 'manual', version: 1, updatedAt: '2026-11-19T00:00:00Z',
+      }],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/consents`]: () => [200, { ready: true, statuses: [{ consentType: 'collect_use', state: 'valid', outdated: false, recordId: open.length ? 'r1' : 'r2', documentVersion: 'v1', issues: [] }] }],
+      'GET /v1/consent-documents': () => [200, { items: [{ id: 'd1', consentType: 'collect_use', version: 'v1', effectiveAt: 'x', requiresReconsent: false }] }],
+      [`GET /v1/sensitive-reentries?entityType=customer&entityId=${C1}`]: () => [200, { items: open }],
+      ...(await keys(USER)),
+      [`POST /v1/customers/${C1}/consents`]: () => ((open = []), [201, { id: 'r2' }]),
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByText('증빙 다시 받기 필요')).toBeTruthy();
+    expect((await screen.findByText(/다시 입력이 필요한 항목이 있습니다/)).textContent).toContain('동의서 증빙 파일');
+    fireEvent.click(await screen.findByText(/개인\(신용\)정보 수집·이용 \(v1\)/));
+    fireEvent.change(screen.getByLabelText(/서명된 동의서/), { target: { files: [png()] } });
+    await waitFor(() => expect(screen.queryByText('증빙 다시 받기 필요')).toBeNull());
+    expect(api.calls.find((c) => c.key === `POST /v1/customers/${C1}/consents`)!.body).toMatchObject({ consentDocumentId: 'd1', evidenceFileId: NEW });
+  });
 });

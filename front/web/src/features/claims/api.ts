@@ -68,11 +68,17 @@ const api = generatedApi.enhanceEndpoints({
     listAttachments: {
       providesTags: (_r, _e, a) => [{ type: 'Attachment', id: a.id }],
     },
-    // 바꾸기(replacesAttachmentId)는 잃은 키의 첨부 재입력 표시를 닫는다(FN-057)
+    // 바꾸기(replacesAttachmentId)는 잃은 키의 첨부 재입력 표시를 닫는다(FN-057). 다른 곳에서 먼저 바꿨거나 지워 404·409면
+    // 첨부 목록·표시를 다시 받아 낡은 배지가 남지 않게 한다
     addAttachment: {
       invalidatesTags: (_r, _e, a) =>
         _e
-          ? []
+          ? [404, 409].includes(errorOf(_e).status ?? 0)
+            ? [
+                { type: 'Attachment', id: a.id },
+                { type: 'Reentry', id: a.id },
+              ]
+            : []
           : [
               { type: 'Signature', id: a.id },
               { type: 'SigningLink', id: a.id },

@@ -755,7 +755,7 @@
 
 ### `addAttachment`
 
-`POST /v1/claims/{id}/attachments` — 등록·업로드가 끝난 파일을 청구 첨부로 추가한다(합계 50장 한도). `replacesAttachmentId`를 주면 그 살아 있는 첨부를 지우고 같은 순서에 넣는다(바꾸기, 없으면 404). 바꾼 첨부의 파일에 열린 재입력 표시(FN-057)가 있고 새 파일이 표시 뒤 만든 다른 키로 암호화돼 있으면 같은 트랜잭션에서 닫는다(감사 `reentry_resolved`, file_object). 삭제(`removeAttachment`)만으로는 닫히지 않는다.
+`POST /v1/claims/{id}/attachments` — 등록·업로드가 끝난 파일을 청구 첨부로 추가한다(합계 50장 한도). `replacesAttachmentId`를 주면 그 살아 있는 첨부를 지우고 같은 순서에 넣는다(바꾸기: 없으면 404, 보이지만 쓸 수 없으면 403, 새 파일 본문을 아직 올리지 않았으면 409 `documents_not_uploaded`, 새 파일이 이미 이 청구의 다른 살아 있는 첨부면 409 `already_attached` — 같은 바꾸기의 재전송은 현재 목록). 바꾼 첨부의 파일에 열린 재입력 표시(FN-057)가 있고, 새 파일이 표시 뒤 만든 다른 키로 암호화돼 있으며, 그 파일을 쓰는 다른 살아 있는 자리(진행 중 청구의 첨부·계약 증권)가 없으면 같은 트랜잭션에서 닫는다(감사 `reentry_resolved`, file_object, meta `slot`·`slot_id`·`new_file_id`). 삭제(`removeAttachment`)만으로는 닫히지 않는다.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `claim.write`
@@ -801,7 +801,7 @@
 
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
-- 이 경로: 400 `bad_file`, 404 `not_found`
+- 이 경로: 400 `bad_file`, 404 `not_found`, 409 `documents_not_uploaded`·`already_attached`(바꾸기)
 - 모듈 공통 오류(파일 끝 표: 409 `version_conflict`·`illegal_transition`·`claim_locked`·`documents_missing` 등)도 적용
 
 ### `reorderAttachments`

@@ -76,6 +76,12 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       .length === 1;
   // 첨부를 바꾸기 전에 청구 행을 먼저 잠근다(D-054 잠금 순서: 청구 → 첨부. 0024 트리거가 같은 행을 다시 잠가도 같은 트랜잭션이라 대기 없음).
   // FOR NO KEY UPDATE는 RLS UPDATE 정책(owner_writable)을 따르므로 쓸 수 없는 청구는 0행 → 그대로 진행해 기존 응답(403·404·409)을 받는다
+  const liveAttachment = async (tx: Tx, claimId: string, id: string) =>
+    rowsOf<{ id: string }>(
+      await tx.execute(
+        sql`select id from app.claim_attachment where id = ${id} and claim_id = ${claimId} and deleted_at is null`,
+      ),
+    ).length === 1;
   const lockClaim = async (tx: Tx, id: string) =>
     rowsOf<{ draft: boolean }>(
       await tx.execute(sql`select status = 'draft' as draft from app.claim where id = ${id} for no key update`),
@@ -128,6 +134,21 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         permit(req, 'claim.write', now());
+        const replaces = req.body.replacesAttachmentId;
+        // 바꾸기는 재입력 표시를 닫을 수 있으므로 새 파일 본문까지 올렸는지 먼저 확인한다(증권과 같은 규칙, FN-057 검토 M2)
+        if (replaces) {
+          const key = await run(
+            req,
+            async (tx) =>
+              rowsOf<{ key: string }>(
+                await tx.execute(
+                  sql`select storage_key as key from app.file_object where id = ${req.body.fileId} and deleted_at is null`,
+                ),
+              )[0]?.key,
+          );
+          if (key && !(await deps.objectStore.exists(key)))
+            throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 파일입니다.');
+        }
         const out = await run(req, async (tx) => {
           if (!(await claimExists(tx, req.params.id)))
             throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
@@ -154,25 +175,34 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               same.page_count !== req.body.pageCount
             )
               throw new HttpError(409, 'already_attached', '이 파일은 이미 다른 설정으로 첨부되어 있습니다.');
+            // 바꾸기 재전송이면 바꿀 첨부는 이미 지워져 있다. 아직 살아 있으면 바꾸지 않은 것이므로 성공으로 답하지 않는다(L4)
+            if (replaces && (await liveAttachment(tx, req.params.id, replaces)))
+              throw new HttpError(409, 'already_attached', '이 파일은 이미 이 청구에 첨부되어 있습니다.');
             return listOut(await listAttachments(tx, req.params.id));
           }
           // 바꾸기: 이전 첨부를 지우고 그 순서에 넣는다. 잃은 키의 파일이었으면 재입력 표시를 닫는다
-          const old = req.body.replacesAttachmentId
+          const old = replaces
             ? rowsOf<{ po: number; fid: string }>(
                 await tx.execute(sql`update app.claim_attachment set deleted_at = now()
-                  where id = ${req.body.replacesAttachmentId} and claim_id = ${req.params.id} and deleted_at is null
+                  where id = ${replaces} and claim_id = ${req.params.id} and deleted_at is null
                   returning page_order as po, file_id::text as fid`),
               )[0]
             : undefined;
-          if (req.body.replacesAttachmentId && !old) throw new HttpError(404, 'not_found', '첨부를 찾을 수 없습니다.');
-          await tx.execute(sql`insert into app.claim_attachment (tenant_id, claim_id, file_id, kind, page_order, image_mode, page_count, uploaded_by)
+          // 보이지만 쓸 수 없으면(RLS UPDATE 0행) 바꾸기 없는 추가와 같이 403(L3)
+          if (replaces && !old)
+            throw (await liveAttachment(tx, req.params.id, replaces))
+              ? new HttpError(403, 'forbidden', '이 청구를 바꿀 권한이 없습니다.')
+              : new HttpError(404, 'not_found', '첨부를 찾을 수 없습니다.');
+          const added = rowsOf<{ id: string }>(
+            await tx.execute(sql`insert into app.claim_attachment (tenant_id, claim_id, file_id, kind, page_order, image_mode, page_count, uploaded_by)
             values (${req.tenant!.tenantId}, ${req.params.id}, ${req.body.fileId}, ${req.body.kind}, ${
               old
                 ? sql`${old.po}`
                 : sql`(select coalesce(max(page_order), 0) + 1 from app.claim_attachment
               where claim_id = ${req.params.id} and deleted_at is null)`
-            }, ${req.body.imageMode}, ${req.body.pageCount}, 'planner')`);
-          if (old) await resolveReplacedFileReentry(tx, req, old.fid, req.body.fileId);
+            }, ${req.body.imageMode}, ${req.body.pageCount}, 'planner') returning id`),
+          )[0]!;
+          if (old) await resolveReplacedFileReentry(tx, req, 'claim_attachment', added.id, old.fid, req.body.fileId);
           return listOut(await listAttachments(tx, req.params.id));
         });
         return reply.status(201).send(out);

@@ -173,6 +173,20 @@ export function consentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'consent.record', now());
         const b = req.body;
         const at = new Date(now()).toISOString();
+        // 증빙은 본문까지 올린 파일만(증권과 같은 규칙, FN-057 검토 M2). 보이지 않는 파일은 DB 트리거가 bad_evidence로 거절한다
+        if (b.evidenceFileId) {
+          const key = await run(
+            req,
+            async (tx) =>
+              rowsOf<{ key: string }>(
+                await tx.execute(
+                  sql`select storage_key as key from app.file_object where id = ${b.evidenceFileId} and deleted_at is null`,
+                ),
+              )[0]?.key,
+          );
+          if (key && !(await deps.objectStore.exists(key)))
+            throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 파일입니다.');
+        }
         const id = await run(req, async (tx) => {
           const draft: ConsentRecord = {
             id: '00000000-0000-4000-8000-000000000000',
@@ -196,7 +210,7 @@ export function consentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 ${b.evidenceFileId ?? null}, ${req.auth!.sub}, ${at}::timestamptz, ${b.expiresAt ?? null}::timestamptz) returning id`),
           )[0]!.id;
           // 잃은 키의 증빙으로 받은 동의를 새 증빙으로 다시 받았으면 재입력 표시를 닫는다(FN-057)
-          if (b.evidenceFileId) await resolveConsentEvidenceReentries(tx, req, req.params.id);
+          if (b.evidenceFileId) await resolveConsentEvidenceReentries(tx, req, rid, b.evidenceFileId);
           return rid;
         });
         return reply.status(201).send({ id });
