@@ -1,0 +1,30 @@
+life suhyup_mutual 수협.pdf 2
+# 공제(생명·손해 겸) 공통 양식을 생명 업권에 둔다. 1쪽만 글자, 4쪽은 이미지. 발생일시는 칸 하나라 비움
+1 85 650 party.insured.name w=48
+1 210 650 party.insured.rrn w=110
+1 460 652 party.insured.phone w=100 size=8
+1 85 629 party.insured.job w=48
+1 210 629 party.insured.address w=170 size=8
+1 450 619 party.insured.email w=115 size=8
+1 375 493 field.accident_place w=190 size=8
+1 235 470 field.accident_cause w=325 size=8
+1 375 437 field.disease_name w=75 size=8
+1 230 361 party.beneficiary.name w=75
+1 375 361 party.beneficiary.rrn w=75
+1 230 341 party.beneficiary.address w=175 size=8
+1 438 341 party.beneficiary.phone w=125
+1 268 320 party.beneficiary.bank_name w=40 size=8
+1 351 320 party.beneficiary.account_holder w=60 size=8
+1 465 320 party.beneficiary.account_number w=95 size=8
+1 130 543 field.other_insurer_name w=40 size=8
+1 400 89 party.beneficiary.name w=95
+1 490 86 party.beneficiary.signature s w=45 size=8
+# 4쪽 동의서 서명(이미지 표)
+4 160 197 party.insured.name w=65
+4 230 193 party.insured.signature s w=45 size=7
+4 160 168 party.beneficiary.name w=65
+4 230 164 party.beneficiary.signature s w=45 size=7
+4 420 197 party.guardian_father.name w=65
+4 495 193 party.guardian_father.signature s w=45 size=7
+4 420 168 party.guardian_mother.name w=65
+4 495 164 party.guardian_mother.signature s w=45 size=7

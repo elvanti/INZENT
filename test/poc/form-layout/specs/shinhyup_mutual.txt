@@ -1,0 +1,42 @@
+life shinhyup_mutual 신협.pdf 2
+# 공제(생명·손해 겸) 공통 양식을 생명 업권에 둔다. 스캔 이미지 — 격자로 잼. 사고일시는 년·월·일 칸 분리라 비움
+1 160 692 party.insured.name w=160
+1 400 692 party.insured.rrn w=165
+1 160 676 party.insured.job w=160
+1 400 676 party.insured.phone w=165
+1 160 643 party.beneficiary.name w=160
+1 400 643 party.beneficiary.rrn w=165
+1 160 627 party.beneficiary.job w=160
+1 400 627 party.beneficiary.phone w=165
+1 160 611 party.beneficiary.email w=160 size=9
+1 160 562 party.beneficiary.address w=405 size=9
+1 155 547 field.beneficiary_relation c size=7 value=self
+1 200 547 field.beneficiary_relation c size=7 value=parent
+1 245 547 field.beneficiary_relation c size=7 value=spouse
+1 297 547 field.beneficiary_relation c size=7 value=child
+1 341 547 field.beneficiary_relation c size=7 value=other
+1 160 515 party.beneficiary.account_holder w=120
+1 295 515 party.beneficiary.bank_name w=135
+1 435 515 party.beneficiary.account_number w=130
+1 87 335 field.claim_reasons c size=7 value=diagnosis
+1 120 335 field.claim_reasons c size=7 value=hospitalization
+1 322 335 field.claim_reasons c size=7 value=medical_expense
+1 187 335 field.claim_reasons c size=7 value=surgery
+1 221 335 field.claim_reasons c size=7 value=disability
+1 254 335 field.claim_reasons c size=7 value=death_general
+1 405 335 field.claim_reasons c size=7 value=other
+1 185 290 field.accident_place w=375 size=9
+1 155 276 field.accident_cause w=405 size=9
+1 130 252 field.disease_name w=180 size=9
+1 185 222 field.other_insurer_name w=100 size=8
+1 330 113 party.beneficiary.name w=90
+1 530 108 party.beneficiary.signature s w=30 size=8
+# 3쪽 동의서 서명(이미지 표)
+3 465 156 party.insured.name w=70
+3 535 157 party.insured.signature s w=25 size=8
+3 465 125 party.beneficiary.name w=70
+3 535 126 party.beneficiary.signature s w=25 size=8
+3 105 156 party.guardian_father.name w=70
+3 177 157 party.guardian_father.signature s w=25 size=8
+3 105 125 party.guardian_mother.name w=70
+3 177 126 party.guardian_mother.signature s w=25 size=8

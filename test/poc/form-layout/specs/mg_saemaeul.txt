@@ -1,0 +1,39 @@
+life mg_saemaeul MG새마을금고.pdf 2
+# 공제(생명·손해 겸) 공통 양식을 생명 업권에 둔다. 사고일시는 년·월·일 칸 분리라 비움
+1 140 709 party.insured.name w=125
+1 335 709 party.insured.job w=80 size=8
+1 140 688 party.insured.rrn w=125
+1 335 688 party.insured.phone w=230
+1 160 659 field.other_insurer_name w=140 size=8
+1 475 591 field.accident_place w=90 size=8
+1 100 568 field.accident_cause w=465 size=9
+1 315 543 field.disease_name w=85 size=9
+1 110 519 field.claim_reasons c size=7 value=medical_expense
+1 160 519 field.claim_reasons c size=7 value=diagnosis
+1 210 519 field.claim_reasons c size=7 value=death_general
+1 260 519 field.claim_reasons c size=7 value=hospitalization
+1 310 519 field.claim_reasons c size=7 value=surgery
+1 460 519 field.claim_reasons c size=7 value=disability
+1 526 519 field.claim_reasons c size=7 value=other
+1 80 352 party.beneficiary.bank_name w=120
+1 252 352 party.beneficiary.account_number w=165
+1 470 352 party.beneficiary.account_holder w=95
+1 527 260 party.beneficiary.name c size=8
+1 148 215 party.beneficiary.name w=140
+1 300 212 party.beneficiary.signature s w=30 size=8
+1 420 215 party.beneficiary.rrn w=140
+1 150 155 party.beneficiary.phone w=200
+1 150 135 party.beneficiary.address w=200 size=8
+1 420 195 party.guardian_father.name w=100
+1 530 192 party.guardian_father.signature s w=30 size=7
+1 420 175 party.guardian_mother.name w=100
+1 530 172 party.guardian_mother.signature s w=30 size=7
+# 4쪽 동의서 서명(표 오른쪽)
+4 405 282 party.insured.name w=120
+4 535 278 party.insured.signature s w=30 size=7
+4 405 256 party.beneficiary.name w=120
+4 535 252 party.beneficiary.signature s w=30 size=7
+4 475 230 party.guardian_father.name w=60 size=8
+4 535 226 party.guardian_father.signature s w=30 size=7
+4 475 204 party.guardian_mother.name w=60 size=8
+4 535 200 party.guardian_mother.signature s w=30 size=7

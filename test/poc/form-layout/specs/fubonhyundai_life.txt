@@ -1,0 +1,47 @@
+life fubonhyundai_life 푸본현대생명.pdf 2
+# 1쪽 청구서 (사고일시는 년·월·일 칸 분리라 못 찍음)
+1 102 699 party.insured.name w=105
+1 285 699 party.insured.rrn w=105
+1 102 684 party.insured.job w=105 size=8
+1 465 684 party.insured.phone w=100
+1 102 648 party.beneficiary.name w=105
+1 285 648 party.beneficiary.rrn w=105
+1 465 648 party.beneficiary.phone w=100
+1 102 632 party.beneficiary.phone w=105
+1 285 632 party.beneficiary.job w=105 size=8
+1 106 617 field.beneficiary_relation c size=7 value=self
+1 145 617 field.beneficiary_relation c size=7 value=spouse
+1 193 617 field.beneficiary_relation c size=7 value=parent
+1 235 617 field.beneficiary_relation c size=7 value=child
+1 337 617 field.beneficiary_relation c size=7 value=other
+1 102 601 party.beneficiary.address w=460 size=9
+1 135 585 party.beneficiary.bank_name w=70
+1 245 585 party.beneficiary.account_number w=140
+1 420 585 party.beneficiary.account_holder w=140
+1 104 503 field.claim_scope c size=7 value=all_policies
+1 104 493 field.claim_scope c size=7 value=partial
+1 165 493 field.claim_scope_note w=85 size=8
+1 104 447 field.claim_reasons c size=7 value=death_general
+1 153 447 field.claim_reasons c size=7 value=death_accident
+1 202 447 field.claim_reasons c size=7 value=disability
+1 236 447 field.claim_reasons c size=7 value=diagnosis
+1 269 447 field.claim_reasons c size=7 value=hospitalization
+1 337 447 field.claim_reasons c size=7 value=surgery
+1 370 447 field.claim_reasons c size=7 value=fracture
+1 404 447 field.claim_reasons c size=7 value=medical_expense
+1 494 447 field.claim_reasons c size=7 value=other
+1 393 418 field.accident_place w=170 size=8
+1 165 400 field.accident_cause w=400 size=8
+1 120 371 field.disease_name w=440 size=8
+1 365 356 field.other_insurer_name w=90 size=8
+1 383 222 party.beneficiary.name w=145
+1 530 214 party.beneficiary.signature s w=33 size=8
+# 5쪽 동의서 서명
+5 360 182 party.insured.name w=165
+5 528 178 party.insured.signature s w=35 size=8
+5 360 158 party.beneficiary.name w=165
+5 528 154 party.beneficiary.signature s w=35 size=8
+5 95 158 party.guardian_father.name w=155
+5 253 154 party.guardian_father.signature s w=35 size=8
+5 95 134 party.guardian_mother.name w=155
+5 253 130 party.guardian_mother.signature s w=35 size=8

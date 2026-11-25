@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "life",
+  "templateVersion": 2,
+  "insurer": "aia_life",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "aia_life/general.pdf",
+    "sha256": "2021c5943a3e9b514a47d751368e98f072570cf59b2ea95cf8823e14dc9ef61d"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 150, "y": 676, "w": 65 },
+    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 272, "y": 676, "w": 110 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 450, "y": 676, "w": 110 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 150, "y": 660, "w": 65 },
+    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 272, "y": 660, "w": 110 },
+    { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 450, "y": 660, "w": 110 },
+    { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 330, "y": 645, "w": 230, "size": 8 },
+    { "source": "party.beneficiary.job", "kind": "text", "page": 1, "x": 330, "y": 598, "w": 230, "size": 8 },
+    { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 148, "y": 451, "w": 65 },
+    { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 275, "y": 451, "w": 70 },
+    { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 400, "y": 451, "w": 160 },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 100,
+      "y": 360,
+      "size": 7,
+      "value": "hospitalization"
+    },
+    { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 180, "y": 360, "size": 7, "value": "surgery" },
+    { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 232, "y": 360, "size": 7, "value": "fracture" },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 100,
+      "y": 345,
+      "size": 7,
+      "value": "medical_expense"
+    },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 180,
+      "y": 345,
+      "size": 7,
+      "value": "death_general"
+    },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 232,
+      "y": 345,
+      "size": 7,
+      "value": "diagnosis"
+    },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 340,
+      "y": 345,
+      "size": 7,
+      "value": "disability"
+    },
+    { "source": "field.accident_place", "kind": "text", "page": 1, "x": 293, "y": 330, "w": 265, "size": 8 },
+    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 140, "y": 314, "w": 95, "size": 8 },
+    { "source": "field.disease_name", "kind": "text", "page": 1, "x": 140, "y": 298, "w": 95, "size": 8 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 400, "y": 77, "w": 95 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 500, "y": 74, "w": 60, "size": 8 },
+    { "source": "party.insured.name", "kind": "text", "page": 4, "x": 32, "y": 222, "w": 90 },
+    { "source": "party.insured.signature", "kind": "signature", "page": 4, "x": 140, "y": 219, "w": 60, "size": 8 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 4, "x": 215, "y": 222, "w": 90 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 4, "x": 322, "y": 219, "w": 60, "size": 8 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 4, "x": 32, "y": 183, "w": 90 },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 4,
+      "x": 140,
+      "y": 180,
+      "w": 60,
+      "size": 8
+    },
+    { "source": "party.guardian_mother.name", "kind": "text", "page": 4, "x": 215, "y": 183, "w": 90 },
+    {
+      "source": "party.guardian_mother.signature",
+      "kind": "signature",
+      "page": 4,
+      "x": 322,
+      "y": 180,
+      "w": 60,
+      "size": 8
+    }
+  ]
+}

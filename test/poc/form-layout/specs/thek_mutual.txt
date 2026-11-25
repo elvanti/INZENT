@@ -1,0 +1,40 @@
+life thek_mutual The·K.pdf 2
+# 공제(생명·손해 겸) 공통 양식을 생명 업권에 둔다. 사고일시는 년·월·일 칸 분리라 비움
+1 180 700 party.insured.rrn w=380
+1 180 675 party.insured.name w=190
+1 440 675 party.insured.phone w=125
+1 180 651 party.insured.job w=190
+1 440 651 party.insured.email w=125 size=9
+1 180 619 party.beneficiary.name w=190
+1 440 619 party.beneficiary.phone w=125
+1 180 594 party.beneficiary.rrn w=190
+1 440 594 party.beneficiary.email w=125 size=9
+1 180 570 party.beneficiary.address w=385 size=9
+1 215 545 party.beneficiary.bank_name w=55
+1 320 545 party.beneficiary.account_number w=150
+1 518 545 party.beneficiary.account_holder w=45 size=8
+1 205 418 field.other_insurer_name w=135 size=9
+1 100 386 field.disease_name w=465 size=9
+1 243 333 field.claim_reasons c size=8 value=death_general
+1 288 333 field.claim_reasons c size=8 value=disability
+1 333 333 field.claim_reasons c size=8 value=diagnosis
+1 378 333 field.claim_reasons c size=8 value=surgery
+1 423 333 field.claim_reasons c size=8 value=hospitalization
+1 468 333 field.claim_reasons c size=8 value=fracture
+1 243 311 field.claim_reasons c size=8 value=medical_expense
+1 333 311 field.claim_reasons c size=8 value=other
+1 352 312 field.claim_reason_other w=95 size=8
+1 165 229 field.accident_cause w=395 size=8
+1 165 217 field.accident_place w=395 size=8
+1 538 114 party.beneficiary.name c size=9
+1 310 50 party.beneficiary.name w=90
+1 405 47 party.beneficiary.signature s w=50 size=9
+# 4쪽 동의서 서명
+4 115 107 party.insured.name w=95
+4 212 103 party.insured.signature s w=40 size=9
+4 115 67 party.beneficiary.name w=95
+4 212 63 party.beneficiary.signature s w=40 size=9
+4 395 107 party.guardian_father.name w=100
+4 498 103 party.guardian_father.signature s w=40 size=9
+4 395 67 party.guardian_mother.name w=100
+4 498 63 party.guardian_mother.signature s w=40 size=9

@@ -1,0 +1,38 @@
+life hanwha_life 한화생명.pdf 2
+# 스캔 이미지 양식(1쪽 595x842, 2~5쪽 559x792). 사고일시는 칸 하나라 날짜 형식 미정으로 비움
+1 122 696 party.insured.name w=100
+1 305 696 party.insured.rrn w=245
+1 122 678 party.insured.job w=100
+1 455 678 party.insured.phone w=95
+1 122 619 party.beneficiary.name w=100
+1 305 619 party.beneficiary.rrn w=245
+1 122 601 party.beneficiary.phone w=100
+1 122 582 party.beneficiary.address w=255 size=8
+1 305 564 party.beneficiary.email w=245 size=9
+1 150 545 party.beneficiary.bank_name w=75
+1 255 545 party.beneficiary.account_holder w=75
+1 355 545 party.beneficiary.account_number w=190
+1 126 479 field.claim_reasons c size=7 value=death_general
+1 158 479 field.claim_reasons c size=7 value=disability
+1 190 479 field.claim_reasons c size=7 value=diagnosis
+1 222 479 field.claim_reasons c size=7 value=surgery
+1 254 479 field.claim_reasons c size=7 value=hospitalization
+1 320 479 field.claim_reasons c size=7 value=medical_expense
+1 412 479 field.claim_reasons c size=7 value=other
+1 355 461 field.accident_place w=200 size=8
+1 165 443 field.accident_cause w=130 size=8
+1 168 426 field.disease_name w=130 size=8
+1 360 426 field.other_insurer_name w=190 size=8
+1 360 391 field.claim_scope c size=7 value=partial
+1 390 391 field.claim_scope c size=7 value=all_policies
+1 470 391 field.claim_scope_note w=85 size=7
+1 502 205 party.beneficiary.name c size=7
+1 380 154 party.beneficiary.name w=85
+1 470 151 party.beneficiary.signature s w=40 size=8
+# 5쪽 동의서 서명(559x792)
+5 110 249 party.insured.name w=120
+5 235 246 party.insured.signature s w=35 size=7
+5 110 220 party.beneficiary.name w=120
+5 235 217 party.beneficiary.signature s w=35 size=7
+5 365 249 party.guardian_father.name w=120
+5 490 246 party.guardian_father.signature s w=35 size=7

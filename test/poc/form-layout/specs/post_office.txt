@@ -1,0 +1,33 @@
+life post_office 우체국보험.pdf 2
+# 공제(생명·손해 겸) 공통 양식을 생명 업권에 둔다. 사고일시는 칸 하나라 날짜 형식 미정으로 비움
+1 112 744 party.insured.name w=160
+1 385 744 party.insured.rrn w=160
+1 112 722 party.insured.job w=160
+1 385 722 party.insured.phone w=160
+1 112 680 party.beneficiary.name w=160
+1 385 680 party.beneficiary.rrn w=160
+1 385 660 party.beneficiary.phone w=160
+1 112 652 party.beneficiary.address w=160 size=8
+1 312 612 party.beneficiary.bank_name w=70 size=8
+1 450 612 party.beneficiary.account_number w=95 size=9
+1 112 465 field.claim_reasons c size=7 value=death_general
+1 153 465 field.claim_reasons c size=7 value=disability
+1 195 465 field.claim_reasons c size=7 value=diagnosis
+1 236 465 field.claim_reasons c size=7 value=surgery
+1 276 465 field.claim_reasons c size=7 value=hospitalization
+1 444 465 field.claim_reasons c size=7 value=fracture
+1 489 465 field.claim_reasons c size=7 value=other
+1 330 444 field.accident_place w=80 size=8
+1 175 427 field.accident_cause w=240 size=8
+1 418 425 field.disease_name w=60 size=8
+1 160 330 field.other_insurer_name w=85 size=8
+1 230 121 party.beneficiary.name w=55
+1 320 117 party.beneficiary.signature s w=45 size=9
+1 523 222 party.beneficiary.name c size=8
+# 4쪽 동의서 서명
+4 135 176 party.insured.name w=120
+4 262 172 party.insured.signature s w=40 size=8
+4 135 149 party.beneficiary.name w=120
+4 435 176 party.guardian_father.name w=85
+4 262 145 party.beneficiary.signature s w=40 size=8
+4 520 172 party.guardian_father.signature s w=40 size=8
