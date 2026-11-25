@@ -8,6 +8,12 @@
 - **pnpm 버전**: `pnpm/action-setup` 은 `package.json` 의 `packageManager` 를 따른다. 버전을 워크플로에 중복 기재하지 않는다.
 - **서비스 컨테이너 이미지 고정**: `services.*.image` 는 태그 뒤에 `@sha256:<digest>` 를 붙여 고정하고 조회일을 주석으로 단다(태그 이동 방지, 액션 SHA 고정과 같은 이유). 조회: Docker Hub 토큰(`auth.docker.io/token?…scope=repository:library/<image>:pull`)으로 `registry-1.docker.io/v2/library/<image>/manifests/<tag>` 를 HEAD 해 `docker-content-digest` 를 읽는다(멀티 아키텍처 index digest).
 - **서비스 이미지 digest**: postgres:17·mailpit v1.27.0 은 9항 절차로 index digest 를 고정했다(mailpit: 2026-11-21 조회). 태그를 올릴 때는 digest 도 같은 절차로 다시 조회해 함께 바꾼다.
+- **Node 버전 단일 원천**: `.nvmrc`(정확한 버전, 현재 22.23.4)가 원천이다. 모든 잡의 `setup-node` 는 `node-version-file: .nvmrc` 를 쓰고 `node-version` 을 직접 적지 않는다. `front/Dockerfile`·`back/Dockerfile`(있으면)의 `FROM node:<x.y.z>-…` 태그와 루트 `engines.node`(>=) 가 이와 맞는지 `tooling/node-version/check.test.mjs` 가 검사한다. 올릴 때는 `.nvmrc`·Dockerfile 태그를 같은 커밋에서 바꾼다. 로컬에서 그 버전이 없으면 `nvm install` 이 필요하다(pre-push 는 >=22.18 이면 통과).
+- **명령 정의 한 곳(D4)**: 검사 명령은 루트 `package.json` 의 `verify*` 스크립트에 둔다. `pnpm verify` = lint·format:check·typecheck·test·`verify:tokens`·`erd:check`·`verify:nginx`·`verify:openapi`·`verify:codegen`. pre-push 는 old-guard·Node 검사 뒤에 `pnpm verify` 를 부른다. CI 는 잡을 나눈 구조를 유지하되 `verify:tokens`·`verify:nginx`·`verify:codegen`·`verify:openapi` 를 그대로 부른다. `vitest run <경로>` 줄은 잡별 분할이라 ci.yml 에 남기고, `tooling/ci-check` 가 필터가 모든 테스트를 덮는지 검사한다.
+- **CI에만 두는 검사**: `pnpm audit --prod`(네트워크·레지스트리 의존, 느리고 외부 상태로 흔들림), 서비스 컨테이너 잡(db-postgres·integration), old-guard 의 PR base 분기, 이미지 빌드. pre-push 에 넣으면 오프라인·지연으로 push 가 막히므로 CI 신호로만 본다.
+- **생성물 비교 방식**: CI 는 `git status --porcelain`, 로컬(`verify:openapi`·`verify:codegen`, `tooling/verify/generated.mjs`)은 재생성 전후 파일 내용 비교다(커밋 안 한 변경이 있어도 쓸 수 있게). 다르면 새로 만든 파일이 남으므로 그대로 커밋한다.
+- **nginx 헤더 일치(D2)**: `verify:nginx` 가 `front/nginx/security-headers.conf` 와 `front/web/security-headers.json` 을 대조한다. verify-front 잡과 `pnpm verify` 에 들어 있다.
+- **`{API_ORIGIN}` 치환(D3)**: `tooling/csp-check/api-origin.mjs` 한 곳(`stripApiOrigin`, `API_ORIGIN_PLACEHOLDER`)을 check.mjs·nginx-headers.mjs·`front/web/vite.config.ts` 가 쓴다.
 - **캐시**: 잡마다 `actions/setup-node` 의 `cache: pnpm`(pnpm store 캐시)을 쓴다.
 - **테스트용 자격 증명**: 통합 잡의 MinIO·mailpit 값은 CI 안에서만 쓰는 고정 더미이며 실제 비밀이 아니다. 실제 비밀은 저장소·로그에 쓰지 않는다.
 
@@ -15,9 +21,9 @@
 
 | 잡 | 내용 | 서비스 | 실패 조건 |
 |---|---|---|---|
-| verify-common | old-guard(fetch-depth 0, before..sha), lint, format:check, typecheck, `vitest run tooling/`, `erd:check`, `pnpm audit --prod --audit-level=high` | 없음 | `.old` 경로 비-rename 변경, 린트·포맷·타입 오류, tooling 테스트 실패, ERD 생성물 불일치, 운영 의존성 high 이상 취약점 |
-| verify-front | `vitest run front/`, tokens:build·check·check:spec, web build, csp-check(TASK-097), 생성물 일치 | 없음 | front 테스트 실패, 토큰 불일치, 빌드 오류, CSP 위반, 생성물이 커밋본과 다름 |
-| verify-back | `vitest run back/ packages/`(DB는 PGlite), api·jobs build, `openapi:write` 재생성 후 생성물 일치(porcelain) | 없음 | back·packages 테스트 실패, tsup 빌드 오류, openapi.json 스냅샷 불일치·미추적 파일 잔존 |
+| verify-common | old-guard(fetch-depth 0, before..sha), lint, format:check, typecheck, `vitest run tooling/`(Node 버전 일치 포함), `erd:check`, `pnpm audit --prod --audit-level=high` | 없음 | `.old` 경로 비-rename 변경, 린트·포맷·타입 오류, tooling 테스트 실패, ERD 생성물 불일치, 운영 의존성 high 이상 취약점 |
+| verify-front | `vitest run front/`, `verify:tokens`, web build, csp-check(TASK-097), `verify:nginx`, `verify:codegen`, 생성물 일치 | 없음 | front 테스트 실패, 토큰 불일치, 빌드 오류, CSP 위반, 생성물이 커밋본과 다름 |
+| verify-back | `vitest run back/ packages/`(DB는 PGlite), api·jobs build, `verify:openapi`(재생성 후 일치) + porcelain | 없음 | back·packages 테스트 실패, tsup 빌드 오류, openapi.json 스냅샷 불일치·미추적 파일 잔존 |
 | db-postgres | `back/db` + `back/jobs/test/cli-pg.test.ts` + `back/api/test/idempotency/concurrency-pg.test.ts`(멱등성 I-1~I-5 동시 요청) 직렬 실행. `BZ_PG_URL`(슈퍼유저). cli-pg 가 `bz_migrator`·`bz_jobs` 역할을 스스로 만들므로 준비 단계 없음 | postgres:17(digest 고정) | 실 PG에서만 드러나는 실패(역할 연결, 풀 누수, session_user, jobs CLI 역할 분리) |
 | integration | S3 호환 서버 SeaweedFS(step 에서 `docker run`, 버킷 생성 성공까지 대기. MinIO 공개 이미지 배포 중단으로 교체)·mailpit(services 1025·8025). `back/api/test/adapters/object-store`·`mailer` 직렬 | SeaweedFS, mailpit | S3ObjectStore·SmtpMailer 실서버 계약 실패, 서비스 기동 실패(헬스체크 60초 초과) |
 

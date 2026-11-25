@@ -17,14 +17,44 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | `BZ_LOG_LEVEL` | 아니오 | `info` | `fatal` \| `error` \| `warn` \| `info` \| `debug` \| `trace` |
 | `BZ_TRUST_PROXY_CIDRS` | 운영 필수(직접 노출이면 `none`) | 빈 값 | 쉼표로 구분한 CIDR(예: `172.30.0.0/24`) 또는 `none`. 사설·루프백·링크로컬 대역만, 접두 길이 IPv4 `/8`·IPv6 `/32` 이상(`0.0.0.0/0`·`::/0` 거부). 운영에서 비우면 시작 실패(모든 요청이 nginx IP 로 묶여 속도 제한 키가 하나가 되므로). 이 대역에서 온 연결만 `X-Forwarded-For`를 따른다(오른쪽부터 신뢰 대역이 아닌 첫 주소가 클라이언트 IP). 비우면 XFF를 믿지 않는다. 맨 주소·`true`·홉 수는 받지 않는다(R45). 이 값 하나가 감사 체인·세션·비밀번호 재설정·대면 서명 증빙·속도 제한의 IP를 정한다 |
 
-**프록시(nginx, R51) 요건** — `BZ_TRUST_PROXY_CIDRS`가 안전하려면 앞단이 다음을 지켜야 한다.
+**프록시(nginx, R51) 요건** — `BZ_TRUST_PROXY_CIDRS`가 안전하려면 앞단이 다음을 지켜야 한다. 구현은 `front/nginx/default.conf`(이미지 `front/Dockerfile`)다.
 
-- `proxy_set_header X-Forwarded-For $remote_addr;` — **덮어쓴다**(`$proxy_add_x_forwarded_for`로 덧붙이지 않는다). 클라이언트가 보낸 XFF를 남기지 않는다. 덧붙이는 설정이어도 API는 오른쪽(nginx가 넣은 값)만 쓰지만, 로그·다른 소비자를 위해 덮어쓴다.
+요청 흐름(스테이징 `bozone.subpa.kr`, 서버 작업 폴더 `/srv/bozone`):
+
+```
+클라이언트 ─TLS─▶ 호스트 Caddy(80·443) ─▶ web 컨테이너 nginx(127.0.0.1:<포트>에만 게시, 컨테이너 8080) ─▶ api 컨테이너(미게시, 8080)
+```
+
+- **nginx가 실제 클라이언트 IP를 복원한다.**
+  - 앞단 Caddy에서 게시 포트로 들어온 연결은 컨테이너 안에서 compose 게이트웨이 주소(고정 서브넷 `172.31.250.0/24`의 `172.31.250.1`, R52)로 보인다.
+  - 그래서 nginx는 `set_real_ip_from 172.31.250.1; real_ip_header X-Forwarded-For; real_ip_recursive on;`으로 그 게이트웨이만 믿고 `$remote_addr`를 클라이언트 IP로 바꾼다.
+  - **전제:** Caddy `reverse_proxy`에 `trusted_proxies`를 두지 않는다. 그러면 Caddy는 인터넷 클라이언트가 보낸 X-Forwarded-For를 버리고 자기가 본 클라이언트 IP로 바꿔 넣는다. 이 설정을 바꾸면(Caddy 앞에 또 프록시를 두는 등) nginx 설정도 다시 판단한다.
+  - 호스트의 다른 프로세스도 게이트웨이 주소로 보이므로 호스트는 신뢰 경계 안이다.
+  - compose 서브넷을 바꾸면 `set_real_ip_from`도 함께 바꾼다.
+  - 게시 포트를 거친 연결의 출발 주소가 정말 게이트웨이인지(docker-proxy 사용 여부에 따라 다르다)는 R52·R56에서 접근 로그로 확인한다(**미검증**).
+- **직접 노출 구성**(Caddy 없이 nginx가 인터넷 연결을 바로 받는 경우)에서는 `set_real_ip_from` 줄을 지운다. 남기면 게이트웨이를 거쳐 온 외부 연결의 XFF를 믿게 되어 IP를 위조할 수 있다.
+- `proxy_set_header X-Forwarded-For $remote_addr;` — **덮어쓴다**(`$proxy_add_x_forwarded_for`로 덧붙이지 않는다). 클라이언트 체인은 버리고, 위에서 복원한 클라이언트 IP 하나만 넘긴다. 덧붙이는 설정이어도 API는 오른쪽(nginx가 넣은 값)만 쓰지만, 로그·다른 소비자를 위해 덮어쓴다.
 - `proxy_set_header X-Real-IP $remote_addr;` — 참고용. API는 `X-Real-IP`를 읽지 않는다.
-- `X-Forwarded-Host`·`X-Forwarded-Proto`는 클라이언트 값을 넘기지 않는다(`proxy_set_header X-Forwarded-Host $host;`·`X-Forwarded-Proto $scheme;`로 덮어쓰거나 제거). API는 `req.hostname`·`req.protocol`을 쓰지 않고(lint `no-restricted-properties`) 링크·Origin은 `BZ_WEB_BASE_URL`·`BZ_ALLOWED_ORIGINS`로 만든다.
+- `X-Forwarded-Host`·`X-Forwarded-Proto`는 클라이언트 값을 넘기지 않는다.
+  - nginx 설정: `X-Forwarded-Host $host`, `X-Forwarded-Proto https`(고정, TLS는 Caddy가 끝낸다), `Forwarded ""`(제거).
+  - `$host`는 Caddy가 사이트 주소로 매칭한 Host 값이다.
+  - API는 `req.hostname`·`req.protocol`을 쓰지 않고(lint `no-restricted-properties`), 링크·Origin은 `BZ_WEB_BASE_URL`·`BZ_ALLOWED_ORIGINS`로 만든다.
 - API 쪽 방어: 신뢰 프록시가 넘긴 클라이언트 주소가 IP 가 아니면 연결 주소로 대체하고 경고한다. 신뢰 대역 밖 상대가 보낸 XFF 는 무시하고 표식만 로그에 남긴다(값은 남기지 않는다).
-- compose 네트워크 subnet을 고정하고(예: `172.30.0.0/24`) 그 값을 `BZ_TRUST_PROXY_CIDRS`에 준다. api 포트는 외부에 게시하지 않는다(nginx만 게시). 그래야 신뢰 대역 밖에서 api에 직접 닿는 연결이 없다.
+- compose 네트워크 subnet을 고정하고(`172.31.250.0/24`, R52) 그 값을 `BZ_TRUST_PROXY_CIDRS=172.31.250.0/24`로 준다. api 포트는 외부에 게시하지 않는다(nginx만 127.0.0.1에 게시). 그래야 신뢰 대역 밖에서 api에 직접 닿는 연결이 없다.
 - CORS는 허용하지 않는다(D-043 같은 출처). nginx도 `Access-Control-Allow-*`를 붙이지 않는다.
+- **그 밖의 nginx 설정**
+  - 업로드 한도: `client_max_body_size 20m`(api `FILE_MAX_BYTES` 20MiB와 같다).
+  - 캐시: `/assets/`·`workbox-*.js`는 1년 `immutable`이다. `index.html`·`sw.js`·`registerSW.js`·`manifest.webmanifest`와 SPA 폴백은 `no-cache`, `/v1/` 응답은 `no-store`다.
+  - `/v1/` 응답은 gzip으로 압축하지 않는다.
+  - `server_tokens off`.
+  - api 주소는 docker 내장 DNS(`127.0.0.11`)로 요청 때 다시 푼다.
+- **보안 헤더**
+  - `front/nginx/security-headers.conf`는 `front/web/security-headers.json`에서 생성한 파일이다. 손으로 고치지 않는다.
+  - 다시 만들기: `node tooling/csp-check/nginx-headers.mjs --write front/nginx/security-headers.conf front/web/security-headers.json`
+  - 일치 검사: `--check` 옵션과 `tooling/csp-check/nginx-headers.test.mjs`, 그리고 이미지 빌드 단계.
+  - `{API_ORIGIN}`은 같은 출처라 빈 값이다.
+  - HSTS는 json 값(2년, includeSubDomains)을 그대로 쓴다. 스테이징 하위 도메인에서도 Caddy가 항상 HTTPS를 제공하므로 짧게 덮어쓰지 않는다.
+  - Caddy에서 같은 헤더를 또 붙이지 않는다(중복 헤더 방지).
 
 ## 2. 데이터베이스
 

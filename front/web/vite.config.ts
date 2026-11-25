@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 import { tokens } from '@bozone/design-tokens';
+import { stripApiOrigin } from '../../tooling/csp-check/api-origin.mjs';
 
 // PWA: 앱 셸(정적 자산)만 precache 한다.
 // API·민감 데이터는 서비스워커가 절대 캐시하지 않는다: runtimeCaching 을 두지 않고, 탐색 폴백에서 /v1/ 을 제외한다.
@@ -20,7 +21,7 @@ const previewHeaders = Object.fromEntries(
     .filter(([k]) => !k.startsWith('$') && k !== 'Strict-Transport-Security')
     .map(([k, v]) => [
       k,
-      k === 'Content-Security-Policy' ? v.replace(' {API_ORIGIN}', '').replace(/;\s*upgrade-insecure-requests/, '') : v,
+      k === 'Content-Security-Policy' ? stripApiOrigin(v).replace(/;\s*upgrade-insecure-requests/, '') : v,
     ]),
 );
 

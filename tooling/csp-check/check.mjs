@@ -5,6 +5,7 @@
 //    JS 안의 절대 URL은 '가져오지 않는 문자열'(오류 안내 링크·XML 네임스페이스 등)만 허용 목록(이유 포함)으로 통과시킨다.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
+import { API_ORIGIN_PLACEHOLDER } from './api-origin.mjs';
 
 /** 번들 안에 문자열로만 들어 있는 URL(요청하지 않음). 새로 생기면 이유와 함께 여기에 추가 — 리뷰 대상 */
 export const ALLOWED_URL_STRINGS = [
@@ -56,7 +57,7 @@ export function checkPolicy(csp) {
   need('object-src', (v) => v.join(' ') === "'none'", "'none'이어야 한다");
   need('base-uri', (v) => ["'none'", "'self'"].includes(v.join(' ')), "'none' 또는 'self'");
   need('frame-ancestors', (v) => v.join(' ') === "'none'", "'none'이어야 한다(클릭재킹)");
-  need('connect-src', (v) => v.every((x) => x === "'self'" || x === '{API_ORIGIN}'), "'self'와 {API_ORIGIN}만");
+  need('connect-src', (v) => v.every((x) => x === "'self'" || x === API_ORIGIN_PLACEHOLDER), "'self'와 {API_ORIGIN}만");
   for (const [name, vals] of dirs)
     for (const v of vals)
       if (

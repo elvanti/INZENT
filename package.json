@@ -18,7 +18,12 @@
     "tokens:check": "pnpm --filter @bozone/design-tokens check",
     "tokens:check:spec": "pnpm --filter @bozone/design-tokens check:spec",
     "erd:write": "node tooling/erd/generate.mjs",
-    "erd:check": "node tooling/erd/generate.mjs --check"
+    "erd:check": "node tooling/erd/generate.mjs --check",
+    "verify:tokens": "pnpm tokens:build && pnpm tokens:check && pnpm tokens:check:spec",
+    "verify:nginx": "node tooling/csp-check/nginx-headers.mjs --check front/nginx/security-headers.conf front/web/security-headers.json",
+    "verify:openapi": "node tooling/verify/generated.mjs openapi",
+    "verify:codegen": "node tooling/verify/generated.mjs codegen",
+    "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm verify:tokens && pnpm erd:check && pnpm verify:nginx && pnpm verify:openapi && pnpm verify:codegen"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,5 +1,5 @@
 #!/bin/sh
-# pre-push: push 전 old-guard, lint/format:check/typecheck/test (AGENTS.md §6.1, 2026-11-18 main 일자 운영).
+# pre-push: push 전 old-guard, pnpm verify(lint/format:check/typecheck/test + 생성물 일치) (AGENTS.md §6.1, 2026-11-18 main 일자 운영).
 # main 직접 push를 허용한다. 대신 검사가 실패하면 push를 막는다. --no-verify로 건너뛰지 않는다.
 # PREPUSH_DRY_RUN=1 이면 old-guard만 실제로 돌리고(빠름), 나머지 검사 명령은 echo만 한다.
 # Node >=22.18 필요(22.15 미만은 WebCrypto 차이로 front 테스트가 실패하고, 22.18 미만은 타입 제거가 없어 erd 생성기의 .ts import 가 실패한다)
@@ -29,9 +29,10 @@ if [ "$guard_failed" = 1 ]; then
   exit 1
 fi
 if [ "${PREPUSH_DRY_RUN:-}" = 1 ]; then
-  echo "[dry-run] pnpm lint && pnpm format:check && pnpm typecheck && pnpm test"
+  echo "[dry-run] pnpm verify"
 else
-  pnpm lint && pnpm format:check && pnpm typecheck && pnpm test || {
+  # verify = lint·format:check·typecheck·test·tokens·erd·nginx 헤더·openapi·codegen 일치(루트 package.json). audit 은 느려 CI 에만 둔다(docs/infra/ci-policy.md)
+  pnpm verify || {
     echo "pre-push 검사 실패: push 중단"
     exit 1
   }

@@ -220,7 +220,7 @@ describe('설정 glob 실경로 매치', { timeout: 120_000 }, () => {
       ['back', BACK],
     ]) {
       const dirs = readdirSync(`${root}${dir}`, { withFileTypes: true }).filter(
-        (d) => d.isDirectory() && !d.name.endsWith('.old'),
+        (d) => d.isDirectory() && !d.name.endsWith('.old') && existsSync(`${root}${dir}/${d.name}/package.json`), // front/nginx 같은 비패키지 디렉터리는 제외
       );
       expect(dirs.length).toBeGreaterThan(0);
       for (const d of dirs) {

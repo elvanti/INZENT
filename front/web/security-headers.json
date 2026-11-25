@@ -1,5 +1,5 @@
 {
-  "$comment": "웹 앱 보안 헤더의 단일 원천(TASK-097). 배포(094 Vercel)·로컬 미리보기가 이 값을 쓰고, tooling/csp-check가 CI에서 검사한다. {API_ORIGIN}은 배포 때 API 오리진(예: https://api.<도메인>)으로 바꾼다 — 개발·미리보기는 같은 출처 프록시라 비운다.",
+  "$comment": "웹 앱 보안 헤더의 단일 원천(TASK-097). nginx 이미지(front/nginx, R51)·로컬 미리보기가 이 값을 쓰고(Vercel 배포는 미정), tooling/csp-check가 CI에서 검사한다. {API_ORIGIN}은 같은 출처 프록시(D-043)인 nginx·개발·미리보기에서는 비운다(tooling/csp-check/api-origin.mjs). API를 다른 오리진에 두는 배포(예: Vercel)를 고르면 그 오리진(예: https://api.<도메인>)으로 바꾼다.",
   "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' {API_ORIGIN}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",

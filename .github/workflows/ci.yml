@@ -25,7 +25,7 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc # Node 버전 단일 원천(D5). front/back Dockerfile·engines 와의 일치는 tooling/node-version 이 검사한다
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # .old 표식 경로는 순수 rename(넣기·빼기)만 허용(ARCHITECTURE.md §9). push: 전후 sha, PR: base..head
@@ -52,18 +52,19 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc # Node 버전 단일 원천(D5). front/back Dockerfile·engines 와의 일치는 tooling/node-version 이 검사한다
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vitest run front/
-      - run: pnpm tokens:build
-      - run: pnpm tokens:check
-      - run: pnpm tokens:check:spec
+      # 명령 정의는 루트 package.json 한 곳(verify:*)에 둔다(D4)
+      - run: pnpm verify:tokens
       - run: pnpm --filter @bozone/web build
       # TASK-097: 엄격 CSP(script-src 'self', unsafe-* 없음) + 빌드 산출물의 외부 오리진 참조·인라인 스크립트 0건
       - run: node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json
-      # R47 ⑤: OpenAPI 스냅샷(back/api/openapi.json) → RTK Query 생성물(platform/api/generated.ts)을 다시 만든다. 다르면 아래 검사가 실패한다.
-      - run: pnpm --filter @bozone/web codegen
+      # R51(D2): nginx 보안 헤더 조각이 security-headers.json 과 일치해야 한다
+      - run: pnpm verify:nginx
+      # R47 ⑤: OpenAPI 스냅샷(back/api/openapi.json) → RTK Query 생성물(platform/api/generated.ts)을 다시 만든다. 다르면 실패한다.
+      - run: pnpm verify:codegen
       # 생성물이 커밋본과 다르면 실패한다. 미추적(untracked) 생성물도 잡기 위해 porcelain 출력으로 판정한다.
       - name: 생성물 일치 검사
         run: |
@@ -84,7 +85,7 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc # Node 버전 단일 원천(D5). front/back Dockerfile·engines 와의 일치는 tooling/node-version 이 검사한다
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vitest run back/ packages/
@@ -93,7 +94,7 @@ jobs:
       # back 생성물(openapi.json 스냅샷)을 재생성한 뒤, 테스트·빌드가 남긴 변경과 함께 작업 트리가 깨끗해야 한다(R14-2).
       # 미추적(untracked) 파일도 잡기 위해 porcelain 출력으로 판정한다.
       # openapi:write 는 비포맷 JSON 을 쓰므로 커밋본(prettier 포맷)과 비교하려면 prettier 를 거쳐야 한다.
-      - run: pnpm --filter @bozone/api openapi:write && pnpm exec prettier --write back/api/openapi.json
+      - run: pnpm verify:openapi
       - name: 생성물 일치 검사
         run: |
           status="$(git status --porcelain)"
@@ -129,7 +130,7 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc # Node 버전 단일 원천(D5). front/back Dockerfile·engines 와의 일치는 tooling/node-version 이 검사한다
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # 역할은 클러스터 전역이라 테스트 파일을 직렬로 돌린다(파일마다 새 데이터베이스)
@@ -158,7 +159,7 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc # Node 버전 단일 원천(D5). front/back Dockerfile·engines 와의 일치는 tooling/node-version 이 검사한다
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # S3 호환 테스트 서버: SeaweedFS(Apache-2.0). MinIO 공개 이미지는 더 이상 익명 pull 이 안 된다(2026-11-21 확인:
