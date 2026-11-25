@@ -1,0 +1,43 @@
+life heungkuk_life 흥국생명.pdf 2
+# 쪽 크기가 2550x3561(스캔 해상도 그대로)이라 좌표·글자 크기 모두 A4 의 약 4.3배 — size 를 크게 준다
+# 1쪽 청구서 (사고일시는 년·월·일 칸이 나뉘어 날짜 값 하나로 못 찍음)
+1 400 3075 party.insured.name w=270 size=43
+1 1040 3075 party.insured.rrn w=1350 size=43
+1 1200 2950 party.insured.phone w=1250 size=43
+1 470 2690 field.beneficiary_relation c size=55 value=self
+1 1185 2690 field.beneficiary_relation c size=55 value=child
+1 1460 2690 field.beneficiary_relation c size=55 value=spouse
+1 1755 2690 field.beneficiary_relation c size=55 value=other
+1 400 2585 party.beneficiary.name w=270 size=43
+1 1040 2585 party.beneficiary.rrn w=1350 size=43
+1 1200 2465 party.beneficiary.phone w=1250 size=43
+1 400 2365 party.beneficiary.address w=1100 size=38
+1 1780 2365 party.beneficiary.email w=670 size=38
+1 400 2278 party.beneficiary.job w=720 size=43
+1 380 2055 party.beneficiary.bank_name w=1110 size=43
+1 1780 2055 party.beneficiary.account_holder w=670 size=43
+1 420 1955 party.beneficiary.account_number w=1960 size=43
+1 470 1540 field.claim_scope c size=55 value=all_policies
+1 830 1540 field.claim_scope c size=55 value=partial
+1 427 1335 field.claim_reasons c size=38 value=death_general
+1 650 1335 field.claim_reasons c size=38 value=death_accident
+1 870 1335 field.claim_reasons c size=38 value=disability
+1 1030 1335 field.claim_reasons c size=38 value=diagnosis
+1 1200 1335 field.claim_reasons c size=38 value=hospitalization
+1 1535 1335 field.claim_reasons c size=38 value=surgery
+1 1725 1335 field.claim_reasons c size=38 value=medical_expense
+1 2063 1335 field.claim_reasons c size=38 value=other
+1 1935 1235 field.accident_place w=520 size=38
+1 400 1130 field.accident_cause w=2050 size=43
+1 400 1030 field.disease_name w=600 size=43
+1 1480 290 party.beneficiary.name w=340 size=43
+1 2080 270 party.beneficiary.signature s w=300 size=40
+# 5쪽 동의서 서명(성명·서명(인감인))
+5 400 715 party.insured.name w=330 size=43
+5 870 690 party.insured.signature s w=320 size=40
+5 400 495 party.beneficiary.name w=330 size=43
+5 870 470 party.beneficiary.signature s w=320 size=40
+5 1610 745 party.guardian_father.name w=330 size=43
+5 2085 720 party.guardian_father.signature s w=320 size=40
+5 1610 595 party.guardian_mother.name w=330 size=43
+5 2085 570 party.guardian_mother.signature s w=320 size=40

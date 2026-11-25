@@ -1,0 +1,42 @@
+life samsung_life 삼성생명.pdf 2
+# 1쪽 청구서 (일시는 년·월·일 칸이 나뉘어 날짜 값 하나로 못 찍음)
+1 119 713 party.insured.name w=60
+1 231 713 party.insured.rrn w=94
+1 377 713 party.insured.phone w=87
+1 310 686 field.claim_reasons c size=8 value=death_general
+1 359 686 field.claim_reasons c size=8 value=disability
+1 407 686 field.claim_reasons c size=8 value=diagnosis
+1 448 686 field.claim_reasons c size=8 value=surgery
+1 488 686 field.claim_reasons c size=8 value=hospitalization
+1 310 672 field.claim_reasons c size=8 value=medical_expense
+1 407 672 field.claim_reasons c size=8 value=other
+1 191 637 field.accident_cause w=370 size=9
+1 152 577 field.disease_name w=210
+1 119 499 party.beneficiary.name w=60
+1 231 499 party.beneficiary.rrn w=94
+1 377 499 party.beneficiary.phone w=87
+1 119 465 party.beneficiary.address w=200 size=8
+1 377 468 party.beneficiary.email w=95 size=8
+1 155 380 party.beneficiary.bank_name w=85
+1 278 380 party.beneficiary.account_holder w=80
+1 410 380 party.beneficiary.account_number w=150
+1 490 214 party.beneficiary.name c size=9
+1 440 113 party.beneficiary.name w=80
+1 520 108 party.beneficiary.signature s w=40 size=9
+# 4·8쪽 동의서 서명(성명 칸에 이름과 서명)
+4 130 166 party.insured.name w=45
+4 175 158 party.insured.signature s w=35 size=9
+4 343 166 party.guardian_father.name w=40
+4 385 158 party.guardian_father.signature s w=38 size=9
+4 482 166 party.guardian_mother.name w=40
+4 525 158 party.guardian_mother.signature s w=40 size=9
+4 130 138 party.beneficiary.name w=45
+4 175 130 party.beneficiary.signature s w=35 size=9
+8 130 166 party.insured.name w=45
+8 175 158 party.insured.signature s w=35 size=9
+8 343 166 party.guardian_father.name w=40
+8 385 158 party.guardian_father.signature s w=38 size=9
+8 482 166 party.guardian_mother.name w=40
+8 525 158 party.guardian_mother.signature s w=40 size=9
+8 130 138 party.beneficiary.name w=45
+8 175 130 party.beneficiary.signature s w=35 size=9

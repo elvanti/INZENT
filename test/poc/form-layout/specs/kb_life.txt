@@ -1,0 +1,40 @@
+life kb_life KB라이프생명.pdf 2
+# 1쪽 청구서 (사고일시·최초진료일자는 년·월·일 칸이 나뉘어 날짜 값 하나로 못 찍음)
+1 92 679 field.claim_reasons c size=7 value=surgery
+1 122 679 field.claim_reasons c size=7 value=hospitalization
+1 184 679 field.claim_reasons c size=7 value=death_general
+1 215 679 field.claim_reasons c size=7 value=disability
+1 294 679 field.claim_reasons c size=7 value=diagnosis
+1 413 679 field.claim_reasons c size=7 value=medical_expense
+1 475 679 field.claim_reasons c size=7 value=other
+1 283 665 field.disease_name w=135 size=8
+1 397 637 field.accident_place w=165 size=8
+1 130 622 field.accident_cause w=205 size=8
+1 130 608 field.other_insurer_name w=205 size=8
+1 132 510 party.insured.name w=80
+1 255 510 party.insured.rrn w=90
+1 381 510 party.insured.phone w=70
+1 132 496 party.beneficiary.name w=80
+1 255 496 party.beneficiary.rrn w=90
+1 381 496 party.beneficiary.phone w=70
+1 132 476 party.beneficiary.job w=80 size=8
+1 132 436 party.beneficiary.email w=190 size=9
+1 195 422 party.beneficiary.address w=365 size=8
+1 154 408 party.beneficiary.bank_name w=130
+1 324 408 party.beneficiary.account_number w=130
+1 492 408 party.beneficiary.account_holder w=70
+1 101 151 party.beneficiary.name w=125
+1 228 147 party.beneficiary.signature s w=25 size=8
+1 355 151 party.guardian_father.name w=70
+1 425 147 party.guardian_father.signature s w=25 size=8
+1 470 151 party.guardian_mother.name w=80
+1 550 147 party.guardian_mother.signature s w=25 size=8
+# 4쪽 동의서 서명
+4 125 180 party.insured.name w=100
+4 250 175 party.insured.signature s w=55 size=9
+4 125 162 party.beneficiary.name w=100
+4 250 157 party.beneficiary.signature s w=55 size=9
+4 405 180 party.guardian_father.name w=100
+4 530 175 party.guardian_father.signature s w=55 size=9
+4 405 162 party.guardian_mother.name w=100
+4 530 157 party.guardian_mother.signature s w=55 size=9

@@ -1,0 +1,38 @@
+life db_life DB생명.pdf 2
+# 1쪽 청구서 (사고일시는 년·월·일 칸이 나뉘어 날짜 값 하나로 못 찍음)
+1 98 689 party.insured.name w=88
+1 194 689 party.insured.rrn w=145
+1 343 689 party.insured.phone w=145
+1 492 689 party.insured.job w=90
+1 98 666 party.beneficiary.name w=88
+1 194 666 party.beneficiary.rrn w=145
+1 343 666 party.beneficiary.phone w=145
+1 98 641 party.beneficiary.address w=300 size=9
+1 440 641 party.beneficiary.email w=140 size=9
+1 278 618 party.beneficiary.job w=130 size=8
+1 108 505 party.beneficiary.bank_name w=70
+1 255 505 party.beneficiary.account_number w=140
+1 435 505 party.beneficiary.account_holder w=140
+1 108 389 field.claim_reasons c size=7 value=death_general
+1 151 389 field.claim_reasons c size=7 value=disability
+1 194 389 field.claim_reasons c size=7 value=diagnosis
+1 237 389 field.claim_reasons c size=7 value=surgery
+1 281 389 field.claim_reasons c size=7 value=hospitalization
+1 369 389 field.claim_reasons c size=7 value=medical_expense
+1 455 389 field.claim_reasons c size=7 value=other
+1 400 361 field.accident_place w=170 size=9
+1 98 325 field.accident_cause w=245 size=9
+1 400 341 field.disease_name w=170 size=9
+1 365 112 party.beneficiary.name w=140
+1 515 110 party.beneficiary.signature s w=48 size=7
+1 365 96 party.guardian_father.name w=140
+1 515 94 party.guardian_father.signature s w=48 size=7
+# 4쪽 동의서 서명
+4 72 96 party.insured.name w=95
+4 170 91 party.insured.signature s w=45 size=11
+4 72 69 party.beneficiary.name w=95
+4 170 64 party.beneficiary.signature s w=45 size=11
+4 307 96 party.guardian_father.name w=85
+4 395 91 party.guardian_father.signature s w=45 size=11
+4 445 96 party.guardian_mother.name w=80
+4 528 91 party.guardian_mother.signature s w=45 size=11

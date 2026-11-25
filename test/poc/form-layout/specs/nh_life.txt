@@ -1,0 +1,37 @@
+life nh_life NH농협생명.pdf 2
+# 1쪽 청구서 (사고일시는 년·월·일 칸이 나뉘어 날짜 값 하나로 못 찍음)
+1 108 748 party.insured.name w=60
+1 205 748 party.insured.rrn w=95
+1 333 748 party.insured.phone w=85
+1 495 748 party.insured.job w=70 size=8
+1 108 718 party.beneficiary.name w=60
+1 333 718 party.beneficiary.phone w=85
+1 495 718 party.beneficiary.email w=70 size=8
+1 108 703 party.beneficiary.address w=310 size=9
+1 495 703 party.beneficiary.job w=70 size=8
+1 173 529 field.claim_reasons c size=8 value=death_general
+1 206 529 field.claim_reasons c size=8 value=disability
+1 239 529 field.claim_reasons c size=8 value=diagnosis
+1 272 529 field.claim_reasons c size=8 value=surgery
+1 305 529 field.claim_reasons c size=8 value=hospitalization
+1 173 514 field.claim_reasons c size=8 value=medical_expense
+1 272 514 field.claim_reasons c size=8 value=other
+1 411 514 field.claim_scope c size=8 value=partial
+1 411 529 field.claim_scope c size=8 value=all_policies
+1 410 494 field.accident_place w=155 size=8
+1 135 480 field.accident_cause w=170 size=8
+1 102 463 field.disease_name w=210
+1 165 401 party.beneficiary.account_holder w=50
+1 240 401 party.beneficiary.bank_name w=95
+1 375 401 party.beneficiary.account_number w=180
+1 400 129 party.beneficiary.name w=125
+1 520 124 party.beneficiary.signature s w=40 size=9
+# 4쪽 동의서 서명
+4 92 140 party.insured.name w=70
+4 163 135 party.insured.signature s w=35 size=9
+4 274 140 party.beneficiary.name w=65
+4 341 135 party.beneficiary.signature s w=35 size=9
+4 451 147 party.guardian_father.name w=60
+4 515 143 party.guardian_father.signature s w=35 size=8
+4 451 133 party.guardian_mother.name w=60
+4 515 129 party.guardian_mother.signature s w=35 size=8

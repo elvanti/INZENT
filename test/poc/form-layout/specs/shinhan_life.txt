@@ -1,0 +1,40 @@
+life shinhan_life 신한라이프.pdf 2
+# 1쪽 청구서 (사고일시는 년·월·일 칸이 나뉘어 날짜 값 하나로 못 찍음)
+1 105 726 field.claim_reasons c size=7 value=death_general
+1 140 726 field.claim_reasons c size=7 value=disability
+1 176 726 field.claim_reasons c size=7 value=diagnosis
+1 210 726 field.claim_reasons c size=7 value=hospitalization
+1 244 726 field.claim_reasons c size=7 value=surgery
+1 308 726 field.claim_reasons c size=7 value=medical_expense
+1 384 726 field.claim_reasons c size=7 value=other
+1 423 679 field.accident_place w=140 size=8
+1 162 663 field.accident_cause w=140 size=8
+1 334 663 field.disease_name w=225 size=9
+1 141 588 party.beneficiary.bank_name w=37 size=7
+1 210 588 party.beneficiary.account_holder w=45 size=7
+1 299 588 party.beneficiary.account_number w=125 size=8
+1 174 504 party.insured.name w=90
+1 321 504 party.insured.rrn w=100
+1 471 504 party.insured.phone w=93
+1 174 488 party.insured.job w=170
+1 179 472 field.beneficiary_relation c size=7 value=spouse
+1 226 472 field.beneficiary_relation c size=7 value=parent
+1 264 472 field.beneficiary_relation c size=7 value=child
+1 358 472 field.beneficiary_relation c size=7 value=other
+1 174 456 party.beneficiary.name w=90
+1 321 456 party.beneficiary.rrn w=100
+1 471 456 party.beneficiary.phone w=93
+1 174 440 party.beneficiary.address w=245 size=8
+1 471 440 party.beneficiary.email w=93 size=8
+1 174 424 party.beneficiary.job w=170
+1 355 172 party.beneficiary.name w=95
+1 455 168 party.beneficiary.signature s w=40 size=8
+# 4쪽 동의서 서명
+4 112 308 party.insured.name w=90
+4 230 303 party.insured.signature s w=38 size=8
+4 112 291 party.beneficiary.name w=90
+4 230 286 party.beneficiary.signature s w=38 size=8
+4 345 308 party.guardian_father.name w=105
+4 452 303 party.guardian_father.signature s w=38 size=8
+4 345 291 party.guardian_mother.name w=105
+4 452 286 party.guardian_mother.signature s w=38 size=8
