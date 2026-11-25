@@ -247,8 +247,8 @@ function TargetCard({
         </div>
       ) : guide.kind === 'customer_issued' ? (
         <Notice tone="info">
-          이 보험사는 청구할 때마다 팩스 번호를 따로 알려 줍니다. 보험사에 청구 접수를 문의해 받은 팩스 번호로 보낸 뒤,
-          아래에 그 번호를 입력해 기록해 주세요.
+          이 보험사는 공용 팩스 번호가 없습니다. 고객이 보험사 고객센터에 전화해 1회용 가상 팩스 번호를 받아야 합니다.
+          고객에게 그 번호를 전달받아 보낸 뒤, 아래에 그 번호를 입력해 기록해 주세요.
           {guide.callCenter ? ` 콜센터 ${guide.callCenter}` : ''}
         </Notice>
       ) : (

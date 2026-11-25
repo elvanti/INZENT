@@ -170,7 +170,7 @@ describe('수동 발송 화면', () => {
     expect((a.getByLabelText('보낸 곳 번호(선택)') as HTMLInputElement).value).toBe('02-1234-5678');
 
     const b = await card('다라생명');
-    expect(await b.findByText(/청구할 때마다 팩스 번호를 따로 알려 줍니다/)).toBeTruthy();
+    expect(await b.findByText(/1회용 가상 팩스 번호를 받아야/)).toBeTruthy();
     expect(b.getByText(/콜센터 1599-0002/)).toBeTruthy();
     expect(b.getByLabelText(/받은 팩스 번호/)).toBeTruthy();
     expect(b.queryByLabelText('보험사 팩스 번호')).toBeNull();
