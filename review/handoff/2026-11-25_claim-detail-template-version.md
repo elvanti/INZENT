@@ -15,3 +15,9 @@
 
 ## 함께 볼 것
 - 템플릿 JSON 7개가 모두 `status: draft`다. 실 PG `seed:import`는 파일 status를 그대로 넣으므로 운영·스테이징 DB에 게시본이 0개가 되고, 청구 생성이 400 `template_unavailable`로 실패한다(추정). 운영 승인 주체는 R48(D-045)에서 아직 정하지 않았다. 스테이징용 우회는 osqtr 세션이 R52·R55에서 다룬다(비운영 전용 `--publish-drafts` 안).
+
+## 추가 인계: legal.test.tsx 경쟁 조건 (2026-11-25)
+- 현상: `front/web/test/features/legal/legal.test.tsx` 「legalPending이면 앱 대신 동의 화면…」이 파일 전체 실행에서 실패했다(로컬, e207125에서도 재현). 그 테스트만 따로 돌리면 통과했고, 원격 CI도 통과했다.
+- 원인: `LegalConsentGate`는 문서를 불러오는 동안("불러오는 중…", `LegalConsentGate.tsx:57`)에도 "동의하고 시작하기" 버튼(`:92`)을 먼저 그린다. 테스트는 버튼을 `findBy`로 찾은 뒤 체크박스를 `getBy`로 바로 찾았다(`:70`). 그래서 문서 응답이 늦으면 체크박스가 아직 없다.
+- 조치: osqtr 세션이 테스트만 고쳤다(`:70`을 `await screen.findByRole('checkbox', …)`로 바꿈). 단언은 바꾸지 않았고 src도 고치지 않았다.
+- 협업자 판단: 컴포넌트에서 로딩 중 버튼을 비활성으로 둘지 숨길지 정한다. 지금은 `disabled`(전부 체크 전)라 동작상 문제는 없다. 다만 로딩 중에 버튼만 보이는 화면이 자연스러운지 판단이 필요하다.

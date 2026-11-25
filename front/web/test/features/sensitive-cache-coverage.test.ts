@@ -29,6 +29,10 @@ const NOT_SENSITIVE: Record<string, string> = {
   listAssistantAssignments: '보조자 배정(조직 정보)',
   listSupportAccess: '지원 접근 승인(조직 정보)',
   listInsurers: '보험사 마스터(공개 참조)',
+  // FN-070 약관 동의 게이트: 서비스 약관 본문과 본인의 동의 상태(고객 데이터 아님)
+  listLegalDocuments: '서비스 약관·개인정보 처리방침 본문과 버전(공개 문서)',
+  getLegalDocument: '약관 문서 한 건(공개 문서)',
+  getMyLegal: '로그인 사용자 본인의 약관 동의 상태(고객 데이터 아님)',
 };
 
 type Def = { type?: string; keepUnusedDataFor?: number; query?: (a: unknown) => string | { url: string; method?: string } };

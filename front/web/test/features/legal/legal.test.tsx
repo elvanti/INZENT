@@ -67,7 +67,8 @@ describe('동의 게이트', () => {
     expect(screen.getByText('키 분실 시 민감정보 복구 불가')).toBeTruthy();
     const go = await screen.findByRole('button', { name: '동의하고 시작하기' });
     expect((go as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('checkbox', { name: '서비스 이용약관에 동의합니다(필수)' }));
+    // 버튼은 문서 로딩 중에도 먼저 그려진다(LegalConsentGate :57·:92) — 체크박스는 문서가 온 뒤라 기다려서 찾는다
+    fireEvent.click(await screen.findByRole('checkbox', { name: '서비스 이용약관에 동의합니다(필수)' }));
     expect((go as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('checkbox', { name: '모두 동의합니다' }));
     await waitFor(() => expect((go as HTMLButtonElement).disabled).toBe(false));
