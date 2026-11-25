@@ -228,6 +228,8 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
       /^GET \/v1\/insurers\?line=pet$/,
       // 청구 상세의 당사자 패널 읽기(FN-043). 조립 흐름의 요청이 아니다
       new RegExp(`^GET /v1/claims/${CL}/parties$`),
+      // 청구 상세의 재입력 표시 읽기(FN-057 파일 재입력 배지). 조립 흐름의 요청이 아니다
+      new RegExp(`^GET /v1/sensitive-reentries\\?entityType=claim&entityId=${CL}$`),
     ];
     const keys = s.api.calls.map((c) => c.key);
     expect(keys.filter((k) => !ALLOWED.some((r) => r.test(k)))).toEqual([]);
