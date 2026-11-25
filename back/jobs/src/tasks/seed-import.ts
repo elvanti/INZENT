@@ -14,6 +14,17 @@ export interface SeedImportReport {
   insurerLines: number;
   layouts: { inserted: number; updated: number; unchanged: number };
   legal: { inserted: number; unchanged: number };
+  /** --publish-drafts(비운영 전용, R52): draft 파일을 게시본으로 넣은 수. 옵션을 쓰지 않으면 없다 */
+  publishedDrafts?: { templates: number; layouts: number };
+}
+
+export interface SeedImportOptions {
+  /**
+   * 비운영(스테이징·개발) 전용: data/ 의 draft 템플릿·양식을 published 로 넣는다(R52). 게시본이 0개면 청구를 만들 수 없어서다.
+   * 허용은 CLI 가 정한다(BZ_ENV 가 development·staging·test 로 명시됐을 때만, 그 밖·미설정은 exit 2). 이 옵션으로 넣은 DB 는 이후 import 에도 같은 옵션을 써야 한다
+   * (옵션 없이 돌리면 게시본을 draft 로 되돌리려다 게시본 보호에 막힌다).
+   */
+  publishDrafts?: boolean;
 }
 
 export class SeedImportError extends Error {
@@ -25,7 +36,11 @@ const canon = (v: unknown) => JSON.stringify(v, Object.keys(v as object).sort())
 // .old 표식 경로(참조 전용, ARCHITECTURE.md §9: 디렉터리 `x.old/`, 파일 `v1.old.json`)는 시드가 아니다.
 export const isOldPath = (path: string) => /(^|\/)[^/]*\.old(\/|\.[^/]*$|$)/.test(path);
 
-export async function importSeed(db: Sql, all: readonly SeedFile[]): Promise<SeedImportReport> {
+export async function importSeed(
+  db: Sql,
+  all: readonly SeedFile[],
+  opts: SeedImportOptions = {},
+): Promise<SeedImportReport> {
   const files = all.filter((f) => !isOldPath(f.path));
   const { issues, data } = validateSeedFiles(files);
   if (issues.length)
@@ -39,10 +54,20 @@ export async function importSeed(db: Sql, all: readonly SeedFile[]): Promise<See
     layouts: { inserted: 0, updated: 0, unchanged: 0 },
     legal: { inserted: 0, unchanged: 0 },
   };
+  // 검증은 파일 그대로 한 뒤(위), 넣을 상태만 바꾼다. 템플릿·양식을 함께 올리므로 "게시 양식은 게시 템플릿에만" 규칙도 그대로 맞는다
+  const publish = <T extends { status: string }>(xs: readonly T[]) =>
+    opts.publishDrafts ? xs.map((x) => (x.status === 'draft' ? { ...x, status: 'published' } : x)) : xs;
+  const templatesIn = publish(data.templates);
+  const layoutsIn = publish(data.layouts);
+  if (opts.publishDrafts)
+    report.publishedDrafts = {
+      templates: data.templates.filter((t) => t.status === 'draft').length,
+      layouts: data.layouts.filter((l) => l.status === 'draft').length,
+    };
   await db.query('begin');
   try {
     const templateIds = new Map<string, string>();
-    for (const t of data.templates) {
+    for (const t of templatesIn) {
       const raw = files.find((f) => f.path === `claim-templates/${t.line}/v${t.version}.json`)!.data;
       const cur = (
         await db.query<{ id: string; status: string; schema: unknown }>(
@@ -113,7 +138,7 @@ export async function importSeed(db: Sql, all: readonly SeedFile[]): Promise<See
       }
     }
 
-    for (const l of data.layouts) {
+    for (const l of layoutsIn) {
       const templateId = templateIds.get(`${l.templateLine}/${l.templateVersion}`)!;
       const insurerId = l.insurer === null ? null : data.insurers.find((i) => i.code === l.insurer)!.id;
       const cur = (

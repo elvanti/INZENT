@@ -1,6 +1,8 @@
 # secrets
 .env
 .env.*
+# compose(R52) 비밀 파일 디렉터리(BZ_SECRETS_DIR 기본값)
+infra/compose/secrets/
 !.env.example
 *.pem
 *.key

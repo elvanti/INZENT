@@ -194,3 +194,46 @@ jobs:
           done
           exit 1
       - run: pnpm exec vitest run back/api/test/adapters/object-store back/api/test/adapters/mailer --no-file-parallelism
+
+  # R53: 이미지 빌드·점검(push 없음, 레지스트리 미정). back(api·jobs)·front(web) 를 빌드하고 tooling/docker/image-smoke.sh 로
+  # 크기·비루트 uid·nginx -t·jobs --help·api 모듈 로드(argon2 네이티브)와 DB 연결 단계를 본다.
+  # 캐시: GitHub Actions 캐시(type=gha, mode=max). 빌드 단계 레이어(.dockerignore 를 거친 컨텍스트)도 캐시에 올라가지만
+  # 컨텍스트에 비밀이 없고(env.md·.env·키 제외, tooling/docker/dockerignore.test.mjs) 캐시는 이 저장소 전용이다(review/P5-A-B-C A-3).
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: back api 빌드
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: back/Dockerfile
+          target: api
+          tags: bozone-api:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=back
+          cache-to: type=gha,scope=back,mode=max
+      - name: back jobs 빌드(같은 빌드 단계 캐시)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: back/Dockerfile
+          target: jobs
+          tags: bozone-jobs:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=back
+      - name: front web 빌드
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: front/Dockerfile
+          tags: bozone-web:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=front
+          cache-to: type=gha,scope=front,mode=max
+      - name: 이미지 점검
+        run: bash tooling/docker/image-smoke.sh bozone-api:ci bozone-jobs:ci bozone-web:ci

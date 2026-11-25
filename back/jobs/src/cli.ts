@@ -8,7 +8,16 @@ import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
 import type { ObjectStore } from '@bozone/shared';
 import pg from 'pg';
-import { ConfigError, loadConfig, loadObjectStore, requireUrl, type Config, type DbUrlKey } from './config.js';
+import {
+  ConfigError,
+  isProdLike,
+  loadConfig,
+  loadObjectStore,
+  PUBLISH_DRAFTS_ENVS,
+  requireUrl,
+  type Config,
+  type DbUrlKey,
+} from './config.js';
 import type { Sql } from './sql.js';
 import { FsObjectStore } from './object-store.js';
 import { ObjectStoreError, S3ObjectDeleter } from './s3-object-store.js';
@@ -68,11 +77,30 @@ const COMMANDS: Record<string, Command> = {
   'seed:import': {
     url: 'BZ_DB_URL_MIGRATOR',
     role: 'migrator',
-    options: { dir: { type: 'string' } },
+    options: { dir: { type: 'string' }, 'publish-drafts': { type: 'boolean' } },
     async run(db, v, c, d) {
       const dir = (v.dir as string | undefined) ?? c.BZ_DATA_DIR;
       if (!dir) throw new ConfigError('설정 오류: seed:import 에 --dir 또는 BZ_DATA_DIR 필요');
-      d.out(json({ cmd: 'seed:import', ...(await importSeed(db, readSeedDir(dir))) }));
+      const publishDrafts = v['publish-drafts'] === true;
+      // 비운영 전용(R52-S6): 운영에서 draft 를 게시본으로 넣으면 검토 전 양식이 실제 청구에 쓰이고, 게시본 보호로 되돌릴 수 없다.
+      // 그래서 BZ_ENV 가 허용 목록 값으로 명시됐을 때만 연다(미설정·production·오타 거부)
+      if (publishDrafts && !PUBLISH_DRAFTS_ENVS.includes(d.env?.BZ_ENV ?? '')) {
+        d.err(
+          json({
+            level: 'error',
+            cmd: 'seed:import',
+            error: `--publish-drafts 는 BZ_ENV=${PUBLISH_DRAFTS_ENVS.join('|')} 를 명시했을 때만 쓴다`,
+          }),
+        );
+        return 2;
+      }
+      const report = await importSeed(db, readSeedDir(dir), { publishDrafts });
+      // 기록: draft 를 게시본으로 넣었다는 사실을 경고 로그와 결과에 남긴다(DB 감사 action 은 없다 — 테넌트 없는 기준 데이터라 체인이 없다)
+      if (publishDrafts)
+        d.err(
+          json({ level: 'warn', cmd: 'seed:import', publishDrafts: true, publishedDrafts: report.publishedDrafts }),
+        );
+      d.out(json({ cmd: 'seed:import', ...report }));
       return 0;
     },
   },
@@ -166,7 +194,7 @@ const COMMANDS: Record<string, Command> = {
         d.err(json({ level: 'error', cmd: 'key:shred', stage: 'store', error: redact((e as Error).message) }));
       }
       // 운영에서 저장소를 아예 설정하지 않았는데 지울 객체가 있으면 경보(종료 코드 1)
-      const unset = !store && !storeError && d.env?.BZ_ENV === 'production';
+      const unset = !store && !storeError && isProdLike(d.env?.BZ_ENV);
       const objectErrors = new Map<string, number>();
       const r = await runKeyShred(db, store, {
         batch,
@@ -213,7 +241,8 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
 명령                                        접속 URL env         DB 역할
   migrate                                   BZ_DB_URL_MIGRATOR   마이그레이터(LOGIN, bz_owner 구성원)
   bootstrap                                 BZ_DB_URL_MIGRATOR   마이그레이터
-  seed:import [--dir <경로>]                BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR)
+  seed:import [--dir <경로>] [--publish-drafts]
+                                            BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR. --publish-drafts: 비운영 전용, draft 를 게시본으로)
   consent:correct --tenant <id> --record <id> --granted-at <ISO> --reason <text> --operator <text> [--dry-run]
                                             BZ_DB_URL_MIGRATOR   마이그레이터(미래 granted_at 정정, 감사 consent_correct)
   audit:verify                              BZ_DB_URL_JOBS       bz_jobs
@@ -300,7 +329,7 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv, d: D
     if (cmd.role === 'bz_jobs' && cfg.BZ_DB_URL_MIGRATOR) {
       const msg =
         'BZ_DB_URL_MIGRATOR 가 jobs 명령 env 에 있다 — 마이그레이터 URL 은 일회성 배포 작업 컨테이너에만 준다';
-      if (env.BZ_ENV === 'production') throw new ConfigError(`설정 오류: ${msg}`);
+      if (isProdLike(env.BZ_ENV)) throw new ConfigError(`설정 오류: ${msg}`);
       d.err(json({ level: 'warn', cmd: name, msg }));
     }
     return await cmd.run(db, values, cfg, { ...d, env });

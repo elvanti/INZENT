@@ -26,6 +26,7 @@
 | verify-back | `vitest run back/ packages/`(DB는 PGlite), api·jobs build, `verify:openapi`(재생성 후 일치) + porcelain | 없음 | back·packages 테스트 실패, tsup 빌드 오류, openapi.json 스냅샷 불일치·미추적 파일 잔존 |
 | db-postgres | `back/db` + `back/jobs/test/cli-pg.test.ts` + `back/api/test/idempotency/concurrency-pg.test.ts`(멱등성 I-1~I-5 동시 요청) 직렬 실행. `BZ_PG_URL`(슈퍼유저). cli-pg 가 `bz_migrator`·`bz_jobs` 역할을 스스로 만들므로 준비 단계 없음 | postgres:17(digest 고정) | 실 PG에서만 드러나는 실패(역할 연결, 풀 누수, session_user, jobs CLI 역할 분리) |
 | integration | S3 호환 서버 SeaweedFS(step 에서 `docker run`, 버킷 생성 성공까지 대기. MinIO 공개 이미지 배포 중단으로 교체)·mailpit(services 1025·8025). `back/api/test/adapters/object-store`·`mailer` 직렬 | SeaweedFS, mailpit | S3ObjectStore·SmtpMailer 실서버 계약 실패, 서비스 기동 실패(헬스체크 60초 초과) |
+| images | docker buildx 로 `back/Dockerfile`(api·jobs)·`front/Dockerfile` 빌드(push 없음, 캐시 `type=gha` mode=max) 후 `tooling/docker/image-smoke.sh`: 크기(back 300MB 이하), 비루트 uid(api·jobs 10001, web 101), `nginx -t`, `jobs --help`, api 를 `--read-only --cap-drop ALL` 로 띄워 argon2 네이티브·pg 로드와 DB 연결 단계(ECONNREFUSED) 확인, `BZ_ENV=production` + 비밀 파일(소유 10001·0400)로 운영 가드·파일 읽기를 지나 같은 단계까지 가는지, web 실응답의 보안 헤더(CSP·nosniff·HSTS)와 캐시(`/` no-cache·`/assets` immutable·`/v1` no-store) (R53) | 없음 | 이미지 빌드 실패, 크기 초과, root 실행, nginx 설정 오류, 런타임 모듈 누락 |
 
 - 이 잡 초록이 TASK-014 착수 전 게이트(db-postgres, TASK-004d·D-025)다. 로컬(PRoot)은 PGlite로만 돈다.
 - 스키마 마이그레이션(`back/db/migrations/`)을 바꾸면 `pnpm erd:write`로 `docs/erd/` 생성물을 **같은 커밋에서** 갱신한다(verify-common 의 `erd:check` 가 불일치를 잡는다).
