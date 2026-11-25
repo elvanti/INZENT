@@ -1,0 +1,42 @@
+# 청구서 칸 좌표 잡기 (form-layout)
+
+보험사 청구서 PDF 위 어디에 무슨 값을 찍을지(`data/claim-forms/<업권>/<보험사 code>/v1.json`, 스키마 `SeedClaimFormLayoutSchema`)를 잡는 도구. 루트 pnpm 워크스페이스와 무관한 독립 프로젝트다.
+
+```
+npm install
+node scripts/extract.mjs <pdf> [쪽] [정규식]          # 글자 조각과 위치(pt). 칸 이름(성명·주민번호…) 찾기
+node scripts/render.mjs <pdf> <쪽> out/a.png [layout.json|-] [x0,y0,x1,y1]   # 격자 + 배치 칸(빨간 상자) 미리보기
+```
+
+- 원본 PDF는 `data/claim-forms/_base/general/<보험사>.pdf`(사용자 Google Drive, 커밋하지 않음 — 제3자 저작물·대용량). 배치 파일의 `basePdf.key`는 `<보험사 code>/general.pdf`, `sha256`으로 같은 파일인지 확인한다.
+- 좌표: pt, 쪽 왼쪽 아래 원점(`front/pdf` `renderOverlay` 규약), `page`는 1부터. 텍스트 `y`는 글자 기준선, `w`는 칸 너비(넘치면 줄이거나 넘침 보고).
+- 글자 레이어가 없는 스캔 양식은 `render.mjs` 격자 이미지로 잰다.
+
+## 값 이름(source)
+
+- `field.<key>`: 청구 템플릿 필드(`data/claim-templates/<업권>/v<N>.json`). 검증이 템플릿에 있는지 본다.
+- `party.<역할>.<항목>`: 역할은 템플릿 `parties`(insured·contractor·beneficiary·guardian_father·guardian_mother). 항목은 아래로 쓴다(아직 렌더러가 없어 여기서 정함):
+  `name` 성명 · `rrn` 주민등록번호 · `birth_sex` 생년월일-성별(900101-1) · `phone` 휴대폰 · `address` 주소 · `email` · `job` 직업/직무 ·
+  `bank_name` 은행 · `account_number` 계좌번호 · `account_holder` 예금주 · `signature` 서명(kind signature).
+- `check` 칸: `value`가 있으면 값이 같을 때, 없으면 값이 있을 때 표시. boolean 필드는 `"true"`/`"false"`.
+
+## 지금 못 찍는 칸 (값 출처가 없음)
+
+- 사고일시·진단명·병원명·치료형태(입원/통원)·사고유형(질병/상해/교통) 체크: 손해보험 템플릿에 필드가 없다(청구 고정 컬럼·contextKeys 는 배치 source 로 쓸 수 없음).
+- 작성일자·동의일자: 날짜 값 출처가 없다.
+- 이런 칸은 스키마에 `claim.<컬럼>` 같은 출처를 더하거나 템플릿 필드를 늘린 뒤 채운다(osqtr 판단 필요).
+
+## 진행
+
+명세는 `specs/<code>.txt`(`node scripts/make.mjs specs/<code>.txt` 로 JSON 생성), 현대해상만 JSON 을 직접 썼다. 사용자 Drive 양식의 개인정보 동의 '동의함'은 이미 표시돼 있어 배치하지 않는다(서명·성명만).
+
+| 보험사 | 업권 | 배치한 쪽 | 상태 |
+|---|---|---|---|
+| 현대해상 | non_life | 1 청구서 · 2~5 동의서 머리·서명 | draft, 미리보기 확인 |
+| DB손해보험 | non_life | 1 · 5 서명 | draft, 미리보기 확인 |
+| KB손해보험 | non_life | 1 · 4 서명 | draft, 미리보기 확인 |
+| 메리츠화재 | non_life | 1 · 4 서명 | draft, 미리보기 확인 |
+| 흥국화재 | non_life | 1 · 4·5 서명 | draft, 미리보기 확인 |
+| 하나손해보험 | non_life | 1 · 5 서명 | draft, 미리보기 확인 |
+| NH농협손해보험 | non_life | 1 · 5 서명 | draft, 미리보기 확인 |
+| 카카오페이손해보험 | non_life | 1 · 4 서명 | draft, 미리보기 확인 |

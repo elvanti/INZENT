@@ -1,0 +1,32 @@
+non_life kb_insurance KB손해보험.pdf 1
+# 1쪽 청구서 (주민번호·전화는 칸 나뉜 상자 위에 글자로)
+1 112 731 party.insured.name w=70
+1 227 731 party.insured.rrn w=330
+1 130 702 party.insured.phone w=300
+1 507 702 party.insured.job w=60 size=8
+1 112 676 party.insured.address w=340
+1 112 644 party.contractor.name w=70
+1 227 644 party.contractor.rrn w=330
+1 203 613 party.insured.name c size=10
+1 130 587 party.insured.phone w=300
+1 412 418 field.accident_place w=150
+1 71 385 field.accident_cause w=275 size=9
+1 162 332 field.auto_insurance_processed c size=10 value=false
+1 246 332 field.auto_insurance_processed c size=10 value=true
+1 365 335 field.manager_company w=75 size=8
+1 510 335 field.manager_contact w=55 size=8
+1 131 307 field.car_number w=60
+1 112 177 party.beneficiary.bank_name w=82
+1 247 177 party.beneficiary.account_number w=212
+1 507 177 party.beneficiary.account_holder w=70
+1 185 74 party.beneficiary.name w=95
+1 290 68 party.beneficiary.signature s w=55 size=9
+1 437 74 party.guardian_father.name w=70
+1 515 68 party.guardian_father.signature s w=55 size=9
+# 4쪽 동의서 서명(동의함은 양식에 이미 표시됨)
+4 35 315 party.insured.name w=80
+4 135 298 party.insured.signature s w=85 size=12
+4 262 322 party.guardian_father.name w=70
+4 345 314 party.guardian_father.signature s w=50 size=9
+4 440 312 party.guardian_mother.name w=70
+4 520 304 party.guardian_mother.signature s w=50 size=8

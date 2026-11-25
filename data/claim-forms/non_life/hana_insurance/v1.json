@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "non_life",
+  "templateVersion": 1,
+  "insurer": "hana_insurance",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "hana_insurance/general.pdf",
+    "sha256": "3e3deaeb846d86e304bc75d295ccc3463f5be67e8efff43e391e2a13ced26d1c"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 145, "y": 651, "w": 135 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 360, "y": 651, "w": 200 },
+    { "source": "party.insured.job", "kind": "text", "page": 1, "x": 360, "y": 634, "w": 200 },
+    { "source": "party.insured.name", "kind": "check", "page": 1, "x": 189, "y": 617, "size": 9 },
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 145, "y": 599, "w": 135 },
+    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 360, "y": 599, "w": 200 },
+    { "source": "field.accident_place", "kind": "text", "page": 1, "x": 345, "y": 469, "w": 215 },
+    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 104, "y": 452, "w": 455 },
+    { "source": "field.car_number", "kind": "text", "page": 1, "x": 178, "y": 417, "w": 88 },
+    {
+      "source": "field.auto_insurance_processed",
+      "kind": "check",
+      "page": 1,
+      "x": 174,
+      "y": 400,
+      "size": 9,
+      "value": "true"
+    },
+    {
+      "source": "field.auto_insurance_processed",
+      "kind": "check",
+      "page": 1,
+      "x": 216,
+      "y": 400,
+      "size": 9,
+      "value": "false"
+    },
+    { "source": "field.manager_company", "kind": "text", "page": 1, "x": 335, "y": 403, "w": 60, "size": 8 },
+    { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 150, "y": 328, "w": 150 },
+    { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 347, "y": 328, "w": 105 },
+    { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 492, "y": 328, "w": 75 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 420, "y": 95, "w": 75 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 500, "y": 90, "w": 60, "size": 9 },
+    { "source": "party.insured.name", "kind": "text", "page": 5, "x": 86, "y": 367, "w": 105 },
+    { "source": "party.insured.signature", "kind": "signature", "page": 5, "x": 235, "y": 358, "w": 110, "size": 14 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 5, "x": 418, "y": 377, "w": 50 },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 5,
+      "x": 507,
+      "y": 373,
+      "w": 45,
+      "size": 8
+    },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 5, "x": 418, "y": 357, "w": 50 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 5, "x": 507, "y": 353, "w": 45, "size": 8 }
+  ]
+}

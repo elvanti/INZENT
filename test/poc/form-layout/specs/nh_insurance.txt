@@ -1,0 +1,20 @@
+non_life nh_insurance NH농협손해보험.pdf 1
+# 1쪽 청구서 (자동차보험·차량번호 칸 없음)
+1 152 689 party.contractor.name w=118
+1 352 689 party.contractor.rrn w=205
+1 152 663 party.insured.name w=118
+1 352 663 party.insured.rrn w=205
+1 152 638 party.insured.job w=400
+1 152 560 party.insured.name w=118
+1 352 560 party.insured.phone w=205
+1 102 347 field.accident_cause w=192
+1 370 347 field.accident_place w=188
+1 99 244 party.beneficiary.bank_name w=55
+1 212 244 party.beneficiary.account_holder w=56
+1 118 224 party.beneficiary.account_number w=292
+1 462 128 party.beneficiary.name w=55
+1 520 124 party.beneficiary.signature s w=40 size=8
+# 5쪽 자필서명(보험금청구자=피보험자, 법정대리인)
+5 165 154 party.insured.name w=190
+5 170 118 party.insured.signature s w=150 size=12
+5 380 118 party.guardian_father.signature s w=150 size=12

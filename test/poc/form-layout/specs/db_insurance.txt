@@ -1,0 +1,32 @@
+non_life db_insurance DB손해보험.pdf 1
+# 1쪽 청구서
+1 148 694 party.insured.name w=88
+1 287 694 party.insured.rrn w=132
+1 471 670 party.insured.job w=100 size=9
+1 148 647 party.insured.address w=415
+1 167 624 party.insured.name c size=8
+1 148 602 party.insured.phone w=88
+1 287 602 party.insured.email w=130
+1 102 443 field.accident_place w=190
+1 102 418 field.accident_cause w=455
+1 175 392 field.auto_insurance_processed c size=8 value=true
+1 203 392 field.auto_insurance_processed c size=8 value=false
+1 286 393 field.manager_company w=65 size=8
+1 470 393 field.manager_contact w=85 size=8
+1 171 367 field.car_number w=125
+1 171 288 party.beneficiary.account_number w=165
+1 373 288 party.beneficiary.bank_name w=55
+1 473 288 party.beneficiary.account_holder w=85
+1 418 150 party.insured.name w=100
+1 522 146 party.insured.signature s w=55 size=8
+1 418 133 party.guardian_father.name w=100
+1 522 129 party.guardian_father.signature s w=55 size=8
+1 418 116 party.beneficiary.name w=100
+1 522 112 party.beneficiary.signature s w=55 size=8
+# 5쪽 동의서 서명(동의함은 양식에 이미 표시됨)
+5 418 164 party.insured.name w=100
+5 522 160 party.insured.signature s w=55 size=9
+5 418 146 party.guardian_father.name w=100
+5 522 142 party.guardian_father.signature s w=55 size=9
+5 418 128 party.beneficiary.name w=100
+5 522 124 party.beneficiary.signature s w=55 size=9

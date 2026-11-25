@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "non_life",
+  "templateVersion": 1,
+  "insurer": "nh_insurance",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "nh_insurance/general.pdf",
+    "sha256": "57b92f60fc9c886e26f8003f86a32cb79210df8524aed126a5c0a0512e55e83c"
+  },
+  "fieldMap": [
+    { "source": "party.contractor.name", "kind": "text", "page": 1, "x": 152, "y": 689, "w": 118 },
+    { "source": "party.contractor.rrn", "kind": "text", "page": 1, "x": 352, "y": 689, "w": 205 },
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 152, "y": 663, "w": 118 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 352, "y": 663, "w": 205 },
+    { "source": "party.insured.job", "kind": "text", "page": 1, "x": 152, "y": 638, "w": 400 },
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 152, "y": 560, "w": 118 },
+    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 352, "y": 560, "w": 205 },
+    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 102, "y": 347, "w": 192 },
+    { "source": "field.accident_place", "kind": "text", "page": 1, "x": 370, "y": 347, "w": 188 },
+    { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 99, "y": 244, "w": 55 },
+    { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 212, "y": 244, "w": 56 },
+    { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 118, "y": 224, "w": 292 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 462, "y": 128, "w": 55 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 520, "y": 124, "w": 40, "size": 8 },
+    { "source": "party.insured.name", "kind": "text", "page": 5, "x": 165, "y": 154, "w": 190 },
+    { "source": "party.insured.signature", "kind": "signature", "page": 5, "x": 170, "y": 118, "w": 150, "size": 12 },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 5,
+      "x": 380,
+      "y": 118,
+      "w": 150,
+      "size": 12
+    }
+  ]
+}

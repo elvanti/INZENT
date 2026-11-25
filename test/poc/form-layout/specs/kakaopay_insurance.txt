@@ -1,0 +1,28 @@
+non_life kakaopay_insurance 카카오페이손해보험.pdf 1
+# 1쪽 청구서 (자동차보험·차량번호 칸 없음)
+1 112 687 party.insured.name w=100
+1 277 687 party.insured.rrn w=100
+1 112 616 party.contractor.name w=100
+1 277 616 party.contractor.rrn w=100
+1 93 593 party.insured.name c size=8
+1 418 594 party.insured.phone w=150
+1 386 490 field.accident_place w=180
+1 131 467 field.accident_cause w=430
+1 147 327 party.beneficiary.bank_name w=80
+1 274 327 party.beneficiary.account_number w=100
+1 405 327 party.beneficiary.account_holder w=100
+1 368 143 party.insured.name w=80
+1 483 139 party.insured.signature s w=85 size=9
+1 368 120 party.guardian_father.name w=80
+1 483 116 party.guardian_father.signature s w=85 size=9
+1 368 97 party.beneficiary.name w=80
+1 483 93 party.beneficiary.signature s w=85 size=9
+# 4쪽 동의서 서명
+4 360 194 party.insured.name w=88
+4 482 190 party.insured.signature s w=85 size=9
+4 360 171 party.beneficiary.name w=88
+4 482 167 party.beneficiary.signature s w=85 size=9
+4 360 148 party.guardian_father.name w=88
+4 482 144 party.guardian_father.signature s w=85 size=9
+4 360 124 party.guardian_mother.name w=88
+4 482 120 party.guardian_mother.signature s w=85 size=9

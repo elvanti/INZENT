@@ -1,0 +1,15 @@
+{
+  "name": "form-layout-poc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "보험사 청구서 PDF 칸 좌표(data/claim-forms/<line>/<insurer>/v1.json) 잡기 도구. 루트 pnpm 워크스페이스와 무관한 독립 프로젝트.",
+  "scripts": {
+    "extract": "node scripts/extract.mjs",
+    "render": "node scripts/render.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.1.0",
+    "pdfjs-dist": "6.5.438"
+  }
+}

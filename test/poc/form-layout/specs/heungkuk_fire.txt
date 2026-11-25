@@ -1,0 +1,29 @@
+non_life heungkuk_fire 흥국화재.pdf 1
+# 1쪽 청구서
+1 170 713 party.insured.name w=115
+1 400 713 party.insured.rrn w=140
+1 170 692 party.insured.phone w=115
+1 400 692 party.insured.job w=140
+1 170 670 party.insured.address w=370
+1 170 648 party.beneficiary.name w=115
+1 170 627 party.beneficiary.phone w=115
+1 360 553 field.accident_place w=170
+1 105 529 field.accident_cause w=420
+1 190 487 field.car_number w=95
+1 362 470 field.auto_insurance_processed c size=8 value=true
+1 423 471 field.manager_company w=50 size=8
+1 487 470 field.auto_insurance_processed c size=8 value=false
+1 173 410 party.beneficiary.bank_name w=80
+1 308 410 party.beneficiary.account_number w=115
+1 478 410 party.beneficiary.account_holder w=85
+1 420 99 party.beneficiary.name w=90
+1 515 94 party.beneficiary.signature s w=55 size=9
+# 4·5쪽 동의서 서명(동의함은 양식에 이미 표시됨)
+4 436 89 party.insured.name w=80
+4 518 84 party.insured.signature s w=55 size=9
+4 436 73 party.guardian_father.name w=80
+4 518 68 party.guardian_father.signature s w=55 size=9
+5 403 249 party.insured.name w=90
+5 495 244 party.insured.signature s w=60 size=9
+5 403 223 party.guardian_father.name w=90
+5 495 218 party.guardian_father.signature s w=60 size=9

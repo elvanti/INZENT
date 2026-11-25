@@ -1,0 +1,27 @@
+non_life meritz_fire 메리츠화재.pdf 1
+# 1쪽 청구서
+1 100 733 party.contractor.name w=80
+1 233 733 party.contractor.rrn w=320
+1 100 706 party.insured.name w=80
+1 233 706 party.insured.rrn w=320
+1 436 680 party.insured.job w=130 size=8
+1 100 625 party.insured.name w=80
+1 233 625 party.insured.phone w=280
+1 66 392 field.accident_cause w=240 size=8
+1 360 394 field.accident_place w=205
+1 363 348 field.auto_insurance_processed c size=8 value=true
+1 405 348 field.auto_insurance_processed c size=8 value=false
+1 504 349 field.manager_company w=62 size=7
+1 108 329 field.car_number w=150
+1 68 218 party.beneficiary.bank_name w=78
+1 191 218 party.beneficiary.account_holder w=78
+1 84 190 party.beneficiary.account_number w=380
+1 368 75 party.beneficiary.name w=75
+1 478 70 party.beneficiary.signature s w=75 size=10
+# 4쪽 동의 서명(동의함은 양식에 이미 표시됨)
+4 443 411 party.insured.name w=55
+4 500 405 party.insured.signature s w=60 size=9
+4 443 354 party.guardian_father.name w=55
+4 500 348 party.guardian_father.signature s w=60 size=9
+4 443 320 party.guardian_mother.name w=55
+4 500 314 party.guardian_mother.signature s w=60 size=9
