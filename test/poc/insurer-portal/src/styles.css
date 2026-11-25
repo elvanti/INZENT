@@ -36,18 +36,16 @@
 /* 정사각 타일: 로고 크게, 이름은 아래 작게, 별표는 오른쪽 위 */
 .ins-portal-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
 .ins-portal-card { position: relative; aspect-ratio: 1; }
-.ins-portal-tile { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 14px 10px 12px; border: 1px solid var(--ins-line); border-radius: 18px; background: var(--ins-card); font: inherit; color: inherit; cursor: pointer; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04); transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease; }
+.ins-portal-tile { width: 100%; height: 100%; display: grid; place-items: center; padding: 8px; border: 1px solid var(--ins-line); border-radius: 18px; background: #fff; font: inherit; color: inherit; cursor: pointer; overflow: hidden; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04); transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease; }
+.ins-portal-tile-logo { width: 100%; height: 100%; object-fit: contain; border-radius: 12px; }
 .ins-portal-tile:hover { transform: translateY(-2px); border-color: #cbd5e1; box-shadow: 0 6px 16px rgb(15 23 42 / 0.08); }
 .ins-portal-tile:focus-visible { outline: 2px solid var(--ins-accent); outline-offset: 2px; }
 .ins-portal-tile b { max-width: 100%; font-size: 12.5px; font-weight: 600; line-height: 1.3; text-align: center; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ins-portal-tile .ins-portal-logo, .ins-portal-tile .ins-portal-badge { width: 56px; height: 56px; border-radius: 14px; }
-.ins-portal-tile .ins-portal-logo { border: 0; padding: 2px; }
-.ins-portal-tile .ins-portal-badge { font-size: 16px; }
 .ins-portal-card .ins-portal-star { position: absolute; top: 2px; right: 2px; font-size: 17px; min-width: 40px; min-height: 40px; padding: 0; }
 .ins-portal-card .ins-portal-star[aria-pressed='false'] { color: #cbd5e1; }
 .ins-portal-card:hover .ins-portal-star[aria-pressed='false'] { color: #f59e0b; }
 @media (prefers-reduced-motion: reduce) { .ins-portal-tile { transition: none; } .ins-portal-tile:hover { transform: none; } }
-@media (max-width: 480px) { .ins-portal-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .ins-portal-tile { border-radius: 14px; padding: 10px 6px 8px; gap: 6px; } .ins-portal-tile .ins-portal-logo, .ins-portal-tile .ins-portal-badge { width: 44px; height: 44px; } .ins-portal-tile b { font-size: 11.5px; } }
+@media (max-width: 480px) { .ins-portal-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .ins-portal-tile { border-radius: 14px; padding: 6px; } .ins-portal-tile b { font-size: 11.5px; } }
 
 .ins-portal-badge { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; }
 .ins-portal-badge--nonlife { background: var(--ins-nonlife); }

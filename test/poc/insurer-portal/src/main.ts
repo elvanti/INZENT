@@ -132,8 +132,17 @@ function renderTabs() {
   );
 }
 
+// 타일은 로고만. 이름은 화면 읽기용(aria-label)과 로고가 없을 때만 보인다.
 function tile(i: Insurer) {
-  const open = h('button', { type: 'button', class: 'ins-portal-tile', 'data-open': i.id }, badge(i), h('b', {}, i.name));
+  const file = logos[i.id];
+  const name = () => h('b', {}, i.name);
+  let face: HTMLElement = name();
+  if (file) {
+    const img = h('img', { class: 'ins-portal-tile-logo', src: `${import.meta.env.BASE_URL}logos/${encodeURIComponent(file)}`, alt: '' });
+    img.addEventListener('error', () => img.replaceWith(name()), { once: true });
+    face = img;
+  }
+  const open = h('button', { type: 'button', class: 'ins-portal-tile', 'data-open': i.id, 'aria-label': i.name, title: i.name }, face);
   open.addEventListener('click', () => openDetail(i));
   return h('li', { class: 'ins-portal-card' }, open, star(i));
 }

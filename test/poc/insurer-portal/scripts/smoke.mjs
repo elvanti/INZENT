@@ -59,8 +59,11 @@ try {
   await sleep(1200);
 
   check('전체 43곳', (await cards()) === 43);
-  check('로고 표시(받은 로고 39곳)', (await evaluate('document.querySelectorAll(".ins-portal-grid img.ins-portal-logo").length')) === 39);
-  check('로고 없는 곳은 글자 배지', (await evaluate('document.querySelectorAll(".ins-portal-grid .ins-portal-badge").length')) === 4);
+  check('모든 타일이 로고(43곳)', (await evaluate('document.querySelectorAll(".ins-portal-grid img.ins-portal-tile-logo").length')) === 43);
+  check('타일에 이름 글자 없음(화면 읽기용 이름은 있음)', (await evaluate('document.querySelectorAll(".ins-portal-tile b").length + ":" + document.querySelector(".ins-portal-tile").getAttribute("aria-label")')) === '0:삼성화재');
+  await evaluate('Promise.all([...document.querySelectorAll(".ins-portal-tile-logo")].map(i => i.decode().catch(() => {})))');
+  const badImgs = await evaluate('[...document.querySelectorAll(".ins-portal-tile-logo")].filter(i => !(i.naturalWidth > 100)).map(i => i.closest("button").dataset.open + ":" + i.naturalWidth).join()');
+  check('로고 그림이 실제로 읽힘', badImgs === '', badImgs);
   check('출처·권장 브라우저 없음', (await evaluate('document.body.innerText.includes("출처") || /Edge|Chrome/.test(document.body.innerText)')) === false);
   await shot('1-all');
   await evaluate('window.scrollTo(0, document.body.scrollHeight)');
@@ -73,7 +76,7 @@ try {
   }
   await clickTab('all');
   await search('ㅅㅅㅎ');
-  check('초성 검색 ㅅㅅㅎ → 삼성화재', (await evaluate('[...document.querySelectorAll(".ins-portal-card b")].map(b => b.textContent).join()')) === '삼성화재');
+  check('초성 검색 ㅅㅅㅎ → 삼성화재', (await evaluate('[...document.querySelectorAll(".ins-portal-tile")].map(b => b.getAttribute("aria-label")).join()')) === '삼성화재');
 
   await evaluate(`document.querySelector('[data-open="samsung-fire"]').click()`);
   check('상세 모달 열림, 4개 영역', (await evaluate(`document.querySelector('#detail').open + ':' + document.querySelectorAll('#detail .ins-portal-sec').length`)) === 'true:4');
@@ -91,7 +94,7 @@ try {
   await evaluate('location.reload()');
   await sleep(1200);
   await clickTab('favorites');
-  check('새로고침 후 즐겨찾기 유지', (await evaluate('document.querySelector(".ins-portal-card b")?.textContent')) === '삼성화재');
+  check('새로고침 후 즐겨찾기 유지', (await evaluate('document.querySelector(".ins-portal-tile")?.getAttribute("aria-label")')) === '삼성화재');
 
   await evaluate(`document.querySelector('[data-tab="all"]').click(); document.querySelector('[data-open="epost-life"]').click()`);
   check('우체국 지역별 팩스 10개', (await evaluate(`document.querySelectorAll('#detail .ins-portal-sec')[3].querySelectorAll('.ins-portal-row').length`)) === 10);
