@@ -25,3 +25,7 @@
 - 청구 화면 구버전 참조 조사(`research`): CRITICAL 1(`ClaimDetail` 첫 항목 구버전 선택), HIGH 1(`ClaimEdit`·`pdf/flow` `templateVersion` 미매칭·`devSeed` `v0`), MEDIUM 3(대상/첨부 서명·링크 캐시 무효화, 409 `version` 고착, `ClaimDetailPage` `key={id}`·`SignaturesPanel` 동기화).
 - `coder` 수정 완료: `ClaimOut.templateVersion` 추가, `findTemplate`/`latestTemplateOf`, `devSeed` `version >= 1`, 캐시 무효화, `ClaimEdit`·`transitionClaim` 409 복구, `ClaimDetailPage` `key={id}`·`SignaturesPanel` 동기화. 관련 12파일 117테스트·`lint`·`format:check`·`typecheck` 통과.
 - 위임(병렬 2건): `code-reviewer`(pro, 예상 3~5만) → `review/claim-version-fix_review.md`, `web-tester`(inherit, 예상 2~3만) → `test/web/2026-11-25_claim-version-fix.md`.
+- (새 세션) 로컬 중복 커밋 147120b(855a31f와 동일 트리) rebase로 제거, 청구 구버전 수정분 검토 FAIL 항목(M1 transitionClaim 서명·링크 무효화, M2 claims.test 타임아웃) 반영 확인 → `lint`·`format:check`·`typecheck`·관련 8파일 96/96 통과 → 커밋 3856207, `main` push(`855a31f..3856207`, elvanti).
+- 사용자 지시: 에이전트로 승인 없이 추천 방식 연속 진행. 다음 파동(병렬 2건, 격리 worktree): `coder` FN-070(약관·처리방침·위탁 동의 버전, TASK-083, 마이그레이션 0027), `coder` FN-057 잔여(계좌·당사자·파일 재입력, 필요 시 0028).
+- FN-070 반박 검토 FAIL(M1 서버 동의 미강제·열린 세션 재동의 미감지, L1~L7) → coder 반영(fa8db0c: `plugins/legal.ts` requireTenant 403 `legal_pending`, baseQuery `/me` 재조회, 시드 순서·초안 규칙, 대체 버전 거부) → 재검토 PASS(L8 시계 `deps.now` 전달, L9 FN-072 runbook에 `GET /v1/legal/documents` 3건 확인 필수 — 후속). main 반영: dd2a077·4a4490f(0027).
+- FN-057 파일 재입력(f4bb376) 반박 검토 FAIL(M1 공유 자리 조기 닫힘, M2 미업로드 파일로 닫힘) → coder 반영(6377372, 0028 DEFINER `file_slot_live`·`dek_unrecoverable`) → 재검토 진행 중. 0028은 0027 선행.

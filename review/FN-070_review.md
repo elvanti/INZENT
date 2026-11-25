@@ -1,6 +1,7 @@
 # 코드 리뷰 보고서: FN-070 / TASK-083 약관·처리방침·위탁 동의 버전 관리 (`abebb8c`)
 
-- **판정**: **FAIL** (Medium 1건 — 재동의가 열린 세션에서 강제되지 않음. 나머지는 Low/Info)
+- **최종 판정(재검토 `fa8db0c` 후)**: **PASS** — M1·L1~L7 해소, 회귀 없음. 남은 것은 Low/Info(§5)
+- 1차 판정(`abebb8c`): FAIL (Medium 1건 — 재동의가 열린 세션에서 강제되지 않음. 나머지는 Low/Info)
 - **검토 대상**: `git show abebb8c` (42 files, +1932 / -12)
   - DB: `back/db/migrations/0027_m9_legal_acceptance.sql`, `back/db/test/m9-legal.test.ts`
   - shared: `packages/shared/src/consents/legal.ts`, `packages/shared/src/seed/{schemas,validate}.ts`
@@ -107,3 +108,47 @@
 - `pnpm typecheck`: 통과(전 패키지)
 - `pnpm exec vitest run --no-file-parallelism <대상>`: 10파일 77건 통과(198.9s) — `back/api/test/{legal,openapi,tenants,consents}.test.ts`, `back/db/test/m9-legal.test.ts`, `back/jobs/test/jobs.test.ts`, `packages/shared/test/consents-legal.test.ts`, `front/web/test/features/legal/`, `tooling/docs-api-check/`, `front/web/test/auth.test.tsx`
 - 지적(M1·L1)은 테스트로 드러나지 않는 설계/경합 문제다(현 테스트는 모두 통과).
+
+---
+
+## 5. 재검토 (`fa8db0c`, abebb8c 위)
+
+### 5.1 지적별 해소 여부
+
+| 지적 | 결과 | 근거 |
+|---|---|---|
+| M1 서버 강제·열린 세션 재동의 | **해소** | `back/api/src/plugins/legal.ts` `isLegalPending` + `plugins/tenant.ts` `requireTenant`가 membership 확인 뒤 `403 legal_pending`. `requireTenant` 사용 모듈 14개(customers·claims·claim-*·consents·customer-records·delivery·devices `/recipient-keys`·files·insurers·members·sensitive·signing·tenants 조직 API) 모두 적용. 미적용은 auth·key-loss·legal과 `/me`·`/me/active-tenant`·devices 등록/사용 경로뿐 — 로그인(`completeLogin`: `/me`·`switchTenant`만)과 게이트 화면이 막히지 않음을 확인. 웹 `baseQuery`가 `legal_pending`이면 `/me`를 1회 공유로 다시 받아 `setSession`(토큰이 그 사이 바뀌면 버림) → 라우트 가드가 게이트 표시. 테스트: API(동의 전 403 → 동의 후 200 → 재동의 개정 시행 시 같은 토큰으로 다시 403), 웹(청구 목록 403 → 게이트) |
+| L1 낡은 토큰 | 해소 | `LegalConsentGate.tsx`가 동의 후 `selectAccessToken(store.getState())` |
+| L2 floor 상한 | 해소 | `consents/legal.ts` `upto = current.effectiveAt`, 테스트 추가 |
+| L3 시드 순서 | 해소 | `validate.ts` 유형별 숫자 버전 순 = `effectiveAt` 엄격 증가, 조회 정렬 `length(version) desc, version desc` |
+| L4 초안 | 해소 | 시드 `draft` 플래그(v0 3종 true), 초안 다음 버전 `requiresReconsent` 필수 검증 |
+| L5 미사용 export·태그 | 해소 | `legalApi`·`SecurityLimitsNotice` export, `MyLegal` 태그 제거 |
+| L6 트리거 범위 | 해소 | 0027 트리거에 "더 늦게 시행된 미은퇴 문서 없음" 조건. 0027은 어느 브랜치에도 병합 전(`git branch -a --contains abebb8c` = 이 워크트리 브랜치뿐)이라 제자리 수정 허용 |
+| L7 테스트 단언 | 해소 | P0001·23514·not_current 코드 단언, 은퇴·대체 문서 동의 거부(DB·API) 테스트 |
+
+회귀 점검: 동의 문서가 없는 기존 테스트 DB에서는 관문이 fail-open이라 기존 `requireTenant` 의존 테스트가 그대로 통과(아래 실행). 게이트 표시 중에는 `AppLayout`이 언마운트돼 업무 쿼리가 없고, `reloadMe`는 요청을 다시 일으키지 않으며 같은 사용자·조직의 `setSession`은 API 캐시를 비우지 않으므로 403↔/me 루프가 없다.
+
+### 5.2 coder가 남긴 위험에 대한 판단
+
+| 위험 | 판단 | 지금 고쳐야 하나 |
+|---|---|---|
+| 요청당 쿼리 2건 추가(문서 목록·본인 동의) | 같은 트랜잭션(`db.user`) 안이고 행 수가 몇 개라 비용 작음. 트래픽이 생기면 문서 목록만 프로세스 메모리 캐시(짧은 TTL)로 줄이면 된다 | **아니오** (Info) |
+| 관문 시계(`Date.now`) ↔ `/me`·`/me/legal`(`deps.now`) 불일치 | 운영에서는 `deps.now`가 없어 둘 다 실제 시각 → 시행 경계의 ms 차이뿐이고, 그 경우도 403 → `/me` 재조회로 수렴한다. 테스트에서만 어긋날 수 있다(coder가 실제로 1건 겪음). 정합성을 위해 `requireTenant(deps.db, now)`로 넘기는 것이 깔끔하나 호출부 14곳 변경이라 다음 손댈 때 | **아니오** (L8) |
+| 시드 누락 시 fail-open | 의도된 동작(동의할 문서가 없으면 막을 근거도 없음). 위험은 운영 배포에서 `seed:import`를 빠뜨리는 것뿐 | **아니오**, 단 FN-072(배포) runbook·스모크에 "`GET /v1/legal/documents` items 3건" 확인을 필수로 넣을 것 (L9) |
+
+### 5.3 새 Low / Info
+
+- **[L8] 관문 시각 주입 불일치**: `plugins/tenant.ts:30` `requireTenant(db, now = Date.now)` — 호출부가 `deps.now`를 넘기지 않는다. 개선안: 호출부에서 `requireTenant(deps.db, now)`(각 routes에 이미 `const now = deps.now ?? Date.now`가 있음).
+- **[L9] fail-open 운영 확인**: 위 표. `code/TASK-083.md` 남은 일에는 적혀 있으나 FN-072/TASK-090 쪽 체크리스트에도 넣을 것.
+- **[I10] 계층**: SQL이 `plugins/legal.ts`에 있고 `modules/legal/repo.ts`가 이를 re-export한다. modules → plugins 방향이라 A3 위반은 아니나, plugin에 repo 성격 코드가 들어갔다. 지금 규모에선 수용.
+- **[I11] 문서 일부 유형만 있을 때**: 시드된 유형만 강제된다(없는 유형은 pending 아님). 의도대로이나 L9 스모크에서 3종 모두 확인.
+- **[I12] 이 보고서 파일이 `fa8db0c`에 함께 커밋되었다**(검토자는 커밋하지 않음). 이번 재검토 내용은 워크트리에 수정 상태로만 있다.
+
+### 5.4 실행 검증 (워크트리, `fa8db0c`)
+- `pnpm lint`: 통과(exit 0)
+- `pnpm format:check`: 통과
+- `pnpm typecheck`: 통과
+- `pnpm exec vitest run --no-file-parallelism`: **14파일 101건 통과**(255.2s) — `back/api/test/{legal,tenants,customers,members,devices,consents,openapi}.test.ts`, `back/db/test/m9-legal.test.ts`, `packages/shared/test/{consents-legal,seed-data}.test.ts`, `front/web/test/features/legal/`, `front/web/test/features/reauth-edge.test.ts`, `front/web/test/routes.test.tsx`, `tooling/docs-api-check/`
+
+### 5.5 최종 판정
+**PASS.** High·Medium 없음. L8·L9는 다음 작업(L8) 또는 배포 체크리스트(L9)로 넘겨도 된다.
