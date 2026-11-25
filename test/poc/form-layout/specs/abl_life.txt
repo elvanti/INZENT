@@ -1,0 +1,37 @@
+life abl_life ABL생명.pdf 2
+# 1쪽 인적사항·계좌
+1 132 739 party.insured.name w=80
+1 282 739 party.insured.rrn w=110
+1 465 722 party.insured.phone w=90
+1 282 722 party.insured.job w=110 size=8
+1 132 689 party.beneficiary.name w=80
+1 465 672 party.beneficiary.phone w=90
+1 282 672 party.beneficiary.email w=110 size=8
+1 132 655 party.beneficiary.address w=420 size=9
+1 182 616 party.beneficiary.bank_name w=60 size=9
+1 278 616 party.beneficiary.account_holder w=75 size=9
+1 393 616 party.beneficiary.account_number w=100 size=9
+1 315 220 party.beneficiary.name w=85
+1 470 216 party.beneficiary.signature s w=85 size=11
+# 2쪽 청구사항 세부(사고일시는 년·월·일 칸 분리라 못 찍음)
+2 322 641 field.disease_name w=230 size=9
+2 120 554 field.claim_reasons c size=9 value=hospitalization
+2 120 456 field.claim_reasons c size=9 value=surgery
+2 120 427 field.claim_reasons c size=9 value=diagnosis
+2 120 408 field.claim_reasons c size=9 value=fracture
+2 120 388 field.claim_reasons c size=9 value=death_general
+2 120 369 field.claim_reasons c size=9 value=disability
+2 120 349 field.claim_reasons c size=9 value=other
+2 112 305 field.accident_place w=440
+2 112 270 field.accident_cause w=440 size=9
+2 118 99 field.claim_scope c size=9 value=partial
+2 220 101 field.claim_scope_note w=330 size=9
+# 5쪽 동의서 서명
+5 92 114 party.insured.name w=90
+5 212 110 party.insured.signature s w=50 size=9
+5 92 83 party.beneficiary.name w=90
+5 212 79 party.beneficiary.signature s w=50 size=9
+5 352 114 party.guardian_father.name w=90
+5 478 110 party.guardian_father.signature s w=55 size=9
+5 352 83 party.guardian_mother.name w=90
+5 478 79 party.guardian_mother.signature s w=55 size=9

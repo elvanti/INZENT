@@ -1,0 +1,40 @@
+life hana_life 하나생명.pdf 2
+# 1쪽 인적사항·계좌
+1 100 598 party.insured.name w=150
+1 315 598 party.insured.rrn w=210
+1 100 578 party.insured.job w=150
+1 315 578 party.insured.phone w=190
+1 100 522 party.beneficiary.name w=150
+1 315 522 party.beneficiary.rrn w=210
+1 100 502 party.beneficiary.email w=150 size=9
+1 315 502 party.beneficiary.phone w=190
+1 315 482 party.beneficiary.job w=240
+1 138 438 party.beneficiary.address w=415 size=9
+1 138 162 party.beneficiary.bank_name w=170
+1 362 162 party.beneficiary.account_holder w=95
+1 148 142 party.beneficiary.account_number w=245
+# 2쪽 청구사항
+2 109 679 field.claim_scope c size=10 value=all_policies
+2 109 659 field.claim_scope c size=10 value=partial
+2 109 621 field.claim_reasons c size=10 value=death_general
+2 183 621 field.claim_reasons c size=10 value=disability
+2 258 621 field.claim_reasons c size=10 value=diagnosis
+2 333 621 field.claim_reasons c size=10 value=surgery
+2 408 621 field.claim_reasons c size=10 value=hospitalization
+2 109 601 field.claim_reasons c size=10 value=fracture
+2 483 601 field.claim_reasons c size=10 value=other
+2 362 525 field.accident_place w=190
+2 138 505 field.accident_cause w=415
+2 325 216 party.beneficiary.name w=85
+2 412 212 party.beneficiary.signature s w=35 size=8
+# 6·7쪽 동의서 서명
+6 330 293 party.insured.name w=110
+6 505 289 party.insured.signature s w=40 size=9
+6 330 271 party.beneficiary.name w=110
+6 505 266 party.beneficiary.signature s w=40 size=9
+6 330 248 party.guardian_father.name w=110
+6 505 244 party.guardian_father.signature s w=40 size=9
+7 360 167 party.insured.name w=110
+7 510 162 party.insured.signature s w=40 size=9
+7 360 144 party.guardian_father.name w=110
+7 510 140 party.guardian_father.signature s w=40 size=9

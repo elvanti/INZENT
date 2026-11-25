@@ -1,0 +1,35 @@
+life miraeasset_life 미래에셋생명.pdf 2
+# 1쪽 청구서 (사용자 첨부 양식, 사고일시는 년·월·일 칸 분리라 못 찍음)
+1 140 737 party.insured.name w=58
+1 248 737 party.insured.rrn w=70
+1 362 737 party.insured.phone w=75
+1 140 694 party.beneficiary.name w=58
+1 248 694 party.beneficiary.rrn w=70
+1 362 694 party.beneficiary.phone w=75
+1 486 694 party.beneficiary.email w=80 size=8
+1 140 672 party.beneficiary.address w=420 size=9
+1 248 611 party.beneficiary.job w=70 size=8
+1 140 589 party.beneficiary.bank_name w=60
+1 248 589 party.beneficiary.account_holder w=70
+1 362 589 party.beneficiary.account_number w=200
+1 102 494 field.claim_reasons c size=7 value=hospitalization
+1 182 494 field.claim_reasons c size=7 value=surgery
+1 221 494 field.claim_reasons c size=7 value=medical_expense
+1 284 494 field.claim_reasons c size=7 value=fracture
+1 364 494 field.claim_reasons c size=7 value=diagnosis
+1 404 494 field.claim_reasons c size=7 value=disability
+1 444 494 field.claim_reasons c size=7 value=death_general
+1 484 494 field.claim_reasons c size=7 value=other
+1 372 476 field.accident_place w=190
+1 140 456 field.accident_cause w=420
+1 140 437 field.other_insurer_name w=95 size=9
+1 140 413 field.disease_name w=105 size=9
+1 300 204 party.beneficiary.name w=65
+1 397 200 party.beneficiary.signature s w=65 size=9
+# 4쪽 동의서 서명
+4 85 193 party.insured.name w=65
+4 175 188 party.insured.signature s w=45 size=9
+4 85 144 party.beneficiary.name w=65
+4 175 139 party.beneficiary.signature s w=45 size=9
+4 85 95 party.guardian_father.name w=65
+4 175 90 party.guardian_father.signature s w=45 size=9

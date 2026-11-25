@@ -1,0 +1,39 @@
+life kdb_life KDB생명.pdf 2
+# 1쪽 청구서 (일부청구 예=partial, 아니오=all_policies) (사고일시는 년·월·일 칸이 나뉘어 날짜 값 하나로 못 찍음)
+1 150 739 party.insured.name w=80
+1 302 739 party.insured.rrn w=100
+1 448 739 party.insured.phone w=120
+1 150 714 party.insured.job w=80 size=9
+1 150 688 party.beneficiary.name w=80
+1 302 688 party.beneficiary.rrn w=100
+1 448 688 party.beneficiary.phone w=120
+1 150 662 party.beneficiary.address w=250 size=9
+1 448 662 party.beneficiary.email w=120 size=9
+1 130 589 party.beneficiary.bank_name w=75
+1 235 589 party.beneficiary.account_holder w=75
+1 352 589 party.beneficiary.account_number w=210
+1 99 418 field.claim_reasons c size=8 value=death_general
+1 130 418 field.claim_reasons c size=8 value=disability
+1 161 418 field.claim_reasons c size=8 value=diagnosis
+1 193 418 field.claim_reasons c size=8 value=surgery
+1 225 418 field.claim_reasons c size=8 value=hospitalization
+1 288 418 field.claim_reasons c size=8 value=fracture
+1 351 418 field.claim_reasons c size=8 value=medical_expense
+1 446 418 field.claim_reasons c size=8 value=other
+1 389 399 field.accident_place w=180 size=9
+1 140 380 field.accident_cause w=420 size=9
+1 108 342 field.other_insurer_name w=135 size=8
+1 160 327 field.disease_name w=200 size=9
+1 99 288 field.claim_scope c size=8 value=partial
+1 135 288 field.claim_scope c size=8 value=all_policies
+1 445 188 party.beneficiary.name w=75
+1 525 184 party.beneficiary.signature s w=40 size=9
+# 5쪽 동의서 서명(이미지 표)
+5 135 323 party.insured.name w=95
+5 255 319 party.insured.signature s w=40 size=9
+5 135 297 party.beneficiary.name w=95
+5 255 293 party.beneficiary.signature s w=40 size=9
+5 405 316 party.guardian_father.name w=95
+5 525 312 party.guardian_father.signature s w=40 size=9
+5 405 277 party.guardian_mother.name w=95
+5 525 273 party.guardian_mother.signature s w=40 size=9

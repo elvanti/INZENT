@@ -1,0 +1,36 @@
+life metlife 메트라이프생명.pdf 2
+# 1쪽 청구서 (발생일시는 년·월·일 칸 분리라 못 찍음)
+1 88 690 field.claim_reasons c size=7 value=hospitalization
+1 125 690 field.claim_reasons c size=7 value=surgery
+1 160 690 field.claim_reasons c size=7 value=fracture
+1 219 690 field.claim_reasons c size=7 value=diagnosis
+1 256 690 field.claim_reasons c size=7 value=disability
+1 292 690 field.claim_reasons c size=7 value=death_general
+1 327 690 field.claim_reasons c size=7 value=other
+1 438 673 field.accident_place w=120 size=8
+1 120 659 field.accident_cause w=220 size=9
+1 122 588 party.insured.name w=105
+1 278 588 party.insured.rrn w=120
+1 438 588 party.insured.phone w=118
+1 122 509 party.beneficiary.name w=105
+1 278 509 party.beneficiary.rrn w=120
+1 438 509 party.beneficiary.phone w=118
+1 122 486 party.beneficiary.address w=270 size=9
+1 438 493 party.beneficiary.job w=118 size=8
+1 438 477 party.beneficiary.email w=118 size=8
+1 278 388 party.beneficiary.bank_name w=110
+1 438 388 party.beneficiary.account_holder w=118
+1 278 372 party.beneficiary.account_number w=275
+1 262 158 party.beneficiary.name w=85
+1 338 155 party.beneficiary.signature s w=30 size=8
+1 450 158 party.guardian_father.name w=80
+1 525 155 party.guardian_father.signature s w=30 size=8
+# 3쪽 동의서 서명
+3 115 271 party.insured.name w=115
+3 262 267 party.insured.signature s w=35 size=9
+3 115 243 party.beneficiary.name w=115
+3 262 239 party.beneficiary.signature s w=35 size=9
+3 393 271 party.guardian_father.name w=60
+3 520 267 party.guardian_father.signature s w=40 size=9
+3 393 243 party.guardian_mother.name w=60
+3 520 239 party.guardian_mother.signature s w=40 size=9
