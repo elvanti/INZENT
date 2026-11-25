@@ -9,3 +9,5 @@ packages:
 # 명시하지 않으면 CI(frozen-lockfile)가 ERR_PNPM_IGNORED_BUILDS로 설치를 실패시킨다.
 allowBuilds:
   esbuild: false
+# 스크립트를 OS와 무관하게 같은 셸로 돌린다. Windows 에서 'VAR=1 cmd' 형식(openapi:write)이 cmd.exe 에서 깨지지 않게.
+shellEmulator: true

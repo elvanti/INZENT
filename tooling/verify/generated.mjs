@@ -30,7 +30,7 @@ for (const n of names) {
   const { file, cmds } = STEPS[n];
   const before = readFileSync(file, 'utf8');
   for (const [c, ...a] of cmds) {
-    const r = spawnSync(c, a, { stdio: 'inherit' });
+    const r = spawnSync(c, a, { stdio: 'inherit', shell: process.platform === 'win32' }); // Windows 의 pnpm 은 .cmd 라 셸 없이 못 띄운다
     if (r.status !== 0) {
       console.error(`${n}: ${c} ${a.join(' ')} 실패`);
       process.exit(1);
