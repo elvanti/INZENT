@@ -4,6 +4,7 @@
   "code": "seoul_guarantee",
   "name": "서울보증보험주식회사",
   "shortName": "서울보증보험",
+  "active": false,
   "callCenterPhone": "16707000",
   "lines": [
     {

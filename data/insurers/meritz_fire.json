@@ -8,9 +8,12 @@
   "lines": [
     {
       "line": "non_life",
-      "claimFaxNumber": null,
-      "claimFaxMode": "customer_issued",
-      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 보험금청구 FAX 클릭 (별도 문의), 고객센터 1566-7711. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 미확인: 공식 청구 페이지는 동적 본문이라 팩스번호가 읽히지 않고, 공식 PDF(cmdown.meritzfire.com/manager/cm/document/supply.pdf)는 텍스트가 추출되지 않아 번호를 직접 확인하지 못함. 검색 요약상 0505-021-3400/3500(100만원 이하)이 있으나 공식 원문 미확인이라 넣지 않음."
+      "claimFaxNumber": "05050213400",
+      "claimFaxMode": "fixed",
+      "claimLimitNote": "사용자 확정(2026-11-25): \"앞서 전달한 팩스번호가 정확한 최신 데이터\", 양식만 다르고 발송 팩스번호는 같다. 공식 안내 우선(D-052)보다 이 지시를 따른다. 이전 기록: 질병 0505-021-3400(이 번호), 상해 0505-021-3500. 사용자 제공(2026-11-21): 팩스 보험금청구 FAX 클릭 (별도 문의), 고객센터 1566-7711. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 미확인: 공식 청구 페이지는 동적 본문이라 팩스번호가 읽히지 않고, 공식 PDF(cmdown.meritzfire.com/manager/cm/document/supply.pdf)는 텍스트가 추출되지 않아 번호를 직접 확인하지 못함. 검색 요약상 0505-021-3400/3500(100만원 이하)이 있으나 공식 원문 미확인이라 넣지 않음.",
+      "faxSource": "user",
+      "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
+      "verifiedAt": "2026-11-21"
     }
   ]
 }

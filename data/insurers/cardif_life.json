@@ -4,6 +4,7 @@
   "code": "cardif_life",
   "name": "BNP파리바카디프생명",
   "shortName": "카디프생명",
+  "active": false,
   "callCenterPhone": "16881118",
   "lines": [
     {

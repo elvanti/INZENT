@@ -4,6 +4,7 @@
   "code": "rga_re_korea",
   "name": "RGA재보험 한국지점",
   "shortName": "RGA재보험",
+  "active": false,
   "callCenterPhone": "0267301350",
   "kind": "reinsurer",
   "lines": [

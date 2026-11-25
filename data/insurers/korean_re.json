@@ -4,6 +4,7 @@
   "code": "korean_re",
   "name": "코리안리재보험주식회사",
   "shortName": "코리안리재보험",
+  "active": false,
   "callCenterPhone": "0237026000",
   "kind": "reinsurer",
   "lines": [
