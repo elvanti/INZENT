@@ -98,6 +98,8 @@ try {
 
   await evaluate(`document.querySelector('[data-tab="all"]').click(); document.querySelector('[data-open="epost-life"]').click()`);
   check('우체국은 고정 팩스 없이 가상번호 안내', (await evaluate(`(() => { const s = document.querySelectorAll('#detail .ins-portal-sec')[3]; return s.querySelectorAll('.ins-portal-row').length + ':' + s.querySelector('.ins-portal-hint')?.textContent; })()`)) === '0:콜센터 상담 후 가상번호 부여');
+  await evaluate(`document.querySelector('#detail').close(); document.querySelector('[data-open="ibk-pension"]').click()`);
+  check('IBK연금은 홈페이지·고객센터 2개 영역만', (await evaluate(`[...document.querySelectorAll('#detail .ins-portal-sec h3')].map((h) => h.textContent).join('|')`)) === '1) 홈페이지|2) 고객센터');
   await evaluate(`document.querySelector('#detail').close()`);
 
   await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 800, deviceScaleFactor: 2, mobile: true });

@@ -193,8 +193,14 @@ function openDetail(i: Insurer) {
   close.addEventListener('click', () => dlg.close());
   const assoc = i.category === 'life' ? KLIA_DISCLOSURE : i.category === 'nonlife' ? KNIA_DISCLOSURE : null;
 
+  const head = h('header', { class: 'ins-portal-modal-head' }, badge(i), h('h2', { id: 'detailTitle' }, i.name), star(i), close);
+  if (i.infoOnly) {
+    dlg.replaceChildren(head, section('1) 홈페이지', ...i.design.map((l) => linkRow(l, false))), section('2) 고객센터', ...i.phones.map((n) => numberRow(n, 'tel'))));
+    if (!dlg.open) dlg.showModal();
+    return;
+  }
   dlg.replaceChildren(
-    h('header', { class: 'ins-portal-modal-head' }, badge(i), h('h2', { id: 'detailTitle' }, i.name), star(i), close),
+    head,
     section('1) 설계페이지 바로가기', ...i.design.map((l) => linkRow(l, true))),
     section('2) 고객센터', ...i.phones.map((n) => numberRow(n, 'tel'))),
     section('3) 약관 확인', ...i.policy.map((l) => linkRow(l, false)), assoc && !i.policy.includes(assoc) ? linkRow(assoc, false) : null),

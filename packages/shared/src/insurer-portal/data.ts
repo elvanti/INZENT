@@ -35,6 +35,8 @@ export interface Insurer {
   /** 청구 팩스. 없으면 faxNote 로 접수 방법을 안내한다. */
   fax: PortalNumber[];
   faxNote?: string;
+  /** 안내만 보이는 곳(청구 없음): 상세 창에 홈페이지(design 첫 항목)와 고객센터만 보인다. */
+  infoOnly?: true;
 }
 
 const L = (label: string, url: string): PortalLink => ({ label, url });
@@ -364,11 +366,12 @@ export const INSURERS: readonly Insurer[] = [
     id: 'ibk-pension',
     category: 'life',
     name: 'IBK연금보험',
-    design: [L('설계전산', 'https://vpn.ibkinsu.co.kr/'), L('sf.ibki.co.kr', 'https://sf.ibki.co.kr')],
-    policy: [L('공식/상품공시실', 'https://www.ibki.co.kr/')],
-    phones: tel('1577-4117', '02-2270-1661', '02-2270-1692'),
+    // 연금보험 전용이라 보험금 청구가 없다(사용자 지시 2026-11-26): 홈페이지·고객센터만
+    design: [L('홈페이지', 'https://www.ibki.co.kr/')],
+    policy: [],
+    phones: [N('고객센터', '1644-4117')],
     fax: [],
-    faxNote: '연금보험 전용 — 보험금 팩스 청구 없음',
+    infoOnly: true,
   },
   {
     id: 'fubon-hyundai-life',

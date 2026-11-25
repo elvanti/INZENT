@@ -21,7 +21,9 @@ describe('insurer-portal 데이터', () => {
     for (const i of INSURERS) {
       for (const l of [...i.design, ...i.policy]) expect(safeUrl(l.url), `${i.name} ${l.url}`).not.toBeNull();
       for (const n of [...i.phones, ...i.fax]) expect(telHref(n.number), `${i.name} ${n.number}`).not.toBeNull();
-      expect(i.design.length && i.policy.length && i.phones.length).toBeTruthy();
+      expect(i.design.length && i.phones.length).toBeTruthy();
+      if (i.infoOnly) continue; // 안내만(홈페이지·고객센터) 보이는 곳은 약관·청구 칸이 없다
+      expect(i.policy.length).toBeTruthy();
       expect(i.fax.length > 0 || !!i.faxNote, `${i.name} 청구 안내 없음`).toBe(true);
     }
   });
@@ -35,6 +37,16 @@ describe('insurer-portal 동작', () => {
     expect(filterInsurers('life', '라이나', []).map((i) => i.id)).toEqual(['lina-life']);
     expect(filterInsurers('mutual_digital', '', [])).toHaveLength(10);
     expect(filterInsurers('favorites', '', ['kb-life', 'aia-life']).map((i) => i.id)).toEqual(['kb-life', 'aia-life']);
+  });
+
+  it('IBK연금은 안내만(홈페이지·고객센터)', () => {
+    const ibk = INSURERS.find((i) => i.id === 'ibk-pension');
+    expect([ibk?.infoOnly, ibk?.design.map((l) => l.url), ibk?.phones.map((n) => n.number), ibk?.fax.length]).toEqual([
+      true,
+      ['https://www.ibki.co.kr/'],
+      ['1644-4117'],
+      0,
+    ]);
   });
 
   it('전화 링크와 주소 검사', () => {
