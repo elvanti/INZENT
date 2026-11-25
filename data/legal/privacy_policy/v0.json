@@ -4,6 +4,7 @@
   "version": "v0",
   "effectiveAt": "2026-11-25T00:00:00+09:00",
   "requiresReconsent": false,
+  "draft": true,
   "body": [
     "## 1. 처리하는 개인정보",
     "회원 정보: 이름, 이메일, 비밀번호(복원할 수 없는 해시), 2단계 인증 설정, 접속 기록.",

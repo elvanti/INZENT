@@ -111,7 +111,7 @@ describe('본인 동의', () => {
 
 describe('DB 강제(0027)', () => {
   it('문서 버전 내용은 바꿀 수 없고 은퇴 시각만 바꿀 수 있다', async () => {
-    await expect(t.pg.query(`update ref.consent_document set body_text = 'x', body_sha256 = sha256('x') where id = $1`, [ids.terms])).rejects.toThrow();
+    await expect(t.pg.query(`update ref.consent_document set body_text = 'x', body_sha256 = sha256('x') where id = $1`, [ids.terms])).rejects.toMatchObject({ code: 'P0001' });
     await t.pg.query(`update ref.consent_document set retired_at = '2099-01-01' where id = $1`, [ids.entrust]);
   });
 
@@ -120,6 +120,37 @@ describe('DB 강제(0027)', () => {
       t.pg.query(
         `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, body_text, effective_at) values ('planner_terms', 'bad', '\\x00', 'k', 'x', now())`,
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('은퇴한 문서에는 API도 DB도 동의를 받지 않는다(not_current / P0001)', async () => {
+    const gone = await addDoc('processing_entrustment', 'v5', '2026-02-01', '곧 은퇴');
+    await t.pg.query(`update ref.consent_document set retired_at = '2026-03-01' where id = $1`, [gone]);
+    const r = await call('POST', '/me/legal/acceptances', tokB, { consentDocumentIds: [gone] });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.code).toBe('not_current');
+  });
+});
+
+describe('조직 업무 API 강제(검토 M1)', () => {
+  it('동의 전에는 requireTenant를 거치는 API가 403 legal_pending, /me·/me/legal·공개 문서는 열려 있고, 동의하면 풀린다', async () => {
+    const email = 'org@legal.com';
+    const tenantId = (await t.app.inject({ method: 'POST', url: '/v1/auth/signup', payload: { email, password: PW, name: 'org' } })).json().tenantId;
+    const raw = (await t.app.inject({ method: 'POST', url: '/v1/auth/login', payload: { email, password: PW } })).json().accessToken;
+    const tok = (await call('POST', '/me/active-tenant', raw, { tenantId })).json().accessToken as string;
+    const blocked = await call('GET', '/customers', tok);
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json().error.code).toBe('legal_pending');
+    expect((await call('GET', '/tenant/members', tok)).json().error.code).toBe('legal_pending');
+    expect((await call('GET', '/me', tok)).statusCode).toBe(200);
+    expect((await call('GET', '/me/legal', tok)).statusCode).toBe(200);
+    expect((await call('GET', '/legal/documents')).statusCode).toBe(200);
+    const current = (await call('GET', '/legal/documents')).json().items.map((d: { id: string }) => d.id);
+    const acc = await call('POST', '/me/legal/acceptances', tok, { consentDocumentIds: current });
+    expect(acc.json()).toMatchObject({ pending: false });
+    expect((await call('GET', '/customers', tok)).statusCode).toBe(200);
+    // 재동의 필요 개정이 시행되면 열린 세션의 다음 요청부터 다시 막힌다
+    await addDoc('planner_terms', 'v3', '2026-11-10', '## 제1조\n키 분실 시 민감정보 복구 불가\n웹 코드 공급망 한계\n개정', true);
+    expect((await call('GET', '/customers', tok)).json().error.code).toBe('legal_pending');
   });
 });

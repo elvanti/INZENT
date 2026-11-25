@@ -46,6 +46,16 @@ describe('설계사 동의 기록(0027)', () => {
     await expectPgError(accept(OA, OA, customerDoc), 'P0001');
   });
 
+  it('은퇴한 문서·더 새 버전에 대체된 문서에는 동의할 수 없다(P0001, 검토 L6·L7)', SLOW, async () => {
+    const retired = await addDoc('privacy_policy', 'v0', '2026-01-01', '은퇴');
+    await t.pg.query(`update ref.consent_document set retired_at = now() - interval '1 day' where id = $1`, [retired]);
+    await expectPgError(accept(OA, OA, retired), 'P0001');
+    const old = await addDoc('processing_entrustment', 'v0', '2026-01-01', '구버전');
+    const next = await addDoc('processing_entrustment', 'v1', '2026-02-01', '신버전');
+    await expectPgError(accept(OA, OA, old), 'P0001');
+    await accept(OA, OA, next);
+  });
+
   it('수락 시각을 정하거나, 기록을 고치거나 지울 수 없다(권한 없음)', SLOW, async () => {
     await expectPgError(
       asUser(t.db, OA, (tx) =>

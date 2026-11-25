@@ -3,8 +3,8 @@ import { Link } from 'react-router';
 import { Button, Checkbox, Notice } from '@bozone/ui';
 import { apiErrorOf, authApi } from '../../../platform/api';
 import { errorOf } from '../../../platform/api/errors';
-import { sessionActions } from '../../../state/sessionSlice';
-import { useAppDispatch, useAppSelector } from '../../../state/store';
+import { selectAccessToken, sessionActions } from '../../../state/sessionSlice';
+import { store, useAppDispatch } from '../../../state/store';
 import { useAcceptLegalDocumentsMutation, useListLegalDocumentsQuery } from '../api';
 import { fmtDate } from '../model';
 import { LegalDocumentBody, SecurityLimitsNotice } from './LegalDocumentBody';
@@ -16,7 +16,6 @@ import styles from './legal.module.css';
  */
 export function LegalConsentGate() {
   const dispatch = useAppDispatch();
-  const token = useAppSelector((s) => s.session.accessToken);
   const docs = useListLegalDocumentsQuery();
   const [accept, { isLoading }] = useAcceptLegalDocumentsMutation();
   const [checked, setChecked] = useState<Record<string, boolean>>({});
@@ -28,6 +27,8 @@ export function LegalConsentGate() {
     setError(null);
     try {
       await accept({ body: { consentDocumentIds: items.map((d) => d.id) } }).unwrap();
+      // 동의 요청 중 401 → refresh로 토큰이 바뀌었을 수 있어 store에서 최신 토큰을 읽는다(StepUp과 같은 방식)
+      const token = selectAccessToken(store.getState());
       if (token) dispatch(sessionActions.setSession({ accessToken: token, me: await authApi.me(token) }));
     } catch (e) {
       // RTK Query 오류(동의 요청) 또는 ApiError(내 정보 다시 받기)

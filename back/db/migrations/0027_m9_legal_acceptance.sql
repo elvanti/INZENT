@@ -5,7 +5,7 @@
 -- ② 한 번 만든 문서 버전은 내용을 바꿀 수 없다(동의 근거 보존). 바꿀 수 있는 것은 은퇴 시각(retired_at)뿐이고, 개정은 새 버전 행이다.
 -- ③ app.user_legal_acceptance: 설계사(계정) 단위 동의 기록. 테넌트가 아니라 사람(app_user)에 묶인다(여러 조직 소속 가능).
 --    본인 행만 읽고 쓴다(RLS), 수락 시각은 DB now()(클라이언트가 정하지 않음), 기록 후 수정·삭제 없음(append-only, 권한 미부여).
---    지금 효력 있는(효력 발생·미은퇴) 설계사용 문서에만 동의할 수 있다(트리거).
+--    지금 효력 있는(효력 발생·미은퇴·대체되지 않은 최신) 설계사용 문서에만 동의할 수 있다(트리거).
 ALTER TABLE ref.consent_document ADD COLUMN body_text text;
 ALTER TABLE ref.consent_document ADD CONSTRAINT consent_document_body_hash
   CHECK (body_text IS NULL OR body_sha256 = sha256(convert_to(body_text, 'UTF8')));
@@ -45,7 +45,12 @@ BEGIN
         WHERE d.id = NEW.consent_document_id
           AND d.consent_type IN ('planner_terms', 'privacy_policy', 'processing_entrustment')
           AND d.body_text IS NOT NULL
-          AND d.effective_at <= now() AND (d.retired_at IS NULL OR d.retired_at > now())) THEN
+          AND d.effective_at <= now() AND (d.retired_at IS NULL OR d.retired_at > now())
+          -- 대체된 버전(같은 유형에 더 늦게 시행된 미은퇴 문서가 있음)에는 동의할 수 없다
+          AND NOT EXISTS (
+            SELECT 1 FROM ref.consent_document n
+             WHERE n.consent_type = d.consent_type AND n.body_text IS NOT NULL AND n.effective_at > d.effective_at
+               AND n.effective_at <= now() AND (n.retired_at IS NULL OR n.retired_at > now()))) THEN
     RAISE EXCEPTION 'user_legal_acceptance: not a current planner legal document';
   END IF;
   RETURN NEW;

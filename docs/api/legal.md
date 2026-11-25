@@ -6,6 +6,8 @@
 
 설계사(계정) 단위 동의다. 대상 문서는 `planner_terms`(서비스 이용약관)·`privacy_policy`(개인정보 처리방침)·`processing_entrustment`(개인정보 처리 위탁) 3종이고, 본문은 `data/legal/<type>/v<N>.json`을 `seed:import`가 `ref.consent_document`에 넣는다(0027). 한 번 넣은 버전은 바꿀 수 없고(DB 트리거) 개정은 새 버전 파일이다. 새 버전이 `requiresReconsent: true`면 그 버전 이후에 동의한 기록이 있어야 충족이다(아니면 이전 동의로 충족). 판정은 shared `resolvePlannerLegal`.
 
+동의(재동의) 전에는 조직 범위 API(`requireTenant`를 거치는 모든 경로)가 `403 legal_pending`을 낸다. 이 문서의 4개 경로와 `/me`·`/auth/*`·`/public/sign/*`은 막지 않는다. 웹은 이 코드를 받으면 `/me`를 다시 받아 동의 화면을 띄운다. 설계사용 문서가 하나도 없으면(시드 전) 막지 않는다.
+
 | operationId | 메서드·경로 |
 |---|---|
 | `listLegalDocuments` | `GET /v1/legal/documents` |

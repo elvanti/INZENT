@@ -148,6 +148,8 @@ export const SeedLegalDocumentSchema = z
     effectiveAt: z.iso.datetime({ offset: true }),
     /** 직전 버전 동의로 충족되지 않고 다시 동의받아야 하는 개정인가(첫 버전은 무관) */
     requiresReconsent: z.boolean().default(false),
+    /** 법률 검토 전 초안. 초안에 받은 동의가 검토본에 이어지지 않게 다음 버전은 requiresReconsent가 필수다(검증) */
+    draft: z.boolean().default(false),
     body: z.array(z.string()).min(1),
   })
   .strict();

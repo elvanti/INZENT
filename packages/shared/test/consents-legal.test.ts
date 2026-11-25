@@ -52,6 +52,11 @@ describe('resolvePlannerLegal', () => {
     expect(of(status([terms1], ['zz']), 'planner_terms').pending).toBe(true);
   });
 
+  it('현재 문서보다 늦게 시행됐다가 은퇴된 재동의 개정은 하한에 넣지 않는다(검토 L2)', () => {
+    const reverted = { ...doc('t9', 'planner_terms', '2026-10-01', true), retiredAt: '2026-10-02' };
+    expect(of(status([terms1, terms2, reverted], ['t1']), 'planner_terms')).toMatchObject({ pending: false, current: { id: 't2' } });
+  });
+
   it('기준 시각을 읽을 수 없으면 RangeError', () => {
     expect(() => resolvePlannerLegal([], [], 'x')).toThrow(RangeError);
   });
@@ -77,6 +82,26 @@ describe('약관류 시드 검증(legal/<type>/v<N>.json)', () => {
   it('경로와 내용이 다르면, 설계사용이 아닌 유형이면 실패', () => {
     expect(run(base, 'legal/planner_terms/v1.json')[0]).toContain('경로');
     expect(run({ ...base, consentType: 'collect_use' }, 'legal/collect_use/v0.json').length).toBeGreaterThan(0);
+  });
+
+  const at = (version: string, effectiveAt: string, over: Record<string, unknown> = {}) => ({
+    path: `legal/planner_terms/${version}.json`,
+    data: { ...base, version, effectiveAt, ...over },
+  });
+  const issues = (...files: { path: string; data: unknown }[]) => validateSeedFiles(files).issues.map((i) => `${i.path}: ${i.message}`);
+
+  it('같은 유형은 버전 번호 순서대로 시행 시각이 엄격히 늘어야 한다(v10은 v9 다음, 검토 L3)', () => {
+    expect(issues(at('v9', '2026-11-25T00:00:00+09:00'), at('v10', '2026-12-01T00:00:00+09:00'))).toEqual([]);
+    expect(issues(at('v9', '2026-12-01T00:00:00+09:00'), at('v10', '2026-11-25T00:00:00+09:00'))).toEqual([
+      'legal/planner_terms/v10.json: 시행 시각이 이전 버전(v9)보다 늦어야 한다',
+    ]);
+    expect(issues(at('v0', '2026-11-25T00:00:00+09:00'), at('v1', '2026-11-25T00:00:00+09:00'))).toHaveLength(1);
+  });
+
+  it('초안 다음 버전은 재동의 필수(초안 동의를 검토본 동의로 보지 않음, 검토 L4)', () => {
+    const draft = at('v0', '2026-11-25T00:00:00+09:00', { draft: true });
+    expect(issues(draft, at('v1', '2026-12-01T00:00:00+09:00'))[0]).toContain('requiresReconsent');
+    expect(issues(draft, at('v1', '2026-12-01T00:00:00+09:00', { requiresReconsent: true }))).toEqual([]);
   });
 
   it('서비스 이용약관에는 필수 대외 표기 문구 2개가 있어야 한다', () => {

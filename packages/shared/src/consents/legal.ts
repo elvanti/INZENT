@@ -39,7 +39,12 @@ export function resolvePlannerLegal(
     const current = (currentConsentDocument(consentType, documents, now) as LegalDocument | undefined) ?? null;
     const ofType = documents.filter((d) => d.consentType === consentType && t(d.effectiveAt) <= n);
     // 재동의가 필요한 가장 늦은 버전(지금 문서까지). 이보다 앞선 버전의 동의로는 충족되지 않는다
-    const floor = Math.max(-Infinity, ...ofType.filter((d) => d.requiresReconsent).map((d) => t(d.effectiveAt)));
+    // (현재보다 늦게 시행됐다가 은퇴된 버전은 넣지 않는다: 되돌린 개정이 재동의를 요구하지 않게)
+    const upto = current ? t(current.effectiveAt) : n;
+    const floor = Math.max(
+      -Infinity,
+      ...ofType.filter((d) => d.requiresReconsent && t(d.effectiveAt) <= upto).map((d) => t(d.effectiveAt)),
+    );
     let accepted: PlannerLegalStatus['accepted'] = null;
     for (const a of acceptances) {
       const d = ofType.find((x) => x.id === a.consentDocumentId);

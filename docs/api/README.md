@@ -32,7 +32,7 @@
 
 - 한 사용자는 여러 조직에 속할 수 있다. 액세스 토큰의 `tid` 클레임이 현재 조직이다.
 - 로그인 직후 `GET /v1/me`로 소속 조직 목록을 받고 `POST /v1/me/active-tenant`(`switchTenant`)로 조직을 고르면 `tid`가 든 새 액세스 토큰이 나온다. 요청마다 조직을 헤더·경로로 지정하지 않는다.
-- 조직 범위 경로는 `tid`가 없으면 `403 tenant_required`, 그 조직의 active 구성원이 아니면 `403 not_member`.
+- 조직 범위 경로는 `tid`가 없으면 `403 tenant_required`, 그 조직의 active 구성원이 아니면 `403 not_member`, 시행 중 약관류 문서에 동의(재동의)하지 않았으면 `403 legal_pending`(FN-070. `/me`·`/me/legal*`·`/auth/*`·공개 `/legal/*`·`/public/sign/*`은 막지 않는다).
 - **역할은 토큰에 넣지 않는다.** 매 요청마다 그 조직의 현재 active membership 역할로 인가하므로 역할 변경·정지가 다음 요청부터 바로 반영된다.
 - 다른 조직의 자원은 존재 여부를 숨기려고 `404 not_found`로 응답한다.
 
@@ -132,6 +132,7 @@
 | 403 | `forbidden` | 역할 권한 없음 또는 DB 정책 거부 | 조직 범위 전체 |
 | 403 | `tenant_required` | 조직 미선택(`tid` 없음) | 조직 범위 전체 |
 | 403 | `not_member` | 해당 조직의 active 구성원 아님 | 조직 범위 전체, switchTenant |
+| 403 | `legal_pending` | 시행 중 약관·처리방침·위탁에 동의(재동의) 전 | 조직 범위 전체(legal.md) |
 | 403 | `mfa_required` | 최근 5분 MFA 필요(step-up) | 민감 권한 |
 | 403 | `device_required` | 세션에 기기(`dev`) 없음 | sensitive·devices(승인) |
 | 403 | `approver_proof_invalid` | 승인 기기 소지 증명 실패(등록이 취소됨) | devices |
@@ -276,3 +277,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-24 | 증권 파일(FN-061): `setPolicyCertificate` 1개 operation, 계약 응답에 `certificate`. 합계 102개 |
 | 2026-11-24 | 청구 당사자(FN-043 1단계, 비민감): `listClaimParties`·`prefillClaimParties`·`setClaimParties` 3개 operation. 합계 105개 |
 | 2026-11-25 | 약관·처리방침·위탁 동의 버전(FN-070, legal.md): `listLegalDocuments`·`getLegalDocument`(공개)·`getMyLegal`·`acceptLegalDocuments` 4개 operation, `getMe` 응답에 `legalPending`, 오류 코드 `not_current`(400) 추가. 합계 109개 |
+| 2026-11-25 | FN-070 검토 M1: 조직 범위 경로에 `403 legal_pending`(동의 전 차단). operation 수 변화 없음(합계 109개) |

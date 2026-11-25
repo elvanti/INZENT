@@ -89,3 +89,21 @@ describe('동의 게이트', () => {
     await waitFor(() => expect(api.calls.filter((c) => c.key === 'GET /v1/legal/documents').length).toBe(2));
   });
 });
+
+describe('열린 세션의 재동의(검토 M1)', () => {
+  it('업무 API가 403 legal_pending이면 /me를 다시 받아 동의 화면을 띄운다', async () => {
+    signedIn(ME(T1));
+    const pending = () => [403, { error: { code: 'legal_pending', message: '동의가 필요합니다.' } }] as [number, unknown];
+    const routes: Record<string, () => [number, unknown]> = {
+      'GET /v1/legal/documents': list,
+      'GET /v1/me': () => [200, { ...ME(T1), legalPending: true }],
+    };
+    // 청구 목록 쿼리 문자열과 무관하게 /v1/claims 조회는 모두 막힌 것으로 답한다
+    const api = fakeApi(
+      new Proxy(routes, { get: (o, k: string) => o[k] ?? (k.startsWith('GET /v1/claims') || k.startsWith('GET /v1/insurers') ? pending : undefined) }),
+    );
+    renderApp('/claims');
+    expect(await screen.findByRole('heading', { name: '약관 동의' })).toBeTruthy();
+    expect(api.calls.some((c) => c.key === 'GET /v1/me')).toBe(true);
+  });
+});

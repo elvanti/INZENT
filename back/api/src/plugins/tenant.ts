@@ -1,11 +1,13 @@
 // 테넌트 컨텍스트(TASK-016). access 토큰의 tid가 가리키는 테넌트에서 '지금' active인 membership의 역할만 인가에 쓴다
 // (토큰에 역할을 넣지 않는다 — 역할 변경·정지가 다음 요청부터 바로 반영. D-030 역할 출처 = 현재 테넌트 membership).
+// 약관 동의(재동의)가 남아 있으면 403 legal_pending(FN-070, plugins/legal.ts).
 import { authorizeRole, type TenantRole } from '@bozone/shared';
 import type { FastifyRequest } from 'fastify';
 import { sql } from 'drizzle-orm';
 import type { DbRunner } from '../db.js';
 import { rowsOf } from '../db.js';
 import { HttpError } from './auth.js';
+import { isLegalPending } from './legal.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -24,18 +26,26 @@ export function isMfaFresh(mfaAt: number | null | undefined, nowMs: number): boo
   return age >= -MFA_CLOCK_SKEW_SEC && age <= MFA_FRESH_SEC;
 }
 
-export function requireTenant(db: DbRunner) {
+/** now: 약관 시행 판정 시각(기본 실제 시각). 호출부는 db만 넘긴다 */
+export function requireTenant(db: DbRunner, now: () => number = Date.now) {
   return async (req: FastifyRequest) => {
     const a = req.auth;
     if (!a) throw new HttpError(401, 'unauthorized', '로그인이 필요합니다.');
     if (!a.tid) throw new HttpError(403, 'tenant_required', '조직을 먼저 선택해 주세요.');
-    const rows = await db.user(a.sub, async (tx) =>
-      rowsOf<{ role: TenantRole }>(
+    const { rows, legalPending } = await db.user(a.sub, async (tx) => {
+      const rows = rowsOf<{ role: TenantRole }>(
         await tx.execute(sql`select role::text as role from app.membership
                               where tenant_id = ${a.tid} and user_id = ${a.sub} and status = 'active'`),
-      ),
-    );
+      );
+      return {
+        rows,
+        legalPending: rows.length > 0 && (await isLegalPending(tx, a.sub, new Date(now()).toISOString())),
+      };
+    });
     if (!rows[0]) throw new HttpError(403, 'not_member', '이 조직의 구성원이 아닙니다.');
+    // 약관·처리방침·위탁 동의(재동의) 전에는 조직 업무 API를 막는다(FN-070). 화면은 이 코드를 받으면 내 정보를 다시 받아 동의 화면을 띄운다
+    if (legalPending)
+      throw new HttpError(403, 'legal_pending', '약관·개인정보 처리방침·처리 위탁에 동의한 뒤 이용할 수 있습니다.');
     req.tenant = { tenantId: a.tid, role: rows[0].role };
   };
 }

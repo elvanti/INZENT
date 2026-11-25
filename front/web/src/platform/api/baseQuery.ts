@@ -2,6 +2,7 @@
 // 401 → refresh 1회 → 새 토큰으로 1회 재시도. 재시도도 401이면 그대로 오류. refresh는 refresh.ts가 진행 중 호출을 공유해
 // 동시 401 N건에도 1회만 나간다. reauth는 access 토큰 만료·무효(서버 코드 'unauthorized', back/api/src/plugins/{auth,tenant}.ts)일
 // 때만 하고, 자격 증명·토큰 발급 엔드포인트(NO_REAUTH)는 하지 않는다(틀린 비밀번호·코드의 401이 refresh를 부르지 않게). UI·React 비의존.
+// 403 legal_pending(약관 재동의 전, FN-070)이면 /me를 다시 받아 세션에 넣는다 → 라우트 가드가 동의 화면을 띄운다.
 import {
   fetchBaseQuery,
   type BaseQueryFn,
@@ -9,8 +10,9 @@ import {
   type FetchBaseQueryError,
   type FetchBaseQueryArgs,
 } from '@reduxjs/toolkit/query';
-import { selectAccessToken, type SessionData } from '../../state/sessionSlice';
-import { apiBaseUrl, refreshSession } from './refresh';
+import type { Dispatch } from '@reduxjs/toolkit';
+import { selectAccessToken, sessionActions, type SessionData } from '../../state/sessionSlice';
+import { apiBaseUrl, authApi, refreshSession } from './refresh';
 
 type State = { session: SessionData };
 
@@ -60,6 +62,29 @@ const isExpiredAccess = (e: FetchBaseQueryError | undefined) =>
 const sameOwner = (a: SessionData, b: SessionData) =>
   a.me?.user.id === b.me?.user.id && a.me?.activeTenantId === b.me?.activeTenantId;
 
+/** 약관 동의(재동의) 전이라 조직 API가 막혔는가(서버 requireTenant 403 legal_pending, FN-070) */
+const isLegalPending = (e: FetchBaseQueryError | undefined) =>
+  e?.status === 403 && (e.data as { error?: { code?: unknown } } | null)?.error?.code === 'legal_pending';
+
+// 동시에 여러 요청이 legal_pending을 받아도 /me는 한 번만 다시 받는다
+let reloadingMe: Promise<void> | null = null;
+/** 내 정보를 다시 받아 세션에 넣는다 → me.legalPending이면 라우트 가드가 동의 화면을 띄운다(열린 세션의 재동의). 실패는 무시 */
+function reloadMe(dispatch: Dispatch, getState: () => unknown): Promise<void> {
+  reloadingMe ??= (async () => {
+    const token = selectAccessToken(getState() as State);
+    if (!token) return;
+    const me = await authApi.me(token);
+    // 그 사이 세션이 끝났거나 토큰이 바뀌었으면 넣지 않는다(뒤늦은 응답이 다른 세션을 덮지 않게)
+    if (selectAccessToken(getState() as State) === token)
+      dispatch(sessionActions.setSession({ accessToken: token, me }));
+  })()
+    .catch(() => undefined)
+    .finally(() => {
+      reloadingMe = null;
+    });
+  return reloadingMe;
+}
+
 export function createReauthBaseQuery(
   opts: Pick<FetchBaseQueryArgs, 'baseUrl' | 'fetchFn'> = {},
 ): BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> {
@@ -73,7 +98,7 @@ export function createReauthBaseQuery(
       return headers;
     },
   });
-  return async (args, api, extra) => {
+  const withReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (args, api, extra) => {
     const before = (api.getState() as State).session;
     const sent = before.accessToken;
     const res = await raw(args, api, extra);
@@ -89,6 +114,11 @@ export function createReauthBaseQuery(
     const now = (api.getState() as State).session;
     if (!sameOwner(before, now)) return res;
     return token ? raw(args, api, extra) : res;
+  };
+  return async (args, api, extra) => {
+    const res = await withReauth(args, api, extra);
+    if (isLegalPending(res.error)) await reloadMe(api.dispatch, api.getState);
+    return res;
   };
 }
 

@@ -126,6 +126,25 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
     }
   }
 
+  // 약관류: 유형마다 버전 번호 순서 = 시행 시각 순서(엄격 증가), 초안 다음 버전은 재동의 필수
+  const legalByType = new Map<string, SeedLegalDocument[]>();
+  for (const d of data.legal) legalByType.set(d.consentType, [...(legalByType.get(d.consentType) ?? []), d]);
+  for (const docs of legalByType.values()) {
+    docs.sort((a, b) => Number(a.version.slice(1)) - Number(b.version.slice(1)));
+    for (let k = 1; k < docs.length; k++) {
+      const prev = docs[k - 1]!;
+      const d = docs[k]!;
+      const path = legalAt.get(`${d.consentType}/${d.version}`)!;
+      if (Date.parse(d.effectiveAt) <= Date.parse(prev.effectiveAt))
+        add(path, `시행 시각이 이전 버전(${prev.version})보다 늦어야 한다`);
+      if (prev.draft && !d.requiresReconsent)
+        add(
+          path,
+          `초안(${prev.version}) 다음 버전은 requiresReconsent: true여야 한다(초안 동의를 검토본 동의로 보지 않음)`,
+        );
+    }
+  }
+
   for (const { i, path } of insurerByCode.values())
     if (i.mergedInto !== null && !insurerByCode.has(i.mergedInto))
       add(path, `mergedInto ${i.mergedInto}가 없는 보험사 code`);
