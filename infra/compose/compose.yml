@@ -148,23 +148,6 @@ services:
     extra_hosts: ['pg-host:172.31.250.1']
     restart: 'no'
 
-  # 분실 유예가 끝난 키 세대 파기(D-053 T1-2). 저장소 설정은 api 와 같아야 한다(back/jobs/README.md)
-  #   */30 * * * *  ... --profile cron run --rm key-shred
-  key-shred:
-    <<: *hardening
-    profiles: [cron]
-    image: ${BZ_JOBS_IMAGE:-bozone-jobs:local}
-    command: ['key:shred']
-    networks:
-      bozone:
-        ipv4_address: 172.31.250.22 # pg_hba: bz_jobs
-    environment:
-      <<: *app-env
-      BZ_DB_URL_JOBS_FILE: /run/secrets/db_url_jobs
-    secrets: [db_url_jobs, s3_access_key_id, s3_secret_access_key]
-    extra_hosts: ['pg-host:172.31.250.1']
-    restart: 'no'
-
   # 로컬 S3 호환 저장소(선택, profile s3-local). 외부 S3·R2 를 쓰면 띄우지 않고 BZ_S3_ENDPOINT 등만 바꾼다.
   # 자격 증명은 s3_config 비밀(SeaweedFS identities JSON)과 s3_access_key_id·s3_secret_access_key 비밀이 같은 값을 가져야 한다.
   seaweedfs:

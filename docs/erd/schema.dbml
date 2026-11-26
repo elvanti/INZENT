@@ -259,7 +259,7 @@ Table app.claim_party {
     (claim_id, role) [unique, name: 'claim_party_claim_id_role_key']
   }
 
-  Note: 'RLS on(force) · 정책 8 · 트리거 2 · 휴면'
+  Note: 'RLS on(force) · 정책 6 · 트리거 2 · 휴면'
 }
 
 Table app.claim_status_history {
@@ -376,7 +376,7 @@ Table app.customer {
     (tenant_id, id) [unique, name: 'customer_tenant_id_id_key']
   }
 
-  Note: 'RLS on(force) · 정책 7 · 트리거 3'
+  Note: 'RLS on(force) · 정책 6 · 트리거 3'
 }
 
 Table app.customer_bank_account {
@@ -389,7 +389,7 @@ Table app.customer_bank_account {
   created_at "timestamp with time zone" [not null, default: `now()`]
   deleted_at "timestamp with time zone"
 
-  Note: 'RLS on(force) · 정책 7 · 트리거 2 · 휴면'
+  Note: 'RLS on(force) · 정책 5 · 트리거 2 · 휴면'
 }
 
 Table app.customer_relation {
@@ -417,22 +417,7 @@ Table app.data_key {
   created_at "timestamp with time zone" [not null, default: `now()`]
   shredded_at "timestamp with time zone"
 
-  Note: 'RLS on(force) · 정책 5 · 트리거 2'
-}
-
-Table app.data_key_unrecoverable {
-  data_key_id uuid [not null]
-  device_key_id uuid [not null]
-  owner_user_id uuid [not null]
-  kind text [not null]
-  enrollment_id uuid [not null]
-  created_at "timestamp with time zone" [not null, default: `now()`]
-
-  indexes {
-    (data_key_id, device_key_id, enrollment_id) [pk]
-  }
-
-  Note: 'RLS on(force) · 정책 2 · 트리거 0'
+  Note: 'RLS on(force) · 정책 4 · 트리거 2'
 }
 
 Table app.data_key_wrap {
@@ -534,7 +519,7 @@ Table app.file_object {
     `(data_key_id, sha256_cipher) WHERE (deleted_at IS NULL)` [unique, name: 'file_once', note: '부분·표현식 unique 인덱스']
   }
 
-  Note: 'RLS on(force) · 정책 9 · 트리거 1'
+  Note: 'RLS on(force) · 정책 8 · 트리거 1'
 }
 
 Table app.invitation {
@@ -591,19 +576,6 @@ Table app.key_generation {
   }
 
   Note: 'RLS on(force) · 정책 4 · 트리거 1'
-}
-
-Table app.key_loss_token {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  user_id uuid [not null]
-  generation integer [not null]
-  purpose text [not null]
-  token_hash bytea [not null, unique]
-  expires_at "timestamp with time zone" [not null]
-  used_at "timestamp with time zone"
-  created_at "timestamp with time zone" [not null, default: `now()`]
-
-  Note: 'RLS on(force) · 정책 1 · 트리거 0'
 }
 
 Table app.membership {
@@ -724,26 +696,6 @@ Table app.refresh_token {
   }
 
   Note: 'RLS on(force) · 정책 1 · 트리거 0'
-}
-
-Table app.sensitive_reentry {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  tenant_id uuid [not null]
-  owner_user_id uuid [not null]
-  entity_type text [not null]
-  entity_id uuid [not null]
-  field text [not null]
-  lost_data_key_id uuid [not null]
-  lost_generation integer [not null]
-  created_at "timestamp with time zone" [not null, default: `now()`]
-  resolved_at "timestamp with time zone"
-  resolved_via text
-
-  indexes {
-    `(entity_type, entity_id, field) WHERE (resolved_at IS NULL)` [unique, name: 'reentry_one_open', note: '부분·표현식 unique 인덱스']
-  }
-
-  Note: 'RLS on(force) · 정책 5 · 트리거 1'
 }
 
 Table app.signature {
@@ -1240,10 +1192,6 @@ Ref customer_relation_tenant_id_related_customer_id_fkey: app.customer_relation.
 Ref data_key_owner_user_id_fkey: app.data_key.owner_user_id > app.app_user.id
 Ref data_key_owner_user_id_generation_fkey: app.data_key.(owner_user_id, generation) > app.key_generation.(user_id, generation)
 Ref data_key_tenant_id_fkey: app.data_key.tenant_id > app.tenant.id
-Ref data_key_unrecoverable_data_key_id_fkey: app.data_key_unrecoverable.data_key_id > app.data_key.id
-Ref data_key_unrecoverable_device_key_id_fkey: app.data_key_unrecoverable.device_key_id > app.device_key.id
-Ref data_key_unrecoverable_enrollment_id_fkey: app.data_key_unrecoverable.enrollment_id > app.device_enrollment.id
-Ref data_key_unrecoverable_owner_user_id_fkey: app.data_key_unrecoverable.owner_user_id > app.app_user.id
 Ref data_key_wrap_data_key_id_fkey: app.data_key_wrap.data_key_id > app.data_key.id
 Ref data_key_wrap_device_key_id_fkey: app.data_key_wrap.device_key_id > app.device_key.id
 Ref device_enrollment_approver_device_key_id_fkey: app.device_enrollment.approver_device_key_id > app.device_key.id
@@ -1264,7 +1212,6 @@ Ref invitation_created_by_fkey: app.invitation.created_by > app.app_user.id
 Ref invitation_tenant_id_fkey: app.invitation.tenant_id > app.tenant.id
 Ref invoice_tenant_id_fkey: app.invoice.tenant_id > app.tenant.id
 Ref key_generation_user_id_fkey: app.key_generation.user_id > app.app_user.id
-Ref key_loss_token_user_id_generation_fkey: app.key_loss_token.(user_id, generation) > app.key_generation.(user_id, generation)
 Ref membership_invited_by_fkey: app.membership.invited_by > app.app_user.id
 Ref membership_tenant_id_fkey: app.membership.tenant_id > app.tenant.id
 Ref membership_user_id_fkey: app.membership.user_id > app.app_user.id
@@ -1280,10 +1227,6 @@ Ref policy_tenant_id_fkey: app.policy.tenant_id > app.tenant.id
 Ref policy_tenant_id_insured_customer_id_fkey: app.policy.(tenant_id, insured_customer_id) > app.customer.(tenant_id, id)
 Ref refresh_token_parent_id_fkey: app.refresh_token.parent_id > app.refresh_token.id
 Ref refresh_token_session_id_fkey: app.refresh_token.session_id > app.auth_session.id
-Ref sensitive_reentry_lost_data_key_id_fkey: app.sensitive_reentry.lost_data_key_id > app.data_key.id
-Ref sensitive_reentry_owner_user_id_fkey: app.sensitive_reentry.owner_user_id > app.app_user.id
-Ref sensitive_reentry_owner_user_id_lost_generation_fkey: app.sensitive_reentry.(owner_user_id, lost_generation) > app.key_generation.(user_id, generation)
-Ref sensitive_reentry_tenant_id_fkey: app.sensitive_reentry.tenant_id > app.tenant.id
 Ref signature_signature_request_id_fkey: app.signature.signature_request_id > app.signature_request.id
 Ref signature_tenant_id_claim_id_fkey: app.signature.(tenant_id, claim_id) > app.claim.(tenant_id, id)
 Ref signature_tenant_id_fkey: app.signature.tenant_id > app.tenant.id

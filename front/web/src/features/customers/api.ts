@@ -11,7 +11,7 @@ import type { CustomerDetail } from './model/types';
 export const newCustomerId = (): string => uuidV7();
 
 const api = generatedApi.enhanceEndpoints({
-  addTagTypes: ['Customer', 'Policy', 'Relation', 'Consent', 'Reentry'],
+  addTagTypes: ['Customer', 'Policy', 'Relation', 'Consent'],
   endpoints: {
     listCustomers: {
       providesTags: (res) => [
@@ -26,10 +26,7 @@ const api = generatedApi.enhanceEndpoints({
     deleteCustomer: { invalidatesTags: [{ type: 'Customer', id: 'LIST' }] },
     // 저장하면 버전이 바뀌므로 상세를 다시 받는다
     putCustomerSensitive: {
-      invalidatesTags: (_r, _e, a) => [
-        { type: 'Customer', id: a.id },
-        { type: 'Reentry', id: a.id },
-      ],
+      invalidatesTags: (_r, _e, a) => [{ type: 'Customer', id: a.id }],
     },
     listPolicies: {
       providesTags: (_r, _e, a) => [
@@ -40,16 +37,10 @@ const api = generatedApi.enhanceEndpoints({
     createPolicy: { invalidatesTags: (_r, _e, a) => [{ type: 'Policy', id: a.id }] },
     // 잃은 키의 증권을 바꾸면 서버가 재입력 표시를 닫는다(FN-057). 고객 id를 모르므로 LIST
     setPolicyCertificate: {
-      invalidatesTags: [
-        { type: 'Policy', id: 'LIST' },
-        { type: 'Reentry', id: 'LIST' },
-      ],
+      invalidatesTags: [{ type: 'Policy', id: 'LIST' }],
     },
     deletePolicy: {
-      invalidatesTags: [
-        { type: 'Policy', id: 'LIST' },
-        { type: 'Reentry', id: 'LIST' },
-      ],
+      invalidatesTags: [{ type: 'Policy', id: 'LIST' }],
     },
     listRelations: { providesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
     addRelation: { invalidatesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
@@ -61,16 +52,10 @@ const api = generatedApi.enhanceEndpoints({
       ],
     },
     recordConsent: {
-      invalidatesTags: (_r, _e, a) => [
-        { type: 'Consent', id: a.id },
-        { type: 'Reentry', id: a.id },
-      ],
+      invalidatesTags: (_r, _e, a) => [{ type: 'Consent', id: a.id }],
     },
     revokeConsent: {
-      invalidatesTags: [
-        { type: 'Consent', id: 'LIST' },
-        { type: 'Reentry', id: 'LIST' },
-      ],
+      invalidatesTags: [{ type: 'Consent', id: 'LIST' }],
     },
   },
 });

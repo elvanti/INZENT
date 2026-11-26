@@ -2,16 +2,13 @@
 // 요청 복구(mfa_required·503 retry)는 platform/api/recovery.ts(검토 L5).
 export {
   APPROVER_CHALLENGE_FIELD_TYPE,
-  checkUnopenable,
   enrollThisDevice,
   fingerprintOf,
   localKeys,
   openApproverChallenge,
   openRevokeChallenge,
-  openWitnessChallenge,
   REVOKE_CHALLENGE_FIELD_TYPE,
   rewrapForNewDevice,
-  WITNESS_CHALLENGE_FIELD_TYPE,
   type ApproverChallenge,
   type EnrollRequestBody,
   type LocalKeys,

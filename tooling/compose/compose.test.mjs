@@ -50,8 +50,8 @@ const SECRET_ENV = [
 
 describe('compose(R52)', () => {
   it('두 파일 모두 YAML 로 읽히고 서비스가 있다', () => {
-    expect(Object.keys(base.services).sort()).toEqual(['api', 'audit-verify', 'jobs', 'key-shred', 'seaweedfs', 'web']);
-    expect(Object.keys(staging.services).sort()).toEqual(['api', 'audit-verify', 'jobs', 'key-shred', 'mailpit']);
+    expect(Object.keys(base.services).sort()).toEqual(['api', 'audit-verify', 'jobs', 'seaweedfs', 'web']);
+    expect(Object.keys(staging.services).sort()).toEqual(['api', 'audit-verify', 'jobs', 'mailpit']);
   });
 
   it.each(Object.entries(variants))('%s: MIGRATOR URL 은 jobs(일회성 작업)에만 있다', (_n, services) => {
@@ -64,7 +64,7 @@ describe('compose(R52)', () => {
     expect(services.jobs.profiles).toEqual(['ops']);
     expect(services.jobs.restart).toBe('no');
     // 상주·주기 작업은 JOBS URL 만
-    for (const n of ['audit-verify', 'key-shred'])
+    for (const n of ['audit-verify'])
       expect(services[n].environment.BZ_DB_URL_JOBS_FILE, n).toBe('/run/secrets/db_url_jobs');
   });
 
@@ -130,7 +130,7 @@ describe('compose(R52)', () => {
       expect([name, [...(s.cap_add ?? [])].sort()]).toEqual([name, CAP_ADD[name] ?? []]);
   });
 
-  const APP = ['api', 'jobs', 'audit-verify', 'key-shred'];
+  const APP = ['api', 'jobs', 'audit-verify'];
   it('BZ_ENV: 공통은 기본값 없이 필수, 스테이징은 모든 앱 서비스에 staging(S1)', () => {
     for (const n of APP) {
       expect(base.services[n].environment.BZ_ENV, n).toMatch(/^\$\{BZ_ENV:\?[^}]*\}$/);
@@ -161,7 +161,6 @@ describe('compose(R52)', () => {
       api: '172.31.250.11',
       jobs: '172.31.250.20',
       'audit-verify': '172.31.250.21',
-      'key-shred': '172.31.250.22',
     });
     // S7: 고정 주소는 전부 서브넷 안·동적 할당 범위(ip_range) 밖이고 게이트웨이가 아니다
     const net = base.networks.bozone.ipam.config[0];

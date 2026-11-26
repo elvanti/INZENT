@@ -104,7 +104,6 @@
 | 400 | `bad_evidence_file` | 전달 증빙 파일이 이 청구 담당자의 사용 가능한 파일이 아님 | delivery |
 | 400 | `receiver_invalid` | 보낸 곳 번호 형식 오류 | delivery |
 | 400 | `delivery_invalid` | 전달 결과 값 제약 위반 | delivery |
-| 400 | `key_loss_link_invalid` | 분실 선언·취소 메일 링크가 만료·사용됨 | key-loss |
 | 400 | `bad_evidence` | 동의 근거 파일이 이 고객 담당자의 것이 아님 | consents |
 | 400 | `not_current` | 지금 시행 중이 아닌 약관류 문서에 동의 시도 | legal |
 | 400 | `bad_public_key` | 기기 공개키 형식 오류 | devices |
@@ -139,7 +138,6 @@
 | 403 | `approver_proof_required` | confirm 뒤 단계(재래핑 조회·제출·활성화)에 승인 기기 소지 증명(`x-approver-proof`)이 없거나 틀림(등록은 유지) | devices |
 | 403 | `device_proof_required` | active 기기 폐기에 남는 다른 기기의 소지 증명(`proof`·`issuedAt`) 또는 세션 기기가 없음 | devices |
 | 403 | `device_proof_invalid` | 폐기 소지 증명이 틀리거나 만료(5분)·세션 기기가 active가 아님 | devices |
-| 403 | `witness_proof_invalid` | 증인 소지 증명(증인 c)이 틀림 — 다른 등록·다른 기기의 c, 승인 c·폐기 c 포함 | devices |
 | 403 | `origin_not_allowed` | `Origin`이 허용 목록에 없음 | auth(refresh·logout) |
 | 404 | `not_found` | 자원 없음·다른 조직·경로 없음 | 전체 |
 | 404 | `device_not_found` | 사용할 수 없는 기기 | devices |
@@ -182,18 +180,13 @@
 | 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files·devices(재래핑)·claims |
 | 409 | `keys_already_set_up` | 이미 기기 키가 등록됨 | devices |
 | 409 | `no_device` | 등록된 기기 없음 | devices |
-| 409 | `no_active_keys` | 첫 기기 미등록 또는 분실 선언 유예 중(기기 추가·분실 선언 요청 불가) | devices·key-loss |
-| 409 | `key_loss_not_pending` | 취소할 분실 선언 없음(유예 끝·이미 취소) | key-loss |
-| 409 | `key_loss_state` | 그 밖에 분실 선언을 진행할 수 없는 상태 | key-loss |
+| 409 | `no_active_keys` | 첫 기기 미등록(기기 추가 불가) | devices |
 | 409 | `device_limit` | 활성 기기 3대 초과 | devices |
 | 409 | `enroll_state` | 기기 등록이 이 단계에 맞지 않음·코드를 확인한 기기가 아님 | devices |
 | 409 | `fingerprint_mismatch` | 새 기기 공개키 지문 불일치 | devices |
 | 409 | `rewrap_incomplete` | 새 기기로 재래핑하지 않은 DEK가 남음 | devices |
-| 409 | `already_rewrapped` | 이미 새 기기로 재래핑한 DEK는 건너뛸 수 없음 | devices |
-| 409 | `other_device_can_open` | 다른 active 기기가 그 DEK를 열 수 있을 수 있어 건너뛰지 않음(그 기기가 이 등록에서 증인으로 확인 — 열 수 없으면 알리고, 열 수 있으면 새 기기로 옮김) | devices |
-| 409 | `witness_not_allowed` | 승인 중인 기기·새 기기·active가 아닌 기기는 증인이 될 수 없음 | devices |
 | 409 | `last_device` | 마지막 active 기기는 폐기 불가 | devices |
-| 409 | `self_revoke` | 세션 기기 자신은 폐기 불가(다른 기기에서 폐기하거나 분실 선언) | devices |
+| 409 | `self_revoke` | 세션 기기 자신은 폐기 불가(다른 기기에서 폐기) | devices |
 | 409 | `already_assigned` | 이미 배정됨 | tenant |
 | 409 | `link_open` | 이미 열려 있는 서명 링크 있음 | signing |
 | 409 | `planner_keys_missing` | 설계사 기기 키 없음(서명 제출 불가) | public-sign |
@@ -201,7 +194,7 @@
 | 415 | `octet_stream_required` | `application/octet-stream` 본문 필요 | files |
 | 423 | `enroll_locked` | 기기 등록 코드 5회 실패로 잠김 | devices |
 | 423 | `keys_loss_pending` | 소유자 키가 분실 선언 유예·파기 중이라 민감 쓰기·서명 링크 발급 불가(경로와 무관하게 공통 매핑) | sensitive·signing·files 등 |
-| 429 | `rate_limited` | 요청 과다. `Retry-After`(초) 헤더 | auth·public-sign·devices·key-loss |
+| 429 | `rate_limited` | 요청 과다. `Retry-After`(초) 헤더 | auth·public-sign·devices |
 | 429 | `totp_locked` | TOTP 실패 누적 잠금 | auth |
 | 4xx | `bad_request` | `code`가 없는 4xx 오류의 기본 코드(Fastify 등 프레임워크가 낸 오류. `FST_ERR_*` 코드가 있으면 그 코드) | 전체 |
 | 500 | `internal_error` | 서버 오류(내부 메시지 비공개). 응답 스키마 불일치도 이 코드 | 전체 |
@@ -239,10 +232,9 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [customers.md](./customers.md) | customers | 8 |
 | [policies.md](./policies.md) | policies | 5 |
 | [claims.md](./claims.md) | claims | 18 |
-| [devices.md](./devices.md) | devices | 19 |
+| [devices.md](./devices.md) | devices | 15 |
 | [delivery.md](./delivery.md) | delivery | 2 |
-| [key-loss.md](./key-loss.md) | key-loss | 5 |
-| [sensitive.md](./sensitive.md) | sensitive | 8 |
+| [sensitive.md](./sensitive.md) | sensitive | 7 |
 | [files.md](./files.md) | files | 3 |
 | [consents.md](./consents.md) | consents | 4 |
 | [legal.md](./legal.md) | legal | 4 |
@@ -251,7 +243,7 @@ TOTP 코드 실패는 별도로 DB에서 계정 단위로 세고 잠기면 `429 
 | [reference.md](./reference.md) | reference | 1 |
 | [environment.md](./environment.md) | (환경변수) | - |
 
-합계 operationId 109개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
+합계 operationId 99개. 클라이언트 코드는 openapi.json에서 생성한다(D-042). 이 문서는 사람이 읽는 설명이며 계약 자체는 openapi.json이다.
 
 ## 7. 미구현(계획)
 
@@ -278,3 +270,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-24 | 청구 당사자(FN-043 1단계, 비민감): `listClaimParties`·`prefillClaimParties`·`setClaimParties` 3개 operation. 합계 105개 |
 | 2026-11-25 | 약관·처리방침·위탁 동의 버전(FN-070, legal.md): `listLegalDocuments`·`getLegalDocument`(공개)·`getMyLegal`·`acceptLegalDocuments` 4개 operation, `getMe` 응답에 `legalPending`, 오류 코드 `not_current`(400) 추가. 합계 109개 |
 | 2026-11-25 | FN-070 검토 M1: 조직 범위 경로에 `403 legal_pending`(동의 전 차단). operation 수 변화 없음(합계 109개) |
+| 2026-11-27 | SE-00(D-060): 폐지 기능 삭제 — 키 분실 5개·`skipUnrecoverableDataKey`·`getEnrollmentWitness`·`reportUnopenableDataKey`·`submitWitnessRewrap`·`listSensitiveReentries` 10개 operation과 해당 오류 코드·레이트 리밋 제거(key-loss.md 삭제). 합계 99개 |

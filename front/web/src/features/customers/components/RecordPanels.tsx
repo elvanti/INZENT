@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { operationError, useReentryRefs } from '../../key-loss';
+import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
 import { Badge, Button, Checkbox, Dialog, Notice, Select, TextField } from '@bozone/ui';
@@ -65,8 +65,6 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
   const [detach, setDetach] = useState<{ id: string; version: number; productName: string } | null>(null);
   const [setCertificate] = useSetPolicyCertificateMutation();
   const list = useListPoliciesQuery({ id: customerId });
-  // 잃은 키의 증권(FN-057): 새 파일로 바꾸면 서버가 재입력 표시를 닫는다
-  const redo = useReentryRefs('customer', customerId, 'policy_certificate');
   const [createPolicy] = useCreatePolicyMutation();
   const [deletePolicy] = useDeletePolicyMutation();
   const [adding, setAdding] = useState(false);
@@ -116,7 +114,6 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
                 </span>
               </span>
               <span className={styles.pager}>
-                {redo.has(p.id) ? <Badge tone="warning">증권 다시 올리기 필요</Badge> : null}
                 {p.certificate ? (
                   <>
                     {isOwner ? (
@@ -149,9 +146,9 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
                     ) : null}
                   </>
                 ) : null}
-                {canWrite && (!p.certificate || redo.has(p.id)) ? (
+                {canWrite && !p.certificate ? (
                   <label className={styles.fileLabel}>
-                    <span>{redo.has(p.id) ? '증권 다시 올리기' : '증권 올리기'}(이 기기에서 암호화)</span>
+                    <span>증권 올리기(이 기기에서 암호화)</span>
                     <input
                       type="file"
                       aria-label={`${p.productName} 증권 올리기`}
@@ -395,11 +392,8 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
   const docs = useListConsentDocumentsQuery();
   const [picked, setPicked] = useState<string[]>([]);
   const { run, busy, errorNode } = useRun();
-  // 잃은 키의 증빙(FN-057): 그 동의를 새 증빙으로 다시 받으면 서버가 재입력 표시를 닫는다
-  const redo = useReentryRefs('customer', customerId, 'consent_evidence');
-  const redoOf = (x: { recordId: string | null }) => !!x.recordId && redo.has(x.recordId);
   const needs = (st.data?.statuses ?? [])
-    .filter((x) => x.state !== 'valid' || x.outdated || redoOf(x))
+    .filter((x) => x.state !== 'valid' || x.outdated)
     .map((x) => x.consentType as string);
   const available = (docs.data?.items ?? []).filter((d) => needs.includes(d.consentType));
   return (
@@ -417,12 +411,8 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
           {st.data.statuses.map((x) => (
             <li key={x.consentType} className={styles.panelHead}>
               <span>{CONSENT_TYPE_LABELS[x.consentType]}</span>
-              <Badge tone={x.outdated || redoOf(x) ? 'warning' : (CONSENT_STATE[x.state]?.tone ?? 'neutral')}>
-                {redoOf(x)
-                  ? '증빙 다시 받기 필요'
-                  : x.outdated
-                    ? '재동의 필요'
-                    : (CONSENT_STATE[x.state]?.label ?? x.state)}
+              <Badge tone={x.outdated ? 'warning' : (CONSENT_STATE[x.state]?.tone ?? 'neutral')}>
+                {x.outdated ? '재동의 필요' : (CONSENT_STATE[x.state]?.label ?? x.state)}
               </Badge>
             </li>
           ))}

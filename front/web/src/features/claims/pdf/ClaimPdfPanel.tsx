@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { operationError } from '../../key-loss';
+import { operationError } from '../../../platform/api/operationError';
 import { Link } from 'react-router';
 import { Button, Notice } from '@bozone/ui';
 import { selectSession } from '../../../state/sessionSlice';

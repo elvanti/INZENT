@@ -249,12 +249,6 @@ export function EnrollRequestView() {
       {error ? (
         <Notice role="alert" tone="danger">
           {error.message}
-          {error.action === 'key_loss' ? (
-            <>
-              {' '}
-              <Link to="/security/key-loss">키 분실 상태 보기</Link>
-            </>
-          ) : null}
           {error.code === 'no_active_keys' ? (
             <>
               {' '}

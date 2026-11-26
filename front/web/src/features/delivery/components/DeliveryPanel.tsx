@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { operationError } from '../../key-loss';
+import { operationError } from '../../../platform/api/operationError';
 import { Badge, Button, Notice, RadioGroup, TextField, useToast } from '@bozone/ui';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi } from '../../claims';
 import { errorOf } from '../../../platform/api/errors';

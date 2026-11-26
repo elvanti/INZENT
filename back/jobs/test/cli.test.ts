@@ -65,7 +65,7 @@ function deps(): Deps & { outs: string[]; errs: string[]; last: () => Record<str
 const run = async (...argv: string[]) => {
   const d = deps();
   // 상주 jobs 명령 env 에는 마이그레이터 URL 이 없다(R43-1)
-  const env = ['audit:verify', 'outbox:dispatch', 'key:shred'].includes(argv[0] ?? '')
+  const env = ['audit:verify', 'outbox:dispatch'].includes(argv[0] ?? '')
     ? { ...ENV, BZ_DB_URL_MIGRATOR: undefined }
     : ENV;
   const code = await main(argv, env, d);
@@ -160,17 +160,6 @@ describe('jobs CLI(R44): outbox·역할·사용법', () => {
     };
     expect(await main(['outbox:dispatch', '--loop', '--interval', '1'], ENV, { ...d, signal: ac.signal })).toBe(0);
     expect(d.outs.length).toBe(2);
-  });
-
-  it('key:shred(bz_jobs): 할 일이 없으면 0과 수치 0, --batch 범위 밖은 2, 마이그레이터 접속은 1', async () => {
-    const r = await run('key:shred');
-    expect(r.code, r.errs.join('\n')).toBe(0);
-    expect(r.last()).toEqual({ cmd: 'key:shred', generations: 0, shredded: 0, dataKeys: 0, objectsDeleted: 0, objectsPending: 0, failed: 0 });
-    expect(r.errs).toEqual([]);
-    expect((await run('key:shred', '--batch', '0')).code).toBe(2);
-    const d = deps();
-    expect(await main(['key:shred'], { ...ENV, BZ_DB_URL_JOBS: ENV.BZ_DB_URL_MIGRATOR }, d)).toBe(1);
-    expect(d.errs[0]).toMatch(/접속 역할 .* 거부/);
   });
 
   it('역할이 맞지 않으면 1: migrate 를 bz_jobs 로, audit:verify 를 마이그레이터로, 슈퍼유저 거부', async () => {
@@ -284,45 +273,19 @@ describe('R66 consent:correct CLI 경로 / R43-1', () => {
 
   it('bz_jobs 명령에 마이그레이터 URL 이 있으면 경고, BZ_ENV=production 이면 거부(R43-1)', async () => {
     const w = deps();
-    expect(await main(['key:shred'], ENV, w)).toBe(0);
+    expect(await main(['outbox:dispatch'], ENV, w)).toBe(0);
     expect(w.errs.join('')).toMatch(/BZ_DB_URL_MIGRATOR/);
     const p = deps();
-    expect(await main(['key:shred'], { ...ENV, BZ_ENV: 'production' }, p)).toBe(1);
+    expect(await main(['outbox:dispatch'], { ...ENV, BZ_ENV: 'production' }, p)).toBe(1);
     expect(p.errs.join('')).toMatch(/마이그레이터 URL/);
     expect(p.outs).toEqual([]);
-    // D1(refactor/dedup-back.md): 운영에서 저장소(s3)를 빠뜨리면 지울 객체가 없어도 종료 코드 1(키 파기 자체는 돈다)
-    const noStore = deps();
-    expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'production' }, noStore)).toBe(1);
-    expect(noStore.outs.join('')).toContain('"cmd":"key:shred"');
-    expect(noStore.errs.join('')).toMatch(/"stage":"store".*BZ_OBJECT_STORE/);
-    const ok = deps();
-    expect(
-      await main(
-        ['key:shred'],
-        { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'production', BZ_OBJECT_STORE: 's3', BZ_S3_BUCKET: 'bz-objects' },
-        ok,
-      ),
-    ).toBe(0);
-    // 저장소 설정 오류: 키 파기는 돌고(결과 출력) 종료 코드 1
-    const bad = deps();
-    expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_OBJECT_STORE: 's3' }, bad)).toBe(1);
-    expect(bad.outs.join('')).toContain('"cmd":"key:shred"');
-    expect(bad.errs.join('')).toContain('BZ_S3_BUCKET');
   });
 
   // R52-S1: 공개 스테이징은 운영과 같은 가드(R43-1 마이그레이터 거부, D1 저장소 필수). 오타는 비운영으로 새지 않고 거부
   it('BZ_ENV=staging 은 production 과 같은 가드, 알 수 없는 BZ_ENV 는 거부', async () => {
     const m = deps();
-    expect(await main(['key:shred'], { ...ENV, BZ_ENV: 'staging' }, m)).toBe(1);
+    expect(await main(['outbox:dispatch'], { ...ENV, BZ_ENV: 'staging' }, m)).toBe(1);
     expect(m.errs.join('')).toMatch(/설정 오류.*마이그레이터 URL/);
-    const noStore = deps();
-    expect(await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'staging' }, noStore)).toBe(1);
-    expect(noStore.errs.join('')).toMatch(/"stage":"store".*BZ_OBJECT_STORE/);
-    const fs = deps();
-    expect(
-      await main(['key:shred'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: 'staging', BZ_OBJECT_DIR: '/tmp' }, fs),
-    ).toBe(1);
-    expect(fs.errs.join('')).toMatch(/s3 필수/);
     for (const mode of ['prod', 'Production', 'stage']) {
       const t = deps();
       expect(await main(['audit:verify'], { BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS, BZ_ENV: mode }, t), mode).toBe(1);
@@ -331,7 +294,7 @@ describe('R66 consent:correct CLI 경로 / R43-1', () => {
   });
 
   // 스테이징 첫 기동 결함: compose 의 `${X:-}` 빈 문자열은 없음으로 본다(withoutEmpty)
-  it('compose 가 넘기는 빈 문자열 env 는 없음: key:shred(staging·s3) 통과, 필수 값이 빈 문자열이면 거부', async () => {
+  it('compose 가 넘기는 빈 문자열 env 는 없음: outbox:dispatch(staging·s3) 통과, 필수 값이 빈 문자열이면 거부', async () => {
     const compose = {
       BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS,
       BZ_DB_URL_MIGRATOR: '',
@@ -346,14 +309,11 @@ describe('R66 consent:correct CLI 경로 / R43-1', () => {
       BZ_OBJECT_DIR: '',
     };
     const okRun = deps();
-    expect(await main(['key:shred'], compose, okRun), okRun.errs.join('')).toBe(0);
+    expect(await main(['outbox:dispatch'], compose, okRun), okRun.errs.join('')).toBe(0);
     expect(okRun.errs.join('')).not.toMatch(/마이그레이터|설정 오류/);
     const noUrl = deps();
-    expect(await main(['key:shred'], { ...compose, BZ_DB_URL_JOBS: '' }, noUrl)).toBe(1);
+    expect(await main(['outbox:dispatch'], { ...compose, BZ_DB_URL_JOBS: '' }, noUrl)).toBe(1);
     expect(noUrl.errs.join('')).toContain('BZ_DB_URL_JOBS');
-    const noBucket = deps();
-    expect(await main(['key:shred'], { ...compose, BZ_S3_BUCKET: '' }, noBucket)).toBe(1);
-    expect(noBucket.errs.join('')).toContain('BZ_S3_BUCKET');
   });
 
   it("가드 판정은 isProdLike 하나: src 에서 'production' 문자열 비교는 config.ts 의 정의 한 곳뿐", () => {

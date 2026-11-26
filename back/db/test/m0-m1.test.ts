@@ -169,3 +169,19 @@ describe('0016 schema cleanup 회귀', () => {
     }
   });
 });
+
+describe('0029 사전 검사(SE-00)', () => {
+  it('loss_pending·shredding 세대가 있으면 적용을 멈추고, 없으면 적용된다', SLOW, async () => {
+    const t28 = await emptyDb();
+    try {
+      await migrate(t28.pg, loadMigrations(MIGRATIONS_DIR).filter((m) => m.id <= '0028'));
+      await t28.pg.exec(`set session_replication_role = replica;
+        insert into app.key_generation (user_id, generation, status, loss_declared_at, loss_cooldown_until)
+        values (gen_random_uuid(), 1, 'loss_pending', now(), now() + interval '1 day');
+        reset session_replication_role;`);
+      await expect(migrate(t28.pg, loadMigrations(MIGRATIONS_DIR).filter((m) => m.id <= '0029'))).rejects.toThrow(/0029.*loss_pending/);
+    } finally {
+      await t28.pg.close();
+    }
+  });
+});

@@ -81,7 +81,7 @@
 
 ### `recordConsent`
 
-`POST /v1/customers/{id}/consents` — 동의·위임을 기록한다. 증빙 파일은 본문까지 올린 것이어야 한다(아니면 409 `documents_not_uploaded`). 새 기록과 같은 고객·같은 동의 종류의 살아 있는 기록이 쓰던 잃은 키의 증빙 파일(FN-057 재입력 표시)은, 그 파일을 쓰는 살아 있는 동의의 종류마다 표시 뒤 새 키의 증빙으로 다시 받은 기록이 생긴 때 닫는다(감사 `reentry_resolved`, meta `slot`·`slot_id`·`new_file_id`). 철회된 동의만 쓰던 증빙의 표시는 목록에 보이지 않고 닫히지도 않는다.
+`POST /v1/customers/{id}/consents` — 동의·위임을 기록한다. 증빙 파일은 본문까지 올린 것이어야 한다(아니면 409 `documents_not_uploaded`).
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `consent.record`

@@ -29,13 +29,6 @@ services:
     environment:
       BZ_ENV: staging
 
-  key-shred:
-    environment:
-      BZ_ENV: staging
-      BZ_S3_ENDPOINT: ${BZ_S3_ENDPOINT:-http://seaweedfs:8333}
-      BZ_S3_FORCE_PATH_STYLE: ${BZ_S3_FORCE_PATH_STYLE:-1}
-      BZ_S3_REGION: ${BZ_S3_REGION:-us-east-1}
-
   mailpit:
     image: axllent/mailpit:v1.27.0@sha256:fb84cfb1c3a33007cfdee8ba5a77b8c6c894de5b1a368372ddc5c965cf5c0b6d
     network_mode: 'service:api'

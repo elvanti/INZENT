@@ -17,7 +17,6 @@ export function SecurityPanel() {
       <DeviceSection />
       <nav className={styles.panel} aria-label="기기·키 관리">
         <Link to="/security/devices">내 기기 관리(추가·승인·폐기)</Link>
-        <Link to="/security/key-loss">기기를 모두 잃었을 때(키 분실 선언)</Link>
       </nav>
     </div>
   );

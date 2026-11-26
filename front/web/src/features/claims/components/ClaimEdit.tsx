@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { operationError, ReentryNotice } from '../../key-loss';
+import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
@@ -344,7 +344,6 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
           </section>
           {id && hasSensitive ? (
             <section className={styles.panel} aria-label="민감 항목">
-              <ReentryNotice entityType="claim" entityId={id} />
               {unreadable === 'reentry' ? (
                 <Notice tone="warning">
                   새로 입력한 값이 저장된 민감 항목 전체를 대체합니다(다른 기기에서 열 수 있었던 값도 사라짐). 아무것도

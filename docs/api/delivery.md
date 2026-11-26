@@ -11,7 +11,6 @@
 - 기록 상태 전이(DB 표 `ref.delivery_status_transition`): `queued → sending | canceled`, `sending → delivered | failed`. 끝난 기록(`delivered`·`failed`·`canceled`)은 바꿀 수 없다. `self_manual`은 한 요청 안에서 `queued → sending → 결과`로 간다.
 - 멱등: `requestNo`(클라이언트가 결과 기록마다 새로 만드는 8~64자 키, 조직 안에서 유일). 같은 키 + 같은 내용은 새로 만들지 않고 같은 결과를 `200 replayed: true`로 돌려준다(감사도 다시 남기지 않음). 같은 키에 다른 내용이거나 다른 대상이면 409 `request_no_conflict`. 같은 키의 동시 요청은 트랜잭션 첫머리의 advisory 잠금으로 줄 세워 뒤 요청이 앞 요청의 결과를 재생한다. 키는 `crypto.randomUUID()` 계열로 만든다(조직 안 유일이라 예측 가능한 키는 다른 구성원이 선점할 수 있다).
 - 증빙 파일(선택): 이 청구 담당자의 살아 있는 `claim_attachment` 용도 파일만(`registerFile`로 먼저 올린다). 남의 파일·다른 조직 파일·다른 용도·삭제된 파일은 400 `bad_evidence_file`.
-- 분실 선언 유예(`loss_pending`) 중에도 결과 기록은 된다(암호문을 새로 쓰지 않는다). 증빙 파일을 새로 올리는 `registerFile`은 기존 규칙대로 423 `keys_loss_pending`이다.
 - 감사 `delivery_record`: meta는 `outcome`(`delivered`·`failed`)·`method`(`self_manual`) 코드값뿐이다. 보낸 곳·메모·파일 id는 남기지 않는다.
 - 가시성·쓰기: 읽기는 청구와 같다(담당 planner, 배정 assistant, 조직 owner·admin은 남의 청구의 대상·문서·전달 기록·첨부도 열람). 쓰기는 담당 planner·배정 assistant만(DB 정책 `owner_writable`, owner·admin은 403). 다른 조직은 404.
 

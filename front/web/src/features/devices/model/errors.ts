@@ -1,9 +1,9 @@
 // 기기 추가·폐기 오류 코드 → 화면 안내(D-053 T1-3). UI 비의존. 서버 문구 대신 다음 행동을 알려 주는 문구가 필요한 코드만 덮어쓴다.
-export type EnrollErrorAction = 'rerequest' | 'totp' | 'key_loss' | 'none';
+export type EnrollErrorAction = 'rerequest' | 'totp' | 'none';
 
 export interface EnrollErrorView {
   message: string;
-  /** 다음 행동: 새 기기에서 새 키로 다시 요청, 2단계 인증 등록, 분실 선언 화면 */
+  /** 다음 행동: 새 기기에서 새 키로 다시 요청, 2단계 인증 등록 */
   action: EnrollErrorAction;
 }
 
@@ -34,39 +34,14 @@ const MAP: Record<string, EnrollErrorView> = {
     message: '새 기기로 옮기지 않은 암호 키가 남아 있습니다. 이어서 진행해 남은 키를 옮겨 주세요.',
     action: 'none',
   },
-  // D-055: 다른 기기가 그 키를 열 수 있을 수 있어 건너뛰지 않았다. 그 기기가 이 등록에서 증인으로 확인한다 — 열 수 없는 키는 알리고,
-  // 열 수 있는 키는 새 기기로 옮긴다(D053-M3a). 기기 폐기는 그 기기를 쓸 수 없을 때의 최후 수단(되돌릴 수 없음)
-  other_device_can_open: {
-    message:
-      '이 기기로 열 수 없는 키를 다른 기기가 가지고 있습니다. 그 기기의 [보안 > 내 기기 > 열 수 없는 키 확인]에서 확인해 주세요. 그 기기는 열 수 없는 키를 알리고, 열 수 있는 키는 새 기기 지문을 대조한 뒤 새 기기로 옮깁니다. 그다음 여기서 다시 시도해 주세요. 그 기기를 더 쓸 수 없을 때(분실·고장)만 [보안 > 내 기기]에서 그 기기(이 키를 가진 다른 기기)를 폐기하세요. 폐기는 되돌릴 수 없고, 그 기기만 열 수 있던 항목은 다시 입력해야 합니다.',
-    action: 'none',
-  },
-  // 증인 소지 증명 불일치(D-055 재검토 Ib: 폐기 PoP의 device_proof_invalid와 코드 분리)
-  witness_proof_invalid: {
-    message: '증인 확인 값이 맞지 않습니다. [이 기기로 확인]부터 다시 해 주세요.',
-    action: 'none',
-  },
-  witness_not_allowed: {
-    message: '이 기기는 확인 기기가 될 수 없습니다. 승인 중인 기기와 새 기기가 아닌 다른 기기에서 확인해 주세요.',
-    action: 'none',
-  },
-  already_rewrapped: {
-    message: '이 키는 이미 새 기기로 옮겼습니다. 이어서 진행해 주세요.',
-    action: 'none',
-  },
-  keys_loss_pending: {
-    message:
-      '키 분실 선언 유예 중이라 기기를 추가할 수 없습니다. 분실 선언을 취소하거나 유예가 끝날 때까지 기다려 주세요.',
-    action: 'key_loss',
-  },
   no_active_keys: {
-    message: '사용 중인 키가 없어(첫 기기 미등록 또는 분실 선언 중) 기기를 추가할 수 없습니다.',
-    action: 'key_loss',
+    message: '사용 중인 키가 없어(첫 기기 미등록) 기기를 추가할 수 없습니다.',
+    action: 'none',
   },
   device_limit: { message: '사용 중인 기기는 3대까지입니다. 쓰지 않는 기기를 먼저 폐기해 주세요.', action: 'none' },
   last_device: {
-    message: '마지막 기기는 폐기할 수 없습니다. 기기를 모두 잃었다면 분실 선언을 해 주세요.',
-    action: 'key_loss',
+    message: '마지막 기기는 폐기할 수 없습니다.',
+    action: 'none',
   },
   approver_proof_required: {
     message:
@@ -74,18 +49,16 @@ const MAP: Record<string, EnrollErrorView> = {
     action: 'none',
   },
   device_proof_required: {
-    message:
-      '기기 폐기는 남아 있는 다른 기기에서 확인해야 합니다. 그 기기에서 다시 시도하거나, 쓸 수 있는 기기가 없다면 분실 선언을 해 주세요.',
-    action: 'key_loss',
+    message: '기기 폐기는 남아 있는 다른 기기에서 확인해야 합니다. 그 기기에서 다시 시도해 주세요.',
+    action: 'none',
   },
   device_proof_invalid: {
     message: '기기 확인 값이 맞지 않거나 만료되었습니다. 처음부터 다시 시도해 주세요.',
     action: 'none',
   },
   self_revoke: {
-    message:
-      '지금 쓰고 있는 이 기기는 여기서 폐기할 수 없습니다. 다른 기기에서 폐기하거나, 쓸 수 있는 기기가 없다면 분실 선언을 해 주세요.',
-    action: 'key_loss',
+    message: '지금 쓰고 있는 이 기기는 여기서 폐기할 수 없습니다. 다른 기기에서 폐기해 주세요.',
+    action: 'none',
   },
   mfa_required: { message: '이 작업은 2단계 인증 확인이 필요합니다.', action: 'totp' },
   device_required: {

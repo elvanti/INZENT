@@ -9,7 +9,7 @@ import type { RootState } from '../../state/store';
 import type { AttachmentList, ClaimDetail } from './model/types';
 
 const api = generatedApi.enhanceEndpoints({
-  addTagTypes: ['Claim', 'Attachment', 'Signature', 'SigningLink', 'Reentry', 'Party'],
+  addTagTypes: ['Claim', 'Attachment', 'Signature', 'SigningLink', 'Party'],
   endpoints: {
     getClaim: {
       // DETAIL: 서명 링크 발급·회수처럼 청구 id를 모르는 변경이 상세만 다시 받게 하는 꼬리표
@@ -28,7 +28,6 @@ const api = generatedApi.enhanceEndpoints({
               { type: 'Claim', id: 'LIST' },
               { type: 'Signature', id: a.id },
               { type: 'SigningLink', id: a.id },
-              { type: 'Reentry', id: a.id },
               { type: 'Party', id: a.id },
             ],
     },
@@ -74,15 +73,11 @@ const api = generatedApi.enhanceEndpoints({
       invalidatesTags: (_r, _e, a) =>
         _e
           ? [404, 409].includes(errorOf(_e).status ?? 0)
-            ? [
-                { type: 'Attachment', id: a.id },
-                { type: 'Reentry', id: a.id },
-              ]
+            ? [{ type: 'Attachment', id: a.id }]
             : []
           : [
               { type: 'Signature', id: a.id },
               { type: 'SigningLink', id: a.id },
-              { type: 'Reentry', id: a.id },
             ],
     },
     reorderAttachments: {
@@ -101,7 +96,6 @@ const api = generatedApi.enhanceEndpoints({
           : [
               { type: 'Signature', id: a.id },
               { type: 'SigningLink', id: a.id },
-              { type: 'Reentry', id: a.id },
             ],
     },
     listSignatures: {

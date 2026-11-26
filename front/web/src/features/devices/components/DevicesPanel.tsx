@@ -113,10 +113,7 @@ export function DevicesPanel() {
                     {d.status === 'pending' ? '등록 취소' : '폐기'}
                   </Button>
                   {blocked === 'self' ? (
-                    <span className={styles.muted}>
-                      이 기기는 다른 기기에서 폐기하세요. 쓸 수 있는 기기가 없다면{' '}
-                      <Link to="/security/key-loss">분실 선언</Link>
-                    </span>
+                    <span className={styles.muted}>이 기기는 다른 기기에서 폐기하세요.</span>
                   ) : null}
                   {blocked === 'nodev' ? (
                     <span className={styles.muted}>기기가 연결된 세션에서만 폐기할 수 있습니다.</span>
@@ -129,12 +126,6 @@ export function DevicesPanel() {
         {error ? (
           <Notice role="alert" tone="danger">
             {error.message}
-            {error.action === 'key_loss' ? (
-              <>
-                {' '}
-                <Link to="/security/key-loss">분실 선언 화면으로</Link>
-              </>
-            ) : null}
           </Notice>
         ) : null}
         {error?.action === 'totp' && !me?.security.totpEnabled ? <TotpRequiredNotice action="기기 폐기" /> : null}
@@ -161,7 +152,6 @@ export function DevicesPanel() {
         <div className={styles.actions}>
           <Link to="/security/devices/add">이 기기 추가 요청(새 기기)</Link>
           <Link to="/security/devices/approve">다른 기기 승인(이미 쓰는 기기)</Link>
-          <Link to="/security/devices/witness">열 수 없는 키 확인(다른 기기가 승인 중일 때)</Link>
         </div>
       </section>
 

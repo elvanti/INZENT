@@ -22,7 +22,6 @@ import { audit } from '../../audit.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
-import { resolveReplacedFileReentry } from '../sensitive';
 
 const pgCode = (e: unknown) => (e as { cause?: { code?: string } }).cause?.code;
 function mapDbError(e: unknown): never {
@@ -427,9 +426,6 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             await check(tx); // 그 사이 바뀌었으면 404·409
             throw new HttpError(403, 'forbidden', '수정할 수 없습니다.');
           }
-          // 잃은 키의 이전 증권을 새 파일로 바꾸면 재입력 표시를 닫는다(FN-057). 떼기만으로는 닫지 않는다
-          if (cur.old && fileId && cur.old !== fileId)
-            await resolveReplacedFileReentry(tx, req, 'policy_certificate', r.id, cur.old, fileId);
           // 떼거나 바꾸면 화면에서 이전 파일을 다시 걸 수 없으므로 어떤 파일이었는지 남긴다
           if (cur.old && cur.old !== fileId)
             await audit(tx, req, {

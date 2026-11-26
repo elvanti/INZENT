@@ -21,8 +21,6 @@ import { keystore, sha256Hex, WRAP_ALG_P256 } from '..';
 export const APPROVER_CHALLENGE_FIELD_TYPE = 255;
 /** 폐기 소지 증명 봉투의 필드 유형 id(서버 REVOKE_CHALLENGE_FIELD_TYPE과 같다) */
 export const REVOKE_CHALLENGE_FIELD_TYPE = 254;
-/** 증인 소지 증명 봉투의 필드 유형 id(서버 WITNESS_CHALLENGE_FIELD_TYPE과 같다. 승인 255와 문맥 분리, D-055 재검토 I1) */
-export const WITNESS_CHALLENGE_FIELD_TYPE = 253;
 const PROOF_LEN = 32;
 
 /** 공개키(base64url, P-256 비압축 65바이트)의 SHA-256 소문자 hex 64자. 서버 fingerprint와 같은 정의 */
@@ -103,21 +101,6 @@ export function openApproverChallenge(userId: string, enrollmentId: string, ch: 
     ch,
     '승인',
     '이 기기의 키로 승인 확인 값을 열 수 없습니다. 이 기기가 로그인한 세션의 기기인지 확인해 주세요.',
-  );
-}
-
-/**
- * 증인 기기(D-055): 증인 확인 GET의 challenge를 이 기기 개인키로 연다 → 증인 proof(base64url 43자).
- * 문맥은 scope = enrollmentId, 필드 유형 253 — 승인 challenge(255)와 문맥이 겹치지 않는다.
- */
-export function openWitnessChallenge(userId: string, enrollmentId: string, ch: ApproverChallenge): Promise<string> {
-  return openSealed(
-    userId,
-    enrollmentId,
-    WITNESS_CHALLENGE_FIELD_TYPE,
-    ch,
-    '증인',
-    '이 기기의 키로 증인 확인 값을 열 수 없습니다. 이 브라우저의 기기 키가 지금 세션의 기기인지 확인해 주세요.',
   );
 }
 
@@ -247,34 +230,6 @@ export async function rewrapForNewDevice(
     }
   }
   return { wraps, unrecoverable };
-}
-
-/**
- * 증인 기기(D-055): 승인 기기가 열 수 없다고 한 DEK를 이 기기 래핑본으로 열어 본다. 열린 DEK는 즉시 폐기하고 id만 나눠 돌려준다.
- * 열 수 있는 키는 알리지 않는다 — 사람이 새 기기 지문을 대조한 뒤 rewrapForNewDevice로 새 기기에 옮긴다(D053-M3a).
- */
-export async function checkUnopenable(
-  userId: string,
-  items: { dataKeyId: string; tenantId: string; wrap: { alg: string; enc: string; wrappedDek: string } }[],
-): Promise<{ unopenable: string[]; openable: string[] }> {
-  const device = await keystore.forUser(userId).loadDevice();
-  const unopenable: string[] = [];
-  const openable: string[] = [];
-  for (const it of items) {
-    try {
-      const dek = await unwrapDek(
-        { alg: it.wrap.alg, enc: fromB64url(it.wrap.enc), wrappedDek: fromB64url(it.wrap.wrappedDek) },
-        device,
-        { tenantId: it.tenantId, dataKeyId: it.dataKeyId },
-      );
-      disposeDataKey(dek);
-      openable.push(it.dataKeyId);
-    } catch (e) {
-      if (!(e instanceof CryptoCoreError)) throw e;
-      unopenable.push(it.dataKeyId);
-    }
-  }
-  return { unopenable, openable };
 }
 
 function b64url(b: Uint8Array): string {

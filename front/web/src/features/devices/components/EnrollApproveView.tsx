@@ -12,7 +12,6 @@ import {
   loadEnrollmentForResume,
   revokeDevice,
   rewrapEnrollment,
-  skipUnrecoverable,
   verifyEnrollmentCode,
   type VerifiedEnrollment,
 } from '../flows';
@@ -47,10 +46,8 @@ type Phase =
 type RunState =
   | { kind: 'running' }
   | { kind: 'paused'; message: string }
-  /** 이 기기로 풀 수 없는 DEK(N1). 사람이 확인하면 건너뛰기(D-055) 뒤 다시 돌린다 */
+  /** 이 기기로 풀 수 없는 DEK(N1). 활성화할 수 없어 등록을 취소하도록 안내한다 */
   | { kind: 'incomplete'; ids: string[] }
-  /** 다른 기기에 래핑본이 있어 건너뛰지 못한 DEK(D-055 L2). 그 기기의 증인 확인(알림·새 기기로 옮기기, D053-M3a) 뒤 다시 시도. done = 앞서 이미 건너뛴 수(I8) */
-  | { kind: 'blocked'; ids: string[]; done: number }
   | { kind: 'failed'; message: string };
 
 /**
@@ -222,27 +219,6 @@ export function EnrollApproveView() {
         setPhase({ kind: 'stopped', message: v.message });
       }
     }
-  };
-
-  /** N1(D-055): 사람이 확인한 풀 수 없는 키를 '복구 불가' 표식 + 재입력 대상으로 → 남은 것을 다시 돌려 활성화. 다른 기기가 열 수 있으면 멈춘다 */
-  const skipAndContinue = async (ids: string[]) => {
-    if (phase.kind !== 'rewrap') return;
-    const { enrollmentId, deviceId, fingerprint, proof } = phase;
-    setRun({ kind: 'running' });
-    setError(null);
-    try {
-      const r = await dispatch(skipUnrecoverable(enrollmentId, ids, proof, recovery));
-      if (r.blocked.length > 0) return setRun({ kind: 'blocked', ids: r.blocked, done: r.done });
-    } catch (e) {
-      const v = describeError(e);
-      setRun({ kind: 'failed', message: v.message });
-      if (v.action === 'rerequest') {
-        void dispatch(forgetApproval(enrollmentId)).catch(() => undefined);
-        setPhase({ kind: 'stopped', message: v.message });
-      }
-      return;
-    }
-    await startRewrap(enrollmentId, deviceId, fingerprint, proof, true);
   };
 
   const verify = async (e: FormEvent) => {
@@ -432,37 +408,17 @@ export function EnrollApproveView() {
           {run?.kind === 'incomplete' ? (
             <>
               <Notice role="alert" tone="warning">
-                이 기기로 열 수 없는 암호 키 {run.ids.length}개가 있습니다. 이 항목은 복구할 수 없습니다. 재입력
-                대상으로 표시하고 계속하면 새 기기를 활성화하고, 그 키로 저장된 고객 정보는 다시 입력해야 합니다. 이
-                등록에서만 복구 불가로 처리됩니다. 그 키를 열 수 있는 다른 기기가 있으면 건너뛰지 않고, 그 기기에서 키를
-                새 기기로 옮기도록 안내합니다.
+                이 기기로 열 수 없는 암호 키 {run.ids.length}개가 있어 새 기기를 활성화할 수 없습니다. 이 기기에서
+                등록을 취소한 뒤, 데이터를 열 수 있는 기존 기기에서 다시 시작하세요. 기존 기기가 없으면 조직 관리자에게
+                문의하세요.
               </Notice>
-              <Button onClick={() => void skipAndContinue(run.ids)}>재입력 대상으로 표시하고 계속</Button>
-            </>
-          ) : null}
-          {run?.kind === 'blocked' ? (
-            <>
-              <Notice role="alert" tone="warning">
-                {run.done > 0 ? `앞서 ${run.done}개 항목은 이미 이 등록에서 재입력 대상으로 표시했습니다. ` : ''}
-                남은 {run.ids.length}개 키는 다른 기기에도 있어 건너뛰지 않았습니다. 그 기기의 [보안 &gt; 내 기기 &gt;
-                열 수 없는 키 확인]에서 확인해 주세요. 그 기기는 열 수 없는 키를 알리고, 열 수 있는 키는 새 기기 지문을
-                대조한 뒤 새 기기로 옮깁니다. 그다음 여기서 [다시 시도]를 눌러 주세요.
-              </Notice>
-              <Notice tone="info">
-                그 다른 기기를 더 쓸 수 없을 때(분실·고장)만 <Link to="/security/devices">기기 관리</Link>에서 그
-                기기(이 키를 가진 다른 기기, 지금 쓰는 이 기기 아님)를 폐기한 뒤 다시 시도하세요. 폐기는 되돌릴 수 없고,
-                그 기기만 열 수 있던 항목은 다시 입력해야 합니다.
-              </Notice>
-              <div className={styles.actions}>
-                <Button onClick={() => void skipAndContinue(run.ids)}>다시 시도</Button>
-                <Button
-                  variant="danger"
-                  loading={busy}
-                  onClick={() => void cancelEnrollment(phase.deviceId, phase.enrollmentId)}
-                >
-                  등록 취소(대기 기기 폐기)
-                </Button>
-              </div>
+              <Button
+                variant="danger"
+                loading={busy}
+                onClick={() => void cancelEnrollment(phase.deviceId, phase.enrollmentId)}
+              >
+                등록 취소(대기 기기 폐기)
+              </Button>
             </>
           ) : null}
         </div>
@@ -509,12 +465,6 @@ export function EnrollApproveView() {
       {error && phase.kind !== 'stopped' ? (
         <Notice role="alert" tone="danger">
           {error.message}
-          {error.action === 'key_loss' ? (
-            <>
-              {' '}
-              <Link to="/security/key-loss">키 분실 상태 보기</Link>
-            </>
-          ) : null}
         </Notice>
       ) : null}
     </section>

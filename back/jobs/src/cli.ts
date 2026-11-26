@@ -6,27 +6,22 @@ import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
-import type { ObjectStore } from '@bozone/shared';
 import pg from 'pg';
 import {
   ConfigError,
   isProdLike,
   loadConfig,
-  loadObjectStore,
   PUBLISH_DRAFTS_ENVS,
   requireUrl,
   type Config,
   type DbUrlKey,
 } from './config.js';
 import type { Sql } from './sql.js';
-import { FsObjectStore } from './object-store.js';
-import { ObjectStoreError, S3ObjectDeleter } from './s3-object-store.js';
 import { verifyAllChains } from './tasks/audit-verify.js';
 import { bootstrap } from './tasks/bootstrap.js';
 import { ConsentCorrectError, correctConsent } from './tasks/consent-correct.js';
 import { runMigrate } from './tasks/migrate.js';
 import { runDispatch } from './tasks/outbox-dispatch.js';
-import { runKeyShred } from './tasks/key-shred.js';
 import { importSeed, readSeedDir } from './tasks/seed-import.js';
 
 export type Conn = SqlClient & { close(): Promise<void> };
@@ -36,7 +31,7 @@ export interface Deps {
   err(line: string): void;
   /** outbox:dispatch --loop 중지 신호(SIGTERM·SIGINT) */
   signal?: AbortSignal;
-  /** 명령 env(main 이 채운다). key:shred 저장소 설정에 쓴다 */
+  /** 명령 env(main 이 채운다) */
   env?: NodeJS.ProcessEnv;
   /** 기본 @bozone/db MIGRATIONS_DIR(BZ_MIGRATIONS_DIR) */
   migrationsDir?: string;
@@ -175,65 +170,6 @@ const COMMANDS: Record<string, Command> = {
       return 0;
     },
   },
-  'key:shred': {
-    url: 'BZ_DB_URL_JOBS',
-    role: 'bz_jobs',
-    options: { batch: { type: 'string' } },
-    async run(db, v, c, d) {
-      const batch = v.batch === undefined ? 100 : Number(v.batch);
-      if (!Number.isInteger(batch) || batch < 1 || batch > 1000) throw new UsageError('--batch 는 1~1000 정수');
-      // 저장소 설정이 틀려도 키 파기(기기·세션 폐기)는 진행하고, 객체는 대기로 남긴 뒤 종료 코드 1
-      let store: Pick<ObjectStore, 'delete'> | null = null;
-      let storeError = false;
-      try {
-        const o = loadObjectStore(d.env ?? {});
-        if (o?.kind === 's3') store = S3ObjectDeleter.create(o.s3, d.signal);
-        else if (o) store = new FsObjectStore(o.dir);
-      } catch (e) {
-        storeError = true;
-        d.err(json({ level: 'error', cmd: 'key:shred', stage: 'store', error: redact((e as Error).message) }));
-      }
-      // 운영에서 저장소를 아예 설정하지 않았는데 지울 객체가 있으면 경보(종료 코드 1)
-      const unset = !store && !storeError && isProdLike(d.env?.BZ_ENV);
-      const objectErrors = new Map<string, number>();
-      const r = await runKeyShred(db, store, {
-        batch,
-        ...(d.signal && { signal: d.signal }),
-        // 이름·상태만 센다(키·경로가 들어갈 수 있는 원문은 쓰지 않는다)
-        onObjectError: (e) => {
-          const k = e instanceof ObjectStoreError ? e.message : ((e as NodeJS.ErrnoException)?.code ?? 'Error');
-          objectErrors.set(k, (objectErrors.get(k) ?? 0) + 1);
-        },
-        // 세대별 실패는 격리하고 이름·짧은 메시지만(접속 URL은 가림). 실패가 있으면 종료 코드 1(다음 실행에서 이어서 한다)
-        onError: ({ stage, error }) =>
-          d.err(
-            json({
-              level: 'error',
-              cmd: 'key:shred',
-              stage,
-              error: redact(
-                `${(error as Error)?.name ?? 'Error'}: ${String((error as Error)?.message ?? '').slice(0, 200)}`,
-              ),
-            }),
-          ),
-      });
-      d.out(json({ cmd: 'key:shred', ...r }));
-      if (objectErrors.size)
-        d.err(json({ level: 'error', cmd: 'key:shred', stage: 'objects', errors: Object.fromEntries(objectErrors) }));
-      if (r.objectsPending)
-        d.err(
-          json({
-            level: 'warn',
-            cmd: 'key:shred',
-            msg: store
-              ? '지우지 못한 객체(다음 실행에서 재시도)'
-              : '저장소 설정 없음(BZ_OBJECT_STORE=s3 또는 BZ_OBJECT_DIR): 객체 삭제 대기',
-            count: r.objectsPending,
-          }),
-        );
-      return r.failed || storeError || objectErrors.size || (unset && r.objectsPending) ? 1 : 0;
-    },
-  },
 };
 
 export const HELP = `사용법: bozone-jobs <명령> [옵션]
@@ -247,9 +183,8 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
                                             BZ_DB_URL_MIGRATOR   마이그레이터(미래 granted_at 정정, 감사 consent_correct)
   audit:verify                              BZ_DB_URL_JOBS       bz_jobs
   outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
-  key:shred [--batch <n>]                   BZ_DB_URL_JOBS       bz_jobs(분실 유예가 끝난 키 세대 파기, 기본 DEK 100개씩)
 
-그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1), BZ_OBJECT_STORE·BZ_S3_*·BZ_OBJECT_DIR(key:shred 저장소)
+그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1)
 종료 코드
   0  성공
   1  실행 실패(설정·연결·쿼리·접속 역할 거부)

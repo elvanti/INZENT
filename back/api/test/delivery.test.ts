@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { bearer, encryptFor, mailToken, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
+import { bearer, encryptFor, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
 
 // D-053 T2-2(FN-065, N19): 청구서 전달 기록 — self_manual 수기 결과(recordDeliveryOutcome), 멱등 request_no, 증빙 파일, 대상 상태 집계,
 // 감사 meta 개인정보 0, 다른 테넌트 거부, 유예(loss_pending) 중에도 기록 가능(암호문 쓰기가 아니므로 423 규칙과 충돌하지 않는다)
@@ -216,22 +216,5 @@ describe('격리', () => {
     expect(await q(`select 1 from app.claim_transmission where claim_target_id = $1`, [c.t1])).toHaveLength(0);
     // 다른 테넌트가 같은 requestNo를 쓰는 것은 별개다(테넌트 안 유일)
     expect((await call('GET', `/claims/${c.id}/delivery`, P.token)).statusCode).toBe(200);
-  });
-});
-
-describe('유예(loss_pending)와의 관계', () => {
-  it('분실 유예 중에도 결과 기록은 된다(암호문 쓰기 아님), 증빙 파일 업로드는 기존 423 규칙 그대로', async () => {
-    const c = await claimAt('sending');
-    const ev = await mkFile(P, tenantId, 'claim_attachment'); // 선언 전에 올려 둔 증빙
-    await call('POST', '/key-loss/request', P.fresh);
-    const d = await t.app.inject({ method: 'POST', url: '/v1/key-loss/declare', payload: { token: mailToken(t.mails.at(-1)!) } });
-    expect(d.json().status).toBe('loss_pending');
-    const dek = (await q<{ id: string }>(`select id from app.data_key where owner_user_id = $1 limit 1`, [P.userId]))[0]!.id;
-    const up = await call('POST', '/files', P.fresh, { purpose: 'claim_attachment', mime: 'image/png', sizeBytes: 32, cipherBytes: 80, sha256Cipher: 'a'.repeat(64), dataKeyId: dek });
-    expect(up.statusCode).toBe(423); // 새 파일 등록은 막힌다
-    expect(up.json().error.code).toBe('keys_loss_pending');
-    const r = await record(c.t1, { evidenceFileId: ev });
-    expect(r.statusCode).toBe(201);
-    expect(r.json().targetStatus).toBe('delivered');
   });
 });

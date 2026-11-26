@@ -1,14 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
-import { AA, asUser, ctx, DA1, DA2, DAP, DB1, inTenant, KA, KB, OA, OB, P256, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
-import { CB1 } from './fixtures-m3';
-import { encBlob, SEED_M3 } from './fixtures-m3';
+import { asUser, ctx, DA1, DA2, DAP, DB1, inTenant, KA, OB, P256, PA, SA, SEED_M2, TA } from './fixtures-m2';
+import { SEED_M3 } from './fixtures-m3';
 import { SEED_M4 } from './fixtures-m4';
-import { CLB, SEED_M5 } from './fixtures-m5';
+import { SEED_M5 } from './fixtures-m5';
 import { SEED_M9 } from './fixtures-m9';
 
-// 0017: 기기 등록·승인(코드·지문·재래핑·활성화 원자성)·상한 3대·폐기 정리·분실 선언 유예·재입력 표시
+// 0017: 기기 등록·승인(코드·지문·재래핑·활성화 원자성)·상한 3대·폐기 정리
 let t: TestDb;
 beforeAll(async () => {
   t = await freshDb();
@@ -65,12 +64,6 @@ const newDek = (devices: string[] = [DA1, DA2]) =>
     return id;
   });
 const status = async (table: string, id: string) => (await q1<{ s: string }>(`select status s from app.${table} where id = $1`, [id])).s;
-/** 시험 전용 시간 이동: 트리거를 끈 슈퍼유저 트랜잭션에서 분실 유예 기한만 바꾼다(실제 경로는 트리거가 소급·변경을 막는다). */
-const setGrace = (user: string, until: string | null) =>
-  t.pg.transaction(async (tx) => {
-    await tx.query(`set local session_replication_role = replica`);
-    await tx.query(`update app.key_generation set loss_cooldown_until = ${until ?? 'null'} where user_id = $1`, [user]);
-  });
 /** SQLSTATE에 더해 메시지까지 본다(같은 P0001이라도 다른 검사가 막은 것이면 실패). */
 async function rejects(p: Promise<unknown>, code: string, re: RegExp): Promise<void> {
   const e = await p.then(
@@ -334,177 +327,28 @@ describe('기기 폐기 = 래핑본 삭제 + 세션 폐기', () => {
   });
 });
 
-describe('분실 선언: 메일 링크 + 24시간 유예 + 취소 (OB)', () => {
-  const noCtx = <T>(fn: Parameters<typeof asRole<T>>[2]) => asRole(t.db, 'bz_app', fn);
-  const declare = (tok: Uint8Array, cancelTok: Uint8Array) =>
-    noCtx(async (tx) =>
-      (await tx.execute<{ user_id: string; hours: number }>(
-        sql`select user_id::text, round(extract(epoch from cooldown_until - now()) / 3600)::int hours
-              from app.key_loss_declare(${tok}::bytea, ${cancelTok}::bytea)`,
-      )).rows[0]!,
+describe('0029 제거 1차(SE-00): 폐지 객체 없음', () => {
+  it('키 분실·파기·재입력 표시·건너뛰기·증인 객체와 internal_key_shred* 정책이 없고, 남는 기기 함수는 표식을 참조하지 않는다', SLOW, async () => {
+    const gone = await t.pg.query<{ n: string }>(
+      `select relname n from pg_class where relnamespace = 'app'::regnamespace and relname in ('sensitive_reentry','key_loss_token','data_key_unrecoverable')
+       union all select proname from pg_proc where pronamespace = 'app'::regnamespace
+         and (proname like 'key_loss_%' or proname like 'key_shred_%' or proname in ('sensitive_reentry_check','file_slot_live','dek_unrecoverable',
+              'device_enroll_skip_unrecoverable','device_enroll_report_unopenable','device_enroll_witness_items','device_enroll_witness_rewrap'))
+       union all select policyname from pg_policies where policyname like 'internal_key_shred%'
+       union all select indexname from pg_indexes where indexname = 'file_unpurged_dek'`,
     );
-  /** OB 고객 CB1의 민감 필드를 기존 DEK KB로 다시 쓴다(값만 다른 봉투) */
-  const writeNote = () => {
-    const blob = encBlob(KB);
-    blob[blob.length - 1] = 7;
-    return inTenant(t.db, ctx(TB, OB, 'owner'), (tx) => tx.execute(sql`update app.customer set medical_note_enc = ${blob}::bytea where id = ${CB1}`));
-  };
-  const gen = async () =>
-    q1<{ status: string; declared: boolean; until: boolean }>(
-      `select status, loss_declared_at is not null declared, loss_cooldown_until is not null until from app.key_generation where user_id = $1`,
-      [OB],
+    expect(gone.rows).toEqual([]);
+    const refs = await t.pg.query<{ n: string }>(
+      `select proname n from pg_proc where pronamespace = 'app'::regnamespace and proname like 'device_enroll_%' and prosrc like '%data_key_unrecoverable%'`,
     );
-
-  it('bz_app은 세대 상태를 직접 바꿀 수 없다(함수 전용)', SLOW, async () => {
-    await expectPgError(asUser(t.db, OB, (tx) => tx.execute(sql`update app.key_generation set status = 'loss_pending'`)), '42501');
-    const can = await q1<{ c: boolean }>(`select has_any_column_privilege('bz_app', 'app.key_generation', 'UPDATE') c`);
-    expect(can.c).toBe(false);
-  });
-
-  it('요청 → 메일 링크로 선언 → loss_pending(유예 24시간). 링크는 1회용, 사용자 컨텍스트에서는 선언 불가', SLOW, async () => {
-    const enr = await request(OB, pk(60), h32(13)); // 선언 전부터 진행 중이던 등록
-    await asUser(t.db, OB, (tx) => tx.execute(sql`select app.key_loss_request(${h32(0x61)}::bytea)`));
-    await expectPgError(asUser(t.db, OB, (tx) => tx.execute(sql`select * from app.key_loss_declare(${h32(0x61)}::bytea, ${h32(0x62)}::bytea)`)), 'P0001');
-    await expectPgError(declare(h32(0x70), h32(0x62)), 'P0001'); // 모르는 토큰
-    expect(await declare(h32(0x61), h32(0x62))).toEqual({ user_id: OB, hours: 24 });
-    expect(await gen()).toEqual({ status: 'loss_pending', declared: true, until: true });
-    await expectPgError(declare(h32(0x61), h32(0x63)), 'P0001'); // 재사용
-    // 선언하면 진행 중이던 등록은 취소되고 그 pending 기기는 폐기된다
-    expect(await status('device_enrollment', enr.enrollment_id)).toBe('cancelled');
-    expect(await status('device_key', enr.device_key_id)).toBe('revoked');
-  });
-
-  it('유예 중: 새 DEK 거부, 기존 DEK로 민감 필드 쓰기 거부, 서명 링크 발급 거부, 기기 등록 거부, 유예 단축·shredding 거부', SLOW, async () => {
-    await rejects(writeNote(), 'P0001', /under loss declaration/);
-    await rejects(
-      inTenant(t.db, ctx(TB, OB, 'owner'), (tx) =>
-        tx.execute(sql`insert into app.data_key (tenant_id, owner_user_id, generation, created_by) values (${TB}, ${OB}, 1, 'planner_device')`)),
-      'P0001',
-      /not the owner's active generation/,
-    );
-    await t.pg.query(`update app.signature_request set status = 'revoked' where claim_id = $1 and status in ('pending','opened')`, [CLB]);
-    const issue = () =>
-      inTenant(t.db, ctx(TB, OB, 'owner'), (tx) =>
-        tx.execute(sql`insert into app.signature_request (tenant_id, claim_id, token_hash, roles, expires_at, created_by)
-                       values (${TB}, ${CLB}, ${h32(0x71)}::bytea, '{insured}', now() + interval '72 hours', ${OB})`));
-    await rejects(issue(), 'P0001', /under loss declaration/);
-    await rejects(request(OB, pk(61), h32(11)), 'P0001', /no active key generation/);
-    await expect(t.pg.query(`update app.key_generation set loss_cooldown_until = now() where user_id = $1`, [OB])).rejects.toMatchObject({ code: 'P0001', message: expect.stringMatching(/cannot be changed/) });
-    await expect(t.pg.query(`update app.key_generation set status = 'shredding' where user_id = $1`, [OB])).rejects.toMatchObject({
-      code: 'P0001',
-      message: expect.stringMatching(/grace period is not over/),
-    });
-  });
-
-  it('메일 취소 링크로 취소 → active, 이후 민감 쓰기·서명 링크 발급 가능', SLOW, async () => {
-    await expectPgError(noCtx((tx) => tx.execute(sql`select app.key_loss_cancel_by_token(${h32(0x61)}::bytea)`)), 'P0001'); // 선언 토큰으로는 취소 불가
-    const u = await noCtx(async (tx) => (await tx.execute<{ u: string }>(sql`select app.key_loss_cancel_by_token(${h32(0x62)}::bytea)::text u`)).rows[0]!.u);
-    expect(u).toBe(OB);
-    expect(await gen()).toEqual({ status: 'active', declared: false, until: false });
-    await writeNote(); // 취소 뒤에는 민감 쓰기 가능
-    await inTenant(t.db, ctx(TB, OB, 'owner'), (tx) =>
-      tx.execute(sql`insert into app.signature_request (tenant_id, claim_id, token_hash, roles, expires_at, created_by)
-                     values (${TB}, ${CLB}, ${h32(0x72)}::bytea, '{insured}', now() + interval '72 hours', ${OB})`));
-    await expectPgError(noCtx((tx) => tx.execute(sql`select app.key_loss_cancel_by_token(${h32(0x62)}::bytea)`)), 'P0001'); // 1회용
-  });
-
-  it('서명 링크 발급은 소유자 세대 행을 잠근다(동시 분실 선언과 직렬화): 발급 트랜잭션이 세대 행 xmax의 잠금 보유자', SLOW, async () => {
-    await t.pg.query(`update app.signature_request set status = 'revoked' where claim_id = $1 and status in ('pending','opened')`, [CLB]);
-    const lockedByMe = async (tx: Parameters<Parameters<typeof inTenant>[2]>[0]) =>
-      (await tx.execute<{ l: boolean }>(sql`select xmax = pg_current_xact_id()::xid l from app.key_generation where user_id = ${OB}`)).rows[0]!.l;
-    const seen = await inTenant(t.db, ctx(TB, OB, 'owner'), async (tx) => {
-      const before = await lockedByMe(tx);
-      await tx.execute(sql`insert into app.signature_request (tenant_id, claim_id, token_hash, roles, expires_at, created_by)
-                           values (${TB}, ${CLB}, ${h32(0x73)}::bytea, '{insured}', now() + interval '72 hours', ${OB})`);
-      return { before, after: await lockedByMe(tx) };
-    });
-    expect(seen).toEqual({ before: false, after: true });
-    await t.pg.query(`update app.signature_request set status = 'revoked' where claim_id = $1 and status in ('pending','opened')`, [CLB]);
-  });
-
-  it('남은 기기에서 본인 취소, 취소할 선언이 없으면 거부', SLOW, async () => {
-    await asUser(t.db, OB, (tx) => tx.execute(sql`select app.key_loss_request(${h32(0x64)}::bytea)`));
-    await declare(h32(0x64), h32(0x65));
-    await expectPgError(asUser(t.db, PA, (tx) => tx.execute(sql`select app.key_loss_cancel()`)), 'P0001'); // PA는 선언 없음
-    await asUser(t.db, OB, (tx) => tx.execute(sql`select app.key_loss_cancel()`));
-    expect((await gen()).status).toBe('active');
-    await expectPgError(noCtx((tx) => tx.execute(sql`select app.key_loss_cancel_by_token(${h32(0x65)}::bytea)`)), 'P0001'); // 취소로 링크 무효
-  });
-
-  it('유예가 끝난 세대만 shredding으로 갈 수 있다: 24시간 미만·소급 선언 거부, 기한 없음(NULL)도 거부', SLOW, async () => {
-    const enter = (declared: string, until: string) =>
-      t.pg.query(`update app.key_generation set status = 'loss_pending', loss_declared_at = ${declared}, loss_cooldown_until = ${until} where user_id = $1`, [OB]);
-    const shred = () => t.pg.query(`update app.key_generation set status = 'shredding' where user_id = $1`, [OB]);
-    await expect(enter('now()', "now() + interval '1 hour'")).rejects.toMatchObject({ code: 'P0001', message: expect.stringMatching(/24 hour grace/) });
-    await expect(enter("now() - interval '25 hours'", "now() - interval '1 hour'")).rejects.toMatchObject({
-      code: 'P0001',
-      message: expect.stringMatching(/24 hour grace/),
-    }); // 소급 선언
-    await enter('now()', "now() + interval '24 hours'");
-    await setGrace(OB, null); // 0017 이전 모양의 행(기한 없음)
-    await expect(shred()).rejects.toMatchObject({ code: 'P0001', message: expect.stringMatching(/grace period is not over/) });
-    await setGrace(OB, "now() - interval '1 second'"); // 유예 경과
-    await shred();
+    expect(refs.rows).toEqual([]);
   });
 });
 
-describe('재입력 표시(sensitive_reentry) RLS', () => {
-  const read = (c: ReturnType<typeof ctx>) =>
-    inTenant(t.db, c, async (tx) => (await tx.execute<{ o: string }>(sql`select owner_user_id::text o from app.sensitive_reentry`)).rows.map((r) => r.o));
-
-  it('같은 테넌트 담당자·owner·admin·배정 assistant만 보이고 다른 테넌트 행은 0', SLOW, async () => {
-    expect(await read(planner)).toEqual([PA]);
-    expect(await read(ctx(TA, OA, 'owner'))).toEqual([PA]);
-    expect(await read(ctx(TA, AA, 'admin'))).toEqual([PA]);
-    expect(await read(ctx(TA, SA, 'assistant'))).toEqual([PA]);
-    expect(await read(ctx(TB, OB, 'owner'))).toEqual([OB]);
-  });
-
-  it('해결 표시는 담당자 쓰기 범위만, 해결된 행 재수정(되돌리기 포함) 불가, bz_app은 새 표시를 만들 수 없다', SLOW, async () => {
-    const resolve = (c: ReturnType<typeof ctx>) =>
-      inTenant(t.db, c, (tx) => tx.execute(sql`update app.sensitive_reentry set resolved_at = now(), resolved_via = 'planner_input' where resolved_at is null`));
-    await resolve(ctx(TA, AA, 'admin')); // admin은 쓰기 범위 밖 → 0행
-    expect((await q1<{ n: number }>(`select count(*)::int n from app.sensitive_reentry where tenant_id = $1 and resolved_at is null`, [TA])).n).toBe(1);
-    await resolve(planner);
-    expect((await q1<{ n: number }>(`select count(*)::int n from app.sensitive_reentry where tenant_id = $1 and resolved_at is null`, [TA])).n).toBe(0);
-    // 해결된 행은 다시 고칠 수 없다(되돌리기·경로 바꾸기 모두 0행)
-    await inTenant(t.db, planner, (tx) => tx.execute(sql`update app.sensitive_reentry set resolved_at = null, resolved_via = null`));
-    await inTenant(t.db, planner, (tx) => tx.execute(sql`update app.sensitive_reentry set resolved_via = 'customer_link'`));
-    const after = await t.pg.query<{ v: string | null }>(`select resolved_via v from app.sensitive_reentry where tenant_id = $1`, [TA]);
-    expect(after.rows.map((r) => r.v)).toEqual(['planner_input']);
+describe('key_generation 직접 변경 금지', () => {
+  it('bz_app은 세대 상태를 직접 바꿀 수 없다(0017 REVOKE)', SLOW, async () => {
     await expectPgError(
-      inTenant(t.db, planner, (tx) =>
-        tx.execute(sql`insert into app.sensitive_reentry (tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation)
-                       values (${TA}, ${PA}, 'customer', gen_random_uuid(), 'x', ${KA}, 1)`)),
-      '42501',
-    );
-  });
-
-  it('열린 표시는 (대상, 필드)당 1개, 해결 뒤에는 같은 필드를 다시 표시할 수 있다', SLOW, async () => {
-    // 세대는 active 그대로(0018 N3 검사는 아래 별도 테스트) — 유일 인덱스만 보도록 트리거를 끄고 넣는다(인덱스는 그대로 걸린다)
-    const ins = () =>
-      t.pg.transaction(async (tx) => {
-        await tx.query(`set local session_replication_role = replica`);
-        await tx.query(
-          `insert into app.sensitive_reentry (tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation)
-           select tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation from app.sensitive_reentry where tenant_id = $1 limit 1`,
-          [TA],
-        );
-      });
-    await ins(); // 기존 행은 해결됨 → 새 열린 표시 허용
-    await expect(ins()).rejects.toMatchObject({ code: '23505' });
-  });
-
-  it('표시는 잃은 DEK의 테넌트·소유자·세대와 맞고 그 세대가 파기 중이어야 한다(0018 N3), bz_jobs 직접 INSERT는 회수', SLOW, async () => {
-    // 0018부터 생성 경로는 app.key_shred_batch(DEFINER)뿐이다. 트리거 자체는 슈퍼유저 INSERT에도 걸린다
-    const ins = (owner: string, dek: string) =>
-      `insert into app.sensitive_reentry (tenant_id, owner_user_id, entity_type, entity_id, field, lost_data_key_id, lost_generation)
-       values ('${TA}', '${owner}', 'customer', gen_random_uuid(), 'rrn_enc', '${dek}', 1)`;
-    await rejects(t.pg.query(ins(OB, KB)), 'P0001', /does not match/); // TA 행이 TB의 DEK·OB를 가리킴
-    await rejects(t.pg.query(ins(PA, KB)), 'P0001', /does not match/);
-    await rejects(t.pg.query(ins(PA, KA)), 'P0001', /not being shredded/); // 맞지만 PA 세대는 active
-    await expectPgError(
-      inTenant(t.db, planner, (tx) => tx.execute(sql.raw(ins(PA, KA))), 'bz_jobs'),
+      asUser(t.db, OB, (tx) => tx.execute(sql`update app.key_generation set status = 'loss_pending' where user_id = ${OB}`)),
       '42501',
     );
   });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { operationError, ReentryNotice, useReentryRefs } from '../../key-loss';
+import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
@@ -124,7 +124,6 @@ export function ClaimDetail({ id }: { id: string }) {
               </div>
             ))}
           </dl>
-          {EDITABLE.includes(c.status) ? <ReentryNotice entityType="claim" entityId={c.id} /> : null}
           {EDITABLE.includes(c.status) ? (
             <Button variant="secondary" onClick={() => navigate(`/claims/${c.id}/edit`)}>
               내용 수정
@@ -484,8 +483,6 @@ function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
     }
   };
   const items = list.data?.items ?? [];
-  // 잃은 키의 첨부(FN-057): 같은 자리에서 다시 올리면 서버가 재입력 표시를 닫는다
-  const redo = useReentryRefs('claim', claim.id, 'claim_attachment');
   const move = (i: number, d: -1 | 1) => {
     const ids = items.map((x) => x.id);
     [ids[i], ids[i + d]] = [ids[i + d]!, ids[i]!];
@@ -505,15 +502,9 @@ function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
       {items.length ? (
         <ol className={styles.list} aria-label="첨부 목록">
           {items.map((a, i) => (
-            <li key={a.id} className={redo.has(a.id) ? styles.memberRow : styles.panelHead}>
+            <li key={a.id} className={styles.panelHead}>
               <span>
                 {i + 1}. {ATTACHMENT_KIND_LABELS[a.kind]} · {a.pageCount}장{a.imageMode === 'scan' ? ' · 스캔' : ''}
-                {redo.has(a.id) ? (
-                  <>
-                    {' '}
-                    <Badge tone="warning">다시 올리기 필요</Badge>
-                  </>
-                ) : null}
               </span>
               {editable ? (
                 <span className={styles.pager}>
@@ -544,22 +535,6 @@ function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
                     삭제
                   </Button>
                 </span>
-              ) : null}
-              {editable && redo.has(a.id) ? (
-                <label className={styles.fileLabel}>
-                  <span>이 첨부 다시 올리기(이 기기에서 암호화)</span>
-                  <input
-                    type="file"
-                    aria-label={`${i + 1}번 다시 올리기`}
-                    accept="image/jpeg,image/png,application/pdf"
-                    disabled={busy}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (f) void run(() => dispatch(uploadAttachment(claim, f, a.kind, a.imageMode, a.id)));
-                    }}
-                  />
-                </label>
               ) : null}
             </li>
           ))}

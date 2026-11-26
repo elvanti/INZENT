@@ -18,7 +18,6 @@ export const SENSITIVE_ENDPOINTS = [
   'listAttachments',
   'listSignatures',
   'listSigningLinks',
-  'listSensitiveReentries',
   'listClaimParties',
   'prefillClaimParties',
   'getFileKey',
@@ -29,8 +28,6 @@ export const SENSITIVE_ENDPOINTS = [
   'getDeviceEnrollment',
   // 기기 추가 재개(D-053 T1-4 M2): 승인 기기 공개키로 봉인한 소지 증명 challenge·새 기기 공개키
   'getEnrollmentChallenge',
-  // 증인 확인(D-055): 이 기기 앞 래핑본·봉인 challenge
-  'getEnrollmentWitness',
 ] as const satisfies readonly (keyof typeof generatedApi.endpoints)[];
 
 generatedApi.enhanceEndpoints({

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { operationError, ReentryNotice } from '../../key-loss';
+import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import { maskPhone } from '@bozone/shared';
 import { Badge, Button, Dialog, MaskedText, Notice, SensitiveField, Textarea, useToast } from '@bozone/ui';
@@ -170,7 +170,6 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
         </h2>
         <Badge tone="info">이 기기에서만 열림</Badge>
       </div>
-      <ReentryNotice entityType="customer" entityId={customer.id} />
       {!ready ? (
         <Notice tone="warning">
           열람하려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다. <Link to="/security">보안 설정</Link>

@@ -13,7 +13,7 @@ const featureApis = import.meta.glob('../../src/features/*/api.ts', { eager: tru
 
 /** 고객 데이터 경로(이 아래 GET 은 민감). 새 고객 데이터 경로가 생기면 여기에 넣는다 */
 const SENSITIVE_PATH =
-  /^\/v1\/(customers|claims|policies|files|signatures|signing-links|sensitive-reentries|devices\/enrollments)(\/|$)/;
+  /^\/v1\/(customers|claims|policies|files|signatures|signing-links|devices\/enrollments)(\/|$)/;
 
 /** 민감하지 않은 query 와 이유(고객 데이터가 아님). 새 항목은 리뷰 대상 */
 const NOT_SENSITIVE: Record<string, string> = {
@@ -24,7 +24,6 @@ const NOT_SENSITIVE: Record<string, string> = {
   listAudit: '감사 로그(행위·식별자, 값 없음)',
   listDevices: '본인 기기 목록(공개키 지문·상태)',
   recipientKeys: '기기 공개키(공개 정보)',
-  getKeyLossStatus: '키 분실 처리 상태',
   listConsentDocuments: '동의서 문서 목록(공개 참조)',
   listAssistantAssignments: '보조자 배정(조직 정보)',
   listSupportAccess: '지원 접근 승인(조직 정보)',

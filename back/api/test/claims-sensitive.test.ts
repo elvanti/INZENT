@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { decryptField, encryptField, unwrapDek, type DataKey } from '@bozone/crypto-core';
 import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { totpAt, totpStep } from '../src/auth/totp';
 import {
   b64,
   bearer,
@@ -297,18 +296,3 @@ describe('G5: 서버가 받은 본문·로그·감사에 민감 평문 0', () =>
   });
 });
 
-describe('분실 선언 유예(0017)', () => {
-  it('유예 중에는 기존 DEK로 민감 값을 쓰면 423 keys_loss_pending(별도 조직·planner, 다른 테스트에 영향 없음)', async () => {
-    const L = await orgWithKeyedPlanner(t, 'cs-loss');
-    const s = await encryptFor(t, L.planner.token, L.tenantId, L.planner.userId, enc(SECRET), FT);
-    const c = (await create(L.planner.token, { valuesEnc: b64(s.envelope), dataKey: s.dataKey })).json();
-    t.clock.now += 30_000;
-    const fresh = (await call('POST', '/auth/totp/verify', L.planner.token, { code: totpAt(L.planner.totp, totpStep(t.clock.now)) })).json().accessToken;
-    expect((await call('POST', '/key-loss/request', fresh)).statusCode).toBeLessThan(300);
-    expect((await call('POST', '/key-loss/declare', null, { token: mailToken(t.mails.at(-1)!) })).statusCode).toBe(200);
-    const env = await encryptField(s.dek, { tenantId: L.tenantId, fieldTypeId: FT }, enc({ diagnosis: 'x' }));
-    const r = await call('PATCH', `/claims/${c.id}`, L.planner.token, { signMode: 'in_person', insuredName: '홍길동', values: PLAIN_VALUES, version: c.version, valuesEnc: b64(env) });
-    expect(r.statusCode).toBe(423);
-    expect(r.json().error.code).toBe('keys_loss_pending');
-  });
-});

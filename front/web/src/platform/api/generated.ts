@@ -216,25 +216,6 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
-    skipUnrecoverableDataKey: build.mutation<SkipUnrecoverableDataKeyApiResponse, SkipUnrecoverableDataKeyApiArg>({
-      query: (queryArg) => ({
-        url: `/v1/devices/enrollments/${queryArg.id}/rewrap/skip`,
-        method: 'POST',
-        body: queryArg.body,
-        headers: {
-          'x-approver-proof': queryArg['x-approver-proof'],
-        },
-      }),
-    }),
-    getEnrollmentWitness: build.query<GetEnrollmentWitnessApiResponse, GetEnrollmentWitnessApiArg>({
-      query: () => ({ url: `/v1/devices/enrollments/witness` }),
-    }),
-    reportUnopenableDataKey: build.mutation<ReportUnopenableDataKeyApiResponse, ReportUnopenableDataKeyApiArg>({
-      query: (queryArg) => ({ url: `/v1/devices/enrollments/witness`, method: 'POST', body: queryArg.body }),
-    }),
-    submitWitnessRewrap: build.mutation<SubmitWitnessRewrapApiResponse, SubmitWitnessRewrapApiArg>({
-      query: (queryArg) => ({ url: `/v1/devices/enrollments/witness/rewrap`, method: 'POST', body: queryArg.body }),
-    }),
     activateDeviceEnrollment: build.mutation<ActivateDeviceEnrollmentApiResponse, ActivateDeviceEnrollmentApiArg>({
       query: (queryArg) => ({
         url: `/v1/devices/enrollments/${queryArg.id}/activate`,
@@ -250,35 +231,11 @@ const injectedRtkApi = api.injectEndpoints({
     revokeDevice: build.mutation<RevokeDeviceApiResponse, RevokeDeviceApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/${queryArg.id}/revoke`, method: 'POST', body: queryArg.body }),
     }),
-    getKeyLossStatus: build.query<GetKeyLossStatusApiResponse, GetKeyLossStatusApiArg>({
-      query: () => ({ url: `/v1/key-loss` }),
-    }),
-    requestKeyLoss: build.mutation<RequestKeyLossApiResponse, RequestKeyLossApiArg>({
-      query: () => ({ url: `/v1/key-loss/request`, method: 'POST' }),
-    }),
-    declareKeyLoss: build.mutation<DeclareKeyLossApiResponse, DeclareKeyLossApiArg>({
-      query: (queryArg) => ({ url: `/v1/key-loss/declare`, method: 'POST', body: queryArg.body }),
-    }),
-    cancelKeyLoss: build.mutation<CancelKeyLossApiResponse, CancelKeyLossApiArg>({
-      query: () => ({ url: `/v1/key-loss/cancel`, method: 'POST' }),
-    }),
-    cancelKeyLossByToken: build.mutation<CancelKeyLossByTokenApiResponse, CancelKeyLossByTokenApiArg>({
-      query: (queryArg) => ({ url: `/v1/key-loss/cancel-by-token`, method: 'POST', body: queryArg.body }),
-    }),
     putCustomerSensitive: build.mutation<PutCustomerSensitiveApiResponse, PutCustomerSensitiveApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/sensitive`, method: 'PUT', body: queryArg.body }),
     }),
     getCustomerSensitive: build.query<GetCustomerSensitiveApiResponse, GetCustomerSensitiveApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/sensitive` }),
-    }),
-    listSensitiveReentries: build.query<ListSensitiveReentriesApiResponse, ListSensitiveReentriesApiArg>({
-      query: (queryArg) => ({
-        url: `/v1/sensitive-reentries`,
-        params: {
-          entityType: queryArg.entityType,
-          entityId: queryArg.entityId,
-        },
-      }),
     }),
     getClaimSensitiveValues: build.query<GetClaimSensitiveValuesApiResponse, GetClaimSensitiveValuesApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/sensitive-values` }),
@@ -1612,79 +1569,6 @@ export type SubmitEnrollmentRewrapApiArg = {
     }[];
   };
 };
-export type SkipUnrecoverableDataKeyApiResponse = /** status 200 Default Response */ {
-  enrollmentId: string;
-  status: string;
-  rewrapTotal: number | null;
-  rewrapDone: number;
-  reentries: number;
-  reentriesDeferred: number;
-};
-export type SkipUnrecoverableDataKeyApiArg = {
-  id: string;
-  'x-approver-proof'?: string;
-  body: {
-    dataKeyId: string;
-  };
-};
-export type GetEnrollmentWitnessApiResponse = /** status 200 Default Response */ {
-  enrollmentId: string;
-  challenge: {
-    dataKeyId: string;
-    alg: string;
-    enc: string;
-    wrappedDek: string;
-    envelope: string;
-  };
-  newDevice: {
-    id: string;
-    alg: string;
-    publicKey: string;
-    fingerprint: string;
-    platform: string;
-    label: string | null;
-  };
-  items: {
-    dataKeyId: string;
-    tenantId: string;
-    wrap: {
-      alg: string;
-      enc: string;
-      wrappedDek: string;
-    };
-  }[];
-};
-export type GetEnrollmentWitnessApiArg = void;
-export type ReportUnopenableDataKeyApiResponse = /** status 200 Default Response */ {
-  enrollmentId: string;
-  dataKeyId: string;
-  recorded: boolean;
-};
-export type ReportUnopenableDataKeyApiArg = {
-  body: {
-    enrollmentId: string;
-    dataKeyId: string;
-    proof: string;
-  };
-};
-export type SubmitWitnessRewrapApiResponse = /** status 200 Default Response */ {
-  enrollmentId: string;
-  rewrapped: number;
-  skipped: number;
-};
-export type SubmitWitnessRewrapApiArg = {
-  body: {
-    enrollmentId: string;
-    proof: string;
-    fingerprint: string;
-    wraps: {
-      dataKeyId: string;
-      alg: string;
-      enc: string;
-      wrappedDek: string;
-    }[];
-  };
-};
 export type ActivateDeviceEnrollmentApiResponse = /** status 200 Default Response */ {
   deviceId: string;
 };
@@ -1717,39 +1601,6 @@ export type RevokeDeviceApiArg = {
     reason?: 'user_revoked' | 'lost' | 'storage_cleared';
     proof?: string;
     issuedAt?: number;
-  };
-};
-export type GetKeyLossStatusApiResponse = /** status 200 Default Response */ {
-  generation: number | null;
-  status: 'none' | 'active' | 'loss_pending' | 'shredding' | 'shredded';
-  declaredAt: string | null;
-  cooldownUntil: string | null;
-  shreddedAt: string | null;
-};
-export type GetKeyLossStatusApiArg = void;
-export type RequestKeyLossApiResponse = /** status 202 Default Response */ {
-  expiresAt: string;
-};
-export type RequestKeyLossApiArg = void;
-export type DeclareKeyLossApiResponse = /** status 200 Default Response */ {
-  status: 'loss_pending';
-  cooldownUntil: string;
-};
-export type DeclareKeyLossApiArg = {
-  body: {
-    token: string;
-  };
-};
-export type CancelKeyLossApiResponse = /** status 200 Default Response */ {
-  status: 'active';
-};
-export type CancelKeyLossApiArg = void;
-export type CancelKeyLossByTokenApiResponse = /** status 200 Default Response */ {
-  status: 'active';
-};
-export type CancelKeyLossByTokenApiArg = {
-  body: {
-    token: string;
   };
 };
 export type PutCustomerSensitiveApiResponse = /** status 200 Default Response */ {
@@ -1788,17 +1639,6 @@ export type GetCustomerSensitiveApiResponse = /** status 200 Default Response */
 };
 export type GetCustomerSensitiveApiArg = {
   id: string;
-};
-export type ListSensitiveReentriesApiResponse = /** status 200 Default Response */ {
-  items: {
-    field: string;
-    createdAt: string;
-    refId?: string;
-  }[];
-};
-export type ListSensitiveReentriesApiArg = {
-  entityType: 'customer' | 'claim';
-  entityId: string;
 };
 export type GetClaimSensitiveValuesApiResponse = /** status 200 Default Response */ {
   valuesEnc: string | null;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// D-053 T1-3: 내 기기 목록·폐기(active는 최근 MFA, 마지막 기기 거부 → 분실 선언 안내), 보안 화면의 기기 상태(승인 대기·추가 요청 입구),
+// D-053 T1-3: 내 기기 목록·폐기(active는 최근 MFA, 마지막 기기 거부), 보안 화면의 기기 상태(승인 대기·추가 요청 입구),
 // 분실 파기 뒤 첫 기기 재시작의 mfa_required → 본인 확인 뒤 재시도.
 // T1-4 H1: active 기기 폐기는 이 세션 기기(남는 기기)가 폐기 challenge를 열어 proof·issuedAt을 보낸다. '이 기기'·기기 없는 세션은 폐기 버튼 비활성.
 import 'fake-indexeddb/auto';
@@ -78,7 +78,7 @@ describe('내 기기', () => {
     expect(screen.getByRole('link', { name: '다른 기기 승인(이미 쓰는 기기)' })).toBeTruthy();
   });
 
-  it('사용 중 기기 폐기: 이 기기(남는 기기)의 키로 challenge를 열어 증명과 함께, 이유 선택, 마지막 기기면 분실 선언 안내', async () => {
+  it('사용 중 기기 폐기: 이 기기(남는 기기)의 키로 challenge를 열어 증명과 함께, 이유 선택, 마지막 기기면 거부 안내', async () => {
     // 이 세션 기기 = B(이 브라우저 키), 폐기 대상 = A
     signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: B }));
     const k = await keystore.generate();
@@ -94,20 +94,18 @@ describe('내 기기', () => {
     fireEvent.click(await screen.findByRole('radio', { name: '브라우저 데이터를 지웠습니다' }));
     fireEvent.click(screen.getByRole('button', { name: '폐기' }));
     expect(await screen.findByText(/마지막 기기는 폐기할 수 없습니다/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: '분실 선언 화면으로' })).toBeTruthy();
     expect(api.calls.find((c) => c.key.endsWith('/revoke'))!.body).toEqual({ reason: 'storage_cleared', proof: ch.proof, issuedAt: ch.body.issuedAt });
     expect(Object.keys(store.getState().api.mutations)).toEqual([]);
     expect(JSON.stringify(store.getState())).not.toContain(ch.proof);
     expect(JSON.stringify(store.getState())).not.toContain(ch.body.challenge.envelope);
   });
 
-  it("'이 기기'는 폐기 버튼이 비활성이고 다른 기기·분실 선언으로 안내, 기기 없는 세션은 active 기기 폐기 불가(pending 취소는 가능)", async () => {
+  it("'이 기기'는 폐기 버튼이 비활성이고 다른 기기에서 폐기하도록 안내, 기기 없는 세션은 active 기기 폐기 불가(pending 취소는 가능)", async () => {
     signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: A }));
     const api = fakeApi({ 'GET /v1/devices': () => [200, { items: [dev(A, 'active', '내 PC'), dev(B, 'active', '내 폰')], keySetupDoneAt: null }] });
     renderApp('/security/devices');
     expect(((await screen.findByRole('button', { name: '내 PC 폐기' })) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/이 기기는 다른 기기에서 폐기하세요/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: '분실 선언' })).toBeTruthy();
     expect((screen.getByRole('button', { name: '내 폰 폐기' }) as HTMLButtonElement).disabled).toBe(false);
     cleanup();
     signedIn(me({ totpEnabled: true, mfaAt: now(), sessionDeviceId: null }));
@@ -133,7 +131,6 @@ describe('보안 화면의 기기 상태', () => {
     fakeApi({ 'GET /v1/devices': () => [200, { items: [dev(A, 'active', null)] }] });
     renderApp('/security');
     expect(await screen.findByRole('link', { name: '이 기기 추가 요청하기' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: '기기를 모두 잃었을 때(키 분실 선언)' })).toBeTruthy();
   });
 
   it('파기된 세대의 옛 키만 남았으면 첫 기기로 다시 등록, 서버가 최근 TOTP를 요구하면 본인 확인 뒤 재시도', async () => {

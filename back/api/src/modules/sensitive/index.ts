@@ -8,7 +8,7 @@ import { readEnvelopeHeader } from '@bozone/crypto-core';
 import { ENC_FIELD_TYPE_IDS, type PARTY_ROLES } from '@bozone/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { b64url, fromB64url } from '../../auth/crypto.js';
@@ -50,119 +50,6 @@ function checkEnvelope(b64: string, fieldType: keyof typeof ENC_FIELD_TYPE_IDS, 
     throw new HttpError(400, 'bad_envelope', '암호문의 키가 함께 낸 키와 다릅니다.');
   return raw;
 }
-
-/**
- * 재입력 표시 닫기(FN-057, N31 (b)): 값을 쓴 같은 트랜잭션에서, 이 요청이 새로 등록한 DEK(insertDataKey — 커밋 때 active 기기 전부 래핑을 DB가 보장)로 쓴 필드만 닫는다.
- * 지움(null)·기존 DEK(다른 복구 불가 DEK 포함)로 다시 쓰기는 해결이 아니다. 테넌트·담당자 쓰기 범위·열린 행 한 번은 RLS(0017 owner_scope_upd)가 강제한다.
- */
-async function resolveReentries(
-  tx: Tx,
-  req: FastifyRequest,
-  entityType: 'customer' | 'claim',
-  entityId: string,
-  newDekId: string | undefined,
-  written: Record<string, Buffer | null | undefined>,
-): Promise<void> {
-  if (!newDekId) return;
-  let n = 0;
-  for (const [field, env] of Object.entries(written)) {
-    if (!env || readEnvelopeHeader(env).dekId !== newDekId.toLowerCase()) continue;
-    n += rowsOf<{ id: string }>(
-      await tx.execute(sql`update app.sensitive_reentry set resolved_at = now(), resolved_via = 'planner_input'
-        where entity_type = ${entityType} and entity_id = ${entityId} and field = ${field} and resolved_at is null
-          and lost_data_key_id <> ${newDekId}::uuid
-        returning id`),
-    ).length;
-  }
-  if (n)
-    await audit(tx, req, {
-      action: 'reentry_resolved',
-      tenantId: req.tenant!.tenantId,
-      actorId: req.auth!.sub,
-      entityType,
-      entityId,
-      meta: { method: 'planner_input' },
-    });
-}
-
-/** 청구 민감 값 쓰기의 재입력 표시 닫기(claims 라우트가 부른다). 암호문 열 이름은 이 모듈에만 둔다(R9) */
-export const resolveClaimReentry = (
-  tx: Tx,
-  req: FastifyRequest,
-  claimId: string,
-  newDekId: string | undefined,
-  envelope: Buffer | null | undefined,
-) => resolveReentries(tx, req, 'claim', claimId, newDekId, { values_enc: envelope });
-
-/**
- * 파일 재입력 표시 닫기(FN-057): 잃은 키의 파일(file_object 'content')은 같은 자리에 새 파일을 건 트랜잭션에서만 닫는다(떼기·삭제는 해결이 아니다).
- * 새 파일 = 살아 있고, DEK가 잃은 DEK가 아니며 표시 뒤에 만들어졌고(그때 active 기기 전부 래핑을 DB가 보장) 복구 불가 표식이 없다.
- * 표시는 파일당 하나이므로 그 파일을 아직 쓰는 다른 살아 있는 자리(첨부·증권)가 있으면 닫지 않는다(0028 file_slot_live, DEFINER).
- * 본문 업로드 확인은 호출한 라우트가 트랜잭션 전에 한다. cond는 sensitive_reentry 별칭 r 기준 조건이다.
- */
-async function closeFileReentries(
-  tx: Tx,
-  req: FastifyRequest,
-  cond: SQL,
-  meta: { slot: 'policy_certificate' | 'claim_attachment' | 'consent_evidence'; slotId: string; newFileId: string },
-): Promise<void> {
-  const closed = rowsOf<{ id: string }>(
-    await tx.execute(sql`update app.sensitive_reentry r set resolved_at = now(), resolved_via = 'planner_input'
-      where r.entity_type = 'file_object' and r.field = 'content' and r.resolved_at is null and ${cond}
-        and not app.file_slot_live(r.entity_id)
-      returning r.entity_id::text as id`),
-  );
-  for (const { id } of closed)
-    await audit(tx, req, {
-      action: 'reentry_resolved',
-      tenantId: req.tenant!.tenantId,
-      actorId: req.auth!.sub,
-      entityType: 'file_object',
-      entityId: id,
-      meta: { method: 'planner_input', slot: meta.slot, slot_id: meta.slotId, new_file_id: meta.newFileId },
-    });
-}
-const freshFile = (
-  fileId: SQL,
-) => sql`exists (select 1 from app.file_object f join app.data_key k on k.id = f.data_key_id
-  where f.id = ${fileId} and f.deleted_at is null and k.status = 'active' and k.id <> r.lost_data_key_id and k.created_at > r.created_at
-    and not app.dek_unrecoverable(k.id))`;
-
-/** 자리(증권·청구 첨부)의 파일을 새 파일로 바꿨을 때 이전 파일의 재입력 표시를 닫는다 */
-export const resolveReplacedFileReentry = (
-  tx: Tx,
-  req: FastifyRequest,
-  slot: 'policy_certificate' | 'claim_attachment',
-  slotId: string,
-  oldFileId: string,
-  newFileId: string,
-) =>
-  closeFileReentries(tx, req, sql`r.entity_id = ${oldFileId}::uuid and ${freshFile(sql`${newFileId}::uuid`)}`, {
-    slot,
-    slotId,
-    newFileId,
-  });
-
-/**
- * 동의 증빙(recordConsent가 새 증빙 기록 recordId를 넣은 트랜잭션에서 부른다): 새 기록과 같은 고객·같은 동의 종류의 살아 있는 기록이 쓰던
- * 증빙 파일의 표시만 대상이다(관계없는 기록·철회된 기록만 남은 파일은 닫지 않는다, L1). 한 파일이 여러 동의(종류)의 증빙일 수 있으므로
- * 그 파일을 쓰는 살아 있는 동의의 종류마다 표시 뒤 새 증빙으로 다시 받은 기록이 있어야 닫는다.
- */
-export const resolveConsentEvidenceReentries = (tx: Tx, req: FastifyRequest, recordId: string, newFileId: string) =>
-  closeFileReentries(
-    tx,
-    req,
-    sql`r.entity_id in (select o.evidence_file_id from app.consent_record nr join ref.consent_document nd on nd.id = nr.consent_document_id
-          join app.consent_record o on o.customer_id = nr.customer_id and o.id <> nr.id and o.revoked_at is null and o.evidence_file_id is not null
-          join ref.consent_document d on d.id = o.consent_document_id and d.consent_type = nd.consent_type
-        where nr.id = ${recordId})
-      and not exists (select 1 from app.consent_record o join ref.consent_document d on d.id = o.consent_document_id
-        where o.evidence_file_id = r.entity_id and o.revoked_at is null
-          and not exists (select 1 from app.consent_record n join ref.consent_document nd on nd.id = n.consent_document_id
-            where n.customer_id = o.customer_id and nd.consent_type = d.consent_type and n.revoked_at is null
-              and n.created_at > r.created_at and ${freshFile(sql`n.evidence_file_id`)}))`,
-    { slot: 'consent_evidence', slotId: recordId, newFileId },
-  );
 
 /**
  * 청구 민감 템플릿 값(D-053 T2-1, claim.values_enc) 쓰기 조각(claims 라우트가 생성·수정 SQL에 끼운다). 암호문 열 이름은 이 모듈에만 둔다(R9).
@@ -334,7 +221,6 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 cur.version !== b.version ? 'version_conflict' : 'forbidden',
                 '수정할 수 없습니다.',
               );
-            await resolveReentries(tx, req, 'customer', r.id, b.dataKey?.id, { rrn_enc: rrn, medical_note_enc: med });
             return {
               id: r.id,
               version: r.version,
@@ -343,49 +229,6 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             };
           })
           .catch(mapDbError);
-      },
-    );
-
-    // 재입력 필요 표시(FN-057): 열린 필드 이름만. 암호문·키 id는 담지 않는다. 닫기는 새 값 저장(resolveReentries)뿐이다
-    app.get(
-      '/sensitive-reentries',
-      {
-        preHandler: pre,
-        schema: {
-          operationId: 'listSensitiveReentries',
-          tags: ['sensitive'],
-          querystring: z.object({ entityType: z.enum(['customer', 'claim']), entityId: z.uuid() }),
-          response: {
-            200: z.object({
-              items: z.array(z.object({ field: z.string(), createdAt: z.string(), refId: z.uuid().optional() })),
-            }),
-          },
-        },
-      },
-      async (req, reply) => {
-        const q = req.query;
-        permit(req, q.entityType === 'customer' ? 'customer.read' : 'claim.read', now());
-        // 파일은 그 파일이 걸린 자리(계약 증권·살아 있는 동의 증빙·청구 첨부)로 보여 준다. refId = 그 자리 행 id(파일 id 아님)
-        const open = sql`r.entity_type = 'file_object' and r.resolved_at is null`;
-        const files =
-          q.entityType === 'customer'
-            ? sql`select 'policy_certificate', r.created_at, p.id from app.sensitive_reentry r join app.policy p on p.certificate_file_id = r.entity_id
-                    where ${open} and p.customer_id = ${q.entityId} and p.deleted_at is null
-                  union all
-                  select 'consent_evidence', r.created_at, c.id from app.sensitive_reentry r join app.consent_record c on c.evidence_file_id = r.entity_id
-                    where ${open} and c.customer_id = ${q.entityId} and c.revoked_at is null`
-            : sql`select 'claim_attachment', r.created_at, a.id from app.sensitive_reentry r join app.claim_attachment a on a.file_id = r.entity_id
-                    where ${open} and a.claim_id = ${q.entityId} and a.deleted_at is null`;
-        const rows = await deps.db.tenant(ctxOf(req), async (tx) =>
-          rowsOf<{ field: string; createdAt: string; refId: string | null }>(
-            await tx.execute(sql`select field, created_at::text as "createdAt", ref::text as "refId" from (
-                select field, created_at, null::uuid as ref from app.sensitive_reentry
-                  where entity_type = ${q.entityType} and entity_id = ${q.entityId} and resolved_at is null
-                union all ${files}) x order by field, ref`),
-          ),
-        );
-        void reply.header('cache-control', 'no-store');
-        return { items: rows.map(({ refId, ...i }) => (refId ? { ...i, refId } : i)) };
       },
     );
 

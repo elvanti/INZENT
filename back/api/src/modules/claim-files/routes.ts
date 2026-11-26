@@ -12,7 +12,7 @@ import { B64 } from '../../keys.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
-import { insertInPersonSignature, resolveReplacedFileReentry } from '../sensitive';
+import { insertInPersonSignature } from '../sensitive';
 
 const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string; constraint?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
@@ -193,16 +193,13 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             throw (await liveAttachment(tx, req.params.id, replaces))
               ? new HttpError(403, 'forbidden', '이 청구를 바꿀 권한이 없습니다.')
               : new HttpError(404, 'not_found', '첨부를 찾을 수 없습니다.');
-          const added = rowsOf<{ id: string }>(
-            await tx.execute(sql`insert into app.claim_attachment (tenant_id, claim_id, file_id, kind, page_order, image_mode, page_count, uploaded_by)
+          await tx.execute(sql`insert into app.claim_attachment (tenant_id, claim_id, file_id, kind, page_order, image_mode, page_count, uploaded_by)
             values (${req.tenant!.tenantId}, ${req.params.id}, ${req.body.fileId}, ${req.body.kind}, ${
               old
                 ? sql`${old.po}`
                 : sql`(select coalesce(max(page_order), 0) + 1 from app.claim_attachment
               where claim_id = ${req.params.id} and deleted_at is null)`
-            }, ${req.body.imageMode}, ${req.body.pageCount}, 'planner') returning id`),
-          )[0]!;
-          if (old) await resolveReplacedFileReentry(tx, req, 'claim_attachment', added.id, old.fid, req.body.fileId);
+            }, ${req.body.imageMode}, ${req.body.pageCount}, 'planner') returning id`);
           return listOut(await listAttachments(tx, req.params.id));
         });
         return reply.status(201).send(out);
