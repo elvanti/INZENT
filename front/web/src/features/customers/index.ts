@@ -3,3 +3,4 @@ export { CustomerList } from './components/CustomerList';
 export { CustomerForm } from './components/CustomerForm';
 export { CustomerDetail } from './components/CustomerDetail';
 export type { CustomerDetail as CustomerDetailData, CustomerFields } from './model/types';
+export { useListCustomersQuery } from './api';

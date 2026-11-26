@@ -8,7 +8,6 @@ export { RadioGroup, type RadioGroupProps, type RadioOption } from './RadioGroup
 export { Badge, type BadgeProps, type BadgeTone } from './Badge';
 export { Notice, type NoticeProps } from './Notice';
 export { MaskedText, REVEAL_MS, SensitiveField, type SensitiveFieldProps } from './SensitiveField';
-export { AppHeader, type AppHeaderItem, type AppHeaderLinkProps, type AppHeaderProps } from './AppHeader';
 export { Dialog, type DialogProps } from './Dialog';
 export { TOAST_DURATION, TOAST_MAX, ToastProvider, useToast, type ToastInput } from './Toast';
 export type { Tone } from './icons';
@@ -27,8 +26,8 @@ export type { RrnInputProps, RrnValue, RrnAnalysisResult } from './rrn-input';
 export { OtpInput, OTP_LENGTH } from './otp-input';
 export type { OtpInputProps } from './otp-input';
 export { QrCode } from './qr-code';
+export type { QrCodeProps } from './qr-code';
 export { FileDropzone } from './file-dropzone';
 export type { FileDropzoneProps, FileDropzoneItem } from './file-dropzone';
 export { CustomerCombobox } from './customer-combobox';
 export type { CustomerComboboxProps, CustomerComboboxItem } from './customer-combobox';
-export type { QrCodeProps } from './qr-code';

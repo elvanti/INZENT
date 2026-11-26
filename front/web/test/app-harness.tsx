@@ -94,3 +94,13 @@ export function fakeApi(routes: Record<string, Handler>) {
   vi.stubGlobal('fetch', fn);
   return { calls, fn };
 }
+
+// shadcn Sidebar의 use-mobile 이 jsdom 에 없는 matchMedia 를 쓴다
+if (typeof window !== 'undefined' && !window.matchMedia) {
+  window.matchMedia = ((q: string) => ({
+    matches: false,
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
+}

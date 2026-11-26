@@ -28,7 +28,7 @@ describe('로그인', () => {
     type(/^비밀번호/, 'correct horse battery');
     fireEvent.click(screen.getByRole('button', { name: '로그인' }));
     expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
-    expect(api.calls.map((c) => c.key)).toEqual(['POST /v1/auth/login', 'GET /v1/me', 'POST /v1/me/active-tenant', 'GET /v1/me']);
+    expect(api.calls.map((c) => c.key).filter((k) => !k.startsWith('GET /v1/customers') && !k.startsWith('GET /v1/claims'))).toEqual(['POST /v1/auth/login', 'GET /v1/me', 'POST /v1/me/active-tenant', 'GET /v1/me']);
     expect(api.calls[2]!.body).toEqual({ tenantId: T1 });
     expect(useSessionStore.getState().accessToken).toBe('a1');
     expect(set).not.toHaveBeenCalled();

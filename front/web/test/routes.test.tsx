@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { Provider } from 'react-redux';
 import { ToastProvider } from '@bozone/ui';
@@ -75,5 +75,42 @@ describe('라우트 가드', () => {
     fakeApi({ 'POST /v1/auth/refresh': () => [401, { error: { code: 'unauthorized', message: 'x' } }] });
     renderApp('/');
     expect(await screen.findByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
+  });
+});
+
+describe('앱 셸', () => {
+  it('메뉴: 화면 없는 항목은 숨기고, 조직 메뉴는 owner·admin에게만', () => {
+    signedIn();
+    renderApp('/security');
+    const nav = (n: string) => screen.queryByRole('link', { name: n });
+    expect(['홈', '고객', '청구', '보장분석', '보안', '조직'].map((n) => !!nav(n))).toEqual([true, true, true, true, true, true]);
+    expect(['실손 계산기', '고지의무 판정', '보험사 목록'].map((n) => !!nav(n))).toEqual([false, false, false]);
+    expect(nav('조직')!.getAttribute('href')).toBe('/organization');
+    cleanup();
+    signedIn(ME(T1, [{ tenantId: T1, tenantName: '김설계 사무소', kind: 'personal', role: 'planner' }]));
+    renderApp('/security');
+    expect(nav('조직')).toBeNull();
+  });
+
+  it('로그아웃 버튼은 로그인 화면으로 보낸다', async () => {
+    signedIn();
+    fakeApi({ 'POST /v1/auth/logout': () => [204, null] });
+    renderApp('/security');
+    fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+    expect(await screen.findByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
+  });
+});
+
+describe('홈 진행 중 청구', () => {
+  it('작성 중·서명 대기 청구를 합쳐 상태별 개수로 보여 준다', async () => {
+    signedIn();
+    const row = (id: string, status: string, tab: string) => ({ id, claimNo: 1, line: 'pet', status, tab, insuredName: '홍', insuredCustomerId: null, ownerUserId: 'u', targetCount: 0, updatedAt: '2026-11-01T00:00:00Z' });
+    fakeApi({
+      'GET /v1/claims?tab=drafting&limit=50&offset=0': () => [200, { items: [row('a', 'draft', 'drafting')], total: 1 }],
+      'GET /v1/claims?tab=untact&limit=50&offset=0': () => [200, { items: [row('b', 'awaiting_signature', 'untact')], total: 1 }],
+    });
+    renderApp('/');
+    expect(await screen.findByText('비대면 서명 대기 1')).toBeTruthy();
+    expect(screen.getByText('진행 중 청구')).toBeTruthy();
   });
 });

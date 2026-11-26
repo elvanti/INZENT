@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import axe from 'axe-core';
 import { useRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AppHeader, Badge, Button, Checkbox, Dialog, Field, Notice, RadioGroup, REVEAL_MS, Select, SensitiveField, MaskedText, TextField, Textarea, ToastProvider, useToast, TOAST_MAX } from '../src';
+import { Badge, Button, Checkbox, Dialog, Field, Notice, RadioGroup, REVEAL_MS, Select, SensitiveField, MaskedText, TextField, Textarea, ToastProvider, useToast, TOAST_MAX } from '../src';
 import { CloseIcon } from '../src/icons';
 
 afterEach(() => {
@@ -210,35 +210,6 @@ describe('SensitiveField', () => {
     const i = screen.getByLabelText('계좌') as HTMLInputElement;
     expect([i.type, i.dataset.masked]).toEqual(['password', 'true']);
     expect(screen.getByText('900101-*******').textContent).not.toContain(SECRET);
-  });
-});
-
-describe('AppHeader', () => {
-  it('주 메뉴 nav, 활성 항목 aria-current=page + data-state=active, Tab 순서 brand → 내비 → actions', async () => {
-    const items = [
-      { to: '/', label: '홈', end: true },
-      { to: '/customers', label: '고객' },
-    ];
-    render(
-      <AppHeader
-        brand={<a href="/">bozone</a>}
-        items={items}
-        isActive={(i) => i.to === '/customers'}
-        renderLink={(i, p) => (
-          <a href={i.to} {...p}>
-            {p.children}
-          </a>
-        )}
-        actions={<Button variant="ghost">로그아웃</Button>}
-      />,
-    );
-    const nav = screen.getByRole('navigation', { name: '주 메뉴' });
-    const active = screen.getByRole('link', { name: '고객' });
-    expect([active.getAttribute('aria-current'), active.dataset.state]).toEqual(['page', 'active']);
-    expect(screen.getByRole('link', { name: '홈' }).dataset.state).toBe('inactive');
-    expect([...document.querySelectorAll('a,button')].map((e) => e.textContent)).toEqual(['bozone', '홈', '고객', '로그아웃']);
-    expect(nav).toBeTruthy();
-    await noAxeViolations();
   });
 });
 

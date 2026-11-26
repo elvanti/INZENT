@@ -1,19 +1,16 @@
 import { useState } from 'react';
-import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { AppHeader, Button, useToast, type AppHeaderItem } from '@bozone/ui';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { AppShell, Button, navItems, useToast, type NavItem } from '@bozone/ui';
 import { apiErrorOf, authApi } from '../platform/api';
 import { ROLE_LABELS } from '../features/auth';
 import { selectActiveMembership, sessionActions } from '../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../state/store';
-import styles from './AppLayout.module.css';
 
-const NAV: AppHeaderItem[] = [
-  { to: '/', label: '홈', end: true },
-  { to: '/customers', label: '고객' },
-  { to: '/claims', label: '청구' },
-  { to: '/coverage', label: '보장분석' },
-  { to: '/security', label: '보안' },
-];
+// 화면이 아직 없는 메뉴는 숨긴다(계산기·고지의무·보험사 목록). 조직 화면 경로는 /organization.
+const HIDDEN = new Set(['calc', 'disclosure', 'insurers']);
+const NAV: NavItem[] = navItems
+  .filter((i) => !HIDDEN.has(i.key))
+  .map((i) => (i.key === 'org' ? { ...i, href: '/organization' } : i));
 
 export function AppLayout() {
   const dispatch = useAppDispatch();
@@ -40,37 +37,32 @@ export function AppLayout() {
   };
 
   return (
-    <div className={styles.shell}>
-      <AppHeader
-        brand="bozone"
-        items={NAV}
-        isActive={(i) => matchPath({ path: i.to, end: i.end ?? false }, pathname) !== null}
-        renderLink={(i, { children, ...p }) => (
-          <NavLink to={i.to} end={i.end} {...p}>
-            {children}
-          </NavLink>
-        )}
-        actions={
-          <>
-            {me && me.memberships.length > 1 ? (
-              <Button variant="ghost" onClick={() => navigate('/select-tenant', { state: { from: pathname } })}>
-                조직 바꾸기
-              </Button>
-            ) : null}
-            <Button variant="ghost" loading={busy} onClick={() => void logout()}>
-              로그아웃
+    <AppShell
+      brand="bozone"
+      items={NAV}
+      role={active?.role ?? ''}
+      activeHref={pathname}
+      renderLink={({ href, children, ...p }) => (
+        <Link to={href} {...p}>
+          {children}
+        </Link>
+      )}
+      userName={me?.user.name ?? ''}
+      orgName={active ? `${active.tenantName} · ${ROLE_LABELS[active.role]}` : undefined}
+      logoutSlot={
+        <>
+          {me && me.memberships.length > 1 ? (
+            <Button variant="ghost" onClick={() => navigate('/select-tenant', { state: { from: pathname } })}>
+              조직 바꾸기
             </Button>
-          </>
-        }
-      />
-      {active ? (
-        <p className={styles.context}>
-          {active.tenantName} · {ROLE_LABELS[active.role]}
-        </p>
-      ) : null}
-      <main className={styles.main}>
-        <Outlet />
-      </main>
-    </div>
+          ) : null}
+          <Button variant="ghost" loading={busy} onClick={() => void logout()}>
+            로그아웃
+          </Button>
+        </>
+      }
+    >
+      <Outlet />
+    </AppShell>
   );
 }
