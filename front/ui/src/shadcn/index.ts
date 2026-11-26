@@ -88,7 +88,6 @@ export {
   DropdownMenuSubContent,
 } from './dropdown-menu';
 export { Form, FormItem, FormLabel, FormControl, FormDescription, FormMessage, FormField, useFormField } from './form';
-export { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from './input-otp';
 export {
   Pagination,
   PaginationContent,
