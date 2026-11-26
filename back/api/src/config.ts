@@ -254,6 +254,14 @@ export const SECRET_KEYS = [
   'BZ_S3_SECRET_ACCESS_KEY',
 ] as const;
 
+/** api 가 읽는 env 이름 전부(스키마 + 비밀 `_FILE` + 거부용 마이그레이터). tooling/compose 검사가 compose env 키와 대조한다 */
+export const ENV_KEYS: readonly string[] = [
+  ...Object.keys(Env.shape),
+  ...SECRET_KEYS.map((k) => `${k}_FILE`),
+  'BZ_DB_URL_MIGRATOR',
+  'BZ_DB_URL_MIGRATOR_FILE',
+];
+
 /**
  * `<이름>_FILE` 을 읽어 `<이름>` 으로 채운 env 사본을 만든다. 오류·경고에는 변수 이름·파일 경로·권한만 쓰고 내용은 쓰지 않는다.
  * - env 와 파일을 동시에 주면 거부한다(어느 값이 쓰였는지 모호해지므로).
@@ -297,10 +305,20 @@ export function readSecretFiles(
 }
 
 /**
+ * 빈 문자열 env 는 "없음"으로 본다(스테이징 첫 기동 결함). compose 의 `${X:-}` 는 값이 없으면 빈 문자열을 넘기는데,
+ * 그대로 두면 선택 값의 형식 검사(min(1) 등)가 거부한다. 파싱 전에 한 번만 걸러서 필드마다 따로 고치지 않는다.
+ * 필수 값이 빈 문자열이면 없음과 같으므로 "필수" 오류가 난다.
+ */
+export function withoutEmpty(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
+}
+
+/**
  * 오류는 변수 이름과 이유만(값은 출력하지 않는다 — 비밀이 섞일 수 있음). 경고(비밀 파일 권한 등)는 opts.warn 으로 보낸다.
  * 마이그레이터 URL(BZ_DB_URL_MIGRATOR)은 일회성 배포 작업 전용이다(R44-S1). api 에 주면 운영은 거부, 그 밖은 경고한다.
  */
-export function loadConfig(env: NodeJS.ProcessEnv, opts: { warn?: (message: string) => void } = {}): Config {
+export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: string) => void } = {}): Config {
+  const env = withoutEmpty(source);
   const warn = opts.warn ?? ((m: string) => console.warn(`설정 경고: ${m}`));
   const files = readSecretFiles(env, SECRET_KEYS);
   const issues = [...files.issues];

@@ -330,6 +330,32 @@ describe('R66 consent:correct CLI 경로 / R43-1', () => {
     }
   });
 
+  // 스테이징 첫 기동 결함: compose 의 `${X:-}` 빈 문자열은 없음으로 본다(withoutEmpty)
+  it('compose 가 넘기는 빈 문자열 env 는 없음: key:shred(staging·s3) 통과, 필수 값이 빈 문자열이면 거부', async () => {
+    const compose = {
+      BZ_DB_URL_JOBS: ENV.BZ_DB_URL_JOBS,
+      BZ_DB_URL_MIGRATOR: '',
+      BZ_ENV: 'staging',
+      BZ_LOG_LEVEL: 'info',
+      BZ_OBJECT_STORE: 's3',
+      BZ_S3_BUCKET: 'bz-objects',
+      BZ_S3_REGION: 'us-east-1',
+      BZ_S3_ENDPOINT: '',
+      BZ_S3_FORCE_PATH_STYLE: '1',
+      BZ_TOTP_KMS_VERSION: '',
+      BZ_OBJECT_DIR: '',
+    };
+    const okRun = deps();
+    expect(await main(['key:shred'], compose, okRun), okRun.errs.join('')).toBe(0);
+    expect(okRun.errs.join('')).not.toMatch(/마이그레이터|설정 오류/);
+    const noUrl = deps();
+    expect(await main(['key:shred'], { ...compose, BZ_DB_URL_JOBS: '' }, noUrl)).toBe(1);
+    expect(noUrl.errs.join('')).toContain('BZ_DB_URL_JOBS');
+    const noBucket = deps();
+    expect(await main(['key:shred'], { ...compose, BZ_S3_BUCKET: '' }, noBucket)).toBe(1);
+    expect(noBucket.errs.join('')).toContain('BZ_S3_BUCKET');
+  });
+
   it("가드 판정은 isProdLike 하나: src 에서 'production' 문자열 비교는 config.ts 의 정의 한 곳뿐", () => {
     const src = join(import.meta.dirname, '../src');
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'));

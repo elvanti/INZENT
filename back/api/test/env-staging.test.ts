@@ -99,3 +99,29 @@ describe('BZ_ENV=staging(R52-S1)', () => {
     expect(cfg.match(/[=!]==\s*'production'/g)).toHaveLength(1);
   });
 });
+
+// 스테이징 첫 기동 결함: compose 의 `${X:-}` 는 값이 없으면 빈 문자열을 넘긴다. 빈 문자열은 "없음"으로 본다(withoutEmpty)
+describe('compose 가 넘기는 빈 문자열 env', () => {
+  /** compose.yml + compose.staging.yml 의 api environment 를 빈 .env 로 보간한 모양(비밀은 값으로 대신) */
+  const composeApi = {
+    ...ok,
+    ...mailpit,
+    BZ_ENV: 'staging',
+    BZ_LOG_LEVEL: 'info',
+    BZ_S3_ENDPOINT: '',
+    BZ_SMTP_USER: '',
+    BZ_SMTP_SECURE: '0',
+    BZ_MAIL_FROM: 'bozone staging <no-reply@bozone.subpa.kr>',
+  };
+  it('빈 선택 값(BZ_SMTP_USER·BZ_S3_ENDPOINT 등)은 없음으로 보고 통과한다', () => {
+    expect(errorOf(composeApi)).toBe('');
+    expect(errorOf({ ...ok, BZ_ENV: 'production', BZ_S3_ENDPOINT: '', BZ_SMTP_SECURE: '', BZ_DEV_PGLITE: '' })).toBe('');
+    expect(loadConfig(composeApi, { warn: () => {} }).BZ_SMTP_USER).toBeUndefined();
+  });
+  it('필수 값이 빈 문자열이면 없음과 같이 "필수" 오류', () => {
+    expect(errorOf({ ...composeApi, BZ_DB_URL_APP: '' })).toContain('BZ_DB_URL_APP');
+    expect(errorOf({ ...composeApi, BZ_JWT_SECRET: '' })).toContain('BZ_JWT_SECRET');
+    expect(errorOf({ ...composeApi, BZ_TRUST_PROXY_CIDRS: '' })).toContain('BZ_TRUST_PROXY_CIDRS: 운영은 필수');
+    expect(errorOf({ ...composeApi, BZ_SMTP_HOST: '' })).toContain('BZ_SMTP_HOST');
+  });
+});

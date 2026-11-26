@@ -8,6 +8,7 @@
 #       ⑤ api: 읽기 전용·cap_drop ALL 로 띄워 모듈(@node-rs/argon2 네이티브·pg)을 모두 불러온 뒤 DB 연결 단계까지 가는지
 #          (CI 에는 앱 역할이 준비된 PG 가 없어 health 200 은 R56 스테이징 실점검에서 본다) + argon2 해시 1회
 #       ⑥ api 운영 경로: BZ_ENV=production, 비밀은 /run/secrets 파일(소유 10001·0400, R52-S2)로만 → 가드·파일 읽기를 지나 DB 연결 단계
+#          compose 의 `${X:-}` 처럼 빈 문자열 env 도 섞는다(빈 값 = 없음. 스테이징 첫 기동 때 BZ_SMTP_USER='' 로 기동 실패한 결함)
 #       ⑦ web 실응답: 보안 헤더(CSP·nosniff·HSTS)와 캐시(index no-cache, /assets immutable, /v1 no-store — api 없이 502)
 set -euo pipefail
 API=${1:?api 이미지}
@@ -91,6 +92,7 @@ out=$(timeout 60 docker run --rm --read-only --cap-drop ALL --security-opt no-ne
   -e BZ_DEVICE_CODE_PEPPER_FILE=/run/secrets/device_code_pepper -e BZ_TOTP_KEY_FILE=/run/secrets/totp_key \
   -e BZ_SMTP_PASSWORD_FILE=/run/secrets/smtp_password \
   -e BZ_S3_ACCESS_KEY_ID_FILE=/run/secrets/s3_access_key_id -e BZ_S3_SECRET_ACCESS_KEY_FILE=/run/secrets/s3_secret_access_key \
+  -e BZ_S3_ENDPOINT= -e BZ_S3_FORCE_PATH_STYLE= -e BZ_SMTP_SECURE= -e BZ_LOG_LEVEL= -e BZ_DEV_PGLITE= -e BZ_DB_URL_MIGRATOR_FILE= \
   "$API" 2>&1)
 set -e
 echo "$out" | tail -3

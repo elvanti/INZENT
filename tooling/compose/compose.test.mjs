@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { ENV_KEYS as API_ENV_KEYS } from '../../back/api/src/config.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const read = (p) => parse(readFileSync(`${root}${p}`, 'utf8'), { merge: true });
@@ -178,6 +179,26 @@ describe('compose(R52)', () => {
         false,
       ]);
     }
+  });
+
+  // compose 의 env 키가 앱이 읽는 이름인지(오타면 값이 조용히 무시되고 기본값으로 돈다). jobs 는 스키마가 없어 소스의 문자열로 대조
+  it('compose env 키는 앱이 읽는 이름이다(api: config 스키마, jobs 계열: jobs 소스)', () => {
+    const jobsSrc = ['config.ts', 'cli.ts'].map((f) => readFileSync(`${root}back/jobs/src/${f}`, 'utf8')).join('\n');
+    // jobs 가 읽지 않지만 api 와 함께 쓰는 anchor(x-app-env)로 들어와 무해한 것(jobs 는 로그 레벨 없이 JSON 줄을 쓴다)
+    const JOBS_IGNORED = ['BZ_LOG_LEVEL'];
+    const unknown = [];
+    for (const [name, s] of Object.entries(merged)) {
+      if (!/bozone-(api|jobs)/.test(String(s.image))) continue;
+      for (const k of Object.keys(s.environment ?? {})) {
+        const base = k.replace(/_FILE$/, ''); // 비밀 `_FILE` 은 readSecretFiles 가 키 이름에 붙여 읽는다
+        const known =
+          name === 'api'
+            ? API_ENV_KEYS.includes(k)
+            : JOBS_IGNORED.includes(k) || new RegExp(`\\b${base}\\b`).test(jobsSrc);
+        if (!known) unknown.push(`${name}.${k}`);
+      }
+    }
+    expect(unknown).toEqual([]);
   });
 
   it('바깥 이미지는 태그와 digest 를 함께 고정한다', () => {

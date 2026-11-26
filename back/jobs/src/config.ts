@@ -43,6 +43,15 @@ export class ConfigError extends Error {
 /** 파일로도 받는 비밀(R43). 마이그레이터 URL 은 일회성 배포 작업 컨테이너에만 마운트한다(R44-S1). */
 export const SECRET_KEYS = ['BZ_DB_URL_MIGRATOR', 'BZ_DB_URL_JOBS'] as const;
 
+/**
+ * 빈 문자열 env 는 "없음"으로 본다(스테이징 첫 기동 결함). compose 의 `${X:-}` 는 값이 없으면 빈 문자열을 넘기는데,
+ * 그대로 두면 선택 값의 형식 검사(min(1) 등)가 거부한다. 파싱 전에 한 번만 걸러서 필드마다 따로 고치지 않는다.
+ * 필수 값이 빈 문자열이면 없음과 같으므로 "필수" 오류가 난다.
+ */
+export function withoutEmpty(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
+}
+
 /** `<이름>_FILE` 을 읽어 `<이름>` 으로 채운다. 동시 지정 거부, 끝 줄바꿈 제거, 열린 권한은 경고. 오류·경고에 내용은 쓰지 않는다. */
 export function readSecretFiles(
   env: NodeJS.ProcessEnv,
@@ -100,7 +109,8 @@ function s3Config(env: NodeJS.ProcessEnv, issues: string[]): S3Config | undefine
   };
 }
 
-export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: string) => void } = {}): Config {
+export function loadConfig(raw: NodeJS.ProcessEnv, opts: { warn?: (message: string) => void } = {}): Config {
+  const source = withoutEmpty(raw);
   const files = readSecretFiles(source, SECRET_KEYS);
   for (const w of files.warnings) (opts.warn ?? ((m: string) => console.warn(`설정 경고: ${m}`)))(w);
   const env = files.env;
@@ -129,9 +139,10 @@ export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: s
 
 /** key:shred 저장소 설정. 다른 명령(migrate 등)이 저장소 설정 때문에 막히지 않게 loadConfig 와 나눈다. 없으면 null(객체 삭제 대기) */
 export function loadObjectStore(
-  source: NodeJS.ProcessEnv,
+  raw: NodeJS.ProcessEnv,
   opts: { warn?: (message: string) => void } = {},
 ): { kind: 's3'; s3: S3Config } | { kind: 'fs'; dir: string } | null {
+  const source = withoutEmpty(raw);
   const kind = source.BZ_OBJECT_STORE || 'fs';
   const issues: string[] = [];
   if (!(BZ_ENVS as readonly string[]).includes(source.BZ_ENV || 'development'))
