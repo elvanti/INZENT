@@ -139,3 +139,64 @@ it('잘못된 금액은 계산하지 않음', () => {
   expect(pay({ coveredSelfPay: -1 }).warnings).toEqual(['invalid_amount']);
   expect(pay({ nonCovered: [{ kind: 'general', amount: 1.5 }] }).lines).toEqual([]);
 });
+
+// 2·5세대 골든: info/reference/dashboard-reference.html computeSilsonForGen을 손으로 따라가 얻은 값(UX-30). 값은 모두 시안 기준.
+describe('2세대(참조 시안)', () => {
+  const D = {
+    coveredSelfPay: 45_000,
+    nonCovered: [
+      { kind: 'general', amount: 90_000 },
+      { kind: 'manual', amount: 160_000 },
+    ],
+    pharmacySelfPay: 15_000,
+  } as const;
+  const t = (p: Partial<SilsonInput>) => {
+    const r = pay({ generation: 'gen2', ...p });
+    return [r.totalPayout, r.totalDeductible];
+  };
+  it('입원: 2009 급여·비급여(3대 합산) 10%, 처방은 무시', () => {
+    expect(t({ careType: 'inpatient', ...D })).toEqual([265_500, 29_500]);
+  });
+  it('입원: 2013 표준형 20%, 2015는 급여 10%·비급여 20%', () => {
+    const p = { careType: 'inpatient', coveredSelfPay: 100_000, nonCovered: [{ kind: 'general', amount: 100_000 }] } as const;
+    expect(t({ ...p, gen2Sub: '2013_opt2' })).toEqual([160_000, 40_000]);
+    expect(t({ ...p, gen2Sub: '2015' })).toEqual([170_000, 30_000]);
+  });
+  it('통원: 외래 한도 25만·처방 한도·처방 최소공제 8,000', () => {
+    expect(t({ ...D })).toEqual([257_000, 53_000]);
+  });
+  it('통원: 최소공제 경계(의원 1만), 공제가 금액보다 크면 금액까지, 표준형 20%·종합 2만', () => {
+    expect(t({ coveredSelfPay: 50_000 })).toEqual([40_000, 10_000]);
+    expect(t({ coveredSelfPay: 5_000 })).toEqual([0, 5_000]);
+    expect(t({ grade: 'general', coveredSelfPay: 30_000, gen2Sub: '2013_opt2' })).toEqual([10_000, 20_000]);
+  });
+});
+
+describe('5세대(참조 시안, 도입 추진안 가정치)', () => {
+  const D = {
+    coveredSelfPay: 45_000,
+    nonCovered: [
+      { kind: 'general', amount: 90_000 },
+      { kind: 'manual', amount: 160_000 },
+    ],
+    pharmacySelfPay: 15_000,
+  } as const;
+  const t = (p: Partial<SilsonInput>) => {
+    const r = pay({ generation: 'gen5', ...p });
+    return [r.totalPayout, r.totalDeductible];
+  };
+  it('입원: 급여 30%(중증 20%)·비급여 40%·특약 50%', () => {
+    expect(t({ careType: 'inpatient', ...D })).toEqual([165_500, 129_500]);
+    expect(t({ careType: 'inpatient', ...D, gen5Severe: true })).toEqual([170_000, 125_000]);
+  });
+  it('통원 의원: 급여 최소 1.5만, 비급여 최소 4만, 특약 max(5만, 50%)', () => {
+    expect(t({ ...D })).toEqual([172_000, 138_000]);
+  });
+  it('통원: 급여 한도 15만 경계 초과', () => {
+    expect(t({ grade: 'general', coveredSelfPay: 300_000 })).toEqual([150_000, 150_000]);
+  });
+  it('통원: 중증이라도 종합·상급 최소 2.5만, 비급여 4만 최소공제 경계', () => {
+    expect(t({ grade: 'tertiary', coveredSelfPay: 100_000, gen5Severe: true })).toEqual([75_000, 25_000]);
+    expect(t({ nonCovered: [{ kind: 'general', amount: 100_000 }] })).toEqual([60_000, 40_000]);
+  });
+});

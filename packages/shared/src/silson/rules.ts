@@ -2,12 +2,14 @@
 // 확인 출처(2026-11-17 조회): 4세대 출시 발표(2020-12, 금융위원회) 보도 — 비즈워치 2020-12-10, CEO스코어데일리 2020-12-11, 지역내일 2020-12-24.
 // verified: false 인 값은 위 출처에 없는 값이다([확인필요], 표준약관 대조 전). 화면은 이 표시를 그대로 보여 준다.
 
-export const SILSON_GENERATIONS = ['gen3', 'gen4'] as const;
+export const SILSON_GENERATIONS = ['gen2', 'gen3', 'gen4', 'gen5'] as const;
 export type SilsonGeneration = (typeof SILSON_GENERATIONS)[number];
 
 export const SILSON_GENERATION_LABELS: Record<SilsonGeneration, string> = {
+  gen2: '2세대(2009.10~2017.3)',
   gen3: '3세대(2017.4~2021.6)',
   gen4: '4세대(2021.7~)',
+  gen5: '5세대(개편안, 도입 추진)',
 };
 
 /** 의료기관 종별. */
@@ -62,9 +64,56 @@ export interface SilsonRuleSet {
   outpatientPerVisitLimit: SilsonValue<number>;
   /** 입원 연간 한도(급여·비급여 각각, 원). */
   inpatientAnnualLimit: SilsonValue<number>;
+  /** 처방조제 회당 한도(원). 2세대만(외래 한도와 따로 적용). */
+  pharmacyPerVisitLimit?: SilsonValue<number> | undefined;
+  /** 5세대 중증(산정특례) 급여 자기부담률. */
+  severeCoveredRate?: SilsonValue<number> | undefined;
 }
 
+/**
+ * 2세대 가입 시기별 자기부담률(%). 입원은 급여·비급여 따로, 통원은 급여·비급여·처방 모두 outpatient 한 값.
+ * 출처: 참조 시안(info/reference/dashboard-reference.html) 값, 약관 확인 필요(전부 verified=false).
+ */
+export const SILSON_GEN2_SUBS = ['2009', '2013_opt1', '2013_opt2', '2015'] as const;
+export type SilsonGen2Sub = (typeof SILSON_GEN2_SUBS)[number];
+export const SILSON_GEN2_SUB_LABELS: Record<SilsonGen2Sub, string> = {
+  '2009': '2009.10~2012.12',
+  '2013_opt1': '2013.1~2015.8 선택형',
+  '2013_opt2': '2013.1~2015.8 표준형',
+  '2015': '2015.9~2017.3',
+};
+export const SILSON_GEN2_SUB_RATES: SilsonValue<
+  Record<SilsonGen2Sub, { coveredInpatient: number; nonCoveredInpatient: number; outpatient: number }>
+> = {
+  value: {
+    '2009': { coveredInpatient: 10, nonCoveredInpatient: 10, outpatient: 10 },
+    '2013_opt1': { coveredInpatient: 10, nonCoveredInpatient: 10, outpatient: 10 },
+    '2013_opt2': { coveredInpatient: 20, nonCoveredInpatient: 20, outpatient: 20 },
+    '2015': { coveredInpatient: 10, nonCoveredInpatient: 20, outpatient: 10 },
+  },
+  verified: false,
+  note: '2세대 가입 시기별 자기부담률: 참조 시안 값, 약관 확인 필요',
+};
+
 export const SILSON_RULES: Record<SilsonGeneration, SilsonRuleSet> = {
+  // 2세대: 3대 비급여가 일반 비급여에 합쳐진다. 통원은 급여+비급여 합산 공제 max(종별 최소, 비율), 외래 한도와 처방 한도 따로.
+  // 아래 값은 전부 참조 시안 값, 약관 확인 필요.
+  gen2: {
+    generation: 'gen2',
+    coveredRates: u([10, 20], '참조 시안 값, 약관 확인 필요. 실제 비율은 SILSON_GEN2_SUB_RATES'),
+    nonCoveredRate: u(10, '참조 시안 값, 약관 확인 필요'),
+    riderRate: u(10, '2세대는 3대 비급여 특약 없음. 일반 비급여에 합산(참조 시안 값, 약관 확인 필요)'),
+    riderMinDeductible: u(0, '2세대는 특약 분리 없음'),
+    outpatientMinDeductible: u(
+      { clinic: 10_000, hospital: 15_000, general: 20_000, tertiary: 20_000 },
+      '참조 시안 값, 약관 확인 필요',
+    ),
+    nonCoveredMinDeductible: u(0, '2세대는 급여·비급여 합산 공제'),
+    pharmacyMinDeductible: u(8_000, '참조 시안 값, 약관 확인 필요'),
+    outpatientPerVisitLimit: u(250_000, '참조 시안 값, 약관 확인 필요(통원 외래 회당)'),
+    pharmacyPerVisitLimit: u(50_000, '참조 시안 값, 약관 확인 필요(처방조제 회당)'),
+    inpatientAnnualLimit: u(50_000_000, '참조 시안에 입원 한도 없음. 3세대 값을 준용(미사용, 약관 확인 필요)'),
+  },
   gen3: {
     generation: 'gen3',
     coveredRates: v([10, 20], '급여 10% 또는 20%(가입 때 선택)'),
@@ -94,5 +143,22 @@ export const SILSON_RULES: Record<SilsonGeneration, SilsonRuleSet> = {
     pharmacyMinDeductible: null,
     outpatientPerVisitLimit: u(200_000, '통원 회당 20만원 확인. 급여·비급여 각각인지는 [확인필요]'),
     inpatientAnnualLimit: v(50_000_000, '입원 급여·비급여 각 연 5천만원'),
+  },
+  // 5세대: 도입 추진 개편안. 확정 약관이 없어 전부 참조 시안 가정치(약관 확인 필요).
+  gen5: {
+    generation: 'gen5',
+    coveredRates: u([30], '참조 시안 값, 약관 확인 필요'),
+    severeCoveredRate: u(20, '중증(산정특례) 우대. 참조 시안 값, 약관 확인 필요'),
+    nonCoveredRate: u(40, '참조 시안 값, 약관 확인 필요'),
+    riderRate: u(50, '과잉 관리 비급여 특약 50%. 참조 시안 값, 약관 확인 필요'),
+    riderMinDeductible: u(50_000, '참조 시안 값, 약관 확인 필요'),
+    outpatientMinDeductible: u(
+      { clinic: 15_000, hospital: 15_000, general: 25_000, tertiary: 25_000 },
+      '참조 시안 값, 약관 확인 필요',
+    ),
+    nonCoveredMinDeductible: u(40_000, '참조 시안 값, 약관 확인 필요'),
+    pharmacyMinDeductible: null,
+    outpatientPerVisitLimit: u(150_000, '급여·비급여 각각. 참조 시안 값, 약관 확인 필요'),
+    inpatientAnnualLimit: u(50_000_000, '참조 시안에 입원 한도 없음. 4세대 값을 준용(미사용, 약관 확인 필요)'),
   },
 };
