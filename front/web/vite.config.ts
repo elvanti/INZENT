@@ -41,7 +41,8 @@ export default defineConfig({
       ],
     },
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: false, // 등록은 src/app/PwaUpdatePrompt.tsx 가 직접 한다
       manifest: {
         name: 'bozone',
         short_name: 'bozone',

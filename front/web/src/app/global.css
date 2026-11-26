@@ -1,8 +1,9 @@
-/* Tailwind v4 + shadcn/ui (W0). preflight 는 가져오지 않는다 — 기존 CSS Modules 화면이 UA 기본값에 기대고 있어 유지한다.
-   theme·utilities 만 layer 로 두므로 layer 밖 CSS(CSS Modules·아래 기본 규칙)가 항상 이긴다. */
+/* Tailwind v4 + shadcn/ui. preflight 는 layer(base) 로 가져온다(border 클래스·버튼·제목 리셋).
+   layer 밖 CSS(구 CSS Modules)는 layer 안 규칙(preflight·utilities)보다 항상 이긴다. 구 화면은 개편하며 없앤다. */
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import 'tw-animate-css';
 /* 공용 UI(front/ui)의 클래스도 스캔한다 */
@@ -161,7 +162,7 @@
   --shadow-md: 0 4px 12px oklch(0.208 0.042 265.76 / 0.12);
 }
 
-/* preflight 를 쓰지 않으므로 shadcn 컴포넌트(data-slot)에만 기본 테두리색·아웃라인을 준다 */
+/* shadcn 컴포넌트(data-slot)의 기본 테두리색, 전역 기본 규칙(utilities 가 덮어쓸 수 있도록 base layer) */
 @layer base {
   [data-slot],
   [data-slot] * {
@@ -169,26 +170,48 @@
   }
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-html,
-body,
-#root {
-  min-height: 100%;
-}
-body {
-  margin: 0;
-  font: var(--font-body-md);
-  color: var(--color-text-primary);
-  background: var(--color-bg-canvas);
-  -webkit-text-size-adjust: 100%;
-}
-a {
-  color: var(--color-text-link);
-  text-decoration: underline;
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    margin: 0;
+    font: var(--font-body-md);
+    color: var(--color-text-primary);
+    background: var(--color-bg-canvas);
+    -webkit-text-size-adjust: 100%;
+  }
+  h1 {
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 700;
+  }
+  h2 {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+  }
+  h3 {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+  }
+  h4 {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  a {
+    color: var(--color-text-link);
+    text-decoration: underline;
+  }
 }
 
 /* 모달 스크롤 잠금(CSP): react-remove-scroll 이 런타임 <style> 로 넣는 규칙을 정적 CSS 로 미리 둔다 */

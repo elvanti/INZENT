@@ -8,6 +8,7 @@ import '@bozone/design-tokens/tokens.css';
 import './app/global.css';
 import { AppRoutes } from './app/routes';
 import { AppProviders } from './app/providers';
+import { PwaUpdatePrompt } from './app/PwaUpdatePrompt';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -17,6 +18,7 @@ createRoot(document.getElementById('root')!).render(
           <BrowserRouter>
             <AppRoutes />
           </BrowserRouter>
+          <PwaUpdatePrompt />
         </StepUpProvider>
       </ToastProvider>
     </AppProviders>
