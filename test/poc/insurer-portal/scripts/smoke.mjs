@@ -58,8 +58,8 @@ try {
   await evaluate('localStorage.clear(); location.reload()');
   await sleep(1200);
 
-  check('전체 44곳', (await cards()) === 44);
-  check('로고 43곳(The·K 는 로고가 없어 이름 글자)', (await evaluate('document.querySelectorAll(".ins-portal-grid img.ins-portal-tile-logo").length')) === 43);
+  check('전체 42곳', (await cards()) === 42);
+  check('로고 41곳(한국교직원공제회는 로고가 없어 이름 글자)', (await evaluate('document.querySelectorAll(".ins-portal-grid img.ins-portal-tile-logo").length')) === 41);
   check('이름 글자 타일은 로고 없는 The·K 하나(화면 읽기용 이름은 있음)', (await evaluate('document.querySelectorAll(".ins-portal-tile b").length + ":" + document.querySelector(".ins-portal-tile").getAttribute("aria-label")')) === '1:삼성화재');
   await evaluate('Promise.all([...document.querySelectorAll(".ins-portal-tile-logo")].map(i => i.decode().catch(() => {})))');
   const badImgs = await evaluate('[...document.querySelectorAll(".ins-portal-tile-logo")].filter(i => !(i.naturalWidth > 100)).map(i => i.closest("button").dataset.open + ":" + i.naturalWidth).join()');
@@ -70,7 +70,7 @@ try {
   await sleep(300);
   await shot('1-all-bottom');
   await evaluate('window.scrollTo(0, 0)');
-  for (const [key, n] of [['nonlife', 13], ['life', 21], ['mutual_digital', 10]]) {
+  for (const [key, n] of [['nonlife', 12], ['life', 21], ['mutual', 6], ['other', 3]]) {
     await clickTab(key);
     check(`${key} 탭 ${n}곳`, (await cards()) === n);
   }

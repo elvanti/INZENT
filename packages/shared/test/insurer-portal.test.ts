@@ -11,10 +11,10 @@ import {
 } from '../src/insurer-portal/index.js';
 
 describe('insurer-portal 데이터', () => {
-  it('44곳: 손보 13 · 생보 21 · 공제·디지털 10(계획서 43곳 + The·K, 2026-11-26), id 는 겹치지 않는다', () => {
+  it('42곳: 손보 12 · 생보 21(IBK연금 안내 전용 포함) · 공제 6 · 기타 3, id 는 겹치지 않는다', () => {
     const count = (c: string) => INSURERS.filter((i) => i.category === c).length;
-    expect([count('nonlife'), count('life'), count('mutual_digital')]).toEqual([13, 21, 10]);
-    expect(new Set(INSURERS.map((i) => i.id)).size).toBe(44);
+    expect([count('nonlife'), count('life'), count('mutual'), count('other')]).toEqual([12, 21, 6, 3]);
+    expect(new Set(INSURERS.map((i) => i.id)).size).toBe(42);
   });
 
   it('모든 주소는 http(s), 모든 번호는 전화 링크가 된다', () => {
@@ -35,7 +35,8 @@ describe('insurer-portal 동작', () => {
     expect(filterInsurers('all', 'ㅅㅅㅎ', []).map((i) => i.name)).toEqual(['삼성화재']);
     expect(filterInsurers('nonlife', 'db', []).map((i) => i.id)).toEqual(['db-insurance']);
     expect(filterInsurers('life', '라이나', []).map((i) => i.id)).toEqual(['lina-life']);
-    expect(filterInsurers('mutual_digital', '', [])).toHaveLength(10);
+    expect(filterInsurers('mutual', '', [])).toHaveLength(6);
+    expect(filterInsurers('other', '', [])).toHaveLength(3);
     expect(filterInsurers('favorites', '', ['kb-life', 'aia-life']).map((i) => i.id)).toEqual(['kb-life', 'aia-life']);
   });
 

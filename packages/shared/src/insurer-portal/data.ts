@@ -2,13 +2,14 @@
 // 청구 팩스는 사용자 확정본(2026-11-25, info/2026-11-21_insurer-contacts-user.md)에 맞췄다.
 // 미검증: 나머지 주소·번호는 계획서에 적힌 그대로이며 실제 응답·통화 확인을 하지 않았다. 바뀌면 이 파일만 고친다.
 
-export const INSURER_CATEGORIES = ['nonlife', 'life', 'mutual_digital'] as const;
+export const INSURER_CATEGORIES = ['nonlife', 'life', 'mutual', 'other'] as const;
 export type InsurerCategory = (typeof INSURER_CATEGORIES)[number];
 
 export const INSURER_CATEGORY_LABELS: Record<InsurerCategory, string> = {
   nonlife: '손해보험사',
   life: '생명보험사',
-  mutual_digital: '공제·디지털',
+  mutual: '공제회사',
+  other: '기타',
 };
 
 export interface PortalLink {
@@ -77,7 +78,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'db-insurance',
     category: 'nonlife',
-    name: 'DB손해보험',
+    name: 'DB손해',
     design: [L('설계전산', 'https://www.mdbins.com')],
     policy: [L('상품공시실', 'https://www.idbins.com/FWMAIV1534.do'), L('공식', 'https://www.idbins.com')],
     phones: tel('1588-0100', '1566-0757', '02-2262-1241'),
@@ -86,7 +87,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'kb-insurance',
     category: 'nonlife',
-    name: 'KB손해보험',
+    name: 'KB손해',
     design: [
       L('설계전산', 'http://sales.kbinsure.co.kr/'),
       L('통합전산', 'https://nsales.kbinsure.co.kr/eus/ch/ch_index.jsp'),
@@ -110,7 +111,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'hanwha-general',
     category: 'nonlife',
-    name: '한화손해보험',
+    name: '한화손해',
     design: [L('설계전산', 'https://portal.hwgeneralins.com/')],
     policy: [L('공식/상품공시실', 'https://www.hwgeneralins.com/')],
     phones: tel('1566-8000', '1670-1882', '02-316-0111'),
@@ -119,7 +120,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'lotte-insurance',
     category: 'nonlife',
-    name: '롯데손해보험',
+    name: '롯데손해',
     design: [L('설계전산', 'https://lottero.lotteins.co.kr')],
     policy: [L('공식/상품공시실', 'https://lotteins.co.kr')],
     phones: [...tel('1588-3344', '1600-5182', '02-3455-3984'), N('전산(대체)', '1599-8260')],
@@ -137,7 +138,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'nh-fire',
     category: 'nonlife',
-    name: 'NH농협손해보험',
+    name: '농협손해',
     design: [L('설계전산', 'https://ss.nhfire.co.kr/'), L('전산포털', 'https://www.nhfire.co.kr/fc/fd.nhfire')],
     policy: [L('공식/상품공시실', 'https://www.nhfire.co.kr/')],
     phones: tel('1644-9000', '1644-9600', '1644-0090'),
@@ -146,7 +147,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'hana-insurance',
     category: 'nonlife',
-    name: '하나손해보험',
+    name: '하나손해',
     design: [L('설계전산', 'https://sfa.saleshana.com/')],
     policy: [
       L('상품공시실', 'https://m.hanainsure.co.kr/w/disclosure/product/saleProduct'),
@@ -158,25 +159,16 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'aig-general',
     category: 'nonlife',
-    name: 'AIG손해보험',
+    name: 'AIG손해',
     design: [L('설계전산', 'https://sso.aig.co.kr/'), L('GA시스템', 'https://ga.aig.co.kr/')],
     policy: [L('상품공시실', 'https://m.aig.co.kr/wo/dpwot001.html?menuId=MS702'), L('공식', 'https://aig.co.kr/')],
     phones: tel('1544-2792', '1544-2792', '02-2260-6855'),
     fax: [N('청구', '02-2011-4607')],
   },
   {
-    id: 'lina-general',
-    category: 'nonlife',
-    name: '라이나손해보험 (처브/에이스)',
-    design: [L('설계전산', 'https://ga.linagi.com'), L('에이스전산', 'http://itm.aceinsurance.co.kr/')],
-    policy: [L('처브/라이나 상품공시실', 'https://www.chubb.com/kr-kr/disclosure/product-disclosure.html')],
-    phones: tel('1566-5800', '1833-9513', '02-6922-5100'),
-    fax: [N('청구', '02-6742-3992')],
-  },
-  {
     id: 'yebyeol-general',
-    category: 'nonlife',
-    name: '예별손해보험 (구 MG손보)',
+    category: 'mutual',
+    name: '예별손해',
     design: [L('설계전산', 'https://mganet.mggeneralins.com/'), L('예별GA', 'https://ybanet.yebyeol.co.kr')],
     policy: [L('공식/공시실', 'https://www.mggeneralins.com/')],
     phones: tel('1588-5959', '1577-3777', '02-3788-2261'),
@@ -265,7 +257,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'kb-life',
     category: 'life',
-    name: 'KB라이프생명',
+    name: 'KB라이프',
     design: [L('설계전산', 'https://sfa.kblife.co.kr/'), L('구 푸르덴셜', 'https://ga2.prudential.co.kr')],
     policy: [L('공식/상품공시실', 'https://www.kblife.co.kr/')],
     phones: tel('1588-3374', '1566-2730', '1899-3899'),
@@ -302,7 +294,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'metlife',
     category: 'life',
-    name: '메트라이프생명',
+    name: '메트라이프',
     design: [L('설계전산', 'https://metplus.metlife.co.kr/')],
     policy: [
       L('상품공시실', 'https://brand.metlife.co.kr/pn/paReal/insuProductDisclMain.do'),
@@ -336,7 +328,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'im-life',
     category: 'life',
-    name: 'iM라이프 (구 DGB생명)',
+    name: 'IM라이프',
     design: [L('설계전산', 'https://fgs.imlifeins.co.kr'), L('구 주소', 'https://fgs.dgbfnlife.com:8443/')],
     policy: [L('공식/상품공시실', 'https://www.dgbfnlife.com/')],
     phones: tel('1588-4770', '1588-4770', '02-2087-9594'),
@@ -376,7 +368,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'fubon-hyundai-life',
     category: 'life',
-    name: '푸본현대생명',
+    name: '푸본현대',
     design: [L('설계전산', 'https://wsfa.hyundailife.com/')],
     policy: [L('공식/상품공시실', 'https://www.fubonhyundai.com/')],
     phones: tel('1577-3311', undefined, '080-860-1212'),
@@ -385,7 +377,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'chubb-life',
     category: 'life',
-    name: '처브라이프생명',
+    name: '처브라이프',
     design: [L('설계전산', 'https://esmart.chubblife.co.kr/')],
     policy: [L('공식/상품공시실', 'https://www.chubblife.co.kr/')],
     phones: tel('1599-4600', '1599-4600', '1599-4646'),
@@ -394,7 +386,7 @@ export const INSURERS: readonly Insurer[] = [
   {
     id: 'cardif-life',
     category: 'life',
-    name: 'BNP파리바 카디프생명',
+    name: 'BNP파리바카디프',
     design: [L('설계전산', 'https://ga.cardif.co.kr/')],
     policy: [L('공식/상품공시실', 'https://www.cardif.co.kr/')],
     phones: tel('1688-1118', '1688-1118', '1577-3435'),
@@ -405,8 +397,8 @@ export const INSURERS: readonly Insurer[] = [
   // ── 공제조합·디지털 9
   {
     id: 'epost-life',
-    category: 'mutual_digital',
-    name: '우체국보험',
+    category: 'mutual',
+    name: '우정사업본부',
     design: [L('공식 포털', 'https://epostlife.go.kr/')],
     policy: [L('상품공시실', 'https://epostlife.go.kr/ASISDM00AT.do')],
     phones: [N('대표', '1599-0100'), N('전산', '1599-0100')],
@@ -415,8 +407,8 @@ export const INSURERS: readonly Insurer[] = [
   },
   {
     id: 'mg-kfcc',
-    category: 'mutual_digital',
-    name: 'MG새마을금고 공제',
+    category: 'mutual',
+    name: '새마을금고',
     design: [L('공식 포털', 'https://kfcc.in.or.kr/')],
     policy: [L('공제 안내', 'https://kfcc.in.or.kr/')],
     phones: [N('대표', '1599-9010'), N('대표(대체)', '1599-9019')],
@@ -424,8 +416,8 @@ export const INSURERS: readonly Insurer[] = [
   },
   {
     id: 'thek',
-    category: 'mutual_digital',
-    name: 'The·K (한국교직원공제회)',
+    category: 'mutual',
+    name: '한국교직원공제회',
     design: [L('공식 홈페이지', 'https://www.ktcu.or.kr')],
     policy: [L('공식 홈페이지', 'https://www.ktcu.or.kr')],
     phones: [N('대표', '1577-3993')],
@@ -433,8 +425,8 @@ export const INSURERS: readonly Insurer[] = [
   },
   {
     id: 'suhyup',
-    category: 'mutual_digital',
-    name: '수협공제 (수협보험)',
+    category: 'mutual',
+    name: '수협중앙회',
     design: [L('공식 포털', 'https://ins.suhyup.co.kr/MWACPI0310.do')],
     policy: [L('공제약관 공시실', 'https://ins.suhyup.co.kr/MWACPI0310.do')],
     phones: [N('대표', '1588-4119')],
@@ -443,8 +435,8 @@ export const INSURERS: readonly Insurer[] = [
   },
   {
     id: 'cu-mutual',
-    category: 'mutual_digital',
-    name: '신협공제',
+    category: 'mutual',
+    name: '신협중앙회',
     design: [L('공식 포털', 'http://www.cu.co.kr/product/cm/cntnts/cntntsView.do?mi=100183&cntntsId=1235')],
     policy: [L('공제 안내', 'http://www.cu.co.kr/product/cm/cntnts/cntntsView.do?mi=100183&cntntsId=1235')],
     phones: [N('대표', '1544-3030')],
@@ -453,8 +445,8 @@ export const INSURERS: readonly Insurer[] = [
   },
   {
     id: 'axa-general',
-    category: 'mutual_digital',
-    name: 'AXA손해보험',
+    category: 'nonlife',
+    name: 'AXA손해',
     design: [L('공식', 'https://www.axa.co.kr/')],
     policy: [L('공식/상품공시실', 'https://www.axa.co.kr/')],
     phones: [N('대표', '1566-1566')],
@@ -462,19 +454,9 @@ export const INSURERS: readonly Insurer[] = [
     faxNote: VIRTUAL,
   },
   {
-    id: 'carrot',
-    category: 'mutual_digital',
-    name: '캐롯손해보험',
-    design: [L('공식', 'https://www.carrotins.com/')],
-    policy: [L('공식/공시실', 'https://www.carrotins.com/')],
-    phones: [N('대표', '1566-0300'), N('한화손보', '1566-8000')],
-    fax: [],
-    faxNote: '모바일 앱 / QR 간편접수',
-  },
-  {
     id: 'kakaopay-ins',
-    category: 'mutual_digital',
-    name: '카카오페이손해보험',
+    category: 'other',
+    name: '카카오손해',
     design: [L('공식', 'https://kakaopayinscorp.co.kr/')],
     policy: [L('상품공시실', 'https://kakaopayinscorp.co.kr/disclosure/goods')],
     phones: [N('대표', '1544-0022')],
@@ -483,8 +465,8 @@ export const INSURERS: readonly Insurer[] = [
   },
   {
     id: 'shinhan-ez',
-    category: 'mutual_digital',
-    name: '신한EZ손해보험',
+    category: 'other',
+    name: '신한EZ손해',
     design: [L('공식', 'https://www.shinhanez.co.kr/')],
     policy: [L('상품공시실', 'https://www.shinhanez.co.kr/static/pub/PUB2000T021.html')],
     phones: [N('대표', '1544-2580')],
@@ -492,8 +474,8 @@ export const INSURERS: readonly Insurer[] = [
   },
   {
     id: 'lifeplanet',
-    category: 'mutual_digital',
-    name: '교보라이프플래닛생명',
+    category: 'other',
+    name: '교보라이프플래닛',
     design: [L('공식', 'https://m.lifeplanet.co.kr:444/startmain/main.dev')],
     policy: [L('공식/공시실', 'https://m.lifeplanet.co.kr:444/startmain/main.dev')],
     phones: [N('대표', '1566-0999')],

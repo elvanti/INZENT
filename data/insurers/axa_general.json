@@ -3,8 +3,7 @@
   "id": 9,
   "code": "axa_general",
   "name": "AXA손해보험주식회사",
-  "shortName": "AXA손해보험",
-  "active": false,
+  "shortName": "AXA손해",
   "callCenterPhone": "15661566",
   "lines": [
     {

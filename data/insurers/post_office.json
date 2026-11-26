@@ -3,7 +3,7 @@
   "id": 201,
   "code": "post_office",
   "name": "우체국보험(우정사업본부)",
-  "shortName": "우체국보험",
+  "shortName": "우정사업본부",
   "callCenterPhone": "15990100",
   "kind": "mutual_aid",
   "lines": [

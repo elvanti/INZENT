@@ -18,7 +18,7 @@ const LOGOS = {
   'lotte-insurance': '20250406/5410261c3a32c.jpg', 'hanwha-general': '20250406/dd3a588f03f4a.png',
   'yebyeol-general': '20261019/b7fd2c9f1132a.png', 'nh-fire': '20250406/79591f0672108.png',
   'aig-general': '20250406/ed22adc06928f.png', 'hana-insurance': '20250406/5950194539602.png',
-  'lina-general': '20250406/c6524d3906127.jpg', 'axa-general': '20250406/0022a68d5c762.jpg',
+  'axa-general': '20250406/0022a68d5c762.jpg',
   'samsung-life': '20230831/dc63f1cdc3bf4.png', 'hanwha-life': '20230831/127b7da42bc0f.png',
   'kyobo-life': '20230831/d66bcc7f1cf44.png', metlife: '20230831/c6bdebb6d2198.png',
   'mirae-life': '20230831/cb1eb08952daf.png', 'db-life': '20230831/9635606de1013.jpg',
@@ -32,7 +32,7 @@ const LOGOS = {
   'ibk-pension': '20230831/2df322fa14dde.jpg',
   'epost-life': '20230610/bdcff45c21d0e.png', 'mg-kfcc': '20230610/2316a49341e6d.png',
   suhyup: '20230610/349f85d07d82d.png', 'cu-mutual': '20230610/2f6ba0f31e193.png',
-  carrot: '20261019/503fc876d0adc.png', 'shinhan-ez': '20261019/835354f1383ad.png',
+  'shinhan-ez': '20261019/835354f1383ad.png',
   lifeplanet: '20261019/12e42688943e4.png', 'kakaopay-ins': '20261019/98d72f6d16453.png',
 };
 
@@ -41,7 +41,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 // 이 8곳은 이미지 파일이 빈 배경이고 로고는 페이지가 그린다. 화면 없는 Chrome 으로 페이지를 열어 타일을 4배로 찍는다.
-const CAPTURE = ['epost-life', 'mg-kfcc', 'suhyup', 'cu-mutual', 'carrot', 'shinhan-ez', 'lifeplanet', 'kakaopay-ins'];
+const CAPTURE = ['epost-life', 'mg-kfcc', 'suhyup', 'cu-mutual', 'shinhan-ez', 'lifeplanet', 'kakaopay-ins'];
 
 async function captureTiles(ids) {
   const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome']

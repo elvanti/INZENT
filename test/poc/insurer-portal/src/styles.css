@@ -50,7 +50,8 @@
 .ins-portal-badge { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; }
 .ins-portal-badge--nonlife { background: var(--ins-nonlife); }
 .ins-portal-badge--life { background: var(--ins-life); }
-.ins-portal-badge--mutual_digital { background: var(--ins-mutual); }
+.ins-portal-badge--mutual { background: var(--ins-mutual); }
+.ins-portal-badge--other { background: var(--ins-mutual); }
 .ins-portal-logo { flex: none; width: 40px; height: 40px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--ins-line); padding: 4px; }
 
 .ins-portal-star { border: 0; background: none; font-size: 20px; color: #f59e0b; cursor: pointer; padding: 6px 10px; min-width: 44px; min-height: 40px; }
