@@ -12,6 +12,8 @@
 | v0.7 | 2026-11-11 | TASK-101 반영: `device_key.alg`·`data_key_wrap.alg` 값을 HPKE 스위트 문자열(`hpke-p256-sha256-aes256gcm`, X25519는 옵션)로 통일, 래핑 info·AAD에 tenant_id 결합 [제안], §1-1에 `alg` 서술 추가 | 아키텍트 |
 | v0.9 | 2026-11-20 | 2026-11-20 R10 경로 표기 정정: §3-0 주석(158행)·§4-1 본문(1134행)의 `apps/api` → `back/api`. DDL·설계 변경 없음 | 아키텍트 |
 | v1.1 | 2026-11-26 | §10 변경 초안(D-057·D-058·D-059, 반박 검토 대기): 조직 색인 키·주민번호 blind index·동의 DB 강제, 고객 동의 요청·청구 제출 동의 게이트, 보장분석 결과 표·field type 8. 마이그레이션 미작성 | 아키텍트 |
+| v1.3 | 2026-11-27 | SE-02 반박 반영: §11-0 번호 재배정(제거 1차 0029 선행, 0035 제거 2차), 옛 분기 제거, §11-2 기기 바인딩 증명(`auth_device_challenge`·`auth_session_bind_proven`)·관리자 일회성 코드(`totp_reset_ticket`)·`email_approval_locked`·절대 상한 7일·refresh 누락/불일치 구분, §11-3 누락 객체(0018 `internal_key_shred*` 정책 등)·오기 정정·1차/2차 구분, §11-4 회전 중 advisory lock·`in_person` CHECK | 아키텍트 |
+| v1.2 | 2026-11-27 | §11 변경 초안(D-060 서버 측 암호화·D-061 인증·세션, 사용자 결정 반영): 테넌트 DEK·색인 키(KMS 래핑), 제거 객체 목록(기기 래핑·세대·분실·D-055 계열), 세션 정책·이메일 기기 승인·refresh challenge·TOTP 초기화, D-057 서버판(§10-1 대체)·D-058/059 서버판 변경분. 마이그레이션 미작성. §1-2 "소유자 구속 = 기기 래핑"·§4-1 "서버는 복호화하지 않음"·§9-8 덮어쓰기는 §11로 대체 | 아키텍트 |
 | v1.0 | 2026-11-21 | D-049 A1: §2를 손그림 단일 mermaid에서 migrations 기준 묶음별 5장 요약 + `docs/erd/*.mmd` 링크로 교체, 휴면·0016 제거 예정 표기, 테이블·FK 대조 기록(§2-6). §3 이하 DDL 설계는 변경 없음 | 아키텍트 |
 
 - 상태: **초안**. DB 엔진 **PostgreSQL 확정(D-009)**, 버전 17 기준. 호스팅은 **D-012: RDS 보류, 같은 서버에서 운영 후 추후 분리**(분리 대비 규칙 `plan/stack-proposal.md` §5-1: 연결 문자열 외부화, 슈퍼유저·호스트 결합 기능 금지, 확장은 pgcrypto·citext·pg_trgm만). 청구 필드 모델·암호문 형식은 **D-013으로 승인**. 나머지 테이블 세부는 구현 중 조정 가능(변경 규칙: `plan/extensibility.md` §4).
@@ -1332,7 +1334,7 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
 
 ---
 
-## 10. 변경 초안 (2026-11-26, D-057·D-058·D-059) — **초안, 반박 검토 대기**
+## 10. 변경 초안 (2026-11-26, D-057·D-058·D-059) — **초안, 반박 검토 대기** → **2026-11-27: §10-1은 §11-4로 대체, §10-2·§10-3은 §11-4 변경분을 더해 유효**
 
 > 마이그레이션 파일은 아직 만들지 않는다. 번호는 착수 때 Master가 정한다(현재 0028까지, 협업자와 충돌 주의). 적용 순서: §10-2(D-058) → §10-1(D-057) → §10-3(D-059). 모든 새 함수는 기존 관례(`SET search_path = pg_catalog, pg_temp`, bz_owner 소유, PUBLIC EXECUTE 회수)를 따른다. 아래 DDL은 설계 의도를 보이는 초안이며 열 GRANT·정책 이름은 구현 때 기존 파일과 맞춘다.
 
@@ -1463,3 +1465,215 @@ CREATE INDEX coverage_owner    ON app.coverage_analysis(tenant_id, owner_user_id
 - 파기·덮어쓰기: 0018 파기 배치·0025 건너뛰기 대상에 추가하되 `sensitive_reentry`는 만들지 않는다(행 파기). `sensitive_reentry.entity_type` CHECK는 바꾸지 않는다.
 - shared: `ENC_FIELD_TYPE_IDS.coverage_result = 8`(공유 파일, AGENTS §6.1), 결과 JSON 스키마(zod)와 "주민번호 패턴 없음" 검사.
 - 감사 코드(추가): `coverage_analysis_create`·`coverage_analysis_delete`(meta: id만).
+
+---
+
+## 11. 변경 초안 (2026-11-27, D-060 서버 측 암호화·D-061 인증·세션) — **사용자 결정 반영, 마이그레이션 미작성, 반박 검토(SE-02) 대기**
+
+> 근거: `plan/decisions.md` D-060·D-061·D-057~059 서버판, `plan/impact/2026-11-27_server-side-encryption.md` §4.2, `review/server-side-encryption_rebuttal.md` M5·M8. 이 절이 §1-2(소유자 구속 = 기기 래핑)·§4-1 v0.5 문단(서버는 복호화하지 않음)·§9-8(덮어쓰기)·§10-1을 대체한다. 함수 관례(`SET search_path = pg_catalog, pg_temp`, bz_owner 소유, PUBLIC EXECUTE 회수)는 같다. 아래 열·함수 이름은 설계 의도이며 기존 파일 정의와 맞춰 조정한다. [확인필요]는 기존 마이그레이션에서 정확한 정의를 확인해야 하는 곳이다.
+
+### 11-0. 적용 순서(확장 → 전환 → 제거, K10)
+
+main 일자 운영이라 커밋마다 CI가 초록이어야 하고, 스테이징은 main마다 자동 배포된다. 그래서 **옛 객체를 먼저 지우지 않는다.** 새 구조를 더하고(expand) api·front·테스트를 옮긴 뒤 마지막에 지운다(contract).
+
+> **2026-11-27 SE-02 반영 개정**: 폐지 기능을 먼저 지우고(제거 1차), `assert_dek_tenant`에 옛 기기 래핑 분기를 두지 않는다(운영 데이터 0·스테이징 초기화). 번호가 아래처럼 바뀐다.
+
+| 번호 [제안] | 내용 | TASK | 성격 |
+|---|---|---|---|
+| 0029 | 제거 1차(§11-3 "1차" 행: 키 분실·D-055·M3a·파기 잡·재입력 표시) | SE-00 | 제거 |
+| 0030 | 테넌트 DEK·색인 키, DEK 테넌트 검사 함수, field type 추가, `sigreq_submit` 서버 암호화 경로 | SE-04 | 확장 |
+| 0031 | 세션 정책·기기 바인딩 증명·refresh challenge·이메일 기기 승인·TOTP 초기화·관리자 일회성 코드·절대 상한 | SE-07 | 확장 |
+| 0032 | D-058 동의 요청(§10-2 + §11-4 변경분) | UX-42 | 확장 |
+| 0033 | D-057 서버판(§11-4) | SE-11 | 확장 |
+| 0034 | D-059(§10-3 + §11-4 변경분) | UX-44 | 확장 |
+| 0035 | 제거 2차(§11-3 "2차" 행: 기기 래핑·세대·enrollment, `data_key` 옛 열) | SE-20 | 제거 |
+아래 본문의 "0029·0030·…" 표기는 내용 묶음 이름으로 읽는다: §11-1 = 0030, §11-2 = 0031, §11-4 D-057 = 0033, D-058 = 0032, D-059 = 0034, §11-3 = 0029(1차)·0035(2차).
+
+번호는 착수 시점의 마지막 번호 다음으로 Master가 확정한다(협업자 충돌 주의).
+
+### 11-1. 키 구조 (0029)
+
+```sql
+-- KMS 용도 추가: ref.kms_key_version.purpose 의 CHECK(또는 코드 표)에 'tenant_dek','tenant_index' 추가 [확인필요: 0001 정의 형태]
+
+-- data_key 를 '테넌트 키' 표로 재사용한다(enc_dek_id·file_object.data_key_id 참조를 그대로 살리기 위해)
+ALTER TABLE app.data_key
+  ALTER COLUMN owner_user_id DROP NOT NULL,
+  ALTER COLUMN generation    DROP NOT NULL,
+  ADD COLUMN scope   text NOT NULL DEFAULT 'legacy_device' CHECK (scope IN ('legacy_device','tenant')),
+  ADD COLUMN purpose text CHECK (purpose IS NULL OR purpose IN ('field','index')),
+  ADD COLUMN wrapped_kek     bytea,                                   -- KMS(또는 로컬 KEK)로 래핑한 DEK
+  ADD COLUMN kms_key_version smallint REFERENCES ref.kms_key_version(id),
+  ADD COLUMN retired_at timestamptz,
+  ADD CONSTRAINT data_key_tenant_shape CHECK (
+    scope <> 'tenant' OR (purpose IS NOT NULL AND wrapped_kek IS NOT NULL AND kms_key_version IS NOT NULL
+                          AND owner_user_id IS NULL AND generation IS NULL));
+-- status CHECK 교체: ('active','retiring','retired','shredded')   (retiring·retired = 색인 키 회전, D-057 ⑨)
+-- created_by CHECK 교체: 기존 3값 + 'server'
+CREATE UNIQUE INDEX data_key_tenant_active ON app.data_key(tenant_id, purpose)
+  WHERE scope = 'tenant' AND status = 'active';
+-- UNIQUE (tenant_id, id) 가 없으면 추가(customer.rrn_bidx_key_id 복합 FK용) [확인필요]
+
+INSERT INTO ref.enc_field_type (id, code, description) VALUES
+  (9,   'file_key',    '서버 발급 파일 키(테넌트 DEK로 봉인)'),
+  (252, 'refresh_pop', 'refresh 소지 증명 challenge 봉투 문맥(저장 안 함)');   -- 253~255 기존 기기 증명과 분리
+```
+
+- KMS EncryptionContext = `{tenant_id, dek_id, purpose}`. 로컬 KEK도 같은 문맥을 AAD로 쓴다.
+- `app.tenant_key_ensure(p_tenant, p_purpose, p_id, p_wrapped, p_kms_ver)` DEFINER: active가 없을 때만 INSERT(동시 호출은 부분 UNIQUE로 하나만 이김, 진 쪽은 다시 읽음). 호출 주체는 api `modules/sensitive`(bz_crypto 풀) 또는 jobs. bz_app은 `wrapped_kek`를 SELECT하지 못한다(열 GRANT).
+- **DEK 검사 함수 교체**: `app.assert_dek_tenant(p_dek, p_tenant, p_col)` — DEK가 `scope='tenant'`·`purpose='field'`·`status='active'`(쓰기)이고 `tenant_id` = 행 테넌트. 0005·0007·(D-059) 트리거의 `assert_dek_owner(... owner ...)` 호출을 이것으로 바꾼다. ~~전환 기간에는 `scope='legacy_device'`면 옛 규칙을 그대로 적용~~ → **(SE-02 반영) 옛 분기를 두지 않는다.** 기기 래핑 DEK로의 새 쓰기는 거부된다(스테이징은 SE-21로 초기화).
+- (SE-02 S6) `ref.kms_key_version`은 0001에서 CHECK가 아니라 `kms_one_active (purpose) WHERE active` 부분 UNIQUE로 용도를 나눈다. 테넌트 DEK·색인 키는 `data_key` 행이고 KEK 버전 행은 KEK 하나(purpose 예: `tenant_kek`)면 충분하다 — `tenant_dek`·`tenant_index` 두 용도를 따로 둘지는 SE-03 착수 시 정한다([확인필요] 유지).
+- 파일: `file_object`에 `file_key_enc app.enc_blob`(field type 9, 테넌트 DEK 봉투) 추가. 파일 본문은 파일 키로 브라우저가 암호화. `data_key_id`는 테넌트 DEK id. `(data_key_id, sha256_cipher)` 중복 판정은 그대로(K11: 재암호화 없음) [확인필요: 현재 파일 봉투가 DEK를 직접 쓰는지, `files/routes.ts:115`].
+- `sigreq_submit`(0015) 교체: 고객 제출물은 api가 암호화한 봉투를 넘긴다. `sigreq_recipient_keys` 호출 경로는 쓰지 않는다(0034에서 DROP). commitment는 api가 계산한 값을 0023 트리거가 그대로 검증.
+
+### 11-2. 인증·세션·기기 (0030)
+
+```sql
+ALTER TABLE app.auth_session
+  ADD COLUMN state text NOT NULL DEFAULT 'active' CHECK (state IN ('pending_device','active')),
+  ADD COLUMN pop_nonce_hash bytea CHECK (pop_nonce_hash IS NULL OR octet_length(pop_nonce_hash) = 32),
+  ADD COLUMN pop_issued_at  timestamptz,
+  ADD COLUMN absolute_expires_at timestamptz;                       -- N-SE4 결정 전까지 NULL 허용
+-- revoke_reason CHECK 교체: 기존 값 + 'device_replaced','concurrent_limit','totp_reset','pop_failed'  ('key_loss'는 신규 사용 금지, 0034에서 제거)
+-- active 세션은 device_key_id NOT NULL (CHECK (state <> 'active' OR device_key_id IS NOT NULL)) — 기존 행 때문에 NOT VALID 후 VALIDATE
+
+ALTER TABLE app.app_user
+  ADD COLUMN email_approval_blocked_until timestamptz;             -- 비밀번호 재설정 + 24시간 (D-061 ⑥). TOTP 초기화는 email_approval_locked(아래)
+
+CREATE TABLE app.device_email_approval (                           -- K6 이메일 대체 승인
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES app.app_user(id),
+  device_key_id uuid NOT NULL REFERENCES app.device_key(id),       -- 승인 대상 = 대기 중인 그 기기
+  token_hash bytea NOT NULL UNIQUE CHECK (octet_length(token_hash) = 32),
+  expires_at timestamptz NOT NULL,                                 -- 생성 + 15분
+  used_at timestamptz, canceled_at timestamptz,
+  requested_ip inet, requested_user_agent text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (expires_at > created_at)
+);
+CREATE UNIQUE INDEX device_email_approval_open ON app.device_email_approval(device_key_id)
+  WHERE used_at IS NULL AND canceled_at IS NULL;
+```
+
+- (SE-02 반영 추가 DDL, 0031)
+```sql
+CREATE TABLE app.auth_device_challenge (                         -- B1: 바인딩용 1회 challenge
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id uuid NOT NULL REFERENCES app.auth_session(id),
+  device_key_id uuid NOT NULL REFERENCES app.device_key(id),
+  nonce_hash bytea NOT NULL CHECK (octet_length(nonce_hash) = 32),
+  purpose text NOT NULL CHECK (purpose IN ('bind','refresh')),
+  expires_at timestamptz NOT NULL, used_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE app.totp_reset_ticket (                             -- B2: 초기화한 관리자의 일회성 코드
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES app.tenant(id),
+  target_user_id uuid NOT NULL REFERENCES app.app_user(id),
+  issued_by_user_id uuid NOT NULL REFERENCES app.app_user(id),
+  code_hash bytea NOT NULL CHECK (octet_length(code_hash) = 32),
+  verified_method text NOT NULL CHECK (verified_method IN ('in_person','phone')),
+  expires_at timestamptz NOT NULL,                                -- 발급 + 30분 [제안]
+  used_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (issued_by_user_id <> target_user_id)
+);
+CREATE UNIQUE INDEX totp_reset_ticket_open ON app.totp_reset_ticket(target_user_id) WHERE used_at IS NULL;
+ALTER TABLE app.app_user
+  ADD COLUMN email_approval_locked boolean NOT NULL DEFAULT false;   -- B2: TOTP 초기화·복구 재등록 뒤 true, 기존 기기·관리자 경로로 기기 1대 승인 시 false
+-- auth_session.absolute_expires_at: NOT NULL, 기본 created_at + 7일(N-SE4 종결). 기존 행 백필 후 NOT NULL
+-- totp_reenroll_requires_email 열은 만들지 않는다(초판 폐기). 재등록 경로는 아래 함수가 강제
+```
+- DEFINER 함수
+  - `app.auth_session_admit(p_user, p_device, p_refresh_hash, p_mfa_method, p_ip, p_ua)`: 사용자 행 `FOR UPDATE`로 직렬화 → 같은 기기 활성 세션 폐기(`device_replaced`) → 다른 기기 활성 세션이 2개 이상이면 가장 오래된 것 폐기(`concurrent_limit`) → 생성. **세션은 항상 `pending_device`로 만든다**(B1). 기존 `auth_session_create`(0010)를 대체.
+  - `app.auth_session_bind_proven(p_session, p_challenge_id, p_nonce_hash)` (B1): challenge(purpose `bind`)가 그 세션·그 기기·미만료·미사용이고 nonce 해시가 일치하며 기기가 본인 active일 때만 `state='active'`·`device_key_id` 설정. **0012 `auth_session_bind_device`(기기 id만으로 바인딩)는 0031에서 이 함수로 교체**하고 bz_app EXECUTE를 회수한다.
+  - `app.auth_refresh_rotate` 교체(정의 위치 **0010**): `pending_device`·절대 상한 지난 세션 거부, 직전 토큰 유예(약 10초, `superseded`) 유지, 제출 nonce 해시를 DB가 비교 — **불일치 = 세션 폐기(`pop_failed`), 누락 = 거부만(폐기 안 함)**(S3), 회전 시 새 nonce 해시 저장. `GET /auth/session`용 `app.auth_session_current_challenge(p_session)`은 저장된 sealed challenge를 다시 내준다(API가 봉인본을 세션 행에 보관하거나 재봉인 — 착수 시 결정).
+  - `app.totp_reset_ticket_issue(p_target, p_code_hash, p_method)` / `app.totp_reset_ticket_redeem(p_code_hash)`: 발급자는 `totp_admin_reset`을 한 사람(또는 같은 규칙의 owner·admin), 사용 시 등록 모드 허용 + 그 세션의 첫 기기 승인 허용. 감사 `totp_reset_ticket_issue`·`totp_reenroll`.
+  - `app.device_email_approval_request(p_device)`(단계 2, SE-08b): 본인 pending 기기, `email_approval_blocked_until` 지남, **`email_approval_locked = false`**(B2), 사용자가 **조직 테넌트의 owner·admin이 아님**(N-SE6 추천 기준), active 기기 상한 미만.
+  - `app.device_email_approval_confirm(p_token_hash)`: 미만료·미사용 → 기기 active, `approved_by_device_id` NULL·승인 수단 `email` 기록. TOTP 확인은 API가 같은 트랜잭션에서 `totp_accept`로.
+  - `app.totp_admin_reset(p_target)`: 호출자 = 같은 조직 테넌트 owner·admin, 자기 자신 불가, admin → owner 불가, 호출자 세션 `mfa_verified_at` 5분 이내 → `user_totp`·`mfa_recovery_code` 삭제, 대상 세션 전부 폐기(`totp_reset`), `email_approval_locked = true`, 감사 + 본인 알림(API). 재등록은 기존 active 기기 증명 로그인 또는 `totp_reset_ticket_redeem`으로만(B2).
+  - `app.totp_recovery_reenroll(p_code_hash)`: 복구 코드 1개 사용 → 기존 시크릿·남은 코드 폐기 → `email_approval_locked = true`(B2 추가) → 등록 모드 시작(세션은 confirm 뒤 생성).
+  - `app.auth_login_lookup`(0010) 반환에 `totp_enabled`·`email_approval_locked` 포함. TOTP 미등록이면서 초기화·미등록 상태면 등록 모드 진입에 기기 증명 또는 관리자 코드를 요구.
+- 0017 기기 함수: `device_key_active_cap`(3대)·`device_revoke`·`device_ctx_user` 유지. 새 기기 승인은 `app.device_enrollment` 표를 쓰지 않고 `device_key.status pending → active`를 DEFINER `app.device_approve(p_pending, p_approver, ...)`(기존 기기 소지 증명 + TOTP 5분) 또는 `totp_reset_ticket_redeem` 경로로 한다. `device_enrollment`와 `device_enroll_*`는 제거 2차(0035)에서 지운다(SE-08a가 새 경로로 옮긴 뒤).
+- 감사 코드(SE-02 추가): `session_bind_proof_failed`, `totp_reset_ticket_issue`.
+- 감사 코드(추가): `totp_reset`, `totp_reenroll`, `session_concurrent_revoke`, `device_email_approval_request`, `device_email_approval_confirm`, `refresh_pop_failed`, `sensitive_full_view`(field type·엔티티, 값 없음), `tenant_key_create`, `tenant_key_rewrap`(KEK 회전 잡).
+
+### 11-3. 제거 목록 (1차 = 0029 SE-00, 2차 = 0035 SE-20) — SE-02 S6 반영(누락·오기 정정, 2026-11-27 `back/db/migrations` grep 대조)
+
+| 차수 | 출처 | 객체 | 처리 |
+|---|---|---|---|
+| 1 | 0017·0018 | `app.key_loss_token`(+`key_loss_token_live`), `key_loss_request`·`key_loss_declare`(0017·0018판)·`key_loss_cancel`·`key_loss_cancel_for`·`key_loss_cancel_by_token`(0017·0018판) | DROP |
+| 1 | 0018 | `key_shred_due`·`key_shred_begin`·`key_shred_batch`·`key_shred_finish`·`key_shred_objects`·`key_shred_object_purged`(초판의 `key_shred_purged`는 오기), **`internal_key_shred`·`internal_key_shred_read` RLS 정책 9개**(bz_owner `USING (true)` — customer·claim_party·bank_account·file_object 등, 반드시 제거), `file_unpurged_dek` 인덱스, 0018판 `signature_immutable`의 파기 예외 분기(원래 판으로 교체) | DROP·교체. 테넌트 해지 파기(SE-13)는 새로 만든다(재사용 안 함) |
+| 1 | 0003·0017·0018·0025 | `app.sensitive_reentry`(0003 정의, 0017 재정의 확인), `sensitive_reentry_check`(0017·0018·0025판), `reentry_open`·`reentry_one_open` 인덱스 | DROP |
+| 1 | 0025 | `app.data_key_unrecoverable`, `device_enroll_skip_unrecoverable`, `device_enroll_report_unopenable`, `device_enroll_witness_items` | DROP. **0025판 `device_enroll_progress`·`device_enroll_missing`·`device_enroll_activate`는 표식을 참조하므로 0017판 정의로 되돌린다**(2차에서 enrollment 전체 제거 전까지 동작 유지) |
+| 1 | 0026 | `device_enroll_witness_rewrap`, witness_items 교체본 | DROP |
+| 1 | 0028 | `dek_unrecoverable`, 파일 재입력 검사 트리거. `file_slot_live`는 재입력 외 용도가 있는지 SE-00에서 확인 후 결정 [확인필요] | DROP(검사)·판단(`file_slot_live`) |
+| 1 | 0004 감사 코드 | `key_loss_*`, `key_shred`, `device_rewrap_skip`, `device_witness_rewrap` | 코드는 이력 보존(체인 검증), 신규 기록 금지 |
+| 2 | 0003 | `app.key_generation`, `key_generation_transition`, `device_key.generation` 열, `device_key_transition` 함수·트리거, `device_key.revoke_reason`의 `generation_shred` 값 | DROP·CHECK 교체 |
+| 2 | 0003 | `app.data_key_wrap`, `data_key_wrap_check`, `data_key_check_wrapped`, `device_key_shred_wraps`, `recipient_keys`, `app.wrap_recipient` 타입 | DROP |
+| 2 | 0003 | `app.data_key`의 `owner_user_id`·`generation`·그 FK, `data_key_generation_check` 함수·트리거, `data_key_gen`·`data_key_owner` 인덱스, `created_by` 옛 3값 | DROP·CHECK 교체(`scope`=tenant만, `wrapped_kek`·`kms_key_version`·`purpose` NOT NULL) |
+| 2 | 0003·0017 | `app.device_enrollment`(0003 정의·0017 재정의), `device_enrollment_one_open`, `device_enrollment_transition`·`device_enrollment_closed` 함수·트리거, `device_enroll_request`·`device_enroll_verify_code`·`device_enroll_confirm`·`device_enroll_progress`·`device_enroll_missing`·`device_enroll_activate` | DROP(새 승인 경로 `device_approve`로 대체 뒤) |
+| 2 | 0005·0007 | `assert_dek_owner` | DROP(`assert_dek_tenant`만) |
+| 2 | 0012 | `device_first_setup`(0012·0018판), `key_setup_ack`, `auth_session_bind_device` | 교체(첫 기기 = 이메일 확인 + TOTP 등록, 바인딩 = `auth_session_bind_proven`). `auth_session_bind_device`는 0031에서 이미 EXECUTE 회수 |
+| 2 | 0015 | `sigreq_recipient_keys` | DROP |
+| 2 | 0017 | `signature_request_key_guard` | DROP |
+| 2 | 0002 | `auth_session.revoke_reason`의 `key_loss` | CHECK에서 제거(기존 행 없음 확인 후) |
+| 2 | 0004 감사 코드 | `key_unwrap*` | 신규 기록 금지 |
+
+정정: 초판의 "유지" 목록에 있던 `auth_session_bind_device`는 **교체 대상**이다(B1). `auth_refresh_rotate`·`auth_session_create`·`auth_login_lookup`·`totp_accept`의 정의는 0010이다.
+검증(SE-20): 목록 대조가 아니라 **역방향**으로 — "0003·0012·0015·0017·0018·0025·0026·0028에서 만든 객체 중 아래 유지 목록 밖의 것 0개".
+
+유지: `ref.kms_key_version`, `ref.enc_field_type`(1~8 + 9·252), `auth_session`, `refresh_token`, `user_totp`, `mfa_recovery_code`, `device_key`(ECDH 공개키·지문, `alg` hpke CHECK 그대로 — M5), `device_key_active_cap`, `device_key_revoke_cleanup`(래핑 삭제 부분만 제거), `device_revoke`, `device_ctx_user`, ~~`auth_session_bind_device`~~(교체), `enc_dek_id`, 0015 `sigreq_public_ctx/lock/open/verify`, 0023 commitment, 0024 서명 무효화, 암호문 열 전부.
+테스트 영향(같은 TASK에서 고침): `back/db/test/{fixtures-m2.ts,m2-keys.test.ts,m9-device.test.ts,support/schema/app.ts}`, `device-enroll-*`·`key-loss`·`sensitive-reentry`·`m9-enroll*`·`m9-shred`.
+
+### 11-4. D-057 서버판(§10-1 대체)·D-058/059 변경분
+
+```sql
+-- D-057 서버판 (0032). 색인 키 = app.data_key(scope='tenant', purpose='index'). tenant_index_key·_wrap 표는 만들지 않는다
+ALTER TABLE app.customer
+  ADD COLUMN rrn_bidx        bytea CHECK (rrn_bidx IS NULL OR octet_length(rrn_bidx) = 32),
+  ADD COLUMN rrn_bidx_key_id uuid,
+  ADD CONSTRAINT customer_bidx_pair CHECK ((rrn_bidx IS NULL) = (rrn_bidx_key_id IS NULL)),
+  ADD CONSTRAINT customer_bidx_key_fk FOREIGN KEY (tenant_id, rrn_bidx_key_id) REFERENCES app.data_key(tenant_id, id),
+  ADD CONSTRAINT customer_rrn_prefix_consistent CHECK (app.rrn_prefix_consistent(rrn_front6, rrn_back1, birth_date, gender)) NOT VALID;
+CREATE UNIQUE INDEX customer_rrn_bidx_owner ON app.customer(tenant_id, owner_user_id, rrn_bidx_key_id, rrn_bidx)
+  WHERE deleted_at IS NULL AND rrn_bidx IS NOT NULL;          -- 보안 결정 1A
+CREATE INDEX customer_rrn_bidx_tenant ON app.customer(tenant_id, rrn_bidx_key_id, rrn_bidx)
+  WHERE deleted_at IS NULL AND rrn_bidx IS NOT NULL;          -- 다른 담당자 경고
+
+CREATE TABLE app.rrn_oracle_quota (                            -- F2(b)(c)·F4: DB 안 쿼터
+  tenant_id uuid NOT NULL, user_id uuid NOT NULL, day date NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('interactive','bulk')),
+  items integer NOT NULL DEFAULT 0, calls integer NOT NULL DEFAULT 0, cross_hits integer NOT NULL DEFAULT 0,
+  window_start timestamptz, window_items integer NOT NULL DEFAULT 0,   -- 분당 한도
+  PRIMARY KEY (tenant_id, user_id, day, kind)
+);
+```
+
+- 열 권한: bz_app은 `rrn_bidx`·`rrn_bidx_key_id` **SELECT·INSERT·UPDATE 모두 없음**(초안과 다름, F2(a)). `rrn_oracle_quota`는 bz_app 접근 없음(DEFINER만).
+- DEFINER(호출 주체 = api `modules/sensitive`, bz_crypto 풀)
+  - `app.customer_rrn_set(p_customer, p_rrn_enc, p_items_by_version jsonb, p_kind)`: **`pg_advisory_xact_lock(hash(tenant, owner))` 아래에서** 살아 있는 전 색인 키 버전(active·retiring)의 bidx로 같은 담당자 중복을 확인한 뒤 active 버전 bidx로 저장(SE-02 S4: 회전 중 UNIQUE 공백 방지). 동의·플래그 검사(초안 ④ 트리거와 같은 규칙), 쿼터 차감, UNIQUE 위반은 `rrn_duplicate_same_owner`로 바꿔 던짐(값 없음), 다른 담당자 일치는 결과로 반환.
+  - `app.customer_rrn_dedup(p_items jsonb)`: 최대 20개(대화형) → `{visible_ids, other_owner}`. 호출자 역할 admin 거부, assistant는 낮은 한도. **모든 호출 집계**(`calls`·`items`·`cross_hits`). 감사는 api가 호출마다 `customer_rrn_dedup`(meta: 항목 수·cross 여부).
+  - 한도 기본값 [제안]: planner 분당 20·일 300, assistant 일 100, bulk 1회 1,000·일 3,000(등록과 묶음).
+- 트리거 `guard_customer_rrn`: `BEFORE INSERT OR UPDATE OF rrn_enc, rrn_bidx, rrn_bidx_key_id`, 동의·플래그·키 상태(`active`·`retiring`, purpose index) 검사, `rrn_enc` 변경 시 `rrn_bidx` 동반 필수.
+- 철회 트리거(D-058 0031에 있는 것을 확장): `unique_id` 무효 시 `rrn_enc`·`rrn_bidx`·`rrn_bidx_key_id` + [제안] `rrn_front6`·`rrn_back1` = NULL, 감사 `customer_rrn_purged`(reason). `claim_party.rrn_enc`·계좌 사본은 건드리지 않음(7B).
+- D-058 변경분(0031, §10-2에 더함): `consent_request.channel text NOT NULL DEFAULT 'link' CHECK (channel IN ('link','in_person'))`, `in_person`이면 `token_hash`·`second_factor`·`attempts`·`max_attempts`·`expires_at` NULL 허용(`CHECK (channel = 'in_person' OR (token_hash IS NOT NULL AND second_factor IS NOT NULL AND expires_at IS NOT NULL))`, 기존 NOT NULL·DEFAULT는 이 CHECK로 옮김, SE-02 경미)·생성 즉시 `completed`, 평문 메타 `signer_ip inet`·`signer_user_agent text`·`document_version_hash bytea`·`signed_at timestamptz`·`collected_by_role text`. 증빙 파일은 api가 테넌트 DEK로 암호화(`created_by='server'`). `consent_record` INSERT는 assistant 허용(8A).
+- D-059 변경분(0033, §10-3에 더함): `assert_dek_owner` → `assert_dek_tenant`, `result_enc` SELECT는 bz_crypto만, `created_by='assistant_device'` 개념 없음. 파기 = 행 DELETE + 감사.
+
+### 11-5. ERD 텍스트(바뀐 부분)
+
+```
+ref.kms_key_version (purpose: totp_secret | tenant_dek | tenant_index | …)
+  └─< app.data_key [scope=tenant] (tenant_id, purpose field|index, status, wrapped_kek, kms_key_version)
+        ├─< (enc_dek_id) customer.rrn_enc / medical_note_enc, bank_account.account_enc,
+        │                 claim.values_enc / account_enc, claim_party.rrn_enc / id_card_enc, *.stroke_enc,
+        │                 coverage_analysis.result_enc, file_object.file_key_enc
+        ├─< file_object.data_key_id
+        └─< customer.rrn_bidx_key_id  (purpose=index)
+
+app.app_user ─< app.device_key (ECDH 공개키, status pending|active|revoked, 최대 active 3)
+     │            ├─< app.device_email_approval (15분 1회용)
+     │            └─< app.auth_session (state pending_device|active, pop_nonce_hash; 기기당 1, 사용자당 2)
+     │                     └─< app.refresh_token (1회용 회전, 1일)
+     ├── app.user_totp (필수) ─ app.mfa_recovery_code (10개)
+     └─< app.rrn_oracle_quota (tenant, day, kind)
+```

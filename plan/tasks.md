@@ -3,6 +3,7 @@
 > 작성: planner / v0.3 / 2026-11-11 (D-024·PoC 결과·환경 제약 반영; v0.3: 001b·001c·004 완료, 100~103 부분 완료, 004 검수 권고 후속, N38 반영, 조사 결과 반영). 마일스톤·결정 대기 근거는 `plan/roadmap.md`. 규칙은 `AGENTS.md`(§4 병렬, §5 보고, §8 검증 게이트).
 > 모든 구현 TASK는 AGENTS.md §8 흐름(coder → debugger 실제 실행 → reviewer 독립 판정 → UI는 web-tester → Master 커밋)을 따른다. 표에는 **주 담당**만 쓴다.
 > v0.4(2026-11-18, architect가 planner 역할로 갱신): 협업자 PR 검토 결정 D-025~D-036 반영. TASK-004d(CI postgres:17 잡) 신설, 012·036·013·014·015·016·017·031·032·044·063·075·080·082·084의 done_when·선행·파일 영역 보강. Q-P6 해소(D-025).
+> v0.5(2026-11-27, architect가 planner 역할로 갱신): D-060(서버 측 암호화, D-024 대체)·D-061(인증·세션) 반영. **SE 트랙 신설**(§2 끝), M-ENC 미완료 TASK와 UX-25·40·41 대체, UX-22~24·27·42~45·90 선행·내용 정정.
 > v0.1 대비 변경: ① 암호화 TASK를 D-024(기기 보관 키·브라우저 복호화·`mfa_at` 게이트)로 재정의, '세부 확정 대기'는 제거하고 사용자 미결에 묶인 것만 '결정 대기' ② TASK-034 대체, scope-draft §5-11 P-1~P-8 매핑(§2 M0) ③ 상태 갱신 ④ 환경 제약(Docker·PG 없음) 반영 ⑤ S2 인스턴스+compose 안(N34) 반영.
 
 ## 0. 범례
@@ -151,7 +152,9 @@ done_when:
 
 done_when: 020 — dev 구동·API 헬스 호출·PWA 설치성·오프라인 폴백, 번들 분석에서 `crypto-core`가 `platform/keystore` 경유로만 참조됨. 021 — variant가 `data-*`로 노출, 하드코딩 색·간격 lint 0건, 키보드·포커스, 카탈로그. 022 — 360·390·430px 점검 PASS, 콘솔 오류 0. 023 — 컴포넌트 재사용, 운영자 라우트 보호, 민감정보 영역 없음. 024 — 로그인 E2E, 오류 메시지가 계정 존재를 노출하지 않음, 세션 만료 처리.
 
-### M-ENC — 키 관리·필드 암호화 (트랙 D, D-024 기준)
+### M-ENC — 키 관리·필드 암호화 (트랙 D, D-024 기준) — **2026-11-27 D-060으로 기준 대체**
+
+> 완료된 TASK(030·031·032 등)는 이력이다. 남은 것: TASK-038 → **대체됨(SE-08a)**, TASK-039 → **대체됨(SE-00, 기능 폐지)**, TASK-085b → **대체됨(폐지, N30 종결)**, TASK-035 → **대체됨(SE-02)**, D053-M3a → **대체됨(SE-00, 기능 폐지 — 검증 대기 중단)**. 새 작업은 §2 끝 SE v2 트랙에서 한다.
 
 '결정 대기'는 사용자 미결(N25·N29·N30·N31)에 묶인 것만 남겼다. 구조는 decisions D-024·scope-draft §5·schema v0.5를 따른다: 기기 키쌍(ECDH P-256, non-extractable) → DEK를 활성 기기 공개키마다 래핑 → 데이터 봉투(AAD `"bz1"|tenant_id|dek_id|field_type`), 복호화는 브라우저에서만. 알고리즘은 [제안]이며 TASK-101(X25519 조사) 결과에 따라 `alg` 값 추가 가능.
 
@@ -388,12 +391,12 @@ done_when
 | UX-16 | StatusBadge·ToggleBadgeGroup·Notice(Alert 래퍼)·EmptyState·DescriptionList·StepDialog | coder(S, 150K) | 선행 대기 | `front/ui/src/{status-badge,toggle-badge-group,notice,empty-state,description-list,step-dialog}/**` | UX-01 |
 | UX-20 | 앱 셸 적용: `app/routes.tsx`·레이아웃 교체, 기존 AppHeader 제거, 홈 최소 대시보드(최근 고객·제출 대기 청구), 메뉴 9개 자리(미구현 항목은 항목 숨김) | coder(S, 250K) | 선행 대기 | `front/web/src/{app/**,pages/home*,pages/layout*}`(라우트·진입점 소유는 이 TASK만) | UX-10 |
 | UX-21 | 고객 목록: 툴바(검색·퍼널 아이콘 필터·정렬 Popover·칩), 테이블 40px, StatusBadge — R1-17 | coder(S, 200K) | 선행 대기 | `front/web/src/features/customers/{list,components}/**`, `pages/customers.*` | UX-20, UX-16 |
-| UX-22 | 고객 등록 폼: 2열 조밀 폼, RrnInput(생년월일·성별 읽기 전용 파생), 등록 후 동의 안내 자리 — R1-07·12·13. 주민번호 저장·중복 연결은 UX-41 | coder(S, 250K) | 선행 대기 | `front/web/src/features/customers/{create,components}/**` | UX-20, UX-12, UX-11 |
-| UX-23 | 고객 상세: 탭 5종(URL 동기), 동의 탭 자리, 메모 문구 "등록한 기기에서 열람"(R1-15), 보장분석 탭 자리 | coder(S, 250K) | 선행 대기 | `front/web/src/features/customers/detail/**` | UX-20, UX-16 |
-| UX-24 | 청구 작성 개편: 섹션형+sticky 요약, 보험 종류 ToggleBadgeGroup, CustomerCombobox, 사고 섹션 통합(저장 모델 둘인지 먼저 확인·보고 — R1-20), FileDropzone. 동의 게이트 UI는 자리만(UX-43) | coder(S, 400K) | 선행 대기 | `front/web/src/features/claims/**` | UX-20, UX-13, UX-14, UX-16, UX-11 |
-| UX-25 | 보안 화면: 기기 키 한 줄 행·2단계 인증 QR·직접 입력 접기·위험 링크 분리 — R1-01·02 | coder(S, 150K) | 선행 대기 | `front/web/src/features/security/**` | UX-20, UX-15 |
+| UX-22 | 고객 등록 폼: 2열 조밀 폼, RrnInput(생년월일·성별 읽기 전용 파생), 등록 후 동의 안내 자리 — R1-07·12·13. 주민번호 저장·중복 연결은 ~~UX-41~~ SE-12. (2026-11-27) 화면 배치만 하고 저장 경로는 지금 flows를 그대로 쓴다(평문 전환은 SE-17이 뒤에서 직렬로) | coder(S, 250K) | 선행 대기 | `front/web/src/features/customers/{create,components}/**` | UX-20, UX-12, UX-11 |
+| UX-23 | 고객 상세: 탭 5종(URL 동기), 동의 탭 자리, ~~메모 문구 "등록한 기기에서 열람"(R1-15)~~ → **문구 "2단계 인증 확인 후 열람"**(D-060, R1-15 정정), 보장분석 탭 자리. 열람 흐름 변경은 SE-17 | coder(S, 250K) | 선행 대기 | `front/web/src/features/customers/detail/**` | UX-20, UX-16 |
+| UX-24 | 청구 작성 개편: 섹션형+sticky 요약, 보험 종류 ToggleBadgeGroup, CustomerCombobox, 사고 섹션 통합(저장 모델 둘인지 먼저 확인·보고 — R1-20), FileDropzone. 동의 게이트 UI는 자리만(UX-43). (2026-11-27) 새 암호화 코드를 추가하지 않고 기존 flows 호출만 옮긴다 — 평문 전환은 SE-17(직렬, Q-SE1) | coder(S, 400K) | 선행 대기 | `front/web/src/features/claims/**` | UX-20, UX-13, UX-14, UX-16, UX-11 |
+| UX-25 | ~~보안 화면: 기기 키 한 줄 행·2단계 인증 QR·직접 입력 접기·위험 링크 분리 — R1-01·02~~ | — | **대체됨(SE-16)** | — | — |
 | UX-26 | 보장분석 화면 개편: 입력 Collapsible 자동 접힘, "분석 결과" 용어, 사용법 모달(영상은 사용자 제공, 없으면 placeholder), 저장 영역 자리 — R1-04·05·06 | coder(S, 250K) | 선행 대기 | `front/web/src/features/coverage-analysis/**` | UX-20, UX-14 |
-| UX-27 | 고객 일괄 업로드: 템플릿 내려받기, CSV·XLSX 파싱(`papaparse`·`read-excel-file`), 미리보기·검증, 중복 표시(blind index는 UX-40 이후), 오류 CSV — R1-08 | coder(S, 350K) | 선행 대기 | `front/web/src/features/customers/bulk-import/**` | UX-21, UX-13, UX-16, UX-40(중복 부분) |
+| UX-27 | 고객 일괄 업로드: 템플릿 내려받기, CSV·XLSX 파싱(`papaparse`·`read-excel-file`), 미리보기·검증, 중복 표시(서버가 행별 `customer_rrn_set` 결과로 보고, D-057 서버판 ③ — 브라우저 bidx 계산 없음), 오류 CSV — R1-08 | coder(S, 300K) | 선행 대기 | `front/web/src/features/customers/bulk-import/**` | UX-21, UX-13, UX-16, SE-11(중복 부분) |
 | UX-28 | 용어집 일괄 정정(7장)·`BRAND_NAME` 상수 한 곳(교체는 범위 밖)·남은 CSS Modules 구 컴포넌트 제거 | coder(H, 100K) | 선행 대기 | 화면 전체 문구·구 컴포넌트(직렬 단독) | UX-21~26 |
 | UX-29 | 조직 관리 흐름 점검(R1-23): 초대→mailpit 메일→수락→역할→보조자 배정을 스테이징에서 끝까지. 결함은 `info`가 아닌 `test/web/`에 기록 후 Master | web-tester(S, 150K) | 선행 대기 | `test/web/org/**` | UX-20 |
 | UX-30 | 실손 계산 엔진(2~5세대): `info/reference/dashboard-reference.html`의 계산 로직을 순수 함수로 이식, 골든 테스트(참조 값 대조) | coder(S, 250K), 검토 code-reviewer(S) | 착수 가능 | `packages/shared/src/incubating/indemnity/**`, `packages/shared/test/**` | 없음 |
@@ -402,16 +405,16 @@ done_when
 | UX-33 | 고지의무 판정 화면(DatePicker 범위, 면책 Notice 고정) | coder(S, 200K) | 선행 대기 | `front/web/src/features/disclosure/**` | UX-20, UX-32, UX-11, UX-16 |
 | UX-34 | 보험사 목록 화면(47곳, 검색·분류, 팩스 복사, 포털 링크). 서버에 목록 읽기 엔드포인트가 있는지 먼저 확인, 없으면 Master에 보고 | coder(S, 200K) | 선행 대기 | `front/web/src/features/insurers/**`(API 필요 시 `back/api/src/modules/insurers/**`는 Master 승인 후) | UX-20, UX-16 |
 | UX-35 | 감사 로그 검증 화면(관리자): 먼저 designer가 화면 스펙 작성(스펙 9-10), 이후 구현 | designer(S, 100K) → coder(S, 250K) | 선행 대기 | `design/**` → `front/web/src/features/audit-verify/**` | UX-20 |
-| UX-40★ | D-057 서버: 마이그레이션(`schema.md` §10-1), blind index(HMAC) 중복 확인 API, 고유식별정보 동의 선행 검증, 기존 `rrn_enc` 봉투 | coder(O, 500K) → 반박 검토(O, 150K) | **결정 대기**(D-057 검토 통과 후 착수) | `back/db/migrations/**`, `back/api/src/modules/customers/**`, `packages/shared/src/{codes,consents}/**`(공유 규칙) | D-057 |
-| UX-41★ | D-057 front: 기기 키 암호화 연동(`platform/keystore` 경유), blind index 요청, 중복 인라인 Notice, 열람 10초 재마스킹 | coder(O, 400K) | 선행 대기 | `front/web/src/platform/keystore/**`, `features/customers/{create,detail}/**`(UX-22·23과 직렬) | UX-40, UX-22, UX-23 |
-| UX-42★ | D-058 서버: `consent_request`·DEFINER 함수·`consent_evidence` 경로, 청구 제출 동의 게이트, shared `validateConsentRecord` 개정 | coder(O, 600K) → 반박 검토(O, 200K) | **결정 대기**(D-058 검토 통과 후) | `back/db/migrations/**`, `back/api/src/modules/{consents,claims}/**`, `packages/shared/src/consents/**` | D-058, UX-40(마이그레이션 번호·shared 직렬) |
-| UX-43 | D-058 front: 동의 탭(대면 서명·링크 보내기), 고객용 동의 링크 페이지, 청구 제출 게이트 UI | coder(S, 450K), 암호 부분 검토(O) | 선행 대기 | `front/web/src/features/{consents,claims/gate}/**`, `pages/consent-link*` | UX-42, UX-23, UX-24 |
-| UX-44 | D-059 서버: `app.coverage_analysis`, field type 8, 256KiB 상한, RLS·트리거 | coder(S, 250K), 스키마 검토(O, 100K) | **결정 대기**(D-059 검토 통과 후) | `back/db/migrations/**`, `back/api/src/modules/coverage-analysis/**` | D-059, UX-42(마이그레이션 번호 직렬) |
-| UX-45 | D-059 front: 결과 암호화 저장·목록·열기·삭제, 직렬화 전 주민번호 제거 테스트, 고객 상세 보장분석 탭 연결 | coder(S, 250K) | 선행 대기 | `front/web/src/features/coverage-analysis/{save,list}/**`, `features/customers/detail/coverage-tab*` | UX-44, UX-26, UX-23 |
+| UX-40★ | ~~D-057 서버(기기 키·조직 색인 키판)~~ | — | **대체됨(SE-11)** | — | — |
+| UX-41★ | ~~D-057 front(keystore 암호화·bidx 계산)~~ | — | **대체됨(SE-12)** | — | — |
+| UX-42★ | D-058 서버판: `consent_request`(+`channel`·대면 메타, schema §11-4)·DEFINER 함수·`consent_evidence`(api가 테넌트 DEK로 암호화), 청구 제출 동의 게이트 + PDF 평문 데이터 API 게이트·`document_ready` 판정, assistant 동의 수집(8A), 철회 경고(R-13), DB·shared 엇갈림 픽스처, shared `validateConsentRecord`·`checkClaimConsents` 개정, `in_person`이면 2차 확인·시도 제한 열 NULL 허용 CHECK, 마이그레이션 0032 | coder(O, 500K) → 반박 검토(O, 150K) | 선행 대기 | `back/db/migrations/**`(0032), `back/api/src/modules/{consents,claims}/**`, `packages/shared/src/consents/**`(공유 규칙) | SE-02, SE-07(번호 0031), SE-06(sensitive 경로) |
+| UX-43 | D-058 front: 동의 탭(대면 서명·링크 보내기), 고객용 동의 링크 페이지(**평문 제출, 브라우저 암호화 없음**), 청구 제출 게이트 UI | coder(S, 400K) | 선행 대기 | `front/web/src/features/{consents,claims/gate}/**`, `pages/consent-link*` | UX-42, UX-23, UX-24, SE-15 |
+| UX-44 | D-059 서버판: `app.coverage_analysis`(api 암호화, `assert_dek_tenant`), field type 8, 256KiB 상한, `collect_use` 없으면 저장 거부, zod + 13자리 패턴 거부, RLS·트리거, 마이그레이션 0034 | coder(S, 250K), 스키마 검토(O, 80K) | 선행 대기 | `back/db/migrations/**`(0034), `back/api/src/modules/coverage-analysis/**` | SE-02, SE-11(번호), SE-06 |
+| UX-45 | D-059 front: 결과 저장(평문 API)·목록·열기(담당자만)·삭제, assistant는 저장만, 고객 상세 보장분석 탭 연결 | coder(S, 200K) | 선행 대기 | `front/web/src/features/coverage-analysis/{save,list}/**`, `features/customers/detail/coverage-tab*` | UX-44, UX-26, UX-23, SE-15 |
 | UX-46 | 주소 검색 api: juso 프록시(디바운스·캐시·쿼리 미로깅, 키는 `BZ_*_FILE`), 호출 한도 확인 | coder(S, 200K) | **결정 대기**(승인키 수령 후 착수) | `back/api/src/modules/address/**`, `back/api/src/config.ts`(공유) | 승인키 |
 | UX-47 | AddressSearch UI(Dialog·Tabs·결과 리스트)와 고객 등록 연결, 키 전에는 수동 입력 fallback만 | coder(S, 150K) | 선행 대기 | `front/ui/src/address-search/**`, `features/customers/create/address*` | UX-46, UX-22 |
 | UX-48 | 첨부 한도 조사(보험사·팩스 한도, R1-21)와 한도 설정값화(기본 50건·장당 20MB 유지) | researcher(S, 100K) → coder(S, 100K) | 착수 가능(조사) | `info/**` → `back/api` config·`features/claims/attachments*` | 조사 후 UX-13 |
-| UX-90 | 통합 스테이징 점검: 가입→TOTP→고객 등록(중복)→동의→청구(게이트)→보장분석 저장→계산기·고지의무·보험사 목록, 콘솔·CSP 오류 0 | web-tester(S, 250K) | 선행 대기 | `test/web/staging/**` | UX-20~35, UX-41·43·45 |
+| UX-90 | 통합 스테이징 점검: 가입→TOTP 등록(필수)→**새 기기 승인**→고객 등록(중복)→동의→청구(게이트)→보장분석 저장→계산기·고지의무·보험사 목록, 콘솔·CSP 오류 0. 보안 흐름 세부는 SE-23이 맡고 여기서는 업무 흐름만 | web-tester(S, 250K) | 선행 대기 | `test/web/staging/**` | UX-20~35, SE-12, UX-43·45, SE-23 |
 
 done_when(UX)
 - **공통(모든 UI TASK)**: ① `pnpm lint·format:check·typecheck·test` 초록 ② 프로덕션 빌드의 콘솔 CSP 위반 0 ③ 스테이징(bozone.subpa.kr) 실점검 통과(web-tester 또는 사용자). 아래는 TASK별 추가분.
@@ -422,17 +425,171 @@ done_when(UX)
 - **UX-20~28**: 화면별로 리뷰 항목(R1-xx 대조표 8장)이 화면에서 동작하고 구 CSS Modules 컴포넌트 import가 해당 화면에서 0이다. UX-24는 "사고 정보 저장 모델 확인" 결과가 보고서에 있다. UX-28은 용어집 금지어 grep 0건. 모두 스테이징 실점검 통과.
 - **UX-29**: 초대→수락→역할→보조자 배정이 스테이징에서 끝까지 통과하고 결함 목록이 있다.
 - **UX-30·32**: 참조 HTML 값과 골든 테스트 일치(케이스 수 명시), `Date.now()`·I/O 0, ARCHITECTURE §4.2 경계 lint 통과. **UX-31·33·34·35**: 화면에서 계산·판정·목록이 참조와 같은 결과를 내고 스테이징 실점검 통과.
-- **UX-40~47(서버·보안)**: 각 결정 반박 검토 PASS 후 착수. 실 PG(db-postgres 잡) 통과, RLS·감사 체인 `audit:verify` 0 종료, OpenAPI 스냅샷 변경은 의도한 것만. front 쪽(UX-41·43·45·47)은 스테이징 실점검 통과. UX-46은 키 파일 주입(저장소에 0건)·쿼리 로그 미기록 검사.
+- **UX-42~47(서버·보안)**: (2026-11-27) D-057~059 서버판과 D-060이 SE-02 반박 검토를 통과한 뒤 착수. 실 PG(db-postgres 잡) 통과, RLS·감사 체인 `audit:verify` 0 종료, OpenAPI 스냅샷 변경은 의도한 것만. front 쪽(UX-41·43·45·47)은 스테이징 실점검 통과. UX-46은 키 파일 주입(저장소에 0건)·쿼리 로그 미기록 검사.
 - **UX-90**: 위 흐름 전부 통과, 콘솔·CSP 오류 0, 결과 `test/web/staging/` 기록.
 
 병렬·충돌 영역
 - **직렬 게이트**: UX-01a → (UX-01b ∥ UX-01c) → C·S·B front 시작. lockfile은 UX-01a만 건드린다(이후 TASK가 의존성이 더 필요하면 Master에 보고).
-- **UX-01 이전부터 병렬 가능**: UX-30, UX-32(`packages/shared`, shared `index.ts` 연결은 Master 직렬), UX-48 조사, UX-40·42·44 서버(결정 검토 통과 후, 마이그레이션 번호는 40→42→44 직렬).
+- **UX-01 이전부터 병렬 가능**: UX-30, UX-32(`packages/shared`, shared `index.ts` 연결은 Master 직렬), UX-48 조사, ~~UX-40·42·44 서버~~ (2026-11-27) UX-42·44 서버는 SE v2 순서를 따른다(마이그레이션 0029 SE-00 → 0030 SE-04 → 0031 SE-07 → 0032 UX-42 → 0033 SE-11 → 0034 UX-44 → 0035 SE-20).
 - **C 트랙**: UX-10~16은 `front/ui/src/<컴포넌트>/` 폴더가 서로 달라 동시 3개까지 병렬. `front/ui/src/index.ts` export 줄은 각 TASK가 보고서에 적고 Master 지정 한 워커가 마지막에 한 번에 연결한다. UX-14는 UX-16(StatusBadge)과 직렬.
 - **S 트랙**: UX-20이 `app/routes.tsx`·layout을 소유한다(먼저). 이후 화면 TASK는 자기 `features/<기능>/`·`pages/<자기 페이지>`만 고치고, 라우트 추가가 필요하면 Master에 보고. 같은 `features/customers/`의 `list`(21)·`create`(22)·`detail`(23)은 하위 폴더가 분리돼 병렬 가능하나 UX-41은 22·23 뒤 직렬. UX-28은 전 화면 문구를 건드려 단독.
 - **권장 동시 실행**: 3개 이하(AGENTS §10).
 
 토큰 합계(대략, 검토·재작업 별도): F 570K · C 1,140K · S 2,350K · N 1,400K · B 2,950K(검토 포함) · 통합 250K = **약 8.7M**, 재작업·검토 여유 포함 **9~10M**.
+(2026-11-27 정정) UX-25(150K)·UX-40(650K)·UX-41(400K)이 SE로 넘어가고 UX-27·42~45가 줄어 UX 트랙은 **약 7.2M**이 된다 [추정]. SE 트랙은 아래 별도.
+
+### SE v2 — 서버 측 암호화 전환·인증 재설계 (2026-11-27, SE-02 반박 `review/SE-02_D-060-061_rebuttal.md` 반영) — **기준**
+
+바뀐 점(초판 대비): ① 폐지 기능을 먼저 지우는 **SE-00** 신설 ② SE-05를 SE-07에 합침 ③ 이메일 기기 승인은 **SE-08b(단계 2)** 로 분리 ④ SE-14(외부 앵커)는 **후속(오픈 후)** [제안, Master 확인] ⑤ B1·B2·S3·S4·S5·S6 done_when 추가 ⑥ 마이그레이션 번호 재배정 ⑦ `assert_dek_tenant`의 옛(기기 래핑) 분기를 두지 않는다 — 운영 데이터 0·SE-21 스테이징 초기화·Q-SE3 허용을 근거로, 전환기 호환 비용을 없앤다.
+
+단계: **[1] MVP = 스테이징 전환 완료**(서버 암호화·쿠키 인증·TOTP 필수·기존 기기 승인으로 스테이징이 끝까지 동작) / **[2] 오픈 전 = 운영 오픈 게이트**(D-057 서버판·이메일 승인·법률·운영 KMS·K12·정리) / **[후속]** 오픈 후.
+
+원칙(초판 유지): main 일자 운영, 커밋마다 CI 초록, 각 TASK가 자기가 깨뜨린 테스트를 같은 TASK에서 고친다, AGENTS §8 게이트, 공통 done_when ①~⑥(초판 원칙 절과 같음: lint·test·실 PG·`audit:verify`·OpenAPI 의도 변경·**스테이징 실점검**·평문 로그 grep).
+
+| ID | 단계 | 제목 | 담당(모델·토큰, 게이트 포함) | status | 파일 영역 | 선행 |
+|---|---|---|---|---|---|---|
+| SE-01 | 1 | 결정 기록(초판) + SE-02 반영 개정 | architect(O, 150K + 80K) | **완료(재판정 대기)** | `plan/{decisions,schema,tasks}.md` | 사용자 결정 |
+| SE-02 | 1 | 반박 검토(1차 완료: D-060 조건부 PASS, D-061 FAIL) → **재판정** | reviewer(O, 150K + 80K) | 재판정 대기 | `review/**` | SE-01 개정 |
+| SE-00 | 1 | **폐지 기능 선삭제**: 키 분실(`modules/key-loss/**`·`features/key-loss/**`·0017 `key_loss_*`), D-055 건너뛰기·D053-M3a 증인(0025·0026, `enrollment.ts` 5-2~5-4, Witness 화면), 파기 잡(`jobs/tasks/key-shred.ts`, 0018 `key_shred_*`·`internal_key_shred*` 정책·`file_unpurged_dek`), `sensitive_reentry`(+재입력 표시 화면), 0028 `dek_unrecoverable`, compose `key-shred` 서비스, 관련 테스트·docs/api 절. 마이그레이션 0029(제거 1차, schema §11-3 "1차" 행) | coder(S, 250K) → debugger(S, 60K) → 반박(O, 60K) | 선행 대기 | 위 경로 + `back/db/migrations/0029_*.sql`, `back/db/test/**`, `infra/compose/compose.yml`(이 TASK만) | SE-02 재판정 PASS |
+| SE-03 | 1 | KEK 공급자(AWS KMS 어댑터·로컬 파일)·테넌트 DEK/색인 키 서비스·캐시·EncryptionContext·AAD 기반 DEK 선택·운영 로컬 KEK 기동 거부 | coder(O, 320K) → debugger(S, 70K) → 반박(O, 110K) | 선행 대기 | 초판 SE-03과 같음(`config.ts` 공유는 이 TASK만) | SE-02 (∥ SE-00) |
+| SE-04 | 1 | 마이그레이션 0030(키 구조): `data_key` 테넌트 키화, `assert_dek_tenant`(옛 분기 없음), field type 9·252, `file_object.file_key_enc`, `sigreq_submit` 서버 경로 | coder(O, 330K) → debugger(S, 70K) → 반박(O, 100K) | 선행 대기 | `back/db/migrations/0030_*.sql`, `back/db/test/**` | SE-00(번호), SE-02 |
+| SE-05 | — | ~~마이그레이션(인증·세션)~~ | — | **SE-07에 합침** | — | — |
+| SE-06 | 1 | `modules/sensitive` 단일 경로 + 고객·계좌·청구·당사자 평문 입출력, 마스킹, `sensitive_full_view` 감사, K7 게이트(**세션 state=active·기기 증명 완료일 때만**, B1), 로그 위생, `decryptField` import 한정 lint + `wrapDek`·`unwrapDek`·`rewrapDek` 새 import 금지 lint | coder(O, 460K) → debugger(S, 110K) → reviewer(O, 110K) | 선행 대기 | 초판 SE-06과 같음 | SE-03, SE-04, SE-21(스테이징 초기화 먼저) |
+| SE-07 | 1 | 인증(D-061) **마이그레이션 0031 + API**: 쿠키 2개(14분/1일)·**절대 상한 7일**, Bearer 폐지, `/auth/session`(현재 sealed challenge 재조회 포함, S3), 로그인 TOTP 필수·등록 모드, 복구 코드 재등록, **관리자 초기화 B2 규칙**(전 세션 폐기·재등록은 기존 기기 또는 관리자 발급 일회성 코드만·감사·본인 알림), 전 비안전 메서드 Origin 훅(+`Sec-Fetch-Site` 보조, 예외 목록), K5 세션, **기기 바인딩 소지 증명(B1)**: `auth_session_admit`·바인딩·승인 직후 전환 모두 HPKE challenge 필수, `/devices/:id/use` 교체, refresh 증명(누락 401·불일치만 폐기, 직전 토큰 10초 유예 유지, S3) | coder(O, 560K) → debugger(S, 130K) → 반박(O, 160K) | 선행 대기 | `back/db/migrations/0031_*.sql`, `back/db/test/auth*`, `back/api/src/auth/**`, `back/api/src/modules/auth/**`, `back/api/src/modules/devices/routes.ts`의 `/use` 라우트(SE-08과 직렬), access 검증 플러그인 | SE-04 |
+| SE-08a | 1 | 기기 API(기존 기기 승인만): 요청·기존 기기 승인(소지 증명 + TOTP 5분)·폐기·목록, 상한 3, 승인 대기 세션 = 승인 API 외 전부 403, 관리자 초기화 뒤 첫 기기 승인 경로(관리자 일회성 코드) | coder(O, 260K) → debugger(S, 50K) → 반박(O, 70K) | 선행 대기 | `back/api/src/modules/devices/**` | SE-07 |
+| SE-09 | 1 | 파일 서버 발급 키 | coder(O, 260K) → debugger(S, 50K) → reviewer(O, 70K) | 선행 대기 | `back/api/src/modules/files/**` | SE-03, SE-04 |
+| SE-10 | 1 | 서명 링크 서버판(M6 비노출) | coder(S, 230K) → reviewer(O, 70K) | 선행 대기 | `back/api/src/modules/signing*/**` | SE-06 |
+| SE-15 | 1 | front 기반 전환: keystore 축소(ECDH 기기 키·HPKE challenge·파일 키), 쿠키 세션·`/auth/session`, RTK baseQuery, **refresh 단일 비행**(`navigator.locks` + BroadcastChannel로 결과·sealed challenge 공유, S3), `generated.ts` 재생성 | coder(O, 380K) → reviewer(O, 100K) | 선행 대기 | `front/web/src/platform/**`, `front/web/src/state/sessionSlice.ts` | SE-07, SE-08a, SE-09 |
+| SE-16 | 1 | front 보안 화면(UX-25 흡수): 로그인 TOTP·QR 등록·복구 코드·복구 재등록, 관리자 코드 입력 재등록, 승인 대기 화면, 기기 목록·폐기·승인, 조직 관리 OTP 초기화(일회성 코드 발급·대면 확인 안내), 세션 2개·기기 3대 안내 문구 | coder(S, 360K) → web-tester(S, 70K) | 선행 대기 | 초판 SE-16과 같음(`features/key-loss`는 SE-00이 삭제) | SE-15, UX-15 |
+| SE-17 | 1 | front 업무 경로 평문 전환 + M7 front 문구 | coder(S, 400K) → web-tester(S, 80K) | 선행 대기 | 초판 SE-17과 같음 | SE-15, SE-06, SE-09, SE-10 |
+| SE-19 | 1 | 테스트 헬퍼 서버판(쿠키·TOTP·기기 증명 로그인)·남은 테스트 이전·characterize 재기준(Q-SE2) | debugger(S, 200K) | 선행 대기 | `back/api/test/**`, `test/**` | SE-07(헬퍼) |
+| SE-21 | 1 | 스테이징 전환(초기화·로컬 마스터키·런북 "실데이터 금지") | devops(S, 120K) | 선행 대기 | `infra/**`(compose는 SE-00 뒤), `docs/infra/**` | SE-03, SE-00 |
+| SE-23 | 1 | 스테이징 보안 흐름 실점검(단계 1 범위) | web-tester(S, 220K) | 선행 대기 | `test/web/se/**` | SE-16, SE-17, SE-19 |
+| SE-08b | 2 | 이메일 기기 승인(K6 대체 경로): 링크 15분·대상 기기 고정·TOTP 필수·재설정 24시간·조직 owner·admin 금지·**TOTP 초기화(관리자·복구 재등록) 뒤 첫 새 기기 불가**(B2) + 이메일 승인 페이지 | coder(O, 140K) → 반박(O, 60K) (front 포함) | 선행 대기 | `back/api/src/modules/devices/email*`, `front/web/src/pages/device-approve*`(라우트는 Master) | SE-08a, SE-16 |
+| SE-11 | 2 | D-057 서버판: 마이그레이션 0033, `customer_rrn_set`(**(tenant, owner) advisory lock 아래 살아 있는 전 버전 확인 후 삽입**, S4)·`customer_rrn_dedup`·DB 쿼터·집계 감사, 동의 강제·철회 즉시 삭제, 색인 키 회전 잡, 일괄 경로 | coder(O, 380K) → debugger(S, 70K) → 반박(O, 110K) | 선행 대기 | 초판 SE-11과 같음(번호 0033) | UX-42(0032), SE-06 |
+| SE-12 | 2 | D-057 front | coder(S, 240K) → web-tester(S, 40K) | 선행 대기 | 초판 SE-12와 같음 | SE-11, SE-17, UX-22, UX-23 |
+| SE-13 | 2 | jobs: KEK 재래핑, 테넌트 해지 파기, 동의 만료 13자리 삭제(`key-shred` 제거는 SE-00) | coder(S, 150K) → debugger(S, 30K) | 선행 대기 | `back/jobs/src/tasks/**` | SE-04, SE-03 |
+| SE-18 | 2 | 대외 문서·법률 문구(M7·M8) | doc(S, 200K) → 사용자 법률 확인 | 선행 대기 | 초판 SE-18과 같음 | SE-07·08a API 확정 |
+| SE-20 | 2 | 제거 2차(contract): 마이그레이션 0035(§11-3 "2차" 행), crypto-core DEK 래핑 함수·shared crypto-ports 정리, 옛 enrollment 재래핑 코드 | coder(O, 150K) → debugger(S, 40K) → 반박(O, 60K) | 선행 대기 | `back/db/migrations/0035_*.sql`, `packages/crypto-core/**`, `packages/shared/src/crypto-ports/**`(공유) | SE-08a, SE-15~17, UX-44(0034) |
+| SE-22 | 2 | 운영 준비 + **운영 오픈 게이트**(KMS·키 정책·알람·IAM 키·K12 수단(N-SE1 결정 후)·KMS 키 정책 관리 주체 = 승인자 [제안 E]) | devops(S, 200K) → 반박(O, 100K) | 결정 대기(N-SE1·N-SE2·사용자 할 일) | 초판 SE-22와 같음 | SE-03, 사용자 할 일 |
+| SE-14a | 2 | `support_access_grant` 연동(grant 없는 지원 세션의 sensitive 호출 거부·감사) + 최소판 외부 앵커(체인 머리 해시를 하루 1회 외부 메일로 발송하는 잡) | coder(O, 150K) → reviewer(O, 50K) | 선행 대기 | `back/api/src/modules/support*/**`, `back/jobs/src/tasks/audit-anchor*` | SE-06 |
+| SE-14b | 후속 | R2 Object Lock 앵커·owner "열람 기록" 화면·API | coder(O, 150K) → reviewer(O, 40K) | 선행 대기 | `back/api/src/modules/audit*/**`, `front/web/src/features/audit*/**` | SE-14a |
+| SE-24 | 후속 | 서버 PDF(K8 2단계) | coder(S, 300K) | 결정 대기 | ARCHITECTURE 개정 후 | K8 |
+
+done_when 추가·변경(초판 done_when에 더한다. 충돌하면 여기를 따른다)
+- **SE-00**: 0025판 `device_enroll_progress·missing·activate`·0018판 `signature_immutable`을 표식·파기 참조 없는 판으로 되돌린 뒤에도 기존 기기 등록 테스트 통과, `internal_key_shred*` 정책 0개, 폐지 객체(schema §11-3 1차)가 `pg_catalog`에 0개, 해당 라우트·화면·잡 import grep 0, 남는 기기 폐기·세션 폐기 테스트 유지(R-11), 스테이징에서 로그인·기기 목록·고객 화면이 열린다(재입력 표시 없음).
+- **SE-04**: 초판 "전환기 기존 테스트 전부 통과"를 **삭제**한다. 대신 기기 래핑 DEK로 쓰기 시도는 `assert_dek_tenant`가 거부(테스트).
+- **SE-07(B1·B2·S3)**: ① 다른 브라우저에서 기존 기기 id로 바인딩 시도 → `pending_device` 유지·403·감사 ② 증명 없이 `/devices/:id/use` → 403 ③ pending 세션의 전체값·읽기 API 403 ④ 관리자 초기화 → 대상 세션 전부 폐기·감사 `totp_reset`·본인 메일 ⑤ 초기화된 사용자: 등록 기기 증명 없이·관리자 코드 없이 재등록 시도 → 403, 관리자 코드는 1회용·만료(30분 [제안])·발급자 기록 ⑥ 두 탭 동시 refresh → 둘 다 세션 유지 ⑦ 새로고침 직후 refresh 성공(`/auth/session` 재조회) ⑧ 증명 누락 → 401·세션 유지, 불일치 → 폐기 ⑨ 절대 상한 7일 지난 세션 refresh 거부 ⑩ 다른 Origin·Origin 없는 POST 403, 예외 목록 외 경로 없음.
+- **SE-08a**: 승인은 승인 기기 소지 증명 + TOTP 5분 없으면 거부, 승인된 기기도 **자기 세션 바인딩 증명** 뒤에만 active 세션(B1).
+- **SE-08b**: TOTP 초기화·복구 재등록 뒤 첫 새 기기의 이메일 승인 → 거부, 비밀번호 재설정 24시간 안 거부, 조직 owner·admin 거부, 링크가 다른 기기를 승인할 수 없음.
+- **SE-11(S4)**: 회전 중(옛·새 버전 공존) 같은 담당자 같은 주민번호 동시 삽입 2건 → 1건만 성공.
+- **SE-15(S3)**: 탭 3개 동시 만료 → refresh 요청 1건, 나머지 탭은 공유 결과로 진행.
+- **SE-20(S6)**: "0003·0012·0015·0017·0018·0025·0026·0028에서 만든 객체 중 schema §11-3 유지 목록 외 0개"를 역방향 검사.
+- **SE-22(S5) 운영 오픈 게이트 체크리스트**: ① 법률 확인(제24조의2 주민번호 처리 근거·처리위탁·R2 국외 이전·안전성 확보조치·대외 문구) 사용자 완료 표시 ② SE-11 회전 잡 완료 ③ v1 약관 재동의 스테이징 확인 ④ K12 수단·KMS 키 정책 설정 실확인(osqtr 단독 배포 시도 실패) ⑤ N-SE3 결정 ⑥ SE-20(제거 2차) 완료 ⑦ SE-14a 완료. **운영 `customer_rrn_storage` 플래그는 기본 off, ①이 끝난 뒤에만 켜고 켤 때 감사**한다.
+- **SE-23(단계 1)**: 초판 흐름에서 이메일 승인·13자리 저장 항목은 단계 2 점검(SE-08b·SE-12 done_when의 스테이징 점검)으로 옮기고, B1 시나리오(다른 브라우저에서 기기 id 바인딩 차단)·두 탭 refresh·관리자 초기화 → 관리자 코드 재등록을 추가.
+
+마이그레이션 번호 [제안, 착수 시 Master 확정]: 0029 SE-00(제거 1차) → 0030 SE-04 → 0031 SE-07 → 0032 UX-42 → 0033 SE-11 → 0034 UX-44 → 0035 SE-20(제거 2차).
+
+병렬·충돌: 직렬 축 SE-02 → (SE-00 ∥ SE-03) → SE-04 → SE-07 → SE-08a → SE-15 → (SE-16 ∥ SE-17) → SE-23. SE-04 뒤 SE-06·SE-09 병렬(SE-21 선행), SE-06 뒤 SE-10. `modules/devices/**`: SE-00 → SE-07(`/use`만) → SE-08a → SE-08b 직렬. 나머지는 초판 규칙과 같음.
+
+작업량(게이트 포함) [추정]
+| 단계 | TASK | 토큰 |
+|---|---|---|
+| 1 MVP | SE-00~04·06·07·08a·09·10·15~17·19·21·23 (+SE-01·02 개정·재판정) | **약 6.4M** |
+| 2 오픈 전 | SE-08b·11·12·13·14a·18·20·22 | **약 2.2M** |
+| 합계 | | **약 8.4M**(검토자 7.8~8.3M 상단보다 약간 큼: B1·B2·S3 추가분 약 0.2M) |
+| 후속(합계 밖) | SE-14·24 | 약 0.7M |
+| 대체·상쇄(합계 밖, 신뢰 낮음) | UX-25·40·41 대체 약 1.2M, UX-27·42~45 축소 약 0.35M | 순증은 약 6.9M |
+
+### (이력) SE 초판 — SE-02 반박 전. **사용하지 않는다**, 기준은 위 "SE v2". 초판 done_when·파일 영역은 v2가 "초판과 같음"으로 가리킬 때만 참조
+
+원칙
+- **확장 → 전환 → 제거**(schema §11-0). main 일자 운영이라 커밋마다 CI가 초록이어야 하고 스테이징은 main마다 자동 배포된다. 옛 객체는 SE-20에서만 지운다. 각 TASK는 **자기가 깨뜨린 테스트를 같은 TASK에서 고친다.**
+- 모든 구현 TASK는 AGENTS §8 게이트(coder → debugger 실행 → reviewer 독립 판정 → UI는 web-tester → Master 커밋). 아래 "담당" 칸에 게이트 워커와 토큰을 모두 적었다. 등급 H/S/O, 토큰은 읽기 포함 대략치.
+- **공통 done_when**: ① `pnpm lint·format:check·typecheck·test` 초록 ② 실 PG(CI db-postgres 잡) 초록 ③ `audit:verify` 0 종료 ④ OpenAPI 스냅샷 변경은 의도한 것만 ⑤ 해당 흐름이 **스테이징(bozone.subpa.kr)에서 실점검 통과**(서버 TASK는 debugger가 스테이징 API로, UI TASK는 web-tester) ⑥ 평문이 로그·오류 응답에 없음(로그 grep 테스트).
+
+| ID | 제목 | 담당(모델·토큰) | status | 파일 영역 | 선행 |
+|---|---|---|---|---|---|
+| SE-01 | 결정 기록: D-060·D-061, D-057~059 서버판, schema §11, 이 TASK 표 | architect(O, 150K) | **완료(검토 대기)** | `plan/{decisions,schema,tasks}.md` | 사용자 결정 |
+| SE-02 | **반박 검토**: D-060·D-061·D-057 서버판(F1~F5 재판정, M1~M8 반영 확인), schema §11 | reviewer(O, 150K) | 착수 가능 | `review/**` | SE-01 |
+| SE-03 | KEK 공급자(AWS KMS 어댑터·로컬 파일)·테넌트 DEK/색인 키 서비스·캐시(TTL 5분·0 채움)·EncryptionContext·**AAD 기반 DEK 선택**·운영 로컬 KEK 기동 거부(M2) | coder(O, 350K) → debugger(S, 80K) → 반박(O, 120K) | 선행 대기 | `back/api/src/{adapters/kms/**,auth/key-provider.ts,keys.ts}`, `back/api/src/modules/sensitive/keyring*`, `back/api/src/config.ts`(공유, 이 TASK만), `packages/shared/src/crypto-ports/index.ts`(공유 export — Master 알림) | SE-02 |
+| SE-04 | 마이그레이션 0029(확장): `data_key` 테넌트 키화, `assert_dek_tenant`(전환기 옛 분기 유지), field type 9·252, `file_object.file_key_enc`, `sigreq_submit` 서버 암호화 경로 | coder(O, 450K) → debugger(S, 100K) → 반박(O, 150K) | 선행 대기 | `back/db/migrations/0029_*.sql`, `back/db/test/**` | SE-02 (∥ SE-03) |
+| SE-05 | 마이그레이션 0030(확장): 세션 정책 `auth_session_admit`, refresh challenge, `device_email_approval`, TOTP 초기화·복구 재등록 함수, `revoke_reason` 값, 기기 등록 함수 단순판 | coder(O, 300K) → debugger(S, 60K) → 반박(O, 120K) | 선행 대기 | `back/db/migrations/0030_*.sql`, `back/db/test/auth*`·`m9-device*` | SE-04(번호 직렬) |
+| SE-06 | `modules/sensitive` 단일 암·복호화 경로 + 고객·계좌·청구·당사자 평문 입출력, 마스킹 응답, `sensitive_full_view` 감사, K7 게이트 훅, 로그 위생(zod·DB detail·`err.cause`), `decryptField` import 한정 lint | coder(O, 500K) → debugger(S, 120K) → reviewer(O, 120K) | 선행 대기 | `back/api/src/modules/{sensitive,customers,claims,claim-parties}/**`, `back/api/src/logging.ts`, `tooling/eslint/**`(공유 — lint 규칙 한 줄, Master 알림) | SE-03, SE-04 |
+| SE-07 | 인증 API(D-061): 쿠키 `__Host-at` 14분·`__Host-rt` 1일, Bearer 폐지, `/auth/session`, 로그인 TOTP 필수·등록 모드(QR)·복구 코드 10개, 복구 코드 → 재등록, owner·admin 초기화(+재등록 전 이메일 확인), 전 비안전 메서드 Origin 검사 훅, 동시 세션 K5, refresh 소지 증명(M3) | coder(O, 400K) → debugger(S, 100K) → 반박(O, 150K) | 선행 대기 | `back/api/src/auth/**`, `back/api/src/modules/auth/**`, access 검증 플러그인 파일(착수 시 위치 확인 후 Master 보고) | SE-05 |
+| SE-08 | 기기 API: `devices/enrollment.ts` 축소(요청·기존 기기 승인(소지 증명+TOTP)·폐기·목록, HPKE challenge 유지 M5), 이메일 승인(TOTP·24시간·조직 owner·admin 금지), 상한 3, 승인 대기 세션 = 승인 API 외 전부 403, `modules/key-loss/**` 라우트 해제 | coder(O, 350K) → debugger(S, 60K) → 반박(O, 120K) | 선행 대기 | `back/api/src/modules/{devices,key-loss}/**` | SE-05, SE-07 |
+| SE-09 | 파일 서버 발급 키: 업로드 전 파일 키 발급(1회용·만료), 다운로드 키(K7·감사), 첨부·서류·동의 증빙 공통 | coder(O, 300K) → debugger(S, 60K) → reviewer(O, 80K) | 선행 대기 | `back/api/src/modules/files/**` | SE-03, SE-04 |
+| SE-10 | 서명 링크 서버판: 고객 평문 제출 → api 암호화·commitment 계산, **고객 화면 민감 값 비노출**(M6) 응답 스키마 고정 | coder(S, 250K) → reviewer(O, 80K) | 선행 대기 | `back/api/src/modules/signing*/**` | SE-06 |
+| SE-11 | D-057 서버판 서버: 0032(§11-4), `customer_rrn_set`·`customer_rrn_dedup`·DB 쿼터·집계 감사, 동의 강제·철회 즉시 삭제(7B), 색인 키 **회전 잡**(운영 오픈 전 필수, F5), 일괄 등록 경로 | coder(O, 450K) → debugger(S, 80K) → 반박(O, 150K) | 선행 대기 | `back/db/migrations/0032_*.sql`, `back/api/src/modules/customers/**`(SE-06 뒤 직렬), `back/jobs/src/tasks/rrn-index*`, `packages/shared/src/{codes,consents,customers}/**`(공유) | UX-42(번호·`customer_consent_valid`), SE-06 |
+| SE-12 | D-057 front: RrnInput 저장 연결(평문 전송), 중복 인라인 Notice(같은 담당자 차단·다른 담당자 경고), 전체값 열람 step-up(TOTP 5분)·10초 재마스킹 | coder(S, 300K) → web-tester(S, 50K) | 선행 대기 | `front/web/src/features/customers/{create,detail}/**`(UX-22·23·SE-17 뒤 직렬) | SE-11, SE-17, UX-22, UX-23 |
+| SE-13 | jobs: `key-shred` 제거, KEK 재래핑 잡, 테넌트 해지 파기 잡, 동의 만료 13자리 삭제 일일 작업 | coder(S, 250K) → debugger(S, 60K) | 선행 대기 | `back/jobs/src/tasks/**`(SE-11의 `rrn-index*` 제외) | SE-04, SE-03 |
+| SE-14 | 감사 체인 외부 앵커(R2 Object Lock 또는 owner 메일) + `support_access_grant` 연동(grant 없는 지원 세션의 sensitive 호출 거부) + owner "열람 기록" API | coder(O, 300K) → reviewer(O, 80K) | 선행 대기 | `back/jobs/src/tasks/audit-anchor*`, `back/api/src/modules/{support*,audit*}/**` | SE-06 |
+| SE-15 | front 기반 전환: keystore 축소(기기 ECDH 키 + HPKE challenge 개봉 + 파일 키 암·복호화만), `enroll/{crypto,rewrap}` 제거, 토큰 메모리 보관 제거·쿠키 세션·`/auth/session`, RTK baseQuery, refresh 소지 증명 헤더, `generated.ts` 재생성 | coder(O, 400K) → reviewer(O, 100K) | 선행 대기 | `front/web/src/platform/**`, `front/web/src/state/sessionSlice.ts` | SE-07, SE-08, SE-09 |
+| SE-16 | front 보안 화면(UX-25 흡수): 로그인 TOTP·첫 등록 QR(UX-15)·복구 코드 표시·복구 재등록, 승인 대기 화면, 기기 목록·이름·폐기·승인, 이메일 승인 페이지(TOTP 입력), 조직 관리의 OTP 초기화, `features/key-loss/**` 삭제, Witness 화면 삭제 | coder(S, 450K) → web-tester(S, 80K) | 선행 대기 | `front/web/src/features/{auth,devices,security,key-loss}/**`, `features/org/components/OrganizationPanel.tsx`, `pages/{login*,device-approve*}`(라우트 추가는 Master 보고) | SE-15, UX-15 |
+| SE-17 | front 업무 경로 평문 전환: customers·claims·delivery·sign·PDF 1단계(api 평문 데이터 → 브라우저 PDF) + 화면 문구(M7 front 목록 10여 곳) | coder(S, 450K) → web-tester(S, 80K) | 선행 대기 | `front/web/src/features/{customers/{api,flows}.ts,customers/components/**,claims/**,delivery/**,sign/**}`(UX-22·23·24 뒤 직렬, Q-SE1) | SE-15, SE-06, SE-09, SE-10 |
+| SE-18 | 대외 문서·법률 문구(M7·M8): `data/legal/{planner_terms,privacy_policy,processing_entrustment}` v1 초안 + 0027 재동의 흐름 확인, `features/legal/model/index.ts` 문구, `SPECS.md`·`plan/scope-draft.md` 문구(Master 반영), `docs/api/**`(devices.md 재작성, D-055·witness 절 삭제, auth 쿠키·TOTP), api 주석 | doc(S, 200K) → 사용자 법률 확인(K9) | 선행 대기 | `data/legal/**`, `docs/api/**`, `front/web/src/features/legal/model/**`, `SPECS.md`(공유, Master) | SE-01(초안), SE-07·08 API 확정(docs/api) |
+| SE-19 | 테스트 기반: `back/api/test/support.ts`의 `wrapDek`·HPKE 기기 등록 헬퍼 → 서버판 헬퍼(쿠키 로그인·TOTP·기기 승인), 약 25개 테스트(documents·files·signature-stroke·claim-pdf-documents·idempotency/*·characterize/{sensitive,signing,devices}) 이전, **characterize 기준선 재설정은 Q-SE2로 Master 결정 후**, 최종 회귀 | debugger(S, 400K) | 선행 대기(헬퍼는 SE-07 직후 착수, 최종 회귀는 SE-20 전) | `back/api/test/**`, `test/**` | SE-07(헬퍼), SE-06~10(이전) |
+| SE-20 | 제거(contract): 0034(schema §11-3 목록), crypto-core `wrapDek`·`unwrapDek`·`rewrapDek`·`data-key` 래핑 제거(`hpke.ts`는 challenge용 유지), shared crypto-ports 정리, `modules/key-loss/**`·`devices` 증인 코드 삭제 | coder(O, 250K) → debugger(S, 60K) → 반박(O, 100K) | 선행 대기 | `back/db/migrations/0034_*.sql`, `packages/crypto-core/**`, `packages/shared/src/crypto-ports/**`(공유), `back/api/src/modules/{key-loss,devices}/**` | SE-08, SE-13, SE-15~17, SE-19(이전 완료), UX-44 |
+| SE-21 | 스테이징 전환: DB 초기화·R2 스테이징 객체 삭제·재가입 절차, 로컬 마스터키 파일 비밀 추가, compose `key-shred` 제거, 런북 "스테이징 실데이터 금지"(M2) | devops(S, 120K) | 선행 대기 | `infra/**`, `docs/infra/**` | SE-03, **SE-06 커밋 직전에 실행**(첫 평문 경로가 스테이징에 올라가기 전) |
+| SE-22 | 운영 준비(오픈 게이트): KMS 키(서울)·키 정책(api 주체만·EncryptionContext·`aws:SourceIp`·관리 주체 분리·삭제 대기 30일), CloudTrail→알람(키 정책 변경·Decrypt 빈도), IAM 키 주입, **운영 배포 워크플로 + K12 승인 게이트(N-SE1 방식)**, 승인자 체크리스트, 운영 비밀 분리 | devops(S, 200K) → 반박(O, 100K) | 결정 대기(N-SE1·N-SE2·사용자 할 일) | `infra/aws/**`, `.github/workflows/deploy-prod.yml`(CI 공유, Master), `docs/infra/**` | SE-03, 사용자 할 일 ①~⑥ |
+| SE-23 | 스테이징 보안 흐름 실점검 | web-tester(S, 250K) | 선행 대기 | `test/web/se/**` | SE-16, SE-17, SE-12, SE-20, SE-21 |
+| (후속) SE-24 | 서버 PDF 생성(K8 2단계, `front/pdf` 이동 = ARCHITECTURE 개정) | coder(S, 300K) | 결정 대기(팩스 API·OCR 시점) | ARCHITECTURE 개정 후 | K8 |
+
+done_when(SE, 공통 위에 더함)
+- **SE-02**: D-057 F1~F5 각각 "해소/남음/새 위험" 판정과 근거, M1~M8 반영 여부 표, PASS/FAIL. 이전 판정에 동조하지 않음.
+- **SE-03**: KMS 어댑터는 가짜 KMS로 EncryptionContext 불일치 거부 테스트, `NODE_ENV=production` + 로컬 KEK면 기동 실패 테스트, 봉투 AAD의 tenant와 세션 tenant가 다르면 복호화 전 거부·감사 테스트, 캐시 만료 시 Buffer 0 채움 테스트. 스테이징에서 로컬 KEK로 기동.
+- **SE-04·05·11·20(마이그레이션)**: PGlite + 실 PG 통과, 확장 마이그레이션 적용 뒤 기존 테스트 전부 통과(전환기 호환), 새 DEFINER 함수 `search_path` 고정·PUBLIC EXECUTE 회수 검사, RLS 격리 테스트(다른 테넌트 DEK로 쓰기 거부). SE-11: bz_app이 `rrn_bidx` SELECT·UPDATE 시 권한 오류, 쿼터 초과 거부(재시작 뒤에도 유지), assistant 낮은 한도, 철회 즉시 NULL. SE-20: §11-3 객체가 `pg_catalog`에 0개, 남은 코드에서 참조 grep 0.
+- **SE-06**: 고객·청구 저장 → DB에 평문 없음(암호문 열만), 응답 기본 마스킹, TOTP 5분 지난 세션의 전체값 요청 403 `mfa_stale`, assistant 전체값 403, lint로 `decryptField` 다른 모듈 import 실패. 스테이징 API로 등록·열람 확인.
+- **SE-07**: 쿠키 속성(`__Host-`·HttpOnly·Secure·SameSite=Strict·Max-Age 840/86400) 테스트, Bearer 헤더 무시, 다른 Origin·Origin 없는 POST 403(전 라우트 표본), GET 상태 변경 없음, TOTP 없는 로그인 불가·미등록자는 등록 모드 외 API 403, 복구 코드 1회용·재등록 강제, 초기화 권한 규칙(자기·admin→owner 거부), 세 번째 기기 로그인 시 가장 오래된 세션 폐기, 소지 증명 없는 refresh 거부·세션 폐기. 스테이징에서 실제 쿠키로 로그인·갱신.
+- **SE-08**: 승인 대기 세션이 고객 목록 등 읽기 API 403, 이메일 승인: TOTP 없음 거부·재설정 24시간 안 거부·조직 owner·admin 거부·링크가 다른 기기 승인 불가, 4번째 기기 거부.
+- **SE-09**: 파일 키 재사용·만료 후 업로드 거부, 다운로드마다 감사, 50건×20MB 업로드가 Lightsail 대역폭을 쓰지 않음(직접 업로드 유지).
+- **SE-10**: 고객 링크 응답 스키마에 주민번호·계좌·진료 필드 없음(스냅샷), commitment 서버 계산이 0023 트리거와 일치.
+- **SE-13·14**: 잡 단위 테스트 + 스테이징 1회 실행 기록. SE-14: 앵커 이후 감사 행 변조 시 검증 실패.
+- **SE-15~17(UI)**: UX 공통 done_when과 같음(CSP 위반 0, 스테이징 실점검). SE-15: `localStorage`·`sessionStorage`·JS 메모리에 토큰 없음. SE-17: M7 front 목록 문구 grep 0("서버는 원문을 볼 수 없습니다" 등).
+- **SE-18**: 금지 문구 grep 0(`data/legal`·`docs`·`SPECS.md`), v1 동의서 재동의 흐름 스테이징 확인, **법률 확인은 사용자 완료 표시 전까지 운영 오픈 불가**.
+- **SE-19**: 옛 HPKE 래핑 헬퍼 import 0, 테스트 수가 줄면 줄어든 이유 목록(삭제된 기능)과 남는 기능(기기 폐기·세션 폐기) 커버리지 유지 근거(반박 R-11).
+- **SE-21**: 스테이징 초기화 뒤 가입→TOTP→기기→고객 저장이 스테이징에서 동작, 마스터키 파일 권한 0400·uid 10001.
+- **SE-22**: 운영 KMS로 api 기동·암복호화 스모크, SourceIp 밖에서 Decrypt 거부 확인, 알람 테스트 메일 수신, **승인 없는 운영 배포 시도가 막히는 것을 실제로 확인**(osqtr 단독 시도), 비밀이 스테이징·CI에서 접근 불가.
+- **SE-23**: 가입→QR 등록→복구 코드 저장→로그아웃→로그인(TOTP)→다른 브라우저 로그인 = 승인 대기(읽기 차단)→기존 기기 승인→세 번째 브라우저 로그인 시 가장 오래된 세션 종료 알림→이메일 승인(TOTP 입력, 비밀번호 재설정 직후 거부)→고객 13자리 저장·중복(같은 담당자 차단·다른 담당자 경고)→전체값 열람 step-up(5분 경과 후 재요구)→서명 링크(민감 값 비노출)→청구·첨부 업로드/다운로드→PDF→admin OTP 초기화→재등록(이메일 확인)→다른 Origin POST 403, 쿠키 속성 확인. 콘솔·CSP 오류 0, 결과 `test/web/se/`.
+
+병렬·충돌 영역
+- 직렬 축: SE-01 → SE-02 → (SE-03 ∥ SE-04) → SE-05 → SE-07 → SE-08 → SE-15 → (SE-16 ∥ SE-17) → SE-20 → SE-23.
+- SE-04 뒤 병렬: SE-06(SE-03 필요)·SE-09·SE-13(파일 영역 분리: `modules/{sensitive,customers,claims,claim-parties}` / `modules/files` / `back/jobs`). SE-10·SE-14는 SE-06 뒤 병렬.
+- 마이그레이션 번호 직렬: 0029 SE-04 → 0030 SE-05 → 0031 UX-42 → 0032 SE-11 → 0033 UX-44 → 0034 SE-20.
+- `back/api/src/modules/customers/**`: SE-06 → SE-11 직렬. `front/web/src/features/customers/**`: UX-21/22/23 → SE-17 → SE-12 직렬. `features/claims/**`: UX-24 → SE-17 → UX-43(gate) 직렬.
+- 공유 파일: `config.ts`(SE-03만), `tooling/eslint/**`(SE-06), `packages/shared/src/crypto-ports`(SE-03·SE-20, Master 알림), CI·`deploy-prod.yml`(SE-22만), `SPECS.md`(Master).
+- 동시 실행 3개 이하(AGENTS §10).
+
+작업량(대략, 게이트 포함, 재작업 여유 별도) [추정]
+| 묶음 | TASK | 토큰 |
+|---|---|---|
+| 전환 핵심(반박 5.5~6.5M 범위에 대응) | SE-01~04·06·08~10·13~15·17~21·23 | **약 6.6M** (확장·제거 분리로 반박 추정 상한보다 약간 큼) |
+| D-061 인증 추가(쿠키 2개·TOTP 필수·복구·초기화·세션·K12 운영 게이트) | SE-05·07·16·22 | **약 2.0M** (UX-25 150K 흡수 포함) |
+| D-057 서버판(UX-40·41 대체) | SE-11·12 | **약 1.0M** (대체한 UX-40·41 약 1.05M과 비슷, 순증 0) |
+| 상쇄(별도 표기, 신뢰 낮음) | UX-25 흡수, UX-27·42~45 축소, D-055 후속·N29~N31 소멸 | **약 −0.5M** |
+| **순증(기존 계획 대비)** | | **약 8.1M** (SE 합계 약 9.6M − 대체·상쇄 약 1.5M) |
+
+질문(Master 확인)
+| # | 내용 | 추천 |
+|---|---|---|
+| Q-SE1 | UX-22·23·24(화면 개편)와 SE-17(평문 전환)이 같은 파일이다. 어느 쪽을 먼저 하나 | **UX 먼저**(새 암호 코드를 넣지 않는 조건). SE-17은 SE-15까지 백엔드 축이 끝나야 하므로 UX를 그만큼 막을 이유가 없다. 영향 평가의 "SE 먼저"를 이 근거로 바꾼다 |
+| Q-SE2 | `characterize/{sensitive,signing,devices}` 테스트는 리팩터 기준선(REFACTOR_PLAN)이다. 기능이 바뀌므로 기준선을 다시 찍을지 | 다시 찍는다. 단 REFACTOR_PLAN 해당 절에 "D-060으로 기준선 교체"를 기록(architect, 별도 TASK 없이 SE-19 착수 전) |
+| Q-SE3 | 전환 중 스테이징 프런트의 민감 흐름이 일시적으로 깨질 수 있다(main 자동 배포). 허용하나 | 허용(합성 데이터). SE-06~SE-17 사이 스테이징 점검은 해당 TASK 흐름만 본다 |
+
+### 사용자가 직접 할 일 (SE v2 기준, 유효)
+| # | 할 일 | 필요한 TASK | 시점 |
+|---|---|---|---|
+| ① | **결정**: N-SE1(K12 강제 수단). 저장소는 개인 계정 비공개이고, 브랜치 보호 API가 "Upgrade to GitHub Pro"로 응답한다(현재 Free로 보임). 선택지: (가) GitHub Pro로 올려 `release` 브랜치 보호 (나) Team 조직으로 저장소 이전 후 브랜치 보호 (다) 2인 서명 태그 + 운영 서버 pull(`git verify-tag`, 플랜 무관). 어느 쪽이든 KMS 키 정책 관리 주체를 승인자에게 두는 보조 통제를 함께 둔다 — decisions D-060 ⑪ | SE-22 | SE-22 착수 전 |
+| ② | **승인자 지정**(N-SE2): osqtr가 아닌 1인. 그 사람의 GitHub 계정을 저장소에 초대하고 2단계 인증을 켜게 한다 | SE-22 | SE-22 착수 전 |
+| ③ | **GitHub 설정을 직접 한다**(관리자 권한): A안이면 `release` 브랜치 보호(승인 1 필수, 최근 push 승인 필요, 관리자 우회 금지), 운영 Environment와 배포 브랜치 제한, 운영 비밀(배포 SSH 키·KMS 자격) 등록. B안이면 Environment required reviewers + prevent self-review | SE-22 | devops가 절차서를 준 뒤 |
+| ④ | **AWS 계정 준비**: 루트 계정 MFA와 오프라인 보관, 서울 리전 KMS 키를 만들 IAM 관리자 자격(devops 작업용, 작업 뒤 회수), 결제·예산 알림 | SE-22 | 운영 오픈 전 |
+| ⑤ | **운영 서버 고정 IP 확정**(KMS 키 정책 `aws:SourceIp`용)과 api 런타임 IAM 사용자 액세스 키 발급 승인 | SE-22 | 운영 오픈 전 |
+| ⑥ | **외부 알림 메일 주소** 지정(KMS 키 정책 변경·키 삭제 예약·Decrypt 이상 빈도 알림을 받을 곳, 운영 서버와 다른 계정) | SE-22 | 운영 오픈 전 |
+| ⑦ | **법률 확인 의뢰**(K9, 운영 오픈 게이트): 대외 문구·약관 v1·재동의, 처리위탁 근거, 주민번호 13자리 운영 저장(2B), 철회 시 청구 사본 보관(7B), R2 국외 이전 고지, D-058 필수 동의 표, 안전성 확보조치 충족 | SE-18, 운영 오픈 | 운영 오픈 전 |
+| ⑧ | **결정**: N-SE3(EC2 이전 시점), N-SE5(개인 owner OTP 전부 분실 시 절차), N-SE6(이메일 승인 금지를 조직 owner·admin에만). N-SE4는 Master 결정(7일)으로 종결 — decisions D-060 ⑪·D-061 | SE-07·08b·22 | SE-07 착수 전(N-SE5·6), 운영 오픈 전(N-SE3) |
+| ⑨ | **스테이징 초기화 동의**(계정 재가입 필요)와 홈 서버 비밀 디렉터리에 로컬 마스터키 파일 배치(devops가 명령을 준다) | SE-21 | SE-06 커밋 전 |
+| ⑩ | **확인**: 운영 DB·운영 R2 버킷을 이미 만들었는지, 실고객 데이터를 넣은 적이 있는지(없으면 이전 도구 불필요) | SE-21·22 | 바로 |
+| ⑪ | Cloudflare에서 감사 앵커용 R2 버킷(Object Lock) 생성 또는 owner 메일 앵커 선택 | SE-14 | SE-14 착수 전 |
 
 ## 3. 병렬 묶음과 lockfile 슬롯
 
