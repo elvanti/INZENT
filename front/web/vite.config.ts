@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 import { tokens } from '@bozone/design-tokens';
@@ -28,8 +29,11 @@ const previewHeaders = Object.fromEntries(
 export default defineConfig({
   server: { proxy: { '/v1': { target: API_TARGET, changeOrigin: false } } },
   preview: { headers: previewHeaders, proxy: { '/v1': { target: API_TARGET, changeOrigin: false } } },
+  // CSP font-src 'self' 는 data: 를 막는다. 폰트(woff2)는 base64 인라인하지 않고 항상 파일로 낸다.
+  build: { assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined) },
   plugins: [
     react(),
+    tailwindcss(),
     {
       name: 'theme-color-meta',
       transformIndexHtml: () => [
