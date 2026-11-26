@@ -27,4 +27,8 @@ export type { RrnInputProps, RrnValue, RrnAnalysisResult } from './rrn-input';
 export { OtpInput, OTP_LENGTH } from './otp-input';
 export type { OtpInputProps } from './otp-input';
 export { QrCode } from './qr-code';
+export { FileDropzone } from './file-dropzone';
+export type { FileDropzoneProps, FileDropzoneItem } from './file-dropzone';
+export { CustomerCombobox } from './customer-combobox';
+export type { CustomerComboboxProps, CustomerComboboxItem } from './customer-combobox';
 export type { QrCodeProps } from './qr-code';
