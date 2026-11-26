@@ -60,6 +60,15 @@ describe('등록·조회', () => {
     for (const k of ['rrnFront6', 'rrnBack1', 'rrnEnc', 'medicalNoteEnc']) expect(c).not.toHaveProperty(k);
   });
 
+  it('운전 구분(0032): 영업용이면 운전 여부 true, 비운전이면 false, 모르는 값은 400', async () => {
+    const r = await call('POST', '/customers', planner.token, { fields: { name: '운전갑', drivingType: 'commercial' } });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ drivingType: 'commercial', isDriver: true });
+    const u = await call('PATCH', `/customers/${r.json().id}`, planner.token, { version: 1, fields: { name: '운전갑', drivingType: 'none' } });
+    expect(u.json()).toMatchObject({ drivingType: 'none', isDriver: false });
+    expect((await call('POST', '/customers', planner.token, { fields: { name: '운전을', drivingType: 'truck' } })).statusCode).toBe(400);
+  });
+
   it('형식 오류는 400(필드 메시지), 주민번호 앞6만 있고 뒤1 없으면 400', async () => {
     expect((await call('POST', '/customers', planner.token, { fields: { name: '김', phone: '12' } })).statusCode).toBe(400);
     expect((await call('POST', '/customers', planner.token, { fields: { name: '김', rrnFront6: '900101' } })).statusCode).toBe(400);

@@ -66,14 +66,16 @@ describe('고객 목록·등록', () => {
     type('주민등록번호 뒤 7자리', '1');
     type(/^휴대폰 번호/, '01012345678');
     expect((screen.getByLabelText(/^휴대폰 번호/) as HTMLInputElement).value).toBe('010-1234-5678');
+    fireEvent.click(screen.getByRole('radio', { name: '영업용' }));
     fireEvent.click(screen.getByRole('button', { name: '등록' }));
     expect((await screen.findByRole('alert')).textContent).toContain('이미 1명');
     fireEvent.click(screen.getByRole('button', { name: '그래도 새로 등록' }));
     expect(await screen.findByRole('heading', { name: '홍길동' })).toBeTruthy();
-    const posts = api.calls.filter((c) => c.key === 'POST /v1/customers').map((c) => c.body as { id: string; allowDuplicate: boolean; fields: { rrnFront6: string; rrnBack1: string; birthDate: string | null } });
+    const posts = api.calls.filter((c) => c.key === 'POST /v1/customers').map((c) => c.body as { id: string; allowDuplicate: boolean; fields: { rrnFront6: string; rrnBack1: string; birthDate: string | null; drivingType: string | null } });
     expect(posts.map((p) => p.allowDuplicate)).toEqual([false, true]);
     expect(posts[1]!.fields.rrnFront6).toBe('900101');
     expect(posts[1]!.fields.rrnBack1).toBe('1');
+    expect(posts[1]!.fields.drivingType).toBe('commercial');
     expect(posts[1]!.fields.birthDate).toBeNull(); // 생년월일 칸 없음 — 주민번호 앞자리로 서버가 정한다
     // 멱등 키(I-5): 폼을 열 때 만든 id 를 중복 확인 뒤 재등록에도 그대로 보낸다
     expect(posts[0]!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -175,7 +177,7 @@ describe('고객 부가 기록', () => {
     type(/^월 보험료/, '52,300원');
     fireEvent.click(screen.getByRole('button', { name: '계약 저장' }));
     expect(await screen.findByText('만기 임박')).toBeTruthy();
-    expect(api.calls.find((c) => c.key === `POST /v1/customers/${C1}/policies`)!.body).toEqual({ contractorCustomerId: C1, insuredCustomerId: C1, productName: '무배당 건강보험', line: 'life', insurerId: 2, policyNumber: null, premium: 52300, contractDate: null });
+    expect(api.calls.find((c) => c.key === `POST /v1/customers/${C1}/policies`)!.body).toEqual({ contractorCustomerId: C1, insuredCustomerId: C1, productName: '무배당 건강보험', line: 'life', insurerId: 2, policyNumber: null, premium: 52300, contractDate: null, contractStatus: 'existing' });
     fireEvent.click(screen.getByRole('button', { name: '무배당 건강보험 삭제' }));
     await waitFor(() => expect(screen.queryByText('만기 임박')).toBeNull());
     type(/^연결할 고객 찾기/, '김');
@@ -190,7 +192,7 @@ describe('고객 부가 기록', () => {
 
 describe('증권 파일(FN-061)', () => {
   const FILE = '99999999-9999-4999-8999-999999999999';
-  const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '건강보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, premiumKrw: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, status: 'active', maturityDate: null, maturingSoon: false };
+  const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '건강보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, premiumKrw: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, status: 'active', maturityDate: null, maturingSoon: false, contractStatus: 'existing' };
   it('이 기기에서 암호화해 올리고 연결 → 받기는 복호화해 저장 → 떼기', async () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
@@ -240,10 +242,13 @@ describe('증권 파일(FN-061)', () => {
     const api = fakeApi({
       [`GET /v1/customers/${C1}`]: () => [200, detail({ ownerUserId: other })],
       'GET /v1/me/features': () => [200, { features: {} }],
-      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: [{ ...base, certificate: { fileId: FILE, mime: 'application/pdf' }, version: 1 }, { ...base, id: 'p2', productName: '암보험', certificate: null, version: 1 }], monthlyPremiumKrw: 0, unknownCount: 0 }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: [{ ...base, certificate: { fileId: FILE, mime: 'application/pdf' }, version: 1 }, { ...base, id: 'p2', productName: '암보험', certificate: null, version: 1, contractStatus: 'planned' }], monthlyPremiumKrw: 0, unknownCount: 0 }],
     });
     renderApp(`/customers/${C1}`);
     expect(await screen.findByText('증권 있음')).toBeTruthy();
+    // 기존 보험·계약 예정 보험을 나눠 증권 1건당 카드 1장(2026-11-26)
+    expect(within(screen.getByRole('list', { name: '기존 보험 목록' })).getByRole('listitem', { name: '건강보험 증권' })).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: '계약 예정인 보험 목록' })).getByRole('listitem', { name: '암보험 증권' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '건강보험 증권 받기' })).toBeNull();
     expect(screen.queryByRole('button', { name: '건강보험 증권 떼기' })).toBeNull();
     expect(screen.queryByLabelText('암보험 증권 올리기')).toBeNull();

@@ -32,6 +32,7 @@ export const IMPORT_COLUMN_ALIASES: Record<ImportColumn, readonly string[]> = {
   officeAddress: ['직장주소'],
   officeAddressDetail: ['직장상세주소'],
   isDriver: ['운전여부', '운전'],
+  drivingType: ['운전구분'],
   memo: ['메모', '비고'],
 };
 
@@ -101,6 +102,12 @@ function cellToInput(col: Exclude<ImportColumn, 'rrnFull'>, cell: string, input:
       if (YES.has(v)) input.isDriver = true;
       else if (NO.has(v)) input.isDriver = false;
       else return '운전 여부는 예·아니오로 입력해 주세요.';
+      return null;
+    }
+    case 'drivingType': {
+      const t = ({ 영업용: 'commercial', 자가용: 'private', 비운전: 'none' } as const)[cell as '영업용'];
+      if (!t) return '운전 구분은 영업용·자가용·비운전으로 입력해 주세요.';
+      input.drivingType = t;
       return null;
     }
     default:

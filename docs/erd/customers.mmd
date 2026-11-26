@@ -50,6 +50,7 @@ erDiagram
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone updated_at "default"
     timestamp_with_time_zone deleted_at "null"
+    text driving_type "null"
   }
   %% app.customer_relation: RLS on(force) · 정책 4 · 트리거 0
   app_customer_relation {
@@ -125,6 +126,7 @@ erDiagram
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone updated_at "default"
     timestamp_with_time_zone deleted_at "null"
+    text contract_status "default"
   }
   app_data_key ||--o{ app_file_object : "data_key_id"
   app_app_user ||--o{ app_file_object : "owner_user_id"

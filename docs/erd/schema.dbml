@@ -395,6 +395,7 @@ Table app.customer {
   created_at "timestamp with time zone" [not null, default: `now()`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
   deleted_at "timestamp with time zone"
+  driving_type text
 
   indexes {
     (tenant_id, id) [unique, name: 'customer_tenant_id_id_key']
@@ -728,6 +729,7 @@ Table app.policy {
   created_at "timestamp with time zone" [not null, default: `now()`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
   deleted_at "timestamp with time zone"
+  contract_status text [not null, default: `'existing'::text`]
 
   indexes {
     (tenant_id, id) [unique, name: 'policy_tenant_id_id_key']

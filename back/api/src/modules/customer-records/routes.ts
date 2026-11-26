@@ -68,6 +68,8 @@ const PolicyFields = z.object({
   endTermText: z.string().nullable().default(null),
   paymentTermCode: z.string().nullable().default(null),
   paymentTermText: z.string().nullable().default(null),
+  /** 0032: existing 기존 보험 · planned 계약 예정 보험 */
+  contractStatus: z.enum(['existing', 'planned']).default('existing'),
 });
 const PolicyOut = z.object({
   id: z.uuid(),
@@ -89,6 +91,7 @@ const PolicyOut = z.object({
   paymentTermText: z.string().nullable(),
   /** 증권 파일(암호문, FN-061). 없거나 삭제(키 파기 포함)됐으면 null. 본문은 GET /files/:id/content, 키는 /files/:id/key */
   certificate: z.object({ fileId: z.uuid(), mime: z.string() }).nullable(),
+  contractStatus: z.enum(['existing', 'planned']),
   version: z.number().int(),
 });
 type PolicyRowOut = z.infer<typeof PolicyOut> & { deletedAt: string | null; insuredBirthDate: string | null };
@@ -97,7 +100,7 @@ const POLICY_COLS =
   p.policy_number as "policyNumber", p.contractor_customer_id as "contractorCustomerId", p.contractor_name as "contractorName",
   p.insured_customer_id as "insuredCustomerId", p.insured_name as "insuredName", p.premium_krw::int as "premiumKrw",
   p.contract_date::text as "contractDate", p.end_term_code as "endTermCode", p.end_term_text as "endTermText",
-  p.payment_term_code as "paymentTermCode", p.payment_term_text as "paymentTermText", p.version, p.deleted_at::text as "deletedAt",
+  p.payment_term_code as "paymentTermCode", p.payment_term_text as "paymentTermText", p.contract_status as "contractStatus", p.version, p.deleted_at::text as "deletedAt",
   (select json_build_object('fileId', f.id, 'mime', f.mime) from app.file_object f
     where f.id = p.certificate_file_id and f.deleted_at is null) as certificate,
   (select birth_date::text from app.customer ic where ic.id = coalesce(p.insured_customer_id, p.customer_id)) as "insuredBirthDate"`);
@@ -323,10 +326,10 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           return rowsOf<PolicyRowOut>(
             await tx.execute(sql`with ins as (
                 insert into app.policy (tenant_id, customer_id, insurer_id, line, product_name, policy_number, contractor_customer_id, contractor_name,
-                  insured_customer_id, insured_name, premium_krw, contract_date, end_term_code, end_term_text, payment_term_code, payment_term_text)
+                  insured_customer_id, insured_name, premium_krw, contract_date, end_term_code, end_term_text, payment_term_code, payment_term_text, contract_status)
                 values (${req.tenant!.tenantId}, ${req.params.id}, ${v.insurerId}, ${v.line}::app.insurance_line, ${v.productName.trim()}, ${v.policyNumber},
                   ${v.contractorCustomerId}, ${v.contractorName}, ${v.insuredCustomerId}, ${v.insuredName}, ${v.premiumKrw}, ${v.contractDate}::date,
-                  ${v.endTermCode}, ${v.endTermText}, ${v.paymentTermCode}, ${v.paymentTermText})
+                  ${v.endTermCode}, ${v.endTermText}, ${v.paymentTermCode}, ${v.paymentTermText}, ${req.body.contractStatus})
                 returning *) select ${POLICY_COLS} from ins p`),
           )[0]!;
         });
@@ -342,7 +345,11 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           operationId: 'updatePolicy',
           tags: ['policies'],
           params: Id,
-          body: PolicyFields.extend({ version: z.number().int().positive() }),
+          // 계약 구분을 안 보내면 지금 값을 둔다(수정 화면이 이 칸을 모를 때 예정 보험이 기존으로 바뀌지 않게)
+          body: PolicyFields.extend({
+            version: z.number().int().positive(),
+            contractStatus: z.enum(['existing', 'planned']).optional(),
+          }),
           response: { 200: PolicyOut },
         },
       },
@@ -362,7 +369,8 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                   policy_number = ${v.policyNumber}, contractor_customer_id = ${v.contractorCustomerId}, contractor_name = ${v.contractorName},
                   insured_customer_id = ${v.insuredCustomerId}, insured_name = ${v.insuredName}, premium_krw = ${v.premiumKrw},
                   contract_date = ${v.contractDate}::date, end_term_code = ${v.endTermCode}, end_term_text = ${v.endTermText},
-                  payment_term_code = ${v.paymentTermCode}, payment_term_text = ${v.paymentTermText}
+                  payment_term_code = ${v.paymentTermCode}, payment_term_text = ${v.paymentTermText},
+                  contract_status = coalesce(${req.body.contractStatus ?? null}, contract_status)
                 where id = ${req.params.id} and version = ${req.body.version} returning *) select ${POLICY_COLS} from up p`),
           )[0];
           if (!r)

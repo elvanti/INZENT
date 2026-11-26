@@ -29,5 +29,7 @@ export type CustomerFields = {
   homeAddress?: string | null;
   homeAddressDetail?: string | null;
   isDriver?: boolean | null;
+  /** 운전 구분(영업용·자가용·비운전). 보내면 운전 여부는 서버가 이 값으로 정한다 */
+  drivingType?: 'commercial' | 'private' | 'none' | null;
   memo?: string | null;
 };

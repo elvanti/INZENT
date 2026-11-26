@@ -37,6 +37,7 @@ function customer(over: Partial<Customer> & Pick<Customer, 'id' | 'name'>): Cust
     officeAddress: null,
     officeAddressDetail: null,
     isDriver: null,
+    drivingType: null,
     medicalNoteEnc: null,
     memo: null,
     createdVia: 'manual',
@@ -233,10 +234,12 @@ describe('고객 수정(update)', () => {
   it('바뀐 칸만 patch, 화면 글자', () => {
     const p = planCustomerUpdate(current, { ...base, phone: '01099998888', isDriver: false, memo: '  ' });
     if (!p.ok) throw new Error('should be ok');
-    expect(p.patch).toEqual({ phone: '01099998888', isDriver: false });
+    // 운전 '안 함'은 운전 구분 '비운전'으로도 남는다(0032)
+    expect(p.patch).toEqual({ phone: '01099998888', isDriver: false, drivingType: 'none' });
     expect(p.changes.map((c) => [c.label, c.beforeText, c.afterText])).toEqual([
       ['연락처', '010-1234-5678', '010-9999-8888'],
       ['운전 여부', '예', '아니오'],
+      ['운전 구분', '(없음)', '비운전'],
     ]);
     expect(p.rrnChanged).toBe(false);
   });

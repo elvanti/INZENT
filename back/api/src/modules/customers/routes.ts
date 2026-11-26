@@ -4,6 +4,7 @@
 import {
   findDuplicatesOf,
   isPhoneQuery,
+  DRIVING_TYPES,
   maskRrn,
   matchesName,
   validateCustomerInput,
@@ -26,7 +27,7 @@ const COLUMNS =
   customer_type as "customerType", name, phone, birth_date::text as "birthDate", gender, rrn_front6 as "rrnFront6",
   rrn_back1 as "rrnBack1", job_code as "jobCode", job_text as "jobText", workplace_name as "workplaceName",
   home_address as "homeAddress", home_address_detail as "homeAddressDetail", office_address as "officeAddress",
-  office_address_detail as "officeAddressDetail", is_driver as "isDriver", memo, created_via as "createdVia", version,
+  office_address_detail as "officeAddressDetail", is_driver as "isDriver", driving_type as "drivingType", memo, created_via as "createdVia", version,
   created_at::text as "createdAt", updated_at::text as "updatedAt", deleted_at::text as "deletedAt"`);
 
 type Row = Omit<Customer, 'rrnEnc' | 'medicalNoteEnc'>;
@@ -50,6 +51,8 @@ const CustomerOut = z.object({
   officeAddress: z.string().nullable(),
   officeAddressDetail: z.string().nullable(),
   isDriver: z.boolean().nullable(),
+  /** 운전 구분(0032): commercial 영업용 · private 자가용 · none 비운전. null = 모름 */
+  drivingType: z.enum(DRIVING_TYPES).nullable(),
   memo: z.string().nullable(),
   createdVia: z.string(),
   version: z.number().int(),
@@ -84,6 +87,7 @@ const out = (r: Row) => ({
   officeAddress: r.officeAddress,
   officeAddressDetail: r.officeAddressDetail,
   isDriver: r.isDriver,
+  drivingType: r.drivingType,
   memo: r.memo,
   createdVia: r.createdVia,
   version: r.version,
@@ -260,10 +264,10 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             const r = rowsOf<Row>(
               await tx.execute(sql`insert into app.customer (id, tenant_id, owner_user_id, created_by_user_id, customer_type, name, phone,
                   birth_date, gender, rrn_front6, rrn_back1, job_code, job_text, workplace_name, home_address, home_address_detail,
-                  office_address, office_address_detail, is_driver, memo, created_via)
+                  office_address, office_address_detail, is_driver, driving_type, memo, created_via)
                 values (${clientId ?? sql`gen_random_uuid()`}, ${req.tenant!.tenantId}, ${owner}, ${req.auth!.sub}, ${f.customerType}, ${f.name}, ${f.phone}, ${f.birthDate}::date,
                   ${f.gender}, ${f.rrnFront6}, ${f.rrnBack1}, ${f.jobCode}, ${f.jobText}, ${f.workplaceName}, ${f.homeAddress},
-                  ${f.homeAddressDetail}, ${f.officeAddress}, ${f.officeAddressDetail}, ${f.isDriver}, ${f.memo}, 'manual')
+                  ${f.homeAddressDetail}, ${f.officeAddress}, ${f.officeAddressDetail}, ${f.isDriver}, ${f.drivingType}, ${f.memo}, 'manual')
                 returning ${COLUMNS}`),
             );
             return { kind: 'row' as const, row: r[0]! };
@@ -320,7 +324,7 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 birth_date = ${f.birthDate}::date, gender = ${f.gender}, rrn_front6 = ${f.rrnFront6}, rrn_back1 = ${f.rrnBack1},
                 job_code = ${f.jobCode}, job_text = ${f.jobText}, workplace_name = ${f.workplaceName}, home_address = ${f.homeAddress},
                 home_address_detail = ${f.homeAddressDetail}, office_address = ${f.officeAddress},
-                office_address_detail = ${f.officeAddressDetail}, is_driver = ${f.isDriver}, memo = ${f.memo}
+                office_address_detail = ${f.officeAddressDetail}, is_driver = ${f.isDriver}, driving_type = ${f.drivingType}, memo = ${f.memo}
               where id = ${req.params.id} and version = ${req.body.version} and deleted_at is null
               returning ${COLUMNS}`),
           );

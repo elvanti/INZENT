@@ -9,7 +9,7 @@ import {
   normalizeName,
   normalizePhone,
 } from './normalize.js';
-import { GENDERS, type CustomerFieldError, type CustomerFields, type CustomerInput } from './types.js';
+import { DRIVING_TYPES, GENDERS, type CustomerFieldError, type CustomerFields, type CustomerInput } from './types.js';
 
 /** schema `memo CHECK (char_length(memo) <= 4000)`. */
 export const MEMO_MAX_LENGTH = 4000;
@@ -35,6 +35,7 @@ export const customerInputSchema = z.object({
   officeAddress: optText,
   officeAddressDetail: optText,
   isDriver: z.boolean().nullish(),
+  drivingType: z.enum(DRIVING_TYPES).nullish(),
   memo: optText,
 });
 
@@ -120,7 +121,9 @@ export function validateCustomerInput(input: unknown): CustomerValidation {
       homeAddressDetail: emptyToNull(v.homeAddressDetail),
       officeAddress: emptyToNull(v.officeAddress),
       officeAddressDetail: emptyToNull(v.officeAddressDetail),
-      isDriver: v.isDriver ?? null,
+      // 운전 구분이 있으면 운전 여부는 그 값으로 정한다. 구분 없이 '안 함'만 오면 비운전으로 본다(영업용·자가용은 모름)
+      isDriver: v.drivingType ? v.drivingType !== 'none' : (v.isDriver ?? null),
+      drivingType: v.drivingType ?? (v.isDriver === false ? 'none' : null),
       memo,
     },
   };

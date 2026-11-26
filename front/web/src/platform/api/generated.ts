@@ -565,6 +565,7 @@ export type CreateCustomerApiResponse = /** status 201 Default Response */ {
   officeAddress: string | null;
   officeAddressDetail: string | null;
   isDriver: boolean | null;
+  drivingType: ('commercial' | 'private' | 'none') | null;
   memo: string | null;
   createdVia: string;
   version: number;
@@ -598,6 +599,7 @@ export type GetCustomerApiResponse = /** status 200 Default Response */ {
   officeAddress: string | null;
   officeAddressDetail: string | null;
   isDriver: boolean | null;
+  drivingType: ('commercial' | 'private' | 'none') | null;
   memo: string | null;
   createdVia: string;
   version: number;
@@ -624,6 +626,7 @@ export type UpdateCustomerApiResponse = /** status 200 Default Response */ {
   officeAddress: string | null;
   officeAddressDetail: string | null;
   isDriver: boolean | null;
+  drivingType: ('commercial' | 'private' | 'none') | null;
   memo: string | null;
   createdVia: string;
   version: number;
@@ -1261,6 +1264,7 @@ export type ListPoliciesApiResponse = /** status 200 Default Response */ {
       fileId: string;
       mime: string;
     } | null;
+    contractStatus: 'existing' | 'planned';
     version: number;
     status: string;
     maturityDate: string | null;
@@ -1293,6 +1297,7 @@ export type CreatePolicyApiResponse = /** status 201 Default Response */ {
     fileId: string;
     mime: string;
   } | null;
+  contractStatus: 'existing' | 'planned';
   version: number;
 };
 export type CreatePolicyApiArg = {
@@ -1312,6 +1317,7 @@ export type CreatePolicyApiArg = {
     endTermText?: string | null;
     paymentTermCode?: string | null;
     paymentTermText?: string | null;
+    contractStatus?: 'existing' | 'planned';
   };
 };
 export type UpdatePolicyApiResponse = /** status 200 Default Response */ {
@@ -1335,6 +1341,7 @@ export type UpdatePolicyApiResponse = /** status 200 Default Response */ {
     fileId: string;
     mime: string;
   } | null;
+  contractStatus: 'existing' | 'planned';
   version: number;
 };
 export type UpdatePolicyApiArg = {
@@ -1354,6 +1361,7 @@ export type UpdatePolicyApiArg = {
     endTermText?: string | null;
     paymentTermCode?: string | null;
     paymentTermText?: string | null;
+    contractStatus?: 'existing' | 'planned';
     version: number;
   };
 };
@@ -1382,6 +1390,7 @@ export type SetPolicyCertificateApiResponse = /** status 200 Default Response */
     fileId: string;
     mime: string;
   } | null;
+  contractStatus: 'existing' | 'planned';
   version: number;
 };
 export type SetPolicyCertificateApiArg = {

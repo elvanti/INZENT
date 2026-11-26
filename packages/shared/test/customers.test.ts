@@ -49,6 +49,7 @@ function customer(over: Partial<Customer> & Pick<Customer, 'id' | 'name'>): Cust
     officeAddress: null,
     officeAddressDetail: null,
     isDriver: null,
+    drivingType: null,
     medicalNoteEnc: null,
     memo: null,
     createdVia: 'manual',

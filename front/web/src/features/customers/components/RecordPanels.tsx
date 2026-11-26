@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
-import { Badge, Button, Checkbox, Dialog, Notice, Select, TextField } from '@bozone/ui';
+import { Badge, Button, Checkbox, Dialog, Notice, RadioGroup, Select, TextField } from '@bozone/ui';
 import type { ConsentType } from '@bozone/shared';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { openEncryptedFile, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
@@ -54,6 +54,13 @@ function useRun() {
 }
 
 /** 보험 계약(F05 수동 등록) */
+type ContractStatus = 'existing' | 'planned';
+/** 보험계약 구분(2026-11-26): 기존 보험과 계약 예정 보험을 나눠 증권 1건당 카드 1장으로 보인다 */
+const CONTRACT_GROUPS: readonly [ContractStatus, string][] = [
+  ['existing', '기존 보험'],
+  ['planned', '계약 예정인 보험'],
+];
+
 export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
   const dispatch = useAppDispatch();
   const ensureStepUp = useStepUp();
@@ -70,7 +77,14 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
   const [adding, setAdding] = useState(false);
   const [line, setLine] = useState<InsuranceLine | ''>('');
   const insurers = useListInsurersQuery({ line: line as InsuranceLine }, { skip: !line });
-  const [f, setF] = useState({ productName: '', insurerId: '', policyNumber: '', premium: '', contractDate: '' });
+  const [f, setF] = useState({
+    productName: '',
+    insurerId: '',
+    policyNumber: '',
+    premium: '',
+    contractDate: '',
+    contractStatus: 'existing' as ContractStatus,
+  });
   const { run, busy, errorNode } = useRun();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -87,94 +101,113 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
           policyNumber: f.policyNumber.trim() || null,
           premium: f.premium ? Number(f.premium.replace(/\D/g, '')) : null,
           contractDate: f.contractDate || null,
+          contractStatus: f.contractStatus,
         },
       }).unwrap(),
     );
     if (ok) {
       setAdding(false);
-      setF({ productName: '', insurerId: '', policyNumber: '', premium: '', contractDate: '' });
+      setF({
+        productName: '',
+        insurerId: '',
+        policyNumber: '',
+        premium: '',
+        contractDate: '',
+        contractStatus: 'existing',
+      });
     }
   };
   return (
     <section className={styles.panel} aria-labelledby="pol-h">
       <h2 id="pol-h" className={styles.subtitle}>
-        보험 계약
+        가입 보험(증권)
       </h2>
       {list.data?.items.length ? (
-        <ul className={styles.list} aria-label="보험 계약 목록">
-          {list.data.items.map((p) => (
-            <li key={p.id} className={styles.memberRow}>
-              <span>
-                <strong>{p.productName}</strong>
-                <span className={styles.muted}>
-                  {' '}
-                  {[p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null, won(p.premiumKrw), p.contractDate]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </span>
-              <span className={styles.pager}>
-                {p.certificate ? (
-                  <>
-                    {isOwner ? (
+        CONTRACT_GROUPS.map(([status, title]) => {
+          const items = list.data!.items.filter((p) => p.contractStatus === status);
+          return items.length ? (
+            <div key={status} className={styles.stack}>
+              <h3 className={styles.groupTitle}>
+                {title} <span className={styles.muted}>{items.length}건</span>
+              </h3>
+              <ul className={styles.cards} aria-label={`${title} 목록`}>
+                {items.map((p) => (
+                  <li key={p.id} className={styles.policyCard} aria-label={`${p.productName} 증권`}>
+                    <span>
+                      <strong>{p.productName}</strong>
+                      <span className={styles.muted}>
+                        {' '}
+                        {[p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null, won(p.premiumKrw), p.contractDate]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                    <span className={styles.pager}>
+                      {p.certificate ? (
+                        <>
+                          {isOwner ? (
+                            <Button
+                              variant="ghost"
+                              aria-label={`${p.productName} 증권 받기`}
+                              disabled={busy}
+                              onClick={() =>
+                                void run(async () => {
+                                  const { fileId, mime } = p.certificate!;
+                                  if (!(await ensureStepUp()))
+                                    throw new Error('증권을 열려면 2단계 인증이 필요합니다.');
+                                  downloadFile(await dispatch(openEncryptedFile(fileId)), mime, '증권');
+                                })
+                              }
+                            >
+                              증권 받기
+                            </Button>
+                          ) : (
+                            <Badge tone="info">증권 있음</Badge>
+                          )}
+                          {canWrite ? (
+                            <Button
+                              variant="ghost"
+                              aria-label={`${p.productName} 증권 떼기`}
+                              disabled={busy}
+                              onClick={() => setDetach(p)}
+                            >
+                              증권 떼기
+                            </Button>
+                          ) : null}
+                        </>
+                      ) : null}
+                      {canWrite && !p.certificate ? (
+                        <label className={styles.fileLabel}>
+                          <span>증권 올리기(이 기기에서 암호화)</span>
+                          <input
+                            type="file"
+                            aria-label={`${p.productName} 증권 올리기`}
+                            accept="image/jpeg,image/png,application/pdf"
+                            disabled={busy}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (file) void run(() => dispatch(attachCertificate(p, ownerUserId, file)));
+                            }}
+                          />
+                        </label>
+                      ) : null}
+                      {p.maturingSoon ? <Badge tone="warning">만기 임박</Badge> : null}
                       <Button
                         variant="ghost"
-                        aria-label={`${p.productName} 증권 받기`}
+                        aria-label={`${p.productName} 삭제`}
                         disabled={busy}
-                        onClick={() =>
-                          void run(async () => {
-                            const { fileId, mime } = p.certificate!;
-                            if (!(await ensureStepUp())) throw new Error('증권을 열려면 2단계 인증이 필요합니다.');
-                            downloadFile(await dispatch(openEncryptedFile(fileId)), mime, '증권');
-                          })
-                        }
+                        onClick={() => void run(() => deletePolicy({ id: p.id }).unwrap())}
                       >
-                        증권 받기
+                        삭제
                       </Button>
-                    ) : (
-                      <Badge tone="info">증권 있음</Badge>
-                    )}
-                    {canWrite ? (
-                      <Button
-                        variant="ghost"
-                        aria-label={`${p.productName} 증권 떼기`}
-                        disabled={busy}
-                        onClick={() => setDetach(p)}
-                      >
-                        증권 떼기
-                      </Button>
-                    ) : null}
-                  </>
-                ) : null}
-                {canWrite && !p.certificate ? (
-                  <label className={styles.fileLabel}>
-                    <span>증권 올리기(이 기기에서 암호화)</span>
-                    <input
-                      type="file"
-                      aria-label={`${p.productName} 증권 올리기`}
-                      accept="image/jpeg,image/png,application/pdf"
-                      disabled={busy}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (file) void run(() => dispatch(attachCertificate(p, ownerUserId, file)));
-                      }}
-                    />
-                  </label>
-                ) : null}
-                {p.maturingSoon ? <Badge tone="warning">만기 임박</Badge> : null}
-                <Button
-                  variant="ghost"
-                  aria-label={`${p.productName} 삭제`}
-                  disabled={busy}
-                  onClick={() => void run(() => deletePolicy({ id: p.id }).unwrap())}
-                >
-                  삭제
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null;
+        })
       ) : list.isSuccess ? (
         <p className={styles.muted}>등록한 계약이 없습니다.</p>
       ) : null}
@@ -206,6 +239,12 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
       />
       {adding ? (
         <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
+          <RadioGroup
+            legend="계약 구분"
+            value={f.contractStatus}
+            onValueChange={(v) => setF({ ...f, contractStatus: v as ContractStatus })}
+            options={CONTRACT_GROUPS.map(([value, label]) => ({ value, label }))}
+          />
           <TextField
             label="상품명"
             required

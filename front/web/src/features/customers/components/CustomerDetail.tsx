@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
-import { maskPhone } from '@bozone/shared';
+import { DRIVING_TYPE_LABELS, maskPhone } from '@bozone/shared';
 import { Badge, Button, Dialog, MaskedText, Notice, SensitiveField, Textarea, useToast } from '@bozone/ui';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
@@ -51,7 +51,10 @@ export function CustomerDetail({ id }: { id: string }) {
     ['직업', c.jobText],
     ['직장명', c.workplaceName],
     ['주소', [c.homeAddress, c.homeAddressDetail].filter(Boolean).join(' ') || null],
-    ['운전', c.isDriver === null ? null : c.isDriver ? '함' : '안 함'],
+    [
+      '운전',
+      c.drivingType ? DRIVING_TYPE_LABELS[c.drivingType] : c.isDriver === null ? null : c.isDriver ? '함' : '안 함',
+    ],
     ['메모', c.memo],
   ];
 

@@ -1208,6 +1208,17 @@
                     "isDriver": {
                       "type": ["boolean", "null"]
                     },
+                    "drivingType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["commercial", "private", "none"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "memo": {
                       "type": ["string", "null"]
                     },
@@ -1241,6 +1252,7 @@
                     "officeAddress",
                     "officeAddressDetail",
                     "isDriver",
+                    "drivingType",
                     "memo",
                     "createdVia",
                     "version",
@@ -1410,6 +1422,17 @@
                     "isDriver": {
                       "type": ["boolean", "null"]
                     },
+                    "drivingType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["commercial", "private", "none"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "memo": {
                       "type": ["string", "null"]
                     },
@@ -1443,6 +1466,7 @@
                     "officeAddress",
                     "officeAddressDetail",
                     "isDriver",
+                    "drivingType",
                     "memo",
                     "createdVia",
                     "version",
@@ -1568,6 +1592,17 @@
                     "isDriver": {
                       "type": ["boolean", "null"]
                     },
+                    "drivingType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["commercial", "private", "none"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "memo": {
                       "type": ["string", "null"]
                     },
@@ -1601,6 +1636,7 @@
                     "officeAddress",
                     "officeAddressDetail",
                     "isDriver",
+                    "drivingType",
                     "memo",
                     "createdVia",
                     "version",
@@ -4556,6 +4592,10 @@
                               }
                             ]
                           },
+                          "contractStatus": {
+                            "type": "string",
+                            "enum": ["existing", "planned"]
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -4589,6 +4629,7 @@
                           "paymentTermCode",
                           "paymentTermText",
                           "certificate",
+                          "contractStatus",
                           "version",
                           "status",
                           "maturityDate",
@@ -4707,6 +4748,11 @@
                   "paymentTermText": {
                     "default": null,
                     "type": ["string", "null"]
+                  },
+                  "contractStatus": {
+                    "default": "existing",
+                    "type": "string",
+                    "enum": ["existing", "planned"]
                   }
                 },
                 "required": ["productName"]
@@ -4844,6 +4890,10 @@
                         }
                       ]
                     },
+                    "contractStatus": {
+                      "type": "string",
+                      "enum": ["existing", "planned"]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -4868,6 +4918,7 @@
                     "paymentTermCode",
                     "paymentTermText",
                     "certificate",
+                    "contractStatus",
                     "version"
                   ],
                   "additionalProperties": false
@@ -4970,6 +5021,10 @@
                   "paymentTermText": {
                     "default": null,
                     "type": ["string", "null"]
+                  },
+                  "contractStatus": {
+                    "type": "string",
+                    "enum": ["existing", "planned"]
                   },
                   "version": {
                     "type": "integer",
@@ -5112,6 +5167,10 @@
                         }
                       ]
                     },
+                    "contractStatus": {
+                      "type": "string",
+                      "enum": ["existing", "planned"]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -5136,6 +5195,7 @@
                     "paymentTermCode",
                     "paymentTermText",
                     "certificate",
+                    "contractStatus",
                     "version"
                   ],
                   "additionalProperties": false
@@ -5331,6 +5391,10 @@
                         }
                       ]
                     },
+                    "contractStatus": {
+                      "type": "string",
+                      "enum": ["existing", "planned"]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -5355,6 +5419,7 @@
                     "paymentTermCode",
                     "paymentTermText",
                     "certificate",
+                    "contractStatus",
                     "version"
                   ],
                   "additionalProperties": false

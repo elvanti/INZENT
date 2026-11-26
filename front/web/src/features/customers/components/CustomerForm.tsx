@@ -1,8 +1,15 @@
 import { cloneElement, useEffect, useId, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { analyzeRrn, deriveFromRrn, validateCustomerInput } from '@bozone/shared';
+import {
+  analyzeRrn,
+  deriveFromRrn,
+  DRIVING_TYPE_LABELS,
+  DRIVING_TYPES,
+  validateCustomerInput,
+  type DrivingType,
+} from '@bozone/shared';
 import { InlineNotice, PageHeader, RrnInput, ToggleBadgeGroup } from '@bozone/ui';
-import { Button, Checkbox, Input, Label, Textarea } from '@bozone/ui/shadcn';
+import { Button, Input, Label, Textarea } from '@bozone/ui/shadcn';
 import { errorOf } from '../../../platform/api/errors';
 import { useAppDispatch } from '../../../state/store';
 import {
@@ -69,7 +76,7 @@ type Form = Record<
   string
 > & {
   gender: '' | 'M' | 'F';
-  isDriver: boolean;
+  drivingType: '' | DrivingType;
 };
 const EMPTY: Form = {
   name: '',
@@ -83,7 +90,7 @@ const EMPTY: Form = {
   homeAddressDetail: '',
   memo: '',
   gender: '',
-  isDriver: false,
+  drivingType: '',
 };
 const fromDetail = (c: CustomerDetail): Form => ({
   name: c.name,
@@ -97,7 +104,7 @@ const fromDetail = (c: CustomerDetail): Form => ({
   homeAddressDetail: c.homeAddressDetail ?? '',
   memo: c.memo ?? '',
   gender: c.gender ?? '',
-  isDriver: c.isDriver === true,
+  drivingType: c.drivingType ?? '',
 });
 const toFields = (f: Form): CustomerFields => ({
   name: f.name,
@@ -112,7 +119,7 @@ const toFields = (f: Form): CustomerFields => ({
   workplaceName: f.workplaceName || null,
   homeAddress: f.homeAddress || null,
   homeAddressDetail: f.homeAddressDetail || null,
-  isDriver: f.isDriver,
+  drivingType: f.drivingType || null,
   memo: f.memo || null,
 });
 
@@ -276,9 +283,14 @@ export function CustomerForm({ id }: { id?: string }) {
         <Row label="상세 주소">
           <Input value={f.homeAddressDetail} onChange={(e) => set('homeAddressDetail')(e.target.value)} />
         </Row>
-        <div className="col-span-full flex items-center gap-2">
-          <Checkbox id="isDriver" checked={f.isDriver} onCheckedChange={(c) => set('isDriver')(c === true)} />
-          <Label htmlFor="isDriver">운전을 합니다</Label>
+        <div className="grid gap-1">
+          <span className="text-sm leading-none font-medium">운전 여부</span>
+          <ToggleBadgeGroup
+            aria-label="운전 여부"
+            value={f.drivingType || null}
+            onChange={set('drivingType')}
+            options={DRIVING_TYPES.map((t) => ({ value: t, label: DRIVING_TYPE_LABELS[t] }))}
+          />
         </div>
         <Row
           wide

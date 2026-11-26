@@ -1,7 +1,13 @@
 // 고객 수정(TASK-042 수정 화면, TASK-041 수정 API). 새 입력을 검증하고 바뀐 칸만 골라낸다.
 // 저장은 version 으로 낙관적 잠금을 건다(schema `version`): 저장 계층이 expectedVersion 과 다르면 거부한다.
 import { formatPhone } from './normalize.js';
-import type { Customer, CustomerFieldError, CustomerFields } from './types.js';
+import {
+  DRIVING_TYPE_LABELS,
+  type Customer,
+  type CustomerFieldError,
+  type CustomerFields,
+  type DrivingType,
+} from './types.js';
 import { validateCustomerInput } from './validate.js';
 
 /** 화면·변경 내역에 쓰는 칸 이름. */
@@ -21,6 +27,7 @@ export const CUSTOMER_FIELD_LABELS: Record<keyof CustomerFields, string> = {
   officeAddress: '직장 주소',
   officeAddressDetail: '직장 상세 주소',
   isDriver: '운전 여부',
+  drivingType: '운전 구분',
   memo: '메모',
 };
 
@@ -47,6 +54,8 @@ function display(field: keyof CustomerFields, v: FieldValue): string {
       return v === 'M' ? '남' : '여';
     case 'isDriver':
       return v ? '예' : '아니오';
+    case 'drivingType':
+      return DRIVING_TYPE_LABELS[v as DrivingType] ?? String(v);
     case 'customerType':
       return v === 'managed' ? '관리' : '가망';
     default:

@@ -9,6 +9,15 @@ export type CustomerType = (typeof CUSTOMER_TYPES)[number];
 export const GENDERS = ['M', 'F'] as const;
 export type Gender = (typeof GENDERS)[number];
 
+/** 운전 구분(2026-11-26): 영업용·자가용·비운전. schema `driving_type`(0032). */
+export const DRIVING_TYPES = ['commercial', 'private', 'none'] as const;
+export type DrivingType = (typeof DRIVING_TYPES)[number];
+export const DRIVING_TYPE_LABELS: Record<DrivingType, string> = {
+  commercial: '영업용',
+  private: '자가용',
+  none: '비운전',
+};
+
 /** 고객이 만들어진 경로. schema `created_via`. */
 export const CUSTOMER_CREATED_VIA = ['manual', 'excel', 'untact_link', 'ocr'] as const;
 export type CustomerCreatedVia = (typeof CUSTOMER_CREATED_VIA)[number];
@@ -42,6 +51,7 @@ export interface Customer {
   officeAddress: string | null;
   officeAddressDetail: string | null;
   isDriver: boolean | null;
+  drivingType: DrivingType | null;
   medicalNoteEnc: EncBlob | null;
   memo: string | null;
   createdVia: CustomerCreatedVia;
@@ -68,6 +78,8 @@ export interface CustomerInput {
   officeAddress?: string | null | undefined;
   officeAddressDetail?: string | null | undefined;
   isDriver?: boolean | null | undefined;
+  /** 주면 isDriver 는 이 값으로 정해진다(none 이면 false, 그 밖이면 true). */
+  drivingType?: DrivingType | null | undefined;
   memo?: string | null | undefined;
 }
 
@@ -88,6 +100,7 @@ export interface CustomerFields {
   officeAddress: string | null;
   officeAddressDetail: string | null;
   isDriver: boolean | null;
+  drivingType: DrivingType | null;
   memo: string | null;
 }
 

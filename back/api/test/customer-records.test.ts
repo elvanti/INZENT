@@ -93,6 +93,15 @@ describe('보험내역', () => {
     expect(l.items[0]).toMatchObject({ id: pid, status: 'paying', maturityDate: '2050-01-01' });
   });
 
+  it('계약 구분(0032): 기본은 기존 보험, 계약 예정으로 만들 수 있고 수정 때 안 보내면 그대로', async () => {
+    expect((await call('GET', `/customers/${A}/policies`, planner.token)).json().items[0].contractStatus).toBe('existing');
+    const r = await call('POST', `/customers/${A}/policies`, planner.token, { ...policy, policyNumber: 'P-PLAN', insuredCustomerId: A, contractStatus: 'planned' });
+    expect(r.json().contractStatus).toBe('planned');
+    const u = await call('PATCH', `/policies/${r.json().id}`, planner.token, { ...policy, policyNumber: 'P-PLAN', insuredCustomerId: A, version: 1 });
+    expect(u.json().contractStatus).toBe('planned');
+    expect((await call('DELETE', `/policies/${r.json().id}`, planner.token)).statusCode).toBe(204);
+  });
+
   it('검증: 납입 > 만기, 같은 고객·보험사·증권번호 중복, 비활성 보험사, 피보험자 누락은 400', async () => {
     const bad = (over: Record<string, unknown>) => call('POST', `/customers/${A}/policies`, planner.token, { ...policy, insuredCustomerId: A, ...over });
     expect((await bad({ policyNumber: 'P-9', endTermCode: 'y10', paymentTermCode: 'y20' })).json().error.message).toContain('납입 기간');
