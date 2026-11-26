@@ -11,6 +11,7 @@
 | v0.8 | 2026-11-18 | 협업자 PR 검토 결정 반영. **D-026** §4 권한 부여 테이블 공통 원칙(쓰기 owner/admin, invited→active는 수락 DEFINER만, member_read는 active만, self_read 예외 §4-2). **D-027** `tenant_feature_flag` 쓰기 = 운영자·시드만(§0 A1, §3-2). **D-030** `support_access_grant` 24h 상한·자기 승인 금지 CHECK, 역할 변경 규칙. **D-031** `signature_request.locked_until` 삭제·`verified_at` 추가·만료 선행 갱신(§3-5, §5-2). **D-032** 감사 해시 v2(`jsonb_build_array`) + `hash_version`, S1(`chain_head` 초기값 bytea) 수정(§3-9). **D-033** `premium_krw` 월 가정(N40 대기). **D-034** 팩스 멱등 키 `fax:<tenant>:<번호>`, invoice draft 전용(§3-8, §5-2). **D-028/D-029** §7 M2 → 0002/0003 분할, 마이그레이션 실행 역할. **D-025** §4-2 격리 테스트 실행 환경 | 아키텍트 |
 | v0.7 | 2026-11-11 | TASK-101 반영: `device_key.alg`·`data_key_wrap.alg` 값을 HPKE 스위트 문자열(`hpke-p256-sha256-aes256gcm`, X25519는 옵션)로 통일, 래핑 info·AAD에 tenant_id 결합 [제안], §1-1에 `alg` 서술 추가 | 아키텍트 |
 | v0.9 | 2026-11-20 | 2026-11-20 R10 경로 표기 정정: §3-0 주석(158행)·§4-1 본문(1134행)의 `apps/api` → `back/api`. DDL·설계 변경 없음 | 아키텍트 |
+| v1.1 | 2026-11-26 | §10 변경 초안(D-057·D-058·D-059, 반박 검토 대기): 조직 색인 키·주민번호 blind index·동의 DB 강제, 고객 동의 요청·청구 제출 동의 게이트, 보장분석 결과 표·field type 8. 마이그레이션 미작성 | 아키텍트 |
 | v1.0 | 2026-11-21 | D-049 A1: §2를 손그림 단일 mermaid에서 migrations 기준 묶음별 5장 요약 + `docs/erd/*.mmd` 링크로 교체, 휴면·0016 제거 예정 표기, 테이블·FK 대조 기록(§2-6). §3 이하 DDL 설계는 변경 없음 | 아키텍트 |
 
 - 상태: **초안**. DB 엔진 **PostgreSQL 확정(D-009)**, 버전 17 기준. 호스팅은 **D-012: RDS 보류, 같은 서버에서 운영 후 추후 분리**(분리 대비 규칙 `plan/stack-proposal.md` §5-1: 연결 문자열 외부화, 슈퍼유저·호스트 결합 기능 금지, 확장은 pgcrypto·citext·pg_trgm만). 청구 필드 모델·암호문 형식은 **D-013으로 승인**. 나머지 테이블 세부는 구현 중 조정 가능(변경 규칙: `plan/extensibility.md` §4).
@@ -1328,3 +1329,137 @@ sigreq: pending → opened → submitted ; pending|opened → expired(시간) | 
    - N29에서 B(사용자 키쌍 전달) 채택 시: `data_key_wrap`의 수신자를 '세대 키쌍' 1개로 바꾸고, 세대 개인키를 기기별로 래핑하는 `generation_key_wrap(generation_id, device_key_id, ...)` 테이블 추가. 덮어쓰기 절차는 동일.
    - N30에서 조직 에스크로 채택 시: `wrap_recipient`에 `'org_escrow'`, `app.org_escrow_key(tenant_id, public_key, ...)` + 에스크로 키의 관리자 기기별 래핑 테이블. 사용 범위는 후임자 기기로의 재래핑만.
 9. **테넌트 간 데이터 이동(N26, v0.4)**: AAD에 `tenant_id`가 들어 있으므로(D-013) 개인 테넌트 → 조직 테넌트로 고객·청구를 옮기려면 해제 세션(v0.5: 본인 기기 브라우저)에서 복호화 후 재암호화가 필요하다(암호문 복사 불가). 이관 기능 채택 여부에 따라 `app.tenant_transfer_job` 추가 검토.
+
+---
+
+## 10. 변경 초안 (2026-11-26, D-057·D-058·D-059) — **초안, 반박 검토 대기**
+
+> 마이그레이션 파일은 아직 만들지 않는다. 번호는 착수 때 Master가 정한다(현재 0028까지, 협업자와 충돌 주의). 적용 순서: §10-2(D-058) → §10-1(D-057) → §10-3(D-059). 모든 새 함수는 기존 관례(`SET search_path = pg_catalog, pg_temp`, bz_owner 소유, PUBLIC EXECUTE 회수)를 따른다. 아래 DDL은 설계 의도를 보이는 초안이며 열 GRANT·정책 이름은 구현 때 기존 파일과 맞춘다.
+
+### 10-1. 주민번호 13자리·조직 색인 키 (D-057)
+
+```sql
+-- 테넌트 색인 키(원문은 기기에만). 버전 = 행
+CREATE TABLE app.tenant_index_key (
+  id          uuid PRIMARY KEY,                      -- 클라이언트가 정함(래핑 문맥에 들어가므로)
+  tenant_id   uuid NOT NULL REFERENCES app.tenant(id),
+  purpose     text NOT NULL DEFAULT 'rrn_bidx' CHECK (purpose IN ('rrn_bidx')),
+  status      text NOT NULL DEFAULT 'active' CHECK (status IN ('active','retiring','retired','lost')),
+  created_by_user_id   uuid NOT NULL REFERENCES app.app_user(id),
+  created_by_device_id uuid NOT NULL REFERENCES app.device_key(id),
+  created_at timestamptz NOT NULL DEFAULT now(), retired_at timestamptz,
+  UNIQUE (tenant_id, id)
+);
+CREATE UNIQUE INDEX tik_one_active ON app.tenant_index_key(tenant_id, purpose) WHERE status = 'active';
+
+-- 기기별 래핑본. HPKE info = AAD = "bzi1" | tenant_id | index_key_id | device_key_id
+CREATE TABLE app.tenant_index_key_wrap (
+  tenant_id     uuid NOT NULL,
+  index_key_id  uuid NOT NULL,
+  device_key_id uuid NOT NULL REFERENCES app.device_key(id),
+  alg           text NOT NULL CHECK (alg IN ('hpke-p256-sha256-aes256gcm','hpke-x25519-sha256-aes256gcm')),
+  enc bytea NOT NULL, wrapped_key bytea NOT NULL,
+  wrapped_by_device_id uuid NOT NULL REFERENCES app.device_key(id),   -- 생성 기기 또는 보유 기기
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (index_key_id, device_key_id),
+  FOREIGN KEY (tenant_id, index_key_id) REFERENCES app.tenant_index_key(tenant_id, id)
+);
+
+ALTER TABLE app.customer
+  ADD COLUMN rrn_bidx        bytea CHECK (rrn_bidx IS NULL OR octet_length(rrn_bidx) = 32),
+  ADD COLUMN rrn_bidx_key_id uuid,
+  ADD CONSTRAINT customer_bidx_pair CHECK ((rrn_bidx IS NULL) = (rrn_bidx_key_id IS NULL)),
+  ADD CONSTRAINT customer_bidx_key_fk FOREIGN KEY (tenant_id, rrn_bidx_key_id) REFERENCES app.tenant_index_key(tenant_id, id),
+  ADD CONSTRAINT customer_rrn_prefix_consistent CHECK (app.rrn_prefix_consistent(rrn_front6, rrn_back1, birth_date, gender)) NOT VALID;
+CREATE UNIQUE INDEX customer_rrn_bidx_owner ON app.customer(tenant_id, owner_user_id, rrn_bidx_key_id, rrn_bidx)
+  WHERE deleted_at IS NULL AND rrn_bidx IS NOT NULL;                -- U-1a 추천 A. B면 owner_user_id 제거
+CREATE INDEX customer_rrn_bidx_tenant ON app.customer(tenant_id, rrn_bidx_key_id, rrn_bidx)
+  WHERE deleted_at IS NULL AND rrn_bidx IS NOT NULL;                -- 다른 담당자 경고용
+```
+
+- `app.rrn_prefix_consistent(front6, back1, birth_date, gender)` IMMUTABLE: 넷 중 하나라도 NULL이면 true. 아니면 세기 규칙(1·2·5·6 → 19, 3·4·7·8 → 20, 9·0 → 18)으로 만든 날짜 = `birth_date`, 홀짝 = `gender`. 기존 행이 어긋날 수 있어 `NOT VALID`로 붙이고, 스테이징 데이터 점검 후 `VALIDATE`한다.
+- 트리거 `customer_rrn_guard` 교체(`app.guard_customer_rrn`):
+  - `rrn_enc` 또는 `rrn_bidx`가 NULL이 아닌 값으로 바뀌면: 플래그 `customer_rrn_storage` AND `app.customer_consent_valid(NEW.id, 'unique_id')`. 아니면 `check_violation` `unique_id_consent_required`.
+  - `rrn_enc`가 바뀌어 NULL이 아니면 `rrn_bidx`도 같은 문장에서 바뀌어 NULL이 아니어야 한다(`rrn_bidx_required`). 기존 행은 건드리지 않으면 검사하지 않는다.
+  - `rrn_bidx_key_id`는 그 테넌트의 `active` 또는 `retiring` 키여야 한다.
+- 열 권한: bz_app은 `rrn_bidx` SELECT 불가(INSERT·UPDATE만), `rrn_bidx_key_id`는 SELECT 허용. bz_crypto는 기존대로.
+- DEFINER 함수
+  - `app.tenant_index_key_create(p_id, p_device, p_alg, p_enc, p_wrapped)`: 호출자 역할 owner·admin, 세션 기기 = `p_device`(active, 본인), 그 테넌트에 active 키 없음 → 키 행 + 생성 기기 래핑본. 분실 재생성(`p_replace_lost := true`): active 키의 래핑본을 가진 active 기기가 0일 때만 옛 키를 `lost`로 바꾸고 새로 만든다.
+  - `app.tenant_index_key_pending_wraps(p_key)`: 호출자 기기가 그 키 래핑본을 가졌을 때만, 테넌트 active 구성원(`membership` active)의 active 기기 중 래핑본이 없는 것 `(device_key_id, alg, public_key, public_key_sha256)`. 같은 사용자의 기기는 제외하지 않는다(재래핑 경로가 실패한 경우 대비) [검토].
+  - `app.tenant_index_key_wrap_submit(p_key, p_recipient, p_alg, p_enc, p_wrapped)`: 호출자 기기 = 보유 기기, 수신 기기 = 같은 테넌트 active 구성원의 active 기기, alg = 수신 기기 alg, 기존 래핑본 없으면 INSERT(멱등).
+  - `app.customer_rrn_dedup(p_items jsonb)`: `[{key_id, bidx}]` 최대 1,000개 → 항목마다 `{visible_ids uuid[], other_owner boolean}`. 호출자 역할 admin이면 거부. `visible_ids`는 `owner_visible` 범위 안의 살아 있는 고객. `other_owner`는 볼 수 없는 고객 중 일치가 있으면 true. 감사·속도 제한은 api.
+- 기기 폐기·세대 파기(0018)·멤버십 종료 경로에서 그 기기들의 `tenant_index_key_wrap`을 DELETE한다(각 함수 교체).
+- 기기 등록 재래핑(0017 `device_enroll_*`)에 색인 키 래핑 제출을 추가한다. 활성화 누락 검사에 넣을지는 [검토](넣으면 키가 없는 기기의 등록이 막히고, 빼면 자동 배포가 맡는다. 초안: 넣지 않는다).
+- RLS: 두 새 표 모두 `tenant_isolation`. `tenant_index_key`는 같은 테넌트 구성원 SELECT 허용(상태만), 쓰기는 DEFINER만. `tenant_index_key_wrap`은 bz_app이 **자기 세션 기기 행만** SELECT(`device_key_id` = 세션 기기, 세션 기기를 읽는 기존 헬퍼 이름은 [확인필요]), 쓰기는 DEFINER만. 래핑본 조회 API는 민감 게이트(`mfa_at`·`dev`)를 탄다.
+- 감사 코드(추가): `tenant_index_key_create`, `tenant_index_key_wrap`(meta: key_id·recipient device id), `tenant_index_key_lost`, `customer_rrn_dedup_cross`(api, meta: `{other_owner:true}`), `customer_rrn_purged`(meta: reason).
+- crypto-core: `index-key.ts`(키 생성·래핑·언래핑·재래핑, 원문 WeakMap 보관·폐기), `rrnBlindIndex(key, tenantId, rrn13)`. shared: `customers/rrn.ts`(정규화·세기·파생·검증, 순수 함수). front: `platform/keystore`만 crypto-core를 부른다(ARCHITECTURE §0).
+
+### 10-2. 동의 요청·청구 제출 게이트 (D-058)
+
+```sql
+CREATE TABLE app.consent_request (                 -- 고객 단위 동의 링크(청구와 무관)
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES app.tenant(id),
+  customer_id uuid NOT NULL,
+  consent_document_ids uuid[] NOT NULL CHECK (cardinality(consent_document_ids) >= 1),
+  token_hash bytea NOT NULL UNIQUE CHECK (octet_length(token_hash) = 32),
+  second_factor text NOT NULL DEFAULT 'birth_date',
+  attempts smallint NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  max_attempts smallint NOT NULL DEFAULT 5 CHECK (max_attempts BETWEEN 1 AND 10),
+  status text NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','opened','completed','expired','canceled','locked')),
+  recipient_phone_last4 char(4) CHECK (recipient_phone_last4 IS NULL OR recipient_phone_last4 ~ '^[0-9]{4}$'),
+  sent_count smallint NOT NULL DEFAULT 0, last_sent_at timestamptz,
+  verified_at timestamptz, opened_at timestamptz, completed_at timestamptz,
+  expires_at timestamptz NOT NULL,
+  created_by uuid NOT NULL REFERENCES app.app_user(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (status <> 'completed' OR verified_at IS NOT NULL),
+  CHECK (expires_at > created_at),
+  FOREIGN KEY (tenant_id, customer_id) REFERENCES app.customer(tenant_id, id)
+);
+CREATE UNIQUE INDEX consent_request_one_open ON app.consent_request(customer_id) WHERE status IN ('pending','opened');
+
+ALTER TABLE app.consent_record ADD COLUMN consent_request_id uuid REFERENCES app.consent_request(id);  -- 링크로 받은 기록의 출처
+```
+
+- RLS: `tenant_isolation` + 고객 가시성(`via_customer_read`)·쓰기(`owner_writable`, 생성·취소). 공개 경로(링크 열람·확인·제출)는 0015와 같은 DEFINER 함수 묶음: `consent_request_open(token)`, `consent_request_verify(token, second_factor)`(실패 시 attempts+1, 한도 도달 `locked`, 만료 선행 갱신 D-031), `consent_request_submit(token, items jsonb, evidence_file …)`.
+- `consent_request_submit`: 상태 `opened`·`verified_at` 있음·미만료 → 증빙 파일(`consent_evidence`, 담당자 DEK, `created_by='customer_link'`) 등록 → `consent_document_ids`의 각 문서에 대해 `consent_record(granted = 항목값, method='untact_link', collected_by_user_id = created_by, consent_request_id, evidence_file_id, granted_at = now())` → `completed`. 요청에 없는 문서 id는 거부.
+- 판정 함수
+  - `app.customer_consent_valid(p_customer uuid, p_type text) RETURNS boolean` STABLE DEFINER: D-057 ④ 바닥 규칙(가장 최근 기록 기준).
+  - `app.claim_consents_ready(p_claim uuid) RETURNS boolean` STABLE DEFINER: D-058 ③ 표. 당사자(`claim_party`)마다 `same_as_role`을 따라 실제 고객을 정하고, `customer_id`가 NULL인 당사자가 있으면 false. 역할별 필수 종류를 `customer_consent_valid`로 확인.
+  - 역할별 표는 SQL 안 상수(CASE)로 두고 shared `CLAIM_CONSENT_REQUIREMENTS`와 같은 픽스처 시험으로 맞춘다. 표를 ref 테이블로 뺄지는 [검토](법률 답변에 따라 바뀔 수 있음).
+- 트리거 `app.claim_consent_gate`: `claim` BEFORE UPDATE OF status(`NEW.status = 'sending' AND OLD.status <> 'sending'`), `claim_transmission` BEFORE INSERT(청구는 `claim_target_id`로 찾는다) → `claim_consents_ready` false면 `check_violation` `consent_required`.
+- `consent_record`의 `unique_id` 행 `revoked_at` UPDATE 뒤(AFTER) 트리거: `customer_consent_valid(customer, 'unique_id')`가 false면 그 고객의 `rrn_enc`·`rrn_bidx`·`rrn_bidx_key_id` = NULL(DEFINER, `customer_rrn_guard`는 NULL 쓰기를 막지 않음) + 감사. 만료분은 jobs 일일 작업.
+- 감사 코드(추가): `consent_request_create`·`consent_request_cancel`·`consent_request_submit`·`consent_request_lock`, `claim_send_blocked`(api).
+- shared: `validateConsentRecord`의 대면 서명 근거 규칙 완화(signature_id 또는 consent_evidence 파일), `checkClaimConsents`를 역할별 표로 교체. 0013 증빙 검사 트리거는 그대로.
+
+### 10-3. 보장분석 결과 (D-059)
+
+```sql
+INSERT INTO ref.enc_field_type (id, code, description) VALUES (8, 'coverage_result', '보장분석 결과');
+
+CREATE TABLE app.coverage_analysis (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES app.tenant(id),
+  customer_id uuid NOT NULL,
+  owner_user_id uuid NOT NULL REFERENCES app.app_user(id),        -- = customer.owner_user_id (트리거 강제)
+  created_by_user_id uuid NOT NULL REFERENCES app.app_user(id),
+  analyzer_version text NOT NULL CHECK (char_length(analyzer_version) BETWEEN 1 AND 32),
+  policy_count smallint NOT NULL CHECK (policy_count BETWEEN 0 AND 100),
+  result_enc app.enc_blob NOT NULL CHECK (octet_length(result_enc) <= 262144),
+  created_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz, purged_at timestamptz,
+  UNIQUE (tenant_id, id),
+  FOREIGN KEY (tenant_id, customer_id) REFERENCES app.customer(tenant_id, id),
+  FOREIGN KEY (tenant_id, owner_user_id) REFERENCES app.membership(tenant_id, user_id)
+);
+CREATE INDEX coverage_customer ON app.coverage_analysis(tenant_id, customer_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX coverage_owner    ON app.coverage_analysis(tenant_id, owner_user_id, created_at DESC) WHERE deleted_at IS NULL;
+```
+
+- 트리거: BEFORE INSERT — `owner_user_id` = 고객의 현재 담당자, `assert_dek_owner(enc_dek_id(result_enc), tenant, owner, 'coverage_analysis.result_enc')`, `created_by_user_id = current_user`. 결과는 수정하지 않는다(UPDATE는 `deleted_at`만, 파기 경로는 DEFINER가 `purged_at`·`result_enc` 처리). `result_enc NOT NULL`이므로 파기는 행 삭제 또는 `result_enc`를 NULL 허용으로 두는 것 중 구현 때 정한다(초안: 파기 = 행 DELETE + 감사, 이력 보존 필요 없음).
+- RLS: `tenant_isolation`, `owner_scope_read`(bz_app, `owner_visible`), `owner_scope_ins`(bz_app, `owner_writable` AND `created_by_user_id = current_user`), `owner_scope_upd`(`deleted_at`만), `owner_only_crypto`(bz_crypto, 담당자 본인).
+- 열 권한: bz_app SELECT는 `result_enc`를 뺀 열, INSERT는 id·tenant_id·customer_id·owner_user_id·created_by_user_id·analyzer_version·policy_count·result_enc, UPDATE는 `deleted_at`. bz_crypto SELECT 전체.
+- 파기·덮어쓰기: 0018 파기 배치·0025 건너뛰기 대상에 추가하되 `sensitive_reentry`는 만들지 않는다(행 파기). `sensitive_reentry.entity_type` CHECK는 바꾸지 않는다.
+- shared: `ENC_FIELD_TYPE_IDS.coverage_result = 8`(공유 파일, AGENTS §6.1), 결과 JSON 스키마(zod)와 "주민번호 패턴 없음" 검사.
+- 감사 코드(추가): `coverage_analysis_create`·`coverage_analysis_delete`(meta: id만).

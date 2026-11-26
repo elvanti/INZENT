@@ -368,6 +368,72 @@ done_when
 
 **TASK-097(완료, 커밋 427f04b)와의 관계**: 보안 헤더의 단일 원천은 `apps/web/security-headers.json`(R10 이후 `front/web/security-headers.json`)이고 `tooling/csp-check`가 CI에서 검사한다. nginx 헤더(R51)는 이 파일에서 생성하거나 검사로 일치를 강제하며, 수기로 따로 쓰지 않는다. M0 표의 TASK-097 행 status는 완료로 갱신했다.
 
+### UX — 프론트 재정비(shadcn·사이드바 셸·신규 기능·U-1~U-4 서버) (2026-11-26, 근거 `plan/log/2026-11-26_owner-review-1.md`, `design/DESIGN_SPEC_v2_shadcn.md`, `info/2026-11-26_ui-stack-research.md`)
+
+번호는 `UX-NN`을 쓴다(TASK-NNN·R번호와 겹치지 않음). 전제(Master 결정): shadcn은 Radix 유지, sonner·Radix ScrollArea 미사용·자체 Toast 유지, 사이드바 셸(데스크톱 36px 조밀, coarse 44px), 주소 검색은 api가 juso 프록시(승인키 수령 후 착수), 서비스명(inzent)은 범위 밖(`BRAND_NAME` 상수만 UX-28에서 준비). 반성(R1 리뷰): **UI TASK는 스테이징 실점검이 done_when에 들어가야 완료다.** 모델 등급 H=haiku·S=sonnet·O=opus, 토큰은 TASK당 읽기 포함 대략치(K=천).
+
+**트랙**: F 기반(직렬, 게이트) · C 공통 부품 · S 화면 · N 신규 기능 · B1 서버 D-057→D-058 · B2 서버 D-059·juso·첨부 한도. **F 완료 전에는 C·S·B의 front 작업을 시작하지 않는다.** 예외로 N의 엔진(UX-30·32)·B1/B2 서버 쪽(UX-40·42·44, D-057~059 검토 통과 후)은 F와 병렬로 시작해도 된다(`packages/shared`·`back/`만 건드림).
+
+| ID | 제목 | 담당(모델·토큰) | status | 파일 영역 | 선행 |
+|---|---|---|---|---|---|
+| UX-01a | **기반 공사 ①** shadcn 초기화(`shadcn@4.23.1`, TW v4, Radix 유지), 이후 TASK가 쓸 의존성(radix·day-picker·cmdk·input-otp·lucide·rhf/zod 여부 9-7은 Master 결정 후)을 **전부 한 번에** 설치, 토큰(`global.css` OKLCH, 1-6 밀도 토큰), Pretendard 자체 호스팅(`pretendard` 1.3.9 가변 서브셋), `shadcn/sonner.tsx`·ScrollArea 제거, sidebar·sheet·tabs·dropdown-menu·breadcrumb·alert·skeleton·pagination·progress 추가, 모달 스크롤잠금 CSS 사전 포함, 사이드바 접힘 상태 localStorage 전환 | coder(S, 300K) | 착수 가능 | `front/ui/{package.json,components.json,src/shadcn/**}`, `front/web/{package.json,src/app/global.css,vite.config.ts}`, `front/design-tokens/**`, lockfile(슬롯) | 없음 |
+| UX-01b | **기반 공사 ②** 대비 검사: `contrast-pairs.mjs`를 1-5 쌍으로 갱신해 `check-contrast` 실행, 실패 쌍 조정, `check-font-input.mjs`를 "coarse 포인터에서만 16px"로 완화(Master 승인 9-3) | coder(S, 120K) | 선행 대기 | `front/design-tokens/{scripts,test}/**` | UX-01a |
+| UX-01c | **기반 공사 ③** CSP 실측: 프로덕션 빌드를 스테이징 CSP 헤더로 서빙해 shadcn 컴포넌트 샘플 페이지(Dialog·Popover·Calendar·Command·Sheet·Sidebar·Tabs·InputOTP·Toast·모달 스크롤잠금)의 콘솔 위반을 수집, `media-src`·`img-src blob:` 필요 여부 확인, csp-check에 "런타임 style 태그 0개" 단언 제안 | web-tester(S, 150K), 필요 시 devops(H) | 선행 대기 | `test/web/csp/**`, `front/web/security-headers.json`(수정은 devops 별도 TASK) | UX-01a |
+| UX-10 | AppShell(SidebarProvider·AppSidebar·Topbar, `navItems`+`visible(role)`, 링크 렌더러 주입)·PageHeader | coder(S, 250K) | 선행 대기 | `front/ui/src/{app-shell,page-header}/**` | UX-01 |
+| UX-11 | DatePicker(Popover+Calendar+직접 입력 마스크, 트리거 아래 배치, 연·월 드롭다운, 한국어) — R1-11 | coder(S, 150K) | 선행 대기 | `front/ui/src/date-picker/**`, `front/ui/test/date-picker.test.tsx` | UX-01 |
+| UX-12 | RrnInput(13자리 마스킹·보기 토글·자동 재가림, 체크섬·세기 판정은 `@bozone/shared` 함수 사용, ui에 로직 없음) | coder(S, 120K) | 선행 대기 | `front/ui/src/rrn-input/**`, 필요 시 `packages/shared`의 rrn 함수(공유 파일 규칙) | UX-01 |
+| UX-13 | FileDropzone(드래그·붙여넣기·다중·진행률·썸네일·순서 변경·한도 거부) — R1-22 | coder(S, 200K) | 선행 대기 | `front/ui/src/file-dropzone/**` | UX-01, UX-01c(blob: 확인) |
+| UX-14 | CustomerCombobox(서버 검색·디바운스·동의 StatusBadge·빠른 등록 Sheet 슬롯) | coder(S, 150K) | 선행 대기 | `front/ui/src/customer-combobox/**` | UX-01, UX-16 |
+| UX-15 | QR 컴포넌트(`qrcode` toCanvas/dataURL)·6자리 OTP 입력(input-otp 또는 6칸 자체 구현, 01c 결과 따름) | coder(S, 120K) | 선행 대기 | `front/ui/src/{qr-code,otp-input}/**` | UX-01c |
+| UX-16 | StatusBadge·ToggleBadgeGroup·Notice(Alert 래퍼)·EmptyState·DescriptionList·StepDialog | coder(S, 150K) | 선행 대기 | `front/ui/src/{status-badge,toggle-badge-group,notice,empty-state,description-list,step-dialog}/**` | UX-01 |
+| UX-20 | 앱 셸 적용: `app/routes.tsx`·레이아웃 교체, 기존 AppHeader 제거, 홈 최소 대시보드(최근 고객·제출 대기 청구), 메뉴 9개 자리(미구현 항목은 항목 숨김) | coder(S, 250K) | 선행 대기 | `front/web/src/{app/**,pages/home*,pages/layout*}`(라우트·진입점 소유는 이 TASK만) | UX-10 |
+| UX-21 | 고객 목록: 툴바(검색·퍼널 아이콘 필터·정렬 Popover·칩), 테이블 40px, StatusBadge — R1-17 | coder(S, 200K) | 선행 대기 | `front/web/src/features/customers/{list,components}/**`, `pages/customers.*` | UX-20, UX-16 |
+| UX-22 | 고객 등록 폼: 2열 조밀 폼, RrnInput(생년월일·성별 읽기 전용 파생), 등록 후 동의 안내 자리 — R1-07·12·13. 주민번호 저장·중복 연결은 UX-41 | coder(S, 250K) | 선행 대기 | `front/web/src/features/customers/{create,components}/**` | UX-20, UX-12, UX-11 |
+| UX-23 | 고객 상세: 탭 5종(URL 동기), 동의 탭 자리, 메모 문구 "등록한 기기에서 열람"(R1-15), 보장분석 탭 자리 | coder(S, 250K) | 선행 대기 | `front/web/src/features/customers/detail/**` | UX-20, UX-16 |
+| UX-24 | 청구 작성 개편: 섹션형+sticky 요약, 보험 종류 ToggleBadgeGroup, CustomerCombobox, 사고 섹션 통합(저장 모델 둘인지 먼저 확인·보고 — R1-20), FileDropzone. 동의 게이트 UI는 자리만(UX-43) | coder(S, 400K) | 선행 대기 | `front/web/src/features/claims/**` | UX-20, UX-13, UX-14, UX-16, UX-11 |
+| UX-25 | 보안 화면: 기기 키 한 줄 행·2단계 인증 QR·직접 입력 접기·위험 링크 분리 — R1-01·02 | coder(S, 150K) | 선행 대기 | `front/web/src/features/security/**` | UX-20, UX-15 |
+| UX-26 | 보장분석 화면 개편: 입력 Collapsible 자동 접힘, "분석 결과" 용어, 사용법 모달(영상은 사용자 제공, 없으면 placeholder), 저장 영역 자리 — R1-04·05·06 | coder(S, 250K) | 선행 대기 | `front/web/src/features/coverage-analysis/**` | UX-20, UX-14 |
+| UX-27 | 고객 일괄 업로드: 템플릿 내려받기, CSV·XLSX 파싱(`papaparse`·`read-excel-file`), 미리보기·검증, 중복 표시(blind index는 UX-40 이후), 오류 CSV — R1-08 | coder(S, 350K) | 선행 대기 | `front/web/src/features/customers/bulk-import/**` | UX-21, UX-13, UX-16, UX-40(중복 부분) |
+| UX-28 | 용어집 일괄 정정(7장)·`BRAND_NAME` 상수 한 곳(교체는 범위 밖)·남은 CSS Modules 구 컴포넌트 제거 | coder(H, 100K) | 선행 대기 | 화면 전체 문구·구 컴포넌트(직렬 단독) | UX-21~26 |
+| UX-29 | 조직 관리 흐름 점검(R1-23): 초대→mailpit 메일→수락→역할→보조자 배정을 스테이징에서 끝까지. 결함은 `info`가 아닌 `test/web/`에 기록 후 Master | web-tester(S, 150K) | 선행 대기 | `test/web/org/**` | UX-20 |
+| UX-30 | 실손 계산 엔진(2~5세대): `info/reference/dashboard-reference.html`의 계산 로직을 순수 함수로 이식, 골든 테스트(참조 값 대조) | coder(S, 250K), 검토 code-reviewer(S) | 착수 가능 | `packages/shared/src/incubating/indemnity/**`, `packages/shared/test/**` | 없음 |
+| UX-31 | 실손 계산기 화면 + "청구에 반영" 연결(청구 작성 연결은 UX-24 뒤) | coder(S, 200K) | 선행 대기 | `front/web/src/features/indemnity-calc/**` | UX-20, UX-30, UX-16, UX-24 |
+| UX-32 | 고지의무 판정 엔진: 참조 HTML 로직 이식, 결과 3분류, 골든 테스트 | coder(S, 250K), 검토 code-reviewer(S) | 착수 가능 | `packages/shared/src/incubating/disclosure/**` | 없음(UX-30과 shared export 직렬: Master 연결) |
+| UX-33 | 고지의무 판정 화면(DatePicker 범위, 면책 Notice 고정) | coder(S, 200K) | 선행 대기 | `front/web/src/features/disclosure/**` | UX-20, UX-32, UX-11, UX-16 |
+| UX-34 | 보험사 목록 화면(47곳, 검색·분류, 팩스 복사, 포털 링크). 서버에 목록 읽기 엔드포인트가 있는지 먼저 확인, 없으면 Master에 보고 | coder(S, 200K) | 선행 대기 | `front/web/src/features/insurers/**`(API 필요 시 `back/api/src/modules/insurers/**`는 Master 승인 후) | UX-20, UX-16 |
+| UX-35 | 감사 로그 검증 화면(관리자): 먼저 designer가 화면 스펙 작성(스펙 9-10), 이후 구현 | designer(S, 100K) → coder(S, 250K) | 선행 대기 | `design/**` → `front/web/src/features/audit-verify/**` | UX-20 |
+| UX-40★ | D-057 서버: 마이그레이션(`schema.md` §10-1), blind index(HMAC) 중복 확인 API, 고유식별정보 동의 선행 검증, 기존 `rrn_enc` 봉투 | coder(O, 500K) → 반박 검토(O, 150K) | **결정 대기**(D-057 검토 통과 후 착수) | `back/db/migrations/**`, `back/api/src/modules/customers/**`, `packages/shared/src/{codes,consents}/**`(공유 규칙) | D-057 |
+| UX-41★ | D-057 front: 기기 키 암호화 연동(`platform/keystore` 경유), blind index 요청, 중복 인라인 Notice, 열람 10초 재마스킹 | coder(O, 400K) | 선행 대기 | `front/web/src/platform/keystore/**`, `features/customers/{create,detail}/**`(UX-22·23과 직렬) | UX-40, UX-22, UX-23 |
+| UX-42★ | D-058 서버: `consent_request`·DEFINER 함수·`consent_evidence` 경로, 청구 제출 동의 게이트, shared `validateConsentRecord` 개정 | coder(O, 600K) → 반박 검토(O, 200K) | **결정 대기**(D-058 검토 통과 후) | `back/db/migrations/**`, `back/api/src/modules/{consents,claims}/**`, `packages/shared/src/consents/**` | D-058, UX-40(마이그레이션 번호·shared 직렬) |
+| UX-43 | D-058 front: 동의 탭(대면 서명·링크 보내기), 고객용 동의 링크 페이지, 청구 제출 게이트 UI | coder(S, 450K), 암호 부분 검토(O) | 선행 대기 | `front/web/src/features/{consents,claims/gate}/**`, `pages/consent-link*` | UX-42, UX-23, UX-24 |
+| UX-44 | D-059 서버: `app.coverage_analysis`, field type 8, 256KiB 상한, RLS·트리거 | coder(S, 250K), 스키마 검토(O, 100K) | **결정 대기**(D-059 검토 통과 후) | `back/db/migrations/**`, `back/api/src/modules/coverage-analysis/**` | D-059, UX-42(마이그레이션 번호 직렬) |
+| UX-45 | D-059 front: 결과 암호화 저장·목록·열기·삭제, 직렬화 전 주민번호 제거 테스트, 고객 상세 보장분석 탭 연결 | coder(S, 250K) | 선행 대기 | `front/web/src/features/coverage-analysis/{save,list}/**`, `features/customers/detail/coverage-tab*` | UX-44, UX-26, UX-23 |
+| UX-46 | 주소 검색 api: juso 프록시(디바운스·캐시·쿼리 미로깅, 키는 `BZ_*_FILE`), 호출 한도 확인 | coder(S, 200K) | **결정 대기**(승인키 수령 후 착수) | `back/api/src/modules/address/**`, `back/api/src/config.ts`(공유) | 승인키 |
+| UX-47 | AddressSearch UI(Dialog·Tabs·결과 리스트)와 고객 등록 연결, 키 전에는 수동 입력 fallback만 | coder(S, 150K) | 선행 대기 | `front/ui/src/address-search/**`, `features/customers/create/address*` | UX-46, UX-22 |
+| UX-48 | 첨부 한도 조사(보험사·팩스 한도, R1-21)와 한도 설정값화(기본 50건·장당 20MB 유지) | researcher(S, 100K) → coder(S, 100K) | 착수 가능(조사) | `info/**` → `back/api` config·`features/claims/attachments*` | 조사 후 UX-13 |
+| UX-90 | 통합 스테이징 점검: 가입→TOTP→고객 등록(중복)→동의→청구(게이트)→보장분석 저장→계산기·고지의무·보험사 목록, 콘솔·CSP 오류 0 | web-tester(S, 250K) | 선행 대기 | `test/web/staging/**` | UX-20~35, UX-41·43·45 |
+
+done_when(UX)
+- **공통(모든 UI TASK)**: ① `pnpm lint·format:check·typecheck·test` 초록 ② 프로덕션 빌드의 콘솔 CSP 위반 0 ③ 스테이징(bozone.subpa.kr) 실점검 통과(web-tester 또는 사용자). 아래는 TASK별 추가분.
+- **UX-01a**: `shadcn add`가 `front/ui/src/shadcn/`에 정상 생성, `sonner`·ScrollArea import 0건, Pretendard 파일이 번들에 포함되고 외부 폰트 요청 0, 이후 TASK에 필요한 의존성이 lockfile에 모두 있다. 스테이징 실점검 통과(샘플 페이지 렌더·폰트 적용 확인).
+- **UX-01b**: 1-5 대비 쌍 전부 통과(실패 쌍 조정 근거 기록), 16px 규칙 테스트가 coarse 조건으로 바뀌어 통과. 스테이징 실점검 통과.
+- **UX-01c**: 컴포넌트별 위반 수집표(위반 0 또는 원인·대응안)가 있고, 필요한 CSP 변경 목록이 devops TASK로 분리된다. 스테이징 실점검 통과(web-tester, 프로덕션 빌드).
+- **UX-10~16**: 컴포넌트마다 단위 테스트(상호작용·접근성: 키보드, aria), 업무 로직·API 호출 0(경계 lint 통과), 폭 360·1280에서 깨짐 없음, 스테이징 실점검 통과. UX-11: 팝오버가 트리거 아래 떠 마우스에서 멀지 않고 공간 부족 시 위로 뒤집히며 직접 입력 마스크가 동작한다. UX-13: 50장 선택 시 스크롤 유지, 한도 초과 즉시 거부.
+- **UX-20~28**: 화면별로 리뷰 항목(R1-xx 대조표 8장)이 화면에서 동작하고 구 CSS Modules 컴포넌트 import가 해당 화면에서 0이다. UX-24는 "사고 정보 저장 모델 확인" 결과가 보고서에 있다. UX-28은 용어집 금지어 grep 0건. 모두 스테이징 실점검 통과.
+- **UX-29**: 초대→수락→역할→보조자 배정이 스테이징에서 끝까지 통과하고 결함 목록이 있다.
+- **UX-30·32**: 참조 HTML 값과 골든 테스트 일치(케이스 수 명시), `Date.now()`·I/O 0, ARCHITECTURE §4.2 경계 lint 통과. **UX-31·33·34·35**: 화면에서 계산·판정·목록이 참조와 같은 결과를 내고 스테이징 실점검 통과.
+- **UX-40~47(서버·보안)**: 각 결정 반박 검토 PASS 후 착수. 실 PG(db-postgres 잡) 통과, RLS·감사 체인 `audit:verify` 0 종료, OpenAPI 스냅샷 변경은 의도한 것만. front 쪽(UX-41·43·45·47)은 스테이징 실점검 통과. UX-46은 키 파일 주입(저장소에 0건)·쿼리 로그 미기록 검사.
+- **UX-90**: 위 흐름 전부 통과, 콘솔·CSP 오류 0, 결과 `test/web/staging/` 기록.
+
+병렬·충돌 영역
+- **직렬 게이트**: UX-01a → (UX-01b ∥ UX-01c) → C·S·B front 시작. lockfile은 UX-01a만 건드린다(이후 TASK가 의존성이 더 필요하면 Master에 보고).
+- **UX-01 이전부터 병렬 가능**: UX-30, UX-32(`packages/shared`, shared `index.ts` 연결은 Master 직렬), UX-48 조사, UX-40·42·44 서버(결정 검토 통과 후, 마이그레이션 번호는 40→42→44 직렬).
+- **C 트랙**: UX-10~16은 `front/ui/src/<컴포넌트>/` 폴더가 서로 달라 동시 3개까지 병렬. `front/ui/src/index.ts` export 줄은 각 TASK가 보고서에 적고 Master 지정 한 워커가 마지막에 한 번에 연결한다. UX-14는 UX-16(StatusBadge)과 직렬.
+- **S 트랙**: UX-20이 `app/routes.tsx`·layout을 소유한다(먼저). 이후 화면 TASK는 자기 `features/<기능>/`·`pages/<자기 페이지>`만 고치고, 라우트 추가가 필요하면 Master에 보고. 같은 `features/customers/`의 `list`(21)·`create`(22)·`detail`(23)은 하위 폴더가 분리돼 병렬 가능하나 UX-41은 22·23 뒤 직렬. UX-28은 전 화면 문구를 건드려 단독.
+- **권장 동시 실행**: 3개 이하(AGENTS §10).
+
+토큰 합계(대략, 검토·재작업 별도): F 570K · C 1,140K · S 2,350K · N 1,400K · B 2,950K(검토 포함) · 통합 250K = **약 8.7M**, 재작업·검토 여유 포함 **9~10M**.
+
 ## 3. 병렬 묶음과 lockfile 슬롯
 
 ### lockfile 슬롯 대기열 (한 번에 하나, 앞이 머지되기 전에 다음 시작 금지)
