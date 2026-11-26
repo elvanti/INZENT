@@ -270,20 +270,20 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
   );
 }
 
-/** 가족·관계(F03): 다른 고객과 연결 */
+/** 관계(F03): 다른 고객과 연결 */
 export function RelationsPanel({ customerId }: { customerId: string }) {
   const list = useListRelationsQuery({ id: customerId });
   const [addRelation] = useAddRelationMutation();
   const [removeRelation] = useRemoveRelationMutation();
   const [q, setQ] = useState('');
-  const [code, setCode] = useState<RelationCode>('배우자');
+  const [code, setCode] = useState<RelationCode>('가족');
   const found = useListCustomersQuery({ q, sort: 'name', limit: 5, offset: 0 }, { skip: q.trim().length === 0 });
   const { run, busy, errorNode } = useRun();
   const linked = new Set((list.data?.items ?? []).map((r) => r.relatedCustomerId));
   return (
     <section className={styles.panel} aria-labelledby="rel-h">
       <h2 id="rel-h" className={styles.subtitle}>
-        가족·관계
+        관계
       </h2>
       {list.data?.items.length ? (
         <ul className={styles.list} aria-label="관계 목록">

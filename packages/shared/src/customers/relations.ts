@@ -3,7 +3,20 @@
 import type { Customer, Gender } from './types.js';
 
 /** '본인'은 관계 행에 쓰지 않는다(schema CHECK customer_id <> related_customer_id). 청구 당사자 관계에서만 쓴다. */
-export const RELATION_CODES = ['본인', '배우자', '부', '모', '부모', '자녀', '형제자매', '기타'] as const;
+// 고객 화면에서 고르는 값은 가족·지인·소개·기타(2026-11-26 사용자 지시). 앞의 세부 가족 코드는 기존 기록·청구 당사자 자동 채움(친권자 찾기)용으로 남긴다.
+export const RELATION_CODES = [
+  '본인',
+  '배우자',
+  '부',
+  '모',
+  '부모',
+  '자녀',
+  '형제자매',
+  '가족',
+  '지인',
+  '소개',
+  '기타',
+] as const;
 export type RelationCode = (typeof RELATION_CODES)[number];
 
 export interface CustomerRelation {
@@ -26,6 +39,9 @@ export function inverseRelation(code: RelationCode, customerGender: Gender | nul
       return customerGender === 'M' ? '부' : customerGender === 'F' ? '모' : '부모';
     case '배우자':
     case '형제자매':
+    case '가족':
+    case '지인':
+    case '소개':
     case '기타':
     case '본인':
       return code;

@@ -4289,7 +4289,19 @@
                           },
                           "relationCode": {
                             "type": "string",
-                            "enum": ["본인", "배우자", "부", "모", "부모", "자녀", "형제자매", "기타"]
+                            "enum": [
+                              "본인",
+                              "배우자",
+                              "부",
+                              "모",
+                              "부모",
+                              "자녀",
+                              "형제자매",
+                              "가족",
+                              "지인",
+                              "소개",
+                              "기타"
+                            ]
                           }
                         },
                         "required": ["relatedCustomerId", "relatedName", "relationCode"],
@@ -4322,7 +4334,7 @@
                   },
                   "relationCode": {
                     "type": "string",
-                    "enum": ["본인", "배우자", "부", "모", "부모", "자녀", "형제자매", "기타"]
+                    "enum": ["본인", "배우자", "부", "모", "부모", "자녀", "형제자매", "가족", "지인", "소개", "기타"]
                   }
                 },
                 "required": ["relatedCustomerId", "relationCode"]
@@ -4360,7 +4372,7 @@
                     },
                     "relationCode": {
                       "type": "string",
-                      "enum": ["본인", "배우자", "부", "모", "부모", "자녀", "형제자매", "기타"]
+                      "enum": ["본인", "배우자", "부", "모", "부모", "자녀", "형제자매", "가족", "지인", "소개", "기타"]
                     }
                   },
                   "required": ["relatedCustomerId", "relatedName", "relationCode"],

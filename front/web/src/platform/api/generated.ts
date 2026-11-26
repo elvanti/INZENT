@@ -1234,6 +1234,9 @@ export type ListRelationsApiResponse = /** status 200 Default Response */ {
       | '\uBD80\uBAA8'
       | '\uC790\uB140'
       | '\uD615\uC81C\uC790\uB9E4'
+      | '\uAC00\uC871'
+      | '\uC9C0\uC778'
+      | '\uC18C\uAC1C'
       | '\uAE30\uD0C0';
   }[];
 };
@@ -1251,6 +1254,9 @@ export type AddRelationApiResponse = /** status 201 Default Response */ {
     | '\uBD80\uBAA8'
     | '\uC790\uB140'
     | '\uD615\uC81C\uC790\uB9E4'
+    | '\uAC00\uC871'
+    | '\uC9C0\uC778'
+    | '\uC18C\uAC1C'
     | '\uAE30\uD0C0';
 };
 export type AddRelationApiArg = {
@@ -1265,6 +1271,9 @@ export type AddRelationApiArg = {
       | '\uBD80\uBAA8'
       | '\uC790\uB140'
       | '\uD615\uC81C\uC790\uB9E4'
+      | '\uAC00\uC871'
+      | '\uC9C0\uC778'
+      | '\uC18C\uAC1C'
       | '\uAE30\uD0C0';
   };
 };

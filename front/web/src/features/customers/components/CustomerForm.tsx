@@ -3,7 +3,16 @@ import { useNavigate } from 'react-router';
 import { validateCustomerInput } from '@bozone/shared';
 import { Button, Checkbox, Notice, RadioGroup, TextField, Textarea } from '@bozone/ui';
 import { errorOf } from '../../../platform/api/errors';
-import { newCustomerId, useCreateCustomerMutation, useGetCustomerQuery, useUpdateCustomerMutation } from '../api';
+import { useAppDispatch } from '../../../state/store';
+import {
+  newCustomerId,
+  useCreateCustomerMutation,
+  useGetCustomerQuery,
+  useGetFeaturesQuery,
+  useUpdateCustomerMutation,
+} from '../api';
+import { writeSensitive } from '../flows';
+import { formatPhoneInput } from '../model/phone';
 import type { CustomerDetail, CustomerFields } from '../model/types';
 import styles from './customers.module.css';
 
@@ -12,7 +21,7 @@ type Form = Record<
   | 'phone'
   | 'birthDate'
   | 'rrnFront6'
-  | 'rrnBack1'
+  | 'rrnBack'
   | 'jobText'
   | 'workplaceName'
   | 'homeAddress'
@@ -28,7 +37,7 @@ const EMPTY: Form = {
   phone: '',
   birthDate: '',
   rrnFront6: '',
-  rrnBack1: '',
+  rrnBack: '',
   jobText: '',
   workplaceName: '',
   homeAddress: '',
@@ -39,10 +48,10 @@ const EMPTY: Form = {
 };
 const fromDetail = (c: CustomerDetail): Form => ({
   name: c.name,
-  phone: c.phone ?? '',
+  phone: formatPhoneInput(c.phone ?? ''),
   birthDate: c.birthDate ?? '',
   rrnFront6: c.rrnMasked.slice(0, 6),
-  rrnBack1: c.rrnMasked.charAt(7),
+  rrnBack: c.rrnMasked.charAt(7),
   jobText: c.jobText ?? '',
   workplaceName: c.workplaceName ?? '',
   homeAddress: c.homeAddress ?? '',
@@ -54,10 +63,12 @@ const fromDetail = (c: CustomerDetail): Form => ({
 const toFields = (f: Form): CustomerFields => ({
   name: f.name,
   phone: f.phone || null,
-  birthDate: f.birthDate || null,
+  // 생년월일 칸은 없앴다(주민번호 앞자리로 서버가 정한다). 주민번호가 없을 때만 예전에 넣어 둔 값을 그대로 보낸다
+  birthDate: f.rrnFront6 ? null : f.birthDate || null,
   gender: f.gender || null,
   rrnFront6: f.rrnFront6 || null,
-  rrnBack1: f.rrnBack1 || null,
+  // 평문 열에는 뒷자리 첫 숫자까지만 둔다(나머지는 아래에서 암호화)
+  rrnBack1: f.rrnBack.charAt(0) || null,
   jobText: f.jobText || null,
   workplaceName: f.workplaceName || null,
   homeAddress: f.homeAddress || null,
@@ -69,7 +80,10 @@ const toFields = (f: Form): CustomerFields => ({
 /** 고객 등록(/customers/new)·수정(/customers/:id/edit). 검증은 서버와 같은 @bozone/shared 규칙으로 먼저 */
 export function CustomerForm({ id }: { id?: string }) {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const detail = useGetCustomerQuery({ id: id! }, { skip: !id });
+  // 주민번호 뒷자리 7자리 전체는 조직이 주민번호 저장을 켰을 때만 이 기기에서 암호화해 저장한다(N1)
+  const rrnEnabled = useGetFeaturesQuery().data?.features.customer_rrn_storage === true;
   const [createCustomer] = useCreateCustomerMutation();
   const [updateCustomer] = useUpdateCustomerMutation();
   const [f, setF] = useState<Form>(EMPTY);
@@ -91,7 +105,11 @@ export function CustomerForm({ id }: { id?: string }) {
     e.preventDefault();
     const v = validateCustomerInput(toFields(f));
     if (!v.ok) {
-      setErrors(Object.fromEntries(v.errors.map((x) => [x.field, x.message])));
+      setErrors(Object.fromEntries(v.errors.map((x) => [x.field === 'rrnBack1' ? 'rrnBack' : x.field, x.message])));
+      return;
+    }
+    if (f.rrnBack.length > 1 && f.rrnBack.length < 7) {
+      setErrors({ rrnBack: '주민번호 뒷자리는 7자리를 모두 넣거나 첫 숫자만 넣어 주세요.' });
       return;
     }
     setErrors({});
@@ -101,6 +119,19 @@ export function CustomerForm({ id }: { id?: string }) {
       const saved = id
         ? await updateCustomer({ id, body: { version: detail.data!.version, fields: toFields(f) } }).unwrap()
         : await createCustomer({ body: { id: createId, fields: toFields(f), allowDuplicate } }).unwrap();
+      if (rrnEnabled && f.rrnFront6.length === 6 && f.rrnBack.length === 7) {
+        try {
+          await dispatch(
+            writeSensitive(saved.id, saved.ownerUserId, saved.version, { rrn: `${f.rrnFront6}-${f.rrnBack}` }),
+          );
+        } catch {
+          // 고객은 저장됐다. 전체 주민번호만 못 넣었으니 상세 화면의 암호화 칸에서 다시 넣게 한다
+          setError(
+            '고객은 저장했지만 주민번호 전체는 이 기기 키로 저장하지 못했습니다. 상세 화면에서 다시 입력해 주세요.',
+          );
+          return;
+        }
+      }
       navigate(`/customers/${saved.id}`, { replace: true });
     } catch (err) {
       const e = errorOf(err);
@@ -133,16 +164,17 @@ export function CustomerForm({ id }: { id?: string }) {
           onChange={(e) => set('name')(e.target.value)}
         />
         <TextField
-          label="전화번호"
+          label="휴대폰 번호"
           type="tel"
           inputMode="tel"
+          placeholder="010-0000-0000"
           value={f.phone}
           error={errors.phone}
-          onChange={(e) => set('phone')(e.target.value)}
+          onChange={(e) => set('phone')(formatPhoneInput(e.target.value))}
         />
         <div className={styles.pair}>
           <TextField
-            label="주민번호 앞 6자리"
+            label="주민번호 앞자리"
             inputMode="numeric"
             maxLength={6}
             value={f.rrnFront6}
@@ -150,23 +182,20 @@ export function CustomerForm({ id }: { id?: string }) {
             onChange={(e) => set('rrnFront6')(e.target.value.replace(/\D/g, ''))}
           />
           <TextField
-            label="뒷자리 첫 숫자"
+            label="주민번호 뒷자리"
             inputMode="numeric"
-            maxLength={1}
-            help="나머지 6자리는 저장하지 않습니다"
-            value={f.rrnBack1}
-            error={errors.rrnBack1}
-            onChange={(e) => set('rrnBack1')(e.target.value.replace(/\D/g, ''))}
+            maxLength={7}
+            autoComplete="off"
+            help={
+              rrnEnabled
+                ? '7자리 전체는 이 기기에서 암호화해 저장합니다'
+                : '첫 숫자만 저장합니다(조직 설정에서 주민번호 저장을 켜면 전체를 암호화해 저장)'
+            }
+            value={f.rrnBack}
+            error={errors.rrnBack}
+            onChange={(e) => set('rrnBack')(e.target.value.replace(/\D/g, ''))}
           />
         </div>
-        <TextField
-          label="생년월일"
-          type="date"
-          value={f.birthDate}
-          error={errors.birthDate}
-          help="주민번호를 넣으면 비워 둬도 됩니다"
-          onChange={(e) => set('birthDate')(e.target.value)}
-        />
         <RadioGroup
           legend="성별"
           value={f.gender || undefined}

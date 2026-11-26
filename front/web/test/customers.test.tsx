@@ -55,21 +55,25 @@ describe('고객 목록·등록', () => {
       'GET /v1/me/features': () => [200, { features: {} }],
     });
     renderApp('/customers/new');
-    type(/^주민번호 앞 6자리/, '901');
+    type(/^주민번호 앞자리/, '901');
     fireEvent.click(screen.getByRole('button', { name: '등록' }));
     expect(await screen.findByText('이름을 입력해 주세요.')).toBeTruthy();
     expect(screen.getByText('주민등록번호 앞자리는 숫자 6자리입니다.')).toBeTruthy();
-    expect(api.calls).toHaveLength(0);
+    expect(api.calls.filter((c) => c.key.startsWith('POST'))).toHaveLength(0);
     type(/^이름/, '홍길동');
-    type(/^주민번호 앞 6자리/, '900101');
-    type(/^뒷자리 첫 숫자/, '1');
+    type(/^주민번호 앞자리/, '900101');
+    type(/^주민번호 뒷자리/, '1');
+    type(/^휴대폰 번호/, '01012345678');
+    expect((screen.getByLabelText(/^휴대폰 번호/) as HTMLInputElement).value).toBe('010-1234-5678');
     fireEvent.click(screen.getByRole('button', { name: '등록' }));
     expect((await screen.findByRole('alert')).textContent).toContain('이미 1명');
     fireEvent.click(screen.getByRole('button', { name: '그래도 새로 등록' }));
     expect(await screen.findByRole('heading', { name: '홍길동' })).toBeTruthy();
-    const posts = api.calls.filter((c) => c.key === 'POST /v1/customers').map((c) => c.body as { id: string; allowDuplicate: boolean; fields: { rrnFront6: string } });
+    const posts = api.calls.filter((c) => c.key === 'POST /v1/customers').map((c) => c.body as { id: string; allowDuplicate: boolean; fields: { rrnFront6: string; rrnBack1: string; birthDate: string | null } });
     expect(posts.map((p) => p.allowDuplicate)).toEqual([false, true]);
     expect(posts[1]!.fields.rrnFront6).toBe('900101');
+    expect(posts[1]!.fields.rrnBack1).toBe('1');
+    expect(posts[1]!.fields.birthDate).toBeNull(); // 생년월일 칸 없음 — 주민번호 앞자리로 서버가 정한다
     // 멱등 키(I-5): 폼을 열 때 만든 id 를 중복 확인 뒤 재등록에도 그대로 보낸다
     expect(posts[0]!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(posts[1]!.id).toBe(posts[0]!.id);
@@ -160,10 +164,10 @@ describe('고객 부가 기록', () => {
     fireEvent.click(screen.getByRole('button', { name: '무배당 건강보험 삭제' }));
     await waitFor(() => expect(screen.queryByText('만기 임박')).toBeNull());
     type(/^연결할 고객 찾기/, '김');
-    fireEvent.click(await screen.findByRole('button', { name: '김배우을(를) 배우자(으)로 연결' }));
-    expect(await screen.findByRole('link', { name: '배우자 · 김배우' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: '김배우을(를) 가족(으)로 연결' }));
+    expect(await screen.findByRole('link', { name: '가족 · 김배우' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '김배우 관계 해제' }));
-    await waitFor(() => expect(screen.queryByRole('link', { name: '배우자 · 김배우' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('link', { name: '가족 · 김배우' })).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: '이 고객으로 청구 작성' }));
     expect(await screen.findByRole('heading', { name: '청구 작성' })).toBeTruthy();
   });
