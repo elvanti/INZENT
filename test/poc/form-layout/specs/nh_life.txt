@@ -16,8 +16,6 @@ life nh_life NH농협생명.pdf 2
 1 305 529 field.claim_reasons c size=8 value=hospitalization
 1 173 514 field.claim_reasons c size=8 value=medical_expense
 1 272 514 field.claim_reasons c size=8 value=other
-1 411 514 field.claim_scope c size=8 value=partial
-1 411 529 field.claim_scope c size=8 value=all_policies
 1 410 494 field.accident_place w=155 size=8
 1 135 480 field.accident_cause w=170 size=8
 1 102 463 field.disease_name w=210

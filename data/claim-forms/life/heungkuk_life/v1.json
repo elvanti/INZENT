@@ -75,16 +75,6 @@
       "size": 43
     },
     {
-      "source": "field.claim_scope",
-      "kind": "check",
-      "page": 1,
-      "x": 470,
-      "y": 1540,
-      "size": 55,
-      "value": "all_policies"
-    },
-    { "source": "field.claim_scope", "kind": "check", "page": 1, "x": 830, "y": 1540, "size": 55, "value": "partial" },
-    {
       "source": "field.claim_reasons",
       "kind": "check",
       "page": 1,

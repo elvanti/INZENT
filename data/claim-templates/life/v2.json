@@ -41,25 +41,6 @@
       "required_when": { "field": "claim_reasons", "has": "other" }
     },
     {
-      "key": "claim_scope",
-      "type": "radio",
-      "label": "청구 범위",
-      "section": "claim",
-      "options": [
-        { "value": "all_policies", "label": "모든 유지계약 심사" },
-        { "value": "partial", "label": "일부만 지급 요청" }
-      ]
-    },
-    {
-      "key": "claim_scope_note",
-      "type": "text",
-      "label": "일부 지급 요청 계약(기재)",
-      "section": "claim",
-      "maxLength": 100,
-      "visible_when": { "field": "claim_scope", "eq": "partial" },
-      "required_when": { "field": "claim_scope", "eq": "partial" }
-    },
-    {
       "key": "beneficiary_relation",
       "type": "radio",
       "label": "피보험자와 수익자의 관계",

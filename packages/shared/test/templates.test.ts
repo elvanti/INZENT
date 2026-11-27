@@ -454,7 +454,7 @@ describe('신규 템플릿 골든 렌더(D-053 T3-2: liability/v1, life/v2, pet/
     expect(buildRenderModel(t, {}, { context: { insured_is_minor: false } }).sections.flatMap((s) => s.fields).filter((f) => f.required).map((f) => f.field.key)).toEqual(['receipt_type', 'accident_date', 'accident_place', 'accident_description', 'payee_type']);
   });
 
-  it('life/v2: 청구사유 기타·일부지급·실손 타사 분기, 건강정보 분리', () => {
+  it('life/v2: 청구사유 기타·실손 타사 분기, 건강정보 분리', () => {
     const t = load('life/v2.json');
     const ctx = { context: { accident_type: 'injury', insured_is_minor: false } };
     const bad = buildRenderModel(t, { claim_reasons: ['other'], accident_detail_mode: 'attached' }, ctx);
@@ -463,7 +463,6 @@ describe('신규 템플릿 골든 렌더(D-053 T3-2: liability/v1, life/v2, pet/
     const values = {
       claim_reasons: ['medical_expense', 'other'],
       claim_reason_other: '치료',
-      claim_scope: 'all_policies',
       beneficiary_relation: 'self',
       disease_name: '골절',
       accident_detail_mode: 'direct',

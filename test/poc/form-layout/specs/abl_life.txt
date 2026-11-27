@@ -24,8 +24,6 @@ life abl_life ABL생명.pdf 2
 2 120 349 field.claim_reasons c size=9 value=other
 2 112 305 field.accident_place w=440
 2 112 270 field.accident_cause w=440 size=9
-2 118 99 field.claim_scope c size=9 value=partial
-2 220 101 field.claim_scope_note w=330 size=9
 # 5쪽 동의서 서명
 5 92 114 party.insured.name w=90
 5 212 110 party.insured.signature s w=50 size=9

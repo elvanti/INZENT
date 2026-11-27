@@ -23,9 +23,6 @@ life hanwha_life 한화생명.pdf 2
 1 165 443 field.accident_cause w=130 size=8
 1 168 426 field.disease_name w=130 size=8
 1 360 426 field.other_insurer_name w=190 size=8
-1 360 391 field.claim_scope c size=7 value=partial
-1 390 391 field.claim_scope c size=7 value=all_policies
-1 470 391 field.claim_scope_note w=85 size=7
 1 502 205 party.beneficiary.name c size=7
 1 380 154 party.beneficiary.name w=85
 1 470 151 party.beneficiary.signature s w=40 size=8

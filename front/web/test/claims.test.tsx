@@ -63,7 +63,7 @@ describe('템플릿', () => {
 });
 
 describe('청구 작성', () => {
-  it('미성년·교통사고에 따라 항목이 나타나고, 필수 누락은 저장 전에 막고, 저장하면 상세로', async () => {
+  it('미성년·교통사고에 따라 항목이 나타나고, 필수 누락은 저장 전에 막고, 사고정보는 직접입력으로 펼치고, 저장하면 상세로', async () => {
     const api = fakeApi({
       'POST /v1/claims': () => [201, claim({ signMode: 'in_person' })],
       [`GET /v1/claims/${CL}`]: () => [200, claim()],
@@ -77,14 +77,20 @@ describe('청구 작성', () => {
     fireEvent.click(screen.getByText('교통사고'));
     expect(screen.getByTestId('field-auto_insurance_processed')).toBeTruthy();
     fireEvent.click(screen.getByText('질병'));
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/피보험자/);
+    expect(api.calls).toHaveLength(0);
+    // 사고정보는 접혀 있다가 직접입력을 누르면 펼쳐지고, 다시 누르면 첨부서류로 대체
+    expect(screen.queryByLabelText(/^사고 장소/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '직접입력' }));
+    expect(screen.getByLabelText(/^사고 장소/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '직접입력' }));
+    expect(screen.queryByLabelText(/^사고 장소/)).toBeNull();
     fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
     fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/확인이 필요한 항목이 \d+개/);
-    expect(api.calls).toHaveLength(0);
-    fireEvent.click(screen.getByText('첨부서류로 대체'));
-    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
     expect(await screen.findByRole('heading', { name: '청구 12번 · 홍길동' })).toBeTruthy();
-    expect(api.calls[0]!.body).toEqual({
+    // 이름 입력은 고객 자동완성 조회(GET)도 부른다
+    expect(api.calls.find((c) => c.key === 'POST /v1/claims')!.body).toEqual({
       line: 'non_life', signMode: 'in_person', insuredCustomerId: null, insuredName: '홍길동', accidentType: 'disease', accidentDate: null, insuredIsMinor: false,
       values: { accident_detail_mode: 'attached' },
     });
@@ -316,8 +322,12 @@ describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환'
     });
     renderApp(`/claims/${CL}`);
     expect(await screen.findByText('청구 사유')).toBeTruthy();
-    expect(screen.getByText('청구 범위')).toBeTruthy();
     expect(screen.getByText('사고 장소·원인 입력')).toBeTruthy();
+    // 코드값 대신 선택지 이름, 템플릿에서 지운 청구 범위는 숨김
+    expect(screen.getByText('입원')).toBeTruthy();
+    expect(screen.getByText('첨부서류로 대체')).toBeTruthy();
+    expect(screen.queryByText('청구 범위')).toBeNull();
+    expect(screen.queryByText('attached')).toBeNull();
     expect(screen.queryByText('claim_reasons')).toBeNull();
     expect(screen.queryByText('claim_scope')).toBeNull();
   });

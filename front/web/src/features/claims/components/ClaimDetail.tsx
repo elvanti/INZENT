@@ -53,9 +53,9 @@ export function ClaimDetail({ id }: { id: string }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const labels = useMemo(() => {
+  const fields = useMemo(() => {
     const t = claim.data ? findTemplate(claim.data.line, claim.data.templateVersion) : undefined;
-    return new Map((t?.template.fields ?? []).map((f) => [f.key, f.label]));
+    return new Map((t?.template.fields ?? []).map((f) => [f.key, f]));
   }, [claim.data]);
 
   if (!claim.data && !claim.isError) return <p role="status">불러오는 중…</p>;
@@ -91,7 +91,11 @@ export function ClaimDetail({ id }: { id: string }) {
       setBusy(false);
     }
   };
-  const valueText = (v: unknown) => (Array.isArray(v) ? v.join(', ') : v === true ? '예' : String(v));
+  // 선택형은 선택지 이름으로(코드값을 그대로 보이지 않는다, 2026-11-26 사용자 지시: 요약은 모두 한글)
+  const valueText = (key: string, v: unknown) => {
+    const label = (x: unknown) => fields.get(key)?.options?.find((o) => o.value === x)?.label ?? String(x);
+    return Array.isArray(v) ? v.map(label).join(', ') : typeof v === 'boolean' ? (v ? '예' : '아니오') : label(v);
+  };
 
   return (
     <>
@@ -115,7 +119,11 @@ export function ClaimDetail({ id }: { id: string }) {
                 ['서명 방식', c.signMode === 'untact' ? '비대면' : '대면'],
                 ['사고 유형', c.accidentType ? CLAIM_ACCIDENT_TYPE_LABELS[c.accidentType] : null],
                 ['사고일', c.accidentDate],
-                ...Object.entries(c.values).map(([k, v]) => [labels.get(k) ?? k, valueText(v)] as const),
+                // 템플릿에서 빠진 항목(예: 지운 청구 범위)은 영문 키로 보이지 않게 숨긴다
+                ...Object.entries(c.values).flatMap(([k, v]) => {
+                  const f = fields.get(k);
+                  return f ? [[f.label, valueText(k, v)] as const] : [];
+                }),
               ] as [string, string | null][]
             ).map(([k, v]) => (
               <div key={k}>

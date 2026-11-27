@@ -1,8 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { buildRenderModel, type ClaimTemplate, type RenderField } from '@bozone/shared';
-import { Badge, Checkbox, Field, RadioGroup, Select, SensitiveField, TextField, Textarea } from '@bozone/ui';
+import { Badge, Button, Checkbox, Field, RadioGroup, Select, SensitiveField, TextField, Textarea } from '@bozone/ui';
 import { setFieldValue, type Values } from '../model/formState';
 import styles from './ClaimForm.module.css';
+
+/** 사고정보 입력 방식 항목. 이 항목이 있는 구역은 기본 접힘(첨부서류로 대체)이고 '직접입력'을 눌러야 펼친다(2026-11-26 사용자 지시) */
+const DETAIL_MODE = 'accident_detail_mode';
 
 const INPUT_TYPE: Partial<Record<string, string>> = { number: 'number', date: 'date', time: 'time', phone: 'tel' };
 
@@ -129,6 +132,12 @@ export function ClaimFields({
 }) {
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const model = useMemo(() => buildRenderModel(template, values, { context }), [template, values, context]);
+  const hasMode = template.fields.some((f) => f.key === DETAIL_MODE);
+  const direct = values[DETAIL_MODE] === 'direct';
+  // 접힌 채로도 저장되게 비어 있으면 '첨부서류로 대체'로 채운다
+  useEffect(() => {
+    if (hasMode && values[DETAIL_MODE] === undefined) onValues({ ...values, [DETAIL_MODE]: 'attached' });
+  }, [hasMode, values, onValues]);
   const change = (rf: RenderField, raw: unknown) => {
     onValues(setFieldValue(values, rf.field, raw));
     setTouched((t) => new Set(t).add(rf.field.key));
@@ -139,7 +148,23 @@ export function ClaimFields({
         <section key={s.key} className={styles.section} aria-label={s.label}>
           <h2 className={styles.sectionTitle}>{s.label}</h2>
           {s.description && <p className={styles.help}>{s.description}</p>}
+          {s.fields.some((rf) => rf.field.key === DETAIL_MODE) ? (
+            <div data-testid={`field-${DETAIL_MODE}`}>
+              <Button
+                variant={direct ? 'primary' : 'secondary'}
+                aria-pressed={direct}
+                onClick={() => onValues({ ...values, [DETAIL_MODE]: direct ? 'attached' : 'direct' })}
+              >
+                직접입력
+              </Button>
+              {direct ? null : (
+                <p className={styles.help}>사고 내용은 첨부서류로 대체합니다. 직접 적으려면 직접입력을 누르세요.</p>
+              )}
+            </div>
+          ) : null}
           {s.fields.map((rf) => {
+            if (rf.field.key === DETAIL_MODE) return null;
+            if (s.fields.some((f) => f.field.key === DETAIL_MODE) && !direct) return null;
             if (rf.field.sensitive && sensitiveLocked)
               return (
                 <div key={rf.field.key} data-testid={`field-${rf.field.key}`}>

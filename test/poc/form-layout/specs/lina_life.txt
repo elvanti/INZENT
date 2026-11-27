@@ -19,9 +19,6 @@ life lina_life 라이나생명.pdf 2
 1 382 344 field.claim_reasons c size=6 value=medical_expense
 1 102 333 field.claim_reasons c size=6 value=fracture
 1 158 297 field.accident_cause w=395 size=8
-1 102 276 field.claim_scope c size=6 value=all_policies
-1 233 276 field.claim_scope c size=6 value=partial
-1 290 276 field.claim_scope_note w=210 size=8
 1 115 66 party.insured.name w=90
 1 215 62 party.insured.signature s w=60 size=8
 1 115 48 party.beneficiary.name w=90

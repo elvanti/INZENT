@@ -18,9 +18,6 @@ life fubonhyundai_life 푸본현대생명.pdf 2
 1 135 585 party.beneficiary.bank_name w=70
 1 245 585 party.beneficiary.account_number w=140
 1 420 585 party.beneficiary.account_holder w=140
-1 104 503 field.claim_scope c size=7 value=all_policies
-1 104 493 field.claim_scope c size=7 value=partial
-1 165 493 field.claim_scope_note w=85 size=8
 1 104 447 field.claim_reasons c size=7 value=death_general
 1 153 447 field.claim_reasons c size=7 value=death_accident
 1 202 447 field.claim_reasons c size=7 value=disability

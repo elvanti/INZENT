@@ -24,8 +24,6 @@ life kdb_life KDB생명.pdf 2
 1 140 380 field.accident_cause w=420 size=9
 1 108 342 field.other_insurer_name w=135 size=8
 1 160 327 field.disease_name w=200 size=9
-1 99 288 field.claim_scope c size=8 value=partial
-1 135 288 field.claim_scope c size=8 value=all_policies
 1 445 188 party.beneficiary.name w=75
 1 525 184 party.beneficiary.signature s w=40 size=9
 # 5쪽 동의서 서명(이미지 표)

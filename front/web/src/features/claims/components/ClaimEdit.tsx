@@ -30,7 +30,7 @@ import type { ClaimContent, ClaimDetail } from '../model/types';
 import { ClaimFields, countIssues, nonSensitiveValues } from './ClaimForm';
 import styles from './claims.module.css';
 
-// 피보험자 찾기·미리 정한 고객 조회: 고객 feature의 엔드포인트를 생성 훅으로 직접 쓴다(claims는 customers를 import하지 않는다 — customers가 claims를 쓴다).
+// 피보험자 이름 자동완성·미리 정한 고객 조회: 고객 feature의 엔드포인트를 생성 훅으로 직접 쓴다(claims는 customers를 import하지 않는다 — customers가 claims를 쓴다).
 const { useListCustomersQuery, useGetCustomerQuery } = generatedApi;
 
 const LINES = [...new Set(TEMPLATES.map((t) => t.template.line))] as InsuranceLine[];
@@ -284,11 +284,17 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
               />
             )}
             <TextField
-              label="피보험자 찾기"
-              type="search"
-              help="고객 이름이나 전화번호로 찾아 고르세요"
-              value={customerQ}
-              onChange={(e) => setCustomerQ(e.target.value)}
+              label="피보험자 이름"
+              required
+              maxLength={100}
+              autoComplete="off"
+              help={
+                customerId
+                  ? '등록된 고객과 연결됨'
+                  : '이름을 입력하면 등록된 고객이 아래에 나옵니다. 고르지 않으면 이름만 저장합니다'
+              }
+              value={insuredName}
+              onChange={(e) => (setInsuredName(e.target.value), setCustomerId(null), setCustomerQ(e.target.value))}
             />
             {found.data && customerQ ? (
               <ul className={styles.list} aria-label="고객 검색 결과">
@@ -304,18 +310,10 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
                   </li>
                 ))}
                 {found.data.items.length === 0 ? (
-                  <li className={styles.muted}>찾는 고객이 없습니다. 아래에 이름을 직접 입력할 수 있습니다.</li>
+                  <li className={styles.muted}>일치하는 고객이 없습니다. 입력한 이름으로 저장됩니다.</li>
                 ) : null}
               </ul>
             ) : null}
-            <TextField
-              label="피보험자 이름"
-              required
-              maxLength={100}
-              help={customerId ? '등록된 고객과 연결됨' : '고객으로 등록하지 않고 이름만 적을 수도 있습니다'}
-              value={insuredName}
-              onChange={(e) => (setInsuredName(e.target.value), setCustomerId(null))}
-            />
             <RadioGroup
               legend="서명 방식"
               value={signMode}

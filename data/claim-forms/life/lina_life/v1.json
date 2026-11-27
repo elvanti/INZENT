@@ -69,17 +69,6 @@
     },
     { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 102, "y": 333, "size": 6, "value": "fracture" },
     { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 158, "y": 297, "w": 395, "size": 8 },
-    {
-      "source": "field.claim_scope",
-      "kind": "check",
-      "page": 1,
-      "x": 102,
-      "y": 276,
-      "size": 6,
-      "value": "all_policies"
-    },
-    { "source": "field.claim_scope", "kind": "check", "page": 1, "x": 233, "y": 276, "size": 6, "value": "partial" },
-    { "source": "field.claim_scope_note", "kind": "text", "page": 1, "x": 290, "y": 276, "w": 210, "size": 8 },
     { "source": "party.insured.name", "kind": "text", "page": 1, "x": 115, "y": 66, "w": 90 },
     { "source": "party.insured.signature", "kind": "signature", "page": 1, "x": 215, "y": 62, "w": 60, "size": 8 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 115, "y": 48, "w": 90 },

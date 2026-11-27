@@ -74,16 +74,6 @@
     { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 140, "y": 380, "w": 420, "size": 9 },
     { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 108, "y": 342, "w": 135, "size": 8 },
     { "source": "field.disease_name", "kind": "text", "page": 1, "x": 160, "y": 327, "w": 200, "size": 9 },
-    { "source": "field.claim_scope", "kind": "check", "page": 1, "x": 99, "y": 288, "size": 8, "value": "partial" },
-    {
-      "source": "field.claim_scope",
-      "kind": "check",
-      "page": 1,
-      "x": 135,
-      "y": 288,
-      "size": 8,
-      "value": "all_policies"
-    },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 445, "y": 188, "w": 75 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 525, "y": 184, "w": 40, "size": 9 },
     { "source": "party.insured.name", "kind": "text", "page": 5, "x": 135, "y": 323, "w": 95 },

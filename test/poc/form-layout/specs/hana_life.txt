@@ -14,8 +14,6 @@ life hana_life 하나생명.pdf 2
 1 362 162 party.beneficiary.account_holder w=95
 1 148 142 party.beneficiary.account_number w=245
 # 2쪽 청구사항
-2 109 679 field.claim_scope c size=10 value=all_policies
-2 109 659 field.claim_scope c size=10 value=partial
 2 109 621 field.claim_reasons c size=10 value=death_general
 2 183 621 field.claim_reasons c size=10 value=disability
 2 258 621 field.claim_reasons c size=10 value=diagnosis

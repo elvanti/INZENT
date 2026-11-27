@@ -69,17 +69,6 @@
     { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 245, "y": 585, "w": 140 },
     { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 420, "y": 585, "w": 140 },
     {
-      "source": "field.claim_scope",
-      "kind": "check",
-      "page": 1,
-      "x": 104,
-      "y": 503,
-      "size": 7,
-      "value": "all_policies"
-    },
-    { "source": "field.claim_scope", "kind": "check", "page": 1, "x": 104, "y": 493, "size": 7, "value": "partial" },
-    { "source": "field.claim_scope_note", "kind": "text", "page": 1, "x": 165, "y": 493, "w": 85, "size": 8 },
-    {
       "source": "field.claim_reasons",
       "kind": "check",
       "page": 1,

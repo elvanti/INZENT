@@ -21,8 +21,6 @@ life dongyang_life 동양생명.pdf 2
 1 305 379 field.claim_reasons c size=6 value=fracture
 1 381 379 field.claim_reasons c size=6 value=medical_expense
 1 457 379 field.claim_reasons c size=6 value=other
-1 115 364 field.claim_scope c size=6 value=partial
-1 195 364 field.claim_scope_note w=150 size=8
 1 385 347 field.accident_place w=170 size=8
 1 175 337 field.accident_cause w=140 size=8
 1 412 337 field.disease_name w=145 size=8
