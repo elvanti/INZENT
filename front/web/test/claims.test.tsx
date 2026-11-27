@@ -21,7 +21,7 @@ const CL = '77777777-7777-4777-8777-777777777777';
 const CL2 = '77777777-7777-4777-8777-777777777778';
 const emptyParties = (editable = true): [number, unknown] => [200, { roles: [], items: [], revision: 'r0', editable }];
 const claim = (over = {}) => ({
-  id: CL, claimNo: 12, line: 'non_life', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: null, ownerUserId: 'u', targetCount: 0,
+  id: CL, claimNo: 12, line: 'non_life', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: '0190c0de-0000-7000-8000-000000000001', ownerUserId: 'u', targetCount: 0,
   updatedAt: '2026-11-19T00:00:00Z', templateId: 't', templateVersion: 1, signMode: 'untact', source: 'manual', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
   values: { accident_detail_mode: 'attached' }, memo: null, version: 1, targets: [], ...over,
 });
@@ -94,6 +94,39 @@ describe('청구 작성', () => {
       line: 'non_life', signMode: 'in_person', insuredCustomerId: null, insuredName: '홍길동', accidentType: 'disease', accidentDate: null, insuredIsMinor: false,
       values: { accident_detail_mode: 'attached' },
     });
+  });
+});
+
+describe('비대면 서명 링크 — 고객 연결·서명 대상(2026-11-28 재현: 이름만 적은 청구는 링크 발급 400)', () => {
+  it('새 비대면 청구는 등록 고객을 고르지 않으면 저장 전에 막는다', async () => {
+    const api = fakeApi({});
+    renderApp('/claims/new');
+    fireEvent.click(screen.getByText('비대면 서명(고객에게 링크)'));
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/등록된 고객을 골라/);
+    expect(api.calls.some((c) => c.key === 'POST /v1/claims')).toBe(false);
+  });
+  it('상세: 고객 미연결이면 링크 대신 안내, 서명 칸 없는 양식(치과)은 링크가 필요 없다고 안내', async () => {
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'untact', insuredCustomerId: null })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+    });
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText(/등록 고객과 연결되지 않아 링크를 만들 수 없습니다/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
+    cleanup();
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ line: 'dental', templateVersion: 1, signMode: 'untact' })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+    });
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText(/서명할 칸이 없어 서명 링크가 필요 없습니다/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
   });
 });
 

@@ -54,6 +54,10 @@ export function ClaimDetail({ id }: { id: string }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const hasSigner = useMemo(() => {
+    const t = claim.data ? findTemplate(claim.data.line, claim.data.templateVersion) : undefined;
+    return t ? t.template.parties.some((p) => p.signature) : true;
+  }, [claim.data]);
   const fields = useMemo(() => {
     const t = claim.data ? findTemplate(claim.data.line, claim.data.templateVersion) : undefined;
     return new Map((t?.template.fields ?? []).map((f) => [f.key, f]));
@@ -146,7 +150,9 @@ export function ClaimDetail({ id }: { id: string }) {
         <AttachmentsPanel claim={c} />
         <SignaturesPanel claim={c} />
         <ClaimPdfPanel claim={c} />
-        {c.signMode === 'untact' && LINKABLE.includes(c.status) ? <SigningLinksPanel claim={c} /> : null}
+        {c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
+          <SigningLinksPanel claim={c} hasSigner={hasSigner} />
+        ) : null}
         <NotesPanel key={c.id} claim={c} />
         {CANCELABLE.includes(c.status) ? (
           <Button variant="danger" onClick={() => setConfirmCancel(true)}>
@@ -275,7 +281,7 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
 }
 
 /** 비대면 서명 링크(TASK-075): 발급하면 링크를 설계사가 고객에게 직접 전달(문자 발송은 N35 결정 대기) */
-function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
+function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner: boolean }) {
   const links = useListSigningLinksQuery({ id: claim.id });
   const [issueLink] = useIssueSigningLinkMutation();
   const [revokeLink] = useRevokeSigningLinkMutation();
@@ -341,7 +347,14 @@ function SigningLinksPanel({ claim }: { claim: ClaimDetail }) {
           ))}
         </ul>
       ) : null}
-      {!open ? (
+      {!hasSigner ? (
+        <Notice tone="info">이 청구서 양식에는 고객이 서명할 칸이 없어 서명 링크가 필요 없습니다.</Notice>
+      ) : !claim.insuredCustomerId ? (
+        <Notice tone="warning">
+          피보험자가 등록 고객과 연결되지 않아 링크를 만들 수 없습니다(고객은 생년월일로 본인 확인을 합니다). 내용
+          수정에서 피보험자를 등록 고객 중에서 골라 주세요.
+        </Notice>
+      ) : !open ? (
         <Button loading={busy} onClick={() => void issue()}>
           서명 링크 만들기
         </Button>

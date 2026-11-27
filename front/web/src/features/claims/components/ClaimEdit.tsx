@@ -257,6 +257,10 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     setShowAll(true);
     if (isGroup(kind) && !groupInsurer) return setError('보험사를 골라 주세요.');
     if (!insuredName.trim()) return setError('피보험자를 고르거나 이름을 입력해 주세요.');
+    if (!id && signMode === 'untact' && !customerId)
+      return setError(
+        '비대면 서명은 고객이 생년월일로 본인 확인을 합니다. 피보험자 이름을 입력한 뒤 아래 목록에서 등록된 고객을 골라 주세요.',
+      );
     if (issues > 0) return setError(`확인이 필요한 항목이 ${issues}개 있습니다.`);
     setError(null);
     const base = baseClaim ?? existing.data;
@@ -378,6 +382,11 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
                 { value: 'untact', label: '비대면 서명(고객에게 링크)' },
               ]}
             />
+            {signMode === 'untact' ? (
+              <p className={styles.muted}>
+                비대면 서명은 등록된 고객(생년월일 또는 주민번호 있음)을 피보험자로 골라야 링크를 만들 수 있습니다.
+              </p>
+            ) : null}
             <RadioGroup
               legend="사고 유형"
               value={accidentType ?? undefined}
