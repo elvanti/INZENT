@@ -217,4 +217,5 @@ export const {
   useIssueSigningLinkMutation,
   useRevokeSigningLinkMutation,
   useListInsurersQuery,
+  useRecipientKeysQuery,
 } = claimsApi;

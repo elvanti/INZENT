@@ -107,6 +107,18 @@ describe('비대면 서명 링크 — 고객 연결·서명 대상(2026-11-28 �
     expect((await screen.findByRole('alert')).textContent).toMatch(/등록된 고객을 골라/);
     expect(api.calls.some((c) => c.key === 'POST /v1/claims')).toBe(false);
   });
+  it('상세: 담당 설계사 기기 키가 없으면 링크 대신 안내(고객이 제출 단계에서 막히지 않게)', async () => {
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'untact' })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: null, keys: [] }],
+    });
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText(/기기 암호 키가 없어 고객이 서명을 제출할 수 없습니다/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
+  });
   it('상세: 고객 미연결이면 링크 대신 안내, 서명 칸 없는 양식(치과)은 링크가 필요 없다고 안내', async () => {
     fakeApi({
       [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'untact', insuredCustomerId: null })],

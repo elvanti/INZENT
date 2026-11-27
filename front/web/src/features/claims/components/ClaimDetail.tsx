@@ -22,6 +22,7 @@ import {
   useListInsurersQuery,
   useListSignaturesQuery,
   useListSigningLinksQuery,
+  useRecipientKeysQuery,
   useRemoveAttachmentMutation,
   useReorderAttachmentsMutation,
   useRevokeSigningLinkMutation,
@@ -283,6 +284,9 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
 /** 비대면 서명 링크(TASK-075): 발급하면 링크를 설계사가 고객에게 직접 전달(문자 발송은 N35 결정 대기) */
 function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner: boolean }) {
   const links = useListSigningLinksQuery({ id: claim.id });
+  // 고객 서명은 담당 설계사 기기 키로 암호화해 제출된다 → 키가 없으면 고객이 마지막 단계에서 막힌다(2026-11-28 브라우저 재현)
+  const keys = useRecipientKeysQuery({ ownerUserId: claim.ownerUserId });
+  const noKeys = keys.data !== undefined && keys.data.keys.length === 0;
   const [issueLink] = useIssueSigningLinkMutation();
   const [revokeLink] = useRevokeSigningLinkMutation();
   const [issued, setIssued] = useState<string | null>(null);
@@ -353,6 +357,11 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
         <Notice tone="warning">
           피보험자가 등록 고객과 연결되지 않아 링크를 만들 수 없습니다(고객은 생년월일로 본인 확인을 합니다). 내용
           수정에서 피보험자를 등록 고객 중에서 골라 주세요.
+        </Notice>
+      ) : noKeys ? (
+        <Notice tone="warning">
+          담당 설계사의 기기 암호 키가 없어 고객이 서명을 제출할 수 없습니다. 2단계 인증과 이 기기 등록을 마친 뒤 링크를
+          만들어 주세요. <Link to="/security">보안 설정</Link>
         </Notice>
       ) : !open ? (
         <Button loading={busy} onClick={() => void issue()}>
