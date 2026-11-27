@@ -21,6 +21,7 @@ import { readClaimSensitiveForDocument } from '../flows';
 import { findTemplate } from '../model/templates';
 import type { ClaimDetail } from '../model/types';
 import { claimPdfApi } from './api';
+import { buildBaseOverlay } from './baseOverlay';
 import { claimFormRows, layoutClaimForm, pngSize, type FormSignature } from './model';
 
 /** 서버 상한(registerClaimDocuments cipherBytes·파일 본문 20MB, pageCount 200) */
@@ -125,18 +126,47 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
     )
       throw new Error('서명 목록이 바뀌었습니다. 화면을 다시 확인한 뒤 만들어 주세요.');
     const signatures: FormSignature[] = [];
+    /** 원본 양식 서명 칸용: 역할 → 서명 PNG */
+    const signatureByRole: Record<string, Uint8Array> = {};
     for (const s of live) {
       const png = await dispatch(openFile(s.imageFileId));
       const size = pngSize(png);
       if (!size || png.length > SIGNATURE_MAX_BYTES || size.w > SIGNATURE_MAX_SIDE || size.h > SIGNATURE_MAX_SIDE)
         throw new Error('서명 이미지가 너무 크거나 올바르지 않습니다. 서명을 다시 받아 주세요.');
       signatures.push({ label: `${PARTY_ROLE_LABELS[s.partyRole] ?? s.partyRole} · ${s.signerName}`, png });
+      signatureByRole[s.partyRole] = png;
     }
     const attachments: Uint8Array[] = [];
     for (const a of [...attList.items].sort((x, y) => x.pageOrder - y.pageOrder))
       attachments.push(await dispatch(openFile(a.fileId)));
     const font = await opts.loadFont();
-    const rows = claimFormRows(claim, template, { ...claim.values, ...sensitive.values }, attList.totalPages);
+    const allValues = { ...claim.values, ...sensitive.values };
+    const rows = claimFormRows(claim, template, allValues, attList.totalPages);
+    // 원본 양식(보험사별 게시 배치 + 서버의 원본 PDF): 대상마다 있으면 원본 위에, 없으면 자체 서식
+    // 당사자 스냅숏은 원본 양식이 있는 대상이 있을 때만 받는다
+    let partyItems: Awaited<ReturnType<typeof loadParties>> | null = null;
+    const loadParties = async () =>
+      (
+        await dispatch(
+          claimsApi.endpoints.listClaimParties.initiate({ id: claim.id }, { subscribe: false, forceRefetch: true }),
+        ).unwrap()
+      ).items;
+    const baseForms = new Map<string, { pdf: Uint8Array; fieldMap: Record<string, unknown>[] } | null>();
+    const baseFormOf = async (layoutId: string | null) => {
+      if (!layoutId) return null;
+      if (!baseForms.has(layoutId)) {
+        const l = await dispatch(
+          claimsApi.endpoints.getClaimFormLayout.initiate({ id: layoutId }, { subscribe: false, forceRefetch: true }),
+        ).unwrap();
+        const pdf = l.basePdfAvailable
+          ? envelopeBytes(
+              await dispatch(claimPdfApi.endpoints.fetchFormPdf.initiate({ id: layoutId }, { track: false })).unwrap(),
+            )
+          : null;
+        baseForms.set(layoutId, pdf ? { pdf, fieldMap: l.fieldMap } : null);
+      }
+      return baseForms.get(layoutId)!;
+    };
     const rk = await dispatch(
       claimsApi.endpoints.recipientKeys.initiate(
         { ownerUserId: claim.ownerUserId },
@@ -155,6 +185,36 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
     /** 한 부 조립 → 평문 해시 → 새 DEK로 암호화. 평문 PDF는 이 함수 안에서만 살아 있고 밖으로는 암호문 쪽 값만 나간다 */
     const sealOne = async (target: (typeof claim.targets)[number]) => {
       const insurer = target.insurerName ?? `보험사 ${target.insurerId}`;
+      const base = await baseFormOf(target.formLayoutId);
+      if (base) {
+        const o = buildBaseOverlay({
+          fieldMap: base.fieldMap,
+          template,
+          values: allValues,
+          parties: (partyItems ??= await loadParties()),
+          insuredName: claim.insuredName,
+          signatures: signatureByRole,
+        });
+        const r = await assembleBundle({
+          form: { template: base.pdf, font, fields: o.fields },
+          attachments,
+          meta: { title: `청구 ${claim.claimNo}번` },
+        });
+        // 원본 양식 칸은 좁아 최소 글자 크기로 줄여 찍는다(넘침으로 막지 않음). 쪽 상한만 본다
+        if (r.pageCount > maxPages)
+          throw new Error(`청구서가 ${maxPages}쪽을 넘습니다(${r.pageCount}쪽). 첨부를 줄여 주세요.`);
+        const { dataKey, envelopes } = await encryptBytesForRecipients(
+          { tenantId: me.activeTenantId!, generation, recipients: rk.keys },
+          [{ fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: r.bytes }],
+        );
+        return {
+          dataKey,
+          envelope: envelopes[0]!,
+          sizeBytes: r.bytes.length,
+          pageCount: r.pageCount,
+          pdfSha256: await sha256Hex(r.bytes),
+        };
+      }
       const layout = layoutClaimForm({
         title: template.title,
         subtitle: `수신: ${insurer}${target.isGroupInsurance ? '(단체보험)' : ''} · 청구 ${claim.claimNo}번`,

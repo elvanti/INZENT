@@ -12,6 +12,14 @@ function b64url(b: Uint8Array): string {
 export const claimPdfApi = claimsApi.injectEndpoints({
   endpoints: (build) => ({
     /** 파일 암호문(GET /v1/files/:id/content) → base64url. 오류 응답은 JSON 그대로(errorOf가 읽는다) */
+    /** 보험사 원본 양식 PDF(GET /v1/claim-form-layouts/:id/pdf, 공개 서식) → base64url */
+    fetchFormPdf: build.mutation<string, { id: string }>({
+      query: ({ id }) => ({
+        url: `/v1/claim-form-layouts/${id}/pdf`,
+        method: 'GET',
+        responseHandler: async (r) => (r.ok ? b64url(new Uint8Array(await r.arrayBuffer())) : r.json()),
+      }),
+    }),
     fetchFileCipher: build.mutation<string, { id: string }>({
       query: ({ id }) => ({
         url: `/v1/files/${id}/content`,

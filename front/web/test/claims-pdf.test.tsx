@@ -97,6 +97,8 @@ function server(
     listSigs?: string[];
     totalPages?: number;
     readyStatus?: [number, unknown];
+    /** 추가 서버 경로(원본 양식 배치·PDF·당사자 등) */
+    extra?: Record<string, (b: unknown, init: RequestInit) => [number, unknown]>;
   } = {},
 ) {
   let ready = false;
@@ -135,6 +137,7 @@ function server(
     },
     ...Object.fromEntries(D.map((id) => [`PUT /v1/files/${id}/content`, (_b: unknown, init: RequestInit) => ((uploads[id] = new Uint8Array(init.body as ArrayBuffer)), [204, null])])),
     [`POST /v1/claims/${CL}/document-ready`]: (b: unknown) => (readyBodies.push(b), opts.readyStatus ?? ((ready = true), [200, { status: 'document_ready' }])),
+    ...opts.extra,
   } as Record<string, (b: unknown, init: RequestInit) => [number, unknown]>;
   const api = fakeApi(routes);
   // 원문 수집: fakeApi 앞에서 모든 요청 본문을 바이트로 남긴다
@@ -327,6 +330,33 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     s = server();
     await expect(store.dispatch(generateClaimDocuments(asClaim(), { loadFont, maxBytes: 1000 }))).rejects.toThrow(/MB를 넘습니다/);
     expect(s.raw).toEqual([]);
+  });
+
+  it('원본 양식(배치 + 서버의 원본 PDF)이 있는 대상은 원본 위에, 없는 대상은 자체 서식으로', async () => {
+    const { generateClaimDocuments } = await import('../src/features/claims/pdf/flow');
+    signedIn(fresh());
+    const basePdf = await blankForm(3);
+    const t1 = { seq: 1, insurerId: 1, insurerName: '가나손해보험', faxNumber: null, isGroupInsurance: false, status: 'pending', formLayoutId: 'L1' };
+    const t2 = { seq: 2, insurerId: 2, insurerName: '다라손해보험', faxNumber: null, isGroupInsurance: true, status: 'pending', formLayoutId: null };
+    const s = server({
+      claim: { targets: [t1, t2] },
+      extra: {
+        'GET /v1/claim-form-layouts/L1': () => [200, {
+          id: 'L1',
+          basePdfAvailable: true,
+          fieldMap: [
+            { source: 'party.insured.name', kind: 'text', page: 1, x: 100, y: 700 },
+            { source: 'field.pet_name', kind: 'text', page: 1, x: 100, y: 680 },
+            { source: 'party.insured.signature', kind: 'signature', page: 3, x: 400, y: 100, w: 60 },
+          ],
+        }],
+        'GET /v1/claim-form-layouts/L1/pdf': () => [200, basePdf],
+        [`GET /v1/claims/${CL}/parties`]: () => [200, { roles: [], items: [{ role: 'insured', sameAsRole: null, customerId: null, name: '홍길동', phone: null, relationCode: null, jobText: null, workplace: null, address: null }], revision: 'r', editable: false }],
+      },
+    });
+    await store.dispatch(generateClaimDocuments(asClaim(), { loadFont: async () => FONT }));
+    // 원본 3쪽 + 첨부 3쪽 = 6, 자체 서식 1쪽 + 첨부 3쪽 = 4
+    expect(s.docs.map((d) => [d.documents[0]!.targetSeq, d.documents[0]!.pageCount])).toEqual([[1, 6], [2, 4]]);
   });
 
   it('서버가 document_ready를 거부하면(대상 묶음 문서 없음 409) 안내하고 상태는 그대로', async () => {

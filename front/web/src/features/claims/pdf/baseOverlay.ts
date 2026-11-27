@@ -1,0 +1,217 @@
+// 보험사 원본 양식 위 오버레이(2026-11-28): 양식 배치(fieldMap, shared SeedClaimFormLayoutSchema)를 청구 값으로 풀어 front/pdf OverlayField 로 만든다.
+// UI·네트워크 비의존 순수 함수. 평문 값은 호출자(flow) 메모리에서만 다룬다.
+// 쪽 번호: 배치는 1부터, front/pdf 는 0부터.
+// 값 출처: field.<key>[.year|.month|.day](청구 값) · party.<역할>.<항목>(청구 당사자 스냅숏) · table(반복 행).
+// 청구 스냅숏에 없는 항목(주민번호·생년월일·계좌 등)은 찍지 않고 missing 에 모은다(원본 레코드를 읽지 않는다, 0024 검토 M1).
+import type { OverlayField } from '@bozone/pdf';
+import type { ClaimTemplate, Field } from '@bozone/shared';
+
+type Values = Record<string, unknown>;
+export interface OverlayParty {
+  role: string;
+  sameAsRole: string | null;
+  name: string | null;
+  phone: string | null;
+  jobText: string | null;
+  workplace: string | null;
+  address: string | null;
+}
+export interface OverlayInputs {
+  fieldMap: Record<string, unknown>[];
+  template: ClaimTemplate;
+  values: Values;
+  parties: OverlayParty[];
+  /** 당사자 목록이 비었을 때 피보험자 이름 */
+  insuredName: string;
+  /** 역할별 서명 PNG */
+  signatures: Record<string, Uint8Array>;
+}
+export interface BaseOverlay {
+  fields: OverlayField[];
+  /** fields 와 같은 순서의 사람이 읽는 이름(넘침 안내용) */
+  labels: string[];
+  /** 배치에 있지만 청구 스냅숏에 값 출처가 없는 항목(예: party.insured.rrn) */
+  missing: string[];
+}
+
+interface Item {
+  source: string;
+  kind: 'text' | 'check' | 'signature' | 'digits';
+  page: number;
+  x: number;
+  y: number;
+  w?: number;
+  size?: number;
+  value?: string;
+  cells?: number;
+}
+interface Table {
+  source: string;
+  kind: 'table';
+  page: number;
+  rows: number[];
+  size?: number;
+  match?: { key: string; in: string[] };
+  columns: { key: string; x: number; dy?: number; w?: number; kind?: 'text' | 'check'; value?: string }[];
+}
+
+const DEFAULT_SIZE = 9;
+const PART = { year: [0, 4], month: [5, 7], day: [8, 10] } as const;
+const datePart = (v: unknown, part?: string): string | null => {
+  if (typeof v !== 'string') return null;
+  if (!part) return v;
+  const r = PART[part as keyof typeof PART];
+  return r && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(r[0], r[1]) : null;
+};
+const formatPhone = (d: string) =>
+  d.length === 11
+    ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
+    : d.length === 10
+      ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`
+      : d;
+
+/** 값 → 찍을 글자(선택형은 선택지 이름) */
+function textOf(f: Pick<Field, 'type' | 'options'> | undefined, v: unknown): string | null {
+  if (v === undefined || v === null || v === '') return null;
+  const label = (x: unknown) => f?.options?.find((o) => o.value === x)?.label ?? String(x);
+  if (Array.isArray(v)) return v.length ? v.map(label).join(', ') : null;
+  if (typeof v === 'boolean') return v ? '예' : '아니오';
+  return label(v);
+}
+/** check 칸: value 가 있으면 같을 때(여러 선택은 포함), 없으면 값이 있을 때 */
+function checked(v: unknown, value: string | undefined): boolean {
+  if (value === undefined) return v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
+  if (Array.isArray(v)) return v.includes(value);
+  if (typeof v === 'boolean') return String(v) === value;
+  return v === value;
+}
+
+export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
+  const fields: OverlayField[] = [];
+  const labels: string[] = [];
+  const missing = new Set<string>();
+  const tables: Table[] = [];
+  const byKey = new Map(input.template.fields.map((f) => [f.key, f]));
+  const parties = new Map(input.parties.map((p) => [p.role, p]));
+  const partyOf = (role: string): OverlayParty | undefined => {
+    const p = parties.get(role);
+    return p?.sameAsRole ? (parties.get(p.sameAsRole) ?? p) : p;
+  };
+  const partyValue = (role: string, attr: string): string | null | undefined => {
+    const p = partyOf(role);
+    switch (attr) {
+      case 'name':
+        return p?.name ?? (role === 'insured' ? input.insuredName : null);
+      case 'phone':
+        return p?.phone ? formatPhone(p.phone) : null;
+      case 'address':
+        return p?.address ?? null;
+      case 'job':
+        return p?.jobText ?? null;
+      case 'workplace':
+        return p?.workplace ?? null;
+      default:
+        return undefined; // 스냅숏에 없는 항목
+    }
+  };
+  const pushText = (label: string, page: number, x: number, y: number, text: string, size: number, w?: number) => {
+    fields.push({
+      kind: 'text',
+      page: page - 1,
+      x,
+      y,
+      text,
+      size,
+      minSize: Math.min(size, 5),
+      ...(w ? { maxWidth: w } : {}),
+    });
+    labels.push(label);
+  };
+  const pushCheck = (label: string, page: number, x: number, y: number, size: number) => {
+    fields.push({ kind: 'check', page: page - 1, x, y, size, checked: true });
+    labels.push(label);
+  };
+
+  for (const raw of input.fieldMap) {
+    if (raw.kind === 'table') {
+      tables.push(raw as unknown as Table);
+      continue;
+    }
+    const it = raw as unknown as Item;
+    const size = it.size ?? DEFAULT_SIZE;
+    const [head, a, b] = it.source.split('.');
+    if (it.kind === 'signature') {
+      const png = input.signatures[a!];
+      if (png) {
+        const width = it.w ?? 60;
+        fields.push({ kind: 'image', page: it.page - 1, x: it.x, y: it.y, width, height: width * 0.4, png });
+        labels.push(it.source);
+      }
+      continue;
+    }
+    let v: unknown;
+    let f: Field | undefined;
+    if (head === 'field') {
+      f = byKey.get(a!);
+      v = b ? datePart(input.values[a!], b) : input.values[a!];
+    } else {
+      v = partyValue(a!, b!);
+      if (v === undefined) {
+        missing.add(it.source);
+        continue;
+      }
+    }
+    if (it.kind === 'check') {
+      if (checked(v, it.value)) pushCheck(it.source, it.page, it.x, it.y, size);
+      continue;
+    }
+    const text = textOf(b && head === 'field' ? undefined : f, v);
+    if (text === null) continue;
+    if (it.kind === 'digits' && it.cells) {
+      // 칸 나눔: 숫자만, 칸마다 한 글자
+      const digits = text.replace(/\D/g, '').slice(0, it.cells);
+      const step = (it.w ?? it.cells * 10) / it.cells;
+      [...digits].forEach((c, i) => pushText(it.source, it.page, it.x + i * step, it.y, c, size));
+      continue;
+    }
+    pushText(it.source, it.page, it.x, it.y, text, size, it.w);
+  }
+
+  // 표: 입력 행을 배치 순서대로 첫 번째로 맞는 표의 빈 줄에 한 번만(넘치는 행은 원본에 안 찍힘 — 자체 서식에는 있음)
+  const used = new Map<Table, number>();
+  for (const t of tables) used.set(t, 0);
+  const rowsBySource = new Map<string, Values[]>();
+  for (const t of tables) {
+    const key = t.source.split('.')[1]!;
+    if (!rowsBySource.has(key))
+      rowsBySource.set(key, Array.isArray(input.values[key]) ? (input.values[key] as Values[]) : []);
+  }
+  for (const [key, rows] of rowsBySource) {
+    const f = byKey.get(key);
+    rows.forEach((row, ri) => {
+      const t = tables.find(
+        (x) =>
+          x.source === `field.${key}` &&
+          used.get(x)! < x.rows.length &&
+          (!x.match || x.match.in.includes(String(row[x.match.key]))),
+      );
+      if (!t) return;
+      const y = t.rows[used.get(t)!]!;
+      used.set(t, used.get(t)! + 1);
+      const size = t.size ?? 7;
+      for (const c of t.columns) {
+        const [ck, part] = c.key.split('.');
+        const col = f?.columns?.find((x) => x.key === ck);
+        const v = part ? datePart(row[ck!], part) : row[ck!];
+        const yy = y + (c.dy ?? 0);
+        if (c.kind === 'check') {
+          if (checked(v, c.value)) pushCheck(`${t.source}[${ri + 1}].${c.key}`, t.page, c.x, yy, size);
+          continue;
+        }
+        const text = textOf(part ? undefined : col, v);
+        if (text !== null) pushText(`${t.source}[${ri + 1}].${c.key}`, t.page, c.x, yy, text, size, c.w);
+      }
+    });
+  }
+  return { fields, labels, missing: [...missing] };
+}
