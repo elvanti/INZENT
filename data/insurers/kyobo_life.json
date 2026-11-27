@@ -13,6 +13,14 @@
       "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-1001. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 미확인: 공식 필요서류 페이지에는 팩스번호 없음(보험금 전용 상담센터 1588-1810 확인). 검색 요약상 콜센터에서 팩스번호를 부여받는 방식(미확인). 민원 팩스 02-721-3842는 청구용 아님.",
       "sourceUrl": "https://www.kyobo.com/dgt/web/customer/support/need-papers/list",
       "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(life)와 같다.",
+      "sourceUrl": "https://www.kyobo.com/dgt/web/customer/support/need-papers/list",
+      "verifiedAt": "2026-11-21"
     }
   ]
 }

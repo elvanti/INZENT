@@ -14,6 +14,15 @@
       "claimLimitNote": "사용자 제공(2026-11-21): 팩스 0505-181-4862, 고객센터 1588-0100. Fax 청구 대표번호 0505-181-4862(2019-07-24 공지로 구 회선 0505-181-4861~5 대체, 현재 보험금청구 페이지도 동일 번호). 전자민원 팩스 0505-181-0037은 보험금 청구용이 아님. 100만원 초과 청구와 사망·후유장해·진단비(뇌질환·심질환·암·골절·화상) 청구는 원본 제출 대상(공식 청구서 안내문). 공지 2019-07-24자, 개인/단체 구분은 페이지에 없음, 장기사고 수신 팩스 변경 공지(idbins 225920, 4861~3)와의 관계 미확인.",
       "sourceUrl": "https://www.idbins.com/pc/bizxpress/cmy/pr/an/227256.shtm?tp=T&tx=&ct=97",
       "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "05051814862",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(non_life)와 같다.",
+      "sourceUrl": "https://www.idbins.com/pc/bizxpress/cmy/pr/an/227256.shtm?tp=T&tx=&ct=97",
+      "verifiedAt": "2026-11-21"
     }
   ]
 }

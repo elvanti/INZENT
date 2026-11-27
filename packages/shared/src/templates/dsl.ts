@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { PARTY_ROLES } from '../codes.js';
 
 /** app.insurance_line 과 같은 값(plan/schema.md §3-0). parseTemplate 이 기본으로 허용하는 업권. */
-export const INSURANCE_LINES = ['non_life', 'life', 'pet', 'liability'] as const;
+export const INSURANCE_LINES = ['non_life', 'life', 'pet', 'liability', 'dental'] as const;
 export const TEMPLATE_STATUSES = ['draft', 'published', 'retired'] as const;
 
 export const FIELD_TYPES = [

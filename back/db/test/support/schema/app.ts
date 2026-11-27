@@ -291,7 +291,7 @@ export const excelImportJob = app.table('excel_import_job', {
 });
 
 // ───────── M4 (0006) ─────────
-export const insuranceLine = app.enum('insurance_line', ['non_life', 'life', 'pet', 'liability']);
+export const insuranceLine = app.enum('insurance_line', ['non_life', 'life', 'pet', 'liability', 'dental']);
 
 export const policy = app.table('policy', {
   id: uuid('id').primaryKey().defaultRandom(),

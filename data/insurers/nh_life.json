@@ -14,6 +14,15 @@
       "claimLimitNote": "사용자 제공(2026-11-21): 팩스 02-6971-6040, 고객센터 1544-4000. 공식 청구 절차 안내 원문 \"02-6971-6040(사고보험금)\", 청구금액 합계 200만원 이하만 접수. 분할보험금 전용 02-6971-6060은 사고보험금 청구에 쓰지 않음.",
       "sourceUrl": "https://m.nhlife.co.kr/mo/cm/30/20/MOCM3020P00",
       "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "0269716040",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(life)와 같다.",
+      "sourceUrl": "https://m.nhlife.co.kr/mo/cm/30/20/MOCM3020P00",
+      "verifiedAt": "2026-11-21"
     }
   ]
 }

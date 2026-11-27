@@ -14,6 +14,15 @@
       "claimLimitNote": "사용자 제공(2026-11-21): 팩스 02-6712-3121, 고객센터 1544-2580. 아래 공식 조사 시점에는 번호를 확인하지 못했고 사용자 제공 번호를 반영(공식 확인 필요). 미확인: 공식 사이트 첫 화면에는 청구 안내가 없고 검색에서도 팩스 접수 안내를 찾지 못함. 앱 청구 중심으로 보임(추정). 2차 대조(2026-11-21): 공식 고객센터 청구 안내 https://www.shinhanez.co.kr/static/cus/CUS50000M01.html?docInfoYn=Y 는 전화 접수(1544-2580)·우편(DB다동빌딩 4층 손해사정팀)·모바일·실손24만 안내하고 팩스 번호는 없음(직접 열람). 공식 확인 불가(사용자 값 유지, 사용자 확인 필요).",
       "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
       "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "0267123121",
+      "claimFaxMode": "fixed",
+      "faxSource": "user",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(non_life)와 같다.",
+      "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
+      "verifiedAt": "2026-11-21"
     }
   ]
 }

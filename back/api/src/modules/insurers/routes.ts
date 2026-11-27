@@ -7,7 +7,7 @@ import { rowsOf } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
-const Line = z.enum(['non_life', 'life', 'pet', 'liability']);
+const Line = z.enum(['non_life', 'life', 'pet', 'liability', 'dental']);
 
 export function insurerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;

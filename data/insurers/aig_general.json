@@ -14,6 +14,15 @@
       "claimLimitNote": "사용자 제공 번호와 일치(공식 확인, 2026-11-21 2차). 공식 모바일 보험금청구 접수방법 페이지에 팩스 02-2011-4607 및 '1,000만원 이하 보험금 청구 건에 한하여 홈페이지, 모바일, 팩스 접수 가능, 심사 중 원본·추가서류 요청 가능' 문구를 직접 열람. 다른 AIG 페이지는 200만원 이하로 표기(확인 필요). 같은 번호가 회사위치안내의 팩스로도 나옴. 고객센터 1544-2792.",
       "sourceUrl": "https://m.aig.co.kr/wt/dpwtm025.html",
       "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "0220114607",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(non_life)와 같다.",
+      "sourceUrl": "https://m.aig.co.kr/wt/dpwtm025.html",
+      "verifiedAt": "2026-11-21"
     }
   ]
 }

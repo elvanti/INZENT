@@ -14,6 +14,15 @@
       "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
       "verifiedAt": "2026-11-21",
       "faxSource": "user"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "0269441201",
+      "claimFaxMode": "fixed",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(life)와 같다.",
+      "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
+      "verifiedAt": "2026-11-21",
+      "faxSource": "user"
     }
   ]
 }

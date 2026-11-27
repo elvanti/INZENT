@@ -35,7 +35,7 @@ afterEach(() => {
 
 describe('템플릿', () => {
   it('data/claim-templates를 전부 로드, 민감 항목은 저장 값에서 뺀다', () => {
-    expect(TEMPLATES.map((t) => t.id)).toEqual(['liability/v0', 'liability/v1', 'life/v1', 'life/v2', 'non_life/v1', 'pet/v1', 'pet/v2']);
+    expect(TEMPLATES.map((t) => t.id)).toEqual(['dental/v1', 'liability/v0', 'liability/v1', 'life/v1', 'life/v2', 'non_life/v1', 'pet/v1', 'pet/v2']);
     const pet = TEMPLATES.find((t) => t.id === 'pet/v1')!.template;
     expect(nonSensitiveValues(pet, { diagnosis: '골절', treatment_detail: 'x', pet_name: '초코' })).toEqual({ pet_name: '초코' });
   });

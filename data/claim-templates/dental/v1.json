@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "line": "dental",
+  "version": 1,
+  "status": "draft",
+  "title": "치과치료확인서",
+  "contextKeys": [],
+  "sections": [{ "key": "visit", "label": "치과 진료" }],
+  "fields": [
+    { "key": "first_visit_date", "type": "date", "label": "초진일", "section": "visit" },
+    {
+      "key": "onset_cause",
+      "type": "radio",
+      "label": "발병원인",
+      "section": "visit",
+      "options": [
+        { "value": "disease", "label": "질병" },
+        { "value": "injury", "label": "상해" },
+        { "value": "other", "label": "기타" }
+      ]
+    },
+    {
+      "key": "onset_cause_other",
+      "type": "text",
+      "label": "발병원인 (기타)",
+      "section": "visit",
+      "maxLength": 30,
+      "visible_when": { "field": "onset_cause", "eq": "other" },
+      "required_when": { "field": "onset_cause", "eq": "other" }
+    }
+  ],
+  "parties": [{ "role": "insured", "label": "환자(피보험자)", "required": true, "signature": false }],
+  "attachments": { "maxPages": 50 }
+}

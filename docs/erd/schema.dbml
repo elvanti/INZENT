@@ -40,6 +40,7 @@ Enum app.insurance_line {
   "life"
   "pet"
   "liability"
+  "dental"
 }
 
 Enum app.party_role {

@@ -162,18 +162,18 @@ describe('parseTemplate 의미 검사', () => {
 });
 
 describe('parseTemplate 허용 업권', () => {
-  const dental = () => ({ ...base(), line: 'dental' });
+  const travel = () => ({ ...base(), line: 'travel' });
 
   it('기본은 DB enum(INSURANCE_LINES)만 허용', () => {
-    const r = parseTemplate(dental());
+    const r = parseTemplate(travel());
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.issues.join('\n')).toMatch(/허용되지 않은 업권 'dental'/);
+    if (!r.ok) expect(r.issues.join('\n')).toMatch(/허용되지 않은 업권 'travel'/);
   });
 
   it('lines 로 허용 목록을 넓히거나 any 로 열 수 있다', () => {
-    expect(parseTemplate(dental(), { lines: [...INSURANCE_LINES, 'dental'] }).ok).toBe(true);
-    expect(parseTemplate(dental(), { lines: ['pet'] }).ok).toBe(false);
-    expect(parseTemplate(dental(), { lines: 'any' }).ok).toBe(true);
+    expect(parseTemplate(travel(), { lines: [...INSURANCE_LINES, 'travel'] }).ok).toBe(true);
+    expect(parseTemplate(travel(), { lines: ['pet'] }).ok).toBe(false);
+    expect(parseTemplate(travel(), { lines: 'any' }).ok).toBe(true);
   });
 
   it('any 여도 key 형식이 아니면 거부', () => {

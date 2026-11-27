@@ -34,6 +34,7 @@ export const CLAIM_LINE_LABELS: Record<InsuranceLine, string> = {
   life: '생명보험',
   pet: '펫보험',
   liability: '배상책임',
+  dental: '치아보험',
 };
 
 export type ClaimSignMode = 'in_person' | 'untact';
