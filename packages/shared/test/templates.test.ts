@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import dentalV1 from '../../../data/claim-templates/dental/v1.json' with { type: 'json' };
 import liabilityV1 from '../../../data/claim-templates/liability/v1.json' with { type: 'json' };
 import liabilityV0 from '../../../data/claim-templates/liability/v0.json' with { type: 'json' };
 import lifeV1 from '../../../data/claim-templates/life/v1.json' with { type: 'json' };
@@ -12,6 +13,7 @@ import {
   evaluate,
   issueMessage,
   parseTemplate,
+  rowsText,
   resolveParties,
   resolveScope,
   splitBySensitivity,
@@ -24,6 +26,7 @@ import {
 
 // data/claim-templates/<line>/v<N>.json. 새 템플릿 파일을 추가하면 여기에도 등록한다.
 const FILES: Record<string, unknown> = {
+  'dental/v1.json': dentalV1,
   'liability/v0.json': liabilityV0,
   'liability/v1.json': liabilityV1,
   'life/v1.json': lifeV1,
@@ -500,5 +503,45 @@ describe('신규 템플릿 골든 렌더(D-053 T3-2: liability/v1, life/v2, pet/
     expect(dis.sensitive).toEqual({ diagnosis_code: 'RE011', treatment_note: '2회차' });
     const col = t.fields.find((f) => f.key === 'claim_collateral');
     expect(col && 'options' in col ? col.options?.map((o) => o.label).slice(0, 5) : []).toEqual(['의료비', '진단', '수술', '사망', '양육자금']);
+  });
+});
+
+describe('rows(반복 행)', () => {
+  const tpl = (over: Record<string, unknown> = {}) =>
+    parseTemplate({
+      ...base(),
+      fields: [
+        {
+          key: 'tx',
+          type: 'rows',
+          label: '치료',
+          section: 's',
+          maxRows: 2,
+          columns: [
+            { key: 'kind', type: 'select', label: '종류', required: true, options: [{ value: 'crown', label: '크라운' }] },
+            { key: 'tooth', type: 'text', label: '치아', maxLength: 3 },
+            { key: 'day', type: 'date', label: '치료일' },
+          ],
+          ...over,
+        },
+      ],
+    });
+  it('칸 정의·최대 행 수가 필요하고, 민감 항목·다른 타입의 columns 는 거부', () => {
+    expect(tpl().ok).toBe(true);
+    expect(tpl({ maxRows: undefined }).ok).toBe(false);
+    expect(tpl({ sensitive: true }).ok).toBe(false);
+    expect(parseTemplate({ ...base(), fields: [{ key: 'a', type: 'text', label: 'A', section: 's', maxRows: 2 }] }).ok).toBe(false);
+  });
+  it('행마다 칸 타입·선택지·필수 칸·최대 행 수를 검사하고, 요약 글은 선택지 이름으로', () => {
+    const t = (tpl() as { ok: true; template: ClaimTemplate }).template;
+    const code = (v: unknown) => validateValues(t, { tx: v }).issues[0]?.code;
+    const ok = [{ kind: 'crown', tooth: '16', day: '2026-11-01' }];
+    expect(validateValues(t, { tx: ok }).ok).toBe(true);
+    expect(code([{ kind: 'x' }])).toBe('invalid_option');
+    expect(code([{ tooth: '16' }])).toBe('required');
+    expect(code([{ kind: 'crown', nope: 1 }])).toBe('invalid_type');
+    expect(code([{ kind: 'crown', day: '2026-13-01' }])).toBe('invalid_format');
+    expect(code([{ kind: 'crown' }, { kind: 'crown' }, { kind: 'crown' }])).toBe('out_of_range');
+    expect(rowsText(t.fields[0]!, ok)).toBe('1. 종류 크라운 · 치아 16 · 치료일 2026-11-01');
   });
 });

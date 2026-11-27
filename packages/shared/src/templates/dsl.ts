@@ -21,6 +21,8 @@ export const FIELD_TYPES = [
   'radio',
   'multi_select',
   'boolean',
+  /** 반복 행(표): 값은 행 객체 배열, 칸 정의는 columns(치과 세부 치료 내역 등) */
+  'rows',
 ] as const;
 /** 값 목록(options 또는 codeGroup)이 필요한 타입 */
 export const CHOICE_TYPES = ['select', 'radio', 'multi_select'] as const;
@@ -63,6 +65,20 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
 // ── 필드·당사자·섹션 ─────────────────────────────────────
 export const OptionSchema = z.object({ value: TEXT, label: TEXT }).strict();
 
+/** rows 타입의 칸. 한 칸 = 단순 타입 하나(중첩 표·민감 칸 없음). */
+export const ROW_COLUMN_TYPES = ['text', 'number', 'date', 'select', 'radio'] as const;
+export const RowColumnSchema = z
+  .object({
+    key: KEY,
+    type: z.enum(ROW_COLUMN_TYPES),
+    label: TEXT,
+    placeholder: TEXT.optional(),
+    required: z.boolean().default(false),
+    maxLength: z.number().int().positive().optional(),
+    options: z.array(OptionSchema).min(1).optional(),
+  })
+  .strict();
+
 export const FieldSchema = z
   .object({
     key: KEY,
@@ -86,6 +102,9 @@ export const FieldSchema = z
     codeGroup: KEY.optional(),
     /** UI 전용 위젯 힌트(예: 'accident_cause_mode'). 엔진은 해석하지 않음. */
     widget: z.string().optional(),
+    /** rows 전용: 칸 정의와 최대 행 수 */
+    columns: z.array(RowColumnSchema).min(1).optional(),
+    maxRows: z.number().int().positive().max(50).optional(),
     deprecated: z.boolean().default(false),
   })
   .strict();
@@ -132,6 +151,7 @@ export const TemplateSchema = z
 
 export type FieldOption = z.infer<typeof OptionSchema>;
 export type Field = z.infer<typeof FieldSchema>;
+export type RowColumn = z.infer<typeof RowColumnSchema>;
 export type Party = z.infer<typeof PartySchema>;
 export type Section = z.infer<typeof SectionSchema>;
 type TemplateShape = z.infer<typeof TemplateSchema>;

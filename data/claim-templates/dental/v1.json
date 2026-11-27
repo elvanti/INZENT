@@ -19,6 +19,11 @@
       "key": "teeth",
       "label": "초진 당시 결손부위 및 치아상태",
       "description": "치아번호는 FDI 표기(영구치 11~48, 유치 51~85)입니다."
+    },
+    {
+      "key": "treatments",
+      "label": "세부 치료 내용",
+      "description": "치료한 치아마다 한 행씩 추가합니다. 치아번호는 FDI(예: 16) 또는 1/3악(A~F)."
     }
   ],
   "fields": [
@@ -334,6 +339,160 @@
         "field": "prosthesis",
         "eq": "wearing"
       }
+    },
+    {
+      "key": "treatments",
+      "type": "rows",
+      "label": "치료 내역",
+      "section": "treatments",
+      "maxRows": 20,
+      "columns": [
+        {
+          "key": "category",
+          "type": "select",
+          "label": "치료 대분류",
+          "required": true,
+          "options": [
+            {
+              "value": "direct_filling",
+              "label": "직접충전"
+            },
+            {
+              "value": "indirect_filling",
+              "label": "간접충전(인레이·온레이)"
+            },
+            {
+              "value": "crown",
+              "label": "크라운"
+            },
+            {
+              "value": "root_canal",
+              "label": "치수(신경)치료"
+            },
+            {
+              "value": "extraction",
+              "label": "발치"
+            },
+            {
+              "value": "implant",
+              "label": "임플란트"
+            },
+            {
+              "value": "bridge",
+              "label": "브릿지"
+            },
+            {
+              "value": "denture",
+              "label": "틀니"
+            },
+            {
+              "value": "bone_graft",
+              "label": "치조골이식술"
+            },
+            {
+              "value": "scaling",
+              "label": "치석제거(스케일링)"
+            },
+            {
+              "value": "periodontal",
+              "label": "치주질환 치료"
+            },
+            {
+              "value": "imaging",
+              "label": "영상진단(X-ray·파노라마)"
+            },
+            {
+              "value": "tmj",
+              "label": "턱관절장애 치료"
+            },
+            {
+              "value": "sealant",
+              "label": "치면열구전색술(실란트)"
+            },
+            {
+              "value": "other",
+              "label": "기타"
+            }
+          ]
+        },
+        {
+          "key": "detail",
+          "type": "text",
+          "label": "세부 치료종류",
+          "maxLength": 50,
+          "placeholder": "예) 레진, 금 인레이, 정교발치, 임플란트 식립"
+        },
+        {
+          "key": "tooth_kind",
+          "type": "radio",
+          "label": "치아구분",
+          "options": [
+            {
+              "value": "permanent",
+              "label": "영구치"
+            },
+            {
+              "value": "primary",
+              "label": "유치"
+            }
+          ]
+        },
+        {
+          "key": "tooth_no",
+          "type": "text",
+          "label": "치아번호",
+          "maxLength": 30,
+          "placeholder": "예) 16 또는 A"
+        },
+        {
+          "key": "disease_code",
+          "type": "text",
+          "label": "질병분류코드",
+          "maxLength": 20,
+          "placeholder": "예) K02, S02.5"
+        },
+        {
+          "key": "procedure_code",
+          "type": "text",
+          "label": "진료행위코드",
+          "maxLength": 20
+        },
+        {
+          "key": "coverage",
+          "type": "radio",
+          "label": "급여 여부",
+          "options": [
+            {
+              "value": "covered",
+              "label": "급여"
+            },
+            {
+              "value": "uncovered",
+              "label": "비급여"
+            }
+          ]
+        },
+        {
+          "key": "diagnosis_date",
+          "type": "date",
+          "label": "진단확정일"
+        },
+        {
+          "key": "start_date",
+          "type": "date",
+          "label": "치료시작일"
+        },
+        {
+          "key": "end_date",
+          "type": "date",
+          "label": "치료종료일(최종 장착일)"
+        },
+        {
+          "key": "extraction_date",
+          "type": "date",
+          "label": "발거일(발치일)"
+        }
+      ]
     }
   ],
   "parties": [

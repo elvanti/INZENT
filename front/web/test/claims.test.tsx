@@ -97,6 +97,37 @@ describe('청구 작성', () => {
   });
 });
 
+describe('청구 작성 — 치아보험(치과치료확인서)', () => {
+  it('세부 치료 내역은 행을 추가해 칸별로 입력하고, 행 배열로 저장한다', async () => {
+    const api = fakeApi({
+      'POST /v1/claims': () => [201, claim({ line: 'dental', templateVersion: 1 })],
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ line: 'dental', templateVersion: 1 })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+    });
+    renderApp('/claims/new');
+    fireEvent.change(screen.getByLabelText(/^보험 종류/), { target: { value: 'dental' } });
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
+    fireEvent.change(await screen.findByLabelText(/^초진일자/), { target: { value: '2026-11-01' } });
+    fireEvent.click(within(screen.getByTestId('field-onset_cause')).getByText('질병'));
+    fireEvent.click(screen.getByRole('button', { name: '행 추가' }));
+    const row = screen.getByRole('group', { name: '치료 내역 1행' });
+    fireEvent.change(within(row).getByLabelText(/^치료 대분류/), { target: { value: 'crown' } });
+    fireEvent.change(within(row).getByLabelText(/^치아번호/), { target: { value: '16' } });
+    // 빈 행은 필수 칸(치료 대분류)이 없어 저장 전에 막힌다 → 지우면 저장
+    fireEvent.click(screen.getByRole('button', { name: '행 추가' }));
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/확인이 필요한 항목/);
+    fireEvent.click(screen.getByRole('button', { name: '2행 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/claims')).toBe(true));
+    expect((api.calls.find((c) => c.key === 'POST /v1/claims')!.body as { values: unknown }).values).toEqual({
+      first_visit_date: '2026-11-01',
+      onset_cause: 'disease',
+      treatments: [{ category: 'crown', tooth_no: '16' }],
+    });
+  });
+});
+
 describe('청구 작성 — 공제·기타', () => {
   it('공제를 고르면 그 묶음의 보험사를 고르고, 그 보험사 양식 업권으로 저장한 뒤 청구 보험사로 지정한다', async () => {
     const api = fakeApi({

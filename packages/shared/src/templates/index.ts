@@ -8,6 +8,7 @@ export {
   resolveParties,
   isVisible,
   isRequired,
+  rowsText,
   type ParseOptions,
   type ParseResult,
   type ResolvedScope,

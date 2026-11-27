@@ -1,4 +1,5 @@
 import {
+  type RowColumn,
   CHOICE_TYPES,
   INSURANCE_LINES,
   TemplateSchema,
@@ -85,6 +86,16 @@ function semanticIssues(t: AnyTemplate, lines: readonly string[] | 'any'): strin
     }
     if (f.min !== undefined && f.max !== undefined && f.min > f.max) out.push(`${at}: min > max`);
     if (f.type === 'rrn' && !f.sensitive) out.push(`${at}: rrn 타입은 sensitive: true 필수`);
+    if (f.type === 'rows') {
+      if (!f.columns || f.maxRows === undefined) out.push(`${at}: rows 는 columns·maxRows 필수`);
+      if (f.sensitive) out.push(`${at}: rows 는 민감 항목 불가`);
+      for (const k of dupes((f.columns ?? []).map((c) => c.key))) out.push(`${at}: 중복 column '${k}'`);
+      for (const c of f.columns ?? []) {
+        const choice = c.type === 'select' || c.type === 'radio';
+        if (choice !== Boolean(c.options)) out.push(`${at}.${c.key}: 선택형 칸만 options 필요`);
+        if (c.maxLength !== undefined && c.type !== 'text') out.push(`${at}.${c.key}: maxLength 는 text 전용`);
+      }
+    } else if (f.columns || f.maxRows !== undefined) out.push(`${at}: columns·maxRows 는 rows 전용`);
 
     for (const [name, cond] of [
       ['required_when', f.required_when],
@@ -242,6 +253,26 @@ function allowedValues(f: Field, codes: ValidateOptions['codes']): readonly stri
   return undefined;
 }
 
+/** rows 칸을 단순 필드처럼 검사하려고 Field 모양으로 */
+function columnField(f: Field, c: RowColumn): Field {
+  return { ...c, section: f.section, sensitive: false, required: c.required, deprecated: false };
+}
+
+/** rows 값 → 사람이 읽는 글(선택형은 선택지 이름). 행은 줄바꿈, 칸은 " · ". 요약·자체 서식 PDF 용 */
+export function rowsText(f: Field, v: unknown): string {
+  if (!Array.isArray(v)) return '';
+  return v
+    .map(
+      (row: Record<string, unknown>, i) =>
+        `${i + 1}. ` +
+        (f.columns ?? [])
+          .filter((c) => isFilled(row[c.key]))
+          .map((c) => `${c.label} ${c.options?.find((o) => o.value === row[c.key])?.label ?? String(row[c.key])}`)
+          .join(' · '),
+    )
+    .join('\n');
+}
+
 function checkValue(f: Field, v: unknown, codes: ValidateOptions['codes']): ValueIssueCode | null {
   switch (f.type) {
     case 'text':
@@ -271,6 +302,25 @@ function checkValue(f: Field, v: unknown, codes: ValidateOptions['codes']): Valu
       if (typeof v !== 'string') return 'invalid_type';
       const allowed = allowedValues(f, codes);
       return allowed && !allowed.includes(v) ? 'invalid_option' : null;
+    }
+    case 'rows': {
+      // 행마다 알려진 칸만, 칸 값은 그 칸 타입 규칙으로. 필수 칸이 빈 행은 required
+      if (!Array.isArray(v)) return 'invalid_type';
+      if (f.maxRows !== undefined && v.length > f.maxRows) return 'out_of_range';
+      const cols = new Map((f.columns ?? []).map((c) => [c.key, c]));
+      for (const row of v) {
+        if (typeof row !== 'object' || row === null || Array.isArray(row)) return 'invalid_type';
+        for (const [k, cv] of Object.entries(row)) {
+          const c = cols.get(k);
+          if (!c) return 'invalid_type';
+          if (!isFilled(cv)) continue;
+          const code = checkValue(columnField(f, c), cv, codes);
+          if (code) return code;
+        }
+        if ([...cols.values()].some((c) => c.required && !isFilled((row as Record<string, unknown>)[c.key])))
+          return 'required';
+      }
+      return null;
     }
     case 'multi_select': {
       if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) return 'invalid_type';

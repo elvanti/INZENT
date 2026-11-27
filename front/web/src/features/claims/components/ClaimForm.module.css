@@ -36,3 +36,14 @@
   font: var(--font-body-sm);
   color: var(--color-text-danger);
 }
+
+/* 반복 행 한 줄(rows) */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}

@@ -5,6 +5,7 @@ import {
   buildRenderModel,
   CLAIM_ACCIDENT_TYPE_LABELS,
   CLAIM_LINE_LABELS,
+  rowsText,
   type ClaimTemplate,
   type RenderField,
 } from '@bozone/shared';
@@ -190,6 +191,7 @@ const filled = (v: unknown) => v !== undefined && v !== null && v !== '' && !(Ar
 
 function valueText(rf: RenderField): string {
   const label = (v: unknown) => rf.options.find((o) => o.value === v)?.label ?? String(v);
+  if (rf.field.type === 'rows') return rowsText(rf.field, rf.value);
   if (Array.isArray(rf.value)) return rf.value.map(label).join(', ');
   if (typeof rf.value === 'boolean') return rf.value ? '예' : '아니오';
   return label(rf.value);

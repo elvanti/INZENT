@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
   CLAIM_LINE_LABELS,
+  rowsText,
   CLAIM_STATUS_LABELS,
   CLAIM_TARGET_STATUS_LABELS,
   SIGNING_LINK_STATUS_LABELS,
@@ -94,6 +95,8 @@ export function ClaimDetail({ id }: { id: string }) {
   // 선택형은 선택지 이름으로(코드값을 그대로 보이지 않는다, 2026-11-26 사용자 지시: 요약은 모두 한글)
   const valueText = (key: string, v: unknown) => {
     const label = (x: unknown) => fields.get(key)?.options?.find((o) => o.value === x)?.label ?? String(x);
+    const f = fields.get(key);
+    if (f?.type === 'rows') return rowsText(f, v);
     return Array.isArray(v) ? v.map(label).join(', ') : typeof v === 'boolean' ? (v ? '예' : '아니오') : label(v);
   };
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { buildRenderModel, type ClaimTemplate, type RenderField } from '@bozone/shared';
+import { buildRenderModel, type ClaimTemplate, type Field as TemplateField, type RenderField } from '@bozone/shared';
 import { Badge, Button, Checkbox, Field, RadioGroup, Select, SensitiveField, TextField, Textarea } from '@bozone/ui';
 import { setFieldValue, type Values } from '../model/formState';
 import styles from './ClaimForm.module.css';
@@ -74,6 +74,8 @@ function FieldInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode
         </Field>
       );
     }
+    case 'rows':
+      return <RowsInput rf={rf} error={error} onChange={onChange} />;
     case 'boolean':
       return (
         <Field {...common} labelAs="span">
@@ -108,6 +110,52 @@ function FieldInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode
         />
       );
   }
+}
+
+type Row = Record<string, unknown>;
+
+/** 반복 행(rows): 행마다 칸을 단순 입력으로 그리고 행 추가·삭제. 빈 칸은 행에서 뺀다(엔진 setFieldValue 와 같은 규칙) */
+function RowsInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode; onChange: (raw: unknown) => void }) {
+  const { field } = rf;
+  const rows = Array.isArray(rf.value) ? (rf.value as Row[]) : [];
+  const max = field.maxRows ?? 1;
+  const setCell = (i: number, key: string, raw: unknown) => {
+    const row: Row = { ...rows[i] };
+    if (raw === '' || raw === undefined || raw === null) delete row[key];
+    else row[key] = raw;
+    onChange(rows.map((r, j) => (j === i ? row : r)));
+  };
+  return (
+    <div className={styles.group}>
+      <p className={styles.sectionTitle}>
+        {field.label}
+        {rf.required && ' (필수)'}
+      </p>
+      {rows.map((row, i) => (
+        <fieldset key={i} className={styles.row} aria-label={`${field.label} ${i + 1}행`}>
+          <legend className={styles.help}>{i + 1}행</legend>
+          {(field.columns ?? []).map((c) => {
+            const cell: TemplateField = { ...c, section: field.section, sensitive: false, deprecated: false };
+            return (
+              <FieldInput
+                key={c.key}
+                rf={{ field: cell, value: row[c.key], required: c.required, options: c.options ?? [], issues: [] }}
+                error={undefined}
+                onChange={(raw) => setCell(i, c.key, raw)}
+              />
+            );
+          })}
+          <Button variant="ghost" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+            {i + 1}행 삭제
+          </Button>
+        </fieldset>
+      ))}
+      <Button variant="secondary" disabled={rows.length >= max} onClick={() => onChange([...rows, {}])}>
+        행 추가{rows.length >= max ? `(최대 ${max}행)` : ''}
+      </Button>
+      {error ? <p className={styles.error}>{error}</p> : null}
+    </div>
+  );
 }
 
 /**
