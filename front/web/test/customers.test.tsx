@@ -34,8 +34,9 @@ describe('고객 목록·등록', () => {
       'GET /v1/customers?q=%ED%99%8D&sort=name&limit=20&offset=0': () => [200, { items: [], total: 0 }],
     });
     renderApp('/customers');
-    const list = await screen.findByRole('list', { name: '고객 목록' });
-    expect(within(list).getByText('900101-1****** · 010-****-5678')).toBeTruthy();
+    const list = await screen.findByRole('table', { name: '고객 목록' });
+    expect(within(list).getByText('900101-1******')).toBeTruthy();
+    expect(within(list).getByText('010-****-5678')).toBeTruthy();
     expect(list.textContent).not.toContain('12345678');
     type('이름·전화번호 검색', '홍');
     fireEvent.click(screen.getByRole('button', { name: '검색' }));
@@ -55,14 +56,14 @@ describe('고객 목록·등록', () => {
       'GET /v1/me/features': () => [200, { features: {} }],
     });
     renderApp('/customers/new');
-    type(/^주민번호 앞자리/, '901');
+    type('주민등록번호 앞 6자리', '901');
     fireEvent.click(screen.getByRole('button', { name: '등록' }));
     expect(await screen.findByText('이름을 입력해 주세요.')).toBeTruthy();
     expect(screen.getByText('주민등록번호 앞자리는 숫자 6자리입니다.')).toBeTruthy();
     expect(api.calls.filter((c) => c.key.startsWith('POST'))).toHaveLength(0);
     type(/^이름/, '홍길동');
-    type(/^주민번호 앞자리/, '900101');
-    type(/^주민번호 뒷자리/, '1');
+    type('주민등록번호 앞 6자리', '900101');
+    type('주민등록번호 뒤 7자리', '1');
     type(/^휴대폰 번호/, '01012345678');
     expect((screen.getByLabelText(/^휴대폰 번호/) as HTMLInputElement).value).toBe('010-1234-5678');
     fireEvent.click(screen.getByRole('button', { name: '등록' }));
@@ -77,6 +78,20 @@ describe('고객 목록·등록', () => {
     // 멱등 키(I-5): 폼을 열 때 만든 id 를 중복 확인 뒤 재등록에도 그대로 보낸다
     expect(posts[0]!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(posts[1]!.id).toBe(posts[0]!.id);
+  });
+
+  it('성별: 주민번호가 없으면 직접 고르고, 유효하게 입력하면 파생값으로 고정(읽기 전용)', () => {
+    signedIn();
+    fakeApi({ 'GET /v1/me/features': () => [200, { features: {} }] });
+    renderApp('/customers/new');
+    const male = screen.getByRole('radio', { name: '남' });
+    fireEvent.click(male);
+    expect(male.getAttribute('aria-checked')).toBe('true');
+    type('주민등록번호 앞 6자리', '900101');
+    type('주민등록번호 뒤 7자리', '2');
+    expect(screen.queryByRole('radio', { name: '남' })).toBeNull();
+    const g = screen.getByLabelText('성별') as HTMLInputElement;
+    expect([g.readOnly, g.value]).toEqual([true, '여']);
   });
 });
 

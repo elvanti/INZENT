@@ -79,12 +79,13 @@ describe('라우트 가드', () => {
 });
 
 describe('앱 셸', () => {
-  it('메뉴: 화면 없는 항목은 숨기고, 조직 메뉴는 owner·admin에게만', () => {
+  it('메뉴 9개, 조직 메뉴는 owner·admin에게만', () => {
     signedIn();
     renderApp('/security');
     const nav = (n: string) => screen.queryByRole('link', { name: n });
-    expect(['홈', '고객', '청구', '보장분석', '보안', '조직'].map((n) => !!nav(n))).toEqual([true, true, true, true, true, true]);
-    expect(['실손 계산기', '고지의무 판정', '보험사 목록'].map((n) => !!nav(n))).toEqual([false, false, false]);
+    expect(['홈', '고객', '청구', '보장분석', '실손 계산기', '고지의무 판정', '보험사 목록', '보안', '조직'].map((n) => !!nav(n))).toEqual(Array(9).fill(true));
+    expect(nav('실손 계산기')!.getAttribute('href')).toBe('/tools/indemnity');
+    expect(nav('고지의무 판정')!.getAttribute('href')).toBe('/tools/disclosure');
     expect(nav('조직')!.getAttribute('href')).toBe('/organization');
     cleanup();
     signedIn(ME(T1, [{ tenantId: T1, tenantName: '김설계 사무소', kind: 'personal', role: 'planner' }]));
@@ -112,5 +113,19 @@ describe('홈 진행 중 청구', () => {
     renderApp('/');
     expect(await screen.findByText('비대면 서명 대기 1')).toBeTruthy();
     expect(screen.getByText('진행 중 청구')).toBeTruthy();
+  });
+});
+
+describe('도구 라우트', () => {
+  it.each(['/tools/indemnity', '/tools/disclosure', '/insurers'])('%s 는 미인증이면 로그인으로', (path) => {
+    signedOut();
+    renderApp(path);
+    expect(screen.getByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
+  });
+
+  it('인증되면 세 경로가 열린다(404 아님)', () => {
+    signedIn();
+    renderApp('/tools/disclosure');
+    expect(screen.queryByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeNull();
   });
 });

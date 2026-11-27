@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkDist, checkPolicy } from './check.mjs';
+import { checkDist, checkPolicy, checkPortalData, checkSnapshot, PORTAL_SNAPSHOT_ISSUES } from './check.mjs';
 
 // TASK-097 done_when: 외부 오리진 참조 1건을 넣으면 실패, CSP는 script-src 'self' 수준이며 unsafe-inline·unsafe-eval 없음
 const POLICY = JSON.parse(readFileSync(new URL('../../front/web/security-headers.json', import.meta.url), 'utf8'))[
@@ -47,6 +47,8 @@ describe('CSP 정책', () => {
 });
 
 describe('빌드 산출물', () => {
+  it('포털 데이터의 정확한 URL은 링크 전용으로 통과', () =>
+    expect(checkDist(dist({ 'assets/a.js': 'x("https://www.klia.or.kr/")' }))).toEqual([]));
   it('정상 산출물은 통과(허용 목록 문자열 포함)', () => expect(checkDist(dist({}))).toEqual([]));
   it.each([
     [
@@ -67,6 +69,8 @@ describe('빌드 산출물', () => {
       { 'assets/a.js': 'x("https://github.com/ashtuchkin/other/wiki/x")' },
       /외부 URL/,
     ],
+    ['포털 데이터에 없는 보험사 URL', { 'assets/a.js': 'x("https://www.not-in-portal-data.co.kr/")' }, /외부 URL/],
+    ['포털 허용 URL 뒤에 경로를 더 붙임', { 'assets/a.js': 'x("https://www.klia.or.kr/evil")' }, /외부 URL/],
     ['허용 정확 일치 옆 경로', { 'assets/a.js': 'x("https://github.com/ungap/other")' }, /외부 URL/],
     [
       '허용 정확 일치 뒤에 경로를 더 붙임',
@@ -83,5 +87,21 @@ describe('빌드 산출물', () => {
     ],
   ])('%s → 실패', (_n, files, re) => {
     expect(checkDist(dist(files)).join('\n')).toMatch(re);
+  });
+});
+
+describe('포털 링크 스냅샷', () => {
+  const snap = { urls: ['http://a.kr/', 'https://b.kr/'], httpException: ['http://a.kr/'] };
+  it('저장소 data.ts 와 스냅샷은 일치', () => expect(PORTAL_SNAPSHOT_ISSUES).toEqual([]));
+  it('data.ts 에 스냅샷에 없는 URL이 생기면 실패', () =>
+    expect(checkPortalData(`L('x','https://new.kr/')`, snap).join()).toMatch(/스냅샷에 없음/));
+  it('javascript:·data: URL은 실패', () => {
+    expect(checkSnapshot({ urls: ['javascript:alert(1)'], httpException: [] }).join()).toMatch(/금지 스킴/);
+    expect(checkSnapshot({ urls: ['data:text/html,x'], httpException: [] }).join()).toMatch(/금지 스킴/);
+  });
+  it('자격 증명 포함·http 예외 표시 없음은 실패, 표시가 있으면 통과', () => {
+    expect(checkSnapshot({ urls: ['https://u:p@x.kr/'], httpException: [] }).join()).toMatch(/자격 증명/);
+    expect(checkSnapshot({ urls: ['http://a.kr/'], httpException: [] }).join()).toMatch(/http 예외/);
+    expect(checkSnapshot(snap)).toEqual([]);
   });
 });

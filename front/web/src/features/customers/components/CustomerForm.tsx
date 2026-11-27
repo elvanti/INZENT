@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { cloneElement, useEffect, useId, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { validateCustomerInput } from '@bozone/shared';
-import { Button, Checkbox, Notice, RadioGroup, TextField, Textarea } from '@bozone/ui';
+import { analyzeRrn, deriveFromRrn, validateCustomerInput } from '@bozone/shared';
+import { InlineNotice, PageHeader, RrnInput, ToggleBadgeGroup } from '@bozone/ui';
+import { Button, Checkbox, Input, Label, Textarea } from '@bozone/ui/shadcn';
 import { errorOf } from '../../../platform/api/errors';
 import { useAppDispatch } from '../../../state/store';
 import {
@@ -14,7 +15,45 @@ import {
 import { writeSensitive } from '../flows';
 import { formatPhoneInput } from '../model/phone';
 import type { CustomerDetail, CustomerFields } from '../model/types';
-import styles from './customers.module.css';
+
+const analyze = (front6: string, back7: string) => {
+  const a = analyzeRrn(front6, back7);
+  return {
+    valid: deriveFromRrn(front6, back7.charAt(0)) !== null,
+    warning: a.complete && a.checksumOk === false ? '주민번호 체크섬이 맞지 않습니다. 확인해 주세요.' : null,
+  };
+};
+
+/** 라벨+입력+도움말+오류 한 칸. 도움말·오류는 Label 밖에 두고, 오류는 입력의 aria-describedby로 잇는다 */
+function Row({
+  label,
+  error,
+  help,
+  wide,
+  children,
+}: {
+  label: string;
+  error?: string;
+  help?: string;
+  wide?: boolean;
+  children: React.ReactElement<{ 'aria-describedby'?: string }>;
+}) {
+  const errId = useId();
+  return (
+    <div className={wide ? 'col-span-full grid gap-1' : 'grid gap-1'}>
+      <Label className="grid gap-1">
+        <span>{label}</span>
+        {error ? cloneElement(children, { 'aria-describedby': errId }) : children}
+      </Label>
+      {help ? <p className="text-xs text-muted-foreground">{help}</p> : null}
+      {error ? (
+        <p id={errId} className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 type Form = Record<
   | 'name'
@@ -65,7 +104,7 @@ const toFields = (f: Form): CustomerFields => ({
   phone: f.phone || null,
   // 생년월일 칸은 없앴다(주민번호 앞자리로 서버가 정한다). 주민번호가 없을 때만 예전에 넣어 둔 값을 그대로 보낸다
   birthDate: f.rrnFront6 ? null : f.birthDate || null,
-  gender: f.gender || null,
+  gender: deriveFromRrn(f.rrnFront6, f.rrnBack.charAt(0))?.gender ?? (f.gender || null),
   rrnFront6: f.rrnFront6 || null,
   // 평문 열에는 뒷자리 첫 숫자까지만 둔다(나머지는 아래에서 암호화)
   rrnBack1: f.rrnBack.charAt(0) || null,
@@ -146,108 +185,145 @@ export function CustomerForm({ id }: { id?: string }) {
   if (id && !detail.data && !detail.isError) return <p role="status">불러오는 중…</p>;
   if (id && detail.isError)
     return (
-      <Notice role="alert" tone="danger">
+      <InlineNotice role="alert" tone="danger">
         {errorOf(detail.error).message}
-      </Notice>
+      </InlineNotice>
     );
+
+  const derived = deriveFromRrn(f.rrnFront6, f.rrnBack.charAt(0));
+  const birth = derived?.birthDate ?? (f.rrnFront6 ? '' : f.birthDate);
+  const gender = derived?.gender ?? (f.gender || null);
 
   return (
     <>
-      <h1 className={styles.title}>{id ? '고객 정보 수정' : '고객 등록'}</h1>
-      <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
-        <TextField
-          label="이름"
-          required
-          maxLength={50}
-          value={f.name}
-          error={errors.name}
-          onChange={(e) => set('name')(e.target.value)}
-        />
-        <TextField
-          label="휴대폰 번호"
-          type="tel"
-          inputMode="tel"
-          placeholder="010-0000-0000"
-          value={f.phone}
-          error={errors.phone}
-          onChange={(e) => set('phone')(formatPhoneInput(e.target.value))}
-        />
-        <div className={styles.pair}>
-          <TextField
-            label="주민번호 앞자리"
-            inputMode="numeric"
-            maxLength={6}
-            value={f.rrnFront6}
-            error={errors.rrnFront6}
-            onChange={(e) => set('rrnFront6')(e.target.value.replace(/\D/g, ''))}
+      <PageHeader title={id ? '고객 정보 수정' : '고객 등록'} />
+      <form
+        className="grid max-w-3xl grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2"
+        onSubmit={(e) => void submit(e)}
+        noValidate
+      >
+        <Row label="이름 (필수)" error={errors.name}>
+          <Input
+            required
+            maxLength={50}
+            value={f.name}
+            aria-invalid={errors.name ? true : undefined}
+            onChange={(e) => set('name')(e.target.value)}
           />
-          <TextField
-            label="주민번호 뒷자리"
-            inputMode="numeric"
-            maxLength={7}
-            autoComplete="off"
+        </Row>
+        <Row label="휴대폰 번호" error={errors.phone}>
+          <Input
+            type="tel"
+            inputMode="tel"
+            placeholder="010-0000-0000"
+            value={f.phone}
+            aria-invalid={errors.phone ? true : undefined}
+            onChange={(e) => set('phone')(formatPhoneInput(e.target.value))}
+          />
+        </Row>
+        <div className="col-span-full">
+          <RrnInput
+            key={detail.data?.id ?? 'new'}
+            label="주민번호"
+            analyze={analyze}
+            defaultFront6={f.rrnFront6}
+            defaultBack7={f.rrnBack}
+            error={errors.rrnFront6 ?? errors.rrnBack}
             help={
               rrnEnabled
                 ? '7자리 전체는 이 기기에서 암호화해 저장합니다'
                 : '첫 숫자만 저장합니다(조직 설정에서 주민번호 저장을 켜면 전체를 암호화해 저장)'
             }
-            value={f.rrnBack}
-            error={errors.rrnBack}
-            onChange={(e) => set('rrnBack')(e.target.value.replace(/\D/g, ''))}
+            onChange={(v) => setF((x) => ({ ...x, rrnFront6: v.front6, rrnBack: v.back7 }))}
           />
         </div>
-        <RadioGroup
-          legend="성별"
-          value={f.gender || undefined}
-          onValueChange={(v) => set('gender')(v as 'M' | 'F')}
-          options={[
-            { value: 'M', label: '남' },
-            { value: 'F', label: '여' },
-          ]}
-          invalid={Boolean(errors.gender)}
-        />
-        {errors.gender ? <p className={styles.error}>{errors.gender}</p> : null}
-        <TextField label="직업" value={f.jobText} onChange={(e) => set('jobText')(e.target.value)} />
-        <TextField label="직장명" value={f.workplaceName} onChange={(e) => set('workplaceName')(e.target.value)} />
-        <TextField label="집 주소" value={f.homeAddress} onChange={(e) => set('homeAddress')(e.target.value)} />
-        <TextField
-          label="상세 주소"
-          value={f.homeAddressDetail}
-          onChange={(e) => set('homeAddressDetail')(e.target.value)}
-        />
-        <Checkbox label="운전을 합니다" checked={f.isDriver} onCheckedChange={set('isDriver')} />
-        <Textarea
+        <Row label="생년월일">
+          <Input readOnly tabIndex={-1} value={birth} placeholder="주민번호로 자동 입력" />
+        </Row>
+        {derived ? (
+          <Row label="성별" error={errors.gender}>
+            <Input
+              readOnly
+              tabIndex={-1}
+              value={gender === 'M' ? '남' : gender === 'F' ? '여' : ''}
+              placeholder="주민번호로 자동 입력"
+            />
+          </Row>
+        ) : (
+          <div className="grid gap-1">
+            <span className="text-sm leading-none font-medium">성별</span>
+            <ToggleBadgeGroup
+              aria-label="성별"
+              value={f.gender || null}
+              onChange={set('gender')}
+              options={[
+                { value: 'M', label: '남' },
+                { value: 'F', label: '여' },
+              ]}
+            />
+            {errors.gender ? <p className="text-sm text-destructive">{errors.gender}</p> : null}
+          </div>
+        )}
+        <Row label="직업">
+          <Input value={f.jobText} onChange={(e) => set('jobText')(e.target.value)} />
+        </Row>
+        <Row label="직장명">
+          <Input value={f.workplaceName} onChange={(e) => set('workplaceName')(e.target.value)} />
+        </Row>
+        <Row label="집 주소">
+          <Input value={f.homeAddress} onChange={(e) => set('homeAddress')(e.target.value)} />
+        </Row>
+        <Row label="상세 주소">
+          <Input value={f.homeAddressDetail} onChange={(e) => set('homeAddressDetail')(e.target.value)} />
+        </Row>
+        <div className="col-span-full flex items-center gap-2">
+          <Checkbox id="isDriver" checked={f.isDriver} onCheckedChange={(c) => set('isDriver')(c === true)} />
+          <Label htmlFor="isDriver">운전을 합니다</Label>
+        </div>
+        <Row
+          wide
           label="메모"
-          help="진료 내용 등 민감한 내용은 상세 화면의 '진료 메모(암호화)'에 적어 주세요"
-          maxLength={4000}
-          value={f.memo}
           error={errors.memo}
-          onChange={(e) => set('memo')(e.target.value)}
-        />
+          help="진료 내용 등 민감한 내용은 상세 화면의 '진료 메모(암호화)'에 적어 주세요"
+        >
+          <Textarea
+            maxLength={4000}
+            value={f.memo}
+            aria-invalid={errors.memo ? true : undefined}
+            onChange={(e) => set('memo')(e.target.value)}
+          />
+        </Row>
         {dupes ? (
-          <Notice tone="warning" role="alert">
-            이름·연락처가 같은 고객이 이미 {dupes.length}명 있습니다.{' '}
-            <a
-              href={`/customers/${dupes[0]}`}
-              onClick={(e) => (e.preventDefault(), navigate(`/customers/${dupes[0]}`))}
-            >
-              기존 고객 보기
-            </a>
-          </Notice>
+          <div className="col-span-full">
+            <InlineNotice tone="warning" role="alert">
+              이름·연락처가 같은 고객이 이미 {dupes.length}명 있습니다.{' '}
+              <a
+                href={`/customers/${dupes[0]}`}
+                className="underline"
+                onClick={(e) => (e.preventDefault(), navigate(`/customers/${dupes[0]}`))}
+              >
+                기존 고객 보기
+              </a>
+            </InlineNotice>
+          </div>
         ) : null}
         {error ? (
-          <Notice role="alert" tone="danger">
-            {error}
-          </Notice>
+          <div className="col-span-full">
+            <InlineNotice role="alert" tone="danger">
+              {error}
+            </InlineNotice>
+          </div>
         ) : null}
-        <Button type="submit" block size="lg" loading={busy}>
-          {id ? '저장' : '등록'}
-        </Button>
-        {dupes && !id ? (
-          <Button variant="secondary" block onClick={(e) => void submit(e as unknown as FormEvent, true)}>
-            그래도 새로 등록
+        <div className="col-span-full flex justify-end gap-2">
+          {dupes && !id ? (
+            <Button type="button" variant="outline" onClick={(e) => void submit(e as unknown as FormEvent, true)}>
+              그래도 새로 등록
+            </Button>
+          ) : null}
+          <Button type="submit" disabled={busy}>
+            {busy ? '저장 중…' : id ? '저장' : '등록'}
           </Button>
-        ) : null}
+        </div>
       </form>
     </>
   );

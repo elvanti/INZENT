@@ -5,6 +5,7 @@
 //    JS 안의 절대 URL은 '가져오지 않는 문자열'(오류 안내 링크·XML 네임스페이스 등)만 허용 목록(이유 포함)으로 통과시킨다.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { API_ORIGIN_PLACEHOLDER } from './api-origin.mjs';
 
 /** 번들 안에 문자열로만 들어 있는 URL(요청하지 않음). 새로 생기면 이유와 함께 여기에 추가 — 리뷰 대상 */
@@ -28,7 +29,53 @@ export const ALLOWED_URL_STRINGS = [
     prefix: 'https://github.com/ashtuchkin/iconv-lite/wiki/',
     why: 'iconv-lite(fontkit→restructure 의존) 경고 문구 — 요청 안 함. PDF 지연 청크에만 있고 초기 번들에는 없다(D-053 T2-4)',
   },
+  {
+    exact: 'https://github.com/date-fns/date-fns/blob/master/docs/unicodeTokens.md',
+    why: 'date-fns 형식 토큰 오류 안내 문구 — 요청 안 함(UX-11 DatePicker 의존)',
+  },
 ];
+
+// 보험사 포털·협회 공시실 링크는 link-allowlist.snapshot.json(정렬된 정확한 URL 목록)에 있는 것만 '링크 전용'으로 허용한다.
+// data.ts(packages/shared/src/insurer-portal/data.ts)에 새 URL이 생기면 스냅샷을 일부러 갱신해야 통과한다(리뷰 대상).
+// 사용자가 눌러 새 탭(target=_blank, rel=noopener noreferrer)으로 열 뿐 앱이 요청하지 않으므로, 이 허용은 CSP 헤더
+// (connect-src·script-src 등)를 바꾸지 않고 checkPolicy 검사도 그대로다. 와일드카드 도메인 허용은 없다.
+// 스냅샷 조건: 자격 증명(user@) 없음, javascript:·data: 아님. http:// 는 httpException 목록에 따로 두고 경고로만 출력한다.
+const SNAPSHOT = new URL('./link-allowlist.snapshot.json', import.meta.url);
+const PORTAL_DATA = fileURLToPath(new URL('../../packages/shared/src/insurer-portal/data.ts', import.meta.url));
+
+export function portalUrlsInData(text) {
+  return [...new Set([...text.matchAll(/['"`](https?:\/\/[^\s'"`]+)['"`]/g)].map((m) => m[1]))].sort();
+}
+
+/** 스냅샷 자체의 조건 검사 → 문제 목록(실패) */
+export function checkSnapshot(snap) {
+  const issues = [];
+  for (const u of snap.urls) {
+    if (/^(javascript|data):/i.test(u)) issues.push(`스냅샷: 금지 스킴 ${u}`);
+    else if (!/^https?:\/\//i.test(u)) issues.push(`스냅샷: http(s) 아님 ${u}`);
+    else if (/^https?:\/\/[^/]*@/i.test(u)) issues.push(`스냅샷: 자격 증명 포함 ${u}`);
+    if (u.startsWith('http://') && !snap.httpException.includes(u)) issues.push(`스냅샷: http 예외 표시 없음 ${u}`);
+  }
+  return issues;
+}
+
+/** data.ts 의 URL 이 스냅샷과 같은지(새 URL·사라진 URL 모두 실패) */
+export function checkPortalData(dataText, snap) {
+  const data = portalUrlsInData(dataText);
+  const issues = [];
+  for (const u of data)
+    if (!snap.urls.includes(u)) issues.push(`포털 URL이 스냅샷에 없음(의도한 추가면 스냅샷 갱신): ${u}`);
+  for (const u of snap.urls) if (!data.includes(u)) issues.push(`스냅샷에만 있는 URL(제거 반영 필요): ${u}`);
+  return issues;
+}
+
+const snapshot = JSON.parse(readFileSync(SNAPSHOT, 'utf8'));
+export const PORTAL_SNAPSHOT_ISSUES = [
+  ...checkSnapshot(snapshot),
+  ...checkPortalData(readFileSync(PORTAL_DATA, 'utf8'), snapshot),
+];
+export const PORTAL_HTTP_WARNINGS = snapshot.httpException;
+ALLOWED_URL_STRINGS.push(...snapshot.urls.map((exact) => ({ exact, why: '보험사 포털 링크 전용(요청 안 함)' })));
 
 const URL_RE =
   /\b(?:https?:)?\/\/[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}[^\s"'`)<>\\]*|\bhttps?:\/\/localhost[^\s"'`)<>\\]*/g;
@@ -118,7 +165,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(2);
   }
   const headers = JSON.parse(readFileSync(headersFile, 'utf8'));
-  const issues = [...checkPolicy(headers['Content-Security-Policy'] ?? ''), ...checkDist(dist)];
+  const issues = [
+    ...checkPolicy(headers['Content-Security-Policy'] ?? ''),
+    ...PORTAL_SNAPSHOT_ISSUES,
+    ...checkDist(dist),
+  ];
+  for (const u of PORTAL_HTTP_WARNINGS) console.warn(`경고: http:// 포털 링크(https 지원 확인 필요): ${u}`);
   if (issues.length) {
     console.error(`CSP·서드파티 검사 실패 ${issues.length}건:\n- ${issues.join('\n- ')}`);
     process.exit(1);

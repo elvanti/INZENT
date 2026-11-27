@@ -6,11 +6,13 @@ import { ROLE_LABELS } from '../features/auth';
 import { selectActiveMembership, sessionActions } from '../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../state/store';
 
-// 화면이 아직 없는 메뉴는 숨긴다(계산기·고지의무·보험사 목록). 조직 화면 경로는 /organization.
-const HIDDEN = new Set(['calc', 'disclosure', 'insurers']);
-const NAV: NavItem[] = navItems
-  .filter((i) => !HIDDEN.has(i.key))
-  .map((i) => (i.key === 'org' ? { ...i, href: '/organization' } : i));
+// ui 기본 경로와 web 라우트가 다른 항목만 덮어쓴다.
+const HREF: Record<string, string> = {
+  org: '/organization',
+  calc: '/tools/indemnity',
+  disclosure: '/tools/disclosure',
+};
+const NAV: NavItem[] = navItems.map((i) => (HREF[i.key] ? { ...i, href: HREF[i.key]! } : i));
 
 export function AppLayout() {
   const dispatch = useAppDispatch();

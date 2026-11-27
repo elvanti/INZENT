@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatKoreanWon } from '@bozone/shared';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { maskRrn, runAnalysis, SAMPLE_POLICY_TEXT } from '../src/features/coverage-analysis/analysis';
 import { renderApp, signedIn } from './app-harness';
 
@@ -18,14 +18,17 @@ const renderCoverage = () => {
 };
 
 describe('/coverage', () => {
-  it('샘플 입력 → 파싱 결과와 보장분석 표가 렌더된다', () => {
+  it('샘플 입력 → 분석 결과와 보장 표가 렌더된다', () => {
     renderCoverage();
     expect(screen.getByText(/저장되지 않습니다/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('증권 텍스트'), { target: { value: SAMPLE_POLICY_TEXT } });
     fireEvent.click(screen.getByRole('button', { name: '분석' }));
-    expect(screen.getByRole('heading', { name: '파싱 결과' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: '보장분석 결과' })).toBeTruthy();
-    expect(screen.getAllByRole('row').length).toBeGreaterThan(1);
+    expect(screen.getByRole('heading', { name: '분석 결과' })).toBeTruthy();
+    expect(screen.queryByText(/파싱/)).toBeNull();
+    // 성공하면 입력이 접힌다
+    expect(screen.queryByLabelText('증권 텍스트')).toBeNull();
+    expect(screen.getByRole('button', { name: '입력 다시 열기' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: '보장별 분석' })).getAllByRole('row').length).toBeGreaterThan(1);
     expect(screen.getAllByText(/부족|충분/).length).toBeGreaterThan(0);
   });
 
@@ -40,6 +43,8 @@ describe('/coverage', () => {
     renderCoverage();
     fireEvent.change(screen.getByLabelText('증권 텍스트'), { target: { value: text } });
     fireEvent.click(screen.getByRole('button', { name: '분석' }));
+    expect(document.body.textContent).not.toContain('1234567');
+    fireEvent.click(screen.getByRole('button', { name: '입력 다시 열기' }));
     const preview = screen.getByLabelText('입력 원문(주민번호 가림)');
     expect(preview.textContent).toContain('900101-*******');
     expect(document.body.textContent).not.toContain('1234567');
@@ -59,13 +64,13 @@ describe('/coverage', () => {
         r.diagnosis,
       ]);
     expect(want.length).toBeGreaterThan(0);
-    const got = screen
+    const got = within(screen.getByRole('region', { name: '보장별 분석' }))
       .getAllByRole('row')
       .slice(1)
       .map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent));
     expect(got).toEqual(want);
-    // 파싱 결과(특약 원문명·표준명·금액)도 같다.
-    const parsed = screen.getByRole('region', { name: '파싱 결과' }).textContent ?? '';
+    // 가입 특약(원문명·금액)도 같다.
+    const parsed = screen.getByRole('region', { name: '가입 특약' }).textContent ?? '';
     for (const r of expected.policy.riders) {
       expect(parsed).toContain(maskRrn(r.originalRawName));
       expect(parsed).toContain(formatKoreanWon(r.coverageAmount));

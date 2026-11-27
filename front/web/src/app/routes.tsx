@@ -22,6 +22,9 @@ import { ClaimEditPage } from '../pages/ClaimEditPage';
 import { ClaimDetailPage } from '../pages/ClaimDetailPage';
 import { CoveragePage } from '../pages/CoveragePage';
 import { ClaimsPage } from '../pages/ClaimsPage';
+import { IndemnityPage } from '../pages/IndemnityCalcPage';
+import { DisclosureToolPage } from '../pages/DisclosureToolPage';
+import { InsurersListPage } from '../pages/InsurersListPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { SignPage } from '../pages/SignPage';
 import { DevicesPage } from '../pages/DevicesPage';
@@ -109,6 +112,9 @@ export function AppRoutes() {
           <Route path="claims/:id" element={<ClaimDetailPage />} />
           <Route path="claims/:id/edit" element={<ClaimEditPage />} />
           <Route path="coverage" element={<CoveragePage />} />
+          <Route path="tools/indemnity" element={<IndemnityPage />} />
+          <Route path="tools/disclosure" element={<DisclosureToolPage />} />
+          <Route path="insurers" element={<InsurersListPage />} />
           <Route path="security" element={<SecurityPage />} />
           <Route path="security/devices" element={<DevicesPage />} />
           <Route path="security/devices/add" element={<DeviceAddPage />} />
