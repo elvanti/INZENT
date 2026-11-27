@@ -41,6 +41,8 @@ Enum app.insurance_line {
   "pet"
   "liability"
   "dental"
+  "mutual"
+  "other"
 }
 
 Enum app.party_role {

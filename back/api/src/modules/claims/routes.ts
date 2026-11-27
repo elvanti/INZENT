@@ -27,7 +27,7 @@ import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { claimValuesEncWrite } from '../sensitive';
 
-const LINES = ['non_life', 'life', 'pet', 'liability', 'dental'] as const;
+const LINES = ['non_life', 'life', 'pet', 'liability', 'dental', 'mutual', 'other'] as const;
 const STATUSES = [
   'draft',
   'awaiting_signature',

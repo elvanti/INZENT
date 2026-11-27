@@ -92,7 +92,7 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
       name,
       short,
     ]);
-    for (const line of ['non_life', 'life', 'pet', 'liability', 'dental'])
+    for (const line of ['non_life', 'life', 'pet', 'liability', 'dental', 'mutual', 'other'])
       await p.query(`insert into ref.insurer_line (insurer_id, line) values ($1, $2::app.insurance_line)`, [id, line]);
   }
 }

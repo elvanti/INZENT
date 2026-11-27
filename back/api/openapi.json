@@ -1744,7 +1744,7 @@
                           },
                           "line": {
                             "type": "string",
-                            "enum": ["non_life", "life", "pet", "liability", "dental"]
+                            "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                           },
                           "status": {
                             "type": "string",
@@ -1944,7 +1944,7 @@
                   },
                   "line": {
                     "type": "string",
-                    "enum": ["non_life", "life", "pet", "liability", "dental"]
+                    "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                   },
                   "ownerUserId": {
                     "type": "string",
@@ -1977,7 +1977,7 @@
                     },
                     "line": {
                       "type": "string",
-                      "enum": ["non_life", "life", "pet", "liability", "dental"]
+                      "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                     },
                     "status": {
                       "type": "string",
@@ -2203,7 +2203,7 @@
                     },
                     "line": {
                       "type": "string",
-                      "enum": ["non_life", "life", "pet", "liability", "dental"]
+                      "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                     },
                     "status": {
                       "type": "string",
@@ -2571,7 +2571,7 @@
                     },
                     "line": {
                       "type": "string",
-                      "enum": ["non_life", "life", "pet", "liability", "dental"]
+                      "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                     },
                     "status": {
                       "type": "string",
@@ -2881,7 +2881,7 @@
                     },
                     "line": {
                       "type": "string",
-                      "enum": ["non_life", "life", "pet", "liability", "dental"]
+                      "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                     },
                     "status": {
                       "type": "string",
@@ -3140,7 +3140,7 @@
                     },
                     "line": {
                       "type": "string",
-                      "enum": ["non_life", "life", "pet", "liability", "dental"]
+                      "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                     },
                     "status": {
                       "type": "string",
@@ -3388,7 +3388,7 @@
                     },
                     "line": {
                       "type": "string",
-                      "enum": ["non_life", "life", "pet", "liability", "dental"]
+                      "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                     },
                     "status": {
                       "type": "string",
@@ -3614,7 +3614,7 @@
                     },
                     "line": {
                       "type": "string",
-                      "enum": ["non_life", "life", "pet", "liability", "dental"]
+                      "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                     },
                     "status": {
                       "type": "string",
@@ -9663,7 +9663,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["non_life", "life", "pet", "liability", "dental"]
+              "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
             },
             "in": "query",
             "name": "line",

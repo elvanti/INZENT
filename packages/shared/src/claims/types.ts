@@ -35,10 +35,12 @@ export const CLAIM_LINE_LABELS: Record<InsuranceLine, string> = {
   pet: '펫보험',
   liability: '배상책임',
   dental: '치아보험',
+  mutual: '공제',
+  other: '기타',
 };
 
-/** 새로 고를 수 있는 업권(화면 순서). 펫보험·배상책임은 2026-11-27 사용자 지시로 뺐다 — 기존 기록은 CLAIM_LINE_LABELS 로 계속 보인다(DB enum 은 forward-only 라 남김). */
-export const SELECTABLE_LINES: readonly InsuranceLine[] = ['life', 'non_life', 'dental'];
+/** 새로 고를 수 있는 업권(화면 순서: 생명·손해·치아·공제·기타, 2026-11-27 사용자 구성안). 펫보험·배상책임은 2026-11-27 사용자 지시로 뺐다 — 기존 기록은 CLAIM_LINE_LABELS 로 계속 보인다(DB enum 은 forward-only 라 남김). */
+export const SELECTABLE_LINES: readonly InsuranceLine[] = ['life', 'non_life', 'dental', 'mutual', 'other'];
 
 export type ClaimSignMode = 'in_person' | 'untact';
 export type ClaimSource = 'planner' | 'reclaim' | 'untact_link' | 'webzine';

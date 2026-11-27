@@ -649,7 +649,7 @@ export type ListClaimsApiResponse = /** status 200 Default Response */ {
   items: {
     id: string;
     claimNo: number;
-    line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+    line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
     status:
       | 'draft'
       | 'awaiting_signature'
@@ -678,7 +678,7 @@ export type ListClaimsApiArg = {
 export type CreateClaimApiResponse = /** status 201 Default Response */ {
   id: string;
   claimNo: number;
-  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
   status:
     | 'draft'
     | 'awaiting_signature'
@@ -741,14 +741,14 @@ export type CreateClaimApiArg = {
         wrappedDek: string;
       }[];
     };
-    line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+    line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
     ownerUserId?: string;
   };
 };
 export type GetClaimApiResponse = /** status 200 Default Response */ {
   id: string;
   claimNo: number;
-  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
   status:
     | 'draft'
     | 'awaiting_signature'
@@ -795,7 +795,7 @@ export type GetClaimApiArg = {
 export type UpdateClaimApiResponse = /** status 200 Default Response */ {
   id: string;
   claimNo: number;
-  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
   status:
     | 'draft'
     | 'awaiting_signature'
@@ -875,7 +875,7 @@ export type DeleteClaimApiArg = {
 export type SetClaimNotesApiResponse = /** status 200 Default Response */ {
   id: string;
   claimNo: number;
-  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
   status:
     | 'draft'
     | 'awaiting_signature'
@@ -928,7 +928,7 @@ export type SetClaimNotesApiArg = {
 export type SetClaimTargetsApiResponse = /** status 200 Default Response */ {
   id: string;
   claimNo: number;
-  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
   status:
     | 'draft'
     | 'awaiting_signature'
@@ -981,7 +981,7 @@ export type SetClaimTargetsApiArg = {
 export type TransitionClaimApiResponse = /** status 200 Default Response */ {
   id: string;
   claimNo: number;
-  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
   status:
     | 'draft'
     | 'awaiting_signature'
@@ -1032,7 +1032,7 @@ export type TransitionClaimApiArg = {
 export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
   id: string;
   claimNo: number;
-  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
   status:
     | 'draft'
     | 'awaiting_signature'
@@ -2276,7 +2276,7 @@ export type ListInsurersApiResponse = /** status 200 Default Response */ {
   }[];
 };
 export type ListInsurersApiArg = {
-  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental';
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
 };
 export type ListLegalDocumentsApiResponse = /** status 200 Default Response */ {
   items: {
