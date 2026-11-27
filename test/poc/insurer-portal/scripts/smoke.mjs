@@ -70,7 +70,7 @@ try {
   await sleep(300);
   await shot('1-all-bottom');
   await evaluate('window.scrollTo(0, 0)');
-  for (const [key, n] of [['nonlife', 12], ['life', 21], ['mutual', 6], ['other', 3]]) {
+  for (const [key, n] of [['nonlife', 13], ['life', 21], ['mutual', 6], ['other', 3]]) {
     await clickTab(key);
     check(`${key} 탭 ${n}곳`, (await cards()) === n);
   }

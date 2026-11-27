@@ -1,6 +1,7 @@
 {
   "note": "보험사 포털 링크 전용 허용 목록(정렬). data.ts 변경 시 일부러 갱신",
   "urls": [
+    "http://itm.aceinsurance.co.kr/",
     "http://kss.kdblife.co.kr/",
     "http://sales.kbinsure.co.kr/",
     "http://upride.heungkukfire.co.kr",
@@ -24,6 +25,7 @@
     "https://ga.hanalife.co.kr",
     "https://ga.kyobo.com",
     "https://ga.lina.co.kr/",
+    "https://ga.linagi.com",
     "https://ga.samsunglife.com/",
     "https://ga.shinhanlife.co.kr/",
     "https://ga2.prudential.co.kr",
@@ -58,6 +60,7 @@
     "https://www.aia.co.kr/ko/disclosure/our-products/disclosing-process.html",
     "https://www.axa.co.kr/",
     "https://www.cardif.co.kr/",
+    "https://www.chubb.com/kr-kr/disclosure/product-disclosure.html",
     "https://www.chubblife.co.kr/",
     "https://www.dgbfnlife.com/",
     "https://www.fubonhyundai.com/",
@@ -102,6 +105,7 @@
     "https://ybanet.yebyeol.co.kr"
   ],
   "httpException": [
+    "http://itm.aceinsurance.co.kr/",
     "http://kss.kdblife.co.kr/",
     "http://sales.kbinsure.co.kr/",
     "http://upride.heungkukfire.co.kr",
