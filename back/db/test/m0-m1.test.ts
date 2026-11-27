@@ -123,10 +123,10 @@ describe('M0 base', () => {
 });
 
 describe('M1 key_infra', () => {
-  it('enc_field_type 7종(봉투 field_type_id)', async () => {
+  it('enc_field_type 7종 + 0030 file_key·refresh_pop(봉투 field_type_id)', async () => {
     const r = await t.pg.query<{ id: number; code: string }>('select id, code from ref.enc_field_type order by id');
-    expect(r.rows.map((x) => x.code)).toEqual(['rrn', 'bank_account', 'id_card', 'medical_note', 'claim_values', 'signature_stroke', 'file']);
-    expect(r.rows.map((x) => x.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(r.rows.map((x) => x.code)).toEqual(['rrn', 'bank_account', 'id_card', 'medical_note', 'claim_values', 'signature_stroke', 'file', 'file_key', 'refresh_pop']);
+    expect(r.rows.map((x) => x.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 9, 252]);
   });
 
   it('kms_key_version: 용도별 active는 하나만, 허용 밖 purpose 거부', async () => {

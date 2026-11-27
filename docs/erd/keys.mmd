@@ -48,16 +48,21 @@ erDiagram
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone completed_at "null"
   }
-  %% app.data_key: RLS on(force) · 정책 4 · 트리거 2
+  %% app.data_key: RLS on(force) · 정책 4 · 트리거 3
   app_data_key {
     uuid id PK "default"
     uuid tenant_id FK
-    uuid owner_user_id FK
-    integer generation FK
+    uuid owner_user_id FK "null"
+    integer generation FK "null"
     text status "default"
     text created_by
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone shredded_at "null"
+    text scope "default"
+    text purpose "null"
+    bytea wrapped_kek "null"
+    smallint kms_key_version FK "null"
+    timestamp_with_time_zone retired_at "null"
   }
   %% app.data_key_wrap: RLS on(force) · 정책 5 · 트리거 1
   app_data_key_wrap {
@@ -76,11 +81,13 @@ erDiagram
   app_device_key |o--o{ app_device_enrollment : "approver_device_key_id"
   app_device_key ||--o| app_device_enrollment : "new_device_key_id"
   app_app_user ||--o{ app_device_enrollment : "user_id"
-  app_app_user ||--o{ app_data_key : "owner_user_id"
-  app_key_generation ||--o{ app_data_key : "owner_user_id, generation"
+  ref_kms_key_version |o--o{ app_data_key : "kms_key_version"
+  app_app_user |o--o{ app_data_key : "owner_user_id"
+  app_key_generation |o--o{ app_data_key : "owner_user_id, generation"
   app_tenant ||--o{ app_data_key : "tenant_id"
   app_data_key ||--o{ app_data_key_wrap : "data_key_id"
   app_device_key ||--o{ app_data_key_wrap : "device_key_id"
   %% 외부(다른 묶음) 테이블:
   %%   app_app_user -> tenancy-auth.mmd
   %%   app_tenant -> tenancy-auth.mmd
+  %%   ref_kms_key_version -> ref.mmd
