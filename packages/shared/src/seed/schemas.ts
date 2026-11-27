@@ -143,6 +143,8 @@ export const SeedLayoutTableSchema = z
           .object({
             key: z.string().regex(/^[a-z][a-z0-9_]*(\.(year|month|day))?$/),
             x: z.number().min(0),
+            /** 줄 기준선에서 위(+)·아래(-)로 옮김(한 칸이 두세 줄인 양식의 위·아래 상자) */
+            dy: z.number().min(-40).max(40).optional(),
             w: z.number().positive().optional(),
             kind: z.enum(['text', 'check']).default('text'),
             value: TEXT.optional(),

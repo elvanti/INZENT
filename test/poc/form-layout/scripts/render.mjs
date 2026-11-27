@@ -69,7 +69,7 @@ if (layoutFile && layoutFile !== '-') {
   const items = layout.fieldMap.flatMap((f) =>
     f.kind === 'table'
       ? f.rows.flatMap((y, r) =>
-          f.columns.map((c) => ({ source: `${f.source}[${r + 1}].${c.key}`, kind: c.kind ?? 'text', page: f.page, x: c.x, y, w: c.w ?? 40, size: f.size ?? 8, value: c.value })),
+          f.columns.map((c) => ({ source: `${f.source}[${r + 1}].${c.key}`, kind: c.kind ?? 'text', page: f.page, x: c.x, y: y + (c.dy ?? 0), w: c.w ?? 40, size: f.size ?? 8, value: c.value })),
         )
       : [f],
   );

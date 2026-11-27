@@ -10,8 +10,24 @@
     "sha256": "43d838519611556d9bcb0107f4f69d5026ee75c58646ab3cd5a2a322ae278de8"
   },
   "fieldMap": [
-    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 77, "y": 714.8, "w": 95, "size": 8 },
-    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 238, "y": 714.8, "w": 128, "size": 8 },
+    {
+      "source": "party.insured.name",
+      "kind": "text",
+      "page": 1,
+      "x": 77,
+      "y": 714.8,
+      "w": 95,
+      "size": 8
+    },
+    {
+      "source": "party.insured.rrn",
+      "kind": "text",
+      "page": 1,
+      "x": 238,
+      "y": 714.8,
+      "w": 128,
+      "size": 8
+    },
     {
       "source": "field.onset_cause",
       "kind": "check",
@@ -21,11 +37,100 @@
       "size": 8,
       "value": "disease"
     },
-    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 363.4, "y": 697.8, "size": 8, "value": "injury" },
-    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 441.3, "y": 697.8, "size": 8, "value": "other" },
-    { "source": "field.onset_cause_other", "kind": "text", "page": 1, "x": 475, "y": 697.8, "w": 82, "size": 8 },
-    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 463, "y": 714.8, "size": 8 },
-    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 509, "y": 714.8, "size": 8 },
-    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 545, "y": 714.8, "size": 8 }
+    {
+      "source": "field.onset_cause",
+      "kind": "check",
+      "page": 1,
+      "x": 363.4,
+      "y": 697.8,
+      "size": 8,
+      "value": "injury"
+    },
+    {
+      "source": "field.onset_cause",
+      "kind": "check",
+      "page": 1,
+      "x": 441.3,
+      "y": 697.8,
+      "size": 8,
+      "value": "other"
+    },
+    {
+      "source": "field.onset_cause_other",
+      "kind": "text",
+      "page": 1,
+      "x": 475,
+      "y": 697.8,
+      "w": 82,
+      "size": 8
+    },
+    {
+      "source": "field.first_visit_date.year",
+      "kind": "text",
+      "page": 1,
+      "x": 463,
+      "y": 714.8,
+      "size": 8
+    },
+    {
+      "source": "field.first_visit_date.month",
+      "kind": "text",
+      "page": 1,
+      "x": 509,
+      "y": 714.8,
+      "size": 8
+    },
+    {
+      "source": "field.first_visit_date.day",
+      "kind": "text",
+      "page": 1,
+      "x": 545,
+      "y": 714.8,
+      "size": 8
+    },
+    {
+      "source": "field.treatments",
+      "kind": "table",
+      "page": 1,
+      "rows": [611, 594, 576, 559, 543, 525, 508, 492, 474, 457],
+      "size": 6,
+      "columns": [
+        {
+          "key": "tooth_no",
+          "x": 25,
+          "w": 44
+        },
+        {
+          "key": "diagnosis_date",
+          "x": 140,
+          "w": 52
+        },
+        {
+          "key": "disease_code",
+          "x": 196,
+          "w": 52
+        },
+        {
+          "key": "detail",
+          "x": 278,
+          "w": 30
+        },
+        {
+          "key": "start_date",
+          "x": 308,
+          "w": 64
+        },
+        {
+          "key": "end_date",
+          "x": 375,
+          "w": 64
+        },
+        {
+          "key": "extraction_date",
+          "x": 447,
+          "w": 64
+        }
+      ]
+    }
   ]
 }
