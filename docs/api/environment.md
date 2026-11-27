@@ -80,6 +80,12 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | `BZ_DEVICE_CODE_PEPPER` | 운영 필수 | 개발·테스트: 비우면 `BZ_PEPPER`에서 용도별 HMAC으로 파생 | 32바이트 이상 | 기기 등록 6자리 코드 HMAC 페퍼(D-053 T1-1). 코드 해시 = HMAC-SHA256(페퍼, 라벨 ‖ user_id ‖ 새 기기 공개키 sha256 ‖ 코드). 바꾸면 진행 중인 등록 코드만 무효가 된다(10분 수명) |
 | `BZ_TOTP_KEY` | 예 | 없음 | 정확히 32바이트 | TOTP 시크릿 봉투 키(LocalKeyProvider). 운영 KMS 어댑터가 생기기 전까지 사용 |
 | `BZ_TOTP_KMS_VERSION` | 아니오 | `1` | 1 이상 정수 | TOTP 시크릿 키 버전(`ref.kms_key_version.id`, active) |
+| `BZ_KEK_PROVIDER` | 아니오(SE-03: 아직 데이터 경로 미연결) | 없음 | `local` \| `aws-kms` | 테넌트 DEK·색인 키의 KEK(D-060 ②). `production`에서 `local`이면 시작 거부(M2) |
+| `BZ_KEK_LOCAL_KEY` | `BZ_KEK_PROVIDER=local`일 때 필수 | 없음 | 정확히 32바이트 | 로컬 마스터키(로컬·CI·스테이징). `_FILE` 주입. `production`에서는 주기만 해도 시작 거부 |
+| `BZ_KMS_KEY_ID` | `BZ_KEK_PROVIDER=aws-kms`일 때 필수 | 없음 | 문자열 | KMS 대칭 키 ARN(또는 alias ARN) |
+| `BZ_KMS_REGION` | 아니오 | `ap-northeast-2` | 리전 | KMS 리전 |
+| `BZ_KMS_ACCESS_KEY_ID` | 아니오 | 없음 | `BZ_KMS_SECRET_ACCESS_KEY`와 짝 | KMS 자격 증명(`_FILE`). 둘 다 없으면 SDK 기본 체인 |
+| `BZ_KMS_SECRET_ACCESS_KEY` | 아니오 | 없음 | 위와 짝 | 위와 같음 |
 
 ## 4. 웹 출처
 
@@ -130,13 +136,15 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | 허용 출처는 https만 | `BZ_ALLOWED_ORIGINS`에 `http://...` | `BZ_ALLOWED_ORIGINS` |
 | 기기 등록 코드 페퍼 필수 | `BZ_DEVICE_CODE_PEPPER` 없음 | `BZ_DEVICE_CODE_PEPPER` |
 | SMTP TLS 강제를 끌 수 없음 | `BZ_SMTP_REQUIRE_TLS=0`(loopback 호스트여도) | `BZ_SMTP_REQUIRE_TLS` |
+| 로컬 마스터키 KEK 금지(`production`만, D-060 M2) | `BZ_KEK_PROVIDER=local` 또는 `BZ_KEK_LOCAL_KEY` 지정 | `BZ_KEK_PROVIDER` |
 | 마이그레이터 URL 금지(일회성 배포 작업 전용, R44-S1) | api 에 `BZ_DB_URL_MIGRATOR` 또는 `BZ_DB_URL_MIGRATOR_FILE` 지정. 비운영에서는 경고만 | `BZ_DB_URL_MIGRATOR` |
 
-`staging` 예외(R52-S1, 이 셋 말고는 `production`과 같다. `back/api/test/env-staging.test.ts`가 고정):
+`staging` 예외(R52-S1, 이 넷 말고는 `production`과 같다. `back/api/test/env-staging.test.ts`가 고정):
 
 1. `BZ_SMTP_HOST`가 loopback(같은 네트워크 이름공간의 mailpit)이면 `BZ_SMTP_REQUIRE_TLS=0` 허용.
 2. 같은 조건에서 SMTP 자격 증명(`BZ_SMTP_USER`·`BZ_SMTP_PASSWORD`) 생략 허용. loopback 이 아닌 호스트는 `staging`에서도 둘 다 필수.
 3. jobs `seed:import --publish-drafts` 허용(`BZ_ENV`가 `development`·`staging`·`test`로 명시됐을 때만. 미설정·`production` 거부, `jobs --help`).
+4. 로컬 마스터키 KEK(`BZ_KEK_PROVIDER=local`) 허용(D-060 K1, 합성 데이터 전용).
 
 가드 판정은 코드에서 `isProdLike(BZ_ENV)` 하나로 한다(`production` 직접 비교 금지). `LogMailer`는 `development`·`test`에서만 만들어진다.
 
@@ -147,12 +155,13 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 - `BZ_MAILER=smtp`이면 `BZ_SMTP_HOST`·`BZ_MAIL_FROM` 필수, `BZ_SMTP_USER`·`BZ_SMTP_PASSWORD`는 짝으로만.
 - `BZ_SMTP_REQUIRE_TLS=0`은 `production`이 아닌 모드 + loopback 호스트에서만(위 §6).
 - `BZ_OBJECT_STORE=s3`이면 `BZ_S3_BUCKET` 필수, `BZ_S3_ACCESS_KEY_ID`·`BZ_S3_SECRET_ACCESS_KEY`는 짝으로만.
+- `BZ_KEK_PROVIDER=local`이면 `BZ_KEK_LOCAL_KEY`, `aws-kms`이면 `BZ_KMS_KEY_ID` 필수. `BZ_KMS_ACCESS_KEY_ID`·`BZ_KMS_SECRET_ACCESS_KEY`는 짝으로만.
 
 ## 8. 비밀 파일 주입 (`<이름>_FILE`, R43)
 
 아래 비밀은 값 대신 **파일 경로**를 `<이름>_FILE`로 줄 수 있다(컨테이너 비밀 마운트용). 서버는 시작할 때 파일을 읽어 `<이름>`으로 채운 뒤 위 표의 검증(길이·형식·운영 필수)을 똑같이 적용한다.
 
-- 대상: `BZ_JWT_SECRET`, `BZ_PEPPER`, `BZ_DEVICE_CODE_PEPPER`, `BZ_TOTP_KEY`, `BZ_DB_URL_APP`, `BZ_DB_URL_CRYPTO`, `BZ_SMTP_PASSWORD`, `BZ_S3_ACCESS_KEY_ID`, `BZ_S3_SECRET_ACCESS_KEY`. (back/jobs 는 `BZ_DB_URL_MIGRATOR`·`BZ_DB_URL_JOBS`)
+- 대상: `BZ_JWT_SECRET`, `BZ_PEPPER`, `BZ_DEVICE_CODE_PEPPER`, `BZ_TOTP_KEY`, `BZ_DB_URL_APP`, `BZ_DB_URL_CRYPTO`, `BZ_SMTP_PASSWORD`, `BZ_S3_ACCESS_KEY_ID`, `BZ_S3_SECRET_ACCESS_KEY`, `BZ_KEK_LOCAL_KEY`, `BZ_KMS_ACCESS_KEY_ID`, `BZ_KMS_SECRET_ACCESS_KEY`. (back/jobs 는 `BZ_DB_URL_MIGRATOR`·`BZ_DB_URL_JOBS`)
 - 같은 변수를 env 와 `_FILE` 로 **동시에 주면 시작 실패**(어느 값이 쓰였는지 모호해지므로).
 - 파일 끝의 줄바꿈(`\n`·`\r\n`, 여러 개)만 뗀다. 그 밖의 공백은 값의 일부다. 빈 파일·읽을 수 없는 파일은 시작 실패.
 - 파일이 group·other 에 열려 있으면(권한 `& 077`) **경고만** 한다(시작은 계속). 컨테이너 비밀 마운트가 0444 로 보이는 경우가 있어서다. 호스트 원본은 0400 으로 둔다.

@@ -108,3 +108,38 @@ export interface FieldCryptoPort {
   /** 이 기기 래핑본을 풀어 새 기기 앞으로 다시 래핑한다. 본문 봉투는 바뀌지 않는다. */
   rewrapDek(input: RewrapDekInput): Promise<DataKeyWrapRow>;
 }
+
+// ── SE-03(D-060 ②): 서버 KEK 공급자 포트. 테넌트 DEK·색인 키를 KEK(운영 AWS KMS, 그 밖 로컬 마스터키 파일)로 래핑한다.
+// 구현은 back/api/src/adapters/kms/ 에 있다. 평문 키는 api 메모리에만 있고 DB 에는 래핑본만 저장한다.
+
+/** 테넌트 키 용도(KEK 문맥 값). KEK 문맥에 들어가므로 값을 바꾸면 기존 래핑본을 못 푼다. DB data_key.purpose 값과 다르다(아래 매핑). */
+export const TENANT_KEY_PURPOSES = ['tenant_dek', 'tenant_index'] as const;
+export type TenantKeyPurpose = (typeof TENANT_KEY_PURPOSES)[number];
+
+/** 문맥 값 ≠ DB 값: KEK 문맥 용도 → app.data_key.purpose(schema §11-1 'field'·'index'). 고정 값이며 바꾸지 않는다 */
+export const TENANT_KEY_DB_PURPOSE = { tenant_dek: 'field', tenant_index: 'index' } as const satisfies Record<
+  TenantKeyPurpose,
+  string
+>;
+
+/** KMS EncryptionContext = {tenant_id, dek_id, purpose}. 로컬 KEK 는 같은 값을 AAD 로 쓴다. 래핑본을 다른 행에 옮기면 풀리지 않는다. */
+export interface KekContext {
+  readonly tenantId: string;
+  readonly dekId: string;
+  readonly purpose: TenantKeyPurpose;
+}
+
+export interface GeneratedDataKey {
+  /** 평문 키 32바이트. 호출자가 다 쓰면 0으로 채운다. */
+  readonly plaintext: Uint8Array;
+  /** KEK 래핑본(data_key.wrapped_kek). */
+  readonly wrapped: Uint8Array;
+}
+
+export interface KekProvider {
+  readonly kind: 'local' | 'aws-kms';
+  /** 새 32바이트 키를 만들고 KEK 로 래핑한다. */
+  generateDataKey(ctx: KekContext): Promise<GeneratedDataKey>;
+  /** 래핑본을 푼다. 문맥이 래핑 때와 다르면 실패한다. 오류 메시지에 키·래핑본을 넣지 않는다. */
+  unwrap(ctx: KekContext, wrapped: Uint8Array): Promise<Uint8Array>;
+}

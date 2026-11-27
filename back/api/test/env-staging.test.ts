@@ -77,6 +77,16 @@ describe('BZ_ENV=staging(R52-S1)', () => {
     expect(remote).toContain('BZ_SMTP_USER');
   });
 
+  it('예외 ③ 로컬 마스터키 KEK(D-060 K1·M2): staging 만 허용, production 은 local·로컬 키 동봉 모두 기동 거부', () => {
+    const local = { BZ_KEK_PROVIDER: 'local', BZ_KEK_LOCAL_KEY: key(9) };
+    expect(errorOf({ ...ok, ...local, BZ_ENV: 'staging' })).toBe('');
+    expect(errorOf({ ...ok, ...local, BZ_ENV: 'production' })).toContain('BZ_KEK_PROVIDER');
+    const kms = { BZ_KEK_PROVIDER: 'aws-kms', BZ_KMS_KEY_ID: 'arn:aws:kms:ap-northeast-2:111:key/k' };
+    expect(errorOf({ ...ok, ...kms, BZ_ENV: 'production' })).toBe('');
+    expect(errorOf({ ...ok, ...kms, BZ_KEK_LOCAL_KEY: key(9), BZ_ENV: 'production' })).toContain('BZ_KEK_PROVIDER');
+    expect(errorOf({ ...ok, ...local, BZ_ENV: 'production' })).not.toContain(key(9));
+  });
+
   it('알 수 없는 BZ_ENV(오타)는 비운영으로 새지 않고 시작 거부', () => {
     for (const mode of ['prod', 'Staging', 'stage']) expect(errorOf({ ...ok, BZ_ENV: mode }), mode).toContain('BZ_ENV');
   });

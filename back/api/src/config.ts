@@ -62,8 +62,8 @@ export function isDir(p: string): boolean {
 const dirPath = z.string().min(1).refine(isDir, '경로 없음(디렉터리여야 함)').optional();
 
 /**
- * 실행 모드. staging(공개 스테이징, R52-S1)은 production 과 같은 가드를 쓴다. 예외는 `stagingMailException` 둘과
- * jobs 의 `--publish-drafts` 뿐이다. 가드 판정은 반드시 isProdLike 로 한다('production' 직접 비교 금지, test/env-staging.test.ts 가 검사).
+ * 실행 모드. staging(공개 스테이징, R52-S1)은 production 과 같은 가드를 쓴다. 예외는 `stagingMailException` 둘,
+ * `stagingLocalKek`(로컬 마스터키 파일, D-060 K1), jobs 의 `--publish-drafts` 뿐이다. 가드 판정은 반드시 isProdLike 로 한다('production' 직접 비교 금지, test/env-staging.test.ts 가 검사).
  */
 export const BZ_ENVS = ['development', 'staging', 'production', 'test'] as const;
 export type BzEnv = (typeof BZ_ENVS)[number];
@@ -74,6 +74,11 @@ const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]'];
 /** staging 예외(R52-S1 ①②): 같은 네트워크 이름공간의 loopback mailpit 에서만 TLS 없음·자격 생략을 허용한다. production 은 열지 않는다 */
 function stagingMailException(env: BzEnv, host: string | undefined): boolean {
   return env === 'staging' && LOOPBACK_HOSTS.includes(host ?? '');
+}
+
+/** staging 예외(D-060 K1): 로컬 마스터키 파일 KEK 는 스테이징까지만. production 은 KMS 만(반박 M2) */
+function stagingLocalKek(env: BzEnv): boolean {
+  return env === 'staging';
 }
 
 const Env = z
@@ -97,6 +102,21 @@ const Env = z
     /** TOTP 시크릿 봉투 키(LocalKeyProvider, 정확히 32바이트). 운영 KMS 어댑터 전까지 */
     BZ_TOTP_KEY: b64Key(32).refine((b) => b.length === 32, '정확히 32바이트'),
     BZ_TOTP_KMS_VERSION: z.coerce.number().int().min(1).default(1),
+    /**
+     * 테넌트 DEK·색인 키의 KEK 공급자(D-060 ②, SE-03). local: 로컬·CI·스테이징의 마스터키 파일, aws-kms: 운영.
+     * 아직 데이터 경로에 연결하지 않아 선택 값이다(연결 TASK 가 필수로 바꾼다). production 에서 local 이면 기동을 거부한다
+     */
+    BZ_KEK_PROVIDER: z.enum(['local', 'aws-kms']).optional(),
+    /** 로컬 마스터키(정확히 32바이트, base64url). BZ_KEK_LOCAL_KEY_FILE 로 주입한다. DB 백업과 다른 곳에 둔다 */
+    BZ_KEK_LOCAL_KEY: b64Key(32)
+      .refine((b) => b.length === 32, '정확히 32바이트')
+      .optional(),
+    /** aws-kms: 대칭 KMS 키 ARN(또는 alias ARN) */
+    BZ_KMS_KEY_ID: z.string().min(1).optional(),
+    BZ_KMS_REGION: z.string().min(1).default('ap-northeast-2'),
+    /** aws-kms 자격 증명(파일 주입, Lightsail 은 인스턴스 역할 없음). 둘 다 비우면 SDK 기본 체인 */
+    BZ_KMS_ACCESS_KEY_ID: z.string().min(1).optional(),
+    BZ_KMS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     BZ_WEB_BASE_URL: z.string().url(),
     BZ_ALLOWED_ORIGINS: z.string().transform((s) =>
       s
@@ -188,6 +208,13 @@ const Env = z
           path: ['BZ_SMTP_USER'],
           message: '운영 SMTP 는 BZ_SMTP_USER·BZ_SMTP_PASSWORD 필수',
         });
+      // 반박 M2: 운영 KEK 는 KMS 만. 로컬 마스터키(비상 사본 포함)를 주면 기동하지 않는다(D-060 ④ "로컬 비상 사본은 두지 않는다")
+      if ((e.BZ_KEK_PROVIDER === 'local' || e.BZ_KEK_LOCAL_KEY) && !stagingLocalKek(e.BZ_ENV))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BZ_KEK_PROVIDER'],
+          message: '운영에서 로컬 마스터키 KEK 금지(D-060 M2) — aws-kms 를 쓰고 BZ_KEK_LOCAL_KEY 를 주지 않는다',
+        });
       for (const o of e.BZ_ALLOWED_ORIGINS)
         if (!o.startsWith('https://'))
           ctx.addIssue({ code: 'custom', path: ['BZ_ALLOWED_ORIGINS'], message: `https만: ${o}` });
@@ -227,6 +254,20 @@ const Env = z
           message: 'BZ_S3_ACCESS_KEY_ID·BZ_S3_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다',
         });
     }
+    if (e.BZ_KEK_PROVIDER === 'local' && !e.BZ_KEK_LOCAL_KEY)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BZ_KEK_LOCAL_KEY'],
+        message: 'local KEK 는 BZ_KEK_LOCAL_KEY(_FILE) 필수',
+      });
+    if (e.BZ_KEK_PROVIDER === 'aws-kms' && !e.BZ_KMS_KEY_ID)
+      ctx.addIssue({ code: 'custom', path: ['BZ_KMS_KEY_ID'], message: 'aws-kms KEK 는 BZ_KMS_KEY_ID 필수' });
+    if (!e.BZ_KMS_ACCESS_KEY_ID !== !e.BZ_KMS_SECRET_ACCESS_KEY)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BZ_KMS_ACCESS_KEY_ID'],
+        message: 'BZ_KMS_ACCESS_KEY_ID·BZ_KMS_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다',
+      });
     if (e.BZ_DEV_SEED === '1' && e.BZ_DEV_PGLITE !== '1')
       ctx.addIssue({
         code: 'custom',
@@ -252,6 +293,9 @@ export const SECRET_KEYS = [
   'BZ_SMTP_PASSWORD',
   'BZ_S3_ACCESS_KEY_ID',
   'BZ_S3_SECRET_ACCESS_KEY',
+  'BZ_KEK_LOCAL_KEY',
+  'BZ_KMS_ACCESS_KEY_ID',
+  'BZ_KMS_SECRET_ACCESS_KEY',
 ] as const;
 
 /** api 가 읽는 env 이름 전부(스키마 + 비밀 `_FILE` + 거부용 마이그레이터). tooling/compose 검사가 compose env 키와 대조한다 */
