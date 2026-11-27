@@ -37,6 +37,9 @@ export const CLAIM_LINE_LABELS: Record<InsuranceLine, string> = {
   dental: '치아보험',
 };
 
+/** 새로 고를 수 있는 업권(화면 순서). 펫보험·배상책임은 2026-11-27 사용자 지시로 뺐다 — 기존 기록은 CLAIM_LINE_LABELS 로 계속 보인다(DB enum 은 forward-only 라 남김). */
+export const SELECTABLE_LINES: readonly InsuranceLine[] = ['life', 'non_life', 'dental'];
+
 export type ClaimSignMode = 'in_person' | 'untact';
 export type ClaimSource = 'planner' | 'reclaim' | 'untact_link' | 'webzine';
 export type ClaimAccidentType = 'disease' | 'injury' | 'traffic';

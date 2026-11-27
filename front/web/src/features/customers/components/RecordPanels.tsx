@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
-import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
+import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, SELECTABLE_LINES, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
 import { Badge, Button, Checkbox, Dialog, Notice, RadioGroup, Select, TextField } from '@bozone/ui';
 import type { ConsentType } from '@bozone/shared';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
@@ -26,7 +26,7 @@ import { RELATION_CODES } from '../model/records';
 import type { RelationCode } from '../model/types';
 import styles from './customers.module.css';
 
-const LINES = Object.keys(CLAIM_LINE_LABELS) as InsuranceLine[];
+const LINES = SELECTABLE_LINES;
 const won = (n: number | null) => (n === null ? null : `${n.toLocaleString('ko-KR')}원`);
 
 function useRun() {

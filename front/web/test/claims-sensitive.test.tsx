@@ -85,22 +85,21 @@ describe('청구 작성(민감 필드 포함 템플릿)', () => {
       [`GET /v1/claims/${CL}`]: () => [200, claim()],
     });
     renderApp('/claims/new');
-    fireEvent.change(screen.getByLabelText(/^보험 종류/), { target: { value: 'pet' } });
+    // 새 청구에서 고를 수 있는 업권은 생명·손해·치아(펫·배상책임 제외, 2026-11-27) — 생명 v2 의 병명이 민감 항목
+    expect(screen.queryByRole('option', { name: '펫보험' })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^보험 종류/), { target: { value: 'life' } });
     fireEvent.change(await screen.findByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
-    fireEvent.click(within(screen.getByTestId('field-claim_type')).getByText('신규'));
-    fireEvent.change(screen.getByLabelText(/^이름/), { target: { value: '초코' } });
-    fireEvent.click(within(screen.getByTestId('field-pet_accident_type')).getByText('질병'));
-    fireEvent.click(within(screen.getByTestId('field-claim_collateral')).getByText('의료비'));
-    fireEvent.change(screen.getByLabelText(/^진단명/), { target: { value: DIAG } });
-    fireEvent.change(screen.getByLabelText(/^진료 내용/), { target: { value: NOTE } });
+    fireEvent.click(within(screen.getByTestId('field-claim_reasons')).getByText('입원'));
+    fireEvent.change(screen.getByLabelText(/^병명/), { target: { value: DIAG } });
     fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
     expect(await screen.findByRole('heading', { name: '청구 7번 · 홍길동' })).toBeTruthy();
     const post = api.calls.find((c) => c.key === 'POST /v1/claims')!.body as Body;
-    expect(post.values).toEqual(PLAIN);
+    expect(post.line).toBe('life');
+    expect(post.values).toEqual({ claim_reasons: ['hospitalization'], accident_detail_mode: 'attached' });
     expect(post.dataKey!.wraps).toHaveLength(1);
-    for (const x of [DIAG, NOTE]) expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain(x);
-    expect(await open(post)).toEqual({ diagnosis: DIAG, treatment_detail: NOTE });
-    noPlainInStore(DIAG, NOTE);
+    expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain(DIAG);
+    expect(await open(post)).toEqual({ disease_name: DIAG });
+    noPlainInStore(DIAG);
   });
 });
 

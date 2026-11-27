@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
   CLAIM_LINE_LABELS,
+  SELECTABLE_LINES,
   type ClaimAccidentType,
   type InsuranceLine,
 } from '@bozone/shared';
@@ -33,9 +34,8 @@ import styles from './claims.module.css';
 // 피보험자 이름 자동완성·미리 정한 고객 조회: 고객 feature의 엔드포인트를 생성 훅으로 직접 쓴다(claims는 customers를 import하지 않는다 — customers가 claims를 쓴다).
 const { useListCustomersQuery, useGetCustomerQuery } = generatedApi;
 
-// 화면 순서: 생명·손해·기타(펫·배상책임)·치아(2026-11-26 사용자 지시). 양식이 있는 업권만
-const LINE_ORDER: InsuranceLine[] = ['life', 'non_life', 'pet', 'liability', 'dental'];
-const LINES = LINE_ORDER.filter((l) => TEMPLATES.some((t) => t.template.line === l));
+// 새 청구에서 고르는 업권(생명·손해·치아). 양식이 있는 것만
+const LINES = SELECTABLE_LINES.filter((l) => TEMPLATES.some((t) => t.template.line === l));
 
 /**
  * 청구 작성(/claims/new, ?customerId=)·수정(/claims/:id/edit, 작성 중만). 저장하면 상세로.
