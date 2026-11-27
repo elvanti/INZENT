@@ -109,7 +109,7 @@ const fromDetail = (c: CustomerDetail): Form => ({
 const toFields = (f: Form): CustomerFields => ({
   name: f.name,
   phone: f.phone || null,
-  // 생년월일 칸은 없앴다(주민번호 앞자리로 서버가 정한다). 주민번호가 없을 때만 예전에 넣어 둔 값을 그대로 보낸다
+  // 생년월일 칸은 없앴다(표시 칸도 2026-11-28 삭제) — 주민번호 앞자리로 서버가 정한다. 주민번호가 없을 때만 예전에 넣어 둔 값을 그대로 보낸다
   birthDate: f.rrnFront6 ? null : f.birthDate || null,
   gender: deriveFromRrn(f.rrnFront6, f.rrnBack.charAt(0))?.gender ?? (f.gender || null),
   rrnFront6: f.rrnFront6 || null,
@@ -198,7 +198,6 @@ export function CustomerForm({ id }: { id?: string }) {
     );
 
   const derived = deriveFromRrn(f.rrnFront6, f.rrnBack.charAt(0));
-  const birth = derived?.birthDate ?? (f.rrnFront6 ? '' : f.birthDate);
   const gender = derived?.gender ?? (f.gender || null);
 
   return (
@@ -244,9 +243,6 @@ export function CustomerForm({ id }: { id?: string }) {
             onChange={(v) => setF((x) => ({ ...x, rrnFront6: v.front6, rrnBack: v.back7 }))}
           />
         </div>
-        <Row label="생년월일">
-          <Input readOnly tabIndex={-1} value={birth} placeholder="주민번호로 자동 입력" />
-        </Row>
         {derived ? (
           <Row label="성별" error={errors.gender}>
             <Input
