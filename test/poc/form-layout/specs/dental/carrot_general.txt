@@ -2,3 +2,41 @@ dental carrot_general 캐롯손해보험.pdf 1
 # 한화손해와 같은 양식(초진일·원인 칸 없음)
 1 80 725.5 party.insured.name w=135 size=8
 1 274 725.5 party.insured.rrn w=122 size=8
+# --- 자동(dental-auto.mjs) ---
+1 47.5 618.5 field.missing_teeth c size=8 value=18
+1 80.4 618.5 field.missing_teeth c size=8 value=17
+1 113.4 618.5 field.missing_teeth c size=8 value=16
+1 146.3 618.5 field.missing_teeth c size=8 value=15
+1 212.2 618.5 field.missing_teeth c size=8 value=13
+1 245.2 618.5 field.missing_teeth c size=8 value=12
+1 278.1 618.5 field.missing_teeth c size=8 value=11
+1 311.1 618.5 field.missing_teeth c size=8 value=21
+1 344 618.5 field.missing_teeth c size=8 value=22
+1 377 618.5 field.missing_teeth c size=8 value=23
+1 409.9 618.5 field.missing_teeth c size=8 value=24
+1 442.9 618.5 field.missing_teeth c size=8 value=25
+1 475.8 618.5 field.missing_teeth c size=8 value=26
+1 508.8 618.5 field.missing_teeth c size=8 value=27
+1 541.7 618.5 field.missing_teeth c size=8 value=28
+1 47.4 596.6 field.missing_teeth c size=8 value=48
+1 80.4 596.6 field.missing_teeth c size=8 value=47
+1 113.3 596.6 field.missing_teeth c size=8 value=46
+1 146.3 596.6 field.missing_teeth c size=8 value=45
+1 179.2 596.6 field.missing_teeth c size=8 value=44
+1 212.2 596.6 field.missing_teeth c size=8 value=43
+1 245.1 596.6 field.missing_teeth c size=8 value=42
+1 278.1 596.6 field.missing_teeth c size=8 value=41
+1 311 596.6 field.missing_teeth c size=8 value=31
+1 344 596.6 field.missing_teeth c size=8 value=32
+1 376.9 596.6 field.missing_teeth c size=8 value=33
+1 409.9 596.6 field.missing_teeth c size=8 value=34
+1 442.8 596.6 field.missing_teeth c size=8 value=35
+1 475.8 596.6 field.missing_teeth c size=8 value=36
+1 508.7 596.6 field.missing_teeth c size=8 value=37
+1 541.7 596.6 field.missing_teeth c size=8 value=38
+1 437.9 725.5 field.patient_chart_no size=8
+1 90.9 86.1 field.hospital_name size=8
+1 354.7 86.1 field.doctor_name size=8
+1 358.6 64.1 field.doctor_license_no size=8
+1 354.7 42 field.written_date size=8
+1 94.7 42 field.hospital_phone size=8

@@ -9,3 +9,41 @@ dental dongyang_life 동양생명.pdf 1
 1 467 699.8 field.first_visit_date.year size=8
 1 505 699.8 field.first_visit_date.month size=8
 1 531 699.8 field.first_visit_date.day size=8
+# --- 자동(dental-auto.mjs) ---
+1 47.3 655 field.missing_teeth c size=8 value=18
+1 79.9 655 field.missing_teeth c size=8 value=17
+1 112.5 655 field.missing_teeth c size=8 value=16
+1 145.1 655 field.missing_teeth c size=8 value=15
+1 177.7 655 field.missing_teeth c size=8 value=14
+1 210.3 655 field.missing_teeth c size=8 value=13
+1 242.9 655 field.missing_teeth c size=8 value=12
+1 275.5 655 field.missing_teeth c size=8 value=11
+1 308.1 655 field.missing_teeth c size=8 value=21
+1 340.7 655 field.missing_teeth c size=8 value=22
+1 373.3 655 field.missing_teeth c size=8 value=23
+1 405.9 655 field.missing_teeth c size=8 value=24
+1 438.5 655 field.missing_teeth c size=8 value=25
+1 471.1 655 field.missing_teeth c size=8 value=26
+1 503.7 655 field.missing_teeth c size=8 value=27
+1 539.1 655 field.missing_teeth c size=8 value=28
+1 47.3 636.6 field.missing_teeth c size=8 value=48
+1 79.9 636.6 field.missing_teeth c size=8 value=47
+1 112.5 636.6 field.missing_teeth c size=8 value=46
+1 145.1 636.6 field.missing_teeth c size=8 value=45
+1 177.7 636.6 field.missing_teeth c size=8 value=44
+1 210.3 636.6 field.missing_teeth c size=8 value=43
+1 242.9 636.6 field.missing_teeth c size=8 value=42
+1 275.5 636.6 field.missing_teeth c size=8 value=41
+1 308.1 636.6 field.missing_teeth c size=8 value=31
+1 340.7 636.6 field.missing_teeth c size=8 value=32
+1 373.3 636.6 field.missing_teeth c size=8 value=33
+1 405.9 636.6 field.missing_teeth c size=8 value=34
+1 438.5 636.6 field.missing_teeth c size=8 value=35
+1 471.1 636.6 field.missing_teeth c size=8 value=36
+1 503.7 636.6 field.missing_teeth c size=8 value=37
+1 539.1 636.6 field.missing_teeth c size=8 value=38
+1 77.5 111.3 field.hospital_name size=8
+1 450.4 111.3 field.doctor_license_no size=8
+1 281.6 94.3 field.written_date size=8
+1 417.8 717.8 party.insured.phone size=8
+1 81.3 94.3 field.hospital_phone size=8

@@ -7,3 +7,38 @@ dental miraeasset_life 미래에셋생명.pdf 1
 1 470 691 field.first_visit_date.year size=8
 1 512 691 field.first_visit_date.month size=8
 1 544 691 field.first_visit_date.day size=8
+# 손으로(스캔·그림 치식·장착 칸)
+1 76.3 642 field.missing_teeth c size=8 value=18
+1 108 642 field.missing_teeth c size=8 value=17
+1 139.6 642 field.missing_teeth c size=8 value=16
+1 171.3 642 field.missing_teeth c size=8 value=15
+1 203 642 field.missing_teeth c size=8 value=14
+1 234.7 642 field.missing_teeth c size=8 value=13
+1 266.3 642 field.missing_teeth c size=8 value=12
+1 298 642 field.missing_teeth c size=8 value=11
+1 328.8 642 field.missing_teeth c size=8 value=21
+1 360.4 642 field.missing_teeth c size=8 value=22
+1 392 642 field.missing_teeth c size=8 value=23
+1 423.6 642 field.missing_teeth c size=8 value=24
+1 455.2 642 field.missing_teeth c size=8 value=25
+1 486.8 642 field.missing_teeth c size=8 value=26
+1 518.4 642 field.missing_teeth c size=8 value=27
+1 550 642 field.missing_teeth c size=8 value=28
+1 76.3 625 field.missing_teeth c size=8 value=48
+1 108 625 field.missing_teeth c size=8 value=47
+1 139.6 625 field.missing_teeth c size=8 value=46
+1 171.3 625 field.missing_teeth c size=8 value=45
+1 203 625 field.missing_teeth c size=8 value=44
+1 234.7 625 field.missing_teeth c size=8 value=43
+1 266.3 625 field.missing_teeth c size=8 value=42
+1 298 625 field.missing_teeth c size=8 value=41
+1 328.8 625 field.missing_teeth c size=8 value=31
+1 360.4 625 field.missing_teeth c size=8 value=32
+1 392 625 field.missing_teeth c size=8 value=33
+1 423.6 625 field.missing_teeth c size=8 value=34
+1 455.2 625 field.missing_teeth c size=8 value=35
+1 486.8 625 field.missing_teeth c size=8 value=36
+1 518.4 625 field.missing_teeth c size=8 value=37
+1 550 625 field.missing_teeth c size=8 value=38
+# --- 자동(dental-auto.mjs) ---
+

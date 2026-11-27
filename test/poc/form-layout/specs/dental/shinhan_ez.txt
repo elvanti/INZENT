@@ -6,3 +6,42 @@ dental shinhan_ez 신한EZ손해보험.pdf 1
 1 157.2 721.2 field.onset_cause c size=8 value=injury
 1 201.4 721.2 field.onset_cause c size=8 value=other
 1 237 721.2 field.onset_cause_other w=160 size=8
+# 손으로(스캔·그림 치식·장착 칸)
+1 59.1 666.4 field.missing_teeth c size=8 value=18
+1 89.9 666.4 field.missing_teeth c size=8 value=17
+1 121.2 666.4 field.missing_teeth c size=8 value=16
+1 152 666.4 field.missing_teeth c size=8 value=15
+1 182.9 666.4 field.missing_teeth c size=8 value=14
+1 214.1 666.4 field.missing_teeth c size=8 value=13
+1 245 666.4 field.missing_teeth c size=8 value=12
+1 278 666.4 field.missing_teeth c size=8 value=11
+1 311.5 666.4 field.missing_teeth c size=8 value=21
+1 342.4 666.4 field.missing_teeth c size=8 value=22
+1 373.6 666.4 field.missing_teeth c size=8 value=23
+1 404.8 666.4 field.missing_teeth c size=8 value=24
+1 435.7 666.4 field.missing_teeth c size=8 value=25
+1 466.5 666.4 field.missing_teeth c size=8 value=26
+1 497.7 666.4 field.missing_teeth c size=8 value=27
+1 530.8 666.4 field.missing_teeth c size=8 value=28
+1 59.1 651.2 field.missing_teeth c size=8 value=48
+1 89.9 651.2 field.missing_teeth c size=8 value=47
+1 121.2 651.2 field.missing_teeth c size=8 value=46
+1 152 651.2 field.missing_teeth c size=8 value=45
+1 182.9 651.2 field.missing_teeth c size=8 value=44
+1 214.1 651.2 field.missing_teeth c size=8 value=43
+1 245 651.2 field.missing_teeth c size=8 value=42
+1 278 651.2 field.missing_teeth c size=8 value=41
+1 311.5 651.2 field.missing_teeth c size=8 value=31
+1 342.4 651.2 field.missing_teeth c size=8 value=32
+1 373.6 651.2 field.missing_teeth c size=8 value=33
+1 404.8 651.2 field.missing_teeth c size=8 value=34
+1 435.7 651.2 field.missing_teeth c size=8 value=35
+1 466.5 651.2 field.missing_teeth c size=8 value=36
+1 497.7 651.2 field.missing_teeth c size=8 value=37
+1 530.8 651.2 field.missing_teeth c size=8 value=38
+# --- 자동(dental-auto.mjs) ---
+1 89.4 102.7 field.hospital_name size=8
+1 318.5 102.7 field.doctor_name size=8
+1 473.7 102.7 field.doctor_license_no size=8
+1 314.5 87.4 field.written_date size=8
+1 93.4 87.4 party.insured.phone size=8

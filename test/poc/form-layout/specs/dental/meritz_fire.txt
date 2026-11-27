@@ -6,3 +6,15 @@ dental meritz_fire 메리츠화재.pdf 1
 1 127 726 field.first_visit_date.year size=8
 1 183 726 field.first_visit_date.month size=8
 1 239 726 field.first_visit_date.day size=8
+# 손으로(스캔·그림 치식·장착 칸)
+1 157.6 714 field.missing_teeth c size=8
+1 256 714 field.missing_teeth w=290 size=8
+1 202.8 702 field.prosthesis c size=8 value=none
+1 245.2 702 field.prosthesis c size=8 value=wearing
+1 91 690 field.prosthesis_detail w=120 size=8
+# --- 자동(dental-auto.mjs) ---
+1 354.1 102 field.hospital_name size=8
+1 358.1 48 field.doctor_name size=8
+1 366.2 66 field.doctor_license_no size=8
+1 94.1 102 field.written_date size=8
+1 358.1 84 party.insured.phone size=8

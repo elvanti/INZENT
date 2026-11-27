@@ -7,3 +7,42 @@ dental heungkuk_life 흥국생명.pdf 1
 1 480 735 field.first_visit_date.year size=8
 1 515 735 field.first_visit_date.month size=8
 1 540 735 field.first_visit_date.day size=8
+# 손으로(스캔·그림 치식·장착 칸)
+1 89.9 686.8 field.missing_teeth c size=8 value=18
+1 120.8 686.8 field.missing_teeth c size=8 value=17
+1 151.6 686.8 field.missing_teeth c size=8 value=16
+1 182.9 686.8 field.missing_teeth c size=8 value=15
+1 211.5 686.8 field.missing_teeth c size=8 value=14
+1 242.4 686.8 field.missing_teeth c size=8 value=13
+1 271.3 686.8 field.missing_teeth c size=8 value=12
+1 301.8 686.8 field.missing_teeth c size=8 value=11
+1 332.7 686.8 field.missing_teeth c size=8 value=21
+1 364.3 686.8 field.missing_teeth c size=8 value=22
+1 392.9 686.8 field.missing_teeth c size=8 value=23
+1 424.1 686.8 field.missing_teeth c size=8 value=24
+1 455 686.8 field.missing_teeth c size=8 value=25
+1 486.2 686.8 field.missing_teeth c size=8 value=26
+1 517.1 686.8 field.missing_teeth c size=8 value=27
+1 546.1 686.8 field.missing_teeth c size=8 value=28
+1 89.6 652.2 field.missing_teeth c size=8 value=48
+1 120.4 652.2 field.missing_teeth c size=8 value=47
+1 151.6 652.2 field.missing_teeth c size=8 value=46
+1 182.5 652.2 field.missing_teeth c size=8 value=45
+1 211.5 652.2 field.missing_teeth c size=8 value=44
+1 242 652.2 field.missing_teeth c size=8 value=43
+1 271 652.2 field.missing_teeth c size=8 value=42
+1 301.8 652.2 field.missing_teeth c size=8 value=41
+1 332.7 652.2 field.missing_teeth c size=8 value=31
+1 364.3 652.2 field.missing_teeth c size=8 value=32
+1 392.9 652.2 field.missing_teeth c size=8 value=33
+1 424.1 652.2 field.missing_teeth c size=8 value=34
+1 455 652.2 field.missing_teeth c size=8 value=35
+1 486.2 652.2 field.missing_teeth c size=8 value=36
+1 517.1 652.2 field.missing_teeth c size=8 value=37
+1 546.1 652.2 field.missing_teeth c size=8 value=38
+# --- 자동(dental-auto.mjs) ---
+1 196.7 111.5 field.hospital_name size=8
+1 200.9 94.7 field.doctor_name size=8
+1 333.7 94.2 field.doctor_license_no size=8
+1 455.1 94.7 field.written_date size=8
+1 458.9 111.5 party.insured.phone size=8

@@ -7,3 +7,42 @@ dental chubb_life 처브라이프.pdf 1
 1 285 671 field.first_visit_date.year size=8
 1 329 671 field.first_visit_date.month size=8
 1 362 671 field.first_visit_date.day size=8
+# --- 자동(dental-auto.mjs) ---
+1 110.5 616.1 field.missing_teeth c size=8 value=18
+1 139 616.1 field.missing_teeth c size=8 value=17
+1 167.5 616.1 field.missing_teeth c size=8 value=16
+1 196 616.1 field.missing_teeth c size=8 value=15
+1 224.6 616.1 field.missing_teeth c size=8 value=14
+1 253.1 616.1 field.missing_teeth c size=8 value=13
+1 281.6 616.1 field.missing_teeth c size=8 value=12
+1 310.1 616.1 field.missing_teeth c size=8 value=11
+1 338.7 616.1 field.missing_teeth c size=8 value=21
+1 367.2 616.1 field.missing_teeth c size=8 value=22
+1 395.7 616.1 field.missing_teeth c size=8 value=23
+1 424.2 616.1 field.missing_teeth c size=8 value=24
+1 452.7 616.1 field.missing_teeth c size=8 value=25
+1 481.2 616.1 field.missing_teeth c size=8 value=26
+1 509.8 616.1 field.missing_teeth c size=8 value=27
+1 538.4 616.1 field.missing_teeth c size=8 value=28
+1 110.4 601.7 field.missing_teeth c size=8 value=48
+1 139 601.7 field.missing_teeth c size=8 value=47
+1 167.5 601.7 field.missing_teeth c size=8 value=46
+1 196 601.7 field.missing_teeth c size=8 value=45
+1 224.5 601.7 field.missing_teeth c size=8 value=44
+1 253 601.7 field.missing_teeth c size=8 value=43
+1 281.6 601.7 field.missing_teeth c size=8 value=42
+1 310 601.7 field.missing_teeth c size=8 value=41
+1 338.7 601.7 field.missing_teeth c size=8 value=31
+1 367.1 601.7 field.missing_teeth c size=8 value=32
+1 395.6 601.7 field.missing_teeth c size=8 value=33
+1 424.2 601.7 field.missing_teeth c size=8 value=34
+1 452.7 601.7 field.missing_teeth c size=8 value=35
+1 481.2 601.7 field.missing_teeth c size=8 value=36
+1 509.7 601.7 field.missing_teeth c size=8 value=37
+1 538.3 601.7 field.missing_teeth c size=8 value=38
+1 99.8 108.9 field.hospital_reg_no size=8
+1 332.2 127.3 field.doctor_name size=8
+1 340.8 108.9 field.doctor_license_no size=8
+1 332.2 90.5 field.written_date size=8
+1 428.7 689.5 party.insured.phone size=8
+1 82.7 90.5 field.hospital_phone size=8

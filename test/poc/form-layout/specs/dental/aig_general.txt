@@ -7,3 +7,38 @@ dental aig_general AIG손해보험.pdf 1
 1 466 689 field.first_visit_date.year size=8
 1 503 689 field.first_visit_date.month size=8
 1 536 689 field.first_visit_date.day size=8
+# 손으로(스캔·그림 치식·장착 칸)
+1 80.6 659 field.missing_teeth c size=8 value=18
+1 111.8 659 field.missing_teeth c size=8 value=17
+1 143 659 field.missing_teeth c size=8 value=16
+1 174.2 659 field.missing_teeth c size=8 value=15
+1 205.4 659 field.missing_teeth c size=8 value=14
+1 236.6 659 field.missing_teeth c size=8 value=13
+1 267.8 659 field.missing_teeth c size=8 value=12
+1 299 659 field.missing_teeth c size=8 value=11
+1 330 659 field.missing_teeth c size=8 value=21
+1 361.1 659 field.missing_teeth c size=8 value=22
+1 392.3 659 field.missing_teeth c size=8 value=23
+1 423.4 659 field.missing_teeth c size=8 value=24
+1 454.6 659 field.missing_teeth c size=8 value=25
+1 485.7 659 field.missing_teeth c size=8 value=26
+1 516.9 659 field.missing_teeth c size=8 value=27
+1 548 659 field.missing_teeth c size=8 value=28
+1 80.6 645 field.missing_teeth c size=8 value=48
+1 111.8 645 field.missing_teeth c size=8 value=47
+1 143 645 field.missing_teeth c size=8 value=46
+1 174.2 645 field.missing_teeth c size=8 value=45
+1 205.4 645 field.missing_teeth c size=8 value=44
+1 236.6 645 field.missing_teeth c size=8 value=43
+1 267.8 645 field.missing_teeth c size=8 value=42
+1 299 645 field.missing_teeth c size=8 value=41
+1 330 645 field.missing_teeth c size=8 value=31
+1 361.1 645 field.missing_teeth c size=8 value=32
+1 392.3 645 field.missing_teeth c size=8 value=33
+1 423.4 645 field.missing_teeth c size=8 value=34
+1 454.6 645 field.missing_teeth c size=8 value=35
+1 485.7 645 field.missing_teeth c size=8 value=36
+1 516.9 645 field.missing_teeth c size=8 value=37
+1 548 645 field.missing_teeth c size=8 value=38
+# --- 자동(dental-auto.mjs) ---
+

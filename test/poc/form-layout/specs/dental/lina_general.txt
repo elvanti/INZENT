@@ -2,3 +2,5 @@ dental lina_general 라이나손해보험.pdf 1
 # 내원일자는 "20__년"으로 앞 두 자리가 인쇄돼 있어 배치하지 않음(4자리 연도 칸 아님)
 1 99 676.7 party.insured.name w=100 size=8
 1 294 676.7 party.insured.rrn size=8
+# --- 자동(dental-auto.mjs) ---
+1 329.6 65.2 field.hospital_reg_no size=8

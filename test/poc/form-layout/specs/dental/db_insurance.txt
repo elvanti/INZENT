@@ -9,3 +9,41 @@ dental db_insurance DB손해보험.pdf 1
 1 418 723 field.first_visit_date.year size=8
 1 465 723 field.first_visit_date.month size=8
 1 503 723 field.first_visit_date.day size=8
+# 손으로(스캔·그림 치식·장착 칸)
+1 98 665 field.missing_teeth c size=8 value=18
+1 126.9 665 field.missing_teeth c size=8 value=17
+1 155.7 665 field.missing_teeth c size=8 value=16
+1 184.6 665 field.missing_teeth c size=8 value=15
+1 213.4 665 field.missing_teeth c size=8 value=14
+1 242.3 665 field.missing_teeth c size=8 value=13
+1 271.1 665 field.missing_teeth c size=8 value=12
+1 300 665 field.missing_teeth c size=8 value=11
+1 329 665 field.missing_teeth c size=8 value=21
+1 358.1 665 field.missing_teeth c size=8 value=22
+1 387.2 665 field.missing_teeth c size=8 value=23
+1 416.3 665 field.missing_teeth c size=8 value=24
+1 445.4 665 field.missing_teeth c size=8 value=25
+1 474.5 665 field.missing_teeth c size=8 value=26
+1 503.6 665 field.missing_teeth c size=8 value=27
+1 532.7 665 field.missing_teeth c size=8 value=28
+1 98 650 field.missing_teeth c size=8 value=48
+1 126.9 650 field.missing_teeth c size=8 value=47
+1 155.7 650 field.missing_teeth c size=8 value=46
+1 184.6 650 field.missing_teeth c size=8 value=45
+1 213.4 650 field.missing_teeth c size=8 value=44
+1 242.3 650 field.missing_teeth c size=8 value=43
+1 271.1 650 field.missing_teeth c size=8 value=42
+1 300 650 field.missing_teeth c size=8 value=41
+1 329 650 field.missing_teeth c size=8 value=31
+1 358.1 650 field.missing_teeth c size=8 value=32
+1 387.2 650 field.missing_teeth c size=8 value=33
+1 416.3 650 field.missing_teeth c size=8 value=34
+1 445.4 650 field.missing_teeth c size=8 value=35
+1 474.5 650 field.missing_teeth c size=8 value=36
+1 503.6 650 field.missing_teeth c size=8 value=37
+1 532.7 650 field.missing_teeth c size=8 value=38
+1 195 633 field.prosthesis c size=8 value=none
+1 244.6 633 field.prosthesis c size=8 value=wearing
+1 98 618 field.prosthesis_detail w=150 size=8
+# --- 자동(dental-auto.mjs) ---
+

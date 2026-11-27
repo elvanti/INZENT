@@ -16,6 +16,16 @@
     { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 536, "y": 756, "size": 8, "value": "injury" },
     { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 127, "y": 726, "size": 8 },
     { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 183, "y": 726, "size": 8 },
-    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 239, "y": 726, "size": 8 }
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 239, "y": 726, "size": 8 },
+    { "source": "field.missing_teeth", "kind": "check", "page": 1, "x": 157.6, "y": 714, "size": 8 },
+    { "source": "field.missing_teeth", "kind": "text", "page": 1, "x": 256, "y": 714, "w": 290, "size": 8 },
+    { "source": "field.prosthesis", "kind": "check", "page": 1, "x": 202.8, "y": 702, "size": 8, "value": "none" },
+    { "source": "field.prosthesis", "kind": "check", "page": 1, "x": 245.2, "y": 702, "size": 8, "value": "wearing" },
+    { "source": "field.prosthesis_detail", "kind": "text", "page": 1, "x": 91, "y": 690, "w": 120, "size": 8 },
+    { "source": "field.hospital_name", "kind": "text", "page": 1, "x": 354.1, "y": 102, "size": 8 },
+    { "source": "field.doctor_name", "kind": "text", "page": 1, "x": 358.1, "y": 48, "size": 8 },
+    { "source": "field.doctor_license_no", "kind": "text", "page": 1, "x": 366.2, "y": 66, "size": 8 },
+    { "source": "field.written_date", "kind": "text", "page": 1, "x": 94.1, "y": 102, "size": 8 },
+    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 358.1, "y": 84, "size": 8 }
   ]
 }

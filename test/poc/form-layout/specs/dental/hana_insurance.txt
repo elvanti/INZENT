@@ -6,3 +6,15 @@ dental hana_insurance 하나손해보험.pdf 1
 1 130 713.7 field.first_visit_date.year size=8
 1 193 713.7 field.first_visit_date.month size=8
 1 255 713.7 field.first_visit_date.day size=8
+# 손으로(스캔·그림 치식·장착 칸)
+1 165.5 701 field.missing_teeth c size=8
+1 262 701 field.missing_teeth w=290 size=8
+1 199.6 688.2 field.prosthesis c size=8 value=none
+1 249.5 688.2 field.prosthesis c size=8 value=wearing
+1 84 675.5 field.prosthesis_detail w=95 size=8
+# --- 자동(dental-auto.mjs) ---
+1 355.5 115.6 field.hospital_name size=8
+1 359.5 77.3 field.doctor_name size=8
+1 367.7 90.1 field.doctor_license_no size=8
+1 81.6 115.6 field.written_date size=8
+1 359.5 102.9 party.insured.phone size=8

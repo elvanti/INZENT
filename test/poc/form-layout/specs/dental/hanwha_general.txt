@@ -2,3 +2,41 @@ dental hanwha_general 한화손해보험.pdf 1
 # 초진일·원인 칸 없음(치과 기재)
 1 80 725.4 party.insured.name w=135 size=8
 1 274 725.4 party.insured.rrn w=122 size=8
+# --- 자동(dental-auto.mjs) ---
+1 47.5 618.3 field.missing_teeth c size=8 value=18
+1 80.4 618.3 field.missing_teeth c size=8 value=17
+1 113.4 618.3 field.missing_teeth c size=8 value=16
+1 146.4 618.3 field.missing_teeth c size=8 value=15
+1 212.3 618.3 field.missing_teeth c size=8 value=13
+1 245.2 618.3 field.missing_teeth c size=8 value=12
+1 278.2 618.3 field.missing_teeth c size=8 value=11
+1 311.1 618.3 field.missing_teeth c size=8 value=21
+1 344.1 618.3 field.missing_teeth c size=8 value=22
+1 377 618.3 field.missing_teeth c size=8 value=23
+1 410 618.3 field.missing_teeth c size=8 value=24
+1 442.9 618.3 field.missing_teeth c size=8 value=25
+1 475.9 618.3 field.missing_teeth c size=8 value=26
+1 508.8 618.3 field.missing_teeth c size=8 value=27
+1 541.8 618.3 field.missing_teeth c size=8 value=28
+1 47.5 596.2 field.missing_teeth c size=8 value=48
+1 80.4 596.2 field.missing_teeth c size=8 value=47
+1 113.4 596.2 field.missing_teeth c size=8 value=46
+1 146.3 596.2 field.missing_teeth c size=8 value=45
+1 179.3 596.2 field.missing_teeth c size=8 value=44
+1 212.3 596.2 field.missing_teeth c size=8 value=43
+1 245.2 596.2 field.missing_teeth c size=8 value=42
+1 278.2 596.2 field.missing_teeth c size=8 value=41
+1 311.1 596.2 field.missing_teeth c size=8 value=31
+1 344.1 596.2 field.missing_teeth c size=8 value=32
+1 377 596.2 field.missing_teeth c size=8 value=33
+1 410 596.2 field.missing_teeth c size=8 value=34
+1 442.9 596.2 field.missing_teeth c size=8 value=35
+1 475.9 596.2 field.missing_teeth c size=8 value=36
+1 508.8 596.2 field.missing_teeth c size=8 value=37
+1 541.8 596.2 field.missing_teeth c size=8 value=38
+1 437.9 725.4 field.patient_chart_no size=8
+1 89.9 86.1 field.hospital_name size=8
+1 347.7 86.1 field.doctor_name size=8
+1 351.5 64.1 field.doctor_license_no size=8
+1 347.7 42 field.written_date size=8
+1 93.8 42 field.hospital_phone size=8

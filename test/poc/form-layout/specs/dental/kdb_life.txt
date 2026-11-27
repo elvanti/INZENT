@@ -5,3 +5,41 @@ dental kdb_life KDB생명.pdf 1
 1 464 700.5 field.first_visit_date.year size=8
 1 504 700.5 field.first_visit_date.month size=8
 1 534 700.5 field.first_visit_date.day size=8
+# --- 자동(dental-auto.mjs) ---
+1 50.9 648.2 field.missing_teeth c size=8 value=18
+1 83.4 648.2 field.missing_teeth c size=8 value=17
+1 115.9 648.2 field.missing_teeth c size=8 value=16
+1 148.4 648.2 field.missing_teeth c size=8 value=15
+1 180.9 648.2 field.missing_teeth c size=8 value=14
+1 213.3 648.2 field.missing_teeth c size=8 value=13
+1 245.8 648.2 field.missing_teeth c size=8 value=12
+1 278.3 648.2 field.missing_teeth c size=8 value=11
+1 310.8 648.2 field.missing_teeth c size=8 value=21
+1 343.3 648.2 field.missing_teeth c size=8 value=22
+1 375.7 648.2 field.missing_teeth c size=8 value=23
+1 408.2 648.2 field.missing_teeth c size=8 value=24
+1 440.7 648.2 field.missing_teeth c size=8 value=25
+1 473.2 648.2 field.missing_teeth c size=8 value=26
+1 505.7 648.2 field.missing_teeth c size=8 value=27
+1 538.1 648.2 field.missing_teeth c size=8 value=28
+1 50.9 625.8 field.missing_teeth c size=8 value=48
+1 83.4 625.8 field.missing_teeth c size=8 value=47
+1 115.9 625.8 field.missing_teeth c size=8 value=46
+1 148.4 625.8 field.missing_teeth c size=8 value=45
+1 180.8 625.8 field.missing_teeth c size=8 value=44
+1 213.3 625.8 field.missing_teeth c size=8 value=43
+1 245.8 625.8 field.missing_teeth c size=8 value=42
+1 278.3 625.8 field.missing_teeth c size=8 value=41
+1 310.8 625.8 field.missing_teeth c size=8 value=31
+1 343.3 625.8 field.missing_teeth c size=8 value=32
+1 375.7 625.8 field.missing_teeth c size=8 value=33
+1 408.2 625.8 field.missing_teeth c size=8 value=34
+1 440.7 625.8 field.missing_teeth c size=8 value=35
+1 473.2 625.8 field.missing_teeth c size=8 value=36
+1 505.7 625.8 field.missing_teeth c size=8 value=37
+1 538.2 625.8 field.missing_teeth c size=8 value=38
+1 88.1 71.4 field.hospital_name size=8
+1 257.3 71.4 field.doctor_name size=8
+1 442 71.4 field.doctor_license_no size=8
+1 256.2 49.1 field.written_date size=8
+1 89.2 49.1 field.hospital_phone size=8

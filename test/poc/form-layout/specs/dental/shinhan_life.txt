@@ -8,3 +8,62 @@ dental shinhan_life 신한라이프.pdf 1
 1 435 678.9 field.first_visit_date.year size=8
 1 486 678.9 field.first_visit_date.month size=8
 1 522 678.9 field.first_visit_date.day size=8
+# --- 자동(dental-auto.mjs) ---
+1 85.8 633.4 field.missing_teeth c size=8 value=18
+1 116.6 633.4 field.missing_teeth c size=8 value=17
+1 147.4 633.4 field.missing_teeth c size=8 value=16
+1 178.2 633.4 field.missing_teeth c size=8 value=15
+1 208.9 633.4 field.missing_teeth c size=8 value=14
+1 239.7 633.4 field.missing_teeth c size=8 value=13
+1 270.5 633.4 field.missing_teeth c size=8 value=12
+1 301.1 633.4 field.missing_teeth c size=8 value=11
+1 332.3 633.4 field.missing_teeth c size=8 value=21
+1 362.9 633.4 field.missing_teeth c size=8 value=22
+1 393.7 633.4 field.missing_teeth c size=8 value=23
+1 424.5 633.4 field.missing_teeth c size=8 value=24
+1 455.3 633.4 field.missing_teeth c size=8 value=25
+1 486 633.4 field.missing_teeth c size=8 value=26
+1 516.8 633.4 field.missing_teeth c size=8 value=27
+1 548.1 633.4 field.missing_teeth c size=8 value=28
+1 85.8 616.3 field.missing_teeth c size=8 value=48
+1 116.6 616.3 field.missing_teeth c size=8 value=47
+1 147.4 616.3 field.missing_teeth c size=8 value=46
+1 178.1 616.3 field.missing_teeth c size=8 value=45
+1 208.9 616.3 field.missing_teeth c size=8 value=44
+1 239.7 616.3 field.missing_teeth c size=8 value=43
+1 270.5 616.3 field.missing_teeth c size=8 value=42
+1 301.1 616.3 field.missing_teeth c size=8 value=41
+1 332.3 616.3 field.missing_teeth c size=8 value=31
+1 362.9 616.3 field.missing_teeth c size=8 value=32
+1 393.7 616.3 field.missing_teeth c size=8 value=33
+1 424.5 616.3 field.missing_teeth c size=8 value=34
+1 455.2 616.3 field.missing_teeth c size=8 value=35
+1 486 616.3 field.missing_teeth c size=8 value=36
+1 516.8 616.3 field.missing_teeth c size=8 value=37
+1 548.1 616.3 field.missing_teeth c size=8 value=38
+1 178.1 598.6 field.missing_teeth_primary c size=8 value=55
+1 208.9 598.6 field.missing_teeth_primary c size=8 value=54
+1 239.7 598.6 field.missing_teeth_primary c size=8 value=53
+1 270.5 598.6 field.missing_teeth_primary c size=8 value=52
+1 301.1 598.6 field.missing_teeth_primary c size=8 value=51
+1 332.2 598.6 field.missing_teeth_primary c size=8 value=61
+1 362.9 598.6 field.missing_teeth_primary c size=8 value=62
+1 393.6 598.6 field.missing_teeth_primary c size=8 value=63
+1 424.4 598.6 field.missing_teeth_primary c size=8 value=64
+1 455.2 598.6 field.missing_teeth_primary c size=8 value=65
+1 178.2 581.4 field.missing_teeth_primary c size=8 value=85
+1 209 581.4 field.missing_teeth_primary c size=8 value=84
+1 239.7 581.4 field.missing_teeth_primary c size=8 value=83
+1 270.5 581.4 field.missing_teeth_primary c size=8 value=82
+1 301.3 581.4 field.missing_teeth_primary c size=8 value=81
+1 332.1 581.4 field.missing_teeth_primary c size=8 value=71
+1 362.9 581.4 field.missing_teeth_primary c size=8 value=72
+1 393.7 581.4 field.missing_teeth_primary c size=8 value=73
+1 424.5 581.4 field.missing_teeth_primary c size=8 value=74
+1 455.3 581.4 field.missing_teeth_primary c size=8 value=75
+1 82.1 118.9 field.hospital_name size=8
+1 94.6 102.5 field.hospital_reg_no size=8
+1 350.2 118.9 field.doctor_name size=8
+1 354.3 102.5 field.doctor_license_no size=8
+1 350.1 86.2 field.written_date size=8
+1 86.3 86.2 field.hospital_phone size=8

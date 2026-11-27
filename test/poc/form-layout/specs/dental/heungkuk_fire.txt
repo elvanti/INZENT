@@ -4,3 +4,42 @@ dental heungkuk_fire 흥국화재.pdf 1
 1 82 694.6 field.first_visit_date w=98 size=8
 1 289.2 694.6 field.onset_cause c size=8 value=disease
 1 328.5 694.6 field.onset_cause c size=8 value=injury
+# --- 자동(dental-auto.mjs) ---
+1 44.9 612.9 field.missing_teeth c size=8 value=18
+1 78.3 612.9 field.missing_teeth c size=8 value=17
+1 111.8 612.9 field.missing_teeth c size=8 value=16
+1 145.2 612.9 field.missing_teeth c size=8 value=15
+1 178.7 612.9 field.missing_teeth c size=8 value=14
+1 212.2 612.9 field.missing_teeth c size=8 value=13
+1 245.7 612.9 field.missing_teeth c size=8 value=12
+1 279.1 612.9 field.missing_teeth c size=8 value=11
+1 312.6 612.9 field.missing_teeth c size=8 value=21
+1 346.1 612.9 field.missing_teeth c size=8 value=22
+1 379.6 612.9 field.missing_teeth c size=8 value=23
+1 413.1 612.9 field.missing_teeth c size=8 value=24
+1 446.5 612.9 field.missing_teeth c size=8 value=25
+1 480 612.9 field.missing_teeth c size=8 value=26
+1 513.4 612.9 field.missing_teeth c size=8 value=27
+1 546.9 612.9 field.missing_teeth c size=8 value=28
+1 44.9 587.1 field.missing_teeth c size=8 value=48
+1 78.3 587.1 field.missing_teeth c size=8 value=47
+1 111.8 587.1 field.missing_teeth c size=8 value=46
+1 145.2 587.1 field.missing_teeth c size=8 value=45
+1 178.7 587.1 field.missing_teeth c size=8 value=44
+1 212.2 587.1 field.missing_teeth c size=8 value=43
+1 245.7 587.1 field.missing_teeth c size=8 value=42
+1 279.1 587.1 field.missing_teeth c size=8 value=41
+1 312.6 587.1 field.missing_teeth c size=8 value=31
+1 346.1 587.1 field.missing_teeth c size=8 value=32
+1 379.6 587.1 field.missing_teeth c size=8 value=33
+1 413.1 587.1 field.missing_teeth c size=8 value=34
+1 446.5 587.1 field.missing_teeth c size=8 value=35
+1 480 587.1 field.missing_teeth c size=8 value=36
+1 513.4 587.1 field.missing_teeth c size=8 value=37
+1 546.9 587.1 field.missing_teeth c size=8 value=38
+1 456.7 717.4 field.patient_chart_no size=8
+1 80.3 77.4 field.hospital_name size=8
+1 262.9 77.4 field.doctor_name size=8
+1 448.3 77.4 field.doctor_license_no size=8
+1 258.7 54.7 field.written_date size=8
+1 84.4 54.7 field.hospital_phone size=8

@@ -8,3 +8,40 @@ dental db_life DB생명.pdf 1
 1 452 721 field.first_visit_date.year size=8
 1 496 721 field.first_visit_date.month size=8
 1 540 721 field.first_visit_date.day size=8
+# --- 자동(dental-auto.mjs) ---
+1 26.8 678.2 field.missing_teeth c size=8 value=18
+1 62 678.2 field.missing_teeth c size=8 value=17
+1 97.7 678.2 field.missing_teeth c size=8 value=16
+1 133.4 678.2 field.missing_teeth c size=8 value=15
+1 169.1 678.2 field.missing_teeth c size=8 value=14
+1 204.9 678.2 field.missing_teeth c size=8 value=13
+1 240.6 678.2 field.missing_teeth c size=8 value=12
+1 276.3 678.2 field.missing_teeth c size=8 value=11
+1 312.1 678.2 field.missing_teeth c size=8 value=21
+1 347.8 678.2 field.missing_teeth c size=8 value=22
+1 383.5 678.2 field.missing_teeth c size=8 value=23
+1 419.2 678.2 field.missing_teeth c size=8 value=24
+1 455 678.2 field.missing_teeth c size=8 value=25
+1 490.7 678.2 field.missing_teeth c size=8 value=26
+1 526.4 678.2 field.missing_teeth c size=8 value=27
+1 562 678.2 field.missing_teeth c size=8 value=28
+1 26.9 660.4 field.missing_teeth c size=8 value=48
+1 62 660.5 field.missing_teeth c size=8 value=47
+1 97.7 660.5 field.missing_teeth c size=8 value=46
+1 133.4 660.5 field.missing_teeth c size=8 value=45
+1 169.1 660.5 field.missing_teeth c size=8 value=44
+1 204.9 660.5 field.missing_teeth c size=8 value=43
+1 240.6 660.5 field.missing_teeth c size=8 value=42
+1 276.3 660.5 field.missing_teeth c size=8 value=41
+1 312.1 660.5 field.missing_teeth c size=8 value=31
+1 347.8 660.5 field.missing_teeth c size=8 value=32
+1 383.5 660.5 field.missing_teeth c size=8 value=33
+1 419.2 660.5 field.missing_teeth c size=8 value=34
+1 455 660.5 field.missing_teeth c size=8 value=35
+1 490.7 660.5 field.missing_teeth c size=8 value=36
+1 526.4 660.5 field.missing_teeth c size=8 value=37
+1 562 660.5 field.missing_teeth c size=8 value=38
+1 63.6 77.5 field.hospital_name size=8
+1 480.7 77.5 field.doctor_license_no size=8
+1 316.6 60.4 field.written_date size=8
+1 67.5 60.4 field.hospital_phone size=8

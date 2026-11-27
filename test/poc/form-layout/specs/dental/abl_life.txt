@@ -8,3 +8,42 @@ dental abl_life ABL생명.pdf 1
 1 443 721.4 field.first_visit_date.year size=8
 1 489 721.4 field.first_visit_date.month size=8
 1 527 721.4 field.first_visit_date.day size=8
+# --- 자동(dental-auto.mjs) ---
+1 77.6 679.3 field.missing_teeth c size=8 value=18
+1 108.5 679.3 field.missing_teeth c size=8 value=17
+1 139.5 679.3 field.missing_teeth c size=8 value=16
+1 170.4 679.3 field.missing_teeth c size=8 value=15
+1 201.4 679.3 field.missing_teeth c size=8 value=14
+1 232.4 679.3 field.missing_teeth c size=8 value=13
+1 263.3 679.3 field.missing_teeth c size=8 value=12
+1 294.3 679.3 field.missing_teeth c size=8 value=11
+1 325.2 679.3 field.missing_teeth c size=8 value=21
+1 356.2 679.3 field.missing_teeth c size=8 value=22
+1 387.2 679.3 field.missing_teeth c size=8 value=23
+1 418.1 679.3 field.missing_teeth c size=8 value=24
+1 449.1 679.3 field.missing_teeth c size=8 value=25
+1 480 679.3 field.missing_teeth c size=8 value=26
+1 511 679.3 field.missing_teeth c size=8 value=27
+1 542.4 679.3 field.missing_teeth c size=8 value=28
+1 77.6 645.3 field.missing_teeth c size=8 value=48
+1 108.5 645.3 field.missing_teeth c size=8 value=47
+1 139.5 645.3 field.missing_teeth c size=8 value=46
+1 170.4 645.3 field.missing_teeth c size=8 value=45
+1 201.4 645.3 field.missing_teeth c size=8 value=44
+1 232.4 645.3 field.missing_teeth c size=8 value=43
+1 263.3 645.3 field.missing_teeth c size=8 value=42
+1 294.3 645.3 field.missing_teeth c size=8 value=41
+1 325.2 645.3 field.missing_teeth c size=8 value=31
+1 356.2 645.3 field.missing_teeth c size=8 value=32
+1 387.2 645.3 field.missing_teeth c size=8 value=33
+1 418.1 645.3 field.missing_teeth c size=8 value=34
+1 449.1 645.3 field.missing_teeth c size=8 value=35
+1 480 645.3 field.missing_teeth c size=8 value=36
+1 511 645.3 field.missing_teeth c size=8 value=37
+1 542.4 645.3 field.missing_teeth c size=8 value=38
+1 88.1 127.4 field.hospital_name size=8
+1 102.2 110.4 field.hospital_reg_no size=8
+1 351.7 127.4 field.doctor_name size=8
+1 356.4 110.4 field.doctor_license_no size=8
+1 351.7 93.5 field.written_date size=8
+1 92.8 93.5 field.hospital_phone size=8

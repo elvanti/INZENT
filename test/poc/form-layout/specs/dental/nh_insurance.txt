@@ -8,3 +8,41 @@ dental nh_insurance NH농협손해보험.pdf 1
 1 406 656.8 field.first_visit_date.year size=8
 1 457 656.8 field.first_visit_date.month size=8
 1 498 656.8 field.first_visit_date.day size=8
+# --- 자동(dental-auto.mjs) ---
+1 107.3 577.9 field.missing_teeth c size=8 value=18
+1 136.3 577.9 field.missing_teeth c size=8 value=17
+1 165.3 577.9 field.missing_teeth c size=8 value=16
+1 194.3 577.9 field.missing_teeth c size=8 value=15
+1 223.3 577.9 field.missing_teeth c size=8 value=14
+1 252.3 577.9 field.missing_teeth c size=8 value=13
+1 281.3 577.9 field.missing_teeth c size=8 value=12
+1 310.4 577.9 field.missing_teeth c size=8 value=11
+1 339.4 577.9 field.missing_teeth c size=8 value=21
+1 368.4 577.9 field.missing_teeth c size=8 value=22
+1 397.4 577.9 field.missing_teeth c size=8 value=23
+1 426.4 577.9 field.missing_teeth c size=8 value=24
+1 455.4 577.9 field.missing_teeth c size=8 value=25
+1 484.5 577.9 field.missing_teeth c size=8 value=26
+1 513.5 577.9 field.missing_teeth c size=8 value=27
+1 542.8 577.9 field.missing_teeth c size=8 value=28
+1 107.3 562.6 field.missing_teeth c size=8 value=48
+1 136.3 562.6 field.missing_teeth c size=8 value=47
+1 165.3 562.6 field.missing_teeth c size=8 value=46
+1 194.3 562.6 field.missing_teeth c size=8 value=45
+1 223.3 562.6 field.missing_teeth c size=8 value=44
+1 252.3 562.6 field.missing_teeth c size=8 value=43
+1 281.3 562.6 field.missing_teeth c size=8 value=42
+1 310.4 562.6 field.missing_teeth c size=8 value=41
+1 339.4 562.6 field.missing_teeth c size=8 value=31
+1 368.4 562.6 field.missing_teeth c size=8 value=32
+1 397.4 562.6 field.missing_teeth c size=8 value=33
+1 426.4 562.6 field.missing_teeth c size=8 value=34
+1 455.4 562.6 field.missing_teeth c size=8 value=35
+1 484.5 562.6 field.missing_teeth c size=8 value=36
+1 513.5 562.6 field.missing_teeth c size=8 value=37
+1 542.8 562.6 field.missing_teeth c size=8 value=38
+1 94.5 121.3 field.hospital_name size=8
+1 456.6 122.3 field.doctor_license_no size=8
+1 371.3 108.2 field.written_date size=8
+1 440.5 688.1 party.insured.phone size=8
+1 97.7 107.2 field.hospital_phone size=8

@@ -5,30 +5,397 @@
   "status": "draft",
   "title": "치과치료확인서",
   "contextKeys": [],
-  "sections": [{ "key": "visit", "label": "치과 진료" }],
+  "sections": [
+    {
+      "key": "patient",
+      "label": "환자 기본사항"
+    },
+    {
+      "key": "visit",
+      "label": "초진·발병원인"
+    },
+    {
+      "key": "teeth",
+      "label": "초진 당시 결손부위 및 치아상태",
+      "description": "치아번호는 FDI 표기(영구치 11~48, 유치 51~85)입니다."
+    },
+    {
+      "key": "clinic",
+      "label": "치과 병(의)원·담당의사",
+      "description": "병(의)원 직인과 담당의사 서명·날인이 없으면 확인서는 무효입니다. 치과 진료기록사본을 함께 접수하고, 임플란트·브릿지·틀니는 치료 전·후 X-ray(파노라마) 사본도 첨부해 주세요."
+    }
+  ],
   "fields": [
-    { "key": "first_visit_date", "type": "date", "label": "초진일", "section": "visit" },
+    {
+      "key": "patient_chart_no",
+      "type": "text",
+      "label": "환자등록번호(병록번호)",
+      "section": "patient",
+      "maxLength": 30
+    },
+    {
+      "key": "first_visit_date",
+      "type": "date",
+      "label": "초진일자(최초 진단일)",
+      "section": "visit",
+      "required": true
+    },
     {
       "key": "onset_cause",
       "type": "radio",
-      "label": "발병원인",
+      "label": "발병원인(내원경위)",
       "section": "visit",
+      "required": true,
       "options": [
-        { "value": "disease", "label": "질병" },
-        { "value": "injury", "label": "상해" },
-        { "value": "other", "label": "기타" }
+        {
+          "value": "disease",
+          "label": "질병"
+        },
+        {
+          "value": "injury",
+          "label": "상해(재해)"
+        },
+        {
+          "value": "other",
+          "label": "기타"
+        }
       ]
     },
     {
       "key": "onset_cause_other",
       "type": "text",
-      "label": "발병원인 (기타)",
+      "label": "발병원인 (기타 사유)",
       "section": "visit",
       "maxLength": 30,
-      "visible_when": { "field": "onset_cause", "eq": "other" },
-      "required_when": { "field": "onset_cause", "eq": "other" }
+      "visible_when": {
+        "field": "onset_cause",
+        "eq": "other"
+      },
+      "required_when": {
+        "field": "onset_cause",
+        "eq": "other"
+      }
+    },
+    {
+      "key": "missing_teeth",
+      "type": "multi_select",
+      "label": "결손부위(영구치)",
+      "section": "teeth",
+      "options": [
+        {
+          "value": "18",
+          "label": "18"
+        },
+        {
+          "value": "17",
+          "label": "17"
+        },
+        {
+          "value": "16",
+          "label": "16"
+        },
+        {
+          "value": "15",
+          "label": "15"
+        },
+        {
+          "value": "14",
+          "label": "14"
+        },
+        {
+          "value": "13",
+          "label": "13"
+        },
+        {
+          "value": "12",
+          "label": "12"
+        },
+        {
+          "value": "11",
+          "label": "11"
+        },
+        {
+          "value": "21",
+          "label": "21"
+        },
+        {
+          "value": "22",
+          "label": "22"
+        },
+        {
+          "value": "23",
+          "label": "23"
+        },
+        {
+          "value": "24",
+          "label": "24"
+        },
+        {
+          "value": "25",
+          "label": "25"
+        },
+        {
+          "value": "26",
+          "label": "26"
+        },
+        {
+          "value": "27",
+          "label": "27"
+        },
+        {
+          "value": "28",
+          "label": "28"
+        },
+        {
+          "value": "48",
+          "label": "48"
+        },
+        {
+          "value": "47",
+          "label": "47"
+        },
+        {
+          "value": "46",
+          "label": "46"
+        },
+        {
+          "value": "45",
+          "label": "45"
+        },
+        {
+          "value": "44",
+          "label": "44"
+        },
+        {
+          "value": "43",
+          "label": "43"
+        },
+        {
+          "value": "42",
+          "label": "42"
+        },
+        {
+          "value": "41",
+          "label": "41"
+        },
+        {
+          "value": "31",
+          "label": "31"
+        },
+        {
+          "value": "32",
+          "label": "32"
+        },
+        {
+          "value": "33",
+          "label": "33"
+        },
+        {
+          "value": "34",
+          "label": "34"
+        },
+        {
+          "value": "35",
+          "label": "35"
+        },
+        {
+          "value": "36",
+          "label": "36"
+        },
+        {
+          "value": "37",
+          "label": "37"
+        },
+        {
+          "value": "38",
+          "label": "38"
+        }
+      ]
+    },
+    {
+      "key": "missing_teeth_primary",
+      "type": "multi_select",
+      "label": "결손부위(유치)",
+      "section": "teeth",
+      "options": [
+        {
+          "value": "55",
+          "label": "55"
+        },
+        {
+          "value": "54",
+          "label": "54"
+        },
+        {
+          "value": "53",
+          "label": "53"
+        },
+        {
+          "value": "52",
+          "label": "52"
+        },
+        {
+          "value": "51",
+          "label": "51"
+        },
+        {
+          "value": "61",
+          "label": "61"
+        },
+        {
+          "value": "62",
+          "label": "62"
+        },
+        {
+          "value": "63",
+          "label": "63"
+        },
+        {
+          "value": "64",
+          "label": "64"
+        },
+        {
+          "value": "65",
+          "label": "65"
+        },
+        {
+          "value": "85",
+          "label": "85"
+        },
+        {
+          "value": "84",
+          "label": "84"
+        },
+        {
+          "value": "83",
+          "label": "83"
+        },
+        {
+          "value": "82",
+          "label": "82"
+        },
+        {
+          "value": "81",
+          "label": "81"
+        },
+        {
+          "value": "71",
+          "label": "71"
+        },
+        {
+          "value": "72",
+          "label": "72"
+        },
+        {
+          "value": "73",
+          "label": "73"
+        },
+        {
+          "value": "74",
+          "label": "74"
+        },
+        {
+          "value": "75",
+          "label": "75"
+        }
+      ]
+    },
+    {
+      "key": "tooth_status",
+      "type": "textarea",
+      "label": "초진 시 치아상태",
+      "section": "teeth",
+      "maxLength": 300,
+      "placeholder": "예) 16 충치(우식), 21 파절, 36 신경치료 상태, 46 기존 크라운, 47 이미 발거"
+    },
+    {
+      "key": "prosthesis",
+      "type": "radio",
+      "label": "기존 틀니·브릿지·임플란트",
+      "section": "teeth",
+      "options": [
+        {
+          "value": "none",
+          "label": "해당없음"
+        },
+        {
+          "value": "wearing",
+          "label": "장착중"
+        }
+      ]
+    },
+    {
+      "key": "prosthesis_detail",
+      "type": "text",
+      "label": "장착 종류·치아번호",
+      "section": "teeth",
+      "maxLength": 100,
+      "visible_when": {
+        "field": "prosthesis",
+        "eq": "wearing"
+      },
+      "required_when": {
+        "field": "prosthesis",
+        "eq": "wearing"
+      }
+    },
+    {
+      "key": "hospital_name",
+      "type": "text",
+      "label": "병(의)원명",
+      "section": "clinic",
+      "maxLength": 50
+    },
+    {
+      "key": "hospital_reg_no",
+      "type": "text",
+      "label": "요양기관번호·사업자번호",
+      "section": "clinic",
+      "maxLength": 20
+    },
+    {
+      "key": "hospital_phone",
+      "type": "phone",
+      "label": "병원 전화번호",
+      "section": "clinic"
+    },
+    {
+      "key": "hospital_address",
+      "type": "text",
+      "label": "병원 주소",
+      "section": "clinic",
+      "maxLength": 100
+    },
+    {
+      "key": "doctor_name",
+      "type": "text",
+      "label": "담당 의사 성명",
+      "section": "clinic",
+      "maxLength": 30
+    },
+    {
+      "key": "doctor_license_no",
+      "type": "text",
+      "label": "의사 면허번호",
+      "section": "clinic",
+      "maxLength": 20
+    },
+    {
+      "key": "written_date",
+      "type": "date",
+      "label": "작성일자",
+      "section": "clinic"
     }
   ],
-  "parties": [{ "role": "insured", "label": "환자(피보험자)", "required": true, "signature": false }],
-  "attachments": { "maxPages": 50 }
+  "parties": [
+    {
+      "role": "insured",
+      "label": "환자(피보험자)",
+      "required": true,
+      "signature": false
+    }
+  ],
+  "attachments": {
+    "maxPages": 50
+  }
 }
