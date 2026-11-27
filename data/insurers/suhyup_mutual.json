@@ -18,12 +18,6 @@
       "claimFaxNumber": null,
       "claimFaxMode": "customer_issued",
       "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-4119. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다."
-    },
-    {
-      "line": "mutual",
-      "claimFaxNumber": null,
-      "claimFaxMode": "customer_issued",
-      "claimLimitNote": "공제 분류 청구(2026-11-27 사용자 구성안). 팩스는 life 업권과 같은 번호. 사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-4119. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다."
     }
   ]
 }

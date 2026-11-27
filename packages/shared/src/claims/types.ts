@@ -39,8 +39,38 @@ export const CLAIM_LINE_LABELS: Record<InsuranceLine, string> = {
   other: '기타',
 };
 
-/** 새로 고를 수 있는 업권(화면 순서: 생명·손해·치아·공제·기타, 2026-11-27 사용자 구성안). 펫보험·배상책임은 2026-11-27 사용자 지시로 뺐다 — 기존 기록은 CLAIM_LINE_LABELS 로 계속 보인다(DB enum 은 forward-only 라 남김). */
-export const SELECTABLE_LINES: readonly InsuranceLine[] = ['life', 'non_life', 'dental', 'mutual', 'other'];
+/** 새로 고를 수 있는 업권(증권 보험 종류). 청구 작성의 공제·기타는 업권이 아니라 보험사 묶음(CLAIM_INSURER_GROUPS) — 보험사 자기 양식 업권으로 쓴다. 펫보험·배상책임은 2026-11-27 사용자 지시로 뺐다 — 기존 기록은 CLAIM_LINE_LABELS 로 계속 보인다(DB enum 은 forward-only 라 남김). */
+export const SELECTABLE_LINES: readonly InsuranceLine[] = ['life', 'non_life', 'dental'];
+
+/**
+ * 청구 작성 보험 종류의 공제·기타(2026-11-27 사용자 구성안 1.4·1.5). 업권이 아니라 보험사 묶음이다:
+ * 보험사를 고르면 그 보험사가 가진 자기 양식의 업권(line)으로 작성한다(공통 양식으로 합치지 않음).
+ */
+export const CLAIM_INSURER_GROUPS = {
+  mutual: {
+    label: '공제',
+    insurers: [
+      { code: 'thek_mutual', name: '한국교직원공제회', line: 'life' },
+      { code: 'post_office', name: '우정사업본부', line: 'life' },
+      { code: 'suhyup_mutual', name: '수협중앙회', line: 'life' },
+      { code: 'shinhyup_mutual', name: '신협중앙회', line: 'life' },
+      { code: 'mg_saemaeul', name: '새마을금고', line: 'life' },
+      { code: 'yebyeol_general', name: '예별손해', line: 'non_life' },
+    ],
+  },
+  other: {
+    label: '기타',
+    insurers: [
+      { code: 'kyobo_lifeplanet', name: '교보라이프플래닛', line: 'life' },
+      { code: 'shinhan_ez', name: '신한EZ손해', line: 'non_life' },
+      { code: 'kakaopay_insurance', name: '카카오손해', line: 'non_life' },
+    ],
+  },
+} as const satisfies Record<
+  string,
+  { label: string; insurers: readonly { code: string; name: string; line: InsuranceLine }[] }
+>;
+export type ClaimInsurerGroup = keyof typeof CLAIM_INSURER_GROUPS;
 
 export type ClaimSignMode = 'in_person' | 'untact';
 export type ClaimSource = 'planner' | 'reclaim' | 'untact_link' | 'webzine';

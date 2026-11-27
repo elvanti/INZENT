@@ -35,7 +35,7 @@ afterEach(() => {
 
 describe('템플릿', () => {
   it('data/claim-templates를 전부 로드, 민감 항목은 저장 값에서 뺀다', () => {
-    expect(TEMPLATES.map((t) => t.id)).toEqual(['dental/v1', 'liability/v0', 'liability/v1', 'life/v1', 'life/v2', 'mutual/v1', 'non_life/v1', 'other/v1', 'pet/v1', 'pet/v2']);
+    expect(TEMPLATES.map((t) => t.id)).toEqual(['dental/v1', 'liability/v0', 'liability/v1', 'life/v1', 'life/v2', 'non_life/v1', 'pet/v1', 'pet/v2']);
     const pet = TEMPLATES.find((t) => t.id === 'pet/v1')!.template;
     expect(nonSensitiveValues(pet, { diagnosis: '골절', treatment_detail: 'x', pet_name: '초코' })).toEqual({ pet_name: '초코' });
   });
@@ -94,6 +94,31 @@ describe('청구 작성', () => {
       line: 'non_life', signMode: 'in_person', insuredCustomerId: null, insuredName: '홍길동', accidentType: 'disease', accidentDate: null, insuredIsMinor: false,
       values: { accident_detail_mode: 'attached' },
     });
+  });
+});
+
+describe('청구 작성 — 공제·기타', () => {
+  it('공제를 고르면 그 묶음의 보험사를 고르고, 그 보험사 양식 업권으로 저장한 뒤 청구 보험사로 지정한다', async () => {
+    const api = fakeApi({
+      'GET /v1/insurers?line=life': () => [200, { items: [{ id: 41, code: 'mg_saemaeul', name: '새마을금고', shortName: '새마을금고', faxAvailable: true, supportsGroupInsurance: false }] }],
+      'POST /v1/claims': () => [201, claim({ line: 'life', templateVersion: 2 })],
+      [`PUT /v1/claims/${CL}/targets`]: () => [200, claim({ line: 'life', templateVersion: 2 })],
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ line: 'life', templateVersion: 2 })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+    });
+    renderApp('/claims/new');
+    fireEvent.change(screen.getByLabelText(/^보험 종류/), { target: { value: 'mutual' } });
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/보험사를 골라/);
+    fireEvent.change(screen.getByLabelText(/^보험사/), { target: { value: 'mg_saemaeul' } });
+    // 새마을금고는 생명 양식 → 생명 v2 항목(청구 사유)
+    fireEvent.click(within(await screen.findByTestId('field-claim_reasons')).getByText('입원'));
+    await waitFor(() => expect(api.calls.some((c) => c.key === 'GET /v1/insurers?line=life')).toBe(true));
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === `PUT /v1/claims/${CL}/targets`)).toBe(true));
+    expect((api.calls.find((c) => c.key === 'POST /v1/claims')!.body as { line: string }).line).toBe('life');
+    expect(api.calls.find((c) => c.key === `PUT /v1/claims/${CL}/targets`)!.body).toEqual({ targets: [{ insurerId: 41 }] });
   });
 });
 

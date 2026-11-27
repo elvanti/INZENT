@@ -3,8 +3,10 @@ import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
+  CLAIM_INSURER_GROUPS,
   CLAIM_LINE_LABELS,
   SELECTABLE_LINES,
+  type ClaimInsurerGroup,
   type ClaimAccidentType,
   type InsuranceLine,
 } from '@bozone/shared';
@@ -13,7 +15,7 @@ import { generatedApi } from '../../../platform/api/generated';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
-import { useGetClaimQuery } from '../api';
+import { useGetClaimQuery, useListInsurersQuery as useClaimInsurersQuery, useSetClaimTargetsMutation } from '../api';
 import {
   ClaimSensitiveDecryptError,
   ClaimSensitiveUnreadableError,
@@ -36,6 +38,10 @@ const { useListCustomersQuery, useGetCustomerQuery } = generatedApi;
 
 // 새 청구에서 고르는 업권(생명·손해·치아). 양식이 있는 것만
 const LINES = SELECTABLE_LINES.filter((l) => TEMPLATES.some((t) => t.template.line === l));
+const GROUPS = Object.keys(CLAIM_INSURER_GROUPS) as ClaimInsurerGroup[];
+/** 보험 종류 선택값: 업권 또는 공제·기타 묶음 */
+type Kind = InsuranceLine | ClaimInsurerGroup;
+const isGroup = (k: Kind): k is ClaimInsurerGroup => k in CLAIM_INSURER_GROUPS;
 
 /**
  * 청구 작성(/claims/new, ?customerId=)·수정(/claims/:id/edit, 작성 중만). 저장하면 상세로.
@@ -65,6 +71,14 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     confirm: NonNullable<ReturnType<typeof saveConfirmation>>;
   } | null>(null);
   const [line, setLine] = useState<InsuranceLine>(LINES.includes('non_life') ? 'non_life' : LINES[0]!);
+  // 공제·기타: 묶음과 고른 보험사(그 보험사 양식 업권으로 작성, 저장하면 청구 보험사로 지정)
+  const [kind, setKind] = useState<Kind>(line);
+  const [groupInsurer, setGroupInsurer] = useState('');
+  const [setTargets] = useSetClaimTargetsMutation();
+  const groupLine = isGroup(kind)
+    ? CLAIM_INSURER_GROUPS[kind].insurers.find((i) => i.code === groupInsurer)?.line
+    : undefined;
+  const lineInsurers = useClaimInsurersQuery({ line: groupLine ?? 'life' }, { skip: !groupLine || Boolean(id) });
   const [customerQ, setCustomerQ] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(preset);
   const [insuredName, setInsuredName] = useState('');
@@ -217,6 +231,17 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
         fx?.revokedLinks ? `서명 링크 ${fx.revokedLinks}건이 취소되었습니다.` : '',
       ].filter(Boolean);
       if (done.length) toast.show({ tone: 'warning', title: `저장했습니다. ${done.join(' ')}` });
+      // 공제·기타에서 고른 보험사를 청구 보험사로 지정(실패해도 청구는 저장됨 — 상세에서 다시 고를 수 있다)
+      const target = groupLine ? lineInsurers.data?.items.find((i) => i.code === groupInsurer) : undefined;
+      if (!id && target)
+        await setTargets({ id: saved.id, body: { targets: [{ insurerId: target.id }] } })
+          .unwrap()
+          .catch(() =>
+            toast.show({
+              tone: 'warning',
+              title: '보험사를 지정하지 못했습니다. 상세에서 청구할 보험사를 골라 주세요.',
+            }),
+          );
       navigate(`/claims/${saved.id}`, { replace: true });
     } catch (err) {
       const info = errorOf(err);
@@ -230,6 +255,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setShowAll(true);
+    if (isGroup(kind) && !groupInsurer) return setError('보험사를 골라 주세요.');
     if (!insuredName.trim()) return setError('피보험자를 고르거나 이름을 입력해 주세요.');
     if (issues > 0) return setError(`확인이 필요한 항목이 ${issues}개 있습니다.`);
     setError(null);
@@ -277,13 +303,40 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
             {id ? (
               <p className={styles.muted}>{CLAIM_LINE_LABELS[line]}</p>
             ) : (
-              <Select
-                label="보험 종류"
-                required
-                options={LINES.map((l) => ({ value: l, label: CLAIM_LINE_LABELS[l] }))}
-                value={line}
-                onValueChange={(v) => v && (setLine(v as InsuranceLine), setValues({}))}
-              />
+              <>
+                <Select
+                  label="보험 종류"
+                  required
+                  options={[
+                    ...LINES.map((l) => ({ value: l, label: CLAIM_LINE_LABELS[l] })),
+                    ...GROUPS.map((g) => ({ value: g, label: CLAIM_INSURER_GROUPS[g].label })),
+                  ]}
+                  value={kind}
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    setKind(v as Kind);
+                    setGroupInsurer('');
+                    if (!isGroup(v as Kind)) setLine(v as InsuranceLine);
+                    setValues({});
+                  }}
+                />
+                {isGroup(kind) ? (
+                  <Select
+                    label="보험사"
+                    required
+                    help="고른 보험사의 청구서 양식으로 작성하고, 저장하면 청구할 보험사로 지정합니다"
+                    options={CLAIM_INSURER_GROUPS[kind].insurers.map((i) => ({ value: i.code, label: i.name }))}
+                    value={groupInsurer}
+                    onValueChange={(v) => {
+                      const ins = CLAIM_INSURER_GROUPS[kind].insurers.find((i) => i.code === v);
+                      if (!ins) return;
+                      setGroupInsurer(ins.code);
+                      setLine(ins.line);
+                      setValues({});
+                    }}
+                  />
+                ) : null}
+              </>
             )}
             <TextField
               label="피보험자 이름"
