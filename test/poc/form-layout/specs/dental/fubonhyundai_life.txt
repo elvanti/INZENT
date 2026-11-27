@@ -1,0 +1,11 @@
+dental fubonhyundai_life 푸본현대생명.pdf 1
+# 주민번호 칸 가운데 "-" 인쇄
+1 60 733.5 party.insured.name w=145 size=8
+1 294 733.5 party.insured.rrn size=8
+1 88 710.8 field.onset_cause c size=8 value=disease
+1 120.2 710.8 field.onset_cause c size=8 value=injury
+1 152.5 710.8 field.onset_cause c size=8 value=other
+1 182 710.8 field.onset_cause_other w=150 size=8
+1 468 733.5 field.first_visit_date.year size=8
+1 511 733.5 field.first_visit_date.month size=8
+1 543 733.5 field.first_visit_date.day size=8

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "kyobo_life",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "kyobo_life/dental.pdf",
+    "sha256": "8b3ba87e4d72bdb0059e5a5aad0749d049813ce35b0e17b0ca6f1dea1e860f42"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 86, "y": 735.8, "w": 225, "size": 8 },
+    { "source": "party.insured.birth", "kind": "text", "page": 1, "x": 355, "y": 735.8, "w": 200, "size": 8 },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 126, "y": 710.1, "size": 8, "value": "disease" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 169, "y": 710.1, "size": 8, "value": "injury" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 212, "y": 710.1, "size": 8, "value": "other" },
+    { "source": "field.onset_cause_other", "kind": "text", "page": 1, "x": 241, "y": 710.1, "w": 32, "size": 8 },
+    { "source": "field.first_visit_date", "kind": "text", "page": 1, "x": 355, "y": 710.1, "w": 200, "size": 8 }
+  ]
+}

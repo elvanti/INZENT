@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "dongyang_life",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "dongyang_life/dental.pdf",
+    "sha256": "42de553b5b47a5952b60a25454a30a6e69ab24993209ab21230b8a30ec8009da"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 78, "y": 717.8, "w": 120, "size": 8 },
+    { "source": "party.insured.rrn_front", "kind": "text", "page": 1, "x": 278, "y": 717.8, "size": 8 },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 145.8, "y": 699, "size": 8, "value": "disease" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 186, "y": 699, "size": 8, "value": "injury" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 228.3, "y": 699, "size": 8, "value": "other" },
+    { "source": "field.onset_cause_other", "kind": "text", "page": 1, "x": 262, "y": 699, "w": 44, "size": 8 },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 467, "y": 699.8, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 505, "y": 699.8, "size": 8 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 531, "y": 699.8, "size": 8 }
+  ]
+}

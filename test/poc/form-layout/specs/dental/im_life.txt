@@ -1,0 +1,7 @@
+dental im_life iM라이프생명.pdf 1
+1 76 754.2 party.insured.name w=110 size=8
+1 256 754.2 party.insured.rrn w=135 size=8
+1 442 754.2 field.first_visit_date w=120 size=8
+1 481 732.5 field.onset_cause c size=8 value=disease
+1 520 732.5 field.onset_cause c size=8 value=injury
+1 560 732.5 field.onset_cause c size=8 value=other

@@ -1,0 +1,6 @@
+dental lina_life 라이나생명.pdf 1
+1 88 681.2 party.insured.name w=105 size=8
+1 232 681.2 party.insured.rrn w=150 size=8
+1 461 681.2 field.first_visit_date.year size=8
+1 499 681.2 field.first_visit_date.month size=8
+1 528 681.2 field.first_visit_date.day size=8

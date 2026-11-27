@@ -1,0 +1,10 @@
+dental samsung_fire 삼성화재.pdf 1
+1 102 684.7 party.insured.name w=125 size=8
+1 276 684.7 party.insured.rrn w=125 size=8
+1 126 670.4 field.onset_cause c size=8 value=disease
+1 158 670.4 field.onset_cause c size=8 value=injury
+1 191 670.4 field.onset_cause c size=8 value=other
+1 218 670.4 field.onset_cause_other w=315 size=8
+1 469 684.7 field.first_visit_date.year size=8
+1 502 684.7 field.first_visit_date.month size=8
+1 523 684.7 field.first_visit_date.day size=8

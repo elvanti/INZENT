@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "hyundai_marine",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "hyundai_marine/dental.pdf",
+    "sha256": "4a79fe7c59a6378c8e3e05304f5d81aa138611e62140ba42c0e2e77b3dcf6e20"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 6, "x": 320, "y": 707.8, "w": 95, "size": 8 },
+    { "source": "party.insured.name", "kind": "text", "page": 6, "x": 89, "y": 670.3, "w": 115, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 6, "x": 302, "y": 670.3, "size": 8 },
+    {
+      "source": "field.onset_cause",
+      "kind": "check",
+      "page": 6,
+      "x": 187.8,
+      "y": 653.6,
+      "size": 8,
+      "value": "disease"
+    },
+    { "source": "field.onset_cause", "kind": "check", "page": 6, "x": 113.6, "y": 653.6, "size": 8, "value": "injury" },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 6, "x": 487, "y": 670.6, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 6, "x": 520, "y": 670.6, "size": 8 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 6, "x": 543, "y": 670.6, "size": 8 }
+  ]
+}

@@ -1,0 +1,10 @@
+dental hyundai_marine 현대해상.pdf 1
+# 1~5쪽은 일반 청구서, 6쪽이 치과치료확인서
+6 320 707.8 party.insured.name w=95 size=8
+6 89 670.3 party.insured.name w=115 size=8
+6 302 670.3 party.insured.rrn size=8
+6 187.8 653.6 field.onset_cause c size=8 value=disease
+6 113.6 653.6 field.onset_cause c size=8 value=injury
+6 487 670.6 field.first_visit_date.year size=8
+6 520 670.6 field.first_visit_date.month size=8
+6 543 670.6 field.first_visit_date.day size=8

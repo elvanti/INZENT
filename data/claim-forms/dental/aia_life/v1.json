@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "aia_life",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "aia_life/dental.pdf",
+    "sha256": "2f03c40f5dec6a6e304ce39924036c27bc90f5781eb4fea1f72965877a4d3647"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 95, "y": 728.8, "w": 130, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 270, "y": 728.8, "w": 130, "size": 8 },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 473, "y": 728.8, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 510, "y": 728.8, "size": 8 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 533, "y": 728.8, "size": 8 }
+  ]
+}

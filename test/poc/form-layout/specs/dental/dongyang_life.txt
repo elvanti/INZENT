@@ -1,0 +1,11 @@
+dental dongyang_life 동양생명.pdf 1
+# 주민번호 뒷자리는 양식에 ******* 로 인쇄 — 앞 6자리만
+1 78 717.8 party.insured.name w=120 size=8
+1 278 717.8 party.insured.rrn_front size=8
+1 145.8 699 field.onset_cause c size=8 value=disease
+1 186 699 field.onset_cause c size=8 value=injury
+1 228.3 699 field.onset_cause c size=8 value=other
+1 262 699 field.onset_cause_other w=44 size=8
+1 467 699.8 field.first_visit_date.year size=8
+1 505 699.8 field.first_visit_date.month size=8
+1 531 699.8 field.first_visit_date.day size=8

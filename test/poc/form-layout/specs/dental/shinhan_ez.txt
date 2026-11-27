@@ -1,0 +1,8 @@
+dental shinhan_ez 신한EZ손해보험.pdf 1
+1 96 736.5 party.insured.name w=100 size=8
+1 253 736.5 party.insured.rrn w=130 size=8
+1 418 736.5 field.first_visit_date w=140 size=8
+1 113.1 721.2 field.onset_cause c size=8 value=disease
+1 157.2 721.2 field.onset_cause c size=8 value=injury
+1 201.4 721.2 field.onset_cause c size=8 value=other
+1 237 721.2 field.onset_cause_other w=160 size=8

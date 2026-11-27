@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "lotte_insurance",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "lotte_insurance/dental.pdf",
+    "sha256": "4e3af2913dfc3d6cbe112f29ec9fa600a27eebc2a66abed4b647dd7ea18a3e59"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 95, "y": 734.5, "w": 85, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 249, "y": 734.5, "w": 128, "size": 8 },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 370, "y": 717.5, "size": 8, "value": "disease" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 404, "y": 717.5, "size": 8, "value": "injury" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 437, "y": 717.5, "size": 8, "value": "other" },
+    { "source": "field.onset_cause_other", "kind": "text", "page": 1, "x": 467, "y": 717.5, "w": 80, "size": 8 },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 456, "y": 734.5, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 497, "y": 734.5, "size": 8 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 525, "y": 734.5, "size": 8 }
+  ]
+}

@@ -1,0 +1,8 @@
+dental hana_insurance 하나손해보험.pdf 1
+1 82 744.1 party.insured.name w=140 size=8
+1 285 744.1 party.insured.rrn w=130 size=8
+1 507 744.1 field.onset_cause c size=8 value=disease
+1 541 744.1 field.onset_cause c size=8 value=injury
+1 130 713.7 field.first_visit_date.year size=8
+1 193 713.7 field.first_visit_date.month size=8
+1 255 713.7 field.first_visit_date.day size=8

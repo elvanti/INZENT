@@ -1,0 +1,6 @@
+dental aia_life AIA생명.pdf 1
+1 95 728.8 party.insured.name w=130 size=8
+1 270 728.8 party.insured.rrn w=130 size=8
+1 473 728.8 field.first_visit_date.year size=8
+1 510 728.8 field.first_visit_date.month size=8
+1 533 728.8 field.first_visit_date.day size=8

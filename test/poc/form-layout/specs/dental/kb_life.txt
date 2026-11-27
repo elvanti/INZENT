@@ -1,0 +1,12 @@
+dental kb_life KB라이프생명.pdf 1
+1 72 687.3 party.insured.name w=145 size=8
+1 296 687.3 party.insured.birth_year size=8
+1 337 687.3 party.insured.birth_month size=8
+1 366 687.3 party.insured.birth_day size=8
+1 271 673.2 field.onset_cause c size=8 value=disease
+1 307 673.2 field.onset_cause c size=8 value=injury
+1 343 673.2 field.onset_cause c size=8 value=other
+1 372 673.2 field.onset_cause_other w=190 size=8
+1 481 687.3 field.first_visit_date.year size=8
+1 521 687.3 field.first_visit_date.month size=8
+1 550 687.3 field.first_visit_date.day size=8

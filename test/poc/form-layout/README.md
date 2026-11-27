@@ -17,7 +17,9 @@ node scripts/render.mjs <pdf> <쪽> out/a.png [layout.json|-] [x0,y0,x1,y1]   # 
 - `field.<key>`: 청구 템플릿 필드(`data/claim-templates/<업권>/v<N>.json`). 검증이 템플릿에 있는지 본다.
 - `party.<역할>.<항목>`: 역할은 템플릿 `parties`(insured·contractor·beneficiary·guardian_father·guardian_mother). 항목은 아래로 쓴다(아직 렌더러가 없어 여기서 정함):
   `name` 성명 · `rrn` 주민등록번호 · `birth_sex` 생년월일-성별(900101-1) · `phone` 휴대폰 · `address` 주소 · `email` · `job` 직업/직무 ·
-  `bank_name` 은행 · `account_number` 계좌번호 · `account_holder` 예금주 · `signature` 서명(kind signature).
+  `bank_name` 은행 · `account_number` 계좌번호 · `account_holder` 예금주 · `signature` 서명(kind signature) ·
+  `birth` 생년월일(YYYY.MM.DD) · `birth_year`·`birth_month`·`birth_day` 년·월·일 칸이 나뉜 생년월일 · `rrn_front` 주민번호 앞 6자리(뒷자리가 양식에 인쇄된 경우).
+- 날짜 필드는 `field.<key>.year`·`.month`·`.day` 로 년·월·일 칸에 나눠 찍을 수 있다(검증: 날짜 필드에만).
 - `check` 칸: `value`가 있으면 값이 같을 때, 없으면 값이 있을 때 표시. boolean 필드는 `"true"`/`"false"`.
 
 ## 지금 못 찍는 칸 (값 출처가 없음)
@@ -53,7 +55,11 @@ node scripts/render.mjs <pdf> <쪽> out/a.png [layout.json|-] [x0,y0,x1,y1]   # 
 
 생명: 교보·삼성생명·신한라이프·KB라이프·NH농협생명·DB생명·흥국생명(쪽 2550x3561)·하나생명·KDB생명·ABL생명·메트라이프·미래에셋생명·iM라이프·처브라이프·라이나생명·동양생명·푸본현대생명·AIA생명(스캔)·한화생명(스캔).
 공제(생명·손해 겸 공통 양식이라 life 에 둠, 손해 업권 배치는 같은 좌표로 복사하면 됨): 우체국보험·수협·신협(스캔)·MG새마을금고·The·K.
-IBK연금보험은 청구서 없음(청구 대상 아님). 치과치료확인서 32개는 받아만 두었고 배치하지 않았다(치과 템플릿이 없음).
+IBK연금보험은 청구서 없음(청구 대상 아님).
+
+치과치료확인서(업권 dental, 템플릿 dental/v1, 2026-11-27): 원본 `data/claim-forms/_base/dental/<보험사>.pdf`, 키 `<code>/dental.pdf`, 명세 `specs/dental/<code>.txt`.
+30곳 배치(환자명·주민번호 또는 생년월일·초진일·발병원인). 의료진 기재 칸(치아번호·치료내용·의사 서명)은 배치하지 않는다.
+스캔: AIG·DB손해·미래에셋(격자로 잼). 현대해상은 6쪽, 한화손해는 초진일·원인 칸이 없어 성명·주민번호만. 캐롯·라이나손해는 보험사 목록에서 빠져 제외.
 
 - `scripts/pdf.mjs`: 한글 CID 글꼴(삼성화재·하나생명·DB생명·푸본현대 등)은 pdf.js 에 cMap 경로를 **파일 경로**로 줘야 그려지고 추출된다(URL 로 주면 한글 폴더 이름이 퍼센트 인코딩돼 못 읽음).
 - `scripts/sheet.mjs`: 여러 쪽을 작게 한 장에 모아 서명 칸이 있는 쪽을 찾는다.

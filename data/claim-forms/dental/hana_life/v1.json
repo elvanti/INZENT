@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "hana_life",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "hana_life/dental.pdf",
+    "sha256": "365d9401ce46089bb4b91544bf4c70e71aaf18206dbdaf9c05d714d699809f1f"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 80, "y": 650, "w": 185, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 324, "y": 650, "w": 150, "size": 8 },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 97, "y": 630.4, "size": 8, "value": "disease" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 137, "y": 630.4, "size": 8, "value": "injury" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 178, "y": 630.4, "size": 8, "value": "other" },
+    { "source": "field.onset_cause_other", "kind": "text", "page": 1, "x": 207, "y": 630.4, "w": 42, "size": 8 },
+    { "source": "field.first_visit_date", "kind": "text", "page": 1, "x": 337, "y": 630.1, "w": 150, "size": 8 }
+  ]
+}

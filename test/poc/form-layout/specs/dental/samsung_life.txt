@@ -1,0 +1,6 @@
+dental samsung_life 삼성생명.pdf 1
+1 82 730.7 party.insured.name w=115 size=8
+1 240 730.7 party.insured.rrn w=145 size=8
+1 448 730.7 field.first_visit_date.year size=8
+1 494 730.7 field.first_visit_date.month size=8
+1 531 730.7 field.first_visit_date.day size=8

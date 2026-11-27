@@ -1,0 +1,11 @@
+dental db_insurance DB손해보험.pdf 1
+# 스캔(쪽 571x818) — render.mjs 격자로 잼
+1 89 739 party.insured.name w=110 size=8
+1 273 739 party.insured.birth w=95 size=8
+1 94.6 723 field.onset_cause c size=8 value=disease
+1 132 723 field.onset_cause c size=8 value=injury
+1 170 723 field.onset_cause c size=8 value=other
+1 200 723 field.onset_cause_other w=60 size=8
+1 418 723 field.first_visit_date.year size=8
+1 465 723 field.first_visit_date.month size=8
+1 503 723 field.first_visit_date.day size=8

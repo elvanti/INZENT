@@ -1,0 +1,4 @@
+dental hanwha_general 한화손해보험.pdf 1
+# 초진일·원인 칸 없음(치과 기재)
+1 80 725.4 party.insured.name w=135 size=8
+1 274 725.4 party.insured.rrn w=122 size=8

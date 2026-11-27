@@ -1,0 +1,7 @@
+dental kdb_life KDB생명.pdf 1
+# 주민번호 칸 가운데 "-" 인쇄 — 앞 6자리가 그 앞에 오게 x 를 맞춤
+1 90 700.5 party.insured.name w=110 size=8
+1 293 700.5 party.insured.rrn size=8
+1 464 700.5 field.first_visit_date.year size=8
+1 504 700.5 field.first_visit_date.month size=8
+1 534 700.5 field.first_visit_date.day size=8

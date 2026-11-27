@@ -1,6 +1,6 @@
 // 간단한 줄 형식 명세 → data/claim-forms/<line>/<code>/v1.json (sha256 은 원본 PDF 에서 계산).
 //   node scripts/make.mjs <명세 파일>
-// 명세 첫 줄: <line> <보험사 code> <원본 파일 이름(_base/general 아래)> <templateVersion>
+// 명세 첫 줄: <line> <보험사 code> <원본 파일 이름(_base/general 아래, dental 은 _base/dental 아래)> <templateVersion>
 // 다음 줄들: <쪽> <x> <y> <source> [t|c|s] [w=..] [size=..] [value=..]   (t 텍스트 기본, c 체크, s 서명) · # 주석
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -14,7 +14,9 @@ const lines = fs
   .map((l) => l.replace(/#.*/, '').trim())
   .filter(Boolean);
 const [line, code, file, tv] = lines.shift().split(/\s+/);
-const pdf = fs.readFileSync(path.join(root, 'data/claim-forms/_base/general', file));
+// 치아(dental)는 치과치료확인서 원본(_base/dental, 키 <code>/dental.pdf), 나머지는 일반 청구서
+const kind = line === 'dental' ? 'dental' : 'general';
+const pdf = fs.readFileSync(path.join(root, 'data/claim-forms/_base', kind, file));
 const KIND = { t: 'text', c: 'check', s: 'signature' };
 const fieldMap = lines.map((l) => {
   const [page, x, y, source, ...rest] = l.split(/\s+/);
@@ -35,7 +37,7 @@ const out = {
   insurer: code,
   version: 1,
   status: 'draft',
-  basePdf: { key: `${code}/general.pdf`, sha256: crypto.createHash('sha256').update(pdf).digest('hex') },
+  basePdf: { key: `${code}/${kind}.pdf`, sha256: crypto.createHash('sha256').update(pdf).digest('hex') },
   fieldMap,
 };
 const dest = path.join(root, 'data/claim-forms', line, code, 'v1.json');

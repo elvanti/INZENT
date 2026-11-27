@@ -1,0 +1,9 @@
+dental aig_general AIG손해보험.pdf 1
+# 스캔 — render.mjs 격자로 잼
+1 82 714 party.insured.name w=130 size=8
+1 275 714 party.insured.rrn w=135 size=8
+1 506 714 field.onset_cause c size=8 value=disease
+1 542 714 field.onset_cause c size=8 value=injury
+1 466 689 field.first_visit_date.year size=8
+1 503 689 field.first_visit_date.month size=8
+1 536 689 field.first_visit_date.day size=8

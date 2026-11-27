@@ -1,0 +1,9 @@
+dental chubb_life 처브라이프.pdf 1
+# 원인은 질병·재해만(재해 = 상해)
+1 75 689.5 party.insured.name w=135 size=8
+1 273 689.5 party.insured.rrn w=110 size=8
+1 105 671 field.onset_cause c size=8 value=disease
+1 162 671 field.onset_cause c size=8 value=injury
+1 285 671 field.first_visit_date.year size=8
+1 329 671 field.first_visit_date.month size=8
+1 362 671 field.first_visit_date.day size=8

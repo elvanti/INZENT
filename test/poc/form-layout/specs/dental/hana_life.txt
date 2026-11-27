@@ -1,0 +1,8 @@
+dental hana_life 하나생명.pdf 1
+1 80 650 party.insured.name w=185 size=8
+1 324 650 party.insured.rrn w=150 size=8
+1 97 630.4 field.onset_cause c size=8 value=disease
+1 137 630.4 field.onset_cause c size=8 value=injury
+1 178 630.4 field.onset_cause c size=8 value=other
+1 207 630.4 field.onset_cause_other w=42 size=8
+1 337 630.1 field.first_visit_date w=150 size=8

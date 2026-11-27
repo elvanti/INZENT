@@ -1,0 +1,10 @@
+dental db_life DB생명.pdf 1
+1 70 738 party.insured.name w=270 size=8
+1 404 738 party.insured.rrn w=150 size=8
+1 101 720.8 field.onset_cause c size=8 value=disease
+1 150 720.8 field.onset_cause c size=8 value=injury
+1 200 720.8 field.onset_cause c size=8 value=other
+1 229 720.8 field.onset_cause_other w=88 size=8
+1 452 721 field.first_visit_date.year size=8
+1 496 721 field.first_visit_date.month size=8
+1 540 721 field.first_visit_date.day size=8

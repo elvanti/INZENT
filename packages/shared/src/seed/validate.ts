@@ -176,6 +176,7 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
       if (head === 'field') {
         const fld = fields.get(a!);
         if (!fld) add(path, `${where}: 템플릿에 필드 ${a}가 없다`);
+        else if (b !== undefined && fld.type !== 'date') add(path, `${where}: .${b}는 날짜 필드에만`);
         else if (
           it.kind === 'check' &&
           fld.options &&

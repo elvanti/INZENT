@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "heungkuk_life",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "heungkuk_life/dental.pdf",
+    "sha256": "d208e8f21128145acdeb2e85a7be7acdf1b28466a8f118f4750c08bda8a630f3"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 61, "y": 735, "w": 62, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 165, "y": 735, "w": 100, "size": 8 },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 329, "y": 735, "size": 8, "value": "disease" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 368, "y": 735, "size": 8, "value": "injury" },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 480, "y": 735, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 515, "y": 735, "size": 8 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 540, "y": 735, "size": 8 }
+  ]
+}

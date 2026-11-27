@@ -1,0 +1,9 @@
+dental miraeasset_life 미래에셋생명.pdf 1
+# 스캔 — render.mjs 격자로 잼
+1 142 711 party.insured.name w=150 size=8
+1 402 711 party.insured.birth w=100 size=8
+1 175 691 field.onset_cause c size=8 value=disease
+1 228 691 field.onset_cause c size=8 value=injury
+1 470 691 field.first_visit_date.year size=8
+1 512 691 field.first_visit_date.month size=8
+1 544 691 field.first_visit_date.day size=8

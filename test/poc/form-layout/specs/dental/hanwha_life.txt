@@ -1,0 +1,10 @@
+dental hanwha_life 한화생명.pdf 1
+1 76 736.8 party.insured.name w=108 size=8
+1 232 736.8 party.insured.birth w=118 size=8
+1 88 710.1 field.onset_cause c size=8 value=disease
+1 130 710.1 field.onset_cause c size=8 value=injury
+1 174 710.1 field.onset_cause c size=8 value=other
+1 208 710.1 field.onset_cause_other w=128 size=8
+1 447 710.4 field.first_visit_date.year size=8
+1 498 710.4 field.first_visit_date.month size=8
+1 540 710.4 field.first_visit_date.day size=8

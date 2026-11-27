@@ -1,0 +1,6 @@
+dental heungkuk_fire 흥국화재.pdf 1
+1 82 717.4 party.insured.name w=98 size=8
+1 271 717.4 party.insured.rrn w=88 size=8
+1 82 694.6 field.first_visit_date w=98 size=8
+1 289.2 694.6 field.onset_cause c size=8 value=disease
+1 328.5 694.6 field.onset_cause c size=8 value=injury

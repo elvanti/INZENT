@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "lina_life",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "lina_life/dental.pdf",
+    "sha256": "203c1214159bc3960e685e49328a5e350a7b3bfbc4d33f8de6bc900fb147c25d"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 88, "y": 681.2, "w": 105, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 232, "y": 681.2, "w": 150, "size": 8 },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 461, "y": 681.2, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 499, "y": 681.2, "size": 8 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 528, "y": 681.2, "size": 8 }
+  ]
+}

@@ -92,8 +92,11 @@ export const SeedInsurerSchema = z
 
 export const SEED_LAYOUT_KINDS = ['text', 'check', 'signature', 'digits'] as const;
 
-/** 값 출처: field.<템플릿 필드 key> | party.<역할>.<항목>. 서명 칸은 party.<역할>.signature. */
-export const SEED_LAYOUT_SOURCE = /^(field\.[a-z][a-z0-9_]*|party\.[a-z_]+\.[a-z][a-z0-9_]*)$/;
+/**
+ * 값 출처: field.<템플릿 필드 key>[.year|.month|.day] | party.<역할>.<항목>. 서명 칸은 party.<역할>.signature.
+ * 날짜 필드의 .year·.month·.day 는 "년 월 일"로 칸이 나뉜 양식용(치과치료확인서 초진일 등).
+ */
+export const SEED_LAYOUT_SOURCE = /^(field\.[a-z][a-z0-9_]*(\.(year|month|day))?|party\.[a-z_]+\.[a-z][a-z0-9_]*)$/;
 
 export const SeedLayoutItemSchema = z
   .object({

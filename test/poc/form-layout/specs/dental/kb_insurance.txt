@@ -1,0 +1,10 @@
+dental kb_insurance KB손해보험.pdf 1
+1 77 714.8 party.insured.name w=95 size=8
+1 238 714.8 party.insured.rrn w=128 size=8
+1 404.4 697.8 field.onset_cause c size=8 value=disease
+1 363.4 697.8 field.onset_cause c size=8 value=injury
+1 441.3 697.8 field.onset_cause c size=8 value=other
+1 475 697.8 field.onset_cause_other w=82 size=8
+1 463 714.8 field.first_visit_date.year size=8
+1 509 714.8 field.first_visit_date.month size=8
+1 545 714.8 field.first_visit_date.day size=8

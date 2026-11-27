@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "samsung_life",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "samsung_life/dental.pdf",
+    "sha256": "1c8a1f46aacff990da71da959eab6312a80d3bcd574b0e32c01ddc4bd5f32d9b"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 82, "y": 730.7, "w": 115, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 240, "y": 730.7, "w": 145, "size": 8 },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 448, "y": 730.7, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 494, "y": 730.7, "size": 8 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 531, "y": 730.7, "size": 8 }
+  ]
+}

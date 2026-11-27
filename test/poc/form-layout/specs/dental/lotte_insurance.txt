@@ -1,0 +1,10 @@
+dental lotte_insurance 롯데손해보험.pdf 1
+1 95 734.5 party.insured.name w=85 size=8
+1 249 734.5 party.insured.rrn w=128 size=8
+1 370 717.5 field.onset_cause c size=8 value=disease
+1 404 717.5 field.onset_cause c size=8 value=injury
+1 437 717.5 field.onset_cause c size=8 value=other
+1 467 717.5 field.onset_cause_other w=80 size=8
+1 456 734.5 field.first_visit_date.year size=8
+1 497 734.5 field.first_visit_date.month size=8
+1 525 734.5 field.first_visit_date.day size=8

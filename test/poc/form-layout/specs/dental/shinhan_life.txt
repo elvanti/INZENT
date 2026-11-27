@@ -1,0 +1,10 @@
+dental shinhan_life 신한라이프.pdf 1
+1 85 697.7 party.insured.name w=255 size=8
+1 388 697.7 party.insured.birth w=170 size=8
+1 115 678.9 field.onset_cause c size=8 value=disease
+1 155 678.9 field.onset_cause c size=8 value=injury
+1 197 678.9 field.onset_cause c size=8 value=other
+1 227 678.9 field.onset_cause_other w=48 size=8
+1 435 678.9 field.first_visit_date.year size=8
+1 486 678.9 field.first_visit_date.month size=8
+1 522 678.9 field.first_visit_date.day size=8

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "kdb_life",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "kdb_life/dental.pdf",
+    "sha256": "5e285df5035bfa300c594dcdf12897c698f59bfe2801bf33409733be466a4d33"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 90, "y": 700.5, "w": 110, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 293, "y": 700.5, "size": 8 },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 464, "y": 700.5, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 504, "y": 700.5, "size": 8 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 534, "y": 700.5, "size": 8 }
+  ]
+}
