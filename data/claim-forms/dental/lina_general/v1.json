@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "lina_general",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "lina_general/dental.pdf",
+    "sha256": "74922c7b5a5a8ea565e731df1d5076ce27f61c11d2844bcbd8116531537a4d62"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 99, "y": 676.7, "w": 100, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 294, "y": 676.7, "size": 8 }
+  ]
+}

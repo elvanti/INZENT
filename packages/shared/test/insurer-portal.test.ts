@@ -11,10 +11,10 @@ import {
 } from '../src/insurer-portal/index.js';
 
 describe('insurer-portal 데이터', () => {
-  it('42곳: 손보 12 · 생보 21(IBK연금 안내 전용 포함) · 공제 6 · 기타 3, id 는 겹치지 않는다', () => {
+  it('43곳: 손보 13(라이나손해 포함) · 생보 21(IBK연금 안내 전용 포함) · 공제 6 · 기타 3, id 는 겹치지 않는다', () => {
     const count = (c: string) => INSURERS.filter((i) => i.category === c).length;
-    expect([count('nonlife'), count('life'), count('mutual'), count('other')]).toEqual([12, 21, 6, 3]);
-    expect(new Set(INSURERS.map((i) => i.id)).size).toBe(42);
+    expect([count('nonlife'), count('life'), count('mutual'), count('other')]).toEqual([13, 21, 6, 3]);
+    expect(new Set(INSURERS.map((i) => i.id)).size).toBe(43);
   });
 
   it('모든 주소는 http(s), 모든 번호는 전화 링크가 된다', () => {

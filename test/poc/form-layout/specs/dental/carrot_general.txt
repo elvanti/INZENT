@@ -1,0 +1,4 @@
+dental carrot_general 캐롯손해보험.pdf 1
+# 한화손해와 같은 양식(초진일·원인 칸 없음)
+1 80 725.5 party.insured.name w=135 size=8
+1 274 725.5 party.insured.rrn w=122 size=8

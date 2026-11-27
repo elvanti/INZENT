@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "carrot_general",
+  "version": 1,
+  "status": "draft",
+  "basePdf": {
+    "key": "carrot_general/dental.pdf",
+    "sha256": "d889ff7be132fb4a3f57119273c1809fbbbde1de55b4b6a45aec1776ff92162d"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 80, "y": 725.5, "w": 135, "size": 8 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 274, "y": 725.5, "w": 122, "size": 8 }
+  ]
+}

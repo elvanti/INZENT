@@ -1,0 +1,22 @@
+non_life lina_general 라이나손해보험.pdf 1
+# 1쪽 청구서 (서명 칸 없음, 자동차보험 칸 없음)
+1 150 634 party.beneficiary.name w=72
+1 291 634 party.beneficiary.rrn w=115
+1 468 634 party.beneficiary.phone w=95
+1 150 611 party.insured.name w=72
+1 291 611 party.insured.rrn w=115
+1 468 611 party.insured.phone w=95
+1 150 587 party.insured.address w=255 size=8
+1 468 587 party.insured.job w=95
+1 167 560 party.insured.name c size=8
+1 142 545 party.insured.phone w=150
+1 426 371 field.accident_place w=136
+1 98 338 field.accident_cause w=460
+1 98 186 party.beneficiary.account_holder w=75
+1 98 163 party.beneficiary.bank_name w=75
+1 262 163 party.beneficiary.account_number w=300
+# 4쪽 동의서 서명
+4 350 110 party.insured.name w=110
+4 470 105 party.insured.signature s w=50 size=9
+4 350 89 party.guardian_father.name w=110
+4 470 84 party.guardian_father.signature s w=50 size=9

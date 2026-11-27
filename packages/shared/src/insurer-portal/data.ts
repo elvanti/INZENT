@@ -166,6 +166,15 @@ export const INSURERS: readonly Insurer[] = [
     fax: [N('청구', '02-2011-4607')],
   },
   {
+    id: 'lina-general',
+    category: 'nonlife',
+    name: '라이나손해',
+    design: [L('설계전산', 'https://ga.linagi.com'), L('에이스전산', 'http://itm.aceinsurance.co.kr/')],
+    policy: [L('처브/라이나 상품공시실', 'https://www.chubb.com/kr-kr/disclosure/product-disclosure.html')],
+    phones: tel('1566-5800', '1833-9513', '02-6922-5100'),
+    fax: [N('청구', '02-6742-3992')],
+  },
+  {
     id: 'yebyeol-general',
     category: 'mutual',
     name: '예별손해',

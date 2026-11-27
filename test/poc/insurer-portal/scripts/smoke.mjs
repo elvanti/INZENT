@@ -58,7 +58,7 @@ try {
   await evaluate('localStorage.clear(); location.reload()');
   await sleep(1200);
 
-  check('전체 42곳', (await cards()) === 42);
+  check('전체 43곳', (await cards()) === 43);
   check('로고 41곳(한국교직원공제회는 로고가 없어 이름 글자)', (await evaluate('document.querySelectorAll(".ins-portal-grid img.ins-portal-tile-logo").length')) === 41);
   check('이름 글자 타일은 로고 없는 The·K 하나(화면 읽기용 이름은 있음)', (await evaluate('document.querySelectorAll(".ins-portal-tile b").length + ":" + document.querySelector(".ins-portal-tile").getAttribute("aria-label")')) === '1:삼성화재');
   await evaluate('Promise.all([...document.querySelectorAll(".ins-portal-tile-logo")].map(i => i.decode().catch(() => {})))');
