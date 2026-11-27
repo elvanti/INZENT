@@ -1,7 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
-import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, SELECTABLE_LINES, CONSENT_TYPE_LABELS, type InsuranceLine } from '@bozone/shared';
+import {
+  CLAIM_LINE_LABELS,
+  CLAIM_STATUS_LABELS,
+  SELECTABLE_LINES,
+  CONSENT_TYPE_LABELS,
+  type InsuranceLine,
+} from '@bozone/shared';
 import { Badge, Button, Checkbox, Dialog, Notice, RadioGroup, Select, TextField } from '@bozone/ui';
 import type { ConsentType } from '@bozone/shared';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
