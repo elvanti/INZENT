@@ -94,7 +94,7 @@ describe('청구 작성(민감 필드 포함 템플릿)', () => {
     fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
     expect(await screen.findByRole('heading', { name: '청구 7번 · 홍길동' })).toBeTruthy();
     const post = api.calls.find((c) => c.key === 'POST /v1/claims')!.body as Body;
-    expect(post.line).toBe('life');
+    expect((post as Body & { line?: string }).line).toBe('life');
     expect(post.values).toEqual({ claim_reasons: ['hospitalization'], accident_detail_mode: 'attached' });
     expect(post.dataKey!.wraps).toHaveLength(1);
     expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain(DIAG);
