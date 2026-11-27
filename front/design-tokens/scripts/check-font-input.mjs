@@ -3,6 +3,7 @@
 // 검사: (1) font.input 토큰(coarse 값) >= 16px. (2) CSS 에서 입력류 선택자의 16px 미만 font-size 는 `@media (pointer: coarse)` 밖에서만 허용.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { source } from './tokens.mjs';
 
 const MIN_PX = 16;
@@ -15,7 +16,8 @@ if (!(px >= MIN_PX)) {
 console.log(`font.input.fontSize ${fontSize} >= ${MIN_PX}px (coarse 포인터 기준)  OK`);
 
 // coarse 미디어쿼리 블록 안의 입력류 font-size 선언이 16px 미만이면 위반.
-const root = new URL('../../', import.meta.url).pathname;
+// URL.pathname 은 Windows 에서 '/C:/...' 라 join 하면 'C:\C:\...' 가 된다 — fileURLToPath 로 OS 경로를 얻는다
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const files = [];
 (function walk(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
