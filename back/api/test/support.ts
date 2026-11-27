@@ -105,6 +105,8 @@ export async function startTestApp(
     logStream?: Writable;
     /** 서버가 검증 뒤 받은 요청 본문을 모은다(G5: 서버가 받은 본문에 평문 없음) */
     bodies?: unknown[];
+    /** 보험사 원본 양식 PDF 찾기(form-pdfs) */
+    formPdf?: AuthDeps['formPdf'];
   } = {},
 ): Promise<TestApp> {
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
@@ -126,6 +128,7 @@ export async function startTestApp(
     totpKmsKeyVersion: 1,
     mailer: opts.mailer ?? { send: async (m) => (mails.push(m), { messageId: String(mails.length) }) },
     objectStore: new FakeObjectStore(),
+    ...(opts.formPdf && { formPdf: opts.formPdf }),
     webBaseUrl: ORIGIN,
     allowedOrigins: [ORIGIN],
     now: () => clock.now,

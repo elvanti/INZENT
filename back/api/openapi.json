@@ -2126,9 +2126,29 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "formLayoutId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "required": ["seq", "insurerId", "insurerName", "faxNumber", "isGroupInsurance", "status"],
+                        "required": [
+                          "seq",
+                          "insurerId",
+                          "insurerName",
+                          "faxNumber",
+                          "isGroupInsurance",
+                          "status",
+                          "formLayoutId"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -2352,9 +2372,29 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "formLayoutId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "required": ["seq", "insurerId", "insurerName", "faxNumber", "isGroupInsurance", "status"],
+                        "required": [
+                          "seq",
+                          "insurerId",
+                          "insurerName",
+                          "faxNumber",
+                          "isGroupInsurance",
+                          "status",
+                          "formLayoutId"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -2720,9 +2760,29 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "formLayoutId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "required": ["seq", "insurerId", "insurerName", "faxNumber", "isGroupInsurance", "status"],
+                        "required": [
+                          "seq",
+                          "insurerId",
+                          "insurerName",
+                          "faxNumber",
+                          "isGroupInsurance",
+                          "status",
+                          "formLayoutId"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -3030,9 +3090,29 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "formLayoutId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "required": ["seq", "insurerId", "insurerName", "faxNumber", "isGroupInsurance", "status"],
+                        "required": [
+                          "seq",
+                          "insurerId",
+                          "insurerName",
+                          "faxNumber",
+                          "isGroupInsurance",
+                          "status",
+                          "formLayoutId"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -3289,9 +3369,29 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "formLayoutId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "required": ["seq", "insurerId", "insurerName", "faxNumber", "isGroupInsurance", "status"],
+                        "required": [
+                          "seq",
+                          "insurerId",
+                          "insurerName",
+                          "faxNumber",
+                          "isGroupInsurance",
+                          "status",
+                          "formLayoutId"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -3537,9 +3637,29 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "formLayoutId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "required": ["seq", "insurerId", "insurerName", "faxNumber", "isGroupInsurance", "status"],
+                        "required": [
+                          "seq",
+                          "insurerId",
+                          "insurerName",
+                          "faxNumber",
+                          "isGroupInsurance",
+                          "status",
+                          "formLayoutId"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -3763,9 +3883,29 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "formLayoutId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "required": ["seq", "insurerId", "insurerName", "faxNumber", "isGroupInsurance", "status"],
+                        "required": [
+                          "seq",
+                          "insurerId",
+                          "insurerName",
+                          "faxNumber",
+                          "isGroupInsurance",
+                          "status",
+                          "formLayoutId"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -9728,6 +9868,86 @@
                   "required": ["items"],
                   "additionalProperties": false
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/claim-form-layouts/{id}": {
+      "get": {
+        "operationId": "getClaimFormLayout",
+        "tags": ["reference"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "fieldMap": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "basePdfAvailable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "fieldMap", "basePdfAvailable"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/claim-form-layouts/{id}/pdf": {
+      "get": {
+        "operationId": "getClaimFormLayoutPdf",
+        "tags": ["reference"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }

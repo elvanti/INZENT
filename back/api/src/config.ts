@@ -162,6 +162,8 @@ const Env = z
     BZ_MIGRATIONS_DIR: dirPath,
     /** data/ 디렉터리(개발 시드가 claim-templates 를 읽음). 없으면 소스 실행 기준 저장소 루트의 data/ */
     BZ_DATA_DIR: dirPath,
+    /** 보험사 원본 양식 PDF 폴더(저장소 밖, 제3자 공개 서식). 양식 배치의 sha256 과 같은 파일만 내준다. 없으면 자체 서식으로만 청구서를 만든다 */
+    BZ_FORMS_DIR: dirPath,
     /** 메일 어댑터(D-048). log: 개발 전용(본문·링크 토큰을 콘솔에 찍으므로 운영 금지), smtp: 운영(SES SMTP)·로컬 mailpit */
     BZ_MAILER: z.enum(['log', 'smtp']).optional(),
     BZ_SMTP_HOST: z.string().min(1).optional(),

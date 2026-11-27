@@ -7,6 +7,7 @@ import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/
 import type { Mailer } from '@bozone/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { formPdfSource } from './form-pdfs.js';
 import { LogMailer } from './adapters/mailer/log.js';
 import { SmtpMailer, type SmtpMailerOptions } from './adapters/mailer/smtp.js';
 import { FsObjectStore } from './adapters/object-store/fs.js';
@@ -156,6 +157,7 @@ export async function startServer(c: Config): Promise<Server> {
       totpKmsKeyVersion: c.BZ_TOTP_KMS_VERSION,
       mailer: mailerOf(c),
       objectStore,
+      formPdf: formPdfSource(c.BZ_FORMS_DIR),
       webBaseUrl: c.BZ_WEB_BASE_URL,
       allowedOrigins: c.BZ_ALLOWED_ORIGINS,
     },

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { bearer, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
 
 // 보험사 참조 목록: 업권별, 비활성 제외, 팩스번호 원문은 내보내지 않음(있음/없음만)
@@ -24,5 +25,49 @@ describe('GET /v1/insurers', () => {
     expect((await t.app.inject({ method: 'GET', url: '/v1/insurers?line=life', headers: bearer(P.fresh) })).json().items.map((i: { id: number }) => i.id)).toEqual([2]);
     expect((await t.app.inject({ method: 'GET', url: '/v1/insurers?line=car', headers: bearer(P.fresh) })).statusCode).toBe(400);
     expect((await t.app.inject({ method: 'GET', url: '/v1/insurers?line=life' })).statusCode).toBe(401);
+  });
+});
+
+describe('GET /v1/claim-form-layouts/:id(·/pdf)', () => {
+  // 원본 양식 PDF 는 내용 해시로 찾는다(BZ_FORMS_DIR). 게시 양식만, 원본이 없으면 basePdfAvailable false·pdf 404
+  const PDF = new TextEncoder().encode('%PDF-1.4 test');
+  const SHA = createHash('sha256').update(PDF).digest('hex');
+  let app: TestApp;
+  let U: KeyedUser;
+  const ids: Record<string, string> = {};
+  beforeAll(async () => {
+    app = await startTestApp({ formPdf: async (sha) => (sha === SHA ? PDF : null) });
+    ({ planner: U } = await orgWithKeyedPlanner(app, 'fl'));
+    await app.pg.exec(`insert into ref.insurer (id, code, name, short_name, active) values (1, 'ga', '가나손해보험', '가나', true)`);
+    await app.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 1, 'published', '{}'::jsonb, now())`);
+    const q = async (sha: string | null, status: string, version: number) =>
+      (
+        await app.pg.query<{ id: string }>(
+          `insert into ref.claim_form_layout (template_id, insurer_id, version, base_pdf_key, base_pdf_sha256, field_map, status)
+           select id, 1, $3, $4, decode($1, 'hex'), '[{"source":"field.a","kind":"text","page":1,"x":1,"y":2}]'::jsonb, $2 from ref.claim_template limit 1 returning id`,
+          [sha, status, version, sha ? 'ga/general.pdf' : null],
+        )
+      ).rows[0]!.id;
+    ids.ok = await q(SHA, 'published', 1);
+    ids.missing = await q('0'.repeat(64), 'published', 2);
+    ids.draft = await q(SHA, 'draft', 3);
+  }, 180_000);
+  afterAll(async () => {
+    await app?.close();
+  });
+  const get = (url: string) => app.app.inject({ method: 'GET', url, headers: bearer(U.fresh) });
+  it('배치와 원본 PDF 유무, 원본 PDF 바이트', async () => {
+    const r = await get(`/v1/claim-form-layouts/${ids.ok}`);
+    expect(r.json()).toEqual({ id: ids.ok, fieldMap: [{ source: 'field.a', kind: 'text', page: 1, x: 1, y: 2 }], basePdfAvailable: true });
+    const pdf = await get(`/v1/claim-form-layouts/${ids.ok}/pdf`);
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.headers['content-type']).toContain('application/pdf');
+    expect(new Uint8Array(pdf.rawPayload)).toEqual(PDF);
+  });
+  it('원본이 서버에 없으면 basePdfAvailable false·pdf 404, draft 는 404, 로그인 필요', async () => {
+    expect((await get(`/v1/claim-form-layouts/${ids.missing}`)).json().basePdfAvailable).toBe(false);
+    expect((await get(`/v1/claim-form-layouts/${ids.missing}/pdf`)).statusCode).toBe(404);
+    expect((await get(`/v1/claim-form-layouts/${ids.draft}`)).statusCode).toBe(404);
+    expect((await app.app.inject({ method: 'GET', url: `/v1/claim-form-layouts/${ids.ok}/pdf` })).statusCode).toBe(401);
   });
 });

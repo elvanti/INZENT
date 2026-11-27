@@ -338,6 +338,12 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    getClaimFormLayout: build.query<GetClaimFormLayoutApiResponse, GetClaimFormLayoutApiArg>({
+      query: (queryArg) => ({ url: `/v1/claim-form-layouts/${queryArg.id}` }),
+    }),
+    getClaimFormLayoutPdf: build.query<GetClaimFormLayoutPdfApiResponse, GetClaimFormLayoutPdfApiArg>({
+      query: (queryArg) => ({ url: `/v1/claim-form-layouts/${queryArg.id}/pdf` }),
+    }),
     listLegalDocuments: build.query<ListLegalDocumentsApiResponse, ListLegalDocumentsApiArg>({
       query: () => ({ url: `/v1/legal/documents` }),
     }),
@@ -717,6 +723,7 @@ export type CreateClaimApiResponse = /** status 201 Default Response */ {
     faxNumber: string | null;
     isGroupInsurance: boolean;
     status: string;
+    formLayoutId: string | null;
   }[];
 };
 export type CreateClaimApiArg = {
@@ -787,6 +794,7 @@ export type GetClaimApiResponse = /** status 200 Default Response */ {
     faxNumber: string | null;
     isGroupInsurance: boolean;
     status: string;
+    formLayoutId: string | null;
   }[];
 };
 export type GetClaimApiArg = {
@@ -834,6 +842,7 @@ export type UpdateClaimApiResponse = /** status 200 Default Response */ {
     faxNumber: string | null;
     isGroupInsurance: boolean;
     status: string;
+    formLayoutId: string | null;
   }[];
   effects: {
     invalidatedSignatures: number;
@@ -914,6 +923,7 @@ export type SetClaimNotesApiResponse = /** status 200 Default Response */ {
     faxNumber: string | null;
     isGroupInsurance: boolean;
     status: string;
+    formLayoutId: string | null;
   }[];
 };
 export type SetClaimNotesApiArg = {
@@ -967,6 +977,7 @@ export type SetClaimTargetsApiResponse = /** status 200 Default Response */ {
     faxNumber: string | null;
     isGroupInsurance: boolean;
     status: string;
+    formLayoutId: string | null;
   }[];
 };
 export type SetClaimTargetsApiArg = {
@@ -1020,6 +1031,7 @@ export type TransitionClaimApiResponse = /** status 200 Default Response */ {
     faxNumber: string | null;
     isGroupInsurance: boolean;
     status: string;
+    formLayoutId: string | null;
   }[];
 };
 export type TransitionClaimApiArg = {
@@ -1071,6 +1083,7 @@ export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
     faxNumber: string | null;
     isGroupInsurance: boolean;
     status: string;
+    formLayoutId: string | null;
   }[];
 };
 export type ReclaimClaimApiArg = {
@@ -2277,6 +2290,20 @@ export type ListInsurersApiResponse = /** status 200 Default Response */ {
 };
 export type ListInsurersApiArg = {
   line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+};
+export type GetClaimFormLayoutApiResponse = /** status 200 Default Response */ {
+  id: string;
+  fieldMap: {
+    [key: string]: unknown;
+  }[];
+  basePdfAvailable: boolean;
+};
+export type GetClaimFormLayoutApiArg = {
+  id: string;
+};
+export type GetClaimFormLayoutPdfApiResponse = /** status 200 Default Response */ unknown;
+export type GetClaimFormLayoutPdfApiArg = {
+  id: string;
 };
 export type ListLegalDocumentsApiResponse = /** status 200 Default Response */ {
   items: {

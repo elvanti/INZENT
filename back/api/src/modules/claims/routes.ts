@@ -108,6 +108,8 @@ const TargetOut = z.object({
   faxNumber: z.string().nullable(),
   isGroupInsurance: z.boolean(),
   status: z.string(),
+  /** 대상을 정할 때 고른 그 보험사 게시 양식(원본 PDF 배치). 없으면 자체 서식 */
+  formLayoutId: z.uuid().nullable(),
 });
 const ClaimOut = ClaimSummaryOut.extend({
   templateId: z.uuid(),
@@ -177,7 +179,7 @@ async function loadClaim(tx: Tx, id: string) {
   if (!c || c.deletedAt) return null;
   const targets = rowsOf<z.infer<typeof TargetOut>>(
     await tx.execute(sql`select t.seq, t.insurer_id as "insurerId", i.short_name as "insurerName", t.fax_number_snapshot as "faxNumber",
-        t.is_group_insurance as "isGroupInsurance", t.status::text as status
+        t.is_group_insurance as "isGroupInsurance", t.status::text as status, t.form_layout_id::text as "formLayoutId"
       from app.claim_target t join ref.insurer i on i.id = t.insurer_id where t.claim_id = ${id} order by t.seq`),
   );
   const rest: Omit<typeof c, 'deletedAt'> & { deletedAt?: string | null } = { ...c };
