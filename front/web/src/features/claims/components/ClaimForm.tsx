@@ -58,7 +58,13 @@ function FieldInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode
               role="group"
               aria-labelledby={`${ctrl.id}-label`}
               aria-describedby={ctrl['aria-describedby']}
-              className={styles.choices}
+              // 선택지가 많으면(치아번호 등) 격자: 영구치 32개는 8칸(치식 사분면 한 줄), 유치 20개는 10칸
+              className={rf.options.length > 12 ? styles.choicesGrid : styles.choices}
+              style={
+                rf.options.length > 12
+                  ? { gridTemplateColumns: `repeat(${rf.options.length % 10 === 0 ? 10 : 8}, minmax(0, 1fr))` }
+                  : undefined
+              }
             >
               {rf.options.map((o) => (
                 <Checkbox

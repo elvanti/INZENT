@@ -47,3 +47,9 @@
   border: var(--border-width-thin) solid var(--color-border-subtle);
   border-radius: var(--radius-md);
 }
+
+/* 선택지가 많은 다중 선택(치아번호 등) */
+.choicesGrid {
+  display: grid;
+  gap: var(--space-1) var(--space-2);
+}
