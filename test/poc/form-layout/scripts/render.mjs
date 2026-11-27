@@ -65,7 +65,15 @@ for (let y = Math.ceil(cy0 / 10) * 10; y <= cy1; y += 10) {
 if (layoutFile && layoutFile !== '-') {
   const layout = JSON.parse(fs.readFileSync(layoutFile, 'utf8'));
   ctx.font = 'bold 12px sans-serif';
-  for (const it of layout.fieldMap.filter((f) => f.page === n)) {
+  // 표(table) 항목은 줄×칸으로 펼쳐 칸마다 상자로 그린다(줄 번호·칸 이름 표시)
+  const items = layout.fieldMap.flatMap((f) =>
+    f.kind === 'table'
+      ? f.rows.flatMap((y, r) =>
+          f.columns.map((c) => ({ source: `${f.source}[${r + 1}].${c.key}`, kind: c.kind ?? 'text', page: f.page, x: c.x, y, w: c.w ?? 40, size: f.size ?? 8, value: c.value })),
+        )
+      : [f],
+  );
+  for (const it of items.filter((f) => f.page === n)) {
     const size = it.size ?? 10;
     const w = it.kind === 'check' ? size : it.kind === 'signature' ? (it.w ?? 60) : (it.w ?? 80);
     const h = it.kind === 'signature' ? size * 2 : size;

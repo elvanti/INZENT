@@ -173,6 +173,28 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
     l.fieldMap.forEach((it, idx) => {
       const where = `fieldMap.${idx}(${it.source})`;
       const [head, a, b] = it.source.split('.');
+      if (it.kind === 'table') {
+        // 표: rows 필드의 칸·선택지만
+        const fld = fields.get(a!);
+        if (!fld || fld.type !== 'rows') return add(path, `${where}: 템플릿에 반복 행 필드 ${a}가 없다`);
+        const cols = new Map((fld.columns ?? []).map((c) => [c.key, c]));
+        for (const c of it.columns) {
+          const [ck, part] = c.key.split('.');
+          const col = cols.get(ck!);
+          if (!col) add(path, `${where}: 칸 ${ck}가 ${a}에 없다`);
+          else if (part && col.type !== 'date') add(path, `${where}: ${ck}.${part}는 날짜 칸에만`);
+          else if (c.kind === 'check' && !(c.value && col.options?.some((o) => o.value === c.value)))
+            add(path, `${where}: 체크 칸 ${ck}의 값 ${c.value ?? '(없음)'}이 선택지에 없다`);
+        }
+        if (it.match) {
+          const col = cols.get(it.match.key);
+          if (!col?.options) add(path, `${where}: match 칸 ${it.match.key}는 선택형 칸이어야 한다`);
+          else
+            for (const v of it.match.in)
+              if (!col.options.some((o) => o.value === v)) add(path, `${where}: match 값 ${v}가 선택지에 없다`);
+        }
+        return;
+      }
       if (head === 'field') {
         const fld = fields.get(a!);
         if (!fld) add(path, `${where}: 템플릿에 필드 ${a}가 없다`);

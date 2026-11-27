@@ -121,6 +121,38 @@ export const SeedLayoutItemSchema = z
       ctx.addIssue({ code: 'custom', message: '서명 칸은 party.<role>.signature' });
   });
 
+/**
+ * 반복 행(rows) 필드를 양식 표에 찍는 배치(치과 세부 치료 내역 등). 입력한 행을 match 에 맞는 것만 골라 rows(줄 기준선 y) 순서대로 채운다.
+ * 넘치는 행은 이 표에 찍지 않는다(같은 source 의 다른 표·자체 서식). columns 의 key 는 rows 칸 key, 날짜 칸은 .year·.month·.day 로 나눌 수 있다.
+ * check 칸은 그 칸 값이 value 일 때 표시(예: 줄마다 □발치 □임플란트).
+ */
+export const SeedLayoutTableSchema = z
+  .object({
+    source: z.string().regex(/^field\.[a-z][a-z0-9_]*$/, 'field.<rows 필드 key>'),
+    kind: z.literal('table'),
+    page: z.number().int().min(1),
+    rows: z.array(z.number().min(0)).min(1).max(40),
+    size: z.number().positive().optional(),
+    match: z
+      .object({ key: z.string().regex(/^[a-z][a-z0-9_]*$/), in: z.array(TEXT).min(1) })
+      .strict()
+      .optional(),
+    columns: z
+      .array(
+        z
+          .object({
+            key: z.string().regex(/^[a-z][a-z0-9_]*(\.(year|month|day))?$/),
+            x: z.number().min(0),
+            w: z.number().positive().optional(),
+            kind: z.enum(['text', 'check']).default('text'),
+            value: TEXT.optional(),
+          })
+          .strict(),
+      )
+      .min(1),
+  })
+  .strict();
+
 export const SeedClaimFormLayoutSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -135,7 +167,7 @@ export const SeedClaimFormLayoutSchema = z
       .object({ key: TEXT, sha256: z.string().regex(/^[0-9a-f]{64}$/, '소문자 hex 64자') })
       .strict()
       .nullable(),
-    fieldMap: z.array(SeedLayoutItemSchema),
+    fieldMap: z.array(z.union([SeedLayoutItemSchema, SeedLayoutTableSchema])),
   })
   .strict();
 

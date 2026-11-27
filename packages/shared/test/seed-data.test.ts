@@ -108,6 +108,8 @@ describe('양식 배치 시드', () => {
     expect(bad({ source: 'field.no_such', kind: 'text', page: 1, x: 0, y: 0 })).toContain('필드 no_such');
     expect(bad({ source: 'party.vet.name', kind: 'text', page: 1, x: 0, y: 0 })).toContain('역할 vet');
     expect(bad({ source: `field.${field.key}`, kind: 'check', page: 1, x: 0, y: 0, value: 'zzz' })).toContain('옵션 값 zzz');
+    // 표(table)는 반복 행(rows) 필드에만
+    expect(bad({ source: `field.${field.key}`, kind: 'table', page: 1, rows: [100], columns: [{ key: 'x', x: 1 }] })).toContain('반복 행 필드');
     // 년·월·일 칸 나눔(.year·.month·.day)은 날짜 필드에만(field 는 선택형)
     expect(bad({ source: `field.${field.key}.year`, kind: 'text', page: 1, x: 0, y: 0 })).toContain('날짜 필드에만');
     expect(bad({ source: `party.${signer.role}.name`, kind: 'signature', page: 1, x: 0, y: 0 })).toContain('party.<role>.signature');
