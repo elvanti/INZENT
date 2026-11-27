@@ -19,13 +19,22 @@
         "app.password_reset_token",
         "app.user_totp",
         "app.mfa_recovery_code",
-        "app.user_legal_acceptance"
+        "app.user_legal_acceptance",
+        "app.auth_device_challenge",
+        "app.totp_reset_ticket"
       ]
     },
     {
       "id": "keys",
       "title": "키·암호",
-      "tables": ["app.key_generation", "app.device_key", "app.device_enrollment", "app.data_key", "app.data_key_wrap"]
+      "tables": [
+        "app.key_generation",
+        "app.device_key",
+        "app.device_enrollment",
+        "app.device_email_approval",
+        "app.data_key",
+        "app.data_key_wrap"
+      ]
     },
     {
       "id": "customers",

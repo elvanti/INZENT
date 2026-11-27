@@ -48,6 +48,19 @@ erDiagram
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone completed_at "null"
   }
+  %% app.device_email_approval: RLS on(force) · 정책 0 · 트리거 0
+  app_device_email_approval {
+    uuid id PK "default"
+    uuid user_id FK
+    uuid device_key_id FK
+    bytea token_hash UK
+    timestamp_with_time_zone expires_at
+    timestamp_with_time_zone used_at "null"
+    timestamp_with_time_zone canceled_at "null"
+    inet requested_ip "null"
+    text requested_user_agent "null"
+    timestamp_with_time_zone created_at "default"
+  }
   %% app.data_key: RLS on(force) · 정책 4 · 트리거 3
   app_data_key {
     uuid id PK "default"
@@ -81,6 +94,8 @@ erDiagram
   app_device_key |o--o{ app_device_enrollment : "approver_device_key_id"
   app_device_key ||--o| app_device_enrollment : "new_device_key_id"
   app_app_user ||--o{ app_device_enrollment : "user_id"
+  app_device_key ||--o{ app_device_email_approval : "device_key_id"
+  app_app_user ||--o{ app_device_email_approval : "user_id"
   ref_kms_key_version |o--o{ app_data_key : "kms_key_version"
   app_app_user |o--o{ app_data_key : "owner_user_id"
   app_key_generation |o--o{ app_data_key : "owner_user_id, generation"

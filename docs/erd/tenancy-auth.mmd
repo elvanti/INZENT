@@ -30,6 +30,9 @@ erDiagram
     timestamp_with_time_zone created_at "default"
     timestamp_with_time_zone updated_at "default"
     timestamp_with_time_zone deleted_at "null"
+    timestamp_with_time_zone email_approval_blocked_until "null"
+    boolean email_approval_locked "default"
+    boolean totp_reset_pending "default"
   }
   %% app.membership: RLS on(force) · 정책 5 · 트리거 1
   app_membership {
@@ -109,6 +112,9 @@ erDiagram
     timestamp_with_time_zone expires_at
     timestamp_with_time_zone revoked_at "null"
     text revoke_reason "null"
+    text state "default"
+    timestamp_with_time_zone absolute_expires_at "default"
+    smallint policy_version "default"
   }
   %% app.refresh_token: RLS on(force) · 정책 1 · 트리거 0
   app_refresh_token {
@@ -160,6 +166,33 @@ erDiagram
     uuid consent_document_id FK
     timestamp_with_time_zone accepted_at "default"
   }
+  %% app.auth_device_challenge: RLS on(force) · 정책 1 · 트리거 0
+  app_auth_device_challenge {
+    uuid id PK "default"
+    uuid session_id FK
+    uuid device_key_id FK
+    text purpose
+    bytea nonce_hash
+    bytea sealed
+    timestamp_with_time_zone expires_at
+    timestamp_with_time_zone used_at "null"
+    timestamp_with_time_zone created_at "default"
+  }
+  %% app.totp_reset_ticket: RLS on(force) · 정책 3 · 트리거 0
+  app_totp_reset_ticket {
+    uuid id PK "default"
+    uuid tenant_id FK
+    uuid target_user_id FK
+    uuid issued_by_user_id FK
+    bytea code_hash
+    text verified_method
+    smallint attempts "default"
+    timestamp_with_time_zone expires_at
+    timestamp_with_time_zone used_at "null"
+    timestamp_with_time_zone canceled_at "null"
+    uuid approved_device_key_id FK "null"
+    timestamp_with_time_zone created_at "default"
+  }
   app_app_user |o--o{ app_membership : "invited_by"
   app_tenant ||--o{ app_membership : "tenant_id"
   app_app_user ||--o{ app_membership : "user_id"
@@ -187,6 +220,12 @@ erDiagram
   app_app_user ||--o{ app_mfa_recovery_code : "user_id"
   ref_consent_document ||--o{ app_user_legal_acceptance : "consent_document_id"
   app_app_user ||--o{ app_user_legal_acceptance : "user_id"
+  app_device_key ||--o{ app_auth_device_challenge : "device_key_id"
+  app_auth_session ||--o{ app_auth_device_challenge : "session_id"
+  app_device_key |o--o{ app_totp_reset_ticket : "approved_device_key_id"
+  app_app_user ||--o{ app_totp_reset_ticket : "issued_by_user_id"
+  app_app_user ||--o{ app_totp_reset_ticket : "target_user_id"
+  app_tenant ||--o{ app_totp_reset_ticket : "tenant_id"
   %% 외부(다른 묶음) 테이블:
   %%   app_device_key -> keys.mmd
   %%   ref_consent_document -> ref.mmd
