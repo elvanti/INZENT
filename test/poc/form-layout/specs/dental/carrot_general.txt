@@ -35,8 +35,3 @@ dental carrot_general 캐롯손해보험.pdf 1
 1 508.7 596.6 field.missing_teeth c size=8 value=37
 1 541.7 596.6 field.missing_teeth c size=8 value=38
 1 437.9 725.5 field.patient_chart_no size=8
-1 90.9 86.1 field.hospital_name size=8
-1 354.7 86.1 field.doctor_name size=8
-1 358.6 64.1 field.doctor_license_no size=8
-1 354.7 42 field.written_date size=8
-1 94.7 42 field.hospital_phone size=8

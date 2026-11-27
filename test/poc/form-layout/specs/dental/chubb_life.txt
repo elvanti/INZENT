@@ -40,9 +40,4 @@ dental chubb_life 처브라이프.pdf 1
 1 481.2 601.7 field.missing_teeth c size=8 value=36
 1 509.7 601.7 field.missing_teeth c size=8 value=37
 1 538.3 601.7 field.missing_teeth c size=8 value=38
-1 99.8 108.9 field.hospital_reg_no size=8
-1 332.2 127.3 field.doctor_name size=8
-1 340.8 108.9 field.doctor_license_no size=8
-1 332.2 90.5 field.written_date size=8
 1 428.7 689.5 party.insured.phone size=8
-1 82.7 90.5 field.hospital_phone size=8

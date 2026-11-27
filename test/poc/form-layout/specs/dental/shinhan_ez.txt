@@ -40,8 +40,4 @@ dental shinhan_ez 신한EZ손해보험.pdf 1
 1 497.7 651.2 field.missing_teeth c size=8 value=37
 1 530.8 651.2 field.missing_teeth c size=8 value=38
 # --- 자동(dental-auto.mjs) ---
-1 89.4 102.7 field.hospital_name size=8
-1 318.5 102.7 field.doctor_name size=8
-1 473.7 102.7 field.doctor_license_no size=8
-1 314.5 87.4 field.written_date size=8
 1 93.4 87.4 party.insured.phone size=8

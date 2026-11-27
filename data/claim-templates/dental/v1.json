@@ -12,17 +12,13 @@
     },
     {
       "key": "visit",
-      "label": "초진·발병원인"
+      "label": "초진·발병원인",
+      "description": "치과 병(의)원·담당의사 확인란(직인·서명)은 치과에서 발급한 서류로 대체합니다. 치과 진료기록사본을 함께 첨부하고, 임플란트·브릿지·틀니는 치료 전·후 X-ray(파노라마) 사본도 첨부해 주세요."
     },
     {
       "key": "teeth",
       "label": "초진 당시 결손부위 및 치아상태",
       "description": "치아번호는 FDI 표기(영구치 11~48, 유치 51~85)입니다."
-    },
-    {
-      "key": "clinic",
-      "label": "치과 병(의)원·담당의사",
-      "description": "병(의)원 직인과 담당의사 서명·날인이 없으면 확인서는 무효입니다. 치과 진료기록사본을 함께 접수하고, 임플란트·브릿지·틀니는 치료 전·후 X-ray(파노라마) 사본도 첨부해 주세요."
     }
   ],
   "fields": [
@@ -338,53 +334,6 @@
         "field": "prosthesis",
         "eq": "wearing"
       }
-    },
-    {
-      "key": "hospital_name",
-      "type": "text",
-      "label": "병(의)원명",
-      "section": "clinic",
-      "maxLength": 50
-    },
-    {
-      "key": "hospital_reg_no",
-      "type": "text",
-      "label": "요양기관번호·사업자번호",
-      "section": "clinic",
-      "maxLength": 20
-    },
-    {
-      "key": "hospital_phone",
-      "type": "phone",
-      "label": "병원 전화번호",
-      "section": "clinic"
-    },
-    {
-      "key": "hospital_address",
-      "type": "text",
-      "label": "병원 주소",
-      "section": "clinic",
-      "maxLength": 100
-    },
-    {
-      "key": "doctor_name",
-      "type": "text",
-      "label": "담당 의사 성명",
-      "section": "clinic",
-      "maxLength": 30
-    },
-    {
-      "key": "doctor_license_no",
-      "type": "text",
-      "label": "의사 면허번호",
-      "section": "clinic",
-      "maxLength": 20
-    },
-    {
-      "key": "written_date",
-      "type": "date",
-      "label": "작성일자",
-      "section": "clinic"
     }
   ],
   "parties": [

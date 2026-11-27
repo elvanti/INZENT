@@ -35,8 +35,3 @@ dental hanwha_general 한화손해보험.pdf 1
 1 508.8 596.2 field.missing_teeth c size=8 value=37
 1 541.8 596.2 field.missing_teeth c size=8 value=38
 1 437.9 725.4 field.patient_chart_no size=8
-1 89.9 86.1 field.hospital_name size=8
-1 347.7 86.1 field.doctor_name size=8
-1 351.5 64.1 field.doctor_license_no size=8
-1 347.7 42 field.written_date size=8
-1 93.8 42 field.hospital_phone size=8

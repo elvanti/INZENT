@@ -26,11 +26,6 @@
     { "source": "field.onset_cause_other", "kind": "text", "page": 1, "x": 475, "y": 697.8, "w": 82, "size": 8 },
     { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 463, "y": 714.8, "size": 8 },
     { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 509, "y": 714.8, "size": 8 },
-    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 545, "y": 714.8, "size": 8 },
-    { "source": "field.hospital_name", "kind": "text", "page": 1, "x": 70.5, "y": 418.8, "size": 8 },
-    { "source": "field.doctor_name", "kind": "text", "page": 1, "x": 282.3, "y": 418.8, "size": 8 },
-    { "source": "field.doctor_license_no", "kind": "text", "page": 1, "x": 456.3, "y": 418.8, "size": 8 },
-    { "source": "field.written_date", "kind": "text", "page": 1, "x": 282.5, "y": 399.5, "size": 8 },
-    { "source": "field.hospital_phone", "kind": "text", "page": 1, "x": 73.1, "y": 399.5, "size": 8 }
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 545, "y": 714.8, "size": 8 }
   ]
 }

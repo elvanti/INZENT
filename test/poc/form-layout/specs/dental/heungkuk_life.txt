@@ -41,8 +41,4 @@ dental heungkuk_life 흥국생명.pdf 1
 1 517.1 652.2 field.missing_teeth c size=8 value=37
 1 546.1 652.2 field.missing_teeth c size=8 value=38
 # --- 자동(dental-auto.mjs) ---
-1 196.7 111.5 field.hospital_name size=8
-1 200.9 94.7 field.doctor_name size=8
-1 333.7 94.2 field.doctor_license_no size=8
-1 455.1 94.7 field.written_date size=8
 1 458.9 111.5 party.insured.phone size=8

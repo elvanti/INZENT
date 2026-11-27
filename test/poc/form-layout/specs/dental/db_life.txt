@@ -41,7 +41,3 @@ dental db_life DB생명.pdf 1
 1 490.7 660.5 field.missing_teeth c size=8 value=36
 1 526.4 660.5 field.missing_teeth c size=8 value=37
 1 562 660.5 field.missing_teeth c size=8 value=38
-1 63.6 77.5 field.hospital_name size=8
-1 480.7 77.5 field.doctor_license_no size=8
-1 316.6 60.4 field.written_date size=8
-1 67.5 60.4 field.hospital_phone size=8

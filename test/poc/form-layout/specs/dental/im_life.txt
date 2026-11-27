@@ -38,8 +38,3 @@ dental im_life iM라이프생명.pdf 1
 1 488.7 645.5 field.missing_teeth c size=8 value=36
 1 524 645.5 field.missing_teeth c size=8 value=37
 1 559.2 645.5 field.missing_teeth c size=8 value=38
-1 69.1 43.1 field.hospital_name size=8
-1 69.1 23.5 field.doctor_name size=8
-1 287.4 23.5 field.doctor_license_no size=8
-1 468.9 23.5 field.written_date size=8
-1 371.4 43.1 field.hospital_phone size=8

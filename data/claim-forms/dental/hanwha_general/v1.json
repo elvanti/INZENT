@@ -43,11 +43,6 @@
     { "source": "field.missing_teeth", "kind": "check", "page": 1, "x": 475.9, "y": 596.2, "size": 8, "value": "36" },
     { "source": "field.missing_teeth", "kind": "check", "page": 1, "x": 508.8, "y": 596.2, "size": 8, "value": "37" },
     { "source": "field.missing_teeth", "kind": "check", "page": 1, "x": 541.8, "y": 596.2, "size": 8, "value": "38" },
-    { "source": "field.patient_chart_no", "kind": "text", "page": 1, "x": 437.9, "y": 725.4, "size": 8 },
-    { "source": "field.hospital_name", "kind": "text", "page": 1, "x": 89.9, "y": 86.1, "size": 8 },
-    { "source": "field.doctor_name", "kind": "text", "page": 1, "x": 347.7, "y": 86.1, "size": 8 },
-    { "source": "field.doctor_license_no", "kind": "text", "page": 1, "x": 351.5, "y": 64.1, "size": 8 },
-    { "source": "field.written_date", "kind": "text", "page": 1, "x": 347.7, "y": 42, "size": 8 },
-    { "source": "field.hospital_phone", "kind": "text", "page": 1, "x": 93.8, "y": 42, "size": 8 }
+    { "source": "field.patient_chart_no", "kind": "text", "page": 1, "x": 437.9, "y": 725.4, "size": 8 }
   ]
 }

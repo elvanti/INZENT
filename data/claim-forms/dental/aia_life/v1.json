@@ -222,10 +222,6 @@
       "y": 598.6,
       "size": 8,
       "value": "75"
-    },
-    { "source": "field.hospital_name", "kind": "text", "page": 1, "x": 107.5, "y": 87.3, "size": 8 },
-    { "source": "field.doctor_name", "kind": "text", "page": 1, "x": 337.1, "y": 87.3, "size": 8 },
-    { "source": "field.doctor_license_no", "kind": "text", "page": 1, "x": 341.1, "y": 70.3, "size": 8 },
-    { "source": "field.hospital_phone", "kind": "text", "page": 1, "x": 111.5, "y": 70.3, "size": 8 }
+    }
   ]
 }

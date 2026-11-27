@@ -41,9 +41,3 @@ dental lotte_insurance 롯데손해보험.pdf 1
 1 471.3 631.6 field.missing_teeth c size=8 value=36
 1 503.6 631.6 field.missing_teeth c size=8 value=37
 1 535.4 631.6 field.missing_teeth c size=8 value=38
-1 85.7 117.9 field.hospital_name size=8
-1 299.4 117.9 field.doctor_name size=8
-1 459.8 117.9 field.doctor_license_no size=8
-1 454.8 99.5 field.written_date size=8
-1 82.2 99.5 field.hospital_address size=8
-1 299.4 99.5 field.hospital_phone size=8

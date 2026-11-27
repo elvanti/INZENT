@@ -238,10 +238,6 @@
       "size": 8,
       "value": "75"
     },
-    { "source": "field.hospital_name", "kind": "text", "page": 6, "x": 84.1, "y": 158.7, "size": 8 },
-    { "source": "field.doctor_name", "kind": "text", "page": 6, "x": 291.8, "y": 137.4, "size": 8 },
-    { "source": "field.doctor_license_no", "kind": "text", "page": 6, "x": 291.8, "y": 158.7, "size": 8 },
-    { "source": "field.written_date", "kind": "text", "page": 6, "x": 84.1, "y": 137.4, "size": 8 },
     { "source": "party.insured.phone", "kind": "text", "page": 6, "x": 459.2, "y": 158.7, "size": 8 }
   ]
 }

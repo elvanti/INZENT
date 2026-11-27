@@ -61,9 +61,3 @@ dental shinhan_life 신한라이프.pdf 1
 1 393.7 581.4 field.missing_teeth_primary c size=8 value=73
 1 424.5 581.4 field.missing_teeth_primary c size=8 value=74
 1 455.3 581.4 field.missing_teeth_primary c size=8 value=75
-1 82.1 118.9 field.hospital_name size=8
-1 94.6 102.5 field.hospital_reg_no size=8
-1 350.2 118.9 field.doctor_name size=8
-1 354.3 102.5 field.doctor_license_no size=8
-1 350.1 86.2 field.written_date size=8
-1 86.3 86.2 field.hospital_phone size=8

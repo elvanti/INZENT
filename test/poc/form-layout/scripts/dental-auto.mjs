@@ -1,7 +1,7 @@
 // 치과치료확인서 명세(specs/dental/<code>.txt)에 글자 위치로 찾을 수 있는 칸을 자동으로 덧붙인다.
 //   node scripts/dental-auto.mjs <specs/dental 디렉터리> <원본 PDF 디렉터리>
 // - 결손부위 치아번호(FDI 11~48·51~85): 같은 번호 중 가장 위(첫 치식표)에 있는 글자 위 → field.missing_teeth(_primary) 체크
-// - 칸 이름 + 여백 위치에 값: 환자등록번호·연락처·병원명·요양기관번호·병원 전화·주소·의사 성명·면허번호·작성일
+// - 칸 이름 + 여백 위치에 값: 환자등록번호·환자 연락처(병원·의사 확인란은 치과 발급 서류로 대체해 배치하지 않음, 2026-11-27)
 // 글자 레이어가 없는 스캔 양식은 건너뛴다(손으로 잼). 이미 있는 자동 구역은 지우고 다시 쓴다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,12 +16,6 @@ const MARK = '# --- 자동(dental-auto.mjs) ---';
 // [정규식, source, 어느 것(top = 가장 위, bottom = 가장 아래)]
 const LABELS = [
   [/^(환자등록번호|병록번호)$/, 'field.patient_chart_no', 'top'],
-  [/^(병\(?의\)?원명|의료기관명|요양기관명|병원명|기관명)$/, 'field.hospital_name', 'bottom'],
-  [/^(요양기관번호|요양기관기호|사업자등록번호|사업자번호)$/, 'field.hospital_reg_no', 'bottom'],
-  [/^(의사성명|의사 성명|담당의사|의사명|담당의)$/, 'field.doctor_name', 'bottom'],
-  [/^(면허번호|의사면허번호)$/, 'field.doctor_license_no', 'bottom'],
-  [/^(작성일|작성일자|발행일|발급일)$/, 'field.written_date', 'bottom'],
-  [/^(주소|소재지|병원주소)$/, 'field.hospital_address', 'bottom'],
 ];
 const r1 = (n) => Math.round(n * 10) / 10;
 
@@ -58,9 +52,6 @@ for (const f of fs.readdirSync(specDir).filter((x) => x.endsWith('.txt'))) {
   const chartTop = noChart ? Infinity : Math.max(-1, ...items.filter((it) => PERM.has(it.s)).map((it) => it.y));
   const phone = compact.filter((it) => /^(전화번호|연락처|휴대폰)$/.test(it.k) && it.y > chartTop).sort((a, b) => b.y - a.y)[0];
   if (phone && !text.includes('party.insured.phone')) out.push(`${pageNo} ${r1(phone.x + phone.w + 6)} ${r1(phone.y)} party.insured.phone size=8`);
-  // 병원 전화: 치식표 아래에서 가장 아래 전화번호
-  const hp = compact.filter((it) => /^(전화번호|연락처|전화)$/.test(it.k) && it.y < chartTop).sort((a, b) => a.y - b.y)[0];
-  if (hp) out.push(`${pageNo} ${r1(hp.x + hp.w + 6)} ${r1(hp.y)} field.hospital_phone size=8`);
   fs.writeFileSync(file, `${text}\n${MARK}\n${out.join('\n')}\n`);
   console.log(`${f}\t${out.length}칸`);
 }

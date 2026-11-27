@@ -42,7 +42,3 @@ dental fubonhyundai_life 푸본현대생명.pdf 1
 1 479.7 645.7 field.missing_teeth c size=8 value=36
 1 513.4 645.7 field.missing_teeth c size=8 value=37
 1 547.1 645.7 field.missing_teeth c size=8 value=38
-1 59 96.9 field.hospital_name size=8
-1 425 96.9 field.doctor_license_no size=8
-1 59 74.2 field.written_date size=8
-1 245.4 74.2 field.hospital_phone size=8

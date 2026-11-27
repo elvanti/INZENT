@@ -38,8 +38,3 @@ dental heungkuk_fire 흥국화재.pdf 1
 1 513.4 587.1 field.missing_teeth c size=8 value=37
 1 546.9 587.1 field.missing_teeth c size=8 value=38
 1 456.7 717.4 field.patient_chart_no size=8
-1 80.3 77.4 field.hospital_name size=8
-1 262.9 77.4 field.doctor_name size=8
-1 448.3 77.4 field.doctor_license_no size=8
-1 258.7 54.7 field.written_date size=8
-1 84.4 54.7 field.hospital_phone size=8

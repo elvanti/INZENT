@@ -39,9 +39,3 @@ dental kyobo_life 교보생명.pdf 1
 1 479.8 615.1 field.missing_teeth c size=8 value=36
 1 513.5 615.1 field.missing_teeth c size=8 value=37
 1 547.2 615.1 field.missing_teeth c size=8 value=38
-1 84.5 106.5 field.hospital_name size=8
-1 92 80.9 field.hospital_reg_no size=8
-1 353.9 106.5 field.doctor_name size=8
-1 354 80.9 field.doctor_license_no size=8
-1 353.9 55.3 field.written_date size=8
-1 84.7 55.3 field.hospital_phone size=8

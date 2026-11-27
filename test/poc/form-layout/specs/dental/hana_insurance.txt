@@ -13,8 +13,4 @@ dental hana_insurance 하나손해보험.pdf 1
 1 249.5 688.2 field.prosthesis c size=8 value=wearing
 1 84 675.5 field.prosthesis_detail w=95 size=8
 # --- 자동(dental-auto.mjs) ---
-1 355.5 115.6 field.hospital_name size=8
-1 359.5 77.3 field.doctor_name size=8
-1 367.7 90.1 field.doctor_license_no size=8
-1 81.6 115.6 field.written_date size=8
 1 359.5 102.9 party.insured.phone size=8

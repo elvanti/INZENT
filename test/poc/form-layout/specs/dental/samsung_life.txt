@@ -37,8 +37,3 @@ dental samsung_life 삼성생명.pdf 1
 1 484.5 649.7 field.missing_teeth c size=8 value=36
 1 516.2 649.7 field.missing_teeth c size=8 value=37
 1 547.8 649.7 field.missing_teeth c size=8 value=38
-1 83.4 105.2 field.hospital_name size=8
-1 85.3 85.2 field.doctor_name size=8
-1 276.3 85.2 field.doctor_license_no size=8
-1 421.4 85.2 field.written_date size=8
-1 425.9 105.2 field.hospital_phone size=8

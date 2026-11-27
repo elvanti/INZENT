@@ -57,10 +57,6 @@
     { "source": "field.missing_teeth", "kind": "check", "page": 1, "x": 466.5, "y": 651.2, "size": 8, "value": "36" },
     { "source": "field.missing_teeth", "kind": "check", "page": 1, "x": 497.7, "y": 651.2, "size": 8, "value": "37" },
     { "source": "field.missing_teeth", "kind": "check", "page": 1, "x": 530.8, "y": 651.2, "size": 8, "value": "38" },
-    { "source": "field.hospital_name", "kind": "text", "page": 1, "x": 89.4, "y": 102.7, "size": 8 },
-    { "source": "field.doctor_name", "kind": "text", "page": 1, "x": 318.5, "y": 102.7, "size": 8 },
-    { "source": "field.doctor_license_no", "kind": "text", "page": 1, "x": 473.7, "y": 102.7, "size": 8 },
-    { "source": "field.written_date", "kind": "text", "page": 1, "x": 314.5, "y": 87.4, "size": 8 },
     { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 93.4, "y": 87.4, "size": 8 }
   ]
 }

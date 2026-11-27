@@ -41,8 +41,4 @@ dental nh_insurance NH농협손해보험.pdf 1
 1 484.5 562.6 field.missing_teeth c size=8 value=36
 1 513.5 562.6 field.missing_teeth c size=8 value=37
 1 542.8 562.6 field.missing_teeth c size=8 value=38
-1 94.5 121.3 field.hospital_name size=8
-1 456.6 122.3 field.doctor_license_no size=8
-1 371.3 108.2 field.written_date size=8
 1 440.5 688.1 party.insured.phone size=8
-1 97.7 107.2 field.hospital_phone size=8

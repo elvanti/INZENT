@@ -37,8 +37,3 @@ dental lina_life 라이나생명.pdf 1
 1 469.5 611.1 field.missing_teeth c size=8 value=36
 1 502.2 611.1 field.missing_teeth c size=8 value=37
 1 534.3 611.1 field.missing_teeth c size=8 value=38
-1 282.3 68.3 field.hospital_reg_no size=8
-1 275.4 85 field.doctor_name size=8
-1 419 85 field.doctor_license_no size=8
-1 415.6 68.3 field.written_date size=8
-1 90.5 68.3 field.hospital_phone size=8
