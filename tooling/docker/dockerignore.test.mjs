@@ -104,5 +104,6 @@ describe('.dockerignore', () => {
     const secrets = all.filter((f) => /(^|\/)(env\.md|\.env(\..*)?|[^/]+\.env)$/.test(f));
     if (existsSync(`${root}env.md`)) expect(secrets).toContain('env.md');
     for (const f of secrets) expect(excluded(f), f).toBe(true);
-  });
+    // 원본 PDF 72개 추가 뒤 전체 검사 부하에서 git ls-files 가 5초를 넘길 때가 있다
+  }, 30_000);
 });
