@@ -81,7 +81,8 @@ for (const line of ['life', 'non_life']) {
     if (acc && !has('field.accident_date')) place(acc, 'field.accident_date', 'field.accident_time');
     // "년 월 일"이 인쇄되지 않은 칸: 라벨 오른쪽 빈칸에 날짜 통째로(다음 글자 앞까지)
     let blank = null;
-    if (!acc && !has('field.accident_date')) {
+    const manualAcc = (MANUAL[`${line}/${ins}`] ?? []).some((it) => it.source.startsWith('field.accident_date'));
+    if (!acc && !manualAcc && !has('field.accident_date')) {
       blank = await blankAfter(pdf, BLANK_LABEL);
       if (blank) add.push({ source: 'field.accident_date', kind: 'text', page: blank.page, x: blank.x, y: blank.y, w: blank.w });
     }

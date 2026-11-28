@@ -55,5 +55,79 @@
     { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 151.1, "y": 110 },
     { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 177.1, "y": 110 },
     { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 208.7, "y": 110 }
+  ],
+  "life/abl_life": [
+    { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 103.6, "y": 218 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 135.6, "y": 218 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 169.6, "y": 218 }
+  ],
+  "life/chubb_life": [
+    { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 255.6, "y": 329.3 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 306.6, "y": 329.3 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 358.6, "y": 329.3 }
+  ],
+  "life/dongyang_life": [
+    { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 155.6, "y": 190.6 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 186.6, "y": 190.6 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 217.6, "y": 190.6 }
+  ],
+  "life/fubonhyundai_life": [
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 128.2, "y": 218.7 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 203.6, "y": 218.7 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 268.6, "y": 218.7 }
+  ],
+  "life/im_life": [
+    { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 267.6, "y": 103 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 319.6, "y": 103 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 374.6, "y": 103 }
+  ],
+  "life/kb_life": [
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 252.2, "y": 177.6 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 300.6, "y": 177.6 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 338.6, "y": 177.6 }
+  ],
+  "life/lina_life": [
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 446.2, "y": 90.2 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 490.6, "y": 90.2 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 529.6, "y": 90.2 }
+  ],
+  "life/samsung_life": [
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 281.2, "y": 113.8 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 316.6, "y": 113.8 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 340.6, "y": 113.8 }
+  ],
+  "life/suhyup_mutual": [
+    { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 453.6, "y": 67.2 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 493.6, "y": 67.2 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 536.6, "y": 67.2 }
+  ],
+  "life/thek_mutual": [
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 87.2, "y": 49.7 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 142.6, "y": 49.7 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 186.6, "y": 49.7 }
+  ],
+  "non_life/heungkuk_fire": [
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 180.2, "y": 98.5 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 238.6, "y": 98.5 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 295.6, "y": 98.5 }
+  ],
+  "non_life/kb_insurance": [
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 46.2, "y": 73.8 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 95.6, "y": 73.8 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 130.6, "y": 73.8 }
+  ],
+  "non_life/lina_general": [
+    { "source": "claim.written_date.yy", "kind": "text", "page": 4, "x": 451.6, "y": 128.3 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 4, "x": 489.6, "y": 128.3 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 4, "x": 527.6, "y": 128.3 }
+  ],
+  "life/heungkuk_life": [
+    { "source": "field.accident_date.year", "kind": "digits", "page": 1, "x": 482, "y": 1239, "w": 392, "cells": 4, "size": 43 },
+    { "source": "field.accident_date.month", "kind": "digits", "page": 1, "x": 922, "y": 1239, "w": 192, "cells": 2, "size": 43 },
+    { "source": "field.accident_date.day", "kind": "digits", "page": 1, "x": 1164, "y": 1239, "w": 190, "cells": 2, "size": 43 },
+    { "source": "field.accident_time.hour", "kind": "digits", "page": 1, "x": 1408, "y": 1239, "w": 196, "cells": 2, "size": 43 },
+    { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 260, "y": 295, "size": 43 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 413, "y": 295, "size": 43 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 572, "y": 295, "size": 43 }
   ]
 }

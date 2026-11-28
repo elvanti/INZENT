@@ -53,6 +53,9 @@
       "w": 45,
       "size": 7
     },
-    { "source": "field.accident_date", "kind": "text", "page": 1, "x": 223.2, "y": 489.7, "w": 109 }
+    { "source": "field.accident_date", "kind": "text", "page": 1, "x": 223.2, "y": 489.7, "w": 109 },
+    { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 453.6, "y": 67.2 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 493.6, "y": 67.2 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 536.6, "y": 67.2 }
   ]
 }

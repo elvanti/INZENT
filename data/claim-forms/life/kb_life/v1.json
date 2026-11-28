@@ -122,6 +122,9 @@
     { "source": "field.accident_date.year", "kind": "text", "page": 1, "x": 133.2, "y": 637 },
     { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 173.6, "y": 637 },
     { "source": "field.accident_date.day", "kind": "text", "page": 1, "x": 202.6, "y": 637 },
-    { "source": "field.accident_time.hour", "kind": "text", "page": 1, "x": 235.6, "y": 637 }
+    { "source": "field.accident_time.hour", "kind": "text", "page": 1, "x": 235.6, "y": 637 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 252.2, "y": 177.6 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 300.6, "y": 177.6 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 338.6, "y": 177.6 }
   ]
 }
