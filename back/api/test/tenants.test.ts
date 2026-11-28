@@ -58,7 +58,7 @@ describe('내 정보·조직 전환·기능 플래그', () => {
 
   it('/me/features는 읽기만(현재 조직의 플래그 값), 쓰기 경로는 없다(D-027)', async () => {
     const r = await req('GET', '/me/features', owner.token);
-    expect(r.json().features).toMatchObject({ customer_rrn_storage: false, customer_account_storage: false });
+    expect(r.json().features).toMatchObject({ customer_rrn_storage: true, customer_account_storage: false });
     for (const m of ['POST', 'PATCH'] as const) expect((await req(m, '/me/features', owner.token, {})).statusCode).toBe(404);
   });
 });

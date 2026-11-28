@@ -107,13 +107,13 @@ describe('고객 쓰기', () => {
 });
 
 describe('N1 가드와 암호문 DEK 소유자', () => {
-  it('customer_rrn_storage 꺼짐(기본) → rrn_enc 저장 거부, 켜면 허용', SLOW, async () => {
-    await expectPgError(newCustomer(planner, PA, { rrn: encBlob(KA) }), '23514');
-    await setFlag('customer_rrn_storage', true);
+  it('customer_rrn_storage 켜짐(기본, 0035) → rrn_enc 저장 허용, 조직이 끄면 거부', SLOW, async () => {
+    await newCustomer(planner, PA, { rrn: encBlob(KA) });
+    await setFlag('customer_rrn_storage', false);
     try {
-      await newCustomer(planner, PA, { rrn: encBlob(KA) });
+      await expectPgError(newCustomer(planner, PA, { rrn: encBlob(KA) }), '23514');
     } finally {
-      await setFlag('customer_rrn_storage', false);
+      await setFlag('customer_rrn_storage', true);
     }
   });
 
