@@ -2,6 +2,14 @@
 // 제품 글꼴 파일(Noto Sans KR 등, 수 MB)의 배포·캐시 정책은 N28·TASK-071b 범위라 저장소에 넣지 않았다 — 배포 때 이 경로에 둔다.
 export const CLAIM_FONT_PATH = '/fonts/claim-ko.ttf';
 
+const FAILED = '청구서 글꼴을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+
+/** TrueType(glyf) 첫 4바이트: 00 01 00 00 또는 'true'. CFF(OTTO)는 front/pdf 가 못 쓴다 */
+const isTrueType = (b: Uint8Array) =>
+  b.length > 12 &&
+  ((b[0] === 0 && b[1] === 1 && b[2] === 0 && b[3] === 0) ||
+    (b[0] === 0x74 && b[1] === 0x72 && b[2] === 0x75 && b[3] === 0x65));
+
 export async function loadClaimFont(path: string = CLAIM_FONT_PATH): Promise<Uint8Array> {
   let r: Response;
   try {
@@ -9,6 +17,9 @@ export async function loadClaimFont(path: string = CLAIM_FONT_PATH): Promise<Uin
   } catch {
     r = new Response(null, { status: 503 });
   }
-  if (!r.ok) throw new Error('청구서 글꼴을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
-  return new Uint8Array(await r.arrayBuffer());
+  if (!r.ok) throw new Error(FAILED);
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  // 파일이 없을 때 SPA 대체 응답(index.html, 200)이 오는 서버가 있다 — 글꼴이 아니면 같은 안내
+  if (!isTrueType(bytes)) throw new Error(FAILED);
+  return bytes;
 }

@@ -99,6 +99,52 @@ describe('재인증(step-up)', () => {
     fireEvent.click(screen.getByRole('button', { name: '민감 열기' }));
     await waitFor(() => expect(got).toEqual([true, true, false]));
   });
+
+  it('access 가 만료(10분)됐으면 갱신 뒤 같은 코드로 한 번 다시, 코드가 틀리면 갱신 없이 그 안내', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const got: boolean[] = [];
+    signedIn(meWith({ totpEnabled: true, mfaAt: now - 6000 }));
+    render(
+      <StepUpProvider>
+        <Probe onResult={(ok) => got.push(ok)} />
+      </StepUpProvider>,
+    );
+    const bearer = (i: RequestInit) => new Headers(i.headers).get('authorization');
+    let expired = 'Bearer tok'; // 이 토큰은 만료(코드를 보기 전에 401 unauthorized), 그 밖의 토큰이면 코드를 본다
+    const api = fakeApi({
+      'POST /v1/auth/totp/verify': (b, i) =>
+        bearer(i) === expired
+          ? [401, { error: { code: 'unauthorized', message: '로그인이 필요합니다.' } }]
+          : (b as { code: string }).code === '123456'
+            ? [200, { accessToken: 'f2', expiresIn: 900 }]
+            : [401, { error: { code: 'invalid_code', message: '인증 코드가 맞지 않습니다.' } }],
+      'POST /v1/auth/refresh': () => [200, { accessToken: 'r1', expiresIn: 900 }],
+      'GET /v1/me': () => [200, meWith({ totpEnabled: true, mfaAt: now })],
+    });
+    fireEvent.click(screen.getByRole('button', { name: '민감 열기' }));
+    await screen.findByRole('dialog', { name: '본인 확인' });
+    fireEvent.change(screen.getByLabelText('인증 코드'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    await waitFor(() => expect(got).toEqual([true]));
+    expect(api.calls.map((c) => c.key)).toEqual([
+      'POST /v1/auth/totp/verify',
+      'POST /v1/auth/refresh',
+      'POST /v1/auth/totp/verify',
+      'GET /v1/me',
+    ]);
+    expect(useSessionStore.getState().accessToken).toBe('f2');
+
+    // 토큰은 살아 있고 코드가 틀림: 갱신하지 않고 서버 안내를 보여 준다
+    expired = 'none';
+    act(() => signedIn(meWith({ totpEnabled: true, mfaAt: now - 6000 })));
+    api.calls.length = 0;
+    fireEvent.click(screen.getByRole('button', { name: '민감 열기' }));
+    await screen.findByRole('dialog', { name: '본인 확인' });
+    fireEvent.change(screen.getByLabelText('인증 코드'), { target: { value: '000000' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    expect(await screen.findByText('인증 코드가 맞지 않습니다.')).toBeTruthy();
+    expect(api.calls.map((c) => c.key)).toEqual(['POST /v1/auth/totp/verify']);
+  });
 });
 
 describe('보안 화면', () => {

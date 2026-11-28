@@ -1,7 +1,7 @@
 // 민감 작업 전 재인증(최근 MFA 5분, 서버 isMfaFresh와 같은 기준). 필요하면 TOTP 코드 다이얼로그를 띄우고 새 access로 세션을 갱신한다.
 import { createContext, useCallback, useContext, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Dialog, Notice, TextField } from '@bozone/ui';
-import { apiErrorOf, authApi } from '../../platform/api';
+import { ApiError, apiErrorOf, authApi, refreshAccessToken } from '../../platform/api';
 import { selectSession, sessionActions } from '../../state/sessionSlice';
 import { store } from '../../state/store';
 
@@ -50,7 +50,20 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     setError(null);
     try {
-      const t = (await authApi.totpVerify(accessToken, code.trim())).accessToken;
+      let t: string;
+      try {
+        t = (await authApi.totpVerify(accessToken, code.trim())).accessToken;
+      } catch (err) {
+        // access 토큰이 만료(10분, 'unauthorized')면 서버가 코드를 보기 전에 거절한 것이다 → 갱신 뒤 같은 코드로 한 번만 다시.
+        // totp/verify 는 reauth 제외(NO_REAUTH)라 여기서 직접 갱신한다. 코드가 틀린 401(invalid_code)은 그대로 알린다
+        const expired =
+          err instanceof ApiError &&
+          err.status === 401 &&
+          (err.body as { error?: { code?: unknown } } | null)?.error?.code === 'unauthorized';
+        const fresh = expired ? await refreshAccessToken() : null;
+        if (!fresh) throw err;
+        t = (await authApi.totpVerify(fresh, code.trim())).accessToken;
+      }
       store.dispatch(sessionActions.setSession({ accessToken: t, me: await authApi.me(t) }));
       finish(true);
     } catch (err) {
