@@ -1,6 +1,6 @@
 // API 서버 진입점. 개발: `pnpm --filter @bozone/api dev`(BZ_DEV_PGLITE=1이면 로컬 PostgreSQL 없이 인메모리 DB).
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
-import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
@@ -58,22 +58,24 @@ async function devPglite(c: Config): Promise<{ db: DbRunner; close: () => Promis
 
 /**
  * 개발 시드(BZ_DEV_SEED=1, 인메모리 PGlite 전용 — config가 운영·실 DB에서 거부): data/ 청구 양식을 게시본으로,
- * 이름에 '(개발용)'이 붙은 가짜 보험사(팩스번호 없음)를 업권마다. 실제 게시·보험사 마스터는 data/ + jobs seed import(TASK-052)로만.
+ * 이름에 '(개발용)'이 붙은 가짜 보험사(팩스번호 없음)를 업권마다, 그 보험사마다 실제 원본 배치 하나씩. 실제 게시·보험사 마스터는 data/ + jobs seed import(TASK-052)로만.
  */
 async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown> }, dataDir: string): Promise<void> {
   // data/ 위치: config BZ_DATA_DIR(번들 실행에서 주입). 지정하지 않으면 소스 실행 기준 저장소 루트의 data/ 다.
   const dir = `${join(dataDir, 'claim-templates')}/`;
   // .old 표식 디렉터리(참조 전용, ARCHITECTURE.md §9)는 읽지 않는다. 파일 표식(v1.old.json)은 아래 이름 패턴이 거른다.
+  const templateIds = new Map<string, string>(); // "line/version" → id
   for (const line of readdirSync(dir, { withFileTypes: true }).filter(
     (d) => d.isDirectory() && !d.name.endsWith('.old'),
   ))
     for (const f of readdirSync(`${dir}${line.name}`).filter((x) => /^v\d+\.json$/.test(x))) {
       const raw = JSON.parse(readFileSync(`${dir}${line.name}/${f}`, 'utf8')) as { line: string; version: number };
       if (raw.version < 1) continue;
-      await p.query(
-        `insert into ref.claim_template (line, version, status, schema, published_at) values ($1::app.insurance_line, $2, 'published', $3::jsonb, now())`,
+      const r = (await p.query(
+        `insert into ref.claim_template (line, version, status, schema, published_at) values ($1::app.insurance_line, $2, 'published', $3::jsonb, now()) returning id::text`,
         [raw.line, raw.version, JSON.stringify(raw)],
-      );
+      )) as { rows: { id: string }[] };
+      templateIds.set(`${raw.line}/${raw.version}`, r.rows[0]!.id);
     }
   const insurers = [
     [9001, 'dev-ga', '(개발용) 가나손해보험', '(개발)가나'],
@@ -95,6 +97,29 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
     ]);
     for (const line of ['non_life', 'life', 'pet', 'liability', 'dental', 'mutual', 'other'])
       await p.query(`insert into ref.insurer_line (insurer_id, line) values ($1, $2::app.insurance_line)`, [id, line]);
+  }
+  // 원본 양식 미리보기용: 가짜 보험사마다 실제 보험사 배치를 하나씩 빌려 붙인다(원본 PDF 는 BZ_FORMS_DIR 이 있어야 내려간다)
+  const borrowed = [
+    [9001, 'non_life/samsung_fire'],
+    [9002, 'life/samsung_life'],
+    [9003, 'non_life/db_insurance'],
+  ] as const;
+  for (const [id, src] of borrowed) {
+    const f = join(dataDir, 'claim-forms', src, 'v1.json');
+    if (!existsSync(f)) continue;
+    const l = JSON.parse(readFileSync(f, 'utf8')) as {
+      templateLine: string;
+      templateVersion: number;
+      basePdf?: { key: string; sha256: string };
+      fieldMap: unknown[];
+    };
+    const tpl = templateIds.get(`${l.templateLine}/${l.templateVersion}`);
+    if (!tpl) continue;
+    await p.query(
+      `insert into ref.claim_form_layout (template_id, insurer_id, version, base_pdf_key, base_pdf_sha256, field_map, status)
+       values ($1, $2, 1, $3, decode($4, 'hex'), $5::jsonb, 'published')`,
+      [tpl, id, l.basePdf?.key ?? null, l.basePdf?.sha256 ?? null, JSON.stringify(l.fieldMap)],
+    );
   }
 }
 

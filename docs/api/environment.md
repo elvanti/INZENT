@@ -63,7 +63,7 @@ API 서버는 시작할 때 `loadConfig(process.env)`로 아래 변수를 검증
 | `BZ_DB_URL_APP` | 운영 필수. 개발·테스트는 `BZ_DEV_PGLITE=1`이 아니면 필수 | 없음 | `bz_app` 역할로 로그인하는 접속 URL(URL 형식) |
 | `BZ_DB_URL_CRYPTO` | 운영 필수 | 없음 | `bz_crypto` 역할 접속 URL. 민감 경로 전용 풀. 개발에서 비우면 `BZ_DB_URL_APP`을 같이 쓴다 |
 | `BZ_DEV_PGLITE` | 아니오 | `0` | `0` \| `1`. 개발 전용: 인메모리 PGlite에 마이그레이션을 적용해 로컬 PostgreSQL 없이 띄운다 |
-| `BZ_DEV_SEED` | 아니오 | `0` | `0` \| `1`. 개발 전용: `BZ_DEV_PGLITE=1`일 때만. `data/` 청구 양식과 '(개발용)' 가짜 보험사를 시드 |
+| `BZ_DEV_SEED` | 아니오 | `0` | `0` \| `1`. 개발 전용: `BZ_DEV_PGLITE=1`일 때만. `data/` 청구 양식과 '(개발용)' 가짜 보험사를 시드. 가짜 보험사 3곳에는 실제 원본 배치(삼성화재·삼성생명·DB손보)를 하나씩 붙인다 — 원본 PDF 까지 보려면 `BZ_FORMS_DIR=<저장소>/data/claim-forms/_base` |
 | `BZ_MIGRATIONS_DIR` | 아니오 | 소스 실행 기준 `@bozone/db` 기본 위치 | 마이그레이션 SQL 디렉터리(개발 PGlite 경로가 읽음). 지정하면 디렉터리가 있어야 한다. 번들 실행에서는 주입 필요(R40) |
 | `BZ_DATA_DIR` | 아니오 | 소스 실행 기준 저장소 루트 `data/` | 개발 시드가 `claim-templates`를 읽는 위치. 지정하면 디렉터리가 있어야 한다. 번들 실행에서는 주입 필요(R40) |
 | `BZ_FORMS_DIR` | 아니오 | 없음 | 보험사 원본 청구서·치과치료확인서 PDF 폴더(저장소 밖, 제3자 공개 서식). 하위 폴더까지 훑어 내용 sha256 이 양식 배치(`ref.claim_form_layout.base_pdf_sha256`)와 같은 파일만 `GET /v1/claim-form-layouts/:id/pdf` 로 내준다(파일 이름 무관, 처음 요청 때 색인 — 파일을 바꾸면 재시작). 지정하면 디렉터리가 있어야 한다. 없으면 청구서는 자체 서식으로만 만든다 |

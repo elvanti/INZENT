@@ -16,7 +16,7 @@ pnpm install
 ## 개발 실행
 
 - `pnpm dev` — 웹(`@bozone/web`) 개발 서버. `pnpm preview`는 빌드 미리보기.
-- API: `pnpm --filter @bozone/api dev`(`tsx watch src/server.ts`) 또는 `start:dev`(감시 없음). `BZ_DEV_PGLITE=1`이면 로컬 PostgreSQL 없이 인메모리 PGlite로 뜨고, `BZ_DEV_SEED=1`을 더하면 개발 시드가 들어간다(인메모리 PGlite 전용, 운영·실 DB에서는 설정 검증이 거부). 환경변수 전체는 [docs/api/environment.md](docs/api/environment.md).
+- API: `pnpm --filter @bozone/api dev`(`tsx watch src/server.ts`) 또는 `start:dev`(감시 없음). `BZ_DEV_PGLITE=1`이면 로컬 PostgreSQL 없이 인메모리 PGlite로 뜨고, `BZ_DEV_SEED=1`을 더하면 개발 시드가 들어간다(원본 양식 PDF 위 출력까지 보려면 `BZ_FORMS_DIR`에 `data/claim-forms/_base` 절대 경로)(인메모리 PGlite 전용, 운영·실 DB에서는 설정 검증이 거부). 환경변수 전체는 [docs/api/environment.md](docs/api/environment.md).
 - 번들 빌드·실행: `pnpm --filter @bozone/api build` 후 `start`.
 
 ## 검사 4종

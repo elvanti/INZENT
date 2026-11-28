@@ -85,6 +85,13 @@ describe('개발 서버(PGlite)', () => {
     expect(ins.every((i) => i.name.startsWith('(개발용)'))).toBe(true);
     const c = await s.app.inject({ method: 'POST', url: '/v1/claims', headers: h, payload: { line: 'non_life', signMode: 'in_person', insuredName: '홍길동', values: { accident_detail_mode: 'attached' } } });
     expect(c.statusCode).toBe(201);
+    // 가짜 보험사에 빌려 붙인 실제 원본 배치가 청구 대상에 잡힌다(BZ_FORMS_DIR 없으니 원본 PDF 는 없음)
+    const t = await s.app.inject({ method: 'PUT', url: `/v1/claims/${c.json().id}/targets`, headers: h, payload: { targets: [{ insurerId: 9001 }] } });
+    const layoutId = t.json().targets[0].formLayoutId as string;
+    expect(layoutId).toBeTruthy();
+    const lay = (await s.app.inject({ method: 'GET', url: `/v1/claim-form-layouts/${layoutId}`, headers: h })).json();
+    expect(lay.fieldMap.length).toBeGreaterThan(10);
+    expect(lay.basePdfAvailable).toBe(false);
     const docs = (await s.app.inject({ method: 'GET', url: '/v1/consent-documents', headers: h })).json().items as { version: string }[];
     expect(docs.length).toBe(5);
     expect(docs.every((d) => d.version === 'dev-1')).toBe(true);
