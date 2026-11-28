@@ -26,6 +26,8 @@ const prod = {
   BZ_ENV: 'production',
   BZ_TRUST_PROXY_CIDRS: '172.30.0.0/24', // R45: 비우면 운영 경고가 난다(이 테스트는 경고 0건을 본다)
   BZ_DEVICE_CODE_PEPPER: key(4),
+  BZ_KEK_PROVIDER: 'aws-kms',
+  BZ_KMS_KEY_ID: 'arn:aws:kms:ap-northeast-2:000000000000:key/test',
   BZ_DB_URL_APP: 'postgres://bz_app@db/bz',
   BZ_DB_URL_CRYPTO: 'postgres://bz_crypto@db/bz',
   BZ_OBJECT_STORE: 's3',

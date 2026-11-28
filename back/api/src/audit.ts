@@ -26,6 +26,7 @@ export type AuditAction =
   | 'device_revoke'
   | 'key_setup'
   | 'sensitive_fetch'
+  | 'sensitive_full_view'
   | 'download'
   | 'doc_upload'
   | 'sigreq_create'
@@ -43,6 +44,8 @@ export const AUDIT_META_KEYS = [
   'slot',
   'slot_id',
   'new_file_id',
+  // 전체값 열람(K7)의 항목 종류 이름(rrn·medical_note 등, 값 없음)
+  'fields',
 ] as const;
 
 export interface AuditEvent {

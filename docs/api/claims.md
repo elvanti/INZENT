@@ -73,7 +73,7 @@
 
 ### `createClaim`
 
-`POST /v1/claims` — 청구 작성(draft). 템플릿 민감 항목(`sensitive: true`)은 평문 `values`로 받지 않고, 클라이언트가 DEK로 암호화한 봉투 `valuesEnc`(항목 종류 `claim_values`, 평문 = 민감 필드 key → 값 JSON)와 새 DEK 래핑본 `dataKey`로 같은 요청에 받는다(D-053 T2-1). 서버는 봉투 헤더만 검사하고 DEK 소유자(= 청구 소유 planner)·테넌트·분실 유예는 DB가 강제한다. 읽기는 sensitive.md `getClaimSensitiveValues`.
+`POST /v1/claims` — 청구 작성(draft). 템플릿 민감 항목(`sensitive: true`)은 `values`에 평문으로 보내면 api가 테넌트 DEK로 암호화해 저장한다(D-060, SE-06). 민감 필드가 하나라도 오면 민감 값 전체를 그것으로 바꾸고, 하나도 없으면 그대로 둔다(바뀐 때만 보낸다 — 바뀌면 서명 무효, 0023). 옛 경로(전환기): 클라이언트 봉투 `valuesEnc`와 래핑본 `dataKey`, 섞으면 400 `mixed_encryption`. 읽기는 sensitive.md `getClaimSensitiveView`.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `claim.write`
@@ -984,7 +984,7 @@
 | 상태 | code | 의미 |
 |---|---|---|
 | 400 | `invalid_values` | 양식 값 검증 실패 |
-| 400 | `sensitive_values_not_supported` | 민감 항목 평문을 `values`로 보냄(`valuesEnc`로만) |
+| 400 | `mixed_encryption` | 민감 항목 평문을 `values`로 보냄(`valuesEnc`로만) |
 | 400 | `bad_envelope` | `valuesEnc` 봉투 헤더 오류(형식·항목 종류·함께 낸 `dataKey`와 다른 DEK) |
 | 400 | `nothing_to_write` | `dataKey`만 있고 `valuesEnc`가 없음 |
 | 409 | `bad_data_key` | `valuesEnc`의 DEK가 청구 소유 planner의 현재 키가 아님(남의·다른 조직 DEK, 남의 기기 래핑) |

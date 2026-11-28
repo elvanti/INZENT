@@ -10,12 +10,15 @@ export const SENSITIVE_ENDPOINTS = [
   // 고객 계좌(2026-11-28): 은행·별칭 목록, 계좌 봉투
   'listCustomerAccounts',
   'getCustomerAccountSensitive',
+  // 서버 암호화 경로(SE-06): 마스킹·전체값 보기
+  'getCustomerSensitiveView',
   'listPolicies',
   'listRelations',
   'customerConsents',
   'listClaims',
   'getClaim',
   'getClaimSensitiveValues',
+  'getClaimSensitiveView',
   // 전송 현황: 수신 번호·자유 메모(D6에서 누락 발견, test/features/sensitive-cache-coverage.test.ts)
   'getClaimDelivery',
   'listAttachments',

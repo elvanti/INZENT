@@ -4,7 +4,9 @@
 
 > 기본 경로·인증·공통 오류 형식은 [README](./README.md) 참조. 본문 스키마는 TypeScript 유사 표기이며 `?`는 선택 필드, `|`는 둘 중 하나다.
 
-서버는 평문을 보지도 만들지도 않는다. 봉투(`*Enc`, `envelope`)는 클라이언트가 만든 암호문의 base64url 문자열이며 서버는 헤더(형식·알고리즘·필드 종류·DEK id)만 검사한다. 이 문서의 예시 값은 모두 가짜다.
+**서버 암호화 경로(D-060, SE-06)**: `putCustomerSensitive`의 `rrn`·`medicalNote`, 청구 `values`의 민감 필드는 평문으로 받아 api가 테넌트 DEK로 암호화해 저장한다. 읽기는 `getCustomerSensitiveView`·`getClaimSensitiveView`로 기본 마스킹, `view=full`은 K7 게이트(담당 설계사 본인 + 세션 기기 + TOTP 5분) 뒤 전체값이고 매번 `sensitive_full_view` 감사(값 없음)가 남는다.
+
+**옛 브라우저 경로(전환기, SE-17·SE-20에서 제거)**: 봉투(`*Enc`, `envelope`)는 클라이언트가 만든 암호문의 base64url 문자열이며 서버는 헤더(형식·알고리즘·필드 종류·DEK id)만 검사한다. 한 요청에 두 경로를 섞으면 400 `mixed_encryption`. 이 문서의 예시 값은 모두 가짜다.
 
 | operationId | 메서드·경로 |
 |---|---|
@@ -14,6 +16,8 @@
 | `addCustomerAccount` | `POST /v1/customers/{id}/accounts` |
 | `deleteCustomerAccount` | `DELETE /v1/customers/{id}/accounts/{accountId}` |
 | `getCustomerAccountSensitive` | `GET /v1/customers/{id}/accounts/{accountId}/sensitive` |
+| `getCustomerSensitiveView` | `GET /v1/customers/{id}/sensitive-view` |
+| `getClaimSensitiveView` | `GET /v1/claims/{id}/sensitive-view` |
 | `getClaimSensitiveValues` | `GET /v1/claims/{id}/sensitive-values` |
 | `getFileKey` | `GET /v1/files/{id}/key` |
 | `getSignatureStroke` | `GET /v1/claims/{id}/signatures/{signatureId}/stroke` |
@@ -22,7 +26,7 @@
 
 ### `putCustomerSensitive`
 
-`PUT /v1/customers/{id}/sensitive` — 고객 민감 필드(주민번호·병력 메모) 쓰기. 클라이언트가 만든 암호문 봉투와 DEK 래핑본을 받는다. `null`=지움, 생략=유지.
+`PUT /v1/customers/{id}/sensitive` — 고객 민감 필드(주민번호·병력 메모) 쓰기. 서버 경로는 평문 `rrn`·`medicalNote`(api 암호화), 옛 경로는 클라이언트 암호문 봉투와 DEK 래핑본. 섞으면 400 `mixed_encryption`, 주민번호 날짜가 틀리면 400 `invalid_rrn`. `null`=지움, 생략=유지.
 
 - 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
 - 권한: `customer.write`
@@ -38,7 +42,9 @@
 ```text
 {
   version: integer(>0);
-  dataKey?: {
+  rrn?: string(pattern ^\d{6}-?\d{7}$) | null;   /* 서버 경로: 평문, api 가 암호화하고 앞6·뒤1도 맞춘다 */
+  medicalNote?: string(4000자 이하) | null;       /* 서버 경로: 평문 */
+  dataKey?: {   /* 아래 셋은 옛 브라우저 경로(deprecated) */
     id: string(uuid);
     generation: integer(>0);
     wraps: {
@@ -88,6 +94,70 @@
 - 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`
 - 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`·`mfa_required`(권한 판정)
 - 이 경로: 400 `nothing_to_write`, 404 `not_found`
+
+### `getCustomerSensitiveView`
+
+`GET /v1/customers/{id}/sensitive-view` — 고객 민감 필드 보기(서버 경로). 기본(`view=masked`)은 주민번호 `앞6-뒤1******`, 진료 메모 `null`. `view=full`은 전체값(주민번호 13자리·진료 메모)이며 매번 `sensitive_full_view` 감사. 응답 `cache-control: no-store`.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `customer.read`. `view=full`은 `customer.sensitive.read` 역할 + 고객 담당 설계사 본인 + 세션 active·기기 + TOTP 5분(K7)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+| `view` | query | 아니오 | `"masked" \| "full"`, 기본 `masked` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  view: "masked" | "full";
+  rrn: string | null;
+  medicalNote: string | null;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`·`decrypt_failed`, 503 `kek_unavailable`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`(권한 판정)
+- 이 경로(`view=full`): 403 `full_view_forbidden`·`device_required`·`mfa_stale`, 404 `not_found`, 409 `legacy_ciphertext`
+
+### `getClaimSensitiveView`
+
+`GET /v1/claims/{id}/sensitive-view` — 청구 민감 템플릿 값 보기(서버 경로). 기본은 마스킹 값(숫자 8자리 이상은 끝 4자리만, 그 밖은 `***`), `view=full`은 전체값 + `sensitive_full_view` 감사. 암호문은 소유 설계사 본인 것만 읽혀 다른 사람의 마스킹 보기는 `values: null`. `valuesSha256` = 지금 암호문 sha256(서명 commitment 대조용, 0023). 응답 `cache-control: no-store`.
+
+- 인증: 액세스 토큰 + 조직 선택(tid). 그 조직의 현재 active membership 역할로 인가
+- 권한: `claim.read`. `view=full`은 `getCustomerSensitiveView`와 같은 K7 조건(청구 소유 설계사 본인)
+
+**파라미터**
+
+| 이름 | 위치 | 필수 | 형식·제약 |
+|---|---|---|---|
+| `id` | path | 예 | `string(uuid)` |
+| `view` | query | 아니오 | `"masked" \| "full"`, 기본 `masked` |
+
+**응답**
+
+- `200` (`application/json`)
+
+```text
+{
+  view: "masked" | "full";
+  values: Record<string, unknown> | null;
+  valuesSha256: string | null;
+}
+```
+
+**오류**
+
+- 공통: 400 `validation_failed`(`issues` 동반), 500 `internal_error`·`decrypt_failed`, 503 `kek_unavailable`
+- 인증·인가: 401 `unauthorized`, 403 `tenant_required`·`not_member`, 403 `forbidden`(권한 판정)
+- 이 경로(`view=full`): 403 `full_view_forbidden`·`device_required`·`mfa_stale`, 404 `not_found`, 409 `legacy_ciphertext`
 
 ### `getCustomerSensitive`
 

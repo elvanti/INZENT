@@ -287,6 +287,8 @@ describe('설정: BZ_TRUST_PROXY_CIDRS', () => {
       BZ_DB_URL_APP: 'postgres://bz_app@db/bz',
       BZ_DB_URL_CRYPTO: 'postgres://bz_crypto@db/bz',
       BZ_DEVICE_CODE_PEPPER: key(4),
+      BZ_KEK_PROVIDER: 'aws-kms',
+      BZ_KMS_KEY_ID: 'arn:aws:kms:ap-northeast-2:000000000000:key/test',
       BZ_OBJECT_STORE: 's3',
       BZ_S3_BUCKET: 'b',
       BZ_MAILER: 'smtp',

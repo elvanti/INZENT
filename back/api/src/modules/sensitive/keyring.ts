@@ -4,7 +4,7 @@
 // - 캐시: TTL 5분·최대 개수, Buffer 로 두고 만료·축출·evict·close 때 0으로 채운다.
 // - 키는 with* 콜백 안에서만 빌려준다(리뷰 M1). 콜백이 도는 동안(await 포함) 참조를 세고, 그동안 만료·축출·evict 되면 캐시에서만 빼고
 //   0 채움은 마지막 사용이 끝날 때 한다. 빌려줄 때 키가 전부 0이면 KEY_ZEROED 로 거부한다(0 키 암호화 방어).
-// 아직 데이터 경로에 연결하지 않았다(브라우저 암호화 경로 그대로). 저장소 구현(data_key 테넌트 키 행, 0030)은 후속 TASK 가 만든다.
+// 저장소 DB 구현은 key-store.ts(SE-06), 데이터 경로 연결은 service.ts.
 import { randomUUID } from 'node:crypto';
 import { readEnvelopeHeader } from '@bozone/crypto-core';
 import type { KekContext, KekProvider, TenantKeyPurpose } from '@bozone/shared';
@@ -20,7 +20,8 @@ export interface TenantKeyRecord {
 
 export interface TenantKeyStore {
   findActive(tenantId: string, purpose: TenantKeyPurpose): Promise<TenantKeyRecord | null>;
-  findById(id: string): Promise<TenantKeyRecord | null>;
+  /** sessionTenantId: 저장소가 테넌트 격리(RLS) 아래에서 찾도록 넘긴다. 다른 테넌트 행이면 null 또는 그 행(keyring 이 다시 거부) */
+  findById(sessionTenantId: string, id: string): Promise<TenantKeyRecord | null>;
   /** active 가 없을 때만 넣는다. 이미 있으면(동시 생성 경합에서 진 경우 포함) 그 행을 돌려준다(schema §11-1 tenant_key_ensure) */
   ensureActive(rec: TenantKeyRecord): Promise<TenantKeyRecord>;
 }
@@ -162,7 +163,7 @@ export class TenantKeyring {
       hit.refs++;
       return hit;
     }
-    const rec = await this.store.findById(id);
+    const rec = await this.store.findById(sessionTenantId, id);
     if (!rec) throw new KeyringError('KEY_NOT_FOUND');
     this.#check(rec, sessionTenantId, purpose);
     // 문맥은 행 값으로 만든다: 래핑본을 다른 테넌트·용도 행에 옮겨 넣으면 KEK 가 거부한다

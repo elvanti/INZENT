@@ -251,6 +251,22 @@ const injectedRtkApi = api.injectEndpoints({
         query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts/${queryArg.accountId}/sensitive` }),
       },
     ),
+    getCustomerSensitiveView: build.query<GetCustomerSensitiveViewApiResponse, GetCustomerSensitiveViewApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/customers/${queryArg.id}/sensitive-view`,
+        params: {
+          view: queryArg.view,
+        },
+      }),
+    }),
+    getClaimSensitiveView: build.query<GetClaimSensitiveViewApiResponse, GetClaimSensitiveViewApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/claims/${queryArg.id}/sensitive-view`,
+        params: {
+          view: queryArg.view,
+        },
+      }),
+    }),
     getClaimSensitiveValues: build.query<GetClaimSensitiveValuesApiResponse, GetClaimSensitiveValuesApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/sensitive-values` }),
     }),
@@ -1652,6 +1668,8 @@ export type PutCustomerSensitiveApiArg = {
   id: string;
   body: {
     version: number;
+    rrn?: string | null;
+    medicalNote?: string | null;
     dataKey?: {
       id: string;
       generation: number;
@@ -1731,6 +1749,26 @@ export type GetCustomerAccountSensitiveApiResponse = /** status 200 Default Resp
 export type GetCustomerAccountSensitiveApiArg = {
   id: string;
   accountId: string;
+};
+export type GetCustomerSensitiveViewApiResponse = /** status 200 Default Response */ {
+  view: 'masked' | 'full';
+  rrn: string | null;
+  medicalNote: string | null;
+};
+export type GetCustomerSensitiveViewApiArg = {
+  view?: 'masked' | 'full';
+  id: string;
+};
+export type GetClaimSensitiveViewApiResponse = /** status 200 Default Response */ {
+  view: 'masked' | 'full';
+  values: {
+    [key: string]: unknown;
+  } | null;
+  valuesSha256: string | null;
+};
+export type GetClaimSensitiveViewApiArg = {
+  view?: 'masked' | 'full';
+  id: string;
 };
 export type GetClaimSensitiveValuesApiResponse = /** status 200 Default Response */ {
   valuesEnc: string | null;

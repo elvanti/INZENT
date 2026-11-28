@@ -172,6 +172,48 @@ describe('앱 내부·engine 경계 lint(R11b)', { timeout: 120_000 }, () => {
     ).toEqual([]);
   });
 
+  // D-060(SE-06): crypto-core 이름 단위 제한
+  const named = (n) => `import { ${n} } from '@bozone/crypto-core';\nexport { ${n} };\n`;
+  it.each([
+    ['back/api/src/modules/customers/routes.ts', 'decryptField', 'bozone/r9-decrypt-field'],
+    ['back/jobs/src/tasks/x.ts', 'decryptField', 'bozone/r9-decrypt-field'],
+    ['front/web/src/features/claims/x.ts', 'decryptField', 'bozone/r9-decrypt-field'],
+    ['back/api/src/modules/sensitive/x.ts', 'wrapDek', 'bozone/dek-wrap-frozen'],
+    ['back/api/src/modules/files/routes.ts', 'unwrapDek', 'bozone/dek-wrap-frozen'],
+    ['front/web/src/features/devices/x.ts', 'rewrapDek', 'bozone/dek-wrap-frozen'],
+  ])('D-060: %s 에서 %s import 는 위반', async (file, n, rule) => {
+    expect((await messages(file, named(n), rule)).length).toBe(1);
+  });
+  it('D-060: namespace import·export * 도 위반, 다른 이름은 허용', async () => {
+    const f = 'back/api/src/modules/claims/x.ts';
+    expect(
+      (await messages(f, "import * as c from '@bozone/crypto-core';\nexport { c };\n", 'bozone/r9-decrypt-field'))
+        .length,
+    ).toBe(1);
+    expect((await messages(f, "export * from '@bozone/crypto-core';\n", 'bozone/dek-wrap-frozen')).length).toBe(1);
+    expect(await messages(f, named('readEnvelopeHeader'), 'bozone/r9-decrypt-field')).toEqual([]);
+    expect(
+      (await messages(f, "export const m = import('@bozone/crypto-core');\n", 'bozone/r9-decrypt-field')).length,
+    ).toBe(1);
+  });
+  // SE-06 리뷰 M1: 평문 경로(service·keyring·envelope·key-store)는 sensitive 공개 면에 없고, 내부 직접 import 는 경계 R9 가 막는다
+  it.each([
+    ['back/api/src/modules/customers/routes.ts', '../sensitive/service.js'],
+    ['back/api/src/modules/claims/routes.ts', '../sensitive/keyring.js'],
+    ['back/api/src/modules/files/routes.ts', '../sensitive/envelope.js'],
+    ['back/api/src/app.ts', './modules/sensitive/key-store.js'],
+    ['back/api/test/x.test.ts', '../src/modules/sensitive/service'],
+  ])('R9: %s 에서 %s 우회 import 는 위반', async (file, spec) => {
+    const m = await messages(file, imp(spec), 'no-restricted-imports');
+    expect(m.map((x) => x.message).join('\n')).toContain('경계 R9');
+  });
+  it.each([
+    ['back/api/src/modules/sensitive/service.ts', 'decryptField', 'bozone/r9-decrypt-field'],
+    ['front/web/src/platform/keystore/index.ts', 'wrapDek', 'bozone/dek-wrap-frozen'],
+  ])('D-060: %s 에서 %s 는 허용 목록', async (file, n, rule) => {
+    expect(await messages(file, named(n), rule)).toEqual([]);
+  });
+
   // ③ 허용 목록
   it('허용 목록 항목 수는 상한 이하이고, 상한을 넘기면 실패한다', () => {
     expect(assertWithinCap(LEGACY, MAX_ENTRIES)).toBe(MAX_ENTRIES);

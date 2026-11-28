@@ -1,4 +1,4 @@
-import type { KeyProvider, Mailer, ObjectStore } from '@bozone/shared';
+import type { KekProvider, KeyProvider, Mailer, ObjectStore } from '@bozone/shared';
 import type { DbRunner } from '../db.js';
 
 export interface AuthDeps {
@@ -12,6 +12,8 @@ export interface AuthDeps {
   keyProvider: KeyProvider;
   /** ref.kms_key_version.id (totp_secret 용도, active) */
   totpKmsKeyVersion: number;
+  /** 테넌트 DEK KEK 공급자(D-060, SE-06). 없으면 민감 값 쓰기·열람이 503 kek_unavailable(개발·일부 테스트) */
+  kek?: KekProvider;
   mailer: Mailer;
   /** 암호문 파일 저장소(S3/MinIO 어댑터 전까지는 테스트·개발용 메모리 구현) */
   objectStore: ObjectStore;

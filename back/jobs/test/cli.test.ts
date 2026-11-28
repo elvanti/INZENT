@@ -89,11 +89,16 @@ describe('jobs CLI(R44): 빈 DB → migrate → bootstrap → seed:import(2회 �
     expect(notOwned.rows).toEqual([]);
   });
 
-  it('bootstrap(bz_migrator): kms_key_version 1행, 두 번째는 변경 0', async () => {
-    expect((await run('bootstrap')).last()).toEqual({ cmd: 'bootstrap', kmsKeyVersion: { id: 1, inserted: 1 } });
-    expect((await run('bootstrap')).last()).toEqual({ cmd: 'bootstrap', kmsKeyVersion: { id: 1, inserted: 0 } });
-    const rows = await pg.query(`select id, purpose, status from ref.kms_key_version`);
-    expect(rows.rows).toEqual([{ id: 1, purpose: 'totp_secret', status: 'active' }]);
+  it('bootstrap(bz_migrator): kms_key_version totp·tenant_kek 각 1행, 두 번째는 변경 0', async () => {
+    const first = await run('bootstrap');
+    expect(first.code, first.errs.join('\n')).toBe(0);
+    expect(first.last()).toEqual({ cmd: 'bootstrap', kmsKeyVersion: { id: 1, inserted: 1 }, tenantKek: { inserted: 1 } });
+    expect((await run('bootstrap')).last()).toEqual({ cmd: 'bootstrap', kmsKeyVersion: { id: 1, inserted: 0 }, tenantKek: { inserted: 0 } });
+    const rows = await pg.query(`select id, purpose, status from ref.kms_key_version order by id`);
+    expect(rows.rows).toEqual([
+      { id: 1, purpose: 'totp_secret', status: 'active' },
+      { id: 101, purpose: 'tenant_kek', status: 'active' },
+    ]);
   });
 
   it('bootstrap: 다른 id 의 active totp_secret 이 있으면 실패(1)', async () => {

@@ -31,6 +31,52 @@ const BACK_BASE = [
 // 아직 없는 목표 위치(실매치 검사에서 0개를 기대). R30 에서 생기면 이 목록에서 뺀다.
 export const RESERVED_GLOBS = ['back/api/src/core/**', 'back/api/src/http/**', 'back/api/src/container.ts'];
 
+// D-060 ③·⑤(SE-06): crypto-core 이름 단위 제한. 허용 목록은 지금 쓰는 파일(옛 브라우저 경로·그 테스트)이다.
+// 옛 경로를 지우는 TASK(SE-17·19·20)가 파일을 고치면 여기서도 뺀다(ignores 글롭은 실제 파일에 맞아야 한다 — app-rules.test ①).
+const CRYPTO_AREAS = ['back/**', 'front/**', 'packages/**'];
+const CRYPTO_CORE = 'packages/crypto-core/**';
+const BROWSER_KEYSTORE = 'front/web/src/platform/keystore/**';
+const API_TEST = (names) => names.map((n) => `back/api/test/${n}.test.ts`);
+const DEVICE_FRONT_TESTS = [
+  'front/web/test/features/devices/enroll-flow.test.tsx',
+  'front/web/test/features/devices/enroll-keystore.test.ts',
+];
+const DECRYPT_FIELD_ALLOW = [
+  SENSITIVE,
+  CRYPTO_CORE,
+  BROWSER_KEYSTORE,
+  ...API_TEST([
+    'claims-sensitive',
+    'device-enrollment',
+    'device-revoke-pop',
+    'files',
+    'sensitive',
+    'signature-stroke',
+    'signing',
+  ]),
+  ...DEVICE_FRONT_TESTS,
+];
+const DEK_WRAP_ALLOW = [
+  CRYPTO_CORE,
+  BROWSER_KEYSTORE,
+  'back/api/src/modules/devices/enrollment.ts',
+  'back/api/test/support.ts',
+  ...API_TEST([
+    'characterize/sensitive',
+    'characterize/signing',
+    'claims-sensitive',
+    'device-enrollment',
+    'device-revoke-pop',
+    'documents',
+    'files',
+    'sensitive',
+    'signature-stroke',
+    'signing',
+  ]),
+  ...DEVICE_FRONT_TESTS,
+  'front/web/test/features/devices/devices-panel.test.tsx',
+];
+
 const IO_GLOBALS = ['fetch', 'window', 'document', 'localStorage', 'sessionStorage', 'indexedDB', 'process', 'crypto'];
 
 /** 규칙마다 적용 영역. 테스트(boundaries.test.mjs)가 glob 실매치와 허용 목록을 이 표로 검사한다. */
@@ -43,6 +89,8 @@ export const APP_RULES = {
     ignores: [SENSITIVE, 'back/api/src/server.ts', 'back/api/src/container.ts'],
     level: 'error',
   },
+  'bozone/r9-decrypt-field': { files: CRYPTO_AREAS, ignores: DECRYPT_FIELD_ALLOW, level: 'error' },
+  'bozone/dek-wrap-frozen': { files: CRYPTO_AREAS, ignores: DEK_WRAP_ALLOW, level: 'error' },
   'bozone/a3-back-layers': { files: BACK_BASE, level: 'error' },
   'bozone/a4-front-layers': { files: ['front/web/src/{app,pages,features,platform,state}/**'], level: 'error' },
   'bozone/a6-engine-imports': { files: ENGINE_FILES, level: 'error', options: [{ engines: ENGINES }] },

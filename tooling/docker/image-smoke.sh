@@ -84,6 +84,7 @@ set +e
 out=$(timeout 60 docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   -v "$SEC:/run/secrets:ro" \
   -e BZ_ENV=production -e BZ_TRUST_PROXY_CIDRS=172.31.250.10/32 \
+  -e BZ_KEK_PROVIDER=aws-kms -e BZ_KMS_KEY_ID=arn:aws:kms:ap-northeast-2:000000000000:key/smoke \
   -e BZ_WEB_BASE_URL=https://app.example.com -e BZ_ALLOWED_ORIGINS=https://app.example.com \
   -e BZ_OBJECT_STORE=s3 -e BZ_S3_BUCKET=bz-smoke \
   -e BZ_MAILER=smtp -e BZ_SMTP_HOST=smtp.example.com -e BZ_SMTP_USER=u -e BZ_MAIL_FROM=no-reply@example.com \

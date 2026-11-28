@@ -1,11 +1,10 @@
-// 민감 경로(D-024, schema §4-1, 경계 R9). 이 모듈만 암호문 열을 다룬다 — 서버는 평문을 보지도 만들지도 않는다.
-// 쓰기(TASK-046): 브라우저가 새 DEK로 암호화한 봉투 + 그 DEK를 소유 planner의 active 기기 전부에 래핑한 본을 한 트랜잭션으로 낸다.
-//   서버는 봉투 헤더만 검사(crypto-core readEnvelopeHeader: 형식·알고리즘·필드 종류·DEK id)하고, 나머지는 DB가 강제한다
-//   (DEK = 행 소유자의 active DEK, 래핑본이 active 기기 전부를 덮어야 커밋, 주민번호 저장 플래그 N1).
-// 읽기(TASK-033 문지기 일부): access의 dev(이 세션의 기기)가 있어야 하고 최근 MFA(5분)가 필요하다(customer.sensitive.read).
-//   bz_crypto 풀로 소유 planner 본인 행만 읽고, 요청 기기 앞 래핑본만 돌려준다 — 다른 기기 래핑본·DEK 원문은 응답에 없다.
+// 민감 경로(D-060 ③, schema §11, 경계 R9). 평문을 만드는 코드는 이 모듈(service.ts) 하나다.
+// 서버 경로(SE-06): 고객 주민번호·진료 메모, 청구 민감 템플릿 값은 평문으로 받아 api 가 테넌트 DEK 로 암호화해 저장하고,
+//   응답은 기본 마스킹(GET …/sensitive-view). 전체값(view=full)은 K7 게이트(service.assertFullView) 뒤에만, 매번 sensitive_full_view 감사.
+// 옛 브라우저 경로(D-024, 전환기 — SE-17 front 전환·SE-20 제거 전까지): 브라우저가 기기 래핑 DEK 로 만든 봉투 + 래핑본을 받는 쓰기와
+//   요청 기기 앞 래핑본을 돌려주는 읽기. 서버는 봉투 헤더만 검사한다. 한 요청에 두 경로를 섞을 수 없다.
 import { readEnvelopeHeader } from '@bozone/crypto-core';
-import { ENC_FIELD_TYPE_IDS, type PARTY_ROLES } from '@bozone/shared';
+import { deriveFromRrn, ENC_FIELD_TYPE_IDS, maskRrn, type PARTY_ROLES } from '@bozone/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
@@ -14,11 +13,16 @@ import type { AuthDeps } from '../../auth/config.js';
 import { b64url, fromB64url } from '../../auth/crypto.js';
 import { audit } from '../../audit.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { TenantCtx } from '@bozone/db';
 import { rowsOf, type DbRunner, type Tx } from '../../db.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { isMfaFresh, permit, requireTenant } from '../../plugins/tenant.js';
+import { assertFullView, auditFullView, closeSensitive, maskValue, openField, sealField } from './service.js';
+
+// 공개 면은 암호화(쓰기)와 종료만. 평문을 만드는 openField·키링은 내보내지 않는다 — 복호화는 이 모듈의 라우트가
+// K7 게이트·감사를 거쳐서만 한다(D-060 ③, SE-06 리뷰 M1). 내부 파일 직접 import 는 경계 R9 lint 가 막는다.
+export { closeSensitive, sealField } from './service.js';
 
 const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
@@ -62,6 +66,22 @@ export function claimValuesEncWrite(b64: string | null | undefined, dekId: strin
   if (b64 === undefined) return null;
   const v = b64 === null ? null : checkEnvelope(b64, 'claim_values', dekId);
   return { envelope: v, column: sql`, values_enc`, value: sql`, ${v}::bytea`, set: sql`, values_enc = ${v}::bytea` };
+}
+
+/**
+ * 청구 민감 템플릿 값 서버 암호화 쓰기 조각(SE-06). sensitive = 민감 필드만 모은 값(undefined = 바꾸지 않음, 빈 객체 = 지움).
+ * 업무 트랜잭션 밖에서 부른다(키를 빌린다). 결과를 claims 라우트가 생성·수정 SQL 에 끼운다.
+ */
+export async function sealClaimValues(
+  deps: AuthDeps,
+  tenantId: string,
+  sensitive: Record<string, unknown> | undefined,
+) {
+  if (sensitive === undefined) return null;
+  const v = Object.keys(sensitive).length
+    ? await sealField(deps, tenantId, 'claim_values', JSON.stringify(sensitive))
+    : null;
+  return { column: sql`, values_enc`, value: sql`, ${v}::bytea`, set: sql`, values_enc = ${v}::bytea` };
 }
 
 /** 대면 서명 행 삽입(claim-files가 부른다). 서명 획 봉투는 서명 이미지와 같은 DEK·항목 종류 signature_stroke인지 헤더만 검사. */
@@ -161,8 +181,10 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
 
   return async (app) => {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
+    app.addHook('onClose', async () => closeSensitive(deps));
 
-    // 고객 민감 필드 쓰기(주민번호 13자리·병력 메모). null이면 지움, 생략하면 그대로.
+    // 고객 민감 필드 쓰기(주민번호 13자리·진료 메모). null이면 지움, 생략하면 그대로.
+    // 서버 경로: rrn·medicalNote 평문 → api 가 암호화(주민번호는 앞6·뒤1도 함께 맞춘다). 옛 경로: rrnEnc·medicalNoteEnc 봉투 + dataKey.
     app.put(
       '/customers/:id/sensitive',
       {
@@ -173,8 +195,19 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           params: z.object({ id: z.uuid() }),
           body: z.object({
             version: z.number().int().positive(),
+            /** 주민번호 13자리(숫자만, 하이픈 허용). 서버가 암호화한다 */
+            rrn: z
+              .string()
+              .regex(/^\d{6}-?\d{7}$/)
+              .nullable()
+              .optional(),
+            /** 진료 메모 평문(서버가 암호화) */
+            medicalNote: z.string().max(4000).nullable().optional(),
+            /** @deprecated 옛 브라우저 암호화 경로(SE-17 전환 뒤 제거) */
             dataKey: DataKeyBundle.optional(),
+            /** @deprecated 옛 브라우저 암호화 경로 */
             rrnEnc: B64.nullable().optional(),
+            /** @deprecated 옛 브라우저 암호화 경로 */
             medicalNoteEnc: B64.nullable().optional(),
           }),
           response: {
@@ -190,10 +223,36 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'customer.write', now());
         const b = req.body;
+        const server = b.rrn !== undefined || b.medicalNote !== undefined;
+        if (server && (b.rrnEnc !== undefined || b.medicalNoteEnc !== undefined || b.dataKey))
+          throw new HttpError(400, 'mixed_encryption', '평문 항목과 암호문 항목을 함께 보낼 수 없습니다.');
+        let rrn: Buffer | null | undefined;
+        let med: Buffer | null | undefined;
+        let rrnParts: { front6: string; back1: string } | undefined;
         const dekId = b.dataKey?.id ?? null;
-        const rrn = b.rrnEnc == null ? b.rrnEnc : checkEnvelope(b.rrnEnc, 'rrn', dekId);
-        const med =
-          b.medicalNoteEnc == null ? b.medicalNoteEnc : checkEnvelope(b.medicalNoteEnc, 'medical_note', dekId);
+        if (server) {
+          const tenantId = req.tenant!.tenantId;
+          if (b.rrn) {
+            const d = b.rrn.replace('-', '');
+            if (!deriveFromRrn(d.slice(0, 6), d.slice(6, 7)))
+              throw new HttpError(
+                400,
+                'invalid_rrn',
+                '주민등록번호 앞자리(생년월일)나 뒤 첫 자리가 올바르지 않습니다.',
+              );
+            rrnParts = { front6: d.slice(0, 6), back1: d.slice(6, 7) };
+            rrn = await sealField(deps, tenantId, 'rrn', d);
+          } else rrn = b.rrn === undefined ? undefined : null;
+          // 빈 문자열은 지움(null)과 같다
+          med = b.medicalNote
+            ? await sealField(deps, tenantId, 'medical_note', b.medicalNote)
+            : b.medicalNote === undefined
+              ? undefined
+              : null;
+        } else {
+          rrn = b.rrnEnc == null ? b.rrnEnc : checkEnvelope(b.rrnEnc, 'rrn', dekId);
+          med = b.medicalNoteEnc == null ? b.medicalNoteEnc : checkEnvelope(b.medicalNoteEnc, 'medical_note', dekId);
+        }
         if (rrn === undefined && med === undefined)
           throw new HttpError(400, 'nothing_to_write', '바꿀 민감 항목이 없습니다.');
         return deps.db
@@ -210,6 +269,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               await tx.execute(sql`update app.customer set ${sql.join(
                 [
                   ...(rrn !== undefined ? [sql`rrn_enc = ${rrn}::bytea`] : []),
+                  ...(rrnParts ? [sql`rrn_front6 = ${rrnParts.front6}, rrn_back1 = ${rrnParts.back1}`] : []),
                   ...(med !== undefined ? [sql`medical_note_enc = ${med}::bytea`] : []),
                 ],
                 sql`, `,
@@ -386,7 +446,122 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
     );
 
-    // 고객 민감 필드 읽기: 이 세션 기기 앞 래핑본과 암호문. 브라우저가 기기 개인키로 풀어 복호화한다.
+    // 고객 민감 필드 보기(서버 경로): 기본 마스킹(주민번호 앞6-뒤1******, 진료 메모 없음). view=full 은 K7 게이트 + 감사 뒤 전체값
+    app.get(
+      '/customers/:id/sensitive-view',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getCustomerSensitiveView',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid() }),
+          querystring: z.object({ view: z.enum(['masked', 'full']).default('masked') }),
+          response: {
+            200: z.object({
+              view: z.enum(['masked', 'full']),
+              rrn: z.string().nullable(),
+              medicalNote: z.string().nullable(),
+            }),
+          },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'customer.read', now());
+        void reply.header('cache-control', 'no-store');
+        const c = await deps.db.tenant(ctxOf(req), async (tx) =>
+          rowsOf<{ owner: string; front6: string | null; back1: string | null }>(
+            await tx.execute(sql`select owner_user_id as owner, rrn_front6 as front6, rrn_back1 as back1
+                                   from app.customer where id = ${req.params.id} and deleted_at is null`),
+          ),
+        );
+        if (!c[0]) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+        if (req.query.view === 'masked')
+          return {
+            view: 'masked' as const,
+            rrn: c[0].front6 ? maskRrn(c[0].front6, c[0].back1) : null,
+            medicalNote: null,
+          };
+        await assertFullView(deps, req, c[0].owner);
+        const a = req.auth!;
+        const enc = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev! }, async (tx) => {
+          const r = rowsOf<{ rrn: Uint8Array | null; med: Uint8Array | null }>(
+            await tx.execute(
+              sql`select rrn_enc as rrn, medical_note_enc as med from app.customer where id = ${req.params.id} and deleted_at is null`,
+            ),
+          )[0];
+          if (!r) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+          await auditFullView(tx, req, 'customer', req.params.id, ['rrn', 'medical_note']);
+          return r;
+        });
+        const tenantId = req.tenant!.tenantId;
+        return {
+          view: 'full' as const,
+          rrn: enc.rrn ? await openField(deps, tenantId, 'rrn', enc.rrn) : null,
+          medicalNote: enc.med ? await openField(deps, tenantId, 'medical_note', enc.med) : null,
+        };
+      },
+    );
+
+    // 청구 민감 템플릿 값 보기(서버 경로): 기본 마스킹, view=full 은 K7 게이트 + 감사. 암호문은 소유 설계사 본인 것만 읽힌다
+    // (bz_crypto owner_only_crypto) — 다른 사람(assistant·admin)의 마스킹 보기는 values=null. valuesSha256 = 지금 암호문의 sha256
+    // (서명 commitment 와 대조용, 0023)
+    app.get(
+      '/claims/:id/sensitive-view',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getClaimSensitiveView',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid() }),
+          querystring: z.object({ view: z.enum(['masked', 'full']).default('masked') }),
+          response: {
+            200: z.object({
+              view: z.enum(['masked', 'full']),
+              values: z.record(z.string(), z.unknown()).nullable(),
+              valuesSha256: z.string().nullable(),
+            }),
+          },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'claim.read', now());
+        void reply.header('cache-control', 'no-store');
+        const a = req.auth!;
+        const owner = await deps.db.tenant(ctxOf(req), async (tx) =>
+          rowsOf<{ owner: string }>(
+            await tx.execute(
+              sql`select owner_user_id as owner from app.claim where id = ${req.params.id} and deleted_at is null`,
+            ),
+          ),
+        );
+        if (!owner[0]) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+        const full = req.query.view === 'full';
+        if (full) await assertFullView(deps, req, owner[0].owner);
+        else if (owner[0].owner !== a.sub) return { view: 'masked' as const, values: null, valuesSha256: null };
+        // 마스킹 보기는 기기 없는 세션도 쓴다: bz_crypto 컨텍스트 기기 자리는 요청자 id 로 채운다(래핑본은 읽지 않는다)
+        const v = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev ?? a.sub }, async (tx) => {
+          const r = rowsOf<{ v: Uint8Array | null }>(
+            await tx.execute(
+              sql`select values_enc as v from app.claim where id = ${req.params.id} and deleted_at is null`,
+            ),
+          )[0];
+          if (full && r) await auditFullView(tx, req, 'claim', req.params.id, ['claim_values']);
+          return r?.v ?? null;
+        });
+        if (!v) return { view: req.query.view, values: null, valuesSha256: null };
+        const plain = JSON.parse(await openField(deps, req.tenant!.tenantId, 'claim_values', v)) as Record<
+          string,
+          unknown
+        >;
+        return {
+          view: req.query.view,
+          values: full ? plain : Object.fromEntries(Object.entries(plain).map(([k, x]) => [k, maskValue(x)])),
+          valuesSha256: createHash('sha256').update(v).digest('hex'),
+        };
+      },
+    );
+
+    // (옛 경로) 고객 민감 필드 읽기: 이 세션 기기 앞 래핑본과 암호문. 브라우저가 기기 개인키로 풀어 복호화한다.
     app.get(
       '/customers/:id/sensitive',
       {

@@ -104,7 +104,8 @@ const Env = z
     BZ_TOTP_KMS_VERSION: z.coerce.number().int().min(1).default(1),
     /**
      * 테넌트 DEK·색인 키의 KEK 공급자(D-060 ②, SE-03). local: 로컬·CI·스테이징의 마스터키 파일, aws-kms: 운영.
-     * 아직 데이터 경로에 연결하지 않아 선택 값이다(연결 TASK 가 필수로 바꾼다). production 에서 local 이면 기동을 거부한다
+     * 운영 계열(staging·production)은 필수(SE-06, SE-03 M3). production 은 aws-kms 만, staging 은 local 도 허용(K1).
+     * 개발·테스트에서 비우면 민감 값 쓰기·열람이 503 kek_unavailable 이다
      */
     BZ_KEK_PROVIDER: z.enum(['local', 'aws-kms']).optional(),
     /** 로컬 마스터키(정확히 32바이트, base64url). BZ_KEK_LOCAL_KEY_FILE 로 주입한다. DB 백업과 다른 곳에 둔다 */
@@ -210,6 +211,8 @@ const Env = z
           path: ['BZ_SMTP_USER'],
           message: '운영 SMTP 는 BZ_SMTP_USER·BZ_SMTP_PASSWORD 필수',
         });
+      if (!e.BZ_KEK_PROVIDER)
+        ctx.addIssue({ code: 'custom', path: ['BZ_KEK_PROVIDER'], message: '운영은 KEK 공급자 필수(SE-06)' });
       // 반박 M2: 운영 KEK 는 KMS 만. 로컬 마스터키(비상 사본 포함)를 주면 기동하지 않는다(D-060 ④ "로컬 비상 사본은 두지 않는다")
       if ((e.BZ_KEK_PROVIDER === 'local' || e.BZ_KEK_LOCAL_KEY) && !stagingLocalKek(e.BZ_ENV))
         ctx.addIssue({

@@ -106,14 +106,8 @@ const live = async (id: string) =>
 const patch = (id: string, version: number, body: Record<string, unknown> = {}) =>
   call('PATCH', `/claims/${id}`, P.token, { signMode: 'in_person', insuredName: '홍길동', values: PLAIN_VALUES, version, ...body });
 
-describe('쓰기: valuesEnc(봉투) + dataKey, 평문 values 거부', () => {
-  it('민감 평문을 values에 넣으면 400 sensitive_values_not_supported(서버는 평문 경로가 없다)', async () => {
-    const r = await create(P.fresh, { values: { ...PLAIN_VALUES, diagnosis: SECRET.diagnosis } });
-    expect(r.statusCode).toBe(400);
-    expect(r.json().error.code).toBe('sensitive_values_not_supported');
-    expect(r.body).not.toContain('슬개골');
-  });
-
+describe('쓰기(옛 경로): valuesEnc(봉투) + dataKey', () => {
+  // 평문 values 의 민감 필드는 SE-06 부터 서버가 암호화한다(sensitive-server.test.ts). 이 파일은 옛 봉투 경로(전환기)를 본다
   it('생성: 비민감은 values, 민감은 같은 요청의 봉투로 → 201, hasSensitiveValues, 응답·DB에 평문 없음', async () => {
     const { id } = await secretClaim();
     const g = (await call('GET', `/claims/${id}`, P.token)).json();

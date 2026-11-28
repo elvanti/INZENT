@@ -13,6 +13,7 @@ import { SmtpMailer, type SmtpMailerOptions } from './adapters/mailer/smtp.js';
 import { FsObjectStore } from './adapters/object-store/fs.js';
 import { S3ObjectStore } from './adapters/object-store/s3.js';
 import { buildApp, type App } from './app.js';
+import { createKekProvider } from './adapters/kms/index.js';
 import { LocalKeyProvider } from './auth/key-provider.js';
 import { isDir, loadConfig, type Config } from './config.js';
 import { createDbRunner, type AnyDb, type DbRunner } from './db.js';
@@ -42,7 +43,8 @@ async function devPglite(c: Config): Promise<{ db: DbRunner; close: () => Promis
   const p = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
   await migrate(p, loadMigrations(requireDir('BZ_MIGRATIONS_DIR', c.BZ_MIGRATIONS_DIR, MIGRATIONS_DIR)));
   await p.exec(
-    `insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active') on conflict do nothing`,
+    `insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active'), (101, 'tenant_kek', 'local', 'active')
+       on conflict do nothing`,
   );
   if (c.BZ_DEV_SEED === '1')
     await devSeed(
@@ -180,6 +182,7 @@ export async function startServer(c: Config): Promise<Server> {
       deviceCodePepper: c.BZ_DEVICE_CODE_PEPPER,
       keyProvider: new LocalKeyProvider(c.BZ_TOTP_KEY),
       totpKmsKeyVersion: c.BZ_TOTP_KMS_VERSION,
+      kek: createKekProvider(c) ?? undefined,
       mailer: mailerOf(c),
       objectStore,
       formPdf: formPdfSource(c.BZ_FORMS_DIR),

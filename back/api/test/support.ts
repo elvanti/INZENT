@@ -13,6 +13,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import pgDriver from 'pg';
 import { buildApp, type App } from '../src/app';
 import type { AuthDeps } from '../src/auth/config';
+import { LocalKekProvider } from '../src/adapters/kms';
 import { LocalKeyProvider } from '../src/auth/key-provider';
 import { createDbRunner } from '../src/db';
 import { loggerOptions } from '../src/logging';
@@ -115,7 +116,7 @@ export async function startTestApp(
   // 실 PG 는 SqlClient 어댑터(transaction 포함)로, PGlite 는 그대로 — 타입으로 SqlClient 를 강제한다
   const migrator: SqlClient = real?.client ?? pg;
   await migrate(migrator, loadMigrations(MIGRATIONS_DIR));
-  await pg.exec(`insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active')`);
+  await pg.exec(`insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active'), (101, 'tenant_kek', 'local', 'active')`);
   const mails: MailMessage[] = [];
   const clock = { now: Date.parse('2026-11-18T10:00:00Z') };
   const deps: AuthDeps = {
@@ -126,6 +127,7 @@ export async function startTestApp(
     pepper: randomBytes(32),
     keyProvider: new LocalKeyProvider(randomBytes(32)),
     totpKmsKeyVersion: 1,
+    kek: new LocalKekProvider(randomBytes(32)),
     mailer: opts.mailer ?? { send: async (m) => (mails.push(m), { messageId: String(mails.length) }) },
     objectStore: new FakeObjectStore(),
     ...(opts.formPdf && { formPdf: opts.formPdf }),

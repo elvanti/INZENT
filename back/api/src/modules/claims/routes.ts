@@ -1,9 +1,10 @@
 // 청구 API(TASK-062): 작성 중 청구 생성·수정, 대상 보험사(1~3), 상태 전이, 재청구(A03), 목록(F15 탭)·상세, soft 삭제.
 // 규칙의 최종 강제는 DB(0007·0008: 전이 표, draft에서만 내용 수정, 대상 1~3사, crypto 전용 전이, 전송 중 삭제 금지)다.
 // API는 템플릿 값 검증(shared validateValues)·권한(shared rbac)으로 먼저 막고, DB 오류를 의미 있는 응답으로 바꾼다.
-// 민감 템플릿 값(D-053 T2-1): 평문은 받지 않는다(values에 민감 필드가 오면 400). 브라우저가 DEK로 암호화한 봉투(valuesEnc)와
-// 새 DEK 래핑본(dataKey)을 같은 요청으로 받아 같은 트랜잭션에 저장한다. 봉투 검사·열 이름은 sensitive 모듈(R9), 소유자·유예 검사는 DB.
-// 민감 값이 바뀌면 DB(0023)가 commitment가 맞지 않는 서명을 무효 표시한다(재서명). 읽기는 GET /claims/:id/sensitive-values(sensitive).
+// 민감 템플릿 값(D-060, SE-06): values 에 민감 필드를 평문으로 보내면 api 가 테넌트 DEK 로 암호화해 저장한다(열 이름·암호화는 sensitive 모듈).
+// 민감 필드가 하나라도 오면 민감 값 전체를 그것으로 바꾸고(빈 값뿐이면 지움), 하나도 없으면 그대로 둔다 — 바뀐 때만 보낸다.
+// 옛 경로(전환기, SE-17·20 전): 브라우저가 DEK로 암호화한 봉투(valuesEnc)와 래핑본(dataKey). 두 경로를 섞으면 400.
+// 민감 값이 바뀌면 DB(0023)가 commitment가 맞지 않는 서명을 무효 표시한다(재서명). 읽기는 GET /claims/:id/sensitive-view(sensitive).
 // 서명 뒤 draft의 비민감 내용·대상·당사자가 실제로 바뀌어도 DB(0024)가 서명을 무효화하고 열린 서명 링크를 회수한다(D-054).
 import {
   claimTabOf,
@@ -25,7 +26,7 @@ import { rowsOf, type Tx } from '../../db.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
 import { HttpError, requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
-import { claimValuesEncWrite } from '../sensitive';
+import { claimValuesEncWrite, sealClaimValues } from '../sensitive';
 
 const LINES = ['non_life', 'life', 'pet', 'liability', 'dental', 'mutual', 'other'] as const;
 const STATUSES = [
@@ -203,22 +204,20 @@ async function latestTemplate(tx: Tx, line: string) {
   return t;
 }
 
-/** 템플릿 값 검증(비민감만). 민감 필드 평문은 거부(valuesEnc로만). 민감 필드의 필수 여부는 서버가 볼 수 없어 브라우저가 검사한다. */
+/**
+ * 템플릿 값 검증. 민감 필드가 하나라도 오면 민감 필드까지 검증하고 { plain, sensitive } 로 나눈다.
+ * 민감 필드가 없으면(바꾸지 않음) 민감 필드 오류는 보지 않고 sensitive = undefined. 오류에는 키·코드만 싣는다(값 없음).
+ */
 function checkValues(schema: unknown, values: Record<string, unknown>, context: Record<string, unknown>) {
   const p = parseTemplate(schema, { lines: 'any' });
   if (!p.ok) throw new HttpError(500, 'template_broken', '청구 양식 정의가 올바르지 않습니다.');
-  const { sensitive } = splitBySensitivity(p.template, values);
-  if (Object.keys(sensitive).length)
-    throw new HttpError(
-      400,
-      'sensitive_values_not_supported',
-      `민감 항목(${Object.keys(sensitive).join(', ')})은 이 기기에서 암호화(valuesEnc)해서만 저장합니다.`,
-    );
+  const provided = Object.keys(splitBySensitivity(p.template, values).sensitive).length > 0;
   const secret = new Set(p.template.fields.filter((f) => f.sensitive).map((f) => f.key));
   const v = validateValues(p.template, values, { context });
-  const issues = v.issues.filter((i) => !secret.has(i.key));
+  const issues = provided ? v.issues : v.issues.filter((i) => !secret.has(i.key));
   if (issues.length) throw new HttpError(400, 'invalid_values', issues.map((i) => `${i.key}:${i.code}`).join(', '));
-  return v.values;
+  const out = splitBySensitivity(p.template, v.values);
+  return { plain: out.plain, sensitive: provided ? out.sensitive : undefined };
 }
 
 /** 이 저장이 실제로 무효로 한 서명·회수한 서명 링크 수(FN-058 I9). 저장 전 조회와 저장 사이에 바뀐 것까지 포함한다 */
@@ -248,13 +247,15 @@ async function trackEffects(tx: Tx, claimId: string) {
   });
 }
 
-/** 민감 값 쓰기 준비: 봉투 검사(sensitive) → 새 DEK가 있으면 청구 소유자 앞으로 넣는다 */
+/** 민감 값 쓰기 준비(옛 경로): 봉투 검사(sensitive) → 새 DEK가 있으면 청구 소유자 앞으로 넣는다. server = 서버 암호화 조각(있으면 그것) */
 async function prepareValuesEnc(
   tx: Tx,
   req: FastifyRequest,
   ownerUserId: string,
   b: { valuesEnc?: string | null; dataKey?: DataKeyBundle },
+  server: Awaited<ReturnType<typeof sealClaimValues>>,
 ) {
+  if (server) return server;
   if (b.dataKey && b.valuesEnc == null)
     throw new HttpError(400, 'nothing_to_write', '새 키(dataKey)는 민감 값(valuesEnc)과 함께 보냅니다.');
   const enc = claimValuesEncWrite(b.valuesEnc, b.dataKey?.id ?? null);
@@ -273,10 +274,11 @@ const ContentIn = z.object({
     .nullable()
     .optional(),
   insuredIsMinor: z.boolean().optional(),
+  /** 템플릿 값. 민감 필드는 평문으로 보내면 서버가 암호화한다(위 머리말 규칙) */
   values: z.record(z.string(), z.unknown()).default({}),
-  /** 민감 템플릿 값 봉투(브라우저 암호화, 항목 종류 claim_values). null = 지움, 생략 = 그대로 */
+  /** @deprecated 옛 브라우저 암호화 경로(SE-17 전환 뒤 제거). 민감 템플릿 값 봉투. null = 지움, 생략 = 그대로 */
   valuesEnc: B64.nullable().optional(),
-  /** valuesEnc를 새 DEK로 만들었으면 그 DEK와 청구 소유 planner의 active 기기 래핑본 */
+  /** @deprecated 옛 브라우저 암호화 경로. valuesEnc를 새 DEK로 만들었으면 그 DEK와 청구 소유 planner의 active 기기 래핑본 */
   dataKey: DataKeyBundle.optional(),
 });
 
@@ -288,6 +290,16 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     role: req.tenant!.role,
   });
   const run = <T>(req: FastifyRequest, fn: (tx: Tx) => Promise<T>) => deps.db.tenant(ctxOf(req), fn).catch(mapDbError);
+  /** 서버 경로 민감 값 암호화. 옛 봉투(valuesEnc·dataKey)와 섞으면 400 */
+  const serverValues = async (
+    req: FastifyRequest,
+    b: { valuesEnc?: string | null; dataKey?: DataKeyBundle },
+    sensitive: Record<string, unknown> | undefined,
+  ) => {
+    if (sensitive && (b.valuesEnc !== undefined || b.dataKey))
+      throw new HttpError(400, 'mixed_encryption', '평문 민감 값과 암호문(valuesEnc)을 함께 보낼 수 없습니다.');
+    return sealClaimValues(deps, req.tenant!.tenantId, sensitive);
+  };
 
   return async (app) => {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
@@ -356,14 +368,16 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         permit(req, 'claim.write', now());
         const b = req.body;
+        // 민감 값 암호화는 업무 트랜잭션 밖에서 한다(키 대여): 양식을 먼저 읽어 검증·분리한다
+        const t = await run(req, (tx) => latestTemplate(tx, b.line));
+        const { plain: values, sensitive } = checkValues(t.schema, b.values, {
+          accident_type: b.accidentType ?? null,
+          insured_is_minor: b.insuredIsMinor ?? false,
+        });
+        const server = await serverValues(req, b, sensitive);
         const c = await run(req, async (tx) => {
-          const t = await latestTemplate(tx, b.line);
-          const values = checkValues(t.schema, b.values, {
-            accident_type: b.accidentType ?? null,
-            insured_is_minor: b.insuredIsMinor ?? false,
-          });
           const owner = b.ownerUserId ?? req.auth!.sub;
-          const enc = await prepareValuesEnc(tx, req, owner, b);
+          const enc = await prepareValuesEnc(tx, req, owner, b, server);
           const id = rowsOf<{ id: string }>(
             await tx.execute(sql`insert into app.claim (tenant_id, owner_user_id, created_by_user_id, line, template_id, sign_mode,
                 insured_customer_id, insured_name, accident_type, accident_date, values ${enc?.column ?? sql``})
@@ -398,17 +412,23 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'claim.write', now());
         const b = req.body;
+        // 양식 읽기·검증·민감 값 암호화는 업무 트랜잭션 밖(키 대여). 동시 수정은 아래 version 조건이 막는다
+        const schema = await run(req, async (tx) => {
+          const cur = await loadClaim(tx, req.params.id);
+          if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          return rowsOf<{ schema: unknown }>(
+            await tx.execute(sql`select schema from ref.claim_template where id = ${cur.templateId}`),
+          )[0]!.schema;
+        });
+        const { plain: values, sensitive } = checkValues(schema, b.values, {
+          accident_type: b.accidentType ?? null,
+          insured_is_minor: b.insuredIsMinor ?? false,
+        });
+        const server = await serverValues(req, b, sensitive);
         return run(req, async (tx) => {
           const cur = await loadClaim(tx, req.params.id);
           if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
-          const t = rowsOf<{ schema: unknown }>(
-            await tx.execute(sql`select schema from ref.claim_template where id = ${cur.templateId}`),
-          )[0]!;
-          const values = checkValues(t.schema, b.values, {
-            accident_type: b.accidentType ?? null,
-            insured_is_minor: b.insuredIsMinor ?? false,
-          });
-          const enc = await prepareValuesEnc(tx, req, cur.ownerUserId, b);
+          const enc = await prepareValuesEnc(tx, req, cur.ownerUserId, b, server);
           // DEK 저장(키 세대 잠금) 뒤에 청구를 잠근다: 파기 잡(0018)과 같은 순서
           const effects = await trackEffects(tx, req.params.id);
           const n = rowsOf<{ id: string }>(

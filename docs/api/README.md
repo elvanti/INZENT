@@ -94,7 +94,8 @@
 | 400 | `invalid_values` | 청구 양식 값 검증 실패 | claims |
 | 400 | `invalid_party` | 당사자 값이 양식 규칙에 맞지 않음 | claims |
 | 400 | `invalid_notes` | 메모·지급액·지급일 값이 규칙에 맞지 않음 | claims |
-| 400 | `sensitive_values_not_supported` | 민감 항목 평문을 `values`로 저장 시도(`valuesEnc`로만) | claims |
+| 400 | `mixed_encryption` | 평문 민감 값과 옛 암호문(`*Enc`·`dataKey`)을 한 요청에 섞음(SE-06) | sensitive·claims |
+| 400 | `invalid_rrn` | 주민번호 앞6(생년월일)·뒤1이 올바르지 않음 | sensitive |
 | 400 | `template_unavailable` | 게시된 청구 양식 없음 | claims |
 | 400 | `claim_invalid` | 청구 제약 위반 | claims |
 | 400 | `duplicate_insurer` | 청구 대상에 같은 보험사 중복 | claims |
@@ -135,6 +136,8 @@
 | 403 | `legal_pending` | 시행 중 약관·처리방침·위탁에 동의(재동의) 전 | 조직 범위 전체(legal.md) |
 | 403 | `mfa_required` | 최근 5분 MFA 필요(step-up) | 민감 권한 |
 | 403 | `device_required` | 세션에 기기(`dev`) 없음 | sensitive·devices(승인) |
+| 403 | `full_view_forbidden` | 전체값 열람은 담당 설계사 본인만(assistant·admin·남의 고객 불가, K7) | sensitive |
+| 403 | `mfa_stale` | 전체값 열람에 최근 5분 TOTP 필요(step-up 후 재시도, K7) | sensitive |
 | 403 | `approver_proof_invalid` | 승인 기기 소지 증명 실패(등록이 취소됨) | devices |
 | 403 | `approver_proof_required` | confirm 뒤 단계(재래핑 조회·제출·활성화)에 승인 기기 소지 증명(`x-approver-proof`)이 없거나 틀림(등록은 유지) | devices |
 | 403 | `device_proof_required` | active 기기 폐기에 남는 다른 기기의 소지 증명(`proof`·`issuedAt`) 또는 세션 기기가 없음 | devices |
@@ -178,6 +181,7 @@
 | 409 | `delivery_rule` | 그 밖의 전달 기록 규칙 위반 | delivery |
 | 409 | `request_no_conflict` | 같은 requestNo로 다른 내용·다른 대상이 이미 기록됨(멱등 충돌) | delivery |
 | 409 | `rule_violation` | 청구·문서 규칙 위반 | sensitive |
+| 409 | `legacy_ciphertext` | 옛 기기 암호화 값이라 서버가 열 수 없음 — 다시 입력(SE-06 재입력 정책) | sensitive |
 | 409 | `wraps_incomplete` | 소유자의 모든 기기에 DEK를 래핑하지 않음 | sensitive·files·claims |
 | 409 | `bad_data_key` | DEK가 소유자의 현재 키가 아님 | sensitive·files·devices(재래핑)·claims |
 | 409 | `keys_already_set_up` | 이미 기기 키가 등록됨 | devices |
@@ -274,3 +278,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-25 | FN-070 검토 M1: 조직 범위 경로에 `403 legal_pending`(동의 전 차단). operation 수 변화 없음(합계 109개) |
 | 2026-11-27 | SE-00(D-060): 폐지 기능 삭제 — 키 분실 5개·`skipUnrecoverableDataKey`·`getEnrollmentWitness`·`reportUnopenableDataKey`·`submitWitnessRewrap`·`listSensitiveReentries` 10개 operation과 해당 오류 코드·레이트 리밋 제거(key-loss.md 삭제). 합계 99개 |
 | 2026-11-28 | 고객 계좌(sensitive.md): `listCustomerAccounts`·`addCustomerAccount`·`deleteCustomerAccount`·`getCustomerAccountSensitive` 4개 operation, 오류 코드 `account_storage_disabled`(400). 합계 105개 |
+| 2026-11-29 | SE-06(D-060 서버 암호화): `getCustomerSensitiveView`·`getClaimSensitiveView` 2개 operation(sensitive.md, 기본 마스킹·`view=full` K7), `putCustomerSensitive` 본문에 평문 `rrn`·`medicalNote`, 청구 `values` 민감 필드 평문 허용(`sensitive_values_not_supported` 삭제). 오류 코드 `mixed_encryption`·`invalid_rrn`·`full_view_forbidden`·`mfa_stale`·`legacy_ciphertext` 추가. 합계 107개 |

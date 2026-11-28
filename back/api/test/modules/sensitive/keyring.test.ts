@@ -4,14 +4,9 @@
 import type { KekContext, KekProvider, TenantKeyPurpose } from '@bozone/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LocalKekProvider } from '../../../src/adapters/kms';
-// 아직 연결 전이라 sensitive 공개 면(index.ts)에 내보내지 않았다. 연결 TASK(SE-06)가 index 로 옮기면 이 예외를 지운다
-// eslint-disable-next-line no-restricted-imports -- 경계 R9: keyring 단위 테스트만 내부를 직접 읽는다
-import {
-  KeyringError,
-  TenantKeyring,
-  type TenantKeyRecord,
-  type TenantKeyStore,
-} from '../../../src/modules/sensitive/keyring';
+// keyring 은 sensitive 공개 면에 없다(평문 경로 비공개, SE-06 리뷰 M1). 단위 테스트만 내부를 직접 읽는다
+// eslint-disable-next-line no-restricted-imports -- 경계 R9 예외: keyring 단위 테스트
+import { KeyringError, TenantKeyring, type TenantKeyRecord, type TenantKeyStore } from '../../../src/modules/sensitive/keyring';
 
 const T1 = '0190a000-0000-7000-8000-000000000001';
 const T2 = '0190a000-0000-7000-8000-000000000002';
@@ -21,7 +16,7 @@ class MemoryStore implements TenantKeyStore {
   async findActive(tenantId: string, purpose: TenantKeyPurpose) {
     return [...this.rows.values()].find((r) => r.tenantId === tenantId && r.purpose === purpose) ?? null;
   }
-  async findById(id: string) {
+  async findById(_tenantId: string, id: string) {
     return this.rows.get(id) ?? null;
   }
   async ensureActive(rec: TenantKeyRecord) {
@@ -95,7 +90,7 @@ describe('TenantKeyring', () => {
     const winnerRow = other.store.rows.get(winner.id)!;
     store.findActive = async () => null;
     store.ensureActive = async () => winnerRow;
-    store.findById = async (id) => (id === winner.id ? winnerRow : null);
+    store.findById = async (_t, id) => (id === winner.id ? winnerRow : null);
     const got = await ring.withActiveKey(T1, 'tenant_dek', grab);
     expect(got.id).toBe(winner.id);
     expect(got.copy).toEqual(winner.copy);
