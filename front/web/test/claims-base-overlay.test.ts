@@ -4,6 +4,7 @@ import { TEMPLATES } from '../src/features/claims/model/templates';
 
 // 원본 양식 위 오버레이: 배치(fieldMap) × 청구 값 → OverlayField
 const dental = TEMPLATES.find((t) => t.id === 'dental/v1')!.template;
+const life = TEMPLATES.find((t) => t.id === 'life/v2')!.template;
 const party = (over: Partial<OverlayParty>): OverlayParty => ({
   role: 'insured',
   sameAsRole: null,
@@ -148,6 +149,37 @@ describe('buildBaseOverlay', () => {
       ],
     });
     expect(r.fields.map((f) => (f.kind === 'text' ? f.text : ''))).toEqual(['5', '레진']);
+  });
+
+  it('같은 사람(sameAsRole) 역할의 서명 칸에도 그 사람 서명, 사고일은 템플릿 값이 없으면 청구의 사고일', () => {
+    const png = new Uint8Array([1, 2, 3]);
+    const r = buildBaseOverlay({
+      template: life,
+      values: {},
+      insuredName: '홍길동',
+      parties: [party({ name: '홍길동' }), party({ role: 'beneficiary', sameAsRole: 'insured' })],
+      signatures: { insured: png },
+      accidentDate: '2026-11-20',
+      fieldMap: [
+        { source: 'party.beneficiary.signature', kind: 'signature', page: 1, x: 1, y: 2, w: 50 },
+        { source: 'party.contractor.signature', kind: 'signature', page: 1, x: 3, y: 2, w: 50 },
+        { source: 'field.accident_date.month', kind: 'text', page: 1, x: 5, y: 2 },
+      ],
+    });
+    expect(r.fields).toEqual([
+      { kind: 'image', page: 0, x: 1, y: 2, width: 50, height: 20, png },
+      expect.objectContaining({ kind: 'text', x: 5, text: '11' }),
+    ]);
+    const own = buildBaseOverlay({
+      template: life,
+      values: { accident_date: '2026-10-05' },
+      insuredName: '홍',
+      parties: [],
+      signatures: {},
+      accidentDate: '2026-11-20',
+      fieldMap: [{ source: 'field.accident_date.month', kind: 'text', page: 1, x: 5, y: 2 }],
+    });
+    expect(own.fields.map((f) => (f.kind === 'text' ? f.text : ''))).toEqual(['10']);
   });
 
   it('lines: 폭(w)이 있는 글자 칸은 그 줄 수까지 줄바꿈(maxLines), 없으면 한 줄', () => {

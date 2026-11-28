@@ -35,6 +35,8 @@ export interface OverlayInputs {
   identities?: Record<string, OverlayIdentity>;
   /** 작성일(claim.written_date) YYYY-MM-DD. 없으면 오늘 */
   writtenDate?: string;
+  /** 청구의 사고일 YYYY-MM-DD(청구 작성 첫 화면). 템플릿 accident_date 가 비었을 때 쓴다 */
+  accidentDate?: string | null;
 }
 export interface BaseOverlay {
   fields: OverlayField[];
@@ -233,7 +235,9 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     const size = it.size ?? DEFAULT_SIZE;
     const [head, a, b] = it.source.split('.');
     if (it.kind === 'signature') {
-      const png = input.signatures[a!];
+      // 같은 사람(sameAsRole, 예: 수익자 = 피보험자)은 그 사람의 서명을 그 칸에도 — 서명 화면도 한 번만 받는다
+      const same = parties.get(a!)?.sameAsRole;
+      const png = input.signatures[a!] ?? (same ? input.signatures[same] : undefined);
       if (png) {
         const width = it.w ?? 60;
         fields.push({ kind: 'image', page: it.page - 1, x: it.x, y: it.y, width, height: width * 0.4, png });
@@ -245,7 +249,9 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     let f: Field | undefined;
     if (head === 'field') {
       f = byKey.get(a!);
-      v = b ? datePart(input.values[a!], b) : input.values[a!];
+      // 사고일: 템플릿 항목(사고정보 직접 입력의 "사고(발병)일")이 비었으면 청구의 사고일(청구 작성 첫 화면)
+      const raw = a === 'accident_date' && !input.values[a!] ? input.accidentDate : input.values[a!];
+      v = b ? datePart(raw, b) : raw;
     } else if (head === 'claim') {
       v = datePart(input.writtenDate ?? today(), b);
     } else {
