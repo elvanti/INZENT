@@ -350,6 +350,12 @@
       "y": 214,
       "w": 31.6,
       "cells": 2
-    }
+    },
+    { "source": "claim.written_date.year", "kind": "text", "page": 6, "x": 86.2, "y": 202.6 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 6, "x": 129.6, "y": 202.6 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 6, "x": 162.6, "y": 202.6 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 7, "x": 96.2, "y": 160.1 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 7, "x": 139.6, "y": 160.1 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 7, "x": 173.6, "y": 160.1 }
   ]
 }

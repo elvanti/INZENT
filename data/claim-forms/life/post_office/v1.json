@@ -275,6 +275,9 @@
       "x": 170.4,
       "y": 439.5,
       "w": 96
-    }
+    },
+    { "source": "claim.written_date.year", "kind": "text", "page": 4, "x": 232.2, "y": 222.5 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 4, "x": 293.6, "y": 222.5 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 4, "x": 345.6, "y": 222.5 }
   ]
 }
