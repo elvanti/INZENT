@@ -95,8 +95,10 @@ export const SEED_LAYOUT_KINDS = ['text', 'check', 'signature', 'digits'] as con
 /**
  * 값 출처: field.<템플릿 필드 key>[.year|.month|.day] | party.<역할>.<항목>. 서명 칸은 party.<역할>.signature.
  * 날짜 필드의 .year·.month·.day 는 "년 월 일"로 칸이 나뉜 양식용(치과치료확인서 초진일 등).
+ * .yy 는 "20"이 인쇄된 칸의 뒤 두 자리, 시각 필드의 .hour 는 "시" 칸. claim.written_date 는 작성일(청구서를 만든 날, 2026-11-28).
  */
-export const SEED_LAYOUT_SOURCE = /^(field\.[a-z][a-z0-9_]*(\.(year|month|day))?|party\.[a-z_]+\.[a-z][a-z0-9_]*)$/;
+export const SEED_LAYOUT_SOURCE =
+  /^(field\.[a-z][a-z0-9_]*(\.(year|month|day|yy|hour))?|claim\.written_date(\.(year|month|day|yy))?|party\.[a-z_]+\.[a-z][a-z0-9_]*)$/;
 
 export const SeedLayoutItemSchema = z
   .object({

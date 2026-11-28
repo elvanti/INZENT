@@ -56,6 +56,9 @@
       "size": 8
     },
     { "source": "party.beneficiary.name", "kind": "text", "page": 5, "x": 418, "y": 357, "w": 50 },
-    { "source": "party.beneficiary.signature", "kind": "signature", "page": 5, "x": 507, "y": 353, "w": 45, "size": 8 }
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 5, "x": 507, "y": 353, "w": 45, "size": 8 },
+    { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 115.6, "y": 94.5 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 171.6, "y": 94.5 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 222.6, "y": 94.5 }
   ]
 }

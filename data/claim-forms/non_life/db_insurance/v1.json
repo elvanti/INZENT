@@ -70,6 +70,13 @@
       "size": 9
     },
     { "source": "party.beneficiary.name", "kind": "text", "page": 5, "x": 418, "y": 128, "w": 100 },
-    { "source": "party.beneficiary.signature", "kind": "signature", "page": 5, "x": 522, "y": 124, "w": 55, "size": 9 }
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 5, "x": 522, "y": 124, "w": 55, "size": 9 },
+    { "source": "field.accident_date.year", "kind": "text", "page": 1, "x": 126.2, "y": 468.9 },
+    { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 166.6, "y": 468.9 },
+    { "source": "field.accident_date.day", "kind": "text", "page": 1, "x": 198.6, "y": 468.9 },
+    { "source": "field.accident_time.hour", "kind": "text", "page": 1, "x": 229.6, "y": 468.9 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 86.2, "y": 149.5 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 147.6, "y": 149.5 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 198.6, "y": 149.5 }
   ]
 }

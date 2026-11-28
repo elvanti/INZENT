@@ -33,6 +33,8 @@ export interface OverlayInputs {
   signatures: Record<string, Uint8Array>;
   /** 역할별 등록 고객 신원(연결된 고객이 없으면 없음) */
   identities?: Record<string, OverlayIdentity>;
+  /** 작성일(claim.written_date) YYYY-MM-DD. 없으면 오늘 */
+  writtenDate?: string;
 }
 export interface BaseOverlay {
   fields: OverlayField[];
@@ -73,12 +75,19 @@ interface Table {
 }
 
 const DEFAULT_SIZE = 9;
-const PART = { year: [0, 4], month: [5, 7], day: [8, 10] } as const;
+const PART = { year: [0, 4], yy: [2, 4], month: [5, 7], day: [8, 10] } as const;
 const datePart = (v: unknown, part?: string): string | null => {
   if (typeof v !== 'string') return null;
   if (!part) return v;
+  // 시각(HH:MM)의 "시" 칸
+  if (part === 'hour') return /^\d{2}:\d{2}/.test(v) ? v.slice(0, 2) : null;
   const r = PART[part as keyof typeof PART];
   return r && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(r[0], r[1]) : null;
+};
+/** 오늘(이 기기 현지 날짜) YYYY-MM-DD */
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const formatPhone = (d: string) =>
   d.length === 11
@@ -206,6 +215,8 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     if (head === 'field') {
       f = byKey.get(a!);
       v = b ? datePart(input.values[a!], b) : input.values[a!];
+    } else if (head === 'claim') {
+      v = datePart(input.writtenDate ?? today(), b);
     } else {
       v = partyValue(a!, b!);
       if (v === undefined) {

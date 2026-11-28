@@ -189,4 +189,26 @@ describe('buildBaseOverlay', () => {
     expect(at(300)).toEqual(['36', 'check@20']);
     expect(r.fields.some((f) => f.kind === 'text' && f.text === '27')).toBe(false);
   });
+
+  it('날짜 칸: 뒤 두 자리(yy)·시(hour)·작성일(claim.written_date, 없으면 오늘)', () => {
+    const life = TEMPLATES.find((t) => t.id === 'life/v2')!.template;
+    const item = (source: string, x: number) => ({ source, kind: 'text', page: 1, x, y: 100 });
+    const r = buildBaseOverlay({
+      fieldMap: [
+        item('field.accident_date.yy', 10),
+        item('field.accident_time.hour', 20),
+        item('claim.written_date.year', 30),
+        item('claim.written_date.day', 40),
+      ],
+      template: life,
+      values: { accident_date: '2026-03-05', accident_time: '09:40' },
+      parties: [],
+      insuredName: '김',
+      signatures: {},
+      writtenDate: '2026-11-28',
+    });
+    expect(r.fields.map((f) => (f.kind === 'text' ? f.text : null))).toEqual(['26', '09', '2026', '28']);
+    const t = buildBaseOverlay({ fieldMap: [item('claim.written_date', 1)], template: life, values: {}, parties: [], insuredName: '김', signatures: {} });
+    expect(t.fields[0]).toMatchObject({ text: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+  });
 });

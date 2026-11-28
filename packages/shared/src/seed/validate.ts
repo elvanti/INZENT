@@ -204,7 +204,8 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
       if (head === 'field') {
         const fld = fields.get(a!);
         if (!fld) add(path, `${where}: 템플릿에 필드 ${a}가 없다`);
-        else if (b !== undefined && fld.type !== 'date') add(path, `${where}: .${b}는 날짜 필드에만`);
+        else if (b === 'hour' ? fld.type !== 'time' : b !== undefined && fld.type !== 'date')
+          add(path, `${where}: .${b}는 ${b === 'hour' ? '시각' : '날짜'} 필드에만`);
         else if (
           it.kind === 'check' &&
           fld.options &&
@@ -212,7 +213,7 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
           !fld.options.some((o) => o.value === it.value)
         )
           add(path, `${where}: 옵션 값 ${it.value}가 필드 ${a}에 없다`);
-      } else {
+      } else if (head === 'party') {
         const p = parties.get(a!);
         if (!p) add(path, `${where}: 템플릿에 당사자 역할 ${a}가 없다`);
         else if (b === 'signature' && !p.signature) add(path, `${where}: ${a}는 서명 대상이 아니다`);

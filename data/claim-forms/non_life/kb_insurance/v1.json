@@ -78,6 +78,9 @@
       "y": 304,
       "w": 50,
       "size": 8
-    }
+    },
+    { "source": "field.accident_date.year", "kind": "text", "page": 1, "x": 166.2, "y": 414.8 },
+    { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 246.6, "y": 414.8 },
+    { "source": "field.accident_date.day", "kind": "text", "page": 1, "x": 318.6, "y": 414.8 }
   ]
 }
