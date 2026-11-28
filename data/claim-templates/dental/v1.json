@@ -24,7 +24,8 @@
       "key": "treatments",
       "label": "세부 치료 내용",
       "description": "치료한 치아마다 한 행씩 추가합니다. 치아번호는 FDI(예: 16) 또는 1/3악(A~F)."
-    }
+    },
+    { "key": "payout", "label": "보험금 받을 계좌" }
   ],
   "fields": [
     {
@@ -493,6 +494,44 @@
           "label": "발거일(발치일)"
         }
       ]
+    },
+    {
+      "key": "payout_account_mode",
+      "type": "radio",
+      "label": "보험금 받을 계좌",
+      "section": "payout",
+      "options": [
+        { "value": "registered", "label": "기존 등록 계좌로 받기" },
+        { "value": "direct", "label": "계좌번호 직접 기재" }
+      ]
+    },
+    {
+      "key": "payout_bank",
+      "type": "text",
+      "label": "은행",
+      "section": "payout",
+      "maxLength": 20,
+      "visible_when": { "field": "payout_account_mode", "eq": "direct" },
+      "required_when": { "field": "payout_account_mode", "eq": "direct" }
+    },
+    {
+      "key": "payout_account_number",
+      "type": "text",
+      "label": "계좌번호",
+      "section": "payout",
+      "maxLength": 30,
+      "sensitive": true,
+      "visible_when": { "field": "payout_account_mode", "eq": "direct" },
+      "required_when": { "field": "payout_account_mode", "eq": "direct" }
+    },
+    {
+      "key": "payout_account_holder",
+      "type": "text",
+      "label": "예금주",
+      "section": "payout",
+      "maxLength": 30,
+      "visible_when": { "field": "payout_account_mode", "eq": "direct" },
+      "required_when": { "field": "payout_account_mode", "eq": "direct" }
     }
   ],
   "parties": [

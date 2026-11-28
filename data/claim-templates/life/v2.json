@@ -10,7 +10,8 @@
     { "key": "accident", "label": "사고정보" },
     { "key": "other_insurer", "label": "실손 타사 가입" },
     { "key": "guardian", "label": "친권자" },
-    { "key": "notice", "label": "안내 방법" }
+    { "key": "notice", "label": "안내 방법" },
+    { "key": "payout", "label": "보험금 받을 계좌" }
   ],
   "fields": [
     {
@@ -185,6 +186,44 @@
       "label": "안내 받을 팩스번호",
       "section": "notice",
       "visible_when": { "field": "notice_methods", "has": "fax" }
+    },
+    {
+      "key": "payout_account_mode",
+      "type": "radio",
+      "label": "보험금 받을 계좌",
+      "section": "payout",
+      "options": [
+        { "value": "registered", "label": "기존 등록 계좌로 받기" },
+        { "value": "direct", "label": "계좌번호 직접 기재" }
+      ]
+    },
+    {
+      "key": "payout_bank",
+      "type": "text",
+      "label": "은행",
+      "section": "payout",
+      "maxLength": 20,
+      "visible_when": { "field": "payout_account_mode", "eq": "direct" },
+      "required_when": { "field": "payout_account_mode", "eq": "direct" }
+    },
+    {
+      "key": "payout_account_number",
+      "type": "text",
+      "label": "계좌번호",
+      "section": "payout",
+      "maxLength": 30,
+      "sensitive": true,
+      "visible_when": { "field": "payout_account_mode", "eq": "direct" },
+      "required_when": { "field": "payout_account_mode", "eq": "direct" }
+    },
+    {
+      "key": "payout_account_holder",
+      "type": "text",
+      "label": "예금주",
+      "section": "payout",
+      "maxLength": 30,
+      "visible_when": { "field": "payout_account_mode", "eq": "direct" },
+      "required_when": { "field": "payout_account_mode", "eq": "direct" }
     }
   ],
   "parties": [

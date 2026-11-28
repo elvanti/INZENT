@@ -105,6 +105,24 @@ describe('buildBaseOverlay', () => {
     expect(masked.missing).toEqual(['party.insured.rrn']);
   });
 
+  it('계좌: 직접 기재면 은행·계좌번호·예금주를 찍고, 기존 등록 계좌면 비워 둔다', () => {
+    const map = [
+      { source: 'party.beneficiary.bank_name', kind: 'text', page: 1, x: 1, y: 1 },
+      { source: 'party.beneficiary.account_number', kind: 'text', page: 1, x: 2, y: 1 },
+      { source: 'party.beneficiary.account_holder', kind: 'text', page: 1, x: 3, y: 1 },
+    ];
+    const base = { template: dental, insuredName: '홍', parties: [], signatures: {}, fieldMap: map };
+    const direct = buildBaseOverlay({
+      ...base,
+      values: { payout_account_mode: 'direct', payout_bank: '국민은행', payout_account_number: '123-45-678', payout_account_holder: '홍길동' },
+    });
+    expect(direct.fields.map((f) => (f.kind === 'text' ? f.text : ''))).toEqual(['국민은행', '123-45-678', '홍길동']);
+    expect(direct.missing).toEqual([]);
+    const registered = buildBaseOverlay({ ...base, values: { payout_account_mode: 'registered', payout_bank: '남은값' } });
+    expect(registered.fields).toEqual([]);
+    expect(registered.missing).toEqual([]);
+  });
+
   it('서명은 역할 PNG 를 그림으로, 같은 사람(sameAsRole)은 그 역할 값', () => {
     const png = new Uint8Array([1, 2, 3]);
     const r = buildBaseOverlay({

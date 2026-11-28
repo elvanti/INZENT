@@ -148,7 +148,7 @@ describe('주민번호 13자리 미저장 안내(보험사 원본 청구서)', (
       [`GET /v1/claims/${CL}`]: () => [200, claim()],
       [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
       ['GET /v1/customers/0190c0de-0000-7000-8000-000000000001']: () => [200, { id: '0190c0de-0000-7000-8000-000000000001', name: '홍길동', rrnStored: stored }],
-    });
+    }) as Record<string, () => [number, unknown]>;
     fakeApi(routes(false));
     renderApp(`/claims/${CL}`);
     expect(await screen.findByText(/피보험자 홍길동의 주민번호 13자리가 저장돼 있지 않습니다/)).toBeTruthy();

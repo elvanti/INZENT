@@ -429,7 +429,7 @@ describe('신규 템플릿 골든 렌더(D-053 T3-2: liability/v1, life/v2, pet/
 
   it('민감 필드 목록 고정', () => {
     expect(sensKeys('liability/v1.json')).toEqual(['victim_id_no']);
-    expect(sensKeys('life/v2.json')).toEqual(['disease_name']);
+    expect(sensKeys('life/v2.json')).toEqual(['disease_name', 'payout_account_number']);
     expect(sensKeys('pet/v2.json')).toEqual(['diagnosis', 'treatment_detail', 'diagnosis_code', 'treatment_note']);
   });
 

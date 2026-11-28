@@ -140,6 +140,19 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
         return p?.jobText ?? null;
       case 'workplace':
         return p?.workplace ?? null;
+      // 보험금 받을 계좌(청구 값 payout_*): "계좌번호 직접 기재"일 때만 찍는다. "기존 등록 계좌"면 비워 두어 보험사가 등록 계좌로 지급
+      case 'bank_name':
+      case 'account_number':
+      case 'account_holder': {
+        if (input.values.payout_account_mode !== 'direct') return null;
+        const key = {
+          bank_name: 'payout_bank',
+          account_number: 'payout_account_number',
+          account_holder: 'payout_account_holder',
+        }[attr];
+        const v = input.values[key];
+        return typeof v === 'string' && v ? v : null;
+      }
       default:
         return undefined; // 스냅숏에 없는 항목
     }
