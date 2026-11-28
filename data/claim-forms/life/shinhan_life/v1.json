@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "shinhan_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "shinhan_life/general.pdf",
     "sha256": "373a1467f423e3fa67201985077d8e633f959041f124764b9a7ee6671548419b"

@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "db_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "db_life/general.pdf",
     "sha256": "ee5eae26b4420a8467e1aaba62935548ce6c48eb1328038b9f1783875f75ff03"

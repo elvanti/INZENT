@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "suhyup_mutual",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "suhyup_mutual/general.pdf",
     "sha256": "6779211042b7f298e3499f9143dee0d71a6b868508f46c18448ec8be034d5eac"

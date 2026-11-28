@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "im_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "im_life/general.pdf",
     "sha256": "0f4cc1cf638ee92fcc2568cde450fdfa261d16120994283a09000a04402d655a"

@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "lotte_insurance",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "lotte_insurance/general.pdf",
     "sha256": "7e815c6a88910d3b20f3058c5abc4e431e3d62df00dea923f5b0c51ea3f259c7"

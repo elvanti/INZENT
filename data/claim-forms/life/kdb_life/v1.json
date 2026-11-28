@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "kdb_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "kdb_life/general.pdf",
     "sha256": "b5c95424d1ac736c32f8136bf1dfc720d06d5c92a12b4a9154a383d6a6dd440e"

@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "mg_saemaeul",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "mg_saemaeul/general.pdf",
     "sha256": "dcc225197e96a79ee15eab0b74f9ce63b19af4f7f19e2c196ed2a1a54183f5b1"

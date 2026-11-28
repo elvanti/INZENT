@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "metlife",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "metlife/general.pdf",
     "sha256": "caaeb980c554f8f15faa14a05ba7eaa83d47cbc279170bb192f85328f9b857a1"

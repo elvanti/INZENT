@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "kakaopay_insurance",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "kakaopay_insurance/general.pdf",
     "sha256": "fd22bc649524debefb46a2d8973add272f1cfba1fa99a277fddd61a9056ad034"

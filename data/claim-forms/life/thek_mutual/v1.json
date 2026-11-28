@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "thek_mutual",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "thek_mutual/general.pdf",
     "sha256": "432b163136beed2da9abf5bed3775108bdae8225c14f48de87cfe12f1233813e"

@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "chubb_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "chubb_life/general.pdf",
     "sha256": "23f2ac601ad61bba042d7f5b1f88efadc8c6309420cccfcc7c509e17dde37193"

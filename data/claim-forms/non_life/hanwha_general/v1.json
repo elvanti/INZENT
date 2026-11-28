@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "hanwha_general",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "hanwha_general/general.pdf",
     "sha256": "2d93dd98a8e5bdcc94070262999be5c2d591b53dce80dfa445fb44ca483ae503"

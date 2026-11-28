@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "line": "life",
   "version": 2,
-  "status": "draft",
+  "status": "published",
   "title": "생명보험 청구서",
   "contextKeys": ["accident_type", "insured_is_minor"],
   "sections": [

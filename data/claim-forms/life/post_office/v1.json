@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "post_office",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "post_office/general.pdf",
     "sha256": "ce47f9cd29b414c67bd9e75c58fea4a9964923b88215eb17f5d705eadcbf30a5"

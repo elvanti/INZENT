@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "fubonhyundai_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "fubonhyundai_life/general.pdf",
     "sha256": "622d988b0d3458135aa80cfcb0e114b12e6855810accaa17898c28ddeea2750d"

@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "db_insurance",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "db_insurance/general.pdf",
     "sha256": "a4d74163812d28c68c09e8699adb5c2a8943a7cdf10747e5a5e733b1f49904b0"

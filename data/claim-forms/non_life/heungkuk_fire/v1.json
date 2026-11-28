@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "heungkuk_fire",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "heungkuk_fire/general.pdf",
     "sha256": "1fbb55d966d3b96c49c59b6cf90e184ea44e0af6785dcd032eee96df0ae402d1"

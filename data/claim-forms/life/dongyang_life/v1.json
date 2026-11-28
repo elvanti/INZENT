@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "dongyang_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "dongyang_life/general.pdf",
     "sha256": "21aef96826773b3d5366aed8cba0ddef6bf43f8501ed58311f2be95dda589fb4"

@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "aia_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "aia_life/general.pdf",
     "sha256": "2021c5943a3e9b514a47d751368e98f072570cf59b2ea95cf8823e14dc9ef61d"

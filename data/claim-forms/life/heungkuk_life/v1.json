@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "heungkuk_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "heungkuk_life/general.pdf",
     "sha256": "b639dbdbaeb584187e25cfbcfbe09935cbf785398f8f9980ce7b02b1d1d1a4c8"

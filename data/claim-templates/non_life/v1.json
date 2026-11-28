@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "line": "non_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "title": "손해보험 청구서",
   "contextKeys": ["accident_type", "insured_is_minor"],
   "sections": [

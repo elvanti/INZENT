@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "nh_insurance",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "nh_insurance/general.pdf",
     "sha256": "57b92f60fc9c886e26f8003f86a32cb79210df8524aed126a5c0a0512e55e83c"

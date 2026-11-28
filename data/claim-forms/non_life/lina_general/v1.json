@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "lina_general",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "lina_general/general.pdf",
     "sha256": "037f135795641265b6bb49a57d14b08329b7fea69f73a7b9a2a55a6b201ce87f"

@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "samsung_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "samsung_life/general.pdf",
     "sha256": "e08fc954da6016a069d5a81ce1ec20836377088060545eb18fce3280c206de39"

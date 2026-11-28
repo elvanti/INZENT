@@ -4,7 +4,7 @@
   "templateVersion": 2,
   "insurer": "miraeasset_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "miraeasset_life/general.pdf",
     "sha256": "4b4a4bc90a85946cad788fef51ff558fc5bb24cca85c776db3cafe723551ec06"

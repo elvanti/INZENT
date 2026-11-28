@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "hana_insurance",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "hana_insurance/general.pdf",
     "sha256": "3e3deaeb846d86e304bc75d295ccc3463f5be67e8efff43e391e2a13ced26d1c"
