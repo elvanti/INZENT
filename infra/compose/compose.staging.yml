@@ -7,6 +7,8 @@ services:
   api:
     environment:
       BZ_ENV: staging
+      BZ_KEK_PROVIDER: local
+      BZ_KEK_LOCAL_KEY_FILE: /run/secrets/kek_local_key
       # mailpit 은 api 의 네트워크 이름공간을 함께 쓴다(아래 network_mode). 그래서 api 에게 mailpit 은 127.0.0.1 이고,
       # staging 예외(loopback 에서만)인 BZ_SMTP_REQUIRE_TLS=0·자격 생략을 쓸 수 있다(mailpit 은 TLS 없음, R42-M2·R52-S1)
       BZ_MAILER: smtp
@@ -20,6 +22,7 @@ services:
       BZ_S3_REGION: ${BZ_S3_REGION:-us-east-1}
     # mailpit 웹 UI 는 api 이름공간 안의 8025. 호스트 127.0.0.1 에만 게시한다(외부 미게시, SSH 터널로 본다). UI 는 인증 필수(아래)
     ports: ['127.0.0.1:${BZ_MAILPIT_UI_PORT:-8025}:8025']
+    secrets: [kek_local_key]
 
   jobs:
     environment:

@@ -46,6 +46,10 @@ const SECRET_ENV = [
   'BZ_SMTP_PASSWORD',
   'BZ_S3_ACCESS_KEY_ID',
   'BZ_S3_SECRET_ACCESS_KEY',
+  // KEK(SE-06): 로컬 마스터키·KMS 자격은 파일(_FILE)로만
+  'BZ_KEK_LOCAL_KEY',
+  'BZ_KMS_ACCESS_KEY_ID',
+  'BZ_KMS_SECRET_ACCESS_KEY',
 ];
 
 describe('compose(R52)', () => {
@@ -66,6 +70,21 @@ describe('compose(R52)', () => {
     // 상주·주기 작업은 JOBS URL 만
     for (const n of ['audit-verify'])
       expect(services[n].environment.BZ_DB_URL_JOBS_FILE, n).toBe('/run/secrets/db_url_jobs');
+  });
+
+  it('KEK: 스테이징 api 만 local 키 파일을 받고 jobs·audit-verify 에는 없다', () => {
+    const v = merged;
+    expect(v.api.environment.BZ_KEK_PROVIDER).toBe('local');
+    expect(v.api.environment.BZ_KEK_LOCAL_KEY_FILE).toBe('/run/secrets/kek_local_key');
+    expect(v.api.secrets).toContain('kek_local_key');
+    for (const n of ['jobs', 'audit-verify']) {
+      expect(v[n].secrets, n).not.toContain('kek_local_key');
+      expect(
+        Object.keys(v[n].environment).some((k) => k.includes('KEK')),
+        n,
+      ).toBe(false);
+    }
+    expect(base.services.api.environment.BZ_KEK_PROVIDER).toMatch(/^\$\{BZ_KEK_PROVIDER:\?/);
   });
 
   it.each(Object.entries(variants))(

@@ -30,7 +30,7 @@ main 에 push → CI(`.github/workflows/ci.yml`) 초록 → `deploy-staging.yml`
 1. 홈·`$R` 권한 확인 → flock(대기 최대 30분) → 로그 시작. 출력은 로그 파일과 SSH(=Actions 로그) 양쪽으로 나간다. SSH 가 끊겨도 배포는 끝까지 간다(HUP·PIPE 무시).
 2. `git fetch origin main` → sha 가 커밋인지, `origin/main` 의 조상인지 확인.
 3. `releases/<sha>` 에 `git archive` → 이미지 3개 빌드: `bozone-web:<sha7>`(front/Dockerfile), `bozone-api:<sha7>`·`bozone-jobs:<sha7>`(back/Dockerfile `--target api|jobs`).
-4. compose.env 의 `BZ_{WEB,API,JOBS}_IMAGE` 교체 → `--profile ops run --rm jobs migrate` → `jobs seed:import --publish-drafts` → `up -d --wait` → `http://127.0.0.1:8088/v1/health` 최대 60초.
+4. compose.env 의 `BZ_{WEB,API,JOBS}_IMAGE` 교체 → `--profile ops run --rm jobs migrate` → `jobs bootstrap`(멱등, tenant_kek 행) → `jobs seed:import --publish-drafts` → `up -d --wait` → `http://127.0.0.1:8088/v1/health` 최대 60초.
 5. 성공: `current` 기록, 릴리스·이미지(`bozone-{web,api,jobs}` 의 7자리 hex 태그만) 최근 5개만 남김.
 6. 실패: fetch·빌드 단계면 아무것도 안 바뀐다(exit 1). 태그 교체 이후면 이전 이미지 태그로 되돌리고 이전 릴리스의 compose 파일로 `up -d` 한다. 스키마는 전진만 하므로 migrate 이후 실패도 이미지만 되돌린다.
 
@@ -133,3 +133,11 @@ ssh moses@subpa.kr 'rm -f ~/.ssh/bozone_deploy_read ~/.ssh/bozone_deploy_read.pu
 - main push 권한 = 스테이징에서 임의 코드 실행(컨테이너 안, secrets 마운트 포함). 협업자 push 를 그대로 배포하는 이상 본질적이다.
 - `workflow_dispatch` 로 origin/main 의 옛 조상 sha 를 배포하면 새 스키마와 맞지 않아 스테이징이 깨질 수 있다(되돌리면 된다).
 - 이미지 태그는 sha 앞 7자리라 접두가 겹치면 덮어쓴다(확률 낮음).
+
+## KEK(SE-21)
+
+- 비밀 파일 `$R/secrets/kek_local_key`: 32바이트 난수 base64url 한 줄(`openssl rand 32 | basenc --base64url`), 소유자 10001, 0400. 잃으면 tenant_kek 로 래핑된 DEK 를 못 푼다 — 백업은 비밀 저장소에.
+- `$R/compose.env` 에 `BZ_KEK_PROVIDER=local` 을 둔다(compose 는 병합 전에 보간하므로 필수). compose.staging.yml 이 api 에 `local` 과 `BZ_KEK_LOCAL_KEY_FILE=/run/secrets/kek_local_key` 를 고정한다. jobs(bootstrap 은 키를 쓰지 않는다)·audit-verify 에는 키를 주지 않는다.
+- bootstrap 은 멱등이라 deploy.sh 가 매 배포마다 migrate 뒤 실행한다. 수동: `$C --profile ops run --rm jobs bootstrap`.
+- 서버의 설치본 `~/bozone-deploy/bin/deploy.sh` 는 Master 가 갱신한다(저장소 변경만으로 바뀌지 않는다).
+- 운영(SE-22): `BZ_KEK_PROVIDER=aws-kms`, `BZ_KMS_KEY_ID`, kms 자격 파일. `kek_local_key` 는 두지 않는다.

@@ -45,6 +45,7 @@ secrets:
   pepper: { file: '${BZ_SECRETS_DIR:-./secrets}/pepper' }
   device_code_pepper: { file: '${BZ_SECRETS_DIR:-./secrets}/device_code_pepper' }
   totp_key: { file: '${BZ_SECRETS_DIR:-./secrets}/totp_key' }
+  kek_local_key: { file: '${BZ_SECRETS_DIR:-./secrets}/kek_local_key' } # 스테이징 KEK(local) 전용. 운영(aws-kms)은 attach 하지 않는다
   s3_access_key_id: { file: '${BZ_SECRETS_DIR:-./secrets}/s3_access_key_id' }
   s3_secret_access_key: { file: '${BZ_SECRETS_DIR:-./secrets}/s3_secret_access_key' }
   s3_config: { file: '${BZ_SECRETS_DIR:-./secrets}/s3_config.json' } # seaweedfs(profile s3-local) 전용
@@ -94,6 +95,8 @@ services:
       BZ_PEPPER_FILE: /run/secrets/pepper
       BZ_DEVICE_CODE_PEPPER_FILE: /run/secrets/device_code_pepper
       BZ_TOTP_KEY_FILE: /run/secrets/totp_key
+      # KEK 공급자(SE-03·06): 필수(기본값 없음). 스테이징 local(키 파일은 compose.staging.yml), 운영 aws-kms(+BZ_KMS_KEY_ID)
+      BZ_KEK_PROVIDER: ${BZ_KEK_PROVIDER:?BZ_KEK_PROVIDER 필요(local|aws-kms)}
     secrets:
       [
         db_url_app,
@@ -126,6 +129,7 @@ services:
       BZ_ENV: ${BZ_ENV:?BZ_ENV 필요(staging|production)}
       BZ_TOTP_KMS_VERSION: ${BZ_TOTP_KMS_VERSION:-1}
       BZ_DB_URL_MIGRATOR_FILE: /run/secrets/db_url_migrator
+      # KEK 는 주지 않는다: bootstrap 은 tenant_kek ref 행(표시용 'kek')만 넣고 키를 쓰지 않는다(최소 권한)
     secrets: [db_url_migrator]
     extra_hosts: ['pg-host:172.31.250.1']
     restart: 'no'

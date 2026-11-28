@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # bozone 스테이징 배포. 사용: deploy.sh <40자 sha>   (runbook: infra/runbooks/staging-deploy.md)
 # 순서: fetch → origin/main 조상 확인 → git archive 로 릴리스 펼침 → 이미지 3개 빌드 → 태그 교체
-#       → migrate → seed:import --publish-drafts → up -d --wait → health. 실패하면 이전 이미지로 되돌린다.
+#       → migrate → bootstrap(멱등) → seed:import --publish-drafts → up -d --wait → health. 실패하면 이전 이미지로 되돌린다.
 # 스키마는 전진만 하므로 migrate 이후 실패는 이미지만 롤백한다.
 # 종료 코드: 0 성공 / 1 실패(롤백 성공 또는 바뀐 것 없음) / 2 롤백도 실패
 set -Eeuo pipefail
@@ -123,6 +123,9 @@ apply() {
   stage=migrate
   say "migrate"
   compose "$rel" --profile ops run --rm jobs migrate || return 1
+  stage=bootstrap
+  say "bootstrap (멱등: ref 행·tenant_kek)"
+  compose "$rel" --profile ops run --rm jobs bootstrap || return 1
   stage=seed
   say "seed:import --publish-drafts"
   compose "$rel" --profile ops run --rm jobs seed:import --publish-drafts || return 1
