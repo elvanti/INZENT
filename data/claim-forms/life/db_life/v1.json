@@ -12,8 +12,8 @@
   "fieldMap": [
     { "source": "party.insured.name", "kind": "text", "page": 1, "x": 98, "y": 689, "w": 88 },
     { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 194, "y": 689, "w": 145 },
-    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 343, "y": 689, "w": 145 },
-    { "source": "party.insured.job", "kind": "text", "page": 1, "x": 492, "y": 689, "w": 90 },
+    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 343.8, "y": 689, "w": 144.2 },
+    { "source": "party.insured.job", "kind": "text", "page": 1, "x": 494.1, "y": 689, "w": 87.9 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 98, "y": 666, "w": 88 },
     { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 194, "y": 666, "w": 145 },
     { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 343, "y": 666, "w": 145 },

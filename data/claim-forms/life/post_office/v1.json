@@ -272,9 +272,9 @@
       "source": "field.accident_date",
       "kind": "text",
       "page": 1,
-      "x": 170.4,
+      "x": 174,
       "y": 439.5,
-      "w": 96
+      "w": 92.4
     },
     { "source": "claim.written_date.year", "kind": "text", "page": 4, "x": 232.2, "y": 222.5 },
     { "source": "claim.written_date.month", "kind": "text", "page": 4, "x": 293.6, "y": 222.5 },

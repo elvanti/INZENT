@@ -20,11 +20,24 @@
     },
     {
       "source": "party.insured.rrn",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 315,
+      "x": 320.1,
       "y": 598,
-      "w": 210
+      "w": 95.7,
+      "cells": 6,
+      "size": 9
+    },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 424.2,
+      "y": 598,
+      "w": 111.3,
+      "cells": 7,
+      "skip": 6,
+      "size": 9
     },
     {
       "source": "party.insured.job",
@@ -36,11 +49,35 @@
     },
     {
       "source": "party.insured.phone",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 315,
+      "x": 320.1,
       "y": 578,
-      "w": 190
+      "w": 47.9,
+      "cells": 3,
+      "size": 9
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 376.5,
+      "y": 578,
+      "w": 63.8,
+      "cells": 4,
+      "skip": 3,
+      "size": 9
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 448.5,
+      "y": 578,
+      "w": 63.7,
+      "cells": 4,
+      "skip": 7,
+      "size": 9
     },
     {
       "source": "party.beneficiary.name",
@@ -52,11 +89,24 @@
     },
     {
       "source": "party.beneficiary.rrn",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 315,
+      "x": 320.1,
       "y": 522,
-      "w": 210
+      "w": 95.7,
+      "cells": 6,
+      "size": 9
+    },
+    {
+      "source": "party.beneficiary.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 424.2,
+      "y": 522,
+      "w": 111.3,
+      "cells": 7,
+      "skip": 6,
+      "size": 9
     },
     {
       "source": "party.beneficiary.email",
@@ -69,11 +119,35 @@
     },
     {
       "source": "party.beneficiary.phone",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 315,
+      "x": 320.1,
       "y": 502,
-      "w": 190
+      "w": 47.9,
+      "cells": 3,
+      "size": 9
+    },
+    {
+      "source": "party.beneficiary.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 376.5,
+      "y": 502,
+      "w": 63.8,
+      "cells": 4,
+      "skip": 3,
+      "size": 9
+    },
+    {
+      "source": "party.beneficiary.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 448.5,
+      "y": 502,
+      "w": 63.7,
+      "cells": 4,
+      "skip": 7,
+      "size": 9
     },
     {
       "source": "party.beneficiary.job",
@@ -110,11 +184,13 @@
     },
     {
       "source": "party.beneficiary.account_number",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 148,
+      "x": 149.9,
       "y": 142,
-      "w": 245
+      "w": 254.4,
+      "cells": 16,
+      "size": 9
     },
     {
       "source": "field.claim_reasons",

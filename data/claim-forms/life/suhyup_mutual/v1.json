@@ -11,10 +11,10 @@
   },
   "fieldMap": [
     { "source": "party.insured.name", "kind": "text", "page": 1, "x": 85, "y": 650, "w": 48 },
-    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 210, "y": 650, "w": 110 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 211.1, "y": 650, "w": 108.9 },
     { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 460, "y": 652, "w": 100, "size": 8 },
     { "source": "party.insured.job", "kind": "text", "page": 1, "x": 85, "y": 629, "w": 48 },
-    { "source": "party.insured.address", "kind": "text", "page": 1, "x": 210, "y": 629, "w": 170, "size": 8 },
+    { "source": "party.insured.address", "kind": "text", "page": 1, "x": 211.1, "y": 629, "w": 168.9, "size": 8 },
     { "source": "party.insured.email", "kind": "text", "page": 1, "x": 450, "y": 619, "w": 115, "size": 8 },
     { "source": "field.accident_place", "kind": "text", "page": 1, "x": 375, "y": 493, "w": 190, "size": 8 },
     { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 235, "y": 470, "w": 325, "size": 8 },
@@ -22,18 +22,18 @@
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 230, "y": 361, "w": 75 },
     { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 375, "y": 361, "w": 75 },
     { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 230, "y": 341, "w": 175, "size": 8 },
-    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 438, "y": 341, "w": 125 },
+    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 457.6, "y": 341, "w": 105.4 },
     { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 268, "y": 320, "w": 40, "size": 8 },
     { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 351, "y": 320, "w": 60, "size": 8 },
     { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 465, "y": 320, "w": 95, "size": 8 },
     { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 130, "y": 543, "w": 40, "size": 8 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 400, "y": 89, "w": 95 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 490, "y": 86, "w": 45, "size": 8 },
-    { "source": "party.insured.name", "kind": "text", "page": 4, "x": 160, "y": 197, "w": 65 },
+    { "source": "party.insured.name", "kind": "text", "page": 4, "x": 166.7, "y": 197, "w": 58.3 },
     { "source": "party.insured.signature", "kind": "signature", "page": 4, "x": 230, "y": 193, "w": 45, "size": 7 },
-    { "source": "party.beneficiary.name", "kind": "text", "page": 4, "x": 160, "y": 168, "w": 65 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 4, "x": 166.7, "y": 168, "w": 58.3 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 4, "x": 230, "y": 164, "w": 45, "size": 7 },
-    { "source": "party.guardian_father.name", "kind": "text", "page": 4, "x": 420, "y": 197, "w": 65 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 4, "x": 436.5, "y": 197, "w": 48.5 },
     {
       "source": "party.guardian_father.signature",
       "kind": "signature",
@@ -43,7 +43,7 @@
       "w": 45,
       "size": 7
     },
-    { "source": "party.guardian_mother.name", "kind": "text", "page": 4, "x": 420, "y": 168, "w": 65 },
+    { "source": "party.guardian_mother.name", "kind": "text", "page": 4, "x": 436.5, "y": 168, "w": 48.5 },
     {
       "source": "party.guardian_mother.signature",
       "kind": "signature",
@@ -53,7 +53,7 @@
       "w": 45,
       "size": 7
     },
-    { "source": "field.accident_date", "kind": "text", "page": 1, "x": 223.2, "y": 489.7, "w": 109 },
+    { "source": "field.accident_date", "kind": "text", "page": 1, "x": 233.4, "y": 489.7, "w": 98.8 },
     { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 453.6, "y": 67.2 },
     { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 493.6, "y": 67.2 },
     { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 536.6, "y": 67.2 }

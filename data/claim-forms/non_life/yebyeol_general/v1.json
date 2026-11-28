@@ -41,15 +41,15 @@
       "value": "false"
     },
     { "source": "field.manager_company", "kind": "text", "page": 1, "x": 305, "y": 350, "w": 90, "size": 8 },
-    { "source": "field.car_number", "kind": "text", "page": 1, "x": 160, "y": 332, "w": 150 },
+    { "source": "field.car_number", "kind": "text", "page": 1, "x": 161.4, "y": 332, "w": 148.6 },
     { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 97, "y": 205, "w": 105 },
     { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 266, "y": 205, "w": 162 },
     { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 474, "y": 205, "w": 80 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 366, "y": 103, "w": 130 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 508, "y": 98, "w": 46, "size": 9 },
-    { "source": "party.insured.name", "kind": "text", "page": 5, "x": 390, "y": 113, "w": 110 },
+    { "source": "party.insured.name", "kind": "text", "page": 5, "x": 394.4, "y": 113, "w": 105.6 },
     { "source": "party.insured.signature", "kind": "signature", "page": 5, "x": 505, "y": 108, "w": 50, "size": 9 },
-    { "source": "party.guardian_father.name", "kind": "text", "page": 5, "x": 390, "y": 83, "w": 110 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 5, "x": 394.4, "y": 83, "w": 105.6 },
     {
       "source": "party.guardian_father.signature",
       "kind": "signature",

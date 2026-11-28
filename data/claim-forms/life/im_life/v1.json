@@ -57,7 +57,7 @@
       "value": "medical_expense"
     },
     { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 307, "y": 673, "size": 6, "value": "other" },
-    { "source": "field.accident_place", "kind": "text", "page": 1, "x": 457, "y": 646, "w": 105, "size": 8 },
+    { "source": "field.accident_place", "kind": "text", "page": 1, "x": 465, "y": 646, "w": 97, "size": 8 },
     { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 198, "y": 619, "w": 360, "size": 8 },
     { "source": "field.disease_name", "kind": "text", "page": 1, "x": 198, "y": 607, "w": 58, "size": 8 },
     { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 438, "y": 593, "w": 120, "size": 8 },

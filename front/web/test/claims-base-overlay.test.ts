@@ -72,6 +72,8 @@ describe('buildBaseOverlay', () => {
       { source: 'party.insured.birth_sex', kind: 'text', page: 1, x: 5, y: 1 },
       { source: 'party.beneficiary.rrn', kind: 'text', page: 1, x: 6, y: 1 },
       { source: 'party.contractor.rrn', kind: 'text', page: 1, x: 7, y: 1 },
+      { source: 'party.insured.rrn', kind: 'digits', page: 1, x: 100, y: 1, w: 60, cells: 6 },
+      { source: 'party.insured.rrn', kind: 'digits', page: 1, x: 200, y: 1, w: 70, cells: 7, skip: 6 },
     ];
     const full = buildBaseOverlay({
       template: dental,
@@ -91,6 +93,11 @@ describe('buildBaseOverlay', () => {
       '900101-1234567',
     ]);
     expect(at(7, full)).toBeUndefined();
+    // 칸 나눔: 앞 6칸은 x 100부터 10pt 간격, 뒤 7칸은 skip 6 으로 x 200부터
+    const cells = full.fields.filter((f) => f.kind === 'text' && f.x >= 100) as { x: number; text: string }[];
+    expect(cells.map((f) => `${f.x}:${f.text}`).join(' ')).toBe(
+      '100:9 110:0 120:0 130:1 140:0 150:1 200:1 210:2 220:3 230:4 240:5 250:6 260:7',
+    );
     const masked = buildBaseOverlay({
       template: dental,
       values: {},

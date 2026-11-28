@@ -80,7 +80,7 @@
     { "source": "party.insured.signature", "kind": "signature", "page": 5, "x": 235, "y": 246, "w": 35, "size": 7 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 5, "x": 110, "y": 220, "w": 120 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 5, "x": 235, "y": 217, "w": 35, "size": 7 },
-    { "source": "party.guardian_father.name", "kind": "text", "page": 5, "x": 365, "y": 249, "w": 120 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 5, "x": 365.8, "y": 249, "w": 119.2 },
     {
       "source": "party.guardian_father.signature",
       "kind": "signature",

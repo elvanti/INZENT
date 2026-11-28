@@ -113,12 +113,15 @@ export const SeedLayoutItemSchema = z
     value: TEXT.optional(),
     /** digits: 칸 수(주민번호·계좌번호 칸 나눔) */
     cells: z.number().int().min(1).max(30).optional(),
+    /** digits: 앞에서 건너뛸 숫자 수(주민번호 뒤 7칸·전화 가운데 4칸처럼 "-"로 나뉜 칸 묶음) */
+    skip: z.number().int().min(1).max(30).optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
     if (v.kind === 'digits' && v.cells === undefined)
       ctx.addIssue({ code: 'custom', message: 'digits는 cells가 필요하다' });
     if (v.kind !== 'digits' && v.cells !== undefined) ctx.addIssue({ code: 'custom', message: 'cells는 digits에만' });
+    if (v.kind !== 'digits' && v.skip !== undefined) ctx.addIssue({ code: 'custom', message: 'skip은 digits에만' });
     if (v.kind === 'signature' && !/^party\.[a-z_]+\.signature$/.test(v.source))
       ctx.addIssue({ code: 'custom', message: '서명 칸은 party.<role>.signature' });
   });

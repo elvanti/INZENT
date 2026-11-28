@@ -54,6 +54,7 @@ interface Item {
   size?: number;
   value?: string;
   cells?: number;
+  skip?: number;
 }
 interface Table {
   source: string;
@@ -232,7 +233,8 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     if (text === null) continue;
     if (it.kind === 'digits' && it.cells) {
       // 칸 나눔: 숫자만, 칸마다 한 글자
-      const digits = text.replace(/\D/g, '').slice(0, it.cells);
+      const from = it.skip ?? 0;
+      const digits = text.replace(/\D/g, '').slice(from, from + it.cells);
       const step = (it.w ?? it.cells * 10) / it.cells;
       [...digits].forEach((c, i) => pushText(it.source, it.page, it.x + i * step, it.y, c, size));
       continue;

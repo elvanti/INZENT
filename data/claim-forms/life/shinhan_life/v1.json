@@ -119,11 +119,11 @@
     { "source": "party.beneficiary.job", "kind": "text", "page": 1, "x": 174, "y": 424, "w": 170 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 355, "y": 172, "w": 95 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 455, "y": 168, "w": 40, "size": 8 },
-    { "source": "party.insured.name", "kind": "text", "page": 4, "x": 112, "y": 308, "w": 90 },
+    { "source": "party.insured.name", "kind": "text", "page": 4, "x": 118.2, "y": 308, "w": 83.8 },
     { "source": "party.insured.signature", "kind": "signature", "page": 4, "x": 230, "y": 303, "w": 38, "size": 8 },
-    { "source": "party.beneficiary.name", "kind": "text", "page": 4, "x": 112, "y": 291, "w": 90 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 4, "x": 118.2, "y": 291, "w": 83.8 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 4, "x": 230, "y": 286, "w": 38, "size": 8 },
-    { "source": "party.guardian_father.name", "kind": "text", "page": 4, "x": 345, "y": 308, "w": 105 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 4, "x": 356.5, "y": 308, "w": 93.5 },
     {
       "source": "party.guardian_father.signature",
       "kind": "signature",
@@ -133,7 +133,7 @@
       "w": 38,
       "size": 8
     },
-    { "source": "party.guardian_mother.name", "kind": "text", "page": 4, "x": 345, "y": 291, "w": 105 },
+    { "source": "party.guardian_mother.name", "kind": "text", "page": 4, "x": 356.5, "y": 291, "w": 93.5 },
     {
       "source": "party.guardian_mother.signature",
       "kind": "signature",

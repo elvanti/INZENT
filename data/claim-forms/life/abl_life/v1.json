@@ -10,14 +10,14 @@
     "sha256": "18adeb27d9113573e372072b02766f16405020b7aa06424bb70a95307841409b"
   },
   "fieldMap": [
-    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 132, "y": 739, "w": 80 },
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 133.8, "y": 739, "w": 78.2 },
     { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 282, "y": 739, "w": 110 },
     { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 465, "y": 722, "w": 90 },
     { "source": "party.insured.job", "kind": "text", "page": 1, "x": 282, "y": 722, "w": 110, "size": 8 },
-    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 132, "y": 689, "w": 80 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 133.8, "y": 689, "w": 78.2 },
     { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 465, "y": 672, "w": 90 },
     { "source": "party.beneficiary.email", "kind": "text", "page": 1, "x": 282, "y": 672, "w": 110, "size": 8 },
-    { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 132, "y": 655, "w": 420, "size": 9 },
+    { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 133.8, "y": 655, "w": 418.2, "size": 9 },
     { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 182, "y": 616, "w": 60, "size": 9 },
     { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 278, "y": 616, "w": 75, "size": 9 },
     {
@@ -39,7 +39,7 @@
       "w": 85,
       "size": 11
     },
-    { "source": "field.disease_name", "kind": "text", "page": 2, "x": 322, "y": 641, "w": 230, "size": 9 },
+    { "source": "field.disease_name", "kind": "text", "page": 2, "x": 323.5, "y": 641, "w": 228.5, "size": 9 },
     {
       "source": "field.claim_reasons",
       "kind": "check",
@@ -85,7 +85,7 @@
     { "source": "party.insured.signature", "kind": "signature", "page": 5, "x": 212, "y": 110, "w": 50, "size": 9 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 5, "x": 92, "y": 83, "w": 90 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 5, "x": 212, "y": 79, "w": 50, "size": 9 },
-    { "source": "party.guardian_father.name", "kind": "text", "page": 5, "x": 352, "y": 114, "w": 90 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 5, "x": 360.9, "y": 114, "w": 81.1 },
     {
       "source": "party.guardian_father.signature",
       "kind": "signature",
@@ -95,7 +95,7 @@
       "w": 55,
       "size": 9
     },
-    { "source": "party.guardian_mother.name", "kind": "text", "page": 5, "x": 352, "y": 83, "w": 90 },
+    { "source": "party.guardian_mother.name", "kind": "text", "page": 5, "x": 360.9, "y": 83, "w": 81.1 },
     {
       "source": "party.guardian_mother.signature",
       "kind": "signature",

@@ -71,7 +71,7 @@
     },
     { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 446, "y": 418, "size": 8, "value": "other" },
     { "source": "field.accident_place", "kind": "text", "page": 1, "x": 389, "y": 399, "w": 180, "size": 9 },
-    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 140, "y": 380, "w": 420, "size": 9 },
+    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 150.3, "y": 380, "w": 409.7, "size": 9 },
     { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 108, "y": 342, "w": 135, "size": 8 },
     { "source": "field.disease_name", "kind": "text", "page": 1, "x": 160, "y": 327, "w": 200, "size": 9 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 445, "y": 188, "w": 75 },
