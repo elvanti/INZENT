@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "dongyang_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "dongyang_life/dental.pdf",
     "sha256": "42de553b5b47a5952b60a25454a30a6e69ab24993209ab21230b8a30ec8009da"
@@ -14,9 +14,9 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 78,
+      "x": 88,
       "y": 717.8,
-      "w": 120,
+      "w": 110,
       "size": 8
     },
     {
@@ -379,7 +379,7 @@
       "source": "party.insured.phone",
       "kind": "text",
       "page": 1,
-      "x": 417.8,
+      "x": 424.1,
       "y": 717.8,
       "size": 8
     },

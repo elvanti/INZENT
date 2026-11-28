@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "kdb_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "kdb_life/dental.pdf",
     "sha256": "5e285df5035bfa300c594dcdf12897c698f59bfe2801bf33409733be466a4d33"

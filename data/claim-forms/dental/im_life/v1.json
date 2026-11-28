@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "im_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "im_life/dental.pdf",
     "sha256": "22194a4d84349e6cb68922988b3ed90b2a4cc0f3755669042c26b457eb66a727"
@@ -14,27 +14,27 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 76,
+      "x": 89,
       "y": 754.2,
-      "w": 110,
+      "w": 97,
       "size": 8
     },
     {
       "source": "party.insured.rrn",
       "kind": "text",
       "page": 1,
-      "x": 256,
+      "x": 262.7,
       "y": 754.2,
-      "w": 135,
+      "w": 128.3,
       "size": 8
     },
     {
       "source": "field.first_visit_date",
       "kind": "text",
       "page": 1,
-      "x": 442,
+      "x": 452.4,
       "y": 754.2,
-      "w": 120,
+      "w": 109.6,
       "size": 8
     },
     {

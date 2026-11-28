@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "aig_general",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "aig_general/dental.pdf",
     "sha256": "0d2eff3f6e6110a4ea53ed3a5279edbbe7031a2f5bab1a33e74f39c89693cc68"
@@ -23,9 +23,9 @@
       "source": "party.insured.rrn",
       "kind": "text",
       "page": 1,
-      "x": 275,
+      "x": 276.1,
       "y": 714,
-      "w": 135,
+      "w": 133.9,
       "size": 8
     },
     {

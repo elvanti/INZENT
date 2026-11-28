@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "nh_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "nh_life/dental.pdf",
     "sha256": "125d0f05f052fb7446abfbd6554d1cbf1e261ca9712f32da0c574e0189913a70"

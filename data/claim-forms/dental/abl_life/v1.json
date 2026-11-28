@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "abl_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "abl_life/dental.pdf",
     "sha256": "92a2374f148e969f2197e25edd93bc4bb4469173dbd3ebe6a4698ba0f6be0616"
@@ -14,18 +14,18 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 100,
+      "x": 122.1,
       "y": 744,
-      "w": 200,
+      "w": 177.9,
       "size": 8
     },
     {
       "source": "party.insured.birth",
       "kind": "text",
       "page": 1,
-      "x": 366,
+      "x": 385.8,
       "y": 744,
-      "w": 180,
+      "w": 160.2,
       "size": 8
     },
     {

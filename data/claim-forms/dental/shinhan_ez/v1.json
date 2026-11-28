@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "shinhan_ez",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "shinhan_ez/dental.pdf",
     "sha256": "d3dc6ba9a7895122cb815cd45dd087ed016c039c59a196a24e0a354d54f4ca76"
@@ -14,27 +14,27 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 96,
+      "x": 109.4,
       "y": 736.5,
-      "w": 100,
+      "w": 86.6,
       "size": 8
     },
     {
       "source": "party.insured.rrn",
       "kind": "text",
       "page": 1,
-      "x": 253,
+      "x": 266.4,
       "y": 736.5,
-      "w": 130,
+      "w": 116.6,
       "size": 8
     },
     {
       "source": "field.first_visit_date",
       "kind": "text",
       "page": 1,
-      "x": 418,
+      "x": 441.4,
       "y": 736.5,
-      "w": 140,
+      "w": 116.6,
       "size": 8
     },
     {
@@ -365,7 +365,7 @@
       "source": "party.insured.phone",
       "kind": "text",
       "page": 1,
-      "x": 93.4,
+      "x": 100.1,
       "y": 87.4,
       "size": 8
     },

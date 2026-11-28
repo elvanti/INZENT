@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "shinhan_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "shinhan_life/dental.pdf",
     "sha256": "c08bc04bb3ac60d597acdf671660d426bfd3c0d89c427d8497fa711b1d509980"
@@ -14,18 +14,18 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 85,
+      "x": 107,
       "y": 697.7,
-      "w": 255,
+      "w": 233,
       "size": 8
     },
     {
       "source": "party.insured.birth",
       "kind": "text",
       "page": 1,
-      "x": 388,
+      "x": 412.9,
       "y": 697.7,
-      "w": 170,
+      "w": 145.1,
       "size": 8
     },
     {

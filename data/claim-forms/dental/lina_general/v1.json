@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "lina_general",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "lina_general/dental.pdf",
     "sha256": "74922c7b5a5a8ea565e731df1d5076ce27f61c11d2844bcbd8116531537a4d62"
@@ -14,9 +14,9 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 99,
+      "x": 116.7,
       "y": 676.7,
-      "w": 100,
+      "w": 82.3,
       "size": 8
     },
     {
@@ -273,6 +273,9 @@
           "w": 56
         }
       ]
-    }
+    },
+    { "source": "field.first_visit_date.yy", "kind": "text", "page": 1, "x": 480, "y": 676.7, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 501.6, "y": 676.7 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 525.6, "y": 676.7 }
   ]
 }

@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "kyobo_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "kyobo_life/dental.pdf",
     "sha256": "8b3ba87e4d72bdb0059e5a5aad0749d049813ce35b0e17b0ca6f1dea1e860f42"
@@ -14,18 +14,18 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 86,
+      "x": 101.6,
       "y": 735.8,
-      "w": 225,
+      "w": 209.4,
       "size": 8
     },
     {
       "source": "party.insured.birth",
       "kind": "text",
       "page": 1,
-      "x": 355,
+      "x": 371.1,
       "y": 735.8,
-      "w": 200,
+      "w": 183.9,
       "size": 8
     },
     {
@@ -68,9 +68,9 @@
       "source": "field.first_visit_date",
       "kind": "text",
       "page": 1,
-      "x": 355,
+      "x": 371.1,
       "y": 710.1,
-      "w": 200,
+      "w": 183.9,
       "size": 8
     },
     {

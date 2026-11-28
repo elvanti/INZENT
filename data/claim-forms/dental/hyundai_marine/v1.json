@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "hyundai_marine",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "hyundai_marine/dental.pdf",
     "sha256": "4a79fe7c59a6378c8e3e05304f5d81aa138611e62140ba42c0e2e77b3dcf6e20"
@@ -14,18 +14,18 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 6,
-      "x": 320,
+      "x": 337.6,
       "y": 707.8,
-      "w": 95,
+      "w": 77.4,
       "size": 8
     },
     {
       "source": "party.insured.name",
       "kind": "text",
       "page": 6,
-      "x": 89,
+      "x": 110.9,
       "y": 670.3,
-      "w": 115,
+      "w": 93.1,
       "size": 8
     },
     {
@@ -550,7 +550,7 @@
       "source": "party.insured.phone",
       "kind": "text",
       "page": 6,
-      "x": 459.2,
+      "x": 466.5,
       "y": 158.7,
       "size": 8
     },

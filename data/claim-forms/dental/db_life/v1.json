@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "db_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "db_life/dental.pdf",
     "sha256": "f3a049647db5c64bf8365a371116fa0fa287fb5113b4725ea723eaa2414ab3d5"

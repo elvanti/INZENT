@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "fubonhyundai_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "fubonhyundai_life/dental.pdf",
     "sha256": "6a02fdd0cc92794a9540e290d7f7fdb1308e65ad3a5b69abbacdef9a43e67afe"

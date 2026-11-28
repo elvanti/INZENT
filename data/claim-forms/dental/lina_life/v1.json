@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "lina_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "lina_life/dental.pdf",
     "sha256": "203c1214159bc3960e685e49328a5e350a7b3bfbc4d33f8de6bc900fb147c25d"
@@ -14,18 +14,18 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 88,
+      "x": 102.1,
       "y": 681.2,
-      "w": 105,
+      "w": 90.9,
       "size": 8
     },
     {
       "source": "party.insured.rrn",
       "kind": "text",
       "page": 1,
-      "x": 232,
+      "x": 242.1,
       "y": 681.2,
-      "w": 150,
+      "w": 139.9,
       "size": 8
     },
     {

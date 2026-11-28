@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "hana_insurance",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "hana_insurance/dental.pdf",
     "sha256": "d73bfd60d84e337776ad1690eb00ebe0eab1fb55f127d29bf148d699e02d3ee3"
@@ -23,9 +23,9 @@
       "source": "party.insured.rrn",
       "kind": "text",
       "page": 1,
-      "x": 285,
+      "x": 294.7,
       "y": 744.1,
-      "w": 130,
+      "w": 120.3,
       "size": 8
     },
     {
@@ -118,7 +118,7 @@
       "source": "party.insured.phone",
       "kind": "text",
       "page": 1,
-      "x": 359.5,
+      "x": 379.8,
       "y": 102.9,
       "size": 8
     },

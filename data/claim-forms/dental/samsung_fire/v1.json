@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "samsung_fire",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "samsung_fire/dental.pdf",
     "sha256": "a3b170bae04ff40b837b60b304ced84ae561928859120d4042eb3be142e4293e"
@@ -14,18 +14,18 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 102,
+      "x": 124.5,
       "y": 684.7,
-      "w": 125,
+      "w": 102.5,
       "size": 8
     },
     {
       "source": "party.insured.rrn",
       "kind": "text",
       "page": 1,
-      "x": 276,
+      "x": 288.9,
       "y": 684.7,
-      "w": 125,
+      "w": 112.1,
       "size": 8
     },
     {

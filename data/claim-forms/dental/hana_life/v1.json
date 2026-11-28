@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "hana_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "hana_life/dental.pdf",
     "sha256": "365d9401ce46089bb4b91544bf4c70e71aaf18206dbdaf9c05d714d699809f1f"
@@ -14,19 +14,31 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 80,
+      "x": 88,
       "y": 650,
-      "w": 185,
+      "w": 177,
       "size": 8
     },
     {
       "source": "party.insured.rrn",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 324,
+      "x": 341,
       "y": 650,
-      "w": 150,
-      "size": 8
+      "w": 96.2,
+      "cells": 6,
+      "size": 9
+    },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 445.1,
+      "y": 650,
+      "w": 112.3,
+      "cells": 7,
+      "skip": 6,
+      "size": 9
     },
     {
       "source": "field.onset_cause",
@@ -65,13 +77,34 @@
       "size": 8
     },
     {
-      "source": "field.first_visit_date",
-      "kind": "text",
+      "source": "field.first_visit_date.year",
+      "kind": "digits",
       "page": 1,
-      "x": 337,
+      "x": 341,
       "y": 630.1,
-      "w": 150,
-      "size": 8
+      "w": 64.2,
+      "cells": 4,
+      "size": 9
+    },
+    {
+      "source": "field.first_visit_date.month",
+      "kind": "digits",
+      "page": 1,
+      "x": 413.2,
+      "y": 630.1,
+      "w": 31.6,
+      "cells": 2,
+      "size": 9
+    },
+    {
+      "source": "field.first_visit_date.day",
+      "kind": "digits",
+      "page": 1,
+      "x": 453.3,
+      "y": 630.1,
+      "w": 32.1,
+      "cells": 2,
+      "size": 9
     },
     {
       "source": "field.missing_teeth",

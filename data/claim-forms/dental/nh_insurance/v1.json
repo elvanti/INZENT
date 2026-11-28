@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "nh_insurance",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "nh_insurance/dental.pdf",
     "sha256": "5735ddd258fc09a7ff22ef0ea68453bcfb658938a7d7acbf270338c1a8bfdca5"
@@ -14,18 +14,18 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 100,
+      "x": 101.7,
       "y": 688.1,
-      "w": 120,
+      "w": 118.3,
       "size": 8
     },
     {
       "source": "party.insured.birth",
       "kind": "text",
       "page": 1,
-      "x": 282,
+      "x": 285.1,
       "y": 688.1,
-      "w": 100,
+      "w": 96.9,
       "size": 8
     },
     {
@@ -380,7 +380,7 @@
       "source": "party.insured.phone",
       "kind": "text",
       "page": 1,
-      "x": 440.5,
+      "x": 445.6,
       "y": 688.1,
       "size": 8
     },

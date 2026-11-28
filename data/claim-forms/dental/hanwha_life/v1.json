@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "hanwha_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "hanwha_life/dental.pdf",
     "sha256": "fefa88b43622e34bdeb3b12de2d9a3adb37819e6a61617d1f85cc17df55b379d"
@@ -14,18 +14,18 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 76,
+      "x": 78.8,
       "y": 736.8,
-      "w": 108,
+      "w": 105.2,
       "size": 8
     },
     {
       "source": "party.insured.birth",
       "kind": "text",
       "page": 1,
-      "x": 232,
+      "x": 233.9,
       "y": 736.8,
-      "w": 118,
+      "w": 116.1,
       "size": 8
     },
     {
@@ -380,7 +380,7 @@
       "source": "party.insured.phone",
       "kind": "text",
       "page": 1,
-      "x": 396.8,
+      "x": 399.8,
       "y": 736.8,
       "size": 8
     },

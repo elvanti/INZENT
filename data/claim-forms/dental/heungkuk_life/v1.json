@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "heungkuk_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "heungkuk_life/dental.pdf",
     "sha256": "d208e8f21128145acdeb2e85a7be7acdf1b28466a8f118f4750c08bda8a630f3"

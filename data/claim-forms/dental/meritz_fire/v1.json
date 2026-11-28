@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "meritz_fire",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "meritz_fire/dental.pdf",
     "sha256": "f4960c825c2102913a46722ce1dcbc3b3e90091e534419f47a9b6dd42b23c016"
@@ -118,7 +118,7 @@
       "source": "party.insured.phone",
       "kind": "text",
       "page": 1,
-      "x": 358.1,
+      "x": 377.7,
       "y": 84,
       "size": 8
     },

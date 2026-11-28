@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "aia_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "aia_life/dental.pdf",
     "sha256": "2f03c40f5dec6a6e304ce39924036c27bc90f5781eb4fea1f72965877a4d3647"
@@ -14,18 +14,18 @@
       "source": "party.insured.name",
       "kind": "text",
       "page": 1,
-      "x": 95,
+      "x": 115.7,
       "y": 728.8,
-      "w": 130,
+      "w": 109.3,
       "size": 8
     },
     {
       "source": "party.insured.rrn",
       "kind": "text",
       "page": 1,
-      "x": 270,
+      "x": 288.9,
       "y": 728.8,
-      "w": 130,
+      "w": 111.1,
       "size": 8
     },
     {

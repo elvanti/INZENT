@@ -4,7 +4,7 @@
   "templateVersion": 1,
   "insurer": "chubb_life",
   "version": 1,
-  "status": "draft",
+  "status": "published",
   "basePdf": {
     "key": "chubb_life/dental.pdf",
     "sha256": "579b9ce5cc8e367edd967a129603ffe6347341bdb4a75caf1dd106896851d883"
@@ -23,9 +23,9 @@
       "source": "party.insured.rrn",
       "kind": "text",
       "page": 1,
-      "x": 273,
+      "x": 274.8,
       "y": 689.5,
-      "w": 110,
+      "w": 108.2,
       "size": 8
     },
     {
@@ -362,7 +362,7 @@
       "source": "party.insured.phone",
       "kind": "text",
       "page": 1,
-      "x": 428.7,
+      "x": 447.4,
       "y": 689.5,
       "size": 8
     },
