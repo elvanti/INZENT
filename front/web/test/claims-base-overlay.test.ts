@@ -150,6 +150,29 @@ describe('buildBaseOverlay', () => {
     expect(r.fields.map((f) => (f.kind === 'text' ? f.text : ''))).toEqual(['5', '레진']);
   });
 
+  it('표 digits 칸: 줄마다 치아번호·날짜를 상자에 한 자리씩', () => {
+    const r = buildBaseOverlay({
+      template: dental,
+      insuredName: '홍',
+      parties: [],
+      signatures: {},
+      values: { treatments: [{ category: 'crown', tooth_no: '16', end_date: '2026-11-20' }] },
+      fieldMap: [
+        {
+          source: 'field.treatments',
+          kind: 'table',
+          page: 1,
+          rows: [100],
+          columns: [
+            { key: 'tooth_no', x: 10, w: 20, kind: 'digits', cells: 2 },
+            { key: 'end_date.month', x: 50, w: 20, kind: 'digits', cells: 2 },
+          ],
+        },
+      ],
+    });
+    expect(r.fields.map((f) => (f.kind === 'text' ? `${f.x}:${f.text}` : ''))).toEqual(['10:1', '20:6', '50:1', '60:1']);
+  });
+
   it('서명은 역할 PNG 를 그림으로, 같은 사람(sameAsRole)은 그 역할 값', () => {
     const png = new Uint8Array([1, 2, 3]);
     const r = buildBaseOverlay({

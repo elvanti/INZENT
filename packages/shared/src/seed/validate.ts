@@ -185,6 +185,8 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
           else if (part && col.type !== 'date') add(path, `${where}: ${ck}.${part}는 날짜 칸에만`);
           else if (c.kind === 'check' && !(c.value && col.options?.some((o) => o.value === c.value)))
             add(path, `${where}: 체크 칸 ${ck}의 값 ${c.value ?? '(없음)'}이 선택지에 없다`);
+          else if ((c.kind === 'digits') !== (c.cells !== undefined))
+            add(path, `${where}: ${ck}의 cells 는 digits 칸에만, digits 칸에는 꼭`);
           else if (c.map) {
             for (const v of Object.keys(c.map))
               if (!col.options?.some((o) => o.value === v)) add(path, `${where}: map 값 ${v}가 칸 ${ck} 선택지에 없다`);

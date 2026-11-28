@@ -170,7 +170,7 @@
       "kind": "text",
       "page": 1,
       "x": 175,
-      "y": 427,
+      "y": 425.5,
       "w": 240,
       "size": 8
     },
@@ -238,7 +238,7 @@
       "source": "party.beneficiary.name",
       "kind": "text",
       "page": 4,
-      "x": 135,
+      "x": 141,
       "y": 149,
       "w": 120
     },

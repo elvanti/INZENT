@@ -407,16 +407,38 @@
       "columns": [
         {
           "key": "disease_code",
-          "x": 309
+          "x": 305.5,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
         },
         {
           "key": "tooth_no",
-          "x": 369
+          "x": 373.4,
+          "w": 31.6,
+          "kind": "digits",
+          "cells": 2
         },
         {
-          "key": "end_date",
-          "x": 444,
-          "w": 70
+          "key": "end_date.year",
+          "x": 411.6,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
+        },
+        {
+          "key": "end_date.month",
+          "x": 483.5,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
+        },
+        {
+          "key": "end_date.day",
+          "x": 523.9,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
         }
       ]
     },
@@ -433,16 +455,38 @@
       "columns": [
         {
           "key": "disease_code",
-          "x": 309
+          "x": 305.5,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
         },
         {
           "key": "tooth_no",
-          "x": 369
+          "x": 373.4,
+          "w": 31.6,
+          "kind": "digits",
+          "cells": 2
         },
         {
-          "key": "end_date",
-          "x": 444,
-          "w": 70
+          "key": "end_date.year",
+          "x": 411.6,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
+        },
+        {
+          "key": "end_date.month",
+          "x": 483.5,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
+        },
+        {
+          "key": "end_date.day",
+          "x": 523.9,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
         }
       ]
     },
@@ -459,16 +503,38 @@
       "columns": [
         {
           "key": "disease_code",
-          "x": 309
+          "x": 305.5,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
         },
         {
           "key": "tooth_no",
-          "x": 369
+          "x": 373.4,
+          "w": 31.6,
+          "kind": "digits",
+          "cells": 2
         },
         {
-          "key": "end_date",
-          "x": 444,
-          "w": 70
+          "key": "end_date.year",
+          "x": 411.6,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
+        },
+        {
+          "key": "end_date.month",
+          "x": 483.5,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
+        },
+        {
+          "key": "end_date.day",
+          "x": 523.9,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
         }
       ]
     },
@@ -485,16 +551,38 @@
       "columns": [
         {
           "key": "disease_code",
-          "x": 309
+          "x": 305.5,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
         },
         {
           "key": "tooth_no",
-          "x": 369
+          "x": 373.4,
+          "w": 31.6,
+          "kind": "digits",
+          "cells": 2
         },
         {
-          "key": "end_date",
-          "x": 444,
-          "w": 70
+          "key": "end_date.year",
+          "x": 411.6,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
+        },
+        {
+          "key": "end_date.month",
+          "x": 483.5,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
+        },
+        {
+          "key": "end_date.day",
+          "x": 523.9,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
         }
       ]
     },
@@ -517,16 +605,38 @@
         },
         {
           "key": "disease_code",
-          "x": 309
+          "x": 305.5,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
         },
         {
           "key": "tooth_no",
-          "x": 369
+          "x": 373.4,
+          "w": 31.6,
+          "kind": "digits",
+          "cells": 2
         },
         {
-          "key": "end_date",
-          "x": 444,
-          "w": 70
+          "key": "end_date.year",
+          "x": 411.6,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
+        },
+        {
+          "key": "end_date.month",
+          "x": 483.5,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
+        },
+        {
+          "key": "end_date.day",
+          "x": 523.9,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
         }
       ]
     },
@@ -549,16 +659,38 @@
         },
         {
           "key": "disease_code",
-          "x": 309
+          "x": 305.5,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
         },
         {
           "key": "tooth_no",
-          "x": 369
+          "x": 373.4,
+          "w": 31.6,
+          "kind": "digits",
+          "cells": 2
         },
         {
-          "key": "extraction_date",
-          "x": 444,
-          "w": 70
+          "key": "extraction_date.year",
+          "x": 411.6,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
+        },
+        {
+          "key": "extraction_date.month",
+          "x": 483.5,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
+        },
+        {
+          "key": "extraction_date.day",
+          "x": 523.9,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
         }
       ]
     },
@@ -593,16 +725,38 @@
         },
         {
           "key": "disease_code",
-          "x": 309
+          "x": 305.5,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
         },
         {
           "key": "tooth_no",
-          "x": 369
+          "x": 373.4,
+          "w": 31.6,
+          "kind": "digits",
+          "cells": 2
         },
         {
-          "key": "end_date",
-          "x": 444,
-          "w": 70
+          "key": "end_date.year",
+          "x": 411.6,
+          "w": 63.6,
+          "kind": "digits",
+          "cells": 4
+        },
+        {
+          "key": "end_date.month",
+          "x": 483.5,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
+        },
+        {
+          "key": "end_date.day",
+          "x": 523.9,
+          "w": 32,
+          "kind": "digits",
+          "cells": 2
         }
       ]
     }

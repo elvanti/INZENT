@@ -17,7 +17,7 @@
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 117, "y": 650, "w": 78 },
     { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 296, "y": 650, "w": 138 },
     { "source": "party.insured.name", "kind": "check", "page": 1, "x": 297, "y": 624, "size": 7 },
-    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 106, "y": 466, "w": 190, "size": 9 },
+    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 106, "y": 468.5, "w": 190, "size": 9 },
     { "source": "field.accident_place", "kind": "text", "page": 1, "x": 439, "y": 454, "w": 125 },
     {
       "source": "field.auto_insurance_processed",

@@ -151,8 +151,10 @@ export const SeedLayoutTableSchema = z
             /** 줄 기준선에서 위(+)·아래(-)로 옮김(한 칸이 두세 줄인 양식의 위·아래 상자) */
             dy: z.number().min(-40).max(40).optional(),
             w: z.number().positive().optional(),
-            kind: z.enum(['text', 'check']).default('text'),
+            kind: z.enum(['text', 'check', 'digits']).default('text'),
             value: TEXT.optional(),
+            /** digits: 칸 수(줄마다 치아번호·날짜를 상자에 한 자리씩, 간격 w/cells) */
+            cells: z.number().int().min(1).max(30).optional(),
             /** 글자 칸: 선택지 값 → 양식에 찍을 글자(예: 치료명 번호 crown → '5'). 없는 값은 fallbackKey 칸 또는 선택지 이름 */
             map: z.record(z.string(), TEXT).optional(),
             /** map 에 없는 값일 때 대신 찍을 같은 행의 칸(예: detail 세부 치료종류) */

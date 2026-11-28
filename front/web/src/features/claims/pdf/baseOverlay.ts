@@ -68,8 +68,9 @@ interface Table {
     x: number;
     dy?: number;
     w?: number;
-    kind?: 'text' | 'check';
+    kind?: 'text' | 'check' | 'digits';
     value?: string;
+    cells?: number;
     map?: Record<string, string>;
     fallbackKey?: string;
   }[];
@@ -189,6 +190,23 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     });
     labels.push(label);
   };
+  // 칸 나눔: 숫자·영문만(질병코드 K02.1 → K021), 칸마다 한 글자(skip: 앞에서 건너뛸 글자 수)
+  const pushDigits = (
+    label: string,
+    page: number,
+    x: number,
+    y: number,
+    text: string,
+    size: number,
+    w: number | undefined,
+    cells: number,
+    skip = 0,
+  ) => {
+    const step = (w ?? cells * 10) / cells;
+    [...text.replace(/[^0-9A-Za-z]/g, '').slice(skip, skip + cells)].forEach((c, i) =>
+      pushText(label, page, x + i * step, y, c, size),
+    );
+  };
   const pushCheck = (label: string, page: number, x: number, y: number, size: number) => {
     fields.push({ kind: 'check', page: page - 1, x, y, size, checked: true });
     labels.push(label);
@@ -231,15 +249,9 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     }
     const text = textOf(b && head === 'field' ? undefined : f, v);
     if (text === null) continue;
-    if (it.kind === 'digits' && it.cells) {
-      // 칸 나눔: 숫자만, 칸마다 한 글자
-      const from = it.skip ?? 0;
-      const digits = text.replace(/\D/g, '').slice(from, from + it.cells);
-      const step = (it.w ?? it.cells * 10) / it.cells;
-      [...digits].forEach((c, i) => pushText(it.source, it.page, it.x + i * step, it.y, c, size));
-      continue;
-    }
-    pushText(it.source, it.page, it.x, it.y, text, size, it.w);
+    if (it.kind === 'digits' && it.cells)
+      pushDigits(it.source, it.page, it.x, it.y, text, size, it.w, it.cells, it.skip);
+    else pushText(it.source, it.page, it.x, it.y, text, size, it.w);
   }
 
   // 표: 입력 행을 배치 순서대로 첫 번째로 맞는 표의 빈 줄에 한 번만(넘치는 행은 원본에 안 찍힘 — 자체 서식에는 있음)
@@ -283,7 +295,10 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
                   row[fb],
                 )
               : textOf(part ? undefined : col, v);
-        if (text !== null) pushText(`${t.source}[${ri + 1}].${c.key}`, t.page, c.x, yy, text, size, c.w);
+        if (text === null) continue;
+        const label = `${t.source}[${ri + 1}].${c.key}`;
+        if (c.kind === 'digits' && c.cells) pushDigits(label, t.page, c.x, yy, text, size, c.w, c.cells);
+        else pushText(label, t.page, c.x, yy, text, size, c.w);
       }
     });
   }
