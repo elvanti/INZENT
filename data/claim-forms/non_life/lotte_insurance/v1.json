@@ -259,6 +259,33 @@
       "page": 1,
       "x": 205.7,
       "y": 110
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 117.3,
+      "y": 471.3,
+      "value": "disease",
+      "size": 9.5
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 157.7,
+      "y": 471.3,
+      "value": "injury",
+      "size": 9.5
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 157.7,
+      "y": 471.3,
+      "value": "traffic",
+      "size": 9.5
     }
   ]
 }

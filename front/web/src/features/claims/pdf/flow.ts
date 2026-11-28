@@ -233,6 +233,7 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
           insuredName: claim.insuredName,
           signatures: signatureByRole,
           accidentDate: claim.accidentDate,
+          accidentType: claim.accidentType,
         });
         const noRrn = o.missing.filter((m) => /^party\.[a-z_]+\.rrn$/.test(m)).map((m) => m.split('.')[1]!);
         if (noRrn.length)

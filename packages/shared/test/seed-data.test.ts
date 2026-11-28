@@ -114,6 +114,10 @@ describe('양식 배치 시드', () => {
     expect(bad({ source: `field.${field.key}.year`, kind: 'text', page: 1, x: 0, y: 0 })).toContain('날짜 필드에만');
     expect(bad({ source: `party.${signer.role}.name`, kind: 'signature', page: 1, x: 0, y: 0 })).toContain('party.<role>.signature');
     expect(bad({ source: `party.${signer.role}.rrn`, kind: 'digits', page: 1, x: 0, y: 0 })).toContain('cells');
+    // 청구 사고 유형(claim.accident_type)은 check 칸, value 는 disease·injury·traffic
+    expect(bad({ source: 'claim.accident_type', kind: 'text', page: 1, x: 0, y: 0 })).toContain('claim.accident_type');
+    expect(bad({ source: 'claim.accident_type', kind: 'check', page: 1, x: 0, y: 0, value: 'fire' })).toContain('claim.accident_type');
+    expect(bad({ source: 'claim.accident_type', kind: 'check', page: 1, x: 0, y: 0, value: 'traffic' })).toBe('');
     // skip 은 digits 에만, lines 는 폭(w)이 있는 글자 칸에만
     expect(bad({ source: `party.${signer.role}.rrn`, kind: 'text', page: 1, x: 0, y: 0, skip: 6 })).toContain('skip은 digits에만');
     expect(bad({ source: `party.${signer.role}.name`, kind: 'text', page: 1, x: 0, y: 0, lines: 2 })).toContain('lines는 w 가 있는 text에만');

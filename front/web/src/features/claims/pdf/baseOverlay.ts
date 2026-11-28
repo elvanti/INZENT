@@ -37,6 +37,8 @@ export interface OverlayInputs {
   writtenDate?: string;
   /** 청구의 사고일 YYYY-MM-DD(청구 작성 첫 화면). 템플릿 accident_date 가 비었을 때 쓴다 */
   accidentDate?: string | null;
+  /** 청구의 사고 유형(disease·injury·traffic). claim.accident_type 체크칸 */
+  accidentType?: string | null;
 }
 export interface BaseOverlay {
   fields: OverlayField[];
@@ -253,7 +255,7 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
       const raw = a === 'accident_date' && !input.values[a!] ? input.accidentDate : input.values[a!];
       v = b ? datePart(raw, b) : raw;
     } else if (head === 'claim') {
-      v = datePart(input.writtenDate ?? today(), b);
+      v = a === 'accident_type' ? (input.accidentType ?? null) : datePart(input.writtenDate ?? today(), b);
     } else {
       v = partyValue(a!, b!);
       if (v === undefined) {

@@ -182,6 +182,23 @@ describe('buildBaseOverlay', () => {
     expect(own.fields.map((f) => (f.kind === 'text' ? f.text : ''))).toEqual(['10']);
   });
 
+  it('사고 유형 체크칸(claim.accident_type)은 청구의 사고 유형과 같은 값 칸만, 유형이 없으면 아무것도', () => {
+    const map = ['disease', 'injury', 'traffic'].map((value, i) => ({
+      source: 'claim.accident_type',
+      kind: 'check',
+      page: 1,
+      x: 10 * (i + 1),
+      y: 5,
+      value,
+    }));
+    const base = { template: life, values: {}, insuredName: '홍', parties: [], signatures: {}, fieldMap: map };
+    const xs = (accidentType: string | null) =>
+      buildBaseOverlay({ ...base, accidentType }).fields.map((f) => (f.kind === 'check' ? f.x : null));
+    expect(xs('injury')).toEqual([20]);
+    expect(xs('traffic')).toEqual([30]);
+    expect(xs(null)).toEqual([]);
+  });
+
   it('lines: 폭(w)이 있는 글자 칸은 그 줄 수까지 줄바꿈(maxLines), 없으면 한 줄', () => {
     const r = buildBaseOverlay({
       template: dental,

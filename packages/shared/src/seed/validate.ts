@@ -217,6 +217,10 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
           !fld.options.some((o) => o.value === it.value)
         )
           add(path, `${where}: 옵션 값 ${it.value}가 필드 ${a}에 없다`);
+      } else if (head === 'claim' && a === 'accident_type') {
+        // 청구 첫 화면의 사고 유형(claims.accident_type): 양식의 □질병 □상해(재해) □교통 체크칸
+        if (it.kind !== 'check' || !['disease', 'injury', 'traffic'].includes(it.value ?? ''))
+          add(path, `${where}: claim.accident_type 은 check 칸, value 는 disease·injury·traffic`);
       } else if (head === 'party') {
         const p = parties.get(a!);
         if (!p) add(path, `${where}: 템플릿에 당사자 역할 ${a}가 없다`);

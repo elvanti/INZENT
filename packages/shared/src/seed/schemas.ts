@@ -98,7 +98,7 @@ export const SEED_LAYOUT_KINDS = ['text', 'check', 'signature', 'digits'] as con
  * .yy 는 "20"이 인쇄된 칸의 뒤 두 자리, 시각 필드의 .hour 는 "시" 칸. claim.written_date 는 작성일(청구서를 만든 날, 2026-11-28).
  */
 export const SEED_LAYOUT_SOURCE =
-  /^(field\.[a-z][a-z0-9_]*(\.(year|month|day|yy|hour))?|claim\.written_date(\.(year|month|day|yy))?|party\.[a-z_]+\.[a-z][a-z0-9_]*)$/;
+  /^(field\.[a-z][a-z0-9_]*(\.(year|month|day|yy|hour))?|claim\.written_date(\.(year|month|day|yy))?|claim\.accident_type|party\.[a-z_]+\.[a-z][a-z0-9_]*)$/;
 
 export const SeedLayoutItemSchema = z
   .object({

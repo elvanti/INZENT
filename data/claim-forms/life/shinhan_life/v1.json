@@ -152,6 +152,33 @@
     { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 216.6, "y": 172.4 },
     { "source": "claim.written_date.yy", "kind": "text", "page": 4, "x": 263.6, "y": 222.6 },
     { "source": "claim.written_date.month", "kind": "text", "page": 4, "x": 309.6, "y": 222.6 },
-    { "source": "claim.written_date.day", "kind": "text", "page": 4, "x": 351.6, "y": 222.6 }
+    { "source": "claim.written_date.day", "kind": "text", "page": 4, "x": 351.6, "y": 222.6 },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 102.9,
+      "y": 743.6,
+      "value": "disease",
+      "size": 5.8
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 256.3,
+      "y": 743.6,
+      "value": "injury",
+      "size": 5.8
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 432.4,
+      "y": 743.6,
+      "value": "traffic",
+      "size": 5.8
+    }
   ]
 }
