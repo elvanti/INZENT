@@ -93,8 +93,8 @@ describe('대상 보험사·수정·상태 전이', () => {
     const r = await call('PUT', `/claims/${id}/targets`, planner.token, { targets: [{ insurerId: 1 }, { insurerId: 2, isGroupInsurance: true }] });
     expect(r.statusCode).toBe(200);
     expect(r.json().targets).toEqual([
-      { seq: 1, insurerId: 1, insurerName: '가나', faxNumber: '0212345678', isGroupInsurance: false, status: 'pending' },
-      { seq: 2, insurerId: 2, insurerName: '다라', faxNumber: null, isGroupInsurance: true, status: 'pending' },
+      { seq: 1, insurerId: 1, insurerName: '가나', faxNumber: '0212345678', isGroupInsurance: false, status: 'pending', formLayoutId: null },
+      { seq: 2, insurerId: 2, insurerName: '다라', faxNumber: null, isGroupInsurance: true, status: 'pending', formLayoutId: null },
     ]);
     expect((await call('PUT', `/claims/${id}/targets`, planner.token, { targets: [{ insurerId: 1 }, { insurerId: 1 }] })).statusCode).toBe(400);
     expect((await call('PUT', `/claims/${id}/targets`, planner.token, { targets: [1, 2, 3, 4].map((insurerId) => ({ insurerId })) })).statusCode).toBe(400);

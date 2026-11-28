@@ -140,6 +140,7 @@
 | 403 | `device_proof_invalid` | 폐기 소지 증명이 틀리거나 만료(5분)·세션 기기가 active가 아님 | devices |
 | 403 | `origin_not_allowed` | `Origin`이 허용 목록에 없음 | auth(refresh·logout) |
 | 404 | `not_found` | 자원 없음·다른 조직·경로 없음 | 전체 |
+| 404 | `form_pdf_unavailable` | 보험사 원본 양식 PDF 가 서버(BZ_FORMS_DIR)에 없음 | reference |
 | 404 | `device_not_found` | 사용할 수 없는 기기 | devices |
 | 404 | `relation_missing_customer` | 관계 대상 고객이 없거나 삭제됨 | customers(관계) |
 | 404 | `owner_not_found` | 수신자 키 대상이 조직 구성원이 아님 | devices |

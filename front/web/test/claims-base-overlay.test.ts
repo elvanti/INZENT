@@ -62,6 +62,49 @@ describe('buildBaseOverlay', () => {
     expect(r.missing).toEqual(['party.insured.rrn']);
   });
 
+  it('주민번호(13자리 전체만)·생년월일은 등록 고객 신원에서, 같은 사람(sameAsRole)은 그 역할 고객', () => {
+    const at = (x: number, r: ReturnType<typeof buildBaseOverlay>) => r.fields.find((f) => f.x === x && f.kind === 'text');
+    const map = [
+      { source: 'party.insured.rrn', kind: 'text', page: 1, x: 1, y: 1 },
+      { source: 'party.insured.rrn_front', kind: 'text', page: 1, x: 2, y: 1 },
+      { source: 'party.insured.birth', kind: 'text', page: 1, x: 3, y: 1 },
+      { source: 'party.insured.birth_year', kind: 'text', page: 1, x: 4, y: 1 },
+      { source: 'party.insured.birth_sex', kind: 'text', page: 1, x: 5, y: 1 },
+      { source: 'party.beneficiary.rrn', kind: 'text', page: 1, x: 6, y: 1 },
+      { source: 'party.contractor.rrn', kind: 'text', page: 1, x: 7, y: 1 },
+    ];
+    const full = buildBaseOverlay({
+      template: dental,
+      values: {},
+      insuredName: '홍',
+      parties: [party({}), party({ role: 'beneficiary', sameAsRole: 'insured' })],
+      signatures: {},
+      identities: { insured: { rrn: '9001011234567', birthDate: '1990-01-01' } },
+      fieldMap: map,
+    });
+    expect([1, 2, 3, 4, 5, 6].map((x) => (at(x, full) as { text: string } | undefined)?.text)).toEqual([
+      '900101-1234567',
+      '900101',
+      '1990.01.01',
+      '1990',
+      '900101-1',
+      '900101-1234567',
+    ]);
+    expect(at(7, full)).toBeUndefined();
+    const masked = buildBaseOverlay({
+      template: dental,
+      values: {},
+      insuredName: '홍',
+      parties: [],
+      signatures: {},
+      identities: { insured: { rrn: '900101-1******', birthDate: null } },
+      fieldMap: map.slice(0, 3),
+    });
+    // 가린 번호는 주민번호 칸에 찍지 않고 missing(청구서 만들기를 막는다), 앞자리 칸은 찍는다
+    expect(masked.fields.map((f) => (f.kind === 'text' ? f.text : ''))).toEqual(['900101']);
+    expect(masked.missing).toEqual(['party.insured.rrn']);
+  });
+
   it('서명은 역할 PNG 를 그림으로, 같은 사람(sameAsRole)은 그 역할 값', () => {
     const png = new Uint8Array([1, 2, 3]);
     const r = buildBaseOverlay({

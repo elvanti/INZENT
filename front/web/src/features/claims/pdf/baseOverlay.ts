@@ -2,7 +2,8 @@
 // UI·네트워크 비의존 순수 함수. 평문 값은 호출자(flow) 메모리에서만 다룬다.
 // 쪽 번호: 배치는 1부터, front/pdf 는 0부터.
 // 값 출처: field.<key>[.year|.month|.day](청구 값) · party.<역할>.<항목>(청구 당사자 스냅숏) · table(반복 행).
-// 청구 스냅숏에 없는 항목(주민번호·생년월일·계좌 등)은 찍지 않고 missing 에 모은다(원본 레코드를 읽지 않는다, 0024 검토 M1).
+// 주민번호·생년월일은 당사자와 연결된 등록 고객 정보에서 가져온다(2026-11-28 사용자 결정 — 청구 스냅숏만 읽는 0024 M1 의 예외).
+// 그 밖에 출처가 없는 항목(계좌 등)은 찍지 않고 missing 에 모은다.
 import type { OverlayField } from '@bozone/pdf';
 import type { ClaimTemplate, Field } from '@bozone/shared';
 
@@ -16,6 +17,11 @@ export interface OverlayParty {
   workplace: string | null;
   address: string | null;
 }
+/** 등록 고객에서 가져온 신원(주민번호는 13자리 전체 또는 가린 "900101-1******", 생년월일 YYYY-MM-DD) */
+export interface OverlayIdentity {
+  rrn: string | null;
+  birthDate: string | null;
+}
 export interface OverlayInputs {
   fieldMap: Record<string, unknown>[];
   template: ClaimTemplate;
@@ -25,6 +31,8 @@ export interface OverlayInputs {
   insuredName: string;
   /** 역할별 서명 PNG */
   signatures: Record<string, Uint8Array>;
+  /** 역할별 등록 고객 신원(연결된 고객이 없으면 없음) */
+  identities?: Record<string, OverlayIdentity>;
 }
 export interface BaseOverlay {
   fields: OverlayField[];
@@ -97,9 +105,31 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     const p = parties.get(role);
     return p?.sameAsRole ? (parties.get(p.sameAsRole) ?? p) : p;
   };
+  const identityOf = (role: string): OverlayIdentity | undefined => {
+    const p = parties.get(role);
+    return input.identities?.[p?.sameAsRole ?? role];
+  };
   const partyValue = (role: string, attr: string): string | null | undefined => {
     const p = partyOf(role);
+    const id = identityOf(role);
+    const rrnDigits = id?.rrn?.replace(/[^0-9*]/g, '') ?? '';
+    const birth = id?.birthDate && /^\d{4}-\d{2}-\d{2}$/.test(id.birthDate) ? id.birthDate : null;
     switch (attr) {
+      case 'rrn':
+        // 보험사 청구에는 13자리 전체가 필요하다(2026-11-28 사용자) — 가린 번호는 찍지 않고 missing(flow 가 막는다)
+        return /^\d{13}$/.test(rrnDigits) ? `${rrnDigits.slice(0, 6)}-${rrnDigits.slice(6)}` : undefined;
+      case 'rrn_front':
+        return rrnDigits.length >= 6 ? rrnDigits.slice(0, 6) : null;
+      case 'birth_sex':
+        return rrnDigits.length >= 7 ? `${rrnDigits.slice(0, 6)}-${rrnDigits[6]}` : null;
+      case 'birth':
+        return birth ? birth.replace(/-/g, '.') : null;
+      case 'birth_year':
+        return birth?.slice(0, 4) ?? null;
+      case 'birth_month':
+        return birth?.slice(5, 7) ?? null;
+      case 'birth_day':
+        return birth?.slice(8, 10) ?? null;
       case 'name':
         return p?.name ?? (role === 'insured' ? input.insuredName : null);
       case 'phone':

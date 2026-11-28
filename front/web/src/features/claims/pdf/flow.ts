@@ -8,6 +8,8 @@ import { assembleBundle, blankForm } from '@bozone/pdf';
 import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
 import {
   createFieldCrypto,
+  decryptEnvelopes,
+  type WrapForDevice,
   encryptBytesForRecipients,
   envelopeBytes,
   keystore,
@@ -21,7 +23,7 @@ import { readClaimSensitiveForDocument } from '../flows';
 import { findTemplate } from '../model/templates';
 import type { ClaimDetail } from '../model/types';
 import { claimPdfApi } from './api';
-import { buildBaseOverlay } from './baseOverlay';
+import { buildBaseOverlay, type OverlayIdentity } from './baseOverlay';
 import { claimFormRows, layoutClaimForm, pngSize, type FormSignature } from './model';
 
 /** 서버 상한(registerClaimDocuments cipherBytes·파일 본문 20MB, pageCount 200) */
@@ -151,6 +153,41 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
           claimsApi.endpoints.listClaimParties.initiate({ id: claim.id }, { subscribe: false, forceRefetch: true }),
         ).unwrap()
       ).items;
+    /** 등록 고객 신원(2026-11-28 사용자 결정): 생년월일·가린 주민번호는 고객 기록, 전체 주민번호는 저장돼 있고 이 기기에서 풀리면 */
+    const identities = new Map<string, OverlayIdentity>();
+    const identityOf = async (customerId: string): Promise<OverlayIdentity> => {
+      if (!identities.has(customerId)) {
+        const c = await dispatch(
+          claimsApi.endpoints.getCustomer.initiate({ id: customerId }, { subscribe: false, forceRefetch: true }),
+        ).unwrap();
+        let rrn: string | null = c.rrnMasked || null;
+        try {
+          const s = await dispatch(
+            claimsApi.endpoints.getCustomerSensitive.initiate(
+              { id: customerId },
+              { subscribe: false, forceRefetch: true },
+            ),
+          ).unwrap();
+          if (s.rrnEnc) {
+            const [plain] = await decryptEnvelopes(me.user.id, me.activeTenantId!, s.wraps as WrapForDevice[], [
+              { fieldTypeId: ENC_FIELD_TYPE_IDS.rrn, envelope: s.rrnEnc },
+            ]);
+            if (plain && /^\d{13}$/.test(plain.replace(/\D/g, ''))) rrn = plain;
+          }
+        } catch {
+          // 전체 주민번호를 이 기기에서 풀 수 없으면 가린 형태(앞 6자리·뒷자리 첫 숫자)만
+        }
+        identities.set(customerId, { rrn, birthDate: c.birthDate });
+      }
+      return identities.get(customerId)!;
+    };
+    const identitiesFor = async (items: Awaited<ReturnType<typeof loadParties>>) => {
+      const out: Record<string, OverlayIdentity> = {};
+      const roles = new Map(items.map((p) => [p.role as string, p.customerId]));
+      if (!roles.get('insured') && claim.insuredCustomerId) roles.set('insured', claim.insuredCustomerId);
+      for (const [role, customerId] of roles) if (customerId) out[role] = await identityOf(customerId);
+      return out;
+    };
     const baseForms = new Map<string, { pdf: Uint8Array; fieldMap: Record<string, unknown>[] } | null>();
     const baseFormOf = async (layoutId: string | null) => {
       if (!layoutId) return null;
@@ -192,9 +229,15 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
           template,
           values: allValues,
           parties: (partyItems ??= await loadParties()),
+          identities: await identitiesFor(partyItems),
           insuredName: claim.insuredName,
           signatures: signatureByRole,
         });
+        const noRrn = o.missing.filter((m) => /^party\.[a-z_]+\.rrn$/.test(m)).map((m) => m.split('.')[1]!);
+        if (noRrn.length)
+          throw new Error(
+            `${insurer} 청구서에 주민번호 13자리가 필요합니다: ${[...new Set(noRrn)].map((r) => PARTY_ROLE_LABELS[r] ?? r).join(', ')}. 고객 정보에서 주민번호 전체를 입력·저장해 주세요.`,
+          );
         const r = await assembleBundle({
           form: { template: base.pdf, font, fields: o.fields },
           attachments,

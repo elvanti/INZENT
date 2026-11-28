@@ -109,7 +109,7 @@ const TargetOut = z.object({
   isGroupInsurance: z.boolean(),
   status: z.string(),
   /** 대상을 정할 때 고른 그 보험사 게시 양식(원본 PDF 배치). 없으면 자체 서식 */
-  formLayoutId: z.uuid().nullable(),
+  formLayoutId: z.string().nullable(),
 });
 const ClaimOut = ClaimSummaryOut.extend({
   templateId: z.uuid(),
