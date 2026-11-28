@@ -399,6 +399,7 @@ Table app.customer {
   updated_at "timestamp with time zone" [not null, default: `now()`]
   deleted_at "timestamp with time zone"
   driving_type text
+  rrn_stored boolean [default: `(rrn_enc IS NOT NULL)`, note: 'generated']
 
   indexes {
     (tenant_id, id) [unique, name: 'customer_tenant_id_id_key']

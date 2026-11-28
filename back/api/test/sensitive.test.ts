@@ -89,10 +89,13 @@ async function encryptForOwner(token: string, owner: string, plaintext: string, 
 
 describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기기 복호화)', () => {
   it('쓰기: 새 DEK·래핑본·암호문을 한 번에, 서버·DB에는 평문이 없다', async () => {
+    // 0036: 저장 전 rrnStored false(일반 고객 조회로 있음/없음만)
+    expect((await call('GET', `/customers/${customerId}`, P.fresh)).json().rrnStored).toBe(false);
     const { dataKey, envelope } = await encryptForOwner(P.fresh, P.userId, RRN);
     const r = await call('PUT', `/customers/${customerId}/sensitive`, P.fresh, { version: 1, dataKey, rrnEnc: envelope });
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ id: customerId, version: 2, hasRrn: true });
+    expect((await call('GET', `/customers/${customerId}`, P.fresh)).json().rrnStored).toBe(true);
     const dump = await t.pg.query<{ x: string }>(`select string_agg(c::text, '') x from app.customer c`);
     expect(dump.rows[0]!.x).not.toContain('1234567');
   });

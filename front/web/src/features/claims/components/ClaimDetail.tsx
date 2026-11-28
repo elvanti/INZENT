@@ -33,6 +33,7 @@ import { saveInPersonSignature, uploadAttachment } from '../flows';
 import { ATTACHMENT_KIND_LABELS, ATTACHMENT_MAX_PAGES } from '../model/attachments';
 import { errorOf } from '../../../platform/api/errors';
 import { STATUS_TONE } from '../model/statusTone';
+import { generatedApi } from '../../../platform/api/generated';
 import { findTemplate } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
 import { ClaimPdfPanel } from '../pdf/ClaimPdfPanel';
@@ -119,6 +120,7 @@ export function ClaimDetail({ id }: { id: string }) {
         </Badge>
       </div>
       <div className={styles.stack}>
+        {c.insuredCustomerId ? <RrnNotice customerId={c.insuredCustomerId} /> : null}
         <section className={styles.panel} aria-label="청구 정보">
           <dl className={styles.dl}>
             {(
@@ -199,6 +201,18 @@ export function ClaimDetail({ id }: { id: string }) {
         }
       />
     </>
+  );
+}
+
+/** 피보험자 고객의 주민번호 13자리가 없으면 안내(보험사 원본 청구서에 필요, 2026-11-28). claims 는 customers 를 import 하지 않아 생성 훅을 쓴다 */
+function RrnNotice({ customerId }: { customerId: string }) {
+  const customer = generatedApi.useGetCustomerQuery({ id: customerId });
+  if (!customer.data || customer.data.rrnStored) return null;
+  return (
+    <Notice tone="warning">
+      피보험자 {customer.data.name}의 주민번호 13자리가 저장돼 있지 않습니다. 보험사 원본 청구서에는 뒷자리까지 전부
+      필요합니다. <Link to={`/customers/${customerId}`}>고객 정보에서 입력</Link>
+    </Notice>
   );
 }
 

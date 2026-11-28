@@ -1184,6 +1184,9 @@
                     "rrnMasked": {
                       "type": "string"
                     },
+                    "rrnStored": {
+                      "type": "boolean"
+                    },
                     "jobCode": {
                       "type": ["string", "null"]
                     },
@@ -1244,6 +1247,7 @@
                     "birthDate",
                     "gender",
                     "rrnMasked",
+                    "rrnStored",
                     "jobCode",
                     "jobText",
                     "workplaceName",
@@ -1398,6 +1402,9 @@
                     "rrnMasked": {
                       "type": "string"
                     },
+                    "rrnStored": {
+                      "type": "boolean"
+                    },
                     "jobCode": {
                       "type": ["string", "null"]
                     },
@@ -1458,6 +1465,7 @@
                     "birthDate",
                     "gender",
                     "rrnMasked",
+                    "rrnStored",
                     "jobCode",
                     "jobText",
                     "workplaceName",
@@ -1568,6 +1576,9 @@
                     "rrnMasked": {
                       "type": "string"
                     },
+                    "rrnStored": {
+                      "type": "boolean"
+                    },
                     "jobCode": {
                       "type": ["string", "null"]
                     },
@@ -1628,6 +1639,7 @@
                     "birthDate",
                     "gender",
                     "rrnMasked",
+                    "rrnStored",
                     "jobCode",
                     "jobText",
                     "workplaceName",

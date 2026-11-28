@@ -142,6 +142,25 @@ describe('비대면 서명 링크 — 고객 연결·서명 대상(2026-11-28 �
   });
 });
 
+describe('주민번호 13자리 미저장 안내(보험사 원본 청구서)', () => {
+  it('피보험자 고객에 주민번호 13자리가 없으면 상세에 안내와 고객 정보 바로가기, 있으면 없음', async () => {
+    const routes = (stored: boolean) => ({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      ['GET /v1/customers/0190c0de-0000-7000-8000-000000000001']: () => [200, { id: '0190c0de-0000-7000-8000-000000000001', name: '홍길동', rrnStored: stored }],
+    });
+    fakeApi(routes(false));
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText(/피보험자 홍길동의 주민번호 13자리가 저장돼 있지 않습니다/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: '고객 정보에서 입력' }).getAttribute('href')).toBe('/customers/0190c0de-0000-7000-8000-000000000001');
+    cleanup();
+    fakeApi(routes(true));
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByRole('heading', { name: '청구 12번 · 홍길동' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/주민번호 13자리가 저장돼 있지 않습니다/)).toBeNull());
+  });
+});
+
 describe('청구 작성 — 치아보험(치과치료확인서)', () => {
   it('세부 치료 내역은 행을 추가해 칸별로 입력하고, 행 배열로 저장한다', async () => {
     const api = fakeApi({

@@ -27,10 +27,10 @@ const COLUMNS =
   customer_type as "customerType", name, phone, birth_date::text as "birthDate", gender, rrn_front6 as "rrnFront6",
   rrn_back1 as "rrnBack1", job_code as "jobCode", job_text as "jobText", workplace_name as "workplaceName",
   home_address as "homeAddress", home_address_detail as "homeAddressDetail", office_address as "officeAddress",
-  office_address_detail as "officeAddressDetail", is_driver as "isDriver", driving_type as "drivingType", memo, created_via as "createdVia", version,
+  office_address_detail as "officeAddressDetail", is_driver as "isDriver", driving_type as "drivingType", rrn_stored as "rrnStored", memo, created_via as "createdVia", version,
   created_at::text as "createdAt", updated_at::text as "updatedAt", deleted_at::text as "deletedAt"`);
 
-type Row = Omit<Customer, 'rrnEnc' | 'medicalNoteEnc'>;
+type Row = Omit<Customer, 'rrnEnc' | 'medicalNoteEnc'> & { rrnStored?: boolean };
 
 const CustomerOut = z.object({
   id: z.uuid(),
@@ -43,6 +43,8 @@ const CustomerOut = z.object({
   gender: z.enum(['M', 'F']).nullable(),
   /** 앞6+뒤1 마스킹 표시만(원본 앞6·뒤1도 응답하지 않는다) */
   rrnMasked: z.string(),
+  /** 주민번호 13자리가 (이 기기 암호화로) 저장돼 있는지(0036). 원본 청구서에 필요 */
+  rrnStored: z.boolean(),
   jobCode: z.string().nullable(),
   jobText: z.string().nullable(),
   workplaceName: z.string().nullable(),
@@ -79,6 +81,7 @@ const out = (r: Row) => ({
   birthDate: r.birthDate,
   gender: r.gender,
   rrnMasked: maskRrn(r.rrnFront6, r.rrnBack1),
+  rrnStored: r.rrnStored === true,
   jobCode: r.jobCode,
   jobText: r.jobText,
   workplaceName: r.workplaceName,

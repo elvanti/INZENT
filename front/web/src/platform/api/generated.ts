@@ -563,6 +563,7 @@ export type CreateCustomerApiResponse = /** status 201 Default Response */ {
   birthDate: string | null;
   gender: ('M' | 'F') | null;
   rrnMasked: string;
+  rrnStored: boolean;
   jobCode: string | null;
   jobText: string | null;
   workplaceName: string | null;
@@ -597,6 +598,7 @@ export type GetCustomerApiResponse = /** status 200 Default Response */ {
   birthDate: string | null;
   gender: ('M' | 'F') | null;
   rrnMasked: string;
+  rrnStored: boolean;
   jobCode: string | null;
   jobText: string | null;
   workplaceName: string | null;
@@ -624,6 +626,7 @@ export type UpdateCustomerApiResponse = /** status 200 Default Response */ {
   birthDate: string | null;
   gender: ('M' | 'F') | null;
   rrnMasked: string;
+  rrnStored: boolean;
   jobCode: string | null;
   jobText: string | null;
   workplaceName: string | null;

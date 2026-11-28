@@ -173,6 +173,16 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
         </h2>
         <Badge tone="info">이 기기에서만 열림</Badge>
       </div>
+      {rrnEnabled && !customer.rrnStored && !editing ? (
+        <Notice tone="warning">
+          주민번호 13자리가 저장돼 있지 않습니다. 보험사 원본 청구서에는 뒷자리까지 전부 필요합니다.{' '}
+          {ready ? (
+            <Button variant="secondary" onClick={() => (setNote(values?.medicalNote ?? ''), setEditing(true))}>
+              주민번호 13자리 입력
+            </Button>
+          ) : null}
+        </Notice>
+      ) : null}
       {!ready ? (
         <Notice tone="warning">
           열람하려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다. <Link to="/security">보안 설정</Link>
