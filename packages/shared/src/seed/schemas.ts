@@ -115,9 +115,13 @@ export const SeedLayoutItemSchema = z
     cells: z.number().int().min(1).max(30).optional(),
     /** digits: 앞에서 건너뛸 숫자 수(주민번호 뒤 7칸·전화 가운데 4칸처럼 "-"로 나뉜 칸 묶음) */
     skip: z.number().int().min(1).max(30).optional(),
+    /** text: 칸 폭(w)에서 줄바꿈해 최대 몇 줄까지(기본 1). y 는 첫 줄 기준선, 다음 줄은 글자 크기 1.25배씩 아래 */
+    lines: z.number().int().min(2).max(4).optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (v.lines !== undefined && (v.kind !== 'text' || v.w === undefined))
+      ctx.addIssue({ code: 'custom', message: 'lines는 w 가 있는 text에만' });
     if (v.kind === 'digits' && v.cells === undefined)
       ctx.addIssue({ code: 'custom', message: 'digits는 cells가 필요하다' });
     if (v.kind !== 'digits' && v.cells !== undefined) ctx.addIssue({ code: 'custom', message: 'cells는 digits에만' });
@@ -155,6 +159,8 @@ export const SeedLayoutTableSchema = z
             value: TEXT.optional(),
             /** digits: 칸 수(줄마다 치아번호·날짜를 상자에 한 자리씩, 간격 w/cells) */
             cells: z.number().int().min(1).max(30).optional(),
+            /** 글자 칸: 폭(w)에서 줄바꿈해 최대 몇 줄까지(기본 1). 줄 기준선이 첫 줄, 다음 줄은 글자 크기 1.25배씩 아래 */
+            lines: z.number().int().min(2).max(4).optional(),
             /** 글자 칸: 선택지 값 → 양식에 찍을 글자(예: 치료명 번호 crown → '5'). 없는 값은 fallbackKey 칸 또는 선택지 이름 */
             map: z.record(z.string(), TEXT).optional(),
             /** map 에 없는 값일 때 대신 찍을 같은 행의 칸(예: detail 세부 치료종류) */

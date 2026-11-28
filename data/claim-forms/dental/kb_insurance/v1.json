@@ -113,7 +113,9 @@
         {
           "key": "category",
           "x": 278,
-          "w": 30,
+          "w": 25,
+          "dy": 4.5,
+          "lines": 2,
           "map": {
             "scaling": "1",
             "indirect_filling": "5",

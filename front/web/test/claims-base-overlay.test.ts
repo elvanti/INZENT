@@ -150,6 +150,21 @@ describe('buildBaseOverlay', () => {
     expect(r.fields.map((f) => (f.kind === 'text' ? f.text : ''))).toEqual(['5', '레진']);
   });
 
+  it('lines: 폭(w)이 있는 글자 칸은 그 줄 수까지 줄바꿈(maxLines), 없으면 한 줄', () => {
+    const r = buildBaseOverlay({
+      template: dental,
+      insuredName: '홍',
+      parties: [],
+      signatures: {},
+      values: { patient_chart_no: '2026-0012345' },
+      fieldMap: [
+        { source: 'field.patient_chart_no', kind: 'text', page: 1, x: 1, y: 1, w: 30, lines: 2 },
+        { source: 'field.patient_chart_no', kind: 'text', page: 1, x: 2, y: 1, w: 30 },
+      ],
+    });
+    expect(r.fields.map((f) => (f.kind === 'text' ? f.maxLines : null))).toEqual([2, undefined]);
+  });
+
   it('표 digits 칸: 줄마다 치아번호·날짜를 상자에 한 자리씩', () => {
     const r = buildBaseOverlay({
       template: dental,
@@ -166,11 +181,25 @@ describe('buildBaseOverlay', () => {
           columns: [
             { key: 'tooth_no', x: 10, w: 20, kind: 'digits', cells: 2 },
             { key: 'end_date.month', x: 50, w: 20, kind: 'digits', cells: 2 },
+            { key: 'tooth_no', x: 90, w: 20, lines: 2 },
           ],
         },
       ],
     });
-    expect(r.fields.map((f) => (f.kind === 'text' ? `${f.x}:${f.text}` : ''))).toEqual(['10:1', '20:6', '50:1', '60:1']);
+    expect(r.fields.map((f) => (f.kind === 'text' ? `${f.x}:${f.text}` : ''))).toEqual([
+      '10:1',
+      '20:6',
+      '50:1',
+      '60:1',
+      '90:16',
+    ]);
+    expect(r.fields.map((f) => (f.kind === 'text' ? f.maxLines : null))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      2,
+    ]);
   });
 
   it('서명은 역할 PNG 를 그림으로, 같은 사람(sameAsRole)은 그 역할 값', () => {

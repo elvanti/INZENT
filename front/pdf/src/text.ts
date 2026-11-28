@@ -47,3 +47,19 @@ export function fitText(
   const lines = wrapText(font, text, opts.minSize, opts.maxWidth);
   return { size: opts.minSize, lines, overflow: true };
 }
+
+/**
+ * 줄마다 기준선 y. 기본은 y 가 첫 줄. middle 이면 설계 칸(maxLines 줄 × designLh 간격, y 가 첫 줄)의
+ * 세로 가운데에 실제 줄 묶음(count 줄 × lh 간격)의 가운데를 맞춘다 — 두 줄 칸에 한 줄만 들어가도 칸 가운데에.
+ */
+export function baselines(
+  y: number,
+  count: number,
+  lh: number,
+  opts: { valign?: 'top' | 'middle'; maxLines?: number; designLh?: number } = {},
+): number[] {
+  const m = opts.maxLines ?? 1;
+  const top =
+    opts.valign === 'middle' && m > 1 ? y - ((m - 1) * (opts.designLh ?? lh)) / 2 + ((count - 1) * lh) / 2 : y;
+  return Array.from({ length: count }, (_, n) => top - n * lh);
+}

@@ -3,7 +3,7 @@
 import { PDFDocument, rgb } from 'pdf-lib';
 import { embedKoreanFont, saveDeterministic, type PdfMeta } from './doc';
 import type { Fontkit } from './fontkit';
-import { fitText } from './text';
+import { baselines, fitText } from './text';
 
 export type OverlayField =
   | {
@@ -17,6 +17,8 @@ export type OverlayField =
       maxWidth?: number;
       maxLines?: number;
       lineHeight?: number;
+      /** middle: 줄 수가 maxLines 보다 적으면 그 칸(y 가 첫 줄 기준선, size 로 maxLines 줄) 높이 안에서 세로 가운데로 */
+      valign?: 'top' | 'middle';
     }
   | { kind: 'check'; page: number; x: number; y: number; size?: number; checked: boolean }
   | { kind: 'image'; page: number; x: number; y: number; width: number; height: number; png: Uint8Array };
@@ -52,9 +54,13 @@ export async function renderOverlay(input: OverlayInput): Promise<OverlayResult>
         : { size, lines: [f.text], overflow: false };
       if (fit.overflow) overflow.push(i);
       const lh = f.lineHeight ?? fit.size * 1.25;
-      fit.lines
-        .slice(0, f.maxLines ?? fit.lines.length)
-        .forEach((line, n) => page.drawText(line, { x: f.x, y: f.y - n * lh, size: fit.size, font, color: INK }));
+      const shown = fit.lines.slice(0, f.maxLines ?? fit.lines.length);
+      const ys = baselines(f.y, shown.length, lh, {
+        valign: f.valign,
+        maxLines: f.maxLines,
+        designLh: f.lineHeight ?? size * 1.25,
+      });
+      shown.forEach((line, n) => page.drawText(line, { x: f.x, y: ys[n]!, size: fit.size, font, color: INK }));
     } else if (f.kind === 'check') {
       // 폰트 글리프가 아닌 벡터 선(폰트에 체크 글리프가 없어도 동작)
       if (!f.checked) continue;

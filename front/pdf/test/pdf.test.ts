@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { PDFDocument } from 'pdf-lib';
 import { PNG } from 'pngjs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { countPdfPages, fitText, imagesToPdf, mergePdfs, renderOverlay, wrapText } from '../src';
+import { baselines, countPdfPages, fitText, imagesToPdf, mergePdfs, renderOverlay, wrapText } from '../src';
 import { unpatchedFontkit } from '../src/fontkit';
 import { diffRatio, DUMMY, FIX, FONT, missingGlyphOutlines, overlayFonts, renderPng, sampleFields, sampleForm, signaturePng } from './helpers';
 
@@ -70,6 +70,16 @@ describe('줄바꿈', () => {
   it('fitText: 줄 수에 맞을 때까지 0.5pt씩 줄이고, 최소에서도 넘치면 overflow', () => {
     expect(fitText(mono, '가나다라', { size: 2, minSize: 1, maxWidth: 4, maxLines: 1 })).toMatchObject({ size: 1, overflow: false });
     expect(fitText(mono, '가나다라마', { size: 2, minSize: 1, maxWidth: 4, maxLines: 1 })).toMatchObject({ size: 1, overflow: true });
+  });
+  it('baselines: 기본은 y 부터 아래로, middle 은 설계 칸(maxLines) 가운데에 실제 줄 묶음 가운데', () => {
+    expect(baselines(100, 2, 10)).toEqual([100, 90]);
+    // 두 줄 칸(간격 10, 100·90)에 한 줄이면 가운데 95
+    expect(baselines(100, 1, 10, { valign: 'middle', maxLines: 2, designLh: 10 })).toEqual([95]);
+    // 꽉 차면 그대로, 글자가 줄어 간격이 8 이면 가운데(95) 기준 99·91
+    expect(baselines(100, 2, 10, { valign: 'middle', maxLines: 2, designLh: 10 })).toEqual([100, 90]);
+    expect(baselines(100, 2, 8, { valign: 'middle', maxLines: 2, designLh: 10 })).toEqual([99, 91]);
+    // 세 줄 칸에 한 줄이면 가운데 90
+    expect(baselines(100, 1, 10, { valign: 'middle', maxLines: 3, designLh: 10 })).toEqual([90]);
   });
 });
 

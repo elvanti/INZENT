@@ -16,7 +16,17 @@
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 82, "y": 604, "w": 65 },
     { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 210, "y": 604, "w": 150 },
     { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 404.9, "y": 604, "w": 148.1 },
-    { "source": "party.beneficiary.job", "kind": "text", "page": 1, "x": 82, "y": 584, "w": 60, "size": 8, "y": 576 },
+    {
+      "source": "party.beneficiary.job",
+      "kind": "text",
+      "page": 1,
+      "x": 82,
+      "y": 584.2,
+      "w": 60,
+      "size": 8,
+      "y": 576,
+      "lines": 2
+    },
     {
       "source": "party.beneficiary.address",
       "kind": "text",

@@ -15,9 +15,18 @@
     { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 140, "y": 688, "w": 125 },
     { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 335, "y": 688, "w": 230 },
     { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 160, "y": 659, "w": 140, "size": 8 },
-    { "source": "field.accident_place", "kind": "text", "page": 1, "x": 475, "y": 591, "w": 90, "size": 8 },
+    {
+      "source": "field.accident_place",
+      "kind": "text",
+      "page": 1,
+      "x": 475,
+      "y": 596,
+      "w": 90,
+      "size": 8,
+      "lines": 2
+    },
     { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 100, "y": 568, "w": 465, "size": 9 },
-    { "source": "field.disease_name", "kind": "text", "page": 1, "x": 315, "y": 543, "w": 85, "size": 9 },
+    { "source": "field.disease_name", "kind": "text", "page": 1, "x": 315, "y": 547, "w": 85, "size": 9, "lines": 2 },
     {
       "source": "field.claim_reasons",
       "kind": "check",

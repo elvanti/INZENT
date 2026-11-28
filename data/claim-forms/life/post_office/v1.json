@@ -161,9 +161,10 @@
       "kind": "text",
       "page": 1,
       "x": 330,
-      "y": 444,
+      "y": 446.2,
       "w": 80,
-      "size": 8
+      "size": 8,
+      "lines": 2
     },
     {
       "source": "field.accident_cause",
@@ -179,9 +180,10 @@
       "kind": "text",
       "page": 1,
       "x": 418,
-      "y": 425,
+      "y": 425.6,
       "w": 60,
-      "size": 8
+      "size": 6.5,
+      "lines": 3
     },
     {
       "source": "field.other_insurer_name",

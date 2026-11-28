@@ -59,9 +59,10 @@
       "kind": "text",
       "page": 1,
       "x": 262,
-      "y": 699,
+      "y": 704.5,
       "w": 44,
-      "size": 8
+      "size": 7,
+      "lines": 2
     },
     {
       "source": "field.first_visit_date.year",

@@ -114,6 +114,10 @@ describe('양식 배치 시드', () => {
     expect(bad({ source: `field.${field.key}.year`, kind: 'text', page: 1, x: 0, y: 0 })).toContain('날짜 필드에만');
     expect(bad({ source: `party.${signer.role}.name`, kind: 'signature', page: 1, x: 0, y: 0 })).toContain('party.<role>.signature');
     expect(bad({ source: `party.${signer.role}.rrn`, kind: 'digits', page: 1, x: 0, y: 0 })).toContain('cells');
+    // skip 은 digits 에만, lines 는 폭(w)이 있는 글자 칸에만
+    expect(bad({ source: `party.${signer.role}.rrn`, kind: 'text', page: 1, x: 0, y: 0, skip: 6 })).toContain('skip은 digits에만');
+    expect(bad({ source: `party.${signer.role}.name`, kind: 'text', page: 1, x: 0, y: 0, lines: 2 })).toContain('lines는 w 가 있는 text에만');
+    expect(bad({ source: `party.${signer.role}.name`, kind: 'text', page: 1, x: 0, y: 0, w: 50, lines: 2 })).toBe('');
     if (nonSigner) expect(bad({ source: `party.${nonSigner.role}.signature`, kind: 'signature', page: 1, x: 0, y: 0 })).toContain('서명 대상이 아니다');
   });
 

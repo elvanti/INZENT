@@ -44,9 +44,9 @@
     { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 84, "y": 190, "w": 380 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 368, "y": 75, "w": 75 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 478, "y": 70, "w": 75, "size": 10 },
-    { "source": "party.insured.name", "kind": "text", "page": 4, "x": 443, "y": 411, "w": 55 },
+    { "source": "party.insured.name", "kind": "text", "page": 4, "x": 443, "y": 411, "w": 30 },
     { "source": "party.insured.signature", "kind": "signature", "page": 4, "x": 500, "y": 405, "w": 60, "size": 9 },
-    { "source": "party.guardian_father.name", "kind": "text", "page": 4, "x": 443, "y": 354, "w": 55 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 4, "x": 443, "y": 354, "w": 30 },
     {
       "source": "party.guardian_father.signature",
       "kind": "signature",
@@ -56,7 +56,7 @@
       "w": 60,
       "size": 9
     },
-    { "source": "party.guardian_mother.name", "kind": "text", "page": 4, "x": 443, "y": 320, "w": 55 },
+    { "source": "party.guardian_mother.name", "kind": "text", "page": 4, "x": 443, "y": 320, "w": 30 },
     {
       "source": "party.guardian_mother.signature",
       "kind": "signature",

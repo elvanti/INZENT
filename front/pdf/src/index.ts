@@ -12,4 +12,4 @@ export {
 export { fontkit, patchFontkit } from './fontkit';
 export { A4, countPdfPages, imagesToPdf, mergePdfs, type ImageInput } from './merge';
 export { renderOverlay, type OverlayField, type OverlayInput, type OverlayResult } from './overlay';
-export { fitText, wrapText, type Measurer } from './text';
+export { baselines, fitText, wrapText, type Measurer } from './text';

@@ -55,6 +55,7 @@ interface Item {
   value?: string;
   cells?: number;
   skip?: number;
+  lines?: number;
 }
 interface Table {
   source: string;
@@ -71,6 +72,7 @@ interface Table {
     kind?: 'text' | 'check' | 'digits';
     value?: string;
     cells?: number;
+    lines?: number;
     map?: Record<string, string>;
     fallbackKey?: string;
   }[];
@@ -177,7 +179,16 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
         return undefined; // 스냅숏에 없는 항목
     }
   };
-  const pushText = (label: string, page: number, x: number, y: number, text: string, size: number, w?: number) => {
+  const pushText = (
+    label: string,
+    page: number,
+    x: number,
+    y: number,
+    text: string,
+    size: number,
+    w?: number,
+    lines?: number,
+  ) => {
     fields.push({
       kind: 'text',
       page: page - 1,
@@ -187,6 +198,7 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
       size,
       minSize: Math.min(size, 5),
       ...(w ? { maxWidth: w } : {}),
+      ...(w && lines ? { maxLines: lines, valign: 'middle' as const } : {}),
     });
     labels.push(label);
   };
@@ -251,7 +263,7 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     if (text === null) continue;
     if (it.kind === 'digits' && it.cells)
       pushDigits(it.source, it.page, it.x, it.y, text, size, it.w, it.cells, it.skip);
-    else pushText(it.source, it.page, it.x, it.y, text, size, it.w);
+    else pushText(it.source, it.page, it.x, it.y, text, size, it.w, it.lines);
   }
 
   // 표: 입력 행을 배치 순서대로 첫 번째로 맞는 표의 빈 줄에 한 번만(넘치는 행은 원본에 안 찍힘 — 자체 서식에는 있음)
@@ -298,7 +310,7 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
         if (text === null) continue;
         const label = `${t.source}[${ri + 1}].${c.key}`;
         if (c.kind === 'digits' && c.cells) pushDigits(label, t.page, c.x, yy, text, size, c.w, c.cells);
-        else pushText(label, t.page, c.x, yy, text, size, c.w);
+        else pushText(label, t.page, c.x, yy, text, size, c.w, c.lines);
       }
     });
   }
