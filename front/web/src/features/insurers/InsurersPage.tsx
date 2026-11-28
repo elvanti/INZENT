@@ -19,7 +19,7 @@ const TABS: { value: PortalTab; label: string }[] = [
 const FAX_MODE = {
   fixed: '청구 팩스 고정',
   customer_issued: '고객별 팩스 발급',
-  online_only: '온라인 접수만',
+  online_only: '앱·온라인 접수만',
   unknown: '팩스 방식 미확인',
 } as const;
 
