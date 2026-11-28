@@ -35,6 +35,55 @@ export function readSensitive(customerId: string): Flow<SensitiveValues> {
   };
 }
 
+/** 고객 계좌 평문(봉투 안 JSON). 은행 이름은 평문 열 */
+export interface AccountPlain {
+  number: string;
+  holderName: string;
+}
+
+/** 계좌 추가: 계좌번호·예금주를 새 DEK로 암호화해 담당 설계사 기기 전부에 래핑(2026-11-28) */
+export function addAccount(
+  customerId: string,
+  ownerUserId: string,
+  v: { bankName: string; number: string; holderName: string; label?: string },
+): Flow<void> {
+  return async (dispatch, getState) => {
+    const s = selectSession(getState());
+    const rk = await dispatch(
+      claimsApi.endpoints.recipientKeys.initiate({ ownerUserId }, { subscribe: false, forceRefetch: true }),
+    ).unwrap();
+    if (!rk.generation || rk.keys.length === 0) throw new Error('담당 설계사의 기기 키가 없어 저장할 수 없습니다.');
+    const plain: AccountPlain = { number: v.number, holderName: v.holderName };
+    const { dataKey, envelopes } = await encryptFieldsForRecipients(
+      { tenantId: s.me!.activeTenantId!, generation: rk.generation, recipients: rk.keys },
+      [{ fieldTypeId: ENC_FIELD_TYPE_IDS.bank_account, plaintext: JSON.stringify(plain) }],
+    );
+    await dispatch(
+      customersApi.endpoints.addCustomerAccount.initiate(
+        { id: customerId, body: { bankName: v.bankName, label: v.label || null, dataKey, accountEnc: envelopes[0]! } },
+        { track: false },
+      ),
+    ).unwrap();
+  };
+}
+
+/** 계좌 한 건 복호화(이 기기 키, 2단계 인증 필요) */
+export function readAccount(customerId: string, accountId: string): Flow<AccountPlain> {
+  return async (dispatch, getState) => {
+    const s = selectSession(getState());
+    const r = await dispatch(
+      customersApi.endpoints.getCustomerAccountSensitive.initiate(
+        { id: customerId, accountId },
+        { subscribe: false, forceRefetch: true },
+      ),
+    ).unwrap();
+    const [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
+      { fieldTypeId: ENC_FIELD_TYPE_IDS.bank_account, envelope: r.accountEnc },
+    ]);
+    return JSON.parse(plain!) as AccountPlain;
+  };
+}
+
 /** 쓸 필드만 새 DEK로 암호화해 담당 설계사(소유자)의 active 기기 전부에 래핑 */
 export function writeSensitive(
   customerId: string,

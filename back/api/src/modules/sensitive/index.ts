@@ -26,6 +26,8 @@ function mapDbError(e: unknown): never {
   if (e instanceof HttpError) throw e;
   if (c.code === '23514' && c.message?.includes('customer_rrn_storage'))
     throw new HttpError(400, 'rrn_storage_disabled', '이 조직은 주민번호 전체 저장을 켜지 않았습니다(N1).');
+  if (c.code === '23514' && c.message?.includes('customer_account_storage'))
+    throw new HttpError(400, 'account_storage_disabled', '이 조직은 고객 계좌 저장을 켜지 않았습니다.');
   mapKeyError(e);
   if (c.code === '42501') throw new HttpError(403, 'forbidden', '이 고객의 민감정보를 바꿀 권한이 없습니다.');
   if (c.code === 'P0001')
@@ -229,6 +231,158 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             };
           })
           .catch(mapDbError);
+      },
+    );
+
+    // ── 고객 계좌(app.customer_bank_account): 은행 이름만 평문, 계좌번호·예금주는 봉투(bank_account) ──
+    const AccountOut = z.object({
+      id: z.uuid(),
+      bankName: z.string(),
+      label: z.string().nullable(),
+      createdAt: z.string(),
+    });
+    app.get(
+      '/customers/:id/accounts',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'listCustomerAccounts',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid() }),
+          response: { 200: z.object({ items: z.array(AccountOut) }) },
+        },
+      },
+      async (req) => {
+        permit(req, 'customer.read', now());
+        const items = await deps.db.tenant(ctxOf(req), async (tx) =>
+          rowsOf<z.infer<typeof AccountOut>>(
+            await tx.execute(sql`select id, bank_code as "bankName", label, created_at::text as "createdAt"
+                                   from app.customer_bank_account where customer_id = ${req.params.id} and deleted_at is null
+                                  order by created_at`),
+          ),
+        );
+        return { items };
+      },
+    );
+    app.post(
+      '/customers/:id/accounts',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'addCustomerAccount',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid() }),
+          body: z.object({
+            bankName: z.string().trim().min(1).max(20),
+            label: z.string().trim().max(30).nullable().default(null),
+            dataKey: DataKeyBundle,
+            accountEnc: B64,
+          }),
+          response: { 201: AccountOut },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'customer.write', now());
+        const b = req.body;
+        const enc = checkEnvelope(b.accountEnc, 'bank_account', b.dataKey.id);
+        const row = await deps.db
+          .tenant(ctxOf(req), async (tx) => {
+            const cur = rowsOf<{ owner: string }>(
+              await tx.execute(
+                sql`select owner_user_id as owner from app.customer where id = ${req.params.id} and deleted_at is null`,
+              ),
+            )[0];
+            if (!cur) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+            await insertDataKey(tx, req, cur.owner, b.dataKey);
+            const id = randomUUID();
+            await tx.execute(sql`insert into app.customer_bank_account (id, tenant_id, customer_id, bank_code, account_enc, label)
+                                  values (${id}, ${req.tenant!.tenantId}, ${req.params.id}, ${b.bankName}, ${enc}::bytea, ${b.label})`);
+            return rowsOf<z.infer<typeof AccountOut>>(
+              await tx.execute(sql`select id, bank_code as "bankName", label, created_at::text as "createdAt"
+                                     from app.customer_bank_account where id = ${id}`),
+            )[0]!;
+          })
+          .catch(mapDbError);
+        return reply.code(201).send(row);
+      },
+    );
+    app.delete(
+      '/customers/:id/accounts/:accountId',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'deleteCustomerAccount',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid(), accountId: z.uuid() }),
+          response: { 204: z.null() },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'customer.write', now());
+        const n = await deps.db
+          .tenant(ctxOf(req), async (tx) =>
+            rowsOf<{ id: string }>(
+              await tx.execute(sql`update app.customer_bank_account set deleted_at = now()
+                                     where id = ${req.params.accountId} and customer_id = ${req.params.id} and deleted_at is null returning id`),
+            ),
+          )
+          .catch(mapDbError);
+        if (!n.length) throw new HttpError(404, 'not_found', '계좌를 찾을 수 없습니다.');
+        return reply.code(204).send(null);
+      },
+    );
+    // 계좌 암호문 읽기: 고객 민감 필드 읽기와 같은 문지기(이 세션 기기·최근 MFA), 이 기기 앞 래핑본만
+    app.get(
+      '/customers/:id/accounts/:accountId/sensitive',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getCustomerAccountSensitive',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid(), accountId: z.uuid() }),
+          response: {
+            200: z.object({
+              accountEnc: z.string(),
+              wraps: z.array(
+                z.object({ dataKeyId: z.uuid(), alg: z.string(), enc: z.string(), wrappedDek: z.string() }),
+              ),
+            }),
+          },
+        },
+      },
+      async (req) => {
+        const a = req.auth!;
+        if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
+        permit(req, 'customer.sensitive.read', now());
+        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        const out = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+          const r = rowsOf<{ enc: Uint8Array }>(
+            await tx.execute(sql`select account_enc as enc from app.customer_bank_account
+                                   where id = ${req.params.accountId} and customer_id = ${req.params.id} and deleted_at is null`),
+          )[0];
+          if (!r) throw new HttpError(404, 'not_found', '계좌를 찾을 수 없습니다.');
+          const wraps = rowsOf<{ dataKeyId: string; alg: string; enc: Uint8Array; wrappedDek: Uint8Array }>(
+            await tx.execute(sql`select data_key_id as "dataKeyId", alg, enc, wrapped_dek as "wrappedDek" from app.data_key_wrap
+                                   where data_key_id = ${readEnvelopeHeader(r.enc).dekId}`),
+          );
+          await audit(tx, req, {
+            action: 'sensitive_fetch',
+            tenantId: req.tenant!.tenantId,
+            actorId: a.sub,
+            entityType: 'customer',
+            entityId: req.params.id,
+          });
+          return { r, wraps };
+        });
+        return {
+          accountEnc: b64url(out.r.enc),
+          wraps: out.wraps.map((w) => ({
+            dataKeyId: w.dataKeyId,
+            alg: w.alg,
+            enc: b64url(w.enc),
+            wrappedDek: b64url(w.wrappedDek),
+          })),
+        };
       },
     );
 

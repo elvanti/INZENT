@@ -10,6 +10,10 @@
 |---|---|
 | `putCustomerSensitive` | `PUT /v1/customers/{id}/sensitive` |
 | `getCustomerSensitive` | `GET /v1/customers/{id}/sensitive` |
+| `listCustomerAccounts` | `GET /v1/customers/{id}/accounts` |
+| `addCustomerAccount` | `POST /v1/customers/{id}/accounts` |
+| `deleteCustomerAccount` | `DELETE /v1/customers/{id}/accounts/{accountId}` |
+| `getCustomerAccountSensitive` | `GET /v1/customers/{id}/accounts/{accountId}/sensitive` |
 | `getClaimSensitiveValues` | `GET /v1/claims/{id}/sensitive-values` |
 | `getFileKey` | `GET /v1/files/{id}/key` |
 | `getSignatureStroke` | `GET /v1/claims/{id}/signatures/{signatureId}/stroke` |
@@ -350,3 +354,27 @@
 | 2026-11-21 | 최초 작성(TASK-096) |
 | 2026-11-23 | `getClaimSensitiveValues` 응답에 `signatures`(살아 있는 서명 commitment) 추가 — 브라우저 청구 PDF 조립의 commitment 대조(D-053 T2-4) |
 | 2026-11-23 | `registerClaimDocuments`·`claimDocumentReady`에 선택 `expectedVersion`(청구 version 대조, 불일치 409 `version_conflict`) — D-053 T2-4 검토 M1 |
+
+## 고객 계좌(2026-11-28)
+
+은행 이름(`bankName`)·별칭(`label`)만 평문, 계좌번호·예금주는 봉투 `accountEnc`(필드 종류 `bank_account`, 평문 JSON `{ number, holderName }`). 조직 플래그 `customer_account_storage`(0037부터 기본 켜짐)가 꺼지면 추가는 400 `account_storage_disabled`.
+
+### `listCustomerAccounts`
+
+`GET /v1/customers/{id}/accounts` — 권한 `customer.read`. 응답 `200 { items: { id: string(uuid); bankName: string; label: string | null; createdAt: string }[] }`.
+
+### `addCustomerAccount`
+
+`POST /v1/customers/{id}/accounts` — 권한 `customer.write`. 본문 `{ bankName: string(1–20); label?: string(≤30) | null; dataKey: DataKeyBundle; accountEnc: string }`(DEK는 고객 담당 설계사의 active 기기 전부에 래핑). 응답 `201` 목록 항목과 같은 형식.
+
+- 이 경로: 400 `bad_envelope`·`account_storage_disabled`, 404 `not_found`, 409(남의 DEK)
+
+### `deleteCustomerAccount`
+
+`DELETE /v1/customers/{id}/accounts/{accountId}` — 권한 `customer.write`. 소프트 삭제, 응답 `204`. 없으면 404 `not_found`.
+
+### `getCustomerAccountSensitive`
+
+`GET /v1/customers/{id}/accounts/{accountId}/sensitive` — `getCustomerSensitive`와 같은 문지기(권한 `customer.sensitive.read` + 세션 기기 + 최근 5분 MFA, 담당 설계사 본인만). 응답 `200 { accountEnc: string; wraps: { dataKeyId; alg; enc; wrappedDek }[] }`, 감사 `sensitive_fetch`.
+
+- 이 경로: 403 `device_required`·`mfa_required`, 404 `not_found`

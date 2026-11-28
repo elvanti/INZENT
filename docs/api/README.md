@@ -113,6 +113,7 @@
 | 400 | `bad_target` | 청구 문서 대상 오류 | sensitive |
 | 400 | `nothing_to_write` | 쓸 필드가 없음 | sensitive·claims |
 | 400 | `rrn_storage_disabled` | 조직이 주민번호 전체 저장을 켜지 않음 | sensitive |
+| 400 | `account_storage_disabled` | 조직이 고객 계좌 저장을 켜지 않음 | sensitive |
 | 400 | `bad_roles` | 보조자 배정 역할 오류 | tenant |
 | 400 | `relation_self` | 자기 자신과는 관계를 맺을 수 없음 | customers(관계) |
 | 400 | `relation_self_code` | 관계 코드 '본인'은 다른 고객과의 관계로 쓸 수 없음 | customers(관계) |
@@ -272,3 +273,4 @@ openapi.json에 없는 기능은 이 문서에 쓰지 않았다. 코드 주석�
 | 2026-11-25 | 약관·처리방침·위탁 동의 버전(FN-070, legal.md): `listLegalDocuments`·`getLegalDocument`(공개)·`getMyLegal`·`acceptLegalDocuments` 4개 operation, `getMe` 응답에 `legalPending`, 오류 코드 `not_current`(400) 추가. 합계 109개 |
 | 2026-11-25 | FN-070 검토 M1: 조직 범위 경로에 `403 legal_pending`(동의 전 차단). operation 수 변화 없음(합계 109개) |
 | 2026-11-27 | SE-00(D-060): 폐지 기능 삭제 — 키 분실 5개·`skipUnrecoverableDataKey`·`getEnrollmentWitness`·`reportUnopenableDataKey`·`submitWitnessRewrap`·`listSensitiveReentries` 10개 operation과 해당 오류 코드·레이트 리밋 제거(key-loss.md 삭제). 합계 99개 |
+| 2026-11-28 | 고객 계좌(sensitive.md): `listCustomerAccounts`·`addCustomerAccount`·`deleteCustomerAccount`·`getCustomerAccountSensitive` 4개 operation, 오류 코드 `account_storage_disabled`(400). 합계 105개 |

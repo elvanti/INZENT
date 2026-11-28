@@ -157,3 +157,31 @@ describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기
     expect((await call('GET', `/customers/${customerId}/sensitive`, fresh)).statusCode).toBe(404);
   });
 });
+
+// 고객 계좌(2026-11-28): 은행 이름만 평문, 계좌번호·예금주는 봉투(bank_account = 2). 0037 로 플래그 기본 켜짐
+describe('고객 계좌 저장·읽기·삭제', () => {
+  const ACC = JSON.stringify({ number: '110-123-456789', holderName: '홍길동' });
+  let accountId: string;
+  it('추가 → 목록(평문 없음) → 기기 복호화 → 삭제', async () => {
+    const x = await encryptForOwner(P.fresh, P.userId, ACC, 2);
+    const r = await call('POST', `/customers/${customerId}/accounts`, P.fresh, { bankName: '신한', label: '급여', dataKey: x.dataKey, accountEnc: x.envelope });
+    expect(r.statusCode).toBe(201);
+    accountId = r.json().id;
+    const list = (await call('GET', `/customers/${customerId}/accounts`, P.fresh)).json();
+    expect(list.items).toEqual([expect.objectContaining({ id: accountId, bankName: '신한', label: '급여' })]);
+    expect(JSON.stringify(list)).not.toContain('456789');
+    const s = (await call('GET', `/customers/${customerId}/accounts/${accountId}/sensitive`, P.fresh)).json();
+    const w = s.wraps[0];
+    const dek = await unwrapDek({ alg: w.alg, enc: unb64(w.enc), wrappedDek: unb64(w.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId, dataKeyId: w.dataKeyId });
+    expect(new TextDecoder().decode(await decryptField(dek, { tenantId, fieldTypeId: 2 }, unb64(s.accountEnc)))).toBe(ACC);
+    expect((await t.app.inject({ method: 'DELETE', url: `/v1/customers/${customerId}/accounts/${accountId}`, headers: bearer(P.fresh) })).statusCode).toBe(204);
+    expect((await call('GET', `/customers/${customerId}/accounts`, P.fresh)).json().items).toEqual([]);
+  });
+  it('항목 종류가 다른 봉투는 400, 플래그를 끈 조직은 400 account_storage_disabled', async () => {
+    const wrong = await encryptForOwner(P.fresh, P.userId, ACC, 1);
+    expect((await call('POST', `/customers/${customerId}/accounts`, P.fresh, { bankName: '신한', dataKey: wrong.dataKey, accountEnc: wrong.envelope })).json().error.code).toBe('bad_envelope');
+    await t.pg.query(`insert into app.tenant_feature_flag (tenant_id, key, enabled) values ($1, 'customer_account_storage', false)`, [tenantId]);
+    const x = await encryptForOwner(P.fresh, P.userId, ACC, 2);
+    expect((await call('POST', `/customers/${customerId}/accounts`, P.fresh, { bankName: '신한', dataKey: x.dataKey, accountEnc: x.envelope })).json().error.code).toBe('account_storage_disabled');
+  });
+});

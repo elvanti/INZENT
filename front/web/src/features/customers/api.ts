@@ -11,7 +11,7 @@ import type { CustomerDetail } from './model/types';
 export const newCustomerId = (): string => uuidV7();
 
 const api = generatedApi.enhanceEndpoints({
-  addTagTypes: ['Customer', 'Policy', 'Relation', 'Consent'],
+  addTagTypes: ['Customer', 'Policy', 'Relation', 'Consent', 'Account'],
   endpoints: {
     listCustomers: {
       providesTags: (res) => [
@@ -42,6 +42,9 @@ const api = generatedApi.enhanceEndpoints({
     deletePolicy: {
       invalidatesTags: [{ type: 'Policy', id: 'LIST' }],
     },
+    listCustomerAccounts: { providesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
+    addCustomerAccount: { invalidatesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
+    deleteCustomerAccount: { invalidatesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
     listRelations: { providesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
     addRelation: { invalidatesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
     removeRelation: { invalidatesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
@@ -100,4 +103,6 @@ export const {
   useCustomerConsentsQuery,
   useListConsentDocumentsQuery,
   useRevokeConsentMutation,
+  useListCustomerAccountsQuery,
+  useDeleteCustomerAccountMutation,
 } = customersApi;

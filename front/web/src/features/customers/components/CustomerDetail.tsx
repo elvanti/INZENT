@@ -10,6 +10,7 @@ import { errorOf } from '../../../platform/api/errors';
 import { useDeleteCustomerMutation, useGetCustomerQuery, useGetFeaturesQuery } from '../api';
 import { readSensitive, writeSensitive, type SensitiveValues } from '../flows';
 import type { CustomerDetail as CustomerDetailData } from '../model/types';
+import { AccountsPanel } from './AccountsPanel';
 import { ConsentsPanel, CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
 import styles from './customers.module.css';
 
@@ -82,6 +83,7 @@ export function CustomerDetail({ id }: { id: string }) {
         </section>
         {/* key: 고객을 옮기면 열어 둔·입력 중인 평문을 버린다 */}
         <SensitivePanel key={c.id} customer={c} />
+        <AccountsPanel key={`acc-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
         <ConsentsPanel customerId={c.id} ownerUserId={c.ownerUserId} />
         <CustomerClaimsPanel customerId={c.id} />
         <PoliciesPanel key={`policies-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />

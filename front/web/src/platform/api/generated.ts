@@ -237,6 +237,20 @@ const injectedRtkApi = api.injectEndpoints({
     getCustomerSensitive: build.query<GetCustomerSensitiveApiResponse, GetCustomerSensitiveApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/sensitive` }),
     }),
+    listCustomerAccounts: build.query<ListCustomerAccountsApiResponse, ListCustomerAccountsApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts` }),
+    }),
+    addCustomerAccount: build.mutation<AddCustomerAccountApiResponse, AddCustomerAccountApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts`, method: 'POST', body: queryArg.body }),
+    }),
+    deleteCustomerAccount: build.mutation<DeleteCustomerAccountApiResponse, DeleteCustomerAccountApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts/${queryArg.accountId}`, method: 'DELETE' }),
+    }),
+    getCustomerAccountSensitive: build.query<GetCustomerAccountSensitiveApiResponse, GetCustomerAccountSensitiveApiArg>(
+      {
+        query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts/${queryArg.accountId}/sensitive` }),
+      },
+    ),
     getClaimSensitiveValues: build.query<GetClaimSensitiveValuesApiResponse, GetClaimSensitiveValuesApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/sensitive-values` }),
     }),
@@ -1664,6 +1678,59 @@ export type GetCustomerSensitiveApiResponse = /** status 200 Default Response */
 };
 export type GetCustomerSensitiveApiArg = {
   id: string;
+};
+export type ListCustomerAccountsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    bankName: string;
+    label: string | null;
+    createdAt: string;
+  }[];
+};
+export type ListCustomerAccountsApiArg = {
+  id: string;
+};
+export type AddCustomerAccountApiResponse = /** status 201 Default Response */ {
+  id: string;
+  bankName: string;
+  label: string | null;
+  createdAt: string;
+};
+export type AddCustomerAccountApiArg = {
+  id: string;
+  body: {
+    bankName: string;
+    label?: string | null;
+    dataKey: {
+      id: string;
+      generation: number;
+      wraps: {
+        deviceKeyId: string;
+        alg: string;
+        enc: string;
+        wrappedDek: string;
+      }[];
+    };
+    accountEnc: string;
+  };
+};
+export type DeleteCustomerAccountApiResponse = unknown;
+export type DeleteCustomerAccountApiArg = {
+  id: string;
+  accountId: string;
+};
+export type GetCustomerAccountSensitiveApiResponse = /** status 200 Default Response */ {
+  accountEnc: string;
+  wraps: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+  }[];
+};
+export type GetCustomerAccountSensitiveApiArg = {
+  id: string;
+  accountId: string;
 };
 export type GetClaimSensitiveValuesApiResponse = /** status 200 Default Response */ {
   valuesEnc: string | null;

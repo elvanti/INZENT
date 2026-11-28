@@ -21,6 +21,7 @@ import {
   ClaimSensitiveUnreadableError,
   claimSaveImpact,
   readClaimSensitiveValues,
+  readCustomerAccountForPayout,
   saveClaim,
   type SaveClaimInput,
 } from '../flows';
@@ -34,7 +35,7 @@ import { ClaimFields, countIssues, nonSensitiveValues } from './ClaimForm';
 import styles from './claims.module.css';
 
 // 피보험자 이름 자동완성·미리 정한 고객 조회: 고객 feature의 엔드포인트를 생성 훅으로 직접 쓴다(claims는 customers를 import하지 않는다 — customers가 claims를 쓴다).
-const { useListCustomersQuery, useGetCustomerQuery } = generatedApi;
+const { useListCustomersQuery, useGetCustomerQuery, useListCustomerAccountsQuery, useGetFeaturesQuery } = generatedApi;
 
 // 새 청구에서 고르는 업권(생명·손해·치아). 양식이 있는 것만
 const LINES = SELECTABLE_LINES.filter((l) => TEMPLATES.some((t) => t.template.line === l));
@@ -459,6 +460,21 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
                   : '저장된 값은 암호화되어 있습니다. 위의 "민감 항목 열기"로 불러온 뒤 고칠 수 있습니다.'
             }
           />
+          {values.payout_account_mode === 'direct' && customerId && sensOpen && keyReady && isOwner ? (
+            <CustomerAccountPicker
+              customerId={customerId}
+              onPick={async (accountId, bankName) => {
+                setError(null);
+                if (!(await ensureStepUp())) return setError('계좌를 불러오려면 2단계 인증이 필요합니다.');
+                try {
+                  const v = await dispatch(readCustomerAccountForPayout(customerId, accountId, bankName));
+                  setValues((cur) => ({ ...cur, ...v }));
+                } catch (err) {
+                  setError(operationError(err));
+                }
+              }}
+            />
+          ) : null}
         </div>
         {error ? (
           <Notice role="alert" tone="danger">
@@ -500,5 +516,39 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
         }
       />
     </>
+  );
+}
+
+/** 지급 계좌 "직접 기재"일 때 고객 정보에 저장한 계좌로 채우기(2026-11-28) */
+function CustomerAccountPicker({
+  customerId,
+  onPick,
+}: {
+  customerId: string;
+  onPick: (accountId: string, bankName: string) => Promise<void>;
+}) {
+  const features = useGetFeaturesQuery();
+  const on = features.data?.features.customer_account_storage === true;
+  const list = useListCustomerAccountsQuery({ id: customerId }, { skip: !on });
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!list.data?.items.length) return null;
+  return (
+    <div className={styles.noticeAction} aria-label="고객 계좌 불러오기">
+      고객 계좌 불러오기:{' '}
+      {list.data.items.map((a) => (
+        <Button
+          key={a.id}
+          variant="secondary"
+          loading={busy === a.id}
+          onClick={() => {
+            setBusy(a.id);
+            void onPick(a.id, a.bankName).finally(() => setBusy(null));
+          }}
+        >
+          {a.bankName}
+          {a.label ? ` (${a.label})` : ''}
+        </Button>
+      ))}
+    </div>
   );
 }

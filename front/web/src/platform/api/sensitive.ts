@@ -7,6 +7,9 @@ export const SENSITIVE_ENDPOINTS = [
   'listCustomers',
   'getCustomer',
   'getCustomerSensitive',
+  // 고객 계좌(2026-11-28): 은행·별칭 목록, 계좌 봉투
+  'listCustomerAccounts',
+  'getCustomerAccountSensitive',
   'listPolicies',
   'listRelations',
   'customerConsents',

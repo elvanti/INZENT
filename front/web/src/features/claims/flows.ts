@@ -325,3 +325,21 @@ export function saveClaim(i: SaveClaimInput): Flow<SavedClaim> {
         ).unwrap();
   };
 }
+
+/** 고객 정보에 저장한 계좌 한 건을 이 기기 키로 풀어 청구 지급 계좌 값으로(2026-11-28). claims는 customers를 import하지 않아 생성 엔드포인트를 직접 쓴다 */
+export function readCustomerAccountForPayout(customerId: string, accountId: string, bankName: string): Flow<Values> {
+  return async (dispatch, getState) => {
+    const s = selectSession(getState());
+    const r = await dispatch(
+      claimsApi.endpoints.getCustomerAccountSensitive.initiate(
+        { id: customerId, accountId },
+        { subscribe: false, forceRefetch: true },
+      ),
+    ).unwrap();
+    const [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
+      { fieldTypeId: ENC_FIELD_TYPE_IDS.bank_account, envelope: r.accountEnc },
+    ]);
+    const a = JSON.parse(plain!) as { number: string; holderName: string };
+    return { payout_bank: bankName, payout_account_number: a.number, payout_account_holder: a.holderName };
+  };
+}
