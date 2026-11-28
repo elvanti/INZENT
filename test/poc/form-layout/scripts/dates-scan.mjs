@@ -26,7 +26,10 @@ export async function scan(pdf) {
       .filter((i) => i.str?.trim())
       .map((i) => ({ s: i.str.trim(), x: i.transform[4] - x0, y: i.transform[5] - y0, w: i.width }));
     // 글자 하나짜리 "년"·"월"·"일"(또는 "년"으로 끝나는 조각) 줄 단위로 묶는다
-    const marks = items.filter((i) => /^(년|월|일|시)$/.test(i.s));
+    // "일(" "일 (" "시경"처럼 괄호·꼬리가 붙은 조각도 그 글자 자리(조각 시작)로 본다
+    const marks = items
+      .filter((i) => /^(년|월|일|시)(\s*\(|경)?$/.test(i.s))
+      .map((i) => ({ ...i, s: i.s[0] }));
     const lines = new Map();
     for (const m of marks) {
       const key = [...lines.keys()].find((y) => Math.abs(y - m.y) < 3) ?? m.y;

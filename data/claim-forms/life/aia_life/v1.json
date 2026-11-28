@@ -96,6 +96,10 @@
       "y": 180,
       "w": 60,
       "size": 8
-    }
+    },
+    { "source": "field.accident_date", "kind": "text", "page": 1, "x": 147, "y": 330, "w": 82, "size": 8 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 452.8, "y": 105 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 503.9, "y": 105 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 545.1, "y": 105 }
   ]
 }

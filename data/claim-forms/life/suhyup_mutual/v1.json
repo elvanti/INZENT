@@ -52,6 +52,7 @@
       "y": 164,
       "w": 45,
       "size": 7
-    }
+    },
+    { "source": "field.accident_date", "kind": "text", "page": 1, "x": 223.2, "y": 489.7, "w": 109 }
   ]
 }

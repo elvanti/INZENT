@@ -1,0 +1,59 @@
+{
+  "_": "스캔 양식·칸 나눔 양식의 사고(발병)일·작성일 좌표(render.mjs 격자로 잼, 2026-11-28). dates-auto.mjs 가 자동으로 못 찾은 곳만. node scripts/dates-auto.mjs <루트> --write 가 함께 넣는다",
+  "life/aia_life": [
+    { "source": "field.accident_date", "kind": "text", "page": 1, "x": 147, "y": 330, "w": 82, "size": 8 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 452.8, "y": 105 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 503.9, "y": 105 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 545.1, "y": 105 }
+  ],
+  "life/hanwha_life": [
+    { "source": "field.accident_date", "kind": "text", "page": 1, "x": 167, "y": 461, "w": 125, "size": 8 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 178, "y": 154, "size": 8 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 231, "y": 154, "size": 8 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 275, "y": 154, "size": 8 }
+  ],
+  "life/metlife": [
+    { "source": "field.accident_date.year", "kind": "text", "page": 1, "x": 278, "y": 673, "size": 7 },
+    { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 311.8, "y": 673, "size": 7 },
+    { "source": "field.accident_date.day", "kind": "text", "page": 1, "x": 328.7, "y": 673, "size": 7 },
+    { "source": "field.accident_time.hour", "kind": "text", "page": 1, "x": 347.4, "y": 673, "size": 7 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 82, "y": 157 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 116.4, "y": 157 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 141.6, "y": 157 }
+  ],
+  "life/shinhyup_mutual": [
+    { "source": "field.accident_date.yy", "kind": "text", "page": 1, "x": 180, "y": 312.5 },
+    { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 217.4, "y": 312.5 },
+    { "source": "field.accident_date.day", "kind": "text", "page": 1, "x": 255.1, "y": 312.5 },
+    { "source": "field.accident_time.hour", "kind": "text", "page": 1, "x": 287.6, "y": 312.5 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 73.5, "y": 121 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 131.6, "y": 121 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 179.2, "y": 121 }
+  ],
+  "life/hana_life": [
+    { "source": "field.accident_date.year", "kind": "digits", "page": 2, "x": 147.7, "y": 521, "w": 64, "cells": 4 },
+    { "source": "field.accident_date.month", "kind": "digits", "page": 2, "x": 219.7, "y": 521, "w": 31.6, "cells": 2 },
+    { "source": "field.accident_date.day", "kind": "digits", "page": 2, "x": 275.7, "y": 521, "w": 31.8, "cells": 2 },
+    { "source": "claim.written_date.year", "kind": "digits", "page": 2, "x": 107.2, "y": 214, "w": 63.2, "cells": 4 },
+    { "source": "claim.written_date.month", "kind": "digits", "page": 2, "x": 179.1, "y": 214, "w": 31.6, "cells": 2 },
+    { "source": "claim.written_date.day", "kind": "digits", "page": 2, "x": 219.3, "y": 214, "w": 31.6, "cells": 2 }
+  ],
+  "non_life/aig_general": [
+    { "source": "field.accident_date.year", "kind": "text", "page": 1, "x": 171.9, "y": 492.5 },
+    { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 223.4, "y": 492.5 },
+    { "source": "field.accident_date.day", "kind": "text", "page": 1, "x": 262.4, "y": 492.5 },
+    { "source": "field.accident_time.hour", "kind": "text", "page": 1, "x": 299.3, "y": 492.5 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 110.4, "y": 32.5 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 168.4, "y": 32.5 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 214.8, "y": 32.5 }
+  ],
+  "non_life/lotte_insurance": [
+    { "source": "field.accident_date.year", "kind": "digits", "page": 1, "x": 109.8, "y": 449.5, "w": 68.8, "cells": 4 },
+    { "source": "field.accident_date.month", "kind": "digits", "page": 1, "x": 193.4, "y": 449.5, "w": 32.8, "cells": 2 },
+    { "source": "field.accident_date.day", "kind": "digits", "page": 1, "x": 262.7, "y": 449.5, "w": 33, "cells": 2 },
+    { "source": "field.accident_time.hour", "kind": "digits", "page": 1, "x": 315.6, "y": 449.5, "w": 32.8, "cells": 2 },
+    { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 151.1, "y": 110 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 177.1, "y": 110 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 208.7, "y": 110 }
+  ]
+}
