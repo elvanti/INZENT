@@ -60,7 +60,16 @@ interface Table {
   rows: number[];
   size?: number;
   match?: { key: string; in: string[] };
-  columns: { key: string; x: number; dy?: number; w?: number; kind?: 'text' | 'check'; value?: string }[];
+  columns: {
+    key: string;
+    x: number;
+    dy?: number;
+    w?: number;
+    kind?: 'text' | 'check';
+    value?: string;
+    map?: Record<string, string>;
+    fallbackKey?: string;
+  }[];
 }
 
 const DEFAULT_SIZE = 9;
@@ -251,7 +260,16 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
           if (checked(v, c.value)) pushCheck(`${t.source}[${ri + 1}].${c.key}`, t.page, c.x, yy, size);
           continue;
         }
-        const text = textOf(part ? undefined : col, v);
+        const fb = c.fallbackKey;
+        const text =
+          c.map && typeof v === 'string' && c.map[v] !== undefined
+            ? c.map[v]!
+            : c.map && fb
+              ? textOf(
+                  f?.columns?.find((x) => x.key === fb),
+                  row[fb],
+                )
+              : textOf(part ? undefined : col, v);
         if (text !== null) pushText(`${t.source}[${ri + 1}].${c.key}`, t.page, c.x, yy, text, size, c.w);
       }
     });

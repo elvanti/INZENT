@@ -577,9 +577,21 @@
           "w": 45
         },
         {
-          "key": "detail",
+          "key": "category",
           "x": 210,
-          "w": 68
+          "w": 68,
+          "map": {
+            "scaling": "1",
+            "indirect_filling": "5",
+            "crown": "6",
+            "denture": "7",
+            "bridge": "8",
+            "implant": "9",
+            "root_canal": "10",
+            "extraction": "11",
+            "imaging": "12"
+          },
+          "fallbackKey": "detail"
         },
         {
           "key": "extraction_date",

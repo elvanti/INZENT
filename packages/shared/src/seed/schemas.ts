@@ -148,6 +148,13 @@ export const SeedLayoutTableSchema = z
             w: z.number().positive().optional(),
             kind: z.enum(['text', 'check']).default('text'),
             value: TEXT.optional(),
+            /** 글자 칸: 선택지 값 → 양식에 찍을 글자(예: 치료명 번호 crown → '5'). 없는 값은 fallbackKey 칸 또는 선택지 이름 */
+            map: z.record(z.string(), TEXT).optional(),
+            /** map 에 없는 값일 때 대신 찍을 같은 행의 칸(예: detail 세부 치료종류) */
+            fallbackKey: z
+              .string()
+              .regex(/^[a-z][a-z0-9_]*$/)
+              .optional(),
           })
           .strict(),
       )

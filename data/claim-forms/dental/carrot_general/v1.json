@@ -327,9 +327,26 @@
           "x": 40
         },
         {
-          "key": "detail",
+          "key": "category",
           "x": 113,
-          "w": 62
+          "w": 62,
+          "map": {
+            "scaling": "9",
+            "root_canal": "9",
+            "extraction": "9",
+            "bone_graft": "9",
+            "periodontal": "9",
+            "imaging": "9",
+            "tmj": "9",
+            "sealant": "9",
+            "other": "9",
+            "indirect_filling": "4",
+            "crown": "5",
+            "denture": "6",
+            "bridge": "7",
+            "implant": "8"
+          },
+          "fallbackKey": "detail"
         },
         {
           "key": "disease_code",

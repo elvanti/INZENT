@@ -19,15 +19,29 @@ const T = (page, match, rows, cols, size = 7) => ({
   rows,
   size,
   ...(match ? { match: { key: 'category', in: match } } : {}),
-  columns: cols.map(([key, x, kind, value, w, dy]) => ({
-    key,
-    x,
-    ...(w ? { w } : {}),
-    ...(dy ? { dy } : {}),
-    ...(kind === 'check' ? { kind: 'check', value } : {}),
-  })),
+  // 칸: [key, x, kind?, value?, w?, dy?] 배열 또는 그대로 쓸 객체(map·fallbackKey 등)
+  columns: cols.map((c) =>
+    Array.isArray(c)
+      ? (([key, x, kind, value, w, dy]) => ({
+          key,
+          x,
+          ...(w ? { w } : {}),
+          ...(dy ? { dy } : {}),
+          ...(kind === 'check' ? { kind: 'check', value } : {}),
+        }))(c)
+      : c,
+  ),
 });
 const CONSERVE = ['direct_filling', 'indirect_filling', 'crown'];
+/** 치료명 번호 칸: 대분류 → 양식 번호, 없으면 detail(세부 치료종류) */
+const treatNo = (x, map, w) => ({ key: 'category', x, ...(w ? { w } : {}), map, fallbackKey: 'detail' });
+const ETC9 = Object.fromEntries(['scaling', 'root_canal', 'extraction', 'bone_graft', 'periodontal', 'imaging', 'tmj', 'sealant', 'other'].map((k) => [k, '9']));
+// 한화손해·캐롯: ①아말감 ②GI ③레진 ④인레이·온레이 ⑤크라운 ⑥틀니 ⑦브릿지 ⑧임플란트 ⑨기타
+const HANWHA_NO = { ...ETC9, indirect_filling: '4', crown: '5', denture: '6', bridge: '7', implant: '8' };
+// KB손해 ⑥치료명: 1 스케일링 … 5 인레이·온레이 6 크라운 7 틀니 8 브릿지 9 임플란트 10 치수 12 영구치발거 16 임플란트치조골이식 19 기타
+const KB_NO = { scaling: '1', indirect_filling: '5', crown: '6', denture: '7', bridge: '8', implant: '9', root_canal: '10', extraction: '12', bone_graft: '16', tmj: '19', sealant: '19', other: '19' };
+// 현대해상 ②치료명: 1 스케일링 … 5 인레이·온레이 6 크라운 7 틀니 8 브릿지 9 임플란트 10 치수 11 발치 12 X-ray·파노라마
+const HYUNDAI_NO = { scaling: '1', indirect_filling: '5', crown: '6', denture: '7', bridge: '8', implant: '9', root_canal: '10', extraction: '11', imaging: '12' };
 const PROSTH = ['implant', 'bridge', 'denture'];
 const EXT_PROSTH = ['extraction', ...PROSTH];
 /** "년 월 일"이 인쇄된 날짜 칸: 년·월·일 글자 x 앞에 숫자(연 4자리·월일 2자리, 7pt) */
@@ -461,7 +475,7 @@ export const TABLES = {
   hanwha_general: [
     T(1, null, [431, 411, 392, 372, 352, 332, 312, 292], [
       ['tooth_no', 40],
-      ['detail', 113, undefined, undefined, 62],
+      treatNo(113, HANWHA_NO, 62),
       ['disease_code', 182],
       ['diagnosis_date', 238, undefined, undefined, 52],
       ['start_date', 293, undefined, undefined, 56],
@@ -567,7 +581,7 @@ export const TABLES = {
       ['tooth_no', 25, undefined, undefined, 44],
       ['diagnosis_date', 140, undefined, undefined, 52],
       ['disease_code', 196, undefined, undefined, 52],
-      ['detail', 278, undefined, undefined, 30],
+      treatNo(278, KB_NO, 30),
       ['start_date', 308, undefined, undefined, 64],
       ['end_date', 375, undefined, undefined, 64],
       ['extraction_date', 447, undefined, undefined, 64],
@@ -579,7 +593,7 @@ export const TABLES = {
       ['tooth_no', 37, undefined, undefined, 28],
       ['diagnosis_date', 112, undefined, undefined, 42],
       ['disease_code', 157, undefined, undefined, 45],
-      ['detail', 210, undefined, undefined, 68],
+      treatNo(210, HYUNDAI_NO, 68),
       ['extraction_date', 280, undefined, undefined, 48],
       ['start_date', 404, undefined, undefined, 60],
       ['end_date', 404, undefined, undefined, 60, -12],

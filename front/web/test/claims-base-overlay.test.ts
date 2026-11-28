@@ -123,6 +123,26 @@ describe('buildBaseOverlay', () => {
     expect(registered.missing).toEqual([]);
   });
 
+  it('표 칸 map: 대분류를 양식 번호로, 번호가 없으면 fallbackKey(세부 치료종류)', () => {
+    const r = buildBaseOverlay({
+      template: dental,
+      insuredName: '홍',
+      parties: [],
+      signatures: {},
+      values: { treatments: [{ category: 'crown' }, { category: 'direct_filling', detail: '레진' }] },
+      fieldMap: [
+        {
+          source: 'field.treatments',
+          kind: 'table',
+          page: 1,
+          rows: [100, 90],
+          columns: [{ key: 'category', x: 10, map: { crown: '5' }, fallbackKey: 'detail' }],
+        },
+      ],
+    });
+    expect(r.fields.map((f) => (f.kind === 'text' ? f.text : ''))).toEqual(['5', '레진']);
+  });
+
   it('서명은 역할 PNG 를 그림으로, 같은 사람(sameAsRole)은 그 역할 값', () => {
     const png = new Uint8Array([1, 2, 3]);
     const r = buildBaseOverlay({

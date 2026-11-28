@@ -111,9 +111,24 @@
           "w": 52
         },
         {
-          "key": "detail",
+          "key": "category",
           "x": 278,
-          "w": 30
+          "w": 30,
+          "map": {
+            "scaling": "1",
+            "indirect_filling": "5",
+            "crown": "6",
+            "denture": "7",
+            "bridge": "8",
+            "implant": "9",
+            "root_canal": "10",
+            "extraction": "12",
+            "bone_graft": "16",
+            "tmj": "19",
+            "sealant": "19",
+            "other": "19"
+          },
+          "fallbackKey": "detail"
         },
         {
           "key": "start_date",
