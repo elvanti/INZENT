@@ -105,6 +105,10 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
     [9001, 'non_life/samsung_fire'],
     [9002, 'life/samsung_life'],
     [9003, 'non_life/db_insurance'],
+    // 치아(치과치료확인서) — 같은 보험사라도 업권(템플릿)마다 배치가 따로다
+    [9001, 'dental/samsung_fire'],
+    [9002, 'dental/samsung_life'],
+    [9003, 'dental/db_insurance'],
   ] as const;
   for (const [id, src] of borrowed) {
     const f = join(dataDir, 'claim-forms', src, 'v1.json');

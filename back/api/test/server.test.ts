@@ -92,6 +92,13 @@ describe('개발 서버(PGlite)', () => {
     const lay = (await s.app.inject({ method: 'GET', url: `/v1/claim-form-layouts/${layoutId}`, headers: h })).json();
     expect(lay.fieldMap.length).toBeGreaterThan(10);
     expect(lay.basePdfAvailable).toBe(false);
+    // 같은 보험사라도 치아 청구에는 치아 배치(치과치료확인서)
+    const dc = await s.app.inject({ method: 'POST', url: '/v1/claims', headers: h, payload: { line: 'dental', signMode: 'in_person', insuredName: '홍길동', values: { first_visit_date: '2026-11-20', onset_cause: 'disease' } } });
+    expect(dc.statusCode).toBe(201);
+    const dt = await s.app.inject({ method: 'PUT', url: `/v1/claims/${dc.json().id}/targets`, headers: h, payload: { targets: [{ insurerId: 9001 }] } });
+    const dentalLayout = dt.json().targets[0].formLayoutId as string;
+    expect(dentalLayout).toBeTruthy();
+    expect(dentalLayout).not.toBe(layoutId);
     const docs = (await s.app.inject({ method: 'GET', url: '/v1/consent-documents', headers: h })).json().items as { version: string }[];
     expect(docs.length).toBe(5);
     expect(docs.every((d) => d.version === 'dev-1')).toBe(true);
