@@ -95,6 +95,33 @@
       "y": 527.3,
       "value": "traffic",
       "size": 8.2
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 155.3,
+      "y": 598.4,
+      "value": "email",
+      "size": 4.7
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 208.1,
+      "y": 598.4,
+      "value": "fax",
+      "size": 4.7
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 279.6,
+      "y": 598.4,
+      "value": "mail",
+      "size": 4.7
     }
   ]
 }

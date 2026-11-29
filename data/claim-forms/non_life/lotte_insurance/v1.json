@@ -286,6 +286,42 @@
       "y": 471.3,
       "value": "traffic",
       "size": 9.5
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 319.4,
+      "y": 523.1,
+      "value": "sms",
+      "size": 9.4
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 370.2,
+      "y": 523.1,
+      "value": "phone",
+      "size": 9.4
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 427.1,
+      "y": 523.1,
+      "value": "mail",
+      "size": 9.4
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 482,
+      "y": 523.1,
+      "value": "email",
+      "size": 9.4
     }
   ]
 }

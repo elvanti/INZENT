@@ -19,6 +19,10 @@
       "label": "자동차보험 처리"
     },
     {
+      "key": "notice",
+      "label": "안내 방법"
+    },
+    {
       "key": "payout",
       "label": "보험금 받을 계좌"
     }
@@ -180,6 +184,35 @@
         "field": "auto_insurance_processed",
         "eq": true
       }
+    },
+    {
+      "key": "notice_methods",
+      "type": "multi_select",
+      "label": "보상(지급) 안내 수신 방법",
+      "section": "notice",
+      "options": [
+        { "value": "sms", "label": "문자메시지(SMS)" },
+        { "value": "email", "label": "e-mail" },
+        { "value": "mail", "label": "우편" },
+        { "value": "fax", "label": "팩스" },
+        { "value": "phone", "label": "유선(전화)" },
+        { "value": "decline", "label": "신청안함" }
+      ]
+    },
+    {
+      "key": "notice_email",
+      "type": "text",
+      "label": "안내 받을 e-mail",
+      "section": "notice",
+      "maxLength": 100,
+      "visible_when": { "field": "notice_methods", "has": "email" }
+    },
+    {
+      "key": "notice_fax",
+      "type": "phone",
+      "label": "안내 받을 팩스번호",
+      "section": "notice",
+      "visible_when": { "field": "notice_methods", "has": "fax" }
     },
     {
       "key": "payout_account_mode",

@@ -78,6 +78,33 @@
     { "source": "claim.written_date.day", "kind": "text", "page": 4, "x": 199.6, "y": 411 },
     { "source": "claim.accident_type", "kind": "check", "page": 1, "x": 81, "y": 471, "value": "disease", "size": 10 },
     { "source": "claim.accident_type", "kind": "check", "page": 1, "x": 216, "y": 471, "value": "injury", "size": 10 },
-    { "source": "claim.accident_type", "kind": "check", "page": 1, "x": 216, "y": 471, "value": "traffic", "size": 10 }
+    { "source": "claim.accident_type", "kind": "check", "page": 1, "x": 216, "y": 471, "value": "traffic", "size": 10 },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 100.5,
+      "y": 601.8,
+      "value": "email",
+      "size": 6.6
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 287.4,
+      "y": 601.8,
+      "value": "fax",
+      "size": 6.6
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 424.5,
+      "y": 601.8,
+      "value": "phone",
+      "size": 6.6
+    }
   ]
 }

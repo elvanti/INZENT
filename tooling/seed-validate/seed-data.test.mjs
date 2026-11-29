@@ -36,10 +36,16 @@ describe('저장소 data/ 시드', () => {
     expect(files.filter((f) => !isSeedJsonPath(f.path)).map((f) => f.path)).toEqual([]);
   });
 
-  it('생명 청구서는 보상 안내 방법(notice_methods) 칸이 연결돼 있다(원본에 칸이 없는 푸본현대만 예외)', () => {
-    const NO_BOX = ['claim-forms/life/fubonhyundai_life/v1.json'];
+  it('생명·손해 청구서는 보상 안내 방법(notice_methods) 칸이 연결돼 있다(원본에 칸이 없는 양식만 예외)', () => {
+    const NO_BOX = [
+      'life/fubonhyundai_life',
+      'non_life/aig_general',
+      'non_life/kakaopay_insurance',
+      'non_life/heungkuk_fire', // 기재란만
+      'non_life/db_insurance', // 모집인 문자안내뿐
+    ].map((k) => `claim-forms/${k}/v1.json`);
     const missing = files
-      .filter((f) => /^claim-forms\/life\/[^/]+\/v1\.json$/.test(f.path) && !NO_BOX.includes(f.path))
+      .filter((f) => /^claim-forms\/(life|non_life)\/[^/]+\/v1\.json$/.test(f.path) && !NO_BOX.includes(f.path))
       .filter(
         (f) => !f.data.fieldMap.some((/** @type {{ source: string }} */ i) => i.source === 'field.notice_methods'),
       )

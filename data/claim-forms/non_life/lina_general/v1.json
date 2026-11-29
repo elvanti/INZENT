@@ -69,6 +69,51 @@
       "y": 393.2,
       "value": "traffic",
       "size": 7.6
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 150.4,
+      "y": 508.1,
+      "value": "sms",
+      "size": 6.2
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 189.8,
+      "y": 508.1,
+      "value": "email",
+      "size": 6.2
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 406.2,
+      "y": 508.1,
+      "value": "phone",
+      "size": 6.2
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 465.8,
+      "y": 508.1,
+      "value": "mail",
+      "size": 6.2
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 499.1,
+      "y": 508.1,
+      "value": "decline",
+      "size": 6.2
     }
   ]
 }
