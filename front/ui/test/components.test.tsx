@@ -78,6 +78,18 @@ describe('Field / TextField / Textarea', () => {
     expect((screen.getByLabelText('잠김') as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByLabelText('설명').getAttribute('rows')).toBe('4');
   });
+  it('날짜 칸은 연도 4자리까지(max 기본 9999-12-31, 지정하면 그 값), 다른 칸에는 max 없음', () => {
+    render(
+      <>
+        <TextField label="사고일" type="date" />
+        <TextField label="지급일" type="date" max="2026-12-31" />
+        <TextField label="이름" />
+      </>,
+    );
+    expect(screen.getByLabelText('사고일').getAttribute('max')).toBe('9999-12-31');
+    expect(screen.getByLabelText('지급일').getAttribute('max')).toBe('2026-12-31');
+    expect(screen.getByLabelText('이름').getAttribute('max')).toBeNull();
+  });
 });
 
 describe('Select', () => {

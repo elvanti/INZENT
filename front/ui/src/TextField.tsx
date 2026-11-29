@@ -19,6 +19,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           ref={ref}
           {...ctrl}
           {...rest}
+          // 크롬 날짜 칸은 max 가 없으면 연도를 6자리까지 받아 "20261124"를 이어 치면 202611-…이 된다
+          max={rest.max ?? (rest.type === 'date' ? '9999-12-31' : undefined)}
           required={required}
           autoComplete={autoComplete}
           className={[styles.control, className].filter(Boolean).join(' ')}
