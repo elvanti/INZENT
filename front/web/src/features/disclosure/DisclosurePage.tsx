@@ -1,12 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import {
+  HIRA_DOC_LABEL,
   evaluateDisclosure,
+  mergeHiraDocuments,
+  parseHiraDocument,
   type BasicVisit,
   type DisclosureReport,
   type Finding,
+  type ParsedHiraDocument,
   type QuestionResult,
   type Verdict,
 } from '@bozone/shared';
+import { PdfOpenError, readHiraPdf } from './pdf';
 import { DatePicker, InlineNotice, PageHeader, StatusBadge, ToggleBadgeGroup, type StatusTone } from '@bozone/ui';
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@bozone/ui/shadcn';
 
@@ -48,6 +53,36 @@ function toVisit(r: Row, seq: number): BasicVisit {
     days: Math.max(1, Number(r.days) || 1),
     totalCost: null,
   };
+}
+
+type PdfStatus = 'reading' | 'ok' | 'need-password' | 'wrong-password' | 'error';
+type PdfFile = {
+  id: number;
+  name: string;
+  bytes: Uint8Array;
+  status: PdfStatus;
+  doc?: ParsedHiraDocument;
+  error?: string;
+};
+const PDF_STATUS: Record<PdfStatus, { label: string; tone: StatusTone }> = {
+  reading: { label: '읽는 중', tone: 'neutral' },
+  ok: { label: '읽음', tone: 'success' },
+  'need-password': { label: '비밀번호 필요', tone: 'warning' },
+  'wrong-password': { label: '비밀번호 틀림', tone: 'warning' },
+  error: { label: '읽기 실패', tone: 'danger' },
+};
+
+async function openPdf(f: PdfFile, password: string): Promise<Partial<PdfFile>> {
+  try {
+    return { status: 'ok', doc: parseHiraDocument(await readHiraPdf(f.bytes, password), f.name), error: undefined };
+  } catch (e) {
+    if (e instanceof PdfOpenError)
+      return {
+        status: e.code === 'NEED_PASSWORD' ? 'need-password' : e.code === 'WRONG_PASSWORD' ? 'wrong-password' : 'error',
+        error: e.message,
+      };
+    return { status: 'error', error: e instanceof Error ? e.message : '읽지 못했습니다.' };
+  }
 }
 
 function FindingItem({ f }: { f: Finding }) {
@@ -98,37 +133,67 @@ function Question({ q }: { q: QuestionResult }) {
 }
 
 /**
- * 고지의무 판정 화면(UX-33). 진료 내역을 직접 입력해 엔진(hira-disclosure)으로 판정한다.
- * 심평원 PDF는 엔진 밖(pdf.js)에서 글자 조각을 뽑아야 해서 이 화면에서는 받지 않는다. 입력은 저장·전송하지 않는다.
+ * 고지의무 판정 화면(UX-33). 심평원 '내 진료정보 열람' PDF를 올리거나 진료 내역을 직접 입력해 엔진(hira-disclosure)으로 판정한다.
+ * PDF가 있으면 PDF 기록으로, 없으면 직접 입력으로 판정한다. 파일·입력은 이 브라우저 메모리에서만 다루고 저장·전송하지 않는다.
  */
 export function DisclosurePage() {
   const [referenceDate, setReferenceDate] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
+  const [pdfs, setPdfs] = useState<PdfFile[]>([]);
+  const [password, setPassword] = useState('');
   const [report, setReport] = useState<DisclosureReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const valid = useMemo(() => rows.filter((r) => r.date), [rows]);
+  const docs = pdfs.flatMap((f) => (f.status === 'ok' && f.doc ? [f.doc] : []));
   const patch = (i: number, p: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const patchPdf = (id: number, p: Partial<PdfFile>) =>
+    setPdfs((fs) => fs.map((f) => (f.id === id ? { ...f, ...p } : f)));
+
+  const addPdfs = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = [...(e.target.files ?? [])];
+    e.target.value = '';
+    const added = await Promise.all(
+      picked.map(async (f, i) => ({
+        id: Date.now() + i,
+        name: f.name,
+        bytes: new Uint8Array(await f.arrayBuffer()),
+        status: 'reading' as const,
+      })),
+    );
+    setReport(null);
+    setPdfs((fs) => [...fs, ...added]);
+    for (const f of added) patchPdf(f.id, await openPdf(f, password));
+  };
+  const retryLocked = async () => {
+    for (const f of pdfs.filter((x) => x.status === 'need-password' || x.status === 'wrong-password')) {
+      patchPdf(f.id, { status: 'reading' });
+      patchPdf(f.id, await openPdf(f, password));
+    }
+  };
 
   const run = () => {
     setError(null);
-    if (!referenceDate) {
+    if (!docs.length && !referenceDate) {
       setError('기준일을 입력해 주세요.');
       return;
     }
     try {
       setReport(
-        evaluateDisclosure(
-          {
-            basic: valid.map((r, i) => toVisit(r, i + 1)),
-            detail: [],
-            prescriptions: [],
-            summary: [],
-            printedOn: referenceDate,
-            warnings: [],
-          },
-          { referenceDate },
-        ),
+        docs.length
+          ? // 기준일을 비우면 엔진이 PDF 출력일을 쓴다
+            evaluateDisclosure(mergeHiraDocuments(docs), { referenceDate: referenceDate ?? undefined })
+          : evaluateDisclosure(
+              {
+                basic: valid.map((r, i) => toVisit(r, i + 1)),
+                detail: [],
+                prescriptions: [],
+                summary: [],
+                printedOn: referenceDate!,
+                warnings: [],
+              },
+              { referenceDate: referenceDate! },
+            ),
       );
     } catch (e) {
       setReport(null);
@@ -140,18 +205,72 @@ export function DisclosurePage() {
     <div className="flex flex-col gap-4">
       <PageHeader title="고지의무 판정" description="진료 내역으로 표준체·간편체 알릴의무 항목을 판정합니다." />
       <InlineNotice tone="warning">
-        참고용 판정이며 실제 고지 여부는 보험사 청약서 질문과 심사로 정해집니다. 입력한 진료 정보는 저장되지 않습니다.
+        참고용 판정이며 실제 고지 여부는 보험사 청약서 질문과 심사로 정해집니다. 올린 PDF와 입력한 진료 정보는 이
+        기기에서만 읽고 저장·전송하지 않습니다.
       </InlineNotice>
       <Card>
         <CardHeader>
-          <CardTitle>입력</CardTitle>
+          <CardTitle>심평원 진료정보 PDF</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            심평원 &lsquo;내 진료정보 열람&rsquo;에서 받은 PDF(기본진료·세부진료·처방조제·진료정보요약)를 올리면 그
+            기록으로 판정합니다. 여러 파일을 함께 올릴 수 있습니다.
+          </p>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="disc-pdf">PDF 올리기</Label>
+            <Input id="disc-pdf" type="file" accept="application/pdf,.pdf" multiple onChange={(e) => void addPdfs(e)} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="disc-pw">PDF 비밀번호(잠긴 파일만)</Label>
+            <div className="flex gap-2">
+              <Input
+                id="disc-pw"
+                type="password"
+                autoComplete="off"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <Button
+                variant="secondary"
+                disabled={!pdfs.some((f) => f.status === 'need-password' || f.status === 'wrong-password')}
+                onClick={() => void retryLocked()}
+              >
+                다시 열기
+              </Button>
+            </div>
+          </div>
+          {pdfs.length ? (
+            <ul className="flex flex-col gap-1 text-sm" aria-label="올린 PDF">
+              {pdfs.map((f) => (
+                <li key={f.id} className="flex flex-wrap items-center gap-2">
+                  <StatusBadge tone={PDF_STATUS[f.status].tone}>{PDF_STATUS[f.status].label}</StatusBadge>
+                  <span className="break-all">{f.name}</span>
+                  {f.doc ? <span className="text-muted-foreground">{HIRA_DOC_LABEL[f.doc.kind]}</span> : null}
+                  {f.error ? <span className="text-muted-foreground">{f.error}</span> : null}
+                  <Button
+                    variant="secondary"
+                    onClick={() => (setPdfs((fs) => fs.filter((x) => x.id !== f.id)), setReport(null))}
+                  >
+                    빼기
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>{docs.length ? '판정' : '직접 입력'}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="disc-ref">기준일(가입일)</Label>
+            <Label htmlFor="disc-ref">기준일(가입일){docs.length ? ' — 비우면 PDF 출력일' : ''}</Label>
             <DatePicker id="disc-ref" aria-label="기준일" value={referenceDate} onChange={setReferenceDate} />
           </div>
-          {rows.map((r, i) => (
+          {/* PDF를 올렸으면 PDF 기록으로만 판정한다(직접 입력과 섞지 않음) */}
+          {(docs.length ? [] : rows).map((r, i) => (
             <fieldset key={i} className="grid gap-2 rounded-md border p-3 sm:grid-cols-3">
               <legend className="px-1 text-xs text-muted-foreground">진료 {i + 1}</legend>
               <DatePicker aria-label={`진료일 ${i + 1}`} value={r.date} onChange={(v) => patch(i, { date: v })} />
@@ -199,9 +318,11 @@ export function DisclosurePage() {
             </fieldset>
           ))}
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setRows((rs) => [...rs, emptyRow()])}>
-              진료 추가
-            </Button>
+            {docs.length ? null : (
+              <Button variant="secondary" onClick={() => setRows((rs) => [...rs, emptyRow()])}>
+                진료 추가
+              </Button>
+            )}
             <Button onClick={run}>판정</Button>
           </div>
           {error ? <InlineNotice tone="danger">{error}</InlineNotice> : null}
@@ -212,6 +333,11 @@ export function DisclosurePage() {
         <Card aria-label="판정 결과">
           <CardHeader>
             <CardTitle>결과(기준일 {report.referenceDate})</CardTitle>
+            {report.dataFrom ? (
+              <p className="text-xs text-muted-foreground">
+                자료 {report.dataFrom} ~ {report.dataTo}
+              </p>
+            ) : null}
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex gap-2 text-xs text-muted-foreground">

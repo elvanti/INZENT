@@ -11,7 +11,7 @@ PDF ─(호출자: pdf.js, 암호 해제)→ 페이지별 글자 조각(x·y·�
     → formatDisclosureReport 글로 출력
 ```
 
-PDF를 여는 일은 엔진이 하지 않는다. shared는 의존성을 늘리지 않기 위해 pdf.js에 의존하지 않는다. 화면과 CLI 쪽의 `test/poc/hira-disclosure/src/lib/pdf.ts`가 PDF를 연다.
+PDF를 여는 일은 엔진이 하지 않는다. shared는 의존성을 늘리지 않기 위해 pdf.js에 의존하지 않는다. 앱 화면은 `front/web/src/features/disclosure/pdf.ts`, PoC·CLI는 `test/poc/hira-disclosure/src/lib/pdf.ts`가 PDF를 연다.
 
 ## 문서 종류 판별
 
