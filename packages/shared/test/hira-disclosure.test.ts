@@ -336,3 +336,20 @@ describe('문서 합치기', () => {
     expect(h.warnings.join(' ')).toContain('내용이 같아');
   });
 });
+
+describe('S4 계속 7일 이상 치료', () => {
+  // 사용자 기준(2026-11-29): 약을 7일 받으면 7일치를 먹은 것 — 외래 1회라도 7일 처방이면 7일 치료
+  const one = (code: string, name: string, days: number) => {
+    const v = visit('2024-05-01', '여덟의원', code, name);
+    const p = pharmacy('2024-05-01', '여덟약국', code);
+    const r = rx('2024-05-01', '여덟약국', '가나정_(1정)', 'acetaminophen', days);
+    return { basic: [v, p], detail: [], prescriptions: [r], summary: [], printedOn: '2026-01-16', warnings: [] } as HiraHistory;
+  };
+  const s4 = (h: HiraHistory, g: string) =>
+    evaluateDisclosure(h).standard.find((x) => x.id === 'S4')!.findings.find((f) => f.groupKey === g)?.verdict;
+
+  it('외래 1회 + 7일 처방은 고지, 6일은 아님', () => {
+    expect(s4(one('AJ209', '급성 기관지염', 7), 'J20')).toBe('disclose');
+    expect(s4(one('AJ209', '급성 기관지염', 6), 'J20')).not.toBe('disclose');
+  });
+});
