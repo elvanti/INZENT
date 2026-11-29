@@ -7,10 +7,11 @@ import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
 import { errorOf } from '../../../platform/api/errors';
-import { useDeleteCustomerMutation, useGetCustomerQuery, useGetFeaturesQuery } from '../api';
+import { useDeleteCustomerMutation, useGetCustomerQuery, useGetFeaturesQuery, useUpdateCustomerMutation } from '../api';
 import { readSensitive, writeSensitive, type SensitiveValues } from '../flows';
 import type { CustomerDetail as CustomerDetailData } from '../model/types';
 import { AccountsPanel } from './AccountsPanel';
+import { fieldsWithRrn } from './CustomerForm';
 import { ConsentsPanel, CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
 import styles from './customers.module.css';
 
@@ -118,6 +119,7 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
   const dispatch = useAppDispatch();
   const sec = useAppSelector((s) => selectSession(s).me?.security);
   const features = useGetFeaturesQuery();
+  const [updateCustomer] = useUpdateCustomerMutation();
   const rrnEnabled = features.data?.features.customer_rrn_storage === true;
   const [values, setValues] = useState<SensitiveValues | null>(null);
   const [editing, setEditing] = useState(false);
@@ -150,8 +152,17 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
     setError(null);
     const rrnText = `${rrn.slice(0, 6)}-${rrn.slice(6)}`;
     try {
+      // 암호문만 보내면 서버는 앞 6자리·뒤 첫 숫자를 몰라 생년월일·성별이 비고 비대면 서명 링크를 못 만든다 — 수정 화면처럼 먼저 저장
+      const version = writeRrn
+        ? (
+            await updateCustomer({
+              id: customer.id,
+              body: { version: customer.version, fields: fieldsWithRrn(customer, rrn) },
+            }).unwrap()
+          ).version
+        : customer.version;
       await dispatch(
-        writeSensitive(customer.id, customer.ownerUserId, customer.version, {
+        writeSensitive(customer.id, customer.ownerUserId, version, {
           ...(writeNote ? { medicalNote: note } : {}),
           ...(writeRrn ? { rrn: rrnText } : {}),
         }),

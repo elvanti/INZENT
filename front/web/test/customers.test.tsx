@@ -146,6 +146,34 @@ describe('고객 상세', () => {
     expect(await screen.findByText(NOTE)).toBeTruthy();
     await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/customers/${C1}/sensitive`)).toBe(true));
   });
+
+  it('주민번호 13자리 입력: 앞 6자리·뒤 첫 숫자를 먼저 고객 정보로 저장(생년월일·성별은 서버가 정함) → 그 버전으로 암호화', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(fresh());
+    const bare = detail({ birthDate: null, gender: null, rrnMasked: '', rrnStored: false });
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, bare],
+      'GET /v1/me/features': () => [200, { features: { customer_rrn_storage: true } }],
+      [`PATCH /v1/customers/${C1}`]: () => [200, { ...bare, birthDate: '1990-01-01', gender: 'M', rrnMasked: '900101-1******', version: 2 }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      [`PUT /v1/customers/${C1}/sensitive`]: () => [200, { id: C1, version: 3, hasRrn: true, hasMedicalNote: false }],
+    });
+    renderApp(`/customers/${C1}`);
+    fireEvent.click(await screen.findByRole('button', { name: '주민번호 13자리 입력' }));
+    type('주민등록번호 앞 6자리', '900101');
+    type('주민등록번호 뒤 7자리', '1234567');
+    fireEvent.click(screen.getByRole('button', { name: '암호화해 저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('PUT'))).toBe(true));
+    const keys = api.calls.map((c) => c.key);
+    expect(keys.indexOf(`PATCH /v1/customers/${C1}`)).toBeLessThan(keys.indexOf(`PUT /v1/customers/${C1}/sensitive`));
+    const patch = api.calls.find((c) => c.key.startsWith('PATCH'))!;
+    expect(patch.body).toMatchObject({ version: 1, fields: { rrnFront6: '900101', rrnBack1: '1', birthDate: null, gender: 'M', name: '홍길동' } });
+    expect(JSON.stringify(patch.body)).not.toContain('234567');
+    const put = api.calls.find((c) => c.key.startsWith('PUT'))!;
+    expect(put.body).toMatchObject({ version: 2 });
+    expect(JSON.stringify(put.body)).not.toContain('1234567');
+  });
 });
 
 describe('고객 부가 기록', () => {
