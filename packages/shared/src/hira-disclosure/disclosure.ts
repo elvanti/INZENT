@@ -24,7 +24,7 @@ export interface DisclosureOptions {
   referenceDate?: string;
   /** 표준체 5년 입원 기준 일수. 기본 1(하루 입원도 고지, 2026-11-29 사용자 기준). 상품 기준이 따로 있을 때만 올린다 — 이보다 짧은 입원은 '확인 필요'. */
   inpatientMinDays?: number;
-  /** '계속하여' 판단: 진료 사이(투약은 같은 성분 처방 사이) 빈 날이 이 이하이면 이어진 것으로 본다. 기본 7일. */
+  /** '계속하여 투약' 판단: 같은 성분 처방 사이 빈 날이 이 이하이면 이어진 것으로 본다. 기본 7일. (계속 치료는 진료 횟수로 센다) */
   continuityGapDays?: number;
   /** 상시 복용 판단: 같은 성분 처방 사이 빈 날 허용. 기본 30일. */
   chronicGapDays?: number;
@@ -86,8 +86,8 @@ export interface DiseaseSummary {
   surgeries: SurgeryRecord[];
   exams: { date: string; provider: string; names: string[] }[];
   medications: MedicationCourse[];
-  /** 진료·투약을 이어 붙인 치료 기간 */
-  episodes: Chain[];
+  /** 병원 진료(외래·입원) 날짜와 기관 — 계속 치료 횟수를 센다 */
+  visits: { date: string; provider: string }[];
   majorDisease: string | null;
   /** 한 줄 요약 */
   line: string;
@@ -126,7 +126,7 @@ export const DEFAULT_DISCLOSURE_OPTIONS: Required<Omit<DisclosureOptions, 'refer
 
 /** 수술로 보는 이름. 처치·시술은 들어가지 않게 좁게 잡는다. */
 const SURGERY_NAME =
-  /수술|절제술|적출술|치환술|성형술|문합술|이식술|고정술|개두술|개흉술|개복술|제왕절개|재건술|우회술|복강경하|관절경하|흉강경하/;
+  /냉동응고|수술|절제술|적출술|치환술|성형술|문합술|이식술|고정술|개두술|개흉술|개복술|제왕절개|재건술|우회술|복강경하|관절경하|흉강경하/;
 /** 수술 분류 안의 처치·재료(수술로 보지 않음). 응급고정술은 목 보호대(Cervical Collar)·부목을 채우는 처치다(실제 심평원 자료, 2026-11-29). */
 const NOT_SURGERY =
   /응급고정|COLLAR|보조기|보호대|드레싱|소독|부목|캐스트|기브스|석고|치료재료|재료대|창상처치|단순처치|도뇨|관장|천자|세척|흡인|치석|충전|치근|치주|발치|교정|처치료|FORCEPS|SNARE|CLIP|NEEDLE/i;
@@ -487,9 +487,6 @@ function summarize(
     }
   }
   medications.sort((a, b) => b.coveredDays - a.coveredDays);
-  // 계속 치료는 병원 진료(입원 포함)만 센다 — 처방 일수는 투약(30일)에서만 본다(2026-11-29 사용자 기준: 7일 처방 ≠ 7일 연속 처치)
-  const intervals: Interval[] = encs.map((e) => ({ start: e.date, end: e.end }));
-  const episodes = chainIntervals(intervals, opt.continuityGapDays);
   const dates = [...encs.map((e) => e.date), ...g.rx.map((r) => r.date)].sort();
   const hinted = hintNames.get(g.key);
   const diseaseName = g.key === UNLINKED ? '상병 미확인 처방' : (latest?.diseaseName ?? hinted?.name ?? '');
@@ -507,7 +504,7 @@ function summarize(
     surgeries,
     exams: [...examMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
     medications,
-    episodes,
+    visits: encs.map((e) => ({ date: e.date, provider: e.provider })),
     majorDisease: majorDiseaseOf(g.key === UNLINKED ? null : kcd)?.label ?? null,
     line: '',
   };
@@ -722,12 +719,10 @@ function s4(ctx: Ctx): QuestionResult {
         `${s.level === 'surgery' ? '수술' : '수술 여부 확인'} ${s.date} ${s.name}(${s.provider})`,
       );
     }
-    const ep = d.episodes.filter((e) => overlaps(e, w) && e.spanDays >= 7).sort((a, b) => b.spanDays - a.spanDays)[0];
-    if (ep)
-      mark(
-        'disclose',
-        `계속 치료 ${ep.spanDays}일(${ep.start}~${ep.end}, 진료 사이 ${ctx.opt.continuityGapDays}일 이하 간격)`,
-      );
+    // 계속 7일 이상 치료 = 같은 병(KCD 앞 3자리)으로 병원 진료를 받은 횟수(2026-11-29 사용자 기준). 처방 일수는 30일 투약에서만 센다.
+    const treated = d.visits.filter((v) => v.date >= w.start && v.date <= w.end);
+    if (treated.length >= 7)
+      mark('disclose', `계속 치료 ${treated.length}회(${treated[0]!.date}~${treated[treated.length - 1]!.date})`);
     const med = d.medications
       .filter((m) => overlaps(m, w) && m.coveredDays >= 30)
       .sort((a, b) => b.coveredDays - a.coveredDays)[0];
@@ -747,7 +742,7 @@ function s4(ctx: Ctx): QuestionResult {
     findings,
     [
       ...coverageNote(ctx, w.start),
-      `'계속 치료'는 병원 진료 날짜로만 세고 진료 사이 빈 날이 ${ctx.opt.continuityGapDays}일 이하면 이어진 것으로 봤다. 처방 일수는 '계속 30일 투약'에서만 센다.`,
+      "'계속 7일 이상 치료'는 같은 병(KCD 앞 3자리)으로 병원 진료를 받은 횟수로 셌다. 처방 일수는 '계속 30일 투약'에서만 센다.",
     ],
   );
 }

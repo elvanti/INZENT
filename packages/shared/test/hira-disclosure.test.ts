@@ -158,6 +158,8 @@ describe('분류 규칙', () => {
     expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '치근활택술[1/3악당]' })).toBeNull();
     expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '절개술[배농포함]' })).toBe('check');
     expect(classifySurgery({ category: '검사료/자체검사(양방)', name: '결장경검사' })).toBeNull();
+    // 티눈 냉동응고술은 수술(2026-11-29 사용자 기준)
+    expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '티눈제거술(전기소작,냉동응고술 또는 약물밀봉대)' })).toBe('surgery');
     // '고정술'이 들어가도 응급고정술(목 보호대·부목 채우기)은 처치다. 골절 내고정술은 수술
     expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '응급고정술[Cervical Collar 착용 등을 이용한경추부 고정]' })).toBeNull();
     expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '관혈적정복술-내고정술' })).toBe('surgery');
@@ -338,7 +340,7 @@ describe('문서 합치기', () => {
 });
 
 describe('S4 계속 7일 이상 치료', () => {
-  // 사용자 기준(2026-11-29): 7일 처방은 7일 투약이지 7일 연속 처치가 아니다 — 계속 치료는 병원 진료 날짜로만 센다
+  // 사용자 기준(2026-11-29): 계속 치료는 같은 병으로 받은 진료 횟수. 7일 처방은 7일 투약이지 7일 치료가 아니다
   const hist = (visitDates: string[], rxDays: number) =>
     ({
       basic: visitDates.flatMap((d) => [visit(d, '여덟의원', 'AJ209', '급성 기관지염'), pharmacy(d, '여덟약국', 'AJ209')]),
@@ -357,10 +359,11 @@ describe('S4 계속 7일 이상 치료', () => {
     expect(s4(hist(['2024-05-01'], 30))!.reasons.join(' ')).toMatch(/계속 투약 30일/);
   });
 
-  it('진료가 7일에 걸쳐 이어지면(1일·4일·7일) 계속 치료로 고지', () => {
-    const f = s4(hist(['2024-05-01', '2024-05-04', '2024-05-07'], 3))!;
+  it('같은 병으로 진료 7회면 계속 치료로 고지(간격 무관), 6회는 아님', () => {
+    const seven = ['2022-01-03', '2022-06-10', '2023-02-01', '2023-09-09', '2024-01-15', '2024-08-20', '2025-03-03'];
+    const f = s4(hist(seven, 3))!;
     expect(f.verdict).toBe('disclose');
-    expect(f.reasons.join(' ')).toMatch(/계속 치료 7일\(2024-05-01~2024-05-07/);
-    expect(s4(hist(['2024-05-01', '2024-05-06'], 5))).toBeUndefined(); // 6일
+    expect(f.reasons.join(' ')).toContain('계속 치료 7회(2022-01-03~2025-03-03)');
+    expect(s4(hist(seven.slice(0, 6), 3))).toBeUndefined();
   });
 });

@@ -221,7 +221,7 @@ export function App() {
           <div className="field">
             <label htmlFor="gap">&lsquo;계속하여&rsquo; 허용 간격(일)</label>
             <input id="gap" type="number" min={0} value={continuityGapDays} onChange={(e) => setContinuityGapDays(Math.max(0, Number(e.target.value)))} />
-            <span className="muted small">진료 사이 빈 날이 이 이하이면 이어진 치료로 봄(처방 일수는 30일 투약에서만)</span>
+            <span className="muted small">같은 성분 처방 사이 빈 날이 이 이하이면 이어진 투약으로 봄(계속 치료는 진료 횟수)</span>
           </div>
         </div>
       </section>
