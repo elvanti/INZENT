@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import '../../app-harness';
-import { DisclosurePage } from '../../../src/features/disclosure';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { renderApp, signedIn } from '../../app-harness';
 
 afterEach(cleanup);
 
 describe('고지의무 판정(UX-33)', () => {
   it('기준일 없이 판정하면 안내하고, 입력하면 3분류 결과를 보인다', () => {
-    render(<DisclosurePage />);
+    // 고객 검색(PDF 비밀번호 자동)이 API 훅을 써서 앱 안에서 그린다
+    signedIn();
+    renderApp('/tools/disclosure');
     expect(screen.getByText(/참고용 판정/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '판정' }));
     expect(screen.getByText('기준일을 입력해 주세요.')).toBeTruthy();

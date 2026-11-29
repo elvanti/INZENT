@@ -11,6 +11,7 @@ import {
   type QuestionResult,
   type Verdict,
 } from '@bozone/shared';
+import { generatedApi } from '../../platform/api/generated';
 import { PdfOpenError, readHiraPdf } from './pdf';
 import { DatePicker, InlineNotice, PageHeader, StatusBadge, ToggleBadgeGroup, type StatusTone } from '@bozone/ui';
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@bozone/ui/shadcn';
@@ -72,17 +73,26 @@ const PDF_STATUS: Record<PdfStatus, { label: string; tone: StatusTone }> = {
   error: { label: '읽기 실패', tone: 'danger' },
 };
 
-async function openPdf(f: PdfFile, password: string): Promise<Partial<PdfFile>> {
-  try {
-    return { status: 'ok', doc: parseHiraDocument(await readHiraPdf(f.bytes, password), f.name), error: undefined };
-  } catch (e) {
-    if (e instanceof PdfOpenError)
-      return {
-        status: e.code === 'NEED_PASSWORD' ? 'need-password' : e.code === 'WRONG_PASSWORD' ? 'wrong-password' : 'error',
-        error: e.message,
-      };
-    return { status: 'error', error: e instanceof Error ? e.message : '읽지 못했습니다.' };
+// 고객 고르기: 고객 feature 엔드포인트를 생성 훅으로 직접 쓴다(claims 와 같은 방식)
+const { useListCustomersQuery } = generatedApi;
+/** 심평원 PDF 비밀번호 = 주민번호 앞 6자리(2026-11-29 사용자 확인). rrnMasked 는 '920408-1******' */
+const front6Of = (rrnMasked: string) => (/^\d{6}/.test(rrnMasked) ? rrnMasked.slice(0, 6) : '');
+
+/** 비밀번호 후보를 차례로 넣어 본다(잠기지 않은 파일은 아무 비밀번호로도 열린다). 후보가 없으면 그냥 연다. */
+async function openPdf(f: PdfFile, passwords: string[]): Promise<Partial<PdfFile>> {
+  const tries = [...new Set(passwords.filter(Boolean))];
+  let locked: Partial<PdfFile> = {};
+  for (const pw of tries.length ? tries : ['']) {
+    try {
+      return { status: 'ok', doc: parseHiraDocument(await readHiraPdf(f.bytes, pw), f.name), error: undefined };
+    } catch (e) {
+      if (!(e instanceof PdfOpenError))
+        return { status: 'error', error: e instanceof Error ? e.message : '읽지 못했습니다.' };
+      if (e.code === 'NOT_PDF') return { status: 'error', error: e.message };
+      locked = { status: e.code === 'NEED_PASSWORD' ? 'need-password' : 'wrong-password', error: e.message };
+    }
   }
+  return locked;
 }
 
 function FindingItem({ f }: { f: Finding }) {
@@ -141,6 +151,12 @@ export function DisclosurePage() {
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [pdfs, setPdfs] = useState<PdfFile[]>([]);
   const [password, setPassword] = useState('');
+  const [customerQ, setCustomerQ] = useState('');
+  const [customer, setCustomer] = useState<{ name: string; front6: string } | null>(null);
+  const found = useListCustomersQuery(
+    { q: customerQ, sort: 'name', limit: 5, offset: 0 },
+    { skip: customerQ.trim().length === 0 },
+  );
   const [report, setReport] = useState<DisclosureReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -163,13 +179,20 @@ export function DisclosurePage() {
     );
     setReport(null);
     setPdfs((fs) => [...fs, ...added]);
-    for (const f of added) patchPdf(f.id, await openPdf(f, password));
+    for (const f of added) patchPdf(f.id, await openPdf(f, [password, customer?.front6 ?? '']));
   };
-  const retryLocked = async () => {
+  const retryLocked = async (front6 = customer?.front6 ?? '') => {
     for (const f of pdfs.filter((x) => x.status === 'need-password' || x.status === 'wrong-password')) {
       patchPdf(f.id, { status: 'reading' });
-      patchPdf(f.id, await openPdf(f, password));
+      patchPdf(f.id, await openPdf(f, [password, front6]));
     }
+  };
+  const pickCustomer = (c: { name: string; rrnMasked: string }) => {
+    const front6 = front6Of(c.rrnMasked);
+    setCustomer({ name: c.name, front6 });
+    setCustomerQ('');
+    // 이미 올려 둔 잠긴 파일을 이 고객의 주민번호 앞 6자리로 바로 다시 연다
+    if (front6) void retryLocked(front6);
   };
 
   const run = () => {
@@ -218,11 +241,40 @@ export function DisclosurePage() {
             기록으로 판정합니다. 여러 파일을 함께 올릴 수 있습니다.
           </p>
           <div className="flex flex-col gap-1">
+            <Label htmlFor="disc-cust">고객(잠긴 PDF는 이 고객의 주민번호 앞 6자리로 자동으로 엽니다)</Label>
+            <Input
+              id="disc-cust"
+              autoComplete="off"
+              placeholder="고객 이름"
+              value={customerQ || customer?.name || ''}
+              onChange={(e) => (setCustomerQ(e.target.value), setCustomer(null))}
+            />
+            {found.data && customerQ ? (
+              <ul className="flex flex-col gap-1" aria-label="고객 검색 결과">
+                {found.data.items.map((c) => (
+                  <li key={c.id}>
+                    <Button variant="secondary" onClick={() => pickCustomer(c)}>
+                      {c.name} {c.rrnMasked ? `· ${c.rrnMasked.slice(0, 6)}` : ''}
+                    </Button>
+                  </li>
+                ))}
+                {found.data.items.length === 0 ? (
+                  <li className="text-sm text-muted-foreground">일치하는 고객이 없습니다.</li>
+                ) : null}
+              </ul>
+            ) : null}
+            {customer && !customer.front6 ? (
+              <p className="text-sm text-muted-foreground">
+                이 고객은 주민번호가 없어 자동으로 열 수 없습니다. 아래에 비밀번호를 넣어 주세요.
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-col gap-1">
             <Label htmlFor="disc-pdf">PDF 올리기</Label>
             <Input id="disc-pdf" type="file" accept="application/pdf,.pdf" multiple onChange={(e) => void addPdfs(e)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="disc-pw">PDF 비밀번호(잠긴 파일만)</Label>
+            <Label htmlFor="disc-pw">PDF 비밀번호(자동으로 안 열릴 때만)</Label>
             <div className="flex gap-2">
               <Input
                 id="disc-pw"

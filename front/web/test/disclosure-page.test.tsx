@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { BASIC_COLUMNS, hiraPage } from './fixtures/hira-pages';
 import { PdfOpenError } from '../src/features/disclosure/pdf';
-import { renderApp, signedIn } from './app-harness';
+import { fakeApi, renderApp, signedIn } from './app-harness';
 
 const read = vi.hoisted(() => vi.fn());
 vi.mock('../src/features/disclosure/pdf', async (orig) => ({
@@ -46,7 +46,7 @@ describe('고지의무 판정 — 심평원 PDF', () => {
     await within(list).findByText('비밀번호 필요');
     // PDF 가 아직 안 열렸으면 직접 입력 칸이 보인다
     expect(screen.getByLabelText('상병코드 1')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('PDF 비밀번호(잠긴 파일만)'), { target: { value: '900101' } });
+    fireEvent.change(screen.getByLabelText('PDF 비밀번호(자동으로 안 열릴 때만)'), { target: { value: '900101' } });
     fireEvent.click(screen.getByRole('button', { name: '다시 열기' }));
     await within(list).findByText('읽음');
     expect(within(list).getByText('기본진료정보')).toBeTruthy();
@@ -71,5 +71,31 @@ describe('고지의무 판정 — 심평원 PDF', () => {
     fireEvent.click(within(list).getByRole('button', { name: '빼기' }));
     await waitFor(() => expect(screen.queryByRole('list', { name: '올린 PDF' })).toBeNull());
     expect(screen.getByLabelText('상병코드 1')).toBeTruthy();
+  });
+  it('고객을 고르면 잠긴 PDF 를 그 고객의 주민번호 앞 6자리로 자동으로 연다(비밀번호 입력 없음)', async () => {
+    read.mockImplementation(async (_b: Uint8Array, pw?: string) => {
+      if (pw !== '920408') throw new PdfOpenError(pw ? 'WRONG_PASSWORD' : 'NEED_PASSWORD', '비밀번호');
+      return [BASIC];
+    });
+    signedIn();
+    fakeApi({
+      'GET /v1/customers?q=%EC%B5%9C&sort=name&limit=5&offset=0': () => [
+        200,
+        { items: [{ id: 'c1', name: '최손해', rrnMasked: '920408-1******' }], total: 1 },
+      ],
+    });
+    renderApp('/tools/disclosure');
+    // 먼저 올리면 잠겨 있다가, 고객을 고르면 다시 열린다
+    upload('기본진료정보.pdf');
+    const list = await screen.findByRole('list', { name: '올린 PDF' });
+    await within(list).findByText('비밀번호 필요');
+    fireEvent.change(screen.getByLabelText(/^고객/), { target: { value: '최' } });
+    fireEvent.click(await screen.findByRole('button', { name: /최손해/ }));
+    await within(list).findByText('읽음');
+    expect(read).toHaveBeenLastCalledWith(expect.any(Uint8Array), '920408');
+    // 고객을 고른 뒤 올린 파일은 바로 열린다
+    upload('처방.pdf');
+    await waitFor(() => expect(within(list).getAllByText('읽음')).toHaveLength(2));
+    expect((screen.getByLabelText('PDF 비밀번호(자동으로 안 열릴 때만)') as HTMLInputElement).value).toBe('');
   });
 });
