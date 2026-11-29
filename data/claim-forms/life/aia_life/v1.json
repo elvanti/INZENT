@@ -127,6 +127,24 @@
       "y": 374.9,
       "value": "traffic",
       "size": 6.6
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 150.2,
+      "y": 548.6,
+      "value": "sms",
+      "size": 6.2
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 150.2,
+      "y": 536.7,
+      "value": "mail",
+      "size": 6.2
     }
   ]
 }

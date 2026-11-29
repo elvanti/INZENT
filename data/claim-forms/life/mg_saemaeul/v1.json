@@ -159,6 +159,16 @@
       "y": 588.8,
       "value": "traffic",
       "size": 5.6
+    },
+    { "source": "field.notice_methods", "kind": "check", "page": 1, "x": 463.3, "y": 140.5, "value": "sms", "size": 6 },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 526.3,
+      "y": 140.5,
+      "value": "decline",
+      "size": 6
     }
   ]
 }

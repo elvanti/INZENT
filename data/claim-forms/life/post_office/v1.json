@@ -307,6 +307,17 @@
       "y": 490.2,
       "value": "traffic",
       "size": 6.9
+    },
+    { "source": "field.notice_methods", "kind": "check", "page": 1, "x": 163, "y": 587, "value": "sms", "size": 6 },
+    { "source": "field.notice_methods", "kind": "check", "page": 1, "x": 278, "y": 587, "value": "mail", "size": 6 },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 311.2,
+      "y": 587,
+      "value": "decline",
+      "size": 6
     }
   ]
 }

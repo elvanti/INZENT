@@ -160,6 +160,33 @@
       "y": 672.5,
       "value": "traffic",
       "size": 6.4
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 239.3,
+      "y": 303.6,
+      "value": "sms",
+      "size": 6.5
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 351.3,
+      "y": 303.6,
+      "value": "email",
+      "size": 6.5
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 406.3,
+      "y": 303.6,
+      "value": "mail",
+      "size": 6.5
     }
   ]
 }

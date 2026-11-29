@@ -65,6 +65,24 @@
     { "source": "field.accident_date", "kind": "text", "page": 1, "x": 233.4, "y": 489.7, "w": 98.8 },
     { "source": "claim.written_date.yy", "kind": "text", "page": 1, "x": 453.6, "y": 67.2 },
     { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 493.6, "y": 67.2 },
-    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 536.6, "y": 67.2 }
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 536.6, "y": 67.2 },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 244.6,
+      "y": 254.1,
+      "value": "sms",
+      "size": 5.4
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 281.1,
+      "y": 254.1,
+      "value": "decline",
+      "size": 5.4
+    }
   ]
 }

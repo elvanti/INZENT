@@ -133,6 +133,42 @@
       "y": 436.2,
       "value": "traffic",
       "size": 7.9
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 393.2,
+      "y": 510.7,
+      "value": "sms",
+      "size": 7.7
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 435.2,
+      "y": 510.7,
+      "value": "mail",
+      "size": 7.8
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 477.6,
+      "y": 510.7,
+      "value": "email",
+      "size": 7.8
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 531.1,
+      "y": 510.7,
+      "value": "decline",
+      "size": 7.7
     }
   ]
 }

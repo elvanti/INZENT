@@ -137,6 +137,78 @@
       "y": 395.7,
       "value": "traffic",
       "size": 4.8
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 123.8,
+      "y": 495.6,
+      "value": "decline",
+      "size": 5.3
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 165,
+      "y": 495.6,
+      "value": "email",
+      "size": 5.3
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 206.5,
+      "y": 495.6,
+      "value": "sms",
+      "size": 5.3
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 266,
+      "y": 495.6,
+      "value": "mail",
+      "size": 5.3
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 374.5,
+      "y": 495.6,
+      "value": "decline",
+      "size": 5.3
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 415.8,
+      "y": 495.6,
+      "value": "email",
+      "size": 5.3
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 457.2,
+      "y": 495.6,
+      "value": "sms",
+      "size": 5.3
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 516.7,
+      "y": 495.6,
+      "value": "mail",
+      "size": 5.3
     }
   ]
 }

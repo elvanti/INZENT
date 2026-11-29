@@ -35,4 +35,15 @@ describe('저장소 data/ 시드', () => {
   it('data/ 아래 JSON은 모두 알려진 시드 경로에 있다(경로 오타로 검사에서 빠지는 파일 방지)', () => {
     expect(files.filter((f) => !isSeedJsonPath(f.path)).map((f) => f.path)).toEqual([]);
   });
+
+  it('생명 청구서는 보상 안내 방법(notice_methods) 칸이 연결돼 있다(원본에 칸이 없는 푸본현대만 예외)', () => {
+    const NO_BOX = ['claim-forms/life/fubonhyundai_life/v1.json'];
+    const missing = files
+      .filter((f) => /^claim-forms\/life\/[^/]+\/v1\.json$/.test(f.path) && !NO_BOX.includes(f.path))
+      .filter(
+        (f) => !f.data.fieldMap.some((/** @type {{ source: string }} */ i) => i.source === 'field.notice_methods'),
+      )
+      .map((f) => f.path);
+    expect(missing).toEqual([]);
+  });
 });
