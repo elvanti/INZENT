@@ -127,9 +127,9 @@ export const DEFAULT_DISCLOSURE_OPTIONS: Required<Omit<DisclosureOptions, 'refer
 /** 수술로 보는 이름. 처치·시술은 들어가지 않게 좁게 잡는다. */
 const SURGERY_NAME =
   /수술|절제술|적출술|치환술|성형술|문합술|이식술|고정술|개두술|개흉술|개복술|제왕절개|재건술|우회술|복강경하|관절경하|흉강경하/;
-/** 수술 분류 안의 처치·재료(수술로 보지 않음). */
+/** 수술 분류 안의 처치·재료(수술로 보지 않음). 응급고정술은 목 보호대(Cervical Collar)·부목을 채우는 처치다(실제 심평원 자료, 2026-11-29). */
 const NOT_SURGERY =
-  /드레싱|소독|부목|캐스트|기브스|석고|치료재료|재료대|창상처치|단순처치|도뇨|관장|천자|세척|흡인|치석|충전|치근|치주|발치|교정|처치료|FORCEPS|SNARE|CLIP|NEEDLE/i;
+  /응급고정|COLLAR|보조기|보호대|드레싱|소독|부목|캐스트|기브스|석고|치료재료|재료대|창상처치|단순처치|도뇨|관장|천자|세척|흡인|치석|충전|치근|치주|발치|교정|처치료|FORCEPS|SNARE|CLIP|NEEDLE/i;
 const EXAM_CATEGORY = /^(검사료|영상진단|특수장비)/;
 const PROCEDURE_CATEGORY = /처치|수술/;
 

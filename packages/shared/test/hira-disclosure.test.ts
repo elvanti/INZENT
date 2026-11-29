@@ -158,6 +158,9 @@ describe('분류 규칙', () => {
     expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '치근활택술[1/3악당]' })).toBeNull();
     expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '절개술[배농포함]' })).toBe('check');
     expect(classifySurgery({ category: '검사료/자체검사(양방)', name: '결장경검사' })).toBeNull();
+    // '고정술'이 들어가도 응급고정술(목 보호대·부목 채우기)은 처치다. 골절 내고정술은 수술
+    expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '응급고정술[Cervical Collar 착용 등을 이용한경추부 고정]' })).toBeNull();
+    expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '관혈적정복술-내고정술' })).toBe('surgery');
   });
 
   it('성분 키와 주사제', () => {
