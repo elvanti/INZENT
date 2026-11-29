@@ -72,9 +72,9 @@ describe('고지의무 판정 — 심평원 PDF', () => {
     await waitFor(() => expect(screen.queryByRole('list', { name: '올린 PDF' })).toBeNull());
     expect(screen.getByLabelText('상병코드 1')).toBeTruthy();
   });
-  it('고객을 고르면 잠긴 PDF 를 그 고객의 주민번호 앞 6자리로 자동으로 연다(비밀번호 입력 없음)', async () => {
+  it('고객을 고르면 잠긴 PDF 를 그 고객의 생년월일 8자리(주민번호로 계산)로 자동으로 연다(비밀번호 입력 없음)', async () => {
     read.mockImplementation(async (_b: Uint8Array, pw?: string) => {
-      if (pw !== '920408') throw new PdfOpenError(pw ? 'WRONG_PASSWORD' : 'NEED_PASSWORD', '비밀번호');
+      if (pw !== '19920408') throw new PdfOpenError(pw ? 'WRONG_PASSWORD' : 'NEED_PASSWORD', '비밀번호');
       return [BASIC];
     });
     signedIn();
@@ -92,7 +92,7 @@ describe('고지의무 판정 — 심평원 PDF', () => {
     fireEvent.change(screen.getByLabelText(/^고객/), { target: { value: '최' } });
     fireEvent.click(await screen.findByRole('button', { name: /최손해/ }));
     await within(list).findByText('읽음');
-    expect(read).toHaveBeenLastCalledWith(expect.any(Uint8Array), '920408');
+    expect(read).toHaveBeenLastCalledWith(expect.any(Uint8Array), '19920408');
     // 고객을 고른 뒤 올린 파일은 바로 열린다
     upload('처방.pdf');
     await waitFor(() => expect(within(list).getAllByText('읽음')).toHaveLength(2));

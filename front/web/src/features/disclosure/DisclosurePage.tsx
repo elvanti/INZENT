@@ -1,6 +1,7 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   HIRA_DOC_LABEL,
+  deriveFromRrn,
   evaluateDisclosure,
   mergeHiraDocuments,
   parseHiraDocument,
@@ -75,8 +76,16 @@ const PDF_STATUS: Record<PdfStatus, { label: string; tone: StatusTone }> = {
 
 // 고객 고르기: 고객 feature 엔드포인트를 생성 훅으로 직접 쓴다(claims 와 같은 방식)
 const { useListCustomersQuery } = generatedApi;
-/** 심평원 PDF 비밀번호 = 주민번호 앞 6자리(2026-11-29 사용자 확인). rrnMasked 는 '920408-1******' */
-const front6Of = (rrnMasked: string) => (/^\d{6}/.test(rrnMasked) ? rrnMasked.slice(0, 6) : '');
+/**
+ * 심평원 PDF 비밀번호 후보. 실제 잠긴 파일 4개로 확인하니 생년월일 8자리(YYYYMMDD)였다(앞 6자리로는 안 열림, 2026-11-29).
+ * 주민번호 앞 6자리도 함께 넣어 본다. rrnMasked 는 '920408-1******'(뒤 첫 숫자로 1900·2000년대를 가린다).
+ */
+const passwordsOf = (rrnMasked: string): string[] => {
+  const front6 = /^\d{6}/.test(rrnMasked) ? rrnMasked.slice(0, 6) : '';
+  if (!front6) return [];
+  const birth = deriveFromRrn(front6, rrnMasked.charAt(7))?.birthDate.replaceAll('-', '');
+  return birth ? [birth, front6] : [front6];
+};
 
 /** 비밀번호 후보를 차례로 넣어 본다(잠기지 않은 파일은 아무 비밀번호로도 열린다). 후보가 없으면 그냥 연다. */
 async function openPdf(f: PdfFile, passwords: string[]): Promise<Partial<PdfFile>> {
@@ -152,7 +161,7 @@ export function DisclosurePage() {
   const [pdfs, setPdfs] = useState<PdfFile[]>([]);
   const [password, setPassword] = useState('');
   const [customerQ, setCustomerQ] = useState('');
-  const [customer, setCustomer] = useState<{ name: string; front6: string } | null>(null);
+  const [customer, setCustomer] = useState<{ name: string; passwords: string[] } | null>(null);
   const found = useListCustomersQuery(
     { q: customerQ, sort: 'name', limit: 5, offset: 0 },
     { skip: customerQ.trim().length === 0 },
@@ -179,20 +188,20 @@ export function DisclosurePage() {
     );
     setReport(null);
     setPdfs((fs) => [...fs, ...added]);
-    for (const f of added) patchPdf(f.id, await openPdf(f, [password, customer?.front6 ?? '']));
+    for (const f of added) patchPdf(f.id, await openPdf(f, [password, ...(customer?.passwords ?? [])]));
   };
-  const retryLocked = async (front6 = customer?.front6 ?? '') => {
+  const retryLocked = async (passwords = customer?.passwords ?? []) => {
     for (const f of pdfs.filter((x) => x.status === 'need-password' || x.status === 'wrong-password')) {
       patchPdf(f.id, { status: 'reading' });
-      patchPdf(f.id, await openPdf(f, [password, front6]));
+      patchPdf(f.id, await openPdf(f, [password, ...passwords]));
     }
   };
   const pickCustomer = (c: { name: string; rrnMasked: string }) => {
-    const front6 = front6Of(c.rrnMasked);
-    setCustomer({ name: c.name, front6 });
+    const passwords = passwordsOf(c.rrnMasked);
+    setCustomer({ name: c.name, passwords });
     setCustomerQ('');
-    // 이미 올려 둔 잠긴 파일을 이 고객의 주민번호 앞 6자리로 바로 다시 연다
-    if (front6) void retryLocked(front6);
+    // 이미 올려 둔 잠긴 파일을 이 고객의 생년월일로 바로 다시 연다
+    if (passwords.length) void retryLocked(passwords);
   };
 
   const run = () => {
@@ -241,7 +250,7 @@ export function DisclosurePage() {
             기록으로 판정합니다. 여러 파일을 함께 올릴 수 있습니다.
           </p>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="disc-cust">고객(잠긴 PDF는 이 고객의 주민번호 앞 6자리로 자동으로 엽니다)</Label>
+            <Label htmlFor="disc-cust">고객(잠긴 PDF는 이 고객의 생년월일로 자동으로 엽니다)</Label>
             <Input
               id="disc-cust"
               autoComplete="off"
@@ -263,7 +272,7 @@ export function DisclosurePage() {
                 ) : null}
               </ul>
             ) : null}
-            {customer && !customer.front6 ? (
+            {customer && !customer.passwords.length ? (
               <p className="text-sm text-muted-foreground">
                 이 고객은 주민번호가 없어 자동으로 열 수 없습니다. 아래에 비밀번호를 넣어 주세요.
               </p>
