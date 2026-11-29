@@ -83,19 +83,26 @@ function FieldInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode
     case 'rows':
       return <RowsInput rf={rf} error={error} onChange={onChange} />;
     case 'boolean':
+      // 예/아니오 둘 다 고를 수 있어야 한다: 체크박스 하나면 필수 항목에 "아니오"로 답할 길이 없다(원본 양식도 □예 □아니오)
       return (
-        <Field {...common} labelAs="span">
-          {(ctrl) => (
-            <div role="group" aria-labelledby={`${ctrl.id}-label`} aria-describedby={ctrl['aria-describedby']}>
-              <Checkbox
-                label="예"
-                invalid={Boolean(error)}
-                checked={value === true}
-                onCheckedChange={(c) => onChange(c ? true : undefined)}
-              />
-            </div>
-          )}
-        </Field>
+        <div className={styles.group}>
+          <RadioGroup
+            legend={
+              <>
+                {field.label}
+                {rf.required && ' (필수)'}
+              </>
+            }
+            value={value === true ? 'yes' : value === false ? 'no' : undefined}
+            onValueChange={(v) => onChange(v === 'yes')}
+            options={[
+              { value: 'yes', label: '예' },
+              { value: 'no', label: '아니오' },
+            ]}
+            invalid={Boolean(error)}
+          />
+          {error ? <p className={styles.error}>{error}</p> : null}
+        </div>
       );
     default:
       return sensitive ? (

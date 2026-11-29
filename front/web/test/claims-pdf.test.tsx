@@ -19,6 +19,13 @@ import type { ClaimDetail } from '../src/features/claims/model/types';
 import { store } from '../src/state/store';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 import { readFileSync } from 'node:fs';
+import * as baseOverlay from '../src/features/claims/pdf/baseOverlay';
+
+// 원본 양식 오버레이 입력을 확인하려고 감싼다(동작은 그대로)
+vi.mock('../src/features/claims/pdf/baseOverlay', async (orig) => {
+  const m = await orig<typeof import('../src/features/claims/pdf/baseOverlay')>();
+  return { ...m, buildBaseOverlay: vi.fn(m.buildBaseOverlay) };
+});
 
 configure({ asyncUtilTimeout: 30_000 });
 vi.setConfig({ testTimeout: 90_000 });
@@ -357,6 +364,10 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     await store.dispatch(generateClaimDocuments(asClaim(), { loadFont: async () => FONT }));
     // 원본 3쪽 + 첨부 3쪽 = 6, 자체 서식 1쪽 + 첨부 3쪽 = 4
     expect(s.docs.map((d) => [d.documents[0]!.targetSeq, d.documents[0]!.pageCount])).toEqual([[1, 6], [2, 4]]);
+    // 청구의 사고 유형·사고일이 원본 양식 오버레이로 넘어간다(claim.accident_type 체크칸, 사고일 대체)
+    expect(baseOverlay.buildBaseOverlay).toHaveBeenCalledWith(
+      expect.objectContaining({ accidentType: 'disease', accidentDate: null }),
+    );
   });
 
   it('서버가 document_ready를 거부하면(대상 묶음 문서 없음 409) 안내하고 상태는 그대로', async () => {
