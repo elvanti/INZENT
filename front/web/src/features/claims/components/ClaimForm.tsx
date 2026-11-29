@@ -186,7 +186,7 @@ export function ClaimFields({
 }: {
   template: ClaimTemplate;
   values: Values;
-  onValues: (v: Values) => void;
+  onValues: (v: Values | ((cur: Values) => Values)) => void;
   context: Record<string, string | boolean>;
   showAll: boolean;
   sensitiveLocked?: ReactNode;
@@ -195,9 +195,11 @@ export function ClaimFields({
   const model = useMemo(() => buildRenderModel(template, values, { context }), [template, values, context]);
   const hasMode = template.fields.some((f) => f.key === DETAIL_MODE);
   const direct = values[DETAIL_MODE] === 'direct';
-  // 접힌 채로도 저장되게 비어 있으면 '첨부서류로 대체'로 채운다
+  // 접힌 채로도 저장되게 비어 있으면 '첨부서류로 대체'로 채운다. 현재 값에 덧붙인다 — 렌더 때 값으로 덮어쓰면
+  // 같은 때 부모가 불러온 청구 값을 지운다(개발 StrictMode 에서 수정 화면 값이 빈 채로 열리던 것, 2026-11-29)
   useEffect(() => {
-    if (hasMode && values[DETAIL_MODE] === undefined) onValues({ ...values, [DETAIL_MODE]: 'attached' });
+    if (hasMode && values[DETAIL_MODE] === undefined)
+      onValues((cur) => (cur[DETAIL_MODE] === undefined ? { ...cur, [DETAIL_MODE]: 'attached' } : cur));
   }, [hasMode, values, onValues]);
   const change = (rf: RenderField, raw: unknown) => {
     onValues(setFieldValue(values, rf.field, raw));
