@@ -269,10 +269,11 @@ describe('알릴의무 판정', () => {
     expect(verdictOf('S3', 'R10')).toBe('check');
   });
 
-  it('S4 5년: 입원 3일 이상·수술은 고지, 짧은 입원은 확인', () => {
+  it('S4 5년: 입원은 하루라도 고지(2일 입원 포함)·수술은 고지', () => {
     expect(verdictOf('S4', 'K35')).toBe('disclose');
     expect(q('S4').findings.find((f) => f.groupKey === 'K35')!.reasons.join(' ')).toMatch(/입원 2023-05-01 4일.*수술 2023-05-01 충수절제술/);
-    expect(verdictOf('S4', 'A09')).toBe('check');
+    expect(verdictOf('S4', 'A09')).toBe('disclose');
+    expect(q('S4').label).not.toContain('3일');
     expect(verdictOf('S4', 'I10')).toBe('disclose');
   });
 

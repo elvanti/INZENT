@@ -5,7 +5,7 @@
 //   S1 3개월 이내 질병확정·의심소견, 치료, 입원, 수술, 투약
 //   S2 마약 또는 약물 상시 복용
 //   S3 1년 이내 의사 진찰 또는 검사 후 추가검사(재검사)
-//   S4 5년 이내 입원(3일 이상), 수술(제왕절개 포함), 계속하여 7일 이상 치료, 계속하여 30일 이상 투약
+//   S4 5년 이내 입원(일수 무관 — 2026-11-29 사용자 기준, 이전 3일 기준 폐기), 수술(제왕절개 포함), 계속하여 7일 이상 치료, 계속하여 30일 이상 투약
 // [간편체]
 //   E1 3개월 이내 입원, 수술, 추가검사(재검사), 필요소견, 질병확정·의심진단
 //   E2 10년 이내 입원, 수술(제왕절개 포함)
@@ -22,7 +22,7 @@ import type { BasicVisit, DetailItem, HiraHistory, PrescriptionItem } from './ty
 export interface DisclosureOptions {
   /** 판정 기준일(YYYY-MM-DD). 없으면 PDF 출력일, 그것도 없으면 오류. */
   referenceDate?: string;
-  /** 표준체 5년 입원 기준 일수. 사용자 기준 3일. 이보다 짧은 입원은 '확인 필요'로 보인다. */
+  /** 표준체 5년 입원 기준 일수. 기본 1(하루 입원도 고지, 2026-11-29 사용자 기준). 상품 기준이 따로 있을 때만 올린다 — 이보다 짧은 입원은 '확인 필요'. */
   inpatientMinDays?: number;
   /** '계속하여' 판단: 진료·투약 사이 빈 날이 이 이하이면 이어진 것으로 본다. 기본 7일. */
   continuityGapDays?: number;
@@ -114,7 +114,7 @@ export interface DisclosureReport {
 }
 
 export const DEFAULT_DISCLOSURE_OPTIONS: Required<Omit<DisclosureOptions, 'referenceDate'>> = {
-  inpatientMinDays: 3,
+  inpatientMinDays: 1,
   continuityGapDays: 7,
   chronicGapDays: 30,
   chronicMinDays: 90,
@@ -743,7 +743,7 @@ function s4(ctx: Ctx): QuestionResult {
   return question(
     'S4',
     '표준체',
-    `5년 이내 입원(${ctx.opt.inpatientMinDays}일 이상)·수술(제왕절개 포함)·계속 7일 이상 치료·계속 30일 이상 투약`,
+    `5년 이내 입원${ctx.opt.inpatientMinDays > 1 ? `(${ctx.opt.inpatientMinDays}일 이상)` : ''}·수술(제왕절개 포함)·계속 7일 이상 치료·계속 30일 이상 투약`,
     w.start,
     w.end,
     findings,

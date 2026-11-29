@@ -56,7 +56,7 @@ export function App() {
   const [files, setFiles] = useState<LoadedFile[]>([]);
   const [password, setPassword] = useState('');
   const [refDate, setRefDate] = useState('');
-  const [inpatientMinDays, setInpatientMinDays] = useState(3);
+  const [inpatientMinDays, setInpatientMinDays] = useState(1);
   const [continuityGapDays, setContinuityGapDays] = useState(7);
   const [copied, setCopied] = useState(false);
   const [dragging, setDragging] = useState(false);
