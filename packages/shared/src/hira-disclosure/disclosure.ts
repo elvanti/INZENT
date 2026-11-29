@@ -24,7 +24,7 @@ export interface DisclosureOptions {
   referenceDate?: string;
   /** 표준체 5년 입원 기준 일수. 기본 1(하루 입원도 고지, 2026-11-29 사용자 기준). 상품 기준이 따로 있을 때만 올린다 — 이보다 짧은 입원은 '확인 필요'. */
   inpatientMinDays?: number;
-  /** '계속하여' 판단: 진료·투약 사이 빈 날이 이 이하이면 이어진 것으로 본다. 기본 7일. */
+  /** '계속하여' 판단: 진료 사이(투약은 같은 성분 처방 사이) 빈 날이 이 이하이면 이어진 것으로 본다. 기본 7일. */
   continuityGapDays?: number;
   /** 상시 복용 판단: 같은 성분 처방 사이 빈 날 허용. 기본 30일. */
   chronicGapDays?: number;
@@ -487,10 +487,8 @@ function summarize(
     }
   }
   medications.sort((a, b) => b.coveredDays - a.coveredDays);
-  const intervals: Interval[] = [
-    ...encs.map((e) => ({ start: e.date, end: e.end })),
-    ...g.rx.map((r) => ({ start: r.date, end: r.end })),
-  ];
+  // 계속 치료는 병원 진료(입원 포함)만 센다 — 처방 일수는 투약(30일)에서만 본다(2026-11-29 사용자 기준: 7일 처방 ≠ 7일 연속 처치)
+  const intervals: Interval[] = encs.map((e) => ({ start: e.date, end: e.end }));
   const episodes = chainIntervals(intervals, opt.continuityGapDays);
   const dates = [...encs.map((e) => e.date), ...g.rx.map((r) => r.date)].sort();
   const hinted = hintNames.get(g.key);
@@ -728,7 +726,7 @@ function s4(ctx: Ctx): QuestionResult {
     if (ep)
       mark(
         'disclose',
-        `계속 치료 ${ep.spanDays}일(${ep.start}~${ep.end}, 진료·투약 사이 ${ctx.opt.continuityGapDays}일 이하 간격)`,
+        `계속 치료 ${ep.spanDays}일(${ep.start}~${ep.end}, 진료 사이 ${ctx.opt.continuityGapDays}일 이하 간격)`,
       );
     const med = d.medications
       .filter((m) => overlaps(m, w) && m.coveredDays >= 30)
