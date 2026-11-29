@@ -77,14 +77,14 @@ const PDF_STATUS: Record<PdfStatus, { label: string; tone: StatusTone }> = {
 // 고객 고르기: 고객 feature 엔드포인트를 생성 훅으로 직접 쓴다(claims 와 같은 방식)
 const { useListCustomersQuery } = generatedApi;
 /**
- * 심평원 PDF 비밀번호 후보. 실제 잠긴 파일 4개로 확인하니 생년월일 8자리(YYYYMMDD)였다(앞 6자리로는 안 열림, 2026-11-29).
- * 주민번호 앞 6자리도 함께 넣어 본다. rrnMasked 는 '920408-1******'(뒤 첫 숫자로 1900·2000년대를 가린다).
+ * 심평원 PDF 비밀번호 = 생년월일 8자리(YYYYMMDD). 실제 잠긴 파일 4개로 확인(2026-11-29, 앞 6자리로는 안 열림).
+ * rrnMasked 는 '920408-1******' — 뒤 첫 숫자로 1900·2000년대를 가려 8자리를 만든다.
  */
 const passwordsOf = (rrnMasked: string): string[] => {
-  const front6 = /^\d{6}/.test(rrnMasked) ? rrnMasked.slice(0, 6) : '';
-  if (!front6) return [];
-  const birth = deriveFromRrn(front6, rrnMasked.charAt(7))?.birthDate.replaceAll('-', '');
-  return birth ? [birth, front6] : [front6];
+  const birth = /^\d{6}/.test(rrnMasked)
+    ? deriveFromRrn(rrnMasked.slice(0, 6), rrnMasked.charAt(7))?.birthDate.replaceAll('-', '')
+    : undefined;
+  return birth ? [birth] : [];
 };
 
 /** 비밀번호 후보를 차례로 넣어 본다(잠기지 않은 파일은 아무 비밀번호로도 열린다). 후보가 없으면 그냥 연다. */
@@ -166,11 +166,21 @@ export function DisclosurePage() {
     { q: customerQ, sort: 'name', limit: 5, offset: 0 },
     { skip: customerQ.trim().length === 0 },
   );
-  const [report, setReport] = useState<DisclosureReport | null>(null);
+  const [manualReport, setReport] = useState<DisclosureReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const valid = useMemo(() => rows.filter((r) => r.date), [rows]);
-  const docs = pdfs.flatMap((f) => (f.status === 'ok' && f.doc ? [f.doc] : []));
+  const docs = useMemo(() => pdfs.flatMap((f) => (f.status === 'ok' && f.doc ? [f.doc] : [])), [pdfs]);
+  // PDF가 열리면 판정 버튼 없이 바로 결과를 낸다. 기준일을 비우면 엔진이 PDF 출력일을 쓴다
+  const pdfResult = useMemo(() => {
+    if (!docs.length) return null;
+    try {
+      return { report: evaluateDisclosure(mergeHiraDocuments(docs), { referenceDate: referenceDate ?? undefined }) };
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : '판정에 실패했습니다.' };
+    }
+  }, [docs, referenceDate]);
+  const report = docs.length ? (pdfResult?.report ?? null) : manualReport;
   const patch = (i: number, p: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const patchPdf = (id: number, p: Partial<PdfFile>) =>
     setPdfs((fs) => fs.map((f) => (f.id === id ? { ...f, ...p } : f)));
@@ -206,26 +216,23 @@ export function DisclosurePage() {
 
   const run = () => {
     setError(null);
-    if (!docs.length && !referenceDate) {
+    if (!referenceDate) {
       setError('기준일을 입력해 주세요.');
       return;
     }
     try {
       setReport(
-        docs.length
-          ? // 기준일을 비우면 엔진이 PDF 출력일을 쓴다
-            evaluateDisclosure(mergeHiraDocuments(docs), { referenceDate: referenceDate ?? undefined })
-          : evaluateDisclosure(
-              {
-                basic: valid.map((r, i) => toVisit(r, i + 1)),
-                detail: [],
-                prescriptions: [],
-                summary: [],
-                printedOn: referenceDate!,
-                warnings: [],
-              },
-              { referenceDate: referenceDate! },
-            ),
+        evaluateDisclosure(
+          {
+            basic: valid.map((r, i) => toVisit(r, i + 1)),
+            detail: [],
+            prescriptions: [],
+            summary: [],
+            printedOn: referenceDate,
+            warnings: [],
+          },
+          { referenceDate },
+        ),
       );
     } catch (e) {
       setReport(null);
@@ -283,7 +290,7 @@ export function DisclosurePage() {
             <Input id="disc-pdf" type="file" accept="application/pdf,.pdf" multiple onChange={(e) => void addPdfs(e)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="disc-pw">PDF 비밀번호(자동으로 안 열릴 때만)</Label>
+            <Label htmlFor="disc-pw">PDF 비밀번호(생년월일 8자리, 자동으로 안 열릴 때만)</Label>
             <div className="flex gap-2">
               <Input
                 id="disc-pw"
@@ -323,7 +330,7 @@ export function DisclosurePage() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{docs.length ? '판정' : '직접 입력'}</CardTitle>
+          <CardTitle>{docs.length ? '기준일' : '직접 입력'}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
@@ -384,9 +391,16 @@ export function DisclosurePage() {
                 진료 추가
               </Button>
             )}
-            <Button onClick={run}>판정</Button>
+            {docs.length ? null : <Button onClick={run}>판정</Button>}
           </div>
-          {error ? <InlineNotice tone="danger">{error}</InlineNotice> : null}
+          {docs.length ? (
+            <p className="text-sm text-muted-foreground">
+              PDF 기록으로 아래에 바로 판정했습니다. 기준일을 바꾸면 다시 계산합니다.
+            </p>
+          ) : null}
+          {(docs.length ? pdfResult?.error : error) ? (
+            <InlineNotice tone="danger">{docs.length ? pdfResult?.error : error}</InlineNotice>
+          ) : null}
         </CardContent>
       </Card>
 

@@ -34,7 +34,7 @@ const upload = (name: string) =>
   });
 
 describe('고지의무 판정 — 심평원 PDF', () => {
-  it('잠긴 PDF 는 비밀번호로 다시 열고, 올린 기록으로 판정(기준일을 비우면 출력일)', async () => {
+  it('잠긴 PDF 는 비밀번호로 다시 열고, 올린 기록으로 바로 판정(기준일을 비우면 출력일)', async () => {
     read.mockImplementation(async (_b: Uint8Array, pw?: string) => {
       if (pw !== '900101') throw new PdfOpenError(pw ? 'WRONG_PASSWORD' : 'NEED_PASSWORD', '비밀번호');
       return [BASIC];
@@ -46,12 +46,13 @@ describe('고지의무 판정 — 심평원 PDF', () => {
     await within(list).findByText('비밀번호 필요');
     // PDF 가 아직 안 열렸으면 직접 입력 칸이 보인다
     expect(screen.getByLabelText('상병코드 1')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('PDF 비밀번호(자동으로 안 열릴 때만)'), { target: { value: '900101' } });
+    fireEvent.change(screen.getByLabelText(/^PDF 비밀번호/), { target: { value: '900101' } });
     fireEvent.click(screen.getByRole('button', { name: '다시 열기' }));
     await within(list).findByText('읽음');
     expect(within(list).getByText('기본진료정보')).toBeTruthy();
     expect(screen.queryByLabelText('상병코드 1')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '판정' }));
+    // 판정 버튼 없이 PDF 가 열리면 바로 결과가 나온다
+    expect(screen.queryByRole('button', { name: '판정' })).toBeNull();
     const result = await screen.findByLabelText('판정 결과');
     expect(within(result).getByText('결과(기준일 2025-11-20)')).toBeTruthy();
     expect(within(result).getByText('자료 2024-03-02 ~ 2025-10-01')).toBeTruthy();
@@ -96,6 +97,6 @@ describe('고지의무 판정 — 심평원 PDF', () => {
     // 고객을 고른 뒤 올린 파일은 바로 열린다
     upload('처방.pdf');
     await waitFor(() => expect(within(list).getAllByText('읽음')).toHaveLength(2));
-    expect((screen.getByLabelText('PDF 비밀번호(자동으로 안 열릴 때만)') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText(/^PDF 비밀번호/) as HTMLInputElement).value).toBe('');
   });
 });
