@@ -747,7 +747,7 @@ function s4(ctx: Ctx): QuestionResult {
     findings,
     [
       ...coverageNote(ctx, w.start),
-      `'계속하여'는 진료·투약 사이 빈 날이 ${ctx.opt.continuityGapDays}일 이하일 때 이어진 것으로 계산했다.`,
+      `'계속 치료'는 병원 진료 날짜로만 세고 진료 사이 빈 날이 ${ctx.opt.continuityGapDays}일 이하면 이어진 것으로 봤다. 처방 일수는 '계속 30일 투약'에서만 센다.`,
     ],
   );
 }
