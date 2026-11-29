@@ -60,9 +60,10 @@ export const TABLES = {
   samsung_fire: (() => {
     const base = [...tk(106, 138), ['disease_code', 164], ['tooth_no', 217], ['diagnosis_date', 266], ['end_date', 316]];
     return [
-      T(1, ['scaling'], [555], base),
-      T(1, CONSERVE, [532, 503], base),
-      T(1, ['root_canal'], [481], base),
+      // 치료종류 칸(_boxes.mjs 실측): 급여·크라운·치수(신경). 아말감·레진·인레이 등 재료는 대분류로 못 가려 비워 둔다
+      T(1, ['scaling'], [555], [...base, ['coverage', 369.4, 'check', 'covered', undefined, -1.7]]),
+      T(1, CONSERVE, [532, 503], [...base, ['category', 454.2, 'check', 'crown', undefined, -8.2]]),
+      T(1, ['root_canal'], [481], [...base, ['category', 369.4, 'check', 'root_canal', undefined, -1.1]]),
       T(1, ['imaging'], [424, 409], [...base, ['procedure_code', 505]]),
       T(1, ['extraction'], [394, 380], [...base, ['procedure_code', 505]]),
       T(1, ['periodontal'], [364, 352], [...base, ['procedure_code', 505]]),
@@ -106,7 +107,7 @@ export const TABLES = {
       T(1, ['direct_filling'], [424, 402], base),
       T(1, ['indirect_filling'], [388, 373], base),
       T(1, ['crown', 'root_canal'], [357, 345], [...cats(['root_canal', 108], ['crown', 174]), ...base]),
-      T(1, ['bone_graft'], [328, 313], base),
+      T(1, ['bone_graft'], [328, 313], [...base, ['category', 98, 'check', 'bone_graft', undefined, -0.5]]),
       T(1, EXT_PROSTH, [243, 228], [
         ...cats(['extraction', 80], ['implant', 115], ['bridge', 163], ['denture', 202]),
         ['disease_code', 271],
@@ -145,8 +146,8 @@ export const TABLES = {
     const dates = [...ymd('diagnosis_date', 355, 374, 393), ...ymd('start_date', 434, 453, 472), ...ymd('end_date', 513, 532, 551)];
     const base = [['disease_code', 224], ['tooth_no', 291], ...dates];
     return [
-      T(1, CONSERVE, [515, 474, 433], base),
-      T(1, ['root_canal'], [356, 326, 296], base),
+      T(1, CONSERVE, [515, 474, 433], [...base, ['category', 165, 'check', 'crown', undefined, -8.5]]),
+      T(1, ['root_canal'], [356, 326, 296], [...base, ['category', 42, 'check', 'root_canal', undefined, -0.5]]),
       T(1, EXT_PROSTH, [226, 196, 166], [
         ...cats(['extraction', 54], ['implant', 89], ['bridge', 140], ['denture', 183]),
         ['disease_code', 224],
@@ -192,9 +193,9 @@ export const TABLES = {
     // □ 가 글자로 잡혀 이름 x 가 곧 상자 x
     const box = (...pairs) => pairs.map(([v, x]) => ['category', x, 'check', v]);
     return [
-      T(1, ['imaging'], [558, 541], base),
-      T(1, ['scaling'], [524], base),
-      T(1, ['periodontal'], [501, 473, 445], base),
+      T(1, ['imaging'], [558, 541], [...base, ['coverage', 141.4, 'check', 'covered', undefined, -0.8]]),
+      T(1, ['scaling'], [524], [...base, ['coverage', 141.4, 'check', 'covered', undefined, -0.8]]),
+      T(1, ['periodontal'], [501, 473, 445], [...base, ['coverage', 141.4, 'check', 'covered', undefined, 6]]),
       T(1, ['direct_filling'], [422, 405, 388], base),
       T(1, ['indirect_filling'], [371, 354, 337], base),
       T(1, ['crown', 'root_canal'], [320, 303, 286], [...box(['crown', 141], ['root_canal', 188]), ...base]),
@@ -237,7 +238,7 @@ export const TABLES = {
     const base = [['disease_code', 321], ...kind, ['tooth_no', 430], ...ymd('end_date', 521, 544, 567)];
     const box = (...pairs) => pairs.map(([v, x]) => ['category', x, 'check', v]);
     return [
-      T(1, ['scaling'], [602, 584], base),
+      T(1, ['scaling'], [602, 584], [...base, ['coverage', 98.2, 'check', 'covered', undefined, 0]]),
       T(1, ['direct_filling'], [565, 542, 519], base),
       T(1, ['indirect_filling'], [495, 472, 448, 424, 399, 376], base),
       T(1, ['crown', 'root_canal'], [353, 330, 307], [...box(['crown', 97], ['root_canal', 140]), ...base]),
@@ -445,11 +446,11 @@ export const TABLES = {
       ['tooth_kind', q, 'check', 'primary'],
     ];
     return [
-      T(1, ['scaling'], [547, 529], base),
+      T(1, ['scaling'], [547, 529], [...base, ['coverage', 101.2, 'check', 'covered', undefined, -1.8]]),
       // 보존치료 칸 하나가 두 줄(아말감·GI / 인레이·온레이·레진·크라운): 줄마다 따로
       T(1, ['direct_filling'], [510, 472, 436], base),
-      T(1, ['indirect_filling', 'crown'], [492, 457, 418], base),
-      T(1, ['root_canal'], [399, 381], base),
+      T(1, ['indirect_filling', 'crown'], [492, 457, 418], [...base, ['category', 248.4, 'check', 'crown', undefined, -2.4]]),
+      T(1, ['root_canal'], [399, 381], [...base, ['category', 101.2, 'check', 'root_canal', undefined, -1.1]]),
       // "□발치 □임플란트 □브릿지 □틀니" 한 덩어리 글자 — 상자 x 는 미리보기로 맞춤
       T(1, EXT_PROSTH, [312, 295, 278], [
         ['category', 55, 'check', 'extraction'],
@@ -532,9 +533,10 @@ export const TABLES = {
     const a = [...k(87, 123), ['disease_code', 152], ['tooth_no', 207], ['diagnosis_date', 254, undefined, undefined, 44], ['end_date', 300, undefined, undefined, 56]];
     const b = [...k(91, 127), ['disease_code', 158], ['tooth_no', 212], ['diagnosis_date', 254, undefined, undefined, 40], ['end_date', 296, undefined, undefined, 56], ['procedure_code', 504]];
     return [
-      T(1, ['scaling'], [578], a),
-      T(1, CONSERVE, [553, 527], a),
-      T(1, ['root_canal'], [502], a),
+      // 치료종류 □ 는 글자(3.4pt) — 진한 화소 덩어리로 실측
+      T(1, ['scaling'], [578], [...a, ['coverage', 363.4, 'check', 'covered', undefined, 4.8]]),
+      T(1, CONSERVE, [553, 527], [...a, ['category', 434.9, 'check', 'crown', undefined, -6.5]]),
+      T(1, ['root_canal'], [502], [...a, ['category', 363.6, 'check', 'root_canal', undefined, -1.6]]),
       T(1, ['imaging'], [424, 409], b),
       T(1, ['extraction'], [394, 378], b),
       T(1, ['periodontal'], [361, 350], b),

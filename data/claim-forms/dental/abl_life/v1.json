@@ -407,6 +407,13 @@
         {
           "key": "end_date.day",
           "x": 539
+        },
+        {
+          "key": "coverage",
+          "x": 141.4,
+          "dy": -0.8,
+          "kind": "check",
+          "value": "covered"
         }
       ]
     },
@@ -440,6 +447,13 @@
         {
           "key": "end_date.day",
           "x": 539
+        },
+        {
+          "key": "coverage",
+          "x": 141.4,
+          "dy": -0.8,
+          "kind": "check",
+          "value": "covered"
         }
       ]
     },
@@ -473,6 +487,13 @@
         {
           "key": "end_date.day",
           "x": 539
+        },
+        {
+          "key": "coverage",
+          "x": 141.4,
+          "dy": 6,
+          "kind": "check",
+          "value": "covered"
         }
       ]
     },

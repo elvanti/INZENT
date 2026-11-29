@@ -418,6 +418,13 @@
         {
           "key": "end_date.day",
           "x": 536
+        },
+        {
+          "key": "coverage",
+          "x": 101.2,
+          "dy": -1.8,
+          "kind": "check",
+          "value": "covered"
         }
       ]
     },
@@ -508,6 +515,13 @@
         {
           "key": "end_date.day",
           "x": 536
+        },
+        {
+          "key": "category",
+          "x": 248.4,
+          "dy": -2.4,
+          "kind": "check",
+          "value": "crown"
         }
       ]
     },
@@ -553,6 +567,13 @@
         {
           "key": "end_date.day",
           "x": 536
+        },
+        {
+          "key": "category",
+          "x": 101.2,
+          "dy": -1.1,
+          "kind": "check",
+          "value": "root_canal"
         }
       ]
     },

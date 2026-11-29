@@ -580,6 +580,13 @@
         {
           "key": "end_date.day",
           "x": 548
+        },
+        {
+          "key": "category",
+          "x": 98,
+          "dy": -0.5,
+          "kind": "check",
+          "value": "bone_graft"
         }
       ]
     },

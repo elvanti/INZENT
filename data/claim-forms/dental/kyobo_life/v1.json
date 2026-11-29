@@ -416,6 +416,13 @@
         {
           "key": "end_date.day",
           "x": 542
+        },
+        {
+          "key": "category",
+          "x": 165,
+          "dy": -8.5,
+          "kind": "check",
+          "value": "crown"
         }
       ]
     },
@@ -473,6 +480,13 @@
         {
           "key": "end_date.day",
           "x": 542
+        },
+        {
+          "key": "category",
+          "x": 42,
+          "dy": -0.5,
+          "kind": "check",
+          "value": "root_canal"
         }
       ]
     },

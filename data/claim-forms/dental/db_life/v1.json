@@ -420,6 +420,12 @@
         {
           "key": "end_date.day",
           "x": 558
+        },
+        {
+          "key": "coverage",
+          "x": 98.2,
+          "kind": "check",
+          "value": "covered"
         }
       ]
     },
