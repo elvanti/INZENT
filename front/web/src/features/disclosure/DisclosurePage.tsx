@@ -69,8 +69,8 @@ type PdfFile = {
 const PDF_STATUS: Record<PdfStatus, { label: string; tone: StatusTone }> = {
   reading: { label: '읽는 중', tone: 'neutral' },
   ok: { label: '읽음', tone: 'success' },
-  'need-password': { label: '비밀번호 필요', tone: 'warning' },
-  'wrong-password': { label: '비밀번호 틀림', tone: 'warning' },
+  'need-password': { label: '고객 선택 필요', tone: 'warning' },
+  'wrong-password': { label: '생년월일 불일치', tone: 'danger' },
   error: { label: '읽기 실패', tone: 'danger' },
 };
 
@@ -80,28 +80,26 @@ const { useListCustomersQuery } = generatedApi;
  * 심평원 PDF 비밀번호 = 생년월일 8자리(YYYYMMDD). 실제 잠긴 파일 4개로 확인(2026-11-29, 앞 6자리로는 안 열림).
  * rrnMasked 는 '920408-1******' — 뒤 첫 숫자로 1900·2000년대를 가려 8자리를 만든다.
  */
-const passwordsOf = (rrnMasked: string): string[] => {
-  const birth = /^\d{6}/.test(rrnMasked)
+const birth8Of = (rrnMasked: string): string =>
+  (/^\d{6}/.test(rrnMasked)
     ? deriveFromRrn(rrnMasked.slice(0, 6), rrnMasked.charAt(7))?.birthDate.replaceAll('-', '')
-    : undefined;
-  return birth ? [birth] : [];
-};
+    : undefined) ?? '';
 
-/** 비밀번호 후보를 차례로 넣어 본다(잠기지 않은 파일은 아무 비밀번호로도 열린다). 후보가 없으면 그냥 연다. */
-async function openPdf(f: PdfFile, passwords: string[]): Promise<Partial<PdfFile>> {
-  const tries = [...new Set(passwords.filter(Boolean))];
-  let locked: Partial<PdfFile> = {};
-  for (const pw of tries.length ? tries : ['']) {
-    try {
-      return { status: 'ok', doc: parseHiraDocument(await readHiraPdf(f.bytes, pw), f.name), error: undefined };
-    } catch (e) {
-      if (!(e instanceof PdfOpenError))
-        return { status: 'error', error: e instanceof Error ? e.message : '읽지 못했습니다.' };
-      if (e.code === 'NOT_PDF') return { status: 'error', error: e.message };
-      locked = { status: e.code === 'NEED_PASSWORD' ? 'need-password' : 'wrong-password', error: e.message };
-    }
+const NEED_CUSTOMER = '잠긴 PDF입니다. 위에서 고객을 고르면 그 고객의 생년월일 8자리로 자동으로 엽니다.';
+const NOT_THIS_CUSTOMER = '고른 고객의 생년월일로 열리지 않습니다. 이 고객의 PDF가 맞는지 확인해 주세요.';
+
+/** 고른 고객의 생년월일 8자리(없으면 비밀번호 없이)로 연다. 비밀번호를 사람이 넣는 길은 두지 않는다(2026-11-29 사용자 지시). */
+async function openPdf(f: PdfFile, birth8: string): Promise<Partial<PdfFile>> {
+  try {
+    return { status: 'ok', doc: parseHiraDocument(await readHiraPdf(f.bytes, birth8), f.name), error: undefined };
+  } catch (e) {
+    if (!(e instanceof PdfOpenError))
+      return { status: 'error', doc: undefined, error: e instanceof Error ? e.message : '읽지 못했습니다.' };
+    if (e.code === 'NOT_PDF') return { status: 'error', doc: undefined, error: e.message };
+    return birth8
+      ? { status: 'wrong-password', doc: undefined, error: NOT_THIS_CUSTOMER }
+      : { status: 'need-password', doc: undefined, error: NEED_CUSTOMER };
   }
-  return locked;
 }
 
 function FindingItem({ f }: { f: Finding }) {
@@ -159,9 +157,8 @@ export function DisclosurePage() {
   const [referenceDate, setReferenceDate] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [pdfs, setPdfs] = useState<PdfFile[]>([]);
-  const [password, setPassword] = useState('');
   const [customerQ, setCustomerQ] = useState('');
-  const [customer, setCustomer] = useState<{ name: string; passwords: string[] } | null>(null);
+  const [customer, setCustomer] = useState<{ name: string; birth8: string } | null>(null);
   const found = useListCustomersQuery(
     { q: customerQ, sort: 'name', limit: 5, offset: 0 },
     { skip: customerQ.trim().length === 0 },
@@ -198,20 +195,24 @@ export function DisclosurePage() {
     );
     setReport(null);
     setPdfs((fs) => [...fs, ...added]);
-    for (const f of added) patchPdf(f.id, await openPdf(f, [password, ...(customer?.passwords ?? [])]));
+    for (const f of added) patchPdf(f.id, await openPdf(f, customer?.birth8 ?? ''));
   };
-  const retryLocked = async (passwords = customer?.passwords ?? []) => {
-    for (const f of pdfs.filter((x) => x.status === 'need-password' || x.status === 'wrong-password')) {
-      patchPdf(f.id, { status: 'reading' });
-      patchPdf(f.id, await openPdf(f, [password, ...passwords]));
+  const pickCustomer = async (c: { name: string; rrnMasked: string }) => {
+    const birth8 = birth8Of(c.rrnMasked);
+    setCustomer({ name: c.name, birth8 });
+    setCustomerQ('');
+    // 고객이 바뀌면 이미 올린 파일도 전부 새 고객의 생년월일로 다시 연다 — 다른 사람의 PDF가 이 고객 결과에 섞이지 않게
+    for (const f of pdfs) {
+      patchPdf(f.id, { status: 'reading', doc: undefined, error: undefined });
+      patchPdf(f.id, await openPdf(f, birth8));
     }
   };
-  const pickCustomer = (c: { name: string; rrnMasked: string }) => {
-    const passwords = passwordsOf(c.rrnMasked);
-    setCustomer({ name: c.name, passwords });
-    setCustomerQ('');
-    // 이미 올려 둔 잠긴 파일을 이 고객의 생년월일로 바로 다시 연다
-    if (passwords.length) void retryLocked(passwords);
+  const clearCustomer = (q: string) => {
+    setCustomerQ(q);
+    if (!customer) return;
+    setCustomer(null);
+    // 고객을 지우면 열어 둔 파일도 잠근다(누구의 결과인지 모르는 채 판정이 남지 않게)
+    setPdfs((fs) => fs.map((f) => ({ ...f, status: 'need-password', doc: undefined, error: NEED_CUSTOMER })));
   };
 
   const run = () => {
@@ -263,13 +264,13 @@ export function DisclosurePage() {
               autoComplete="off"
               placeholder="고객 이름"
               value={customerQ || customer?.name || ''}
-              onChange={(e) => (setCustomerQ(e.target.value), setCustomer(null))}
+              onChange={(e) => clearCustomer(e.target.value)}
             />
             {found.data && customerQ ? (
               <ul className="flex flex-col gap-1" aria-label="고객 검색 결과">
                 {found.data.items.map((c) => (
                   <li key={c.id}>
-                    <Button variant="secondary" onClick={() => pickCustomer(c)}>
+                    <Button variant="secondary" onClick={() => void pickCustomer(c)}>
                       {c.name} {c.rrnMasked ? `· ${c.rrnMasked.slice(0, 6)}` : ''}
                     </Button>
                   </li>
@@ -279,34 +280,15 @@ export function DisclosurePage() {
                 ) : null}
               </ul>
             ) : null}
-            {customer && !customer.passwords.length ? (
+            {customer && !customer.birth8 ? (
               <p className="text-sm text-muted-foreground">
-                이 고객은 주민번호가 없어 자동으로 열 수 없습니다. 아래에 비밀번호를 넣어 주세요.
+                이 고객은 주민번호가 없어 잠긴 PDF를 열 수 없습니다. 고객 정보에 주민번호를 넣은 뒤 다시 골라 주세요.
               </p>
             ) : null}
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="disc-pdf">PDF 올리기</Label>
             <Input id="disc-pdf" type="file" accept="application/pdf,.pdf" multiple onChange={(e) => void addPdfs(e)} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="disc-pw">PDF 비밀번호(생년월일 8자리, 자동으로 안 열릴 때만)</Label>
-            <div className="flex gap-2">
-              <Input
-                id="disc-pw"
-                type="password"
-                autoComplete="off"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <Button
-                variant="secondary"
-                disabled={!pdfs.some((f) => f.status === 'need-password' || f.status === 'wrong-password')}
-                onClick={() => void retryLocked()}
-              >
-                다시 열기
-              </Button>
-            </div>
           </div>
           {pdfs.length ? (
             <ul className="flex flex-col gap-1 text-sm" aria-label="올린 PDF">
