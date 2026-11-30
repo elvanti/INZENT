@@ -39,6 +39,19 @@ export const NOTICE = {
   'life/shinhan_life': { page: 1, boxes: row(339.2, 7.5, 7.3, [['sms', 104.8], ['email', 204.3], ['mail', 264.8], ['decline', 319.3]]) },
   'life/suhyup_mutual': { page: 1, boxes: row(253.6, 6.6, 6.3, [['sms', 244.1], ['decline', 280.6]]) },
   'life/thek_mutual': { page: 1, boxes: row(493.9, 9, 8.3, [['sms', 205.6], ['email', 322.0], ['mail', 408.1], ['decline', 484.9]]) },
+  // 손해(2026-11-29). 안내 방법 칸이 없는 양식: aig_general·kakaopay_insurance·heungkuk_fire(기재란만)·db_insurance(모집인 문자안내뿐)
+  // 메리츠·NH·KB·하나·예별은 문자가 기본이고 '추가' 안내 방법 칸만 있다. 신한EZ '기타'는 비운다.
+  'non_life/hyundai_marine': { page: 1, boxes: row(495.0, 6.6, 6.0, [['sms', 131.8], ['phone', 178.5], ['mail', 225.5], ['email', 272.7], ['decline', 334.7]]) },
+  'non_life/samsung_fire': { page: 1, boxes: row(593.8, 5.3, 5.1, [['sms', 195.3], ['email', 239.0], ['fax', 276.5], ['phone', 331.4], ['mail', 369.1]]) },
+  'non_life/lina_general': { page: 1, boxes: row(507.5, 7.8, 7.3, [['sms', 149.8], ['email', 189.2], ['phone', 405.6], ['mail', 465.2], ['decline', 498.5]]) },
+  'non_life/shinhan_ez': { page: 1, boxes: row(594.0, 7.1, 6.6, [['sms', 229.9], ['email', 290.7], ['phone', 337.1], ['mail', 372.6]]) },
+  'non_life/yebyeol_general': { page: 1, boxes: row(597.7, 6.3, 5.5, [['email', 154.9], ['fax', 207.7], ['mail', 279.2]]) },
+  'non_life/hanwha_general': { page: 1, boxes: row(637.3, 11.1, 10.7, [['sms', 128.4], ['mail', 224.0], ['email', 280.9]]) },
+  'non_life/hana_insurance': { page: 1, boxes: [['fax', B(145.2, 566.6, 7.5, 8.8)], ['email', B(342.2, 566.1, 9.2, 9.7)], ['mail', B(145.2, 549.6, 7.5, 8.8)]] },
+  'non_life/kb_insurance': { page: 1, boxes: row(528.9, 19.9, 19.9, [['fax', 22.9], ['email', 97.3], ['mail', 179.2]]) },
+  'non_life/lotte_insurance': { page: 1, boxes: row(522.1, 11.9, 11.0, [['sms', 318.6], ['phone', 369.4], ['mail', 426.3], ['email', 481.2]]) },
+  'non_life/meritz_fire': { page: 1, boxes: row(601.3, 8, 7.8, [['email', 99.9], ['fax', 286.8], ['phone', 423.9]]) },
+  'non_life/nh_insurance': { page: 1, boxes: row(530.5, 14.1, 14.1, [['email', 155.4], ['fax', 326.2], ['phone', 449.3]]) },
 };
 
 const r1 = (v) => Math.round(v * 10) / 10;
