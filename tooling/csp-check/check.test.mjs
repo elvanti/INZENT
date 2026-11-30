@@ -49,6 +49,8 @@ describe('CSP 정책', () => {
 describe('빌드 산출물', () => {
   it('포털 데이터의 정확한 URL은 링크 전용으로 통과', () =>
     expect(checkDist(dist({ 'assets/a.js': 'x("https://www.klia.or.kr/")' }))).toEqual([]));
+  it('pdf.worker의 정확한 XML 네임스페이스는 통과', () =>
+    expect(checkDist(dist({ 'assets/pdf.worker.min-AbC1.mjs': 'x("http://ns.adobe.com/xdp/")' }))).toEqual([]));
   it('정상 산출물은 통과(허용 목록 문자열 포함)', () => expect(checkDist(dist({}))).toEqual([]));
   it.each([
     [
@@ -77,6 +79,12 @@ describe('빌드 산출물', () => {
       { 'assets/a.js': 'x("https://github.com/ungap/url-search-params.evil/x")' },
       /외부 URL/,
     ],
+    [
+      'pdf.worker의 목록 밖 ns.adobe.com 경로',
+      { 'assets/pdf.worker.min-AbC1.mjs': 'x("http://ns.adobe.com/evil/")' },
+      /외부 URL/,
+    ],
+    ['pdf 허용 URL이 다른 파일에 있으면', { 'assets/a.js': 'x("http://ns.adobe.com/xdp/")' }, /외부 URL/],
     ['분석 SDK URL', { 'assets/a.js': 'loadScript("https://www.googletagmanager.com/gtag/js?id=G-1")' }, /외부 URL/],
     ['CSS 외부 글꼴', { 'assets/a.css': '@font-face{src:url(https://fonts.gstatic.com/x.woff2)}' }, /CSS 외부 url/],
     ['CSS 외부 import', { 'assets/a.css': '@import "https://fonts.googleapis.com/css2";' }, /CSS 외부 @import/],

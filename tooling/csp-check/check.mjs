@@ -35,6 +35,36 @@ export const ALLOWED_URL_STRINGS = [
   },
 ];
 
+// pdf.js(심평원 PDF 자동 해제, 지연 청크)의 문자열 URL. 전부 XML 네임스페이스 식별자·라이선스 주석·URL 해석용 기준값이며 요청하지 않는다.
+// 와일드카드 없이 실제 산출물에서 나온 정확한 문자열만, pdf 청크·worker 파일(assets/pdf*)에서만 허용한다. 다른 파일이나 목록 밖 경로는 계속 실패.
+const PDF_FILE = /^assets\/pdf(?:\.worker\.min)?-[\w-]+\.m?js$/;
+const PDFJS_URLS = [
+  ...['xdp/', 'xdp/pdf/', 'xfdf/', 'xmpmeta/'].map((p) => `http://ns.adobe.com/${p}`),
+  ...[
+    'xci',
+    'xdc',
+    'xfa-connection-set',
+    'xfa-data',
+    'xfa-data/1.0',
+    'xfa-form',
+    'xfa-locale-set',
+    'xfa-source-set',
+    'xfa-template',
+  ].map((p) => `http://www.xfa.org/schema/${p}/`),
+  'http://www.apache.org/licenses/LICENSE-2.0',
+  'https://github.com/zloirock/core-js',
+  'https://github.com/zloirock/core-js/blob/v3.51.0/LICENSE',
+  'http://example.com',
+  'https://foo.bar',
+];
+ALLOWED_URL_STRINGS.push(
+  ...PDFJS_URLS.map((exact) => ({
+    exact,
+    file: PDF_FILE,
+    why: 'pdf.js 네임스페이스·라이선스·기준 URL 문자열(요청 안 함)',
+  })),
+);
+
 // 보험사 포털·협회 공시실 링크는 link-allowlist.snapshot.json(정렬된 정확한 URL 목록)에 있는 것만 '링크 전용'으로 허용한다.
 // data.ts(packages/shared/src/insurer-portal/data.ts)에 새 URL이 생기면 스냅샷을 일부러 갱신해야 통과한다(리뷰 대상).
 // 사용자가 눌러 새 탭(target=_blank, rel=noopener noreferrer)으로 열 뿐 앱이 요청하지 않으므로, 이 허용은 CSP 헤더
@@ -120,9 +150,11 @@ export function checkPolicy(csp) {
 const walk = (d) =>
   readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
 // 문장 안의 URL 은 끝의 마침표·쉼표 등이 함께 잡힌다(예: "…such as https://github.com/ungap/url-search-params."). 대조할 때만 뗀다
-const allowed = (raw) => {
+const allowed = (raw, rel) => {
   const u = raw.replace(/[.,;:!?]+$/, '');
-  return ALLOWED_URL_STRINGS.some((a) => (a.exact ? u === a.exact || u === `${a.exact}/` : u.startsWith(a.prefix)));
+  return ALLOWED_URL_STRINGS.some((a) =>
+    a.file && !a.file.test(rel) ? false : a.exact ? u === a.exact || u === `${a.exact}/` : u.startsWith(a.prefix),
+  );
 };
 const external = (ref) => /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(ref.trim());
 
@@ -152,7 +184,7 @@ export function checkDist(dist) {
     }
     for (const m of text.matchAll(URL_RE)) {
       const u = m[0].startsWith('//') ? `https:${m[0]}` : m[0];
-      if (!allowed(u)) issues.push(`${rel}: 외부 URL ${u.slice(0, 120)}`);
+      if (!allowed(u, rel)) issues.push(`${rel}: 외부 URL ${u.slice(0, 120)}`);
     }
   }
   return issues;
