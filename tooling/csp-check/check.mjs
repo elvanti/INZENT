@@ -4,7 +4,7 @@
 // 2) 산출물 전수: HTML의 인라인 스크립트·외부 src/href, CSS의 외부 url()/@import, JS·manifest의 절대 URL 문자열.
 //    JS 안의 절대 URL은 '가져오지 않는 문자열'(오류 안내 링크·XML 네임스페이스 등)만 허용 목록(이유 포함)으로 통과시킨다.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, relative } from 'node:path';
+import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { API_ORIGIN_PLACEHOLDER } from './api-origin.mjs';
 
@@ -161,7 +161,7 @@ const external = (ref) => /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(ref.trim());
 export function checkDist(dist) {
   const issues = [];
   for (const file of walk(dist)) {
-    const rel = relative(dist, file);
+    const rel = relative(dist, file).split(sep).join('/'); // 허용 규칙(PDF_FILE 등)은 / 기준이라 Windows 경로 구분자를 맞춘다
     const ext = extname(file);
     if (!['.html', '.js', '.mjs', '.css', '.webmanifest', '.json', '.svg'].includes(ext)) continue;
     const text = readFileSync(file, 'utf8');
