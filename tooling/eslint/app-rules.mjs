@@ -26,7 +26,7 @@ const BACK_BASE = [
   'back/api/src/adapters/**',
   'back/api/src/plugins/**',
   'back/api/src/auth/**',
-  'back/api/src/{errors,audit,db,keys,logging,rate-limit,openapi-diff}.ts',
+  'back/api/src/{errors,http-error,audit,db,keys,logging,rate-limit,openapi-diff}.ts',
 ];
 // 아직 없는 목표 위치(실매치 검사에서 0개를 기대). R30 에서 생기면 이 목록에서 뺀다.
 export const RESERVED_GLOBS = ['back/api/src/core/**', 'back/api/src/http/**', 'back/api/src/container.ts'];
