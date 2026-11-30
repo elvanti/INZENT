@@ -3,7 +3,6 @@
 // ④ tooling/templates 복사본 lint(임시 디렉터리 아래 실제 경로 구조로 복사) ⑤ 패키지 scripts 의 vitest 경로 인자(A-R2).
 import { spawnSync } from 'node:child_process';
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,6 +13,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -325,10 +325,11 @@ describe('tooling/templates 복사본 lint', { timeout: 120_000 }, () => {
       }
     }
   }
-  beforeAll(() => {
+  beforeAll(async () => {
     tmp = mkdtempSync(join(tmpdir(), 'tpl-lint-'));
     for (const [tpl, dest] of TARGETS) {
-      cpSync(`${root}tooling/templates/${tpl}`, join(tmp, dest), { recursive: true });
+      // cpSync 는 Windows 에서 한글 경로를 복사하면 프로세스가 죽는다(Node 22.23). 비동기 cp 는 괜찮다
+      await cp(`${root}tooling/templates/${tpl}`, join(tmp, dest), { recursive: true });
       materialize(join(tmp, dest));
     }
     // engine 골든 테스트는 packages/shared/test/<name>/ 로 옮긴다(템플릿의 import 경로 '../../src/incubating/<name>/index' 기준)
