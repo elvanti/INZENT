@@ -1,6 +1,18 @@
 # 스테이징 자동 배포 (bozone.subpa.kr)
 
-main 에 push → CI(`.github/workflows/ci.yml`) 초록 → `deploy-staging.yml`(environment `staging`)이 서버에 SSH 로 `deploy <sha>` 한 번 → 서버가 소스를 받아 빌드·배포한다.
+## 0. 현재 구조 (2026-11-30~: 서버 폴링)
+
+GitHub Actions 가 결제 문제로 멈춰, 서버가 직접 main 을 확인해 배포한다. moses crontab(`*/2 * * * * ~/bozone-deploy/bin/poll-deploy.sh # bozone-poll-deploy`)이 2분마다 `git fetch origin main` → 머리 sha 가 `~/bozone-deploy/current` 와 다르면 `deploy.sh <sha>` 를 실행한다. 이 경로는 CI 통과를 확인하지 않는다(push 전 pre-push 검사가 대신한다).
+
+- 겹침: `poll.lock`(비차단)로 poll 끼리, `deploy.lock` 으로 수동 배포와 겹치지 않는다.
+- 실패: 같은 sha 가 실패하면 `~/bozone-deploy/failed-<sha>` 표식을 남기고 재시도하지 않는다. 새 커밋이 오면 다시 시도한다. 같은 sha 를 재시도하려면 표식을 지운다.
+- 로그: `~/bozone-deploy/logs/poll.log`(1MB 넘으면 `poll.log.1` 로 회전, 변경 없음은 기록 안 함), 배포 상세는 `logs/deploy-*.log`.
+- 멈추기: `crontab -e` 에서 `bozone-poll-deploy` 줄 주석. 원래 crontab 백업: `~/bozone-deploy/crontab.bak.20261130`. 서버에 sudo 없이는 systemd lingering 을 켤 수 없어(Linger=no) cron 을 썼다.
+- 협업자 확인: 서버 로그는 볼 수 없으니 `curl -fsS https://bozone.subpa.kr/v1/health` 응답이나 웹 화면의 버전 표시가 push 한 sha 와 같은지 본다(health 에 revision/sha 를 싣는 것은 별도 제안, 미구현). push 후 약 2분 + 빌드 시간(수 분)을 기다린다.
+- **Actions 경로는 비활성(미사용). 회수 대상(사용자 확인 뒤 §8 절차로): `.github/workflows/deploy-staging.yml`, environment `staging` 의 secret(`STAGING_SSH_KEY`·`STAGING_KNOWN_HOSTS`), authorized_keys 의 `gha-deploy-staging` 줄.**
+- 설치본 갱신: `scp infra/staging/{deploy,deploy-gate,poll-deploy}.sh moses@subpa.kr:bozone-deploy/bin/` 후 `chmod 700`. 아래 §1~§5 의 Actions 관련 서술은 이 구조로 대체된다.
+
+(이전 구조) main 에 push → CI(`.github/workflows/ci.yml`) 초록 → `deploy-staging.yml`(environment `staging`)이 서버에 SSH 로 `deploy <sha>` 한 번 → 서버가 소스를 받아 빌드·배포한다.
 스크립트 원본은 `infra/staging/`. 서버 설치본은 원본을 그대로 복사한 것이다(고치면 다시 복사한다, §7).
 
 ## 1. 구조
