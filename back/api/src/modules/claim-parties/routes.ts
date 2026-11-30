@@ -8,8 +8,9 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import type { Tx } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { pgCause, type Tx } from '../../db.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import {
   deleteParty,
@@ -35,10 +36,9 @@ import {
   type Party,
 } from './schemas.js';
 
-const cause = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
   if (e instanceof HttpError) throw e;
-  const c = cause(e);
+  const c = pgCause(e);
   if (c.code === '42501') throw new HttpError(403, 'forbidden', '이 청구의 당사자를 바꿀 권한이 없습니다.');
   if (c.code === 'P0001' && c.message?.includes('only draft'))
     throw new HttpError(409, 'claim_locked', '작성 중(draft) 상태에서만 수정할 수 있습니다.');

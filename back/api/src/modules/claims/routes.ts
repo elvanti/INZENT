@@ -22,9 +22,10 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { audit } from '../../audit.js';
-import { rowsOf, type Tx } from '../../db.js';
+import { rowsOf, type Tx, pgCause } from '../../db.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { claimValuesEncWrite, sealClaimValues } from '../sensitive';
 
@@ -58,16 +59,12 @@ export const OPEN_RECLAIM_STATUSES = [
   'partially_failed',
 ] as const;
 
-const pgCode = (e: unknown) => (e as { cause?: { code?: string } }).cause?.code;
-const pgMessage = (e: unknown) => (e as { cause?: { message?: string } }).cause?.message ?? '';
-const pgConstraint = (e: unknown) => (e as { cause?: { constraint?: string } }).cause?.constraint;
-
 /** DB 규칙 위반(P0001 트리거)·권한(42501)·제약(23xxx)을 응답으로 */
 function mapDbError(e: unknown): never {
   if (e instanceof HttpError) throw e;
   mapKeyError(e); // 민감 값 DEK: 분실 유예 423, 남의·옛 DEK 409(keys.ts)
-  const c = pgCode(e);
-  const m = pgMessage(e);
+  const c = pgCause(e).code;
+  const m = pgCause(e).message ?? '';
   if (c === '42501') throw new HttpError(403, 'forbidden', '이 청구를 바꿀 권한이 없습니다.');
   if (c === 'P0001' && (m.includes('only in draft') || m.includes('only draft')))
     throw new HttpError(409, 'claim_locked', '작성 중(draft) 상태에서만 수정할 수 있습니다.');
@@ -83,7 +80,7 @@ function mapDbError(e: unknown): never {
     throw new HttpError(400, 'template_unavailable', '게시된 청구 양식이 없습니다.');
   if (c === 'P0001') throw new HttpError(409, 'claim_rule', '청구 규칙에 맞지 않습니다.');
   // 멱등성 리뷰 I-2: 같은 원본의 열린 재청구 경쟁(잠금 뒤 확인으로 대부분 막히고, 이 인덱스는 마지막 장치)
-  if (c === '23505' && pgConstraint(e) === 'claim_one_open_reclaim')
+  if (c === '23505' && pgCause(e).constraint === 'claim_one_open_reclaim')
     throw new HttpError(409, 'reclaim_exists', '이 청구의 작성 중인 재청구가 이미 있습니다.');
   if (c === '23514' || c === '23505' || c === '23503')
     throw new HttpError(400, 'claim_invalid', '청구 값이 올바르지 않습니다.');

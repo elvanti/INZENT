@@ -18,7 +18,8 @@ import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { audit } from '../../audit.js';
 import { rowsOf, type Tx } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
 /** 비민감 열만(bz_app SELECT 허용 열). 암호문 열은 여기 없다. */

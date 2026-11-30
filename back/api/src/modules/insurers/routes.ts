@@ -4,7 +4,8 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { rowsOf } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
 const Line = z.enum(['non_life', 'life', 'pet', 'liability', 'dental', 'mutual', 'other']);

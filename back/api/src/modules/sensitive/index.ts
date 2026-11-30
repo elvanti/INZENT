@@ -15,8 +15,9 @@ import { audit } from '../../audit.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { TenantCtx } from '@bozone/db';
-import { rowsOf, type DbRunner, type Tx } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { rowsOf, type DbRunner, type Tx, pgCause } from '../../db.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { isMfaFresh, permit, requireTenant } from '../../plugins/tenant.js';
 import { assertFullView, auditFullView, closeSensitive, maskValue, openField, sealField } from './service.js';
 
@@ -24,9 +25,8 @@ import { assertFullView, auditFullView, closeSensitive, maskValue, openField, se
 // K7 게이트·감사를 거쳐서만 한다(D-060 ③, SE-06 리뷰 M1). 내부 파일 직접 import 는 경계 R9 lint 가 막는다.
 export { closeSensitive, sealField } from './service.js';
 
-const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
-  const c = pg(e);
+  const c = pgCause(e);
   if (e instanceof HttpError) throw e;
   if (c.code === '23514' && c.message?.includes('customer_rrn_storage'))
     throw new HttpError(400, 'rrn_storage_disabled', '이 조직은 주민번호 전체 저장을 켜지 않았습니다(N1).');

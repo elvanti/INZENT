@@ -9,7 +9,7 @@ import {
   type PartyRequirement,
 } from '@bozone/shared';
 import { z } from 'zod';
-import { HttpError } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 
 export const PARTY_LIMITS = {
   name: 100,

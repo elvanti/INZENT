@@ -39,3 +39,7 @@ export function createDbRunner(db: AnyDb, opts: { lowerRole?: 'bz_app'; cryptoDb
 }
 
 export const rowsOf = <T>(r: unknown): T[] => (r as { rows: T[] }).rows;
+
+/** drizzle가 감싼 Postgres 오류(cause)의 SQLSTATE·메시지·제약 이름. PG 오류가 아니면 빈 객체 */
+export type PgCause = { code?: string; message?: string; constraint?: string };
+export const pgCause = (e: unknown): PgCause => (e as { cause?: PgCause }).cause ?? {};

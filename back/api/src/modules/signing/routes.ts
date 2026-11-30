@@ -16,7 +16,8 @@ import { b64url, fromB64url, hashToken, newToken, sha256 } from '../../auth/cryp
 import { audit } from '../../audit.js';
 import { rowsOf } from '../../db.js';
 import { B64, DataKeyBundle } from '../../keys.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { enforce, ipOf, RateLimiter } from '../../rate-limit.js';
 

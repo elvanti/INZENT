@@ -3,7 +3,7 @@ import { DrizzleQueryError } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type App } from '../src/app';
 import { loggerOptions } from '../src/logging';
-import { HttpError } from '../src/plugins/auth';
+import { HttpError } from '../src/http-error';
 
 // C3: 의도된 5xx(HttpError)는 응답에서 internal_error로 가리되, 서버 로그에는 원인 구분용 code·status가 남는다.
 const lines: string[] = [];

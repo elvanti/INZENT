@@ -9,8 +9,9 @@ import { ACCESS_TTL_SEC } from '../../auth/config.js';
 import { newToken } from '../../auth/crypto.js';
 import { signJwt } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
-import { rowsOf } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { rowsOf, pgCause } from '../../db.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { myLegalStatus } from '../legal/index.js';
 
@@ -20,7 +21,6 @@ const INVITABLE_BY: Partial<Record<string, readonly string[]>> = {
   owner: ['admin', 'planner', 'assistant'],
   admin: ['planner', 'assistant'],
 };
-const pgCode = (e: unknown) => (e as { cause?: { code?: string } }).cause?.code;
 const INVITE_TTL_DAYS = 7;
 
 export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
@@ -110,7 +110,7 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               ).length,
           );
         } catch (e) {
-          if (pgCode(e) !== '42501') throw e;
+          if (pgCause(e).code !== '42501') throw e;
         }
         if (n !== 1) throw new HttpError(403, 'not_member', '이 조직의 구성원이 아닙니다.');
         const iat = Math.floor(now() / 1000);
@@ -226,7 +226,7 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             return rows.length;
           });
         } catch (e) {
-          const c = pgCode(e);
+          const c = pgCause(e).code;
           if (c === '42501' || c === 'P0001' || c === '23505')
             throw new HttpError(403, 'forbidden', '이 역할 변경은 허용되지 않습니다.');
           throw e;
@@ -302,10 +302,10 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             return inv;
           });
         } catch (e) {
-          if (pgCode(e) === '42501') throw new HttpError(403, 'forbidden', '이 역할로 초대할 수 없습니다.');
+          if (pgCause(e).code === '42501') throw new HttpError(403, 'forbidden', '이 역할로 초대할 수 없습니다.');
           // 같은 초대 두 건이 동시에 들어온 경우(한쪽이 먼저 커밋). 먼저 커밋된 초대가 유효하다
           if (
-            pgCode(e) === '23505' &&
+            pgCause(e).code === '23505' &&
             (e as { cause?: { constraint?: string } }).cause?.constraint === 'invitation_one_pending'
           )
             throw new HttpError(

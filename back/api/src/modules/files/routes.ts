@@ -14,9 +14,10 @@ import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { sha256 } from '../../auth/crypto.js';
 import { audit } from '../../audit.js';
-import { rowsOf } from '../../db.js';
+import { rowsOf, pgCause } from '../../db.js';
 import { DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
 export const FILE_MAX_BYTES = 20 * 1024 * 1024;
@@ -29,9 +30,6 @@ const PURPOSES = [
   'excel_import',
   'thumbnail',
 ] as const;
-
-const pgCode = (e: unknown) => (e as { cause?: { code?: string } }).cause?.code;
-const pgConstraint = (e: unknown) => (e as { cause?: { constraint?: string } }).cause?.constraint;
 
 export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
@@ -136,16 +134,17 @@ export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           if (e instanceof HttpError) throw e;
           mapKeyError(e);
           // I-4: DEK id 가 이미 있는데 이 요청자에게 보이는 같은 파일이 없다(다른 용도에 쓰인 DEK, 또는 보이지 않는 파일). 500 대신 409
-          if (pgCode(e) === '23505' && pgConstraint(e) === 'data_key_pkey')
+          if (pgCause(e).code === '23505' && pgCause(e).constraint === 'data_key_pkey')
             throw new HttpError(
               409,
               'data_key_exists',
               '이 암호화 키는 이미 등록되어 있습니다. 파일을 새로 암호화해 주세요.',
             );
-          if (pgCode(e) === '23505' && pgConstraint(e) === 'file_once')
+          if (pgCause(e).code === '23505' && pgCause(e).constraint === 'file_once')
             throw new HttpError(409, 'file_conflict', '같은 파일이 이미 등록되어 있습니다.');
-          if (pgCode(e) === '42501') throw new HttpError(403, 'forbidden', '이 담당자로 파일을 등록할 수 없습니다.');
-          if (pgCode(e) === 'P0001')
+          if (pgCause(e).code === '42501')
+            throw new HttpError(403, 'forbidden', '이 담당자로 파일을 등록할 수 없습니다.');
+          if (pgCause(e).code === 'P0001')
             throw new HttpError(409, 'bad_data_key', '암호화 키가 파일 소유자의 현재 키가 아닙니다.');
           throw e;
         }

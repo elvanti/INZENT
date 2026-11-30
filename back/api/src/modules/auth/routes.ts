@@ -22,7 +22,8 @@ import { matchTotp, newTotpSecret, otpauthUri } from '../../auth/totp.js';
 import { audit } from '../../audit.js';
 import { enforce, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';
 import { rowsOf, type Tx } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 
 const ARGON = { algorithm: 2 as const }; // Argon2id, 라이브러리 기본 비용(m=19456,t=2,p=1, OWASP 최소 권고 이상)
 const Email = z.string().trim().toLowerCase().email().max(254);

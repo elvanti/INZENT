@@ -10,7 +10,7 @@ import { sql } from 'drizzle-orm';
 import type { AuthDeps } from '../../auth/config.js';
 import { audit } from '../../audit.js';
 import { rowsOf, type Tx } from '../../db.js';
-import { HttpError } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { isMfaFresh } from '../../plugins/tenant.js';
 import { openEnvelope, sealEnvelope } from './envelope.js';
 import { DbTenantKeyStore } from './key-store.js';

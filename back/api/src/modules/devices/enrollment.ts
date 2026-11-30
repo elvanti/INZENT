@@ -19,9 +19,10 @@ import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { b64url, fromB64url, safeEqual } from '../../auth/crypto.js';
 import { audit } from '../../audit.js';
-import { rowsOf, type Tx } from '../../db.js';
+import { rowsOf, type Tx, pgCause } from '../../db.js';
 import { B64, mapKeyError } from '../../keys.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { isMfaFresh } from '../../plugins/tenant.js';
 import { enforce, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';
 import { ownDeviceWraps } from '../sensitive';
@@ -97,12 +98,10 @@ export const DEVICE_MAILS = {
   },
 } as const;
 
-const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
-
 /** 0017 함수의 거부(P0001 등)를 도메인 오류로. 모르는 P0001도 5xx가 아니라 409 enroll_state */
 function mapEnrollError(e: unknown): never {
   if (e instanceof HttpError) throw e;
-  const c = pg(e);
+  const c = pgCause(e);
   const m = c.message ?? '';
   if (c.code === 'P0001') {
     if (m.includes('device limit'))
@@ -145,7 +144,7 @@ const proofInvalid = () =>
   new HttpError(403, 'device_proof_invalid', '기기 확인 값이 맞지 않거나 만료되었습니다. 처음부터 다시 시도해 주세요.');
 /** 재래핑 제출: 대상·DEK 검사(0017 data_key_wrap_check, assert_dek_owner) 거부를 등록 맥락 문구로(L4). 나머지는 mapEnrollError */
 function mapRewrapError(e: unknown): never {
-  const c = pg(e);
+  const c = pgCause(e);
   if (c.code === 'P0001' && (c.message?.includes('wrap target') || c.message?.includes('data key')))
     throw new HttpError(409, 'bad_data_key', '이 기기 등록으로 옮길 수 있는 키가 아닙니다.');
   return mapEnrollError(e);
@@ -541,7 +540,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           })
           .catch(async (err: unknown) => {
             // 지문 불일치(키 바꿔치기 신호)는 함수 거부로 롤백되므로 감사를 별도 트랜잭션에 남긴다(L2)
-            if (newDeviceId && pg(err).message?.includes('fingerprint mismatch')) {
+            if (newDeviceId && pgCause(err).message?.includes('fingerprint mismatch')) {
               const entityId = newDeviceId;
               await deps.db
                 .user(a.sub, (tx) =>
@@ -942,7 +941,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             return active ? emailOf(tx, a.sub) : null;
           })
           .catch((e: unknown) => {
-            const m = pg(e).message ?? '';
+            const m = pgCause(e).message ?? '';
             if (m.includes('not a live device'))
               throw new HttpError(404, 'device_not_found', '폐기할 수 있는 기기가 아닙니다.');
             if (m.includes('bind device: session not found'))

@@ -13,7 +13,8 @@ import { b64url, fromB64url } from '../../auth/crypto.js';
 import { signJwt } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
 import { rowsOf } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { isMfaFresh, permit, requireTenant } from '../../plugins/tenant.js';
 
 export const DEVICE_ALG = 'hpke-p256-sha256-aes256gcm';

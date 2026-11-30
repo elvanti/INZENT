@@ -16,14 +16,14 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { rowsOf, type Tx } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { rowsOf, type Tx, pgCause } from '../../db.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
-const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
   if (e instanceof HttpError) throw e;
-  const c = pg(e);
+  const c = pgCause(e);
   if (c.code === 'P0001' && c.message?.includes('consent_record'))
     throw new HttpError(400, 'bad_evidence', '동의 근거(서명·증빙 파일)가 이 고객 담당자의 것이 아닙니다.');
   if (c.code === '42501') throw new HttpError(403, 'forbidden', '이 고객의 동의를 기록할 권한이 없습니다.');

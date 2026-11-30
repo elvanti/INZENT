@@ -19,13 +19,13 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { audit } from '../../audit.js';
-import { rowsOf, type Tx } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { rowsOf, type Tx, pgCause } from '../../db.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
-const pgCode = (e: unknown) => (e as { cause?: { code?: string } }).cause?.code;
 function mapDbError(e: unknown): never {
-  const c = pgCode(e);
+  const c = pgCause(e).code;
   if (c === '42501') throw new HttpError(403, 'forbidden', '이 고객의 기록을 바꿀 권한이 없습니다.');
   if (c === '23505') throw new HttpError(409, 'duplicate', '이미 등록되어 있습니다.');
   if (c === '23503' || c === '23514') throw new HttpError(400, 'invalid', '값이 올바르지 않습니다.');

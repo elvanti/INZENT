@@ -1,20 +1,11 @@
 // access 토큰 검증 preHandler. Authorization: Bearer <jwt> 만 받는다(쿠키로 access를 받지 않음 → CSRF 면).
 import type { FastifyRequest } from 'fastify';
 import { verifyJwt, type AccessClaims } from '../auth/jwt.js';
+import { HttpError } from '../http-error.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
     auth?: AccessClaims;
-  }
-}
-
-export class HttpError extends Error {
-  constructor(
-    readonly statusCode: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
   }
 }
 

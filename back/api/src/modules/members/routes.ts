@@ -7,11 +7,11 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { audit } from '../../audit.js';
-import { rowsOf } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { rowsOf, pgCause } from '../../db.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
-const pgCode = (e: unknown) => (e as { cause?: { code?: string } }).cause?.code;
 const iso = (s: string | null) => (s ? new Date(s).toISOString() : null);
 const Pair = z.object({ assistantUserId: z.uuid(), plannerUserId: z.uuid() });
 const Assignment = Pair.extend({ createdAt: z.string(), revokedAt: z.string().nullable() });
@@ -34,7 +34,7 @@ export function memberRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     role: req.tenant!.role,
   });
   const forbidden = (e: unknown) => {
-    if (pgCode(e) === '42501') throw new HttpError(403, 'forbidden', '권한이 없습니다.');
+    if (pgCause(e).code === '42501') throw new HttpError(403, 'forbidden', '권한이 없습니다.');
     throw e;
   };
 
@@ -107,7 +107,7 @@ export function memberRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             });
           })
           .catch((e: unknown) => {
-            if (pgCode(e) === '23505') throw new HttpError(409, 'already_assigned', '이미 배정되어 있습니다.');
+            if (pgCause(e).code === '23505') throw new HttpError(409, 'already_assigned', '이미 배정되어 있습니다.');
             forbidden(e);
           });
         return reply.status(201).send({ assistantUserId: a, plannerUserId: p });
@@ -225,7 +225,7 @@ export function memberRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             return r;
           })
           .catch((e: unknown) => {
-            const c = pgCode(e);
+            const c = pgCause(e).code;
             if (c === '23514')
               throw new HttpError(400, 'bad_grant', '본인에게는 승인할 수 없고, 기간은 24시간 이내여야 합니다.');
             if (c === '23503') throw new HttpError(404, 'not_found', '지원 담당자를 찾을 수 없습니다.');

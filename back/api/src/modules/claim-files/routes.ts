@@ -9,15 +9,15 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { B64 } from '../../keys.js';
-import { rowsOf, type Tx } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { rowsOf, type Tx, pgCause } from '../../db.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { insertInPersonSignature } from '../sensitive';
 
-const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string; constraint?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
   if (e instanceof HttpError) throw e;
-  const c = pg(e);
+  const c = pgCause(e);
   if (c.code === '23514' && c.message?.includes('50 pages'))
     throw new HttpError(409, 'too_many_pages', '첨부는 합계 50장까지입니다.');
   if (c.code === 'P0001' && c.message?.includes('only draft'))

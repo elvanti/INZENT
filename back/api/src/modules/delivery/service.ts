@@ -1,13 +1,13 @@
 // 유스케이스: 수기 결과 기록(recordDeliveryOutcome), 청구 전달 현황(대상 상태 집계).
 // 트랜잭션은 요청당 한 번, 감사는 그 트랜잭션 안에서(일이 롤백되면 기록도 없다). 감사 meta는 코드값(outcome·method)만 —
 // 수신처·메모·파일 id를 넣지 않는다. 멱등: 같은 requestNo + 같은 내용은 새로 만들지 않고 같은 결과(replayed), 다른 내용은 409.
-// R30 이전 경로: AppError·mapPgError(core/)가 아직 없어 HttpError(plugins/auth)와 이 파일의 mapDeliveryError를 쓴다.
+// R30 이전 경로: AppError·mapPgError(core/)가 아직 없어 HttpError(http-error.ts)와 이 파일의 mapDeliveryError를 쓴다.
 import type { TenantCtx } from '@bozone/db';
 import type { FastifyRequest } from 'fastify';
 import { DELIVERY_CHANNELS, DeliveryInputError } from '../../adapters/delivery/index.js';
 import { audit } from '../../audit.js';
-import type { DbRunner, Tx } from '../../db.js';
-import { HttpError } from '../../plugins/auth.js';
+import { pgCause, type DbRunner, type Tx } from '../../db.js';
+import { HttpError } from '../../http-error.js';
 import {
   claimStatus,
   findByRequestNo,
@@ -24,12 +24,10 @@ import {
 } from './repo.js';
 import type { ClaimDeliveryDto, RecordOutcomeBody, RecordOutcomeDto, TransmissionDto } from './schemas.js';
 
-const pg = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
-
 /** 0020 규칙 거부(사용자 정의 SQLSTATE BZD01~BZD08)·권한(42501)을 도메인 오류로. 문구가 아니라 코드로 매핑한다 */
 export function mapDeliveryError(e: unknown): never {
   if (e instanceof HttpError) throw e;
-  const c = pg(e);
+  const c = pgCause(e);
   switch (c.code) {
     case '42501':
       throw new HttpError(403, 'forbidden', '이 청구의 전달 결과를 기록할 권한이 없습니다.');

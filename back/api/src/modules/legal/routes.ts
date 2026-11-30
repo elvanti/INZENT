@@ -6,15 +6,15 @@ import { CONSENT_TYPE_LABELS, resolvePlannerLegal } from '@bozone/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import type { Tx } from '../../db.js';
-import { HttpError, requireAccess } from '../../plugins/auth.js';
+import { pgCause, type Tx } from '../../db.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import { findLegalBodies, insertAcceptances, listAcceptances, listLegalDocuments, type LegalRow } from './repo.js';
 import { AcceptBody, LegalDocumentOut, LegalDocumentsOut, MyLegalOut } from './schemas.js';
 
-const cause = (e: unknown) => (e as { cause?: { code?: string; message?: string } }).cause ?? {};
 function mapDbError(e: unknown): never {
   if (e instanceof HttpError) throw e;
-  const c = cause(e);
+  const c = pgCause(e);
   if ((c.code === 'P0001' && c.message?.includes('user_legal_acceptance')) || c.code === '23503')
     throw new HttpError(400, 'not_current', '지금 시행 중인 문서에만 동의할 수 있습니다. 화면을 새로 고쳐 주세요.');
   throw e;

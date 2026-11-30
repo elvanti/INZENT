@@ -2,7 +2,7 @@
 // 고정 창(window) 카운터, 키는 'IP'와 '대상 email' 두 축(한 IP의 여러 계정 시도와 한 계정을 여러 IP로 노리는 시도를 각각 막음).
 // 메모리 보관: 단일 API 인스턴스 배포(stack S2 [제안]) 기준. 인스턴스가 늘면 공유 저장소(PG·Redis) 어댑터로 바꾼다.
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { HttpError } from './plugins/auth.js';
+import { HttpError } from './http-error.js';
 
 export interface RateRule {
   /** 창 안 최대 횟수 */

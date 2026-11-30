@@ -6,7 +6,7 @@ import type { FastifyRequest } from 'fastify';
 import { sql } from 'drizzle-orm';
 import type { DbRunner } from '../db.js';
 import { rowsOf } from '../db.js';
-import { HttpError } from './auth.js';
+import { HttpError } from '../http-error.js';
 import { isLegalPending } from './legal.js';
 
 declare module 'fastify' {

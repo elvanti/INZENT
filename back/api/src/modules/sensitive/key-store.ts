@@ -5,7 +5,7 @@
 import { TENANT_KEY_DB_PURPOSE, type TenantKeyPurpose } from '@bozone/shared';
 import { sql } from 'drizzle-orm';
 import { rowsOf, type DbRunner } from '../../db.js';
-import { HttpError } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
 import type { TenantKeyRecord, TenantKeyStore } from './keyring.js';
 
 const SYSTEM = '00000000-0000-0000-0000-000000000000';
