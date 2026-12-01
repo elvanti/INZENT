@@ -2,12 +2,12 @@
 
 const DAY = 86_400_000;
 
-export function toDay(date: string): number {
+function toDay(date: string): number {
   const [y, m, d] = date.split('-').map(Number);
   return Math.round(Date.UTC(y!, m! - 1, d!) / DAY);
 }
 
-export function fromDay(day: number): string {
+function fromDay(day: number): string {
   return new Date(day * DAY).toISOString().slice(0, 10);
 }
 

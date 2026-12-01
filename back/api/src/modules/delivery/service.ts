@@ -25,7 +25,7 @@ import {
 import type { ClaimDeliveryDto, RecordOutcomeBody, RecordOutcomeDto, TransmissionDto } from './schemas.js';
 
 /** 0020 규칙 거부(사용자 정의 SQLSTATE BZD01~BZD08)·권한(42501)을 도메인 오류로. 문구가 아니라 코드로 매핑한다 */
-export function mapDeliveryError(e: unknown): never {
+function mapDeliveryError(e: unknown): never {
   if (e instanceof HttpError) throw e;
   const c = pgCause(e);
   switch (c.code) {

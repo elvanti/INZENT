@@ -6,19 +6,12 @@
 // - 키 분실 선언 유예·파기 중 DB 거부(0017 P0001 'under loss declaration')는 경로가 매핑하지 않았어도 423 keys_loss_pending.
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors, isResponseSerializationError } from 'fastify-type-provider-zod';
-import { z } from 'zod';
 import { keysLossPending } from './keys.js';
 import { maskSensitiveText } from './logging.js';
 
-export const ErrorBodySchema = z.object({
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-    requestId: z.string(),
-    issues: z.array(z.object({ path: z.string(), code: z.string() })).optional(),
-  }),
-});
-export type ErrorBody = z.infer<typeof ErrorBodySchema>;
+export type ErrorBody = {
+  error: { code: string; message: string; requestId: string; issues?: { path: string; code: string }[] };
+};
 
 const body = (
   req: FastifyRequest,

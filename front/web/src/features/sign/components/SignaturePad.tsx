@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@bozone/ui';
 import styles from './SignaturePad.module.css';
 
-export const PAD_W = 600;
-export const PAD_H = 240;
+const PAD_W = 600;
+const PAD_H = 240;
 
 export function SignaturePad({ label, onChange }: { label: string; onChange: (png: Uint8Array | null) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);

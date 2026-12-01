@@ -37,7 +37,7 @@ import { LegalConsentGate } from '../features/legal';
 // refresh는 1회용 회전이라 동시에 두 번 부르면 두 번째가 거절된다(409 superseded) — 개발 StrictMode의 effect 두 번 실행·
 // 탭 동시 진입에서도 요청은 하나만 나가게 진행 중인 복원을 공유한다.
 let restoring: Promise<void> | null = null;
-export function bootstrapSession(): Promise<void> {
+function bootstrapSession(): Promise<void> {
   restoring ??= restoreSession(authApi, localDeviceId)
     .then((r) => {
       store.dispatch(r ? sessionActions.setSession({ accessToken: r.token, me: r.me }) : sessionActions.clear());

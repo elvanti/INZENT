@@ -2,9 +2,9 @@
 import { PLANNER_CONSENT_TYPES } from '@bozone/shared';
 import { z } from 'zod';
 
-export const LegalType = z.enum(PLANNER_CONSENT_TYPES);
+const LegalType = z.enum(PLANNER_CONSENT_TYPES);
 
-export const LegalVersionOut = z.object({
+const LegalVersionOut = z.object({
   id: z.uuid(),
   consentType: LegalType,
   title: z.string(),

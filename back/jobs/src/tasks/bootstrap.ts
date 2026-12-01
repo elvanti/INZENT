@@ -12,7 +12,7 @@ export interface BootstrapReport {
   deploymentEnv?: string;
 }
 
-export class BootstrapError extends Error {
+class BootstrapError extends Error {
   override name = 'BootstrapError';
 }
 

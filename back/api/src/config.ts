@@ -23,12 +23,8 @@ function parseCidr(s: string): { addr: string; v: 4 | 6; n: number } | null {
   if ((v === 4 && n <= 32) || (v === 6 && n <= 128)) return { addr: m[1]!, v, n };
   return null;
 }
-/** 'a.b.c.d/n' 또는 'v6::/n'. 접두 길이는 주소 종류의 범위 안 */
-export function isCidr(s: string): boolean {
-  return parseCidr(s) !== null;
-}
 /** CIDR 이 사설·루프백·링크로컬 대역 안에 들어가는가(네트워크 주소가 그 안이고 접두 길이가 그 대역 이상) */
-export function isPrivateCidr(s: string): boolean {
+function isPrivateCidr(s: string): boolean {
   const c = parseCidr(s);
   if (!c) return false;
   return (c.v === 4 ? PRIVATE_V4 : PRIVATE_V6).some((r) => {
@@ -40,7 +36,7 @@ export function isPrivateCidr(s: string): boolean {
   });
 }
 /** 신뢰 프록시 CIDR 하나의 문제(없으면 null). 접두 하한(IPv4 /8, IPv6 /32)은 0.0.0.0/0·::/0 같은 전체 신뢰를 막는다 */
-export function trustCidrProblem(s: string, allowPublic: boolean): string | null {
+function trustCidrProblem(s: string, allowPublic: boolean): string | null {
   const c = parseCidr(s);
   if (!c) return `${s}: CIDR 이 아니다(예: 172.30.0.0/24, fd00::/64)`;
   if (c.n < MIN_PREFIX[c.v]) return `${s}: 너무 넓다(IPv4 /${MIN_PREFIX[4]} 이상, IPv6 /${MIN_PREFIX[6]} 이상)`;
@@ -65,7 +61,7 @@ const dirPath = z.string().min(1).refine(isDir, '경로 없음(디렉터리여�
  * 실행 모드. staging(공개 스테이징, R52-S1)은 production 과 같은 가드를 쓴다. 예외는 `stagingMailException` 둘,
  * `stagingLocalKek`(로컬 마스터키 파일, D-060 K1), jobs 의 `--publish-drafts` 뿐이다. 가드 판정은 반드시 isProdLike 로 한다('production' 직접 비교 금지, test/env-staging.test.ts 가 검사).
  */
-export const BZ_ENVS = ['development', 'staging', 'production', 'test'] as const;
+const BZ_ENVS = ['development', 'staging', 'production', 'test'] as const;
 export type BzEnv = (typeof BZ_ENVS)[number];
 export function isProdLike(env: string | undefined): boolean {
   return env === 'production' || env === 'staging';
@@ -288,7 +284,7 @@ export type Config = z.infer<typeof Env>;
 
 /** 오류는 변수 이름과 이유만(값은 출력하지 않는다 — 비밀이 섞일 수 있음) */
 /** 파일로도 받는 비밀(R43). `<이름>_FILE` 에 파일 경로를 준다(컨테이너 비밀 마운트). */
-export const SECRET_KEYS = [
+const SECRET_KEYS = [
   'BZ_JWT_SECRET',
   'BZ_PEPPER',
   'BZ_DEVICE_CODE_PEPPER',
@@ -358,7 +354,7 @@ export function readSecretFiles(
  * 그대로 두면 선택 값의 형식 검사(min(1) 등)가 거부한다. 파싱 전에 한 번만 걸러서 필드마다 따로 고치지 않는다.
  * 필수 값이 빈 문자열이면 없음과 같으므로 "필수" 오류가 난다.
  */
-export function withoutEmpty(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+function withoutEmpty(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
 }
 

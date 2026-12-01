@@ -8,7 +8,7 @@ export type LocalDeviceLookup = (userId: string) => Promise<string | null>;
  * 세션에 기기가 아직 연결되지 않았고 이 브라우저에 그 사용자의 기기 키가 있으면 연결(access에 dev).
  * 서버에서 회수된 기기 등으로 실패하면 연결 없이 진행한다(보안 화면이 상태를 보여 준다).
  */
-export async function bindLocalDevice(
+async function bindLocalDevice(
   auth: AuthApi,
   token: string,
   me: Me,

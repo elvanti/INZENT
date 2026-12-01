@@ -1,5 +1,5 @@
 import type { ConsentDocument, ConsentIssue, ConsentRecord, ConsentType } from './types.js';
-import { hasInvalidConsentDate, t, validateConsentRecord } from './validate.js';
+import { hasInvalidConsentDate, parseConsentTime as t, validateConsentRecord } from './validate.js';
 
 export type ConsentState = 'valid' | 'revoked' | 'expired' | 'refused' | 'invalid' | 'missing';
 

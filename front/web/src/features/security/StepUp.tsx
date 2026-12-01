@@ -5,7 +5,7 @@ import { ApiError, apiErrorOf, authApi, refreshAccessToken } from '../../platfor
 import { selectSession, sessionActions } from '../../state/sessionSlice';
 import { store } from '../../state/store';
 
-export const MFA_FRESH_SEC = 5 * 60;
+const MFA_FRESH_SEC = 5 * 60;
 /** 서버와 시계가 조금 달라도 만료 직전에 요청하지 않도록 30초 여유 */
 export const isMfaFresh = (mfaAt: number | null, nowMs = Date.now()) =>
   mfaAt !== null && nowMs / 1000 - mfaAt < MFA_FRESH_SEC - 30;

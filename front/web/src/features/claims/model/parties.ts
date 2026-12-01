@@ -42,7 +42,7 @@ export const emptyParty = (role: Party['role']): Party => ({
   address: null,
 });
 
-export const isEmptyParty = (p: Party) =>
+const isEmptyParty = (p: Party) =>
   !p.sameAsRole && !p.customerId && PARTY_TEXT_FIELDS.every((k) => !(p[k] ?? '').trim());
 
 /** 자동 채움 합치기: 비어 있는 역할만 채운다(직접 적었거나 고른 사람은 덮지 않는다) */

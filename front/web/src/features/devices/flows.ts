@@ -30,7 +30,7 @@ import type { Flow, RootState } from '../../state/store';
 import { devicesApi } from './api';
 
 /** 재래핑 한 페이지 크기(서버 1..500, 제출도 500개까지) */
-export const REWRAP_PAGE = 100;
+const REWRAP_PAGE = 100;
 
 const userIdOf = (s: RootState) => {
   const me = selectSession(s).me;
@@ -78,7 +78,7 @@ export function localDeviceStatus(): Flow<LocalDeviceState> {
   };
 }
 
-export const ACTIVE_KEY_HERE =
+const ACTIVE_KEY_HERE =
   '이 브라우저에는 이미 사용 중인 기기 키가 있습니다. 새로 요청하지 말고 이 기기를 연결해 주세요(다시 로그인하면 연결됩니다).';
 
 /**
