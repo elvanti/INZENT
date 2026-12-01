@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": 13,
+  "code": "kakaopay_insurance",
+  "name": "(주)카카오페이손해보험",
+  "shortName": "카카오손해",
+  "callCenterPhone": "15440022",
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1544-0022. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 미확인: 공식 사이트 열람 실패(응답 없음). 검색에서 팩스 접수 안내는 발견되지 않았고 앱 청구 중심으로 보임(추정)."
+    }
+  ]
+}

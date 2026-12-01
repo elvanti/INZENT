@@ -1,0 +1,303 @@
+// 실손 예상 보험금 계산. **예상치**다: 실제 지급액은 약관·보험사 심사로 정해진다([법률 검토] 손해사정 영역).
+// 방법(한 번의 진료 기준):
+// - 입원: 대상 금액 × (1 − 자기부담률). 공제 없음.
+// - 통원 3세대: (급여 + 일반 비급여)를 합쳐 공제 = max(종별 최소 공제, 급여×급여율 + 비급여×비급여율). 처방조제는 따로 max(8천원, 비율).
+//   외래와 처방 지급액 합계에 회당 한도. 3대 비급여는 특약: 공제 max(2만원, 30%), 특약 미가입이면 0.
+// - 통원 4세대: 급여 공제 max(종별 최소, 20%), 비급여(특약) 공제 max(3만원, 30%). 외래·처방 합쳐 한 번. 급여·비급여 각각 회당 한도.
+import {
+  SILSON_GEN2_SUB_RATES,
+  SILSON_RULES,
+  type SilsonGen2Sub,
+  type SilsonGeneration,
+  type SilsonGrade,
+  type SilsonNonCoveredKind,
+  type SilsonValue,
+} from './rules.js';
+
+export type SilsonCareType = 'inpatient' | 'outpatient';
+
+export interface SilsonNonCoveredItem {
+  kind: SilsonNonCoveredKind;
+  /** 원. */
+  amount: number;
+}
+
+export interface SilsonInput {
+  generation: SilsonGeneration;
+  careType: SilsonCareType;
+  grade: SilsonGrade;
+  /** 급여 본인부담금(영수증의 '본인부담금', 공단부담금 제외). 원. */
+  coveredSelfPay: number;
+  nonCovered: readonly SilsonNonCoveredItem[];
+  /** 통원 처방조제(약국) 급여 본인부담금. 4세대는 외래 급여에 더해 본다. */
+  pharmacySelfPay?: number | undefined;
+  /** 3세대 급여 자기부담률 선택(10 또는 20). 기본 20. */
+  gen3CoveredRate?: 10 | 20 | undefined;
+  /** 비급여 특약 가입 여부(3세대: 3대 비급여 특약, 4세대: 비급여 특약). 기본 true. */
+  hasNonCoveredRider?: boolean | undefined;
+  /** 2세대 가입 시기. 기본 '2009'. */
+  gen2Sub?: SilsonGen2Sub | undefined;
+  /** 5세대 중증(산정특례) 여부: 급여 자기부담 완화. 기본 false. */
+  gen5Severe?: boolean | undefined;
+}
+
+export type SilsonLineKey = 'covered' | 'noncovered' | 'pharmacy' | 'rider_manual' | 'rider_injection' | 'rider_mri';
+
+export interface SilsonLine {
+  key: SilsonLineKey;
+  label: string;
+  /** 대상 금액(원). */
+  amount: number;
+  /** 자기부담·공제(원). */
+  deductible: number;
+  /** 예상 지급(원). 한도 적용 후. */
+  payout: number;
+  /** 계산식 설명(화면 표시용). */
+  formula: string;
+}
+
+export type SilsonWarning =
+  'invalid_amount' | 'no_rider' | 'unverified_rule' | 'per_visit_limit' | 'pharmacy_inpatient' | 'rate_not_allowed';
+
+export const SILSON_WARNING_LABELS: Record<SilsonWarning, string> = {
+  invalid_amount: '금액은 0 이상의 정수(원)여야 합니다',
+  no_rider: '비급여 특약이 없어 비급여는 보상하지 않습니다',
+  unverified_rule: '표준약관으로 확인하지 않은 기준이 들어간 계산입니다([확인필요])',
+  per_visit_limit: '통원 회당 한도로 줄었습니다',
+  pharmacy_inpatient: '입원에는 처방조제를 따로 넣지 않습니다(무시함)',
+  rate_not_allowed: '이 세대에서 고를 수 없는 급여 자기부담률입니다(기본값 사용)',
+};
+
+export interface SilsonResult {
+  lines: SilsonLine[];
+  totalAmount: number;
+  totalDeductible: number;
+  totalPayout: number;
+  warnings: SilsonWarning[];
+  /** 계산에 쓴 [확인필요] 기준 설명. */
+  unverified: string[];
+}
+
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+const okAmount = (n: number) => Number.isSafeInteger(n) && n >= 0;
+/** 비율 곱은 원 단위 내림(보험금 계산 관행 [확인필요]). */
+const pct = (amount: number, rate: number) => Math.floor((amount * rate) / 100);
+
+const RIDER_KEYS: Record<Exclude<SilsonNonCoveredKind, 'general'>, SilsonLineKey> = {
+  manual: 'rider_manual',
+  injection: 'rider_injection',
+  mri: 'rider_mri',
+};
+const RIDER_LABELS: Record<Exclude<SilsonNonCoveredKind, 'general'>, string> = {
+  manual: '도수·체외충격파·증식치료',
+  injection: '비급여 주사',
+  mri: '비급여 MRI·MRA',
+};
+
+export function calculateSilson(input: SilsonInput): SilsonResult {
+  const rules = SILSON_RULES[input.generation];
+  const warnings: SilsonWarning[] = [];
+  const unverified = new Set<string>();
+  const use = <T>(val: { value: T; verified: boolean; note?: string | undefined }): T => {
+    if (!val.verified) unverified.add(val.note ?? '기준값');
+    return val.value;
+  };
+  const amounts = [input.coveredSelfPay, input.pharmacySelfPay ?? 0, ...input.nonCovered.map((n) => n.amount)];
+  if (!amounts.every(okAmount)) {
+    return {
+      lines: [],
+      totalAmount: 0,
+      totalDeductible: 0,
+      totalPayout: 0,
+      warnings: ['invalid_amount'],
+      unverified: [],
+    };
+  }
+  const hasRider = input.hasNonCoveredRider ?? true;
+  let coveredRate = rules.coveredRates.value.at(-1) as number;
+  if (input.generation === 'gen5' && input.gen5Severe) coveredRate = use(rules.severeCoveredRate!);
+  if (input.generation === 'gen3' && input.gen3CoveredRate !== undefined) {
+    if (rules.coveredRates.value.includes(input.gen3CoveredRate)) coveredRate = input.gen3CoveredRate;
+    else warnings.push('rate_not_allowed');
+  }
+  const sumKind = (kinds: readonly SilsonNonCoveredKind[]) =>
+    input.nonCovered.filter((n) => kinds.includes(n.kind)).reduce((s, n) => s + n.amount, 0);
+  const generalNC = sumKind(['general']);
+  const lines: SilsonLine[] = [];
+  const line = (key: SilsonLineKey, label: string, amount: number, deductible: number, formula: string) => {
+    const d = Math.min(amount, deductible);
+    lines.push({ key, label, amount, deductible: d, payout: amount - d, formula });
+  };
+
+  if (input.careType === 'inpatient') {
+    if ((input.pharmacySelfPay ?? 0) > 0) warnings.push('pharmacy_inpatient');
+    if (input.generation !== 'gen2')
+      line('covered', '급여', input.coveredSelfPay, pct(input.coveredSelfPay, coveredRate), `급여 × ${coveredRate}%`);
+    if (input.generation === 'gen2') {
+      const r = use(SILSON_GEN2_SUB_RATES)[input.gen2Sub ?? '2009'];
+      const all = sumKind(['general', 'manual', 'injection', 'mri']);
+      line(
+        'covered',
+        '급여',
+        input.coveredSelfPay,
+        pct(input.coveredSelfPay, r.coveredInpatient),
+        `급여 × ${r.coveredInpatient}%`,
+      );
+      line(
+        'noncovered',
+        '비급여(3대 비급여 포함)',
+        all,
+        pct(all, r.nonCoveredInpatient),
+        `비급여 × ${r.nonCoveredInpatient}%`,
+      );
+    } else if (input.generation === 'gen4') {
+      const nc = sumKind(['general', 'manual', 'injection', 'mri']);
+      if (nc > 0 && !hasRider) {
+        warnings.push('no_rider');
+        line('noncovered', '비급여(특약 없음)', nc, nc, '특약 없음');
+      } else
+        line('noncovered', '비급여', nc, pct(nc, use(rules.nonCoveredRate)), `비급여 × ${rules.nonCoveredRate.value}%`);
+    } else {
+      // 3·5세대: 일반 비급여 + 3대 비급여(특약) 분리
+      const ncRate = use(rules.nonCoveredRate);
+      line('noncovered', '비급여', generalNC, pct(generalNC, ncRate), `비급여 × ${ncRate}%`);
+      riderLines(true);
+    }
+  } else if (input.generation === 'gen2') {
+    const rate = use(SILSON_GEN2_SUB_RATES)[input.gen2Sub ?? '2009'].outpatient;
+    const minDed = use(rules.outpatientMinDeductible)[input.grade];
+    const all = sumKind(['general', 'manual', 'injection', 'mri']);
+    const base = input.coveredSelfPay + all;
+    const total = Math.min(Math.max(minDed, pct(base, rate)), base);
+    const coveredDed = base === 0 ? 0 : Math.round((total * input.coveredSelfPay) / base);
+    const formula = `급여+비급여(3대 포함) 합산 공제 max(${won(minDed)}, ${rate}%) = ${won(total)}`;
+    line('covered', '급여', input.coveredSelfPay, coveredDed, formula);
+    line('noncovered', '비급여(3대 비급여 포함)', all, total - coveredDed, formula);
+    const ph = input.pharmacySelfPay ?? 0;
+    if (ph > 0) {
+      const phMin = use(rules.pharmacyMinDeductible!);
+      line('pharmacy', '처방조제', ph, Math.max(phMin, pct(ph, rate)), `max(${won(phMin)}, 처방×${rate}%)`);
+    }
+    applyLimit(['covered', 'noncovered'], rules.outpatientPerVisitLimit);
+    applyLimit(['pharmacy'], rules.pharmacyPerVisitLimit!);
+  } else if (input.generation === 'gen3') {
+    const minDed = use(rules.outpatientMinDeductible)[input.grade];
+    const ncRate = use(rules.nonCoveredRate);
+    const base = input.coveredSelfPay + generalNC;
+    const ratio = pct(input.coveredSelfPay, coveredRate) + pct(generalNC, ncRate);
+    const total = Math.min(Math.max(minDed, ratio), base);
+    // 합산 공제를 급여·비급여 금액 비율로 나눠 보여 준다(두 줄 합 = 합산 공제).
+    const coveredDed = base === 0 ? 0 : Math.round((total * input.coveredSelfPay) / base);
+    const formula = `급여+비급여 합산 공제 max(${won(minDed)}, 급여×${coveredRate}%+비급여×${ncRate}%) = ${won(total)}`;
+    line('covered', '급여', input.coveredSelfPay, coveredDed, formula);
+    line('noncovered', '비급여', generalNC, total - coveredDed, formula);
+    const ph = input.pharmacySelfPay ?? 0;
+    if (ph > 0) {
+      const phMin = use(rules.pharmacyMinDeductible!);
+      line(
+        'pharmacy',
+        '처방조제',
+        ph,
+        Math.max(phMin, pct(ph, coveredRate)),
+        `max(${won(phMin)}, 처방×${coveredRate}%)`,
+      );
+    }
+    applyLimit(['covered', 'noncovered', 'pharmacy'], rules.outpatientPerVisitLimit);
+    riderLines(false);
+  } else if (input.generation === 'gen5') {
+    const minDed = use(rules.outpatientMinDeductible)[input.grade];
+    const covered = input.coveredSelfPay + (input.pharmacySelfPay ?? 0);
+    line(
+      'covered',
+      '급여(외래+처방)',
+      covered,
+      Math.max(minDed, pct(covered, coveredRate)),
+      `max(${won(minDed)}, 급여×${coveredRate}%)`,
+    );
+    const ncMin = use(rules.nonCoveredMinDeductible);
+    const ncRate = use(rules.nonCoveredRate);
+    line(
+      'noncovered',
+      '비급여',
+      generalNC,
+      Math.max(ncMin, pct(generalNC, ncRate)),
+      `max(${won(ncMin)}, 비급여×${ncRate}%)`,
+    );
+    applyLimit(['covered'], rules.outpatientPerVisitLimit);
+    applyLimit(['noncovered'], rules.outpatientPerVisitLimit);
+    riderLines(false); // 과잉 관리 비급여 특약은 회당 한도 없음
+  } else {
+    const minDed = use(rules.outpatientMinDeductible)[input.grade];
+    const covered = input.coveredSelfPay + (input.pharmacySelfPay ?? 0);
+    line(
+      'covered',
+      '급여(외래+처방)',
+      covered,
+      Math.max(minDed, pct(covered, coveredRate)),
+      `max(${won(minDed)}, 급여×${coveredRate}%)`,
+    );
+    const nc = sumKind(['general', 'manual', 'injection', 'mri']);
+    if (nc > 0 && !hasRider) {
+      warnings.push('no_rider');
+      line('noncovered', '비급여(특약 없음)', nc, nc, '특약 없음');
+    } else {
+      const ncMin = use(rules.nonCoveredMinDeductible);
+      const ncRate = use(rules.nonCoveredRate);
+      line('noncovered', '비급여', nc, Math.max(ncMin, pct(nc, ncRate)), `max(${won(ncMin)}, 비급여×${ncRate}%)`);
+    }
+    applyLimit(['covered'], rules.outpatientPerVisitLimit);
+    applyLimit(['noncovered'], rules.outpatientPerVisitLimit);
+  }
+
+  function riderLines(inpatient: boolean) {
+    for (const kind of ['manual', 'injection', 'mri'] as const) {
+      const amt = sumKind([kind]);
+      if (amt === 0) continue;
+      if (!hasRider) {
+        warnings.push('no_rider');
+        line(RIDER_KEYS[kind], `${RIDER_LABELS[kind]}(특약 없음)`, amt, amt, '특약 없음');
+        continue;
+      }
+      const rate = use(rules.riderRate);
+      if (inpatient) line(RIDER_KEYS[kind], RIDER_LABELS[kind], amt, pct(amt, rate), `특약 × ${rate}%`);
+      else {
+        const min = use(rules.riderMinDeductible);
+        line(
+          RIDER_KEYS[kind],
+          RIDER_LABELS[kind],
+          amt,
+          Math.max(min, pct(amt, rate)),
+          `max(${won(min)}, 특약×${rate}%)`,
+        );
+      }
+    }
+  }
+
+  /** 한도는 실제로 깎을 때만 기준값으로 쓴 것으로 센다([확인필요] 표시도 그때만). */
+  function applyLimit(keys: SilsonLineKey[], rule: SilsonValue<number>) {
+    const limit = rule.value;
+    const target = lines.filter((l) => keys.includes(l.key));
+    let over = target.reduce((s, l) => s + l.payout, 0) - limit;
+    if (over <= 0) return;
+    use(rule);
+    warnings.push('per_visit_limit');
+    // 뒤 줄부터 깎는다.
+    for (const l of [...target].reverse()) {
+      const cut = Math.min(l.payout, over);
+      l.payout -= cut;
+      over -= cut;
+      if (cut > 0) l.formula += ` · 회당 한도 ${won(limit)}`;
+    }
+  }
+
+  const visible = lines.filter((l) => l.amount > 0);
+  if (unverified.size > 0) warnings.push('unverified_rule');
+  return {
+    lines: visible,
+    totalAmount: visible.reduce((s, l) => s + l.amount, 0),
+    totalDeductible: visible.reduce((s, l) => s + (l.amount - l.payout), 0),
+    totalPayout: visible.reduce((s, l) => s + l.payout, 0),
+    warnings: [...new Set(warnings)],
+    unverified: [...unverified],
+  };
+}

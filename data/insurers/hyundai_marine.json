@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": 6,
+  "code": "hyundai_marine",
+  "name": "현대해상화재보험주식회사",
+  "shortName": "현대해상",
+  "callCenterPhone": "15885656",
+  "lines": [
+    {
+      "line": "non_life",
+      "claimFaxNumber": "05077746060",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 0507-774-6060, 고객센터 1588-5656. 공식 보험금청구서(질병·상해, 2024-07-08 발행본)의 팩스접수 번호. 모바일/홈페이지/팩스 접수는 청구액 1,000만원 이하만 가능. 구판 서식(샘플)에는 0507-774-6155(500만원 이하)가 적혀 있어 번호가 바뀐 것으로 보이므로 최신 서식 번호만 사용. 다이렉트 안내 페이지에 0505-988-5959가 있다는 검색 요약이 있으나 직접 확인 못 함(미확인).",
+      "sourceUrl": "https://www.hi.co.kr/FileActionServlet/preview/1/data/202407/991adffaea76e481ac552816205be326.pdf/%EB%B3%B4%ED%97%98%EA%B8%88%EC%B2%AD%EA%B5%AC%EC%84%9C(%EA%B8%B0%EB%B3%B8).pdf",
+      "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "05077746060",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(non_life)와 같다.",
+      "sourceUrl": "https://www.hi.co.kr/FileActionServlet/preview/1/data/202407/991adffaea76e481ac552816205be326.pdf/%EB%B3%B4%ED%97%98%EA%B8%88%EC%B2%AD%EA%B5%AC%EC%84%9C(%EA%B8%B0%EB%B3%B8).pdf",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "line": "liability",
+  "version": 1,
+  "status": "draft",
+  "title": "배상책임 청구서",
+  "contextKeys": ["insured_is_minor"],
+  "sections": [
+    { "key": "receipt", "label": "접수 구분" },
+    { "key": "other_insurer", "label": "다른 보험회사 계약" },
+    { "key": "guardian", "label": "친권자" },
+    { "key": "accident", "label": "사고 내용 및 손해내역" },
+    { "key": "payee", "label": "보험금 수령" },
+    { "key": "notice", "label": "보상 안내 방법" }
+  ],
+  "fields": [
+    {
+      "key": "receipt_type",
+      "type": "radio",
+      "label": "접수 유형",
+      "section": "receipt",
+      "required": true,
+      "options": [
+        { "value": "new", "label": "신규접수" },
+        { "value": "additional", "label": "추가접수" }
+      ]
+    },
+    {
+      "key": "additional_claim_no",
+      "type": "text",
+      "label": "추가 접수번호(사고번호)",
+      "section": "receipt",
+      "maxLength": 30,
+      "visible_when": { "field": "receipt_type", "eq": "additional" }
+    },
+    {
+      "key": "other_insurer_status",
+      "type": "radio",
+      "label": "다른 보험회사 동일 보장 가입 여부",
+      "section": "other_insurer",
+      "options": [
+        { "value": "yes", "label": "해당사항 있음" },
+        { "value": "no", "label": "해당사항 없음" },
+        { "value": "unknown", "label": "모름" }
+      ]
+    },
+    {
+      "key": "other_insurers",
+      "type": "multi_select",
+      "label": "다른 보험회사",
+      "section": "other_insurer",
+      "options": [
+        { "value": "samsung_fire", "label": "삼성화재" },
+        { "value": "hyundai_marine", "label": "현대해상" },
+        { "value": "db_insurance", "label": "DB손해보험" },
+        { "value": "kb_insurance", "label": "KB손해보험" },
+        { "value": "hanwha_general", "label": "한화손해보험" },
+        { "value": "heungkuk_fire", "label": "흥국화재" },
+        { "value": "lotte_insurance", "label": "롯데손해보험" },
+        { "value": "nh_insurance", "label": "농협손해보험" },
+        { "value": "meritz_fire", "label": "메리츠화재" },
+        { "value": "other", "label": "기타" }
+      ],
+      "visible_when": { "field": "other_insurer_status", "eq": "yes" },
+      "required_when": { "field": "other_insurer_status", "eq": "yes" }
+    },
+    {
+      "key": "other_insurer_name",
+      "type": "text",
+      "label": "다른 보험회사 (기타)",
+      "section": "other_insurer",
+      "maxLength": 50,
+      "visible_when": { "field": "other_insurers", "has": "other" },
+      "required_when": { "field": "other_insurers", "has": "other" }
+    },
+    {
+      "key": "guardian_mode",
+      "type": "radio",
+      "label": "친권 행사",
+      "section": "guardian",
+      "options": [
+        { "value": "joint", "label": "공동" },
+        { "value": "single", "label": "단독" }
+      ],
+      "visible_when": { "field": "insured_is_minor", "eq": true },
+      "required_when": { "field": "insured_is_minor", "eq": true }
+    },
+    {
+      "key": "guardian_single_relation",
+      "type": "radio",
+      "label": "단독 친권자",
+      "section": "guardian",
+      "options": [
+        { "value": "father", "label": "아버지" },
+        { "value": "mother", "label": "어머니" }
+      ],
+      "visible_when": { "field": "guardian_mode", "eq": "single" },
+      "required_when": { "field": "guardian_mode", "eq": "single" }
+    },
+    {
+      "key": "accident_date",
+      "type": "date",
+      "label": "사고일",
+      "section": "accident",
+      "required": true
+    },
+    {
+      "key": "accident_time",
+      "type": "time",
+      "label": "사고 시각",
+      "section": "accident"
+    },
+    {
+      "key": "accident_place",
+      "type": "text",
+      "label": "사고 장소",
+      "section": "accident",
+      "required": true,
+      "maxLength": 100
+    },
+    {
+      "key": "accident_description",
+      "type": "textarea",
+      "label": "사고 경위(사고 내용)",
+      "section": "accident",
+      "required": true,
+      "maxLength": 1000
+    },
+    {
+      "key": "damage_detail",
+      "type": "textarea",
+      "label": "손해내역(피해정도)",
+      "section": "accident",
+      "maxLength": 500
+    },
+    {
+      "key": "victim_name",
+      "type": "text",
+      "label": "피해자 성명",
+      "section": "accident",
+      "maxLength": 30
+    },
+    {
+      "key": "victim_phone",
+      "type": "phone",
+      "label": "피해자 연락처",
+      "section": "accident"
+    },
+    {
+      "key": "victim_id_no",
+      "type": "text",
+      "label": "피해자 주민(사업자)등록번호",
+      "section": "accident",
+      "sensitive": true,
+      "maxLength": 20,
+      "helpText": "보험사 양식에 따라 입력란이 없을 수 있습니다."
+    },
+    {
+      "key": "payee_type",
+      "type": "radio",
+      "label": "보험금 입금처",
+      "section": "payee",
+      "required": true,
+      "options": [
+        { "value": "insured", "label": "피보험자 본인" },
+        { "value": "victim", "label": "피해자" },
+        { "value": "repair_shop", "label": "공업사(수리업체)" },
+        { "value": "hospital", "label": "병원" },
+        { "value": "pledgee", "label": "질권자" },
+        { "value": "other", "label": "기타" }
+      ]
+    },
+    {
+      "key": "payee_other",
+      "type": "text",
+      "label": "입금처 (기타)",
+      "section": "payee",
+      "maxLength": 50,
+      "visible_when": { "field": "payee_type", "eq": "other" },
+      "required_when": { "field": "payee_type", "eq": "other" }
+    },
+    {
+      "key": "notice_methods",
+      "type": "multi_select",
+      "label": "보상 안내 수신 방법",
+      "section": "notice",
+      "options": [
+        { "value": "sms", "label": "문자메시지" },
+        { "value": "email", "label": "e-mail" },
+        { "value": "fax", "label": "팩스" },
+        { "value": "phone", "label": "유선(전화)" },
+        { "value": "mail", "label": "우편" },
+        { "value": "decline", "label": "안내거부" }
+      ]
+    },
+    {
+      "key": "notice_email",
+      "type": "text",
+      "label": "안내 받을 e-mail",
+      "section": "notice",
+      "maxLength": 100,
+      "visible_when": { "field": "notice_methods", "has": "email" }
+    },
+    {
+      "key": "notice_fax",
+      "type": "phone",
+      "label": "안내 받을 팩스번호",
+      "section": "notice",
+      "visible_when": { "field": "notice_methods", "has": "fax" }
+    }
+  ],
+  "parties": [
+    { "role": "insured", "label": "피보험자", "required": true, "signature": true },
+    {
+      "role": "guardian_father",
+      "label": "친권자(부)",
+      "signature": true,
+      "required_when": {
+        "all": [
+          { "field": "insured_is_minor", "eq": true },
+          {
+            "any": [
+              { "field": "guardian_mode", "eq": "joint" },
+              { "field": "guardian_single_relation", "eq": "father" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "role": "guardian_mother",
+      "label": "친권자(모)",
+      "signature": true,
+      "required_when": {
+        "all": [
+          { "field": "insured_is_minor", "eq": true },
+          {
+            "any": [
+              { "field": "guardian_mode", "eq": "joint" },
+              { "field": "guardian_single_relation", "eq": "mother" }
+            ]
+          }
+        ]
+      }
+    },
+    { "role": "contractor", "label": "계약자", "required": true, "same_as": ["insured"] }
+  ],
+  "attachments": {
+    "maxPages": 50,
+    "recommendedDocs": ["위임장 및 인감증명서(보험금을 타인 계좌로 받는 경우)"]
+  }
+}

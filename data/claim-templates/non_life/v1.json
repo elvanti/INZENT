@@ -1,0 +1,355 @@
+{
+  "schemaVersion": 1,
+  "line": "non_life",
+  "version": 1,
+  "status": "published",
+  "title": "손해보험 청구서",
+  "contextKeys": ["accident_type", "insured_is_minor"],
+  "sections": [
+    {
+      "key": "guardian",
+      "label": "친권자"
+    },
+    {
+      "key": "accident",
+      "label": "사고정보"
+    },
+    {
+      "key": "traffic",
+      "label": "자동차보험 처리"
+    },
+    {
+      "key": "notice",
+      "label": "안내 방법"
+    },
+    {
+      "key": "payout",
+      "label": "보험금 받을 계좌"
+    }
+  ],
+  "fields": [
+    {
+      "key": "guardian_mode",
+      "type": "radio",
+      "label": "친권 행사",
+      "section": "guardian",
+      "options": [
+        {
+          "value": "joint",
+          "label": "공동"
+        },
+        {
+          "value": "single",
+          "label": "단독"
+        }
+      ],
+      "visible_when": {
+        "field": "insured_is_minor",
+        "eq": true
+      },
+      "required_when": {
+        "field": "insured_is_minor",
+        "eq": true
+      }
+    },
+    {
+      "key": "guardian_single_relation",
+      "type": "radio",
+      "label": "단독 친권자",
+      "section": "guardian",
+      "options": [
+        {
+          "value": "father",
+          "label": "아버지"
+        },
+        {
+          "value": "mother",
+          "label": "어머니"
+        }
+      ],
+      "visible_when": {
+        "field": "guardian_mode",
+        "eq": "single"
+      },
+      "required_when": {
+        "field": "guardian_mode",
+        "eq": "single"
+      }
+    },
+    {
+      "key": "accident_detail_mode",
+      "type": "radio",
+      "label": "사고 장소·원인 입력",
+      "section": "accident",
+      "required": true,
+      "options": [
+        {
+          "value": "attached",
+          "label": "첨부서류로 대체"
+        },
+        {
+          "value": "direct",
+          "label": "직접 입력"
+        }
+      ]
+    },
+    {
+      "key": "accident_date",
+      "type": "date",
+      "label": "사고(발병)일",
+      "section": "accident"
+    },
+    {
+      "key": "accident_time",
+      "type": "time",
+      "label": "사고 시각",
+      "section": "accident"
+    },
+    {
+      "key": "accident_place",
+      "type": "text",
+      "label": "사고 장소",
+      "section": "accident",
+      "maxLength": 50,
+      "visible_when": {
+        "field": "accident_detail_mode",
+        "eq": "direct"
+      },
+      "required_when": {
+        "field": "accident_detail_mode",
+        "eq": "direct"
+      }
+    },
+    {
+      "key": "accident_cause",
+      "type": "text",
+      "label": "사고 원인",
+      "section": "accident",
+      "maxLength": 50,
+      "visible_when": {
+        "field": "accident_detail_mode",
+        "eq": "direct"
+      },
+      "required_when": {
+        "field": "accident_detail_mode",
+        "eq": "direct"
+      }
+    },
+    {
+      "key": "auto_insurance_processed",
+      "type": "boolean",
+      "label": "자동차보험 처리 여부",
+      "section": "traffic",
+      "visible_when": {
+        "field": "accident_type",
+        "eq": "traffic"
+      },
+      "required_when": {
+        "field": "accident_type",
+        "eq": "traffic"
+      }
+    },
+    {
+      "key": "manager_company",
+      "type": "text",
+      "label": "처리 보험사",
+      "section": "traffic",
+      "maxLength": 50,
+      "visible_when": {
+        "field": "auto_insurance_processed",
+        "eq": true
+      },
+      "required_when": {
+        "field": "auto_insurance_processed",
+        "eq": true
+      }
+    },
+    {
+      "key": "manager_contact",
+      "type": "phone",
+      "label": "담당자 연락처",
+      "section": "traffic",
+      "visible_when": {
+        "field": "auto_insurance_processed",
+        "eq": true
+      }
+    },
+    {
+      "key": "car_number",
+      "type": "text",
+      "label": "차량번호",
+      "section": "traffic",
+      "maxLength": 20,
+      "visible_when": {
+        "field": "auto_insurance_processed",
+        "eq": true
+      }
+    },
+    {
+      "key": "notice_methods",
+      "type": "multi_select",
+      "label": "보상(지급) 안내 수신 방법",
+      "section": "notice",
+      "options": [
+        { "value": "sms", "label": "문자메시지(SMS)" },
+        { "value": "email", "label": "e-mail" },
+        { "value": "mail", "label": "우편" },
+        { "value": "fax", "label": "팩스" },
+        { "value": "phone", "label": "유선(전화)" },
+        { "value": "decline", "label": "신청안함" }
+      ]
+    },
+    {
+      "key": "notice_email",
+      "type": "text",
+      "label": "안내 받을 e-mail",
+      "section": "notice",
+      "maxLength": 100,
+      "visible_when": { "field": "notice_methods", "has": "email" }
+    },
+    {
+      "key": "notice_fax",
+      "type": "phone",
+      "label": "안내 받을 팩스번호",
+      "section": "notice",
+      "visible_when": { "field": "notice_methods", "has": "fax" }
+    },
+    {
+      "key": "payout_account_mode",
+      "type": "radio",
+      "label": "보험금 받을 계좌",
+      "section": "payout",
+      "options": [
+        {
+          "value": "registered",
+          "label": "기존 등록 계좌로 받기"
+        },
+        {
+          "value": "direct",
+          "label": "계좌번호 직접 기재"
+        }
+      ]
+    },
+    {
+      "key": "payout_bank",
+      "type": "text",
+      "label": "은행",
+      "section": "payout",
+      "maxLength": 20,
+      "visible_when": {
+        "field": "payout_account_mode",
+        "eq": "direct"
+      },
+      "required_when": {
+        "field": "payout_account_mode",
+        "eq": "direct"
+      }
+    },
+    {
+      "key": "payout_account_number",
+      "type": "text",
+      "label": "계좌번호",
+      "section": "payout",
+      "maxLength": 30,
+      "sensitive": true,
+      "visible_when": {
+        "field": "payout_account_mode",
+        "eq": "direct"
+      },
+      "required_when": {
+        "field": "payout_account_mode",
+        "eq": "direct"
+      }
+    },
+    {
+      "key": "payout_account_holder",
+      "type": "text",
+      "label": "예금주",
+      "section": "payout",
+      "maxLength": 30,
+      "visible_when": {
+        "field": "payout_account_mode",
+        "eq": "direct"
+      },
+      "required_when": {
+        "field": "payout_account_mode",
+        "eq": "direct"
+      }
+    }
+  ],
+  "parties": [
+    {
+      "role": "insured",
+      "label": "피보험자",
+      "required": true,
+      "signature": true
+    },
+    {
+      "role": "guardian_father",
+      "label": "친권자(부)",
+      "signature": true,
+      "required_when": {
+        "all": [
+          {
+            "field": "insured_is_minor",
+            "eq": true
+          },
+          {
+            "any": [
+              {
+                "field": "guardian_mode",
+                "eq": "joint"
+              },
+              {
+                "field": "guardian_single_relation",
+                "eq": "father"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "role": "guardian_mother",
+      "label": "친권자(모)",
+      "signature": true,
+      "required_when": {
+        "all": [
+          {
+            "field": "insured_is_minor",
+            "eq": true
+          },
+          {
+            "any": [
+              {
+                "field": "guardian_mode",
+                "eq": "joint"
+              },
+              {
+                "field": "guardian_single_relation",
+                "eq": "mother"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "role": "contractor",
+      "label": "계약자",
+      "required": true,
+      "signature": true,
+      "same_as": ["insured"]
+    },
+    {
+      "role": "beneficiary",
+      "label": "수익자",
+      "required": true,
+      "signature": true,
+      "same_as": ["insured"]
+    }
+  ],
+  "attachments": {
+    "maxPages": 50
+  }
+}

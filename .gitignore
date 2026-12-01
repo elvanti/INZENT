@@ -1,0 +1,38 @@
+# secrets
+.env
+.env.*
+# compose(R52) 비밀 파일 디렉터리(BZ_SECRETS_DIR 기본값)
+infra/compose/secrets/
+!.env.example
+*.pem
+*.key
+
+# deps / build
+node_modules/
+dist/
+build/
+.expo/
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
+
+# local claude
+.claude/settings.local.json
+
+# tooling output
+*.tsbuildinfo
+coverage/
+*.log
+
+# web-tester 스크린샷(커밋하지 않음)
+test/web/**/*.png
+
+# 로컬 비밀 메모(커밋 금지, AGENTS.md §6.1)
+env.md
+
+# 보험사 원본 청구서·치과치료확인서 PDF(data/claim-forms/_base)는 2026-11-28 사용자 지시로 커밋한다(API 이미지 /app/forms, BZ_FORMS_DIR)
+
+# graphify 시범 도입 산출물(커밋 안 함)
+graphify-out/
