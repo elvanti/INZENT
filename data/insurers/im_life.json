@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": 106,
+  "code": "im_life",
+  "name": "iM라이프생명",
+  "shortName": "IM라이프",
+  "callCenterPhone": "15884770",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": "05050835420",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 0505-083-5420, 고객센터 1588-4770. 공식 인터넷고객창구 원문 \"보험금청구금액 합계 50만원 이하인 경우 fax : 0505-083-5420 또는 e-mail로 접수 가능\". 50만원 이하(인터넷고객창구 Iac030M01.do 직접 확인) / 다른 공식 안내에 300만원 이하 표기(미직접확인) — 한도 미확정.",
+      "sourceUrl": "https://www.imlifeins.co.kr/IAC/Iac030M01.do",
+      "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "05050835420",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(life)와 같다.",
+      "sourceUrl": "https://www.imlifeins.co.kr/IAC/Iac030M01.do",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

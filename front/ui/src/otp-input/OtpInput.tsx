@@ -1,0 +1,81 @@
+// 6자리 OTP 입력 6칸 자체 구현. input-otp 1.5.0이 런타임에 <style>을 주입해(CSP style-src 위반) 쓰지 않는다.
+// 숫자만, 칸 자동 이동, 백스페이스 이전 칸, 붙여넣기 분배. 6자리가 차면 onComplete.
+import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
+import styles from './OtpInput.module.css';
+
+export const OTP_LENGTH = 6;
+
+export interface OtpInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  onComplete?: (value: string) => void;
+  disabled?: boolean;
+  invalid?: boolean;
+  'aria-label'?: string;
+}
+
+const digits = (s: string) => s.replace(/\D/g, '').slice(0, OTP_LENGTH);
+
+export function OtpInput({
+  value,
+  onChange,
+  onComplete,
+  disabled,
+  invalid,
+  'aria-label': label = '인증 코드',
+}: OtpInputProps) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const focus = (i: number) => refs.current[Math.min(Math.max(i, 0), OTP_LENGTH - 1)]?.focus();
+
+  const set = (next: string, focusAt: number, force = false) => {
+    onChange(next);
+    if (next.length === OTP_LENGTH && (force || value.length < OTP_LENGTH)) onComplete?.(next);
+    focus(focusAt);
+  };
+  const onPaste = (i: number, e: ClipboardEvent) => {
+    e.preventDefault();
+    const pasted = digits(e.clipboardData.getData('text'));
+    if (!pasted) return;
+    const next = digits(value.slice(0, i) + pasted);
+    set(next, next.length, true);
+  };
+  const onKeyDown = (i: number, e: KeyboardEvent) => {
+    if (e.key === 'Backspace' && !value[i] && i > 0) {
+      e.preventDefault();
+      set(value.slice(0, i - 1) + value.slice(i), i - 1);
+    } else if (e.key === 'ArrowLeft') focus(i - 1);
+    else if (e.key === 'ArrowRight') focus(i + 1);
+  };
+
+  return (
+    <div role="group" aria-label={label} className={styles.row}>
+      {Array.from({ length: OTP_LENGTH }, (_, i) => (
+        <input
+          key={i}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          type="text"
+          inputMode="numeric"
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          maxLength={1}
+          disabled={disabled}
+          aria-label={`${label} ${i + 1}번째 자리`}
+          aria-invalid={invalid || undefined}
+          data-invalid={invalid ? '' : undefined}
+          className={styles.cell}
+          value={value[i] ?? ''}
+          onFocus={(e) => e.currentTarget.select()}
+          onPaste={(e) => onPaste(i, e)}
+          onKeyDown={(e) => onKeyDown(i, e)}
+          onChange={(e) => {
+            const d = digits(e.target.value);
+            if (!d) return set(value.slice(0, i) + value.slice(i + 1), i);
+            const next = digits(value.slice(0, i) + d + value.slice(i + 1));
+            set(next, i + d.length);
+          }}
+        />
+      ))}
+    </div>
+  );
+}

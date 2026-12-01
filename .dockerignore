@@ -1,0 +1,49 @@
+# 이미지 빌드 컨텍스트 제외 목록(R50·R51 공용). 빌드 컨텍스트 = 저장소 루트.
+# 남기는 것: front/·back/·packages/·tooling/·data/·design/·루트 package.json·pnpm-lock.yaml·pnpm-workspace.yaml·tsconfig.base.json
+# 검사: tooling/docker/dockerignore.test.mjs(env.md·비밀 파일이 빠지는지, 빌드에 필요한 파일이 남는지)
+
+# 비밀 — 반드시 제외(AGENTS.md §6.1: env.md 와 비밀 값은 이미지·커밋에 넣지 않는다)
+env.md
+**/env.md
+.env
+**/.env
+.env.*
+**/.env.*
+*.env
+**/*.env
+**/*.pem
+**/*.key
+**/secrets
+**/secrets/**
+
+# 저장소 메타·도구 캐시
+.git
+.github
+.githooks
+.claude
+.vscode
+.idea
+**/.DS_Store
+**/node_modules
+**/dist
+**/coverage
+**/*.log
+**/*.tsbuildinfo
+**/.data
+
+# 참조 전용(.old 표식, ARCHITECTURE.md §9)
+**/*.old
+**/*.old.*
+
+# 빌드에 쓰지 않는 문서·기록·조사·PoC
+docs
+review
+refactor
+plan
+info
+code
+debug
+logs
+test
+infra
+*.md

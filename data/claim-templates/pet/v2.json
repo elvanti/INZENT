@@ -1,0 +1,416 @@
+{
+  "schemaVersion": 1,
+  "line": "pet",
+  "version": 2,
+  "status": "draft",
+  "title": "펫보험 청구서",
+  "contextKeys": [],
+  "sections": [
+    {
+      "key": "claim",
+      "label": "청구 구분"
+    },
+    {
+      "key": "pet",
+      "label": "반려동물"
+    },
+    {
+      "key": "accident",
+      "label": "사고·진료 정보"
+    },
+    {
+      "key": "other_insurer",
+      "label": "타사 계약"
+    },
+    {
+      "key": "victim",
+      "label": "피해자(배상책임)"
+    },
+    {
+      "key": "notice",
+      "label": "안내 방법"
+    }
+  ],
+  "fields": [
+    {
+      "key": "claim_type",
+      "type": "radio",
+      "label": "청구 구분",
+      "section": "claim",
+      "required": true,
+      "options": [
+        {
+          "value": "new",
+          "label": "신규"
+        },
+        {
+          "value": "additional",
+          "label": "추가"
+        }
+      ]
+    },
+    {
+      "key": "pet_name",
+      "type": "text",
+      "label": "이름",
+      "section": "pet",
+      "required": true,
+      "maxLength": 30
+    },
+    {
+      "key": "pet_sex",
+      "type": "radio",
+      "label": "성별",
+      "section": "pet",
+      "options": [
+        {
+          "value": "male",
+          "label": "수컷"
+        },
+        {
+          "value": "female",
+          "label": "암컷"
+        }
+      ]
+    },
+    {
+      "key": "pet_birth_date",
+      "type": "date",
+      "label": "생년월일",
+      "section": "pet"
+    },
+    {
+      "key": "pet_breed",
+      "type": "text",
+      "label": "품종",
+      "section": "pet",
+      "maxLength": 30
+    },
+    {
+      "key": "pet_coat_color",
+      "type": "text",
+      "label": "털색",
+      "section": "pet",
+      "maxLength": 30
+    },
+    {
+      "key": "pet_registration_no",
+      "type": "text",
+      "label": "동물등록번호",
+      "section": "pet",
+      "maxLength": 20
+    },
+    {
+      "key": "pet_accident_type",
+      "type": "radio",
+      "label": "사고 유형",
+      "section": "accident",
+      "required": true,
+      "options": [
+        {
+          "value": "disease",
+          "label": "질병"
+        },
+        {
+          "value": "injury",
+          "label": "상해"
+        },
+        {
+          "value": "property",
+          "label": "재물"
+        },
+        {
+          "value": "liability",
+          "label": "배상"
+        }
+      ]
+    },
+    {
+      "key": "accident_date",
+      "type": "date",
+      "label": "사고(발병)일",
+      "section": "accident"
+    },
+    {
+      "key": "accident_time",
+      "type": "time",
+      "label": "사고 시각",
+      "section": "accident"
+    },
+    {
+      "key": "accident_place",
+      "type": "text",
+      "label": "사고 장소",
+      "section": "accident",
+      "maxLength": 100
+    },
+    {
+      "key": "accident_description",
+      "type": "textarea",
+      "label": "사고 경위(내원 경위)",
+      "section": "accident",
+      "maxLength": 1000
+    },
+    {
+      "key": "hospital_name",
+      "type": "text",
+      "label": "방문 병원",
+      "section": "accident",
+      "maxLength": 50
+    },
+    {
+      "key": "diagnosis",
+      "type": "text",
+      "label": "진단명",
+      "section": "accident",
+      "maxLength": 100,
+      "sensitive": true
+    },
+    {
+      "key": "treatment_date",
+      "type": "date",
+      "label": "진료일",
+      "section": "accident"
+    },
+    {
+      "key": "treatment_detail",
+      "type": "textarea",
+      "label": "진료 내용",
+      "section": "accident",
+      "maxLength": 500,
+      "sensitive": true
+    },
+    {
+      "key": "diagnosis_code",
+      "type": "text",
+      "label": "상병코드",
+      "section": "accident",
+      "maxLength": 20,
+      "sensitive": true
+    },
+    {
+      "key": "treatment_cost",
+      "type": "number",
+      "label": "치료비 금액(원)",
+      "section": "accident",
+      "min": 0
+    },
+    {
+      "key": "treatment_note",
+      "type": "textarea",
+      "label": "그 밖의 치료 내역(여러 건이면 일자·상병명·치료내용·금액을 줄로 구분해 기재)",
+      "section": "accident",
+      "maxLength": 1000,
+      "sensitive": true
+    },
+    {
+      "key": "hospital_phone",
+      "type": "phone",
+      "label": "동물병원 연락처",
+      "section": "accident"
+    },
+    {
+      "key": "vet_name",
+      "type": "text",
+      "label": "수의사 성명",
+      "section": "accident",
+      "maxLength": 30
+    },
+    {
+      "key": "vet_business_no",
+      "type": "text",
+      "label": "동물병원 사업자등록번호",
+      "section": "accident",
+      "maxLength": 12
+    },
+    {
+      "key": "claim_collateral",
+      "type": "multi_select",
+      "label": "청구 담보",
+      "section": "accident",
+      "required": true,
+      "options": [
+        {
+          "value": "medical_expense",
+          "label": "의료비"
+        },
+        {
+          "value": "diagnosis",
+          "label": "진단"
+        },
+        {
+          "value": "surgery",
+          "label": "수술"
+        },
+        {
+          "value": "death",
+          "label": "사망"
+        },
+        {
+          "value": "nursing",
+          "label": "양육자금"
+        },
+        {
+          "value": "liability_bodily",
+          "label": "배상책임(대인)"
+        },
+        {
+          "value": "other",
+          "label": "직접입력"
+        }
+      ]
+    },
+    {
+      "key": "claim_collateral_other",
+      "type": "text",
+      "label": "청구 담보 (직접입력)",
+      "section": "accident",
+      "maxLength": 50,
+      "visible_when": {
+        "field": "claim_collateral",
+        "has": "other"
+      },
+      "required_when": {
+        "field": "claim_collateral",
+        "has": "other"
+      }
+    },
+    {
+      "key": "other_insurer_status",
+      "type": "radio",
+      "label": "타사 가입 여부",
+      "section": "other_insurer",
+      "options": [
+        {
+          "value": "yes",
+          "label": "있음"
+        },
+        {
+          "value": "no",
+          "label": "없음"
+        }
+      ]
+    },
+    {
+      "key": "other_insurer_name",
+      "type": "text",
+      "label": "타사 보험회사",
+      "section": "other_insurer",
+      "maxLength": 50,
+      "visible_when": {
+        "field": "other_insurer_status",
+        "eq": "yes"
+      },
+      "required_when": {
+        "field": "other_insurer_status",
+        "eq": "yes"
+      }
+    },
+    {
+      "key": "victim_name",
+      "type": "text",
+      "label": "피해자 성명",
+      "section": "victim",
+      "maxLength": 30,
+      "visible_when": {
+        "field": "pet_accident_type",
+        "eq": "liability"
+      }
+    },
+    {
+      "key": "victim_phone",
+      "type": "phone",
+      "label": "피해자 연락처",
+      "section": "victim",
+      "visible_when": {
+        "field": "pet_accident_type",
+        "eq": "liability"
+      }
+    },
+    {
+      "key": "damage_detail",
+      "type": "textarea",
+      "label": "피해 정도",
+      "section": "victim",
+      "maxLength": 500,
+      "visible_when": {
+        "field": "pet_accident_type",
+        "eq": "liability"
+      }
+    },
+    {
+      "key": "notice_methods",
+      "type": "multi_select",
+      "label": "보상(지급) 안내 수신 방법",
+      "section": "notice",
+      "options": [
+        {
+          "value": "sms",
+          "label": "문자메시지(SMS)"
+        },
+        {
+          "value": "email",
+          "label": "e-mail"
+        },
+        {
+          "value": "fax",
+          "label": "팩스"
+        },
+        {
+          "value": "phone",
+          "label": "유선(전화)"
+        },
+        {
+          "value": "mail",
+          "label": "우편"
+        },
+        {
+          "value": "decline",
+          "label": "안내거부"
+        }
+      ]
+    },
+    {
+      "key": "notice_email",
+      "type": "text",
+      "label": "안내 받을 e-mail",
+      "section": "notice",
+      "maxLength": 100,
+      "visible_when": {
+        "field": "notice_methods",
+        "has": "email"
+      }
+    },
+    {
+      "key": "notice_fax",
+      "type": "phone",
+      "label": "안내 받을 팩스번호",
+      "section": "notice",
+      "visible_when": {
+        "field": "notice_methods",
+        "has": "fax"
+      }
+    }
+  ],
+  "parties": [
+    {
+      "role": "insured",
+      "label": "피보험자",
+      "required": true,
+      "signature": true
+    },
+    {
+      "role": "vet",
+      "label": "수의사",
+      "signature": true
+    }
+  ],
+  "attachments": {
+    "maxPages": 50,
+    "recommendedDocs": [
+      "진료비 영수증·세부내역서",
+      "진단서(수의사)",
+      "위임장 및 인감증명서(보험금을 타인 계좌로 받는 경우)"
+    ]
+  }
+}

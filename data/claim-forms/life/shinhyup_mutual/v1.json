@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "life",
+  "templateVersion": 2,
+  "insurer": "shinhyup_mutual",
+  "version": 1,
+  "status": "published",
+  "basePdf": {
+    "key": "shinhyup_mutual/general.pdf",
+    "sha256": "7885290b15b9708906f415d4ada5328f4eb7e96232649b7a8c4455f9749af629"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 160, "y": 692, "w": 160 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 400, "y": 692, "w": 165 },
+    { "source": "party.insured.job", "kind": "text", "page": 1, "x": 160, "y": 676, "w": 160 },
+    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 400, "y": 676, "w": 165 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 160, "y": 643, "w": 160 },
+    { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 400, "y": 643, "w": 165 },
+    { "source": "party.beneficiary.job", "kind": "text", "page": 1, "x": 160, "y": 627, "w": 160 },
+    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 400, "y": 627, "w": 165 },
+    { "source": "party.beneficiary.email", "kind": "text", "page": 1, "x": 160, "y": 611, "w": 160, "size": 9 },
+    { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 160, "y": 562, "w": 405, "size": 9 },
+    {
+      "source": "field.beneficiary_relation",
+      "kind": "check",
+      "page": 1,
+      "x": 155,
+      "y": 547,
+      "size": 7,
+      "value": "self"
+    },
+    {
+      "source": "field.beneficiary_relation",
+      "kind": "check",
+      "page": 1,
+      "x": 200,
+      "y": 547,
+      "size": 7,
+      "value": "parent"
+    },
+    {
+      "source": "field.beneficiary_relation",
+      "kind": "check",
+      "page": 1,
+      "x": 245,
+      "y": 547,
+      "size": 7,
+      "value": "spouse"
+    },
+    {
+      "source": "field.beneficiary_relation",
+      "kind": "check",
+      "page": 1,
+      "x": 297,
+      "y": 547,
+      "size": 7,
+      "value": "child"
+    },
+    {
+      "source": "field.beneficiary_relation",
+      "kind": "check",
+      "page": 1,
+      "x": 341,
+      "y": 547,
+      "size": 7,
+      "value": "other"
+    },
+    { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 160, "y": 515, "w": 120 },
+    { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 295, "y": 515, "w": 135 },
+    { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 435, "y": 515, "w": 130 },
+    { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 87, "y": 335, "size": 7, "value": "diagnosis" },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 120,
+      "y": 335,
+      "size": 7,
+      "value": "hospitalization"
+    },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 322,
+      "y": 335,
+      "size": 7,
+      "value": "medical_expense"
+    },
+    { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 187, "y": 335, "size": 7, "value": "surgery" },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 221,
+      "y": 335,
+      "size": 7,
+      "value": "disability"
+    },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 254,
+      "y": 335,
+      "size": 7,
+      "value": "death_general"
+    },
+    { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 405, "y": 335, "size": 7, "value": "other" },
+    { "source": "field.accident_place", "kind": "text", "page": 1, "x": 185, "y": 290, "w": 375, "size": 9 },
+    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 155, "y": 279, "w": 405, "size": 9 },
+    { "source": "field.disease_name", "kind": "text", "page": 1, "x": 130, "y": 252, "w": 180, "size": 9 },
+    { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 185, "y": 222, "w": 100, "size": 8 },
+    {
+      "source": "party.beneficiary.name",
+      "kind": "text",
+      "page": 1,
+      "x": 330,
+      "y": 113,
+      "w": 90,
+      "x": 440,
+      "y": 119.5,
+      "w": 85
+    },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 530, "y": 108, "w": 30, "size": 8 },
+    { "source": "party.insured.name", "kind": "text", "page": 3, "x": 465, "y": 156, "w": 70 },
+    { "source": "party.insured.signature", "kind": "signature", "page": 3, "x": 535, "y": 157, "w": 25, "size": 8 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 3, "x": 465, "y": 125, "w": 70 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 3, "x": 535, "y": 126, "w": 25, "size": 8 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 3, "x": 105, "y": 156, "w": 70 },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 3,
+      "x": 177,
+      "y": 157,
+      "w": 25,
+      "size": 8
+    },
+    { "source": "party.guardian_mother.name", "kind": "text", "page": 3, "x": 105, "y": 125, "w": 70 },
+    {
+      "source": "party.guardian_mother.signature",
+      "kind": "signature",
+      "page": 3,
+      "x": 177,
+      "y": 126,
+      "w": 25,
+      "size": 8
+    },
+    { "source": "field.accident_date.yy", "kind": "text", "page": 1, "x": 180, "y": 312.5 },
+    { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 217.4, "y": 312.5 },
+    { "source": "field.accident_date.day", "kind": "text", "page": 1, "x": 255.1, "y": 312.5 },
+    { "source": "field.accident_time.hour", "kind": "text", "page": 1, "x": 287.6, "y": 312.5 },
+    { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 73.5, "y": 121 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 131.6, "y": 121 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 179.2, "y": 121 },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 88.2,
+      "y": 345.9,
+      "value": "disease",
+      "size": 4.3
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 148.3,
+      "y": 345.8,
+      "value": "injury",
+      "size": 4.6
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 222.7,
+      "y": 345.9,
+      "value": "traffic",
+      "size": 4.3
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 156,
+      "y": 495.5,
+      "value": "decline",
+      "size": 4.9
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 234.2,
+      "y": 495.5,
+      "value": "sms",
+      "size": 4.9
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 352.6,
+      "y": 495.5,
+      "value": "mail",
+      "size": 4.9
+    }
+  ]
+}

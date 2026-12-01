@@ -1,0 +1,24 @@
+{
+  "name": "@bozone/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DB 마이그레이션(SQL)·러너·Drizzle 스키마·테넌트 컨텍스트 래퍼. 서버(back/api·back/jobs) 전용 — 브라우저 앱 import 금지(경계 R4).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --root ../.. back/db/"
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.16",
+    "@types/node": "^22.20.5",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1"
+  }
+}

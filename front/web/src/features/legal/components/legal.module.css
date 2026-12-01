@@ -1,0 +1,103 @@
+.page {
+  box-sizing: border-box;
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.brand {
+  margin: 0;
+  font: var(--font-title-sm);
+  color: var(--color-primary);
+}
+.title {
+  margin: 0;
+  font: var(--font-headline);
+  color: var(--color-text-primary);
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap-min);
+  padding: 0 var(--space-3);
+  font: var(--font-label-lg);
+  color: var(--color-text-link);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+.tab[aria-current='page'] {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.meta {
+  margin: 0;
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
+}
+.doc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.doc h2,
+.doc h3 {
+  margin: var(--space-3) 0 0;
+  font: var(--font-title-sm);
+  color: var(--color-text-primary);
+}
+.doc p {
+  margin: 0;
+  font: var(--font-body-md);
+  color: var(--color-text-primary);
+}
+.limits {
+  list-style: disc;
+  margin: 0;
+  padding-left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font: var(--font-body-sm);
+}
+.scroll {
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font: var(--font-body-sm);
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap-min);
+  color: var(--color-text-link);
+}

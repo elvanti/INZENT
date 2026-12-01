@@ -1,0 +1,16 @@
+{
+  "name": "@bozone/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./tokens.ts",
+    "./tokens.css": "./tokens.css",
+    "./tokens.json": "./tokens.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check-contrast.mjs && node scripts/check-shadcn-contrast.mjs && node scripts/check-font-input.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}
