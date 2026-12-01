@@ -1,0 +1,24 @@
+.row {
+  display: flex;
+  gap: var(--space-2);
+}
+.cell {
+  box-sizing: border-box;
+  width: var(--size-control-lg);
+  min-height: var(--size-control-lg);
+  padding: 0;
+  text-align: center;
+  font: var(--font-input);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+}
+.cell:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+.cell[data-invalid] {
+  border: var(--border-width-thick) solid var(--color-border-error);
+}

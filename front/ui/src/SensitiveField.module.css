@@ -1,0 +1,36 @@
+.single,
+.rrn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.rrnInputs {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.dash {
+  font: var(--font-input);
+  color: var(--color-text-secondary);
+}
+.toggle {
+  min-height: var(--size-tap-min);
+}
+.masked {
+  font: var(--font-body-md);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.masked[data-multiline] {
+  margin: 0;
+  min-height: calc(var(--space-12) * 2);
+  padding: var(--space-2) var(--space-3);
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+  font-family: var(--font-family-mono);
+}

@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "life",
+  "templateVersion": 2,
+  "insurer": "kyobo_life",
+  "version": 1,
+  "status": "published",
+  "basePdf": {
+    "key": "kyobo_life/general.pdf",
+    "sha256": "f7a2082504a1b71c4e2d499d1fc7940a20a11ab4be1fec0a1affc71c4c4fc288"
+  },
+  "fieldMap": [
+    { "source": "party.insured.name", "kind": "text", "page": 1, "x": 102, "y": 748, "w": 72 },
+    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 217, "y": 748, "w": 108 },
+    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 364, "y": 748, "w": 83 },
+    { "source": "party.insured.email", "kind": "text", "page": 1, "x": 486, "y": 748, "w": 83, "size": 8 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 102, "y": 700, "w": 72 },
+    { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 217, "y": 700, "w": 108 },
+    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 364, "y": 700, "w": 83 },
+    { "source": "party.beneficiary.email", "kind": "text", "page": 1, "x": 486, "y": 700, "w": 83, "size": 8 },
+    { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 102, "y": 677, "w": 465, "size": 9 },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 79,
+      "y": 626,
+      "size": 9,
+      "value": "medical_expense"
+    },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 160,
+      "y": 626,
+      "size": 9,
+      "value": "hospitalization"
+    },
+    { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 275, "y": 626, "size": 9, "value": "surgery" },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 333,
+      "y": 626,
+      "size": 9,
+      "value": "diagnosis"
+    },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 391,
+      "y": 626,
+      "size": 9,
+      "value": "disability"
+    },
+    {
+      "source": "field.claim_reasons",
+      "kind": "check",
+      "page": 1,
+      "x": 449,
+      "y": 626,
+      "size": 9,
+      "value": "death_general"
+    },
+    { "source": "field.claim_reasons", "kind": "check", "page": 1, "x": 506, "y": 626, "size": 9, "value": "other" },
+    { "source": "field.accident_place", "kind": "text", "page": 1, "x": 350, "y": 556, "w": 215 },
+    { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 78, "y": 527, "w": 480, "size": 9 },
+    { "source": "field.disease_name", "kind": "text", "page": 1, "x": 305, "y": 503, "w": 250 },
+    { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 140, "y": 414, "w": 75 },
+    { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 258, "y": 414, "w": 150 },
+    { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 461, "y": 414, "w": 100 },
+    { "source": "party.beneficiary.name", "kind": "check", "page": 1, "x": 524, "y": 217, "size": 10 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 340, "y": 136, "w": 90 },
+    {
+      "source": "party.beneficiary.signature",
+      "kind": "signature",
+      "page": 1,
+      "x": 476,
+      "y": 130,
+      "w": 90,
+      "size": 10
+    },
+    { "source": "party.insured.name", "kind": "text", "page": 5, "x": 217, "y": 109, "w": 60 },
+    { "source": "party.insured.signature", "kind": "signature", "page": 5, "x": 314, "y": 104, "w": 45, "size": 9 },
+    { "source": "party.beneficiary.name", "kind": "text", "page": 5, "x": 217, "y": 81, "w": 60 },
+    { "source": "party.beneficiary.signature", "kind": "signature", "page": 5, "x": 314, "y": 76, "w": 45, "size": 9 },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 5, "x": 427, "y": 109, "w": 62 },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 5,
+      "x": 527,
+      "y": 104,
+      "w": 45,
+      "size": 9
+    },
+    { "source": "party.guardian_mother.name", "kind": "text", "page": 5, "x": 427, "y": 81, "w": 62 },
+    {
+      "source": "party.guardian_mother.signature",
+      "kind": "signature",
+      "page": 5,
+      "x": 527,
+      "y": 76,
+      "w": 45,
+      "size": 9
+    },
+    { "source": "field.accident_date.year", "kind": "text", "page": 1, "x": 124.2, "y": 556.1 },
+    { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 164.6, "y": 556.1 },
+    { "source": "field.accident_date.day", "kind": "text", "page": 1, "x": 194.6, "y": 556.1 },
+    { "source": "field.accident_time.hour", "kind": "text", "page": 1, "x": 221.6, "y": 556.1 },
+    { "source": "claim.written_date.yy", "kind": "text", "page": 5, "x": 255.6, "y": 146.3 },
+    { "source": "claim.written_date.month", "kind": "text", "page": 5, "x": 294.6, "y": 146.3 },
+    { "source": "claim.written_date.day", "kind": "text", "page": 5, "x": 332.6, "y": 146.3 },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 79.7,
+      "y": 601.8,
+      "value": "disease",
+      "size": 8.1
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 137.2,
+      "y": 601.6,
+      "value": "injury",
+      "size": 8.5
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 137.2,
+      "y": 601.6,
+      "value": "traffic",
+      "size": 8.5
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 110.5,
+      "y": 336.2,
+      "value": "sms",
+      "size": 8.9
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 196.8,
+      "y": 336.2,
+      "value": "email",
+      "size": 8.9
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 263.9,
+      "y": 336.2,
+      "value": "mail",
+      "size": 8.9
+    },
+    {
+      "source": "field.notice_methods",
+      "kind": "check",
+      "page": 1,
+      "x": 321.8,
+      "y": 336.2,
+      "value": "decline",
+      "size": 8.9
+    }
+  ]
+}
