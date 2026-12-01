@@ -36,10 +36,11 @@ const LoginOut = z.union([TokenOut, z.object({ mfaRequired: z.literal(true), mfa
 const INVALID_LOGIN = () => new HttpError(401, 'invalid_credentials', '이메일 또는 비밀번호가 맞지 않습니다.');
 const INVALID_CODE = () => new HttpError(401, 'invalid_code', '인증 코드가 맞지 않습니다.');
 /** 활성 계정 행의 변경 표식(updated_at 마이크로초 문자열, DB 시계). 비활성·삭제면 null */
+// FOR SHARE: 커밋 전인 비밀번호 재설정(app_user 행 갱신)이 있으면 끝날 때까지 기다렸다가 새 값을 읽는다(잠금 없이 읽으면 옛 표식을 보고 통과한다)
 const accountStamp = async (tx: Tx, userId: string): Promise<string | null> =>
   rowsOf<{ s: string }>(
     await tx.execute(sql`select updated_at::text as s from app.app_user
-                          where id = ${userId} and status = 'active' and deleted_at is null`),
+                          where id = ${userId} and status = 'active' and deleted_at is null for share`),
   )[0]?.s ?? null;
 /** DB 함수가 규칙으로 거부했는가(RAISE EXCEPTION = P0001, 문구 일부로 구분). 그 밖의 오류(연결 끊김 등)는 500으로 올린다 */
 const dbRejected = (e: unknown, ...texts: string[]) =>
