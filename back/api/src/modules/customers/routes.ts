@@ -369,7 +369,9 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           // 처음 읽은 version 이 아니라 지금 version 과 비교한다(읽은 뒤 다른 수정이 커밋되면 403 이 아니라 409 로 새로고침을 안내)
           if (!upd[0]) {
             const live = rowsOf<{ version: number }>(
-              await tx.execute(sql`select version from app.customer where id = ${req.params.id} and deleted_at is null`),
+              await tx.execute(
+                sql`select version from app.customer where id = ${req.params.id} and deleted_at is null`,
+              ),
             )[0];
             if (!live) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
             if (live.version !== req.body.version)

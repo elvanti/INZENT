@@ -72,7 +72,8 @@ describe('createInvitation 재전송(I-3 수정: 같은 조직·이메일의 수
   });
 
   it('Promise.all 동시 2건(PGlite 직렬)도 수락 전 초대 1건', async () => {
-    await Promise.all([invite('z@idem-inv.com'), invite('z@idem-inv.com')]);
+    const rs = await Promise.all([invite('z@idem-inv.com'), invite('z@idem-inv.com')]);
+    expect(rs.map((r) => r.statusCode)).toEqual([201, 201]);
     expect(await invitations('z@idem-inv.com')).toBe(1);
   });
 

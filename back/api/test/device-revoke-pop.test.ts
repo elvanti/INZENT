@@ -213,7 +213,7 @@ describe('H1: active 기기 폐기 = 남는 다른 active 기기의 소지 증�
     expect([replay.statusCode, replay.json().error.code]).toEqual([403, 'device_proof_invalid']);
     // 다른 대상(B)에 쓰면 거부, issuedAt을 바꾸면 거부
     expect((await call('POST', `/devices/${B.id}/revoke`, legit, { reason: 'lost', ...pop })).json().error.code).toBe('device_proof_invalid');
-    expect((await call('POST', `/devices/${P.deviceId}/revoke`, legit, { reason: 'lost', proof: pop.proof, issuedAt: pop.issuedAt + 1 })).json().error.code).toBe('device_proof_invalid');
+    expect((await call('POST', `/devices/${P.deviceId}/revoke`, legit, { reason: 'lost', proof: pop.proof, issuedAt: pop.issuedAt - 1 })).json().error.code).toBe('device_proof_invalid'); // 유효 시간 안(과거)으로 바꿔 결합 검사만 걸리게
     // 자기 폐기: dev = 대상은 challenge·폐기 모두 409 self_revoke
     const selfS = await call('POST', `/devices/${S.id}/revoke/challenge`, legit);
     expect([selfS.statusCode, selfS.json().error.code]).toEqual([409, 'self_revoke']);

@@ -30,7 +30,11 @@ export function kmsClientConfig(o: AwsKmsOptions): KMSClientConfig {
     region: o.region,
     maxAttempts: KMS_MAX_ATTEMPTS,
     // throwOnRequestTimeout: 없으면 smithy 4.x 는 응답 타임아웃을 경고만 하고 기다린다
-    requestHandler: { connectionTimeout: KMS_CONNECTION_TIMEOUT_MS, requestTimeout: KMS_REQUEST_TIMEOUT_MS, throwOnRequestTimeout: true },
+    requestHandler: {
+      connectionTimeout: KMS_CONNECTION_TIMEOUT_MS,
+      requestTimeout: KMS_REQUEST_TIMEOUT_MS,
+      throwOnRequestTimeout: true,
+    },
     ...(o.credentials && { credentials: o.credentials }),
   };
 }

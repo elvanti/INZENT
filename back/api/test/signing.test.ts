@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createDataKey, decryptField, encryptField, unwrapDek, uuidV7, wrapDek } from '@bozone/crypto-core';
 import { FakeObjectStore } from '@bozone/shared/fakes';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { hashToken } from '../src/auth/crypto';
 import { b64, bearer, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
 // TASK-075 비대면 서명 링크 끝-끝: 설계사 발급 → 고객(로그인 없음) 열람·생년월일 확인·서명 이미지 암호화 제출 → 청구 signed →
@@ -43,6 +44,9 @@ describe('비대면 서명 링크', () => {
     expect((await call('POST', `/claims/${claimId}/signing-links`, { roles: ['insured'] })).json().error.code).toBe('link_open');
     const raw = await t.pg.query<{ n: number }>(`select count(*)::int n from app.signature_request where encode(token_hash, 'hex') like $1`, [`%${Buffer.from(token).toString('hex').slice(0, 16)}%`]);
     expect(raw.rows[0]!.n).toBe(0); // 토큰 원문은 DB에 없다
+    // 저장된 것은 토큰의 SHA-256(디코딩한 바이트를 그대로 넣은 것이 아님)
+    const hashed = await t.pg.query<{ n: number }>(`select count(*)::int n from app.signature_request where token_hash = $1`, [hashToken(token)]);
+    expect(hashed.rows[0]!.n).toBe(1);
   });
 
   it('고객: 열람(가린 이름) → 틀린 생년월일은 시도 차감 → 맞으면 통과 → 설계사 기기 공개키', async () => {
@@ -63,7 +67,8 @@ describe('비대면 서명 링크', () => {
       wraps.push({ deviceKeyId: x.deviceKeyId, alg: w.alg, enc: b64(w.enc), wrappedDek: b64(w.wrappedDek) });
     }
     const img = await encryptField(dek, { tenantId: k.tenantId, fieldTypeId: 7 }, SIG);
-    const r = await pub('submit', { token, dataKey: { id: dek.id, generation: k.generation, wraps }, signatures: [{ role: 'insured', signerName: '홍길동', previewSha256: 'a'.repeat(64), image: b64(img), sizeBytes: SIG.length }] });
+    const submission = { token, dataKey: { id: dek.id, generation: k.generation, wraps }, signatures: [{ role: 'insured', signerName: '홍길동', previewSha256: 'a'.repeat(64), image: b64(img), sizeBytes: SIG.length }] };
+    const r = await pub('submit', submission);
     expect(r.json()).toEqual({ claimStatus: 'signed', signedRoles: ['insured'] });
     expect((await call('GET', `/claims/${claimId}`)).json().status).toBe('signed');
 
@@ -72,7 +77,9 @@ describe('비대면 서명 링크', () => {
     const key = (await t.app.inject({ method: 'GET', url: `/v1/files/${sig.imageFileId}/key`, headers: bearer(P.fresh) })).json();
     const d = await unwrapDek({ alg: key.alg, enc: unb64(key.enc), wrappedDek: unb64(key.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId: k.tenantId, dataKeyId: key.dataKeyId });
     expect(await decryptField(d, { tenantId: k.tenantId, fieldTypeId: 7 }, new Uint8Array(content.rawPayload))).toEqual(SIG);
-    expect((await pub('submit', { token, dataKey: { id: uuidV7(), generation: 1, wraps }, signatures: [] })).statusCode).toBe(400); // 다시 못 씀
+    // 같은 제출을 그대로 다시 보내도(형식 검사는 통과) 링크는 한 번만 쓴다
+    const again = await pub('submit', submission);
+    expect([again.statusCode, again.json().error.code]).toEqual([400, 'link_unusable']);
   });
 
   it('회수한 링크·형식이 틀린 토큰은 열 수 없다', async () => {

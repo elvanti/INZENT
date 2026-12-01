@@ -294,10 +294,15 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         publicLimit(req, reply);
-        const rows = await callDb(async (tx) =>
-          rowsOf<{ tenant_id: string; generation: number; device_key_id: string; alg: string; public_key: Uint8Array }>(
-            await tx.execute(sql`select * from app.sigreq_recipient_keys(${hashToken(req.body.token)}::bytea)`),
-          ),
+        const rows = await callDb(
+          async (tx) =>
+            rowsOf<{
+              tenant_id: string;
+              generation: number;
+              device_key_id: string;
+              alg: string;
+              public_key: Uint8Array;
+            }>(await tx.execute(sql`select * from app.sigreq_recipient_keys(${hashToken(req.body.token)}::bytea)`)),
           req.body.token,
         );
         if (!rows.length)

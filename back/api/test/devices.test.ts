@@ -48,8 +48,9 @@ describe('첫 기기·세션 기기', () => {
   it('목록·키 설정 확인, 새 로그인 세션은 기기 사용 선언으로 dev를 받는다(남의 기기 404)', async () => {
     const list = await call('GET', '/devices', me.token);
     expect(list.json()).toMatchObject({ keySetupDoneAt: null, items: [{ id: deviceId, status: 'active', generation: 1 }] });
-    expect((await call('POST', '/me/key-setup-ack', me.token)).statusCode).toBe(200);
-    expect((await call('GET', '/devices', me.token)).json().keySetupDoneAt).not.toBeNull();
+    const ack = await call('POST', '/me/key-setup-ack', me.token);
+    expect(ack.statusCode).toBe(200);
+    expect((await call('GET', '/devices', me.token)).json().keySetupDoneAt).toBe(ack.json().keySetupDoneAt);
 
     const again = await login('d@x.com', false);
     expect(claimsOf(again.token).dev).toBeNull();

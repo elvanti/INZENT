@@ -226,7 +226,11 @@ const Env = z
       if (e.BZ_S3_ENDPOINT && !e.BZ_S3_ENDPOINT.startsWith('https://')) {
         const host = new URL(e.BZ_S3_ENDPOINT).hostname;
         if (![...LOOPBACK_HOSTS, 'seaweedfs'].includes(host))
-          ctx.addIssue({ code: 'custom', path: ['BZ_S3_ENDPOINT'], message: '운영은 https 만(같은 호스트·compose 내부 seaweedfs 제외)' });
+          ctx.addIssue({
+            code: 'custom',
+            path: ['BZ_S3_ENDPOINT'],
+            message: '운영은 https 만(같은 호스트·compose 내부 seaweedfs 제외)',
+          });
       }
     }
     if (e.BZ_MAILER === 'smtp' && e.BZ_SMTP_REQUIRE_TLS === '0') {

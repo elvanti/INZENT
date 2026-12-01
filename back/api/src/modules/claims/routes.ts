@@ -68,7 +68,12 @@ export const OPEN_RECLAIM_STATUSES = [
  */
 async function insuredIsMinor(
   tx: Tx,
-  b: { insuredIsMinor?: boolean; insuredCustomerId?: string | null; accidentDate?: string | null; values?: Record<string, unknown> },
+  b: {
+    insuredIsMinor?: boolean;
+    insuredCustomerId?: string | null;
+    accidentDate?: string | null;
+    values?: Record<string, unknown>;
+  },
   nowIso: string,
 ): Promise<boolean> {
   if (b.insuredIsMinor !== undefined) return b.insuredIsMinor;
@@ -77,8 +82,12 @@ async function insuredIsMinor(
         await tx.execute(sql`select birth_date::text as d from app.customer where id = ${b.insuredCustomerId}`),
       )[0]?.d ?? null)
     : null;
-  const derived = deriveClaimPrefillContext({ insuredBirthDate: birth, accidentDate: b.accidentDate ?? null, now: nowIso });
-  return derived.insured_is_minor ?? (b.values?.guardian_mode != null);
+  const derived = deriveClaimPrefillContext({
+    insuredBirthDate: birth,
+    accidentDate: b.accidentDate ?? null,
+    now: nowIso,
+  });
+  return derived.insured_is_minor ?? b.values?.guardian_mode != null;
 }
 
 function mapDbError(e: unknown): never {

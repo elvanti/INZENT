@@ -181,7 +181,11 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             // 이 청구에 없던 첨부 id 로 "바꾸기"를 재전송하면 바꾼 적이 없다 — 붙어 있지 않을 때와 같이 404
             if (
               replaces &&
-              !rowsOf(await tx.execute(sql`select 1 from app.claim_attachment where id = ${replaces} and claim_id = ${req.params.id}`)).length
+              !rowsOf(
+                await tx.execute(
+                  sql`select 1 from app.claim_attachment where id = ${replaces} and claim_id = ${req.params.id}`,
+                ),
+              ).length
             )
               throw new HttpError(404, 'not_found', '첨부를 찾을 수 없습니다.');
             return listOut(await listAttachments(tx, req.params.id));
@@ -355,7 +359,9 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           req,
           async (tx) =>
             rowsOf<{ key: string }>(
-              await tx.execute(sql`select storage_key as key from app.file_object where id = ${b.imageFileId} and deleted_at is null`),
+              await tx.execute(
+                sql`select storage_key as key from app.file_object where id = ${b.imageFileId} and deleted_at is null`,
+              ),
             )[0]?.key,
         );
         if (key && !(await deps.objectStore.exists(key)))

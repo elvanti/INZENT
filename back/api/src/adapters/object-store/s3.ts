@@ -56,7 +56,11 @@ export function s3ClientConfig(o: S3ObjectStoreOptions): S3ClientConfig {
     ...(o.endpoint && { endpoint: o.endpoint }),
     forcePathStyle: o.forcePathStyle ?? false,
     ...(o.credentials && { credentials: o.credentials }),
-    requestHandler: { connectionTimeout: S3_CONNECTION_TIMEOUT_MS, requestTimeout: S3_REQUEST_TIMEOUT_MS, throwOnRequestTimeout: true },
+    requestHandler: {
+      connectionTimeout: S3_CONNECTION_TIMEOUT_MS,
+      requestTimeout: S3_REQUEST_TIMEOUT_MS,
+      throwOnRequestTimeout: true,
+    },
   };
 }
 
