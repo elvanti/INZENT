@@ -1,0 +1,6 @@
+.qr {
+  display: block;
+  background: var(--color-surface);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+}
