@@ -1,0 +1,167 @@
+{
+  "_source": "PostgreSQL 18.6 (PGlite 0.5.16) (PGlite)로 audit.append v2(D-032, schema §3-9)와 같은 jsonb_build_array 식을 실행해 뽑은 값. 재생성: docs/superpowers/specs/2026-11-18-audit-chain-design.md 부록",
+  "rows": [
+    {
+      "input": {
+        "chain": "11111111-2222-3333-4444-555555555555",
+        "seq": 1,
+        "tenant": "11111111-2222-3333-4444-555555555555",
+        "actor_type": "user",
+        "actor_id": "AAAAAAAA-0000-0000-0000-000000000001",
+        "action": "login",
+        "entity_type": null,
+        "entity_id": null,
+        "field": null,
+        "purpose": null,
+        "request_id": null,
+        "ip": "203.0.113.7",
+        "ua": "Mozilla/5.0 (X11; Linux) | test",
+        "cred": null,
+        "meta": null,
+        "at": "2026-11-18T01:02:03.123456Z",
+        "prev": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "canon": "[2, \"11111111-2222-3333-4444-555555555555\", 1, \"11111111-2222-3333-4444-555555555555\", \"user\", \"aaaaaaaa-0000-0000-0000-000000000001\", \"login\", null, null, null, null, null, \"203.0.113.7\", \"Mozilla/5.0 (X11; Linux) | test\", null, {}, \"2026-11-18T01:02:03.123456\"]",
+      "rowHash": "79f9e8fa96cfa1ffa6dfea512be5046e52651c039dbb7135e63e11102c7ae0e9"
+    },
+    {
+      "input": {
+        "chain": "00000000-0000-0000-0000-000000000000",
+        "seq": 2,
+        "tenant": null,
+        "actor_type": "system",
+        "actor_id": null,
+        "action": "key_shred",
+        "entity_type": "customer",
+        "entity_id": "bbbbbbbb-0000-0000-0000-000000000002",
+        "field": "rrn",
+        "purpose": "분실 선언",
+        "request_id": "cccccccc-0000-0000-0000-000000000003",
+        "ip": "2001:DB8:0:0:0:0:0:1",
+        "ua": null,
+        "cred": "deadBEEF",
+        "meta": {
+          "zeta": 1,
+          "a": "x",
+          "bb": [
+            true,
+            null,
+            "é\"\\\n"
+          ],
+          "nested": {
+            "y": 2,
+            "x": -3
+          }
+        },
+        "at": "2026-11-18T23:59:59.000001+09:00",
+        "prev": "abababababababababababababababababababababababababababababababab"
+      },
+      "canon": "[2, \"00000000-0000-0000-0000-000000000000\", 2, null, \"system\", null, \"key_shred\", \"customer\", \"bbbbbbbb-0000-0000-0000-000000000002\", \"rrn\", \"분실 선언\", \"cccccccc-0000-0000-0000-000000000003\", \"2001:db8::1\", null, \"deadbeef\", {\"a\": \"x\", \"bb\": [true, null, \"é\\\"\\\\\\n\"], \"zeta\": 1, \"nested\": {\"x\": -3, \"y\": 2}}, \"2026-11-18T14:59:59.000001\"]",
+      "rowHash": "515297734877944f294a7155a5566eb7f85a30ec13896921801a75ae3cf7ebe5"
+    },
+    {
+      "input": {
+        "chain": "11111111-2222-3333-4444-555555555555",
+        "seq": 3,
+        "tenant": "11111111-2222-3333-4444-555555555555",
+        "actor_type": "customer_link",
+        "actor_id": null,
+        "action": "doc_upload",
+        "entity_type": "claim",
+        "entity_id": null,
+        "field": "",
+        "purpose": null,
+        "request_id": null,
+        "ip": "::ffff:10.0.0.1",
+        "ua": "",
+        "cred": "",
+        "meta": {},
+        "at": "2026-02-28T15:00:00Z",
+        "prev": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "canon": "[2, \"11111111-2222-3333-4444-555555555555\", 3, \"11111111-2222-3333-4444-555555555555\", \"customer_link\", null, \"doc_upload\", \"claim\", null, \"\", null, null, \"::ffff:10.0.0.1\", \"\", \"\", {}, \"2026-02-28T15:00:00.000000\"]",
+      "rowHash": "6e68b57f2c3cebca4bd74c1b6ee12deffb751bbe1b448eb356a4081b3f1cfe88"
+    }
+  ],
+  "metas": [
+    {
+      "input": {
+        "가": 1,
+        "B": 2,
+        "a": 3,
+        "ab": "\u0001\t\r\b\f/<",
+        "Z": "ü😀"
+      },
+      "text": "{\"B\": 2, \"Z\": \"ü😀\", \"a\": 3, \"ab\": \"\\u0001\\t\\r\\b\\f/<\", \"가\": 1}"
+    },
+    {
+      "input": {
+        "list": [
+          {
+            "b": 1,
+            "a": []
+          },
+          {},
+          "x"
+        ],
+        "k": false,
+        "n": null,
+        "big": 9007199254740991,
+        "neg": 0
+      },
+      "text": "{\"k\": false, \"n\": null, \"big\": 9007199254740991, \"neg\": 0, \"list\": [{\"a\": [], \"b\": 1}, {}, \"x\"]}"
+    }
+  ],
+  "ips": [
+    {
+      "input": "2001:0db8:0000:0000:0001:0000:0000:0001",
+      "host": "2001:db8::1:0:0:1"
+    },
+    {
+      "input": "::1",
+      "host": "::1"
+    },
+    {
+      "input": "fe80:0:0:0:1:0:0:0",
+      "host": "fe80::1:0:0:0"
+    },
+    {
+      "input": "0:0:0:0:0:0:0:0",
+      "host": "::"
+    },
+    {
+      "input": "2001:db8:0:1:0:0:1:0",
+      "host": "2001:db8:0:1::1:0"
+    },
+    {
+      "input": "10.0.0.255",
+      "host": "10.0.0.255"
+    },
+    {
+      "input": "::ffff:192.168.0.1",
+      "host": "::ffff:192.168.0.1"
+    },
+    {
+      "input": "2001:db8:0:0:1:0:0:0",
+      "host": "2001:db8:0:0:1::"
+    }
+  ],
+  "ats": [
+    {
+      "input": "2024-02-29T00:00:00+09:00",
+      "text": "2024-02-28T15:00:00.000000"
+    },
+    {
+      "input": "2026-11-18T10:00:00.5Z",
+      "text": "2026-11-18T10:00:00.500000"
+    },
+    {
+      "input": "2026-11-18T10:00:00.1234567Z",
+      "text": "2026-11-18T10:00:00.123457"
+    },
+    {
+      "input": "1999-12-31T23:59:59.9999995Z",
+      "text": "2000-01-01T00:00:00.000000"
+    }
+  ]
+}
