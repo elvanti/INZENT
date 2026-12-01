@@ -110,6 +110,8 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     reply: FastifyReply,
     userId: string,
     mfaMethod: 'totp' | 'recovery_code' | null,
+    /** 비밀번호를 확인한 그 행의 계정 표식. 세션을 만든 뒤에도 같아야 한다 */
+    stamp: string,
   ) {
     const rt = newToken();
     const s = await deps.db.anon(async (tx) => {
@@ -127,6 +129,13 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       });
       return rows;
     });
+    // 확인과 세션 생성은 다른 트랜잭션이다. 그 사이 비밀번호 재설정이 커밋됐으면(재설정은 그때 있던 세션만 폐기한다)
+    // 방금 만든 세션을 폐기하고 거부한다. 이 확인 뒤에 커밋되는 재설정은 이 세션을 이미 보고 폐기한다
+    const after = await deps.db.user(userId, (tx) => accountStamp(tx, userId));
+    if (after !== stamp) {
+      await deps.db.anon((tx) => tx.execute(sql`select app.auth_logout(${bytea(rt.hash)})`));
+      throw new HttpError(401, mfaMethod ? 'mfa_expired' : 'invalid_credentials', '다시 로그인해 주세요.');
+    }
     setRefreshCookie(reply, rt.raw);
     return access({ sub: userId, sid: s[0]!.session_id, mfaAt: mfaMethod ? new Date(now()) : null, amr: mfaMethod });
   }
@@ -214,9 +223,9 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           { key: `login:email:${req.body.email}`, rule: rules.loginPerEmail },
         ]);
         const rows = await deps.db.anon(async (tx) =>
-          rowsOf<{ user_id: string; password_hash: string; totp_enabled: boolean }>(
+          rowsOf<{ user_id: string; password_hash: string; totp_enabled: boolean; account_stamp: string }>(
             await tx.execute(
-              sql`select user_id, password_hash, totp_enabled from app.auth_login_lookup(${req.body.email})`,
+              sql`select user_id, password_hash, totp_enabled, account_stamp from app.auth_login_lookup(${req.body.email})`,
             ),
           ),
         );
@@ -234,13 +243,14 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         }
         if (u.totp_enabled) {
           const iat = nowSec();
-          const uat = await deps.db.user(u.user_id, (tx) => accountStamp(tx, u.user_id));
+          // 비밀번호를 확인한 그 행의 표식(따로 읽으면 그 사이 재설정이 끼어 재설정 뒤 표식이 들어간다)
+          const uat = u.account_stamp;
           return {
             mfaRequired: true as const,
             mfaToken: signJwt(deps.jwtSecret, { use: 'mfa', sub: u.user_id, uat, iat, exp: iat + MFA_PENDING_TTL_SEC }),
           };
         }
-        return startSession(req, reply, u.user_id, null);
+        return startSession(req, reply, u.user_id, null, u.account_stamp);
       },
     );
 
@@ -283,7 +293,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         });
         if (ok === 'stale') throw new HttpError(401, 'mfa_expired', '다시 로그인해 주세요.');
         if (!ok) throw INVALID_CODE();
-        return startSession(req, reply, p.sub, method);
+        return startSession(req, reply, p.sub, method, p.uat!);
       },
     );
 

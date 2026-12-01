@@ -428,7 +428,7 @@ describe('복구 코드 재등록·비밀번호 재설정 잠금', () => {
     const r = (await q<{ hrs: number }>(`select round(extract(epoch from email_approval_blocked_until - now()) / 3600)::int hrs from app.app_user where id = $1`, [U]))[0]!;
     expect(r.hrs).toBe(24);
     const l = await app(async (tx) => (await tx.execute(sql`select * from app.auth_login_lookup('se07@x.com')`)).rows);
-    expect(l).toEqual([{ user_id: U, password_hash: ARGON, totp_enabled: true, email_approval_locked: false }]);
+    expect(l).toEqual([{ user_id: U, password_hash: ARGON, totp_enabled: true, email_approval_locked: false, account_stamp: expect.any(String) }]);
   });
 });
 

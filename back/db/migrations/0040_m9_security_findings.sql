@@ -4,7 +4,7 @@
 --     다시 assistant 가 되면 예전 담당 설계사의 고객·청구·파일 접근이 새 배정 없이 돌아왔다. 남아 있는 그런 배정도 지금 회수한다.
 --  ② 동의 근거 서명의 고객·문서 결합(CWE-863): 서명이 이 동의 문서를 담고(consent_document_ids), 서명한 당사자가 이 고객일 때만
 --     근거로 받는다. 0013 은 "같은 담당자의 청구 서명"만 봐서 담당자의 다른 고객 서명으로 동의를 기록할 수 있었다.
---     당사자 = 청구 당사자 행(role = 서명 party_role)의 customer_id, same_as_role 이면 가리키는 행의 고객, 피보험자는 청구의 insured_customer_id 도.
+--     당사자 = 청구 당사자 행(role = 서명 party_role)의 customer_id, same_as_role 이면 가리키는 행의 고객. 피보험자 행이 없을 때만 청구의 insured_customer_id.
 --  ③ 민감 값(values_enc)만 바뀐 draft 청구도 열린 서명 링크를 회수한다(0024 claim_after_content 와 같은 규칙, 방어적 — 지금 앱 경로로는
 --     draft 에 열린 링크가 남지 않는다: 링크 발급은 같은 트랜잭션에서 awaiting_signature 로 바꾸고, draft 복귀는 0008 이 회수한다).
 --  ④ 서명 링크 만료 판정은 행 잠금을 얻은 뒤의 실제 시각(clock_timestamp)으로(CWE-613). now() 는 트랜잭션 시작 시각이라
@@ -27,12 +27,15 @@ CREATE TRIGGER membership_revoke_assignments AFTER UPDATE OF role, status ON app
   FOR EACH ROW WHEN (OLD.role = 'assistant' AND OLD.status = 'active' AND (NEW.role <> 'assistant' OR NEW.status <> 'active'))
   EXECUTE FUNCTION app.membership_revoke_assignments();
 
--- 이미 남아 있는 배정: 보조자가 지금 active assistant 가 아니면 회수(테넌트 컨텍스트 없이 소유자로 정리 — RLS 를 잠시 끈다)
+-- 이미 남아 있는 배정: 보조자가 지금 active assistant 가 아니면 회수. 테넌트 컨텍스트 없이 소유자로 정리하므로 읽는 두 테이블
+-- 모두 FORCE RLS 를 잠시 푼다 — membership 이 FORCE 인 채면 소유자에게 구성원이 0행으로 보여 모든 배정이 회수된다(PR #12 리뷰).
 ALTER TABLE app.assistant_assignment NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE app.membership NO FORCE ROW LEVEL SECURITY;
 UPDATE app.assistant_assignment a SET revoked_at = now()
  WHERE a.revoked_at IS NULL AND NOT EXISTS (
    SELECT 1 FROM app.membership m WHERE m.tenant_id = a.tenant_id AND m.user_id = a.assistant_user_id
       AND m.role = 'assistant' AND m.status = 'active');
+ALTER TABLE app.membership FORCE ROW LEVEL SECURITY;
 ALTER TABLE app.assistant_assignment FORCE ROW LEVEL SECURITY;
 
 -- ───────── ② 동의 근거 서명 = 이 고객·이 문서 ─────────
@@ -45,11 +48,13 @@ BEGIN
        SELECT 1 FROM app.signature s JOIN app.claim c ON c.id = s.claim_id
         WHERE s.id = NEW.signature_id AND s.invalidated_at IS NULL AND c.owner_user_id = v_owner
           AND NEW.consent_document_id = ANY (s.consent_document_ids)
-          AND ((s.party_role = 'insured' AND c.insured_customer_id = NEW.customer_id)
-            OR EXISTS (SELECT 1 FROM app.claim_party p
+          AND (EXISTS (SELECT 1 FROM app.claim_party p
                          LEFT JOIN app.claim_party q ON q.claim_id = p.claim_id AND q.role = p.same_as_role
                         WHERE p.claim_id = c.id AND p.role = s.party_role
-                          AND COALESCE(p.customer_id, q.customer_id) = NEW.customer_id))) THEN
+                          AND COALESCE(p.customer_id, q.customer_id) = NEW.customer_id)
+            -- 피보험자 당사자 행이 아예 없을 때만 청구의 insured_customer_id 로 판정(행이 있으면 그 행의 고객만 — 둘이 다른 고객일 수 있다)
+            OR (s.party_role = 'insured' AND c.insured_customer_id = NEW.customer_id
+                AND NOT EXISTS (SELECT 1 FROM app.claim_party p WHERE p.claim_id = c.id AND p.role = 'insured')))) THEN
     RAISE EXCEPTION 'consent_record: signature is not a live signature of this customer for this consent document';
   END IF;
   IF NEW.evidence_file_id IS NOT NULL AND NOT EXISTS (
@@ -99,6 +104,20 @@ BEGIN
   RETURN r;
 END $$;
 
+-- ───────── ⑤ 로그인 조회가 계정 표식(updated_at)도 같은 행에서 ─────────
+-- API 가 MFA 대기 토큰에 넣는 표식을 비밀번호 해시와 같은 행에서 읽는다(따로 읽으면 그 사이 재설정이 끼어 재설정 뒤 표식이 들어간다)
+DROP FUNCTION app.auth_login_lookup(citext);
+CREATE FUNCTION app.auth_login_lookup(p_email citext)
+RETURNS TABLE (user_id uuid, password_hash text, totp_enabled boolean, email_approval_locked boolean, account_stamp text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  PERFORM app.auth_assert_no_context();
+  RETURN QUERY SELECT u.id, u.password_hash, app.auth_totp_enabled(u.id), u.email_approval_locked, u.updated_at::text FROM app.app_user u
+   WHERE lower(u.email::text) = lower(p_email::text) AND u.status = 'active' AND u.deleted_at IS NULL AND u.password_hash IS NOT NULL;
+END $$;
+
 -- 새 함수: 소유자 bz_owner, PUBLIC 실행 회수(트리거 함수는 실행 권한 없이 발화한다)
 ALTER FUNCTION app.membership_revoke_assignments() OWNER TO bz_owner;
-REVOKE EXECUTE ON FUNCTION app.membership_revoke_assignments() FROM PUBLIC;
+ALTER FUNCTION app.auth_login_lookup(citext) OWNER TO bz_owner;
+REVOKE EXECUTE ON FUNCTION app.membership_revoke_assignments(), app.auth_login_lookup(citext) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.auth_login_lookup(citext) TO bz_app;

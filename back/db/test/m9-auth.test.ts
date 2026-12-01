@@ -41,7 +41,7 @@ const sessionRow = async (id: string) =>
 describe('로그인 조회', () => {
   it('email 대소문자 무시, 비밀번호 해시는 함수로만(bz_app 직접 SELECT 불가)', SLOW, async () => {
     const r = await app((tx) => tx.execute<{ user_id: string; password_hash: string; totp_enabled: boolean }>(sql`select * from app.auth_login_lookup('ME@X.com')`));
-    expect(r.rows).toEqual([{ user_id: U, password_hash: ARGON, totp_enabled: false, email_approval_locked: false }]);
+    expect(r.rows).toEqual([{ user_id: U, password_hash: ARGON, totp_enabled: false, email_approval_locked: false, account_stamp: expect.any(String) }]);
     expect((await app((tx) => tx.execute(sql`select * from app.auth_login_lookup('nobody@x.com')`))).rows).toEqual([]);
     await expectPgError(me((tx) => tx.execute(sql`select password_hash from app.app_user`)), '42501');
   });
