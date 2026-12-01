@@ -4,11 +4,14 @@ export function checkNodeVersions({ nvmrc, engines, dockerfiles, ci }) {
   const issues = [];
   const pin = nvmrc.trim().replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+$/.test(pin)) issues.push(`.nvmrc 는 정확한 버전(x.y.z)이어야 한다: "${pin}"`);
-  const min = /^>=\s*(\d+)\.(\d+)/.exec(engines ?? '');
-  if (!min) issues.push(`engines.node 형식(>=x.y)이 아니다: "${engines}"`);
+  // 패치까지 비교한다(>=22.18.1 에 22.18.0 이 통과하지 않게). 패치를 생략하면 0
+  const min = /^>=\s*(\d+)\.(\d+)(?:\.(\d+))?\s*$/.exec(engines ?? '');
+  if (!min) issues.push(`engines.node 형식(>=x.y 또는 >=x.y.z)이 아니다: "${engines}"`);
   else {
-    const [a, b] = pin.split('.').map(Number);
-    if (a < +min[1] || (a === +min[1] && b < +min[2])) issues.push(`.nvmrc ${pin} 가 engines ${engines} 보다 낮다`);
+    const want = [+min[1], +min[2], +(min[3] ?? 0)];
+    const have = pin.split('.').map(Number);
+    const cmp = have[0] - want[0] || have[1] - want[1] || have[2] - want[2];
+    if (cmp < 0) issues.push(`.nvmrc ${pin} 가 engines ${engines} 보다 낮다`);
   }
   for (const [path, text] of Object.entries(dockerfiles)) {
     // `FROM node:<태그>` 와 `ARG NODE_IMAGE=node:<태그>@sha256:…`(back/Dockerfile) 둘 다. 태그는 '-' 앞(버전)만 비교한다

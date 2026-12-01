@@ -39,6 +39,11 @@ describe('Node 버전 단일 원천 (D5)', () => {
     const v = real();
     v.nvmrc = '22.10.0';
     expect(checkNodeVersions(v).join('\n')).toMatch(/engines/);
+    // 패치 단위 하한도 본다
+    expect(checkNodeVersions({ ...real(), nvmrc: '22.18.0', engines: '>=22.18.1' }).join('\n')).toMatch(/engines/);
+    expect(
+      checkNodeVersions({ ...real(), nvmrc: '22.18.1', engines: '>=22.18.1' }).filter((i) => i.includes('engines')),
+    ).toEqual([]);
   });
   it('CI 가 node-version 을 직접 적으면 실패', () => {
     const v = real();

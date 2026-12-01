@@ -107,21 +107,31 @@ export const PORTAL_SNAPSHOT_ISSUES = [
 export const PORTAL_HTTP_WARNINGS = snapshot.httpException;
 ALLOWED_URL_STRINGS.push(...snapshot.urls.map((exact) => ({ exact, why: '보험사 포털 링크 전용(요청 안 함)' })));
 
+// 호스트: 도메인 이름, IPv4·IPv6 리터럴. 앞: https?: 또는 따옴표·괄호 등 뒤의 네트워크 경로(//host — \b 로는 "//cdn… 을 놓쳤다)
 const URL_RE =
-  /\b(?:https?:)?\/\/[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}[^\s"'`)<>\\]*|\bhttps?:\/\/localhost[^\s"'`)<>\\]*/g;
+  /(?:\bhttps?:|(?<![\w:/]))\/\/(?:[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9A-Fa-f:]+\])[^\s"'`)<>\\]*|\bhttps?:\/\/localhost[^\s"'`)<>\\]*/g;
 
 export function checkPolicy(csp) {
   const issues = [];
-  const dirs = new Map(
-    csp
-      .split(';')
-      .map((d) => d.trim())
-      .filter(Boolean)
-      .map((d) => {
-        const [name, ...vals] = d.split(/\s+/);
-        return [name.toLowerCase(), vals];
-      }),
-  );
+  const list = csp
+    .split(';')
+    .map((d) => d.trim())
+    .filter(Boolean)
+    .map((d) => {
+      const [name, ...vals] = d.split(/\s+/);
+      return [name.toLowerCase(), vals];
+    });
+  // 같은 지시어가 두 번이면 브라우저는 첫 번째를 쓰는데 Map 은 마지막을 남긴다 — 검사와 실제가 어긋나므로 거부
+  const seen = new Set();
+  for (const [name] of list) {
+    if (seen.has(name)) issues.push(`CSP ${name}: 지시어가 두 번 있다`);
+    seen.add(name);
+  }
+  const dirs = new Map(list);
+  // script-src-elem·-attr 는 해당 스크립트에 대해 script-src 를 대신한다 — 있으면 같은 규칙('self'만)
+  for (const name of ['script-src-elem', 'script-src-attr'])
+    if (dirs.has(name) && dirs.get(name).join(' ') !== "'self'")
+      issues.push(`CSP ${name}: script-src 를 대신하므로 'self'만 허용`);
   const need = (name, ok, msg) => {
     if (!dirs.has(name) || !ok(dirs.get(name))) issues.push(`CSP ${name}: ${msg}`);
   };

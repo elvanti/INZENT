@@ -39,6 +39,13 @@ describe('CSP 정책', () => {
       .join(';');
     expect(checkPolicy(csp).join('\n')).toMatch(re);
   });
+  it('같은 지시어가 두 번이면 실패(브라우저는 첫 번째를 쓴다), script-src-elem 이 다른 출처를 열면 실패', () => {
+    expect(checkPolicy(`script-src https://cdn.example.com; ${POLICY}`).join('\n')).toMatch(
+      /script-src: 지시어가 두 번/,
+    );
+    expect(checkPolicy(`${POLICY}; script-src-elem https://cdn.example.com`).join('\n')).toMatch(/script-src-elem/);
+    expect(checkPolicy(`${POLICY}; script-src-elem 'self'`)).toEqual([]);
+  });
   it('object-src·frame-ancestors가 없으면 실패', () => {
     expect(
       checkPolicy("default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'").join('\n'),
@@ -85,6 +92,8 @@ describe('빌드 산출물', () => {
       /외부 URL/,
     ],
     ['pdf 허용 URL이 다른 파일에 있으면', { 'assets/a.js': 'x("http://ns.adobe.com/xdp/")' }, /외부 URL/],
+    ['IP 리터럴 URL', { 'assets/a.js': 'fetch("https://192.0.2.1/x")' }, /외부 URL/],
+    ['네트워크 경로 URL', { 'assets/a.js': 'fetch("//cdn.example.com/x")' }, /외부 URL/],
     ['분석 SDK URL', { 'assets/a.js': 'loadScript("https://www.googletagmanager.com/gtag/js?id=G-1")' }, /외부 URL/],
     ['CSS 외부 글꼴', { 'assets/a.css': '@font-face{src:url(https://fonts.gstatic.com/x.woff2)}' }, /CSS 외부 url/],
     ['CSS 외부 import', { 'assets/a.css': '@import "https://fonts.googleapis.com/css2";' }, /CSS 외부 @import/],

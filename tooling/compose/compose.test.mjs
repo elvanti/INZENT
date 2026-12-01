@@ -15,8 +15,26 @@ import { ENV_KEYS as API_ENV_KEYS } from '../../back/api/src/config.ts';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const read = (p) => parse(readFileSync(`${root}${p}`, 'utf8'), { merge: true });
 const base = read('infra/compose/compose.yml');
-const merged = base.services;
-const variants = { 공통: base.services };
+// 운영 덧붙임(compose.production.yml): compose 병합 규칙대로 environment 는 덮어쓰고 secrets 는 합친다
+const prod = read('infra/compose/compose.production.yml');
+const withProd = Object.fromEntries(
+  Object.entries(base.services).map(([n, s]) => {
+    const o = prod.services?.[n];
+    if (!o) return [n, s];
+    return [
+      n,
+      {
+        ...s,
+        ...o,
+        environment: { ...s.environment, ...o.environment },
+        secrets: [...new Set([...(s.secrets ?? []), ...(o.secrets ?? [])])],
+      },
+    ];
+  }),
+);
+const allSecrets = { ...base.secrets, ...prod.secrets };
+const merged = withProd;
+const variants = { 공통: base.services, 운영: withProd };
 
 // 비밀 값을 가진 변수(R43 SECRET_KEYS + jobs): env 에 직접 쓰면 안 되고 _FILE 로만
 const SECRET_ENV = [
@@ -79,9 +97,9 @@ describe('compose(R52)', () => {
           expect(s.secrets, `${name}: ${k} 의 비밀 ${m[1]} 이 secrets 에 없다`).toContain(m[1]);
         }
         for (const sec of s.secrets ?? [])
-          expect(Object.keys(base.secrets), `${name}: ${sec} 최상위 선언`).toContain(sec);
+          expect(Object.keys(allSecrets), `${name}: ${sec} 최상위 선언`).toContain(sec);
       }
-      for (const [n, def] of Object.entries(base.secrets))
+      for (const [n, def] of Object.entries(allSecrets))
         expect(def.file, n).toMatch(/^\$\{BZ_SECRETS_DIR:-\.\/secrets\}\//);
     },
   );
@@ -198,5 +216,18 @@ describe('compose(R52)', () => {
       .filter((l) => l.trim() && !l.trim().startsWith('#'));
     expect(lines.length).toBeGreaterThan(10);
     for (const l of lines) expect(l).toMatch(/^[A-Z][A-Z0-9_]*=$/);
+  });
+});
+
+describe('compose 운영 덧붙임', () => {
+  it('운영 api 는 설정 검증이 요구하는 SMTP 비밀번호·KMS 키 ARN·자격을 받는다', () => {
+    const env = withProd.api.environment;
+    expect(env.BZ_SMTP_PASSWORD_FILE).toBe('/run/secrets/smtp_password');
+    expect(env.BZ_KMS_KEY_ID).toMatch(/^\$\{BZ_KMS_KEY_ID:\?/);
+    expect(withProd.api.secrets).toEqual(
+      expect.arrayContaining(['smtp_password', 'kms_access_key_id', 'kms_secret_access_key']),
+    );
+    // api·jobs bootstrap 이 같은 TOTP 키 버전을 쓴다
+    expect(base.services.api.environment.BZ_TOTP_KMS_VERSION).toBe(base.services.jobs.environment.BZ_TOTP_KMS_VERSION);
   });
 });

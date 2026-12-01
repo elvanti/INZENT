@@ -41,8 +41,6 @@ export class SeedImportError extends Error {
   override name = 'SeedImportError';
 }
 
-const canon = (v: unknown) => JSON.stringify(v, Object.keys(v as object).sort());
-
 // .old 표식 경로(참조 전용, ARCHITECTURE.md §9: 디렉터리 `x.old/`, 파일 `v1.old.json`)는 시드가 아니다.
 export const isOldPath = (path: string) => /(^|\/)[^/]*\.old(\/|\.[^/]*$|$)/.test(path);
 
@@ -105,7 +103,8 @@ export async function importSeed(
         continue;
       }
       templateIds.set(`${t.line}/${t.version}`, cur.id);
-      const same = canon(cur.schema) === canon(raw);
+      // 구조 전체를 키 순서 무관하게 비교한다(JSON.stringify 의 키 목록 replacer 는 중첩 객체의 다른 키까지 걸러 내 바뀐 것을 놓쳤다)
+      const same = isDeepStrictEqual(cur.schema, raw);
       if (same && cur.status === t.status) {
         report.templates.unchanged += 1;
         continue;
@@ -173,8 +172,15 @@ export async function importSeed(
       const templateId = templateIds.get(`${l.templateLine}/${l.templateVersion}`)!;
       const insurerId = l.insurer === null ? null : data.insurers.find((i) => i.code === l.insurer)!.id;
       const cur = (
-        await db.query<{ id: string; status: string; field_map: unknown }>(
-          `select id, status, field_map from ref.claim_form_layout where template_id = $1 and insurer_id is not distinct from $2 and version = $3`,
+        await db.query<{
+          id: string;
+          status: string;
+          field_map: unknown;
+          pdf_key: string | null;
+          pdf_sha: Uint8Array | null;
+        }>(
+          `select id, status, field_map, base_pdf_key as pdf_key, base_pdf_sha256 as pdf_sha from ref.claim_form_layout
+            where template_id = $1 and insurer_id is not distinct from $2 and version = $3`,
           [templateId, insurerId, l.version],
         )
       ).rows[0];
@@ -189,7 +195,10 @@ export async function importSeed(
         continue;
       }
       // jsonb 는 객체 키 순서를 바꿔 저장하므로 문자열 비교는 늘 "다름"이 된다(배열 순서는 그대로 비교)
-      const same = isDeepStrictEqual(cur.field_map, l.fieldMap);
+      const samePdf =
+        (cur.pdf_key ?? null) === (l.basePdf?.key ?? null) &&
+        (cur.pdf_sha === null ? pdfSha === null : pdfSha !== null && Buffer.from(cur.pdf_sha).equals(pdfSha));
+      const same = isDeepStrictEqual(cur.field_map, l.fieldMap) && samePdf;
       if (same && cur.status === l.status) {
         report.layouts.unchanged += 1;
         continue;
@@ -201,6 +210,11 @@ export async function importSeed(
         cur.status === 'published' &&
         l.status === 'published'
       ) {
+        // 덮어쓰기 함수(0038)는 배치(field_map)만 바꾼다 — 원본 PDF 가 바뀐 게시본은 새 버전으로
+        if (!samePdf)
+          throw new SeedImportError(
+            `양식 ${l.templateLine}/${l.insurer ?? '_generic'}/v${l.version}의 원본 PDF 가 바뀌었다 — 덮어쓰기는 배치만 바꾼다, 새 버전 파일을 추가`,
+          );
         await db.query(`select ref.seed_overwrite_layout($1, $2::jsonb)`, [cur.id, JSON.stringify(l.fieldMap)]);
         report.overwritten!.layouts.push(`${l.templateLine}/${l.insurer ?? '_generic'}/v${l.version}`);
         report.layouts.updated += 1;
@@ -210,11 +224,10 @@ export async function importSeed(
         throw new SeedImportError(
           `양식 ${l.templateLine}/${l.insurer ?? '_generic'}/v${l.version}은 ${cur.status} 상태라 내용을 바꿀 수 없다`,
         );
-      await db.query(`update ref.claim_form_layout set field_map = $2::jsonb, status = $3 where id = $1`, [
-        cur.id,
-        JSON.stringify(l.fieldMap),
-        l.status,
-      ]);
+      await db.query(
+        `update ref.claim_form_layout set field_map = $2::jsonb, status = $3, base_pdf_key = $4, base_pdf_sha256 = $5 where id = $1`,
+        [cur.id, JSON.stringify(l.fieldMap), l.status, l.basePdf?.key ?? null, pdfSha],
+      );
       report.layouts.updated += 1;
     }
     // 약관류 문서(FN-070, 0027): 한 번 넣은 버전은 바꿀 수 없다(DB 트리거도 막음) — 개정은 새 버전 파일.
@@ -266,10 +279,9 @@ export async function importSeed(
 export function readSeedDir(dir: string): SeedFile[] {
   const walk = (d: string): string[] =>
     readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+  // .old 경로는 읽기 전에 뺀다(참조 전용 파일의 JSON 이 깨져 있어도 시드 가져오기를 막지 않게)
   return walk(dir)
-    .filter((p) => p.endsWith('.json'))
-    .map((p) => ({
-      path: relative(dir, p).split(sep).join('/'),
-      data: JSON.parse(readFileSync(p, 'utf8')) as unknown,
-    }));
+    .map((p) => ({ p, path: relative(dir, p).split(sep).join('/') }))
+    .filter(({ p, path }) => p.endsWith('.json') && !isOldPath(path))
+    .map(({ p, path }) => ({ path, data: JSON.parse(readFileSync(p, 'utf8')) as unknown }));
 }

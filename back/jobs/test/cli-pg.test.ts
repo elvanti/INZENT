@@ -51,10 +51,13 @@ const roleList = (rs: readonly string[]) => rs.map((r) => `'${r}'`).join(',') ||
  * 정리 계획: 이 테스트 전에는 없던 역할만 지우고(DROP OWNED → DROP ROLE), 원래 있던 bz_migrator 에 이 테스트가 준 bz_owner 멤버십은 되돌린다.
  * 역할은 클러스터 전역이라 남기면 같은 PG 에서 뒤에 도는 테스트(back/db invariants)가 본다(CI 실행 순서와 무관하게 남기지 않는다).
  */
+/** 준비가 역할을 만들기 전에 실패했으면 그 역할이 없다 — 없는 역할의 DROP OWNED 는 오류라 있을 때만 */
+const dropOwnedIfExists = (r: string) =>
+  `do $$ begin if exists (select 1 from pg_roles where rolname = '${r}') then execute 'drop owned by ${r}'; end if; end $$`;
 function cleanupSteps(database: string, preexisting: readonly string[], migratorWasOwnerMember: boolean): string[] {
   const steps = [`drop database if exists ${database} with (force)`];
   for (const r of ROLES) {
-    if (!preexisting.includes(r)) steps.push(`drop owned by ${r}`, `drop role if exists ${r}`);
+    if (!preexisting.includes(r)) steps.push(dropOwnedIfExists(r), `drop role if exists ${r}`);
     else if (r === 'bz_migrator' && !migratorWasOwnerMember) steps.push('revoke bz_owner from bz_migrator');
   }
   return steps;
@@ -106,7 +109,7 @@ describe('실 PG 하네스: 준비 SQL 전송(25001 회귀)', () => {
   it('정리: 새로 만든 역할만 지우고(구성원 먼저), 원래 있던 역할은 남기되 이 테스트가 준 bz_owner 멤버십은 되돌린다', () => {
     expect(cleanupSteps('d', [], false)).toEqual([
       'drop database if exists d with (force)',
-      ...ROLES.flatMap((r) => [`drop owned by ${r}`, `drop role if exists ${r}`]),
+      ...ROLES.flatMap((r) => [dropOwnedIfExists(r), `drop role if exists ${r}`]),
     ]);
     expect(cleanupSteps('d', [...ROLES], false)).toEqual([
       'drop database if exists d with (force)',

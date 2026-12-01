@@ -97,7 +97,8 @@ const Env = z
     BZ_DEVICE_CODE_PEPPER: b64Key(32).optional(),
     /** TOTP 시크릿 봉투 키(LocalKeyProvider, 정확히 32바이트). 운영 KMS 어댑터 전까지 */
     BZ_TOTP_KEY: b64Key(32).refine((b) => b.length === 32, '정확히 32바이트'),
-    BZ_TOTP_KMS_VERSION: z.coerce.number().int().min(1).default(1),
+    /** 1~100(101 이상은 테넌트 KEK 버전 자리, jobs 와 같은 범위) */
+    BZ_TOTP_KMS_VERSION: z.coerce.number().int().min(1).max(100).default(1),
     /**
      * 테넌트 DEK·색인 키의 KEK 공급자(D-060 ②, SE-03). local: 로컬·CI·스테이징의 마스터키 파일, aws-kms: 운영.
      * 운영 계열(staging·production)은 필수(SE-06, SE-03 M3). production 은 aws-kms 만, staging 은 local 도 허용(K1).

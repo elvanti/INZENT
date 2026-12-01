@@ -27,6 +27,8 @@ export interface DispatchReport {
   skippedNoHandler: number;
   /** 트랜잭션째 실패한 테넌트 수(DB 오류 등). 그 테넌트 이벤트는 다음 실행에 다시 잡힌다 */
   failedTenants: number;
+  /** 실패한 테넌트와 원인(오류 이름·메시지 앞부분, 값 없음). 실패가 있을 때만 */
+  tenantErrors?: { tenantId: string; error: string }[];
 }
 
 const errText = (err: unknown) =>
@@ -101,8 +103,9 @@ export async function dispatchOnce(
       report.dispatched += t.dispatched;
       report.failed += t.failed;
       report.skippedNoHandler += t.skipped;
-    } catch {
+    } catch (err) {
       report.failedTenants += 1;
+      (report.tenantErrors ??= []).push({ tenantId, error: errText(err) });
     }
   }
   return report;

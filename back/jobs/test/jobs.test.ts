@@ -54,6 +54,14 @@ describe('data/ 시드 import(TASK-052)', () => {
     const changed = { ...insurer, data: { ...insurer.data, lines: [{ ...insurer.data.lines[0], claimFaxNumber: '0299998888' }] } };
     await importSeed(pg, [tpl, changed, layout('draft')]);
     expect((await pg.query<{ f: string }>(`select claim_fax_number f from ref.insurer_line where insurer_id = 9001`)).rows[0]!.f).toBe('0299998888');
+    // draft 양식의 원본 PDF 만 바뀌어도 반영한다(배치만 비교·갱신하면 놓쳤다)
+    const pdf = { key: 'forms/ganada-v1.pdf', sha256: 'ab'.repeat(32) };
+    const withPdf = { ...layout('draft'), data: { ...layout('draft').data, basePdf: pdf } };
+    expect((await importSeed(pg, [tpl, changed, withPdf])).layouts).toMatchObject({ updated: 1 });
+    const row = await pg.query<{ k: string; h: string }>(
+      `select base_pdf_key k, encode(base_pdf_sha256, 'hex') h from ref.claim_form_layout l join ref.insurer i on i.id = l.insurer_id where i.code = 'ganada'`,
+    );
+    expect(row.rows[0]).toEqual({ k: pdf.key, h: pdf.sha256 });
   });
 
   it('실제 data/ 보험사 시드를 적재하고 mode별 건수·고객센터 번호가 시드와 일치한다(D-053 T2-3)', async () => {
@@ -91,6 +99,10 @@ describe('data/ 시드 import(TASK-052)', () => {
     await importSeed(pg, [pub]);
     const edited = { ...pub, data: { ...(pub.data as object), title: '바뀐 제목' } };
     await expect(importSeed(pg, [edited])).rejects.toThrow(/새 버전/);
+    // 중첩 속성만 바뀐 경우(최상위 키 목록에 없는 label)도 바뀐 것으로 본다
+    const d = pub.data as { sections: { label: string }[] };
+    const nested = { ...pub, data: { ...d, sections: [{ ...d.sections[0]!, label: '바뀐 섹션' }, ...d.sections.slice(1)] } };
+    await expect(importSeed(pg, [nested])).rejects.toThrow(/새 버전/);
   });
 });
 
@@ -171,6 +183,7 @@ describe('아웃박스 디스패처(TASK-017)', () => {
       { role: 'bz_jobs' },
     );
     expect(r).toMatchObject({ dispatched: 0, failed: 0, failedTenants: 1 });
+    expect(r.tenantErrors).toEqual([{ tenantId: expect.any(String), error: expect.any(String) }]); // 원인을 남긴다
     const left = await pg.query<{ n: number }>(
       `select count(*)::int as n from app.outbox_event where type = 'rb.ok' and dispatched_at is null`,
     );
