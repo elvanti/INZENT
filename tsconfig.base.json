@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  // .old 표식(참조 전용, ARCHITECTURE.md §9)은 typecheck 하지 않는다. exclude 를 지정하면 TS 기본값이 사라지므로 node_modules 도 적는다.
+  // 각 패키지 tsconfig 가 자기 exclude 를 지정하면 이 값을 덮어쓰니 그때는 같은 항목을 함께 적는다.
+  "exclude": ["**/node_modules", "**/*.old/**", "**/*.old.*"]
+}

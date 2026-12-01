@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": 119,
+  "code": "aia_life",
+  "name": "AIA생명",
+  "shortName": "AIA생명",
+  "callCenterPhone": "15889898",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": "0220214540",
+      "claimFaxMode": "fixed",
+      "faxSource": "user",
+      "claimLimitNote": "검색 발췌상 공식 안내와 일치하나 직접 열람 실패(https://aiaplus.aia.co.kr/ko/claims/guide/claimsMethod.html, 2026-11-21 2차). 공식 AIA+ '청구 방법 안내' 페이지에 팩스 접수 번호 02-2021-4540, 사망보험금은 우편·고객플라자 방문만(팩스 불가), 피보험자·수익자가 미성년이면 우편 또는 팩스. 확인 방식: 해당 페이지 직접 열람은 두 차례 시간 초과라 웹 검색이 반환한 공식 도메인(aiaplus.aia.co.kr) 발췌로 확인(원문 직접 열람 아님). aia.co.kr 개인보험금 청구 페이지에는 번호 없이 '우편, 팩스, 방문 신청'만 있음. 고객센터 1588-9898.",
+      "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
+      "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "0220214540",
+      "claimFaxMode": "fixed",
+      "faxSource": "user",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(life)와 같다.",
+      "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

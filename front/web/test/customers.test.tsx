@@ -1,0 +1,318 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { keystore } from '../src/platform/keystore';
+import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
+
+// TASK-042(웹): 고객 목록·검색·등록(중복 후보)·상세·삭제, 진료 메모는 이 기기에서 암호화 → 서버엔 봉투만 → 재인증 후 이 기기 키로 복호화
+const USER = '33333333-3333-4333-8333-333333333333';
+const DEV = '44444444-4444-4444-8444-444444444444';
+const C1 = '55555555-5555-4555-8555-555555555555';
+const NOTE = '2026-01 요추 염좌 진단, 물리치료 6회';
+const detail = (over = {}) => ({
+  id: C1, ownerUserId: USER, createdByUserId: USER, customerType: 'managed', name: '홍길동', phone: '01012345678', birthDate: '1990-01-01', gender: 'M',
+  rrnMasked: '900101-1******', jobCode: null, jobText: '회사원', workplaceName: null, homeAddress: '서울', homeAddressDetail: null, officeAddress: null,
+  officeAddressDetail: null, isDriver: true, memo: null, createdVia: 'manual', version: 1, updatedAt: '2026-11-19T00:00:00Z', ...over,
+});
+const fresh = () => ({ ...ME(T1), security: { totpEnabled: true, keySetupDoneAt: 'x', sessionDeviceId: DEV, mfaAt: Math.floor(Date.now() / 1000) } });
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+beforeEach(async () => {
+  await keystore.forget(USER);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('고객 목록·등록', () => {
+  it('목록은 전화 가림, 검색어로 다시 조회', async () => {
+    signedIn();
+    const api = fakeApi({
+      'GET /v1/customers?sort=name&limit=20&offset=0': () => [200, { items: [{ ...detail(), updatedAt: 'x' }], total: 1 }],
+      'GET /v1/customers?q=%ED%99%8D&sort=name&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+    });
+    renderApp('/customers');
+    const list = await screen.findByRole('table', { name: '고객 목록' });
+    expect(within(list).getByText('900101-1******')).toBeTruthy();
+    expect(within(list).getByText('010-****-5678')).toBeTruthy();
+    expect(list.textContent).not.toContain('12345678');
+    type('이름·전화번호 검색', '홍');
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    expect(await screen.findByText("'홍'에 맞는 고객이 없습니다.")).toBeTruthy();
+    expect(api.calls.map((c) => c.key)).toContain('GET /v1/customers?q=%ED%99%8D&sort=name&limit=20&offset=0');
+  });
+
+  it('등록: shared 규칙으로 먼저 검증, 중복 후보면 안내 후 "그래도 새로 등록"', async () => {
+    signedIn();
+    let n = 0;
+    const api = fakeApi({
+      'POST /v1/customers': (b) =>
+        (b as { allowDuplicate: boolean }).allowDuplicate || n++ > 5
+          ? [201, detail()]
+          : [409, { error: { code: 'duplicate_candidates', message: '중복', requestId: 'r' }, duplicateIds: ['66666666-6666-4666-8666-666666666666'] }],
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+    });
+    renderApp('/customers/new');
+    type('주민등록번호 앞 6자리', '901');
+    fireEvent.click(screen.getByRole('button', { name: '등록' }));
+    expect(await screen.findByText('이름을 입력해 주세요.')).toBeTruthy();
+    expect(screen.getByText('주민등록번호 앞자리는 숫자 6자리입니다.')).toBeTruthy();
+    expect(api.calls.filter((c) => c.key.startsWith('POST'))).toHaveLength(0);
+    type(/^이름/, '홍길동');
+    type('주민등록번호 앞 6자리', '900101');
+    type('주민등록번호 뒤 7자리', '1');
+    type(/^휴대폰 번호/, '01012345678');
+    expect((screen.getByLabelText(/^휴대폰 번호/) as HTMLInputElement).value).toBe('010-1234-5678');
+    fireEvent.click(screen.getByRole('radio', { name: '영업용' }));
+    fireEvent.click(screen.getByRole('button', { name: '등록' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('이미 1명');
+    fireEvent.click(screen.getByRole('button', { name: '그래도 새로 등록' }));
+    expect(await screen.findByRole('heading', { name: '홍길동' })).toBeTruthy();
+    const posts = api.calls.filter((c) => c.key === 'POST /v1/customers').map((c) => c.body as { id: string; allowDuplicate: boolean; fields: { rrnFront6: string; rrnBack1: string; birthDate: string | null; drivingType: string | null } });
+    expect(posts.map((p) => p.allowDuplicate)).toEqual([false, true]);
+    expect(posts[1]!.fields.rrnFront6).toBe('900101');
+    expect(posts[1]!.fields.rrnBack1).toBe('1');
+    expect(posts[1]!.fields.drivingType).toBe('commercial');
+    expect(posts[1]!.fields.birthDate).toBeNull(); // 생년월일 칸 없음 — 주민번호 앞자리로 서버가 정한다
+    // 멱등 키(I-5): 폼을 열 때 만든 id 를 중복 확인 뒤 재등록에도 그대로 보낸다
+    expect(posts[0]!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(posts[1]!.id).toBe(posts[0]!.id);
+  });
+
+  it('성별: 주민번호가 없으면 직접 고르고, 유효하게 입력하면 파생값으로 고정(읽기 전용)', () => {
+    signedIn();
+    fakeApi({ 'GET /v1/me/features': () => [200, { features: {} }] });
+    renderApp('/customers/new');
+    const male = screen.getByRole('radio', { name: '남' });
+    fireEvent.click(male);
+    expect(male.getAttribute('aria-checked')).toBe('true');
+    type('주민등록번호 앞 6자리', '900101');
+    type('주민등록번호 뒤 7자리', '2');
+    expect(screen.queryByRole('radio', { name: '남' })).toBeNull();
+    const g = screen.getByLabelText('성별') as HTMLInputElement;
+    expect([g.readOnly, g.value]).toEqual([true, '여']);
+  });
+});
+
+describe('고객 상세', () => {
+  it('정보 표시(전화 가림), 삭제 확인 다이얼로그 → 목록으로', async () => {
+    signedIn();
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      [`DELETE /v1/customers/${C1}`]: () => [204, null],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      'GET /v1/customers?sort=name&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByRole('heading', { name: '홍길동' })).toBeTruthy();
+    expect(screen.getByText('010-****-5678')).toBeTruthy();
+    expect(screen.getByText(/2단계 인증과 이 기기의 암호 키 등록이 필요/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '고객 삭제' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '삭제' }));
+    expect(await screen.findByRole('heading', { name: '고객' })).toBeTruthy();
+    expect(api.calls.map((c) => c.key)).toContain(`DELETE /v1/customers/${C1}`);
+  });
+
+  it('진료 메모: 이 기기에서 암호화 → 서버엔 봉투만 → 다시 열면 이 기기 키로 복호화', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(fresh());
+    let stored: { medicalNoteEnc: string | null; wraps: unknown[] } = { medicalNoteEnc: null, wraps: [] };
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      [`PUT /v1/customers/${C1}/sensitive`]: (b) => {
+        const x = b as { dataKey: { id: string; wraps: { enc: string; wrappedDek: string; alg: string }[] }; medicalNoteEnc: string };
+        stored = { medicalNoteEnc: x.medicalNoteEnc, wraps: x.dataKey.wraps.map((w) => ({ dataKeyId: x.dataKey.id, alg: w.alg, enc: w.enc, wrappedDek: w.wrappedDek })) };
+        return [200, { id: C1, version: 2, hasRrn: false, hasMedicalNote: true }];
+      },
+      [`GET /v1/customers/${C1}/sensitive`]: () => [200, { rrnEnc: null, ...stored }],
+    });
+    renderApp(`/customers/${C1}`);
+    fireEvent.click(await screen.findByRole('button', { name: '새로 쓰기' }));
+    type('진료 메모', NOTE);
+    fireEvent.click(screen.getByRole('button', { name: '암호화해 저장' }));
+    // 열어 보지 않고 저장하면 다시 잠긴 상태(FN-057 검토 H1: 열지 않은 값을 빈 값으로 착각하지 않게)
+    await screen.findByRole('button', { name: '보기' });
+    const put = api.calls.find((c) => c.key.startsWith('PUT'))!;
+    expect(JSON.stringify(put.body)).not.toContain('요추');
+    expect(put.body).toMatchObject({ version: 1 });
+    expect(screen.queryByText(NOTE)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '보기' }));
+    expect(await screen.findByText(NOTE)).toBeTruthy();
+    await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/customers/${C1}/sensitive`)).toBe(true));
+  });
+
+  it('주민번호 13자리 입력: 앞 6자리·뒤 첫 숫자를 먼저 고객 정보로 저장(생년월일·성별은 서버가 정함) → 그 버전으로 암호화', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(fresh());
+    const bare = detail({ birthDate: null, gender: null, rrnMasked: '', rrnStored: false });
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, bare],
+      'GET /v1/me/features': () => [200, { features: { customer_rrn_storage: true } }],
+      [`PATCH /v1/customers/${C1}`]: () => [200, { ...bare, birthDate: '1990-01-01', gender: 'M', rrnMasked: '900101-1******', version: 2 }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      [`PUT /v1/customers/${C1}/sensitive`]: () => [200, { id: C1, version: 3, hasRrn: true, hasMedicalNote: false }],
+    });
+    renderApp(`/customers/${C1}`);
+    fireEvent.click(await screen.findByRole('button', { name: '주민번호 13자리 입력' }));
+    type('주민등록번호 앞 6자리', '900101');
+    type('주민등록번호 뒤 7자리', '1234567');
+    fireEvent.click(screen.getByRole('button', { name: '암호화해 저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('PUT'))).toBe(true));
+    const keys = api.calls.map((c) => c.key);
+    expect(keys.indexOf(`PATCH /v1/customers/${C1}`)).toBeLessThan(keys.indexOf(`PUT /v1/customers/${C1}/sensitive`));
+    const patch = api.calls.find((c) => c.key.startsWith('PATCH'))!;
+    expect(patch.body).toMatchObject({ version: 1, fields: { rrnFront6: '900101', rrnBack1: '1', birthDate: null, gender: 'M', name: '홍길동' } });
+    expect(JSON.stringify(patch.body)).not.toContain('234567');
+    const put = api.calls.find((c) => c.key.startsWith('PUT'))!;
+    expect(put.body).toMatchObject({ version: 2 });
+    expect(JSON.stringify(put.body)).not.toContain('1234567');
+  });
+});
+
+describe('고객 부가 기록', () => {
+  const C2 = '66666666-6666-4666-8666-666666666666';
+  it('청구 이력·이 고객으로 청구 작성, 보험 계약 추가·삭제(보험료 숫자만), 관계 연결·해제', async () => {
+    signedIn();
+    let policies: object[] = [];
+    let relations: object[] = [];
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/claims?tab=all&limit=10&offset=0&customerId=${C1}`]: () => [200, { items: [{ id: 'cl1', claimNo: 3, line: 'non_life', status: 'sent', tab: 'completed', insuredName: '홍길동', insuredCustomerId: C1, ownerUserId: USER, targetCount: 1, updatedAt: '2026-11-01T00:00:00Z' }], total: 1 }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: policies }],
+      [`POST /v1/customers/${C1}/policies`]: (b) => ((policies = [{ id: 'p1', customerId: C1, version: 1, status: 'active', maturityDate: null, maturingSoon: true, premiumKrw: (b as { premium: number }).premium, ...(b as object) }]), [201, policies[0]]),
+      'DELETE /v1/policies/p1': () => ((policies = []), [204, null]),
+      'GET /v1/insurers?line=life': () => [200, { items: [{ id: 2, code: 'd', name: '다라생명', shortName: '다라', faxAvailable: true, supportsGroupInsurance: false }] }],
+      [`GET /v1/customers/${C1}/relations`]: () => [200, { items: relations }],
+      'GET /v1/customers?q=%EA%B9%80&sort=name&limit=5&offset=0': () => [200, { items: [{ ...detail({ id: C2, name: '김배우' }), updatedAt: 'x' }], total: 1 }],
+      [`POST /v1/customers/${C1}/relations`]: (b) => ((relations = [{ relatedCustomerId: C2, relatedName: '김배우', relationCode: (b as { relationCode: string }).relationCode }]), [201, relations[0]]),
+      [`DELETE /v1/customers/${C1}/relations/${C2}`]: () => ((relations = []), [204, null]),
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByText('3번')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '계약 추가' }));
+    type(/^상품명/, '무배당 건강보험');
+    fireEvent.change(screen.getByRole('combobox', { name: '보험 종류' }), { target: { value: 'life' } });
+    await screen.findByRole('option', { name: '다라생명' });
+    fireEvent.change(screen.getByRole('combobox', { name: '보험사' }), { target: { value: '2' } });
+    type(/^월 보험료/, '52,300원');
+    fireEvent.click(screen.getByRole('button', { name: '계약 저장' }));
+    expect(await screen.findByText('만기 임박')).toBeTruthy();
+    expect(api.calls.find((c) => c.key === `POST /v1/customers/${C1}/policies`)!.body).toEqual({ contractorCustomerId: C1, insuredCustomerId: C1, productName: '무배당 건강보험', line: 'life', insurerId: 2, policyNumber: null, premium: 52300, contractDate: null, contractStatus: 'existing' });
+    fireEvent.click(screen.getByRole('button', { name: '무배당 건강보험 삭제' }));
+    await waitFor(() => expect(screen.queryByText('만기 임박')).toBeNull());
+    type(/^연결할 고객 찾기/, '김');
+    fireEvent.click(await screen.findByRole('button', { name: '김배우을(를) 가족(으)로 연결' }));
+    expect(await screen.findByRole('link', { name: '가족 · 김배우' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '김배우 관계 해제' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: '가족 · 김배우' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: '이 고객으로 청구 작성' }));
+    expect(await screen.findByRole('heading', { name: '청구 작성' })).toBeTruthy();
+  });
+});
+
+describe('증권 파일(FN-061)', () => {
+  const FILE = '99999999-9999-4999-8999-999999999999';
+  const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '건강보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, premiumKrw: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, status: 'active', maturityDate: null, maturingSoon: false, contractStatus: 'existing' };
+  it('이 기기에서 암호화해 올리고 연결 → 받기는 복호화해 저장 → 떼기', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(fresh());
+    let cert: object | null = null;
+    let version = 1;
+    let cipher = new Uint8Array();
+    let key: Record<string, string> = {};
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: [{ ...base, certificate: cert, version }], monthlyPremiumKrw: 0, unknownCount: 0 }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': (b) => {
+        const k = (b as { dataKey: { id: string; wraps: { alg: string; enc: string; wrappedDek: string }[] } }).dataKey;
+        key = { dataKeyId: k.id, alg: k.wraps[0]!.alg, enc: k.wraps[0]!.enc, wrappedDek: k.wraps[0]!.wrappedDek };
+        return [201, { fileId: FILE, uploadPath: 'x' }];
+      },
+      [`PUT /v1/files/${FILE}/content`]: (_b, init) => ((cipher = new Uint8Array(init.body as ArrayBuffer)), [204, null]),
+      [`GET /v1/files/${FILE}/key`]: () => [200, key],
+      'PUT /v1/policies/p1/certificate': (b) => ((cert = (b as { fileId: string | null }).fileId ? { fileId: FILE, mime: 'application/pdf' } : null), version++, [200, { ...base, certificate: cert, version }]),
+    });
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', (i: Request, o?: RequestInit) => (i instanceof Request && i.url.endsWith(`/files/${FILE}/content`) && i.method === 'GET' ? Promise.resolve(new Response(cipher.slice().buffer)) : inner(i, o)));
+    const saved: Blob[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => (saved.push(b), 'blob:x'), revokeObjectURL: () => undefined }));
+    renderApp(`/customers/${C1}`);
+    const input = (await screen.findByLabelText('건강보험 증권 올리기')) as HTMLInputElement;
+    const f = new File(['증권 비밀 내용'], '홍길동_증권.pdf', { type: 'application/pdf' });
+    Object.assign(f, { arrayBuffer: async () => new TextEncoder().encode('증권 비밀 내용').buffer });
+    fireEvent.change(input, { target: { files: [f] } });
+    fireEvent.click(await screen.findByRole('button', { name: '건강보험 증권 받기' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.type).toBe('application/pdf');
+    expect(saved[0]!.size).toBe(new TextEncoder().encode('증권 비밀 내용').length);
+    expect(api.calls.find((c) => c.key === 'POST /v1/files')!.body).toMatchObject({ purpose: 'policy_certificate', ownerUserId: USER });
+    expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain('증권.pdf');
+    expect(new TextDecoder().decode(cipher)).not.toContain('증권 비밀');
+    fireEvent.click(screen.getByRole('button', { name: '건강보험 증권 떼기' }));
+    expect(cert).not.toBeNull();
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '떼기' }));
+    expect(await screen.findByLabelText('건강보험 증권 올리기')).toBeTruthy();
+  });
+  it('남의 고객이면 조직 owner는 받기·떼기·올리기가 없고, assistant는 올릴 수 있되 형식을 검사한다', async () => {
+    signedIn(fresh());
+    const other = '12121212-1212-4212-8212-121212121212';
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail({ ownerUserId: other })],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: [{ ...base, certificate: { fileId: FILE, mime: 'application/pdf' }, version: 1 }, { ...base, id: 'p2', productName: '암보험', certificate: null, version: 1, contractStatus: 'planned' }], monthlyPremiumKrw: 0, unknownCount: 0 }],
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByText('증권 있음')).toBeTruthy();
+    // 기존 보험·계약 예정 보험을 나눠 증권 1건당 카드 1장(2026-11-26)
+    expect(within(screen.getByRole('list', { name: '기존 보험 목록' })).getByRole('listitem', { name: '건강보험 증권' })).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: '계약 예정인 보험 목록' })).getByRole('listitem', { name: '암보험 증권' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '건강보험 증권 받기' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '건강보험 증권 떼기' })).toBeNull();
+    expect(screen.queryByLabelText('암보험 증권 올리기')).toBeNull();
+    act(() => signedIn({ ...fresh(), memberships: [{ tenantId: T1, tenantName: 'x', kind: 'organization', role: 'assistant' }] }));
+    fireEvent.change(await screen.findByLabelText('암보험 증권 올리기'), { target: { files: [new File(['x'], 'a.html', { type: 'text/html' })] } });
+    expect(await screen.findByText('JPG·PNG 사진 또는 PDF만 올릴 수 있습니다.')).toBeTruthy();
+    expect(api.calls.some((c) => c.key === 'POST /v1/files')).toBe(false);
+  });
+});
+
+describe('동의', () => {
+  it('없는 동의 항목을 골라 서명된 종이 동의서를 올리면 근거 파일(암호화)과 함께 항목마다 기록', async () => {
+    const { publicKey } = await keystore.generate();
+    signedIn();
+    let valid = false;
+    const statuses = () => ['collect_use', 'unique_id'].map((t) => ({ consentType: t, state: valid ? 'valid' : 'missing', outdated: false, recordId: null, documentVersion: null, issues: [] }));
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/consents`]: () => [200, { ready: valid, statuses: statuses() }],
+      'GET /v1/consent-documents': () => [200, { items: [{ id: 'd1', consentType: 'collect_use', version: 'v1', effectiveAt: 'x', requiresReconsent: false }, { id: 'd2', consentType: 'unique_id', version: 'v1', effectiveAt: 'x', requiresReconsent: false }] }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: '99999999-9999-4999-8999-999999999999', uploadPath: 'x' }],
+      'PUT /v1/files/99999999-9999-4999-8999-999999999999/content': () => [204, null],
+      [`POST /v1/customers/${C1}/consents`]: () => ((valid = true), [201, { id: 'r' }]),
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByText('동의 필요')).toBeTruthy();
+    fireEvent.click(await screen.findByText(/개인\(신용\)정보 수집·이용 \(v1\)/));
+    fireEvent.click(screen.getByText(/고유식별정보 처리 \(v1\)/));
+    fireEvent.change(screen.getByLabelText(/서명된 동의서/), { target: { files: [new File([Uint8Array.from([255, 216, 255, 0])], '홍길동_동의서.jpg', { type: 'image/jpeg' })] } });
+    expect(await screen.findByText('청구 가능')).toBeTruthy();
+    expect(api.calls.find((c) => c.key === 'POST /v1/files')!.body).toMatchObject({ purpose: 'consent_evidence', mime: 'image/jpeg', ownerUserId: USER });
+    expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain('동의서.jpg');
+    expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/consents`).map((c) => c.body)).toEqual(
+      ['d1', 'd2'].map((consentDocumentId) => ({ consentDocumentId, granted: true, method: 'paper_upload', evidenceFileId: '99999999-9999-4999-8999-999999999999' })),
+    );
+  });
+});
