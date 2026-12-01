@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": 111,
+  "code": "metlife",
+  "name": "메트라이프생명",
+  "shortName": "메트라이프",
+  "callCenterPhone": "15889600",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-9600. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 현행은 콜센터 1588-9600에서 웹팩스 번호를 부여받는 방식, 100만원 이하, 사망·장해·진단 불가(현행 청구서 PDF cyber.metlife.co.kr/data/channel/common/attachingFiles/304 확인). 02-3469-9428은 2015년 안내로 현행성 미확인. 02-3469-9555는 민원용 팩스로 청구용 아님.",
+      "sourceUrl": "https://cyber.metlife.co.kr/data/channel/common/attachingFiles/304",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

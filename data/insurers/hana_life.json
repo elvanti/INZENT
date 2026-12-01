@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": 115,
+  "code": "hana_life",
+  "name": "하나생명",
+  "shortName": "하나생명",
+  "callCenterPhone": "15771112",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1577-1112. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 고정 팩스번호 없음: 공식 원문 \"가상팩스번호 발급 후 서류 FAX 전송 (고객센터 1577-1112, 4번 사고보험금)\", 청구금액 500만원 이하, 사망 청구건 팩스 불가. 검색 요약상 별도 페이지의 02-3709-8628은 직접 읽지 못해 미반영(미확인).",
+      "sourceUrl": "https://www.hanalife.co.kr/csc/accidentGuideRenew/accidentReceipt_3.do",
+      "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(life)와 같다.",
+      "sourceUrl": "https://www.hanalife.co.kr/csc/accidentGuideRenew/accidentReceipt_3.do",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}
