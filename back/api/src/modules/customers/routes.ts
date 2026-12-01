@@ -167,7 +167,7 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             const rows = ids.length
               ? rowsOf<Row>(
                   await tx.execute(
-                    sql`select ${COLUMNS} from app.customer where id in (${sql.join(
+                    sql`select ${COLUMNS} from app.customer where deleted_at is null and id in (${sql.join(
                       ids.map((id) => sql`${id}`),
                       sql`, `,
                     )})`,

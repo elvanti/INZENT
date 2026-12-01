@@ -9,7 +9,7 @@ import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
 import type { SeedFile } from '@bozone/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { verifyChain } from '../src/tasks/audit-verify';
-import { dispatchOnce, type OutboxEvent } from '../src/tasks/outbox-dispatch';
+import { dispatchOnce, runDispatch, type OutboxEvent } from '../src/tasks/outbox-dispatch';
 import { importSeed, isOldPath, SeedImportError } from '../src/tasks/seed-import';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -152,6 +152,37 @@ describe('아웃박스 디스패처(TASK-017)', () => {
     ).rows[0]!;
     expect(broke.attempts).toBe(1);
     expect(broke.last_error).toContain('no_such_table');
+  });
+
+  it('테넌트 트랜잭션이 롤백되면 그 안의 성공 건은 보고에 넣지 않는다(이벤트도 그대로 남음)', async () => {
+    await pg.exec(`insert into app.outbox_event (tenant_id, type, aggregate_type, aggregate_id, created_at) values
+      ('${T1}', 'rb.ok', 'x', gen_random_uuid(), now() - interval '1 minute'),
+      ('${T1}', 'rb.break', 'x', gen_random_uuid(), now())`);
+    const r = await dispatchOnce(
+      pg,
+      {
+        'rb.ok': async () => undefined,
+        // savepoint 를 먼저 풀어 버려 실패 처리의 rollback to savepoint 까지 실패 → 테넌트 트랜잭션 롤백
+        'rb.break': async () => {
+          await pg.query('release savepoint outbox_event');
+          throw new Error('boom');
+        },
+      },
+      { role: 'bz_jobs' },
+    );
+    expect(r).toMatchObject({ dispatched: 0, failed: 0, failedTenants: 1 });
+    const left = await pg.query<{ n: number }>(
+      `select count(*)::int as n from app.outbox_event where type = 'rb.ok' and dispatched_at is null`,
+    );
+    expect(left.rows[0]!.n).toBe(1);
+    await pg.exec(`delete from app.outbox_event where type in ('rb.ok', 'rb.break')`);
+  });
+
+  it('loop 중 DB 연결이 끊기면(쿼리 전부 실패) 같은 연결로 재시도하지 않고 던진다(프로세스 재시작)', async () => {
+    const dead = { query: () => Promise.reject(new Error('Connection terminated')) };
+    await expect(runDispatch(dead, { loop: true, intervalMs: 1, onReport: () => undefined })).rejects.toThrow(
+      'Connection terminated',
+    );
   });
 
   it('최대 시도에 닿은 이벤트는 더 잡지 않는다', async () => {

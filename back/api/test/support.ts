@@ -26,6 +26,8 @@ export interface TestApp {
   pg: PGlite;
   mails: MailMessage[];
   clock: { now: number };
+  /** 앱이 쓰는 의존성(장애 주입 테스트용 — 예: db.anon 을 잠깐 바꿔 끼운다) */
+  deps: AuthDeps;
   close(): Promise<void>;
 }
 
@@ -163,6 +165,7 @@ export async function startTestApp(
     pg,
     mails,
     clock,
+    deps,
     async close() {
       await app.close();
       await pg.close();

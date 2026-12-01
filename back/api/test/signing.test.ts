@@ -108,4 +108,32 @@ describe('비대면 서명 링크', () => {
       put.mockRestore();
     }
   });
+
+  it('제출 결과를 모르면(연결 끊김 — SQLSTATE 없음) 커밋됐을 수 있어 올린 객체를 지우지 않는다', async () => {
+    // 앞 테스트가 남긴 열린 링크를 회수하고 새로 발급
+    for (const l of (await call('GET', `/claims/${claimId}/signing-links`)).json().items)
+      if (['pending', 'opened'].includes(l.status)) await call('POST', `/signing-links/${l.id}/revoke`);
+    const tok = tokenOf((await call('POST', `/claims/${claimId}/signing-links`, { roles: ['insured'] })).json().link);
+    await pub('open', { token: tok });
+    await pub('verify', { token: tok, birthDate: '1990-01-01' });
+    const k = (await pub('keys', { token: tok })).json();
+    const dek = await createDataKey(uuidV7());
+    const w = await wrapDek(dek, { deviceKeyId: k.keys[0].deviceKeyId, alg: k.keys[0].alg, publicKey: unb64(k.keys[0].publicKey) }, { tenantId: k.tenantId });
+    const wraps = [{ deviceKeyId: k.keys[0].deviceKeyId, alg: w.alg, enc: b64(w.enc), wrappedDek: b64(w.wrappedDek) }];
+    const img = await encryptField(dek, { tenantId: k.tenantId, fieldTypeId: 7 }, SIG);
+    const put = vi.spyOn(FakeObjectStore.prototype, 'put');
+    const anon = t.deps.db.anon;
+    let calls = 0;
+    // 첫 anon(제출 전 링크 확인)은 그대로, 두 번째(sigreq_submit)는 연결이 끊긴 것처럼 실패
+    t.deps.db.anon = ((fn: Parameters<typeof anon>[0]) => (++calls === 2 ? Promise.reject(new Error('Connection terminated unexpectedly')) : anon(fn))) as typeof anon;
+    try {
+      const s = await pub('submit', { token: tok, dataKey: { id: dek.id, generation: k.generation, wraps }, signatures: [{ role: 'insured', signerName: '홍길동', previewSha256: 'a'.repeat(64), image: b64(img), sizeBytes: SIG.length }] });
+      expect(s.statusCode).toBe(500);
+      const store = put.mock.contexts[0] as FakeObjectStore;
+      expect(await store.exists(put.mock.calls[0]![0])).toBe(true);
+    } finally {
+      t.deps.db.anon = anon;
+      put.mockRestore();
+    }
+  });
 });

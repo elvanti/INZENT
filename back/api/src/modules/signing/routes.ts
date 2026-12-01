@@ -14,7 +14,7 @@ import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { b64url, fromB64url, hashToken, newToken, sha256 } from '../../auth/crypto.js';
 import { audit } from '../../audit.js';
-import { rowsOf } from '../../db.js';
+import { pgCause, rowsOf } from '../../db.js';
 import { B64, DataKeyBundle } from '../../keys.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { HttpError } from '../../http-error.js';
@@ -348,8 +348,8 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         await callDb(async (tx) => {
           await tx.execute(sql`select 1 from app.sigreq_recipient_keys(${hashToken(b.token)}::bytea)`);
         });
-        // 저장소 먼저(무작위 키, 암호문) → DB 제출이 실패하면 올린 객체를 지운다(평문 없음).
-        // 지우기도 실패하거나 프로세스가 그 사이 죽으면 고아 객체가 남는다(암호문이라 노출 위험 없음)
+        // 저장소 먼저(무작위 키, 암호문) → DB 가 커밋하지 않은 것이 확실할 때만 올린 객체를 지운다(평문 없음).
+        // 결과를 모르거나 지우기가 실패하거나 프로세스가 그 사이 죽으면 고아 객체가 남는다(암호문이라 노출 위험 없음)
         const put: string[] = [];
         const cleanup = () =>
           Promise.all(
@@ -359,13 +359,18 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 .catch(() => req.log.warn({ orphanCleanup: 'failed' }, 'signature orphan delete failed')),
             ),
           );
-        let r: { claim_status: string; signed_roles: string[] };
         try {
           for (const x of sigs) {
             await deps.objectStore.put(x.key, x.env);
             put.push(x.key);
           }
-          r = await callDb(
+        } catch (e) {
+          await cleanup(); // DB 를 부르기 전이라 참조하는 행이 없다
+          throw e;
+        }
+        let r: { claim_status: string; signed_roles: string[] };
+        try {
+          r = await deps.db.anon(
             async (tx) =>
               rowsOf<{ claim_status: string; signed_roles: string[] }>(
                 await tx.execute(sql`select * from app.sigreq_submit(${hashToken(b.token)}::bytea, ${b.dataKey.id}::uuid, ${b.dataKey.generation},
@@ -374,7 +379,16 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               )[0]!,
           );
         } catch (e) {
-          await cleanup();
+          // 서버가 SQLSTATE 로 거부했으면 트랜잭션은 커밋되지 않았다 → 지운다. 연결 끊김 등 SQLSTATE 가 없으면
+          // 커밋 직후 응답만 잃었을 수 있어(커밋된 서명 행이 이 객체를 가리킴) 남겨 둔다
+          const code = pgCause(e).code;
+          if (code) await cleanup();
+          else
+            req.log.warn(
+              { orphanCleanup: 'skipped_unknown_outcome' },
+              'signature submit outcome unknown; objects kept',
+            );
+          if (code === 'P0001') throw UNUSABLE();
           throw e;
         }
         return { claimStatus: r.claim_status, signedRoles: r.signed_roles };

@@ -181,7 +181,6 @@ const COMMANDS: Record<string, Command> = {
         loop: v.loop === true,
         intervalMs: sec * 1000,
         ...(d.signal && { signal: d.signal }),
-        onError: (msg) => d.err(json({ level: 'error', cmd: 'outbox:dispatch', msg })),
         onReport: (r) => {
           d.out(json({ cmd: 'outbox:dispatch', ...r }));
           // 생산자 0·처리기 0(R46): 처리기 없는 이벤트가 있으면 경고만 남긴다(처리하지 않고 남겨 둔다)

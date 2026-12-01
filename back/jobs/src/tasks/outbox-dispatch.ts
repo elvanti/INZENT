@@ -4,7 +4,8 @@
 // 실패: attempts +1, last_error(오류 이름·짧은 메시지만 — payload·개인정보 금지). maxAttempts에 닿으면 더 잡지 않는다(사람이 확인).
 // - 이벤트마다 savepoint: 처리기가 DB 오류로 트랜잭션을 중단시켜도 그 이벤트만 되돌리고 attempts 를 기록한 뒤 다음 이벤트로 간다.
 // - 처리기 없는 종류는 잡지 않고(배치를 차지해 뒤 이벤트를 막지 않게) 따로 센다.
-// - 한 테넌트가 실패해도 다른 테넌트는 처리한다(failedTenants 로 센다).
+// - 한 테넌트가 실패해도 다른 테넌트는 처리한다(failedTenants 로 센다). 건수는 테넌트 트랜잭션이 커밋된 뒤에만 더한다(롤백분 제외).
+// - 테넌트 목록 조회 자체가 실패하면(연결 끊김 등) 던진다: loop 도 끝나 프로세스가 종료되고 감독자가 다시 띄운다(연결 재수립).
 // 실행 역할: bz_jobs(SELECT·dispatched_at·attempts·last_error UPDATE만), 테넌트마다 컨텍스트를 건다.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { inJobTenant, type Sql } from '../sql.js';
@@ -48,12 +49,13 @@ export async function dispatchOnce(
     opts.role,
   );
   for (const tenantId of tenants) {
+    const t = { dispatched: 0, failed: 0, skipped: 0 };
     try {
       await inJobTenant(
         db,
         tenantId,
         async () => {
-          report.skippedNoHandler += (
+          t.skipped = (
             await db.query<{ n: number }>(
               `select count(*)::int as n from app.outbox_event
                 where dispatched_at is null and attempts < $1 and type <> all($2::text[])`,
@@ -83,19 +85,22 @@ export async function dispatchOnce(
               await handlers[e.type]!(e);
               await db.query(`update app.outbox_event set dispatched_at = now() where id = $1`, [e.id]);
               await db.query('release savepoint outbox_event');
-              report.dispatched += 1;
+              t.dispatched += 1;
             } catch (err) {
               await db.query('rollback to savepoint outbox_event');
               await db.query(`update app.outbox_event set attempts = attempts + 1, last_error = $2 where id = $1`, [
                 e.id,
                 errText(err),
               ]);
-              report.failed += 1;
+              t.failed += 1;
             }
           }
         },
         opts.role,
       );
+      report.dispatched += t.dispatched;
+      report.failed += t.failed;
+      report.skippedNoHandler += t.skipped;
     } catch {
       report.failedTenants += 1;
     }
@@ -111,7 +116,7 @@ const HANDLERS: Readonly<Record<string, OutboxHandler>> = {};
 
 /**
  * outbox:dispatch 명령: 한 번 처리하거나(loop=false) signal이 끊길 때까지 intervalMs마다 처리한다. 처리기 없는 이벤트는 경고만.
- * loop 중 한 회차가 통째로 실패해도(DB 끊김 등) onError 로 알리고 다음 회차에 다시 한다. 한 번 실행(loop=false)은 그대로 던진다.
+ * 회차가 통째로 실패하면(DB 연결 끊김 등) 던진다 — 연결이 하나라 같은 연결로 재시도해도 회복되지 않는다.
  */
 export async function runDispatch(
   db: Sql,
@@ -120,17 +125,10 @@ export async function runDispatch(
     intervalMs: number;
     signal?: AbortSignal;
     onReport: (r: DispatchReport) => void;
-    onError?: (message: string) => void;
-    handlers?: Readonly<Record<string, OutboxHandler>>;
   },
 ): Promise<void> {
   for (;;) {
-    try {
-      opts.onReport(await dispatchOnce(db, opts.handlers ?? HANDLERS));
-    } catch (err) {
-      if (!opts.loop) throw err;
-      opts.onError?.(errText(err));
-    }
+    opts.onReport(await dispatchOnce(db, HANDLERS));
     if (!opts.loop || opts.signal?.aborted) return;
     try {
       await sleep(opts.intervalMs, undefined, { signal: opts.signal });
