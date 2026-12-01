@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": 103,
+  "code": "samsung_life",
+  "name": "삼성생명",
+  "shortName": "삼성생명",
+  "callCenterPhone": "15883114",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-3114(이전 제공값 1588-3116). 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다. 미확인: 공식 안내 페이지(동적 렌더링)와 청구 안내 PDF에서 팩스번호 텍스트를 읽지 못했다. 사고보험금 콜센터 1577-4118(검색 요약 기준, 미확인)."
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(life)와 같다."
+    }
+  ]
+}

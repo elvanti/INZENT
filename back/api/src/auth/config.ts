@@ -1,0 +1,36 @@
+import type { KekProvider, KeyProvider, Mailer, ObjectStore } from '@bozone/shared';
+import type { DbRunner } from '../db.js';
+
+export interface AuthDeps {
+  db: DbRunner;
+  /** access·mfa 토큰 서명 키(32바이트 이상) */
+  jwtSecret: Uint8Array;
+  /** 백업 코드 HMAC 페퍼 */
+  pepper: Uint8Array;
+  /** 기기 등록 코드 HMAC 페퍼(운영은 config가 필수로 검증). 없으면 pepper에서 파생(개발·테스트) */
+  deviceCodePepper?: Uint8Array;
+  keyProvider: KeyProvider;
+  /** ref.kms_key_version.id (totp_secret 용도, active) */
+  totpKmsKeyVersion: number;
+  /** 테넌트 DEK KEK 공급자(D-060, SE-06). 없으면 민감 값 쓰기·열람이 503 kek_unavailable(개발·일부 테스트) */
+  kek?: KekProvider;
+  mailer: Mailer;
+  /** 암호문 파일 저장소(S3/MinIO 어댑터 전까지는 테스트·개발용 메모리 구현) */
+  objectStore: ObjectStore;
+  /** 보험사 원본 양식 PDF(내용 해시로 찾기). 없으면 원본 양식 PDF 없음 */
+  formPdf?: import('../form-pdfs.js').FormPdfSource;
+  /** 재설정 링크의 웹 주소(예: https://app.example.com) */
+  webBaseUrl: string;
+  /** refresh·logout(쿠키만으로 동작)의 Origin 허용 목록(CSRF, stack §7-1a) */
+  allowedOrigins: readonly string[];
+  /** 속도 제한 규칙 덮어쓰기(기본 RATE_RULES) */
+  rateRules?: Partial<import('../rate-limit.js').RateRules>;
+  /** 테스트용 시계 */
+  now?: () => number;
+}
+
+export const ACCESS_TTL_SEC = 10 * 60;
+export const MFA_PENDING_TTL_SEC = 5 * 60;
+export const REFRESH_COOKIE = '__Host-rt';
+export const REFRESH_MAX_AGE_SEC = 14 * 24 * 60 * 60;
+export const PASSWORD_MIN = 12;

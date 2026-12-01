@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": 102,
+  "code": "abl_life",
+  "name": "ABL생명",
+  "shortName": "ABL생명",
+  "callCenterPhone": "15886500",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": "0232995544",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 02-3299-5544, 고객센터 1588-6500. 공식 원문 \"FAX 접수: 02-3299-5544 (피보험자별 지급총액이 100만원이하인 경우 접수가능)\". 피보험자와 수익자가 다른 건은 고객확인 후 이용. 모바일·카카오챗봇 '보험금청구FAX'(300만원 이하)는 별도 번호 안내 없음.",
+      "sourceUrl": "https://abllife.co.kr/st/custDesk/insSrvcGudn/acdtInsmClamGudn/acdtInsmClamGudn1?page=index",
+      "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "0232995544",
+      "claimFaxMode": "fixed",
+      "faxSource": "official",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(life)와 같다.",
+      "sourceUrl": "https://abllife.co.kr/st/custDesk/insSrvcGudn/acdtInsmClamGudn/acdtInsmClamGudn1?page=index",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}
