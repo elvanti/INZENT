@@ -12,6 +12,9 @@
 -- 0000–0039 는 고치지 않는다.
 
 -- ───────── ① 보조자 배정 회수 ─────────
+-- 잠금 순서를 앱(배정 API: membership FOR SHARE → assistant_assignment 쓰기)과 같게 처음에 한 번에 잡는다. 트리거 생성·RLS 변경이
+-- 도중에 잠금을 올리면 배포 중 동시 요청과 교착이 나 마이그레이션이 실패할 수 있다
+LOCK TABLE app.membership, app.assistant_assignment IN ACCESS EXCLUSIVE MODE;
 CREATE FUNCTION app.membership_revoke_assignments() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp AS $$
 DECLARE v_prev text := current_setting('app.tenant_id', true);
