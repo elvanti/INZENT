@@ -1,0 +1,23 @@
+{
+  "name": "@bozone/crypto-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --root ../.. packages/crypto-core/",
+    "test:chrome": "node scripts/chrome-cross-decrypt.mjs"
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@bozone/shared": "workspace:*",
+    "@hpke/common": "1.10.1",
+    "@hpke/core": "1.9.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.8"
+  }
+}
