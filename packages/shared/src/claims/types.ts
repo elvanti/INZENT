@@ -60,10 +60,7 @@ export const CLAIM_INSURER_GROUPS = {
   },
   other: {
     label: '기타',
-    insurers: [
-      { code: 'shinhan_ez', name: '신한EZ손해', line: 'non_life' },
-      { code: 'kakaopay_insurance', name: '카카오손해', line: 'non_life' },
-    ],
+    insurers: [{ code: 'kakaopay_insurance', name: '카카오손해', line: 'non_life' }],
   },
 } as const satisfies Record<
   string,
