@@ -1,5 +1,5 @@
-# R52 공통 compose. 스테이징은 이 파일 위에 compose.staging.yml 을 덮어쓴다.
-#   cd /srv/bozone && docker compose -f infra/compose/compose.yml -f infra/compose/compose.staging.yml --env-file infra/compose/.env up -d
+# R52 공통 compose.
+#   docker compose -f infra/compose/compose.yml --env-file infra/compose/.env up -d
 # 흐름: 호스트 Caddy(TLS) → web(nginx, 127.0.0.1:<포트>에만 게시) → api(미게시) → 호스트 PG17(컨테이너 아님, D-044)
 # 비밀: 파일(compose secrets) → 컨테이너 /run/secrets/<이름> → 앱은 BZ_*_FILE 로 읽는다(R43). 값은 이 파일·이미지·env 에 쓰지 않는다.
 # MIGRATOR(스키마 소유자급) URL 은 일회성 작업 서비스 `jobs` 에만 준다(R44-S1·R43-1). api·cron 서비스에는 없다
@@ -136,7 +136,7 @@ services:
 
   # 주기 작업은 호스트 cron 이 부른다(compose 에는 스케줄러가 없다). 한 번 돌고 끝나며 종료 코드가 결과다
   # (audit:verify 는 불일치면 3 → cron 의 실패 알림으로 이어진다). 상주 루프 서비스를 두면 스케줄·재시작·종료 코드 처리를 따로 만들어야 한다.
-  #   0 4 * * *  cd /srv/bozone && docker compose -f infra/compose/compose.yml -f infra/compose/compose.staging.yml --env-file infra/compose/.env --profile cron run --rm audit-verify
+  #   0 4 * * *  docker compose -f infra/compose/compose.yml --env-file infra/compose/.env --profile cron run --rm audit-verify
   audit-verify:
     <<: *hardening
     profiles: [cron]

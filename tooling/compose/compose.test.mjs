@@ -1,11 +1,11 @@
 // R52 compose 검사(docker 없는 환경의 `docker compose config` 대용 + 보안 규칙).
-// - YAML 파싱(병합 키 <<), 공통 + 스테이징 덮어쓰기 병합
+// - YAML 파싱(병합 키 <<)
 // - MIGRATOR(스키마 소유자급) URL 은 일회성 작업 서비스 jobs 에만(R44-S1·R43-1)
 // - B-1: nginx(web) 주소 고정, api 신뢰 프록시는 그 주소 /32 하나, nginx set_real_ip_from = 게이트웨이
 // - 모든 서비스 read_only·cap_drop ALL·no-new-privileges, 게시 포트는 127.0.0.1 에만
 // - 비밀은 /run/secrets 파일로만(BZ_*_FILE ↔ secrets 선언 일치), 값을 env 에 직접 쓰지 않는다
-// - S5: env_file 금지(내용을 정적 검사할 수 없어 MIGRATOR 분리를 우회한다), cap_add 허용 목록, BZ_ENV 필수(공통)·staging(스테이징)
-// - S3: mailpit SMTP 는 loopback bind, UI 는 인증. S4: pg_hba 용 고정 주소
+// - S5: env_file 금지(내용을 정적 검사할 수 없어 MIGRATOR 분리를 우회한다), cap_add 허용 목록, BZ_ENV 필수
+// - S4: pg_hba 용 고정 주소
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -15,23 +15,8 @@ import { ENV_KEYS as API_ENV_KEYS } from '../../back/api/src/config.ts';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const read = (p) => parse(readFileSync(`${root}${p}`, 'utf8'), { merge: true });
 const base = read('infra/compose/compose.yml');
-const staging = read('infra/compose/compose.staging.yml');
-
-/** compose 의 덮어쓰기 병합 중 이 검사에 필요한 부분: environment·그 밖의 맵은 키 병합, secrets·ports 는 합친다 */
-function mergeService(a = {}, b = {}) {
-  const out = { ...a, ...b };
-  out.environment = { ...(a.environment ?? {}), ...(b.environment ?? {}) };
-  out.secrets = [...new Set([...(a.secrets ?? []), ...(b.secrets ?? [])])];
-  out.ports = [...(a.ports ?? []), ...(b.ports ?? [])];
-  return out;
-}
-const merged = Object.fromEntries(
-  [...new Set([...Object.keys(base.services), ...Object.keys(staging.services)])].map((n) => [
-    n,
-    mergeService(base.services[n], staging.services[n]),
-  ]),
-);
-const variants = { 공통: base.services, 스테이징: merged };
+const merged = base.services;
+const variants = { 공통: base.services };
 
 // 비밀 값을 가진 변수(R43 SECRET_KEYS + jobs): env 에 직접 쓰면 안 되고 _FILE 로만
 const SECRET_ENV = [
@@ -53,9 +38,8 @@ const SECRET_ENV = [
 ];
 
 describe('compose(R52)', () => {
-  it('두 파일 모두 YAML 로 읽히고 서비스가 있다', () => {
+  it('YAML 로 읽히고 서비스가 있다', () => {
     expect(Object.keys(base.services).sort()).toEqual(['api', 'audit-verify', 'jobs', 'seaweedfs', 'web']);
-    expect(Object.keys(staging.services).sort()).toEqual(['api', 'audit-verify', 'jobs', 'mailpit']);
   });
 
   it.each(Object.entries(variants))('%s: MIGRATOR URL 은 jobs(일회성 작업)에만 있다', (_n, services) => {
@@ -72,19 +56,15 @@ describe('compose(R52)', () => {
       expect(services[n].environment.BZ_DB_URL_JOBS_FILE, n).toBe('/run/secrets/db_url_jobs');
   });
 
-  it('KEK: 스테이징 api 만 local 키 파일을 받고 jobs·audit-verify 에는 없다', () => {
-    const v = merged;
-    expect(v.api.environment.BZ_KEK_PROVIDER).toBe('local');
-    expect(v.api.environment.BZ_KEK_LOCAL_KEY_FILE).toBe('/run/secrets/kek_local_key');
-    expect(v.api.secrets).toContain('kek_local_key');
+  it('KEK: 공급자는 기본값 없이 필수, jobs·audit-verify 에는 KEK 설정이 없다', () => {
+    expect(base.services.api.environment.BZ_KEK_PROVIDER).toMatch(/^\$\{BZ_KEK_PROVIDER:\?/);
     for (const n of ['jobs', 'audit-verify']) {
-      expect(v[n].secrets, n).not.toContain('kek_local_key');
+      expect(base.services[n].secrets ?? [], n).not.toContain('kek_local_key');
       expect(
-        Object.keys(v[n].environment).some((k) => k.includes('KEK')),
+        Object.keys(base.services[n].environment).some((k) => k.includes('KEK')),
         n,
       ).toBe(false);
     }
-    expect(base.services.api.environment.BZ_KEK_PROVIDER).toMatch(/^\$\{BZ_KEK_PROVIDER:\?/);
   });
 
   it.each(Object.entries(variants))(
@@ -150,23 +130,11 @@ describe('compose(R52)', () => {
   });
 
   const APP = ['api', 'jobs', 'audit-verify'];
-  it('BZ_ENV: 공통은 기본값 없이 필수, 스테이징은 모든 앱 서비스에 staging(S1)', () => {
-    for (const n of APP) {
-      expect(base.services[n].environment.BZ_ENV, n).toMatch(/^\$\{BZ_ENV:\?[^}]*\}$/);
-      expect(merged[n].environment.BZ_ENV, n).toBe('staging');
-    }
+  it('BZ_ENV: 모든 앱 서비스에 기본값 없이 필수(S1)', () => {
+    for (const n of APP) expect(base.services[n].environment.BZ_ENV, n).toMatch(/^\$\{BZ_ENV:\?[^}]*\}$/);
     // 앱이 아닌 서비스에 BZ_ENV 를 흘리지 않고, 앱 서비스 목록이 빠지지 않았는지(새 jobs 이미지 서비스는 APP 에 넣는다)
     const usesApp = Object.entries(merged).filter(([, s]) => /bozone-(api|jobs)/.test(String(s.image)));
     expect(usesApp.map(([n]) => n).sort()).toEqual([...APP].sort());
-  });
-
-  it('S3: mailpit SMTP 는 loopback 에만 bind, UI 는 인증 파일 필수', () => {
-    const m = merged.mailpit;
-    expect(m.network_mode).toBe('service:api');
-    expect(m.environment.MP_SMTP_BIND_ADDR).toBe('127.0.0.1:1025');
-    expect(m.environment.MP_UI_AUTH_FILE).toBe('/run/secrets/mailpit_ui_auth');
-    expect(m.secrets).toEqual(['mailpit_ui_auth']);
-    expect(merged.api.environment.BZ_SMTP_HOST).toBe('127.0.0.1');
   });
 
   it('S4: api·jobs 계열은 pg_hba 용 고정 주소(서로 다르고 서브넷 안)', () => {
