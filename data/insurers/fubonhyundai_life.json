@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": 117,
+  "code": "fubonhyundai_life",
+  "name": "푸본현대생명",
+  "shortName": "푸본현대",
+  "callCenterPhone": "15773311",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": "05051060311",
+      "claimFaxMode": "fixed",
+      "faxSource": "user",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 0505-106-0311, 고객센터 1577-3311. 아래 공식 조사 시점에는 번호를 확인하지 못했고 사용자 제공 번호를 반영(공식 확인 필요). 미확인: 공식 메인 페이지에서 청구 접수·팩스 안내를 찾지 못했다(ARS 1577-3311만 표시). 개인 블로그에만 번호가 있어 공식 출처가 아니므로 미반영. 2차 대조(2026-11-21): fubonhyundai.com·hyundailife.com 검색 결과에 보험금 청구·팩스 안내 없음(고객센터 1577-3311만 확인), 직접 열람은 연결 차단(socket hang up, 우회 안 함). 공식 확인 불가(사용자 값 유지, 사용자 확인 필요).",
+      "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
+      "verifiedAt": "2026-11-21"
+    },
+    {
+      "line": "dental",
+      "claimFaxNumber": "05051060311",
+      "claimFaxMode": "fixed",
+      "faxSource": "user",
+      "claimLimitNote": "치과치료확인서 청구. 사용자 확정(2026-11-25): 양식만 다르고 발송 팩스는 일반 청구(life)와 같다.",
+      "sourceUrl": "https://github.com/OSQTR/bozone/blob/main/info/2026-11-21_insurer-contacts-user.md",
+      "verifiedAt": "2026-11-21"
+    }
+  ]
+}

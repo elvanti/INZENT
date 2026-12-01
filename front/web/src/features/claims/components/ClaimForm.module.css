@@ -1,0 +1,55 @@
+/* 레이아웃만. 입력·버튼·안내 외형은 @bozone/ui(TASK-021) */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.context,
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+.contextTitle,
+.sectionTitle {
+  margin: 0;
+  font: var(--font-title-sm);
+  color: var(--color-text-primary);
+}
+.help {
+  margin: 0;
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
+}
+.group,
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.error {
+  margin: 0;
+  font: var(--font-body-sm);
+  color: var(--color-text-danger);
+}
+
+/* 반복 행 한 줄(rows) */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+/* 선택지가 많은 다중 선택(치아번호 등) */
+.choicesGrid {
+  display: grid;
+  gap: var(--space-1) var(--space-2);
+}
