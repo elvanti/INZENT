@@ -61,7 +61,6 @@ export const CLAIM_INSURER_GROUPS = {
   other: {
     label: '기타',
     insurers: [
-      { code: 'kyobo_lifeplanet', name: '교보라이프플래닛', line: 'life' },
       { code: 'shinhan_ez', name: '신한EZ손해', line: 'non_life' },
       { code: 'kakaopay_insurance', name: '카카오손해', line: 'non_life' },
     ],
