@@ -1,0 +1,737 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter, useNavigate } from 'react-router';
+import { ToastProvider } from '@bozone/ui';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../src/app/routes';
+import { TEMPLATES, claimsApi, findTemplate, latestTemplateOf, loadTemplates, nonSensitiveValues } from '../src/features/claims';
+import { PARTY_ROLE_LABELS } from '../src/features/sign';
+import { StepUpProvider } from '../src/features/security';
+import { baseApi } from '../src/platform/api/baseApi';
+import { decryptWithDevice, keystore, sha256Hex } from '../src/platform/keystore';
+import { store } from '../src/state/store';
+import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
+
+// TASK-063/067(웹): 청구 작성(엔진 렌더·조건부 항목·저장), 목록 탭, 상세(보험사 선택·비대면 서명 링크·취소)
+configure({ asyncUtilTimeout: 15_000 });
+vi.setConfig({ testTimeout: 60_000 });
+const CL = '77777777-7777-4777-8777-777777777777';
+const CL2 = '77777777-7777-4777-8777-777777777778';
+const emptyParties = (editable = true): [number, unknown] => [200, { roles: [], items: [], revision: 'r0', editable }];
+const claim = (over = {}) => ({
+  id: CL, claimNo: 12, line: 'non_life', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: '0190c0de-0000-7000-8000-000000000001', ownerUserId: 'u', targetCount: 0,
+  updatedAt: '2026-11-19T00:00:00Z', templateId: 't', templateVersion: 1, signMode: 'untact', source: 'manual', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
+  values: { accident_detail_mode: 'attached' }, memo: null, version: 1, targets: [], ...over,
+});
+beforeEach(() => {
+  signedIn();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('템플릿', () => {
+  it('data/claim-templates를 전부 로드, 민감 항목은 저장 값에서 뺀다', () => {
+    expect(TEMPLATES.map((t) => t.id)).toEqual(['dental/v1', 'liability/v0', 'liability/v1', 'life/v1', 'life/v2', 'non_life/v1', 'pet/v1', 'pet/v2']);
+    const pet = TEMPLATES.find((t) => t.id === 'pet/v1')!.template;
+    expect(nonSensitiveValues(pet, { diagnosis: '골절', treatment_detail: 'x', pet_name: '초코' })).toEqual({ pet_name: '초코' });
+  });
+
+  it('findTemplate·latestTemplateOf는 숫자 버전으로 정렬하고 published 우선 및 정확 버전 매칭을 수행한다', () => {
+    const lifeV1 = TEMPLATES.find((t) => t.id === 'life/v1')!.template;
+    const custom = loadTemplates({
+      'life/v10.json': { ...lifeV1, version: 10, status: 'draft' },
+      'life/v2.json': { ...lifeV1, version: 2, status: 'published' },
+      'life/v1.json': { ...lifeV1, version: 1, status: 'retired' },
+    });
+    expect(custom.map((t) => t.id)).toEqual(['life/v1', 'life/v2', 'life/v10']);
+    expect(latestTemplateOf('life', custom)?.id).toBe('life/v2');
+    const allDraft = loadTemplates({
+      'life/v10.json': { ...lifeV1, version: 10, status: 'draft' },
+      'life/v2.json': { ...lifeV1, version: 2, status: 'draft' },
+    });
+    expect(latestTemplateOf('life', allDraft)?.id).toBe('life/v10');
+    expect(findTemplate('life', 1)?.id).toBe('life/v1');
+    expect(findTemplate('life', 2)?.id).toBe('life/v2');
+    expect(findTemplate('life', null)?.id).toBe('life/v2');
+    expect(findTemplate('life', 99)?.id).toBe('life/v2');
+    expect(findTemplate('life', 99, { exact: true })).toBeUndefined();
+  });
+});
+
+describe('청구 작성', () => {
+  it('미성년·교통사고에 따라 항목이 나타나고, 필수 누락은 저장 전에 막고, 사고정보는 직접입력으로 펼치고, 저장하면 상세로', async () => {
+    const api = fakeApi({
+      'POST /v1/claims': () => [201, claim({ signMode: 'in_person' })],
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+    });
+    renderApp('/claims/new');
+    expect(screen.queryByTestId('field-guardian_mode')).toBeNull();
+    fireEvent.click(screen.getByText('피보험자가 미성년자입니다'));
+    expect(screen.getByTestId('field-guardian_mode')).toBeTruthy();
+    fireEvent.click(screen.getByText('피보험자가 미성년자입니다'));
+    fireEvent.click(screen.getByText('교통사고'));
+    expect(screen.getByTestId('field-auto_insurance_processed')).toBeTruthy();
+    fireEvent.click(screen.getByText('질병'));
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/피보험자/);
+    expect(api.calls).toHaveLength(0);
+    // 사고정보는 접혀 있다가 직접입력을 누르면 펼쳐지고, 다시 누르면 첨부서류로 대체
+    expect(screen.queryByLabelText(/^사고 장소/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '직접입력' }));
+    expect(screen.getByLabelText(/^사고 장소/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '직접입력' }));
+    expect(screen.queryByLabelText(/^사고 장소/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect(await screen.findByRole('heading', { name: '청구 12번 · 홍길동' })).toBeTruthy();
+    // 이름 입력은 고객 자동완성 조회(GET)도 부른다
+    expect(api.calls.find((c) => c.key === 'POST /v1/claims')!.body).toEqual({
+      line: 'non_life', signMode: 'in_person', insuredCustomerId: null, insuredName: '홍길동', accidentType: 'disease', accidentDate: null, insuredIsMinor: false,
+      values: { accident_detail_mode: 'attached' },
+    });
+  });
+});
+
+describe('비대면 서명 링크 — 고객 연결·서명 대상(2026-11-28 재현: 이름만 적은 청구는 링크 발급 400)', () => {
+  it('새 비대면 청구는 등록 고객을 고르지 않으면 저장 전에 막는다', async () => {
+    const api = fakeApi({});
+    renderApp('/claims/new');
+    fireEvent.click(screen.getByText('비대면 서명(고객에게 링크)'));
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/등록된 고객을 골라/);
+    expect(api.calls.some((c) => c.key === 'POST /v1/claims')).toBe(false);
+  });
+  it('상세: 담당 설계사 기기 키가 없으면 링크 대신 안내(고객이 제출 단계에서 막히지 않게)', async () => {
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'untact' })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: null, keys: [] }],
+    });
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText(/기기 암호 키가 없어 고객이 서명을 제출할 수 없습니다/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
+  });
+  it('상세: 고객 미연결이면 링크 대신 안내, 서명 칸 없는 양식(치과)은 링크가 필요 없다고 안내', async () => {
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'untact', insuredCustomerId: null })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+    });
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText(/등록 고객과 연결되지 않아 링크를 만들 수 없습니다/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
+    cleanup();
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ line: 'dental', templateVersion: 1, signMode: 'untact' })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+    });
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText(/서명할 칸이 없어 서명 링크가 필요 없습니다/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
+  });
+});
+
+describe('주민번호 13자리 미저장 안내(보험사 원본 청구서)', () => {
+  it('피보험자 고객에 주민번호 13자리가 없으면 상세에 안내와 고객 정보 바로가기, 있으면 없음', async () => {
+    const routes = (stored: boolean) => ({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      ['GET /v1/customers/0190c0de-0000-7000-8000-000000000001']: () => [200, { id: '0190c0de-0000-7000-8000-000000000001', name: '홍길동', rrnStored: stored }],
+    }) as Record<string, () => [number, unknown]>;
+    fakeApi(routes(false));
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText(/피보험자 홍길동의 주민번호 13자리가 저장돼 있지 않습니다/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: '고객 정보에서 입력' }).getAttribute('href')).toBe('/customers/0190c0de-0000-7000-8000-000000000001');
+    cleanup();
+    fakeApi(routes(true));
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByRole('heading', { name: '청구 12번 · 홍길동' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/주민번호 13자리가 저장돼 있지 않습니다/)).toBeNull());
+  });
+});
+
+describe('청구 작성 — 치아보험(치과치료확인서)', () => {
+  it('세부 치료 내역은 행을 추가해 칸별로 입력하고, 행 배열로 저장한다', async () => {
+    const api = fakeApi({
+      'POST /v1/claims': () => [201, claim({ line: 'dental', templateVersion: 1 })],
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ line: 'dental', templateVersion: 1 })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+    });
+    renderApp('/claims/new');
+    fireEvent.change(screen.getByLabelText(/^보험 종류/), { target: { value: 'dental' } });
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
+    fireEvent.change(await screen.findByLabelText(/^초진일자/), { target: { value: '2026-11-01' } });
+    fireEvent.click(within(screen.getByTestId('field-onset_cause')).getByText('질병'));
+    fireEvent.click(screen.getByRole('button', { name: '행 추가' }));
+    const row = screen.getByRole('group', { name: '치료 내역 1행' });
+    fireEvent.change(within(row).getByLabelText(/^치료 대분류/), { target: { value: 'crown' } });
+    fireEvent.change(within(row).getByLabelText(/^치아번호/), { target: { value: '16' } });
+    // 빈 행은 필수 칸(치료 대분류)이 없어 저장 전에 막힌다 → 지우면 저장
+    fireEvent.click(screen.getByRole('button', { name: '행 추가' }));
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/확인이 필요한 항목/);
+    fireEvent.click(screen.getByRole('button', { name: '2행 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/claims')).toBe(true));
+    expect((api.calls.find((c) => c.key === 'POST /v1/claims')!.body as { values: unknown }).values).toEqual({
+      first_visit_date: '2026-11-01',
+      onset_cause: 'disease',
+      treatments: [{ category: 'crown', tooth_no: '16' }],
+    });
+  });
+});
+
+describe('청구 작성 — 공제·기타', () => {
+  it('공제를 고르면 그 묶음의 보험사를 고르고, 그 보험사 양식 업권으로 저장한 뒤 청구 보험사로 지정한다', async () => {
+    const api = fakeApi({
+      'GET /v1/insurers?line=life': () => [200, { items: [{ id: 41, code: 'mg_saemaeul', name: '새마을금고', shortName: '새마을금고', faxAvailable: true, supportsGroupInsurance: false }] }],
+      'POST /v1/claims': () => [201, claim({ line: 'life', templateVersion: 2 })],
+      [`PUT /v1/claims/${CL}/targets`]: () => [200, claim({ line: 'life', templateVersion: 2 })],
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ line: 'life', templateVersion: 2 })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+    });
+    renderApp('/claims/new');
+    fireEvent.change(screen.getByLabelText(/^보험 종류/), { target: { value: 'mutual' } });
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/보험사를 골라/);
+    fireEvent.change(screen.getByLabelText(/^보험사/), { target: { value: 'mg_saemaeul' } });
+    // 새마을금고는 생명 양식 → 생명 v2 항목(청구 사유)
+    fireEvent.click(within(await screen.findByTestId('field-claim_reasons')).getByText('입원'));
+    await waitFor(() => expect(api.calls.some((c) => c.key === 'GET /v1/insurers?line=life')).toBe(true));
+    fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === `PUT /v1/claims/${CL}/targets`)).toBe(true));
+    expect((api.calls.find((c) => c.key === 'POST /v1/claims')!.body as { line: string }).line).toBe('life');
+    expect(api.calls.find((c) => c.key === `PUT /v1/claims/${CL}/targets`)!.body).toEqual({ targets: [{ insurerId: 41 }] });
+  });
+});
+
+describe('청구 목록·상세', () => {
+  it('탭을 바꾸면 그 탭으로 다시 조회', async () => {
+    const api = fakeApi({
+      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [claim()], total: 1 }],
+      'GET /v1/claims?tab=failed&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+    });
+    renderApp('/claims');
+    const list = await screen.findByRole('list', { name: '청구 목록' });
+    expect(within(list).getByText('12번 · 홍길동')).toBeTruthy();
+    expect(within(list).getByText('작성 중')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '실패' }));
+    expect(await screen.findByText('실패 청구가 없습니다.')).toBeTruthy();
+    expect(api.calls.map((c) => c.key)).toContain('GET /v1/claims?tab=failed&limit=20&offset=0');
+  });
+
+  it('보험사 고르기(최대 3곳) → 저장, 비대면 링크 만들기 → 링크 표시·목록·회수, 청구 취소', async () => {
+    let cur = claim();
+    let links: object[] = [];
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(cur.status === 'draft'),
+      'GET /v1/insurers?line=non_life': () => [200, { items: [1, 2, 3, 4].map((id) => ({ id, code: `c${id}`, name: `보험${id}`, shortName: `보${id}`, faxAvailable: id !== 4, supportsGroupInsurance: false })) }],
+      [`PUT /v1/claims/${CL}/targets`]: (b) => ((cur = claim({ targets: (b as { targets: { insurerId: number }[] }).targets.map((t, i) => ({ seq: i + 1, insurerId: t.insurerId, insurerName: `보험${t.insurerId}`, status: 'pending', isGroupInsurance: false })) })), [200, cur]),
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: links }],
+      [`POST /v1/claims/${CL}/signing-links`]: () => (
+        (links = [{ id: 'l1', roles: ['insured'], status: 'pending', attempts: 0, maxAttempts: 5, expiresAt: '2026-11-22T00:00:00Z', openedAt: null, submittedAt: null }]),
+        (cur = claim({ status: 'awaiting_signature' })),
+        [201, { requestId: 'l1', link: 'http://localhost/sign#t=' + 'x'.repeat(43), expiresAt: '2026-11-22T00:00:00Z' }]
+      ),
+      'POST /v1/signing-links/l1/revoke': () => ((links = [{ ...(links[0] as object), status: 'revoked' }]), [204, null]),
+      [`POST /v1/claims/${CL}/status`]: (b) => ((cur = claim({ status: (b as { to: string }).to })), [200, cur]),
+    });
+    renderApp(`/claims/${CL}`);
+    fireEvent.click(await screen.findByRole('button', { name: '보험사 고르기' }));
+    for (const n of [1, 2, 3]) fireEvent.click(await screen.findByText(`보험${n}`));
+    expect((screen.getByRole('checkbox', { name: /보험4/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('보험2')).toBeTruthy();
+    expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toEqual({ targets: [{ insurerId: 1 }, { insurerId: 2 }, { insurerId: 3 }] });
+    fireEvent.click(screen.getByRole('button', { name: '서명 링크 만들기' }));
+    expect((await screen.findByLabelText('서명 링크')).textContent).toContain('/sign#t=');
+    expect(await screen.findByRole('list', { name: '발급한 링크' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '회수' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/signing-links/l1/revoke')).toBe(true));
+    fireEvent.click(await screen.findByRole('button', { name: '청구 취소' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
+    await waitFor(() => expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/status`)?.body).toEqual({ to: 'canceled', version: 1 }));
+  });
+});
+
+describe('대면 서명', () => {
+  const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 9, 9, 9]);
+  const DEV = '44444444-4444-4444-8444-444444444444';
+  it('서명 PNG를 담당 설계사 기기 키로 암호화 → 파일 등록·업로드(해시 일치) → 서명 행 → 서명 완료 전이', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, clearRect() {} } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob([PNG], { type: 'image/png' }));
+    });
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(ME(T1));
+    let cur = claim({ signMode: 'in_person' });
+    let sigs: object[] = [];
+    let uploaded: Uint8Array | null = null;
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(cur.status === 'draft'),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: sigs }],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: '88888888-8888-4888-8888-888888888888', uploadPath: '/v1/files/x/content' }],
+      'PUT /v1/files/88888888-8888-4888-8888-888888888888/content': (_b, init) => ((uploaded = new Uint8Array(init.body as ArrayBuffer)), [204, null]),
+      [`POST /v1/claims/${CL}/signatures`]: (b) => ((sigs = [{ id: 's1', method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null, ...(b as object) }]), [201, sigs[0]]),
+      [`POST /v1/claims/${CL}/status`]: (b) => ((cur = claim({ signMode: 'in_person', status: (b as { to: string }).to })), [200, cur]),
+    });
+    renderApp(`/claims/${CL}`);
+    const pad = await screen.findByRole('img', { name: /피보험자 서명 칸/ });
+    fireEvent.pointerDown(pad, { clientX: 5, clientY: 5 });
+    for (let i = 0; i < 8; i++) fireEvent.pointerMove(pad, { clientX: 10 + i * 5, clientY: 10 });
+    fireEvent.pointerUp(pad);
+    const save = screen.getByRole('button', { name: '서명 저장(암호화)' }) as HTMLButtonElement;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+    expect(await screen.findByRole('list', { name: '받은 서명' })).toBeTruthy();
+    const reg = api.calls.find((c) => c.key === 'POST /v1/files')!.body as { purpose: string; sizeBytes: number; cipherBytes: number; sha256Cipher: string; dataKey: { id: string; wraps: { alg: string; enc: string; wrappedDek: string }[] } };
+    expect(reg).toMatchObject({ purpose: 'signature_image', mime: 'image/png', sizeBytes: PNG.length, ownerUserId: 'u' });
+    expect(uploaded!.length).toBe(reg.cipherBytes);
+    expect(await sha256Hex(uploaded!)).toBe(reg.sha256Cipher);
+    let s = '';
+    for (const x of uploaded!) s += String.fromCharCode(x);
+    const env = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const [plain] = await decryptWithDevice('planner', T1, { dataKeyId: reg.dataKey.id, ...reg.dataKey.wraps[0]! }, [{ fieldTypeId: 7, envelope: env }]);
+    expect(plain).toBe(new TextDecoder().decode(PNG));
+    expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/signatures`)!.body).toMatchObject({ partyRole: 'insured', signerName: '홍길동', imageFileId: '88888888-8888-4888-8888-888888888888' });
+    fireEvent.click(screen.getByRole('button', { name: '서명 완료로 표시' }));
+    expect(await screen.findByText('서명 완료')).toBeTruthy();
+    expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/status`)!.body).toEqual({ to: 'signed', version: 1 });
+  });
+});
+
+describe('첨부', () => {
+  const DEV = '44444444-4444-4444-8444-444444444444';
+  it('사진을 이 기기에서 암호화해 올리고(파일 이름은 안 보냄) 순서 바꾸기·삭제, 허용 안 된 형식은 안내', async () => {
+    const { publicKey } = await keystore.generate();
+    signedIn(ME(T1));
+    let items: { id: string; fileId: string; kind: string; pageOrder: number; imageMode: string; pageCount: number; uploadedBy: string }[] = [];
+    let n = 0;
+    const out = () => [200, { items, totalPages: items.reduce((a, b) => a + b.pageCount, 0) }] as [number, unknown];
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'in_person' })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/attachments`]: out,
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: `9999999${++n}-9999-4999-8999-999999999999`, uploadPath: 'x' }],
+      'PUT /v1/files/99999991-9999-4999-8999-999999999999/content': () => [204, null],
+      'PUT /v1/files/99999992-9999-4999-8999-999999999999/content': () => [204, null],
+      [`POST /v1/claims/${CL}/attachments`]: (b) => {
+        const x = b as { fileId: string; kind: string; imageMode: string; pageCount: number };
+        items = [...items, { id: `a${items.length + 1}`, pageOrder: items.length + 1, uploadedBy: 'u', ...x }];
+        return out();
+      },
+      [`PUT /v1/claims/${CL}/attachments/order`]: (b) => ((items = (b as { ids: string[] }).ids.map((id) => items.find((i) => i.id === id)!)), out()),
+      [`DELETE /v1/claims/${CL}/attachments/a1`]: () => ((items = items.filter((i) => i.id !== 'a1')), out()),
+    });
+    renderApp(`/claims/${CL}`);
+    const input = (await screen.findByLabelText(/사진·PDF 올리기/)) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([Uint8Array.from([137, 80, 78, 71, 1])], '홍길동_진단서.png', { type: 'image/png' })] } });
+    await screen.findByText('1. 청구 서류 · 1장');
+    fireEvent.click(screen.getByText('신분증'));
+    fireEvent.change(screen.getByLabelText(/^첨부 종류/), { target: { value: 'id_card' } });
+    fireEvent.change(input, { target: { files: [new File([Uint8Array.from([255, 216, 255, 1])], 'id.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByText('2. 신분증 · 1장');
+    expect(screen.getByText('2/50장')).toBeTruthy();
+    const reg = api.calls.filter((c) => c.key === 'POST /v1/files').map((c) => c.body as Record<string, unknown>);
+    expect(reg[0]).toMatchObject({ purpose: 'claim_attachment', mime: 'image/png', sizeBytes: 5 });
+    expect(JSON.stringify(reg)).not.toContain('진단서');
+    fireEvent.click(screen.getByRole('button', { name: '2번 위로' }));
+    await screen.findByText('1. 신분증 · 1장');
+    expect(api.calls.find((c) => c.key.endsWith('/attachments/order'))!.body).toEqual({ ids: ['a2', 'a1'] });
+    fireEvent.click(screen.getByRole('button', { name: '2번 삭제' }));
+    await waitFor(() => expect(screen.queryByText(/청구 서류 · 1장/)).toBeNull());
+    fireEvent.change(input, { target: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] } });
+    expect((await screen.findByRole('alert')).textContent).toContain('JPG·PNG 사진 또는 PDF만');
+  });
+});
+
+describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
+  const nav = navigator as unknown as Record<string, unknown>;
+  const orig = { clipboard: Object.getOwnPropertyDescriptor(navigator, 'clipboard'), share: Object.getOwnPropertyDescriptor(navigator, 'share') };
+  afterEach(() => {
+    for (const k of ['clipboard', 'share'] as const) {
+      const d = orig[k];
+      if (d) Object.defineProperty(navigator, k, d);
+      else delete nav[k];
+    }
+  });
+  const LINK = 'http://localhost/sign#t=' + 'y'.repeat(43);
+  const setup = () =>
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim()],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`POST /v1/claims/${CL}/signing-links`]: () => [201, { requestId: 'l1', link: LINK, expiresAt: '2026-11-22T00:00:00Z' }],
+    });
+  const issue = async () => {
+    renderApp(`/claims/${CL}`);
+    fireEvent.click(await screen.findByRole('button', { name: '서명 링크 만들기' }));
+    await screen.findByLabelText('서명 링크');
+  };
+
+  it('복사: Clipboard API 로 링크를 쓰고, RTK store 에 토큰이 남지 않는다', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    setup();
+    await issue();
+    fireEvent.click(screen.getByRole('button', { name: '링크 복사' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(LINK));
+    expect(screen.queryByLabelText('복사용 서명 링크')).toBeNull();
+    const { store } = await import('../src/state/store');
+    expect(JSON.stringify(store.getState())).not.toContain('y'.repeat(43));
+  });
+
+  it('복사 실패 시 선택 가능한 텍스트로 폴백', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true });
+    setup();
+    await issue();
+    fireEvent.click(screen.getByRole('button', { name: '링크 복사' }));
+    expect(((await screen.findByLabelText('복사용 서명 링크')) as HTMLTextAreaElement).value).toBe(LINK);
+  });
+
+  it('Web Share: navigator.share 가 있을 때만 공유 버튼, 취소(AbortError)는 폴백 없음, 다른 실패는 폴백', async () => {
+    const share = vi.fn().mockRejectedValueOnce(new DOMException('x', 'AbortError')).mockRejectedValueOnce(new Error('fail'));
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    setup();
+    await issue();
+    fireEvent.click(screen.getByRole('button', { name: '공유' }));
+    await waitFor(() => expect(share).toHaveBeenCalledWith({ title: '서명 요청', url: LINK }));
+    expect(screen.queryByLabelText('복사용 서명 링크')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '공유' }));
+    expect(await screen.findByLabelText('복사용 서명 링크')).toBeTruthy();
+  });
+
+  it('navigator.share 가 없으면 공유 버튼 없음', async () => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    setup();
+    await issue();
+    expect(screen.queryByRole('button', { name: '공유' })).toBeNull();
+  });
+});
+
+describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환', () => {
+  it('ClaimDetail에서 life templateVersion 2 청구는 v2 한글 라벨을 표시한다', async () => {
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [
+        200,
+        claim({
+          line: 'life',
+          templateVersion: 2,
+          values: { claim_reasons: ['hospitalization'], claim_scope: 'all_policies', accident_detail_mode: 'attached' },
+        }),
+      ],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+    });
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByText('청구 사유')).toBeTruthy();
+    expect(screen.getByText('사고 장소·원인 입력')).toBeTruthy();
+    // 코드값 대신 선택지 이름, 템플릿에서 지운 청구 범위는 숨김
+    expect(screen.getByText('입원')).toBeTruthy();
+    expect(screen.getByText('첨부서류로 대체')).toBeTruthy();
+    expect(screen.queryByText('청구 범위')).toBeNull();
+    expect(screen.queryByText('attached')).toBeNull();
+    expect(screen.queryByText('claim_reasons')).toBeNull();
+    expect(screen.queryByText('claim_scope')).toBeNull();
+  });
+
+  it('ClaimEdit에서 life templateVersion 1 구버전 청구는 v1 템플릿으로 열리고 저장된다', async () => {
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [
+        200,
+        claim({ line: 'life', templateVersion: 1, values: { accident_detail_mode: 'attached' } }),
+      ],
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`PATCH /v1/claims/${CL}`]: () => [200, claim({ line: 'life', templateVersion: 1, insuredName: '김구버전', version: 2 })],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    expect(await screen.findByTestId('field-accident_detail_mode')).toBeTruthy();
+    expect(screen.queryByTestId('field-claim_reasons')).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '김구버전' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === `PATCH /v1/claims/${CL}`)).toBe(true));
+  });
+
+  it('ClaimEdit에서 백그라운드 재조회로 입력이 덮이지 않고 409 시 입력 유지 후 최신 값 불러오기로 재저장한다', async () => {
+    let cur = claim({ version: 3, insuredName: '홍길동' });
+    let conflict = true;
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`PATCH /v1/claims/${CL}`]: () => {
+        if (conflict) {
+          conflict = false;
+          cur = claim({ version: 4, insuredName: '외부변경' });
+          return [409, { error: { code: 'version_conflict', message: '다른 곳에서 먼저 수정했습니다.' } }];
+        }
+        return [200, claim({ version: 5, insuredName: '외부변경' })];
+      },
+    });
+    renderApp(`/claims/${CL}/edit`);
+    const nameInput = (await screen.findByLabelText(/^피보험자 이름/)) as HTMLInputElement;
+    expect(nameInput.value).toBe('홍길동');
+    fireEvent.change(nameInput, { target: { value: '내입력' } });
+    cur = claim({ version: 4, insuredName: '외부변경' });
+    await act(async () => void (await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: CL }, { subscribe: false, forceRefetch: true }))));
+    expect(nameInput.value).toBe('내입력');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('다른 곳에서 먼저 수정했습니다.');
+    expect(nameInput.value).toBe('내입력');
+    expect(api.calls.find((c) => c.key === `PATCH /v1/claims/${CL}`)!.body).toMatchObject({ version: 3 });
+    fireEvent.click(within(alert).getByRole('button', { name: '최신 값 불러오기' }));
+    await waitFor(() => expect(nameInput.value).toBe('외부변경'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.key === `PATCH /v1/claims/${CL}`).at(-1)?.body).toMatchObject({ version: 4 }),
+    );
+  });
+
+  it('setClaimTargets·첨부 변경 시 Signature·SigningLink를 재조회하고, transitionClaim 409 시 Claim을 재조회한다', async () => {
+    const DEV = '44444444-4444-4444-8444-444444444444';
+    const { publicKey } = await keystore.generate();
+    signedIn(ME(T1));
+    let cur: Record<string, unknown> = claim({ signMode: 'untact', status: 'draft', version: 1 });
+    let items: { id: string; fileId: string; kind: string; pageOrder: number; imageMode: string; pageCount: number; uploadedBy: string }[] = [];
+    let n = 0;
+    const out = () => [200, { items, totalPages: items.reduce((a, b) => a + b.pageCount, 0) }] as [number, unknown];
+    let firstTransition = true;
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/attachments`]: out,
+      'GET /v1/insurers?line=non_life': () => [200, { items: [{ id: 1, code: 'c1', name: '보험1', shortName: '보1', faxAvailable: true, supportsGroupInsurance: false }] }],
+      [`PUT /v1/claims/${CL}/targets`]: () => [200, (cur = { ...cur, targets: [{ seq: 1, insurerId: 1, insurerName: '보험1', status: 'pending', isGroupInsurance: false }] })],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: `9999999${++n}-9999-4999-8999-999999999999`, uploadPath: 'x' }],
+      'PUT /v1/files/99999991-9999-4999-8999-999999999999/content': () => [204, null],
+      'PUT /v1/files/99999992-9999-4999-8999-999999999999/content': () => [204, null],
+      [`POST /v1/claims/${CL}/attachments`]: (b) => {
+        const x = b as { fileId: string; kind: string; imageMode: string; pageCount: number };
+        items = [...items, { id: `a${items.length + 1}`, pageOrder: items.length + 1, uploadedBy: 'u', ...x }];
+        return out();
+      },
+      [`PUT /v1/claims/${CL}/attachments/order`]: (b) => ((items = (b as { ids: string[] }).ids.map((id) => items.find((i) => i.id === id)!)), out()),
+      [`DELETE /v1/claims/${CL}/attachments/a1`]: () => ((items = items.filter((i) => i.id !== 'a1')), out()),
+      [`POST /v1/claims/${CL}/status`]: () => {
+        if (firstTransition) {
+          firstTransition = false;
+          cur = { ...cur, version: 2, insuredName: '갱신됨' };
+          return [409, { error: { code: 'version_conflict', message: '다른 곳에서 먼저 수정했습니다.' } }];
+        }
+        return [200, (cur = { ...cur, status: 'canceled', version: 3 })];
+      },
+    });
+    renderApp(`/claims/${CL}`);
+    await screen.findByRole('button', { name: '보험사 고르기' });
+    const count = (k: string) => api.calls.filter((c) => c.key === k).length;
+    await waitFor(() => expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThanOrEqual(1));
+    let sigN = count(`GET /v1/claims/${CL}/signatures`);
+    let linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    fireEvent.click(screen.getByRole('button', { name: '보험사 고르기' }));
+    fireEvent.click(await screen.findByText('보험1'));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    const input = screen.getByLabelText(/사진·PDF 올리기/) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([Uint8Array.from([137, 80, 78, 71, 1])], 'a.png', { type: 'image/png' })] } });
+    await screen.findByText('1. 청구 서류 · 1장');
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    fireEvent.change(input, { target: { files: [new File([Uint8Array.from([255, 216, 255, 1])], 'b.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByText('2. 청구 서류 · 1장');
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    fireEvent.click(screen.getByRole('button', { name: '2번 위로' }));
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+
+    fireEvent.click(screen.getByRole('button', { name: '2번 삭제' }));
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+
+    sigN = count(`GET /v1/claims/${CL}/signatures`);
+    linkN = count(`GET /v1/claims/${CL}/signing-links`);
+    fireEvent.click(screen.getByRole('button', { name: '청구 취소' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
+    expect(await screen.findByRole('heading', { name: '청구 12번 · 갱신됨' })).toBeTruthy();
+    expect(count(`GET /v1/claims/${CL}/signatures`)).toBe(sigN);
+    expect(count(`GET /v1/claims/${CL}/signing-links`)).toBe(linkN);
+    fireEvent.click(screen.getByRole('button', { name: '청구 취소' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
+    await waitFor(() => expect(api.calls.filter((c) => c.key === `POST /v1/claims/${CL}/status`).at(-1)?.body).toEqual({ to: 'canceled', version: 2 }));
+    await waitFor(() => {
+      expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
+      expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
+    });
+  });
+
+  it('ClaimDetailPage 전환 시 상태를 초기화하고 SignaturesPanel은 역할·서명자 이름을 동기화한다', async () => {
+    const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 9, 9, 9]);
+    const DEV = '44444444-4444-4444-8444-444444444444';
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, clearRect() {} } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob([PNG], { type: 'image/png' }));
+    });
+    const { publicKey } = await keystore.generate();
+    signedIn(ME(T1));
+    let cur1 = claim({ id: CL, claimNo: 12, insuredName: '홍길동', signMode: 'in_person' });
+    const cur2 = claim({ id: CL2, claimNo: 99, insuredName: '김이번', signMode: 'in_person' });
+    let sigs1: object[] = [];
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur1],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: sigs1 }],
+      [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+      [`GET /v1/claims/${CL2}`]: () => [200, cur2],
+      [`GET /v1/claims/${CL2}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL2}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL2}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+      'GET /v1/insurers?line=non_life': () => [200, { items: [] }],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: '88888888-8888-4888-8888-888888888888', uploadPath: 'x' }],
+      'PUT /v1/files/88888888-8888-4888-8888-888888888888/content': () => [204, null],
+      [`POST /v1/claims/${CL}/signatures`]: (b) => {
+        sigs1 = Object.keys(PARTY_ROLE_LABELS).map((r, i) => ({
+          id: `s${i}`, partyRole: r, signerName: (b as { signerName: string }).signerName, method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null,
+        }));
+        return [201, sigs1[0]];
+      },
+    });
+    function Nav() {
+      const navigate = useNavigate();
+      return <button type="button" onClick={() => navigate(`/claims/${CL2}`)}>다른 청구로</button>;
+    }
+    store.dispatch(baseApi.util.resetApiState());
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <StepUpProvider>
+            <MemoryRouter initialEntries={[`/claims/${CL}`]}>
+              <Nav />
+              <AppRoutes />
+            </MemoryRouter>
+          </StepUpProvider>
+        </ToastProvider>
+      </Provider>,
+    );
+    const signerInput = (await screen.findByLabelText(/^서명자 이름/)) as HTMLInputElement;
+    expect(signerInput.value).toBe('홍길동');
+    cur1 = { ...cur1, insuredName: '홍변경', version: 2 };
+    await act(async () => void (await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: CL }, { subscribe: false, forceRefetch: true }))));
+    await waitFor(() => expect(signerInput.value).toBe('홍변경'));
+    fireEvent.change(signerInput, { target: { value: '직접입력' } });
+    cur1 = { ...cur1, insuredName: '홍무시', version: 3 };
+    await act(async () => void (await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: CL }, { subscribe: false, forceRefetch: true }))));
+    expect(signerInput.value).toBe('직접입력');
+
+    // 보험사 편집 모드 + 취소 확인 다이얼로그를 연 상태에서 다른 청구로 직접 전환
+    fireEvent.click(screen.getByRole('button', { name: '보험사 고르기' }));
+    fireEvent.click(screen.getByRole('button', { name: '청구 취소' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '다른 청구로' }));
+    expect(await screen.findByRole('heading', { name: '청구 99번 · 김이번' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: '보험사 고르기' })).toBeTruthy();
+    expect(((await screen.findByLabelText(/^서명자 이름/)) as HTMLInputElement).value).toBe('김이번');
+  });
+
+  it('SignaturesPanel은 이미 서명된 역할을 건너뛰고 모든 역할 완료 시 안내를 표시한다', async () => {
+    const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 9, 9, 9]);
+    const DEV = '44444444-4444-4444-8444-444444444444';
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, clearRect() {} } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob([PNG], { type: 'image/png' }));
+    });
+    const { publicKey } = await keystore.generate();
+    signedIn(ME(T1));
+    let sigs: object[] = [];
+    const roles = Object.keys(PARTY_ROLE_LABELS);
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'in_person' })],
+      [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: sigs }],
+      [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
+      'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
+      'POST /v1/files': () => [201, { fileId: '88888888-8888-4888-8888-888888888888', uploadPath: 'x' }],
+      'PUT /v1/files/88888888-8888-4888-8888-888888888888/content': () => [204, null],
+      [`POST /v1/claims/${CL}/signatures`]: (b) => {
+        const r = (b as { partyRole: string; signerName: string }).partyRole;
+        sigs = sigs.length === 0
+          ? [{ id: 's1', partyRole: r, signerName: '홍길동', method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null }]
+          : roles.map((x, i) => ({ id: `s${i}`, partyRole: x, signerName: '홍길동', method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null }));
+        return [201, sigs[0]];
+      },
+    });
+    renderApp(`/claims/${CL}`);
+    const drawAndSave = async () => {
+      const pad = await screen.findByRole('img', { name: /서명 칸/ });
+      fireEvent.pointerDown(pad, { clientX: 5, clientY: 5 });
+      for (let i = 0; i < 8; i++) fireEvent.pointerMove(pad, { clientX: 10 + i * 5, clientY: 10 });
+      fireEvent.pointerUp(pad);
+      const saveBtn = screen.getByRole('button', { name: '서명 저장(암호화)' }) as HTMLButtonElement;
+      await waitFor(() => expect(saveBtn.disabled).toBe(false));
+      fireEvent.click(saveBtn);
+    };
+    const signerField = (await screen.findByLabelText(/^서명자 이름/)) as HTMLInputElement;
+    fireEvent.change(signerField, { target: { value: '임시서명자' } });
+    await drawAndSave();
+    const roleSelect = (await screen.findByLabelText('서명하는 사람')) as HTMLSelectElement;
+    await waitFor(() => expect(roleSelect.value).toBe(roles[1]));
+    await waitFor(() => expect(signerField.value).toBe('홍길동'));
+    await drawAndSave();
+    expect(await screen.findByText('모든 역할의 서명을 받았습니다.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '서명 저장(암호화)' })).toBeNull();
+    expect(screen.getByRole('button', { name: '서명 완료로 표시' })).toBeTruthy();
+  });
+
+  it('ClaimEdit에서 번들에 없는 templateVersion이면 폴백 없이 새로고침 안내를 표시한다', async () => {
+    fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ line: 'life', templateVersion: 99 })],
+    });
+    renderApp(`/claims/${CL}/edit`);
+    expect((await screen.findByRole('alert')).textContent).toContain('새 버전 양식입니다. 화면을 새로고침해 주세요.');
+    expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
+  });
+});
