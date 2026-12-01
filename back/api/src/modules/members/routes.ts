@@ -83,7 +83,8 @@ export function memberRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           .tenant(ctx(req), async (tx) => {
             const roles = rowsOf<{ user_id: string; role: string }>(
               await tx.execute(sql`select user_id, role::text as role from app.membership
-                                    where tenant_id = ${req.tenant!.tenantId} and status = 'active' and user_id in (${a}::uuid, ${p}::uuid)`),
+                                    where tenant_id = ${req.tenant!.tenantId} and status = 'active' and user_id in (${a}::uuid, ${p}::uuid)
+                                    for share`),
             );
             const roleOf = (id: string) => roles.find((r) => r.user_id === id)?.role;
             if (roleOf(a) !== 'assistant' || roleOf(p) !== 'planner')

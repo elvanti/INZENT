@@ -73,6 +73,16 @@ describe('고객 공개 서명 경로(0015)', () => {
     await t.pg.query(`insert into app.signature_request (tenant_id, claim_id, token_hash, roles, created_at, expires_at, created_by)
                       values ($1, $2, $3, '{insured}', now() - interval '4 days', now() - interval '1 day', $4)`, [TA, claim, expTok, PA]);
     expect((await open(expTok)).status).toBe('expired');
+    // 0040: 만료 직전에 시작한 트랜잭션이 기다리는 사이 만료되면, 트랜잭션 시작 시각(now())이 아니라 실제 시각으로 판정한다
+    await t.pg.query(`update app.signature_request set status = 'revoked' where claim_id = $1 and status in ('pending','opened')`, [claim]);
+    const lateTok = H('ee');
+    await t.pg.query(`insert into app.signature_request (tenant_id, claim_id, token_hash, roles, expires_at, created_by)
+                      values ($1, $2, $3, '{insured}', clock_timestamp() + interval '1 second', $4)`, [TA, claim, lateTok, PA]);
+    const late = await app(async (tx) => {
+      await tx.execute(sql`select pg_sleep(1.5)`);
+      return (await tx.execute<{ status: string }>(sql`select * from app.sigreq_open(${lateTok}::bytea)`)).rows[0]!.status;
+    });
+    expect(late).toBe('expired');
   });
 
   it('로그인한 사용자 컨텍스트·모르는 토큰으로는 부를 수 없다', SLOW, async () => {

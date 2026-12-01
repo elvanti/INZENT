@@ -110,7 +110,7 @@ const COMMANDS: Record<string, Command> = {
         );
         return 2;
       }
-      const report = await importSeed(db, readSeedDir(dir), { publishDrafts, overwritePublished });
+      const report = await importSeed(db, readSeedDir(dir), { publishDrafts, overwritePublished, env: d.env?.BZ_ENV });
       // 기록: draft 를 게시본으로 넣었다는 사실을 경고 로그와 결과에 남긴다(DB 감사 action 은 없다 — 테넌트 없는 기준 데이터라 체인이 없다)
       if (publishDrafts)
         d.err(

@@ -129,6 +129,29 @@ describe('refresh 회전·재사용 탐지', () => {
     expect(r.json().error.code).toBe('unauthorized');
   });
 
+  it('비밀번호 확인 뒤 세션 생성 전에 재설정이 커밋되면 방금 만든 세션을 폐기하고 401(쿠키 없음)', async () => {
+    expect((await post('/signup', { email: 'race@x.com', password: PW, name: '경합' })).statusCode).toBe(201);
+    const anon = deps.db.anon;
+    let calls = 0;
+    // 로그인의 anon 호출: 1) 계정 조회 2) 세션 생성 — 2) 직전에 재설정이 커밋된 것처럼 계정 행을 바꾼다
+    deps.db.anon = (async (fn: Parameters<typeof anon>[0]) => {
+      if (++calls === 2)
+        await pg.query(`update app.app_user set updated_at = updated_at + interval '1 second' where email = 'race@x.com'`);
+      return anon(fn);
+    }) as typeof anon;
+    try {
+      const r = await post('/login', { email: 'race@x.com', password: PW });
+      expect(r.statusCode).toBe(401);
+      expect(r.headers['set-cookie']).toBeUndefined();
+    } finally {
+      deps.db.anon = anon;
+    }
+    const s = await pg.query<{ revoked: boolean }>(
+      `select s.revoked_at is not null as revoked from app.auth_session s join app.app_user u on u.id = s.user_id where u.email = 'race@x.com'`,
+    );
+    expect(s.rows).toEqual([{ revoked: true }]);
+  });
+
   it('DB 장애로 refresh 가 실패하면 500 이고 쿠키를 지우지 않는다(멀쩡한 세션을 로그아웃시키지 않음)', async () => {
     const { cookie } = await signupLogin('r4@x.com');
     const anon = deps.db.anon;
@@ -243,6 +266,19 @@ describe('TOTP·백업 코드·step-up', () => {
     const c = claims(up.json().accessToken);
     expect(c.mfa_at as number).toBeGreaterThan(claims(first).mfa_at as number);
     expect(c.sid).toBe(claims(first).sid);
+  });
+
+  it('비밀번호 재설정 전에 받은 MFA 대기 토큰은 재설정 뒤 맞는 코드로도 세션을 만들 수 없다', async () => {
+    clock += 16 * 60_000; // 계정 단위 MFA 시도 제한(15분) 창을 새로 연다 — 다음 잠금 테스트가 그 창을 쓴다
+    const before = (await post('/login', { email: 't@x.com', password: PW })).json().mfaToken as string;
+    expect((await post('/password-reset/request', { email: 't@x.com' })).statusCode).toBe(202);
+    const token = /#token=([A-Za-z0-9_-]+)/.exec(mails.at(-1)!.text)![1]!;
+    expect((await post('/password-reset/confirm', { token, password: PW })).statusCode).toBe(204);
+    const r = await post('/login/mfa', { mfaToken: before, code: code() });
+    expect([r.statusCode, r.json().error.code]).toEqual([401, 'mfa_expired']);
+    // 재설정 뒤 새로 받은 토큰은 그대로 쓸 수 있다
+    const after = (await post('/login', { email: 't@x.com', password: PW })).json().mfaToken as string;
+    expect((await post('/login/mfa', { mfaToken: after, code: code() })).statusCode).toBe(200);
   });
 
   it('틀린 코드 5번이면 잠금(429), 잠긴 동안은 맞는 코드도 거부', async () => {

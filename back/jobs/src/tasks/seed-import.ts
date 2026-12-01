@@ -33,6 +33,8 @@ export interface SeedImportOptions {
    * 이 DB 를 참조하는 기존 claim 도 새 내용을 보게 되므로 스테이징에서만 쓴다. 허용은 CLI 가 정한다(--publish-drafts 와 같은 BZ_ENV 목록).
    */
   overwritePublished?: boolean;
+  /** 실행 환경(BZ_ENV). overwritePublished 는 DB 표식(ref.deployment_env)이 이 값과 같을 때만 진행한다 */
+  env?: string;
 }
 
 export class SeedImportError extends Error {
@@ -75,6 +77,14 @@ export async function importSeed(
   if (opts.overwritePublished) report.overwritten = { templates: [], layouts: [] };
   await db.query('begin');
   try {
+    if (opts.overwritePublished) {
+      // DB 함수는 표식이 "있는지"만 본다. 표식이 지금 실행 환경과 같은지도 확인한다(다른 환경을 가리키는 DB 에 잘못 붙은 경우 거부)
+      const marker = (await db.query<{ env: string }>(`select env from ref.deployment_env`)).rows[0]?.env;
+      if (!marker || marker !== opts.env)
+        throw new SeedImportError(
+          `--overwrite-published 거부: DB 환경 표식(${marker ?? '없음'})이 BZ_ENV(${opts.env ?? '없음'})와 다르다`,
+        );
+    }
     const templateIds = new Map<string, string>();
     for (const t of templatesIn) {
       const raw = files.find((f) => f.path === `claim-templates/${t.line}/v${t.version}.json`)!.data;

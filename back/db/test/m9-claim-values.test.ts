@@ -136,7 +136,7 @@ describe('감사·메타(0023, 검토 M2·L1·L3)', () => {
     await sign(id, 'contractor');
     await setEnc(planner, id, blob(KA, 52));
     expect(await audits(id)).toEqual([
-      { actor_type: 'user', actor_id: PA, field: 'values_enc', meta: { reason: 'values_enc_changed', op: 'replace', invalidated: 2, delegate: false } },
+      { actor_type: 'user', actor_id: PA, field: 'values_enc', meta: { reason: 'values_enc_changed', op: 'replace', invalidated: 2, revoked: 0, delegate: false } },
     ]);
   });
 
@@ -145,8 +145,8 @@ describe('감사·메타(0023, 검토 M2·L1·L3)', () => {
     await setEnc(assistant, id, blob(KA, 61));
     await setEnc(assistant, id, null);
     expect((await audits(id)).map((a) => [a.actor_id, a.meta])).toEqual([
-      [SA, { reason: 'values_enc_changed', op: 'replace', invalidated: 0, delegate: true }],
-      [SA, { reason: 'values_enc_changed', op: 'clear', invalidated: 0, delegate: true }],
+      [SA, { reason: 'values_enc_changed', op: 'replace', invalidated: 0, revoked: 0, delegate: true }],
+      [SA, { reason: 'values_enc_changed', op: 'clear', invalidated: 0, revoked: 0, delegate: true }],
     ]);
   });
 
