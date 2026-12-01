@@ -20,7 +20,7 @@ import { requireAccess } from '../../plugins/auth.js';
 import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
-export const FILE_MAX_BYTES = 20 * 1024 * 1024;
+const FILE_MAX_BYTES = 20 * 1024 * 1024;
 const PURPOSES = [
   'claim_attachment',
   'policy_certificate',
@@ -203,13 +203,15 @@ export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         schema: { operationId: 'downloadFileContent', tags: ['files'], params: z.object({ id: z.uuid() }) },
       },
       async (req, reply) => {
-        const f = await deps.db.tenant(ctxOf(req), async (tx) => {
+        // 본문을 실제로 읽은 경우에만 감사를 남긴다(없는 객체 404 를 '다운로드'로 기록하지 않게). 감사가 실패하면 본문을 주지 않는다
+        const bytes = await deps.db.tenant(ctxOf(req), async (tx) => {
           const r = rowsOf<{ key: string }>(
             await tx.execute(
               sql`select storage_key as key from app.file_object where id = ${req.params.id} and deleted_at is null`,
             ),
           )[0];
-          if (r)
+          const b = r ? await deps.objectStore.get(r.key) : null;
+          if (b)
             await audit(tx, req, {
               action: 'download',
               tenantId: req.tenant!.tenantId,
@@ -217,9 +219,8 @@ export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               entityType: 'file_object',
               entityId: req.params.id,
             });
-          return r;
+          return b;
         });
-        const bytes = f ? await deps.objectStore.get(f.key) : null;
         if (!bytes) throw new HttpError(404, 'not_found', '파일을 찾을 수 없습니다.');
         return reply.type('application/octet-stream').send(Buffer.from(bytes));
       },

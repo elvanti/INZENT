@@ -26,8 +26,8 @@ const INVITE_TTL_DAYS = 7;
 export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
   return async (app) => {
-    const authed = requireAccess(deps.jwtSecret, now);
-    const inTenant = [authed, requireTenant(deps.db)];
+    const authed = requireAccess(deps.jwtSecret, now, deps.db);
+    const inTenant = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
 
     app.get(
       '/me',

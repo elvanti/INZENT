@@ -891,7 +891,7 @@ export type UpdateClaimApiArg = {
     accidentType?: ('disease' | 'injury' | 'traffic') | null;
     accidentDate?: string | null;
     insuredIsMinor?: boolean;
-    values?: {
+    values: {
       [key: string]: unknown;
     };
     valuesEnc?: string | null;

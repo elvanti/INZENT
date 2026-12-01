@@ -48,7 +48,7 @@ export function legalRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
   const nowIso = () => new Date(now()).toISOString();
   return async (app) => {
-    const authed = requireAccess(deps.jwtSecret, now);
+    const authed = requireAccess(deps.jwtSecret, now, deps.db);
 
     app.get(
       '/legal/documents',

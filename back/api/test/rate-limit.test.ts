@@ -45,4 +45,14 @@ describe('인증 경로 속도 제한', () => {
     expect((await req('ghost@x.com')).statusCode).toBe(429);
     expect((await req('rl@x.com')).statusCode).toBe(202);
   });
+
+  it('가입은 같은 IP 시간당 한도까지(argon2·조직 생성 남발 방지), 넘으면 해시 계산 전에 429', async () => {
+    const signup = (i: number) =>
+      t.app.inject({ method: 'POST', url: '/v1/auth/signup', payload: { email: `su${i}@x.com`, password: PW, name: 'n' } });
+    // beforeAll 이 이미 1회 썼다
+    for (let i = 1; i < RATE_RULES.signupPerIp.max; i++) expect((await signup(i)).statusCode).toBe(201);
+    const r = await signup(999);
+    expect(r.statusCode).toBe(429);
+    expect(r.json().error.code).toBe('rate_limited');
+  });
 });

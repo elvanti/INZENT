@@ -89,6 +89,20 @@ describe('등록·조회', () => {
     expect(await names('ㄱㅊ')).toEqual(['김철수']);
     expect(await names('9999')).toEqual(['김철수']);
   });
+
+  it('목록 페이지: 이름 검색·전화 검색·전체 모두 total 은 조건 전체 건수, items 는 그 페이지만', async () => {
+    const list = async (qs: string) => (await call('GET', `/customers?${qs}`, planner.token)).json() as { items: { name: string }[]; total: number };
+    const all = await list('limit=100');
+    const p1 = await list('limit=1&offset=1');
+    expect(p1.total).toBe(all.total);
+    expect(p1.items.map((x) => x.name)).toEqual([all.items[1]!.name]);
+    const byName = await list(`q=${encodeURIComponent('길동')}&limit=1&offset=1`);
+    expect(byName.total).toBe(2);
+    expect(byName.items.map((x) => x.name)).toEqual(['홍길동']);
+    expect((await list(`q=${encodeURIComponent('길동')}&offset=2`)).items).toEqual([]);
+    const byPhone = await list('q=9999&limit=1');
+    expect(byPhone).toMatchObject({ total: 1, items: [{ name: '김철수' }] });
+  });
 });
 
 describe('가시성·권한(DB 정책 + rbac)', () => {

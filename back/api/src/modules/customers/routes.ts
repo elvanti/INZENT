@@ -155,16 +155,42 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'customer.read', now());
         const { q, sort, limit, offset } = req.query;
-        const rows = await deps.db.tenant(ctxOf(req), async (tx) =>
-          rowsOf<Row>(
-            await tx.execute(sql`select ${COLUMNS} from app.customer where deleted_at is null
-              ${q && isPhoneQuery(q) ? sql`and phone like ${`%${q.replace(/\D/g, '')}%`}` : sql``}
-              order by ${sort === 'recent' ? sql`updated_at desc` : sql`name`}, id limit 5000`),
-          ),
-        );
-        // 이름 검색은 초성('ㄱㄷ')·부분('길동')을 지원하는 shared 규칙으로(서버가 같은 결과를 내도록)
-        const hits = q && !isPhoneQuery(q) ? rows.filter((r) => matchesName(r.name, q)) : rows;
-        return { items: hits.slice(offset, offset + limit).map(out), total: hits.length };
+        const order = sort === 'recent' ? sql`updated_at desc, id` : sql`name, id`;
+        return deps.db.tenant(ctxOf(req), async (tx) => {
+          // 이름 검색은 초성('ㄱㄷ')·부분('길동')을 지원하는 shared 규칙으로(서버가 같은 결과를 내도록).
+          // SQL 로 옮길 수 없어 id·이름만 전부 읽어 거른 뒤 그 페이지 행만 가져온다(건수 상한 없이 누락 없게)
+          if (q && !isPhoneQuery(q)) {
+            const names = rowsOf<{ id: string; name: string }>(
+              await tx.execute(sql`select id, name from app.customer where deleted_at is null order by ${order}`),
+            ).filter((r) => matchesName(r.name, q));
+            const ids = names.slice(offset, offset + limit).map((r) => r.id);
+            const rows = ids.length
+              ? rowsOf<Row>(
+                  await tx.execute(
+                    sql`select ${COLUMNS} from app.customer where id in (${sql.join(
+                      ids.map((id) => sql`${id}`),
+                      sql`, `,
+                    )})`,
+                  ),
+                )
+              : [];
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            // 두 조회 사이에 지워진 행은 빠진다
+            const items = ids.flatMap((id) => (byId.has(id) ? [out(byId.get(id)!)] : []));
+            return { items, total: names.length };
+          }
+          const where = sql`deleted_at is null
+            ${q ? sql`and phone like ${`%${q.replace(/\D/g, '')}%`}` : sql``}`;
+          const rows = rowsOf<Row>(
+            await tx.execute(
+              sql`select ${COLUMNS} from app.customer where ${where} order by ${order} limit ${limit} offset ${offset}`,
+            ),
+          );
+          const total = rowsOf<{ n: number }>(
+            await tx.execute(sql`select count(*)::int as n from app.customer where ${where}`),
+          )[0]!.n;
+          return { items: rows.map(out), total };
+        });
       },
     );
 

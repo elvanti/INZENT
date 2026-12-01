@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createDataKey, decryptField, encryptField, unwrapDek, uuidV7, wrapDek } from '@bozone/crypto-core';
+import { FakeObjectStore } from '@bozone/shared/fakes';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { b64, bearer, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
@@ -83,5 +84,28 @@ describe('비대면 서명 링크', () => {
     expect((await pub('open', { token: tokenOf(r.json().link) })).json()).toMatchObject({ status: 'revoked' });
     expect((await pub('verify', { token: tokenOf(r.json().link), birthDate: '1990-01-01' })).json()).toMatchObject({ ok: false, status: 'revoked' });
     expect((await pub('open', { token: 'short' })).statusCode).toBe(400);
+  });
+
+  it('제출이 DB 에서 거부되면 먼저 올린 서명 암호문 객체를 지운다(고아 객체 없음)', async () => {
+    const r = await call('POST', `/claims/${claimId}/signing-links`, { roles: ['insured'] });
+    const tok = tokenOf(r.json().link);
+    await pub('open', { token: tok });
+    await pub('verify', { token: tok, birthDate: '1990-01-01' });
+    const k = (await pub('keys', { token: tok })).json();
+    const dek = await createDataKey(uuidV7());
+    const w = await wrapDek(dek, { deviceKeyId: k.keys[0].deviceKeyId, alg: k.keys[0].alg, publicKey: unb64(k.keys[0].publicKey) }, { tenantId: k.tenantId });
+    // 설계사 기기가 아닌 기기 앞 래핑본 → sigreq_submit 이 거부
+    const wraps = [{ deviceKeyId: uuidV7(), alg: w.alg, enc: b64(w.enc), wrappedDek: b64(w.wrappedDek) }];
+    const img = await encryptField(dek, { tenantId: k.tenantId, fieldTypeId: 7 }, SIG);
+    const put = vi.spyOn(FakeObjectStore.prototype, 'put');
+    try {
+      const s = await pub('submit', { token: tok, dataKey: { id: dek.id, generation: k.generation, wraps }, signatures: [{ role: 'insured', signerName: '홍길동', previewSha256: 'a'.repeat(64), image: b64(img), sizeBytes: SIG.length }] });
+      expect(s.statusCode).toBeGreaterThanOrEqual(400);
+      expect(put).toHaveBeenCalledTimes(1);
+      const store = put.mock.contexts[0] as FakeObjectStore;
+      expect(await store.exists(put.mock.calls[0]![0])).toBe(false);
+    } finally {
+      put.mockRestore();
+    }
   });
 });

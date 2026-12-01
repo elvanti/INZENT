@@ -2483,7 +2483,6 @@
                     "type": "boolean"
                   },
                   "values": {
-                    "default": {},
                     "type": "object",
                     "propertyNames": {
                       "type": "string"
@@ -2568,7 +2567,7 @@
                     ]
                   }
                 },
-                "required": ["signMode", "insuredName", "version"]
+                "required": ["signMode", "insuredName", "values", "version"]
               }
             }
           }
@@ -9849,7 +9848,7 @@
                         "sizeBytes": {
                           "type": "integer",
                           "minimum": 1,
-                          "maximum": 500000
+                          "maximum": 150000
                         }
                       },
                       "required": ["role", "signerName", "previewSha256", "image", "sizeBytes"]

@@ -151,7 +151,7 @@ describe('jobs CLI(R44): outbox·역할·사용법', () => {
     );
     const w = await run('outbox:dispatch');
     expect(w.code).toBe(0);
-    expect(w.last()).toEqual({ cmd: 'outbox:dispatch', dispatched: 0, failed: 0, skippedNoHandler: 1 });
+    expect(w.last()).toEqual({ cmd: 'outbox:dispatch', dispatched: 0, failed: 0, skippedNoHandler: 1, failedTenants: 0 });
     expect(JSON.parse(w.errs[0]!)).toMatchObject({ level: 'warn', count: 1 });
   });
 

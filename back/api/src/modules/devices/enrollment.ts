@@ -32,7 +32,7 @@ import { assertP256, DEVICE_ALG } from './routes.js';
  * 등록 코드 해시 = HMAC-SHA256(페퍼, 라벨 ‖ user_id ‖ 새 기기 공개키 sha256 ‖ code). DB가 유출돼도 페퍼 없이는 6자리를 역산할 수 없다(L9).
  * enrollment_id는 0017 `device_enroll_request`가 안에서 만들어 해시 계산 시점에 알 수 없으므로, 등록마다 다른 새 기기 공개키 지문으로 묶는다.
  */
-export function enrollCodeHash(pepper: Uint8Array, userId: string, publicKeySha256: Uint8Array, code: string): Buffer {
+function enrollCodeHash(pepper: Uint8Array, userId: string, publicKeySha256: Uint8Array, code: string): Buffer {
   return createHmac('sha256', pepper)
     .update('bozone/device-enroll-code/v1\0')
     .update(`${userId}\0`)
@@ -48,7 +48,7 @@ export const APPROVER_CHALLENGE_FIELD_TYPE = 255;
  * 승인 기기 소지 증명 값 c = HMAC-SHA256(페퍼, 라벨 ‖ enrollment_id ‖ 승인 기기 id ‖ code_verified_at(UTC, µs)).
  * 서버는 저장하지 않고 confirm 때 다시 계산해 대조한다(평문은 DB·로그·감사에 없다). 코드 대조 성공 시각에 묶여 등록마다 다르다.
  */
-export function approverChallenge(
+function approverChallenge(
   pepper: Uint8Array,
   enrollmentId: string,
   approverId: string,
@@ -63,13 +63,13 @@ export function approverChallenge(
 /** 폐기 소지 증명 봉투의 필드 유형 id(승인 challenge 255와 다르고 ENC_FIELD_TYPE_IDS 밖). 봉투·래핑 문맥의 tenantId 자리에는 폐기 대상 기기 id */
 export const REVOKE_CHALLENGE_FIELD_TYPE = 254;
 /** 폐기 challenge 유효 시간(발급 시각 기준) */
-export const REVOKE_PROOF_TTL_MS = 5 * 60_000;
+const REVOKE_PROOF_TTL_MS = 5 * 60_000;
 
 /**
  * 폐기 소지 증명 값 c = HMAC-SHA256(페퍼, 라벨 ‖ user ‖ 세션 sid ‖ 대상 기기 ‖ 증명 기기(dev) ‖ 발급 시각 ms).
  * 상태를 저장하지 않는다: 폐기 요청의 issuedAt으로 다시 계산해 대조한다. 세션·대상·기기에 묶여 다른 세션·대상에 재사용할 수 없다(T1-4 H1).
  */
-export function revokeChallenge(
+function revokeChallenge(
   pepper: Uint8Array,
   p: { userId: string; sid: string; targetId: string; deviceId: string; issuedAt: number },
 ): Buffer {
@@ -293,7 +293,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       throw new HttpError(409, 'enroll_state', '이 등록은 코드를 확인한 기기에서만 이어서 진행할 수 있습니다.');
   };
   return async (app) => {
-    const authed = requireAccess(deps.jwtSecret, now);
+    const authed = requireAccess(deps.jwtSecret, now, deps.db);
     const EnrollmentParams = z.object({ id: z.uuid() });
 
     // 1) 새 기기(B): pending 등록 + 6자리 코드(응답에만). 이전 열린 등록은 DB가 취소한다

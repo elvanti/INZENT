@@ -43,6 +43,10 @@ export const RATE_RULES = {
   loginPerEmail: { max: 10, windowSec: 15 * 60 },
   resetPerIp: { max: 20, windowSec: 60 * 60 },
   resetPerEmail: { max: 3, windowSec: 60 * 60 },
+  /** 재설정 확인(argon2 해시를 먼저 계산하므로 CPU 소모 방지) */
+  resetConfirmPerIp: { max: 30, windowSec: 60 * 60 },
+  /** 가입(요청마다 argon2 + 조직 생성). 한 지점 NAT 에서 여럿이 가입하는 경우를 감안해 넓게 */
+  signupPerIp: { max: 20, windowSec: 60 * 60 },
   /** 기기 등록 요청(새 요청이 이전 등록을 취소하므로 남발 = 정상 등록 방해·pending 기기 행 증가) */
   enrollPerUser: { max: 10, windowSec: 60 * 60 },
   enrollPerIp: { max: 100, windowSec: 60 * 60 },

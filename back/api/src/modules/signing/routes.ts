@@ -22,6 +22,12 @@ import { permit, requireTenant } from '../../plugins/tenant.js';
 import { enforce, ipOf, RateLimiter } from '../../rate-limit.js';
 
 const LINK_TTL_HOURS = 72;
+const MAX_SIGNATURES = 5;
+/** 서명 이미지 암호문은 B64 상한(20만 자 ≈ 150KB)에 묶인다. 평문 크기 상한도 그 안으로 맞춘다 */
+const B64_MAX_CHARS = 200_000;
+const MAX_SIGNATURE_BYTES = 150_000;
+/** 서명 이미지 base64 전부 + 래핑본·이름 등 여유 256KB. 전역 1MB 로는 스키마가 허용하는 최대 본문이 413 이 된다 */
+const SUBMIT_BODY_LIMIT = MAX_SIGNATURES * B64_MAX_CHARS + 256 * 1024;
 const Token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const UNUSABLE = () =>
   new HttpError(400, 'link_unusable', '링크를 쓸 수 없습니다. 담당 설계사에게 새 링크를 요청해 주세요.');
@@ -297,6 +303,8 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     app.post(
       '/public/sign/submit',
       {
+        // 서명 최대치(SUBMIT_BODY_LIMIT 참고)를 받도록 전역 1MB 보다 넓힌다
+        bodyLimit: SUBMIT_BODY_LIMIT,
         schema: {
           operationId: 'publicSignSubmit',
           tags: ['public-sign'],
@@ -310,11 +318,11 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                   signerName: z.string().trim().min(1).max(50),
                   previewSha256: z.string().regex(/^[0-9a-f]{64}$/),
                   image: B64,
-                  sizeBytes: z.number().int().min(1).max(500_000),
+                  sizeBytes: z.number().int().min(1).max(MAX_SIGNATURE_BYTES),
                 }),
               )
               .min(1)
-              .max(5),
+              .max(MAX_SIGNATURES),
           }),
           response: { 200: z.object({ claimStatus: z.string(), signedRoles: z.array(z.string()) }) },
         },
@@ -340,16 +348,35 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         await callDb(async (tx) => {
           await tx.execute(sql`select 1 from app.sigreq_recipient_keys(${hashToken(b.token)}::bytea)`);
         });
-        // 저장소 먼저(무작위 키, 암호문) → DB 제출이 실패하면 고아 객체만 남는다(평문 없음, 정리 잡 대상)
-        for (const x of sigs) await deps.objectStore.put(x.key, x.env);
-        const r = await callDb(
-          async (tx) =>
-            rowsOf<{ claim_status: string; signed_roles: string[] }>(
-              await tx.execute(sql`select * from app.sigreq_submit(${hashToken(b.token)}::bytea, ${b.dataKey.id}::uuid, ${b.dataKey.generation},
-              ${JSON.stringify(b.dataKey.wraps.map((w) => ({ device_key_id: w.deviceKeyId, alg: w.alg, enc: fromB64url(w.enc).toString('hex'), wrapped_dek: fromB64url(w.wrappedDek).toString('hex') })))}::jsonb,
-              ${JSON.stringify(sigs.map((x) => ({ role: x.s.role, signer_name: x.s.signerName, preview_sha256: x.s.previewSha256, storage_key: x.key, mime: 'image/png', size_bytes: x.s.sizeBytes, cipher_bytes: x.env.length, sha256_cipher: sha256(x.env).toString('hex') })))}::jsonb)`),
-            )[0]!,
-        );
+        // 저장소 먼저(무작위 키, 암호문) → DB 제출이 실패하면 올린 객체를 지운다(평문 없음).
+        // 지우기도 실패하거나 프로세스가 그 사이 죽으면 고아 객체가 남는다(암호문이라 노출 위험 없음)
+        const put: string[] = [];
+        const cleanup = () =>
+          Promise.all(
+            put.map((k) =>
+              deps.objectStore
+                .delete(k)
+                .catch(() => req.log.warn({ orphanCleanup: 'failed' }, 'signature orphan delete failed')),
+            ),
+          );
+        let r: { claim_status: string; signed_roles: string[] };
+        try {
+          for (const x of sigs) {
+            await deps.objectStore.put(x.key, x.env);
+            put.push(x.key);
+          }
+          r = await callDb(
+            async (tx) =>
+              rowsOf<{ claim_status: string; signed_roles: string[] }>(
+                await tx.execute(sql`select * from app.sigreq_submit(${hashToken(b.token)}::bytea, ${b.dataKey.id}::uuid, ${b.dataKey.generation},
+                ${JSON.stringify(b.dataKey.wraps.map((w) => ({ device_key_id: w.deviceKeyId, alg: w.alg, enc: fromB64url(w.enc).toString('hex'), wrapped_dek: fromB64url(w.wrappedDek).toString('hex') })))}::jsonb,
+                ${JSON.stringify(sigs.map((x) => ({ role: x.s.role, signer_name: x.s.signerName, preview_sha256: x.s.previewSha256, storage_key: x.key, mime: 'image/png', size_bytes: x.s.sizeBytes, cipher_bytes: x.env.length, sha256_cipher: sha256(x.env).toString('hex') })))}::jsonb)`),
+              )[0]!,
+          );
+        } catch (e) {
+          await cleanup();
+          throw e;
+        }
         return { claimStatus: r.claim_status, signedRoles: r.signed_roles };
       },
     );
