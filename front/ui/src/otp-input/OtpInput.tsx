@@ -65,7 +65,11 @@ export function OtpInput({
           data-invalid={invalid ? '' : undefined}
           className={styles.cell}
           value={value[i] ?? ''}
-          onFocus={(e) => e.currentTarget.select()}
+          onFocus={(e) => {
+            // 값은 앞에서부터 이어진 숫자열이라 빈 칸을 건너뛴 칸에 쓰면 첫 빈 칸에 들어간다 — 포커스를 첫 빈 칸으로 옮긴다
+            if (i > value.length) return refs.current[value.length]?.focus();
+            e.currentTarget.select();
+          }}
           onPaste={(e) => onPaste(i, e)}
           onKeyDown={(e) => onKeyDown(i, e)}
           onChange={(e) => {

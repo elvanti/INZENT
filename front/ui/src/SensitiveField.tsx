@@ -39,10 +39,16 @@ export function SensitiveField({
   ...field
 }: SensitiveFieldProps) {
   const [revealed, setRevealed] = useState(false);
-  const toggleRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLInputElement>(null);
   const groupId = useId();
   const controlsId = `${groupId}-ctrl`;
+  // 주민번호 앞·뒤 칸은 따로 들고 있다: 한 문자열을 6자리에서 자르면 앞자리가 6자리보다 짧을 때 뒤(가린) 숫자가 앞(보이는) 칸으로 넘어온다
+  const [rrnParts, setRrnParts] = useState(() => ({ front: value.slice(0, 6), back: value.slice(6, 13) }));
+  useEffect(() => {
+    // 부모가 값을 바꿨을 때만(이 칸이 낸 값이 아니면) 다시 나눈다
+    setRrnParts((p) => (p.front + p.back === value ? p : { front: value.slice(0, 6), back: value.slice(6, 13) }));
+  }, [value]);
 
   useEffect(() => {
     if (!revealed) return;
@@ -50,22 +56,22 @@ export function SensitiveField({
     return () => clearTimeout(t);
   }, [revealed]);
 
-  // 토글 버튼으로 포커스가 옮겨 가는 blur는 무시(아니면 "가리기"를 누르는 순간 가렸다가 다시 보이게 된다)
+  // 포커스가 이 칸(입력·보기 버튼) 밖으로 나갈 때만 가린다. 버튼에서 밖으로 나가는 것도 포함(버튼에도 단다)
   const onBlur = useCallback((e: FocusEvent) => {
-    if (e.relatedTarget && e.relatedTarget === toggleRef.current) return;
+    if (e.relatedTarget instanceof Node && rootRef.current?.contains(e.relatedTarget)) return;
     setRevealed(false);
   }, []);
 
   const masked = !revealed;
   const toggle = (controls: string) => (
     <Button
-      ref={toggleRef}
       variant="ghost"
       block
       className={styles.toggle}
       aria-pressed={revealed}
       aria-controls={controls}
       disabled={disabled}
+      onBlur={onBlur}
       onClick={() => setRevealed((r) => !r)}
     >
       {revealed ? revealLabel.hide : revealLabel.show}
@@ -81,12 +87,15 @@ export function SensitiveField({
   } as const;
 
   if (kind === 'rrn') {
-    const front = value.slice(0, 6);
-    const back = value.slice(6, 13);
+    const { front, back } = rrnParts;
+    const emit = (f: string, b: string) => {
+      setRrnParts({ front: f, back: b });
+      onChange(f + b);
+    };
     return (
       <Field {...field} labelAs="span" labelId={`${groupId}-label`}>
         {(ctrl) => (
-          <div className={styles.rrn}>
+          <div className={styles.rrn} ref={rootRef}>
             <div
               role="group"
               aria-labelledby={`${groupId}-label`}
@@ -107,7 +116,7 @@ export function SensitiveField({
                 value={front}
                 onChange={(e) => {
                   const f = digits(e.target.value).slice(0, 6);
-                  onChange(f + back);
+                  emit(f, back);
                   if (f.length === 6) backRef.current?.focus();
                 }}
               />
@@ -127,7 +136,7 @@ export function SensitiveField({
                 data-invalid={field.error ? '' : undefined}
                 data-masked={masked ? 'true' : 'false'}
                 value={back}
-                onChange={(e) => onChange(front + digits(e.target.value).slice(0, 7))}
+                onChange={(e) => emit(front, digits(e.target.value).slice(0, 7))}
               />
             </div>
             {toggle(controlsId)}
@@ -140,7 +149,7 @@ export function SensitiveField({
   return (
     <Field {...field}>
       {(ctrl) => (
-        <div className={styles.single}>
+        <div className={styles.single} ref={rootRef}>
           {kind === 'textarea' ? (
             // textarea 가림은 CSS(-webkit-text-security) 의존이라 "가림 보조"다. 원문 입력이 필요한 화면은 MaskedText 미리보기를 쓴다.
             <textarea

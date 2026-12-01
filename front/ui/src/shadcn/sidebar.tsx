@@ -70,11 +70,9 @@ function SidebarProvider({
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value;
-      if (setOpenProp) {
-        setOpenProp(openState);
-      } else {
-        _setOpen(openState);
-      }
+      // 제어되지 않는(open 생략) 사이드바는 onOpenChange 가 있어도 내부 상태를 바꾼다
+      if (openProp === undefined) _setOpen(openState);
+      setOpenProp?.(openState);
 
       try {
         window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(openState));
@@ -82,7 +80,7 @@ function SidebarProvider({
         // 저장소 접근 불가(사생활 보호 모드 등)는 무시
       }
     },
-    [setOpenProp, open],
+    [setOpenProp, openProp, open],
   );
 
   // Helper to toggle the sidebar.

@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const TOKENS = readFileSync(fileURLToPath(new URL('../../design-tokens/tokens.css', import.meta.url)), 'utf8');
-const files = readdirSync(SRC)
+// 하위 폴더(otp-input·qr-code·rrn-input 등)의 모듈도 본다
+const files = (readdirSync(SRC, { recursive: true }) as string[])
+  .map((f) => f.split('\\').join('/'))
   .filter((f) => f.endsWith('.module.css'))
   .map((f) => ({ f, css: readFileSync(SRC + f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
 const RAW = /--(white|scrim|slate|night|blue|green|red|amber|orange|yellow|sky|teal|gray|neutral)-?/;

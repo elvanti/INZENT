@@ -36,7 +36,15 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   ref,
 ) {
   return (
-    <Field label={label} required={required} help={help} error={error} badge={badge} className={fieldClassName}>
+    <Field
+      label={label}
+      required={required}
+      help={help}
+      error={error}
+      badge={badge}
+      className={fieldClassName}
+      controlId={rest.id}
+    >
       {(ctrl) => (
         <div className={styles.wrap}>
           <select
