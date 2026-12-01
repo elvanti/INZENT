@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import type { DbRunner } from '../db.js';
 import { rowsOf } from '../db.js';
 import { HttpError } from '../http-error.js';
+import { SESSION_REVOKED, sessionAlive } from './auth.js';
 import { isLegalPending } from './legal.js';
 
 declare module 'fastify' {
@@ -32,16 +33,19 @@ export function requireTenant(db: DbRunner, now: () => number = Date.now) {
     const a = req.auth;
     if (!a) throw new HttpError(401, 'unauthorized', '로그인이 필요합니다.');
     if (!a.tid) throw new HttpError(403, 'tenant_required', '조직을 먼저 선택해 주세요.');
-    const { rows, legalPending } = await db.user(a.sub, async (tx) => {
+    const { alive, rows, legalPending } = await db.user(a.sub, async (tx) => {
+      if (!(await sessionAlive(tx, a.sid))) return { alive: false, rows: [], legalPending: false };
       const rows = rowsOf<{ role: TenantRole }>(
         await tx.execute(sql`select role::text as role from app.membership
                               where tenant_id = ${a.tid} and user_id = ${a.sub} and status = 'active'`),
       );
       return {
+        alive: true,
         rows,
         legalPending: rows.length > 0 && (await isLegalPending(tx, a.sub, new Date(now()).toISOString())),
       };
     });
+    if (!alive) throw SESSION_REVOKED();
     if (!rows[0]) throw new HttpError(403, 'not_member', '이 조직의 구성원이 아닙니다.');
     // 약관·처리방침·위탁 동의(재동의) 전에는 조직 업무 API를 막는다(FN-070). 화면은 이 코드를 받으면 내 정보를 다시 받아 동의 화면을 띄운다
     if (legalPending)

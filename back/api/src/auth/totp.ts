@@ -3,7 +3,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
-export function base32(b: Uint8Array): string {
+function base32(b: Uint8Array): string {
   let bits = 0;
   let value = 0;
   let out = '';

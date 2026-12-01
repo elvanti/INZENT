@@ -1,4 +1,4 @@
-// access 토큰 갱신(refresh) 단일 진입점(R47). reauth baseQuery와 기존 api 클라이언트(createApiClient)가 같이 쓴다.
+// access 토큰 갱신(refresh) 단일 진입점(R47). reauth baseQuery와 refreshAccessToken(StepUp 등)이 같이 쓴다.
 // refresh는 서버가 1회용 회전 + 재사용 감지라 중복 호출은 세션을 끊는다 → 동시에 여러 요청이 401을 받아도 진행 중인 호출을 공유(1회).
 // 토큰 발급 호출(로그인·refresh)은 auth.ts의 독립 fetch로 하고 reauth를 거치지 않는다(재귀 방지).
 // 실패 종류(back/api/src/modules/auth/routes.ts /refresh): 401(unauthorized·session_revoked)은 세션 끝 → clear.

@@ -21,6 +21,9 @@ const TAB_STATUSES: Record<Exclude<ClaimTab, 'all'>, readonly ClaimStatus[]> = {
   completed: ['sent'],
 };
 
+/** 탭에 속하는 상태들(서버가 SQL 조건으로 쓴다 — claimTabOf 와 같은 표) */
+export const claimTabStatuses = (tab: Exclude<ClaimTab, 'all'>): readonly ClaimStatus[] => TAB_STATUSES[tab];
+
 export function claimTabOf(status: ClaimStatus): Exclude<ClaimTab, 'all'> | null {
   for (const [tab, statuses] of Object.entries(TAB_STATUSES) as [Exclude<ClaimTab, 'all'>, readonly ClaimStatus[]][]) {
     if (statuses.includes(status)) return tab;

@@ -11,7 +11,7 @@ import {
 import { z } from 'zod';
 import { HttpError } from '../../http-error.js';
 
-export const PARTY_LIMITS = {
+const PARTY_LIMITS = {
   name: 100,
   phone: 30,
   relationCode: 20,
@@ -20,7 +20,7 @@ export const PARTY_LIMITS = {
   address: 300,
 } as const;
 
-export const Role = z.enum(PARTY_ROLES);
+const Role = z.enum(PARTY_ROLES);
 
 const text = (max: number) =>
   z
@@ -32,7 +32,7 @@ const text = (max: number) =>
     .nullable()
     .default(null);
 
-export const PartyIn = z.object({
+const PartyIn = z.object({
   role: Role,
   sameAsRole: Role.nullable().default(null),
   customerId: z.uuid().nullable().default(null),
@@ -65,7 +65,7 @@ export const PartyOut = z.object({
 });
 export type Party = z.infer<typeof PartyOut>;
 
-export const RequirementOut = z.object({
+const RequirementOut = z.object({
   role: Role,
   label: z.string(),
   required: z.boolean(),
@@ -90,7 +90,7 @@ export const SetPartiesBody = z.object({
   items: z.array(PartyIn).max(PARTY_ROLES.length),
 });
 
-export const PARTY_KEYS = [
+const PARTY_KEYS = [
   'role',
   'sameAsRole',
   'customerId',

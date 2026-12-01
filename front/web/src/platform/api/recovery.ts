@@ -3,7 +3,7 @@
 // - 503 retry(40P01·40001, 서버 트랜잭션 롤백): 잠깐 뒤 같은 요청을 다시(최대 3회), 계속되면 RecoveryStop('retry').
 // 같은 요청을 다시 보내도 안전한(멱등·롤백된) 호출에만 쓴다.
 /** RTK Query·fetch 오류에서 HTTP 상태·서버 오류 코드만 꺼낸다({ status, data: { error: { code } } }) */
-export function httpErrorOf(e: unknown): { status: number; code: string } | null {
+function httpErrorOf(e: unknown): { status: number; code: string } | null {
   const x = e as { status?: unknown; data?: { error?: { code?: unknown } } | null } | null;
   if (!x || typeof x.status !== 'number') return null;
   const code = x.data?.error?.code;

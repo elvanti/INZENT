@@ -143,6 +143,18 @@ describe('재청구·목록·가시성·삭제', () => {
     expect(done.json().items.map((x: { id: string }) => x.id)).toEqual([o.id]);
   });
 
+  it('목록: 탭 필터·페이지는 SQL 에서 — total 은 탭 전체 건수, 최근 작성순', async () => {
+    const list = async (qs: string) => (await call('GET', `/claims?${qs}`, planner.token)).json() as { items: { id: string; tab: string }[]; total: number };
+    const all = await list('limit=100');
+    const drafting = all.items.filter((x) => x.tab === 'drafting');
+    expect(drafting.length).toBeGreaterThan(1);
+    const page = await list('tab=drafting&limit=1&offset=1');
+    expect(page.total).toBe(drafting.length);
+    expect(page.items.map((x) => x.id)).toEqual([drafting[1]!.id]);
+    expect((await list(`tab=drafting&offset=${drafting.length}`)).items).toEqual([]);
+    expect((await list('limit=1')).total).toBe(all.total);
+  });
+
   it('다른 planner는 못 보고(404·목록 0), owner는 본다', async () => {
     const id = (await create()).json().id;
     expect((await call('GET', `/claims/${id}`, planner2.token)).statusCode).toBe(404);

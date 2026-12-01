@@ -38,13 +38,13 @@ export const AlertIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M12 7v6M12 16.5v.5" />
   </svg>
 );
-export const InfoIcon = (p: SVGProps<SVGSVGElement>) => (
+const InfoIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}>
     <circle cx="12" cy="12" r="9" />
     <path d="M12 11v6M12 7.5v.5" />
   </svg>
 );
-export const SuccessIcon = (p: SVGProps<SVGSVGElement>) => (
+const SuccessIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}>
     <circle cx="12" cy="12" r="9" />
     <path d="M8 12l3 3 5-6" />

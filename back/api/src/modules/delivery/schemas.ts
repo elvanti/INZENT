@@ -1,8 +1,8 @@
 // zod 요청·응답 스키마(OpenAPI 원천).
 import { z } from 'zod';
 
-export const CHANNELS = ['self_manual'] as const;
-export const DELIVERY_STATUSES = ['queued', 'sending', 'delivered', 'failed', 'canceled'] as const;
+const CHANNELS = ['self_manual'] as const;
+const DELIVERY_STATUSES = ['queued', 'sending', 'delivered', 'failed', 'canceled'] as const;
 const CLAIM_STATUSES = [
   'draft',
   'awaiting_signature',

@@ -5,8 +5,8 @@
 import { checkAuditMetaKeys } from '@bozone/shared';
 import { inJobTenant, type Sql } from '../sql.js';
 
-export const CONSENT_CORRECT_AUDIT_KEYS = ['record', 'before', 'after', 'reason', 'operator'] as const;
-export const REASON_MAX = 500;
+const CONSENT_CORRECT_AUDIT_KEYS = ['record', 'before', 'after', 'reason', 'operator'] as const;
+const REASON_MAX = 500;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** 엄격한 ISO 8601: 날짜·시각·타임존(Z 또는 ±hh:mm) 모두 필수 */

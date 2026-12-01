@@ -18,9 +18,9 @@ import {
 import { keystore, sha256Hex, WRAP_ALG_P256 } from '..';
 
 /** 소지 증명 봉투의 필드 유형 id(서버 APPROVER_CHALLENGE_FIELD_TYPE과 같다. 실제 민감 필드 id 범위 밖) */
-export const APPROVER_CHALLENGE_FIELD_TYPE = 255;
+const APPROVER_CHALLENGE_FIELD_TYPE = 255;
 /** 폐기 소지 증명 봉투의 필드 유형 id(서버 REVOKE_CHALLENGE_FIELD_TYPE과 같다) */
-export const REVOKE_CHALLENGE_FIELD_TYPE = 254;
+const REVOKE_CHALLENGE_FIELD_TYPE = 254;
 const PROOF_LEN = 32;
 
 /** 공개키(base64url, P-256 비압축 65바이트)의 SHA-256 소문자 hex 64자. 서버 fingerprint와 같은 정의 */

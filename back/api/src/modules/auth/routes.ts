@@ -21,7 +21,7 @@ import { signJwt, verifyJwt, type AccessClaims } from '../../auth/jwt.js';
 import { matchTotp, newTotpSecret, otpauthUri } from '../../auth/totp.js';
 import { audit } from '../../audit.js';
 import { enforce, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';
-import { rowsOf, type Tx } from '../../db.js';
+import { pgCause, rowsOf, type Tx } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { HttpError } from '../../http-error.js';
 
@@ -35,6 +35,9 @@ const LoginOut = z.union([TokenOut, z.object({ mfaRequired: z.literal(true), mfa
 
 const INVALID_LOGIN = () => new HttpError(401, 'invalid_credentials', '이메일 또는 비밀번호가 맞지 않습니다.');
 const INVALID_CODE = () => new HttpError(401, 'invalid_code', '인증 코드가 맞지 않습니다.');
+/** DB 함수가 규칙으로 거부했는가(RAISE EXCEPTION = P0001, 문구 일부로 구분). 그 밖의 오류(연결 끊김 등)는 500으로 올린다 */
+const dbRejected = (e: unknown, ...texts: string[]) =>
+  pgCause(e).code === 'P0001' && texts.some((t) => (pgCause(e).message ?? '').includes(t));
 
 function parseCookie(header: string | undefined, name: string): string | null {
   for (const part of (header ?? '').split(';')) {
@@ -157,7 +160,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   }
 
   return async (app) => {
-    const authed = { preHandler: requireAccess(deps.jwtSecret, now) };
+    const authed = { preHandler: requireAccess(deps.jwtSecret, now, deps.db) };
 
     app.post(
       '/signup',
@@ -170,6 +173,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         },
       },
       async (req, reply) => {
+        enforce(limiter, reply, [{ key: `signup:ip:${ipOf(req)}`, rule: rules.signupPerIp }]);
         const pw = await argonHash(req.body.password, ARGON);
         try {
           const r = await deps.db.anon(async (tx) =>
@@ -300,7 +304,9 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 ),
               )[0],
           );
-        } catch {
+        } catch (e) {
+          // DB 장애로 쿠키를 지우면 멀쩡한 세션이 로그아웃된다 — 거부된 토큰일 때만 지운다
+          if (!dbRejected(e, 'refresh not accepted')) throw e;
           clearRefreshCookie(reply);
           throw new HttpError(401, 'unauthorized', '다시 로그인해 주세요.');
         }
@@ -398,6 +404,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         },
       },
       async (req, reply) => {
+        enforce(limiter, reply, [{ key: `reset-confirm:ip:${ipOf(req)}`, rule: rules.resetConfirmPerIp }]);
         const pw = await argonHash(req.body.password, ARGON);
         try {
           await deps.db.anon(async (tx) => {
@@ -406,7 +413,8 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             )[0]!.u;
             await audit(tx, req, { action: 'password_reset', actorId: u });
           });
-        } catch {
+        } catch (e) {
+          if (!dbRejected(e, 'reset not accepted')) throw e;
           throw new HttpError(400, 'reset_invalid', '재설정 링크가 만료되었거나 이미 사용되었습니다.');
         }
         return reply.status(204).send(null);
@@ -429,7 +437,8 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const email = await deps.db.user(req.auth!.sub, async (tx) => {
           try {
             await tx.execute(sql`select app.totp_begin(${bytea(enc)}, ${deps.totpKmsKeyVersion}::smallint)`);
-          } catch {
+          } catch (e) {
+            if (!dbRejected(e, 'totp already enabled', 'reset requires admin one-time code')) throw e;
             throw new HttpError(409, 'totp_already_enabled', '이미 2단계 인증을 사용 중입니다.');
           }
           return rowsOf<{ email: string }>(
@@ -529,7 +538,9 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             ),
           );
           return { tenantId: r[0]!.tenant_id };
-        } catch {
+        } catch (e) {
+          // 23505: 같은 사람이 동시에 두 번 수락한 경합(구성원 행 중복)
+          if (!dbRejected(e, 'invitation not acceptable') && pgCause(e).code !== '23505') throw e;
           throw new HttpError(400, 'invitation_invalid', '초대가 만료되었거나 사용할 수 없습니다.');
         }
       },

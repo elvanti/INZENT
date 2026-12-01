@@ -17,7 +17,7 @@ export function loggablePath(url: string): string {
   return maskSensitiveText(q === -1 ? url : `${url.slice(0, q)}?[omitted]`);
 }
 
-export const REDACT_PATHS = [
+const REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
   'req.headers["x-api-key"]',

@@ -38,8 +38,7 @@ export function parseConsentTime(iso: string | null | undefined): number {
   return local - offset * 60_000;
 }
 
-export const t = parseConsentTime;
-
+const t = parseConsentTime;
 const bad = (v: string | null | undefined) => Number.isNaN(parseConsentTime(v));
 const present = (v: string | null | undefined): v is string => v !== null && v !== undefined;
 

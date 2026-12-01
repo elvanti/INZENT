@@ -8,6 +8,7 @@
 // 서명 뒤 draft의 비민감 내용·대상·당사자가 실제로 바뀌어도 DB(0024)가 서명을 무효화하고 열린 서명 링크를 회수한다(D-054).
 import {
   claimTabOf,
+  claimTabStatuses,
   CLAIM_TABS,
   parseTemplate,
   RECLAIMABLE_STATUSES,
@@ -320,15 +321,27 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'claim.read', now());
         const { tab, customerId, limit, offset } = req.query;
-        const rows = await run(req, async (tx) =>
-          rowsOf<SummaryRow>(
-            await tx.execute(sql`select ${SUMMARY} from app.claim c where c.deleted_at is null
-              ${customerId ? sql`and c.insured_customer_id = ${customerId}` : sql``}
-              order by c.created_at desc, c.id`),
+        // 필터·페이지는 SQL 로(조직 청구 전체를 읽지 않는다). 탭→상태 표는 shared 하나
+        const where = sql`c.deleted_at is null
+          ${customerId ? sql`and c.insured_customer_id = ${customerId}` : sql``}
+          ${
+            tab === 'all'
+              ? sql``
+              : sql`and c.status::text in (${sql.join(
+                  claimTabStatuses(tab).map((s) => sql`${s}`),
+                  sql`, `,
+                )})`
+          }`;
+        const { rows, total } = await run(req, async (tx) => ({
+          rows: rowsOf<SummaryRow>(
+            await tx.execute(sql`select ${SUMMARY} from app.claim c where ${where}
+              order by c.created_at desc, c.id limit ${limit} offset ${offset}`),
           ),
-        );
-        const hits = tab === 'all' ? rows : rows.filter((r) => claimTabOf(r.status) === tab);
-        return { items: hits.slice(offset, offset + limit).map(summaryOut), total: hits.length };
+          total: rowsOf<{ n: number }>(
+            await tx.execute(sql`select count(*)::int as n from app.claim c where ${where}`),
+          )[0]!.n,
+        }));
+        return { items: rows.map(summaryOut), total };
       },
     );
 
@@ -399,6 +412,8 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           tags: ['claims'],
           params: z.object({ id: z.uuid() }),
           body: ContentIn.extend({
+            // 수정은 통째 교체라 생략을 '비움'으로 받지 않는다(빠뜨린 호출이 비민감 값을 모두 지우지 않게)
+            values: z.record(z.string(), z.unknown()),
             version: z.number().int().positive(),
             revertToDraft: z.boolean().default(false),
             memo: z.string().max(4000).nullable().optional(),

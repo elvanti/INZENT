@@ -27,11 +27,11 @@ import { buildBaseOverlay, type OverlayIdentity } from './baseOverlay';
 import { claimFormRows, layoutClaimForm, pngSize, type FormSignature } from './model';
 
 /** 서버 상한(registerClaimDocuments cipherBytes·파일 본문 20MB, pageCount 200) */
-export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
-export const DOCUMENT_MAX_PAGES = 200;
+const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
+const DOCUMENT_MAX_PAGES = 200;
 /** 서명 PNG 상한(검토 L2): 비대면 서명 이미지는 고객이 올리므로 디코드(embedPng) 전에 IHDR 치수·바이트를 본다 */
-export const SIGNATURE_MAX_SIDE = 4000;
-export const SIGNATURE_MAX_BYTES = 2 * 1024 * 1024;
+const SIGNATURE_MAX_SIDE = 4000;
+const SIGNATURE_MAX_BYTES = 2 * 1024 * 1024;
 
 export interface GenerateOptions {
   loadFont: () => Promise<Uint8Array>;

@@ -52,7 +52,7 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const pgMsg = (e: unknown) => (e as { cause?: { message?: string } }).cause?.message ?? '';
 
   return async (app) => {
-    const authed = requireAccess(deps.jwtSecret, now);
+    const authed = requireAccess(deps.jwtSecret, now, deps.db);
     const TokenOut = z.object({ deviceId: z.uuid(), accessToken: z.string(), expiresIn: z.number().int() });
 
     app.post(
@@ -154,7 +154,10 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           await deps.db.user(a.sub, (tx) =>
             tx.execute(sql`select app.auth_session_bind_device(${a.sid}, ${req.params.id})`),
           );
-        } catch {
+        } catch (e) {
+          if (pgMsg(e).includes('bind device: session not found'))
+            throw new HttpError(401, 'unauthorized', '다시 로그인해 주세요.');
+          if (!pgMsg(e).includes('bind device: not an active device')) throw e;
           throw new HttpError(404, 'device_not_found', '사용할 수 있는 기기가 아닙니다.');
         }
         return { deviceId: req.params.id, ...reissue(req, req.params.id) };
@@ -220,7 +223,7 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     app.get(
       '/recipient-keys',
       {
-        preHandler: [authed, requireTenant(deps.db)],
+        preHandler: [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)],
         schema: {
           operationId: 'recipientKeys',
           tags: ['devices'],
@@ -249,7 +252,8 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             )[0];
             return { keys, generation: g?.g ?? null };
           })
-          .catch(() => {
+          .catch((e: unknown) => {
+            if (!pgMsg(e).includes('is not in the caller')) throw e;
             throw new HttpError(404, 'owner_not_found', '이 조직의 구성원이 아닙니다.');
           });
         return {

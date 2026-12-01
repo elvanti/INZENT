@@ -11,13 +11,3 @@ export function setFieldValue(values: Values, field: Field, raw: unknown): Value
   else next[field.key] = raw;
   return next;
 }
-
-/** 컨텍스트 입력 문자열 → 값. 'true'/'false' 는 불리언. 빈 값은 키 제거. */
-export function parseContext(raw: Record<string, string>): Record<string, string | boolean> {
-  const out: Record<string, string | boolean> = {};
-  for (const [k, v] of Object.entries(raw)) {
-    if (v === '') continue;
-    out[k] = v === 'true' ? true : v === 'false' ? false : v;
-  }
-  return out;
-}

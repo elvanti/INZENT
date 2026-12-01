@@ -3,7 +3,7 @@
 // 동의한 적이 있으면 충족이다. 재동의가 필요 없는 개정(오탈자 등)은 이전 동의로 충족된다. 처음 버전은 언제나 동의가 필요하다.
 import { currentConsentDocument, requireNow } from './status.js';
 import { PLANNER_CONSENT_TYPES, type ConsentDocument } from './types.js';
-import { t } from './validate.js';
+import { parseConsentTime as t } from './validate.js';
 
 export type PlannerConsentType = (typeof PLANNER_CONSENT_TYPES)[number];
 

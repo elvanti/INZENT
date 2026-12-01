@@ -36,8 +36,3 @@ export function useSessionStore<T>(selector: (s: SessionState) => T = identity a
 }
 useSessionStore.getState = getState;
 useSessionStore.setState = (partial: Partial<SessionData>) => void store.dispatch(sessionActions.patch(partial));
-
-export const selectIsAuthenticated = (s: SessionState) => s.status === 'authenticated';
-/** 활성 조직이 정해졌는가(조직 화면은 이게 있어야 쓸 수 있다) */
-export const selectActiveMembership = (s: SessionState) =>
-  s.me?.memberships.find((m) => m.tenantId === s.me?.activeTenantId) ?? null;

@@ -4,8 +4,8 @@ import { Button } from '../shadcn/button';
 import { Progress } from '../shadcn/progress';
 import { cn } from '../shadcn/utils';
 
-export const DEFAULT_MAX_FILES = 50;
-export const DEFAULT_ACCEPT = ['image/*', 'application/pdf'];
+const DEFAULT_MAX_FILES = 50;
+const DEFAULT_ACCEPT = ['image/*', 'application/pdf'];
 
 export interface FileDropzoneItem {
   id: string;

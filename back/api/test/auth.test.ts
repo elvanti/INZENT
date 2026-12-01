@@ -24,12 +24,13 @@ const mails: MailMessage[] = [];
 let clock = Date.parse('2026-11-18T10:00:00Z');
 let pg: PGlite;
 let app: App;
+let deps: AuthDeps;
 
 beforeAll(async () => {
   pg = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
   await migrate(pg, loadMigrations(MIGRATIONS_DIR));
   await pg.exec(`insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values (1, 'totp_secret', 'local', 'active')`);
-  const deps: AuthDeps = {
+  deps = {
     db: createDbRunner(drizzle({ client: pg }), { lowerRole: 'bz_app' }),
     jwtSecret: randomBytes(32),
     pepper: randomBytes(32),
@@ -119,10 +120,27 @@ describe('refresh 회전·재사용 탐지', () => {
     expect((await refresh(latest)).statusCode).toBe(401);
   });
 
-  it('로그아웃하면 그 refresh는 더 못 쓴다', async () => {
-    const { cookie } = await signupLogin('r3@x.com');
+  it('로그아웃하면 그 refresh는 더 못 쓰고, 남은 access 토큰도 만료 전에 바로 막힌다(401 unauthorized → 화면 reauth)', async () => {
+    const { access, cookie } = await signupLogin('r3@x.com');
     expect((await post('/logout', undefined, { cookie, origin: ORIGIN })).statusCode).toBe(204);
     expect((await refresh(cookie)).statusCode).toBe(401);
+    const r = await post('/totp/setup', undefined, bearer(access));
+    expect(r.statusCode).toBe(401);
+    expect(r.json().error.code).toBe('unauthorized');
+  });
+
+  it('DB 장애로 refresh 가 실패하면 500 이고 쿠키를 지우지 않는다(멀쩡한 세션을 로그아웃시키지 않음)', async () => {
+    const { cookie } = await signupLogin('r4@x.com');
+    const anon = deps.db.anon;
+    deps.db.anon = () => Promise.reject(new Error('connection terminated'));
+    try {
+      const r = await refresh(cookie);
+      expect(r.statusCode).toBe(500);
+      expect(r.headers['set-cookie']).toBeUndefined();
+    } finally {
+      deps.db.anon = anon;
+    }
+    expect((await refresh(cookie)).statusCode).toBe(200);
   });
 });
 

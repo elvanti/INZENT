@@ -2,4 +2,3 @@
 export { SignFlow } from './components/SignFlow';
 export { SignaturePad } from './components/SignaturePad';
 export { PARTY_ROLE_LABELS } from './model/roles';
-export { previewText } from './model/preview';

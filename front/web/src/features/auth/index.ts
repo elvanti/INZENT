@@ -6,5 +6,5 @@ export { ForgotPasswordView } from './components/ForgotPasswordView';
 export { ResetPasswordView } from './components/ResetPasswordView';
 export { InviteView } from './components/InviteView';
 export { SelectTenantView } from './components/SelectTenantView';
-export { fragmentToken, restoreSession } from './flow';
+export { restoreSession } from './flow';
 export { ROLE_LABELS } from './model/roles';

@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bearer, encryptFor, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from '../support';
 
 // R02b 특성화(B 묶음): downloadFileContent. 현재 동작을 고정한다(리팩터 전후 비교용).
-// 순서(baseline §4): tenant tx(파일 조회 + download audit, 커밋) → tx 밖 objectStore.get.
-// 그래서 본문이 없어 404가 나도 download audit은 남는다 — 결함 B-2로 refactor/R02b-B.md에 기록했다.
+// 순서: tenant tx 안에서 파일 조회 → objectStore.get → 본문이 있을 때만 download audit(커밋).
+// 결함 B-2(본문이 없어 404 인데 download audit 이 남던 것)는 고쳤다 — 아래 테스트가 고친 동작을 고정한다.
 vi.setConfig({ testTimeout: 60_000 });
 let t: TestApp;
 let tenantId: string;
@@ -46,11 +46,11 @@ describe('downloadFileContent', () => {
     expect(await downloads(id)).toHaveLength(0);
   });
 
-  it('오류(결함 B-2 고정): 등록만 하고 본문이 없으면 404 not_found — 그래도 download audit 1행이 남는다', async () => {
+  it('오류(결함 B-2 수정): 등록만 하고 본문이 없으면 404 not_found — download audit 은 남지 않는다', async () => {
     const f = await register(false);
     const r = await get(f.id);
     expect([r.statusCode, r.json().error.code]).toEqual([404, 'not_found']);
-    expect(await downloads(f.id)).toHaveLength(1);
+    expect(await downloads(f.id)).toHaveLength(0);
   });
 
   it('오류: 토큰 없으면 401 unauthorized', async () => {
