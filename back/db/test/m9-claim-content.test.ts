@@ -157,16 +157,16 @@ describe('0023(values_enc)과의 관계', () => {
     return b;
   };
 
-  it('민감 값만 바뀌면 0023 경로만: claim_sensitive_change 1행, claim_content_change 없음, 링크는 0023 규칙대로 그대로', SLOW, async () => {
+  it('민감 값만 바뀌면 0023 경로만: claim_sensitive_change 1행, claim_content_change 없음, 열린 링크는 회수(0040)', SLOW, async () => {
     const id = await newClaim();
     await as(planner, sql`update app.claim set values_enc = ${blob(1)}::bytea where id = ${id}`);
     await sign(id);
     await openLink(id);
     await as(planner, sql`update app.claim set values_enc = ${blob(2)}::bytea where id = ${id}`);
-    expect(await state(id)).toEqual({ live: 0, links: ['pending'] });
+    expect(await state(id)).toEqual({ live: 0, links: ['revoked'] });
     expect(await audits(id)).toEqual([]);
     expect((await audits(id, 'claim_sensitive_change')).map((a) => a.meta)).toEqual([
-      { reason: 'values_enc_changed', op: 'replace', invalidated: 1, delegate: false },
+      { reason: 'values_enc_changed', op: 'replace', invalidated: 1, revoked: 1, delegate: false },
     ]);
   });
 
@@ -188,7 +188,7 @@ describe('0023(values_enc)과의 관계', () => {
     await as(assistant, sql`update app.claim set values_enc = ${blob(5)}::bytea, insured_name = '대리' where id = ${id}`);
     expect((await audits(id)).map((a) => [a.actor_id, a.meta])).toEqual([[SA, meta('claim', 'update', ['insured_name', 'values_enc'], 1, 0)]]);
     expect((await audits(id, 'claim_sensitive_change')).map((a) => a.meta)).toEqual([
-      { reason: 'values_enc_changed', op: 'set', invalidated: 0, delegate: true },
+      { reason: 'values_enc_changed', op: 'set', invalidated: 0, revoked: 0, delegate: true },
     ]);
     expect((await t.pg.query(`select 1 from app.signature where claim_id = $1`, [id])).rows).toHaveLength(1);
   });

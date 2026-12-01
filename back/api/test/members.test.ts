@@ -53,6 +53,20 @@ describe('보조자 배정', () => {
     expect((await call('POST', '/tenant/assistant-assignments', P.fresh, pair())).statusCode).toBe(403);
     expect((await call('GET', '/tenant/assistant-assignments', assistant.token)).statusCode).toBe(403);
   });
+
+  it('보조자가 다른 역할로 바뀌면 배정이 회수되어, 다시 assistant 가 되어도 예전 설계사 고객이 보이지 않는다(0040)', async () => {
+    const setRole = (role: string) =>
+      t.app.inject({ method: 'PATCH', url: `/v1/tenant/members/${assistant.id}`, headers: bearer(owner), payload: { role } });
+    expect(await visible()).toBe(1); // 첫 테스트가 배정해 둔 상태
+    expect((await setRole('planner')).statusCode).toBe(200);
+    expect((await setRole('assistant')).statusCode).toBe(200);
+    expect(await visible()).toBe(0);
+    const list = (await call('GET', '/tenant/assistant-assignments', owner)).json().items;
+    expect(list).toEqual([expect.objectContaining({ ...pair(), revokedAt: expect.any(String) })]);
+    // 다시 배정하면 다시 보인다
+    expect((await call('POST', '/tenant/assistant-assignments', owner, pair())).statusCode).toBe(201);
+    expect(await visible()).toBe(1);
+  });
 });
 
 describe('대리 접속 승인', () => {

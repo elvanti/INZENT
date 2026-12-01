@@ -35,6 +35,12 @@ const LoginOut = z.union([TokenOut, z.object({ mfaRequired: z.literal(true), mfa
 
 const INVALID_LOGIN = () => new HttpError(401, 'invalid_credentials', '이메일 또는 비밀번호가 맞지 않습니다.');
 const INVALID_CODE = () => new HttpError(401, 'invalid_code', '인증 코드가 맞지 않습니다.');
+/** 활성 계정 행의 변경 표식(updated_at 마이크로초 문자열, DB 시계). 비활성·삭제면 null */
+const accountStamp = async (tx: Tx, userId: string): Promise<string | null> =>
+  rowsOf<{ s: string }>(
+    await tx.execute(sql`select updated_at::text as s from app.app_user
+                          where id = ${userId} and status = 'active' and deleted_at is null`),
+  )[0]?.s ?? null;
 /** DB 함수가 규칙으로 거부했는가(RAISE EXCEPTION = P0001, 문구 일부로 구분). 그 밖의 오류(연결 끊김 등)는 500으로 올린다 */
 const dbRejected = (e: unknown, ...texts: string[]) =>
   pgCause(e).code === 'P0001' && texts.some((t) => (pgCause(e).message ?? '').includes(t));
@@ -228,9 +234,10 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         }
         if (u.totp_enabled) {
           const iat = nowSec();
+          const uat = await deps.db.user(u.user_id, (tx) => accountStamp(tx, u.user_id));
           return {
             mfaRequired: true as const,
-            mfaToken: signJwt(deps.jwtSecret, { use: 'mfa', sub: u.user_id, iat, exp: iat + MFA_PENDING_TTL_SEC }),
+            mfaToken: signJwt(deps.jwtSecret, { use: 'mfa', sub: u.user_id, uat, iat, exp: iat + MFA_PENDING_TTL_SEC }),
           };
         }
         return startSession(req, reply, u.user_id, null);
@@ -259,6 +266,10 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         ]);
         const method = req.body.code ? ('totp' as const) : ('recovery_code' as const);
         const ok = await deps.db.user(p.sub, async (tx) => {
+          // 토큰 발급 뒤 계정 행이 바뀌었으면(비밀번호 재설정은 updated_at 을 갱신) 또는 비활성이면 이 MFA 대기 토큰은 무효.
+          // 재설정 전에 받은 토큰으로 재설정 뒤 세션을 만드는 것을 막는다. TOTP 시도를 쓰기 전에 거부한다
+          const stamp = await accountStamp(tx, p.sub);
+          if (!stamp || stamp !== p.uat) return 'stale' as const;
           const good = req.body.code
             ? await checkTotp(tx, req.body.code, false)
             : rowsOf<{ ok: boolean }>(
@@ -270,6 +281,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           else if (method === 'recovery_code') await audit(tx, req, { action: 'mfa_recovery_used', actorId: p.sub });
           return good;
         });
+        if (ok === 'stale') throw new HttpError(401, 'mfa_expired', '다시 로그인해 주세요.');
         if (!ok) throw INVALID_CODE();
         return startSession(req, reply, p.sub, method);
       },

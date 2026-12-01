@@ -20,6 +20,8 @@ export interface AccessClaims {
 export interface MfaPendingClaims {
   use: 'mfa';
   sub: string;
+  /** 발급 시점 계정 행 표식(app_user.updated_at, DB 시계). 바뀌었으면(비밀번호 재설정 등) 토큰 무효 */
+  uat: string | null;
   iat: number;
   exp: number;
 }

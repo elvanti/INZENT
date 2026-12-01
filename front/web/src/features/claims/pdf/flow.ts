@@ -49,6 +49,19 @@ export interface ClaimDocumentsResult {
 
 const now = () => performance.now();
 
+/**
+ * 청구서에 신원(주민번호)을 찍을 역할 → 고객 id. 피보험자 당사자 행이 **아예 없을 때만** 청구의 피보험 고객으로 대신한다.
+ * 행이 있는데 고객 연결이 없으면(이름을 고쳐 연결이 풀린 경우 등) 대신하지 않는다 — 찍히는 이름과 다른 사람의 주민번호가 들어간다.
+ */
+export function partyCustomerIds(
+  items: readonly { role: string; customerId: string | null }[],
+  insuredCustomerId: string | null,
+): Map<string, string | null> {
+  const roles = new Map(items.map((p) => [p.role, p.customerId]));
+  if (!roles.has('insured') && insuredCustomerId) roles.set('insured', insuredCustomerId);
+  return roles;
+}
+
 /** 파일 하나: 이 기기 앞 래핑본(기기 + 최근 MFA) + 암호문 → 이 기기에서 복호화한 바이트 */
 function openFile(fileId: string): Flow<Uint8Array> {
   return async (dispatch, getState) => {
@@ -183,9 +196,8 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
     };
     const identitiesFor = async (items: Awaited<ReturnType<typeof loadParties>>) => {
       const out: Record<string, OverlayIdentity> = {};
-      const roles = new Map(items.map((p) => [p.role as string, p.customerId]));
-      if (!roles.get('insured') && claim.insuredCustomerId) roles.set('insured', claim.insuredCustomerId);
-      for (const [role, customerId] of roles) if (customerId) out[role] = await identityOf(customerId);
+      for (const [role, customerId] of partyCustomerIds(items, claim.insuredCustomerId))
+        if (customerId) out[role] = await identityOf(customerId);
       return out;
     };
     const baseForms = new Map<string, { pdf: Uint8Array; fieldMap: Record<string, unknown>[] } | null>();

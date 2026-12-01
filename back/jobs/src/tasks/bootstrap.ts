@@ -10,6 +10,8 @@ export interface BootstrapReport {
   tenantKek: { inserted: number };
   /** DB 환경 표식(ref.deployment_env, 0038). BZ_ENV 가 비운영 값일 때만 쓴다 — 운영은 쓰지 않으므로 없다 */
   deploymentEnv?: string;
+  /** 비운영이 아닌 bootstrap 이 남아 있던 비운영 표식을 지웠다 */
+  deploymentEnvCleared?: true;
 }
 
 class BootstrapError extends Error {
@@ -47,13 +49,17 @@ export async function bootstrap(db: Sql, opts: { totpKmsVersion: number; env?: s
     kmsKeyVersion: { id, inserted: ins.rows.length },
     tenantKek: { inserted: kek.rows.length },
   };
-  // 비운영 표식(S6-b): seed:import --overwrite-published 의 DB 함수가 이 행이 있을 때만 동작한다. 운영 bootstrap 은 쓰지 않는다
+  // 비운영 표식(S6-b): seed:import --overwrite-published 의 DB 함수가 이 행이 있을 때만 동작한다.
+  // 비운영이 아니면(운영·미설정) 남아 있는 표식을 지운다 — 스테이징 DB 를 운영으로 올린 경우 옛 표식이 덮어쓰기를 열어 두지 않게
   if (opts.env && ['development', 'staging', 'test'].includes(opts.env)) {
     await db.query(
       `insert into ref.deployment_env (env) values ($1) on conflict (only_row) do update set env = excluded.env`,
       [opts.env],
     );
     report.deploymentEnv = opts.env;
+  } else {
+    const cleared = await db.query(`delete from ref.deployment_env returning env`);
+    if (cleared.rows.length) report.deploymentEnvCleared = true;
   }
   return report;
 }

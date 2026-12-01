@@ -225,7 +225,7 @@ describe('편집 왕복·재서명(0023 commitment)·감사', () => {
       `select actor_id, meta from audit.audit_log where action = 'claim_sensitive_change' and entity_id = $1`,
       [c.id],
     );
-    expect(a.rows.map((x) => ({ ...x }))).toEqual([{ actor_id: P.userId, meta: { reason: 'values_enc_changed', op: 'replace', invalidated: 1, delegate: false } }]);
+    expect(a.rows.map((x) => ({ ...x }))).toEqual([{ actor_id: P.userId, meta: { reason: 'values_enc_changed', op: 'replace', invalidated: 1, revoked: 0, delegate: false } }]);
     // 재서명하면 새 암호문에 묶인 살아 있는 서명
     await signNow(c.id, s.dek);
     expect(await live(c.id)).toBe(1);

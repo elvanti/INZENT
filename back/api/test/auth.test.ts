@@ -245,6 +245,19 @@ describe('TOTP·백업 코드·step-up', () => {
     expect(c.sid).toBe(claims(first).sid);
   });
 
+  it('비밀번호 재설정 전에 받은 MFA 대기 토큰은 재설정 뒤 맞는 코드로도 세션을 만들 수 없다', async () => {
+    clock += 16 * 60_000; // 계정 단위 MFA 시도 제한(15분) 창을 새로 연다 — 다음 잠금 테스트가 그 창을 쓴다
+    const before = (await post('/login', { email: 't@x.com', password: PW })).json().mfaToken as string;
+    expect((await post('/password-reset/request', { email: 't@x.com' })).statusCode).toBe(202);
+    const token = /#token=([A-Za-z0-9_-]+)/.exec(mails.at(-1)!.text)![1]!;
+    expect((await post('/password-reset/confirm', { token, password: PW })).statusCode).toBe(204);
+    const r = await post('/login/mfa', { mfaToken: before, code: code() });
+    expect([r.statusCode, r.json().error.code]).toEqual([401, 'mfa_expired']);
+    // 재설정 뒤 새로 받은 토큰은 그대로 쓸 수 있다
+    const after = (await post('/login', { email: 't@x.com', password: PW })).json().mfaToken as string;
+    expect((await post('/login/mfa', { mfaToken: after, code: code() })).statusCode).toBe(200);
+  });
+
   it('틀린 코드 5번이면 잠금(429), 잠긴 동안은 맞는 코드도 거부', async () => {
     clock += 60_000;
     const mfaToken = (await post('/login', { email: 't@x.com', password: PW })).json().mfaToken;

@@ -399,7 +399,7 @@ describe('seed:import --overwrite-published(비운영 전용)', () => {
     await tamper();
     const b = deps();
     expect(await main(['seed:import', '--publish-drafts', '--overwrite-published'], STAGING, b)).toBe(1);
-    expect(b.errs.join('')).toMatch(/deployment_env is not set/);
+    expect(b.errs.join('')).toMatch(/DB 환경 표식\(없음\)/);
     expect((await run('bootstrap')).last()).not.toHaveProperty('deploymentEnv'); // BZ_ENV 없음 = 표식 안 씀
     const p = deps();
     expect(await main(['bootstrap'], { ...ENV, BZ_ENV: 'production' }, p)).toBe(0);
@@ -407,6 +407,15 @@ describe('seed:import --overwrite-published(비운영 전용)', () => {
     const s = deps();
     expect(await main(['bootstrap'], STAGING, s)).toBe(0);
     expect(s.last()).toMatchObject({ deploymentEnv: 'staging' });
+    // 표식(staging)과 실행 환경(development)이 다르면 덮어쓰지 않는다
+    const m = deps();
+    expect(await main(['seed:import', '--publish-drafts', '--overwrite-published'], { ...ENV, BZ_ENV: 'development' }, m)).toBe(1);
+    expect(m.errs.join('')).toMatch(/DB 환경 표식\(staging\)이 BZ_ENV\(development\)와 다르다/);
+    // 스테이징 DB 를 운영으로 올린 경우: 운영 bootstrap 이 남아 있던 표식을 지운다
+    const p2 = deps();
+    expect(await main(['bootstrap'], { ...ENV, BZ_ENV: 'production' }, p2)).toBe(0);
+    expect(p2.last()).toMatchObject({ deploymentEnvCleared: true });
+    expect((await pg.query(`select 1 from ref.deployment_env`)).rows).toHaveLength(0);
   });
 
   it('production·미설정이면 옵션만 줘도 exit 2, 아무것도 바꾸지 않는다', async () => {
