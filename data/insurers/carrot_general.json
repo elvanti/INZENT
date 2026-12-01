@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": 18,
+  "code": "carrot_general",
+  "name": "캐롯손해보험",
+  "shortName": "캐롯손해",
+  "callCenterPhone": "15660300",
+  "active": false,
+  "mergedInto": "hanwha_general",
+  "lines": [
+    {
+      "line": "dental",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "치과치료확인서 전용(2026-11-27 사용자 구성안: 치아 양식 보유 32곳에 캐롯 포함). 일반 청구는 한화손해 합병으로 대상 아님. 팩스는 고객이 고객센터(1566-0300)·웹에서 가상팩스 번호를 발급받는다."
+    }
+  ]
+}

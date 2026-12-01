@@ -1,0 +1,775 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "aig_general",
+  "version": 1,
+  "status": "published",
+  "basePdf": {
+    "key": "aig_general/dental.pdf",
+    "sha256": "0d2eff3f6e6110a4ea53ed3a5279edbbe7031a2f5bab1a33e74f39c89693cc68"
+  },
+  "fieldMap": [
+    {
+      "source": "party.insured.name",
+      "kind": "text",
+      "page": 1,
+      "x": 82,
+      "y": 714,
+      "w": 130,
+      "size": 8
+    },
+    {
+      "source": "party.insured.rrn",
+      "kind": "text",
+      "page": 1,
+      "x": 276.1,
+      "y": 714,
+      "w": 133.9,
+      "size": 8
+    },
+    {
+      "source": "field.onset_cause",
+      "kind": "check",
+      "page": 1,
+      "x": 506,
+      "y": 714,
+      "size": 8,
+      "value": "disease"
+    },
+    {
+      "source": "field.onset_cause",
+      "kind": "check",
+      "page": 1,
+      "x": 542,
+      "y": 714,
+      "size": 8,
+      "value": "injury"
+    },
+    {
+      "source": "field.first_visit_date.year",
+      "kind": "text",
+      "page": 1,
+      "x": 466,
+      "y": 689,
+      "size": 8
+    },
+    {
+      "source": "field.first_visit_date.month",
+      "kind": "text",
+      "page": 1,
+      "x": 503,
+      "y": 689,
+      "size": 8
+    },
+    {
+      "source": "field.first_visit_date.day",
+      "kind": "text",
+      "page": 1,
+      "x": 536,
+      "y": 689,
+      "size": 8
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 80.6,
+      "y": 659,
+      "size": 8,
+      "value": "18"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 111.8,
+      "y": 659,
+      "size": 8,
+      "value": "17"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 143,
+      "y": 659,
+      "size": 8,
+      "value": "16"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 174.2,
+      "y": 659,
+      "size": 8,
+      "value": "15"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 205.4,
+      "y": 659,
+      "size": 8,
+      "value": "14"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 236.6,
+      "y": 659,
+      "size": 8,
+      "value": "13"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 267.8,
+      "y": 659,
+      "size": 8,
+      "value": "12"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 299,
+      "y": 659,
+      "size": 8,
+      "value": "11"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 330,
+      "y": 659,
+      "size": 8,
+      "value": "21"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 361.1,
+      "y": 659,
+      "size": 8,
+      "value": "22"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 392.3,
+      "y": 659,
+      "size": 8,
+      "value": "23"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 423.4,
+      "y": 659,
+      "size": 8,
+      "value": "24"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 454.6,
+      "y": 659,
+      "size": 8,
+      "value": "25"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 485.7,
+      "y": 659,
+      "size": 8,
+      "value": "26"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 516.9,
+      "y": 659,
+      "size": 8,
+      "value": "27"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 548,
+      "y": 659,
+      "size": 8,
+      "value": "28"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 80.6,
+      "y": 645,
+      "size": 8,
+      "value": "48"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 111.8,
+      "y": 645,
+      "size": 8,
+      "value": "47"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 143,
+      "y": 645,
+      "size": 8,
+      "value": "46"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 174.2,
+      "y": 645,
+      "size": 8,
+      "value": "45"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 205.4,
+      "y": 645,
+      "size": 8,
+      "value": "44"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 236.6,
+      "y": 645,
+      "size": 8,
+      "value": "43"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 267.8,
+      "y": 645,
+      "size": 8,
+      "value": "42"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 299,
+      "y": 645,
+      "size": 8,
+      "value": "41"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 330,
+      "y": 645,
+      "size": 8,
+      "value": "31"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 361.1,
+      "y": 645,
+      "size": 8,
+      "value": "32"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 392.3,
+      "y": 645,
+      "size": 8,
+      "value": "33"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 423.4,
+      "y": 645,
+      "size": 8,
+      "value": "34"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 454.6,
+      "y": 645,
+      "size": 8,
+      "value": "35"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 485.7,
+      "y": 645,
+      "size": 8,
+      "value": "36"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 516.9,
+      "y": 645,
+      "size": 8,
+      "value": "37"
+    },
+    {
+      "source": "field.missing_teeth",
+      "kind": "check",
+      "page": 1,
+      "x": 548,
+      "y": 645,
+      "size": 8,
+      "value": "38"
+    },
+    {
+      "source": "field.treatments",
+      "kind": "table",
+      "page": 1,
+      "rows": [566, 548, 529],
+      "size": 7,
+      "match": {
+        "key": "category",
+        "in": ["direct_filling", "indirect_filling"]
+      },
+      "columns": [
+        {
+          "key": "tooth_kind",
+          "x": 36,
+          "kind": "check",
+          "value": "permanent"
+        },
+        {
+          "key": "tooth_kind",
+          "x": 77,
+          "kind": "check",
+          "value": "primary"
+        },
+        {
+          "key": "category",
+          "x": 188,
+          "kind": "check",
+          "value": "indirect_filling"
+        },
+        {
+          "key": "category",
+          "x": 236,
+          "kind": "check",
+          "value": "direct_filling"
+        },
+        {
+          "key": "tooth_no",
+          "x": 110,
+          "w": 26
+        },
+        {
+          "key": "disease_code",
+          "x": 138,
+          "w": 40
+        },
+        {
+          "key": "diagnosis_date.year",
+          "x": 411
+        },
+        {
+          "key": "diagnosis_date.month",
+          "x": 440
+        },
+        {
+          "key": "diagnosis_date.day",
+          "x": 461
+        },
+        {
+          "key": "end_date.year",
+          "x": 495
+        },
+        {
+          "key": "end_date.month",
+          "x": 525
+        },
+        {
+          "key": "end_date.day",
+          "x": 545
+        }
+      ]
+    },
+    {
+      "source": "field.treatments",
+      "kind": "table",
+      "page": 1,
+      "rows": [462, 444, 425],
+      "size": 7,
+      "match": {
+        "key": "category",
+        "in": ["extraction", "implant", "bridge", "denture"]
+      },
+      "columns": [
+        {
+          "key": "tooth_kind",
+          "x": 36,
+          "kind": "check",
+          "value": "permanent"
+        },
+        {
+          "key": "tooth_kind",
+          "x": 77,
+          "kind": "check",
+          "value": "primary"
+        },
+        {
+          "key": "category",
+          "x": 179,
+          "kind": "check",
+          "value": "extraction"
+        },
+        {
+          "key": "category",
+          "x": 231,
+          "kind": "check",
+          "value": "implant"
+        },
+        {
+          "key": "category",
+          "x": 275,
+          "kind": "check",
+          "value": "bridge"
+        },
+        {
+          "key": "category",
+          "x": 310,
+          "kind": "check",
+          "value": "denture"
+        },
+        {
+          "key": "tooth_no",
+          "x": 106,
+          "w": 24
+        },
+        {
+          "key": "disease_code",
+          "x": 132,
+          "w": 40
+        },
+        {
+          "key": "diagnosis_date.year",
+          "x": 343
+        },
+        {
+          "key": "diagnosis_date.month",
+          "x": 372
+        },
+        {
+          "key": "diagnosis_date.day",
+          "x": 393
+        },
+        {
+          "key": "extraction_date.year",
+          "x": 419
+        },
+        {
+          "key": "extraction_date.month",
+          "x": 448
+        },
+        {
+          "key": "extraction_date.day",
+          "x": 470
+        },
+        {
+          "key": "end_date.year",
+          "x": 495
+        },
+        {
+          "key": "end_date.month",
+          "x": 525
+        },
+        {
+          "key": "end_date.day",
+          "x": 545
+        }
+      ]
+    },
+    {
+      "source": "field.treatments",
+      "kind": "table",
+      "page": 1,
+      "rows": [344, 321],
+      "size": 7,
+      "match": {
+        "key": "category",
+        "in": ["bone_graft"]
+      },
+      "columns": [
+        {
+          "key": "tooth_no",
+          "x": 110,
+          "w": 26
+        },
+        {
+          "key": "disease_code",
+          "x": 138,
+          "w": 40
+        },
+        {
+          "key": "diagnosis_date.year",
+          "x": 411
+        },
+        {
+          "key": "diagnosis_date.month",
+          "x": 440
+        },
+        {
+          "key": "diagnosis_date.day",
+          "x": 461
+        },
+        {
+          "key": "end_date.year",
+          "x": 495
+        },
+        {
+          "key": "end_date.month",
+          "x": 525
+        },
+        {
+          "key": "end_date.day",
+          "x": 545
+        }
+      ]
+    },
+    {
+      "source": "field.treatments",
+      "kind": "table",
+      "page": 1,
+      "rows": [299, 281, 262],
+      "size": 7,
+      "match": {
+        "key": "category",
+        "in": ["crown", "root_canal"]
+      },
+      "columns": [
+        {
+          "key": "category",
+          "x": 185,
+          "kind": "check",
+          "value": "crown"
+        },
+        {
+          "key": "category",
+          "x": 277,
+          "kind": "check",
+          "value": "root_canal"
+        },
+        {
+          "key": "tooth_no",
+          "x": 110,
+          "w": 26
+        },
+        {
+          "key": "disease_code",
+          "x": 138,
+          "w": 40
+        },
+        {
+          "key": "diagnosis_date.year",
+          "x": 411
+        },
+        {
+          "key": "diagnosis_date.month",
+          "x": 440
+        },
+        {
+          "key": "diagnosis_date.day",
+          "x": 461
+        },
+        {
+          "key": "end_date.year",
+          "x": 495
+        },
+        {
+          "key": "end_date.month",
+          "x": 525
+        },
+        {
+          "key": "end_date.day",
+          "x": 545
+        }
+      ]
+    },
+    {
+      "source": "field.treatments",
+      "kind": "table",
+      "page": 1,
+      "rows": [244],
+      "size": 7,
+      "match": {
+        "key": "category",
+        "in": ["scaling"]
+      },
+      "columns": [
+        {
+          "key": "tooth_no",
+          "x": 110,
+          "w": 26
+        },
+        {
+          "key": "disease_code",
+          "x": 138,
+          "w": 40
+        },
+        {
+          "key": "diagnosis_date.year",
+          "x": 411
+        },
+        {
+          "key": "diagnosis_date.month",
+          "x": 440
+        },
+        {
+          "key": "diagnosis_date.day",
+          "x": 461
+        },
+        {
+          "key": "end_date.year",
+          "x": 495
+        },
+        {
+          "key": "end_date.month",
+          "x": 525
+        },
+        {
+          "key": "end_date.day",
+          "x": 545
+        }
+      ]
+    },
+    {
+      "source": "field.treatments",
+      "kind": "table",
+      "page": 1,
+      "rows": [226, 207, 189],
+      "size": 7,
+      "match": {
+        "key": "category",
+        "in": ["imaging"]
+      },
+      "columns": [
+        {
+          "key": "tooth_no",
+          "x": 110,
+          "w": 26
+        },
+        {
+          "key": "disease_code",
+          "x": 138,
+          "w": 40
+        },
+        {
+          "key": "diagnosis_date.year",
+          "x": 411
+        },
+        {
+          "key": "diagnosis_date.month",
+          "x": 440
+        },
+        {
+          "key": "diagnosis_date.day",
+          "x": 461
+        },
+        {
+          "key": "end_date.year",
+          "x": 495
+        },
+        {
+          "key": "end_date.month",
+          "x": 525
+        },
+        {
+          "key": "end_date.day",
+          "x": 545
+        }
+      ]
+    },
+    {
+      "source": "field.treatments",
+      "kind": "table",
+      "page": 1,
+      "rows": [170, 152],
+      "size": 7,
+      "match": {
+        "key": "category",
+        "in": ["periodontal"]
+      },
+      "columns": [
+        {
+          "key": "tooth_no",
+          "x": 110,
+          "w": 26
+        },
+        {
+          "key": "disease_code",
+          "x": 138,
+          "w": 40
+        },
+        {
+          "key": "diagnosis_date.year",
+          "x": 411
+        },
+        {
+          "key": "diagnosis_date.month",
+          "x": 440
+        },
+        {
+          "key": "diagnosis_date.day",
+          "x": 461
+        },
+        {
+          "key": "end_date.year",
+          "x": 495
+        },
+        {
+          "key": "end_date.month",
+          "x": 525
+        },
+        {
+          "key": "end_date.day",
+          "x": 545
+        }
+      ]
+    }
+  ]
+}
