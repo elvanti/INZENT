@@ -1,0 +1,35 @@
+// DESIGN_SPEC 5-4 공통 done_when (c)~(f): CSS 소스 규칙 검사.
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const SRC = fileURLToPath(new URL('../src/', import.meta.url));
+const TOKENS = readFileSync(fileURLToPath(new URL('../../design-tokens/tokens.css', import.meta.url)), 'utf8');
+const files = readdirSync(SRC)
+  .filter((f) => f.endsWith('.module.css'))
+  .map((f) => ({ f, css: readFileSync(SRC + f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
+const RAW = /--(white|scrim|slate|night|blue|green|red|amber|orange|yellow|sky|teal|gray|neutral)-?/;
+const semantic = new Set([...TOKENS.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]!).filter((n) => !RAW.test(n)));
+
+describe('front/ui CSS 규칙', () => {
+  it('파일이 있다', () => expect(files.length).toBeGreaterThanOrEqual(10));
+  it.each(files)('$f: 하드코딩 색·px 리터럴 없음', ({ css }) => {
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+    expect(css).not.toMatch(/\b\d+(\.\d+)?px\b/);
+  });
+  it.each(files)('$f: 의미 토큰만, 존재하는 변수만', ({ css }) => {
+    for (const m of css.matchAll(/var\((--[a-z0-9-]+)/g)) expect(semantic.has(m[1]!), m[1]).toBe(true);
+  });
+  it.each(files)('$f: :hover는 모두 @media (hover: hover) 안', ({ css }) => {
+    const outside = css.replace(/@media \(hover: hover\)\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+    expect(outside).not.toContain(':hover');
+  });
+  it('입력류 font는 var(--font-input)', () => {
+    const control = files.find((x) => x.f === 'control.module.css')!.css;
+    expect(control).toMatch(/\.control\s*\{[^}]*font:\s*var\(--font-input\)/);
+    for (const { f, css } of files) for (const m of css.matchAll(/(?:input|textarea|select)[^{]*\{[^}]*font:\s*([^;]+);/g)) expect(m[1], f).toBe('var(--font-input)');
+  });
+  it('transition·animation이 있는 파일은 reduced-motion을 끈다', () => {
+    for (const { f, css } of files) if (/transition:|animation:/.test(css.replace(/@media \(prefers-reduced-motion[\s\S]*$/, ''))) expect(css, f).toMatch(/prefers-reduced-motion: reduce/);
+  });
+});

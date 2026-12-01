@@ -1,0 +1,2488 @@
+import { baseApi as api } from './baseApi';
+const injectedRtkApi = api.injectEndpoints({
+  endpoints: (build) => ({
+    getHealth: build.query<GetHealthApiResponse, GetHealthApiArg>({
+      query: () => ({ url: `/v1/health` }),
+    }),
+    signup: build.mutation<SignupApiResponse, SignupApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/signup`, method: 'POST', body: queryArg.body }),
+    }),
+    login: build.mutation<LoginApiResponse, LoginApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/login`, method: 'POST', body: queryArg.body }),
+    }),
+    loginMfa: build.mutation<LoginMfaApiResponse, LoginMfaApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/login/mfa`, method: 'POST', body: queryArg.body }),
+    }),
+    logout: build.mutation<LogoutApiResponse, LogoutApiArg>({
+      query: () => ({ url: `/v1/auth/logout`, method: 'POST' }),
+    }),
+    passwordResetRequest: build.mutation<PasswordResetRequestApiResponse, PasswordResetRequestApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/password-reset/request`, method: 'POST', body: queryArg.body }),
+    }),
+    passwordResetConfirm: build.mutation<PasswordResetConfirmApiResponse, PasswordResetConfirmApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/password-reset/confirm`, method: 'POST', body: queryArg.body }),
+    }),
+    totpSetup: build.mutation<TotpSetupApiResponse, TotpSetupApiArg>({
+      query: () => ({ url: `/v1/auth/totp/setup`, method: 'POST' }),
+    }),
+    totpConfirm: build.mutation<TotpConfirmApiResponse, TotpConfirmApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/totp/confirm`, method: 'POST', body: queryArg.body }),
+    }),
+    totpStepUp: build.mutation<TotpStepUpApiResponse, TotpStepUpApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/totp/verify`, method: 'POST', body: queryArg.body }),
+    }),
+    acceptInvitation: build.mutation<AcceptInvitationApiResponse, AcceptInvitationApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/invitations/accept`, method: 'POST', body: queryArg.body }),
+    }),
+    getMe: build.query<GetMeApiResponse, GetMeApiArg>({
+      query: () => ({ url: `/v1/me` }),
+    }),
+    switchTenant: build.mutation<SwitchTenantApiResponse, SwitchTenantApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/active-tenant`, method: 'POST', body: queryArg.body }),
+    }),
+    getFeatures: build.query<GetFeaturesApiResponse, GetFeaturesApiArg>({
+      query: () => ({ url: `/v1/me/features` }),
+    }),
+    listMembers: build.query<ListMembersApiResponse, ListMembersApiArg>({
+      query: () => ({ url: `/v1/tenant/members` }),
+    }),
+    changeMemberRole: build.mutation<ChangeMemberRoleApiResponse, ChangeMemberRoleApiArg>({
+      query: (queryArg) => ({ url: `/v1/tenant/members/${queryArg.userId}`, method: 'PATCH', body: queryArg.body }),
+    }),
+    createInvitation: build.mutation<CreateInvitationApiResponse, CreateInvitationApiArg>({
+      query: (queryArg) => ({ url: `/v1/tenant/invitations`, method: 'POST', body: queryArg.body }),
+    }),
+    listAudit: build.query<ListAuditApiResponse, ListAuditApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/audit`,
+        params: {
+          before: queryArg.before,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
+    listCustomers: build.query<ListCustomersApiResponse, ListCustomersApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/customers`,
+        params: {
+          q: queryArg.q,
+          sort: queryArg.sort,
+          limit: queryArg.limit,
+          offset: queryArg.offset,
+        },
+      }),
+    }),
+    createCustomer: build.mutation<CreateCustomerApiResponse, CreateCustomerApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers`, method: 'POST', body: queryArg.body }),
+    }),
+    getCustomer: build.query<GetCustomerApiResponse, GetCustomerApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}` }),
+    }),
+    updateCustomer: build.mutation<UpdateCustomerApiResponse, UpdateCustomerApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}`, method: 'PATCH', body: queryArg.body }),
+    }),
+    deleteCustomer: build.mutation<DeleteCustomerApiResponse, DeleteCustomerApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}`, method: 'DELETE' }),
+    }),
+    listClaims: build.query<ListClaimsApiResponse, ListClaimsApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/claims`,
+        params: {
+          tab: queryArg.tab,
+          customerId: queryArg.customerId,
+          limit: queryArg.limit,
+          offset: queryArg.offset,
+        },
+      }),
+    }),
+    createClaim: build.mutation<CreateClaimApiResponse, CreateClaimApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims`, method: 'POST', body: queryArg.body }),
+    }),
+    getClaim: build.query<GetClaimApiResponse, GetClaimApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}` }),
+    }),
+    updateClaim: build.mutation<UpdateClaimApiResponse, UpdateClaimApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}`, method: 'PATCH', body: queryArg.body }),
+    }),
+    deleteClaim: build.mutation<DeleteClaimApiResponse, DeleteClaimApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}`, method: 'DELETE' }),
+    }),
+    setClaimNotes: build.mutation<SetClaimNotesApiResponse, SetClaimNotesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/notes`, method: 'PUT', body: queryArg.body }),
+    }),
+    setClaimTargets: build.mutation<SetClaimTargetsApiResponse, SetClaimTargetsApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/targets`, method: 'PUT', body: queryArg.body }),
+    }),
+    transitionClaim: build.mutation<TransitionClaimApiResponse, TransitionClaimApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/status`, method: 'POST', body: queryArg.body }),
+    }),
+    reclaimClaim: build.mutation<ReclaimClaimApiResponse, ReclaimClaimApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/reclaim`, method: 'POST' }),
+    }),
+    recordDeliveryOutcome: build.mutation<RecordDeliveryOutcomeApiResponse, RecordDeliveryOutcomeApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/claim-targets/${queryArg.targetId}/transmissions`,
+        method: 'POST',
+        body: queryArg.body,
+      }),
+    }),
+    getClaimDelivery: build.query<GetClaimDeliveryApiResponse, GetClaimDeliveryApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.claimId}/delivery` }),
+    }),
+    listRelations: build.query<ListRelationsApiResponse, ListRelationsApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/relations` }),
+    }),
+    addRelation: build.mutation<AddRelationApiResponse, AddRelationApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/relations`, method: 'POST', body: queryArg.body }),
+    }),
+    removeRelation: build.mutation<RemoveRelationApiResponse, RemoveRelationApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/relations/${queryArg.relatedId}`, method: 'DELETE' }),
+    }),
+    listPolicies: build.query<ListPoliciesApiResponse, ListPoliciesApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/policies` }),
+    }),
+    createPolicy: build.mutation<CreatePolicyApiResponse, CreatePolicyApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/policies`, method: 'POST', body: queryArg.body }),
+    }),
+    updatePolicy: build.mutation<UpdatePolicyApiResponse, UpdatePolicyApiArg>({
+      query: (queryArg) => ({ url: `/v1/policies/${queryArg.id}`, method: 'PATCH', body: queryArg.body }),
+    }),
+    deletePolicy: build.mutation<DeletePolicyApiResponse, DeletePolicyApiArg>({
+      query: (queryArg) => ({ url: `/v1/policies/${queryArg.id}`, method: 'DELETE' }),
+    }),
+    setPolicyCertificate: build.mutation<SetPolicyCertificateApiResponse, SetPolicyCertificateApiArg>({
+      query: (queryArg) => ({ url: `/v1/policies/${queryArg.id}/certificate`, method: 'PUT', body: queryArg.body }),
+    }),
+    registerFirstDevice: build.mutation<RegisterFirstDeviceApiResponse, RegisterFirstDeviceApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/first`, method: 'POST', body: queryArg.body }),
+    }),
+    useDevice: build.mutation<UseDeviceApiResponse, UseDeviceApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/${queryArg.id}/use`, method: 'POST' }),
+    }),
+    listDevices: build.query<ListDevicesApiResponse, ListDevicesApiArg>({
+      query: () => ({ url: `/v1/devices` }),
+    }),
+    ackKeySetup: build.mutation<AckKeySetupApiResponse, AckKeySetupApiArg>({
+      query: () => ({ url: `/v1/me/key-setup-ack`, method: 'POST' }),
+    }),
+    recipientKeys: build.query<RecipientKeysApiResponse, RecipientKeysApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/recipient-keys`,
+        params: {
+          ownerUserId: queryArg.ownerUserId,
+        },
+      }),
+    }),
+    requestDeviceEnrollment: build.mutation<RequestDeviceEnrollmentApiResponse, RequestDeviceEnrollmentApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/enrollments`, method: 'POST', body: queryArg.body }),
+    }),
+    getDeviceEnrollment: build.query<GetDeviceEnrollmentApiResponse, GetDeviceEnrollmentApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/enrollments/${queryArg.id}` }),
+    }),
+    verifyDeviceEnrollmentCode: build.mutation<VerifyDeviceEnrollmentCodeApiResponse, VerifyDeviceEnrollmentCodeApiArg>(
+      {
+        query: (queryArg) => ({ url: `/v1/devices/enrollments/verify`, method: 'POST', body: queryArg.body }),
+      },
+    ),
+    confirmDeviceEnrollment: build.mutation<ConfirmDeviceEnrollmentApiResponse, ConfirmDeviceEnrollmentApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/devices/enrollments/${queryArg.id}/confirm`,
+        method: 'POST',
+        body: queryArg.body,
+      }),
+    }),
+    getEnrollmentChallenge: build.query<GetEnrollmentChallengeApiResponse, GetEnrollmentChallengeApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/enrollments/${queryArg.id}/challenge` }),
+    }),
+    listEnrollmentRewrap: build.query<ListEnrollmentRewrapApiResponse, ListEnrollmentRewrapApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/devices/enrollments/${queryArg.id}/rewrap`,
+        headers: {
+          'x-approver-proof': queryArg['x-approver-proof'],
+        },
+        params: {
+          after: queryArg.after,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
+    submitEnrollmentRewrap: build.mutation<SubmitEnrollmentRewrapApiResponse, SubmitEnrollmentRewrapApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/devices/enrollments/${queryArg.id}/rewrap`,
+        method: 'POST',
+        body: queryArg.body,
+        headers: {
+          'x-approver-proof': queryArg['x-approver-proof'],
+        },
+      }),
+    }),
+    activateDeviceEnrollment: build.mutation<ActivateDeviceEnrollmentApiResponse, ActivateDeviceEnrollmentApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/devices/enrollments/${queryArg.id}/activate`,
+        method: 'POST',
+        headers: {
+          'x-approver-proof': queryArg['x-approver-proof'],
+        },
+      }),
+    }),
+    getRevokeChallenge: build.mutation<GetRevokeChallengeApiResponse, GetRevokeChallengeApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/${queryArg.id}/revoke/challenge`, method: 'POST' }),
+    }),
+    revokeDevice: build.mutation<RevokeDeviceApiResponse, RevokeDeviceApiArg>({
+      query: (queryArg) => ({ url: `/v1/devices/${queryArg.id}/revoke`, method: 'POST', body: queryArg.body }),
+    }),
+    putCustomerSensitive: build.mutation<PutCustomerSensitiveApiResponse, PutCustomerSensitiveApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/sensitive`, method: 'PUT', body: queryArg.body }),
+    }),
+    getCustomerSensitive: build.query<GetCustomerSensitiveApiResponse, GetCustomerSensitiveApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/sensitive` }),
+    }),
+    listCustomerAccounts: build.query<ListCustomerAccountsApiResponse, ListCustomerAccountsApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts` }),
+    }),
+    addCustomerAccount: build.mutation<AddCustomerAccountApiResponse, AddCustomerAccountApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts`, method: 'POST', body: queryArg.body }),
+    }),
+    deleteCustomerAccount: build.mutation<DeleteCustomerAccountApiResponse, DeleteCustomerAccountApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts/${queryArg.accountId}`, method: 'DELETE' }),
+    }),
+    getCustomerAccountSensitive: build.query<GetCustomerAccountSensitiveApiResponse, GetCustomerAccountSensitiveApiArg>(
+      {
+        query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts/${queryArg.accountId}/sensitive` }),
+      },
+    ),
+    getCustomerSensitiveView: build.query<GetCustomerSensitiveViewApiResponse, GetCustomerSensitiveViewApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/customers/${queryArg.id}/sensitive-view`,
+        params: {
+          view: queryArg.view,
+        },
+      }),
+    }),
+    getClaimSensitiveView: build.query<GetClaimSensitiveViewApiResponse, GetClaimSensitiveViewApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/claims/${queryArg.id}/sensitive-view`,
+        params: {
+          view: queryArg.view,
+        },
+      }),
+    }),
+    getClaimSensitiveValues: build.query<GetClaimSensitiveValuesApiResponse, GetClaimSensitiveValuesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/sensitive-values` }),
+    }),
+    getFileKey: build.query<GetFileKeyApiResponse, GetFileKeyApiArg>({
+      query: (queryArg) => ({ url: `/v1/files/${queryArg.id}/key` }),
+    }),
+    getSignatureStroke: build.query<GetSignatureStrokeApiResponse, GetSignatureStrokeApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/signatures/${queryArg.signatureId}/stroke` }),
+    }),
+    registerClaimDocuments: build.mutation<RegisterClaimDocumentsApiResponse, RegisterClaimDocumentsApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/documents`, method: 'POST', body: queryArg.body }),
+    }),
+    claimDocumentReady: build.mutation<ClaimDocumentReadyApiResponse, ClaimDocumentReadyApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/document-ready`, method: 'POST', body: queryArg.body }),
+    }),
+    registerFile: build.mutation<RegisterFileApiResponse, RegisterFileApiArg>({
+      query: (queryArg) => ({ url: `/v1/files`, method: 'POST', body: queryArg.body }),
+    }),
+    uploadFileContent: build.mutation<UploadFileContentApiResponse, UploadFileContentApiArg>({
+      query: (queryArg) => ({ url: `/v1/files/${queryArg.id}/content`, method: 'PUT' }),
+    }),
+    downloadFileContent: build.query<DownloadFileContentApiResponse, DownloadFileContentApiArg>({
+      query: (queryArg) => ({ url: `/v1/files/${queryArg.id}/content` }),
+    }),
+    listAttachments: build.query<ListAttachmentsApiResponse, ListAttachmentsApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/attachments` }),
+    }),
+    addAttachment: build.mutation<AddAttachmentApiResponse, AddAttachmentApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/attachments`, method: 'POST', body: queryArg.body }),
+    }),
+    reorderAttachments: build.mutation<ReorderAttachmentsApiResponse, ReorderAttachmentsApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/attachments/order`, method: 'PUT', body: queryArg.body }),
+    }),
+    removeAttachment: build.mutation<RemoveAttachmentApiResponse, RemoveAttachmentApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/claims/${queryArg.id}/attachments/${queryArg.attachmentId}`,
+        method: 'DELETE',
+      }),
+    }),
+    listSignatures: build.query<ListSignaturesApiResponse, ListSignaturesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/signatures` }),
+    }),
+    addInPersonSignature: build.mutation<AddInPersonSignatureApiResponse, AddInPersonSignatureApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/signatures`, method: 'POST', body: queryArg.body }),
+    }),
+    listClaimParties: build.query<ListClaimPartiesApiResponse, ListClaimPartiesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/parties` }),
+    }),
+    setClaimParties: build.mutation<SetClaimPartiesApiResponse, SetClaimPartiesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/parties`, method: 'PUT', body: queryArg.body }),
+    }),
+    prefillClaimParties: build.query<PrefillClaimPartiesApiResponse, PrefillClaimPartiesApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/party-prefill` }),
+    }),
+    listConsentDocuments: build.query<ListConsentDocumentsApiResponse, ListConsentDocumentsApiArg>({
+      query: () => ({ url: `/v1/consent-documents` }),
+    }),
+    customerConsents: build.query<CustomerConsentsApiResponse, CustomerConsentsApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/consents` }),
+    }),
+    recordConsent: build.mutation<RecordConsentApiResponse, RecordConsentApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/consents`, method: 'POST', body: queryArg.body }),
+    }),
+    revokeConsent: build.mutation<RevokeConsentApiResponse, RevokeConsentApiArg>({
+      query: (queryArg) => ({ url: `/v1/consents/${queryArg.id}/revoke`, method: 'POST' }),
+    }),
+    issueSigningLink: build.mutation<IssueSigningLinkApiResponse, IssueSigningLinkApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/signing-links`, method: 'POST', body: queryArg.body }),
+    }),
+    listSigningLinks: build.query<ListSigningLinksApiResponse, ListSigningLinksApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/signing-links` }),
+    }),
+    revokeSigningLink: build.mutation<RevokeSigningLinkApiResponse, RevokeSigningLinkApiArg>({
+      query: (queryArg) => ({ url: `/v1/signing-links/${queryArg.id}/revoke`, method: 'POST' }),
+    }),
+    listAssistantAssignments: build.query<ListAssistantAssignmentsApiResponse, ListAssistantAssignmentsApiArg>({
+      query: () => ({ url: `/v1/tenant/assistant-assignments` }),
+    }),
+    assignAssistant: build.mutation<AssignAssistantApiResponse, AssignAssistantApiArg>({
+      query: (queryArg) => ({ url: `/v1/tenant/assistant-assignments`, method: 'POST', body: queryArg.body }),
+    }),
+    revokeAssistantAssignment: build.mutation<RevokeAssistantAssignmentApiResponse, RevokeAssistantAssignmentApiArg>({
+      query: (queryArg) => ({ url: `/v1/tenant/assistant-assignments/revoke`, method: 'POST', body: queryArg.body }),
+    }),
+    listSupportAccess: build.query<ListSupportAccessApiResponse, ListSupportAccessApiArg>({
+      query: () => ({ url: `/v1/tenant/support-access` }),
+    }),
+    grantSupportAccess: build.mutation<GrantSupportAccessApiResponse, GrantSupportAccessApiArg>({
+      query: (queryArg) => ({ url: `/v1/tenant/support-access`, method: 'POST', body: queryArg.body }),
+    }),
+    revokeSupportAccess: build.mutation<RevokeSupportAccessApiResponse, RevokeSupportAccessApiArg>({
+      query: (queryArg) => ({ url: `/v1/tenant/support-access/${queryArg.id}/revoke`, method: 'POST' }),
+    }),
+    listInsurers: build.query<ListInsurersApiResponse, ListInsurersApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/insurers`,
+        params: {
+          line: queryArg.line,
+        },
+      }),
+    }),
+    getClaimFormLayout: build.query<GetClaimFormLayoutApiResponse, GetClaimFormLayoutApiArg>({
+      query: (queryArg) => ({ url: `/v1/claim-form-layouts/${queryArg.id}` }),
+    }),
+    getClaimFormLayoutPdf: build.query<GetClaimFormLayoutPdfApiResponse, GetClaimFormLayoutPdfApiArg>({
+      query: (queryArg) => ({ url: `/v1/claim-form-layouts/${queryArg.id}/pdf` }),
+    }),
+    listLegalDocuments: build.query<ListLegalDocumentsApiResponse, ListLegalDocumentsApiArg>({
+      query: () => ({ url: `/v1/legal/documents` }),
+    }),
+    getLegalDocument: build.query<GetLegalDocumentApiResponse, GetLegalDocumentApiArg>({
+      query: (queryArg) => ({ url: `/v1/legal/documents/${queryArg.id}` }),
+    }),
+    getMyLegal: build.query<GetMyLegalApiResponse, GetMyLegalApiArg>({
+      query: () => ({ url: `/v1/me/legal` }),
+    }),
+    acceptLegalDocuments: build.mutation<AcceptLegalDocumentsApiResponse, AcceptLegalDocumentsApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/legal/acceptances`, method: 'POST', body: queryArg.body }),
+    }),
+  }),
+  overrideExisting: false,
+});
+export { injectedRtkApi as generatedApi };
+export type GetHealthApiResponse = /** status 200 Default Response */ {
+  status: 'ok';
+  version: string;
+};
+export type GetHealthApiArg = void;
+export type SignupApiResponse = /** status 201 Default Response */ {
+  userId: string;
+  tenantId: string;
+};
+export type SignupApiArg = {
+  body: {
+    email: string;
+    password: string;
+    name: string;
+  };
+};
+export type LoginApiResponse =
+  | /** status 200 Default Response */ {
+      accessToken: string;
+      expiresIn: number;
+    }
+  | {
+      mfaRequired: true;
+      mfaToken: string;
+    };
+export type LoginApiArg = {
+  body: {
+    email: string;
+    password: string;
+  };
+};
+export type LoginMfaApiResponse = /** status 200 Default Response */ {
+  accessToken: string;
+  expiresIn: number;
+};
+export type LoginMfaApiArg = {
+  body: {
+    mfaToken: string;
+    code?: string;
+    recoveryCode?: string;
+  };
+};
+export type LogoutApiResponse = unknown;
+export type LogoutApiArg = void;
+export type PasswordResetRequestApiResponse = unknown;
+export type PasswordResetRequestApiArg = {
+  body: {
+    email: string;
+  };
+};
+export type PasswordResetConfirmApiResponse = unknown;
+export type PasswordResetConfirmApiArg = {
+  body: {
+    token: string;
+    password: string;
+  };
+};
+export type TotpSetupApiResponse = /** status 200 Default Response */ {
+  secret: string;
+  otpauthUri: string;
+};
+export type TotpSetupApiArg = void;
+export type TotpConfirmApiResponse = /** status 200 Default Response */ {
+  recoveryCodes: string[];
+};
+export type TotpConfirmApiArg = {
+  body: {
+    code: string;
+  };
+};
+export type TotpStepUpApiResponse = /** status 200 Default Response */ {
+  accessToken: string;
+  expiresIn: number;
+};
+export type TotpStepUpApiArg = {
+  body: {
+    code: string;
+  };
+};
+export type AcceptInvitationApiResponse = /** status 200 Default Response */ {
+  tenantId: string;
+};
+export type AcceptInvitationApiArg = {
+  body: {
+    token: string;
+  };
+};
+export type GetMeApiResponse = /** status 200 Default Response */ {
+  user: {
+    id: string;
+    email: string;
+    name: string;
+  };
+  activeTenantId: string | null;
+  memberships: {
+    tenantId: string;
+    tenantName: string;
+    kind: string;
+    role: 'owner' | 'admin' | 'planner' | 'assistant';
+  }[];
+  security: {
+    totpEnabled: boolean;
+    keySetupDoneAt: string | null;
+    sessionDeviceId: string | null;
+    mfaAt: number | null;
+  };
+  legalPending: boolean;
+};
+export type GetMeApiArg = void;
+export type SwitchTenantApiResponse = /** status 200 Default Response */ {
+  accessToken: string;
+  expiresIn: number;
+};
+export type SwitchTenantApiArg = {
+  body: {
+    tenantId: string;
+  };
+};
+export type GetFeaturesApiResponse = /** status 200 Default Response */ {
+  features: {
+    [key: string]: boolean;
+  };
+};
+export type GetFeaturesApiArg = void;
+export type ListMembersApiResponse = /** status 200 Default Response */ {
+  members: {
+    userId: string;
+    name: string;
+    email: string;
+    role: 'owner' | 'admin' | 'planner' | 'assistant';
+    status: string;
+  }[];
+};
+export type ListMembersApiArg = void;
+export type ChangeMemberRoleApiResponse = /** status 200 Default Response */ {
+  userId: string;
+  role: 'owner' | 'admin' | 'planner' | 'assistant';
+};
+export type ChangeMemberRoleApiArg = {
+  userId: string;
+  body: {
+    role: 'owner' | 'admin' | 'planner' | 'assistant';
+  };
+};
+export type CreateInvitationApiResponse = /** status 201 Default Response */ {
+  invitationId: string;
+  expiresAt: string;
+  mailSent: boolean;
+};
+export type CreateInvitationApiArg = {
+  body: {
+    email: string;
+    role: 'admin' | 'planner' | 'assistant';
+  };
+};
+export type ListAuditApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: number;
+    action: string;
+    actorType: string;
+    actorId: string | null;
+    entityType: string | null;
+    entityId: string | null;
+    at: string;
+    meta: {
+      [key: string]: unknown;
+    };
+  }[];
+  nextBefore: number | null;
+};
+export type ListAuditApiArg = {
+  before?: number;
+  limit?: number;
+};
+export type ListCustomersApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    name: string;
+    phone: string | null;
+    birthDate: string | null;
+    gender: ('M' | 'F') | null;
+    rrnMasked: string;
+    ownerUserId: string;
+    updatedAt: string;
+  }[];
+  total: number;
+};
+export type ListCustomersApiArg = {
+  q?: string;
+  sort?: 'name' | 'recent';
+  limit?: number;
+  offset?: number;
+};
+export type CreateCustomerApiResponse = /** status 201 Default Response */ {
+  id: string;
+  ownerUserId: string;
+  createdByUserId: string;
+  customerType: string;
+  name: string;
+  phone: string | null;
+  birthDate: string | null;
+  gender: ('M' | 'F') | null;
+  rrnMasked: string;
+  rrnStored: boolean;
+  jobCode: string | null;
+  jobText: string | null;
+  workplaceName: string | null;
+  homeAddress: string | null;
+  homeAddressDetail: string | null;
+  officeAddress: string | null;
+  officeAddressDetail: string | null;
+  isDriver: boolean | null;
+  drivingType: ('commercial' | 'private' | 'none') | null;
+  memo: string | null;
+  createdVia: string;
+  version: number;
+  updatedAt: string;
+};
+export type CreateCustomerApiArg = {
+  body: {
+    id?: string;
+    fields: {
+      [key: string]: unknown;
+    };
+    ownerUserId?: string;
+    allowDuplicate?: boolean;
+  };
+};
+export type GetCustomerApiResponse = /** status 200 Default Response */ {
+  id: string;
+  ownerUserId: string;
+  createdByUserId: string;
+  customerType: string;
+  name: string;
+  phone: string | null;
+  birthDate: string | null;
+  gender: ('M' | 'F') | null;
+  rrnMasked: string;
+  rrnStored: boolean;
+  jobCode: string | null;
+  jobText: string | null;
+  workplaceName: string | null;
+  homeAddress: string | null;
+  homeAddressDetail: string | null;
+  officeAddress: string | null;
+  officeAddressDetail: string | null;
+  isDriver: boolean | null;
+  drivingType: ('commercial' | 'private' | 'none') | null;
+  memo: string | null;
+  createdVia: string;
+  version: number;
+  updatedAt: string;
+};
+export type GetCustomerApiArg = {
+  id: string;
+};
+export type UpdateCustomerApiResponse = /** status 200 Default Response */ {
+  id: string;
+  ownerUserId: string;
+  createdByUserId: string;
+  customerType: string;
+  name: string;
+  phone: string | null;
+  birthDate: string | null;
+  gender: ('M' | 'F') | null;
+  rrnMasked: string;
+  rrnStored: boolean;
+  jobCode: string | null;
+  jobText: string | null;
+  workplaceName: string | null;
+  homeAddress: string | null;
+  homeAddressDetail: string | null;
+  officeAddress: string | null;
+  officeAddressDetail: string | null;
+  isDriver: boolean | null;
+  drivingType: ('commercial' | 'private' | 'none') | null;
+  memo: string | null;
+  createdVia: string;
+  version: number;
+  updatedAt: string;
+};
+export type UpdateCustomerApiArg = {
+  id: string;
+  body: {
+    version: number;
+    fields: {
+      [key: string]: unknown;
+    };
+  };
+};
+export type DeleteCustomerApiResponse = unknown;
+export type DeleteCustomerApiArg = {
+  id: string;
+};
+export type ListClaimsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    claimNo: number;
+    line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+    status:
+      | 'draft'
+      | 'awaiting_signature'
+      | 'signed'
+      | 'document_ready'
+      | 'sending'
+      | 'sent'
+      | 'partially_failed'
+      | 'failed'
+      | 'canceled';
+    tab: string | null;
+    insuredName: string;
+    insuredCustomerId: string | null;
+    ownerUserId: string;
+    targetCount: number;
+    updatedAt: string;
+  }[];
+  total: number;
+};
+export type ListClaimsApiArg = {
+  tab?: 'all' | 'drafting' | 'untact' | 'failed' | 'completed';
+  customerId?: string;
+  limit?: number;
+  offset?: number;
+};
+export type CreateClaimApiResponse = /** status 201 Default Response */ {
+  id: string;
+  claimNo: number;
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+  status:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  tab: string | null;
+  insuredName: string;
+  insuredCustomerId: string | null;
+  ownerUserId: string;
+  targetCount: number;
+  updatedAt: string;
+  templateId: string;
+  templateVersion: number;
+  signMode: 'in_person' | 'untact';
+  source: string;
+  reclaimOfId: string | null;
+  accidentType: ('disease' | 'injury' | 'traffic') | null;
+  accidentDate: string | null;
+  values: {
+    [key: string]: unknown;
+  };
+  hasSensitiveValues: boolean;
+  memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
+  version: number;
+  targets: {
+    seq: number;
+    insurerId: number;
+    insurerName: string;
+    faxNumber: string | null;
+    isGroupInsurance: boolean;
+    status: string;
+    formLayoutId: string | null;
+  }[];
+};
+export type CreateClaimApiArg = {
+  body: {
+    signMode: 'in_person' | 'untact';
+    insuredCustomerId?: string | null;
+    insuredName: string;
+    accidentType?: ('disease' | 'injury' | 'traffic') | null;
+    accidentDate?: string | null;
+    insuredIsMinor?: boolean;
+    values?: {
+      [key: string]: unknown;
+    };
+    valuesEnc?: string | null;
+    dataKey?: {
+      id: string;
+      generation: number;
+      wraps: {
+        deviceKeyId: string;
+        alg: string;
+        enc: string;
+        wrappedDek: string;
+      }[];
+    };
+    line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+    ownerUserId?: string;
+  };
+};
+export type GetClaimApiResponse = /** status 200 Default Response */ {
+  id: string;
+  claimNo: number;
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+  status:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  tab: string | null;
+  insuredName: string;
+  insuredCustomerId: string | null;
+  ownerUserId: string;
+  targetCount: number;
+  updatedAt: string;
+  templateId: string;
+  templateVersion: number;
+  signMode: 'in_person' | 'untact';
+  source: string;
+  reclaimOfId: string | null;
+  accidentType: ('disease' | 'injury' | 'traffic') | null;
+  accidentDate: string | null;
+  values: {
+    [key: string]: unknown;
+  };
+  hasSensitiveValues: boolean;
+  memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
+  version: number;
+  targets: {
+    seq: number;
+    insurerId: number;
+    insurerName: string;
+    faxNumber: string | null;
+    isGroupInsurance: boolean;
+    status: string;
+    formLayoutId: string | null;
+  }[];
+};
+export type GetClaimApiArg = {
+  id: string;
+};
+export type UpdateClaimApiResponse = /** status 200 Default Response */ {
+  id: string;
+  claimNo: number;
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+  status:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  tab: string | null;
+  insuredName: string;
+  insuredCustomerId: string | null;
+  ownerUserId: string;
+  targetCount: number;
+  updatedAt: string;
+  templateId: string;
+  templateVersion: number;
+  signMode: 'in_person' | 'untact';
+  source: string;
+  reclaimOfId: string | null;
+  accidentType: ('disease' | 'injury' | 'traffic') | null;
+  accidentDate: string | null;
+  values: {
+    [key: string]: unknown;
+  };
+  hasSensitiveValues: boolean;
+  memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
+  version: number;
+  targets: {
+    seq: number;
+    insurerId: number;
+    insurerName: string;
+    faxNumber: string | null;
+    isGroupInsurance: boolean;
+    status: string;
+    formLayoutId: string | null;
+  }[];
+  effects: {
+    invalidatedSignatures: number;
+    revokedLinks: number;
+  };
+};
+export type UpdateClaimApiArg = {
+  id: string;
+  body: {
+    signMode: 'in_person' | 'untact';
+    insuredCustomerId?: string | null;
+    insuredName: string;
+    accidentType?: ('disease' | 'injury' | 'traffic') | null;
+    accidentDate?: string | null;
+    insuredIsMinor?: boolean;
+    values: {
+      [key: string]: unknown;
+    };
+    valuesEnc?: string | null;
+    dataKey?: {
+      id: string;
+      generation: number;
+      wraps: {
+        deviceKeyId: string;
+        alg: string;
+        enc: string;
+        wrappedDek: string;
+      }[];
+    };
+    version: number;
+    revertToDraft?: boolean;
+    memo?: string | null;
+  };
+};
+export type DeleteClaimApiResponse = unknown;
+export type DeleteClaimApiArg = {
+  id: string;
+};
+export type SetClaimNotesApiResponse = /** status 200 Default Response */ {
+  id: string;
+  claimNo: number;
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+  status:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  tab: string | null;
+  insuredName: string;
+  insuredCustomerId: string | null;
+  ownerUserId: string;
+  targetCount: number;
+  updatedAt: string;
+  templateId: string;
+  templateVersion: number;
+  signMode: 'in_person' | 'untact';
+  source: string;
+  reclaimOfId: string | null;
+  accidentType: ('disease' | 'injury' | 'traffic') | null;
+  accidentDate: string | null;
+  values: {
+    [key: string]: unknown;
+  };
+  hasSensitiveValues: boolean;
+  memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
+  version: number;
+  targets: {
+    seq: number;
+    insurerId: number;
+    insurerName: string;
+    faxNumber: string | null;
+    isGroupInsurance: boolean;
+    status: string;
+    formLayoutId: string | null;
+  }[];
+};
+export type SetClaimNotesApiArg = {
+  id: string;
+  body: {
+    version: number;
+    memo?: string;
+    paidAmountKrw?: number | null;
+    paidAt?: string | null;
+  };
+};
+export type SetClaimTargetsApiResponse = /** status 200 Default Response */ {
+  id: string;
+  claimNo: number;
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+  status:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  tab: string | null;
+  insuredName: string;
+  insuredCustomerId: string | null;
+  ownerUserId: string;
+  targetCount: number;
+  updatedAt: string;
+  templateId: string;
+  templateVersion: number;
+  signMode: 'in_person' | 'untact';
+  source: string;
+  reclaimOfId: string | null;
+  accidentType: ('disease' | 'injury' | 'traffic') | null;
+  accidentDate: string | null;
+  values: {
+    [key: string]: unknown;
+  };
+  hasSensitiveValues: boolean;
+  memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
+  version: number;
+  targets: {
+    seq: number;
+    insurerId: number;
+    insurerName: string;
+    faxNumber: string | null;
+    isGroupInsurance: boolean;
+    status: string;
+    formLayoutId: string | null;
+  }[];
+};
+export type SetClaimTargetsApiArg = {
+  id: string;
+  body: {
+    targets: {
+      insurerId: number;
+      isGroupInsurance?: boolean;
+    }[];
+  };
+};
+export type TransitionClaimApiResponse = /** status 200 Default Response */ {
+  id: string;
+  claimNo: number;
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+  status:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  tab: string | null;
+  insuredName: string;
+  insuredCustomerId: string | null;
+  ownerUserId: string;
+  targetCount: number;
+  updatedAt: string;
+  templateId: string;
+  templateVersion: number;
+  signMode: 'in_person' | 'untact';
+  source: string;
+  reclaimOfId: string | null;
+  accidentType: ('disease' | 'injury' | 'traffic') | null;
+  accidentDate: string | null;
+  values: {
+    [key: string]: unknown;
+  };
+  hasSensitiveValues: boolean;
+  memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
+  version: number;
+  targets: {
+    seq: number;
+    insurerId: number;
+    insurerName: string;
+    faxNumber: string | null;
+    isGroupInsurance: boolean;
+    status: string;
+    formLayoutId: string | null;
+  }[];
+};
+export type TransitionClaimApiArg = {
+  id: string;
+  body: {
+    to: 'draft' | 'awaiting_signature' | 'signed' | 'sending' | 'canceled';
+    version: number;
+  };
+};
+export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
+  id: string;
+  claimNo: number;
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+  status:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  tab: string | null;
+  insuredName: string;
+  insuredCustomerId: string | null;
+  ownerUserId: string;
+  targetCount: number;
+  updatedAt: string;
+  templateId: string;
+  templateVersion: number;
+  signMode: 'in_person' | 'untact';
+  source: string;
+  reclaimOfId: string | null;
+  accidentType: ('disease' | 'injury' | 'traffic') | null;
+  accidentDate: string | null;
+  values: {
+    [key: string]: unknown;
+  };
+  hasSensitiveValues: boolean;
+  memo: string | null;
+  paidAmountKrw: number | null;
+  paidAt: string | null;
+  version: number;
+  targets: {
+    seq: number;
+    insurerId: number;
+    insurerName: string;
+    faxNumber: string | null;
+    isGroupInsurance: boolean;
+    status: string;
+    formLayoutId: string | null;
+  }[];
+};
+export type ReclaimClaimApiArg = {
+  id: string;
+};
+export type RecordDeliveryOutcomeApiResponse =
+  | /** status 200 Default Response */ {
+      transmission: {
+        id: string;
+        claimTargetId: string;
+        channel: 'self_manual';
+        requestNo: string;
+        status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+        attempt: number;
+        receiverNumber: string | null;
+        note: string | null;
+        evidenceFileId: string | null;
+        recordedAt: string;
+      };
+      replayed: boolean;
+      targetStatus: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+      claimStatus:
+        | 'draft'
+        | 'awaiting_signature'
+        | 'signed'
+        | 'document_ready'
+        | 'sending'
+        | 'sent'
+        | 'partially_failed'
+        | 'failed'
+        | 'canceled';
+    }
+  | /** status 201 Default Response */ {
+      transmission: {
+        id: string;
+        claimTargetId: string;
+        channel: 'self_manual';
+        requestNo: string;
+        status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+        attempt: number;
+        receiverNumber: string | null;
+        note: string | null;
+        evidenceFileId: string | null;
+        recordedAt: string;
+      };
+      replayed: boolean;
+      targetStatus: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+      claimStatus:
+        | 'draft'
+        | 'awaiting_signature'
+        | 'signed'
+        | 'document_ready'
+        | 'sending'
+        | 'sent'
+        | 'partially_failed'
+        | 'failed'
+        | 'canceled';
+    };
+export type RecordDeliveryOutcomeApiArg = {
+  targetId: string;
+  body: {
+    requestNo: string;
+    channel?: 'self_manual';
+    outcome: 'delivered' | 'failed';
+    receiverNumber?: string | null;
+    note?: string | null;
+    evidenceFileId?: string | null;
+  };
+};
+export type GetClaimDeliveryApiResponse = /** status 200 Default Response */ {
+  claimId: string;
+  claimStatus:
+    | 'draft'
+    | 'awaiting_signature'
+    | 'signed'
+    | 'document_ready'
+    | 'sending'
+    | 'sent'
+    | 'partially_failed'
+    | 'failed'
+    | 'canceled';
+  summary: {
+    total: number;
+    delivered: number;
+    failed: number;
+    canceled: number;
+    inProgress: number;
+  };
+  targets: {
+    claimTargetId: string;
+    seq: number;
+    insurerId: number;
+    status: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+    documentFileId: string | null;
+    transmissions: {
+      id: string;
+      claimTargetId: string;
+      channel: 'self_manual';
+      requestNo: string;
+      status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+      attempt: number;
+      receiverNumber: string | null;
+      note: string | null;
+      evidenceFileId: string | null;
+      recordedAt: string;
+    }[];
+  }[];
+};
+export type GetClaimDeliveryApiArg = {
+  claimId: string;
+};
+export type ListRelationsApiResponse = /** status 200 Default Response */ {
+  items: {
+    relatedCustomerId: string;
+    relatedName: string;
+    relationCode:
+      | '\uBCF8\uC778'
+      | '\uBC30\uC6B0\uC790'
+      | '\uBD80'
+      | '\uBAA8'
+      | '\uBD80\uBAA8'
+      | '\uC790\uB140'
+      | '\uD615\uC81C\uC790\uB9E4'
+      | '\uAC00\uC871'
+      | '\uC9C0\uC778'
+      | '\uC18C\uAC1C'
+      | '\uAE30\uD0C0';
+  }[];
+};
+export type ListRelationsApiArg = {
+  id: string;
+};
+export type AddRelationApiResponse = /** status 201 Default Response */ {
+  relatedCustomerId: string;
+  relatedName: string;
+  relationCode:
+    | '\uBCF8\uC778'
+    | '\uBC30\uC6B0\uC790'
+    | '\uBD80'
+    | '\uBAA8'
+    | '\uBD80\uBAA8'
+    | '\uC790\uB140'
+    | '\uD615\uC81C\uC790\uB9E4'
+    | '\uAC00\uC871'
+    | '\uC9C0\uC778'
+    | '\uC18C\uAC1C'
+    | '\uAE30\uD0C0';
+};
+export type AddRelationApiArg = {
+  id: string;
+  body: {
+    relatedCustomerId: string;
+    relationCode:
+      | '\uBCF8\uC778'
+      | '\uBC30\uC6B0\uC790'
+      | '\uBD80'
+      | '\uBAA8'
+      | '\uBD80\uBAA8'
+      | '\uC790\uB140'
+      | '\uD615\uC81C\uC790\uB9E4'
+      | '\uAC00\uC871'
+      | '\uC9C0\uC778'
+      | '\uC18C\uAC1C'
+      | '\uAE30\uD0C0';
+  };
+};
+export type RemoveRelationApiResponse = unknown;
+export type RemoveRelationApiArg = {
+  id: string;
+  relatedId: string;
+};
+export type ListPoliciesApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    customerId: string;
+    insurerId: number | null;
+    line: string | null;
+    productName: string;
+    policyNumber: string | null;
+    contractorCustomerId: string | null;
+    contractorName: string | null;
+    insuredCustomerId: string | null;
+    insuredName: string | null;
+    premiumKrw: number | null;
+    contractDate: string | null;
+    endTermCode: string | null;
+    endTermText: string | null;
+    paymentTermCode: string | null;
+    paymentTermText: string | null;
+    certificate: {
+      fileId: string;
+      mime: string;
+    } | null;
+    contractStatus: 'existing' | 'planned';
+    version: number;
+    status: string;
+    maturityDate: string | null;
+    maturingSoon: boolean;
+  }[];
+  monthlyPremiumKrw: number;
+  unknownCount: number;
+};
+export type ListPoliciesApiArg = {
+  id: string;
+};
+export type CreatePolicyApiResponse = /** status 201 Default Response */ {
+  id: string;
+  customerId: string;
+  insurerId: number | null;
+  line: string | null;
+  productName: string;
+  policyNumber: string | null;
+  contractorCustomerId: string | null;
+  contractorName: string | null;
+  insuredCustomerId: string | null;
+  insuredName: string | null;
+  premiumKrw: number | null;
+  contractDate: string | null;
+  endTermCode: string | null;
+  endTermText: string | null;
+  paymentTermCode: string | null;
+  paymentTermText: string | null;
+  certificate: {
+    fileId: string;
+    mime: string;
+  } | null;
+  contractStatus: 'existing' | 'planned';
+  version: number;
+};
+export type CreatePolicyApiArg = {
+  id: string;
+  body: {
+    insurerId?: number | null;
+    line?: string | null;
+    productName: string;
+    policyNumber?: string | null;
+    contractorCustomerId?: string | null;
+    contractorName?: string | null;
+    insuredCustomerId?: string | null;
+    insuredName?: string | null;
+    premium?: string | number | null;
+    contractDate?: string | null;
+    endTermCode?: string | null;
+    endTermText?: string | null;
+    paymentTermCode?: string | null;
+    paymentTermText?: string | null;
+    contractStatus?: 'existing' | 'planned';
+  };
+};
+export type UpdatePolicyApiResponse = /** status 200 Default Response */ {
+  id: string;
+  customerId: string;
+  insurerId: number | null;
+  line: string | null;
+  productName: string;
+  policyNumber: string | null;
+  contractorCustomerId: string | null;
+  contractorName: string | null;
+  insuredCustomerId: string | null;
+  insuredName: string | null;
+  premiumKrw: number | null;
+  contractDate: string | null;
+  endTermCode: string | null;
+  endTermText: string | null;
+  paymentTermCode: string | null;
+  paymentTermText: string | null;
+  certificate: {
+    fileId: string;
+    mime: string;
+  } | null;
+  contractStatus: 'existing' | 'planned';
+  version: number;
+};
+export type UpdatePolicyApiArg = {
+  id: string;
+  body: {
+    insurerId?: number | null;
+    line?: string | null;
+    productName: string;
+    policyNumber?: string | null;
+    contractorCustomerId?: string | null;
+    contractorName?: string | null;
+    insuredCustomerId?: string | null;
+    insuredName?: string | null;
+    premium?: string | number | null;
+    contractDate?: string | null;
+    endTermCode?: string | null;
+    endTermText?: string | null;
+    paymentTermCode?: string | null;
+    paymentTermText?: string | null;
+    contractStatus?: 'existing' | 'planned';
+    version: number;
+  };
+};
+export type DeletePolicyApiResponse = unknown;
+export type DeletePolicyApiArg = {
+  id: string;
+};
+export type SetPolicyCertificateApiResponse = /** status 200 Default Response */ {
+  id: string;
+  customerId: string;
+  insurerId: number | null;
+  line: string | null;
+  productName: string;
+  policyNumber: string | null;
+  contractorCustomerId: string | null;
+  contractorName: string | null;
+  insuredCustomerId: string | null;
+  insuredName: string | null;
+  premiumKrw: number | null;
+  contractDate: string | null;
+  endTermCode: string | null;
+  endTermText: string | null;
+  paymentTermCode: string | null;
+  paymentTermText: string | null;
+  certificate: {
+    fileId: string;
+    mime: string;
+  } | null;
+  contractStatus: 'existing' | 'planned';
+  version: number;
+};
+export type SetPolicyCertificateApiArg = {
+  id: string;
+  body: {
+    version: number;
+    fileId: string | null;
+  };
+};
+export type RegisterFirstDeviceApiResponse = /** status 201 Default Response */ {
+  deviceId: string;
+  accessToken: string;
+  expiresIn: number;
+};
+export type RegisterFirstDeviceApiArg = {
+  body: {
+    publicKey: string;
+    alg: 'hpke-p256-sha256-aes256gcm';
+    platform: 'browser' | 'pwa' | 'ios_webview' | 'android_webview';
+    label?: string;
+    storagePersisted?: boolean;
+  };
+};
+export type UseDeviceApiResponse = /** status 200 Default Response */ {
+  deviceId: string;
+  accessToken: string;
+  expiresIn: number;
+};
+export type UseDeviceApiArg = {
+  id: string;
+};
+export type ListDevicesApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    generation: number;
+    alg: string;
+    platform: string;
+    label: string | null;
+    status: string;
+    storagePersisted: boolean | null;
+    createdAt: string;
+  }[];
+  keySetupDoneAt: string | null;
+};
+export type ListDevicesApiArg = void;
+export type AckKeySetupApiResponse = /** status 200 Default Response */ {
+  keySetupDoneAt: string;
+};
+export type AckKeySetupApiArg = void;
+export type RecipientKeysApiResponse = /** status 200 Default Response */ {
+  ownerUserId: string;
+  generation: number | null;
+  keys: {
+    deviceKeyId: string;
+    alg: string;
+    publicKey: string;
+  }[];
+};
+export type RecipientKeysApiArg = {
+  ownerUserId: string;
+};
+export type RequestDeviceEnrollmentApiResponse = /** status 201 Default Response */ {
+  enrollmentId: string;
+  deviceId: string;
+  code: string;
+  fingerprint: string;
+  expiresAt: string;
+};
+export type RequestDeviceEnrollmentApiArg = {
+  body: {
+    publicKey: string;
+    alg: 'hpke-p256-sha256-aes256gcm';
+    platform: 'browser' | 'pwa' | 'ios_webview' | 'android_webview';
+    label?: string;
+    storagePersisted?: boolean;
+  };
+};
+export type GetDeviceEnrollmentApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  status: string;
+  rewrapTotal: number | null;
+  rewrapDone: number;
+};
+export type GetDeviceEnrollmentApiArg = {
+  id: string;
+};
+export type VerifyDeviceEnrollmentCodeApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  remainingAttempts: number;
+  newDevice: {
+    id: string;
+    alg: string;
+    publicKey: string;
+    fingerprint: string;
+    platform: string;
+    label: string | null;
+  };
+  approverChallenge: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+};
+export type VerifyDeviceEnrollmentCodeApiArg = {
+  body: {
+    code: string;
+  };
+};
+export type ConfirmDeviceEnrollmentApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  rewrapTotal: number;
+};
+export type ConfirmDeviceEnrollmentApiArg = {
+  id: string;
+  body: {
+    fingerprint: string;
+    approverProof: string;
+  };
+};
+export type GetEnrollmentChallengeApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  status: 'code_verified' | 'rewrapping';
+  newDevice: {
+    id: string;
+    alg: string;
+    publicKey: string;
+    fingerprint: string;
+    platform: string;
+    label: string | null;
+  };
+  approverChallenge: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+};
+export type GetEnrollmentChallengeApiArg = {
+  id: string;
+};
+export type ListEnrollmentRewrapApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  newDevice: {
+    id: string;
+    alg: string;
+    publicKey: string;
+  };
+  items: {
+    dataKeyId: string;
+    tenantId: string;
+    approverWrap: {
+      alg: string;
+      enc: string;
+      wrappedDek: string;
+    } | null;
+  }[];
+  nextAfter: string | null;
+};
+export type ListEnrollmentRewrapApiArg = {
+  after?: string;
+  limit?: number;
+  id: string;
+  'x-approver-proof'?: string;
+};
+export type SubmitEnrollmentRewrapApiResponse = /** status 200 Default Response */ {
+  enrollmentId: string;
+  status: string;
+  rewrapTotal: number | null;
+  rewrapDone: number;
+  skipped: number;
+};
+export type SubmitEnrollmentRewrapApiArg = {
+  id: string;
+  'x-approver-proof'?: string;
+  body: {
+    wraps: {
+      dataKeyId: string;
+      tenantId: string;
+      alg: string;
+      enc: string;
+      wrappedDek: string;
+    }[];
+  };
+};
+export type ActivateDeviceEnrollmentApiResponse = /** status 200 Default Response */ {
+  deviceId: string;
+};
+export type ActivateDeviceEnrollmentApiArg = {
+  id: string;
+  'x-approver-proof'?: string;
+};
+export type GetRevokeChallengeApiResponse = /** status 200 Default Response */ {
+  deviceId: string;
+  issuedAt: number;
+  expiresAt: string;
+  challenge: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+    envelope: string;
+  };
+};
+export type GetRevokeChallengeApiArg = {
+  id: string;
+};
+export type RevokeDeviceApiResponse = /** status 200 Default Response */ {
+  deviceId: string;
+  status: 'revoked';
+};
+export type RevokeDeviceApiArg = {
+  id: string;
+  body: {
+    reason?: 'user_revoked' | 'lost' | 'storage_cleared';
+    proof?: string;
+    issuedAt?: number;
+  };
+};
+export type PutCustomerSensitiveApiResponse = /** status 200 Default Response */ {
+  id: string;
+  version: number;
+  hasRrn: boolean;
+  hasMedicalNote: boolean;
+};
+export type PutCustomerSensitiveApiArg = {
+  id: string;
+  body: {
+    version: number;
+    rrn?: string | null;
+    medicalNote?: string | null;
+    dataKey?: {
+      id: string;
+      generation: number;
+      wraps: {
+        deviceKeyId: string;
+        alg: string;
+        enc: string;
+        wrappedDek: string;
+      }[];
+    };
+    rrnEnc?: string | null;
+    medicalNoteEnc?: string | null;
+  };
+};
+export type GetCustomerSensitiveApiResponse = /** status 200 Default Response */ {
+  rrnEnc: string | null;
+  medicalNoteEnc: string | null;
+  wraps: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+  }[];
+};
+export type GetCustomerSensitiveApiArg = {
+  id: string;
+};
+export type ListCustomerAccountsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    bankName: string;
+    label: string | null;
+    createdAt: string;
+  }[];
+};
+export type ListCustomerAccountsApiArg = {
+  id: string;
+};
+export type AddCustomerAccountApiResponse = /** status 201 Default Response */ {
+  id: string;
+  bankName: string;
+  label: string | null;
+  createdAt: string;
+};
+export type AddCustomerAccountApiArg = {
+  id: string;
+  body: {
+    bankName: string;
+    label?: string | null;
+    dataKey: {
+      id: string;
+      generation: number;
+      wraps: {
+        deviceKeyId: string;
+        alg: string;
+        enc: string;
+        wrappedDek: string;
+      }[];
+    };
+    accountEnc: string;
+  };
+};
+export type DeleteCustomerAccountApiResponse = unknown;
+export type DeleteCustomerAccountApiArg = {
+  id: string;
+  accountId: string;
+};
+export type GetCustomerAccountSensitiveApiResponse = /** status 200 Default Response */ {
+  accountEnc: string;
+  wraps: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+  }[];
+};
+export type GetCustomerAccountSensitiveApiArg = {
+  id: string;
+  accountId: string;
+};
+export type GetCustomerSensitiveViewApiResponse = /** status 200 Default Response */ {
+  view: 'masked' | 'full';
+  rrn: string | null;
+  medicalNote: string | null;
+};
+export type GetCustomerSensitiveViewApiArg = {
+  view?: 'masked' | 'full';
+  id: string;
+};
+export type GetClaimSensitiveViewApiResponse = /** status 200 Default Response */ {
+  view: 'masked' | 'full';
+  values: {
+    [key: string]: unknown;
+  } | null;
+  valuesSha256: string | null;
+};
+export type GetClaimSensitiveViewApiArg = {
+  view?: 'masked' | 'full';
+  id: string;
+};
+export type GetClaimSensitiveValuesApiResponse = /** status 200 Default Response */ {
+  valuesEnc: string | null;
+  wraps: {
+    dataKeyId: string;
+    alg: string;
+    enc: string;
+    wrappedDek: string;
+  }[];
+  signatures: {
+    id: string;
+    commitmentSha256: string | null;
+  }[];
+};
+export type GetClaimSensitiveValuesApiArg = {
+  id: string;
+};
+export type GetFileKeyApiResponse = /** status 200 Default Response */ {
+  dataKeyId: string;
+  alg: string;
+  enc: string;
+  wrappedDek: string;
+};
+export type GetFileKeyApiArg = {
+  id: string;
+};
+export type GetSignatureStrokeApiResponse = /** status 200 Default Response */ {
+  strokeEnc: string;
+  dataKeyId: string;
+  alg: string;
+  enc: string;
+  wrappedDek: string;
+};
+export type GetSignatureStrokeApiArg = {
+  id: string;
+  signatureId: string;
+};
+export type RegisterClaimDocumentsApiResponse = /** status 201 Default Response */ {
+  items: {
+    documentId: string;
+    fileId: string;
+    targetSeq: number;
+    uploadPath: string;
+  }[];
+};
+export type RegisterClaimDocumentsApiArg = {
+  id: string;
+  body: {
+    dataKey: {
+      id: string;
+      generation: number;
+      wraps: {
+        deviceKeyId: string;
+        alg: string;
+        enc: string;
+        wrappedDek: string;
+      }[];
+    };
+    documents: {
+      targetSeq: number;
+      kind: 'fax_bundle' | 'claim_form' | 'consent' | 'delegation';
+      cipherBytes: number;
+      sizeBytes: number;
+      sha256Cipher: string;
+      pdfSha256: string;
+      pageCount: number;
+      commitmentVerified?: boolean;
+    }[];
+    expectedVersion?: number;
+  };
+};
+export type ClaimDocumentReadyApiResponse = /** status 200 Default Response */ {
+  status: string;
+};
+export type ClaimDocumentReadyApiArg = {
+  id: string;
+  body: {
+    expectedVersion?: number;
+  } | null;
+};
+export type RegisterFileApiResponse = /** status 201 Default Response */ {
+  fileId: string;
+  uploadPath: string;
+};
+export type RegisterFileApiArg = {
+  body: {
+    purpose:
+      | 'claim_attachment'
+      | 'policy_certificate'
+      | 'consent_evidence'
+      | 'id_card'
+      | 'signature_image'
+      | 'excel_import'
+      | 'thumbnail';
+    mime: string;
+    sizeBytes: number;
+    cipherBytes: number;
+    sha256Cipher: string;
+    pageCount?: number;
+    ownerUserId?: string;
+    dataKey?: {
+      id: string;
+      generation: number;
+      wraps: {
+        deviceKeyId: string;
+        alg: string;
+        enc: string;
+        wrappedDek: string;
+      }[];
+    };
+    dataKeyId?: string;
+  };
+};
+export type UploadFileContentApiResponse = unknown;
+export type UploadFileContentApiArg = {
+  id: string;
+};
+export type DownloadFileContentApiResponse = unknown;
+export type DownloadFileContentApiArg = {
+  id: string;
+};
+export type ListAttachmentsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    fileId: string;
+    kind: 'document' | 'fax_memo' | 'id_card';
+    pageOrder: number;
+    imageMode: 'original' | 'scan';
+    pageCount: number;
+    uploadedBy: string;
+  }[];
+  totalPages: number;
+};
+export type ListAttachmentsApiArg = {
+  id: string;
+};
+export type AddAttachmentApiResponse = /** status 201 Default Response */ {
+  items: {
+    id: string;
+    fileId: string;
+    kind: 'document' | 'fax_memo' | 'id_card';
+    pageOrder: number;
+    imageMode: 'original' | 'scan';
+    pageCount: number;
+    uploadedBy: string;
+  }[];
+  totalPages: number;
+};
+export type AddAttachmentApiArg = {
+  id: string;
+  body: {
+    fileId: string;
+    kind?: 'document' | 'fax_memo' | 'id_card';
+    imageMode?: 'original' | 'scan';
+    pageCount?: number;
+    replacesAttachmentId?: string;
+  };
+};
+export type ReorderAttachmentsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    fileId: string;
+    kind: 'document' | 'fax_memo' | 'id_card';
+    pageOrder: number;
+    imageMode: 'original' | 'scan';
+    pageCount: number;
+    uploadedBy: string;
+  }[];
+  totalPages: number;
+};
+export type ReorderAttachmentsApiArg = {
+  id: string;
+  body: {
+    ids: string[];
+  };
+};
+export type RemoveAttachmentApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    fileId: string;
+    kind: 'document' | 'fax_memo' | 'id_card';
+    pageOrder: number;
+    imageMode: 'original' | 'scan';
+    pageCount: number;
+    uploadedBy: string;
+  }[];
+  totalPages: number;
+};
+export type RemoveAttachmentApiArg = {
+  id: string;
+  attachmentId: string;
+};
+export type ListSignaturesApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    partyRole:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    signerName: string;
+    method: string;
+    imageFileId: string;
+    signedAt: string;
+    invalidatedAt: string | null;
+  }[];
+};
+export type ListSignaturesApiArg = {
+  id: string;
+};
+export type AddInPersonSignatureApiResponse = /** status 201 Default Response */ {
+  id: string;
+  partyRole:
+    | 'insured'
+    | 'guardian_father'
+    | 'guardian_mother'
+    | 'contractor'
+    | 'beneficiary'
+    | 'reward_recipient'
+    | 'claimant'
+    | 'account_holder'
+    | 'vet';
+  signerName: string;
+  method: string;
+  imageFileId: string;
+  signedAt: string;
+  invalidatedAt: string | null;
+};
+export type AddInPersonSignatureApiArg = {
+  id: string;
+  body: {
+    partyRole:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    signerName: string;
+    imageFileId: string;
+    previewSha256: string;
+    consentDocumentIds?: string[];
+    strokeEnc?: string;
+  };
+};
+export type ListClaimPartiesApiResponse = /** status 200 Default Response */ {
+  roles: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    label: string;
+    required: boolean;
+    sameAs: (
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet'
+    )[];
+  }[];
+  items: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    sameAsRole:
+      | (
+          | 'insured'
+          | 'guardian_father'
+          | 'guardian_mother'
+          | 'contractor'
+          | 'beneficiary'
+          | 'reward_recipient'
+          | 'claimant'
+          | 'account_holder'
+          | 'vet'
+        )
+      | null;
+    customerId: string | null;
+    name: string | null;
+    phone: string | null;
+    relationCode: string | null;
+    jobText: string | null;
+    workplace: string | null;
+    address: string | null;
+  }[];
+  revision: string;
+  editable: boolean;
+};
+export type ListClaimPartiesApiArg = {
+  id: string;
+};
+export type SetClaimPartiesApiResponse = /** status 200 Default Response */ {
+  roles: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    label: string;
+    required: boolean;
+    sameAs: (
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet'
+    )[];
+  }[];
+  items: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    sameAsRole:
+      | (
+          | 'insured'
+          | 'guardian_father'
+          | 'guardian_mother'
+          | 'contractor'
+          | 'beneficiary'
+          | 'reward_recipient'
+          | 'claimant'
+          | 'account_holder'
+          | 'vet'
+        )
+      | null;
+    customerId: string | null;
+    name: string | null;
+    phone: string | null;
+    relationCode: string | null;
+    jobText: string | null;
+    workplace: string | null;
+    address: string | null;
+  }[];
+  revision: string;
+  editable: boolean;
+};
+export type SetClaimPartiesApiArg = {
+  id: string;
+  body: {
+    revision: string;
+    items: {
+      role:
+        | 'insured'
+        | 'guardian_father'
+        | 'guardian_mother'
+        | 'contractor'
+        | 'beneficiary'
+        | 'reward_recipient'
+        | 'claimant'
+        | 'account_holder'
+        | 'vet';
+      sameAsRole?:
+        | (
+            | 'insured'
+            | 'guardian_father'
+            | 'guardian_mother'
+            | 'contractor'
+            | 'beneficiary'
+            | 'reward_recipient'
+            | 'claimant'
+            | 'account_holder'
+            | 'vet'
+          )
+        | null;
+      customerId?: string | null;
+      name?: string | null;
+      phone?: string | null;
+      relationCode?: string | null;
+      jobText?: string | null;
+      workplace?: string | null;
+      address?: string | null;
+    }[];
+  };
+};
+export type PrefillClaimPartiesApiResponse = /** status 200 Default Response */ {
+  items: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    sameAsRole:
+      | (
+          | 'insured'
+          | 'guardian_father'
+          | 'guardian_mother'
+          | 'contractor'
+          | 'beneficiary'
+          | 'reward_recipient'
+          | 'claimant'
+          | 'account_holder'
+          | 'vet'
+        )
+      | null;
+    customerId: string | null;
+    name: string | null;
+    phone: string | null;
+    relationCode: string | null;
+    jobText: string | null;
+    workplace: string | null;
+    address: string | null;
+  }[];
+  notices: {
+    role:
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet';
+    code: string;
+    message: string;
+  }[];
+};
+export type PrefillClaimPartiesApiArg = {
+  id: string;
+};
+export type ListConsentDocumentsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    consentType: string;
+    version: string;
+    effectiveAt: string;
+    requiresReconsent: boolean;
+  }[];
+};
+export type ListConsentDocumentsApiArg = void;
+export type CustomerConsentsApiResponse = /** status 200 Default Response */ {
+  ready: boolean;
+  statuses: {
+    consentType:
+      | 'collect_use'
+      | 'unique_id'
+      | 'sensitive'
+      | 'third_party'
+      | 'claim_delegation'
+      | 'planner_terms'
+      | 'privacy_policy'
+      | 'processing_entrustment';
+    state: 'valid' | 'revoked' | 'expired' | 'refused' | 'invalid' | 'missing';
+    outdated: boolean;
+    recordId: string | null;
+    documentVersion: string | null;
+    issues: {
+      code: string;
+      message: string;
+    }[];
+  }[];
+};
+export type CustomerConsentsApiArg = {
+  id: string;
+};
+export type RecordConsentApiResponse = /** status 201 Default Response */ {
+  id: string;
+};
+export type RecordConsentApiArg = {
+  id: string;
+  body: {
+    consentDocumentId: string;
+    granted: boolean;
+    method: 'in_person_signature' | 'untact_link' | 'paper_upload';
+    signatureId?: string;
+    evidenceFileId?: string;
+    expiresAt?: string;
+  };
+};
+export type RevokeConsentApiResponse = unknown;
+export type RevokeConsentApiArg = {
+  id: string;
+};
+export type IssueSigningLinkApiResponse = /** status 201 Default Response */ {
+  requestId: string;
+  link: string;
+  expiresAt: string;
+};
+export type IssueSigningLinkApiArg = {
+  id: string;
+  body: {
+    roles: (
+      | 'insured'
+      | 'guardian_father'
+      | 'guardian_mother'
+      | 'contractor'
+      | 'beneficiary'
+      | 'reward_recipient'
+      | 'claimant'
+      | 'account_holder'
+      | 'vet'
+    )[];
+    recipientPhoneLast4?: string;
+  };
+};
+export type ListSigningLinksApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    roles: string[];
+    status: string;
+    attempts: number;
+    maxAttempts: number;
+    expiresAt: string;
+    openedAt: string | null;
+    submittedAt: string | null;
+  }[];
+};
+export type ListSigningLinksApiArg = {
+  id: string;
+};
+export type RevokeSigningLinkApiResponse = unknown;
+export type RevokeSigningLinkApiArg = {
+  id: string;
+};
+export type ListAssistantAssignmentsApiResponse = /** status 200 Default Response */ {
+  items: {
+    assistantUserId: string;
+    plannerUserId: string;
+    createdAt: string;
+    revokedAt: string | null;
+  }[];
+};
+export type ListAssistantAssignmentsApiArg = void;
+export type AssignAssistantApiResponse = /** status 201 Default Response */ {
+  assistantUserId: string;
+  plannerUserId: string;
+};
+export type AssignAssistantApiArg = {
+  body: {
+    assistantUserId: string;
+    plannerUserId: string;
+  };
+};
+export type RevokeAssistantAssignmentApiResponse = unknown;
+export type RevokeAssistantAssignmentApiArg = {
+  body: {
+    assistantUserId: string;
+    plannerUserId: string;
+  };
+};
+export type ListSupportAccessApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    staffUserId: string;
+    approvedBy: string;
+    reason: string;
+    startsAt: string;
+    expiresAt: string;
+    revokedAt: string | null;
+    active: boolean;
+  }[];
+};
+export type ListSupportAccessApiArg = void;
+export type GrantSupportAccessApiResponse = /** status 201 Default Response */ {
+  id: string;
+  expiresAt: string;
+};
+export type GrantSupportAccessApiArg = {
+  body: {
+    staffUserId: string;
+    reason: string;
+    hours: number;
+  };
+};
+export type RevokeSupportAccessApiResponse = unknown;
+export type RevokeSupportAccessApiArg = {
+  id: string;
+};
+export type ListInsurersApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: number;
+    code: string;
+    name: string;
+    shortName: string;
+    faxAvailable: boolean;
+    supportsGroupInsurance: boolean;
+    claimFaxMode: 'fixed' | 'customer_issued' | 'online_only' | 'unknown';
+    callCenterPhone: string | null;
+  }[];
+};
+export type ListInsurersApiArg = {
+  line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+};
+export type GetClaimFormLayoutApiResponse = /** status 200 Default Response */ {
+  id: string;
+  fieldMap: {
+    [key: string]: unknown;
+  }[];
+  basePdfAvailable: boolean;
+};
+export type GetClaimFormLayoutApiArg = {
+  id: string;
+};
+export type GetClaimFormLayoutPdfApiResponse = /** status 200 Default Response */ unknown;
+export type GetClaimFormLayoutPdfApiArg = {
+  id: string;
+};
+export type ListLegalDocumentsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+    title: string;
+    version: string;
+    effectiveAt: string;
+    retiredAt: string | null;
+    requiresReconsent: boolean;
+    body: string;
+    bodySha256: string;
+  }[];
+  versions: {
+    id: string;
+    consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+    title: string;
+    version: string;
+    effectiveAt: string;
+    retiredAt: string | null;
+    requiresReconsent: boolean;
+  }[];
+};
+export type ListLegalDocumentsApiArg = void;
+export type GetLegalDocumentApiResponse = /** status 200 Default Response */ {
+  id: string;
+  consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+  title: string;
+  version: string;
+  effectiveAt: string;
+  retiredAt: string | null;
+  requiresReconsent: boolean;
+  body: string;
+  bodySha256: string;
+};
+export type GetLegalDocumentApiArg = {
+  id: string;
+};
+export type GetMyLegalApiResponse = /** status 200 Default Response */ {
+  pending: boolean;
+  items: {
+    consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+    title: string;
+    current: {
+      id: string;
+      version: string;
+      effectiveAt: string;
+    } | null;
+    acceptedVersion: string | null;
+    acceptedAt: string | null;
+    pending: boolean;
+  }[];
+};
+export type GetMyLegalApiArg = void;
+export type AcceptLegalDocumentsApiResponse = /** status 200 Default Response */ {
+  pending: boolean;
+  items: {
+    consentType: 'planner_terms' | 'privacy_policy' | 'processing_entrustment';
+    title: string;
+    current: {
+      id: string;
+      version: string;
+      effectiveAt: string;
+    } | null;
+    acceptedVersion: string | null;
+    acceptedAt: string | null;
+    pending: boolean;
+  }[];
+};
+export type AcceptLegalDocumentsApiArg = {
+  body: {
+    consentDocumentIds: string[];
+  };
+};

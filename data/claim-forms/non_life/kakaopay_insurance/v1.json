@@ -1,0 +1,277 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "non_life",
+  "templateVersion": 1,
+  "insurer": "kakaopay_insurance",
+  "version": 1,
+  "status": "published",
+  "basePdf": {
+    "key": "kakaopay_insurance/general.pdf",
+    "sha256": "fd22bc649524debefb46a2d8973add272f1cfba1fa99a277fddd61a9056ad034"
+  },
+  "fieldMap": [
+    {
+      "source": "party.insured.name",
+      "kind": "text",
+      "page": 1,
+      "x": 112,
+      "y": 687,
+      "w": 100
+    },
+    {
+      "source": "party.insured.rrn",
+      "kind": "text",
+      "page": 1,
+      "x": 277,
+      "y": 687,
+      "w": 100
+    },
+    {
+      "source": "party.contractor.name",
+      "kind": "text",
+      "page": 1,
+      "x": 112,
+      "y": 616,
+      "w": 100
+    },
+    {
+      "source": "party.contractor.rrn",
+      "kind": "text",
+      "page": 1,
+      "x": 277,
+      "y": 616,
+      "w": 100
+    },
+    {
+      "source": "party.insured.name",
+      "kind": "check",
+      "page": 1,
+      "x": 93,
+      "y": 593,
+      "size": 8
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "text",
+      "page": 1,
+      "x": 418,
+      "y": 594,
+      "w": 150
+    },
+    {
+      "source": "field.accident_place",
+      "kind": "text",
+      "page": 1,
+      "x": 386,
+      "y": 490,
+      "w": 180
+    },
+    {
+      "source": "field.accident_cause",
+      "kind": "text",
+      "page": 1,
+      "x": 131,
+      "y": 467,
+      "w": 430
+    },
+    {
+      "source": "party.beneficiary.bank_name",
+      "kind": "text",
+      "page": 1,
+      "x": 147,
+      "y": 327,
+      "w": 80
+    },
+    {
+      "source": "party.beneficiary.account_number",
+      "kind": "text",
+      "page": 1,
+      "x": 274,
+      "y": 327,
+      "w": 100
+    },
+    {
+      "source": "party.beneficiary.account_holder",
+      "kind": "text",
+      "page": 1,
+      "x": 405,
+      "y": 327,
+      "w": 100
+    },
+    {
+      "source": "party.insured.name",
+      "kind": "text",
+      "page": 1,
+      "x": 368,
+      "y": 143,
+      "w": 80
+    },
+    {
+      "source": "party.insured.signature",
+      "kind": "signature",
+      "page": 1,
+      "x": 483,
+      "y": 139,
+      "w": 85,
+      "size": 9
+    },
+    {
+      "source": "party.guardian_father.name",
+      "kind": "text",
+      "page": 1,
+      "x": 368,
+      "y": 120,
+      "w": 80
+    },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 1,
+      "x": 483,
+      "y": 116,
+      "w": 85,
+      "size": 9
+    },
+    {
+      "source": "party.beneficiary.name",
+      "kind": "text",
+      "page": 1,
+      "x": 368,
+      "y": 97,
+      "w": 80
+    },
+    {
+      "source": "party.beneficiary.signature",
+      "kind": "signature",
+      "page": 1,
+      "x": 483,
+      "y": 93,
+      "w": 85,
+      "size": 9
+    },
+    {
+      "source": "party.insured.name",
+      "kind": "text",
+      "page": 4,
+      "x": 360,
+      "y": 194,
+      "w": 88
+    },
+    {
+      "source": "party.insured.signature",
+      "kind": "signature",
+      "page": 4,
+      "x": 482,
+      "y": 190,
+      "w": 85,
+      "size": 9
+    },
+    {
+      "source": "party.beneficiary.name",
+      "kind": "text",
+      "page": 4,
+      "x": 360,
+      "y": 171,
+      "w": 88
+    },
+    {
+      "source": "party.beneficiary.signature",
+      "kind": "signature",
+      "page": 4,
+      "x": 482,
+      "y": 167,
+      "w": 85,
+      "size": 9
+    },
+    {
+      "source": "party.guardian_father.name",
+      "kind": "text",
+      "page": 4,
+      "x": 360,
+      "y": 148,
+      "w": 88
+    },
+    {
+      "source": "party.guardian_father.signature",
+      "kind": "signature",
+      "page": 4,
+      "x": 482,
+      "y": 144,
+      "w": 85,
+      "size": 9
+    },
+    {
+      "source": "party.guardian_mother.name",
+      "kind": "text",
+      "page": 4,
+      "x": 360,
+      "y": 124,
+      "w": 88
+    },
+    {
+      "source": "party.guardian_mother.signature",
+      "kind": "signature",
+      "page": 4,
+      "x": 482,
+      "y": 120,
+      "w": 85,
+      "size": 9
+    },
+    {
+      "source": "claim.written_date.yy",
+      "kind": "text",
+      "page": 1,
+      "x": 134.6,
+      "y": 142.1
+    },
+    {
+      "source": "claim.written_date.month",
+      "kind": "text",
+      "page": 1,
+      "x": 157.6,
+      "y": 142.1
+    },
+    {
+      "source": "claim.written_date.day",
+      "kind": "text",
+      "page": 1,
+      "x": 179.6,
+      "y": 142.1
+    },
+    {
+      "source": "field.accident_date",
+      "kind": "text",
+      "page": 1,
+      "x": 131,
+      "y": 489.9,
+      "w": 125
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 189.3,
+      "y": 514.1,
+      "value": "disease",
+      "size": 6
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 138.2,
+      "y": 514.1,
+      "value": "injury",
+      "size": 6
+    },
+    {
+      "source": "claim.accident_type",
+      "kind": "check",
+      "page": 1,
+      "x": 138.2,
+      "y": 514.1,
+      "value": "traffic",
+      "size": 6
+    }
+  ]
+}

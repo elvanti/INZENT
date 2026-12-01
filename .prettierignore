@@ -1,0 +1,25 @@
+# 문서·조사·검수 산출물과 워크스페이스 밖 코드는 포맷 대상이 아니다
+*.md
+.claude/
+code/
+debug/
+design/
+docs/
+info/
+plan/
+review/
+test/
+
+# .old 표식(참조 전용, ARCHITECTURE.md §9)
+**/*.old/
+*.old.*
+
+pnpm-lock.yaml
+
+# 생성물, 그리고 토큰 원천(tokens.json, 단일 원천. design/tokens.draft.old.json 은 참조용 옛 사본)
+front/design-tokens/tokens.css
+front/design-tokens/tokens.ts
+front/design-tokens/tokens.json
+
+# 빌드 산출물
+dist/
