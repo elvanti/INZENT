@@ -1,0 +1,224 @@
+/* Tailwind v4 + shadcn/ui. preflight 는 layer(base) 로 가져온다(border 클래스·버튼·제목 리셋).
+   layer 밖 CSS(구 CSS Modules)는 layer 안 규칙(preflight·utilities)보다 항상 이긴다. 구 화면은 개편하며 없앤다. */
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tw-animate-css';
+/* 공용 UI(front/ui)의 클래스도 스캔한다 */
+@source '../../../ui/src';
+
+@custom-variant dark (&:is([data-theme='dark'] *));
+
+/* 토큰: DESIGN_SPEC_v2 §1-2(OKLCH). 대비 검증은 UX-01b. 기존 --color-* 는 CSS Modules 화면 전환기 호환용으로 tokens.css 에 남는다 */
+:root {
+  color-scheme: light;
+  --radius: 0.5rem;
+
+  --background: oklch(0.984 0.003 247.86);
+  --foreground: oklch(0.208 0.042 265.76);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.511 0.262 276.97);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.968 0.007 247.9);
+  --secondary-foreground: oklch(0.279 0.041 260.03);
+  --muted: oklch(0.968 0.007 247.9);
+  --muted-foreground: oklch(0.446 0.043 257.28);
+  --accent: oklch(0.962 0.018 272.31);
+  --accent-foreground: oklch(0.398 0.195 277.37);
+  --destructive: oklch(0.505 0.213 27.52);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.929 0.013 255.51);
+  --input: oklch(0.554 0.046 257.42);
+  --ring: oklch(0.511 0.262 276.97);
+
+  --success: oklch(0.527 0.154 150.07);
+  --success-subtle: oklch(0.982 0.018 155.83);
+  --success-subtle-foreground: oklch(0.448 0.119 151.33);
+  --warning-subtle: oklch(0.987 0.022 95.28);
+  --warning-subtle-foreground: oklch(0.414 0.112 45.9);
+  --danger-subtle: oklch(0.971 0.013 17.38);
+  --danger-subtle-foreground: oklch(0.444 0.177 26.9);
+  --info-subtle: oklch(0.977 0.013 236.62);
+  --info-subtle-foreground: oklch(0.443 0.11 240.79);
+
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.372 0.044 257.29);
+  --sidebar-primary: oklch(0.511 0.262 276.97);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.962 0.018 272.31);
+  --sidebar-accent-foreground: oklch(0.398 0.195 277.37);
+  --sidebar-border: oklch(0.929 0.013 255.51);
+  --sidebar-ring: oklch(0.511 0.262 276.97);
+
+  --hero-from: oklch(0.208 0.042 265.76);
+  --hero-via: oklch(0.257 0.09 281.29);
+  --hero-foreground: oklch(1 0 0);
+
+  /* 크기·밀도(§1-6): 데스크톱 조밀형, 터치는 44px 유지 */
+  --control-h: 2.25rem;
+  --control-h-sm: 2rem;
+  --control-h-lg: 2.5rem;
+  --page-max: 80rem;
+  --form-max: 48rem;
+  --sidebar-w: 14rem;
+  --sidebar-w-icon: 3rem;
+  --topbar-h: 3rem;
+}
+@media (pointer: coarse) {
+  :root {
+    --control-h: 2.75rem;
+    --control-h-sm: 2.75rem;
+    --control-h-lg: 3rem;
+  }
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: oklch(0.129 0.042 264.7);
+  --foreground: oklch(0.968 0.007 247.9);
+  --card: oklch(0.208 0.042 265.76);
+  --popover: oklch(0.279 0.041 260.03);
+  --primary: oklch(0.673 0.182 276.94);
+  --primary-foreground: oklch(0.129 0.042 264.7);
+  --secondary: oklch(0.279 0.041 260.03);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.279 0.041 260.03);
+  --muted-foreground: oklch(0.869 0.022 252.89);
+  --accent: oklch(0.257 0.09 281.29);
+  --accent-foreground: oklch(0.87 0.065 274.04);
+  --destructive: oklch(0.704 0.191 22.22);
+  --destructive-foreground: oklch(0.129 0.042 264.7);
+  --border: oklch(0.372 0.044 257.29);
+  --input: oklch(0.554 0.046 257.42);
+  --ring: oklch(0.785 0.115 274.71);
+
+  --success: oklch(0.792 0.209 151.71);
+  --success-subtle: oklch(0.2 0.04 160);
+  --success-subtle-foreground: oklch(0.792 0.209 151.71);
+  --warning-subtle: oklch(0.2 0.04 85);
+  --warning-subtle-foreground: oklch(0.837 0.128 66.29);
+  --danger-subtle: oklch(0.2 0.05 20);
+  --danger-subtle-foreground: oklch(0.704 0.191 22.22);
+  --info-subtle: oklch(0.2 0.04 235);
+  --info-subtle-foreground: oklch(0.746 0.16 232.66);
+
+  --sidebar: oklch(0.208 0.042 265.76);
+  --sidebar-foreground: oklch(0.869 0.022 252.89);
+  --sidebar-primary: oklch(0.673 0.182 276.94);
+  --sidebar-primary-foreground: oklch(0.129 0.042 264.7);
+  --sidebar-accent: oklch(0.257 0.09 281.29);
+  --sidebar-accent-foreground: oklch(0.87 0.065 274.04);
+  --sidebar-border: oklch(0.372 0.044 257.29);
+  --sidebar-ring: oklch(0.785 0.115 274.71);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-family-sans);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-subtle-foreground: var(--success-subtle-foreground);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-subtle-foreground: var(--warning-subtle-foreground);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger-subtle-foreground: var(--danger-subtle-foreground);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-subtle-foreground: var(--info-subtle-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --shadow-xs: 0 1px 2px 0 oklch(0.208 0.042 265.76 / 0.06);
+  --shadow-md: 0 4px 12px oklch(0.208 0.042 265.76 / 0.12);
+}
+
+/* shadcn 컴포넌트(data-slot)의 기본 테두리색, 전역 기본 규칙(utilities 가 덮어쓸 수 있도록 base layer) */
+@layer base {
+  [data-slot],
+  [data-slot] * {
+    border-color: var(--border);
+  }
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    margin: 0;
+    font: var(--font-body-md);
+    color: var(--color-text-primary);
+    background: var(--color-bg-canvas);
+    -webkit-text-size-adjust: 100%;
+  }
+  h1 {
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 700;
+  }
+  h2 {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+  }
+  h3 {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+  }
+  h4 {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  a {
+    color: var(--color-text-link);
+    text-decoration: underline;
+  }
+}
+
+/* 모달 스크롤 잠금(CSP): react-remove-scroll 이 런타임 <style> 로 넣는 규칙을 정적 CSS 로 미리 둔다 */
+html {
+  scrollbar-gutter: stable;
+}
+body[data-scroll-locked] {
+  overflow: hidden !important;
+  overscroll-behavior: contain;
+}
