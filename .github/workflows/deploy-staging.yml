@@ -1,0 +1,56 @@
+name: Deploy staging
+
+# main CI 가 초록이면 스테이징(bozone.subpa.kr)에 배포한다. 수동: gh workflow run deploy-staging.yml -f sha=<40자 sha>
+# 서버 쪽은 forced command(deploy-gate.sh)라 이 키로는 "deploy <sha>" 외에 아무것도 못 한다. runbook: infra/runbooks/staging-deploy.md
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 배포할 커밋(40자 sha, origin/main 의 조상이어야 한다)
+        required: true
+        type: string
+
+permissions: {}
+
+# 배포는 하나씩. 진행 중인 배포는 끊지 않는다(대기 중인 것은 새 것으로 바뀐다)
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    # secrets 는 environment staging 에만 있다(배포 브랜치 main 만 허용). 다른 브랜치의 workflow 로는 키를 못 꺼낸다
+    environment: staging
+    timeout-minutes: 30
+    steps:
+      - name: Deploy over SSH
+        env:
+          # 입력값은 env 로만 넘긴다(스크립트에 직접 보간하지 않는다)
+          SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.event.workflow_run.head_sha }}
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [[ ! $SHA =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::sha 는 40자 소문자 hex 여야 한다"
+            exit 1
+          fi
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          (umask 077; printf '%s\n' "$SSH_KEY" >"$d/key"; printf '%s\n' "$KNOWN_HOSTS" >"$d/known_hosts")
+          echo "deploy $SHA"
+          ssh -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            moses@subpa.kr "deploy $SHA"

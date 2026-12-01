@@ -1,0 +1,169 @@
+# R52 공통 compose. 스테이징은 이 파일 위에 compose.staging.yml 을 덮어쓴다.
+#   cd /srv/bozone && docker compose -f infra/compose/compose.yml -f infra/compose/compose.staging.yml --env-file infra/compose/.env up -d
+# 흐름: 호스트 Caddy(TLS) → web(nginx, 127.0.0.1:<포트>에만 게시) → api(미게시) → 호스트 PG17(컨테이너 아님, D-044)
+# 비밀: 파일(compose secrets) → 컨테이너 /run/secrets/<이름> → 앱은 BZ_*_FILE 로 읽는다(R43). 값은 이 파일·이미지·env 에 쓰지 않는다.
+# MIGRATOR(스키마 소유자급) URL 은 일회성 작업 서비스 `jobs` 에만 준다(R44-S1·R43-1). api·cron 서비스에는 없다
+#   — tooling/compose/compose.test.mjs 가 검사한다.
+name: bozone
+
+x-hardening: &hardening
+  read_only: true # 쓰기 경로 없음(R50·R51 이미지). 필요한 곳만 tmpfs
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  init: true
+  networks: [bozone]
+
+# api·cron 작업이 함께 쓰는 비민감 설정(값은 .env 에서)
+# BZ_ENV 는 기본값 없이 필수(R52-S1: 기본값 development 면 공개 스테이징에서 운영 가드가 꺼진다). 스테이징 파일이 staging 을 준다
+x-app-env: &app-env
+  BZ_ENV: ${BZ_ENV:?BZ_ENV 필요(staging|production)}
+  BZ_LOG_LEVEL: ${BZ_LOG_LEVEL:-info}
+  BZ_OBJECT_STORE: ${BZ_OBJECT_STORE:-s3}
+  BZ_S3_BUCKET: ${BZ_S3_BUCKET:-bz-objects}
+  BZ_S3_REGION: ${BZ_S3_REGION:-ap-northeast-2}
+  BZ_S3_ENDPOINT: ${BZ_S3_ENDPOINT:-}
+  BZ_S3_FORCE_PATH_STYLE: ${BZ_S3_FORCE_PATH_STYLE:-0}
+  BZ_S3_ACCESS_KEY_ID_FILE: /run/secrets/s3_access_key_id
+  BZ_S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_secret_access_key
+
+networks:
+  bozone:
+    # 고정 서브넷: LAN(172.30.1.0/24)·docker 기본 대역을 피한다. front/nginx/default.conf 의 set_real_ip_from 172.31.250.1(게이트웨이)과 짝
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+          gateway: 172.31.250.1
+          # S7: 동적 할당(compose run·mailpit 외 새 컨테이너)은 위쪽 절반에만. 고정 주소(.10·.11·.20~.22)는 아래쪽 절반
+          ip_range: 172.31.250.128/25
+
+secrets:
+  db_url_app: { file: '${BZ_SECRETS_DIR:-./secrets}/db_url_app' }
+  db_url_crypto: { file: '${BZ_SECRETS_DIR:-./secrets}/db_url_crypto' }
+  db_url_jobs: { file: '${BZ_SECRETS_DIR:-./secrets}/db_url_jobs' }
+  db_url_migrator: { file: '${BZ_SECRETS_DIR:-./secrets}/db_url_migrator' }
+  jwt_secret: { file: '${BZ_SECRETS_DIR:-./secrets}/jwt_secret' }
+  pepper: { file: '${BZ_SECRETS_DIR:-./secrets}/pepper' }
+  device_code_pepper: { file: '${BZ_SECRETS_DIR:-./secrets}/device_code_pepper' }
+  totp_key: { file: '${BZ_SECRETS_DIR:-./secrets}/totp_key' }
+  kek_local_key: { file: '${BZ_SECRETS_DIR:-./secrets}/kek_local_key' } # 스테이징 KEK(local) 전용. 운영(aws-kms)은 attach 하지 않는다
+  s3_access_key_id: { file: '${BZ_SECRETS_DIR:-./secrets}/s3_access_key_id' }
+  s3_secret_access_key: { file: '${BZ_SECRETS_DIR:-./secrets}/s3_secret_access_key' }
+  s3_config: { file: '${BZ_SECRETS_DIR:-./secrets}/s3_config.json' } # seaweedfs(profile s3-local) 전용
+  mailpit_ui_auth: { file: '${BZ_SECRETS_DIR:-./secrets}/mailpit_ui_auth' } # mailpit(스테이징) UI htpasswd(bcrypt)
+
+services:
+  web:
+    <<: *hardening
+    image: ${BZ_WEB_IMAGE:-bozone-web:local}
+    build: { context: ../.., dockerfile: front/Dockerfile }
+    # 호스트 Caddy 만 닿게 127.0.0.1 에만 게시한다
+    ports: ['127.0.0.1:${BZ_WEB_PORT:-8088}:8080']
+    networks:
+      bozone:
+        # B-1(review/P5-A-B-C_review.md): nginx 주소를 고정하고 api 는 이 주소 하나(/32)만 신뢰한다(다른 컨테이너의 XFF 위조 방지)
+        ipv4_address: 172.31.250.10
+    tmpfs: ['/tmp'] # nginx-unprivileged 의 pid·임시 본문 경로
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    # healthcheck 는 이미지(front/Dockerfile HEALTHCHECK /nginx-health)
+
+  api:
+    <<: *hardening
+    image: ${BZ_API_IMAGE:-bozone-api:local}
+    build: { context: ../.., dockerfile: back/Dockerfile, target: api }
+    # 포트를 게시하지 않는다(web 만 닿는다)
+    networks:
+      bozone:
+        # S4: 호스트 pg_hba 가 역할별로 출발 주소를 묶는다(bz_app·bz_crypto 는 이 주소에서만). R55 runbook
+        ipv4_address: 172.31.250.11
+    environment:
+      <<: *app-env
+      BZ_TRUST_PROXY_CIDRS: 172.31.250.10/32
+      BZ_WEB_BASE_URL: ${BZ_WEB_BASE_URL:?BZ_WEB_BASE_URL 필요}
+      BZ_ALLOWED_ORIGINS: ${BZ_ALLOWED_ORIGINS:?BZ_ALLOWED_ORIGINS 필요}
+      BZ_MAILER: ${BZ_MAILER:-smtp}
+      BZ_SMTP_HOST: ${BZ_SMTP_HOST:-}
+      BZ_SMTP_PORT: ${BZ_SMTP_PORT:-587}
+      BZ_SMTP_SECURE: ${BZ_SMTP_SECURE:-0}
+      BZ_SMTP_REQUIRE_TLS: ${BZ_SMTP_REQUIRE_TLS:-1}
+      BZ_SMTP_USER: ${BZ_SMTP_USER:-}
+      BZ_MAIL_FROM: ${BZ_MAIL_FROM:-}
+      BZ_DB_URL_APP_FILE: /run/secrets/db_url_app
+      BZ_DB_URL_CRYPTO_FILE: /run/secrets/db_url_crypto
+      BZ_JWT_SECRET_FILE: /run/secrets/jwt_secret
+      BZ_PEPPER_FILE: /run/secrets/pepper
+      BZ_DEVICE_CODE_PEPPER_FILE: /run/secrets/device_code_pepper
+      BZ_TOTP_KEY_FILE: /run/secrets/totp_key
+      # KEK 공급자(SE-03·06): 필수(기본값 없음). 스테이징 local(키 파일은 compose.staging.yml), 운영 aws-kms(+BZ_KMS_KEY_ID)
+      BZ_KEK_PROVIDER: ${BZ_KEK_PROVIDER:?BZ_KEK_PROVIDER 필요(local|aws-kms)}
+    secrets:
+      [
+        db_url_app,
+        db_url_crypto,
+        jwt_secret,
+        pepper,
+        device_code_pepper,
+        totp_key,
+        s3_access_key_id,
+        s3_secret_access_key,
+      ]
+    # 호스트 PG17: 비밀 파일의 접속 URL 은 호스트 이름 pg-host(= 이 망의 게이트웨이)를 쓴다(R55 runbook: listen·pg_hba)
+    extra_hosts: ['pg-host:172.31.250.1']
+    restart: unless-stopped
+    # healthcheck 는 이미지(back/Dockerfile HEALTHCHECK /v1/health)
+
+  # 일회성 배포 작업(마이그레이터 역할): migrate·bootstrap·seed:import·consent:correct. MIGRATOR URL 은 여기에만 준다
+  #   docker compose ... --profile ops run --rm jobs migrate
+  #   docker compose ... --profile ops run --rm jobs bootstrap
+  #   docker compose ... --profile ops run --rm jobs seed:import            (스테이징: --publish-drafts)
+  jobs:
+    <<: *hardening
+    profiles: [ops]
+    image: ${BZ_JOBS_IMAGE:-bozone-jobs:local}
+    build: { context: ../.., dockerfile: back/Dockerfile, target: jobs }
+    networks:
+      bozone:
+        ipv4_address: 172.31.250.20 # pg_hba: bz_migrator 는 이 주소에서만(한 번에 하나만 돈다 — 겹치면 주소 충돌로 실패)
+    environment:
+      BZ_ENV: ${BZ_ENV:?BZ_ENV 필요(staging|production)}
+      BZ_TOTP_KMS_VERSION: ${BZ_TOTP_KMS_VERSION:-1}
+      BZ_DB_URL_MIGRATOR_FILE: /run/secrets/db_url_migrator
+      # KEK 는 주지 않는다: bootstrap 은 tenant_kek ref 행(표시용 'kek')만 넣고 키를 쓰지 않는다(최소 권한)
+    secrets: [db_url_migrator]
+    extra_hosts: ['pg-host:172.31.250.1']
+    restart: 'no'
+
+  # 주기 작업은 호스트 cron 이 부른다(compose 에는 스케줄러가 없다). 한 번 돌고 끝나며 종료 코드가 결과다
+  # (audit:verify 는 불일치면 3 → cron 의 실패 알림으로 이어진다). 상주 루프 서비스를 두면 스케줄·재시작·종료 코드 처리를 따로 만들어야 한다.
+  #   0 4 * * *  cd /srv/bozone && docker compose -f infra/compose/compose.yml -f infra/compose/compose.staging.yml --env-file infra/compose/.env --profile cron run --rm audit-verify
+  audit-verify:
+    <<: *hardening
+    profiles: [cron]
+    image: ${BZ_JOBS_IMAGE:-bozone-jobs:local}
+    command: ['audit:verify']
+    networks:
+      bozone:
+        ipv4_address: 172.31.250.21 # pg_hba: bz_jobs
+    environment:
+      BZ_ENV: ${BZ_ENV:?BZ_ENV 필요(staging|production)}
+      BZ_DB_URL_JOBS_FILE: /run/secrets/db_url_jobs
+    secrets: [db_url_jobs]
+    extra_hosts: ['pg-host:172.31.250.1']
+    restart: 'no'
+
+  # 로컬 S3 호환 저장소(선택, profile s3-local). 외부 S3·R2 를 쓰면 띄우지 않고 BZ_S3_ENDPOINT 등만 바꾼다.
+  # 자격 증명은 s3_config 비밀(SeaweedFS identities JSON)과 s3_access_key_id·s3_secret_access_key 비밀이 같은 값을 가져야 한다.
+  seaweedfs:
+    <<: *hardening
+    profiles: [s3-local]
+    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    command: ['server', '-s3', '-s3.port=8333', '-s3.config=/run/secrets/s3_config']
+    secrets: [s3_config]
+    volumes: ['seaweedfs-data:/data']
+    tmpfs: ['/tmp']
+    cap_add: [SETUID, SETGID, CHOWN, DAC_OVERRIDE] # 이미지 entrypoint 가 su-exec 로 seaweed 사용자로 내려간다
+    restart: unless-stopped
+
+volumes:
+  seaweedfs-data: {}

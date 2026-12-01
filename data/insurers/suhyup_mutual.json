@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": 204,
+  "code": "suhyup_mutual",
+  "name": "수협중앙회 공제보험사업",
+  "shortName": "수협중앙회",
+  "callCenterPhone": "15884119",
+  "kind": "mutual_aid",
+  "lines": [
+    {
+      "line": "life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-4119. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다."
+    },
+    {
+      "line": "non_life",
+      "claimFaxNumber": null,
+      "claimFaxMode": "customer_issued",
+      "claimLimitNote": "사용자 제공(2026-11-21): 팩스 고객센터 문의, 고객센터 1588-4119. 고정 팩스번호 없음: 고객이 고객센터·웹에서 가상팩스 번호를 직접 발급받는다."
+    }
+  ]
+}

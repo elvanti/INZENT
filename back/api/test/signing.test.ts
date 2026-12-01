@@ -1,0 +1,87 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createDataKey, decryptField, encryptField, unwrapDek, uuidV7, wrapDek } from '@bozone/crypto-core';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { b64, bearer, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
+
+// TASK-075 비대면 서명 링크 끝-끝: 설계사 발급 → 고객(로그인 없음) 열람·생년월일 확인·서명 이미지 암호화 제출 → 청구 signed →
+// 설계사 기기로 고객 서명 이미지 복호화
+vi.setConfig({ testTimeout: 60_000 });
+let t: TestApp;
+let P: KeyedUser;
+let claimId: string;
+const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: unknown) =>
+  t.app.inject({ method, url: `/v1${url}`, headers: bearer(P.fresh), payload: payload as object | undefined });
+const pub = (url: string, payload: unknown) => t.app.inject({ method: 'POST', url: `/v1/public/sign/${url}`, payload: payload as object });
+const tokenOf = (link: string) => /#t=([A-Za-z0-9_-]{43})$/.exec(link)![1]!;
+
+beforeAll(async () => {
+  t = await startTestApp();
+  ({ planner: P } = await orgWithKeyedPlanner(t, 'sg'));
+  const tpl = readFileSync(fileURLToPath(new URL('../../../data/claim-templates/non_life/v1.json', import.meta.url)), 'utf8');
+  await t.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 1, 'published', $1::jsonb, now())`, [tpl]);
+  await t.pg.exec(`insert into ref.insurer (id, code, name, short_name) values (1, 'ga', '가나손해보험', '가나')`);
+  const cust = (await call('POST', '/customers', { fields: { name: '홍길동', birthDate: '1990-01-01' } })).json().id;
+  claimId = (await call('POST', '/claims', { line: 'non_life', signMode: 'untact', insuredName: '홍길동', insuredCustomerId: cust, accidentType: 'disease', values: { accident_detail_mode: 'attached' } })).json().id;
+  await call('PUT', `/claims/${claimId}/targets`, { targets: [{ insurerId: 1 }] });
+}, 180_000);
+afterAll(async () => {
+  await t?.close();
+});
+
+describe('비대면 서명 링크', () => {
+  let token: string;
+  const SIG = Uint8Array.from([137, 80, 78, 71, ...new Array<number>(60).fill(3)]);
+
+  it('발급: 토큰은 링크 #fragment에만, 청구는 awaiting_signature, 열린 링크가 있으면 409', async () => {
+    const r = await call('POST', `/claims/${claimId}/signing-links`, { roles: ['insured'] });
+    expect(r.statusCode).toBe(201);
+    token = tokenOf(r.json().link);
+    expect(r.json().link.startsWith('https://app.example.com/sign#t=')).toBe(true);
+    expect((await call('GET', `/claims/${claimId}`)).json().status).toBe('awaiting_signature');
+    expect((await call('POST', `/claims/${claimId}/signing-links`, { roles: ['insured'] })).json().error.code).toBe('link_open');
+    const raw = await t.pg.query<{ n: number }>(`select count(*)::int n from app.signature_request where encode(token_hash, 'hex') like $1`, [`%${Buffer.from(token).toString('hex').slice(0, 16)}%`]);
+    expect(raw.rows[0]!.n).toBe(0); // 토큰 원문은 DB에 없다
+  });
+
+  it('고객: 열람(가린 이름) → 틀린 생년월일은 시도 차감 → 맞으면 통과 → 설계사 기기 공개키', async () => {
+    expect((await pub('open', { token })).json()).toMatchObject({ status: 'opened', insuredName: '홍**', insurers: ['가나'], remainingAttempts: 5, verified: false });
+    expect((await pub('keys', { token })).json().error.code).toBe('link_unusable'); // 확인 전
+    expect((await pub('verify', { token, birthDate: '1991-01-01' })).json()).toEqual({ ok: false, status: 'opened', remainingAttempts: 4 });
+    expect((await pub('verify', { token, birthDate: '1990-01-01' })).json()).toMatchObject({ ok: true });
+    const k = (await pub('keys', { token })).json();
+    expect(k.keys).toEqual([{ deviceKeyId: P.deviceId, alg: 'hpke-p256-sha256-aes256gcm', publicKey: expect.any(String) }]);
+  });
+
+  it('제출: 고객 브라우저가 새 DEK로 서명 이미지를 암호화·설계사 기기에 래핑 → 청구 signed, 설계사가 자기 기기로 복호화', async () => {
+    const k = (await pub('keys', { token })).json();
+    const dek = await createDataKey(uuidV7());
+    const wraps = [];
+    for (const x of k.keys) {
+      const w = await wrapDek(dek, { deviceKeyId: x.deviceKeyId, alg: x.alg, publicKey: unb64(x.publicKey) }, { tenantId: k.tenantId });
+      wraps.push({ deviceKeyId: x.deviceKeyId, alg: w.alg, enc: b64(w.enc), wrappedDek: b64(w.wrappedDek) });
+    }
+    const img = await encryptField(dek, { tenantId: k.tenantId, fieldTypeId: 7 }, SIG);
+    const r = await pub('submit', { token, dataKey: { id: dek.id, generation: k.generation, wraps }, signatures: [{ role: 'insured', signerName: '홍길동', previewSha256: 'a'.repeat(64), image: b64(img), sizeBytes: SIG.length }] });
+    expect(r.json()).toEqual({ claimStatus: 'signed', signedRoles: ['insured'] });
+    expect((await call('GET', `/claims/${claimId}`)).json().status).toBe('signed');
+
+    const sig = (await call('GET', `/claims/${claimId}/signatures`)).json().items.find((s: { method: string }) => s.method === 'untact');
+    const content = await t.app.inject({ method: 'GET', url: `/v1/files/${sig.imageFileId}/content`, headers: bearer(P.fresh) });
+    const key = (await t.app.inject({ method: 'GET', url: `/v1/files/${sig.imageFileId}/key`, headers: bearer(P.fresh) })).json();
+    const d = await unwrapDek({ alg: key.alg, enc: unb64(key.enc), wrappedDek: unb64(key.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId: k.tenantId, dataKeyId: key.dataKeyId });
+    expect(await decryptField(d, { tenantId: k.tenantId, fieldTypeId: 7 }, new Uint8Array(content.rawPayload))).toEqual(SIG);
+    expect((await pub('submit', { token, dataKey: { id: uuidV7(), generation: 1, wraps }, signatures: [] })).statusCode).toBe(400); // 다시 못 씀
+  });
+
+  it('회수한 링크·형식이 틀린 토큰은 열 수 없다', async () => {
+    const v = (await call('GET', `/claims/${claimId}`)).json().version;
+    await call('POST', `/claims/${claimId}/status`, { to: 'draft', version: v });
+    const r = await call('POST', `/claims/${claimId}/signing-links`, { roles: ['insured'] });
+    const id = r.json().requestId;
+    expect((await call('POST', `/signing-links/${id}/revoke`)).statusCode).toBe(204);
+    expect((await pub('open', { token: tokenOf(r.json().link) })).json()).toMatchObject({ status: 'revoked' });
+    expect((await pub('verify', { token: tokenOf(r.json().link), birthDate: '1990-01-01' })).json()).toMatchObject({ ok: false, status: 'revoked' });
+    expect((await pub('open', { token: 'short' })).statusCode).toBe(400);
+  });
+});

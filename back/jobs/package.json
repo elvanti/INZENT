@@ -1,0 +1,27 @@
+{
+  "name": "@bozone/jobs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "배치·운영 명령 CLI(R44): migrate·bootstrap·seed:import(마이그레이터 역할), audit:verify·outbox:dispatch(bz_jobs). 진입점 src/cli.ts → dist/cli.js.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --root ../.. back/jobs/",
+    "build": "tsup",
+    "start": "node dist/cli.js",
+    "dev": "tsup --silent && BZ_MIGRATIONS_DIR=\"${BZ_MIGRATIONS_DIR:-../db/migrations}\" BZ_DATA_DIR=\"${BZ_DATA_DIR:-../../data}\" node dist/cli.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1164.0",
+    "@bozone/db": "workspace:*",
+    "@bozone/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.16",
+    "@types/node": "22.20.5",
+    "@types/pg": "8.23.1",
+    "tsup": "9.0.0"
+  }
+}

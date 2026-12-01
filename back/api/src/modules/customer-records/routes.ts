@@ -1,0 +1,482 @@
+// 고객 하위 기록: 가족·관계(F03, TASK-043)와 보험내역(F05, TASK-047 — 증권 파일 업로드 제외).
+// 관계는 양방향 행(shared withInverse), 보험내역 입력은 shared validatePolicyInput, 요약은 summarizeCustomerPolicies.
+// 범위는 DB 정책이 강제한다(0005·0006: 부모 고객의 가시성·쓰기, 남의 고객·파일 연결 금지).
+import {
+  checkNewRelation,
+  RELATION_CODES,
+  RELATION_ERROR_MESSAGES,
+  summarizeCustomerPolicies,
+  validatePolicyInput,
+  withInverse,
+  type Customer,
+  type Gender,
+  type PolicyInput,
+  type RelationCode,
+} from '@bozone/shared';
+import type { FastifyRequest } from 'fastify';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { AuthDeps } from '../../auth/config.js';
+import { audit } from '../../audit.js';
+import { rowsOf, type Tx, pgCause } from '../../db.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
+import { permit, requireTenant } from '../../plugins/tenant.js';
+
+function mapDbError(e: unknown): never {
+  const c = pgCause(e).code;
+  if (c === '42501') throw new HttpError(403, 'forbidden', '이 고객의 기록을 바꿀 권한이 없습니다.');
+  if (c === '23505') throw new HttpError(409, 'duplicate', '이미 등록되어 있습니다.');
+  if (c === '23503' || c === '23514') throw new HttpError(400, 'invalid', '값이 올바르지 않습니다.');
+  throw e;
+}
+
+type CustomerLite = {
+  id: string;
+  tenantId: string;
+  gender: Gender | null;
+  birthDate: string | null;
+  deletedAt: string | null;
+  name: string;
+};
+async function visibleCustomer(tx: Tx, id: string): Promise<CustomerLite | undefined> {
+  return rowsOf<CustomerLite>(
+    await tx.execute(sql`select id, tenant_id as "tenantId", gender, birth_date::text as "birthDate", deleted_at::text as "deletedAt", name
+                           from app.customer where id = ${id}`),
+  )[0];
+}
+const notFound = () => new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+
+const RelationOut = z.object({
+  relatedCustomerId: z.uuid(),
+  relatedName: z.string(),
+  relationCode: z.enum(RELATION_CODES),
+});
+const PolicyFields = z.object({
+  insurerId: z.number().int().positive().nullable().default(null),
+  line: z.string().nullable().default(null),
+  productName: z.string(),
+  policyNumber: z.string().nullable().default(null),
+  contractorCustomerId: z.uuid().nullable().default(null),
+  contractorName: z.string().nullable().default(null),
+  insuredCustomerId: z.uuid().nullable().default(null),
+  insuredName: z.string().nullable().default(null),
+  premium: z.union([z.string(), z.number()]).nullable().default(null),
+  contractDate: z.string().nullable().default(null),
+  endTermCode: z.string().nullable().default(null),
+  endTermText: z.string().nullable().default(null),
+  paymentTermCode: z.string().nullable().default(null),
+  paymentTermText: z.string().nullable().default(null),
+  /** 0032: existing 기존 보험 · planned 계약 예정 보험 */
+  contractStatus: z.enum(['existing', 'planned']).default('existing'),
+});
+const PolicyOut = z.object({
+  id: z.uuid(),
+  customerId: z.uuid(),
+  insurerId: z.number().int().nullable(),
+  line: z.string().nullable(),
+  productName: z.string(),
+  policyNumber: z.string().nullable(),
+  contractorCustomerId: z.uuid().nullable(),
+  contractorName: z.string().nullable(),
+  insuredCustomerId: z.uuid().nullable(),
+  insuredName: z.string().nullable(),
+  /** D-033: 월 보험료로 가정 */
+  premiumKrw: z.number().int().nullable(),
+  contractDate: z.string().nullable(),
+  endTermCode: z.string().nullable(),
+  endTermText: z.string().nullable(),
+  paymentTermCode: z.string().nullable(),
+  paymentTermText: z.string().nullable(),
+  /** 증권 파일(암호문, FN-061). 없거나 삭제(키 파기 포함)됐으면 null. 본문은 GET /files/:id/content, 키는 /files/:id/key */
+  certificate: z.object({ fileId: z.uuid(), mime: z.string() }).nullable(),
+  contractStatus: z.enum(['existing', 'planned']),
+  version: z.number().int(),
+});
+type PolicyRowOut = z.infer<typeof PolicyOut> & { deletedAt: string | null; insuredBirthDate: string | null };
+const POLICY_COLS =
+  sql.raw(`p.id, p.customer_id as "customerId", p.insurer_id as "insurerId", p.line::text as line, p.product_name as "productName",
+  p.policy_number as "policyNumber", p.contractor_customer_id as "contractorCustomerId", p.contractor_name as "contractorName",
+  p.insured_customer_id as "insuredCustomerId", p.insured_name as "insuredName", p.premium_krw::int as "premiumKrw",
+  p.contract_date::text as "contractDate", p.end_term_code as "endTermCode", p.end_term_text as "endTermText",
+  p.payment_term_code as "paymentTermCode", p.payment_term_text as "paymentTermText", p.contract_status as "contractStatus", p.version, p.deleted_at::text as "deletedAt",
+  (select json_build_object('fileId', f.id, 'mime', f.mime) from app.file_object f
+    where f.id = p.certificate_file_id and f.deleted_at is null) as certificate,
+  (select birth_date::text from app.customer ic where ic.id = coalesce(p.insured_customer_id, p.customer_id)) as "insuredBirthDate"`);
+const policyOut = (r: PolicyRowOut) => {
+  const { deletedAt: _x, insuredBirthDate: _y, ...rest } = r;
+  void _x;
+  void _y;
+  return rest;
+};
+
+export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
+  const now = deps.now ?? Date.now;
+  const ctxOf = (req: FastifyRequest) => ({
+    tenantId: req.tenant!.tenantId,
+    userId: req.auth!.sub,
+    role: req.tenant!.role,
+  });
+  const run = <T>(req: FastifyRequest, fn: (tx: Tx) => Promise<T>) => deps.db.tenant(ctxOf(req), fn).catch(mapDbError);
+
+  /** shared 검증에 넣을 문맥(보험사·관련 고객·같은 고객의 기존 증권) */
+  async function validatePolicy(tx: Tx, req: FastifyRequest, input: PolicyInput, editingId?: string) {
+    const ids = [input.customerId, input.contractorCustomerId, input.insuredCustomerId].filter((x): x is string => !!x);
+    const customers = rowsOf<{ id: string; tenantId: string; deletedAt: string | null; birthDate: string | null }>(
+      await tx.execute(sql`select id, tenant_id as "tenantId", deleted_at::text as "deletedAt", birth_date::text as "birthDate"
+                             from app.customer where id in (${sql.join(
+                               ids.map((i) => sql`${i}`),
+                               sql`, `,
+                             )})`),
+    );
+    const insurers = rowsOf<{ id: number; active: boolean }>(await tx.execute(sql`select id, active from ref.insurer`));
+    const existing = rowsOf<{
+      id: string;
+      customerId: string;
+      insurerId: number | null;
+      policyNumber: string | null;
+      deletedAt: string | null;
+    }>(
+      await tx.execute(sql`select id, customer_id as "customerId", insurer_id as "insurerId", policy_number as "policyNumber",
+                                  deleted_at::text as "deletedAt" from app.policy where customer_id = ${input.customerId}`),
+    );
+    const v = validatePolicyInput(input, {
+      tenantId: req.tenant!.tenantId,
+      now: new Date(now()).toISOString(),
+      insurers,
+      customers,
+      existing,
+      ...(editingId && { editingId }),
+    });
+    if (!v.ok) throw new HttpError(400, 'invalid_policy', v.issues.map((i) => `${i.field}: ${i.message}`).join(' / '));
+    return v.value;
+  }
+
+  return async (app) => {
+    const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
+    const Id = z.object({ id: z.uuid() });
+
+    // ───────── 가족·관계 ─────────
+    app.get(
+      '/customers/:id/relations',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'listRelations',
+          tags: ['customers'],
+          params: Id,
+          response: { 200: z.object({ items: z.array(RelationOut) }) },
+        },
+      },
+      async (req) => {
+        permit(req, 'customer.read', now());
+        const items = await run(req, async (tx) => {
+          if (!(await visibleCustomer(tx, req.params.id))) throw notFound();
+          return rowsOf<z.infer<typeof RelationOut>>(
+            await tx.execute(sql`select r.related_customer_id as "relatedCustomerId", c.name as "relatedName", r.relation_code as "relationCode"
+                                   from app.customer_relation r join app.customer c on c.id = r.related_customer_id
+                                  where r.customer_id = ${req.params.id} and c.deleted_at is null order by c.name`),
+          );
+        });
+        return { items };
+      },
+    );
+
+    // 관계 하나 = 양방향 행 2개(related가 '부'이면 반대쪽은 '자녀'). 두 고객 모두 쓸 수 있어야 한다(DB 정책).
+    app.post(
+      '/customers/:id/relations',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'addRelation',
+          tags: ['customers'],
+          params: Id,
+          body: z.object({ relatedCustomerId: z.uuid(), relationCode: z.enum(RELATION_CODES) }),
+          response: { 201: RelationOut },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'customer.write', now());
+        const out = await run(req, async (tx) => {
+          const a = await visibleCustomer(tx, req.params.id);
+          const b = await visibleCustomer(tx, req.body.relatedCustomerId);
+          if (!a) throw notFound();
+          const rel = {
+            customerId: a.id,
+            relatedCustomerId: req.body.relatedCustomerId,
+            relationCode: req.body.relationCode as RelationCode,
+          };
+          const existing = rowsOf<{ customerId: string; relatedCustomerId: string; relationCode: RelationCode }>(
+            await tx.execute(sql`select customer_id as "customerId", related_customer_id as "relatedCustomerId", relation_code as "relationCode"
+                                   from app.customer_relation where customer_id = ${a.id}`),
+          );
+          const map = new Map<string, Pick<Customer, 'tenantId' | 'deletedAt'>>([
+            [a.id, a],
+            ...(b ? [[b.id, b] as const] : []),
+          ]);
+          const err = checkNewRelation(rel, existing, map);
+          if (err)
+            throw new HttpError(
+              err === 'missing_customer' ? 404 : 400,
+              `relation_${err}`,
+              RELATION_ERROR_MESSAGES[err],
+            );
+          for (const r of withInverse(rel, a.gender))
+            await tx.execute(sql`insert into app.customer_relation (tenant_id, customer_id, related_customer_id, relation_code)
+                                 values (${req.tenant!.tenantId}, ${r.customerId}, ${r.relatedCustomerId}, ${r.relationCode})`);
+          return { relatedCustomerId: b!.id, relatedName: b!.name, relationCode: rel.relationCode };
+        });
+        return reply.status(201).send(out);
+      },
+    );
+
+    app.delete(
+      '/customers/:id/relations/:relatedId',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'removeRelation',
+          tags: ['customers'],
+          params: z.object({ id: z.uuid(), relatedId: z.uuid() }),
+          response: { 204: z.null() },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'customer.write', now());
+        const n = await run(
+          req,
+          async (tx) =>
+            rowsOf<{ id: string }>(
+              await tx.execute(sql`delete from app.customer_relation
+                                  where (customer_id = ${req.params.id} and related_customer_id = ${req.params.relatedId})
+                                     or (customer_id = ${req.params.relatedId} and related_customer_id = ${req.params.id}) returning id`),
+            ).length,
+        );
+        if (n === 0) throw new HttpError(404, 'not_found', '관계를 찾을 수 없습니다.');
+        return reply.status(204).send(null);
+      },
+    );
+
+    // ───────── 보험내역 ─────────
+    app.get(
+      '/customers/:id/policies',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'listPolicies',
+          tags: ['policies'],
+          params: Id,
+          response: {
+            200: z.object({
+              items: z.array(
+                PolicyOut.extend({
+                  status: z.string(),
+                  maturityDate: z.string().nullable(),
+                  maturingSoon: z.boolean(),
+                }),
+              ),
+              monthlyPremiumKrw: z.number().int(),
+              unknownCount: z.number().int(),
+            }),
+          },
+        },
+      },
+      async (req) => {
+        permit(req, 'policy.read', now());
+        const rows = await run(req, async (tx) => {
+          if (!(await visibleCustomer(tx, req.params.id))) throw notFound();
+          return rowsOf<PolicyRowOut>(
+            await tx.execute(sql`select ${POLICY_COLS} from app.policy p where p.customer_id = ${req.params.id} and p.deleted_at is null
+                                  order by p.contract_date desc nulls last, p.created_at desc`),
+          );
+        });
+        const s = summarizeCustomerPolicies(rows, new Date(now()).toISOString());
+        const byId = new Map(s.items.map((i) => [i.id, i]));
+        return {
+          items: rows.map((r) => ({
+            ...policyOut(r),
+            status: byId.get(r.id)!.status,
+            maturityDate: byId.get(r.id)!.maturityDate,
+            maturingSoon: byId.get(r.id)!.maturingSoon,
+          })),
+          monthlyPremiumKrw: s.monthlyPremiumKrw,
+          unknownCount: s.unknownCount,
+        };
+      },
+    );
+
+    app.post(
+      '/customers/:id/policies',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'createPolicy',
+          tags: ['policies'],
+          params: Id,
+          body: PolicyFields,
+          response: { 201: PolicyOut },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'policy.write', now());
+        const row = await run(req, async (tx) => {
+          if (!(await visibleCustomer(tx, req.params.id))) throw notFound();
+          const v = await validatePolicy(tx, req, { ...req.body, customerId: req.params.id });
+          return rowsOf<PolicyRowOut>(
+            await tx.execute(sql`with ins as (
+                insert into app.policy (tenant_id, customer_id, insurer_id, line, product_name, policy_number, contractor_customer_id, contractor_name,
+                  insured_customer_id, insured_name, premium_krw, contract_date, end_term_code, end_term_text, payment_term_code, payment_term_text, contract_status)
+                values (${req.tenant!.tenantId}, ${req.params.id}, ${v.insurerId}, ${v.line}::app.insurance_line, ${v.productName.trim()}, ${v.policyNumber},
+                  ${v.contractorCustomerId}, ${v.contractorName}, ${v.insuredCustomerId}, ${v.insuredName}, ${v.premiumKrw}, ${v.contractDate}::date,
+                  ${v.endTermCode}, ${v.endTermText}, ${v.paymentTermCode}, ${v.paymentTermText}, ${req.body.contractStatus})
+                returning *) select ${POLICY_COLS} from ins p`),
+          )[0]!;
+        });
+        return reply.status(201).send(policyOut(row));
+      },
+    );
+
+    app.patch(
+      '/policies/:id',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'updatePolicy',
+          tags: ['policies'],
+          params: Id,
+          // 계약 구분을 안 보내면 지금 값을 둔다(수정 화면이 이 칸을 모를 때 예정 보험이 기존으로 바뀌지 않게)
+          body: PolicyFields.extend({
+            version: z.number().int().positive(),
+            contractStatus: z.enum(['existing', 'planned']).optional(),
+          }),
+          response: { 200: PolicyOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'policy.write', now());
+        const row = await run(req, async (tx) => {
+          const cur = rowsOf<{ customerId: string; version: number }>(
+            await tx.execute(
+              sql`select customer_id as "customerId", version from app.policy where id = ${req.params.id} and deleted_at is null`,
+            ),
+          )[0];
+          if (!cur) throw new HttpError(404, 'not_found', '보험내역을 찾을 수 없습니다.');
+          const v = await validatePolicy(tx, req, { ...req.body, customerId: cur.customerId }, req.params.id);
+          const r = rowsOf<PolicyRowOut>(
+            await tx.execute(sql`with up as (
+                update app.policy set insurer_id = ${v.insurerId}, line = ${v.line}::app.insurance_line, product_name = ${v.productName.trim()},
+                  policy_number = ${v.policyNumber}, contractor_customer_id = ${v.contractorCustomerId}, contractor_name = ${v.contractorName},
+                  insured_customer_id = ${v.insuredCustomerId}, insured_name = ${v.insuredName}, premium_krw = ${v.premiumKrw},
+                  contract_date = ${v.contractDate}::date, end_term_code = ${v.endTermCode}, end_term_text = ${v.endTermText},
+                  payment_term_code = ${v.paymentTermCode}, payment_term_text = ${v.paymentTermText},
+                  contract_status = coalesce(${req.body.contractStatus ?? null}, contract_status)
+                where id = ${req.params.id} and version = ${req.body.version} returning *) select ${POLICY_COLS} from up p`),
+          )[0];
+          if (!r)
+            throw new HttpError(
+              cur.version !== req.body.version ? 409 : 403,
+              cur.version !== req.body.version ? 'version_conflict' : 'forbidden',
+              '수정할 수 없습니다.',
+            );
+          return r;
+        });
+        return policyOut(row);
+      },
+    );
+
+    // 증권 파일 연결·해제(FN-061). 파일은 브라우저가 암호화해 POST /files(policy_certificate)로 먼저 올린다. 이전 파일은 연결만 끊는다.
+    app.put(
+      '/policies/:id/certificate',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'setPolicyCertificate',
+          tags: ['policies'],
+          params: Id,
+          body: z.object({ version: z.number().int().positive(), fileId: z.uuid().nullable() }),
+          response: { 200: PolicyOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'policy.write', now());
+        const { version, fileId } = req.body;
+        // 고객 담당자의 증권 파일만: 다른 용도·다른 담당자의 파일을 걸면 담당자가 열지 못하거나 용도별 파기 규칙(0018)과 어긋난다
+        const check = async (tx: Tx) => {
+          const cur = rowsOf<{ version: number; owner: string; old: string | null }>(
+            await tx.execute(sql`select p.version, c.owner_user_id as owner, p.certificate_file_id as old
+                                   from app.policy p join app.customer c on c.id = p.customer_id
+                                  where p.id = ${req.params.id} and p.deleted_at is null and c.deleted_at is null`),
+          )[0];
+          if (!cur) throw new HttpError(404, 'not_found', '보험내역을 찾을 수 없습니다.');
+          if (cur.version !== version) throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정했습니다.');
+          if (!fileId) return { ...cur, key: null };
+          const f = rowsOf<{ key: string }>(
+            await tx.execute(sql`select storage_key as key from app.file_object where id = ${fileId} and deleted_at is null
+                                  and purpose = 'policy_certificate' and owner_user_id = ${cur.owner}
+                                  and mime in ('image/jpeg', 'image/png', 'application/pdf')`),
+          )[0];
+          if (!f) throw new HttpError(404, 'not_found', '증권 파일을 찾을 수 없습니다.');
+          return { ...cur, key: f.key };
+        };
+        // 저장소 확인은 DB 연결을 잡지 않고 한 뒤, 쓰기 트랜잭션에서 조건을 다시 본다
+        const { key } = await run(req, check);
+        if (key && !(await deps.objectStore.exists(key)))
+          throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 파일입니다.');
+        const row = await run(req, async (tx) => {
+          const cur = await check(tx);
+          const r = rowsOf<PolicyRowOut>(
+            await tx.execute(sql`with up as (update app.policy set certificate_file_id = ${fileId}::uuid
+                where id = ${req.params.id} and version = ${version} and deleted_at is null returning *)
+                select ${POLICY_COLS} from up p`),
+          )[0];
+          if (!r) {
+            await check(tx); // 그 사이 바뀌었으면 404·409
+            throw new HttpError(403, 'forbidden', '수정할 수 없습니다.');
+          }
+          // 떼거나 바꾸면 화면에서 이전 파일을 다시 걸 수 없으므로 어떤 파일이었는지 남긴다
+          if (cur.old && cur.old !== fileId)
+            await audit(tx, req, {
+              action: 'delete',
+              tenantId: req.tenant!.tenantId,
+              actorId: req.auth!.sub,
+              entityType: 'file_object',
+              entityId: cur.old,
+              meta: { reason: 'certificate_detached' },
+            });
+          return r;
+        });
+        return policyOut(row);
+      },
+    );
+
+    app.delete(
+      '/policies/:id',
+      {
+        preHandler: pre,
+        schema: { operationId: 'deletePolicy', tags: ['policies'], params: Id, response: { 204: z.null() } },
+      },
+      async (req, reply) => {
+        permit(req, 'policy.write', now());
+        const n = await run(req, async (tx) => {
+          const r = rowsOf<{ id: string }>(
+            await tx.execute(
+              sql`update app.policy set deleted_at = now() where id = ${req.params.id} and deleted_at is null returning id`,
+            ),
+          );
+          if (r[0])
+            await audit(tx, req, {
+              action: 'delete',
+              tenantId: req.tenant!.tenantId,
+              actorId: req.auth!.sub,
+              entityType: 'policy',
+              entityId: r[0].id,
+            });
+          return r.length;
+        });
+        if (n !== 1) throw new HttpError(404, 'not_found', '보험내역을 찾을 수 없습니다.');
+        return reply.status(204).send(null);
+      },
+    );
+  };
+}

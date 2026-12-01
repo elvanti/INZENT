@@ -1,0 +1,700 @@
+// 청구 API(TASK-062): 작성 중 청구 생성·수정, 대상 보험사(1~3), 상태 전이, 재청구(A03), 목록(F15 탭)·상세, soft 삭제.
+// 규칙의 최종 강제는 DB(0007·0008: 전이 표, draft에서만 내용 수정, 대상 1~3사, crypto 전용 전이, 전송 중 삭제 금지)다.
+// API는 템플릿 값 검증(shared validateValues)·권한(shared rbac)으로 먼저 막고, DB 오류를 의미 있는 응답으로 바꾼다.
+// 민감 템플릿 값(D-060, SE-06): values 에 민감 필드를 평문으로 보내면 api 가 테넌트 DEK 로 암호화해 저장한다(열 이름·암호화는 sensitive 모듈).
+// 민감 필드가 하나라도 오면 민감 값 전체를 그것으로 바꾸고(빈 값뿐이면 지움), 하나도 없으면 그대로 둔다 — 바뀐 때만 보낸다.
+// 옛 경로(전환기, SE-17·20 전): 브라우저가 DEK로 암호화한 봉투(valuesEnc)와 래핑본(dataKey). 두 경로를 섞으면 400.
+// 민감 값이 바뀌면 DB(0023)가 commitment가 맞지 않는 서명을 무효 표시한다(재서명). 읽기는 GET /claims/:id/sensitive-view(sensitive).
+// 서명 뒤 draft의 비민감 내용·대상·당사자가 실제로 바뀌어도 DB(0024)가 서명을 무효화하고 열린 서명 링크를 회수한다(D-054).
+import {
+  claimTabOf,
+  CLAIM_TABS,
+  parseTemplate,
+  RECLAIMABLE_STATUSES,
+  splitBySensitivity,
+  validateValues,
+  type ClaimStatus,
+  updateClaimNotes,
+} from '@bozone/shared';
+import type { FastifyRequest } from 'fastify';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { AuthDeps } from '../../auth/config.js';
+import { audit } from '../../audit.js';
+import { rowsOf, type Tx, pgCause } from '../../db.js';
+import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
+import { requireAccess } from '../../plugins/auth.js';
+import { HttpError } from '../../http-error.js';
+import { permit, requireTenant } from '../../plugins/tenant.js';
+import { claimValuesEncWrite, sealClaimValues } from '../sensitive';
+
+const LINES = ['non_life', 'life', 'pet', 'liability', 'dental', 'mutual', 'other'] as const;
+const STATUSES = [
+  'draft',
+  'awaiting_signature',
+  'signed',
+  'document_ready',
+  'sending',
+  'sent',
+  'partially_failed',
+  'failed',
+  'canceled',
+] as const;
+/**
+ * 재청구가 "열린" 상태(멱등성 I-2, review/R17-0018_review.md B-1). 같은 원본에서 열린 재청구는 1개이고, 다시 요청하면 그것을 돌려준다.
+ * 0019 claim_one_open_reclaim 인덱스의 WHERE 와 같아야 한다(back/db 0019 테스트가 대조).
+ * - draft·awaiting_signature·signed·document_ready: 보내기 전(draft 로 되돌릴 수 있다)
+ * - sending: 발송 중에 새 재청구를 막는다 / failed: 새 재청구 대신 기존 재청구를 다시 보낸다
+ *   (sending·failed 는 사용자 결정 대기 — Master 추천으로 열림에 넣었다. 바꾸려면 이 목록과 0019 인덱스만 고친다)
+ * - partially_failed: 전이표(partially_failed→sending) 정합성 때문에 열림(R17-8). 닫힘으로 두면 새 재청구 뒤 R1 재발송이 23505 로 막힌다
+ */
+export const OPEN_RECLAIM_STATUSES = [
+  'draft',
+  'awaiting_signature',
+  'signed',
+  'document_ready',
+  'sending',
+  'failed',
+  'partially_failed',
+] as const;
+
+/** DB 규칙 위반(P0001 트리거)·권한(42501)·제약(23xxx)을 응답으로 */
+function mapDbError(e: unknown): never {
+  if (e instanceof HttpError) throw e;
+  mapKeyError(e); // 민감 값 DEK: 분실 유예 423, 남의·옛 DEK 409(keys.ts)
+  const c = pgCause(e).code;
+  const m = pgCause(e).message ?? '';
+  if (c === '42501') throw new HttpError(403, 'forbidden', '이 청구를 바꿀 권한이 없습니다.');
+  if (c === 'P0001' && (m.includes('only in draft') || m.includes('only draft')))
+    throw new HttpError(409, 'claim_locked', '작성 중(draft) 상태에서만 수정할 수 있습니다.');
+  if (c === 'P0001' && m.includes('illegal claim transition'))
+    throw new HttpError(409, 'illegal_transition', '이 상태로 바꿀 수 없습니다.');
+  if (c === 'P0001' && m.includes('bz_crypto'))
+    throw new HttpError(409, 'illegal_transition', '문서 생성 경로에서만 할 수 있는 전이입니다.');
+  if (c === 'P0001' && m.includes('document_ready'))
+    throw new HttpError(409, 'documents_missing', '모든 보험사 문서가 준비되어야 합니다.');
+  if (c === 'P0001' && m.includes('deleted while sending'))
+    throw new HttpError(409, 'claim_sending', '전송 중인 청구는 삭제할 수 없습니다.');
+  if (c === 'P0001' && m.includes('template'))
+    throw new HttpError(400, 'template_unavailable', '게시된 청구 양식이 없습니다.');
+  if (c === 'P0001') throw new HttpError(409, 'claim_rule', '청구 규칙에 맞지 않습니다.');
+  // 멱등성 리뷰 I-2: 같은 원본의 열린 재청구 경쟁(잠금 뒤 확인으로 대부분 막히고, 이 인덱스는 마지막 장치)
+  if (c === '23505' && pgCause(e).constraint === 'claim_one_open_reclaim')
+    throw new HttpError(409, 'reclaim_exists', '이 청구의 작성 중인 재청구가 이미 있습니다.');
+  if (c === '23514' || c === '23505' || c === '23503')
+    throw new HttpError(400, 'claim_invalid', '청구 값이 올바르지 않습니다.');
+  throw e;
+}
+
+const ClaimSummaryOut = z.object({
+  id: z.uuid(),
+  claimNo: z.number().int(),
+  line: z.enum(LINES),
+  status: z.enum(STATUSES),
+  tab: z.string().nullable(),
+  insuredName: z.string(),
+  insuredCustomerId: z.uuid().nullable(),
+  ownerUserId: z.uuid(),
+  targetCount: z.number().int(),
+  updatedAt: z.string(),
+});
+const TargetOut = z.object({
+  seq: z.number().int(),
+  insurerId: z.number().int(),
+  insurerName: z.string(),
+  faxNumber: z.string().nullable(),
+  isGroupInsurance: z.boolean(),
+  status: z.string(),
+  /** 대상을 정할 때 고른 그 보험사 게시 양식(원본 PDF 배치). 없으면 자체 서식 */
+  formLayoutId: z.string().nullable(),
+});
+const ClaimOut = ClaimSummaryOut.extend({
+  templateId: z.uuid(),
+  templateVersion: z.number().int(),
+  signMode: z.enum(['in_person', 'untact']),
+  source: z.string(),
+  reclaimOfId: z.uuid().nullable(),
+  accidentType: z.enum(['disease', 'injury', 'traffic']).nullable(),
+  accidentDate: z.string().nullable(),
+  values: z.record(z.string(), z.unknown()),
+  /** 민감 템플릿 값(암호문)이 저장돼 있는지. 값·암호문은 sensitive GET /claims/:id/sensitive-values로만 */
+  hasSensitiveValues: z.boolean(),
+  memo: z.string().nullable(),
+  /** 지급액(원)·지급일(FN-064). 청구 완료(sent·partially_failed) 뒤에만 적는다 */
+  paidAmountKrw: z.number().int().nullable(),
+  paidAt: z.string().nullable(),
+  version: z.number().int(),
+  targets: z.array(TargetOut),
+});
+
+type SummaryRow = {
+  id: string;
+  claimNo: number;
+  line: (typeof LINES)[number];
+  status: ClaimStatus;
+  insuredName: string;
+  insuredCustomerId: string | null;
+  ownerUserId: string;
+  targetCount: number;
+  updatedAt: string;
+};
+const SUMMARY =
+  sql.raw(`c.id, c.claim_no::int as "claimNo", c.line::text as line, c.status::text as status, c.insured_name as "insuredName",
+  c.insured_customer_id as "insuredCustomerId", c.owner_user_id as "ownerUserId",
+  (select count(*)::int from app.claim_target t where t.claim_id = c.id) as "targetCount", c.updated_at::text as "updatedAt"`);
+const summaryOut = (r: SummaryRow) => ({
+  ...r,
+  tab: claimTabOf(r.status),
+  updatedAt: new Date(r.updatedAt).toISOString(),
+});
+
+async function loadClaim(tx: Tx, id: string) {
+  const c = rowsOf<
+    SummaryRow & {
+      templateId: string;
+      templateVersion: number;
+      signMode: 'in_person' | 'untact';
+      source: string;
+      reclaimOfId: string | null;
+      accidentType: 'disease' | 'injury' | 'traffic' | null;
+      accidentDate: string | null;
+      values: Record<string, unknown>;
+      hasSensitiveValues: boolean;
+      memo: string | null;
+      paidAmountKrw: number | null;
+      paidAt: string | null;
+      version: number;
+      deletedAt: string | null;
+    }
+  >(
+    await tx.execute(sql`select ${SUMMARY}, c.template_id as "templateId", t.version as "templateVersion", c.sign_mode as "signMode", c.source, c.reclaim_of_id as "reclaimOfId",
+        c.accident_type as "accidentType", c.accident_date::text as "accidentDate", c.values,
+        c.has_sensitive_values as "hasSensitiveValues", c.memo, c.paid_amount_krw::float8 as "paidAmountKrw", c.paid_at::text as "paidAt",
+        c.version, c.deleted_at::text as "deletedAt"
+      from app.claim c join ref.claim_template t on t.id = c.template_id where c.id = ${id}`),
+  )[0];
+  if (!c || c.deletedAt) return null;
+  const targets = rowsOf<z.infer<typeof TargetOut>>(
+    await tx.execute(sql`select t.seq, t.insurer_id as "insurerId", i.short_name as "insurerName", t.fax_number_snapshot as "faxNumber",
+        t.is_group_insurance as "isGroupInsurance", t.status::text as status, t.form_layout_id::text as "formLayoutId"
+      from app.claim_target t join ref.insurer i on i.id = t.insurer_id where t.claim_id = ${id} order by t.seq`),
+  );
+  const rest: Omit<typeof c, 'deletedAt'> & { deletedAt?: string | null } = { ...c };
+  delete rest.deletedAt;
+  return {
+    ...summaryOut(rest),
+    ...rest,
+    updatedAt: new Date(c.updatedAt).toISOString(),
+    tab: claimTabOf(c.status),
+    targets,
+  };
+}
+
+/** 업권의 최신 게시 템플릿 */
+async function latestTemplate(tx: Tx, line: string) {
+  const t = rowsOf<{ id: string; schema: unknown; version: number }>(
+    await tx.execute(sql`select id, schema, version from ref.claim_template where line = ${line}::app.insurance_line and status = 'published'
+                          order by version desc limit 1`),
+  )[0];
+  if (!t) throw new HttpError(400, 'template_unavailable', '이 업권의 게시된 청구 양식이 없습니다.');
+  return t;
+}
+
+/**
+ * 템플릿 값 검증. 민감 필드가 하나라도 오면 민감 필드까지 검증하고 { plain, sensitive } 로 나눈다.
+ * 민감 필드가 없으면(바꾸지 않음) 민감 필드 오류는 보지 않고 sensitive = undefined. 오류에는 키·코드만 싣는다(값 없음).
+ */
+function checkValues(schema: unknown, values: Record<string, unknown>, context: Record<string, unknown>) {
+  const p = parseTemplate(schema, { lines: 'any' });
+  if (!p.ok) throw new HttpError(500, 'template_broken', '청구 양식 정의가 올바르지 않습니다.');
+  const provided = Object.keys(splitBySensitivity(p.template, values).sensitive).length > 0;
+  const secret = new Set(p.template.fields.filter((f) => f.sensitive).map((f) => f.key));
+  const v = validateValues(p.template, values, { context });
+  const issues = provided ? v.issues : v.issues.filter((i) => !secret.has(i.key));
+  if (issues.length) throw new HttpError(400, 'invalid_values', issues.map((i) => `${i.key}:${i.code}`).join(', '));
+  const out = splitBySensitivity(p.template, v.values);
+  return { plain: out.plain, sensitive: provided ? out.sensitive : undefined };
+}
+
+/** 이 저장이 실제로 무효로 한 서명·회수한 서명 링크 수(FN-058 I9). 저장 전 조회와 저장 사이에 바뀐 것까지 포함한다 */
+const EffectsOut = z.object({ invalidatedSignatures: z.number().int(), revokedLinks: z.number().int() });
+
+/**
+ * 청구 행을 먼저 잠그고(0024 잠금 순서: 청구 행이 먼저, 쓸 권한이 없으면 0행이라 잠그지 않는다) 회수된 링크 수를 센다.
+ * 회수 수는 전후 차이라 두 조회 사이에 다른 트랜잭션(설계사 회수·파기 잡)이 회수한 링크가 섞일 수 있다(알림 문구에만 쓴다).
+ * 돌려준 함수를 쓰기 뒤에 부르면 이 트랜잭션의 무효·회수 건수. 무효화 트리거는 invalidated_at = now()(트랜잭션 시각)를 쓴다.
+ */
+async function trackEffects(tx: Tx, claimId: string) {
+  const revoked = async () =>
+    rowsOf<{ n: number }>(
+      await tx.execute(
+        sql`select count(*)::int as n from app.signature_request where claim_id = ${claimId} and status = 'revoked'`,
+      ),
+    )[0]!.n;
+  await tx.execute(sql`select 1 from app.claim where id = ${claimId} for no key update`);
+  const before = await revoked();
+  return async (): Promise<z.infer<typeof EffectsOut>> => ({
+    invalidatedSignatures: rowsOf<{ n: number }>(
+      await tx.execute(
+        sql`select count(*)::int as n from app.signature where claim_id = ${claimId} and invalidated_at = now()`,
+      ),
+    )[0]!.n,
+    revokedLinks: (await revoked()) - before,
+  });
+}
+
+/** 민감 값 쓰기 준비(옛 경로): 봉투 검사(sensitive) → 새 DEK가 있으면 청구 소유자 앞으로 넣는다. server = 서버 암호화 조각(있으면 그것) */
+async function prepareValuesEnc(
+  tx: Tx,
+  req: FastifyRequest,
+  ownerUserId: string,
+  b: { valuesEnc?: string | null; dataKey?: DataKeyBundle },
+  server: Awaited<ReturnType<typeof sealClaimValues>>,
+) {
+  if (server) return server;
+  if (b.dataKey && b.valuesEnc == null)
+    throw new HttpError(400, 'nothing_to_write', '새 키(dataKey)는 민감 값(valuesEnc)과 함께 보냅니다.');
+  const enc = claimValuesEncWrite(b.valuesEnc, b.dataKey?.id ?? null);
+  if (b.dataKey) await insertDataKey(tx, req, ownerUserId, b.dataKey);
+  return enc;
+}
+
+const ContentIn = z.object({
+  signMode: z.enum(['in_person', 'untact']),
+  insuredCustomerId: z.uuid().nullable().optional(),
+  insuredName: z.string().trim().min(1).max(100),
+  accidentType: z.enum(['disease', 'injury', 'traffic']).nullable().optional(),
+  accidentDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+  insuredIsMinor: z.boolean().optional(),
+  /** 템플릿 값. 민감 필드는 평문으로 보내면 서버가 암호화한다(위 머리말 규칙) */
+  values: z.record(z.string(), z.unknown()).default({}),
+  /** @deprecated 옛 브라우저 암호화 경로(SE-17 전환 뒤 제거). 민감 템플릿 값 봉투. null = 지움, 생략 = 그대로 */
+  valuesEnc: B64.nullable().optional(),
+  /** @deprecated 옛 브라우저 암호화 경로. valuesEnc를 새 DEK로 만들었으면 그 DEK와 청구 소유 planner의 active 기기 래핑본 */
+  dataKey: DataKeyBundle.optional(),
+});
+
+export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
+  const now = deps.now ?? Date.now;
+  const ctxOf = (req: FastifyRequest) => ({
+    tenantId: req.tenant!.tenantId,
+    userId: req.auth!.sub,
+    role: req.tenant!.role,
+  });
+  const run = <T>(req: FastifyRequest, fn: (tx: Tx) => Promise<T>) => deps.db.tenant(ctxOf(req), fn).catch(mapDbError);
+  /** 서버 경로 민감 값 암호화. 옛 봉투(valuesEnc·dataKey)와 섞으면 400 */
+  const serverValues = async (
+    req: FastifyRequest,
+    b: { valuesEnc?: string | null; dataKey?: DataKeyBundle },
+    sensitive: Record<string, unknown> | undefined,
+  ) => {
+    if (sensitive && (b.valuesEnc !== undefined || b.dataKey))
+      throw new HttpError(400, 'mixed_encryption', '평문 민감 값과 암호문(valuesEnc)을 함께 보낼 수 없습니다.');
+    return sealClaimValues(deps, req.tenant!.tenantId, sensitive);
+  };
+
+  return async (app) => {
+    const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
+
+    app.get(
+      '/claims',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'listClaims',
+          tags: ['claims'],
+          querystring: z.object({
+            tab: z.enum(CLAIM_TABS).default('all'),
+            customerId: z.uuid().optional(),
+            limit: z.coerce.number().int().min(1).max(100).default(50),
+            offset: z.coerce.number().int().min(0).default(0),
+          }),
+          response: { 200: z.object({ items: z.array(ClaimSummaryOut), total: z.number().int() }) },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.read', now());
+        const { tab, customerId, limit, offset } = req.query;
+        const rows = await run(req, async (tx) =>
+          rowsOf<SummaryRow>(
+            await tx.execute(sql`select ${SUMMARY} from app.claim c where c.deleted_at is null
+              ${customerId ? sql`and c.insured_customer_id = ${customerId}` : sql``}
+              order by c.created_at desc, c.id`),
+          ),
+        );
+        const hits = tab === 'all' ? rows : rows.filter((r) => claimTabOf(r.status) === tab);
+        return { items: hits.slice(offset, offset + limit).map(summaryOut), total: hits.length };
+      },
+    );
+
+    app.get(
+      '/claims/:id',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getClaim',
+          tags: ['claims'],
+          params: z.object({ id: z.uuid() }),
+          response: { 200: ClaimOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.read', now());
+        const c = await run(req, (tx) => loadClaim(tx, req.params.id));
+        if (!c) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+        return c;
+      },
+    );
+
+    app.post(
+      '/claims',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'createClaim',
+          tags: ['claims'],
+          body: ContentIn.extend({ line: z.enum(LINES), ownerUserId: z.uuid().optional() }),
+          response: { 201: ClaimOut },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'claim.write', now());
+        const b = req.body;
+        // 민감 값 암호화는 업무 트랜잭션 밖에서 한다(키 대여): 양식을 먼저 읽어 검증·분리한다
+        const t = await run(req, (tx) => latestTemplate(tx, b.line));
+        const { plain: values, sensitive } = checkValues(t.schema, b.values, {
+          accident_type: b.accidentType ?? null,
+          insured_is_minor: b.insuredIsMinor ?? false,
+        });
+        const server = await serverValues(req, b, sensitive);
+        const c = await run(req, async (tx) => {
+          const owner = b.ownerUserId ?? req.auth!.sub;
+          const enc = await prepareValuesEnc(tx, req, owner, b, server);
+          const id = rowsOf<{ id: string }>(
+            await tx.execute(sql`insert into app.claim (tenant_id, owner_user_id, created_by_user_id, line, template_id, sign_mode,
+                insured_customer_id, insured_name, accident_type, accident_date, values ${enc?.column ?? sql``})
+              values (${req.tenant!.tenantId}, ${owner}, ${req.auth!.sub}, ${b.line}::app.insurance_line, ${t.id},
+                ${b.signMode}, ${b.insuredCustomerId ?? null}, ${b.insuredName}, ${b.accidentType ?? null}, ${b.accidentDate ?? null}::date,
+                ${JSON.stringify(values)}::jsonb ${enc?.value ?? sql``})
+              returning id`),
+          )[0]!.id;
+          return (await loadClaim(tx, id))!;
+        });
+        return reply.status(201).send(c);
+      },
+    );
+
+    // 내용 수정: draft에서만(DB). signed·awaiting_signature 청구를 고치려면 revertToDraft — 서명은 무효 표시, 열린 서명 링크는 회수(0007).
+    app.patch(
+      '/claims/:id',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'updateClaim',
+          tags: ['claims'],
+          params: z.object({ id: z.uuid() }),
+          body: ContentIn.extend({
+            version: z.number().int().positive(),
+            revertToDraft: z.boolean().default(false),
+            memo: z.string().max(4000).nullable().optional(),
+          }),
+          response: { 200: ClaimOut.extend({ effects: EffectsOut }) },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.write', now());
+        const b = req.body;
+        // 양식 읽기·검증·민감 값 암호화는 업무 트랜잭션 밖(키 대여). 동시 수정은 아래 version 조건이 막는다
+        const schema = await run(req, async (tx) => {
+          const cur = await loadClaim(tx, req.params.id);
+          if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          return rowsOf<{ schema: unknown }>(
+            await tx.execute(sql`select schema from ref.claim_template where id = ${cur.templateId}`),
+          )[0]!.schema;
+        });
+        const { plain: values, sensitive } = checkValues(schema, b.values, {
+          accident_type: b.accidentType ?? null,
+          insured_is_minor: b.insuredIsMinor ?? false,
+        });
+        const server = await serverValues(req, b, sensitive);
+        return run(req, async (tx) => {
+          const cur = await loadClaim(tx, req.params.id);
+          if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          const enc = await prepareValuesEnc(tx, req, cur.ownerUserId, b, server);
+          // DEK 저장(키 세대 잠금) 뒤에 청구를 잠근다: 파기 잡(0018)과 같은 순서
+          const effects = await trackEffects(tx, req.params.id);
+          const n = rowsOf<{ id: string }>(
+            await tx.execute(sql`update app.claim set
+                ${b.revertToDraft ? sql`status = 'draft',` : sql``}
+                sign_mode = ${b.signMode}, insured_customer_id = ${b.insuredCustomerId ?? null}, insured_name = ${b.insuredName},
+                accident_type = ${b.accidentType ?? null}, accident_date = ${b.accidentDate ?? null}::date, values = ${JSON.stringify(values)}::jsonb
+                ${enc?.set ?? sql``}
+                ${b.memo !== undefined ? sql`, memo = ${b.memo}` : sql``}
+              where id = ${req.params.id} and version = ${b.version} returning id`),
+          );
+          if (!n[0])
+            throw new HttpError(
+              cur.version !== b.version ? 409 : 403,
+              cur.version !== b.version ? 'version_conflict' : 'forbidden',
+              cur.version !== b.version ? '다른 곳에서 먼저 수정했습니다.' : '이 청구를 수정할 권한이 없습니다.',
+            );
+          return { ...(await loadClaim(tx, req.params.id))!, effects: await effects() };
+        });
+      },
+    );
+
+    // 메모·지급액(FN-064). 서명이 덮는 내용이 아니라(0024 제외 열) 상태와 관계없이 고치고 서명은 그대로다. 규칙은 shared updateClaimNotes.
+    app.put(
+      '/claims/:id/notes',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'setClaimNotes',
+          tags: ['claims'],
+          params: z.object({ id: z.uuid() }),
+          body: z.object({
+            version: z.number().int().positive(),
+            // NUL은 text 열에 넣을 수 없다
+            memo: z
+              .string()
+              .max(4000)
+              .refine((x) => !x.includes('\u0000'), '메모에 쓸 수 없는 문자가 있습니다.')
+              .optional(),
+            paidAmountKrw: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().optional(),
+            paidAt: z
+              .string()
+              .regex(/^(19|20)\d{2}-\d{2}-\d{2}$/)
+              .nullable()
+              .optional(),
+          }),
+          response: { 200: ClaimOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.write', now());
+        const { version, ...patch } = req.body;
+        if (Object.values(patch).every((x) => x === undefined))
+          throw new HttpError(400, 'nothing_to_write', '바꿀 값이 없습니다.');
+        return run(req, async (tx) => {
+          const cur = await loadClaim(tx, req.params.id);
+          if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          if (cur.version !== version) throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정했습니다.');
+          const r = updateClaimNotes({ ...cur, memo: cur.memo ?? '', deletedAt: null }, patch, cur.updatedAt);
+          if (!r.ok)
+            throw r.errors.includes('paid_before_sent')
+              ? new HttpError(409, 'paid_before_sent', '지급액은 청구를 보낸 뒤에 적을 수 있습니다.')
+              : new HttpError(400, 'invalid_notes', r.errors.join(', '));
+          const n = rowsOf<{ id: string }>(
+            await tx.execute(sql`update app.claim set memo = ${r.claim.memo || null}, paid_amount_krw = ${r.claim.paidAmountKrw}::bigint,
+                paid_at = ${r.claim.paidAt}::date
+              where id = ${req.params.id} and version = ${version} and deleted_at is null returning id`),
+          );
+          if (!n[0]) {
+            // 사전 확인과 쓰기 사이에 바뀌었으면 409, 아니면 권한(RLS)
+            const after = await loadClaim(tx, req.params.id);
+            if (!after || after.version !== version)
+              throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정했습니다.');
+            throw new HttpError(403, 'forbidden', '이 청구를 수정할 권한이 없습니다.');
+          }
+          return (await loadClaim(tx, req.params.id))!;
+        });
+      },
+    );
+
+    // 대상 보험사(1~3, D-006a): 통째로 교체. 접수 팩스번호는 작성 시점 스냅숏(ref.insurer_line), 양식 배치는 그 보험사 게시본 또는 범용.
+    app.put(
+      '/claims/:id/targets',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'setClaimTargets',
+          tags: ['claims'],
+          params: z.object({ id: z.uuid() }),
+          body: z.object({
+            targets: z
+              .array(z.object({ insurerId: z.number().int().positive(), isGroupInsurance: z.boolean().default(false) }))
+              .min(1)
+              .max(3),
+          }),
+          response: { 200: ClaimOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.write', now());
+        const ids = req.body.targets.map((x) => x.insurerId);
+        if (new Set(ids).size !== ids.length)
+          throw new HttpError(400, 'duplicate_insurer', '같은 보험사를 두 번 넣을 수 없습니다.');
+        return run(req, async (tx) => {
+          const cur = await loadClaim(tx, req.params.id);
+          if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          type Row = {
+            seq: number;
+            insurerId: number;
+            formLayoutId: string | null;
+            faxNumber: string | null;
+            isGroupInsurance: boolean;
+          };
+          const want = rowsOf<Row>(
+            await tx.execute(
+              sql`${sql.join(
+                req.body.targets.map(
+                  (t, i) => sql`select ${i + 1}::int as seq, ${t.insurerId}::int as "insurerId",
+                  (select l.id::text from ref.claim_form_layout l where l.template_id = ${cur.templateId} and l.status = 'published'
+                     and (l.insurer_id = ${t.insurerId} or l.insurer_id is null) order by l.insurer_id nulls last, l.version desc limit 1) as "formLayoutId",
+                  (select il.claim_fax_number from ref.insurer_line il where il.insurer_id = ${t.insurerId} and il.line = ${cur.line}::app.insurance_line) as "faxNumber",
+                  ${t.isGroupInsurance}::boolean as "isGroupInsurance"`,
+                ),
+                sql` union all `,
+              )} order by seq`,
+            ),
+          );
+          const have = rowsOf<Row>(
+            await tx.execute(sql`select seq::int as seq, insurer_id::int as "insurerId", form_layout_id::text as "formLayoutId",
+                fax_number_snapshot as "faxNumber", is_group_insurance as "isGroupInsurance"
+              from app.claim_target where claim_id = ${req.params.id} order by seq`),
+          );
+          // 같은 대상(순번·보험사·양식·팩스 스냅숏·단체 여부)이면 지우고 다시 넣지 않는다: 행 삭제·추가는 DB(0024)가 서명 대상 변경으로 보고
+          // 서명을 무효화한다(D-054). draft가 아니거나 쓸 권한(owner_writable)이 없으면 그대로 교체를 시도해 기존 응답(409 claim_locked·403)을 받는다.
+          if (cur.status === 'draft' && JSON.stringify(want) === JSON.stringify(have)) {
+            const writable = rowsOf<{ ok: boolean }>(
+              await tx.execute(
+                sql`select app.owner_writable(owner_user_id) as ok from app.claim where id = ${req.params.id}`,
+              ),
+            )[0]?.ok;
+            if (writable) return cur;
+          }
+          await tx.execute(sql`delete from app.claim_target where claim_id = ${req.params.id}`);
+          for (const w of want) {
+            await tx.execute(sql`insert into app.claim_target (tenant_id, claim_id, seq, insurer_id, form_layout_id, fax_number_snapshot, is_group_insurance)
+              values (${req.tenant!.tenantId}, ${req.params.id}, ${w.seq}, ${w.insurerId}, ${w.formLayoutId}::uuid, ${w.faxNumber}, ${w.isGroupInsurance})`);
+          }
+          return (await loadClaim(tx, req.params.id))!;
+        });
+      },
+    );
+
+    // 상태 전이. 전이 표·crypto 전용 전이(document_ready)·문서 완비는 DB가 강제한다. 전송 시작은 claim.send(MFA 필요).
+    app.post(
+      '/claims/:id/status',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'transitionClaim',
+          tags: ['claims'],
+          params: z.object({ id: z.uuid() }),
+          body: z.object({
+            to: z.enum(['draft', 'awaiting_signature', 'signed', 'sending', 'canceled']),
+            version: z.number().int().positive(),
+          }),
+          response: { 200: ClaimOut },
+        },
+      },
+      async (req) => {
+        permit(req, req.body.to === 'sending' ? 'claim.send' : 'claim.write', now());
+        return run(req, async (tx) => {
+          const cur = await loadClaim(tx, req.params.id);
+          if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          const n = rowsOf<{ id: string }>(
+            await tx.execute(sql`update app.claim set status = ${req.body.to}::app.claim_status
+                                  where id = ${req.params.id} and version = ${req.body.version} returning id`),
+          );
+          if (!n[0])
+            throw new HttpError(
+              cur.version !== req.body.version ? 409 : 403,
+              cur.version !== req.body.version ? 'version_conflict' : 'forbidden',
+              '상태를 바꿀 수 없습니다.',
+            );
+          return (await loadClaim(tx, req.params.id))!;
+        });
+      },
+    );
+
+    // 재청구(A03): 청구 완료(sent·partially_failed) 원본을 복제한 새 draft. 서명·첨부·문서는 새로 받는다.
+    app.post(
+      '/claims/:id/reclaim',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'reclaimClaim',
+          tags: ['claims'],
+          params: z.object({ id: z.uuid() }),
+          response: { 201: ClaimOut },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'claim.write', now());
+        const c = await run(req, async (tx) => {
+          const o = await loadClaim(tx, req.params.id);
+          if (!o) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          if (!RECLAIMABLE_STATUSES.includes(o.status))
+            throw new HttpError(409, 'not_reclaimable', '청구 완료된 건만 재청구할 수 있습니다.');
+          // 멱등(I-2): 원본 단위로 직렬화한 뒤, 같은 원본에서 열린 재청구가 있으면 새로 만들지 않고 그것을 돌려준다
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${`claim_reclaim:${o.id.toLowerCase()}`}, 0))`,
+          );
+          const open = rowsOf<{ id: string }>(
+            await tx.execute(sql`select id from app.claim
+              where reclaim_of_id = ${o.id} and deleted_at is null
+                and status = any(${sql.raw(`array[${OPEN_RECLAIM_STATUSES.map((s) => `'${s}'`).join(',')}]`)}::app.claim_status[])`),
+          )[0];
+          if (open) return (await loadClaim(tx, open.id))!;
+          const id = rowsOf<{ id: string }>(
+            await tx.execute(sql`insert into app.claim (tenant_id, owner_user_id, created_by_user_id, line, template_id, sign_mode, source,
+                reclaim_of_id, insured_customer_id, insured_name, accident_type, accident_date, values)
+              select tenant_id, owner_user_id, ${req.auth!.sub}, line, template_id, sign_mode, 'reclaim', id, insured_customer_id,
+                insured_name, accident_type, accident_date, values from app.claim where id = ${o.id}
+              returning id`),
+          )[0]!.id;
+          await tx.execute(sql`insert into app.claim_target (tenant_id, claim_id, seq, insurer_id, form_layout_id, fax_number_snapshot, is_group_insurance)
+            select tenant_id, ${id}, seq, insurer_id, form_layout_id, fax_number_snapshot, is_group_insurance from app.claim_target where claim_id = ${o.id}`);
+          return (await loadClaim(tx, id))!;
+        });
+        return reply.status(201).send(c);
+      },
+    );
+
+    app.delete(
+      '/claims/:id',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'deleteClaim',
+          tags: ['claims'],
+          params: z.object({ id: z.uuid() }),
+          response: { 204: z.null() },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'claim.delete', now());
+        const n = await run(req, async (tx) => {
+          const r = rowsOf<{ id: string }>(
+            await tx.execute(
+              sql`update app.claim set deleted_at = now() where id = ${req.params.id} and deleted_at is null returning id`,
+            ),
+          );
+          if (r[0]) {
+            // 삭제한 청구의 서명 링크로 고객이 들어오지 못하게 같은 트랜잭션에서 회수한다
+            await tx.execute(
+              sql`update app.signature_request set status = 'revoked' where claim_id = ${r[0].id} and status in ('pending', 'opened')`,
+            );
+            await audit(tx, req, {
+              action: 'delete',
+              tenantId: req.tenant!.tenantId,
+              actorId: req.auth!.sub,
+              entityType: 'claim',
+              entityId: r[0].id,
+            });
+          }
+          return r.length;
+        });
+        if (n !== 1) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+        return reply.status(204).send(null);
+      },
+    );
+  };
+}

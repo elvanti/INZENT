@@ -1,0 +1,39 @@
+/* TextField·Textarea·Select·SensitiveField 공통 입력 외형 */
+.control {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--size-control-md);
+  padding: 0 var(--space-3);
+  font: var(--font-input);
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+}
+.control::placeholder {
+  color: var(--color-text-placeholder);
+}
+.control[data-size='lg'] {
+  min-height: var(--size-control-lg);
+}
+.control[data-invalid] {
+  border: var(--border-width-thick) solid var(--color-border-error);
+}
+.control:disabled {
+  background: var(--color-surface-muted);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+.control:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+textarea.control {
+  min-height: calc(var(--space-12) * 2);
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+.control[data-masked='true'] {
+  -webkit-text-security: disc;
+}

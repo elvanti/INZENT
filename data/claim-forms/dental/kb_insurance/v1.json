@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "templateLine": "dental",
+  "templateVersion": 1,
+  "insurer": "kb_insurance",
+  "version": 1,
+  "status": "published",
+  "basePdf": {
+    "key": "kb_insurance/dental.pdf",
+    "sha256": "43d838519611556d9bcb0107f4f69d5026ee75c58646ab3cd5a2a322ae278de8"
+  },
+  "fieldMap": [
+    {
+      "source": "party.insured.name",
+      "kind": "text",
+      "page": 1,
+      "x": 87,
+      "y": 714.8,
+      "w": 85,
+      "size": 8
+    },
+    {
+      "source": "party.insured.rrn",
+      "kind": "text",
+      "page": 1,
+      "x": 242.2,
+      "y": 714.8,
+      "w": 123.8,
+      "size": 8
+    },
+    {
+      "source": "field.onset_cause",
+      "kind": "check",
+      "page": 1,
+      "x": 404.4,
+      "y": 697.8,
+      "size": 8,
+      "value": "disease"
+    },
+    {
+      "source": "field.onset_cause",
+      "kind": "check",
+      "page": 1,
+      "x": 363.4,
+      "y": 697.8,
+      "size": 8,
+      "value": "injury"
+    },
+    {
+      "source": "field.onset_cause",
+      "kind": "check",
+      "page": 1,
+      "x": 441.3,
+      "y": 697.8,
+      "size": 8,
+      "value": "other"
+    },
+    {
+      "source": "field.onset_cause_other",
+      "kind": "text",
+      "page": 1,
+      "x": 475,
+      "y": 697.8,
+      "w": 82,
+      "size": 8
+    },
+    {
+      "source": "field.first_visit_date.year",
+      "kind": "text",
+      "page": 1,
+      "x": 463,
+      "y": 714.8,
+      "size": 8
+    },
+    {
+      "source": "field.first_visit_date.month",
+      "kind": "text",
+      "page": 1,
+      "x": 509,
+      "y": 714.8,
+      "size": 8
+    },
+    {
+      "source": "field.first_visit_date.day",
+      "kind": "text",
+      "page": 1,
+      "x": 545,
+      "y": 714.8,
+      "size": 8
+    },
+    {
+      "source": "field.treatments",
+      "kind": "table",
+      "page": 1,
+      "rows": [611, 594, 576, 559, 543, 525, 508, 492, 474, 457],
+      "size": 6,
+      "columns": [
+        {
+          "key": "tooth_no",
+          "x": 25,
+          "w": 44
+        },
+        {
+          "key": "diagnosis_date",
+          "x": 140,
+          "w": 52
+        },
+        {
+          "key": "disease_code",
+          "x": 196,
+          "w": 52
+        },
+        {
+          "key": "category",
+          "x": 278,
+          "w": 25,
+          "dy": 4.5,
+          "lines": 2,
+          "map": {
+            "scaling": "1",
+            "indirect_filling": "5",
+            "crown": "6",
+            "denture": "7",
+            "bridge": "8",
+            "implant": "9",
+            "root_canal": "10",
+            "extraction": "12",
+            "bone_graft": "16",
+            "tmj": "19",
+            "sealant": "19",
+            "other": "19"
+          },
+          "fallbackKey": "detail"
+        },
+        {
+          "key": "start_date",
+          "x": 308,
+          "w": 64
+        },
+        {
+          "key": "end_date",
+          "x": 375,
+          "w": 64
+        },
+        {
+          "key": "extraction_date",
+          "x": 447,
+          "w": 64
+        }
+      ]
+    }
+  ]
+}

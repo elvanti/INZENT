@@ -1,0 +1,194 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+import { citext } from '@electric-sql/pglite/contrib/citext';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
+import type { SeedFile } from '@bozone/shared';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { verifyChain } from '../src/tasks/audit-verify';
+import { dispatchOnce, type OutboxEvent } from '../src/tasks/outbox-dispatch';
+import { importSeed, isOldPath, SeedImportError } from '../src/tasks/seed-import';
+
+vi.setConfig({ testTimeout: 60_000 });
+let pg: PGlite;
+beforeAll(async () => {
+  pg = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
+  await migrate(pg, loadMigrations(MIGRATIONS_DIR));
+}, 120_000);
+afterAll(async () => {
+  await pg?.close();
+});
+
+const DATA = fileURLToPath(new URL('../../../data', import.meta.url));
+const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+const repoFiles = (): SeedFile[] =>
+  walk(DATA)
+    .filter((p) => p.endsWith('.json'))
+    .map((p) => ({ path: relative(DATA, p).split(sep).join('/'), data: JSON.parse(readFileSync(p, 'utf8')) as unknown }));
+
+describe('data/ 시드 import(TASK-052)', () => {
+  it('저장소 data/를 그대로 반영하고, 다시 돌리면 바뀌는 것이 없다(멱등)', async () => {
+    const files = repoFiles();
+    // .old 표식 경로는 importSeed 가 거른다(files 에는 남겨 두어 그 필터를 함께 검사한다)
+    const n = files.filter((f) => f.path.startsWith('claim-templates/') && !isOldPath(f.path)).length;
+    expect(await importSeed(pg, files)).toMatchObject({ templates: { inserted: n, updated: 0, unchanged: 0 } });
+    expect(await importSeed(pg, files)).toMatchObject({ templates: { inserted: 0, updated: 0, unchanged: n } });
+    expect((await pg.query<{ n: number }>(`select count(*)::int n from ref.claim_template`)).rows[0]!.n).toBe(n);
+  });
+
+  const nonLife = () => repoFiles().find((f) => f.path === 'claim-templates/non_life/v1.json')!;
+  // 실제 data/ 보험사 id(손보 1~99·생명 101~199·공제 201~)와 겹치지 않게 — 앞 테스트가 실제 시드(양식 배치 포함)를 이미 넣어 둔다
+  const insurer = { path: 'insurers/ganada.json', data: { schemaVersion: 1, id: 9001, code: 'ganada', name: '가나다손해보험', shortName: '가나다', callCenterPhone: '15881234', kind: 'mutual_aid', lines: [{ line: 'non_life', claimFaxNumber: '0212345678', claimFaxMode: 'fixed', faxSource: 'official', sourceUrl: 'https://example.com', verifiedAt: '2026-11-01' }] } };
+  const layout = (status: string) => ({
+    path: 'claim-forms/non_life/ganada/v1.json',
+    data: { schemaVersion: 1, templateLine: 'non_life', templateVersion: 1, insurer: 'ganada', version: 1, status, basePdf: null, fieldMap: [{ source: 'field.accident_detail_mode', kind: 'check', page: 1, x: 1, y: 1, value: 'attached' }] },
+  });
+
+  it('보험사·업권 접수 정보·양식 배치를 넣고, 팩스번호를 고치면 반영한다', async () => {
+    const tpl = nonLife();
+    const r = await importSeed(pg, [tpl, insurer, layout('draft')]);
+    expect(r).toMatchObject({ insurers: 1, insurerLines: 1, layouts: { inserted: 1 } });
+    const changed = { ...insurer, data: { ...insurer.data, lines: [{ ...insurer.data.lines[0], claimFaxNumber: '0299998888' }] } };
+    await importSeed(pg, [tpl, changed, layout('draft')]);
+    expect((await pg.query<{ f: string }>(`select claim_fax_number f from ref.insurer_line where insurer_id = 9001`)).rows[0]!.f).toBe('0299998888');
+  });
+
+  it('실제 data/ 보험사 시드를 적재하고 mode별 건수·고객센터 번호가 시드와 일치한다(D-053 T2-3)', async () => {
+    const files = repoFiles().filter((f) => f.path.startsWith('insurers/') && !isOldPath(f.path));
+    const want: Record<string, number> = {};
+    for (const f of files)
+      for (const l of (f.data as { lines: { claimFaxMode?: string; claimFaxNumber: string | null }[] }).lines) {
+        const m = l.claimFaxMode ?? (l.claimFaxNumber ? 'fixed' : 'unknown');
+        want[m] = (want[m] ?? 0) + 1;
+      }
+    await importSeed(pg, [nonLife(), ...files]);
+    const ids = files.map((f) => (f.data as { id: number }).id);
+    const rows = (await pg.query<{ m: string; n: number }>(`select claim_fax_mode m, count(*)::int n from ref.insurer_line where insurer_id = any($1::int[]) group by 1`, [ids])).rows;
+    const phones = (await pg.query<{ c: string | null }>(`select call_center_phone c from ref.insurer_line where insurer_id = any($1::int[])`, [ids])).rows.map((r) => r.c).sort();
+    const wantPhones = files.flatMap((f) => { const d = f.data as { callCenterPhone?: string | null; lines: unknown[] }; return d.lines.map(() => d.callCenterPhone ?? null); }).sort();
+    expect(phones).toEqual(wantPhones);
+    expect(Object.fromEntries(rows.map((r) => [r.m, r.n]))).toEqual(want);
+    expect((await pg.query<{ n: number }>(`select count(*)::int n from ref.insurer_line where insurer_id = any($1::int[]) and claim_fax_mode = 'fixed' and claim_fax_number is null`, [ids])).rows[0]!.n).toBe(0);
+    expect((await pg.query<{ n: number }>(`select count(*)::int n from ref.insurer_line where insurer_id = any($1::int[]) and claim_fax_mode = 'customer_issued' and claim_fax_number is not null`, [ids])).rows[0]!.n).toBe(0);
+  });
+
+  it('두 컬럼 CHECK: fixed는 팩스 필수, customer_issued는 NULL 허용, 고객센터 번호 형식', async () => {
+    await importSeed(pg, [nonLife(), insurer]);
+    expect((await pg.query<{ m: string; c: string }>(`select claim_fax_mode m, call_center_phone c from ref.insurer_line where insurer_id = 9001`)).rows[0]).toEqual({ m: 'fixed', c: '15881234' });
+    await pg.query(`update ref.insurer_line set claim_fax_mode = 'customer_issued', claim_fax_number = null where insurer_id = 9001`);
+    await expect(pg.query(`update ref.insurer_line set claim_fax_mode = 'fixed' where insurer_id = 9001`)).rejects.toThrow(/insurer_line_fax_mode_number/);
+    await expect(pg.query(`update ref.insurer_line set claim_fax_number = '0212345678' where insurer_id = 9001`)).rejects.toThrow(/insurer_line_fax_mode_number/);
+    await expect(pg.query(`update ref.insurer_line set call_center_phone = '02-1' where insurer_id = 9001`)).rejects.toThrow(/call_center_phone_check/);
+  });
+
+  it('검증 실패면 아무것도 쓰지 않는다, 게시된 템플릿 내용을 바꾸면 실패(새 버전 필요)', async () => {
+    const bad = { ...insurer, data: { ...insurer.data, lines: [{ line: 'non_life', claimFaxNumber: '02-1234' }] } };
+    await expect(importSeed(pg, [nonLife(), bad])).rejects.toThrow(SeedImportError);
+    const pub = { ...nonLife(), data: { ...(nonLife().data as object), status: 'published' } };
+    await importSeed(pg, [pub]);
+    const edited = { ...pub, data: { ...(pub.data as object), title: '바뀐 제목' } };
+    await expect(importSeed(pg, [edited])).rejects.toThrow(/새 버전/);
+  });
+});
+
+const T1 = '00000000-0000-4000-8000-0000000000a1';
+const T2 = '00000000-0000-4000-8000-0000000000b2';
+describe('아웃박스 디스패처(TASK-017)', () => {
+  beforeAll(async () => {
+    await pg.exec(`insert into app.tenant (id, kind, name) values ('${T1}', 'solo', 'A'), ('${T2}', 'solo', 'B');
+      insert into app.outbox_event (tenant_id, type, aggregate_type, aggregate_id, payload) values
+        ('${T1}', 'claim.signed', 'claim', gen_random_uuid(), '{"n":1}'), ('${T2}', 'claim.signed', 'claim', gen_random_uuid(), '{"n":2}'),
+        ('${T2}', 'claim.sent', 'claim', gen_random_uuid(), '{}'), ('${T1}', 'unknown.thing', 'x', gen_random_uuid(), '{}')`);
+  });
+
+  it('bz_jobs로 테넌트마다 처리: 성공은 dispatched_at, 실패는 attempts·last_error, 핸들러 없는 종류는 남김', async () => {
+    const seen: OutboxEvent[] = [];
+    let failSent = true;
+    const handlers = {
+      'claim.signed': async (e: OutboxEvent) => void seen.push(e),
+      'claim.sent': async () => {
+        if (failSent) throw new Error('vendor down');
+      },
+    };
+    expect(await dispatchOnce(pg, handlers, { role: 'bz_jobs' })).toEqual({ dispatched: 2, failed: 1, skippedNoHandler: 1 });
+    expect(seen.map((e) => e.tenantId).sort()).toEqual([T1, T2]);
+    const failed = (await pg.query<{ attempts: number; last_error: string }>(`select attempts, last_error from app.outbox_event where type = 'claim.sent'`)).rows[0]!;
+    expect(failed).toEqual({ attempts: 1, last_error: 'Error: vendor down' });
+    failSent = false;
+    expect(await dispatchOnce(pg, handlers, { role: 'bz_jobs' })).toEqual({ dispatched: 1, failed: 0, skippedNoHandler: 1 });
+    expect(await dispatchOnce(pg, handlers, { role: 'bz_jobs' })).toEqual({ dispatched: 0, failed: 0, skippedNoHandler: 1 });
+  });
+
+  it('최대 시도에 닿은 이벤트는 더 잡지 않는다', async () => {
+    await pg.exec(`insert into app.outbox_event (tenant_id, type, aggregate_type, aggregate_id, attempts) values ('${T1}', 'claim.sent', 'claim', gen_random_uuid(), 8)`);
+    expect((await dispatchOnce(pg, { 'claim.sent': async () => undefined }, { role: 'bz_jobs', maxAttempts: 8 })).dispatched).toBe(0);
+  });
+});
+
+describe('감사 체인 검증(TASK-017, D-032)', () => {
+  const append = (meta: string) =>
+    pg.query(`select audit.append($1::uuid, 'system', null, 'purge', 'customer', gen_random_uuid(), null, null, null, '203.0.113.7', 'ua', null, $2::jsonb)`, [T2, meta]);
+  beforeAll(async () => {
+    for (const m of ['{"n": 1}', '{"n": 1.0, "k": "가"}', '{}', '{"x": [1, 2]}']) await append(m);
+  });
+
+  it('처음부터 다시 계산하면 일치(meta::text 원문·UTC 마이크로초 시각), bz_jobs 권한으로', async () => {
+    expect(await verifyChain(pg, T2, { role: 'bz_jobs' })).toMatchObject({ ok: true, checked: 4, problems: [] });
+  });
+
+  it('행 내용을 바꾸면 그 순번에서 hash_mismatch', async () => {
+    await pg.exec(`alter table audit.audit_log disable trigger audit_no_update;
+      update audit.audit_log set meta = '{"n": 2}' where chain_id = '${T2}' and chain_seq = 2;`);
+    const r = await verifyChain(pg, T2, { role: 'bz_jobs' });
+    expect(r.ok).toBe(false);
+    expect(r.problems[0]).toMatchObject({ seq: 2, code: 'hash_mismatch' });
+    await pg.exec(`update audit.audit_log set meta = '{"n": 1.0, "k": "가"}' where chain_id = '${T2}' and chain_seq = 2;
+      alter table audit.audit_log enable trigger audit_no_update;`);
+    expect((await verifyChain(pg, T2, { role: 'bz_jobs' })).ok).toBe(true);
+  });
+
+  it('끝 행을 지우면 chain_head와 맞지 않아 head_mismatch', async () => {
+    await pg.exec(`alter table audit.audit_log disable trigger audit_no_update;
+      delete from audit.audit_log where chain_id = '${T2}' and chain_seq = 4;
+      alter table audit.audit_log enable trigger audit_no_update;`);
+    const r = await verifyChain(pg, T2, { role: 'bz_jobs' });
+    expect(r.problems).toEqual([expect.objectContaining({ code: 'head_mismatch' })]);
+  });
+
+  it('앵커부터 검증할 때 시작 해시는 앵커에서만 가져온다', async () => {
+    await append('{"again": true}'); // seq 5(4가 지워져 체인은 이미 깨진 상태)
+    const h2 = (await pg.query<{ h: Uint8Array }>(`select row_hash h from audit.audit_log where chain_id = $1 and chain_seq = 2`, [T2])).rows[0]!.h;
+    await pg.query(`insert into audit.anchor (chain_id, chain_seq, row_hash, s3_object_key) values ($1, 2, $2, 'test')`, [T2, h2]);
+    const r = await verifyChain(pg, T2, { role: 'bz_jobs', fromLastAnchor: true });
+    expect(r.problems[0]).toMatchObject({ code: 'seq_gap', seq: 5 }); // 3 다음 4가 없음
+  });
+});
+
+describe('약관류 문서 시드(FN-070, 0027)', () => {
+  const legal = () => repoFiles().filter((f) => f.path.startsWith('legal/'));
+  it('data/legal을 넣고 다시 돌리면 그대로, 본문 해시는 DB CHECK와 같다', async () => {
+    const files = legal();
+    expect(files.length).toBe(3);
+    await importSeed(pg, files);
+    expect((await importSeed(pg, files)).legal).toEqual({ inserted: 0, unchanged: files.length });
+    const rows = (
+      await pg.query<{ ok: boolean }>(
+        `select body_sha256 = sha256(convert_to(body_text, 'UTF8')) ok from ref.consent_document where body_text is not null`,
+      )
+    ).rows;
+    expect(rows.length).toBe(files.length);
+    expect(rows.every((r) => r.ok)).toBe(true);
+  });
+
+  it('이미 넣은 버전의 본문을 바꾸면 실패한다(새 버전 파일을 추가해야), 행 직접 수정도 DB가 막는다', async () => {
+    const f = legal().find((x) => x.path === 'legal/planner_terms/v0.json')!;
+    const data = f.data as { body: string[] };
+    await expect(importSeed(pg, [{ ...f, data: { ...data, body: [...data.body, '추가 문단'] } }])).rejects.toThrow(/새 버전/);
+    await expect(
+      pg.query(`update ref.consent_document set body_object_key = 'x' where consent_type = 'planner_terms'`),
+    ).rejects.toThrow(/immutable/);
+  });
+});
