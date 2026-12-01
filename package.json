@@ -1,0 +1,35 @@
+{
+  "name": "bozone",
+  "private": true,
+  "packageManager": "pnpm@11.28.9",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev": "pnpm --filter @bozone/web dev",
+    "preview": "pnpm --filter @bozone/web preview",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "tokens:build": "pnpm --filter @bozone/design-tokens build",
+    "tokens:check": "pnpm --filter @bozone/design-tokens check",
+    "verify:tokens": "pnpm tokens:build && pnpm tokens:check",
+    "verify:nginx": "node tooling/csp-check/nginx-headers.mjs --check front/nginx/security-headers.conf front/web/security-headers.json",
+    "verify:openapi": "node tooling/verify/generated.mjs openapi",
+    "verify:codegen": "node tooling/verify/generated.mjs codegen",
+    "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm verify:tokens && pnpm verify:nginx && pnpm verify:openapi && pnpm verify:codegen"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.14.0",
+    "globals": "^17.14.0",
+    "prettier": "^3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^5.1.0",
+    "yaml": "2.9.1"
+  }
+}
