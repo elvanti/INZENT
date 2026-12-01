@@ -86,4 +86,18 @@ describe('createCustomer 재전송', () => {
     const r = await createWithId(id, { name: '다른사람', phone: '01011112222', birthDate: '1971-01-01', gender: 'F' });
     expect([r.statusCode, r.json().error.code]).toEqual([409, 'customer_id_conflict']);
   });
+
+  it('재전송은 지금 행이 아니라 첫 요청과 비교한다: 그사이 고객이 고쳐져도 재전송은 201, 고친 내용과 같은 다른 요청은 409', async () => {
+    const id = uuidV7();
+    const f = { name: '김원본', phone: '01020203030', birthDate: '1985-05-05', gender: 'M' };
+    const r1 = await createWithId(id, f);
+    expect(r1.statusCode).toBe(201);
+    const v = r1.json().version;
+    const p = await t.app.inject({ method: 'PATCH', url: `/v1/customers/${id}`, headers: bearer(token), payload: { version: v, fields: { ...f, name: '이변경' } } });
+    expect(p.statusCode).toBe(200);
+    const again = await createWithId(id, f);
+    expect([again.statusCode, again.json().id, again.json().name]).toEqual([201, id, '이변경']);
+    const other = await createWithId(id, { ...f, name: '이변경' });
+    expect([other.statusCode, other.json().error.code]).toEqual([409, 'customer_id_conflict']);
+  });
 });

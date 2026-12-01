@@ -299,6 +299,7 @@ describe('설정: BZ_TRUST_PROXY_CIDRS', () => {
     };
     expect(() => loadConfig(prod)).toThrow(/BZ_TRUST_PROXY_CIDRS: 운영은 필수/);
     expect(() => loadConfig({ ...prod, BZ_TRUST_PROXY_CIDRS: '  ' })).toThrow(/BZ_TRUST_PROXY_CIDRS: 운영은 필수/);
+    expect(() => loadConfig({ ...prod, BZ_TRUST_PROXY_CIDRS: ', ,' })).toThrow(/BZ_TRUST_PROXY_CIDRS: 운영은 필수/);
     expect(loadConfig({ ...prod, BZ_TRUST_PROXY_CIDRS: 'none' }).BZ_TRUST_PROXY_CIDRS).toEqual([]);
     expect(loadConfig({ ...prod, BZ_TRUST_PROXY_CIDRS: '172.30.0.0/24' }).BZ_TRUST_PROXY_CIDRS).toEqual(['172.30.0.0/24']);
   });

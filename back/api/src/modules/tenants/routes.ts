@@ -270,6 +270,10 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             // 이전 링크는 이 시점에 무효가 된다(유효 링크는 언제나 최신 1개)
             // 교체도 초대 권한 범위(D-030) 안에서만: admin 은 planner·assistant 초대만 낼 수 있으므로, 그 밖의 대기 초대(owner 가 낸 admin
             // 초대)는 admin 이 지우거나 바꾸지 못한다(review/R17-0018_review.md R17-2)
+            // 같은 조직·이메일의 초대 쓰기를 직렬화: 확인과 삭제 사이에 owner 의 admin 초대가 커밋되면 확인은 놓치고 삭제는 지운다
+            await tx.execute(
+              sql`select pg_advisory_xact_lock(hashtextextended(${`bz:invite:${t.tenantId}:${req.body.email.toLowerCase()}`}, 0))`,
+            );
             const pending = rowsOf<{ role: string }>(
               await tx.execute(sql`select role::text as role from app.invitation
                 where tenant_id = ${t.tenantId} and email = ${req.body.email} and accepted_at is null`),

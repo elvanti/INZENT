@@ -173,10 +173,11 @@ export const deviceKey = app.table('device_key', {
 export const dataKey = app.table('data_key', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantId: uuid('tenant_id').notNull(),
-  ownerUserId: uuid('owner_user_id').notNull(),
-  generation: integer('generation').notNull(),
-  status: text('status', { enum: ['active', 'shredded'] }).notNull(),
-  createdBy: text('created_by', { enum: ['planner_device', 'customer_link', 'assistant_device'] }).notNull(),
+  // 테넌트 키(0030)는 소유자·세대가 없고 server 가 만든다. wrapped_kek 은 bz_app 이 읽지 못해 정의에서 뺀다
+  ownerUserId: uuid('owner_user_id'),
+  generation: integer('generation'),
+  status: text('status', { enum: ['active', 'retiring', 'retired', 'shredded'] }).notNull(),
+  createdBy: text('created_by', { enum: ['planner_device', 'customer_link', 'assistant_device', 'server'] }).notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
   shreddedAt: ts('shredded_at'),
 });

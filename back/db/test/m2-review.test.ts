@@ -125,13 +125,14 @@ describe('app.accept_invitation (D-026 2, TASK-015 done_when의 DB 쪽)', () => 
   });
 
   it('admin이 미리 넣은 invited 행이 있으면 그 행을 활성화한다', SLOW, async () => {
-    await inTenant(t.db, admin, (tx) =>
-      tx.execute(sql`insert into app.membership (tenant_id, user_id, role, status, invited_by) values (${TA}, ${NEW}, 'planner', 'invited', ${AA})`),
+    const pre = await inTenant(t.db, admin, (tx) =>
+      tx.execute<{ id: string }>(sql`insert into app.membership (tenant_id, user_id, role, status, invited_by) values (${TA}, ${NEW}, 'planner', 'invited', ${AA}) returning id`),
     );
     await addInvite('a2', 'NEW@x.com'); // citext: 대소문자 무시
     await accept(NEW, 'a2');
-    const m = await su(`select role, status from app.membership where tenant_id = $1 and user_id = $2`, [TA, NEW]);
-    expect(m.rows).toEqual([{ role: 'assistant', status: 'active' }]); // 초대장의 역할을 따른다
+    const m = await su(`select id, role, status from app.membership where tenant_id = $1 and user_id = $2`, [TA, NEW]);
+    // 초대장의 역할을 따르고, 새 행으로 바꾸지 않고 그 행을 활성화한다(같은 id)
+    expect(m.rows).toEqual([{ id: pre.rows[0]!.id, role: 'assistant', status: 'active' }]);
     await su(`delete from app.membership where tenant_id = $1 and user_id = $2`, [TA, NEW]);
   });
 

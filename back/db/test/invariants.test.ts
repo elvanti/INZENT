@@ -73,7 +73,8 @@ describe('보안 불변식', () => {
                 case when rolcreaterole then 'createrole' else 'nocreaterole' end,
                 case when rolcreatedb then 'createdb' else 'nocreatedb' end,
                 case when rolreplication then 'replication' else 'noreplication' end) attrs,
-                array(select g.rolname from pg_auth_members a join pg_roles g on g.oid = a.roleid where a.member = r.oid)::text[] groups
+                array(select g.rolname || case when a.admin_option then ' with admin option' else '' end
+                        from pg_auth_members a join pg_roles g on g.oid = a.roleid where a.member = r.oid)::text[] groups
            from pg_roles r where rolname = 'bz_migrator'`,
       )
     ).rows[0]!;
@@ -85,13 +86,17 @@ describe('보안 불변식', () => {
         await t.pg.exec(`drop owned by bz_migrator; drop role bz_migrator`);
       } else {
         await t.pg.exec(`alter role bz_migrator ${before.attrs}`);
+        // 소속을 전부 걷고 기록한 그대로(ADMIN OPTION 포함) 다시 준다 — 이름만 비교하면 바뀐 ADMIN OPTION 이 남는다
         const now = (
           await t.pg.query<{ g: string }>(
             `select g.rolname g from pg_auth_members a join pg_roles g on g.oid = a.roleid join pg_roles u on u.oid = a.member where u.rolname = 'bz_migrator'`,
           )
         ).rows.map((r) => r.g);
-        for (const g of now) if (!before.groups.includes(g)) await t.pg.exec(`revoke ${g} from bz_migrator`);
-        for (const g of before.groups) if (!now.includes(g)) await t.pg.exec(`grant ${g} to bz_migrator`);
+        for (const g of now) await t.pg.exec(`revoke ${g} from bz_migrator`);
+        for (const g of before.groups) {
+          const [name, admin] = g.split(' with admin option');
+          await t.pg.exec(`grant ${name} to bz_migrator${admin === undefined ? '' : ' with admin option'}`);
+        }
       }
     }
   }
@@ -120,15 +125,15 @@ describe('보안 불변식', () => {
   });
 
   it('대조(L1): bz_ 접두사 없는 역할이 bz_* 그룹의 구성원이어도 잡는다. pg_* 기본 그룹은 대상 아님', SLOW, async () => {
-    const had = (await t.pg.query<{ n: number }>(`select count(*)::int n from pg_roles where rolname = 'evil'`)).rows[0]!.n > 0;
-    if (!had) await t.pg.exec(`create role evil login nosuperuser nobypassrls nocreaterole nocreatedb`);
+    const had = (await t.pg.query<{ n: number }>(`select count(*)::int n from pg_roles where rolname = 'zz_inv_evil'`)).rows[0]!.n > 0;
+    if (!had) await t.pg.exec(`create role zz_inv_evil login nosuperuser nobypassrls nocreaterole nocreatedb`);
     try {
-      await t.pg.exec(`grant pg_monitor to evil`);
+      await t.pg.exec(`grant pg_monitor to zz_inv_evil`);
       expect(await invariantViolations(t.pg)).toEqual([]);
-      await t.pg.exec(`grant bz_owner to evil; grant bz_crypto to evil`);
-      expect(await invariantViolations(t.pg)).toEqual(['role membership: evil member of bz_crypto', 'role membership: evil member of bz_owner']);
+      await t.pg.exec(`grant bz_owner to zz_inv_evil; grant bz_crypto to zz_inv_evil`);
+      expect(await invariantViolations(t.pg)).toEqual(['role membership: zz_inv_evil member of bz_crypto', 'role membership: zz_inv_evil member of bz_owner']);
     } finally {
-      if (!had) await t.pg.exec(`drop owned by evil; drop role evil`);
+      if (!had) await t.pg.exec(`drop owned by zz_inv_evil; drop role zz_inv_evil`);
     }
   });
 
@@ -159,8 +164,24 @@ describe('보안 불변식', () => {
                      alter function app.zz_definer() owner to bz_owner;
                      create function app.zz_definer_ok() returns int language sql security definer
                        set search_path = pg_catalog, pg_temp as 'select 1';
-                     alter function app.zz_definer_ok() owner to bz_owner;`);
-    expect(await invariantViolations(t.pg)).toEqual(['SECURITY DEFINER function without fixed search_path: app.zz_definer()']);
+                     alter function app.zz_definer_ok() owner to bz_owner;
+                     create function app.zz_definer_user() returns int language sql security definer
+                       set search_path = "$user", public as 'select 1';
+                     alter function app.zz_definer_user() owner to bz_owner;`);
+    // 고정했어도 호출자에 따라 풀리는 경로($user·public)는 고정이 아니다
+    expect(await invariantViolations(t.pg)).toEqual([
+      'SECURITY DEFINER function without fixed search_path: app.zz_definer()',
+      'SECURITY DEFINER function without fixed search_path: app.zz_definer_user()',
+    ]);
+  });
+
+  it('대조: bz_app 이 테넌트 DEK 래핑본(data_key.wrapped_kek)을 읽게 되면 잡는다(0030)', SLOW, async () => {
+    await t.pg.exec(`grant select (wrapped_kek) on app.data_key to bz_app`);
+    try {
+      expect(await invariantViolations(t.pg)).toEqual(['bz_app can SELECT ciphertext column: app.data_key.wrapped_kek']);
+    } finally {
+      await t.pg.exec(`revoke select (wrapped_kek) on app.data_key from bz_app`);
+    }
   });
 
   it('대조: REPLICATION 이 붙은 앱 역할을 잡는다(L2)', SLOW, async () => {

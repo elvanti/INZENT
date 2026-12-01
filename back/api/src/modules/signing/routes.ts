@@ -191,9 +191,18 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     // ───────── 고객 쪽(로그인 없음) ─────────
     const publicLimit = (req: FastifyRequest, reply: Parameters<typeof enforce>[1]) =>
       enforce(limiter, reply, [{ key: `sign:ip:${ipOf(req)}`, rule: { max: 120, windowSec: 15 * 60 } }]);
-    const callDb = <T>(fn: Parameters<typeof deps.db.anon<T>>[0]) =>
-      deps.db.anon(fn).catch((e: unknown) => {
-        if ((e as { cause?: { code?: string } }).cause?.code === 'P0001') throw UNUSABLE();
+    // 거부된 호출의 트랜잭션은 되돌려져 sigreq_lock 이 쓴 만료 표시도 사라진다 — 만료된 링크가 열린 링크 자리를 계속 차지하지 않게
+    // 따로 커밋하는 정리 호출로 만료만 남긴다(실패해도 응답은 같다)
+    const settle = (token: string) =>
+      deps.db
+        .anon((tx) => tx.execute(sql`select app.sigreq_settle(${hashToken(token)}::bytea)`))
+        .catch(() => app.log.warn({ sigreqSettle: 'failed' }, 'signing link settle failed'));
+    const callDb = <T>(fn: Parameters<typeof deps.db.anon<T>>[0], token?: string) =>
+      deps.db.anon(fn).catch(async (e: unknown) => {
+        if ((e as { cause?: { code?: string } }).cause?.code === 'P0001') {
+          if (token) await settle(token);
+          throw UNUSABLE();
+        }
         throw e;
       });
 
@@ -249,7 +258,7 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         schema: {
           operationId: 'publicSignVerify',
           tags: ['public-sign'],
-          body: z.object({ token: Token, birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+          body: z.object({ token: Token, birthDate: z.iso.date() }),
           response: { 200: z.object({ ok: z.boolean(), status: z.string(), remainingAttempts: z.number().int() }) },
         },
       },
@@ -289,6 +298,7 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           rowsOf<{ tenant_id: string; generation: number; device_key_id: string; alg: string; public_key: Uint8Array }>(
             await tx.execute(sql`select * from app.sigreq_recipient_keys(${hashToken(req.body.token)}::bytea)`),
           ),
+          req.body.token,
         );
         if (!rows.length)
           throw new HttpError(409, 'planner_keys_missing', '담당 설계사의 기기 키가 없어 지금은 제출할 수 없습니다.');
@@ -347,7 +357,7 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         // 확인 뒤 상태가 바뀌면 sigreq_submit이 행을 잠그고 다시 검사해 거부한다(그때만 고아 객체가 남는다).
         await callDb(async (tx) => {
           await tx.execute(sql`select 1 from app.sigreq_recipient_keys(${hashToken(b.token)}::bytea)`);
-        });
+        }, b.token);
         // 저장소 먼저(무작위 키, 암호문) → DB 가 커밋하지 않은 것이 확실할 때만 올린 객체를 지운다(평문 없음).
         // 결과를 모르거나 지우기가 실패하거나 프로세스가 그 사이 죽으면 고아 객체가 남는다(암호문이라 노출 위험 없음)
         const put: string[] = [];
@@ -392,7 +402,10 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               { orphanCleanup: 'skipped_unknown_outcome' },
               'signature submit outcome unknown; objects kept',
             );
-          if (code === 'P0001') throw UNUSABLE();
+          if (code === 'P0001') {
+            await settle(b.token);
+            throw UNUSABLE();
+          }
           throw e;
         }
         return { claimStatus: r.claim_status, signedRoles: r.signed_roles };

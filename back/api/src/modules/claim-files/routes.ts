@@ -178,6 +178,12 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             // 바꾸기 재전송이면 바꿀 첨부는 이미 지워져 있다. 아직 살아 있으면 바꾸지 않은 것이므로 성공으로 답하지 않는다(L4)
             if (replaces && (await liveAttachment(tx, req.params.id, replaces)))
               throw new HttpError(409, 'already_attached', '이 파일은 이미 이 청구에 첨부되어 있습니다.');
+            // 이 청구에 없던 첨부 id 로 "바꾸기"를 재전송하면 바꾼 적이 없다 — 붙어 있지 않을 때와 같이 404
+            if (
+              replaces &&
+              !rowsOf(await tx.execute(sql`select 1 from app.claim_attachment where id = ${replaces} and claim_id = ${req.params.id}`)).length
+            )
+              throw new HttpError(404, 'not_found', '첨부를 찾을 수 없습니다.');
             return listOut(await listAttachments(tx, req.params.id));
           }
           // 바꾸기: 이전 첨부를 지우고 그 순서에 넣는다. 잃은 키의 파일이었으면 재입력 표시를 닫는다
@@ -224,6 +230,11 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         return run(req, async (tx) => {
           // 추가·삭제와 같은 순서로 청구 잠금을 먼저 잡는다(행 잠금 → 트리거 advisory 순서와 엇갈려 교착하지 않게, R17-5)
           const claim = await lockClaim(tx, req.params.id);
+          // 보이지만 쓸 수 없는 청구(owner_writable 아님)는 잠금이 0행 — 아래 UPDATE 도 0행이라 바뀐 것 없이 200 이 나갔다
+          if (!claim)
+            throw (await claimExists(tx, req.params.id))
+              ? new HttpError(403, 'forbidden', '이 청구를 바꿀 권한이 없습니다.')
+              : new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
           await tx.execute(
             sql`select pg_advisory_xact_lock(hashtextextended(${`claim_attachment:${req.params.id.toLowerCase()}`}, 0))`,
           );
@@ -339,6 +350,16 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         permit(req, 'claim.write', now());
         const b = req.body;
+        // 파일 행은 본문 업로드 전에 생긴다. 열 수 없는 이미지를 가리키는 서명이 남지 않게 본문부터 확인한다(첨부 바꾸기와 같은 규칙)
+        const key = await run(
+          req,
+          async (tx) =>
+            rowsOf<{ key: string }>(
+              await tx.execute(sql`select storage_key as key from app.file_object where id = ${b.imageFileId} and deleted_at is null`),
+            )[0]?.key,
+        );
+        if (key && !(await deps.objectStore.exists(key)))
+          throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 파일입니다.');
         const s = await run(req, async (tx) => {
           if (!(await claimExists(tx, req.params.id)))
             throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');

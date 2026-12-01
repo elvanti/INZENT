@@ -219,6 +219,15 @@ const Env = z
       for (const o of e.BZ_ALLOWED_ORIGINS)
         if (!o.startsWith('https://'))
           ctx.addIssue({ code: 'custom', path: ['BZ_ALLOWED_ORIGINS'], message: `https만: ${o}` });
+      // 재설정·초대·서명 링크가 이 주소로 나가고 토큰은 URL 조각(#)에 실린다 — http 면 경로 위 공격자가 페이지를 바꿔 토큰을 읽는다
+      if (!e.BZ_WEB_BASE_URL.startsWith('https://'))
+        ctx.addIssue({ code: 'custom', path: ['BZ_WEB_BASE_URL'], message: '운영은 https 만' });
+      // S3 요청에는 접근 키 ID·서명 헤더·객체 키가 실린다. http 는 같은 호스트(loopback)·compose 내부 seaweedfs 만
+      if (e.BZ_S3_ENDPOINT && !e.BZ_S3_ENDPOINT.startsWith('https://')) {
+        const host = new URL(e.BZ_S3_ENDPOINT).hostname;
+        if (![...LOOPBACK_HOSTS, 'seaweedfs'].includes(host))
+          ctx.addIssue({ code: 'custom', path: ['BZ_S3_ENDPOINT'], message: '운영은 https 만(같은 호스트·compose 내부 seaweedfs 제외)' });
+      }
     }
     if (e.BZ_MAILER === 'smtp' && e.BZ_SMTP_REQUIRE_TLS === '0') {
       const loopback = LOOPBACK_HOSTS.includes(e.BZ_SMTP_HOST ?? '');
@@ -378,7 +387,9 @@ export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: s
   if (!r.success) issues.push(...r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`));
   // 운영은 신뢰 프록시를 반드시 정한다(R45 P1): 비어 있으면 nginx 뒤에서 모든 요청이 한 IP 로 묶여 속도 제한 키가 하나가 되고,
   // 정상 부하나 공격자 한 명이 모두를 429 로 막는다. 프록시 없이 직접 노출하는 구성만 'none' 을 명시한다
-  if (isProdLike(env.BZ_ENV) && !(files.env.BZ_TRUST_PROXY_CIDRS ?? '').trim())
+  // 원문이 아니라 해석 결과로 판정한다(', ,' 같은 값은 빈 목록이 되어 XFF 를 전혀 믿지 않게 된다). 'none' 만 빈 목록을 허용
+  const trustRaw = (files.env.BZ_TRUST_PROXY_CIDRS ?? '').trim();
+  if (isProdLike(env.BZ_ENV) && trustRaw !== 'none' && !trustRaw.split(',').some((x) => x.trim()))
     issues.push("BZ_TRUST_PROXY_CIDRS: 운영은 필수(nginx 의 compose 네트워크 CIDR). 프록시 없이 직접 노출하면 'none'");
   if (issues.length) throw new Error(`설정 오류: ${issues.join('; ')}`);
   return r.data!;

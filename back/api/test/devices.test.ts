@@ -1,6 +1,6 @@
 import { exportDevicePublicKey, generateDeviceKeyPair } from '@bozone/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { bearer, claimsOf, PW, startTestApp, type TestApp } from './support';
+import { bearer, claimsOf, orgWithKeyedPlanner, PW, startTestApp, type TestApp } from './support';
 
 // TASK-031 서버 부분: 첫 기기 등록(키 없는 사용자만), 세션 기기 연결(dev 클레임), 키 설정 확인, 수신자 공개키 목록.
 // 브라우저 역할은 crypto-core(non-extractable 키쌍)로 흉내 낸다.
@@ -67,5 +67,13 @@ describe('첫 기기·세션 기기', () => {
     expect(Buffer.from(r.json().keys[0].publicKey, 'base64url')).toHaveLength(65);
     const stranger = await login('s2@x.com');
     expect((await call('GET', `/recipient-keys?ownerUserId=${stranger.userId}`, tok)).statusCode).toBe(404);
+  });
+});
+
+describe('수신자 키 세대(대리 입력)', () => {
+  it('같은 조직의 다른 구성원(소유자)이 설계사 키를 받을 때도 세대가 온다(key_generation RLS 는 본인 행만)', async () => {
+    const { ownerToken, planner } = await orgWithKeyedPlanner(t, 'rkgen');
+    const r = await call('GET', `/recipient-keys?ownerUserId=${planner.userId}`, ownerToken);
+    expect(r.json()).toMatchObject({ ownerUserId: planner.userId, generation: 1, keys: [{ deviceKeyId: planner.deviceId }] });
   });
 });

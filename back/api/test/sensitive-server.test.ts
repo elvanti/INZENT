@@ -82,6 +82,14 @@ async function customerWithSecrets() {
 }
 
 describe('고객: 평문 입력 → 서버 암호화', () => {
+  it('보내지 않은 항목의 있음/없음은 실제 저장 여부로 답한다(주민번호 없이 메모만 쓰면 hasRrn false)', async () => {
+    const id = (await call('POST', '/customers', P.token, { fields: { name: '메모만' } })).json().id as string;
+    const r = await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 1, medicalNote: NOTE });
+    expect(r.json()).toMatchObject({ hasRrn: false, hasMedicalNote: true });
+    const r2 = await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 2, medicalNote: null });
+    expect(r2.json()).toMatchObject({ hasRrn: false, hasMedicalNote: false });
+  });
+
   it('DB 에는 암호문 열만(테넌트 DEK 봉투), 앞6·뒤1은 파생해 저장, 응답·감사에 평문 없음', async () => {
     const id = await customerWithSecrets();
     const row = (

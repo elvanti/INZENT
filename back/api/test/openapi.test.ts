@@ -79,7 +79,7 @@ describe('breakingChanges', () => {
   it('작업·응답 상태·응답 필드 삭제, 필수 해제, 타입 변경은 파괴', () => {
     expect(breakingChanges(base, spec({}))).toEqual(['GET /v1/u: 작업 삭제']);
     expect(breakingChanges(base, spec({ '/v1/u': { get: op({ 201: {} }) } }))).toEqual(['GET /v1/u 200: 응답 상태 삭제']);
-    const noName = { ...user, required: ['id'], properties: { id: user.properties.id } };
+    const noName = { ...user, required: ['id'], properties: { id: user.properties.id, tags: user.properties.tags } };
     expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(noName)) } }))).toEqual(['GET /v1/u 200.name: 응답 필드 삭제']);
     const optional = { ...user, required: ['id'] };
     expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(optional)) } }))).toEqual(['GET /v1/u 200.name: 응답 필드가 선택으로 바뀜']);
@@ -98,5 +98,20 @@ describe('breakingChanges', () => {
     const withParam = (required: boolean) => spec({ '/v1/u': { post: op(res200(user), { requestBody: body(['a']), parameters: [{ in: 'query', name: 'q', required }] }) } });
     expect(breakingChanges(before, withParam(false))).toEqual([]);
     expect(breakingChanges(before, withParam(true))).toEqual(['POST /v1/u: 새 필수 매개변수 query.q']);
+  });
+  it('선택 응답 필드 삭제, 요청 배열 항목·매개변수 타입·필수화, 조합 대안 변경은 파괴 / 본문 없던 작업에 선택 본문은 비파괴', () => {
+    const noTags = { ...user, properties: { id: user.properties.id, name: user.properties.name } };
+    expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(noTags)) } }))).toEqual(['GET /v1/u 200.tags: 응답 필드 삭제']);
+    const bodyOf = (schema: unknown, required = true) => ({ required, content: { 'application/json': { schema } } });
+    const arr = (t: string) => spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ type: 'array', items: { type: t } }) }) } });
+    expect(breakingChanges(arr('string'), arr('integer'))[0]).toContain('body[]: 요청 타입 변경');
+    const param = (type: string, required: boolean) =>
+      spec({ '/v1/u': { get: op(res200(user), { parameters: [{ in: 'query', name: 'q', required, schema: { type } }] }) } });
+    expect(breakingChanges(param('string', false), param('integer', false))[0]).toContain('param query.q: 요청 타입 변경');
+    expect(breakingChanges(param('string', false), param('string', true))).toEqual(['GET /v1/u: 매개변수가 필수로 바뀜 query.q']);
+    const anyOf = (t: string) => spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ anyOf: [{ type: t }, { type: 'null' }] }) }) } });
+    expect(breakingChanges(anyOf('string'), anyOf('integer'))[0]).toContain('요청 대안 삭제');
+    const noBody = spec({ '/v1/u': { post: op(res200(user)) } });
+    expect(breakingChanges(noBody, spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ type: 'object' }, false) }) } }))).toEqual([]);
   });
 });

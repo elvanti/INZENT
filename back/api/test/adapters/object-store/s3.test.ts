@@ -1,7 +1,7 @@
 // S3ObjectStore 단위 테스트: S3 클라이언트 자리에 가짜(send 하나)를 넣어 명령·응답·오류 매핑을 확인한다.
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
-import { ObjectStoreError, S3ObjectStore, type S3Sender } from '../../../src/adapters/object-store/s3';
+import { ObjectStoreError, S3ObjectStore, s3ClientConfig, type S3Sender } from '../../../src/adapters/object-store/s3';
 
 const s3Error = (name: string, status: number) =>
   Object.assign(new Error(name), { name, $metadata: { httpStatusCode: status } });
@@ -107,5 +107,14 @@ describe('S3ObjectStore(가짜 클라이언트)', () => {
     await expect(store.get('/etc/x')).rejects.toThrow('bad object key');
     await expect(store.exists('t/../x')).rejects.toThrow('bad object key');
     expect(sent).toEqual([]);
+  });
+});
+
+describe('S3 클라이언트 설정', () => {
+  it('연결·요청 타임아웃을 두고, 요청 타임아웃은 오류로 끝낸다(SDK 기본 0 = 무제한)', () => {
+    const h = s3ClientConfig({ bucket: 'b', region: 'ap-northeast-2' }).requestHandler as Record<string, unknown>;
+    expect(h).toMatchObject({ throwOnRequestTimeout: true });
+    expect(h.connectionTimeout).toBeGreaterThan(0);
+    expect(h.requestTimeout).toBeGreaterThan(0);
   });
 });
