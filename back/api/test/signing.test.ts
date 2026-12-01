@@ -109,7 +109,7 @@ describe('비대면 서명 링크', () => {
     }
   });
 
-  it('제출 결과를 모르면(연결 끊김 — SQLSTATE 없음) 커밋됐을 수 있어 올린 객체를 지우지 않는다', async () => {
+  it('제출 결과를 모르면(연결 끊김 — Node code 만 있고 서버 오류 응답 아님) 커밋됐을 수 있어 올린 객체를 지우지 않는다', async () => {
     // 앞 테스트가 남긴 열린 링크를 회수하고 새로 발급
     for (const l of (await call('GET', `/claims/${claimId}/signing-links`)).json().items)
       if (['pending', 'opened'].includes(l.status)) await call('POST', `/signing-links/${l.id}/revoke`);
@@ -125,7 +125,7 @@ describe('비대면 서명 링크', () => {
     const anon = t.deps.db.anon;
     let calls = 0;
     // 첫 anon(제출 전 링크 확인)은 그대로, 두 번째(sigreq_submit)는 연결이 끊긴 것처럼 실패
-    t.deps.db.anon = ((fn: Parameters<typeof anon>[0]) => (++calls === 2 ? Promise.reject(new Error('Connection terminated unexpectedly')) : anon(fn))) as typeof anon;
+    t.deps.db.anon = ((fn: Parameters<typeof anon>[0]) => (++calls === 2 ? Promise.reject(Object.assign(new Error('Failed query'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) })) : anon(fn))) as typeof anon;
     try {
       const s = await pub('submit', { token: tok, dataKey: { id: dek.id, generation: k.generation, wraps }, signatures: [{ role: 'insured', signerName: '홍길동', previewSha256: 'a'.repeat(64), image: b64(img), sizeBytes: SIG.length }] });
       expect(s.statusCode).toBe(500);

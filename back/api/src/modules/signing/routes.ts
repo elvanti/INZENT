@@ -14,7 +14,7 @@ import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { b64url, fromB64url, hashToken, newToken, sha256 } from '../../auth/crypto.js';
 import { audit } from '../../audit.js';
-import { pgCause, rowsOf } from '../../db.js';
+import { rowsOf } from '../../db.js';
 import { B64, DataKeyBundle } from '../../keys.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { HttpError } from '../../http-error.js';
@@ -379,10 +379,14 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               )[0]!,
           );
         } catch (e) {
-          // 서버가 SQLSTATE 로 거부했으면 트랜잭션은 커밋되지 않았다 → 지운다. 연결 끊김 등 SQLSTATE 가 없으면
-          // 커밋 직후 응답만 잃었을 수 있어(커밋된 서명 행이 이 객체를 가리킴) 남겨 둔다
-          const code = pgCause(e).code;
-          if (code) await cleanup();
+          // 서버가 오류 응답(ErrorResponse: severity + SQLSTATE)으로 거부했으면 트랜잭션은 커밋되지 않았다 → 지운다.
+          // 연결 끊김(ECONNRESET·ETIMEDOUT·EPIPE 처럼 Node code 만 있는 오류)이면 커밋 직후 응답만 잃었을 수 있어
+          // (커밋된 서명 행이 이 객체를 가리킴) 남겨 둔다. pg·PGlite 모두 서버 오류에 severity 를 채운다
+          const cause = (e as { cause?: { code?: unknown; severity?: unknown } }).cause;
+          const serverRejected =
+            typeof cause?.severity === 'string' && typeof cause.code === 'string' && /^[0-9A-Z]{5}$/.test(cause.code);
+          const code = serverRejected ? (cause!.code as string) : undefined;
+          if (serverRejected) await cleanup();
           else
             req.log.warn(
               { orphanCleanup: 'skipped_unknown_outcome' },
