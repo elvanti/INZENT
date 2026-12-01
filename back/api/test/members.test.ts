@@ -74,6 +74,8 @@ describe('대리 접속 승인', () => {
     const me = (await call('GET', '/me', owner)).json().user.id;
     expect((await call('POST', '/tenant/support-access', owner, { staffUserId: me, reason: '확인', hours: 1 })).json().error.code).toBe('bad_grant');
     expect((await call('POST', '/tenant/support-access', owner, { staffUserId: crypto.randomUUID(), reason: '확인', hours: 1 })).statusCode).toBe(404);
+    // 가입자라도 플랫폼 지원 담당자가 아니면 승인할 수 없다(0039)
+    expect((await call('POST', '/tenant/support-access', owner, { staffUserId: P.userId, reason: '확인', hours: 1 })).statusCode).toBe(404);
     expect((await call('POST', '/tenant/support-access', P.fresh, { staffUserId: staffId, reason: '확인', hours: 1 })).statusCode).toBe(403);
   });
 });
