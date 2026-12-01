@@ -62,7 +62,8 @@ export function scheduleYearlyDate(year: number, month: number, day: number): st
 export type ScheduleMaturityResolution =
   { date: string; reason?: undefined } | { date: null; reason: 'no_birth_date' | 'unknown_format' | 'invalid_date' };
 
-const AGE_RE = /(\d{2,3})\s*세/;
+// 한 자리 나이 만기('5세 만기', 어린이보험)도 읽는다
+const AGE_RE = /(\d{1,3})\s*세/;
 
 /**
  * 증권 만기 표기 → 날짜.

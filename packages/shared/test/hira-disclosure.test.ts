@@ -367,3 +367,123 @@ describe('S4 계속 7일 이상 치료', () => {
     expect(s4(hist(seven.slice(0, 6), 3))).toBeUndefined();
   });
 });
+
+describe('판정 경계(CodeRabbit 지적)', () => {
+  const H = (o: Partial<HiraHistory>): HiraHistory =>
+    ({ basic: [], detail: [], prescriptions: [], summary: [], printedOn: '2026-12-01', warnings: [], ...o }) as HiraHistory;
+  const Q = (h: HiraHistory, id: QuestionResult['id']) =>
+    [...evaluateDisclosure(h).standard, ...evaluateDisclosure(h).simplified].find((x) => x.id === id)!;
+
+  it('치과 한 번 간 병원의 다른 날 진료·시술은 빼지 않는다(치과 진료일만 뺀다)', () => {
+    const h = H({
+      basic: [
+        visit('2026-01-05', '열병원', 'AK053', '치주염', { department: '치과' }),
+        visit('2026-01-08', '열병원', 'AK358', '급성 충수염', { department: '외과', visitType: '입원', days: 4 }),
+      ],
+      detail: [detail('2026-01-08', '열병원', '처치 및 수술/처치 및 수술(양방)', '충수절제술-단순')],
+    });
+    expect(Q(h, 'S4').findings.find((f) => f.groupKey === 'K35')?.reasons.join(' ')).toContain('충수절제술');
+  });
+
+  it('상병을 못 찾은 수술도 S4·E2 에서 본다', () => {
+    const h = H({ detail: [detail('2026-06-01', '열병원', '처치 및 수술/처치 및 수술(양방)', '충수절제술-단순')] });
+    expect(Q(h, 'E2').answer).toBe('예');
+  });
+
+  it('기준일 뒤 입원·수술·처방은 넣지 않고, 기간 밖 처방일은 세지 않는다', () => {
+    const after = H({
+      basic: [visit('2026-12-02', '열병원', 'AK358', '급성 충수염', { visitType: '입원', days: 4 })],
+      prescriptions: [rx('2026-12-02', '열병원', '가나정_(1정)', 'amlodipine', 90, '외래')],
+    });
+    expect(Q(after, 'S4').findings.find((f) => f.groupKey === 'K35')).toBeUndefined();
+    expect(Q(after, 'E2').findings.find((f) => f.groupKey === 'K35')).toBeUndefined();
+    expect(Q(after, 'S2').findings).toEqual([]);
+    // 2021-11-21 시작 45일 처방: 5년 기간(2021-12-01~) 안에는 35일만 — 2021-11-01 시작이면 기간 안 15일로 30일 미만
+    const short = H({
+      basic: [visit('2021-11-01', '열의원', 'AI109', '고혈압')],
+      prescriptions: [rx('2021-11-01', '열의원', '가나정_(1정)', 'amlodipine', 45, '외래')],
+    });
+    expect(Q(short, 'S4').findings.find((f) => f.groupKey === 'I10')).toBeUndefined();
+  });
+
+  it('자료가 질문 기간 안에서 시작하면 자료상 첫 진료는 확인 필요(E1)', () => {
+    const h = H({ basic: [visit('2026-11-15', '열의원', 'AJ209', '급성 기관지염')] });
+    const f = Q(h, 'E1').findings.find((x) => x.groupKey === 'J20')!;
+    expect(f.verdict).toBe('check');
+    expect(f.reasons.join(' ')).toContain('그 전 진료를 알 수 없음');
+  });
+
+  it('E3: 같은 묶음의 최근 코드가 주요 질환이 아니어도 기간 안 주요 질환 진료를 본다', () => {
+    const h = H({
+      basic: [
+        visit('2025-01-10', '열병원', 'AK746', '간경화'),
+        visit('2026-11-01', '열병원', 'AK740', '간섬유증'),
+      ],
+    });
+    expect(Q(h, 'E3').findings.find((f) => f.groupKey === 'K74')?.verdict).toBe('disclose');
+  });
+
+  it('S1: 수술인지 모르는 시술만 있으면 확인 필요(수술로 적지 않는다)', () => {
+    expect(classifySurgery({ category: '처치 및 수술/처치 및 수술(양방)', name: '절개배농술' })).toBe('check');
+    const h = H({ detail: [detail('2026-11-01', '열의원', '처치 및 수술/처치 및 수술(양방)', '절개배농술')] });
+    const s1 = Q(h, 'S1');
+    expect(s1.answer).toBe('확인 필요');
+    expect(s1.findings[0]!.reasons.join(' ')).toContain('수술 여부 확인 2026-11-01 절개배농술');
+  });
+
+  it('후보 없는 약국 처방은 앞선 확실한 연결만 따른다(뒤에 생긴 진단을 붙이지 않는다)', () => {
+    const h = H({
+      basic: [visit('2026-02-10', '열의원', 'AI109', '고혈압')],
+      prescriptions: [
+        rx('2026-01-10', '열약국', '가나정_(1정)', 'amlodipine', 30),
+        rx('2026-02-10', '열의원', '가나정_(1정)', 'amlodipine', 30, '외래'),
+      ],
+    });
+    const r = evaluateDisclosure(h);
+    expect(r.diseases.find((d) => d.groupKey === 'I10')?.firstDate).toBe('2026-02-10');
+  });
+});
+
+describe('문서 읽기 경계(CodeRabbit 지적)', () => {
+  const row = (seq: string, date: string, provider: string, code = 'AI109') =>
+    [[seq], [date], [provider], ['내과'], ['외래'], [code], ['(양방)고혈압'], ['1'], ['15,440']];
+
+  it('달력에 없는 날짜·출력 시각은 버리고 알린다', () => {
+    const page = hiraPage({ title: '기본진료정보', printed: '2025-2-29 5:06 PM', columns: BASIC_COLUMNS, rows: [row('1', '2025-02-29', '하나의원')] });
+    const doc = parseHiraDocument([page], 'x.pdf');
+    expect(doc.printedOn).toBeNull();
+    expect(doc.basic).toHaveLength(0);
+    expect(doc.warnings.join(' ')).toContain('날짜로 읽지 못함');
+  });
+
+  it('같은 내용을 다른 날 출력한 파일이 있으면 최근 출력일을 쓰고 어긋남을 알린다', () => {
+    const p = (printed: string) => hiraPage({ title: '기본진료정보', printed, columns: BASIC_COLUMNS, rows: [row('1', '2025-11-13', '하나의원')] });
+    const h = mergeHiraDocuments([parseHiraDocument([p('2026-1-15 5:06 PM')], 'jan.pdf'), parseHiraDocument([p('2026-2-15 5:06 PM')], 'feb.pdf')]);
+    expect(h.printedOn).toBe('2026-02-15');
+    expect(h.warnings.join(' ')).toContain('출력일이 서로 다른');
+  });
+
+  it('요약이 한 기관을 여러 줄로 나눠도 더해서 한 번 비교한다', () => {
+    const v = (days: number): BasicVisit => ({
+      seq: 1, date: '2025-01-01', provider: '하나의원', department: '', visitType: '외래', rawCode: 'AI109', kcd: 'I10.9', diseaseName: '', medicine: '양방', days, totalCost: null,
+    });
+    expect(
+      crossCheckSummary([v(5)], [
+        { seq: 1, provider: '하나의원', inpatientDays: 0, outpatientDays: 2, totalCost: null },
+        { seq: 2, provider: '하나의원', inpatientDays: 0, outpatientDays: 3, totalCost: null },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('뒤쪽에 칸이 빠졌으면 이름으로 첫 쪽 머리글에 맞춘다(밀리지 않는다)', () => {
+    const first = hiraPage({ title: '기본진료정보', printed: '2026-1-16 5:06 PM', columns: BASIC_COLUMNS, rows: [row('1', '2025-11-13', '하나의원')] });
+    // 2쪽: 병·의원 칸이 없다
+    const cols2 = BASIC_COLUMNS.filter((c) => c.header[0] !== '병·의원&약국');
+    const r2 = row('2', '2025-11-14', '').filter((_, i) => i !== 2);
+    const second = hiraPage({ title: '기본진료정보', columns: cols2, rows: [r2] });
+    const t = extractHiraTable([first, second]);
+    const codeCol = t.headers.findIndex((h) => h.includes('주상병') && h.includes('코드'));
+    expect(t.rows[1]![codeCol]).toBe('AI109');
+    expect(t.warnings.join(' ')).toContain('칸 이름으로 맞춤');
+  });
+});

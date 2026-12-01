@@ -254,7 +254,29 @@ describe('정규화(3단계)', () => {
     expect(support).toMatchObject({ isMatched: false, isIncludedInCalc: false, riderName: '암진단보험료납입지원특약', coverageAmount: 19_000 });
     // 원문 '해지'는 상태에 반영하지 않고 경고로 알린다.
     expect(warnings[0]).toContain("'해지'");
-    expect(warnings[1]).toBe('특약 9건 중 1건은 표준 보장과 매칭되지 않아 보장분석에서 빠집니다.');
+    // 특약 원문 상태(해지)도 같은 규칙: 합산은 그대로, 경고로 알린다
+    expect(warnings[1]).toBe('원문에 해지·실효·소멸로 적힌 특약 9건이 보장 합산에 들어갑니다. 현재 보장이 아니면 빼 주세요.');
+    expect(warnings[2]).toBe('특약 9건 중 1건은 표준 보장과 매칭되지 않아 보장분석에서 빠집니다.');
+  });
+
+  it('원문 변형: 일(日)이 붙은 기간, 나이 만기, 따로 선 납입기간, 이름표 붙은 보험료가 블록형 특약 금액보다 먼저', () => {
+    const a = parseAndNormalizePolicy('상품명: 상품\n가입기간 2020년 1월 1일 ~ 2040년 1월 1일\n20년납\n암진단비 | 1,000만원', opts);
+    expect([a.policy.startDate, a.policy.endDate]).toEqual(['2020-01-01', '2040-01-01']);
+    const b = parsePolicyText('상품명: 상품\n2020.01.01 ~ 100세 만기\n30년납\n암진단비 | 1,000만원');
+    expect([b.rawPeriodText, b.rawPaymentTermText]).toEqual(['2020.01.01 ~ 100세 만기', '30년납']);
+    expect(parseAndNormalizePolicy('상품명: 상품\n2020.01.01 ~ 100세 만기\n30년납\n암진단비 | 1,000만원', opts).policy.paymentYears).toBe(30);
+    // 블록형: 이름표 없는 금액(특약)이 보험료로 잡히지 않고, 보험료와 같은 금액의 특약도 빠지지 않는다
+    const c = parsePolicyText('상품명: 상품\n일반암진단비\n30000000원\n월납입보험료: 50000원\n응급실내원비\n50000원');
+    expect(c.rawMonthlyPremiumText).toBe('50000원');
+    expect(c.rawRiders.map((r) => [r.rawRiderName, r.rawAmountText])).toEqual([
+      ['일반암진단비', '30000000원'],
+      ['응급실내원비', '50000원'],
+    ]);
+  });
+
+  it('갑상선암 항암약물치료비는 유사암 진단비가 아니라 항암 치료비', () => {
+    const m = createCoverageMatcher(SAMPLE_COVERAGE_MASTER);
+    expect(m.match('', '갑상선암 항암약물치료비')?.standardCode).toBe('CAN_08');
   });
 
   it('세 가지 다른 증권도 모두 매칭된다', () => {
@@ -313,6 +335,11 @@ describe('정규화(3단계)', () => {
     const [re] = rematchPolicies([{ ...policy, riders }], SAMPLE_COVERAGE_MASTER);
     expect(re!.riders[8]).toMatchObject({ standardCode: 'CAN_01', isMatched: true });
     expect(re!.riders[0]).toMatchObject({ standardCode: 'CVA_01', isIncludedInCalc: false });
+    // 코드가 마스터에서 빠졌다(미분류) 돌아와도 사용자 제외는 남는다
+    const [gone] = rematchPolicies([re!], SAMPLE_COVERAGE_MASTER.filter((m) => m.standardCode !== 'CVA_01'));
+    expect(gone!.riders[0]).toMatchObject({ isMatched: false, isIncludedInCalc: false });
+    const [back] = rematchPolicies([gone!], SAMPLE_COVERAGE_MASTER);
+    expect(back!.riders[0]).toMatchObject({ standardCode: 'CVA_01', isMatched: true, isIncludedInCalc: false });
 
     const learned = SAMPLE_COVERAGE_MASTER.map((m) =>
       m.standardCode === 'ETC_04' ? { ...m, includeKeywords: [...m.includeKeywords, '보험료납입지원'] } : m,

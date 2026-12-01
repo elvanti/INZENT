@@ -21,9 +21,11 @@ export function rrnChecksumOk(front6: string, back7: string): boolean | null {
 /** 화면용 분석. 유효성(날짜)은 derived, 체크섬은 경고 용도(실제 번호 중 예외가 있음). */
 export function analyzeRrn(front6: string, back7: string): RrnAnalysis {
   const complete = /^\d{6}$/.test(front6) && /^\d{7}$/.test(back7);
+  // 생년월일·성별은 앞 7자리로 정해진다 — 입력 중(뒷자리 일부)에도 돌려준다
+  const derivable = /^\d{6}$/.test(front6) && /^\d/.test(back7);
   return {
     complete,
-    derived: complete ? deriveFromRrn(front6, back7.slice(0, 1)) : null,
+    derived: derivable ? deriveFromRrn(front6, back7.slice(0, 1)) : null,
     checksumOk: rrnChecksumOk(front6, back7),
   };
 }

@@ -136,13 +136,16 @@ export async function verifyAuditChain(
 
   // 앵커는 건너뛰지 않는다: 행이 없거나(통째 삭제·끝 잘림) 다른 체인 것이면 문제로 보고한다.
   const startSeq = opts.start?.seq ?? 1;
+  // 순번 → 행(같은 순번이 여럿이면 find 와 같이 첫 행). 앵커마다 전체를 훑지 않게 한 번만 만든다
+  const bySeq = new Map<number, (typeof sorted)[number]>();
+  for (const x of sorted) if (!bySeq.has(x.chainSeq)) bySeq.set(x.chainSeq, x);
   for (const a of opts.anchors ?? []) {
     if (a.chainId.toLowerCase() !== chainId) {
       problems.push({ seq: a.chainSeq, code: 'anchor_other_chain', message: '다른 체인의 앵커가 섞여 있습니다.' });
       continue;
     }
     if (a.chainSeq < startSeq) continue; // 이번 검증 범위 밖
-    const r = sorted.find((x) => x.chainSeq === a.chainSeq);
+    const r = bySeq.get(a.chainSeq);
     if (!r) {
       problems.push({
         seq: a.chainSeq,
@@ -171,7 +174,8 @@ export function checkAuditMetaKeys(meta: { [key: string]: AuditJson }, allowed: 
     if (v === null || typeof v !== 'object') return;
     for (const [k, child] of Object.entries(v)) {
       const p = path ? `${path}.${k}` : k;
-      if (!allowed.includes(p)) out.push(p);
+      // 점이 든 키는 중첩 경로(a → b)와 같은 'a.b' 가 되어 허용 목록을 속일 수 있다 — 허용하지 않는다
+      if (k.includes('.') || !allowed.includes(p)) out.push(p);
       else walk(child, p);
     }
   };

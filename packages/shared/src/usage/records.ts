@@ -155,6 +155,8 @@ export function messageUsage(i: {
   occurredAt: string;
   unitCostKrw?: number | null;
 }): UsageBuildResult {
+  // 빈 발송 id 는 키가 'msg:' 하나로 겹쳐 다른 발송이 건너뛰어지거나 충돌로 빠진다(팩스 빌더와 같이 거부)
+  if (!i.dispatchId.trim()) return { ok: false, reason: 'missing_key' };
   return buildUsageRecord({
     tenantId: i.tenantId,
     kind: i.channel,
@@ -189,6 +191,7 @@ export function ocrUsage(i: {
   unitCostKrw?: number | null;
 }): UsageBuildResult {
   if (!Number.isSafeInteger(i.pages) || i.pages < 1) return { ok: false, reason: 'bad_qty' };
+  if (!i.jobId.trim()) return { ok: false, reason: 'missing_key' };
   return buildUsageRecord({
     tenantId: i.tenantId,
     kind: 'ocr_page',
@@ -239,9 +242,11 @@ export function mergeUsageRecords(
     }
     if (r.idempotencyKey.startsWith('fax-refund:')) {
       const delivered = byKey.get(`fax:${r.idempotencyKey.slice('fax-refund:'.length)}`);
+      // 환불은 원래 전달 달에 잡혀야 한다(다른 달로 들어오면 원래 달은 그대로, 환불 달은 음수가 된다)
       const ok =
         delivered &&
         delivered.tenantId === r.tenantId &&
+        delivered.period === r.period &&
         (usageQtyToMilli(delivered.qty) ?? 0) >= -(usageQtyToMilli(r.qty) ?? 0);
       if (!ok) {
         conflicts.push({

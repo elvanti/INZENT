@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { PLANNER_CONSENT_TYPES } from '../consents/types.js';
 import { INSURANCE_LINES } from '../templates/dsl.js';
 
-const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
+// 형식만이 아니라 달력에 있는 날짜(2026-02-30·2026-99-99 거부)
+const DATE = z.iso.date('YYYY-MM-DD(달력에 있는 날짜)');
 const TEXT = z.string().trim().min(1);
 /** 팩스번호: 숫자만 8~12자리(ref.insurer_line CHECK와 같음). */
 export const SEED_FAX_NUMBER = /^[0-9]{8,12}$/;

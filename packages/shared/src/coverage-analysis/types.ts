@@ -83,6 +83,8 @@ export interface InsuranceRider {
   isMatched: boolean;
   /** 보장분석 합산에 넣는지. 미분류는 항상 false. */
   isIncludedInCalc: boolean;
+  /** 설계사가 합산에서 뺀 특약. 마스터에서 코드가 빠졌다 돌아와도(미분류를 거쳐도) 계속 뺀다 */
+  excludedByUser?: boolean;
   standardCode: string;
   categoryGroup: string;
   /** 매칭되면 마스터의 표준 보장명, 아니면 원문에서 (무)·무배당을 뗀 이름. */

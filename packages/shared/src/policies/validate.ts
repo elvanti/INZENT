@@ -168,5 +168,15 @@ export function validatePolicyInput(input: PolicyInput, ctx: PolicyValidateConte
   if (issues.length) return { ok: false, issues };
   const { premium: _premium, ...rest } = input;
   void _premium;
-  return { ok: true, value: { ...rest, productName, policyNumber: no, premiumKrw } };
+  // 빈 계약일('')은 없음(null)으로 돌려준다 — 그대로 두면 DB 의 ::date 변환이 거부해 검증을 통과한 저장이 실패한다
+  return {
+    ok: true,
+    value: {
+      ...rest,
+      contractDate: rest.contractDate === '' ? null : rest.contractDate,
+      productName,
+      policyNumber: no,
+      premiumKrw,
+    },
+  };
 }

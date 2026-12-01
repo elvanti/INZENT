@@ -42,7 +42,11 @@ export function scheduleUpcomingTouches(
   today: string,
   options: ScheduleTouchOptions = {},
 ): ScheduleTouch[] {
-  const lead = { ...SCHEDULE_DEFAULT_LEAD_DAYS, ...options.leadDays };
+  // 값이 undefined 인 덮어쓰기는 무시한다(기본값을 undefined 로 덮으면 최대 리드가 NaN 이 되어 기간이 깨진다)
+  const lead = {
+    ...SCHEDULE_DEFAULT_LEAD_DAYS,
+    ...Object.fromEntries(Object.entries(options.leadDays ?? {}).filter(([, v]) => v !== undefined)),
+  } as typeof SCHEDULE_DEFAULT_LEAD_DAYS;
   const lookback = Math.max(0, options.overdueLookbackDays ?? SCHEDULE_OVERDUE_LOOKBACK_DAYS);
   const maxLead = Math.max(0, ...Object.values(lead));
   const { events } = buildScheduleEvents(

@@ -6,7 +6,8 @@ const YM_RE = /^(\d{4})-(\d{2})$/;
 /** 'YYYY-MM-DD' 또는 'YYYY-MM' → 'YYYY-MM'. 형식이 아니면 null. */
 export function toYearMonth(date: string | null | undefined): YearMonth | null {
   if (!date) return null;
-  const m = /^(\d{4})-(\d{2})/.exec(date);
+  // 전체가 YYYY-MM 또는 YYYY-MM-DD 여야 한다('2026-1101' 같은 값의 앞부분만 읽지 않게)
+  const m = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(date);
   if (!m) return null;
   const mo = Number(m[2]);
   return mo >= 1 && mo <= 12 ? `${m[1]}-${m[2]}` : null;

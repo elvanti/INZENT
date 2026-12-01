@@ -9,7 +9,11 @@ const STATUS_RE = new RegExp(`^(${STATUS_WORDS.join('|')})$`);
 const AMOUNT_SRC = String.raw`\d[\d,.]*(?:\s*[억만천백십]\s*[\d,.]*)*\s*원?`;
 const AMOUNT_RE = new RegExp(`^${AMOUNT_SRC}$`);
 const DATE_SRC = String.raw`\d{4}\s*[-./년]\s*\d{1,2}\s*[-./월]\s*\d{1,2}`;
-const PERIOD_RE = new RegExp(`${DATE_SRC}.*[~～-].*\\d{4}`);
+// 만기는 날짜(…~ 2040.01.01) 또는 나이(…~ 100세 만기)
+const PERIOD_RE = new RegExp(`${DATE_SRC}.*[~～-].*(?:\\d{4}|\\d{2,3}\\s*세)`);
+/** 이름표가 붙은 월 보험료 줄(금액이 같은 줄에 있다). 납입 주기 줄 '(매월납, 20년)' 은 금액이 없어 걸리지 않는다 */
+const PREMIUM_LABEL_RE = /월납|월 납입|합계보험료|월납입보험료|월\s*보험료/;
+const PREMIUM_AMOUNT_RE = /([\d,]+\s*(?:만\s*[\d,]*\s*)?원)/;
 const LINE_RIDER_RE = new RegExp(
   String.raw`^(?:[-•▶*]|\d+[.)])?\s*(.+?)(?:\s*[.:：·…]+\s*|\s+)(${AMOUNT_SRC})(?:\s+(${STATUS_WORDS.join('|')}))?$`,
 );
@@ -64,6 +68,13 @@ export function parsePolicyText(rawText: string): RawParsedPolicy {
     }
   }
 
+  // 이름표가 붙은 월 보험료가 먼저다(이름표 없는 금액 줄을 보험료로 잘못 잡아 진짜 보험료·특약을 잃지 않게)
+  let premiumIdx = lines.findIndex((l, i) => !consumed.has(i) && PREMIUM_LABEL_RE.test(l) && PREMIUM_AMOUNT_RE.test(l));
+  if (premiumIdx >= 0) {
+    rawMonthlyPremiumText = PREMIUM_AMOUNT_RE.exec(lines[premiumIdx] as string)![1] as string;
+    consumed.add(premiumIdx);
+  }
+
   lines.forEach((line, i) => {
     if (consumed.has(i)) return;
 
@@ -91,23 +102,21 @@ export function parsePolicyText(rawText: string): RawParsedPolicy {
 
     if (
       !rawPaymentTermText &&
-      (/^\([^)]*(?:월납|년납|\d+\s*년)[^)]*\)$/.test(line) || /^(?:매월납|월납).*\d+\s*년/.test(line))
+      (/^\([^)]*(?:월납|년납|\d+\s*년)[^)]*\)$/.test(line) ||
+        /^(?:매월납|월납).*\d+\s*년/.test(line) ||
+        /^\d+\s*(?:년|세)\s*납$/.test(line)) // 따로 선 '30년납'
     ) {
       rawPaymentTermText = line;
       return;
     }
 
-    if (!rawMonthlyPremiumText) {
-      if (/^[\d,]+\s*원$/.test(line)) {
+    // 이름표 없는 금액 줄은 가입기간·납입기간 줄 바로 아래일 때만 월 보험료로 본다(블록형 특약 금액과 구분)
+    if (!rawMonthlyPremiumText && /^[\d,]+\s*원$/.test(line)) {
+      const prev = lines[i - 1] ?? '';
+      if (prev !== '' && (prev === rawPaymentTermText || prev === rawPeriodText)) {
         rawMonthlyPremiumText = line;
+        premiumIdx = i;
         return;
-      }
-      if (/월납|월 납입|합계보험료|월납입보험료/.test(line)) {
-        const amt = /([\d,]+\s*(?:만\s*[\d,]*\s*)?원)/.exec(line);
-        if (amt) {
-          rawMonthlyPremiumText = amt[1] as string;
-          return;
-        }
       }
     }
 
@@ -151,7 +160,8 @@ export function parsePolicyText(rawText: string): RawParsedPolicy {
   // 모양 C: 여러 줄 블록형 — 앞의 두 모양으로 하나도 못 찾았을 때만
   if (rawRiders.length === 0) {
     lines.forEach((line, i) => {
-      if (i === 0 || !isAmountText(line) || line === rawMonthlyPremiumText) return;
+      // 보험료 줄은 위치로 뺀다(같은 금액의 특약을 글자로 비교해 빼지 않게)
+      if (i === 0 || !isAmountText(line) || i === premiumIdx) return;
       const prev1 = lines[i - 1] as string;
       if (
         /\d{4}\.\d{1,2}\.\d{1,2}/.test(prev1) ||

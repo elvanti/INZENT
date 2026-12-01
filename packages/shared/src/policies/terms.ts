@@ -68,6 +68,9 @@ export function parsePolicyPremium(input: string | number): number | null {
   }
   const m = /^(?:(\d+(?:\.\d+)?)만)?(?:(\d+(?:\.\d+)?)천)?$/.exec(s);
   if (!m || (!m[1] && !m[2])) return null;
-  const total = Math.round((Number(m[1] ?? 0) * 10000 + Number(m[2] ?? 0) * 1000) * 1000) / 1000;
+  const exact = Number(m[1] ?? 0) * 10000 + Number(m[2] ?? 0) * 1000;
+  const total = Math.round(exact * 1000) / 1000;
+  // 원 단위 아래(0.00000001만 = 0.0001원)는 반올림해 0원으로 받지 않는다 — 부동소수 오차만 허용
+  if (Math.abs(exact - Math.round(exact)) > 1e-6) return null;
   return Number.isSafeInteger(total) ? total : null;
 }
