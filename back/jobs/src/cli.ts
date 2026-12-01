@@ -65,14 +65,23 @@ const COMMANDS: Record<string, Command> = {
     role: 'migrator',
     options: {},
     async run(db, _v, c, d) {
-      d.out(json({ cmd: 'bootstrap', ...(await bootstrap(db, { totpKmsVersion: c.BZ_TOTP_KMS_VERSION })) }));
+      d.out(
+        json({
+          cmd: 'bootstrap',
+          ...(await bootstrap(db, { totpKmsVersion: c.BZ_TOTP_KMS_VERSION, env: d.env?.BZ_ENV })),
+        }),
+      );
       return 0;
     },
   },
   'seed:import': {
     url: 'BZ_DB_URL_MIGRATOR',
     role: 'migrator',
-    options: { dir: { type: 'string' }, 'publish-drafts': { type: 'boolean' } },
+    options: {
+      dir: { type: 'string' },
+      'publish-drafts': { type: 'boolean' },
+      'overwrite-published': { type: 'boolean' },
+    },
     async run(db, v, c, d) {
       const dir = (v.dir as string | undefined) ?? c.BZ_DATA_DIR;
       if (!dir) throw new ConfigError('설정 오류: seed:import 에 --dir 또는 BZ_DATA_DIR 필요');
@@ -89,12 +98,26 @@ const COMMANDS: Record<string, Command> = {
         );
         return 2;
       }
-      const report = await importSeed(db, readSeedDir(dir), { publishDrafts });
+      const overwritePublished = v['overwrite-published'] === true;
+      // 비운영 전용: 운영 게시본을 바꾸면 이미 나간 청구의 근거가 달라진다(--publish-drafts 와 같은 허용 목록, 옵션만 줘도 시작 거부)
+      if (overwritePublished && !PUBLISH_DRAFTS_ENVS.includes(d.env?.BZ_ENV ?? '')) {
+        d.err(
+          json({
+            level: 'error',
+            cmd: 'seed:import',
+            error: `--overwrite-published 는 BZ_ENV=${PUBLISH_DRAFTS_ENVS.join('|')} 를 명시했을 때만 쓴다`,
+          }),
+        );
+        return 2;
+      }
+      const report = await importSeed(db, readSeedDir(dir), { publishDrafts, overwritePublished });
       // 기록: draft 를 게시본으로 넣었다는 사실을 경고 로그와 결과에 남긴다(DB 감사 action 은 없다 — 테넌트 없는 기준 데이터라 체인이 없다)
       if (publishDrafts)
         d.err(
           json({ level: 'warn', cmd: 'seed:import', publishDrafts: true, publishedDrafts: report.publishedDrafts }),
         );
+      if (overwritePublished)
+        d.err(json({ level: 'warn', cmd: 'seed:import', overwritePublished: true, overwritten: report.overwritten }));
       d.out(json({ cmd: 'seed:import', ...report }));
       return 0;
     },
@@ -177,8 +200,8 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
 명령                                        접속 URL env         DB 역할
   migrate                                   BZ_DB_URL_MIGRATOR   마이그레이터(LOGIN, bz_owner 구성원)
   bootstrap                                 BZ_DB_URL_MIGRATOR   마이그레이터
-  seed:import [--dir <경로>] [--publish-drafts]
-                                            BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR. --publish-drafts: 비운영 전용, draft 를 게시본으로)
+  seed:import [--dir <경로>] [--publish-drafts] [--overwrite-published]
+                                            BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR. --publish-drafts·--overwrite-published: 비운영 전용, draft 를 게시본으로·다른 게시본 덮어쓰기)
   consent:correct --tenant <id> --record <id> --granted-at <ISO> --reason <text> --operator <text> [--dry-run]
                                             BZ_DB_URL_MIGRATOR   마이그레이터(미래 granted_at 정정, 감사 consent_correct)
   audit:verify                              BZ_DB_URL_JOBS       bz_jobs

@@ -1,0 +1,18 @@
+%% 생성 파일: pnpm erd:write (tooling/erd/generate.mjs). 직접 고치지 않는다. 묶음: 미할당
+%% 표기: 엔티티 이름 = <스키마>_<테이블>, 휴면 테이블은 접미사 __dormant. 다른 묶음 테이블은 속성 없이 관계로만 나온다(아래 "외부" 주석).
+erDiagram
+  %% ref.deployment_env: RLS off · 정책 0 · 트리거 0
+  ref_deployment_env {
+    boolean only_row PK "default"
+    text env
+  }
+  %% ref.seed_overwrite_log: RLS off · 정책 0 · 트리거 0
+  ref_seed_overwrite_log {
+    bigint id PK "default"
+    timestamp_with_time_zone at "default"
+    text kind
+    uuid row_id
+    bytea old_sha256
+    bytea new_sha256
+    name by_role "default"
+  }

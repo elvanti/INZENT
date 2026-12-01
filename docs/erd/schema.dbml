@@ -1126,6 +1126,13 @@ Table ref.delivery_status_transition {
   Note: 'RLS off · 정책 0 · 트리거 0'
 }
 
+Table ref.deployment_env {
+  only_row boolean [pk, not null, default: `true`]
+  env text [not null]
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
+}
+
 Table ref.enc_field_type {
   id smallint [pk, not null]
   code text [not null, unique]
@@ -1217,6 +1224,18 @@ Table ref.role_permission {
   }
 
   Note: 'RLS off · 정책 0 · 트리거 0 · 휴면'
+}
+
+Table ref.seed_overwrite_log {
+  id bigint [pk, not null, default: `nextval('ref.seed_overwrite_log_id_seq'::regclass)`]
+  at "timestamp with time zone" [not null, default: `now()`]
+  kind text [not null]
+  row_id uuid [not null]
+  old_sha256 bytea [not null]
+  new_sha256 bytea [not null]
+  by_role name [not null, default: `SESSION_USER`]
+
+  Note: 'RLS off · 정책 0 · 트리거 0'
 }
 
 Ref assistant_assignment_assistant_user_id_fkey: app.assistant_assignment.assistant_user_id > app.app_user.id

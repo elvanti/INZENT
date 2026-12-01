@@ -8,13 +8,15 @@ export interface BootstrapReport {
   kmsKeyVersion: { id: number; inserted: number };
   /** 테넌트 DEK KEK 버전(purpose tenant_kek, SE-06). active 가 없을 때만 다음 id 로 넣는다 */
   tenantKek: { inserted: number };
+  /** DB 환경 표식(ref.deployment_env, 0038). BZ_ENV 가 비운영 값일 때만 쓴다 — 운영은 쓰지 않으므로 없다 */
+  deploymentEnv?: string;
 }
 
 export class BootstrapError extends Error {
   override name = 'BootstrapError';
 }
 
-export async function bootstrap(db: Sql, opts: { totpKmsVersion: number }): Promise<BootstrapReport> {
+export async function bootstrap(db: Sql, opts: { totpKmsVersion: number; env?: string }): Promise<BootstrapReport> {
   const id = opts.totpKmsVersion;
   const ins = await db.query<{ id: number }>(
     `insert into ref.kms_key_version (id, purpose, kms_key_arn, status) values ($1, 'totp_secret', 'local', 'active')
@@ -41,5 +43,17 @@ export async function bootstrap(db: Sql, opts: { totpKmsVersion: number }): Prom
       where not exists (select 1 from ref.kms_key_version where purpose = 'tenant_kek' and status = 'active')
      returning id`,
   );
-  return { kmsKeyVersion: { id, inserted: ins.rows.length }, tenantKek: { inserted: kek.rows.length } };
+  const report: BootstrapReport = {
+    kmsKeyVersion: { id, inserted: ins.rows.length },
+    tenantKek: { inserted: kek.rows.length },
+  };
+  // 비운영 표식(S6-b): seed:import --overwrite-published 의 DB 함수가 이 행이 있을 때만 동작한다. 운영 bootstrap 은 쓰지 않는다
+  if (opts.env && ['development', 'staging', 'test'].includes(opts.env)) {
+    await db.query(
+      `insert into ref.deployment_env (env) values ($1) on conflict (only_row) do update set env = excluded.env`,
+      [opts.env],
+    );
+    report.deploymentEnv = opts.env;
+  }
+  return report;
 }

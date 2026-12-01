@@ -17,6 +17,8 @@ export interface SeedImportReport {
   legal: { inserted: number; unchanged: number };
   /** --publish-drafts(비운영 전용, R52): draft 파일을 게시본으로 넣은 수. 옵션을 쓰지 않으면 없다 */
   publishedDrafts?: { templates: number; layouts: number };
+  /** --overwrite-published: 덮어쓴 게시본 목록. 옵션을 쓰지 않으면 없다 */
+  overwritten?: { templates: string[]; layouts: string[] };
 }
 
 export interface SeedImportOptions {
@@ -26,6 +28,11 @@ export interface SeedImportOptions {
    * (옵션 없이 돌리면 게시본을 draft 로 되돌리려다 게시본 보호에 막힌다).
    */
   publishDrafts?: boolean;
+  /**
+   * 비운영 전용: 내용이 다른 published 템플릿·양식을 저장소 내용으로 덮어쓴다(상태·id 유지, ref.seed_overwrite_* DB 함수, 0038).
+   * 이 DB 를 참조하는 기존 claim 도 새 내용을 보게 되므로 스테이징에서만 쓴다. 허용은 CLI 가 정한다(--publish-drafts 와 같은 BZ_ENV 목록).
+   */
+  overwritePublished?: boolean;
 }
 
 export class SeedImportError extends Error {
@@ -65,6 +72,7 @@ export async function importSeed(
       templates: data.templates.filter((t) => t.status === 'draft').length,
       layouts: data.layouts.filter((l) => l.status === 'draft').length,
     };
+  if (opts.overwritePublished) report.overwritten = { templates: [], layouts: [] };
   await db.query('begin');
   try {
     const templateIds = new Map<string, string>();
@@ -90,6 +98,18 @@ export async function importSeed(
       const same = canon(cur.schema) === canon(raw);
       if (same && cur.status === t.status) {
         report.templates.unchanged += 1;
+        continue;
+      }
+      if (
+        cur.status !== 'draft' &&
+        !same &&
+        opts.overwritePublished &&
+        cur.status === 'published' &&
+        t.status === 'published'
+      ) {
+        await db.query(`select ref.seed_overwrite_template($1, $2::jsonb)`, [cur.id, JSON.stringify(raw)]);
+        report.overwritten!.templates.push(`${t.line}/v${t.version}`);
+        report.templates.updated += 1;
         continue;
       }
       if (cur.status !== 'draft' && !same)
@@ -162,6 +182,18 @@ export async function importSeed(
       const same = isDeepStrictEqual(cur.field_map, l.fieldMap);
       if (same && cur.status === l.status) {
         report.layouts.unchanged += 1;
+        continue;
+      }
+      if (
+        cur.status !== 'draft' &&
+        !same &&
+        opts.overwritePublished &&
+        cur.status === 'published' &&
+        l.status === 'published'
+      ) {
+        await db.query(`select ref.seed_overwrite_layout($1, $2::jsonb)`, [cur.id, JSON.stringify(l.fieldMap)]);
+        report.overwritten!.layouts.push(`${l.templateLine}/${l.insurer ?? '_generic'}/v${l.version}`);
+        report.layouts.updated += 1;
         continue;
       }
       if (cur.status !== 'draft' && !same)

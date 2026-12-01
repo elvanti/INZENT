@@ -36,6 +36,14 @@ stdout에는 결과 JSON 한 줄, stderr에는 경고·오류 JSON 한 줄을 �
 | `audit:verify`                              | `BZ_DB_URL_JOBS`     | `bz_jobs`                            | `app.tenant` 목록(jobs_read), 컨텍스트 체인의 `audit.audit_log`·`anchor`·`chain_head` SELECT(0004·0014)                          |
 | `outbox:dispatch [--loop] [--interval <초>]` | `BZ_DB_URL_JOBS`     | `bz_jobs`                            | `app.outbox_event` SELECT, `dispatched_at`·`attempts`·`last_error` UPDATE(0004)                                                 |
 
+### `seed:import --overwrite-published` (비운영 전용)
+
+- 용도: 스테이징이 `--publish-drafts`로 올린 게시본과 저장소 내용이 달라져 "published 상태라 내용을 바꿀 수 없다"로 seed 단계가 실패할 때, 내용이 다른 published 템플릿·양식을 저장소 내용으로 덮어쓴다(상태·id 유지). `infra/staging/deploy.sh`가 `--publish-drafts`와 함께 쓴다.
+- 허용: `BZ_ENV`가 development·staging·test로 명시됐을 때만. production·미설정이면 옵션만 줘도 시작 전에 exit 2.
+- 기록: 덮어쓴 템플릿·양식 목록을 `level: warn` 로그(`overwritePublished`, `overwritten`)와 결과 JSON에 남긴다.
+- 위험: 그 템플릿·양식을 참조하는 기존 claim도 새 내용을 보게 된다(스테이징이라 허용). 운영 사용 금지.
+- DB: 0038의 `ref.seed_overwrite_template/layout`(DEFINER, bz_owner 소유, EXECUTE는 bz_owner 구성원 `bz_migrator`만)이 수행한다. 게시본 보호 트리거는 끄지 않고, 함수 안에서만 켜지는 트랜잭션 로컬 GUC(`app.seed_overwrite`)가 있을 때 bz_owner의 UPDATE를 통과시킨다. 함수는 DB 환경 표식 `ref.deployment_env`가 없으면 거부한다. 표식은 `jobs bootstrap`이 `BZ_ENV`가 development·staging·test일 때만 쓴다(운영은 쓰지 않음, CHECK로 production 값 불가). 그래서 스테이징은 이 옵션 전에 bootstrap이 먼저 돌아야 한다(deploy.sh 순서). 덮어쓸 때마다 `ref.seed_overwrite_log`에 이전·이후 SHA-256을 남긴다.
+
 CLI는 접속한 뒤 역할을 검사한다. `session_user`(로그인 역할)와 `current_user`를 함께 본다.
 
 - 둘 중 하나라도 슈퍼유저·BYPASSRLS면 거부한다. 둘이 다르면 거부한다. 슈퍼유저가 URL에 `options=-c role=bz_jobs`를 붙이는 우회도 이 검사에 걸린다.

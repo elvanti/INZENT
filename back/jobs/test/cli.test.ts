@@ -381,3 +381,83 @@ describe('seed:import --publish-drafts(R52, 비운영 전용)', () => {
     expect([code, d.errs.join('')]).toEqual([1, expect.stringMatching(/published|게시|draft/)]);
   });
 });
+
+// 스테이징 게시본 덮어쓰기(0038): 저장소 내용이 바뀐 published 템플릿·양식을 비운영에서만 덮어쓴다
+describe('seed:import --overwrite-published(비운영 전용)', () => {
+  const STAGING = { ...ENV, BZ_ENV: 'staging' };
+  // 시드 import 의 게시 상태를 만든 뒤 DB 쪽 내용을 일부러 어긋나게 한다(테스트 전용 슈퍼유저 우회)
+  const tamper = async () => {
+    await pg.exec(`reset role; set session authorization postgres; set session_replication_role = replica;
+      update ref.claim_template set schema = '{"x":1}'::jsonb where id = (select id from ref.claim_template where status = 'published' order by line, version limit 1);
+      update ref.claim_form_layout set field_map = '["x"]'::jsonb where id = (select id from ref.claim_form_layout where status = 'published' limit 1);
+      set session_replication_role = origin;`);
+  };
+
+  it('표식(ref.deployment_env)이 없으면 DB 함수가 거부한다(운영 bootstrap 은 표식을 쓰지 않는다)', async () => {
+    const a = deps();
+    expect(await main(['seed:import', '--publish-drafts'], STAGING, a)).toBe(0);
+    await tamper();
+    const b = deps();
+    expect(await main(['seed:import', '--publish-drafts', '--overwrite-published'], STAGING, b)).toBe(1);
+    expect(b.errs.join('')).toMatch(/deployment_env is not set/);
+    expect((await run('bootstrap')).last()).not.toHaveProperty('deploymentEnv'); // BZ_ENV 없음 = 표식 안 씀
+    const p = deps();
+    expect(await main(['bootstrap'], { ...ENV, BZ_ENV: 'production' }, p)).toBe(0);
+    expect((await pg.query(`select 1 from ref.deployment_env`)).rows).toHaveLength(0);
+    const s = deps();
+    expect(await main(['bootstrap'], STAGING, s)).toBe(0);
+    expect(s.last()).toMatchObject({ deploymentEnv: 'staging' });
+  });
+
+  it('production·미설정이면 옵션만 줘도 exit 2, 아무것도 바꾸지 않는다', async () => {
+    for (const env of [{ ...ENV, BZ_ENV: 'production' }, ENV]) {
+      const d = deps();
+      expect(await main(['seed:import', '--overwrite-published'], env, d)).toBe(2);
+      expect(d.errs.join('')).toContain('--overwrite-published 는 BZ_ENV=development|staging|test');
+      expect(d.outs.join('')).not.toContain('"cmd":"seed:import"');
+    }
+  });
+
+  it('옵션 없이는 내용이 다른 게시본을 기존 가드가 막고, staging 에서는 덮어쓰고 경고 로그를 남긴다', async () => {
+    // 앞 테스트가 게시·어긋난 상태를 남겼다(표식 없음)
+    
+    const b = deps();
+    expect(await main(['seed:import', '--publish-drafts'], STAGING, b)).toBe(1);
+    expect(b.errs.join('')).toMatch(/내용을 바꿀 수 없다/);
+    expect(await main(['bootstrap'], STAGING, deps())).toBe(0); // 표식(이미 있으면 그대로)
+    const c = deps();
+    expect(await main(['seed:import', '--publish-drafts', '--overwrite-published'], STAGING, c)).toBe(0);
+    const out = c.last() as { overwritten: { templates: string[]; layouts: string[] } };
+    expect(out.overwritten.templates).toHaveLength(1);
+    expect(out.overwritten.layouts).toHaveLength(1);
+    expect(c.errs.join('')).toMatch(/"level":"warn".*"overwritePublished":true/);
+    expect(
+      (await pg.query<{ n: number }>(`select count(*)::int n from ref.claim_template where schema = '{"x":1}'::jsonb`)).rows[0]!.n,
+    ).toBe(0);
+    const e = deps();
+    expect(await main(['seed:import', '--publish-drafts', '--overwrite-published'], STAGING, e)).toBe(0);
+    expect(e.last()).toMatchObject({ overwritten: { templates: [], layouts: [] } });
+  });
+
+  it('덮어쓰면 ref.seed_overwrite_log 에 이전·이후 해시가 남는다', async () => {
+    const r = await pg.query<{ kind: string }>(`select kind from ref.seed_overwrite_log order by id`);
+    expect(r.rows.map((x) => x.kind)).toEqual(['claim_template', 'claim_form_layout']);
+  });
+
+  it('게시본 보호 트리거는 그대로: 마이그레이터 직접 UPDATE·SET ROLE bz_owner·다른 DEFINER 경로는 막힌다', async () => {
+    const upd = `update ref.claim_template set schema = '{"y":1}'::jsonb where status = 'published'`;
+    await pg.exec(`reset role; set session authorization bz_migrator`);
+    await expect(pg.exec(upd)).rejects.toThrow(/frozen/);
+    await pg.exec(`set role bz_owner`);
+    await expect(pg.exec(upd)).rejects.toThrow(/frozen/);
+    await pg.exec(`reset role`);
+    // bz_owner 소유 DEFINER 함수(GUC 를 켜지 않는 다른 경로)도 막힌다
+    await pg.exec(`set role bz_owner; create function ref.t_other() returns void language sql security definer as $$ ${upd} $$; reset role`);
+    await expect(pg.exec(`select ref.t_other()`)).rejects.toThrow(/frozen/);
+    await pg.exec(`set role bz_owner; drop function ref.t_other(); reset role`);
+    // 앱 역할은 DB 함수를 호출할 수 없다
+    await pg.exec(`reset role; set session authorization bz_app`);
+    await expect(pg.exec(`select ref.seed_overwrite_template(gen_random_uuid(), '{}'::jsonb)`)).rejects.toThrow(/permission denied/);
+    await pg.exec(`reset role; set session authorization postgres`);
+  });
+});
