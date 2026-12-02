@@ -58,7 +58,7 @@ ESLint(`tooling/eslint`)가 막는 경계:
 
 ## 5. 보안·개인정보
 
-- 평문 민감값(주민번호·계좌·청구 민감 입력)을 만드는 서버 코드는 `back/api/src/modules/sensitive/service.ts` 하나다. 평문은 권한·재인증을 통과하고 감사가 남는 전체값 열람 응답(`sensitive-view?view=full` 등)에만 싣는다. 로그·오류·그 밖의 응답에는 평문·키·봉투를 싣지 않는다.
+- 평문 민감값(주민번호·계좌·청구 민감 입력)을 만드는 서버 코드는 `back/api/src/modules/sensitive/service.ts` 하나다. 평문은 권한·재인증을 통과하고 감사가 남는 전체값 열람 응답(`sensitive-view?view=full` 등)에만 싣는다. 기기 공개키로 감싼 DEK(`GET /v1/files/:id/key`의 `wrappedDek`·`enc`)와 암호문은 응답에 실어도 된다. 감싸지 않은 키, 서버 봉투, 평문은 로그·오류·그 밖의 응답에 싣지 않는다.
 - 민감 응답에는 `Cache-Control: no-store`. 전체값 열람은 담당자 본인 + 등록 기기 + 최근 5분 재인증.
 - 파일(첨부·서명·PDF·증권)은 브라우저에서 암호화한다. 서버로 평문 파일을 보내는 경로를 만들지 않는다.
 - 웹에 외부 스크립트·글꼴·분석 도구·외부 URL을 넣지 않는다(CSP 검사가 빌드를 막는다). 인라인 스크립트·`eval` 금지.
