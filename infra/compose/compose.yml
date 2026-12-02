@@ -99,6 +99,9 @@ services:
       BZ_TOTP_KMS_VERSION: ${BZ_TOTP_KMS_VERSION:-1}
       # KEK 공급자(SE-03·06): 필수(기본값 없음). 스테이징 local(키 파일은 compose.staging.yml), 운영 aws-kms(키 ARN·자격은 compose.production.yml)
       BZ_KEK_PROVIDER: ${BZ_KEK_PROVIDER:?BZ_KEK_PROVIDER 필요(local|aws-kms)}
+      # 원본 양식 PDF 전용 버킷(사용자 파일 버킷과 분리). 비우면 원본 양식 없이 자체 서식으로만 청구서를 만든다.
+      # 읽기 전용 키(BZ_FORMS_S3_*_FILE)와 그 secrets 는 환경별 덮어쓰기 파일이 붙인다(키 파일이 없는 환경의 배포를 막지 않게)
+      BZ_FORMS_S3_BUCKET: ${BZ_FORMS_S3_BUCKET:-}
     secrets:
       [
         db_url_app,

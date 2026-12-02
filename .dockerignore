@@ -16,6 +16,9 @@ env.md
 **/secrets
 **/secrets/**
 
+# 보험사 원본 양식 PDF 개발용 사본(양식 전용 버킷에 둔다, 이미지에 넣지 않음)
+data/claim-forms/_base
+
 # 저장소 메타·도구 캐시
 .git
 .github

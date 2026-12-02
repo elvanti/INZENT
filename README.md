@@ -58,6 +58,7 @@ pnpm dev
 ```
 
 - `BZ_DEV_SEED=1`이면 `data/`의 청구 양식·템플릿을 게시본으로 넣는다. 인메모리 DB에서만 쓸 수 있다.
+- 보험사 원본 양식 PDF는 저장소에 없다(운영·스테이징은 양식 전용 R2 버킷 `BZ_FORMS_S3_BUCKET`). 로컬에서 원본 양식 위에 청구서를 만들려면 원본 PDF 사본을 `data/claim-forms/_base/`(git 무시)에 두고 `BZ_FORMS_DIR`로 가리킨다. 없으면 자체 서식으로 만든다. 버킷에 올리기: `pnpm --filter @bozone/api forms:upload data/claim-forms/_base`(쓰기 키 필요, `back/api/src/tools/forms-upload.ts` 참고).
 - 환경 변수 전체 목록과 검증 규칙: `back/api/src/config.ts`
 
 ## 빌드

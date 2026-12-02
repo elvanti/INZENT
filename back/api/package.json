@@ -10,6 +10,7 @@
     "openapi:write": "UPDATE_OPENAPI=1 vitest run --root ../.. back/api/test/openapi.test.ts",
     "dev": "tsx watch src/server.ts",
     "start:dev": "tsx src/server.ts",
+    "forms:upload": "tsx src/tools/forms-upload.ts",
     "build": "tsup",
     "start": "node dist/server.js"
   },

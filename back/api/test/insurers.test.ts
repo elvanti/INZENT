@@ -29,14 +29,16 @@ describe('GET /v1/insurers', () => {
 });
 
 describe('GET /v1/claim-form-layouts/:id(·/pdf)', () => {
-  // 원본 양식 PDF 는 내용 해시로 찾는다(BZ_FORMS_DIR). 게시 양식만, 원본이 없으면 basePdfAvailable false·pdf 404
+  // 원본 양식 PDF 는 내용 해시로 찾는다(양식 버킷·BZ_FORMS_DIR). 게시 양식만, 원본이 없으면 basePdfAvailable false·pdf 404
   const PDF = new TextEncoder().encode('%PDF-1.4 test');
   const SHA = createHash('sha256').update(PDF).digest('hex');
   let app: TestApp;
   let U: KeyedUser;
   const ids: Record<string, string> = {};
   beforeAll(async () => {
-    app = await startTestApp({ formPdf: async (sha) => (sha === SHA ? PDF : null) });
+    app = await startTestApp({
+      formPdf: { get: async (sha) => (sha === SHA ? PDF : null), has: async (sha) => sha === SHA },
+    });
     ({ planner: U } = await orgWithKeyedPlanner(app, 'fl'));
     await app.pg.exec(`insert into ref.insurer (id, code, name, short_name, active) values (1, 'ga', '가나손해보험', '가나', true)`);
     await app.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 1, 'published', '{}'::jsonb, now())`);

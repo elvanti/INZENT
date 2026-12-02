@@ -160,7 +160,14 @@ const Env = z
     BZ_MIGRATIONS_DIR: dirPath,
     /** data/ 디렉터리(개발 시드가 claim-templates 를 읽음). 없으면 소스 실행 기준 저장소 루트의 data/ */
     BZ_DATA_DIR: dirPath,
-    /** 보험사 원본 양식 PDF 폴더(저장소 밖, 제3자 공개 서식). 양식 배치의 sha256 과 같은 파일만 내준다. 없으면 자체 서식으로만 청구서를 만든다 */
+    /**
+     * 보험사 원본 양식 PDF(제3자 공개 서식). 양식 배치의 sha256 과 같은 파일만 내준다. 둘 다 없으면 자체 서식으로만 청구서를 만든다.
+     * BZ_FORMS_S3_BUCKET: 양식 전용 버킷(사용자 파일 버킷과 분리, 리전·엔드포인트는 BZ_S3_* 공용). api 키는 읽기 전용으로 발급한다.
+     * BZ_FORMS_DIR: 개발용 폴더(버킷이 있으면 무시)
+     */
+    BZ_FORMS_S3_BUCKET: z.string().min(1).optional(),
+    BZ_FORMS_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    BZ_FORMS_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     BZ_FORMS_DIR: dirPath,
     /** 메일 어댑터(D-048). log: 개발 전용(본문·링크 토큰을 콘솔에 찍으므로 운영 금지), smtp: 운영(SES SMTP)·로컬 mailpit */
     BZ_MAILER: z.enum(['log', 'smtp']).optional(),
@@ -269,6 +276,27 @@ const Env = z
           message: 'BZ_S3_ACCESS_KEY_ID·BZ_S3_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다',
         });
     }
+    if (e.BZ_FORMS_S3_BUCKET) {
+      if (!e.BZ_FORMS_S3_ACCESS_KEY_ID !== !e.BZ_FORMS_S3_SECRET_ACCESS_KEY)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BZ_FORMS_S3_ACCESS_KEY_ID'],
+          message: 'BZ_FORMS_S3_ACCESS_KEY_ID·BZ_FORMS_S3_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다',
+        });
+      // 양식 버킷은 사용자 파일(암호문) 버킷·키와 섞지 않는다 — 공개 서식 키가 새도 고객 파일에 닿지 않게
+      if (e.BZ_OBJECT_STORE === 's3' && e.BZ_FORMS_S3_BUCKET === e.BZ_S3_BUCKET)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BZ_FORMS_S3_BUCKET'],
+          message: '양식 버킷은 사용자 파일 버킷과 달라야 한다',
+        });
+      if (e.BZ_FORMS_S3_ACCESS_KEY_ID && e.BZ_FORMS_S3_ACCESS_KEY_ID === e.BZ_S3_ACCESS_KEY_ID)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BZ_FORMS_S3_ACCESS_KEY_ID'],
+          message: '양식 버킷은 사용자 파일 버킷과 다른 키(읽기 전용)를 쓴다',
+        });
+    }
     if (e.BZ_KEK_PROVIDER === 'local' && !e.BZ_KEK_LOCAL_KEY)
       ctx.addIssue({
         code: 'custom',
@@ -308,6 +336,8 @@ const SECRET_KEYS = [
   'BZ_SMTP_PASSWORD',
   'BZ_S3_ACCESS_KEY_ID',
   'BZ_S3_SECRET_ACCESS_KEY',
+  'BZ_FORMS_S3_ACCESS_KEY_ID',
+  'BZ_FORMS_S3_SECRET_ACCESS_KEY',
   'BZ_KEK_LOCAL_KEY',
   'BZ_KMS_ACCESS_KEY_ID',
   'BZ_KMS_SECRET_ACCESS_KEY',
