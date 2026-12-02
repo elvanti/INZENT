@@ -1,28 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { maskPhone } from '@bozone/shared';
-import { EmptyState, InlineNotice, PageHeader, StatusBadge } from '@bozone/ui';
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  Input,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@bozone/ui/shadcn';
+import { Button, EmptyState, InlineNotice, PageHeader, StatusBadge } from '@bozone/ui';
+import control from '@bozone/ui/styles/control.module.css';
 import { useListCustomersQuery } from './api';
 import { errorOf } from '../../platform/api/errors';
+import styles from './components/customers.module.css';
 
 const PAGE = 20;
 type Sort = 'name' | 'recent';
@@ -45,9 +28,9 @@ export function CustomersPage() {
   return (
     <>
       <PageHeader title="고객" actions={<Button onClick={() => navigate('/customers/new')}>고객 등록</Button>} />
-      <div className="mb-3 flex items-center gap-2">
+      <div className={styles.toolbar}>
         <form
-          className="flex min-w-0 flex-1 items-center gap-2"
+          className={styles.search}
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
@@ -55,10 +38,12 @@ export function CustomersPage() {
             setQuery(q.trim());
           }}
         >
-          <Input
+          <input
+            className={control.control}
             aria-label="이름·전화번호 검색"
             placeholder="이름·전화번호 검색"
             type="search"
+            autoComplete="off"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             maxLength={50}
@@ -67,89 +52,70 @@ export function CustomersPage() {
             검색
           </Button>
         </form>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="정렬·필터">
-              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <path d="M3 4h18l-7 8v6l-4 2v-8z" strokeLinejoin="round" />
-              </svg>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>정렬</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={sort}
-              onValueChange={(v) => {
-                setSort(v as Sort);
-                setPage(0);
-              }}
-            >
-              <DropdownMenuRadioItem value="name">이름순</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="recent">최근 수정순</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span tabIndex={0}>
-              <Button variant="outline" disabled>
-                일괄 업로드
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>준비 중</TooltipContent>
-        </Tooltip>
+        <select
+          className={`${control.control} ${styles.sort}`}
+          aria-label="정렬"
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value as Sort);
+            setPage(0);
+          }}
+        >
+          <option value="name">이름순</option>
+          <option value="recent">최근 수정순</option>
+        </select>
+        <Button variant="secondary" disabled title="준비 중">
+          일괄 업로드
+        </Button>
       </div>
       {list.isError ? (
         <InlineNotice role="alert" tone="danger">
           {errorOf(list.error).message}
         </InlineNotice>
       ) : !list.currentData ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className={styles.status}>
           불러오는 중…
         </p>
       ) : list.currentData.items.length === 0 ? (
         <EmptyState title={query ? `'${query}'에 맞는 고객이 없습니다.` : '아직 등록한 고객이 없습니다.'} />
       ) : (
         <>
-          <p className="mb-1 text-sm text-muted-foreground" aria-live="polite">
+          <p className={styles.count} aria-live="polite">
             {total}명
           </p>
-          <Table aria-label="고객 목록">
-            <TableHeader>
-              <TableRow className="h-10">
-                <TableHead>이름</TableHead>
-                <TableHead>생년월일·주민번호</TableHead>
-                <TableHead>휴대폰</TableHead>
-                <TableHead>성별</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.currentData.items.map((c) => (
-                <TableRow key={c.id} className="h-10">
-                  <TableCell className="py-0 font-medium">
-                    <Link to={`/customers/${c.id}`} className="hover:underline">
-                      {c.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="py-0 text-muted-foreground">{c.rrnMasked || c.birthDate || '-'}</TableCell>
-                  <TableCell className="py-0 text-muted-foreground">{maskPhone(c.phone) || '-'}</TableCell>
-                  <TableCell className="py-0">
-                    {c.gender ? <StatusBadge>{c.gender === 'M' ? '남' : '여'}</StatusBadge> : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <div className={styles.tableWrap}>
+            <table className={styles.table} aria-label="고객 목록">
+              <thead>
+                <tr>
+                  <th>이름</th>
+                  <th>생년월일·주민번호</th>
+                  <th>휴대폰</th>
+                  <th>성별</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.currentData.items.map((c) => (
+                  <tr key={c.id}>
+                    <td className={styles.nameCell}>
+                      <Link to={`/customers/${c.id}`}>{c.name}</Link>
+                    </td>
+                    <td className={styles.mutedCell}>{c.rrnMasked || c.birthDate || '-'}</td>
+                    <td className={styles.mutedCell}>{maskPhone(c.phone) || '-'}</td>
+                    <td>{c.gender ? <StatusBadge>{c.gender === 'M' ? '남' : '여'}</StatusBadge> : null}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {total > PAGE ? (
-            <div className="mt-3 flex items-center justify-center gap-3">
-              <Button variant="outline" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+            <div className={styles.pages}>
+              <Button variant="secondary" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
                 이전
               </Button>
-              <span className="text-sm text-muted-foreground">
+              <span className={styles.status}>
                 {page + 1} / {Math.ceil(total / PAGE)}
               </span>
-              <Button variant="outline" disabled={(page + 1) * PAGE >= total} onClick={() => setPage((p) => p + 1)}>
+              <Button variant="secondary" disabled={(page + 1) * PAGE >= total} onClick={() => setPage((p) => p + 1)}>
                 다음
               </Button>
             </div>

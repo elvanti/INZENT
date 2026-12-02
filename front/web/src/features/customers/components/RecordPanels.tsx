@@ -8,7 +8,8 @@ import {
   CONSENT_TYPE_LABELS,
   type InsuranceLine,
 } from '@bozone/shared';
-import { Badge, Button, Checkbox, Dialog, Notice, RadioGroup, Select, TextField } from '@bozone/ui';
+import { Badge, Button, Checkbox, Dialog, Notice, Panel, RadioGroup, Select, TextField } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import type { ConsentType } from '@bozone/shared';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { openEncryptedFile, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
@@ -124,31 +125,28 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
     }
   };
   return (
-    <section className={styles.panel} aria-labelledby="pol-h">
-      <h2 id="pol-h" className={styles.subtitle}>
-        가입 보험(증권)
-      </h2>
+    <Panel title="가입 보험(증권)">
       {list.data?.items.length ? (
         CONTRACT_GROUPS.map(([status, title]) => {
           const items = list.data!.items.filter((p) => p.contractStatus === status);
           return items.length ? (
-            <div key={status} className={styles.stack}>
+            <div key={status} className={page.stack}>
               <h3 className={styles.groupTitle}>
-                {title} <span className={styles.muted}>{items.length}건</span>
+                {title} <span className={page.muted}>{items.length}건</span>
               </h3>
               <ul className={styles.cards} aria-label={`${title} 목록`}>
                 {items.map((p) => (
                   <li key={p.id} className={styles.policyCard} aria-label={`${p.productName} 증권`}>
                     <span>
                       <strong>{p.productName}</strong>
-                      <span className={styles.muted}>
+                      <span className={page.muted}>
                         {' '}
                         {[p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null, won(p.premiumKrw), p.contractDate]
                           .filter(Boolean)
                           .join(' · ')}
                       </span>
                     </span>
-                    <span className={styles.pager}>
+                    <span className={page.pager}>
                       {p.certificate ? (
                         <>
                           {isOwner ? (
@@ -183,7 +181,7 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
                         </>
                       ) : null}
                       {canWrite && !p.certificate ? (
-                        <label className={styles.fileLabel}>
+                        <label className={page.fileLabel}>
                           <span>증권 올리기(이 기기에서 암호화)</span>
                           <input
                             type="file"
@@ -215,7 +213,7 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
           ) : null;
         })
       ) : list.isSuccess ? (
-        <p className={styles.muted}>등록한 계약이 없습니다.</p>
+        <p className={page.muted}>등록한 계약이 없습니다.</p>
       ) : null}
       <Dialog
         open={detach !== null}
@@ -244,7 +242,7 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
         }
       />
       {adding ? (
-        <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
+        <form className={page.stack} onSubmit={(e) => void submit(e)} noValidate>
           <RadioGroup
             legend="계약 구분"
             value={f.contractStatus}
@@ -291,7 +289,7 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
             onChange={(e) => setF({ ...f, contractDate: e.target.value })}
           />
           {errorNode}
-          <div className={styles.pager}>
+          <div className={page.pager}>
             <Button variant="secondary" onClick={() => setAdding(false)}>
               취소
             </Button>
@@ -308,7 +306,7 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
           </Button>
         </>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -323,14 +321,11 @@ export function RelationsPanel({ customerId }: { customerId: string }) {
   const { run, busy, errorNode } = useRun();
   const linked = new Set((list.data?.items ?? []).map((r) => r.relatedCustomerId));
   return (
-    <section className={styles.panel} aria-labelledby="rel-h">
-      <h2 id="rel-h" className={styles.subtitle}>
-        관계
-      </h2>
+    <Panel title="관계">
       {list.data?.items.length ? (
-        <ul className={styles.list} aria-label="관계 목록">
+        <ul className={page.list} aria-label="관계 목록">
           {list.data.items.map((r) => (
-            <li key={r.relatedCustomerId} className={styles.panelHead}>
+            <li key={r.relatedCustomerId} className={styles.spread}>
               <Link to={`/customers/${r.relatedCustomerId}`}>
                 {r.relationCode} · {r.relatedName}
               </Link>
@@ -356,7 +351,7 @@ export function RelationsPanel({ customerId }: { customerId: string }) {
       />
       <TextField label="연결할 고객 찾기" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
       {found.data && q ? (
-        <ul className={styles.list} aria-label="관계 고객 검색 결과">
+        <ul className={page.list} aria-label="관계 고객 검색 결과">
           {found.data.items
             .filter((c) => c.id !== customerId && !linked.has(c.id))
             .map((c) => (
@@ -382,7 +377,7 @@ export function RelationsPanel({ customerId }: { customerId: string }) {
         </ul>
       ) : null}
       {errorNode}
-    </section>
+    </Panel>
   );
 }
 
@@ -391,20 +386,17 @@ export function CustomerClaimsPanel({ customerId }: { customerId: string }) {
   const navigate = useNavigate();
   const list = useListClaimsPageQuery({ customerId, limit: 10 });
   return (
-    <section className={styles.panel} aria-labelledby="cc-h">
-      <h2 id="cc-h" className={styles.subtitle}>
-        청구 이력
-      </h2>
+    <Panel title="청구 이력">
       {list.data?.items.length ? (
-        <ul className={styles.list} aria-label="고객 청구 목록">
+        <ul className={page.list} aria-label="고객 청구 목록">
           {list.data.items.map((c) => (
             <li key={c.id}>
-              <Link to={`/claims/${c.id}`} className={styles.row}>
-                <span className={styles.panelHead}>
+              <Link to={`/claims/${c.id}`} className={page.row}>
+                <span className={styles.spread}>
                   <strong>{c.claimNo}번</strong>
                   <Badge>{CLAIM_STATUS_LABELS[c.status]}</Badge>
                 </span>
-                <span className={styles.muted}>
+                <span className={page.muted}>
                   {CLAIM_LINE_LABELS[c.line]} · {new Date(c.updatedAt).toLocaleDateString('ko-KR')}
                 </span>
               </Link>
@@ -412,12 +404,12 @@ export function CustomerClaimsPanel({ customerId }: { customerId: string }) {
           ))}
         </ul>
       ) : list.isSuccess ? (
-        <p className={styles.muted}>아직 청구가 없습니다.</p>
+        <p className={page.muted}>아직 청구가 없습니다.</p>
       ) : null}
       <Button variant="secondary" onClick={() => navigate(`/claims/new?customerId=${customerId}`)}>
         이 고객으로 청구 작성
       </Button>
-    </section>
+    </Panel>
   );
 }
 
@@ -442,19 +434,18 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
     .map((x) => x.consentType as string);
   const available = (docs.data?.items ?? []).filter((d) => needs.includes(d.consentType));
   return (
-    <section className={styles.panel} aria-labelledby="con-h">
-      <div className={styles.panelHead}>
-        <h2 id="con-h" className={styles.subtitle}>
-          동의
-        </h2>
-        {st.data ? (
+    <Panel
+      title="동의"
+      actions={
+        st.data ? (
           <Badge tone={st.data.ready ? 'success' : 'warning'}>{st.data.ready ? '청구 가능' : '동의 필요'}</Badge>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
       {st.data?.statuses.length ? (
-        <ul className={styles.list} aria-label="동의 상태">
+        <ul className={page.list} aria-label="동의 상태">
           {st.data.statuses.map((x) => (
-            <li key={x.consentType} className={styles.panelHead}>
+            <li key={x.consentType} className={styles.spread}>
               <span>{CONSENT_TYPE_LABELS[x.consentType]}</span>
               <Badge tone={x.outdated ? 'warning' : (CONSENT_STATE[x.state]?.tone ?? 'neutral')}>
                 {x.outdated ? '재동의 필요' : (CONSENT_STATE[x.state]?.label ?? x.state)}
@@ -465,7 +456,7 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
       ) : null}
       {available.length ? (
         <>
-          <p className={styles.muted}>고객이 서명한 종이 동의서를 찍어 올리면, 고른 항목의 동의를 기록합니다.</p>
+          <p className={page.muted}>고객이 서명한 종이 동의서를 찍어 올리면, 고른 항목의 동의를 기록합니다.</p>
           {available.map((d) => (
             <Checkbox
               key={d.id}
@@ -474,7 +465,7 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
               onCheckedChange={(on) => setPicked((p) => (on ? [...p, d.id] : p.filter((x) => x !== d.id)))}
             />
           ))}
-          <label className={styles.fileLabel}>
+          <label className={page.fileLabel}>
             <span>서명된 동의서 사진·PDF 올리기(이 기기에서 암호화)</span>
             <input
               type="file"
@@ -499,6 +490,6 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
         </>
       ) : null}
       {errorNode}
-    </section>
+    </Panel>
   );
 }
