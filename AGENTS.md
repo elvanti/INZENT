@@ -1,0 +1,87 @@
+# AGENTS.md — 이 저장소에서 일하는 코딩 에이전트용 안내
+
+사람용 소개는 `README.md`, 기능 명세는 `SPEC.md`, API 형식은 `back/api/openapi.json`을 본다. 이 문서는 코드를 고칠 때 지켜야 할 규칙과 자주 틀리는 점만 적는다.
+
+## 1. 기본
+
+- 문서·주석·커밋 메시지·오류 문구는 한국어로 쓴다. 주석은 코드가 보여 주지 못하는 이유만 짧게 쓴다.
+- 작업 전에 고칠 코드와 그 호출부·테스트를 읽는다. 같은 일을 하는 도우미가 이미 있으면 그것을 쓴다.
+- 범위 밖 리팩터링, 새 의존성, 쓰이지 않을 선택지·설정은 넣지 않는다.
+- **펫·배상책임 청구는 보류다.** 사용자가 넣기로 할 때까지 그쪽 템플릿·양식 작업을 하지 않고 추천하지도 않는다.
+
+## 2. 명령
+
+```sh
+pnpm install                               # .githooks 설정 포함
+pnpm verify                                # lint·format·typecheck·test·생성물 일치(전체, 수 분)
+pnpm exec vitest run <경로>                 # 테스트 일부. 반드시 저장소 루트에서 실행
+pnpm --filter <패키지> typecheck
+pnpm exec prettier --write <파일>
+node tooling/verify/generated.mjs openapi  # API 스키마를 바꿨으면 openapi.json 다시 만들기
+node tooling/verify/generated.mjs codegen  # 그다음 웹 RTK Query 코드(front/web/src/platform/api/generated.ts)
+node tooling/verify/generated.mjs tokens   # 디자인 토큰을 바꿨으면
+```
+
+- 웹 테스트는 글꼴 등 고정 자료 경로가 루트 기준이라 루트에서 `pnpm exec vitest run front/web/...`로 돌린다.
+- DB 테스트는 PGlite(인메모리 PostgreSQL)로 돈다. 실제 PostgreSQL 검사는 CI의 `db-postgres` 잡이 한다.
+
+## 3. 구조와 경계
+
+| 경로 | 역할 |
+|---|---|
+| `packages/shared` | 프론트·백 공용 도메인 엔진(순수 로직). 다른 `@bozone/*`를 import 하지 않는다 |
+| `packages/crypto-core` | 브라우저 암호화(봉투·HPKE 래핑) |
+| `back/api` | Fastify + zod. 모듈은 `src/modules/<이름>/routes.ts` |
+| `back/db` | SQL 마이그레이션, DB 테스트 |
+| `back/jobs` | 운영 CLI(migrate·seed:import·audit:verify 등) |
+| `front/web` | React + Redux Toolkit/RTK Query. 기능은 `src/features/<이름>` |
+| `front/ui`, `front/pdf`, `front/design-tokens` | 공용 UI, 브라우저 PDF, 토큰 |
+| `data/` | 보험사·양식·템플릿·약관(기준 데이터 원천) |
+
+ESLint(`tooling/eslint`)가 막는 경계:
+
+- `front`↛`back`, `back`↛`front`, `packages`↛`front`·`back`. 상대 경로로 우회하지 않는다. 내부 패키지는 `@bozone/<이름>`으로 import.
+- **R9:** `db.crypto`(bz_crypto 풀)는 `back/api/src/modules/sensitive`와 조립 루트(`server.ts`·`container.ts`)에서만 쓴다. 계산 속성(`db[k]`, `{ [k]: x } = db`)으로 우회하지 않는다.
+- 암호문 칼럼 이름(`rrn_enc`, `values_enc` 등)은 `sensitive` 모듈 밖 코드에 쓰지 않는다(테스트가 검사). 다른 모듈이 필요하면 `sensitive/index.ts`에 도우미를 내보낸다.
+- `.old` 표식이 붙은 경로는 import 하지 않는다.
+
+## 4. DB
+
+- **병합된 마이그레이션은 고치지 않는다.** 바꿀 일이 있으면 다음 번호(`back/db/migrations/00NN_<설명>.sql`)로 새로 만든다. 아직 main에 들어가지 않은 같은 PR 안의 마이그레이션만 고칠 수 있다.
+- 업무 테이블은 `tenant_id` + RLS `FORCE`. 마이그레이터는 RLS를 우회하지 못하므로 데이터 보정 `UPDATE`는 그 테이블의 `FORCE`를 잠시 풀고 한다(0040·0041 참고).
+- `SECURITY DEFINER` 함수: `SET search_path = pg_catalog, pg_temp`, 소유자 `bz_owner`, `REVOKE EXECUTE ... FROM PUBLIC` 뒤 필요한 역할에만 `GRANT`.
+- `bz_app` 권한은 칼럼 단위다. 새 칼럼을 앱이 읽거나 쓰면 칼럼 `GRANT`를 같이 넣는다. 래핑본(`data_key_wrap`)처럼 `bz_app`이 일부러 못 읽는 것도 있다.
+- 최종 규칙(상태 전이·불변 기록·소유 검사)은 트리거에 둔다. API 검사는 빨리 거절하려는 것이다.
+- 잠금 순서는 **청구 → 자식 행(대상·문서·서명 요청)** 이다. 반대 순서로 잡으면 교착이 난다. 나중에 그 행을 `UPDATE`할 트랜잭션은 처음부터 `FOR NO KEY UPDATE`로 잡는다(`FOR SHARE` 둘이 서로를 기다리는 교착 방지).
+- 청구 상태 전이 표는 DB `ref.claim_status_transition`과 `packages/shared/src/claims/status.ts`가 같아야 한다(테스트가 대조).
+- 배포는 마이그레이션 먼저, 새 API 나중이다. 새 API가 새 칼럼·함수를 쓰면 PR 본문에 적는다.
+
+## 5. 보안·개인정보
+
+- 평문 민감값(주민번호·계좌·청구 민감 입력)을 만드는 서버 코드는 `back/api/src/modules/sensitive/service.ts` 하나다. 평문은 권한·재인증을 통과하고 감사가 남는 전체값 열람 응답(`sensitive-view?view=full` 등)에만 싣는다. 기기 공개키로 감싼 DEK(`GET /v1/files/:id/key`의 `wrappedDek`·`enc`)와 암호문은 응답에 실어도 된다. 감싸지 않은 키, 서버 봉투, 평문은 로그·오류·그 밖의 응답에 싣지 않는다.
+- 민감 응답에는 `Cache-Control: no-store`. 전체값 열람은 담당자 본인 + 등록 기기 + 최근 5분 재인증.
+- 파일(첨부·서명·PDF·증권)은 브라우저에서 암호화한다. 서버로 평문 파일을 보내는 경로를 만들지 않는다.
+- 웹에 외부 스크립트·글꼴·분석 도구·외부 URL을 넣지 않는다(CSP 검사가 빌드를 막는다). 인라인 스크립트·`eval` 금지.
+- access 토큰은 메모리에만 둔다(localStorage 등 영속 저장 금지).
+- 테스트·예시 데이터는 가짜 값만 쓴다. 브라우저로 실제 흐름을 점검할 때 주민번호 입력은 사람에게 넘긴다.
+
+## 6. 테스트
+
+- 고친 동작마다 회귀 테스트를 넣는다. 가능하면 수정 전 코드에서 그 테스트가 실패하는지 확인한다(`git stash push <파일>` → 실행 → `git stash pop`).
+- 경합·타이밍 문제는 테스트로 재현하기 어려우면 그렇다고 적는다. 통과하지 않은 것을 통과했다고 쓰지 않는다.
+- 특성 고정 테스트(`back/api/test/characterize`)는 현재 동작을 고정한 것이다. 동작을 일부러 바꿨으면 그 테스트의 기대와 이름을 같이 고친다.
+
+## 7. git
+
+- `main`에 직접 커밋하지 않는다. `fix/<주제>`·`feat/<주제>` 브랜치 → PR(base `main`) → CI 통과·리뷰 반영 → 병합 커밋으로 합친다.
+- 커밋 메시지: `type(scope): 한국어 요약`(예: `fix(db): 문서 등록은 signed 에서만(0042)`), 본문에 이유.
+- `.githooks/pre-push`가 `pnpm verify`(6~9분, 프론트 변경 시 웹 빌드·CSP 검사 포함)를 돌린다. `--no-verify`, hooksPath 바꾸기 등으로 건너뛰지 않는다.
+- 강제 push, 이미 push한 커밋의 amend·rebase는 하지 않는다. 되돌릴 때는 `git revert`.
+- CI(GitHub Actions) 7개 잡: verify-common·verify-front·verify-back·db-postgres·integration·images + CodeRabbit 리뷰. CodeRabbit 지적은 코드로 확인해 맞는 것만 고치고, 고치지 않은 것은 PR 본문에 이유를 적는다.
+- 비밀 값(`.env`, 키 파일)은 커밋하지 않는다. `graphify-out/`, `test/poc/`는 커밋 대상이 아니다.
+- `backup/*` 브랜치는 정리 전 이력 보관용이다. 고치지 않는다.
+
+## 8. Windows 작업 환경
+
+- 사용자 환경은 Windows다. Git Bash에서 heredoc으로 넘긴 문자열은 `\\`가 `\`로 줄어든다. 역슬래시가 든 코드(정규식 등)는 파일 편집 도구로 고친다.
+- pnpm·node가 PATH에 없으면 `C:\Program Files\nodejs`를 앞에 붙인다. pre-push 훅을 Bash에서 돌릴 때는 `COMSPEC=C:\Windows\System32\cmd.exe`가 필요할 수 있다.
