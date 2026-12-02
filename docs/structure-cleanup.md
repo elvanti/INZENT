@@ -16,7 +16,7 @@
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| 1 | `front/web/src/pages` 없애기: 라우트 화면은 feature의 `*Page.tsx` 하나로 | 진행 중 |
+| 1 | `front/web/src/pages` 없애기: 라우트 화면은 feature의 `*Page.tsx` 하나로, feature 안쪽 모양 통일 | 완료(`refactor/structure-cleanup`) |
 | 2 | 웹 테스트 위치를 `test/features/<이름>/`(src 구조를 따름) 하나로 | 대기 |
 | 3 | `back/api/src` 기반 코드(auth·plugins·흩어진 파일)를 `core/`로 모으고 `modules/`는 기능만 | 대기 |
 | 4 | `packages/shared`의 앱 미사용 예정 엔진 구분 | 대기 |
