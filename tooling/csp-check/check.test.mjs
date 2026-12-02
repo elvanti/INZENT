@@ -59,6 +59,8 @@ describe('빌드 산출물', () => {
   it('pdf.worker의 정확한 XML 네임스페이스는 통과', () =>
     expect(checkDist(dist({ 'assets/pdf.worker.min-AbC1.mjs': 'x("http://ns.adobe.com/xdp/")' }))).toEqual([]));
   it('정상 산출물은 통과(허용 목록 문자열 포함)', () => expect(checkDist(dist({}))).toEqual([]));
+  it('정규식 리터럴 속 // 는 주소가 아니다', () =>
+    expect(checkDist(dist({ 'assets/a.js': 'return/^https?:\\/\\//i.test(e)' }))).toEqual([]));
   it.each([
     [
       '외부 스크립트',
