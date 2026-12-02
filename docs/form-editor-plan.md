@@ -57,7 +57,7 @@ DB ref.claim_form_layout 에는 base_pdf_key(이름표)·base_pdf_sha256 만 있
 | | `back/api/src/tools/forms-upload.ts`(`pnpm --filter @bozone/api forms:upload <폴더>`) | 폴더의 PDF를 `pdf/<sha256>` 키로 R2에 올린다(이미 있으면 건너뜀). 처음 한 번 72개를 올린다. jobs에는 S3 의존성이 없어서 S3 어댑터가 있는 api 패키지의 일회성 도구로 둔다 |
 | 이미지 | `back/Dockerfile` | `cp -R data/claim-forms/_base`와 `BZ_FORMS_DIR` 기본값 삭제(3줄). api 이미지가 약 43MB 줄어든다 |
 | 저장소 | `data/claim-forms/_base/**.pdf`, `.gitignore`, `README.md` | PDF 72개를 지우고 다시 무시 목록에 넣는다. 개발 안내를 고친다. 과거 커밋의 43MB는 그대로 남는다(강제 push 금지) |
-| 스테이징 서버 | `~/inzent-deploy/compose.env`, `compose.staging.yml`, 비밀 폴더 | `BZ_FORMS_S3_BUCKET=inzent-forms-staging-1`, api에 `BZ_FORMS_S3_ACCESS_KEY_ID_FILE`·`BZ_FORMS_S3_SECRET_ACCESS_KEY_FILE`과 secrets 선언(키 파일이 없는 환경의 배포를 막지 않도록 공통 compose가 아니라 환경별 파일에 둔다) |
+| 스테이징 서버 | `~/inzent-deploy/compose.env`, `compose.staging.yml`, 비밀 폴더 | `BZ_FORMS_S3_BUCKET=inzent-forms-staging-2`, api에 `BZ_FORMS_S3_ACCESS_KEY_ID_FILE`·`BZ_FORMS_S3_SECRET_ACCESS_KEY_FILE`과 secrets 선언(키 파일이 없는 환경의 배포를 막지 않도록 공통 compose가 아니라 환경별 파일에 둔다) |
 | 테스트 | `back/api/test/form-pdfs.test.ts` | 폴더 대신 객체 저장소 소스로 다시 쓴다 |
 
 ### 바뀌지 않는 곳
@@ -153,9 +153,9 @@ inzent-internal (Vercel, 정적 React — front/internal)
    │ 지금은 nginx 하위 경로 또는 별도 하위 도메인으로 노출(도메인 연결 전 임시), CORS = Vercel 운영 주소 하나
    │ DB 역할 bz_operator   R2 키: 양식 버킷 읽기(1~4단계) → 읽기·쓰기(5단계~)
    ▼
-PostgreSQL(스테이징) / R2 inzent-forms-staging-1 버킷
+PostgreSQL(스테이징) / R2 inzent-forms-staging-2 버킷
 
-사용자 서비스 api → R2 inzent-forms-staging-1 읽기 전용 키
+사용자 서비스 api → R2 inzent-forms-staging-2 읽기 전용 키
 ```
 
 - 내부 도구 API는 사용자 API(`back/api`)와 **다른 앱·다른 컨테이너**다. 사용자 API에는 내부 경로를 두지 않는다.
@@ -168,7 +168,7 @@ PostgreSQL(스테이징) / R2 inzent-forms-staging-1 버킷
 
 | 단계 | 내용 | 확인 |
 |---|---|---|
-| **1. 원본 PDF R2 이전** | 2절 표 그대로. R2 버킷 `inzent-forms-staging-1`(2026-12-03 생성), 읽기 전용 키, `forms:upload`로 72개 업로드, `form-pdfs.ts` R2 읽기, 존재 확인 함수, Dockerfile·git에서 PDF 제거 | 스테이징에서 원본 양식 청구서 PDF 생성, 이미지 크기 감소, 키를 빼면 자체 서식으로 대체 |
+| **1. 원본 PDF R2 이전** | 2절 표 그대로. R2 버킷 `inzent-forms-staging-2`(2026-12-03 생성), 읽기 전용 키, `forms:upload`로 72개 업로드, `form-pdfs.ts` R2 읽기, 존재 확인 함수, Dockerfile·git에서 PDF 제거 | 스테이징에서 원본 양식 청구서 PDF 생성, 이미지 크기 감소, 키를 빼면 자체 서식으로 대체 |
 | **2. 등록부·태그** | 마이그레이션: `form_document`·`form_tag`·`form_document_tag`, 배치 외래 키, 기존 71개 + 캐롯 1개 채우기, 자동 태그. `forms:upload`가 등록부 행도 만든다 | DB 테스트(PGlite·CI postgres), 등록부 72행, 외래 키 위반 0 |
 | **3. 내부 도구 API(읽기)** | `back/internal-api` 새 앱. 운영자 로그인·TOTP, 묶음·규정·배치·등록부·태그 조회, PDF 내려받기. 감사 기록. compose에 컨테이너 추가 | `bz_operator`로 고객·청구 테이블 읽기 거절, 사용자 API에 내부 경로 없음, CORS 다른 출처 거절 |
 | **4. 미리보기 페이지** | `front/internal`(Vite + React, `@bozone/ui`·`@bozone/pdf`, CSS Modules). Vercel 프로젝트 생성·배포 보호. 4절 화면 1~4 | 스테이징 데이터로 묶음 하나의 규정·매핑·샘플 채우기 확인 |
