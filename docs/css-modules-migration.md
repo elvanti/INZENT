@@ -14,7 +14,7 @@
 |---|---|
 | `front/ui/src/shadcn/` | 31개 파일, `front/ui/components.json` |
 | shadcn을 쓰는 `front/ui` 조립 컴포넌트 | 12개: app-shell(AppShell·AppSidebar·Topbar, shadcn `sidebar`), customer-combobox, file-dropzone, toggle-badge-group, status-badge, empty-state, date-picker, description-list, step-dialog, inline-notice. page-header는 Tailwind 클래스만 |
-| shadcn·Tailwind를 쓰는 웹 파일 | 7개(파일럿에서 InsurersPage 전환, 남은 6개): `features/customers/components/CustomerForm.tsx`·`CustomerList.tsx`, `features/disclosure/DisclosurePage.tsx`, `features/indemnity-calc/IndemnityCalcPage.tsx`, `features/coverage-analysis/CoveragePanel.tsx`, ~~`features/insurers/InsurersPage.tsx`~~, `app/PwaUpdateNotice.tsx`. 가져오는 부품은 Button·Input·Label·Card·Textarea |
+| shadcn·Tailwind를 쓰는 웹 파일 | 7개(파일럿에서 InsurersPage 전환, 남은 6개): `features/customers/components/CustomerForm.tsx`·`features/customers/CustomersPage.tsx`, `features/disclosure/DisclosurePage.tsx`, `features/indemnity-calc/IndemnityCalcPage.tsx`, `features/coverage-analysis/components/CoveragePanel.tsx`, ~~`features/insurers/InsurersPage.tsx`~~, `app/PwaUpdateNotice.tsx`. 가져오는 부품은 Button·Input·Label·Card·Textarea |
 | 토큰 | 두 벌: 옛 `--color-*`(`tokens.json` 생성, 188곳 사용), shadcn 변수 `--background` 등(`global.css`에 직접 작성, 64곳 사용) |
 | 설정·검사 | `front/web/vite.config.ts`(Tailwind 플러그인), `global.css`, `front/design-tokens/scripts/check-shadcn-contrast.mjs`(global.css 읽음), `check-font-input.mjs`(`ui/src/shadcn` 읽음) — 지우는 PR에서 같이 고쳐야 verify가 통과한다 |
 | 제거할 의존성 | `tailwindcss`, `@tailwindcss/vite`, `tw-animate-css`, `tailwind-merge`. Radix, `cmdk`, `react-day-picker`, `lucide-react`, `class-variance-authority`는 남긴다 |

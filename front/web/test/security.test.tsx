@@ -3,10 +3,10 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { decryptWithDevice, encryptFieldsForRecipients, keystore } from '../src/platform/keystore';
-import { completeLogin } from '../src/features/auth/flow';
+import { completeLogin } from '../src/features/auth/flows';
 import { authApi } from '../src/platform/api';
-import { isMfaFresh, StepUpProvider, useStepUp } from '../src/features/security/StepUp';
-import { localDeviceId } from '../src/features/security/device';
+import { isMfaFresh, StepUpProvider, useStepUp } from '../src/features/security/components/StepUp';
+import { localDeviceId } from '../src/features/security/flows';
 import { useSessionStore } from '../src/state/session';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 

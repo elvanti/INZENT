@@ -57,7 +57,7 @@ describe('앱 내부·engine 경계 lint(R11b)', { timeout: 120_000 }, () => {
     ['back/api/src/modules/claims/routes.ts', '../sensitive/internal/pool.js'],
     ['back/api/src/server.ts', './modules/signing/routes.js'],
     ['front/web/src/features/claims/api.ts', '../customers/api'],
-    ['front/web/src/pages/HomePage.tsx', '../features/claims/api'],
+    ['front/web/src/features/home/HomePage.tsx', '../claims/api'],
     ['front/web/src/app/AppLayout.tsx', '../features/security/StepUp'],
   ])('A1: %s 에서 %s 는 위반', async (file, spec) => {
     expect((await messages(file, imp(spec), 'bozone/a1-public-face')).length).toBe(1);
@@ -66,8 +66,8 @@ describe('앱 내부·engine 경계 lint(R11b)', { timeout: 120_000 }, () => {
     ['back/api/src/modules/claims/routes.ts', '../sensitive'],
     ['back/api/src/modules/claims/routes.ts', '../sensitive/index.js'],
     ['back/api/src/modules/claims/routes.ts', './schemas.js'],
-    ['front/web/src/pages/HomePage.tsx', '../features/claims'],
-    ['front/web/src/pages/HomePage.tsx', '../features/claims/index'],
+    ['front/web/src/features/home/HomePage.tsx', '../claims'],
+    ['front/web/src/features/home/HomePage.tsx', '../claims/index'],
     ['front/web/src/features/claims/ClaimForm.tsx', './model/state'],
   ])('A1: %s 에서 %s 는 허용', async (file, spec) => {
     expect(await messages(file, imp(spec), 'bozone/a1-public-face')).toEqual([]);
@@ -88,19 +88,19 @@ describe('앱 내부·engine 경계 lint(R11b)', { timeout: 120_000 }, () => {
     expect(await messages('back/api/src/plugins/auth.ts', imp('../errors.js'), 'bozone/a3-back-layers')).toEqual([]);
   });
 
-  // A4: app → pages → features → platform·state
+  // A4: app → features → platform·state
   it.each([
     ['front/web/src/platform/api/client.ts', '../../features/claims', 'platform', 'features'],
-    ['front/web/src/features/claims/api.ts', '../../pages/HomePage', 'features', 'pages'],
+    ['front/web/src/features/claims/api.ts', '../../app/routes', 'features', 'app'],
     ['front/web/src/state/session.ts', '../app/routes', 'state', 'app'],
-    ['front/web/src/pages/HomePage.tsx', '../app/AppLayout', 'pages', 'app'],
+    ['front/web/src/features/home/HomePage.tsx', '../../app/AppLayout', 'features', 'app'],
     ['front/web/src/features/claims/api.ts', '../../main', 'features', 'main'],
   ])('A4: %s 에서 %s 는 위반(%s → %s)', async (file, spec) => {
     expect((await messages(file, imp(spec), 'bozone/a4-front-layers')).length).toBe(1);
   });
   it.each([
-    ['front/web/src/app/routes.tsx', '../pages/HomePage'],
-    ['front/web/src/pages/HomePage.tsx', '../features/claims'],
+    ['front/web/src/app/routes.tsx', '../features/home'],
+    ['front/web/src/features/home/HomePage.tsx', '../claims'],
     ['front/web/src/features/claims/api.ts', '../../platform/api'],
     ['front/web/src/features/claims/api.ts', '../../state/session'],
     ['front/web/src/state/session.ts', '../platform/api'],

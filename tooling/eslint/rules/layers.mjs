@@ -22,18 +22,18 @@ export const a3BackLayers = {
   },
 };
 
-// A4: 방향은 app → pages → features → platform·state. 숫자가 작을수록 위 계층이다. 같은 계층끼리는 허용(feature 사이는 A1 이 따로 본다).
+// A4: 방향은 app → features → platform·state. 숫자가 작을수록 위 계층이다. 같은 계층끼리는 허용(feature 사이는 A1 이 따로 본다).
 const FRONT = 'front/web/src/';
-const RANK = { app: 0, pages: 1, features: 2, platform: 3, state: 3 };
+const RANK = { app: 0, features: 1, platform: 2, state: 2 };
 const layerOf = (p) => (p.startsWith(FRONT) ? p.slice(FRONT.length).split('/')[0] : null);
 
 /** A4: front/web 의 계층 방향 역행 금지. 계층 밖 루트 파일(main.tsx 등)은 가장 위로 본다(계층에서 import 하면 역행). */
 export const a4FrontLayers = {
   meta: {
     type: 'problem',
-    docs: { description: 'A4: front/web 계층은 app → pages → features → platform·state 방향으로만 import 한다' },
+    docs: { description: 'A4: front/web 계층은 app → features → platform·state 방향으로만 import 한다' },
     messages: {
-      a4: "경계 A4: front/web 의 '{{from}}' 계층은 위 계층 '{{to}}' 를 import 하지 않는다(방향: app → pages → features → platform·state).",
+      a4: "경계 A4: front/web 의 '{{from}}' 계층은 위 계층 '{{to}}' 를 import 하지 않는다(방향: app → features → platform·state).",
     },
     schema: [],
   },

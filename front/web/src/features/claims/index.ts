@@ -1,10 +1,9 @@
-// claims feature의 유일한 공개 면(A1). 다른 feature·page는 이 파일로만 import한다.
+// claims feature의 유일한 공개 면(A1). 다른 feature·app은 이 파일로만 import한다.
+export { ClaimsPage } from './ClaimsPage';
+export { ClaimDetailPage } from './ClaimDetailPage';
+export { ClaimEditPage } from './ClaimEditPage';
 export { useListClaimsPageQuery, useListInsurersQuery, claimsApi } from './api';
-export { uploadEncryptedFile } from './flows';
-export { openEncryptedFile } from './openFile';
-export { ClaimsList } from './components/ClaimsList';
-export { ClaimEdit } from './components/ClaimEdit';
-export { ClaimDetail } from './components/ClaimDetail';
+export { openEncryptedFile, uploadEncryptedFile } from './flows';
 export { nonSensitiveValues } from './components/ClaimForm';
 export { TEMPLATES, findTemplate, latestTemplateOf, loadTemplates } from './model/templates';
 export type { ClaimContent, ClaimSummary, Insurer } from './model/types';

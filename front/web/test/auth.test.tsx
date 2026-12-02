@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { ME, T1, T2, fakeApi, renderApp, signedIn, signedOut } from './app-harness';
 import { refreshAccessToken } from '../src/platform/api';
-import { fragmentToken } from '../src/features/auth/flow';
+import { fragmentToken } from '../src/features/auth/flows';
 import { useSessionStore } from '../src/state/session';
 
 // TASK-024: 로그인·2단계·가입·조직 선택·재설정·초대·로그아웃 화면 흐름(가짜 API)

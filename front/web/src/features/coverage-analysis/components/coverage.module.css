@@ -1,0 +1,5 @@
+/* 보장분석 화면 제목 */
+.title {
+  margin: 0 0 var(--space-4);
+  font: var(--font-headline);
+}

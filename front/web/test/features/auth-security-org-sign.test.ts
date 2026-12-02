@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// R39b: auth·security·org·coverage-analysis·sign·나머지 page·app의 구조·RTK 이전 단언.
+// R39b: auth·security·org·coverage-analysis·sign·home·devices·app의 구조·RTK 이전 단언.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,8 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('정적 단언', () => {
   const targets = [
-    ...['auth', 'security', 'org', 'coverage-analysis', 'sign'].flatMap((f) => code(`features/${f}`)),
-    ...code('pages'),
+    ...['auth', 'security', 'org', 'coverage-analysis', 'sign', 'home', 'devices'].flatMap((f) => code(`features/${f}`)),
     ...code('app'),
     join(SRC, 'main.tsx'),
   ];
@@ -33,13 +32,13 @@ describe('정적 단언', () => {
     for (const f of targets)
       expect(read(f), f).not.toMatch(/from ['"](@tanstack\/react-query|zustand|[./]+\/state\/session)['"]/);
   });
-  it('page는 feature 공개 면(index)만 쓰고 서버 호출·sign 내부를 직접 만지지 않는다', () => {
-    for (const f of code('pages'))
+  it('app은 feature 공개 면(index)만 쓴다', () => {
+    for (const f of code('app'))
       for (const i of importsOf(f)) expect(i, f).not.toMatch(/features\/[^/]+\/.+/);
   });
   it('claims·customers는 sign·security 공개 면을 직접 import한다(prop 주입 없음)', () => {
-    expect(read(join(SRC, 'pages/ClaimDetailPage.tsx'))).not.toMatch(/features\/sign|SigningUi|signing=/);
-    expect(read(join(SRC, 'pages/CustomerDetailPage.tsx'))).not.toMatch(/features\/security|ensureStepUp/);
+    expect(read(join(SRC, 'features/claims/ClaimDetailPage.tsx'))).not.toMatch(/\/sign'|SigningUi|signing=/);
+    expect(read(join(SRC, 'features/customers/CustomerDetailPage.tsx'))).not.toMatch(/\/security'|ensureStepUp/);
     expect(read(join(SRC, 'features/claims/components/ClaimDetail.tsx'))).toContain("from '../../sign'");
     expect(read(join(SRC, 'features/customers/components/CustomerDetail.tsx'))).toContain("from '../../security'");
   });

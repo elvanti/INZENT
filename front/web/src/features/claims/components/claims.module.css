@@ -1,4 +1,4 @@
-/* 이 feature 화면 공용 스타일(pages/Page.module.css에서 쓰는 클래스만 복사: feature가 pages를 import하지 않게, A4) */
+/* 이 feature 화면 공용 스타일 */
 .title {
   margin: 0 0 var(--space-4);
   font: var(--font-headline);

@@ -5,8 +5,8 @@ import { apiErrorOf, authApi } from '../../../platform/api';
 import { keystore } from '../../../platform/keystore';
 import { selectSession, sessionActions } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
-import { deviceState, registerThisDeviceFirst, type DeviceState } from '../device';
-import { useStepUp } from '../StepUp';
+import { deviceState, registerThisDeviceFirst, type DeviceState } from '../flows';
+import { useStepUp } from './StepUp';
 import styles from './security.module.css';
 
 /** 보안 설정: 2단계 인증(TOTP) 등록·복구 코드, 이 기기의 암호 키 등록. 둘 다 있어야 고객 민감 정보를 다룰 수 있다 */

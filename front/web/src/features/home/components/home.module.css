@@ -1,0 +1,6 @@
+/* 홈 화면 */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
