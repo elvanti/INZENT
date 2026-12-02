@@ -1,0 +1,28 @@
+{
+  "name": "@bozone/admin-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "내부 작업자 도구 API(양식 묶음·배치·원본 양식 열람). 사용자 API 와 따로 배포하고 키·계정도 따로다. DB 역할 bz_operator. 진입점 src/server.ts → dist/server.js.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --root ../.. back/admin-api/",
+    "build": "tsup",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@bozone/server-core": "workspace:*",
+    "@bozone/shared": "workspace:*",
+    "@node-rs/argon2": "2.2.2",
+    "fastify": "5.12.8",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@bozone/db": "workspace:*",
+    "@electric-sql/pglite": "0.5.16",
+    "@types/node": "22.20.5",
+    "@types/pg": "8.23.1",
+    "tsup": "9.0.0"
+  }
+}

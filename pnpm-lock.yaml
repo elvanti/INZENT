@@ -33,6 +33,43 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  back/admin-api:
+    dependencies:
+      '@bozone/server-core':
+        specifier: workspace:*
+        version: link:../server-core
+      '@bozone/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@node-rs/argon2':
+        specifier: 2.2.2
+        version: 2.2.2
+      fastify:
+        specifier: 5.12.8
+        version: 5.12.8
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@bozone/db':
+        specifier: workspace:*
+        version: link:../db
+      '@electric-sql/pglite':
+        specifier: 0.5.16
+        version: 0.5.16
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      tsup:
+        specifier: 9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+
   back/api:
     dependencies:
       '@aws-sdk/client-kms':

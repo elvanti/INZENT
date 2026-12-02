@@ -7,3 +7,4 @@ export * from './form-pdfs.js';
 export * from './object-store/fs.js';
 export * from './object-store/s3.js';
 export * from './key-provider.js';
+export * from './rate-limit.js';

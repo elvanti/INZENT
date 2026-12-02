@@ -6,10 +6,10 @@
 //       FRONT·BACK 이름 목록이 실제 front/*·back/* 디렉터리와 같은지는 boundaries.test.mjs 가 검사한다.
 // 한계: 정적 import/export 만 검사한다(동적 import()·require 는 보지 않는다).
 // 상대 경로 차단은 `../**/packages/`·`../**/front/`·`../**/back/` 로 시작하는 지정자만 잡는다(형제 패키지를 `../db` 처럼 가리키는 경우는 자기 패키지 안의 상대 import 와 구분 불가).
-const APPS = ['web', 'admin', 'api', 'jobs', 'crypto-worker', 'mobile'];
+const APPS = ['web', 'admin', 'api', 'admin-api', 'jobs', 'crypto-worker', 'mobile'];
 // front/admin·front/mobile 은 예약 이름이다(아직 디렉터리 없음).
 export const FRONT = ['web', 'admin', 'mobile', 'ui', 'pdf', 'design-tokens'];
-export const BACK = ['api', 'jobs', 'db', 'server-core'];
+export const BACK = ['api', 'admin-api', 'jobs', 'db', 'server-core'];
 export const RESERVED = ['front/admin', 'front/mobile'];
 
 const internal = (names) => `^@bozone/(${names.join('|')})(/|$)`;
@@ -28,13 +28,14 @@ export const AREAS = {
   apiOutsideSensitive: { files: ['back/api/**'], ignores: [SENSITIVE] },
   apiSensitive: { files: [SENSITIVE] },
   jobs: { files: ['back/jobs/**'] },
-  // back 의 앱이 아닌 패키지(db 와 이후 server-core)
-  backLib: { files: ['back/**'], ignores: ['back/api/**', 'back/jobs/**'] },
+  adminApi: { files: ['back/admin-api/**'] },
+  // back 의 앱이 아닌 패키지(db·server-core)
+  backLib: { files: ['back/**'], ignores: ['back/api/**', 'back/jobs/**', 'back/admin-api/**'] },
   // 워크스페이스 밖 lint 대상(tooling/, 루트 설정). .old import 금지만 건다.
   other: { files: ['**/*.{js,mjs,cjs,ts,tsx,mts,cts}'], ignores: ['front/**', 'back/**', 'packages/**'] },
 };
 const FRONT_AREAS = ['web', 'admin', 'mobile', 'frontLib'];
-const BACK_AREAS = ['apiOutsideSensitive', 'apiSensitive', 'jobs', 'backLib'];
+const BACK_AREAS = ['apiOutsideSensitive', 'apiSensitive', 'jobs', 'adminApi', 'backLib'];
 const PACKAGE_AREAS = ['shared', 'packagesOther'];
 const ALL = Object.keys(AREAS);
 // 경로 조각이 `x.old`(디렉터리·확장자 없는 파일) 이거나 `x.old.ext`(파일)인 지정자. `.older` 같은 이름은 맞지 않는다.
@@ -60,6 +61,12 @@ const BOUNDARIES = [
     areas: ['admin'],
     regex: internal(['db', 'crypto-core']),
     message: '경계 R4: front/admin 은 back/db 와 packages/crypto-core 를 import 하지 않는다.',
+  },
+  {
+    // 내부 작업자 도구 API 는 고객 민감값·사용자 파일을 다루지 않는다(DB 역할 bz_operator 에도 권한 없음)
+    areas: ['adminApi'],
+    regex: internal(['crypto-core']),
+    message: '경계 R4b: back/admin-api 는 packages/crypto-core 를 import 하지 않는다.',
   },
   {
     areas: ['mobile'],
