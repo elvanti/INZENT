@@ -1,24 +1,3 @@
-/* 청구 입력 양식에만 있는 레이아웃(공용은 @bozone/ui/styles/page.module.css). 입력·버튼·안내 외형은 @bozone/ui(TASK-021) */
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.context,
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-}
-.contextTitle {
-  margin: 0;
-  font: var(--font-title-sm);
-  color: var(--color-text-primary);
-}
 .help {
   margin: 0;
   font: var(--font-body-sm);

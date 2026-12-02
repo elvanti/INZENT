@@ -291,9 +291,9 @@ function TargetCard({
       ) : null}
 
       {canRecord ? (
-        <form
+        <Panel
+          as="form"
           noValidate
-          className={styles.panel}
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
@@ -348,7 +348,7 @@ function TargetCard({
               결과 기록
             </Button>
           </div>
-        </form>
+        </Panel>
       ) : null}
 
       {!isOwner || target.documentFileId ? null : (

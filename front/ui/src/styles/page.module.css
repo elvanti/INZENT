@@ -13,9 +13,6 @@
   flex-direction: column;
   gap: var(--space-4);
 }
-.grow {
-  flex: 1;
-}
 
 /* 글자 */
 .subtitle {
@@ -35,6 +32,11 @@
 .secret {
   font-family: var(--font-family-mono);
   word-break: break-all;
+}
+/* 버튼 옆 짧은 안내(준비 중 등) */
+.hint {
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
 }
 .error {
   margin: 0;
@@ -74,13 +76,7 @@
   gap: var(--space-2);
 }
 
-/* 검색·탭·쪽 넘김 */
-.searchRow {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
+/* 탭·쪽 넘김 */
 .tabs {
   display: flex;
   gap: var(--space-2);
@@ -98,12 +94,7 @@
   gap: var(--space-2);
 }
 
-/* 입력 배치 */
-.pair {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-2);
-}
+/* 파일 고르기 */
 .fileLabel {
   display: flex;
   flex-direction: column;
@@ -140,4 +131,38 @@
   font: var(--font-body-md);
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
+}
+
+/* 표(가로로 넘치면 스크롤) */
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--font-body-sm);
+  color: var(--color-text-primary);
+}
+.table tr {
+  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+}
+.table tbody tr:last-child {
+  border-bottom: 0;
+}
+.table th {
+  height: var(--size-control-sm);
+  padding: 0 var(--space-2);
+  font: var(--font-label-md);
+  text-align: left;
+  white-space: nowrap;
+}
+.table td {
+  padding: var(--space-2);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+/* 긴 글자 칸만 줄바꿈 */
+.table td.cellWrap {
+  white-space: normal;
 }

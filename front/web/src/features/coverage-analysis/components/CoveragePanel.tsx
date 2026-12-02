@@ -118,7 +118,7 @@ export function CoveragePanel() {
               <Button variant="secondary" disabled aria-describedby={saveHintId}>
                 저장
               </Button>
-              <span id={saveHintId} className={styles.hint}>
+              <span id={saveHintId} className={page.hint}>
                 곧 제공
               </span>
             </span>
@@ -150,8 +150,8 @@ export function CoveragePanel() {
             </InlineNotice>
           )}
           <Panel title="가입 특약" headingLevel={3}>
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
+            <div className={page.tableWrap}>
+              <table className={page.table}>
                 <thead>
                   <tr>
                     <th>원문</th>
@@ -162,7 +162,7 @@ export function CoveragePanel() {
                 <tbody>
                   {result.policy.riders.map((r) => (
                     <tr key={r.riderId}>
-                      <td className={styles.wrap}>{maskRrn(r.originalRawName)}</td>
+                      <td className={page.cellWrap}>{maskRrn(r.originalRawName)}</td>
                       <td>{r.isMatched ? r.riderName : '미분류'}</td>
                       <td>{formatKoreanWon(r.coverageAmount)}</td>
                     </tr>
@@ -176,8 +176,8 @@ export function CoveragePanel() {
             headingLevel={3}
             actions={<Checkbox checked={onlyMatched} onCheckedChange={setOnlyMatched} label="가입된 항목만 보기" />}
           >
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
+            <div className={page.tableWrap}>
+              <table className={page.table}>
                 <thead>
                   <tr>
                     <th>보장</th>

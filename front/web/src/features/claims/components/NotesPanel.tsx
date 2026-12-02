@@ -1,11 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { parseClaimAmount } from '@bozone/shared';
 import { Button, Notice, Panel, Textarea, TextField, useToast } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useSetClaimNotesMutation } from '../api';
 import type { ClaimDetail } from '../model/types';
-import styles from './claims.module.css';
 
 const PAYABLE = ['sent', 'partially_failed'];
 
@@ -71,10 +69,7 @@ export function NotesPanel({ claim }: { claim: ClaimDetail }) {
   };
 
   return (
-    <form className={styles.panel} aria-labelledby="notes-h" onSubmit={(e) => void save(e)} noValidate>
-      <h2 id="notes-h" className={page.subtitle}>
-        메모·지급
-      </h2>
+    <Panel as="form" title="메모·지급" onSubmit={(e) => void save(e)} noValidate>
       {/* 저장 중 바꾼 입력은 응답이 덮으므로 잠근다 */}
       <Panel as="div" inert={isLoading} data-testid="notes-inputs">
         <Textarea
@@ -112,6 +107,6 @@ export function NotesPanel({ claim }: { claim: ClaimDetail }) {
       <Button type="submit" variant="secondary" loading={isLoading} disabled={!sendable || (changedElsewhere && dirty)}>
         메모·지급 저장
       </Button>
-    </form>
+    </Panel>
   );
 }

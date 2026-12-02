@@ -1,14 +1,4 @@
 /* 청구 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
-/* 메모·지급 패널은 form 자체가 패널이라 Panel 부품(section·div·nav·article)을 못 쓴다 — 같은 모양을 여기 둔다 */
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-}
 /* 목록 한 줄: 왼쪽 내용 + 오른쪽 배지·버튼 */
 .panelHead {
   display: flex;

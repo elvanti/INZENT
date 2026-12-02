@@ -108,8 +108,8 @@ export function IndemnityCalcPage() {
           </div>
         </dl>
         {result.lines.length > 0 ? (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
+          <div className={page.tableWrap}>
+            <table className={page.table}>
               <thead>
                 <tr>
                   <th>항목</th>
@@ -126,7 +126,7 @@ export function IndemnityCalcPage() {
                     <td>{won(l.amount)}</td>
                     <td>{won(l.deductible)}</td>
                     <td>{won(l.payout)}</td>
-                    <td className={styles.wrap}>{l.formula}</td>
+                    <td className={page.cellWrap}>{l.formula}</td>
                   </tr>
                 ))}
               </tbody>

@@ -39,34 +39,3 @@
   padding-left: var(--space-4);
   list-style: disc;
 }
-.tableWrap {
-  width: 100%;
-  overflow-x: auto;
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font: var(--font-body-sm);
-  color: var(--color-text-primary);
-}
-.table tr {
-  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
-}
-.table tbody tr:last-child {
-  border-bottom: 0;
-}
-.table th {
-  height: var(--size-control-sm);
-  padding: 0 var(--space-2);
-  font: var(--font-label-md);
-  text-align: left;
-  white-space: nowrap;
-}
-.table td {
-  padding: var(--space-2);
-  vertical-align: middle;
-  white-space: nowrap;
-}
-.table td.wrap {
-  white-space: normal;
-}

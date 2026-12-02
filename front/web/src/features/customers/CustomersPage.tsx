@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { maskPhone } from '@bozone/shared';
 import { Button, EmptyState, InlineNotice, PageHeader, StatusBadge } from '@bozone/ui';
 import control from '@bozone/ui/styles/control.module.css';
+import pageStyles from '@bozone/ui/styles/page.module.css';
 import { useListCustomersQuery } from './api';
 import { errorOf } from '../../platform/api/errors';
 import styles from './components/customers.module.css';
@@ -13,6 +14,7 @@ type Sort = 'name' | 'recent';
 /** 고객 목록(검색·정렬·페이지) */
 export function CustomersPage() {
   const navigate = useNavigate();
+  const bulkHintId = useId();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('name');
@@ -64,9 +66,12 @@ export function CustomersPage() {
           <option value="name">이름순</option>
           <option value="recent">최근 수정순</option>
         </select>
-        <Button variant="secondary" disabled title="준비 중">
+        <Button variant="secondary" disabled aria-describedby={bulkHintId}>
           일괄 업로드
         </Button>
+        <span id={bulkHintId} className={pageStyles.hint}>
+          준비 중
+        </span>
       </div>
       {list.isError ? (
         <InlineNotice role="alert" tone="danger">
