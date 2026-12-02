@@ -120,6 +120,16 @@ describe('breakingChanges', () => {
     expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(split)) } }))).toEqual([]);
     const splitNoTags = { allOf: [split.allOf[0], { ...split.allOf[1], properties: { name: user.properties.name } }] };
     expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(splitNoTags)) } }))).toEqual(['GET /v1/u 200.tags: 응답 필드 삭제']);
+    // allOf 구성원 둘이 같은 속성을 정의하면 둘 다 걸린다(뒤 정의가 앞의 필수 필드를 지우지 않게)
+    const reqAll = (req2: string[]) => spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ allOf: [
+      { type: 'object', properties: { p: { type: 'object', required: ['a'], properties: { a: { type: 'string' } } } } },
+      { type: 'object', properties: { p: { type: 'object', required: req2, properties: { b: { type: 'string' } } } } },
+    ] }) }) } });
+    expect(breakingChanges(reqAll([]), reqAll(['b']))).toEqual(['POST /v1/u body.p.b: 새 필수 요청 필드']);
+    // 대안 순서가 바뀌고 하나만 달라졌으면 그 하나의 변경만 알린다
+    const two = (x: unknown) => spec({ '/v1/u': { get: op(res200({ anyOf: x })) } });
+    const small = { type: 'object', properties: { k: { type: 'string' } } };
+    expect(breakingChanges(two([user, small]), two([{ ...small }, noTags]))).toEqual(['GET /v1/u 200<anyOf:"object">.tags: 응답 필드 삭제']);
     const noBody = spec({ '/v1/u': { post: op(res200(user)) } });
     expect(breakingChanges(noBody, spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ type: 'object' }, false) }) } }))).toEqual([]);
   });

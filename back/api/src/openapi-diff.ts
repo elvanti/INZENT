@@ -23,7 +23,11 @@ function flat(s: Json): Json {
   const parts = [s, ...(s.allOf as unknown[]).map((x) => flat(obj(x)))];
   const merged: Json = Object.assign({}, ...parts);
   delete merged.allOf;
-  merged.properties = Object.assign({}, ...parts.map((x) => obj(x.properties)));
+  // 여러 구성원에 같은 속성이 있으면 덮어쓰지 않고 둘 다 걸리게 allOf 로 묶는다(안쪽 필수 필드를 놓치지 않게)
+  const props: Json = {};
+  for (const x of parts)
+    for (const [k, v] of Object.entries(obj(x.properties))) props[k] = k in props ? { allOf: [props[k], v] } : v;
+  merged.properties = props;
   merged.required = [...new Set(parts.flatMap((x) => (x.required as string[] | undefined) ?? []))];
   return merged;
 }
@@ -34,8 +38,16 @@ function pairs(oldS: Json, newS: Json): [Json, Json, string][] {
   for (const k of COMPOSED) {
     if (!Array.isArray(oldS[k]) || !Array.isArray(newS[k])) continue;
     const news = (newS[k] as unknown[]).map((x) => flat(obj(x)));
+    const olds = (oldS[k] as unknown[]).map((x) => flat(obj(x)));
     const used = new Set<number>();
-    for (const o of (oldS[k] as unknown[]).map((x) => flat(obj(x)))) {
+    const left: Json[] = [];
+    // 먼저 모양이 똑같은 대안끼리(순서만 바뀐 것), 남은 것은 타입이 같은 것끼리 짝짓는다
+    for (const o of olds) {
+      const i = news.findIndex((n, j) => !used.has(j) && JSON.stringify(n) === JSON.stringify(o));
+      if (i < 0) left.push(o);
+      else used.add(i);
+    }
+    for (const o of left) {
       const i = news.findIndex((n, j) => !used.has(j) && typeOf(n) === typeOf(o));
       if (i < 0) continue;
       used.add(i);

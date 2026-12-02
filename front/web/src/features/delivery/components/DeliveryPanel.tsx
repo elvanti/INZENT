@@ -188,6 +188,7 @@ function TargetCard({
       if (req.current.sig !== sig) req.current = { sig, no: newRequestNo(), fileId: null };
       // 올리는 사이 다른 파일을 고르면 req 가 비워진다 — 이번 기록은 시작할 때의 요청 번호·파일로 끝낸다
       const cur = req.current;
+      const rev = evidenceRev.current;
       let fileId = cur.fileId;
       if (evidence && !fileId) {
         fileId = await dispatch(
@@ -208,9 +209,12 @@ function TargetCard({
       );
       setJustRecorded(outcome);
       setNote('');
-      setEvidence(null);
-      if (fileInput.current) fileInput.current.value = ''; // 고른 파일 이름이 남아 다음 시도에 붙는 것처럼 보이지 않게
-      req.current = { sig: '', no: '', fileId: null };
+      // 기록하는 사이 다른 증빙을 골랐으면 그 선택은 남긴다(다음 기록에 쓴다)
+      if (evidenceRev.current === rev) {
+        setEvidence(null);
+        if (fileInput.current) fileInput.current.value = ''; // 고른 파일 이름이 남아 다음 시도에 붙는 것처럼 보이지 않게
+        req.current = { sig: '', no: '', fileId: null };
+      }
     } catch (e) {
       setError(operationError(e, MESSAGES));
     } finally {

@@ -69,6 +69,9 @@ export function claimValuesEncWrite(b64: string | null | undefined, dekId: strin
 }
 
 /** 고객 수정 SQL 에 끼우는 '저장된 주민번호 13자리 지우기' 조각(앞6·뒤1이 바뀌었을 때). 암호문 열 이름은 이 모듈에만 둔다(R9) */
+const dataKeyConflict = () =>
+  new HttpError(409, 'data_key_conflict', '이미 다른 내용으로 등록된 키입니다. 다시 시도해 주세요.');
+
 export const clearStoredRrn = () => sql`, rrn_enc = null`;
 
 /**
@@ -862,6 +865,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         // 1) 청구·대상 확인(R03e, B-1: 실패하면 DEK를 넣지 않는다. 2)의 crypto와 같은 범위 — 요청자 소유 청구만) → DEK
         //    (문서 소유자 = 청구 소유 planner = 요청자 본인 — 문서 행 정책이 강제). 청구 상태 규칙(409 rule_violation)은 2)의 문서 행 트리거가 검사한다.
+        let reused = false;
         await deps.db
           .tenant(ctxOf(req), async (tx) => {
             const rows = rowsOf<{ seq: number; version: number }>(
@@ -883,11 +887,35 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                                      and not exists (select 1 from app.file_object f where f.data_key_id = k.id)`),
             ).length;
             if (!orphan) await insertDataKey(tx, req, a.sub, req.body.dataKey);
+            else {
+              // 같은 묶음의 재시도인지 확인한다(다른 용도의 키·다른 묶음이면 그 DEK 로 문서를 쓰지 않는다). 세대는 여기서,
+              // 래핑은 bz_app 이 읽을 수 없어 2)에서 이 기기 래핑본으로 대조한다
+              reused = true;
+              const g = rowsOf<{ generation: number }>(
+                await tx.execute(sql`select generation from app.data_key where id = ${req.body.dataKey.id}`),
+              )[0];
+              if (g?.generation !== req.body.dataKey.generation) throw dataKeyConflict();
+            }
           })
           .catch(mapDbError);
         // 2) 파일·문서 행
         const items = await deps.db
           .crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+            if (reused) {
+              const mine = req.body.dataKey.wraps.find((w) => w.deviceKeyId.toLowerCase() === a.dev!.toLowerCase());
+              const stored = rowsOf<{ enc: Uint8Array; wrapped_dek: Uint8Array }>(
+                await tx.execute(sql`select enc, wrapped_dek from app.data_key_wrap
+                                       where data_key_id = ${req.body.dataKey.id} and device_key_id = ${a.dev}`),
+              )[0];
+              const same = (x: Uint8Array, y: Uint8Array) => Buffer.from(x).equals(Buffer.from(y));
+              if (
+                !mine ||
+                !stored ||
+                !same(fromB64url(mine.enc), stored.enc) ||
+                !same(fromB64url(mine.wrappedDek), stored.wrapped_dek)
+              )
+                throw dataKeyConflict();
+            }
             // 청구를 잠가 document-ready 의 본문 확인과 겹치지 않게 한다(확인하는 사이 새 문서가 끼어들면 본문 없는 문서로 준비 완료가 된다)
             if (req.body.expectedVersion !== undefined)
               await assertClaimVersion(tx, req.params.id, req.body.expectedVersion);

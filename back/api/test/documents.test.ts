@@ -63,6 +63,11 @@ describe('청구 문서 → document_ready → 전송 시작', () => {
     const v = (await call('GET', `/claims/${claimId}`)).json().version;
     expect((await call('POST', `/claims/${claimId}/status`, { to: 'signed', version: v })).json().status).toBe('signed');
 
+    // 같은 DEK id 에 다른 키 묶음(다른 래핑)을 실으면 그 DEK 로 문서를 쓰지 않는다(문서를 열 수 없게 되므로)
+    const other = await makeDocs();
+    const forged = { ...other.body, dataKey: { ...other.body.dataKey, id: early.body.dataKey.id } };
+    expect((await call('POST', `/claims/${claimId}/documents`, forged)).json().error.code).toBe('data_key_conflict');
+
     // 서명 전에 실패한 요청을 같은 묶음(같은 DEK)으로 다시 보낸다: DEK 는 앞 요청에서 이미 들어갔다
     const { body, envs } = early;
     const reg = await call('POST', `/claims/${claimId}/documents`, body);
