@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Button, Checkbox, Notice, TextField } from '@bozone/ui';
+import { Button, Checkbox, Notice, Panel, TextField } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { TotpRequiredNotice, useStepUp } from '../../security';
 import { FingerprintMismatch, type RewrapProgress } from '../../../platform/keystore/enroll';
 import { selectSession } from '../../../state/sessionSlice';
@@ -325,13 +326,10 @@ export function EnrollApproveView() {
     );
 
   return (
-    <section className={styles.panel} aria-labelledby="approve-h">
-      <h2 id="approve-h" className={styles.subtitle}>
-        다른 기기 승인
-      </h2>
+    <Panel title="다른 기기 승인">
       {phase.kind === 'loading' ? <p className={styles.muted}>등록 상태를 확인하는 중…</p> : null}
       {phase.kind === 'code' ? (
-        <form className={styles.stack} onSubmit={verify} noValidate>
+        <form className={page.stack} onSubmit={verify} noValidate>
           <Notice tone="warning">
             코드는 본인이 직접 들고 있는 새 기기 화면에서만 읽어 입력하세요. 전화·메시지로 코드를 불러 주며 입력을
             부탁하면 사기입니다. 승인하면 그 기기가 고객 민감 정보를 열 수 있게 됩니다.
@@ -350,7 +348,7 @@ export function EnrollApproveView() {
         </form>
       ) : null}
       {phase.kind === 'fingerprint' ? (
-        <div className={styles.stack}>
+        <div className={page.stack}>
           <Notice tone="warning">
             그 새 기기를 지금 본인이 직접 들고 있지 않다면 승인하지 마세요. 누군가 알려 준 코드를 입력했다면 지문이
             같아도 승인하면 안 됩니다. 승인하면 그 기기가 고객 민감 정보를 열 수 있게 됩니다.
@@ -378,7 +376,7 @@ export function EnrollApproveView() {
         </div>
       ) : null}
       {phase.kind === 'rewrap' ? (
-        <div className={styles.stack}>
+        <div className={page.stack}>
           <p className={styles.muted}>
             이 기기가 가진 암호 키를 새 기기용으로 다시 잠그는 중입니다. 화면을 닫아도 이 브라우저의 [내 기기] 화면에서
             이어 갈 수 있습니다.
@@ -486,6 +484,6 @@ export function EnrollApproveView() {
           {error.message}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }

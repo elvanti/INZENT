@@ -1,0 +1,109 @@
+/* 고지의무 판정 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
+.note {
+  margin: 0;
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
+}
+.caption {
+  margin: 0;
+  font: var(--font-caption);
+  color: var(--color-text-secondary);
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.plainList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pdfList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  font: var(--font-body-sm);
+  list-style: none;
+}
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fileName {
+  word-break: break-all;
+}
+.muted {
+  color: var(--color-text-secondary);
+}
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.visit {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+/* breakpoint.md(768px). @media 조건에는 var()를 쓸 수 없다(tokens.json 설명) */
+@media (min-width: 48rem) {
+  .visit {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.legend {
+  padding: 0 var(--space-1);
+  font: var(--font-caption);
+  color: var(--color-text-secondary);
+}
+.sectionTitle {
+  margin: 0;
+  font: var(--font-label-lg);
+  color: var(--color-text-primary);
+}
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.questionTitle {
+  margin: 0;
+  font: var(--font-label-md);
+  color: var(--color-text-primary);
+}
+.findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finding {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  font: var(--font-body-sm);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+.findingName {
+  font: var(--font-label-md);
+}
+.reasons {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-text-secondary);
+  list-style: disc;
+}

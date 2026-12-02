@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { INSURERS, INSURER_CATEGORIES, INSURER_CATEGORY_LABELS, filterInsurers, type PortalTab } from '@bozone/shared';
 import { EmptyState, InlineNotice, PageHeader, TextField, ToggleBadgeGroup } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { useListInsurersQuery } from './api';
 import { InsurerCard } from './components/InsurerCard';
 import styles from './components/insurers.module.css';
@@ -43,7 +44,7 @@ export function InsurersPage() {
   };
 
   return (
-    <div className={styles.stack}>
+    <div className={page.stack}>
       <PageHeader title="보험사 목록" description="보험사별 설계·약관 포털, 고객센터, 청구 팩스를 찾습니다." />
       <InlineNotice tone="info">
         번호와 주소는 정리된 자료 기준이며 바뀔 수 있습니다. 사용 전 확인해 주세요.

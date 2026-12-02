@@ -1,9 +1,4 @@
-/* 보험사 목록 화면(InsurersPage)과 카드 organism(InsurerCard) */
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
+/* 보험사 목록 화면(InsurersPage)과 카드 organism(InsurerCard)에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
 .status {
   margin: 0;
   font: var(--font-body-sm);

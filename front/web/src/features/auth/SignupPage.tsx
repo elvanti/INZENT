@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
 import { PASSWORD_MIN } from './model/roles';
+import page from '@bozone/ui/styles/page.module.css';
 import styles from './components/auth.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { apiErrorOf, authApi } from '../../platform/api';
@@ -52,7 +53,7 @@ export function SignupPage() {
         </Link>
       }
     >
-      <form className={styles.form} onSubmit={submit} noValidate>
+      <form className={page.form} onSubmit={submit} noValidate>
         <TextField
           label="이름"
           required

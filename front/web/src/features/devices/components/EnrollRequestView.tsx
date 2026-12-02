@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, Notice, TextField } from '@bozone/ui';
+import { Badge, Button, Notice, Panel, TextField } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import {
@@ -170,10 +171,7 @@ export function EnrollRequestView() {
     );
 
   return (
-    <section className={styles.panel} aria-labelledby="enroll-req-h">
-      <h2 id="enroll-req-h" className={styles.subtitle}>
-        이 기기 추가 요청
-      </h2>
+    <Panel title="이 기기 추가 요청">
       {phase.kind === 'checking' ? <p className={styles.muted}>확인 중…</p> : null}
       {phase.kind === 'error' ? (
         <>
@@ -187,7 +185,7 @@ export function EnrollRequestView() {
         </>
       ) : null}
       {phase.kind === 'start' ? (
-        <form className={styles.stack} onSubmit={submit} noValidate>
+        <form className={page.stack} onSubmit={submit} noValidate>
           <p className={styles.muted}>
             이 기기에서 새 암호 키를 만들고 등록을 요청합니다. 키는 이 기기 밖으로 나가지 않습니다. 요청하면 나오는
             코드를 이미 쓰는 기기에 입력해 승인받으세요.
@@ -199,7 +197,7 @@ export function EnrollRequestView() {
         </form>
       ) : null}
       {phase.kind === 'waiting' ? (
-        <div className={styles.stack}>
+        <div className={page.stack}>
           {phase.code ? (
             <>
               <p className={styles.muted}>
@@ -258,6 +256,6 @@ export function EnrollRequestView() {
           ) : null}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }
