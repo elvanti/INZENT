@@ -83,8 +83,13 @@ export function planRetentionPurge(input: { claims: RetentionClaim[]; files: Ret
       continue;
     }
     if (!expired(c.retentionUntil)) continue;
+    // 모르는 상태는 지운 청구여도 남긴다(문서의 규칙: 모르는 상태는 보류)
+    if (!KNOWN_STATUSES.includes(c.status)) {
+      claimHeld.push({ id: c.id, reason: 'unknown_status' });
+      continue;
+    }
     if (!c.deletedAt && !RETENTION_TERMINAL_STATUSES.includes(c.status)) {
-      claimHeld.push({ id: c.id, reason: KNOWN_STATUSES.includes(c.status) ? 'in_progress' : 'unknown_status' });
+      claimHeld.push({ id: c.id, reason: 'in_progress' });
       continue;
     }
     claimPurge.push(c.id);

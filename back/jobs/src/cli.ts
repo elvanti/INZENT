@@ -176,7 +176,9 @@ const COMMANDS: Record<string, Command> = {
     options: { loop: { type: 'boolean' }, interval: { type: 'string' } },
     async run(db, v, _c, d) {
       const sec = v.interval === undefined ? 30 : Number(v.interval);
-      if (!Number.isInteger(sec) || sec < 1) throw new UsageError('--interval 은 1 이상의 정수(초)');
+      // Node 타이머 상한(2^31-1 ms)을 넘으면 1ms 로 바뀌어 DB 를 쉬지 않고 두드린다
+      if (!Number.isInteger(sec) || sec < 1 || sec * 1000 > 2_147_483_647)
+        throw new UsageError('--interval 은 1 이상 2147483 이하의 정수(초)');
       await runDispatch(db, {
         loop: v.loop === true,
         intervalMs: sec * 1000,
@@ -258,9 +260,21 @@ const redact = (s: string) => s.replace(/postgres(ql)?:\/\/\S+/gi, 'postgres://*
 export async function main(argv: readonly string[], env: NodeJS.ProcessEnv, d: Deps): Promise<number> {
   const [name, ...rest] = argv;
   if (name === '--help' || name === '-h' || name === 'help') return (d.out(HELP), 0);
-  const cmd = name === undefined ? undefined : COMMANDS[name];
+  // 자기 속성만(toString 같은 상속 이름은 명령이 아니다)
+  const cmd = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!cmd) {
-    d.err(json({ level: 'error', error: name === undefined ? '명령이 없다' : `알 수 없는 명령: ${name}` }));
+    // 명령 모양이 아닌 인자는 되울리지 않는다: 명령 자리에 접속 URL·비밀번호를 잘못 넣으면 stderr 에 그대로 남는다
+    d.err(
+      json({
+        level: 'error',
+        error:
+          name === undefined
+            ? '명령이 없다'
+            : /^[a-z][a-z:-]{0,40}$/.test(name)
+              ? `알 수 없는 명령: ${name}`
+              : '알 수 없는 명령',
+      }),
+    );
     d.err(HELP);
     return 2;
   }
@@ -335,9 +349,13 @@ const isMain = (() => {
   }
 })();
 if (isMain) {
+  // 신호를 쓰는 것은 상주 루프(outbox:dispatch --loop)뿐이다. 일회성 명령(migrate 등)에 처리기를 달면 Ctrl+C 가 기본 종료를
+  // 막아 DB 대기 중인 명령이 멈추지 않는다
   const ac = new AbortController();
-  process.once('SIGTERM', () => ac.abort());
-  process.once('SIGINT', () => ac.abort());
+  if (process.argv.includes('--loop')) {
+    process.once('SIGTERM', () => ac.abort());
+    process.once('SIGINT', () => ac.abort());
+  }
   process.exitCode = await main(process.argv.slice(2), process.env, {
     connect: pgConnect,
     out: (l) => process.stdout.write(`${l}\n`),

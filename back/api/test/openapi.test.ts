@@ -79,7 +79,7 @@ describe('breakingChanges', () => {
   it('작업·응답 상태·응답 필드 삭제, 필수 해제, 타입 변경은 파괴', () => {
     expect(breakingChanges(base, spec({}))).toEqual(['GET /v1/u: 작업 삭제']);
     expect(breakingChanges(base, spec({ '/v1/u': { get: op({ 201: {} }) } }))).toEqual(['GET /v1/u 200: 응답 상태 삭제']);
-    const noName = { ...user, required: ['id'], properties: { id: user.properties.id } };
+    const noName = { ...user, required: ['id'], properties: { id: user.properties.id, tags: user.properties.tags } };
     expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(noName)) } }))).toEqual(['GET /v1/u 200.name: 응답 필드 삭제']);
     const optional = { ...user, required: ['id'] };
     expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(optional)) } }))).toEqual(['GET /v1/u 200.name: 응답 필드가 선택으로 바뀜']);
@@ -98,5 +98,39 @@ describe('breakingChanges', () => {
     const withParam = (required: boolean) => spec({ '/v1/u': { post: op(res200(user), { requestBody: body(['a']), parameters: [{ in: 'query', name: 'q', required }] }) } });
     expect(breakingChanges(before, withParam(false))).toEqual([]);
     expect(breakingChanges(before, withParam(true))).toEqual(['POST /v1/u: 새 필수 매개변수 query.q']);
+  });
+  it('선택 응답 필드 삭제, 요청 배열 항목·매개변수 타입·필수화, 조합 대안 변경은 파괴 / 본문 없던 작업에 선택 본문은 비파괴', () => {
+    const noTags = { ...user, properties: { id: user.properties.id, name: user.properties.name } };
+    expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(noTags)) } }))).toEqual(['GET /v1/u 200.tags: 응답 필드 삭제']);
+    const bodyOf = (schema: unknown, required = true) => ({ required, content: { 'application/json': { schema } } });
+    const arr = (t: string) => spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ type: 'array', items: { type: t } }) }) } });
+    expect(breakingChanges(arr('string'), arr('integer'))[0]).toContain('body[]: 요청 타입 변경');
+    const param = (type: string, required: boolean) =>
+      spec({ '/v1/u': { get: op(res200(user), { parameters: [{ in: 'query', name: 'q', required, schema: { type } }] }) } });
+    expect(breakingChanges(param('string', false), param('integer', false))[0]).toContain('param query.q: 요청 타입 변경');
+    expect(breakingChanges(param('string', false), param('string', true))).toEqual(['GET /v1/u: 매개변수가 필수로 바뀜 query.q']);
+    const anyOf = (t: string) => spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ anyOf: [{ type: t }, { type: 'null' }] }) }) } });
+    expect(breakingChanges(anyOf('string'), anyOf('integer'))[0]).toContain('요청 대안 삭제');
+    // 짝지은 대안 안쪽(nullable 객체의 필드)도 본다, 대안 순서만 바뀐 것은 비파괴
+    const nullable = (schema: unknown, order = 1) => spec({ '/v1/u': { get: op(res200({ anyOf: order ? [schema, { type: 'null' }] : [{ type: 'null' }, schema] })) } });
+    expect(breakingChanges(nullable(user), nullable(noTags))).toEqual(['GET /v1/u 200<anyOf:"object">.tags: 응답 필드 삭제']);
+    expect(breakingChanges(nullable(user), nullable(user, 0))).toEqual([]);
+    // allOf 는 합친 한 스키마로: 응답 구성원의 필드가 빠지면 파괴, 같은 모양을 allOf 로 나눠 쓰는 것은 비파괴
+    const split = { allOf: [{ type: 'object', required: ['id'], properties: { id: user.properties.id } }, { type: 'object', required: ['name'], properties: { name: user.properties.name, tags: user.properties.tags } }] };
+    expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(split)) } }))).toEqual([]);
+    const splitNoTags = { allOf: [split.allOf[0], { ...split.allOf[1], properties: { name: user.properties.name } }] };
+    expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(splitNoTags)) } }))).toEqual(['GET /v1/u 200.tags: 응답 필드 삭제']);
+    // allOf 구성원 둘이 같은 속성을 정의하면 둘 다 걸린다(뒤 정의가 앞의 필수 필드를 지우지 않게)
+    const reqAll = (req2: string[]) => spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ allOf: [
+      { type: 'object', properties: { p: { type: 'object', required: ['a'], properties: { a: { type: 'string' } } } } },
+      { type: 'object', properties: { p: { type: 'object', required: req2, properties: { b: { type: 'string' } } } } },
+    ] }) }) } });
+    expect(breakingChanges(reqAll([]), reqAll(['b']))).toEqual(['POST /v1/u body.p.b: 새 필수 요청 필드']);
+    // 대안 순서가 바뀌고 하나만 달라졌으면 그 하나의 변경만 알린다
+    const two = (x: unknown) => spec({ '/v1/u': { get: op(res200({ anyOf: x })) } });
+    const small = { type: 'object', properties: { k: { type: 'string' } } };
+    expect(breakingChanges(two([user, small]), two([{ ...small }, noTags]))).toEqual(['GET /v1/u 200<anyOf:"object">.tags: 응답 필드 삭제']);
+    const noBody = spec({ '/v1/u': { post: op(res200(user)) } });
+    expect(breakingChanges(noBody, spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ type: 'object' }, false) }) } }))).toEqual([]);
   });
 });

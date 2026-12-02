@@ -46,6 +46,24 @@ function isNotFound(e: unknown): boolean {
   return name === 'NoSuchKey' || name === 'NotFound';
 }
 
+/** S3 가 멈춰도 요청 처리기가 매달리지 않게: 연결 5초, 요청 전체 60초(봉투 업로드 포함). SDK 기본값 0 은 무제한이다 */
+export const S3_CONNECTION_TIMEOUT_MS = 5000;
+export const S3_REQUEST_TIMEOUT_MS = 60_000;
+
+export function s3ClientConfig(o: S3ObjectStoreOptions): S3ClientConfig {
+  return {
+    region: o.region,
+    ...(o.endpoint && { endpoint: o.endpoint }),
+    forcePathStyle: o.forcePathStyle ?? false,
+    ...(o.credentials && { credentials: o.credentials }),
+    requestHandler: {
+      connectionTimeout: S3_CONNECTION_TIMEOUT_MS,
+      requestTimeout: S3_REQUEST_TIMEOUT_MS,
+      throwOnRequestTimeout: true,
+    },
+  };
+}
+
 export class S3ObjectStore implements ObjectStore {
   constructor(
     private readonly client: S3Sender,
@@ -54,13 +72,7 @@ export class S3ObjectStore implements ObjectStore {
 
   /** 설정값으로 실제 S3 클라이언트를 만든다. */
   static create(o: S3ObjectStoreOptions): S3ObjectStore {
-    const config: S3ClientConfig = {
-      region: o.region,
-      ...(o.endpoint && { endpoint: o.endpoint }),
-      forcePathStyle: o.forcePathStyle ?? false,
-      ...(o.credentials && { credentials: o.credentials }),
-    };
-    return new S3ObjectStore(new S3Client(config), o.bucket);
+    return new S3ObjectStore(new S3Client(s3ClientConfig(o)), o.bucket);
   }
 
   private key(key: string): string {

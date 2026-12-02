@@ -23,7 +23,9 @@ export function oklchToHex(l, c, h) {
 
 const DECL = /(--[\w-]+)\s*:\s*([^;]+);/g;
 function declarations(block) {
-  return new Map([...block.matchAll(DECL)].map((m) => [m[1], m[2].trim()]));
+  // 주석 안의 선언은 적용되지 않는다 — 먼저 지운다(주석의 값으로 대비를 검사하지 않게)
+  const live = block.replace(/\/\*[\s\S]*?\*\//g, '');
+  return new Map([...live.matchAll(DECL)].map((m) => [m[1], m[2].trim()]));
 }
 
 // 최상위 `:root {` 와 `[data-theme='dark'] {` 블록의 선언을 읽는다(@media 안의 중첩 :root 는 제외).

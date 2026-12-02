@@ -150,6 +150,15 @@ describe('감사·메타(0023, 검토 M2·L1·L3)', () => {
     ]);
   });
 
+  it('대리 작성 assistant가 민감 값을 담아 청구를 만들어도 감사(0041, op set·delegate true), 본인 작성은 기록 없음', SLOW, async () => {
+    const mine = await newClaim(planner, blob(KA, 80));
+    expect(await audits(mine)).toEqual([]);
+    const id = await newClaim(assistant, blob(KA, 81));
+    expect((await audits(id)).map((a) => [a.actor_id, a.meta])).toEqual([
+      [SA, { reason: 'values_enc_changed', op: 'set', invalidated: 0, revoked: 0, delegate: true }],
+    ]);
+  });
+
   it('has_sensitive_values: bz_app이 읽는 불리언(암호문 아님), values_enc를 따라간다', SLOW, async () => {
     const id = await newClaim(planner);
     const has = async () =>

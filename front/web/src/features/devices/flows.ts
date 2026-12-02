@@ -108,6 +108,11 @@ export function activatePendingDevice(deviceId: string): Flow<void> {
   return async (dispatch, getState) => {
     const userId = userIdOf(getState());
     const st = await dispatch(localDeviceStatus());
+    // 앞선 시도가 키를 올린 뒤 연결에서 실패했으면 대기 행은 없고 사용 중 슬롯에 이 기기가 있다 — 연결만 다시 한다
+    if (!st.pending && st.main?.deviceId === deviceId && st.main.status === 'active') {
+      await dispatch(linkEnrolledDevice(deviceId));
+      return;
+    }
     if (!st.pending || st.pending.deviceId !== deviceId || st.pending.status !== 'active')
       throw new Error('승인된 대기 키를 찾지 못했습니다. 화면을 다시 열어 주세요.');
     if (st.main?.status === 'active') throw new Error(ACTIVE_KEY_HERE);
@@ -116,7 +121,10 @@ export function activatePendingDevice(deviceId: string): Flow<void> {
   };
 }
 
-/** 새 기기: 끝난 등록(취소·만료·잠김)의 대기 키 정리. 만료된 pending 기기는 서버에서도 폐기한다(실패해도 대기 행은 지운다) */
+/**
+ * 새 기기: 끝난 등록(취소·만료·잠김)의 대기 키 정리. 만료된 pending 기기는 서버에서도 폐기한다.
+ * 서버 폐기가 실패하면(이미 없는 기기 제외) 대기 키를 지우지 않고 던진다 — 서버에선 살아 있는 등록의 키를 잃지 않게
+ */
 export function discardPendingDevice(deviceId: string, opts: { revokeOnServer: boolean }): Flow<void> {
   return async (dispatch, getState) => {
     const userId = userIdOf(getState());
@@ -128,7 +136,9 @@ export function discardPendingDevice(deviceId: string, opts: { revokeOnServer: b
         ),
       )
         .unwrap()
-        .catch(() => undefined);
+        .catch((e: unknown) => {
+          if ((e as { data?: { error?: { code?: string } } })?.data?.error?.code !== 'device_not_found') throw e;
+        });
     await keystore.forgetPending(userId, deviceId);
   };
 }
@@ -152,7 +162,11 @@ export function linkEnrolledDevice(deviceId: string): Flow<void> {
     const token = selectSession(getState()).accessToken;
     if (!token) throw new Error('로그인이 필요합니다.');
     const t = (await authApi.useDevice(token, deviceId)).accessToken;
-    dispatch(sessionActions.setSession({ accessToken: t, me: await authApi.me(t) }));
+    const me = await authApi.me(t);
+    // 기다리는 사이 로그아웃·다른 계정 로그인이 있었으면 늦은 응답으로 세션을 되살리거나 바꾸지 않는다
+    const now = selectSession(getState());
+    if (now.status !== 'authenticated' || now.me?.user.id !== me.user.id) return;
+    dispatch(sessionActions.setSession({ accessToken: t, me }));
   };
 }
 
@@ -266,7 +280,8 @@ export function activateEnrollment(enrollmentId: string, proof: string, rec: Rec
         ).unwrap(),
       rec,
     );
-    await keystore.forgetApproval(userIdOf(getState()), enrollmentId);
+    // 서버는 이미 활성화했다 — 이 브라우저의 확인 기록 정리가 실패해도 실패로 알리지 않는다(남은 기록은 다음에 정리된다)
+    await keystore.forgetApproval(userIdOf(getState()), enrollmentId).catch(() => undefined);
     return r;
   };
 }
@@ -348,20 +363,16 @@ export function revokeDevice(
   opts: { active: boolean } = { active: false },
 ): Flow<void> {
   return async (dispatch, getState) => {
-    let pop: { proof: string; issuedAt: number } | undefined;
-    if (opts.active) {
-      const ch = await withRecovery(
-        () => dispatch(devicesApi.endpoints.getRevokeChallenge.initiate({ id }, { track: false })).unwrap(),
-        rec,
-      );
-      pop = { proof: await openRevokeChallenge(userIdOf(getState()), id, ch.challenge), issuedAt: ch.issuedAt };
-    }
-    await withRecovery(
-      () =>
-        dispatch(
-          devicesApi.endpoints.revokeDevice.initiate({ id, body: { reason, ...pop } }, { track: false }),
-        ).unwrap(),
-      rec,
-    );
+    // 시도마다 challenge 를 새로 받아 연다: 2단계 인증으로 멈춘 사이 증명 유효 시간(5분)이 지나도 다시 시도가 통하게
+    await withRecovery(async () => {
+      let pop: { proof: string; issuedAt: number } | undefined;
+      if (opts.active) {
+        const ch = await dispatch(devicesApi.endpoints.getRevokeChallenge.initiate({ id }, { track: false })).unwrap();
+        pop = { proof: await openRevokeChallenge(userIdOf(getState()), id, ch.challenge), issuedAt: ch.issuedAt };
+      }
+      return dispatch(
+        devicesApi.endpoints.revokeDevice.initiate({ id, body: { reason, ...pop } }, { track: false }),
+      ).unwrap();
+    }, rec);
   };
 }

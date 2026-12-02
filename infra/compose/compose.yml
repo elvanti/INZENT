@@ -95,7 +95,9 @@ services:
       BZ_PEPPER_FILE: /run/secrets/pepper
       BZ_DEVICE_CODE_PEPPER_FILE: /run/secrets/device_code_pepper
       BZ_TOTP_KEY_FILE: /run/secrets/totp_key
-      # KEK 공급자(SE-03·06): 필수(기본값 없음). 스테이징 local(키 파일은 compose.staging.yml), 운영 aws-kms(+BZ_KMS_KEY_ID)
+      # jobs bootstrap 이 활성화한 버전과 같아야 새 TOTP 시크릿이 그 버전으로 저장된다
+      BZ_TOTP_KMS_VERSION: ${BZ_TOTP_KMS_VERSION:-1}
+      # KEK 공급자(SE-03·06): 필수(기본값 없음). 스테이징 local(키 파일은 compose.staging.yml), 운영 aws-kms(키 ARN·자격은 compose.production.yml)
       BZ_KEK_PROVIDER: ${BZ_KEK_PROVIDER:?BZ_KEK_PROVIDER 필요(local|aws-kms)}
     secrets:
       [

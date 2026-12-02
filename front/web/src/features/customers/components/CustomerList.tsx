@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { maskPhone } from '@bozone/shared';
 import { EmptyState, InlineNotice, PageHeader, StatusBadge } from '@bozone/ui';
@@ -36,6 +36,11 @@ export function CustomerList() {
   const [page, setPage] = useState(0);
   const list = useListCustomersQuery({ q: query || undefined, sort, limit: PAGE, offset: page * PAGE });
   const total = list.currentData?.total ?? 0;
+  // 뒤 페이지가 (그 사이 삭제로) 비었으면 앞 페이지로 물러난다(페이지 단추가 사라져 돌아갈 수 없게 되지 않게)
+  const emptyLater = page > 0 && list.currentData?.items.length === 0;
+  useEffect(() => {
+    if (emptyLater) setPage((p) => Math.max(0, Math.min(p - 1, Math.ceil(total / PAGE) - 1)));
+  }, [emptyLater, total]);
 
   return (
     <>

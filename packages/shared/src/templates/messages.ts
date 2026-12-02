@@ -1,9 +1,11 @@
 import type { Field } from './dsl.js';
 import type { ValueIssue } from './engine.js';
 
-type MessageField = Pick<Field, 'label' | 'type' | 'maxLength' | 'min' | 'max'>;
+type MessageField = Pick<Field, 'label' | 'type' | 'maxLength' | 'min' | 'max'> & Partial<Pick<Field, 'maxRows'>>;
 
 function rangeText(f: MessageField): string {
+  // 표(rows)는 min·max 가 없고 행 수 상한(maxRows)만 있다
+  if (f.type === 'rows' && f.maxRows !== undefined) return `${f.maxRows}행 이하`;
   if (f.min !== undefined && f.max !== undefined) return `${f.min} 이상 ${f.max} 이하`;
   return f.min !== undefined ? `${f.min} 이상` : `${f.max} 이하`;
 }

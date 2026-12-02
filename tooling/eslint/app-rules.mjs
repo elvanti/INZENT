@@ -97,10 +97,16 @@ export const APP_RULES = {
   'no-restricted-globals': {
     files: ENGINE_FILES,
     level: 'error',
-    options: IO_GLOBALS.map((name) => ({
-      name,
-      message: '경계 A6: engine 은 전역 I/O 를 쓰지 않는다(호출자가 주입).',
-    })),
+    // globalThis.fetch 처럼 전역 객체를 거친 접근도 잡는다(목록 형식은 checkGlobalObject 가 꺼져 있다)
+    options: [
+      {
+        checkGlobalObject: true,
+        globals: IO_GLOBALS.map((name) => ({
+          name,
+          message: '경계 A6: engine 은 전역 I/O 를 쓰지 않는다(호출자가 주입).',
+        })),
+      },
+    ],
   },
   'bozone/a6-engine-clock': { files: ENGINE_FILES, level: 'warn' },
 };

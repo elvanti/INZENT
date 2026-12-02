@@ -143,7 +143,8 @@ export const SAMPLE_COVERAGE_MASTER: readonly CoverageMasterItem[] = [
     calcMethod: 'SUM',
     priority: 10,
     includeKeywords: ['유사암진단', '소액암진단', '갑상선암', '기타피부암', '경계성종양', '제자리암'],
-    excludeKeywords: ['유사암제외', '소액암제외', '납입지원', '납입면제', '수술', '입원'],
+    // 치료비(항암약물·방사선 등)는 진단비가 아니다(갑상선암 항암약물치료비 → CAN_08)
+    excludeKeywords: ['유사암제외', '소액암제외', '납입지원', '납입면제', '수술', '입원', '항암', '방사선', '약물'],
     isKeyReportItem: true,
   },
   {

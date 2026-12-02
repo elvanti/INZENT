@@ -1,6 +1,6 @@
 // 주민등록번호 13자리 입력(앞6-뒤7). 로직 없음: 유효성·체크섬은 부모가 주는 analyze(@bozone/shared analyzeRrn 기반)가 판단한다.
 // 뒤 7자리는 기본 가림, 보기 토글, 포커스가 입력·토글 밖으로 나가면 다시 가린다. 값은 로그·aria에 넣지 않는다.
-import { useRef, useState, type FocusEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { Button } from '../Button';
 import { Field, type FieldBaseProps } from '../Field';
 import styles from './RrnInput.module.css';
@@ -39,16 +39,26 @@ export function RrnInput({
   const [back7, setBack] = useState(defaultBack7);
   const [revealed, setRevealed] = useState(false);
   const backRef = useRef<HTMLInputElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  // 편집 화면은 값을 불러오기 전에 이 칸을 그린다 — 사용자가 아직 고치지 않았으면 늦게 온 기본값을 받아들인다
+  // (빈 기본값을 들고 있다가 앞자리만 고치면 빈 뒷자리를 내보내 불러온 값을 지웠다)
+  const edited = useRef(false);
+  useEffect(() => {
+    if (edited.current) return;
+    setFront(defaultFront6);
+    setBack(defaultBack7);
+  }, [defaultFront6, defaultBack7]);
 
   const result = analyze(front6, back7);
   const emit = (f: string, b: string) => {
+    edited.current = true;
     setFront(f);
     setBack(b);
     onChange({ front6: f, back7: b, valid: analyze(f, b).valid });
   };
+  // 포커스가 이 칸(두 입력·보기 버튼) 밖으로 나갈 때만 가린다. 버튼에도 단다(버튼에서 나가도 가린다)
   const onBlur = (e: FocusEvent) => {
-    if (e.relatedTarget === toggleRef.current || e.relatedTarget === backRef.current) return;
+    if (e.relatedTarget instanceof Node && rowRef.current?.contains(e.relatedTarget)) return;
     setRevealed(false);
   };
   const common = { autoComplete: 'off', spellCheck: false, disabled, onBlur } as const;
@@ -57,13 +67,15 @@ export function RrnInput({
     <Field {...field} labelAs="span">
       {(ctrl) => (
         <>
-          <div role="group" aria-label="주민등록번호" className={styles.row}>
+          <div role="group" aria-label="주민등록번호" className={styles.row} ref={rowRef}>
             <input
               {...common}
               type="text"
               inputMode="numeric"
               aria-label="주민등록번호 앞 6자리"
               aria-invalid={ctrl['aria-invalid']}
+              aria-describedby={ctrl['aria-describedby']}
+              aria-required={ctrl['aria-required']}
               className={styles.input}
               data-invalid={field.error ? '' : undefined}
               value={front6}
@@ -83,17 +95,19 @@ export function RrnInput({
               inputMode="numeric"
               aria-label="주민등록번호 뒤 7자리"
               aria-invalid={ctrl['aria-invalid']}
+              aria-describedby={ctrl['aria-describedby']}
+              aria-required={ctrl['aria-required']}
               className={styles.input}
               data-invalid={field.error ? '' : undefined}
               value={back7}
               onChange={(e) => emit(front6, digits(e.target.value, 7))}
             />
             <Button
-              ref={toggleRef}
               variant="ghost"
               className={styles.toggle}
               aria-pressed={revealed}
               onMouseDown={(e) => e.preventDefault()}
+              onBlur={onBlur}
               disabled={disabled}
               onClick={() => setRevealed((r) => !r)}
             >

@@ -1,6 +1,6 @@
 import { exportDevicePublicKey, generateDeviceKeyPair } from '@bozone/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { bearer, claimsOf, PW, startTestApp, type TestApp } from './support';
+import { bearer, claimsOf, orgWithKeyedPlanner, PW, startTestApp, type TestApp } from './support';
 
 // TASK-031 서버 부분: 첫 기기 등록(키 없는 사용자만), 세션 기기 연결(dev 클레임), 키 설정 확인, 수신자 공개키 목록.
 // 브라우저 역할은 crypto-core(non-extractable 키쌍)로 흉내 낸다.
@@ -48,8 +48,9 @@ describe('첫 기기·세션 기기', () => {
   it('목록·키 설정 확인, 새 로그인 세션은 기기 사용 선언으로 dev를 받는다(남의 기기 404)', async () => {
     const list = await call('GET', '/devices', me.token);
     expect(list.json()).toMatchObject({ keySetupDoneAt: null, items: [{ id: deviceId, status: 'active', generation: 1 }] });
-    expect((await call('POST', '/me/key-setup-ack', me.token)).statusCode).toBe(200);
-    expect((await call('GET', '/devices', me.token)).json().keySetupDoneAt).not.toBeNull();
+    const ack = await call('POST', '/me/key-setup-ack', me.token);
+    expect(ack.statusCode).toBe(200);
+    expect((await call('GET', '/devices', me.token)).json().keySetupDoneAt).toBe(ack.json().keySetupDoneAt);
 
     const again = await login('d@x.com', false);
     expect(claimsOf(again.token).dev).toBeNull();
@@ -67,5 +68,13 @@ describe('첫 기기·세션 기기', () => {
     expect(Buffer.from(r.json().keys[0].publicKey, 'base64url')).toHaveLength(65);
     const stranger = await login('s2@x.com');
     expect((await call('GET', `/recipient-keys?ownerUserId=${stranger.userId}`, tok)).statusCode).toBe(404);
+  });
+});
+
+describe('수신자 키 세대(대리 입력)', () => {
+  it('같은 조직의 다른 구성원(소유자)이 설계사 키를 받을 때도 세대가 온다(key_generation RLS 는 본인 행만)', async () => {
+    const { ownerToken, planner } = await orgWithKeyedPlanner(t, 'rkgen');
+    const r = await call('GET', `/recipient-keys?ownerUserId=${planner.userId}`, ownerToken);
+    expect(r.json()).toMatchObject({ ownerUserId: planner.userId, generation: 1, keys: [{ deviceKeyId: planner.deviceId }] });
   });
 });

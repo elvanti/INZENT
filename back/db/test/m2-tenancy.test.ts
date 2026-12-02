@@ -81,8 +81,14 @@ describe('권한 승격 차단', () => {
   });
 
   it('owner는 admin을 정지할 수 있다', SLOW, async () => {
-    const r = await inTenant(t.db, owner, (tx) => tx.execute(sql`update app.membership set status = 'active' where user_id = ${AA}`));
-    expect(affected(r)).toBe(1);
+    try {
+      const r = await inTenant(t.db, owner, (tx) => tx.execute(sql`update app.membership set status = 'suspended' where user_id = ${AA}`));
+      expect(affected(r)).toBe(1);
+      const s = await t.pg.query<{ status: string }>(`select status from app.membership where tenant_id = $1 and user_id = $2`, [TA, AA]);
+      expect(s.rows[0]!.status).toBe('suspended');
+    } finally {
+      await t.pg.query(`update app.membership set status = 'active' where tenant_id = $1 and user_id = $2`, [TA, AA]);
+    }
   });
 
   it.each([

@@ -68,6 +68,12 @@ export function claimValuesEncWrite(b64: string | null | undefined, dekId: strin
   return { envelope: v, column: sql`, values_enc`, value: sql`, ${v}::bytea`, set: sql`, values_enc = ${v}::bytea` };
 }
 
+/** 고객 수정 SQL 에 끼우는 '저장된 주민번호 13자리 지우기' 조각(앞6·뒤1이 바뀌었을 때). 암호문 열 이름은 이 모듈에만 둔다(R9) */
+const dataKeyConflict = () =>
+  new HttpError(409, 'data_key_conflict', '이미 다른 내용으로 등록된 키입니다. 다시 시도해 주세요.');
+
+export const clearStoredRrn = () => sql`, rrn_enc = null`;
+
 /**
  * 청구 민감 템플릿 값 서버 암호화 쓰기 조각(SE-06). sensitive = 민감 필드만 모은 값(undefined = 바꾸지 않음, 빈 객체 = 지움).
  * 업무 트랜잭션 밖에서 부른다(키를 빌린다). 결과를 claims 라우트가 생성·수정 SQL 에 끼운다.
@@ -274,21 +280,25 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 ],
                 sql`, `,
               )}
-                where id = ${req.params.id} and version = ${b.version}
-                returning id, version, true as "hasRrn", true as "hasMedicalNote"`),
+                where id = ${req.params.id} and version = ${b.version} and deleted_at is null
+                returning id, version, rrn_stored as "hasRrn", medical_note_stored as "hasMedicalNote"`),
             )[0];
-            if (!r)
+            if (!r) {
+              // 지금 version 으로 가린다(읽은 뒤 다른 수정이 커밋됐으면 409)
+              const live = rowsOf<{ version: number }>(
+                await tx.execute(
+                  sql`select version from app.customer where id = ${req.params.id} and deleted_at is null`,
+                ),
+              )[0];
+              if (!live) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
               throw new HttpError(
-                cur.version !== b.version ? 409 : 403,
-                cur.version !== b.version ? 'version_conflict' : 'forbidden',
+                live.version !== b.version ? 409 : 403,
+                live.version !== b.version ? 'version_conflict' : 'forbidden',
                 '수정할 수 없습니다.',
               );
-            return {
-              id: r.id,
-              version: r.version,
-              hasRrn: rrn !== undefined ? rrn !== null : true,
-              hasMedicalNote: med !== undefined ? med !== null : true,
-            };
+            }
+            // 보내지 않은 항목도 실제 저장 여부(계산 열)로 답한다
+            return { id: r.id, version: r.version, hasRrn: r.hasRrn, hasMedicalNote: r.hasMedicalNote };
           })
           .catch(mapDbError);
       },
@@ -410,7 +420,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           },
         },
       },
-      async (req) => {
+      async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
         permit(req, 'customer.sensitive.read', now());
@@ -434,6 +444,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           });
           return { r, wraps };
         });
+        void reply.header('cache-control', 'no-store');
         return {
           accountEnc: b64url(out.r.enc),
           wraps: out.wraps.map((w) => ({
@@ -581,7 +592,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           },
         },
       },
-      async (req) => {
+      async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
         permit(req, 'customer.sensitive.read', now()); // 민감 권한: 최근 MFA 필요(mfa_required)
@@ -612,6 +623,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           });
           return { c, wraps };
         });
+        void reply.header('cache-control', 'no-store');
         return {
           rrnEnc: out.c.rrn ? b64url(out.c.rrn) : null,
           medicalNoteEnc: out.c.med ? b64url(out.c.med) : null,
@@ -709,7 +721,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           },
         },
       },
-      async (req) => {
+      async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
         if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
@@ -730,6 +742,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           return r;
         });
         if (!w) throw new HttpError(404, 'not_found', '이 기기로 열 수 있는 파일이 아닙니다.');
+        void reply.header('cache-control', 'no-store');
         return { dataKeyId: w.dataKeyId, alg: w.alg, enc: b64url(w.enc), wrappedDek: b64url(w.wrappedDek) };
       },
     );
@@ -754,7 +767,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           },
         },
       },
-      async (req) => {
+      async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
         if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
@@ -781,6 +794,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           return row;
         });
         if (!r) throw new HttpError(404, 'not_found', '이 기기로 열 수 있는 서명 획이 없습니다.');
+        void reply.header('cache-control', 'no-store');
         return {
           strokeEnc: b64url(r.stroke),
           dataKeyId: r.dataKeyId,
@@ -851,6 +865,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         // 1) 청구·대상 확인(R03e, B-1: 실패하면 DEK를 넣지 않는다. 2)의 crypto와 같은 범위 — 요청자 소유 청구만) → DEK
         //    (문서 소유자 = 청구 소유 planner = 요청자 본인 — 문서 행 정책이 강제). 청구 상태 규칙(409 rule_violation)은 2)의 문서 행 트리거가 검사한다.
+        let reused = false;
         await deps.db
           .tenant(ctxOf(req), async (tx) => {
             const rows = rowsOf<{ seq: number; version: number }>(
@@ -865,14 +880,54 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             for (const d of req.body.documents)
               if (!seqs.includes(d.targetSeq))
                 throw new HttpError(400, 'bad_target', `대상 ${d.targetSeq}번이 없습니다.`);
-            await insertDataKey(tx, req, a.sub, req.body.dataKey);
+            // 재시도: 앞선 요청이 DEK 만 넣고 2)에서 실패했으면(청구 version 이 바뀌는 등) 아직 어떤 파일도 쓰지 않은 그 DEK 를 다시 쓴다.
+            // 그대로 넣으면 같은 봉투 묶음의 재시도가 DEK 중복으로 영영 실패한다
+            const orphan = rowsOf(
+              await tx.execute(sql`select 1 from app.data_key k where k.id = ${req.body.dataKey.id} and k.owner_user_id = ${a.sub}
+                                     and not exists (select 1 from app.file_object f where f.data_key_id = k.id)`),
+            ).length;
+            if (!orphan) await insertDataKey(tx, req, a.sub, req.body.dataKey);
+            else {
+              // 같은 묶음의 재시도인지 확인한다(다른 용도의 키·다른 묶음이면 그 DEK 로 문서를 쓰지 않는다). 세대는 여기서,
+              // 래핑은 bz_app 이 읽을 수 없어 2)에서 이 기기 래핑본으로 대조한다
+              reused = true;
+              const g = rowsOf<{ generation: number }>(
+                await tx.execute(sql`select generation from app.data_key where id = ${req.body.dataKey.id}`),
+              )[0];
+              if (g?.generation !== req.body.dataKey.generation) throw dataKeyConflict();
+            }
           })
           .catch(mapDbError);
         // 2) 파일·문서 행
         const items = await deps.db
           .crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+            if (reused) {
+              const mine = req.body.dataKey.wraps.find((w) => w.deviceKeyId.toLowerCase() === a.dev!.toLowerCase());
+              const stored = rowsOf<{ enc: Uint8Array; wrapped_dek: Uint8Array }>(
+                await tx.execute(sql`select enc, wrapped_dek from app.data_key_wrap
+                                       where data_key_id = ${req.body.dataKey.id} and device_key_id = ${a.dev}`),
+              )[0];
+              const same = (x: Uint8Array, y: Uint8Array) => Buffer.from(x).equals(Buffer.from(y));
+              if (
+                !mine ||
+                !stored ||
+                !same(fromB64url(mine.enc), stored.enc) ||
+                !same(fromB64url(mine.wrappedDek), stored.wrapped_dek)
+              )
+                throw dataKeyConflict();
+            }
+            // 청구를 잠가 document-ready 의 본문 확인과 겹치지 않게 한다(확인하는 사이 새 문서가 끼어들면 본문 없는 문서로 준비 완료가 된다)
             if (req.body.expectedVersion !== undefined)
               await assertClaimVersion(tx, req.params.id, req.body.expectedVersion);
+            else await tx.execute(sql`select 1 from app.claim where id = ${req.params.id} for update`);
+            // 청구 잠금 뒤 다시 본다: 같은 키로 겹친 다른 요청이 먼저 파일을 썼으면 이 요청은 재시도가 아니다
+            if (
+              reused &&
+              rowsOf(
+                await tx.execute(sql`select 1 from app.file_object where data_key_id = ${req.body.dataKey.id} limit 1`),
+              ).length
+            )
+              throw dataKeyConflict();
             const targets = rowsOf<{ id: string; seq: number }>(
               await tx.execute(sql`select t.id, t.seq from app.claim_target t join app.claim c on c.id = t.claim_id
                                     where t.claim_id = ${req.params.id} and c.deleted_at is null`),
@@ -933,8 +988,10 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         return deps.db
           .crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
+            // 청구를 먼저 잠근다: 문서 등록도 같은 잠금을 잡으므로 본문을 확인하는 동안 문서가 바뀌지 않는다
             if (req.body?.expectedVersion !== undefined)
               await assertClaimVersion(tx, req.params.id, req.body.expectedVersion);
+            else await tx.execute(sql`select 1 from app.claim where id = ${req.params.id} for update`);
             const keys = rowsOf<{ key: string }>(
               await tx.execute(sql`select f.storage_key as key from app.claim_document d join app.claim_target t on t.id = d.claim_target_id
                                      join app.file_object f on f.id = d.file_id

@@ -48,7 +48,7 @@ function TotpSection() {
       const r = await authApi.totpConfirm(accessToken, code.trim());
       setCodes(r.recoveryCodes);
       setSetup(null);
-      dispatch(sessionActions.setSession({ accessToken, me: await authApi.me(accessToken) }));
+      dispatch(sessionActions.setSession({ accessToken, me: await authApi.me(accessToken), guard: true }));
     });
   };
 

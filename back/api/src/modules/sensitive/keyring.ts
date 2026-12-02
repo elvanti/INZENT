@@ -73,6 +73,8 @@ export class TenantKeyring {
   readonly #maxEntries: number;
   readonly #now: () => number;
   readonly #timer: NodeJS.Timeout;
+  /** close() 뒤: 늦게 끝난 해제가 캐시를 다시 채우지 않게(타이머가 멈춰 아무도 지우지 않는다) */
+  #closed = false;
 
   constructor(
     private readonly kek: KekProvider,
@@ -118,6 +120,7 @@ export class TenantKeyring {
 
   /** 종료: 캐시를 0으로 채우고 타이머를 멈춘다 */
   close(): void {
+    this.#closed = true;
     clearInterval(this.#timer);
     this.evict();
   }
@@ -180,10 +183,16 @@ export class TenantKeyring {
   /** 넣고 빌려준다(refs 1). 같은 id 가 이미 있으면(동시 해제) 새 것을 0으로 채우고 기존 것을 빌려준다 */
   #put(ctx: KekContext, key: Buffer): Entry {
     const old = this.#cache.get(ctx.dekId);
-    if (old) {
+    // 만료된 기존 항목은 빌려주지 않는다(다음 청소 전이라도) — 새 해제본으로 바꾼다
+    if (old && old.expiresAt <= this.#now()) this.#drop(old);
+    else if (old) {
       key.fill(0);
       old.refs++;
       return old;
+    }
+    if (this.#closed) {
+      // 닫힌 뒤 끝난 해제: 이번 사용에만 빌려주고 캐시에 넣지 않는다(돌려받으면 0 채움)
+      return { id: ctx.dekId, tenantId: ctx.tenantId, purpose: ctx.purpose, key, expiresAt: 0, refs: 1, dead: true };
     }
     while (this.#cache.size >= this.#maxEntries) this.#drop(this.#cache.values().next().value as Entry);
     const e: Entry = {

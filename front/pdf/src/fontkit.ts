@@ -25,6 +25,8 @@ export function patchFontkit(fontkit: Fontkit): Fontkit {
       const createSubset = font.createSubset.bind(font);
       font.createSubset = () => {
         const subset = createSubset() as unknown as SubsetInternals;
+        // CFF(OTF) 부분집합은 _addGlyph·glyf 가 없다 — 패치 대상(TrueType glyf 4바이트 정렬)이 아니니 그대로 쓴다
+        if (typeof subset._addGlyph !== 'function') return subset;
         const add = subset._addGlyph.bind(subset);
         subset._addGlyph = (gid: number) => {
           const r = add(gid);

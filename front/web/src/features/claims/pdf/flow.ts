@@ -252,11 +252,20 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
           throw new Error(
             `${insurer} 청구서에 주민번호 13자리가 필요합니다: ${[...new Set(noRrn)].map((r) => PARTY_ROLE_LABELS[r] ?? r).join(', ')}. 고객 정보에서 주민번호 전체를 입력·저장해 주세요.`,
           );
+        if (o.droppedRows.length)
+          throw new Error(
+            `${insurer} 원본 청구서에 칸이 모자라 찍히지 않는 행이 있습니다: ${o.droppedRows.join(', ')}. 행 수를 줄이거나 내용을 합쳐 주세요.`,
+          );
         const r = await assembleBundle({
           form: { template: base.pdf, font, fields: o.fields },
           attachments,
           meta: { title: `청구 ${claim.claimNo}번` },
         });
+        // 최소 글자 크기로 줄여도 칸을 넘으면 뒤 줄이 잘린다 — 잘린 채로 보내지 않는다
+        if (r.overflow.length)
+          throw new Error(
+            `${insurer} 원본 청구서 칸을 넘는 항목이 있습니다: ${[...new Set(r.overflow.map((i) => o.labels[i] ?? String(i)))].join(', ')}. 내용을 줄여 주세요.`,
+          );
         // 원본 양식 칸은 좁아 최소 글자 크기로 줄여 찍는다(넘침으로 막지 않음). 쪽 상한만 본다
         if (r.pageCount > maxPages)
           throw new Error(`청구서가 ${maxPages}쪽을 넘습니다(${r.pageCount}쪽). 첨부를 줄여 주세요.`);

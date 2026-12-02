@@ -22,6 +22,8 @@ export interface FieldProps extends FieldBaseProps {
   /** 라벨이 <label for>가 아니라 그룹 이름일 때(주민번호 2칸 등) */
   labelAs?: 'label' | 'span';
   labelId?: string;
+  /** 호출자가 컨트롤 id 를 정했으면 그 id 로 라벨을 잇는다(생성 id 와 어긋나지 않게) */
+  controlId?: string | undefined;
 }
 
 export function Field({
@@ -34,8 +36,10 @@ export function Field({
   children,
   labelAs = 'label',
   labelId,
+  controlId,
 }: FieldProps) {
-  const id = useId();
+  const generated = useId();
+  const id = controlId || generated;
   const helpId = help ? `${id}-help` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;

@@ -19,7 +19,8 @@ export function AppShell({ items, role, activeHref, renderLink, brand, footer, c
       />
       <SidebarInset>
         <Topbar {...topbar} />
-        <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 md:p-6">{children}</main>
+        {/* SidebarInset 이 이미 main 이다 — 보이는 main 은 하나만 */}
+        <div className="mx-auto w-full max-w-[1280px] flex-1 p-4 md:p-6">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

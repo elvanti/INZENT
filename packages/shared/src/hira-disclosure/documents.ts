@@ -34,9 +34,12 @@ export function parseAmount(s: string): number | null {
   return /^-?\d+$/.test(t) ? Number(t) : null;
 }
 
+/** 'YYYY-M-D' 등 → 'YYYY-MM-DD'. 달력에 없는 날(2025-02-29 등)은 null(그대로 두면 날짜 계산이 다음 달로 넘어간다) */
 export function parseDate(s: string): string | null {
   const m = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(s);
   if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) return null;
   return `${m[1]}-${m[2]!.padStart(2, '0')}-${m[3]!.padStart(2, '0')}`;
 }
 
@@ -180,7 +183,8 @@ export function mergeHiraDocuments(input: readonly ParsedHiraDocument[]): HiraHi
   if (!kinds.has(HiraDocKind.BASIC)) warnings.push('기본진료정보가 없어 상병을 알 수 없음 — 판정 불가에 가까움');
   if (!kinds.has(HiraDocKind.DETAIL)) warnings.push('세부진료정보가 없어 수술·검사 여부를 볼 수 없음');
   if (!kinds.has(HiraDocKind.PRESCRIPTION)) warnings.push('처방조제정보가 없어 투약일수를 볼 수 없음');
-  const printed = docs
+  // 출력일은 내용이 같아 뺀 파일까지 모두에서 읽는다(같은 내용을 다른 날 출력했으면 최근 날이 기준일, 어긋남도 알린다)
+  const printed = input
     .map((d) => d.printedOn)
     .filter((x): x is string => !!x)
     .sort();
@@ -217,15 +221,23 @@ export function crossCheckSummary(basic: readonly BasicVisit[], summary: readonl
     else c.out += v.days;
     counted.set(key(v.provider), c);
   }
-  const out: string[] = [];
+  // 요약도 기관별로 먼저 더한다(한 기관이 여러 줄로 나뉘어 나오면 줄마다 비교해 어긋남을 잘못 알렸다)
+  const summed = new Map<string, { provider: string; inp: number; out: number }>();
   for (const s of summary) {
-    const c = counted.get(key(s.provider)) ?? { inp: 0, out: 0 };
-    if (c.inp !== s.inpatientDays || c.out !== s.outpatientDays) {
+    const c = summed.get(key(s.provider)) ?? { provider: s.provider, inp: 0, out: 0 };
+    c.inp += s.inpatientDays;
+    c.out += s.outpatientDays;
+    summed.set(key(s.provider), c);
+  }
+  const out: string[] = [];
+  for (const [k, s] of summed) {
+    const c = counted.get(k) ?? { inp: 0, out: 0 };
+    if (c.inp !== s.inp || c.out !== s.out) {
       out.push(
-        `진료정보요약과 기본진료정보가 다름: ${s.provider} 요약 입원 ${s.inpatientDays}일·외래 ${s.outpatientDays}일, 기본진료정보 입원 ${c.inp}일·외래 ${c.out}일`,
+        `진료정보요약과 기본진료정보가 다름: ${s.provider} 요약 입원 ${s.inp}일·외래 ${s.out}일, 기본진료정보 입원 ${c.inp}일·외래 ${c.out}일`,
       );
     }
-    counted.delete(key(s.provider));
+    counted.delete(k);
   }
   for (const k of counted.keys()) out.push(`기본진료정보의 '${k}'가 진료정보요약에 없음`);
   return out;

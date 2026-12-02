@@ -49,18 +49,27 @@ async function makeDocs() {
 }
 
 describe('청구 문서 → document_ready → 전송 시작', () => {
+  let early: Awaited<ReturnType<typeof makeDocs>>;
   it('서명 전(draft)에는 문서 등록 불가(409)', async () => {
-    expect((await call('POST', `/claims/${claimId}/documents`, (await makeDocs()).body)).json().error.code).toBe('rule_violation');
+    early = await makeDocs();
+    expect((await call('POST', `/claims/${claimId}/documents`, early.body)).json().error.code).toBe('rule_violation');
   });
 
   it('signed → 문서 등록 → 본문 업로드 전 document-ready는 409 → 업로드 후 document_ready, 대상도 document_ready', async () => {
     const img = await encryptFor(t, P.fresh, tenantId, P.userId, new Uint8Array(32).fill(1), 7);
     const imgId = (await call('POST', '/files', { purpose: 'signature_image', mime: 'image/png', sizeBytes: 32, cipherBytes: img.envelope.length, sha256Cipher: hex(img.envelope), dataKey: img.dataKey })).json().fileId;
+    await t.app.inject({ method: 'PUT', url: `/v1/files/${imgId}/content`, headers: { ...bearer(P.fresh), 'content-type': 'application/octet-stream' }, payload: Buffer.from(img.envelope) });
     await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: imgId, previewSha256: 'a'.repeat(64) });
     const v = (await call('GET', `/claims/${claimId}`)).json().version;
     expect((await call('POST', `/claims/${claimId}/status`, { to: 'signed', version: v })).json().status).toBe('signed');
 
-    const { body, envs } = await makeDocs();
+    // 같은 DEK id 에 다른 키 묶음(다른 래핑)을 실으면 그 DEK 로 문서를 쓰지 않는다(문서를 열 수 없게 되므로)
+    const other = await makeDocs();
+    const forged = { ...other.body, dataKey: { ...other.body.dataKey, id: early.body.dataKey.id } };
+    expect((await call('POST', `/claims/${claimId}/documents`, forged)).json().error.code).toBe('data_key_conflict');
+
+    // 서명 전에 실패한 요청을 같은 묶음(같은 DEK)으로 다시 보낸다: DEK 는 앞 요청에서 이미 들어갔다
+    const { body, envs } = early;
     const reg = await call('POST', `/claims/${claimId}/documents`, body);
     expect(reg.statusCode).toBe(201);
     const items = reg.json().items as { fileId: string; targetSeq: number }[];

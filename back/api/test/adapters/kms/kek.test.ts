@@ -149,7 +149,7 @@ describe('AwsKmsKekProvider: 타임아웃·재시도(M2)와 SDK 직렬화 계약
     expect(kmsClientConfig(opts)).toMatchObject({
       region: 'ap-northeast-2',
       maxAttempts: KMS_MAX_ATTEMPTS,
-      requestHandler: { connectionTimeout: KMS_CONNECTION_TIMEOUT_MS, requestTimeout: KMS_REQUEST_TIMEOUT_MS },
+      requestHandler: { connectionTimeout: KMS_CONNECTION_TIMEOUT_MS, requestTimeout: KMS_REQUEST_TIMEOUT_MS, throwOnRequestTimeout: true },
     });
     expect(KMS_REQUEST_TIMEOUT_MS).toBeLessThanOrEqual(5000);
     expect(KMS_MAX_ATTEMPTS).toBeLessThanOrEqual(3);

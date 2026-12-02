@@ -138,3 +138,12 @@ describe('compose 가 넘기는 빈 문자열 env', () => {
     expect(errorOf({ ...composeApi, BZ_SMTP_HOST: '' })).toContain('BZ_SMTP_HOST');
   });
 });
+
+describe('운영 계열의 http 주소', () => {
+  it.each(['production', 'staging'])('%s: BZ_WEB_BASE_URL 은 https 만, BZ_S3_ENDPOINT 의 http 는 loopback·seaweedfs 만', (env) => {
+    expect(errorOf({ ...ok, BZ_ENV: env, BZ_WEB_BASE_URL: 'http://app.example.com' })).toContain('BZ_WEB_BASE_URL');
+    expect(errorOf({ ...ok, BZ_ENV: env, BZ_S3_ENDPOINT: 'http://s3.example.com' })).toContain('BZ_S3_ENDPOINT');
+    expect(errorOf({ ...ok, BZ_ENV: env, BZ_S3_ENDPOINT: 'http://seaweedfs:8333' })).toBe('');
+    expect(errorOf({ ...ok, BZ_ENV: env, BZ_S3_ENDPOINT: 'https://s3.example.com' })).toBe('');
+  });
+});

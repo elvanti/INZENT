@@ -87,6 +87,8 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
   const [accidentType, setAccidentType] = useState<ClaimAccidentType | null>(null);
   const [accidentDate, setAccidentDate] = useState('');
   const [minor, setMinor] = useState(false);
+  /** 불러올 때의 미성년 여부(바꾸면 저장 전 확인) */
+  const [baseMinor, setBaseMinor] = useState<boolean | undefined>(undefined);
   const [values, setValues] = useState<Values>({});
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
@@ -111,6 +113,10 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     setSignMode(c.signMode);
     setAccidentType(c.accidentType);
     setAccidentDate(c.accidentDate ?? '');
+    // 청구에 미성년 열은 없다 — 친권 행사 값(미성년일 때만 저장 가능)이 있으면 미성년으로 복원한다(서버 파생 규칙과 같다)
+    const wasMinor = (c.values as Values).guardian_mode != null;
+    setMinor(wasMinor);
+    setBaseMinor(wasMinor);
     setBaseClaim(c);
     if (resetSensitive) {
       setValues(c.values as Values);
@@ -142,7 +148,8 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     [accidentType, minor],
   );
   if (id && !existing.data && !existing.isError) return <p role="status">불러오는 중…</p>;
-  if (id && existing.isError)
+  // 다시 받기만 실패했으면(이전 데이터가 남아 있으면) 폼·오류·다시 시도 버튼을 그대로 둔다
+  if (id && existing.isError && !existing.data)
     return (
       <Notice role="alert" tone="danger">
         {errorOf(existing.error).message}
@@ -287,7 +294,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     };
     const sensitiveChanged =
       sensitive !== undefined && sensitiveChange(sensitive.current, sensitive.original) !== undefined;
-    const contentChanged = base !== undefined && claimContentChanged(content, base);
+    const contentChanged = base !== undefined && claimContentChanged(content, base, baseMinor);
     if (!id || !(sensitiveChanged || contentChanged)) return void save(input);
     // 바뀐 내용 저장 = 서명 무효·링크 회수(D-054) → 저장 직전 서버에서 다시 센 뒤 확인(검토 M1·L1)
     setBusy(true);

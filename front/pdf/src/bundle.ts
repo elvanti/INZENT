@@ -74,7 +74,20 @@ export async function assembleBundle(input: BundleInput): Promise<BundleResult> 
     let pages;
     try {
       const src = await PDFDocument.load(bytes, { updateMetadata: false });
-      if (strip) for (const p of src.getPages()) for (const k of PAGE_ACTIVE) p.node.delete(k);
+      if (strip) {
+        // 채워진 양식 PDF 의 보이는 값(위젯 모양)은 /Annots 에 있다 — 지우기 전에 쪽 내용으로 옮긴다(flatten). 양식이 없으면 그대로
+        try {
+          const f = src.getForm();
+          // pdf-lib flatten 은 숨김 플래그를 보지 않고 모든 위젯을 그린다 — 숨김(Hidden 2·NoView 32) 위젯은 빈 모양으로 바꿔 둔다
+          const blank = src.context.register(src.context.formXObject([]));
+          for (const field of f.getFields())
+            for (const w of field.acroField.getWidgets()) if (w.getFlags() & (2 | 32)) w.setNormalAppearance(blank);
+          f.flatten();
+        } catch {
+          // 망가진 양식 정의: 값 보존은 못 하지만 묶음은 만든다(능동 콘텐츠 제거가 우선)
+        }
+        for (const p of src.getPages()) for (const k of PAGE_ACTIVE) p.node.delete(k);
+      }
       pages = await out.copyPages(src, src.getPageIndices());
     } catch {
       throw new TypeError(`${what}를 읽지 못했습니다(암호가 걸렸거나 손상).`);

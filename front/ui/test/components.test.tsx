@@ -10,6 +10,9 @@ import { CloseIcon } from '../src/icons';
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  // 테스트가 단 spy·전역 대체를 실패해도 되돌린다(뒤 테스트로 새지 않게)
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 async function noAxeViolations(el: Element = document.body) {
   const r = await axe.run(el, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });

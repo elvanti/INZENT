@@ -66,7 +66,10 @@ export function validateCustomerInput(input: unknown): CustomerValidation {
   else if (name.length > NAME_MAX_LENGTH) fail('name', `이름은 ${NAME_MAX_LENGTH}자 이하로 입력해 주세요.`);
 
   const phone = normalizePhone(v.phone);
-  if (phone !== null && !isValidPhone(phone)) fail('phone', '전화번호 형식이 올바르지 않습니다.');
+  // 숫자가 하나도 없는 입력('abc')은 null 로 정규화돼 지우기로 읽혔다 — 비우지 않은 칸은 형식 오류로
+  if (phone === null && typeof v.phone === 'string' && v.phone.trim() !== '')
+    fail('phone', '전화번호 형식이 올바르지 않습니다.');
+  else if (phone !== null && !isValidPhone(phone)) fail('phone', '전화번호 형식이 올바르지 않습니다.');
 
   const birthRaw = emptyToNull(v.birthDate);
   let birthDate = normalizeBirthDate(birthRaw);

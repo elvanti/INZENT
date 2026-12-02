@@ -222,6 +222,9 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
 
   /** 본인 등록 행 + 새 기기 공개키. 승인 기기 검사는 호출자가 한다 */
   const loadEnrollment = async (tx: Tx, userId: string, id: string) => {
+    // 등록 단위로 직렬화한다: 상태를 읽고(승인 증명이 필요한지 정하고) DB 함수가 그 상태로 동작할 때까지 확인(confirm)이 끼어들지 않게.
+    // bz_app 은 등록 행을 FOR UPDATE 로 잠글 수 없어 같은 키의 advisory 잠금을 모든 등록 경로가 이 함수에서 잡는다
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bz:device-enroll:${id.toLowerCase()}`}, 0))`);
     const e = rowsOf<EnrollmentRow>(
       await tx.execute(sql`select e.id, e.status, e.approver_device_key_id as approver, e.new_device_key_id as "newDeviceId",
                                   d.alg, d.public_key as "publicKey", ${VERIFIED_AT} as "codeVerifiedAt"
@@ -791,6 +794,8 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             assertApprover(e, dev);
             // 재래핑 단계가 아니면 아래 DB 함수가 거부한다(기존 동작: enroll_state·no_active_keys)
             if (e.status === 'rewrapping') assertApproverProof(e, dev, req.headers['x-approver-proof']);
+            // 폐기와 같은 사용자 잠금: pending 으로 읽고 증명 없이 폐기하는 요청과 활성화가 엇갈려, 활성 기기가 증명 없이 폐기되지 않게
+            await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('bz:device-revoke:' || ${a.sub}, 0))`);
             const d = rowsOf<{ id: string }>(
               await tx.execute(sql`select app.device_enroll_activate(${req.params.id}) id`),
             )[0]!.id;
@@ -833,13 +838,14 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         if (!a.dev) throw new HttpError(403, 'device_required', '기기 폐기는 이미 쓰고 있는 다른 기기에서 해 주세요.');
         const dev = a.dev;
-        if (dev === req.params.id) throw selfRevoke();
+        const target = req.params.id.toLowerCase(); // z.uuid() 는 대문자도 받는다 — DB·비교·증명 문맥을 한 표기로
+        if (dev === target) throw selfRevoke();
         const k = await deps.db.user(a.sub, async (tx) => {
           const ds = rowsOf<{ id: string } & DeviceKeyRow>(
             await tx.execute(sql`select id, alg, public_key as "publicKey" from app.device_key
-                                  where user_id = ${a.sub} and status = 'active' and id in (${req.params.id}, ${dev})`),
+                                  where user_id = ${a.sub} and status = 'active' and id in (${target}, ${dev})`),
           );
-          if (!ds.some((d) => d.id === req.params.id))
+          if (!ds.some((d) => d.id === target))
             throw new HttpError(404, 'device_not_found', '폐기할 수 있는 기기가 아닙니다.');
           const k = ds.find((d) => d.id === dev);
           if (!k) throw new HttpError(403, 'device_required', '기기 폐기는 이미 쓰고 있는 다른 기기에서 해 주세요.');
@@ -849,16 +855,16 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const c = revokeChallenge(pepper, {
           userId: a.sub,
           sid: a.sid,
-          targetId: req.params.id,
+          targetId: target,
           deviceId: dev,
           issuedAt,
         });
         void reply.header('cache-control', 'no-store');
         return {
-          deviceId: req.params.id,
+          deviceId: target,
           issuedAt,
           expiresAt: new Date(issuedAt + REVOKE_PROOF_TTL_MS).toISOString(),
-          challenge: await seal(c, dev, k, req.params.id, REVOKE_CHALLENGE_FIELD_TYPE),
+          challenge: await seal(c, dev, k, target, REVOKE_CHALLENGE_FIELD_TYPE),
         };
       },
     );
@@ -885,6 +891,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         const a = req.auth!;
         const { reason, proof, issuedAt } = req.body;
+        const targetId = req.params.id.toLowerCase();
         const at = now();
         const to = await deps.db
           .user(a.sub, async (tx) => {
@@ -896,7 +903,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 sql`select id, status from app.device_key where user_id = ${a.sub} and status in ('pending','active')`,
               ),
             );
-            const target = ds.find((d) => d.id === req.params.id);
+            const target = ds.find((d) => d.id === targetId);
             if (!target) throw new HttpError(404, 'device_not_found', '폐기할 수 있는 기기가 아닙니다.');
             if (!isMfaFresh(a.mfa_at, at)) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
             const active = target.status === 'active';
@@ -930,12 +937,12 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               // 세션 생존 확인: 같은 dev를 다시 기록(동작 변화 없음). 폐기·만료된 세션이면 예외 → 401(무상태 access만 남은 경우, S1b)
               await tx.execute(sql`select app.auth_session_bind_device(${a.sid}, ${dev})`);
             }
-            await tx.execute(sql`select app.device_revoke(${req.params.id}, ${reason})`);
+            await tx.execute(sql`select app.device_revoke(${targetId}, ${reason})`);
             await audit(tx, req, {
               action: 'device_revoke',
               actorId: a.sub,
               entityType: 'device_key',
-              entityId: req.params.id,
+              entityId: targetId,
               meta: { reason },
             });
             return active ? emailOf(tx, a.sub) : null;
@@ -950,7 +957,7 @@ export function deviceEnrollmentRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             return mapEnrollError(e);
           });
         await notify(req, to, DEVICE_MAILS.revoked, 'device_revoked');
-        return { deviceId: req.params.id, status: 'revoked' as const };
+        return { deviceId: targetId, status: 'revoked' as const };
       },
     );
   };

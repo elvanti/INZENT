@@ -1,0 +1,20 @@
+# 운영(BZ_ENV=production) 덧붙임. 공통 compose.yml 위에 얹는다:
+#   docker compose -f infra/compose/compose.yml -f infra/compose/compose.production.yml --env-file infra/compose/.env up -d
+# 운영 api 설정 검증이 요구하지만 공통 파일에는 없는 것(스테이징은 mailpit·로컬 KEK 라 필요 없다):
+#   - SMTP 비밀번호(SES SMTP 자격, BZ_MAILER=smtp + BZ_SMTP_USER 와 짝)
+#   - KMS 키 ARN·리전(BZ_KEK_PROVIDER=aws-kms), KMS 자격(Lightsail 은 인스턴스 역할이 없어 파일로 준다, D-060 ④)
+# 비밀은 공통 파일과 같이 BZ_SECRETS_DIR 의 파일(0400)로만 준다(R43).
+services:
+  api:
+    environment:
+      BZ_KMS_KEY_ID: ${BZ_KMS_KEY_ID:?BZ_KMS_KEY_ID 필요(aws-kms 키 ARN)}
+      BZ_KMS_REGION: ${BZ_KMS_REGION:-ap-northeast-2}
+      BZ_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      BZ_KMS_ACCESS_KEY_ID_FILE: /run/secrets/kms_access_key_id
+      BZ_KMS_SECRET_ACCESS_KEY_FILE: /run/secrets/kms_secret_access_key
+    secrets: [smtp_password, kms_access_key_id, kms_secret_access_key]
+
+secrets:
+  smtp_password: { file: '${BZ_SECRETS_DIR:-./secrets}/smtp_password' }
+  kms_access_key_id: { file: '${BZ_SECRETS_DIR:-./secrets}/kms_access_key_id' }
+  kms_secret_access_key: { file: '${BZ_SECRETS_DIR:-./secrets}/kms_secret_access_key' }

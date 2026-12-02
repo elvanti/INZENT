@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OtpInput } from '../src/otp-input';
 import { QrCode } from '../src/qr-code';
 import { RrnInput } from '../src/rrn-input';
+import { SensitiveField } from '../src';
 import { useState } from 'react';
 
 afterEach(cleanup);
@@ -44,6 +45,39 @@ describe('RrnInput', () => {
   });
 });
 
+describe('RrnInput·SensitiveField 가림·분할(CodeRabbit 지적)', () => {
+  const analyze = (f: string, b: string) => ({ valid: f.length === 6 && b.length === 7, warning: null });
+  it('보기 버튼에서 포커스가 밖으로 나가도 다시 가린다', () => {
+    render(<RrnInput label="주민번호" analyze={analyze} onChange={vi.fn()} />);
+    const back = screen.getByLabelText('주민등록번호 뒤 7자리') as HTMLInputElement;
+    const btn = screen.getByRole('button', { name: '보기' });
+    fireEvent.click(btn);
+    expect(back.type).toBe('text');
+    fireEvent.blur(btn, { relatedTarget: document.body });
+    expect(back.type).toBe('password');
+  });
+  it('값을 불러오기 전에 그려졌으면 늦게 온 기본값을 받는다(고치기 전까지)', () => {
+    const fn = vi.fn();
+    const { rerender } = render(<RrnInput label="주민번호" analyze={analyze} onChange={fn} />);
+    rerender(<RrnInput label="주민번호" analyze={analyze} onChange={fn} defaultFront6="900101" defaultBack7="1234568" />);
+    const front = screen.getByLabelText('주민등록번호 앞 6자리') as HTMLInputElement;
+    expect(front.value).toBe('900101');
+    fireEvent.change(front, { target: { value: '90010' } });
+    expect(fn).toHaveBeenLastCalledWith({ front6: '90010', back7: '1234568', valid: false });
+  });
+  it('SensitiveField: 앞자리를 줄여도 뒷자리 숫자가 앞 칸으로 넘어오지 않는다', () => {
+    function W() {
+      const [v, setV] = useState('9001011234568');
+      return <SensitiveField kind="rrn" label="주민등록번호" value={v} onChange={setV} />;
+    }
+    render(<W />);
+    const front = screen.getByLabelText('주민등록번호 앞 6자리') as HTMLInputElement;
+    const back = screen.getByLabelText('주민등록번호 뒤 7자리') as HTMLInputElement;
+    fireEvent.change(front, { target: { value: '90010' } });
+    expect([front.value, back.value]).toEqual(['90010', '1234568']);
+  });
+});
+
 describe('OtpInput', () => {
   it('붙여넣기는 숫자만 6칸에 분배하고 완료 콜백', () => {
     const done = vi.fn();
@@ -70,8 +104,15 @@ describe('OtpInput', () => {
     const cells = screen.getAllByRole('textbox') as HTMLInputElement[];
     fireEvent.change(cells[0]!, { target: { value: 'a' } });
     expect(cells[0]!.value).toBe('');
+    cells[0]!.focus();
     fireEvent.change(cells[0]!, { target: { value: '1' } });
+    expect(document.activeElement).toBe(cells[1]); // 다음 칸으로 넘어간다(이전 값 기준으로 첫 칸에 되돌리지 않음)
     fireEvent.change(cells[1]!, { target: { value: '2' } });
+    expect(document.activeElement).toBe(cells[2]);
+    cells[5]!.focus();
+    expect(document.activeElement).toBe(cells[2]); // 빈 칸을 건너뛰면 첫 빈 칸으로
+    // Tab 순서: 첫 빈 칸(2)까지만 — 그 뒤 칸은 빠져 있어 Tab 으로 묶음을 나갈 수 있다
+    expect(cells.map((c) => c.tabIndex)).toEqual([0, 0, 0, -1, -1, -1]);
     expect(done).not.toHaveBeenCalled();
     cells[2]!.focus();
     fireEvent.keyDown(cells[2]!, { key: 'Backspace' });

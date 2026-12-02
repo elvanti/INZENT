@@ -21,6 +21,7 @@ function ToggleGroup({
   size,
   spacing = 0,
   children,
+  style,
   ...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
   VariantProps<typeof toggleVariants> & {
@@ -32,7 +33,8 @@ function ToggleGroup({
       data-variant={variant}
       data-size={size}
       data-spacing={spacing}
-      style={{ '--gap': spacing } as React.CSSProperties}
+      // 호출자 style 과 합친다(통째로 덮여 --gap 이 사라지지 않게)
+      style={{ ...style, '--gap': spacing } as React.CSSProperties}
       className={cn(
         'group/toggle-group flex w-fit items-center gap-[--spacing(var(--gap))] rounded-md data-[spacing=default]:data-[variant=outline]:shadow-xs',
         className,

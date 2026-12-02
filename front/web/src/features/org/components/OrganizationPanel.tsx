@@ -191,6 +191,13 @@ function AssignSection() {
       <p className={styles.muted}>
         보조자는 배정된 설계사의 고객·청구를 함께 다룹니다(민감 정보 복호화는 설계사 기기에서만).
       </p>
+      {members.isLoading || list.isLoading ? <p role="status">불러오는 중…</p> : null}
+      {/* 목록을 못 받았으면 '배정 없음'과 구분해 알린다 */}
+      {(list.isError && !list.data) || (members.isError && !members.data) ? (
+        <Notice role="alert" tone="danger">
+          배정 목록을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.
+        </Notice>
+      ) : null}
       {activeItems.length ? (
         <ul className={styles.list} aria-label="배정 목록">
           {activeItems.map((a) => (
@@ -236,9 +243,10 @@ function AssignSection() {
             배정
           </Button>
         </>
-      ) : (
+      ) : members.data ? (
+        // 구성원을 받기 전에는 '없다'고 말하지 않는다
         <Notice>배정하려면 보조자와 설계사 구성원이 각각 한 명 이상 있어야 합니다.</Notice>
-      )}
+      ) : null}
       {error ? (
         <Notice role="alert" tone="danger">
           {error}

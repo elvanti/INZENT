@@ -244,16 +244,16 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         permit(req, 'customer.write', now());
-        const n = await run(
-          req,
-          async (tx) =>
-            rowsOf<{ id: string }>(
-              await tx.execute(sql`delete from app.customer_relation
-                                  where (customer_id = ${req.params.id} and related_customer_id = ${req.params.relatedId})
-                                     or (customer_id = ${req.params.relatedId} and related_customer_id = ${req.params.id}) returning id`),
-            ).length,
-        );
-        if (n === 0) throw new HttpError(404, 'not_found', '관계를 찾을 수 없습니다.');
+        const pair = sql`(customer_id = ${req.params.id} and related_customer_id = ${req.params.relatedId})
+                          or (customer_id = ${req.params.relatedId} and related_customer_id = ${req.params.id})`;
+        await run(req, async (tx) => {
+          const seen = rowsOf(await tx.execute(sql`select 1 from app.customer_relation where ${pair}`)).length;
+          const n = rowsOf(await tx.execute(sql`delete from app.customer_relation where ${pair} returning id`)).length;
+          if (n === 0 && seen === 0) throw new HttpError(404, 'not_found', '관계를 찾을 수 없습니다.');
+          // 삭제 정책은 앞쪽 고객의 쓰기 권한만 본다: 상대 고객을 쓸 수 없으면 반대 방향 행이 조용히 남는다 — 한쪽만 지우지 않고 거부(되돌림)
+          if (n < seen)
+            throw new HttpError(403, 'forbidden', '두 고객을 모두 수정할 수 있어야 관계를 지울 수 있습니다.');
+        });
         return reply.status(204).send(null);
       },
     );
@@ -371,14 +371,22 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                   contract_date = ${v.contractDate}::date, end_term_code = ${v.endTermCode}, end_term_text = ${v.endTermText},
                   payment_term_code = ${v.paymentTermCode}, payment_term_text = ${v.paymentTermText},
                   contract_status = coalesce(${req.body.contractStatus ?? null}, contract_status)
-                where id = ${req.params.id} and version = ${req.body.version} returning *) select ${POLICY_COLS} from up p`),
+                where id = ${req.params.id} and version = ${req.body.version} and deleted_at is null returning *) select ${POLICY_COLS} from up p`),
           )[0];
-          if (!r)
+          if (!r) {
+            // 실패 원인은 처음 읽은 값이 아니라 지금 값으로 가린다(그사이 삭제 → 404, 다른 수정 → 409, 그 밖 → 403)
+            const live = rowsOf<{ version: number; deleted: boolean }>(
+              await tx.execute(
+                sql`select version, deleted_at is not null as deleted from app.policy where id = ${req.params.id}`,
+              ),
+            )[0];
+            if (!live || live.deleted) throw new HttpError(404, 'not_found', '보험내역을 찾을 수 없습니다.');
             throw new HttpError(
-              cur.version !== req.body.version ? 409 : 403,
-              cur.version !== req.body.version ? 'version_conflict' : 'forbidden',
+              live.version !== req.body.version ? 409 : 403,
+              live.version !== req.body.version ? 'version_conflict' : 'forbidden',
               '수정할 수 없습니다.',
             );
+          }
           return r;
         });
         return policyOut(row);

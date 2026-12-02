@@ -16,7 +16,7 @@
     "test": "vitest run",
     "tokens:build": "pnpm --filter @bozone/design-tokens build",
     "tokens:check": "pnpm --filter @bozone/design-tokens check",
-    "verify:tokens": "pnpm tokens:build && pnpm tokens:check",
+    "verify:tokens": "node tooling/verify/generated.mjs tokens && pnpm tokens:check",
     "verify:nginx": "node tooling/csp-check/nginx-headers.mjs --check front/nginx/security-headers.conf front/web/security-headers.json",
     "verify:openapi": "node tooling/verify/generated.mjs openapi",
     "verify:codegen": "node tooling/verify/generated.mjs codegen",

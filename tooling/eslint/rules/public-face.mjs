@@ -94,8 +94,15 @@ export const r9DbCrypto = {
         }
       },
       Property(node) {
-        if (node.parent.type === 'ObjectPattern' && isCryptoKey(node.key, node.computed))
-          context.report({ node, messageId: 'r9' });
+        if (node.parent.type !== 'ObjectPattern') return;
+        if (isCryptoKey(node.key, node.computed)) context.report({ node, messageId: 'r9' });
+        // const { [k]: pool } = db, ({ [k]: pool } = db) — 계산된 키는 값을 알 수 없으니 db 구조 분해에서는 막는다(멤버 접근 db[k] 와 같은 규칙)
+        else if (node.computed && node.key.type !== 'Literal') {
+          const gp = node.parent.parent;
+          const src =
+            gp?.type === 'VariableDeclarator' ? gp.init : gp?.type === 'AssignmentExpression' ? gp.right : null;
+          if (src && isDbLike(src)) context.report({ node, messageId: 'r9Computed' });
+        }
       },
     };
   },

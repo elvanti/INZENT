@@ -14,8 +14,8 @@ export const BINDER_CSS = `
 .universal-planner-footer { background-color:var(--theme-outer); border-top:1px solid rgba(0,0,0,.08); padding:3.5mm 13mm; width:100%; flex-shrink:0;
   display:flex; justify-content:space-between; align-items:center; gap:14px; }
 .universal-planner-footer > div { flex:0 1 auto; min-width:0; display:flex; align-items:center; gap:6px; white-space:nowrap; }
-.universal-planner-footer > div:nth-child(2) { flex:0 0 auto; }
-.universal-planner-footer .sync-planner-name, .universal-planner-footer .sync-phone-number, .universal-planner-footer .sync-fax-email {
+.universal-planner-footer > div:nth-child(2) { flex:0 1 auto; }
+.universal-planner-footer .sync-planner-name, .universal-planner-footer .sync-company-name, .universal-planner-footer .sync-phone-number, .universal-planner-footer .sync-fax-email {
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; min-width:0; }
 .universal-planner-footer svg { width:16px; height:16px; flex:none; }
 .binder-table { width:100%; border-collapse:collapse; table-layout:fixed; }

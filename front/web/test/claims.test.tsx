@@ -407,15 +407,14 @@ describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
     expect(((await screen.findByLabelText('복사용 서명 링크')) as HTMLTextAreaElement).value).toBe(LINK);
   });
 
-  it('Web Share: navigator.share 가 있을 때만 공유 버튼, 취소(AbortError)는 폴백 없음, 다른 실패는 폴백', async () => {
-    const share = vi.fn().mockRejectedValueOnce(new DOMException('x', 'AbortError')).mockRejectedValueOnce(new Error('fail'));
+  it('Web Share: navigator.share 가 있을 때만 공유 버튼, AbortError(닫음·공유할 곳 없음 구분 불가)도 복사용 링크를 보여 준다', async () => {
+    const share = vi.fn().mockRejectedValueOnce(new DOMException('x', 'AbortError'));
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
     setup();
     await issue();
-    fireEvent.click(screen.getByRole('button', { name: '공유' }));
-    await waitFor(() => expect(share).toHaveBeenCalledWith({ title: '서명 요청', url: LINK }));
     expect(screen.queryByLabelText('복사용 서명 링크')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '공유' }));
+    await waitFor(() => expect(share).toHaveBeenCalledWith({ title: '서명 요청', url: LINK }));
     expect(await screen.findByLabelText('복사용 서명 링크')).toBeTruthy();
   });
 

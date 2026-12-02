@@ -86,12 +86,17 @@ const wrapContext = (tenantId: string, dataKeyId: string, deviceKeyId: string): 
   concat(ascii('bzw1'), uuidToBytes(tenantId), uuidToBytes(dataKeyId), uuidToBytes(deviceKeyId));
 
 export async function wrapDek(dek: DataKey, recipient: WrapRecipient, ctx: { tenantId: string }): Promise<WrappedDek> {
-  const { raw } = dekState(dek);
-  const suite = suiteFor(recipient.alg);
-  const recipientPublicKey = await importDevicePublicKey(recipient.alg, recipient.publicKey);
-  const info = wrapContext(ctx.tenantId, dek.id, recipient.deviceKeyId);
-  const { ct, enc } = await suite.seal({ recipientPublicKey, info }, raw, info);
-  return { alg: recipient.alg, enc: new Uint8Array(enc), wrappedDek: new Uint8Array(ct) };
+  // 기다리는 사이 disposeDataKey 가 원문을 0으로 채워도 0바이트 키를 감싸지 않게 시작할 때 복사해 두고 끝나면 지운다
+  const raw = new Uint8Array(dekState(dek).raw);
+  try {
+    const suite = suiteFor(recipient.alg);
+    const recipientPublicKey = await importDevicePublicKey(recipient.alg, recipient.publicKey);
+    const info = wrapContext(ctx.tenantId, dek.id, recipient.deviceKeyId);
+    const { ct, enc } = await suite.seal({ recipientPublicKey, info }, raw, info);
+    return { alg: recipient.alg, enc: new Uint8Array(enc), wrappedDek: new Uint8Array(ct) };
+  } finally {
+    raw.fill(0);
+  }
 }
 
 export async function unwrapDek(

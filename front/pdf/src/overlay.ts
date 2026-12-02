@@ -51,7 +51,11 @@ export async function renderOverlay(input: OverlayInput): Promise<OverlayResult>
       const size = f.size ?? 10;
       const fit = f.maxWidth
         ? fitText(font, f.text, { size, minSize: f.minSize ?? size, maxWidth: f.maxWidth, maxLines: f.maxLines ?? 1 })
-        : { size, lines: [f.text], overflow: false };
+        : // 너비 제한이 없어도 줄바꿈은 줄로 나눠 센다(한 줄로 세고 pdf-lib 이 기본 간격으로 여러 줄을 그리면 칸을 넘는다)
+          (() => {
+            const lines = f.text.split(/\r?\n/);
+            return { size, lines, overflow: f.maxLines !== undefined && lines.length > f.maxLines };
+          })();
       if (fit.overflow) overflow.push(i);
       const lh = f.lineHeight ?? fit.size * 1.25;
       const shown = fit.lines.slice(0, f.maxLines ?? fit.lines.length);

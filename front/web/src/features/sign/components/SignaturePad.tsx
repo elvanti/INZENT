@@ -10,6 +10,8 @@ export function SignaturePad({ label, onChange }: { label: string; onChange: (pn
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const points = useRef(0);
+  /** 획을 새로 긋거나 지울 때마다 올린다 — 늦게 끝난 PNG 만들기가 그 뒤 상태를 덮지 않게 */
+  const version = useRef(0);
   const [empty, setEmpty] = useState(true);
 
   useEffect(() => {
@@ -20,6 +22,13 @@ export function SignaturePad({ label, onChange }: { label: string; onChange: (pn
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#111827';
   }, []);
+  // 칸이 사라진 뒤(다른 링크로 바뀜 등) 끝난 PNG 만들기는 버린다
+  useEffect(
+    () => () => {
+      version.current += 1;
+    },
+    [],
+  );
 
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -28,12 +37,20 @@ export function SignaturePad({ label, onChange }: { label: string; onChange: (pn
   const emit = () => {
     const c = ref.current;
     if (!c || points.current < 5) return onChange(null); // 점 몇 개는 서명으로 보지 않는다
-    c.toBlob((b) => void b?.arrayBuffer().then((buf) => onChange(new Uint8Array(buf))), 'image/png');
+    const v = version.current;
+    c.toBlob(
+      (b) =>
+        void b?.arrayBuffer().then((buf) => {
+          if (v === version.current) onChange(new Uint8Array(buf));
+        }),
+      'image/png',
+    );
   };
   const clear = () => {
     const c = ref.current;
     c?.getContext('2d')?.clearRect(0, 0, PAD_W, PAD_H);
     points.current = 0;
+    version.current += 1;
     setEmpty(true);
     onChange(null);
   };
@@ -49,6 +66,9 @@ export function SignaturePad({ label, onChange }: { label: string; onChange: (pn
         aria-label={`${label} 서명 칸${empty ? '(비어 있음)' : '(서명됨)'}`}
         onPointerDown={(e) => {
           drawing.current = true;
+          // 새 획이 시작되면 앞서 만든 PNG 는 더 이상 칸과 같지 않다 — 다시 만들 때까지 제출하지 못하게 비운다
+          version.current += 1;
+          onChange(null);
           e.currentTarget.setPointerCapture?.(e.pointerId);
           const p = pos(e);
           const ctx = e.currentTarget.getContext('2d');

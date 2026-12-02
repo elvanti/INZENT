@@ -76,6 +76,9 @@ export function toTime24(
   minute: string | number | undefined,
 ): string | null {
   if (noon !== 'am' && noon !== 'pm') return null;
+  // 빈 값은 Number('') = 0 이라 '00분'으로 통과했다 — 고르지 않은 것으로 본다
+  if (hour === undefined || minute === undefined || String(hour).trim() === '' || String(minute).trim() === '')
+    return null;
   const h = Number(hour);
   const mi = Number(minute);
   if (!Number.isInteger(h) || h < 1 || h > 12) return null;

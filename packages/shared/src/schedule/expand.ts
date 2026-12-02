@@ -213,7 +213,8 @@ export function buildScheduleEvents(
     for (const s of sources.consultations ?? []) {
       if (s.status === 'canceled') continue;
       const date = s.at.slice(0, 10);
-      if (!scheduleIsValidDate(date) || !/^\d{2}:\d{2}$/.test(s.at.slice(11))) {
+      // 전체가 'YYYY-MM-DDTHH:mm' 이고 시·분이 실제 시각이어야 한다(25:61·구분자 X 를 받지 않게)
+      if (!scheduleIsValidDate(date) || !/^T([01]\d|2[0-3]):[0-5]\d$/.test(s.at.slice(10))) {
         unresolved.push({
           kind: 'consultation',
           sourceId: s.id,

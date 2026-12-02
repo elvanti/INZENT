@@ -11,6 +11,7 @@ import {
   type Customer,
   type CustomerFields,
 } from '@bozone/shared';
+import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
@@ -19,6 +20,7 @@ import type { AuthDeps } from '../../auth/config.js';
 import { audit } from '../../audit.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
+import { clearStoredRrn } from '../sensitive';
 import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
@@ -147,7 +149,8 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             q: z.string().trim().max(50).optional(),
             sort: z.enum(['name', 'recent']).default('name'),
             limit: z.coerce.number().int().min(1).max(100).default(50),
-            offset: z.coerce.number().int().min(0).max(5000).default(0),
+            // 상한 없음: total 이 넘는 고객도 모두 페이지로 닿아야 한다(상한 5000 이면 그 뒤 고객은 목록에 나오지 않았다)
+            offset: z.coerce.number().int().min(0).default(0),
           }),
           response: { 200: z.object({ items: z.array(ListItem), total: z.number().int() }) },
         },
@@ -267,20 +270,25 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const owner = req.body.ownerUserId ?? req.auth!.sub;
         const clientId = req.body.id;
         // 같은 id 로 이미 만들어진 고객: 같은 요청의 재전송이면 첫 결과(201), 다른 내용이면 409(id 재사용)
-        const replay = (row: Row) => {
-          // 정규화한 입력 필드 전부를 비교한다(R17-6: 일부만 비교하면 응답을 잃은 뒤 고친 내용이 201 로 조용히 버려진다)
+        // 첫 요청의 해시를 행에 남겨 재전송을 "지금 행"이 아니라 "첫 요청"과 비교한다(그사이 다른 사람이 고쳐도 재전송은 201, 다른 내용은 409)
+        const keys = (Object.keys(f) as (keyof typeof f)[]).sort();
+        const requestHash = createHash('sha256')
+          .update(JSON.stringify([owner, keys.map((k) => [k, f[k] ?? null])]))
+          .digest();
+        const replay = (row: Row & { requestHash?: Buffer | null }) => {
+          // 해시가 없는 예전 행: 정규화한 입력 필드 전부를 지금 행과 비교한다(R17-6: 일부만 비교하면 응답을 잃은 뒤 고친 내용이 201 로 조용히 버려진다)
           const stored = row as unknown as Record<string, unknown>;
-          const same =
-            row.ownerUserId === owner &&
-            (Object.keys(f) as (keyof typeof f)[]).every((k) => (stored[k] ?? null) === (f[k] ?? null));
+          const same = row.requestHash
+            ? Buffer.from(row.requestHash).equals(requestHash)
+            : row.ownerUserId === owner && keys.every((k) => (stored[k] ?? null) === (f[k] ?? null));
           if (!same) throw new HttpError(409, 'customer_id_conflict', '이 고객 id 는 다른 내용으로 이미 쓰였습니다.');
           return { kind: 'row' as const, row };
         };
         const byId = async (tx: Tx) =>
           clientId
-            ? rowsOf<Row>(
+            ? rowsOf<Row & { requestHash: Buffer | null }>(
                 await tx.execute(
-                  sql`select ${COLUMNS} from app.customer where id = ${clientId} and deleted_at is null`,
+                  sql`select ${COLUMNS}, create_request_sha256 as "requestHash" from app.customer where id = ${clientId} and deleted_at is null`,
                 ),
               )[0]
             : undefined;
@@ -294,10 +302,10 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             const r = rowsOf<Row>(
               await tx.execute(sql`insert into app.customer (id, tenant_id, owner_user_id, created_by_user_id, customer_type, name, phone,
                   birth_date, gender, rrn_front6, rrn_back1, job_code, job_text, workplace_name, home_address, home_address_detail,
-                  office_address, office_address_detail, is_driver, driving_type, memo, created_via)
+                  office_address, office_address_detail, is_driver, driving_type, memo, created_via, create_request_sha256)
                 values (${clientId ?? sql`gen_random_uuid()`}, ${req.tenant!.tenantId}, ${owner}, ${req.auth!.sub}, ${f.customerType}, ${f.name}, ${f.phone}, ${f.birthDate}::date,
                   ${f.gender}, ${f.rrnFront6}, ${f.rrnBack1}, ${f.jobCode}, ${f.jobText}, ${f.workplaceName}, ${f.homeAddress},
-                  ${f.homeAddressDetail}, ${f.officeAddress}, ${f.officeAddressDetail}, ${f.isDriver}, ${f.drivingType}, ${f.memo}, 'manual')
+                  ${f.homeAddressDetail}, ${f.officeAddress}, ${f.officeAddressDetail}, ${f.isDriver}, ${f.drivingType}, ${f.memo}, 'manual', ${clientId ? sql`${requestHash}::bytea` : null})
                 returning ${COLUMNS}`),
             );
             return { kind: 'row' as const, row: r[0]! };
@@ -349,18 +357,31 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             ),
           )[0];
           if (!cur) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+          // 앞6·뒤1이 바뀌면 저장된 13자리(암호문)는 다른 번호다 — 같은 UPDATE 에서 지운다(새 전체 번호는 민감 경로로 다시 넣는다).
+          // version 조건이 맞을 때만 반영되므로 cur 는 고치는 그 행이다
+          const prefixChanged =
+            (cur.rrnFront6 ?? null) !== (f.rrnFront6 ?? null) || (cur.rrnBack1 ?? null) !== (f.rrnBack1 ?? null);
+          const clearRrn = prefixChanged && cur.rrnStored ? clearStoredRrn() : sql``;
           const upd = rowsOf<Row>(
             await tx.execute(sql`update app.customer set customer_type = ${f.customerType}, name = ${f.name}, phone = ${f.phone},
                 birth_date = ${f.birthDate}::date, gender = ${f.gender}, rrn_front6 = ${f.rrnFront6}, rrn_back1 = ${f.rrnBack1},
                 job_code = ${f.jobCode}, job_text = ${f.jobText}, workplace_name = ${f.workplaceName}, home_address = ${f.homeAddress},
                 home_address_detail = ${f.homeAddressDetail}, office_address = ${f.officeAddress},
                 office_address_detail = ${f.officeAddressDetail}, is_driver = ${f.isDriver}, driving_type = ${f.drivingType}, memo = ${f.memo}
+                ${clearRrn}
               where id = ${req.params.id} and version = ${req.body.version} and deleted_at is null
               returning ${COLUMNS}`),
           );
           // 0행: 다른 사람이 먼저 고쳤거나(버전 불일치) 볼 수는 있어도 고칠 수 없다(admin·owner 열람 전용)
+          // 처음 읽은 version 이 아니라 지금 version 과 비교한다(읽은 뒤 다른 수정이 커밋되면 403 이 아니라 409 로 새로고침을 안내)
           if (!upd[0]) {
-            if (cur.version !== req.body.version)
+            const live = rowsOf<{ version: number }>(
+              await tx.execute(
+                sql`select version from app.customer where id = ${req.params.id} and deleted_at is null`,
+              ),
+            )[0];
+            if (!live) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+            if (live.version !== req.body.version)
               throw new HttpError(
                 409,
                 'version_conflict',

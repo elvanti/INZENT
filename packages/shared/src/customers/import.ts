@@ -191,8 +191,9 @@ export function buildImportReport(table: readonly (readonly string[])[], existin
       const prefix = splitRrnPrefix(fullRrn);
       if (!prefix) cellErrors.push({ field: 'rrnFront6', message: '주민등록번호는 숫자 13자리입니다.' });
       else if (
-        (input.rrnFront6 ?? prefix.rrnFront6) !== prefix.rrnFront6 ||
-        (input.rrnBack1 ?? prefix.rrnBack1) !== prefix.rrnBack1
+        // 앞자리 칸도 검증과 같이 공백을 지운 값으로 비교한다('900 101' = '900101')
+        (input.rrnFront6?.replace(/\s/g, '') ?? prefix.rrnFront6) !== prefix.rrnFront6 ||
+        (input.rrnBack1?.replace(/\s/g, '') ?? prefix.rrnBack1) !== prefix.rrnBack1
       ) {
         cellErrors.push({ field: 'rrnFront6', message: '주민등록번호와 앞자리·뒷자리 첫 숫자 열이 다릅니다.' });
       } else {

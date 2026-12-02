@@ -40,10 +40,12 @@ export class FakeDeliveryPort implements DeliveryPort {
 export class FakeObjectStore implements ObjectStore {
   private readonly objects = new Map<string, Uint8Array>();
   async put(key: string, body: Uint8Array) {
-    this.objects.set(key, body.slice());
+    // Uint8Array.from 으로 복사한다(Buffer.slice 는 메모리를 나눠 써서 원본·결과를 바꾸면 저장본도 바뀐다)
+    this.objects.set(key, Uint8Array.from(body));
   }
   async get(key: string) {
-    return this.objects.get(key)?.slice() ?? null;
+    const v = this.objects.get(key);
+    return v ? Uint8Array.from(v) : null;
   }
   async delete(key: string) {
     this.objects.delete(key);

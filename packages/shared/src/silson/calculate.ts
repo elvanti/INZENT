@@ -57,13 +57,20 @@ export interface SilsonLine {
 }
 
 export type SilsonWarning =
-  'invalid_amount' | 'no_rider' | 'unverified_rule' | 'per_visit_limit' | 'pharmacy_inpatient' | 'rate_not_allowed';
+  | 'invalid_amount'
+  | 'no_rider'
+  | 'unverified_rule'
+  | 'per_visit_limit'
+  | 'inpatient_annual_limit'
+  | 'pharmacy_inpatient'
+  | 'rate_not_allowed';
 
 export const SILSON_WARNING_LABELS: Record<SilsonWarning, string> = {
   invalid_amount: '금액은 0 이상의 정수(원)여야 합니다',
   no_rider: '비급여 특약이 없어 비급여는 보상하지 않습니다',
   unverified_rule: '표준약관으로 확인하지 않은 기준이 들어간 계산입니다([확인필요])',
   per_visit_limit: '통원 회당 한도로 줄었습니다',
+  inpatient_annual_limit: '입원 연간 한도로 줄었습니다(올해 이미 받은 보험금은 빼지 않은 값)',
   pharmacy_inpatient: '입원에는 처방조제를 따로 넣지 않습니다(무시함)',
   rate_not_allowed: '이 세대에서 고를 수 없는 급여 자기부담률입니다(기본값 사용)',
 };
@@ -163,6 +170,13 @@ export function calculateSilson(input: SilsonInput): SilsonResult {
       line('noncovered', '비급여', generalNC, pct(generalNC, ncRate), `비급여 × ${ncRate}%`);
       riderLines(true);
     }
+    // 입원 연간 한도: 4세대는 급여·비급여 각각, 그 밖은 합산(3대 비급여 특약 줄은 특약 한도를 따로 쓴다).
+    // 올해 이미 받은 보험금은 입력에 없어 이번 청구만으로 자른다
+    const annual = { warning: 'inpatient_annual_limit' as const, label: '입원 연간 한도' };
+    if (input.generation === 'gen4') {
+      applyLimit(['covered'], rules.inpatientAnnualLimit, annual);
+      applyLimit(['noncovered'], rules.inpatientAnnualLimit, annual);
+    } else applyLimit(['covered', 'noncovered'], rules.inpatientAnnualLimit, annual);
   } else if (input.generation === 'gen2') {
     const rate = use(SILSON_GEN2_SUB_RATES)[input.gen2Sub ?? '2009'].outpatient;
     const minDed = use(rules.outpatientMinDeductible)[input.grade];
@@ -274,19 +288,23 @@ export function calculateSilson(input: SilsonInput): SilsonResult {
   }
 
   /** 한도는 실제로 깎을 때만 기준값으로 쓴 것으로 센다([확인필요] 표시도 그때만). */
-  function applyLimit(keys: SilsonLineKey[], rule: SilsonValue<number>) {
+  function applyLimit(
+    keys: SilsonLineKey[],
+    rule: SilsonValue<number>,
+    kind: { warning: SilsonWarning; label: string } = { warning: 'per_visit_limit', label: '회당 한도' },
+  ) {
     const limit = rule.value;
     const target = lines.filter((l) => keys.includes(l.key));
     let over = target.reduce((s, l) => s + l.payout, 0) - limit;
     if (over <= 0) return;
     use(rule);
-    warnings.push('per_visit_limit');
+    warnings.push(kind.warning);
     // 뒤 줄부터 깎는다.
     for (const l of [...target].reverse()) {
       const cut = Math.min(l.payout, over);
       l.payout -= cut;
       over -= cut;
-      if (cut > 0) l.formula += ` · 회당 한도 ${won(limit)}`;
+      if (cut > 0) l.formula += ` · ${kind.label} ${won(limit)}`;
     }
   }
 

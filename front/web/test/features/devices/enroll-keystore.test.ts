@@ -221,7 +221,7 @@ describe('재래핑 반복(runRewrap)', () => {
       signal: ac.signal,
       onProgress: () => ac.abort(),
     });
-    expect(r).toMatchObject({ kind: 'paused', reason: 'aborted' });
+    expect(r).toMatchObject({ kind: 'paused', reason: 'aborted', sent: true });
     expect(s.got.size).toBe(2);
     expect(await runRewrap(USER, await exp(), s.port, { resumed: true })).toMatchObject({ kind: 'complete' });
   });
@@ -234,7 +234,7 @@ describe('재래핑 반복(runRewrap)', () => {
     const t = await fakeServer(3);
     t.port.stepUp = async () => false;
     t.fail.list.push(err(403, 'mfa_required'));
-    expect(await runRewrap(USER, await exp(), t.port, { resumed: false })).toMatchObject({ kind: 'paused', reason: 'mfa' });
+    expect(await runRewrap(USER, await exp(), t.port, { resumed: false })).toMatchObject({ kind: 'paused', reason: 'mfa', sent: false });
   });
 
   it('503 retry는 재시도(재시도 뒤 skipped는 이상 신호가 아님), 계속되면 paused(retry)', async () => {
@@ -243,7 +243,11 @@ describe('재래핑 반복(runRewrap)', () => {
     expect(await runRewrap(USER, await exp(), s.port, { resumed: false })).toMatchObject({ kind: 'complete' });
     const t = await fakeServer(3);
     t.fail.list.push(...Array.from({ length: 4 }, () => err(503, 'retry')));
-    expect(await runRewrap(USER, await exp(), t.port, { resumed: false })).toMatchObject({ kind: 'paused', reason: 'retry' });
+    expect(await runRewrap(USER, await exp(), t.port, { resumed: false })).toMatchObject({ kind: 'paused', reason: 'retry', sent: false });
+    // 보내기에서 멈추면 응답을 못 받았어도 서버에 들어갔을 수 있다 — sent 로 알린다(다음 진행은 재개로 본다)
+    const u = await fakeServer(3);
+    u.fail.submit.push(...Array.from({ length: 4 }, () => err(503, 'retry')));
+    expect(await runRewrap(USER, await exp(), u.port, { resumed: false })).toMatchObject({ kind: 'paused', reason: 'retry', sent: true });
   });
 
   it('처음 진행인데 서버가 이미 있던 래핑본을 건너뛰었다고 하면 skippedUnexpected', async () => {

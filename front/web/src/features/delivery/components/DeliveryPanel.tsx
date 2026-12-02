@@ -108,7 +108,12 @@ function TargetCard({
   const guide = faxGuideOf(insurer, snapshotFax);
   const [pdfBusy, setPdfBusy] = useState<'download' | 'share' | null>(null);
   const [outcome, setOutcome] = useState<'delivered' | 'failed'>('delivered');
-  const [number, setNumber] = useState(guide.kind === 'fixed' ? guide.number : '');
+  // 손대기 전에는 안내의 고정 번호를 따른다(보험사 정보가 늦게 와도 빈 번호로 보내지 않게). 지운 것도 손댄 것으로 본다
+  const [typedNumber, setNumber] = useState<string | null>(null);
+  const number = typedNumber ?? (guide.kind === 'fixed' ? guide.number : '');
+  const fileInput = useRef<HTMLInputElement>(null);
+  /** 증빙 파일을 고를 때마다 올린다(이름·크기·수정 시각이 같은 다른 파일도 다른 선택으로 본다) */
+  const evidenceRev = useRef(0);
   const [note, setNote] = useState('');
   const [evidence, setEvidence] = useState<File | null>(null);
   const [error, setError] = useState<ReactNode>(null);
@@ -134,6 +139,9 @@ function TargetCard({
         return;
       }
       const r = await sharePdf(bytes, fileName, `청구서 ${name}`);
+      // 'cancelled' 는 닫음과 '공유할 곳 없음'을 구분하지 못한다 — 자동으로 받지 않고 받기 길을 알려 준다
+      if (r === 'cancelled')
+        toast.show({ tone: 'info', title: '공유하지 않았습니다. 공유할 곳이 없으면 PDF 받기를 눌러 주세요.' });
       if (r === 'unsupported') {
         downloadPdf(bytes, fileName);
         toast.show({ tone: 'info', title: '이 기기에서는 공유할 수 없어 파일로 받았습니다.' });
@@ -175,30 +183,38 @@ function TargetCard({
         outcome,
         trimmed,
         note.trim(),
-        evidence?.name,
-        evidence?.size,
-        evidence?.lastModified,
+        evidence ? evidenceRev.current : null,
       ]);
       if (req.current.sig !== sig) req.current = { sig, no: newRequestNo(), fileId: null };
-      if (evidence && !req.current.fileId)
-        req.current.fileId = await dispatch(
+      // 올리는 사이 다른 파일을 고르면 req 가 비워진다 — 이번 기록은 시작할 때의 요청 번호·파일로 끝낸다
+      const cur = req.current;
+      const rev = evidenceRev.current;
+      let fileId = cur.fileId;
+      if (evidence && !fileId) {
+        fileId = await dispatch(
           uploadEvidence(ownerUserId, evidence.type, new Uint8Array(await evidence.arrayBuffer())),
         );
+        cur.fileId = fileId; // 다른 파일을 골랐으면 cur 는 이미 버려져 다음 시도에 물려지지 않는다
+      }
       await dispatch(
         recordTargetOutcome({
           claimId,
           targetId: target.claimTargetId,
-          requestNo: req.current.no,
+          requestNo: cur.no,
           outcome,
           receiverNumber: trimmed || null,
           note: note.trim() || null,
-          evidenceFileId: req.current.fileId,
+          evidenceFileId: fileId,
         }),
       );
       setJustRecorded(outcome);
       setNote('');
-      setEvidence(null);
-      req.current = { sig: '', no: '', fileId: null };
+      // 기록하는 사이 다른 증빙을 골랐으면 그 선택은 남긴다(다음 기록에 쓴다)
+      if (evidenceRev.current === rev) {
+        setEvidence(null);
+        if (fileInput.current) fileInput.current.value = ''; // 고른 파일 이름이 남아 다음 시도에 붙는 것처럼 보이지 않게
+        req.current = { sig: '', no: '', fileId: null };
+      }
     } catch (e) {
       setError(operationError(e, MESSAGES));
     } finally {
@@ -313,10 +329,13 @@ function TargetCard({
             <label>
               발송 증빙(선택){' '}
               <input
+                ref={fileInput}
                 type="file"
                 accept=".jpg,.jpeg,.png,.pdf"
                 onChange={(e) => {
-                  req.current.fileId = null; // 다른 파일로 바꾸면 이전 업로드 id를 재사용하지 않는다(검토 L1)
+                  // 다른 파일로 바꾸면 이전 업로드 id·요청 번호를 재사용하지 않는다(검토 L1)
+                  evidenceRev.current += 1;
+                  req.current = { sig: '', no: '', fileId: null };
                   setEvidence(e.target.files?.[0] ?? null);
                 }}
               />

@@ -38,9 +38,15 @@ export function InsurersPage() {
   );
   const list = filterInsurers(tab, query, [], INSURERS);
 
+  // 클립보드가 없거나 거부되면 '복사했습니다'를 띄우지 않는다
   const copy = async (number: string) => {
-    await navigator.clipboard?.writeText(number);
-    setCopied(number);
+    try {
+      if (!navigator.clipboard) return;
+      await navigator.clipboard.writeText(number);
+      setCopied(number);
+    } catch {
+      // 권한 거부 등 — 복사되지 않았으니 알리지 않는다
+    }
   };
 
   return (

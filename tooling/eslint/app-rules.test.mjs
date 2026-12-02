@@ -133,6 +133,7 @@ describe('앱 내부·engine 경계 lint(R11b)', { timeout: 120_000 }, () => {
     ['packages/shared/src/claims/status.ts', 'export const e = process.env.X;\n'],
     ['packages/shared/src/customers/normalize.ts', 'export const s = localStorage.getItem("k");\n'],
     ['packages/shared/src/audit-chain/canonical.ts', 'export const u = crypto.randomUUID();\n'],
+    ['packages/shared/src/rbac/index.ts', "export const g = globalThis.fetch('/x');\n"],
   ])('A6: %s 의 전역 I/O 는 위반(error)', async (file, code) => {
     const m = await messages(file, code, 'no-restricted-globals');
     expect(m.length).toBe(1);
@@ -182,6 +183,27 @@ describe('앱 내부·engine 경계 lint(R11b)', { timeout: 120_000 }, () => {
     expect(
       (await messages(f, "export const m = import('@bozone/crypto-core');\n", 'bozone/r9-decrypt-field')).length,
     ).toBe(1);
+    // 식 없는 템플릿 동적 import, 따옴표 이름 import·re-export 도 같다
+    expect(
+      (await messages(f, 'export const m = import(`@bozone/crypto-core`);\n', 'bozone/r9-decrypt-field')).length,
+    ).toBe(1);
+    expect(
+      (
+        await messages(
+          f,
+          'import { "decryptField" as d } from \'@bozone/crypto-core\';\nexport { d };\n',
+          'bozone/r9-decrypt-field',
+        )
+      ).length,
+    ).toBe(1);
+  });
+  it('R9: sensitive 공개 진입점(../sensitive/index.js)은 허용', async () => {
+    const m = await messages(
+      'back/api/src/modules/claims/routes.ts',
+      imp('../sensitive/index.js'),
+      'no-restricted-imports',
+    );
+    expect(m.filter((x) => x.message.includes('경계 R9'))).toEqual([]);
   });
   // SE-06 리뷰 M1: 평문 경로(service·keyring·envelope·key-store)는 sensitive 공개 면에 없고, 내부 직접 import 는 경계 R9 가 막는다
   it.each([

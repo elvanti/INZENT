@@ -46,7 +46,11 @@ const LEDGER = `create table if not exists public.schema_migrations (
  * 이미 적용된 파일의 내용이 바뀌었거나 사라졌으면 아무것도 적용하지 않고 MigrationError(전진 수정만, schema §7).
  */
 export async function migrate(client: SqlClient, migrations: Migration[]): Promise<string[]> {
-  await client.exec(LEDGER);
+  // 원장 생성도 같은 잠금 안에서(두 러너가 동시에 처음 돌면 create table if not exists 가 카탈로그 충돌로 실패할 수 있다)
+  await client.transaction(async (tx) => {
+    await tx.query(`select pg_advisory_xact_lock(hashtext('bozone.migrate'))`);
+    await tx.exec(LEDGER);
+  });
   const done = new Map(
     (
       await client.query<{ id: string; checksum: string }>('select id, checksum from public.schema_migrations')

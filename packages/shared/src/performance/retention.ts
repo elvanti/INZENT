@@ -54,7 +54,11 @@ export function retentionRate(contracts: readonly PerformanceContract[], options
     if (monthsBetween(firstDue, due) < 0 || monthsBetween(due, lastDue) < 0) continue;
     eligibleCount += 1;
     eligiblePremium += c.monthlyPremium;
-    if (c.paidInstallments >= n) {
+    // 납입 회차는 지금까지의 합계라 지난 기준월에는 그 뒤에 낸 회차까지 들어 있다. 첫 납입 달부터 기준월까지
+    // 낼 수 있었던 회차 수를 넘지 않게 자른다(그 뒤 납입이 지난 달 유지율을 바꾸지 않게)
+    const firstPaid = toYearMonth(c.firstPaidDate) ?? start;
+    const paidByAsOf = Math.min(c.paidInstallments, Math.max(0, monthsBetween(firstPaid, options.asOf) + 1));
+    if (paidByAsOf >= n) {
       retainedCount += 1;
       retainedPremium += c.monthlyPremium;
     }

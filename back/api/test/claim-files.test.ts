@@ -13,11 +13,11 @@ const hex = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown) =>
   t.app.inject({ method, url: `/v1${url}`, headers: bearer(P.fresh), payload: payload as object | undefined });
 
-async function uploadFile(purpose: string, pages = 1): Promise<string> {
+async function uploadFile(purpose: string, pages = 1, body = true): Promise<string> {
   const bytes = new Uint8Array(100).fill(pages);
   const e = await encryptFor(t, P.fresh, tenantId, P.userId, bytes, 7);
   const id = (await call('POST', '/files', { purpose, mime: 'image/jpeg', sizeBytes: 100, cipherBytes: e.envelope.length, sha256Cipher: hex(e.envelope), pageCount: pages, dataKey: e.dataKey })).json().fileId;
-  await t.app.inject({ method: 'PUT', url: `/v1/files/${id}/content`, headers: { ...bearer(P.fresh), 'content-type': 'application/octet-stream' }, payload: Buffer.from(e.envelope) });
+  if (body) await t.app.inject({ method: 'PUT', url: `/v1/files/${id}/content`, headers: { ...bearer(P.fresh), 'content-type': 'application/octet-stream' }, payload: Buffer.from(e.envelope) });
   return id;
 }
 
@@ -63,6 +63,8 @@ describe('첨부(F11)', () => {
 describe('대면 서명(F10)', () => {
   let version: number;
   it('서명 이미지 파일로 역할별 1개, 같은 역할 두 번은 409, 이미지 용도가 아니면 400', async () => {
+    // 본문을 아직 올리지 않은 이미지로는 서명을 남기지 않는다
+    expect((await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: await uploadFile('signature_image', 1, false), previewSha256: 'f'.repeat(64) })).json().error.code).toBe('documents_not_uploaded');
     const img = await uploadFile('signature_image');
     const s = await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: img, previewSha256: 'a'.repeat(64) });
     expect(s.statusCode).toBe(201);

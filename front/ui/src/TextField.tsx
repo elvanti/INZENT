@@ -13,7 +13,15 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   ref,
 ) {
   return (
-    <Field label={label} required={required} help={help} error={error} badge={badge} className={fieldClassName}>
+    <Field
+      label={label}
+      required={required}
+      help={help}
+      error={error}
+      badge={badge}
+      className={fieldClassName}
+      controlId={rest.id}
+    >
       {(ctrl) => (
         <input
           ref={ref}
@@ -50,7 +58,15 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   ref,
 ) {
   return (
-    <Field label={label} required={required} help={help} error={error} badge={badge} className={fieldClassName}>
+    <Field
+      label={label}
+      required={required}
+      help={help}
+      error={error}
+      badge={badge}
+      className={fieldClassName}
+      controlId={rest.id}
+    >
       {(ctrl) => (
         <textarea
           ref={ref}

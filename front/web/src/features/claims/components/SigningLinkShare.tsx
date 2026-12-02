@@ -21,9 +21,9 @@ export function SigningLinkShare({ link }: { link: string }) {
   const share = async () => {
     try {
       await navigator.share({ title: '서명 요청', url: link });
-    } catch (e) {
-      // 사용자가 공유창을 닫은 경우(AbortError)는 정상. 그 외 실패는 복사 폴백.
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setFallback(true);
+    } catch {
+      // AbortError 는 '닫음'과 '공유할 곳 없음' 둘 다다 — 오류 안내 없이 복사용 링크만 보여 준다(닫은 경우에도 해가 없다)
+      setFallback(true);
     }
   };
   return (

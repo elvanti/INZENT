@@ -31,7 +31,16 @@ const stateSchema = z.object({
   faxOrEmail: text(80),
   companyName: text(60),
   excludedPages: z.array(z.number().int().min(0).max(40)).max(40).catch([]),
-  petInfo: z.record(z.string().max(20), z.string().max(2000)).catch({}),
+  // 칸마다 걸러 낸다(틀린 칸 하나 때문에 맞는 칸까지 버리지 않게)
+  petInfo: z
+    .record(z.string(), z.unknown())
+    .transform(
+      (r) =>
+        Object.fromEntries(
+          Object.entries(r).filter(([k, v]) => k.length <= 20 && typeof v === 'string' && v.length <= 2000),
+        ) as Record<string, string>,
+    )
+    .catch({}),
   // shortcut: 사진은 data URL 문자열 그대로 저장한다. 5MB 를 넘으면 버린다. 서버 저장이 생기면 object-store 로 옮긴다.
   petPhoto: z
     .string()

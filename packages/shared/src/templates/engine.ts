@@ -313,7 +313,8 @@ function checkValue(f: Field, v: unknown, codes: ValidateOptions['codes']): Valu
         for (const [k, cv] of Object.entries(row)) {
           const c = cols.get(k);
           if (!c) return 'invalid_type';
-          if (!isFilled(cv)) continue;
+          // 빈 칸(없음·null·빈 글자)만 건너뛴다. 빈 배열 같은 다른 '빈 값'은 칸 타입 검사로 거른다(숫자 칸에 [] 가 저장되지 않게)
+          if (cv === undefined || cv === null || (typeof cv === 'string' && cv.trim() === '')) continue;
           const code = checkValue(columnField(f, c), cv, codes);
           if (code) return code;
         }
@@ -345,12 +346,29 @@ export function validateValues(t: AnyTemplate, values: Scope, opts: ValidateOpti
   }
 
   const { scope, visible } = resolveScope(t, values, opts.context);
+  // 조건(필드 visible_when·required_when, 당사자 required_when)이 읽는 키: 빈 값('')도 조건 결과를 바꾸므로 저장 결과에서 지우지 않는다
+  const referenced = new Set([
+    ...t.fields.flatMap((f) => [
+      ...(f.visible_when ? referencedKeys(f.visible_when) : []),
+      ...(f.required_when ? referencedKeys(f.required_when) : []),
+    ]),
+    ...t.parties.flatMap((p) => (p.required_when ? referencedKeys(p.required_when) : [])),
+  ]);
   const cleaned: Record<string, unknown> = {};
   for (const f of t.fields) {
     if (!visible.has(f.key)) continue;
     const v = values[f.key];
+    // 폐기(deprecated) 필드는 편집 화면에 나오지 않아 고칠 수 없다 — 검증하지 않고 있던 값만 그대로 둔다
+    if (f.deprecated) {
+      if (v !== undefined) cleaned[f.key] = v;
+      continue;
+    }
     if (!isFilled(v)) {
       if (isRequired(f, scope)) issues.push({ key: f.key, code: 'required' });
+      // 빈 배열은 목록 필드(rows·multi_select)만 받는다 — 단일 값 필드에 [] 를 남기지 않게
+      else if (Array.isArray(v) && f.type !== 'rows' && f.type !== 'multi_select')
+        issues.push({ key: f.key, code: 'invalid_type' });
+      else if (v !== undefined && v !== null && referenced.has(f.key)) cleaned[f.key] = v;
       continue;
     }
     const code = checkValue(f, v, opts.codes);

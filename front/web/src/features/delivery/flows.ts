@@ -40,34 +40,45 @@ export function recordTargetOutcome(input: OutcomeInput): Flow<{ replayed: boole
         ]),
       );
     try {
-      // 1) 청구를 sending으로(이미 sending이면 건너뜀). 서버의 현재 상태·version으로 판단한다
-      const claim = await dispatch(
-        claimsApi.endpoints.getClaim.initiate({ id: input.claimId }, { subscribe: false, forceRefetch: true }),
-      ).unwrap();
-      if (claim.status !== 'sending')
-        await dispatch(
-          claimsApi.endpoints.transitionClaim.initiate(
-            { id: input.claimId, body: { to: 'sending', version: claim.version } },
+      // 결과 기록(멱등 requestNo). 서버는 같은 requestNo 재전송을 청구 상태 검사보다 먼저 재생한다
+      const record = () =>
+        dispatch(
+          deliveryApi.endpoints.recordDeliveryOutcome.initiate(
+            {
+              targetId: input.targetId,
+              body: {
+                requestNo: input.requestNo,
+                channel: 'self_manual',
+                outcome: input.outcome,
+                receiverNumber: input.receiverNumber,
+                note: input.note,
+                evidenceFileId: input.evidenceFileId,
+              },
+            },
             { track: false },
           ),
         ).unwrap();
-      // 2) 결과 기록(멱등 requestNo)
-      const r = await dispatch(
-        deliveryApi.endpoints.recordDeliveryOutcome.initiate(
-          {
-            targetId: input.targetId,
-            body: {
-              requestNo: input.requestNo,
-              channel: 'self_manual',
-              outcome: input.outcome,
-              receiverNumber: input.receiverNumber,
-              note: input.note,
-              evidenceFileId: input.evidenceFileId,
-            },
-          },
-          { track: false },
-        ),
+      const claim = await dispatch(
+        claimsApi.endpoints.getClaim.initiate({ id: input.claimId }, { subscribe: false, forceRefetch: true }),
       ).unwrap();
+      let r: Awaited<ReturnType<typeof record>>;
+      if (claim.status === 'sending') r = await record();
+      else {
+        // 먼저 기록해 본다: 응답을 잃은 재시도면 그대로 재생된다(그 사이 sent·failed 가 된 청구를 다시 sending 으로 돌리지 않는다).
+        // 처음 기록이면 서버가 claim_not_sending 으로 거부한다 → 그때만 전송 시작(sending) 뒤 기록
+        try {
+          r = await record();
+        } catch (e) {
+          if ((e as { data?: { error?: { code?: string } } })?.data?.error?.code !== 'claim_not_sending') throw e;
+          await dispatch(
+            claimsApi.endpoints.transitionClaim.initiate(
+              { id: input.claimId, body: { to: 'sending', version: claim.version } },
+              { track: false },
+            ),
+          ).unwrap();
+          r = await record();
+        }
+      }
       return { replayed: r.replayed, claimStatus: r.claimStatus };
     } finally {
       // 성공·실패 모두 서버 상태가 바뀌었을 수 있으니 청구·전달 현황을 다시 읽는다

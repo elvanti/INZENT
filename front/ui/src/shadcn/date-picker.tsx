@@ -89,8 +89,10 @@ export function DatePicker({
           locale={ko}
           selected={selected}
           defaultMonth={selected}
+          disabled={disabled}
           onSelect={(d) => {
-            if (d) {
+            // 열린 채로 비활성이 되면 고르지 못하게(달력도 막고 여기서도 거른다)
+            if (d && !disabled) {
               onChange(formatIsoDate(d));
               setOpen(false);
             }

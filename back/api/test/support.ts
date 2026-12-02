@@ -115,6 +115,9 @@ export async function startTestApp(
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
   const real = opts.pgUrl ? await realPg(opts.pgUrl) : undefined;
   const pg = real?.pg ?? (await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } }));
+  // 준비 중 실패(마이그레이션 등)해도 DB·풀·생성한 실 PG 데이터베이스를 남기지 않는다 — 호출자는 close 를 받지 못한다
+  let built: { close(): Promise<void> } | undefined;
+  try {
   // 실 PG 는 SqlClient 어댑터(transaction 포함)로, PGlite 는 그대로 — 타입으로 SqlClient 를 강제한다
   const migrator: SqlClient = real?.client ?? pg;
   await migrate(migrator, loadMigrations(MIGRATIONS_DIR));
@@ -153,6 +156,7 @@ export async function startTestApp(
       ? { level: 'warn', stream: { write: (l: string) => void opts.logLines!.push(l) } }
       : undefined;
   const app = await buildApp({ auth: deps, trustProxyCidrs: opts.trustProxyCidrs, ...(logger && { logger }) });
+  built = app;
   if (opts.bodies) {
     const bodies = opts.bodies;
     app.addHook('preHandler', async (req) => {
@@ -171,6 +175,11 @@ export async function startTestApp(
       await pg.close();
     },
   };
+  } catch (e) {
+    await built?.close().catch(() => undefined);
+    await pg.close().catch(() => undefined);
+    throw e;
+  }
 }
 
 export const claimsOf = (t: string) => JSON.parse(Buffer.from(t.split('.')[1]!, 'base64url').toString()) as Record<string, unknown>;

@@ -42,7 +42,9 @@ const defaultNewId = (kind: 'pol' | 'rid') => `${kind}_${webCrypto.randomUUID()}
 const toMatcher = (m: NormalizeOptions['master']): CoverageMatcher =>
   Array.isArray(m) ? createCoverageMatcher(m) : (m as CoverageMatcher);
 
-const DATE_SRC = String.raw`\d{4}\s*[-./년]\s*\d{1,2}\s*[-./월]\s*\d{1,2}`;
+// '2020년 1월 1일' 처럼 일(日) 글자가 붙어도 범위로 읽는다
+const DATE_SRC = String.raw`\d{4}\s*[-./년]\s*\d{1,2}\s*[-./월]\s*\d{1,2}(?:\s*일)?`;
+const INACTIVE_RIDER_RE = /^(?:해지|실효|소멸)$/;
 const RANGE_RE = new RegExp(`(${DATE_SRC})\\s*[~～-]\\s*(${DATE_SRC})`);
 const SINGLE_RE = new RegExp(`(${DATE_SRC})`);
 
@@ -104,8 +106,10 @@ export function normalizePolicy(raw: RawParsedPolicy, opts: NormalizeOptions): N
   } else {
     const single = SINGLE_RE.exec(raw.rawPeriodText);
     if (single) startDate = normalizeDate(single[1] as string);
-    const age = /(\d{2,3}\s*세\s*만기)/.exec(raw.rawPeriodText);
-    if (age) endDate = (age[1] as string).replace(/\s+/g, '');
+    // 파서(PERIOD_RE)는 '~ 90세' 처럼 '만기' 없는 나이도 받는다 — 같은 꼴을 읽어 그 나이를 지킨다
+    const age =
+      /[~～-][^~～]*?(\d{2,3})\s*세/.exec(raw.rawPeriodText) ?? /(\d{2,3})\s*세\s*만기/.exec(raw.rawPeriodText);
+    if (age) endDate = `${age[1]}세 만기`;
   }
   if (!startDate) {
     startDate = toLocalDateString(opts.today);
@@ -139,6 +143,12 @@ export function normalizePolicy(raw: RawParsedPolicy, opts: NormalizeOptions): N
       `원문에 계약 상태가 '${raw.rawPeriodText.trim().slice(0, 2)}'로 적혀 있습니다. 상태는 '유지'로 등록되니 확인해 주세요.`,
     );
   }
+  // 특약도 증권과 같은 규칙: 원문 상태(해지·실효·소멸)는 그대로 합산하되 알린다(설계사가 화면에서 뺀다)
+  const inactive = raw.rawRiders.filter((r) => INACTIVE_RIDER_RE.test(r.rawStatus.trim())).length;
+  if (inactive > 0)
+    warnings.push(
+      `원문에 해지·실효·소멸로 적힌 특약 ${inactive}건이 보장 합산에 들어갑니다. 현재 보장이 아니면 빼 주세요.`,
+    );
   const unmatched = riders.filter((r) => !r.isMatched).length;
   if (unmatched > 0)
     warnings.push(`특약 ${riders.length}건 중 ${unmatched}건은 표준 보장과 매칭되지 않아 보장분석에서 빠집니다.`);
@@ -201,6 +211,7 @@ export function reassignRider(
     ...rider,
     isMatched: true,
     isIncludedInCalc: true,
+    excludedByUser: undefined, // 손으로 다시 붙이면 합산에 넣는다 — 다음 다시 대조에서 예전 제외가 되살아나지 않게(rematch 는 자기 쪽에서 다시 붙인다)
     standardCode: found.standardCode,
     categoryGroup: found.categoryGroup,
     riderName: overwriteRiderName ? found.standardName : rider.riderName,
@@ -228,14 +239,15 @@ export function rematchPolicies(
     ...p,
     riders: p.riders.map((r) => {
       if (options.onlyUnmatched && r.isMatched) return r;
-      const userExcluded = r.isMatched && !r.isIncludedInCalc;
+      // 미분류를 거치면 isMatched·isIncludedInCalc 만으로는 사용자 제외를 알 수 없어 표시를 따로 남긴다
+      const userExcluded = r.excludedByUser === true || (r.isMatched && !r.isIncludedInCalc);
       const found = matcher.match(r.rawCategory ?? '', r.originalRawName || r.riderName);
       const next = found
         ? reassignRider(r, found.standardCode, matcher)
         : matcher.byCode(r.standardCode)
           ? reassignRider(r, r.standardCode, matcher, false)
           : reassignRider(r, UNCLASSIFIED_CODE, matcher);
-      return userExcluded && next.isMatched ? { ...next, isIncludedInCalc: false } : next;
+      return userExcluded ? { ...next, isIncludedInCalc: false, excludedByUser: true } : next;
     }),
   }));
 }

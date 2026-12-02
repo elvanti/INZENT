@@ -73,11 +73,11 @@ export function buildMessageBatch(
     const skip = (reason: MessageSkipReason) => batch.skipped.push({ recipient: r, reason });
     if (!phone) skip('invalid_phone');
     else if (seen.has(phone)) skip('duplicate');
-    else if (r.optedOut) skip('opted_out');
+    // 번호는 거르기 전에 잡아 둔다: 수신거부한 첫 행 뒤에 같은 번호의 다른 행이 들어와 보내지지 않게
+    else if ((seen.add(phone), r.optedOut)) skip('opted_out');
     else if (opts.isAd && !r.adConsent) skip('no_ad_consent');
     else if (night && !r.nightAdConsent) skip('night_no_consent');
     else {
-      seen.add(phone);
       const rendered = renderMessage(template, r, sender);
       const text =
         opts.isAd && opts.optOutNumber
@@ -97,9 +97,12 @@ export function buildMessageBatch(
     }
   }
   if (opts.isAd) {
-    // 광고 표기는 수신자와 상관없이 같은 꼴이라 첫 건(없으면 존대 문구)으로 본다. 야간은 위에서 수신자별로 걸렀다.
-    const sample = batch.items[0]?.text ?? template.polite;
-    batch.adIssues = checkMessageAd(sample, opts).filter((i) => i !== 'night_send');
+    // 존대·반말 문구가 따로라 표기가 다를 수 있다 — 실제 나가는 문구 전부(없으면 두 문구)를 본다. 야간은 위에서 수신자별로 걸렀다.
+    const samples = batch.items.length
+      ? [...new Set(batch.items.map((i) => i.text))]
+      : [template.polite, template.casual ?? ''].filter((t) => t.trim());
+    const issues = new Set(samples.flatMap((t) => checkMessageAd(t, opts)));
+    batch.adIssues = [...issues].filter((i) => i !== 'night_send');
   }
   return batch;
 }

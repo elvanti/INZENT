@@ -93,7 +93,8 @@ describe('listDevices', () => {
     const other = await user('ld-other@ch-dv.com');
     expect((await call('GET', '/devices', u.token)).json()).toEqual({ items: [], keySetupDoneAt: null });
     const id = (await call('POST', '/devices/first', u.token, await body())).json().deviceId;
-    await call('POST', '/devices/first', other.token, await body());
+    // 다른 사용자 기기가 실제로 있어야 "본인 기기만"을 가린다
+    expect((await call('POST', '/devices/first', other.token, await body())).statusCode).toBe(201);
     await call('POST', '/me/key-setup-ack', u.token);
     const r = await call('GET', '/devices', u.token);
     expect(r.statusCode).toBe(200);

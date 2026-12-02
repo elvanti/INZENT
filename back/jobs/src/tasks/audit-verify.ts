@@ -109,6 +109,8 @@ export async function verifyChain(
       return { chainId, ok: problems.length === 0, checked: v.checked, problems };
     },
     opts.role,
+    // 감사 행과 chain_head 를 같은 시점에서 읽는다: READ COMMITTED 면 두 읽기 사이에 정상 추가가 커밋돼 head_mismatch 로 오판한다
+    true,
   );
 }
 

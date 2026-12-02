@@ -41,7 +41,10 @@ export function CustomerCombobox({
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const searchRef = useRef(search);
-  searchRef.current = search;
+  // 렌더 중에 ref 를 쓰지 않는다(버려진 렌더의 함수가 남을 수 있다) — 커밋 뒤에 맞춘다
+  useEffect(() => {
+    searchRef.current = search;
+  }, [search]);
   const [searched, setSearched] = useState(false);
 
   useEffect(() => {

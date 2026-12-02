@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { CLAIM_TRANSITIONS } from '@bozone/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { claim, claimAttachment, claimParty, claimStatusHistory, claimTarget, signature, signatureRequest } from './support/schema/app';
 import { claimFormLayout, claimTemplate } from './support/schema/ref';
@@ -84,13 +85,8 @@ describe('전이 표', () => {
     const r = await t.pg.query<{ f: string; t: string; c: boolean }>(
       `select from_status::text f, to_status::text t, crypto_only c from ref.claim_status_transition order by 1, 2`,
     );
-    const expected = [
-      ['draft', 'signed'], ['draft', 'awaiting_signature'], ['awaiting_signature', 'signed'], ['awaiting_signature', 'draft'],
-      ['signed', 'draft'], ['signed', 'document_ready', true], ['document_ready', 'draft'], ['document_ready', 'sending'],
-      ['sending', 'sent'], ['sending', 'partially_failed'], ['sending', 'failed'], ['sending', 'canceled'],
-      ['partially_failed', 'sending'], ['failed', 'sending'], ['draft', 'canceled'], ['awaiting_signature', 'canceled'],
-      ['signed', 'canceled'],
-    ].map(([f, to, c]) => ({ f: f as string, t: to as string, c: c === true }));
+    // 공유 정의에서 만든다: 어느 쪽이 바뀌어도(추가·삭제) 차이가 드러난다
+    const expected = CLAIM_TRANSITIONS.map((x) => ({ f: x.from as string, t: x.to as string, c: x.cryptoOnly }));
     const key = (x: { f: string; t: string }) => `${x.f}>${x.t}`;
     expect(r.rows.map((x) => ({ ...x })).sort((a, b) => key(a).localeCompare(key(b)))).toEqual(
       expected.sort((a, b) => key(a).localeCompare(key(b))),

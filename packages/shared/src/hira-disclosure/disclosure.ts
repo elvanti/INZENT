@@ -255,14 +255,23 @@ export function evaluateDisclosure(history: HiraHistory, options: DisclosureOpti
       end: addDays(v.date, Math.max(1, inpatient ? v.days : 1) - 1),
     });
   }
-  const dentalProviders = new Set(
-    history.basic.filter((v) => isDentalProvider(v.provider, v.department)).map((v) => pkey(v.provider)),
-  );
   const encByDayProvider = new Map<string, Encounter[]>();
   for (const e of encounters) {
     const k = `${e.date}|${e.providerKey}`;
     encByDayProvider.set(k, [...(encByDayProvider.get(k) ?? []), e]);
   }
+  // 치과 진료는 그 날·그 기관 단위로만 뺀다(치과 한 번 간 병원의 다른 날 진료까지 버리지 않게).
+  // 같은 날 같은 기관에 치과 아닌 진료도 있으면 빼지 않고 그 진료에 붙인다(판정에서 확인)
+  const dentalVisits = new Set(
+    // 기관·과뿐 아니라 치과 상병(K00~K08)으로 뺀 진료도 같은 기준으로(위 encounters 제외와 맞춘다)
+    history.basic
+      .filter((v) => isDentalProvider(v.provider, v.department) || isDentalKcd(v.kcd))
+      .map((v) => `${v.date}|${pkey(v.provider)}`),
+  );
+  const dentalOnly = (date: string, provider: string) => {
+    const k = `${date}|${pkey(provider)}`;
+    return dentalVisits.has(k) && !encByDayProvider.get(k)?.length;
+  };
 
   const groups = new Map<string, Group>();
   const groupOf = (key: string): Group => {
@@ -278,7 +287,7 @@ export function evaluateDisclosure(history: HiraHistory, options: DisclosureOpti
   // 2) 세부진료정보 → 같은 날 같은 기관 진료에 붙인다(약국 조제료는 버림)
   for (const d of history.detail) {
     if (isPharmacy(d.provider)) continue;
-    if (dentalProviders.has(pkey(d.provider))) {
+    if (dentalOnly(d.date, d.provider)) {
       if (PROCEDURE_CATEGORY.test(d.category))
         excluded.push({ reason: '치과 진료', date: d.date, provider: d.provider, text: d.name });
       continue;
@@ -290,6 +299,8 @@ export function evaluateDisclosure(history: HiraHistory, options: DisclosureOpti
           `세부진료정보 ${d.seq}번(${d.date} ${d.provider} ${d.name}): 같은 날 기본진료정보가 없어 상병을 알 수 없음`,
         );
       }
+      // 시술은 상병을 몰라도 버리지 않는다: '상병 미확인'에 두어 수술 질문(S4·E2)이 날짜·수술 여부로 본다
+      if (PROCEDURE_CATEGORY.test(d.category)) groupOf(UNLINKED).details.push(d);
       continue;
     }
     for (const gk of new Set(encs.map((e) => e.group))) groupOf(gk).details.push(d);
@@ -322,7 +333,7 @@ export function evaluateDisclosure(history: HiraHistory, options: DisclosureOpti
   for (const r of rxList) {
     const prov = pkey(r.provider);
     if (!isPharmacy(r.provider)) {
-      if (dentalProviders.has(prov)) {
+      if (dentalOnly(r.date, r.provider)) {
         excluded.push({ reason: '치과 처방', date: r.date, provider: r.provider, text: shortDrug(r.drugName) });
         r.groups = [DENTAL];
         continue;
@@ -382,7 +393,26 @@ export function evaluateDisclosure(history: HiraHistory, options: DisclosureOpti
   let dist = ingredientGroups();
   for (const r of pending) {
     const counts = dist.get(r.ingredientKey);
-    const known = counts ? [...counts.keys()] : [];
+    // 후보가 없을 때의 '이전 연결'은 이 처방보다 앞선 확실한 연결에서만 찾는다(뒤에 생긴 진단을 앞 처방에 붙이지 않게)
+    const known =
+      r.groups.length === 0
+        ? [
+            ...new Set(
+              rxList
+                .filter(
+                  (x) =>
+                    x.ingredientKey === r.ingredientKey &&
+                    x.date < r.date &&
+                    x.groups.length === 1 &&
+                    x.groups[0] !== DENTAL &&
+                    x.groups[0] !== UNLINKED,
+                )
+                .map((x) => x.groups[0]!),
+            ),
+          ]
+        : counts
+          ? [...counts.keys()]
+          : [];
     const narrowed = r.groups.length ? r.groups.filter((g) => known.includes(g)) : known;
     if (narrowed.length === 1) {
       if (r.groups.length === 0) r.linkNote = '같은 날 진료가 없어 같은 성분의 이전 처방 상병으로 연결';
@@ -397,7 +427,8 @@ export function evaluateDisclosure(history: HiraHistory, options: DisclosureOpti
   // 다수 상병으로 보정
   dist = ingredientGroups();
   for (const r of rxList) {
-    if (r.groups.length !== 1 || r.groups[0] === DENTAL) continue;
+    // 상병 미확인은 보정하지 않는다 — 뒤에 생긴 진단을 앞 처방에 붙이지 않는 규칙(위)을 다수결이 되돌리지 않게
+    if (r.groups.length !== 1 || r.groups[0] === DENTAL || r.groups[0] === UNLINKED) continue;
     const counts = dist.get(r.ingredientKey);
     if (!counts) continue;
     const total = [...counts.values()].reduce((a, b) => a + b, 0);
@@ -412,7 +443,7 @@ export function evaluateDisclosure(history: HiraHistory, options: DisclosureOpti
     for (const g of r.groups) groupOf(g).rx.push(r);
   }
   const unlinked = groups.get(UNLINKED);
-  if (unlinked) warnings.push(`상병을 찾지 못한 처방 ${unlinked.rx.length}건 — '상병 미확인'으로 따로 묶음`);
+  if (unlinked?.rx.length) warnings.push(`상병을 찾지 못한 처방 ${unlinked.rx.length}건 — '상병 미확인'으로 따로 묶음`);
   const corrected = rxList.filter((r) => r.linkNote.includes('으로 봄')).length;
   if (corrected)
     warnings.push(
@@ -487,9 +518,9 @@ function summarize(
     }
   }
   medications.sort((a, b) => b.coveredDays - a.coveredDays);
-  const dates = [...encs.map((e) => e.date), ...g.rx.map((r) => r.date)].sort();
+  const dates = [...encs.map((e) => e.date), ...g.rx.map((r) => r.date), ...surgeries.map((x) => x.date)].sort();
   const hinted = hintNames.get(g.key);
-  const diseaseName = g.key === UNLINKED ? '상병 미확인 처방' : (latest?.diseaseName ?? hinted?.name ?? '');
+  const diseaseName = g.key === UNLINKED ? '상병 미확인(처방·시술)' : (latest?.diseaseName ?? hinted?.name ?? '');
   const kcd = latest?.kcd ?? hinted?.kcd ?? g.key;
   const summary: DiseaseSummary = {
     groupKey: g.key,
@@ -610,7 +641,11 @@ function s1(ctx: Ctx): QuestionResult {
     const vs = visitsIn(g, w);
     if (vs.length) reasons.push(`진료 ${fmtVisits(vs)}`);
     const surg = d.surgeries.filter((s) => s.date >= w.start && s.date <= w.end);
-    if (surg.length) reasons.push(`수술 ${surg.map((s) => `${s.date} ${s.name}`).join(', ')}`);
+    // 수술로 확정한 시술과 수술인지 모를 시술을 나눈다(후자만으로는 '예'가 아니라 확인)
+    const sure = surg.filter((s) => s.level === 'surgery');
+    const unsure = surg.filter((s) => s.level !== 'surgery');
+    if (sure.length) reasons.push(`수술 ${sure.map((s) => `${s.date} ${s.name}`).join(', ')}`);
+    if (unsure.length) reasons.push(`수술 여부 확인 ${unsure.map((s) => `${s.date} ${s.name}`).join(', ')}`);
     const meds = g.rx.filter((r) => !r.injection && overlaps(r, w));
     if (meds.length) {
       const last = [...meds].sort((a, b) => b.end.localeCompare(a.end))[0]!;
@@ -620,7 +655,8 @@ function s1(ctx: Ctx): QuestionResult {
         `투약 ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` 외 ${names.length - 3}종` : ''} (처방상 복용 끝 ${last.end})${guessed ? ` — 상병 연결: ${guessed.linkNote}` : ''}`,
       );
     }
-    if (reasons.length) findings.push(finding(d, 'disclose', reasons));
+    if (reasons.length)
+      findings.push(finding(d, vs.length || sure.length || meds.length ? 'disclose' : 'check', reasons));
   }
   return question('S1', '표준체', '3개월 이내 질병확정·의심소견, 치료, 입원, 수술, 투약', w.start, w.end, findings, [
     '의심소견(진단 확정 전 소견)은 자료에 나오지 않는다. 고객에게 확인한다.',
@@ -641,8 +677,9 @@ function s2(ctx: Ctx): QuestionResult {
   };
   // 성분별(상병 무관) 연속 투약
   const byIng = new Map<string, LinkedRx[]>();
+  // 기준일 뒤에 시작한 처방은 아직 먹지 않은 약이다(기준일 전에 시작해 넘어가는 처방은 둔다)
   for (const r of ctx.rxList) {
-    if (r.groups[0] === '__DENTAL__' || r.injection) continue;
+    if (r.groups[0] === '__DENTAL__' || r.injection || r.date > ctx.ref) continue;
     byIng.set(r.ingredientKey, [...(byIng.get(r.ingredientKey) ?? []), r]);
   }
   for (const [ing, list] of byIng) {
@@ -668,7 +705,8 @@ function s2(ctx: Ctx): QuestionResult {
   // 마약류 의심 성분(최근 1년)
   const yearAgo = addMonths(ctx.ref, -12);
   for (const r of ctx.rxList) {
-    if (r.groups[0] === '__DENTAL__' || r.injection || r.end < yearAgo || !isControlledDrug(r)) continue;
+    if (r.groups[0] === '__DENTAL__' || r.injection || r.end < yearAgo || r.date > ctx.ref || !isControlledDrug(r))
+      continue;
     for (const gk of r.groups)
       add(gk, 'check', `마약류 의심 성분 ${shortDrug(r.drugName)} ${r.date} ${r.totalDays}일 처방 — 성분 확인`);
   }
@@ -709,11 +747,13 @@ function s4(ctx: Ctx): QuestionResult {
       reasons.push(r);
       if (v === 'disclose' || state.verdict === null) state.verdict = v;
     };
-    for (const s of d.inpatientStays.filter((s) => s.date >= w.start)) {
+    // 기간 양끝을 모두 본다(기준일 뒤의 입원·수술은 넣지 않는다, 기준일 당일은 넣는다)
+    const inW = (date: string) => date >= w.start && date <= w.end;
+    for (const s of d.inpatientStays.filter((s) => inW(s.date))) {
       if (s.days >= ctx.opt.inpatientMinDays) mark('disclose', `입원 ${s.date} ${s.days}일(${s.provider})`);
       else mark('check', `입원 ${s.date} ${s.days}일 — 기준 ${ctx.opt.inpatientMinDays}일 미만, 상품 기준 확인`);
     }
-    for (const s of d.surgeries.filter((s) => s.date >= w.start)) {
+    for (const s of d.surgeries.filter((s) => inW(s.date))) {
       mark(
         s.level === 'surgery' ? 'disclose' : 'check',
         `${s.level === 'surgery' ? '수술' : '수술 여부 확인'} ${s.date} ${s.name}(${s.provider})`,
@@ -723,8 +763,24 @@ function s4(ctx: Ctx): QuestionResult {
     const treated = d.visits.filter((v) => v.date >= w.start && v.date <= w.end);
     if (treated.length >= 7)
       mark('disclose', `계속 치료 ${treated.length}회(${treated[0]!.date}~${treated[treated.length - 1]!.date})`);
-    const med = d.medications
-      .filter((m) => overlaps(m, w) && m.coveredDays >= 30)
+    // 처방 기간을 질문 기간 안으로 잘라 이어 본다(기간 밖 날짜까지 세면 30일 기준을 잘못 넘는다)
+    const g = ctx.groups.get(d.groupKey)!;
+    const byIng = new Map<string, LinkedRx[]>();
+    for (const r of g.rx.filter((x) => !x.injection))
+      byIng.set(r.ingredientKey, [...(byIng.get(r.ingredientKey) ?? []), r]);
+    const med = [...byIng.values()]
+      .flatMap((list) =>
+        chainIntervals(
+          list
+            .map((r) => ({ start: r.date < w.start ? w.start : r.date, end: r.end > w.end ? w.end : r.end }))
+            .filter((x) => x.start <= x.end),
+          ctx.opt.continuityGapDays,
+        ).map((c) => ({
+          ...c,
+          drugNames: [...new Set(list.filter((r) => overlaps(r, c)).map((r) => shortDrug(r.drugName)))],
+        })),
+      )
+      .filter((m) => m.coveredDays >= 30)
       .sort((a, b) => b.coveredDays - a.coveredDays)[0];
     if (med)
       mark(
@@ -751,11 +807,12 @@ function e1(ctx: Ctx): QuestionResult {
   const w = { start: addMonths(ctx.ref, -3), end: ctx.ref };
   const findings: Finding[] = [];
   for (const d of ctx.diseases) {
-    if (d.groupKey === UNLINKED) continue;
+    // 상병 미확인 묶음은 진단 판정(첫 진단·재검사)은 못 하지만 수술은 E2 처럼 본다
+    const unlinked = d.groupKey === UNLINKED;
     const g = ctx.groups.get(d.groupKey)!;
-    const vs = visitsIn(g, w);
+    const vs = unlinked ? [] : visitsIn(g, w);
     const surg = d.surgeries.filter((s) => s.date >= w.start && s.date <= w.end);
-    const rts = retests(d, w, ctx.opt.retestWindowDays);
+    const rts = unlinked ? [] : retests(d, w, ctx.opt.retestWindowDays);
     if (!vs.length && !surg.length && !rts.length) continue;
     const reasons: string[] = [];
     let verdict: Verdict = 'skip';
@@ -773,8 +830,14 @@ function e1(ctx: Ctx): QuestionResult {
       if (verdict === 'skip') verdict = 'check';
       reasons.push(...rts.map((r) => `추가검사 의심: ${r}`));
     }
-    const first = [...g.encounters].sort((a, b) => a.date.localeCompare(b.date))[0];
-    if (first && first.date >= w.start) {
+    const first = unlinked ? undefined : [...g.encounters].sort((a, b) => a.date.localeCompare(b.date))[0];
+    if (first && first.date >= w.start && ctx.dataFrom && ctx.dataFrom >= w.start) {
+      // 자료가 질문 기간 안에서 시작하면 '자료상 첫 진료'가 처음 진단인지 알 수 없다(그 전 진료가 안 보일 뿐일 수 있다)
+      if (verdict === 'skip') verdict = 'check';
+      reasons.push(
+        `${first.date} ${first.provider} 진료가 자료상 처음이지만 자료가 ${ctx.dataFrom}부터라 그 전 진료를 알 수 없음 — 처음 진단인지 확인`,
+      );
+    } else if (first && first.date >= w.start) {
       verdict = 'disclose';
       reasons.push(`3개월 안에 처음 진단(의심 포함): ${first.date} ${first.provider}`);
     } else if (vs.length && first) {
@@ -813,11 +876,12 @@ function e2(ctx: Ctx): QuestionResult {
   for (const d of ctx.diseases) {
     const reasons: string[] = [];
     let verdict: Verdict | null = null;
-    for (const s of d.inpatientStays.filter((s) => s.date >= w.start)) {
+    const inW = (date: string) => date >= w.start && date <= w.end; // 기준일 뒤 기록은 넣지 않는다
+    for (const s of d.inpatientStays.filter((s) => inW(s.date))) {
       verdict = 'disclose';
       reasons.push(`입원 ${s.date} ${s.days}일(${s.provider})`);
     }
-    for (const s of d.surgeries.filter((s) => s.date >= w.start)) {
+    for (const s of d.surgeries.filter((s) => inW(s.date))) {
       if (s.level === 'surgery') verdict = 'disclose';
       else verdict ??= 'check';
       reasons.push(`${s.level === 'surgery' ? '수술' : '수술 여부 확인'} ${s.date} ${s.name}(${s.provider})`);
@@ -834,14 +898,19 @@ function e3(ctx: Ctx): QuestionResult {
   const w = { start: addMonths(ctx.ref, -60), end: ctx.ref };
   const findings: Finding[] = [];
   for (const d of ctx.diseases) {
-    if (!d.majorDisease) continue;
+    if (d.groupKey === UNLINKED) continue;
     const g = ctx.groups.get(d.groupKey)!;
     const vs = visitsIn(g, w);
-    const meds = g.rx.filter((r) => overlaps(r, w));
-    if (!vs.length && !meds.length) continue;
+    // 묶음의 최근 코드가 아니라 기간 안 각 진료의 코드로 본다(K74.6 진료 뒤 K74.0 진료가 오면 최근 코드만으로는 놓친다)
+    const majorVisits = vs.filter((e) => majorDiseaseOf(e.kcd));
+    // 처방만 있는 경우는 그 처방이 붙은 묶음의 대표 코드(주요 질환일 때)로 본다
+    const meds = d.majorDisease ? g.rx.filter((r) => overlaps(r, w)) : [];
+    if (!majorVisits.length && !meds.length) continue;
+    const label = majorVisits.length ? majorDiseaseOf(majorVisits[0]!.kcd)!.label : d.majorDisease!;
+    const codes = majorVisits.length ? [...new Set(majorVisits.map((e) => e.kcd))] : [d.kcd];
     findings.push(
       finding(d, 'disclose', [
-        `${d.majorDisease}(${d.kcds.join(', ')}) 진료 ${vs.length}회, 최초 ${d.firstDate}, 최근 ${d.lastDate}`,
+        `${label}(${codes.join(', ')}) 진료 ${majorVisits.length}회, 최초 ${d.firstDate}, 최근 ${d.lastDate}`,
       ]),
     );
   }

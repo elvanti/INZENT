@@ -41,9 +41,10 @@ describe('poolClient(실 PG 어댑터) → migrate()', { timeout: 120_000 }, () 
     const applied = await migrate(poolClient(fakePool), all);
     expect(applied).toEqual(all.map((m) => m.id));
     const n = all.length;
-    expect(calls.filter((c) => c === 'begin')).toHaveLength(n);
-    expect(calls.filter((c) => c === 'commit')).toHaveLength(n);
-    expect(calls.filter((c) => c === 'release')).toHaveLength(n);
+    // 파일마다 1개 + 원장 생성 1개(같은 advisory 잠금 안에서 만든다)
+    expect(calls.filter((c) => c === 'begin')).toHaveLength(n + 1);
+    expect(calls.filter((c) => c === 'commit')).toHaveLength(n + 1);
+    expect(calls.filter((c) => c === 'release')).toHaveLength(n + 1);
     expect((await poolClient(fakePool).query<{ n: number }>('select count(*)::int n from public.schema_migrations')).rows[0]!.n).toBe(n);
   });
 

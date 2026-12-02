@@ -73,11 +73,16 @@ export async function invariantViolations(pg: SqlRunner): Promise<string[]> {
   );
   for (const r of openFns.rows) out.push(`function executable by PUBLIC: ${r.f}`);
 
-  // #28 T2: SECURITY DEFINER 함수는 search_path를 고정해야 한다(호출자가 만든 같은 이름 객체로 바꿔치기 방지)
+  // #28 T2: SECURITY DEFINER 함수는 search_path를 고정해야 한다(호출자가 만든 같은 이름 객체로 바꿔치기 방지).
+  // 고정한 경로도 신뢰 스키마(pg_catalog·pg_temp·app·ref·audit)만이어야 한다 — $user·public 은 호출자에 따라 다른 스키마로 풀린다
   const definerPath = await pg.query<{ f: string }>(
     `select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname in ('app','ref','audit') and p.prosecdef
-        and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c like 'search\\_path=%')
+        and not exists (
+          select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c
+           where c like 'search\\_path=%'
+             and not exists (select 1 from regexp_split_to_table(substr(c, 13), '\\s*,\\s*') e
+                              where trim(both '"' from e) not in ('pg_catalog', 'pg_temp', 'app', 'ref', 'audit')))
       order by 1`,
   );
   for (const r of definerPath.rows) out.push(`SECURITY DEFINER function without fixed search_path: ${r.f}`);
@@ -89,7 +94,8 @@ export async function invariantViolations(pg: SqlRunner): Promise<string[]> {
        from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
        join pg_type ty on ty.oid = a.atttypid
       where (a.atttypid = 'app.enc_blob'::regtype or ty.typelem = 'app.enc_blob'::regtype
-             or ty.typbasetype = 'app.enc_blob'::regtype or a.attname like '%\\_enc')
+             or ty.typbasetype = 'app.enc_blob'::regtype or a.attname like '%\\_enc'
+             or (c.relname = 'data_key' and a.attname = 'wrapped_kek'))   -- 0030: 테넌트 DEK 래핑본도 bz_app 이 읽지 못한다
         and not a.attisdropped and a.attnum > 0 and c.relkind in ('r','p','v','m')
         and has_column_privilege('bz_app', c.oid, a.attnum, 'SELECT')
       order by 1`,

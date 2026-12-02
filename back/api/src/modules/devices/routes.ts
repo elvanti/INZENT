@@ -150,17 +150,16 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req) => {
         const a = req.auth!;
+        const id = req.params.id.toLowerCase(); // dev 클레임은 DB 표기(소문자)와 같아야 승인·증명 비교가 맞는다
         try {
-          await deps.db.user(a.sub, (tx) =>
-            tx.execute(sql`select app.auth_session_bind_device(${a.sid}, ${req.params.id})`),
-          );
+          await deps.db.user(a.sub, (tx) => tx.execute(sql`select app.auth_session_bind_device(${a.sid}, ${id})`));
         } catch (e) {
           if (pgMsg(e).includes('bind device: session not found'))
             throw new HttpError(401, 'unauthorized', '다시 로그인해 주세요.');
           if (!pgMsg(e).includes('bind device: not an active device')) throw e;
           throw new HttpError(404, 'device_not_found', '사용할 수 있는 기기가 아닙니다.');
         }
-        return { deviceId: req.params.id, ...reissue(req, req.params.id) };
+        return { deviceId: id, ...reissue(req, id) };
       },
     );
 
@@ -213,8 +212,10 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           });
           return { keySetupDoneAt: new Date(at).toISOString() };
         } catch (e) {
-          if (e instanceof HttpError) throw e;
-          throw new HttpError(409, 'no_device', '먼저 이 기기 키를 등록해 주세요.');
+          // 기기 없음 거부만 409. DB 연결 끊김 등은 그대로 던진다(다시 등록해도 고쳐지지 않는 실패를 no_device 로 가리지 않게)
+          if (pgMsg(e).includes('key setup ack: no active device'))
+            throw new HttpError(409, 'no_device', '먼저 이 기기 키를 등록해 주세요.');
+          throw e;
         }
       },
     );
@@ -245,10 +246,9 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             const keys = rowsOf<{ id: string; alg: string; public_key: Uint8Array }>(
               await tx.execute(sql`select id, alg, public_key from app.recipient_keys(${req.query.ownerUserId})`),
             );
-            const g = rowsOf<{ g: number }>(
-              await tx.execute(
-                sql`select generation as g from app.key_generation where user_id = ${req.query.ownerUserId} and status = 'active'`,
-              ),
+            // key_generation 은 RLS 로 본인 행만 보인다 — 대리 입력(보조자·관리자)도 세대를 받게 SECURITY DEFINER 로 읽는다
+            const g = rowsOf<{ g: number | null }>(
+              await tx.execute(sql`select app.recipient_generation(${req.query.ownerUserId}) as g`),
             )[0];
             return { keys, generation: g?.g ?? null };
           })

@@ -73,7 +73,8 @@ export function renderMessage(
   };
   const missing: string[] = [];
   let body = normalizeMessageText(source).replace(TOKEN_RE, (whole, key: string) => {
-    const v = values[key];
+    // 자기 속성만({toString} 같은 상속 이름은 값이 아니다 — 함수에 trim 을 불러 전체 묶음이 실패했다)
+    const v = Object.hasOwn(values, key) ? values[key] : undefined;
     if (v === undefined || v.trim() === '') {
       if (!missing.includes(key)) missing.push(key);
       return whole;

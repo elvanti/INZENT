@@ -160,7 +160,8 @@ describe('기기 등록·승인·재래핑 끝-끝(실키)', () => {
   it('승인 문지기: 기기 없는 세션은 device_required, MFA가 오래되면 mfa_required(시도 횟수 소모 없음)', async () => {
     expect((await call('POST', '/devices/enrollments/verify', bToken, { code: enr.code })).json().error.code).toBe('device_required');
     t.clock.now += 6 * 60_000;
-    expect((await call('POST', '/devices/enrollments/verify', P.token, { code: enr.code })).json().error.code).toBe('mfa_required');
+    // MFA 클레임이 있는 토큰(P.fresh)이 오래된 경우를 본다(P.token 은 TOTP 등록 전 토큰이라 "MFA 없음"과 구분되지 않는다)
+    expect((await call('POST', '/devices/enrollments/verify', P.fresh, { code: enr.code })).json().error.code).toBe('mfa_required');
     expect((await q<{ n: number }>(`select attempts n from app.device_enrollment where id = $1`, [enr.enrollmentId]))[0]!.n).toBe(0);
     P.fresh = await approverA();
   });

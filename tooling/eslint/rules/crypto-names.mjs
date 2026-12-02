@@ -3,6 +3,8 @@
 // - dek-wrap-frozen: 기기 래핑 함수 wrapDek·unwrapDek·rewrapDek 는 새로 import 하지 않는다(지금 쓰는 파일만 허용, SE-20 에서 함수째 제거).
 // 이름 import·re-export 를 잡고, 이름을 숨기는 namespace import(`import * as`)·`export *`·동적 import() 도 막는다.
 // 한계: 이름 import 한정이다. createFieldCrypto(...).decryptField 같은 메서드 호출은 보지 않는다(front 옛 경로, SE-17 에서 제거).
+import { staticSource } from './resolve.mjs';
+
 const SOURCE = '@bozone/crypto-core';
 
 function namesRule(names, description, message) {
@@ -18,20 +20,22 @@ function namesRule(names, description, message) {
       schema: [],
     },
     create(context) {
+      // 따옴표 이름(import { "decryptField" as d })은 Literal 이라 이름이 .value 에 있다
+      const nameOf = (n) => (n ? (n.type === 'Literal' ? String(n.value) : n.name) : null);
       const check = (node) => {
         if (node.source?.value !== SOURCE) return;
         for (const s of node.specifiers ?? []) {
           if (s.type === 'ImportNamespaceSpecifier' || s.type === 'ExportNamespaceSpecifier')
             context.report({ node: s, messageId: 'namespace' });
           const name =
-            s.type === 'ImportSpecifier' ? s.imported.name : s.type === 'ExportSpecifier' ? s.local.name : null;
+            s.type === 'ImportSpecifier' ? nameOf(s.imported) : s.type === 'ExportSpecifier' ? nameOf(s.local) : null;
           if (name && names.includes(name)) context.report({ node: s, messageId: 'name', data: { name } });
         }
         if (node.type === 'ExportAllDeclaration') context.report({ node, messageId: 'namespace' });
       };
+      // 식 없는 템플릿(import(`@bozone/crypto-core`))도 같은 지정자다
       const dynamic = (node) => {
-        if (node.source?.type === 'Literal' && node.source.value === SOURCE)
-          context.report({ node, messageId: 'dynamic' });
+        if (staticSource(node.source) === SOURCE) context.report({ node, messageId: 'dynamic' });
       };
       return {
         ImportDeclaration: check,

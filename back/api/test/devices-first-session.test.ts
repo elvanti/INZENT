@@ -28,7 +28,10 @@ describe('/devices/first — 폐기된 세션의 토큰(R1)', () => {
     const s = await call('POST', '/auth/signup', null, { email: 'r1a@x.com', password: PW, name: 'n' });
     const userId = s.json().userId as string;
     const token = (await call('POST', '/auth/login', null, { email: 'r1a@x.com', password: PW })).json().accessToken as string;
-    await q(`update app.auth_session set revoked_at = now(), revoke_reason = 'logout' where user_id = $1`, [userId]);
+    expect(token).toEqual(expect.any(String)); // 익명 요청의 401 로 통과하지 않게
+    const sid = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()).sid as string;
+    const n = await q<{ id: string }>(`update app.auth_session set revoked_at = now(), revoke_reason = 'logout' where id = $1 and user_id = $2 returning id`, [sid, userId]);
+    expect(n).toHaveLength(1);
     const r = await firstDevice(token);
     expect(r.statusCode).toBe(401);
     expect(r.json().error.code).toBe('unauthorized');

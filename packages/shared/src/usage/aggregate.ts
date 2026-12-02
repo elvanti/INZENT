@@ -154,7 +154,8 @@ export function draftUsageInvoice(input: {
       included,
       used: fromMilli(usedM),
       overage: fromMilli(overM),
-      amount: Math.round((overM * Math.round(price! * 100)) / 100_000),
+      // 단가는 반올림하지 않고 곱한 뒤 줄 금액만 반올림한다(0.004원 같은 단가가 0 이 되지 않게)
+      amount: Math.round((overM * price!) / 1000),
     });
   }
   const subtotalKrw = (input.monthlyPriceKrw ?? 0) + lines.reduce((n, l) => n + l.amount, 0);

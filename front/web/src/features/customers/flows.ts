@@ -133,10 +133,14 @@ export function recordPaperConsent(
   ownerUserId: string,
   documentIds: string[],
   file: File,
+  /** 문서 하나를 기록할 때마다(부분 실패 뒤 재시도가 이미 기록한 문서를 다시 기록하지 않게 화면이 선택에서 뺀다) */
+  onRecorded?: (consentDocumentId: string) => void,
 ): Flow<void> {
   return async (dispatch) => {
     if (!['image/jpeg', 'image/png', 'application/pdf'].includes(file.type))
       throw new Error('JPG·PNG 사진 또는 PDF만 올릴 수 있습니다.');
+    // 읽기·암호화 전에 크기부터(큰 파일을 통째로 메모리에 올린 뒤에야 실패하지 않게)
+    if (file.size > ATTACHMENT_MAX_BYTES) throw new Error('파일은 20MB 이하만 올릴 수 있습니다.');
     const bytes = new Uint8Array(await file.arrayBuffer());
     const evidenceFileId = await dispatch(
       uploadEncryptedFile(
@@ -147,7 +151,7 @@ export function recordPaperConsent(
         '담당 설계사의 기기 키가 없어 올릴 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
       ),
     );
-    for (const consentDocumentId of documentIds)
+    for (const consentDocumentId of documentIds) {
       await dispatch(
         customersApi.endpoints.recordConsent.initiate(
           {
@@ -157,6 +161,8 @@ export function recordPaperConsent(
           { track: false },
         ),
       ).unwrap();
+      onRecorded?.(consentDocumentId);
+    }
   };
 }
 

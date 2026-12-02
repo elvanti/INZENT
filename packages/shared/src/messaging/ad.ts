@@ -15,11 +15,15 @@ export interface MessageAdOptions {
 }
 
 /** 광고 문구로 감싸기: 맨 앞 '(광고)전송자 명칭', 끝에 연락처·무료 수신거부. 이미 붙어 있으면 다시 붙이지 않는다. */
+/** 무료 수신거부 '방법'(번호)까지 있는지. '무료수신거부 방법은 아래 참고' 같은 문구만으로는 아니다 */
+const OPT_OUT_RE = /무료\s*수신\s*거부\s*[:：]?\s*\d{3}/;
+
 export function applyMessageAdFormat(body: string, sender: MessageSender, opts: MessageAdOptions): string {
   let text = normalizeMessageText(body).trim();
-  const name = (sender.senderName ?? sender.plannerName).trim();
+  // 빈 전송자 명칭은 설계사 이름으로(?? 는 빈 문자열을 넘긴다)
+  const name = (sender.senderName?.trim() || sender.plannerName).trim();
   if (!text.startsWith(MESSAGE_AD_PREFIX)) text = `${MESSAGE_AD_PREFIX}${name}\n${text}`;
-  if (!/무료\s*수신\s*거부/.test(text)) {
+  if (!OPT_OUT_RE.test(text)) {
     text = `${text}\n\n문의 ${formatMessagePhone(sender.plannerPhone)}\n무료수신거부 ${formatMessagePhone(opts.optOutNumber)}`;
   }
   return text;
@@ -45,7 +49,7 @@ export function checkMessageAd(body: string, opts: { isAd: boolean; sendAt: stri
   const text = normalizeMessageText(body).trim();
   const issues: MessageAdIssue[] = [];
   if (!text.startsWith(MESSAGE_AD_PREFIX)) issues.push('missing_ad_prefix');
-  if (!/무료\s*수신\s*거부/.test(text)) issues.push('missing_opt_out');
+  if (!OPT_OUT_RE.test(text)) issues.push('missing_opt_out');
   if (isMessageNightTime(opts.sendAt)) issues.push('night_send');
   return issues;
 }

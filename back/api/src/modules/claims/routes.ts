@@ -10,6 +10,7 @@ import {
   claimTabOf,
   claimTabStatuses,
   CLAIM_TABS,
+  deriveClaimPrefillContext,
   parseTemplate,
   RECLAIMABLE_STATUSES,
   splitBySensitivity,
@@ -61,6 +62,34 @@ export const OPEN_RECLAIM_STATUSES = [
 ] as const;
 
 /** DB 규칙 위반(P0001 트리거)·권한(42501)·제약(23xxx)을 응답으로 */
+/**
+ * 미성년 여부(템플릿 조건 insured_is_minor). 클라이언트가 보내면 그 값, 생략하면 당사자 요구사항(claim-parties)과 같은 규칙으로
+ * 피보험 고객 생년월일·사고일에서 구하고, 그것도 없으면 저장된 친권 행사 값(미성년일 때만 있음)으로 정한다
+ */
+async function insuredIsMinor(
+  tx: Tx,
+  b: {
+    insuredIsMinor?: boolean;
+    insuredCustomerId?: string | null;
+    accidentDate?: string | null;
+    values?: Record<string, unknown>;
+  },
+  nowIso: string,
+): Promise<boolean> {
+  if (b.insuredIsMinor !== undefined) return b.insuredIsMinor;
+  const birth = b.insuredCustomerId
+    ? (rowsOf<{ d: string | null }>(
+        await tx.execute(sql`select birth_date::text as d from app.customer where id = ${b.insuredCustomerId}`),
+      )[0]?.d ?? null)
+    : null;
+  const derived = deriveClaimPrefillContext({
+    insuredBirthDate: birth,
+    accidentDate: b.accidentDate ?? null,
+    now: nowIso,
+  });
+  return derived.insured_is_minor ?? b.values?.guardian_mode != null;
+}
+
 function mapDbError(e: unknown): never {
   if (e instanceof HttpError) throw e;
   mapKeyError(e); // 민감 값 DEK: 분실 유예 423, 남의·옛 DEK 409(keys.ts)
@@ -266,11 +295,8 @@ const ContentIn = z.object({
   insuredCustomerId: z.uuid().nullable().optional(),
   insuredName: z.string().trim().min(1).max(100),
   accidentType: z.enum(['disease', 'injury', 'traffic']).nullable().optional(),
-  accidentDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .nullable()
-    .optional(),
+  // 달력에 있는 날짜만(2026-02-31 같은 값이 ::date 에서 22008 → 500 이 되지 않게)
+  accidentDate: z.iso.date().nullable().optional(),
   insuredIsMinor: z.boolean().optional(),
   /** 템플릿 값. 민감 필드는 평문으로 보내면 서버가 암호화한다(위 머리말 규칙) */
   values: z.record(z.string(), z.unknown()).default({}),
@@ -379,10 +405,13 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'claim.write', now());
         const b = req.body;
         // 민감 값 암호화는 업무 트랜잭션 밖에서 한다(키 대여): 양식을 먼저 읽어 검증·분리한다
-        const t = await run(req, (tx) => latestTemplate(tx, b.line));
+        const { t, minor } = await run(req, async (tx) => ({
+          t: await latestTemplate(tx, b.line),
+          minor: await insuredIsMinor(tx, b, new Date(now()).toISOString()),
+        }));
         const { plain: values, sensitive } = checkValues(t.schema, b.values, {
           accident_type: b.accidentType ?? null,
-          insured_is_minor: b.insuredIsMinor ?? false,
+          insured_is_minor: minor,
         });
         const server = await serverValues(req, b, sensitive);
         const c = await run(req, async (tx) => {
@@ -425,16 +454,19 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'claim.write', now());
         const b = req.body;
         // 양식 읽기·검증·민감 값 암호화는 업무 트랜잭션 밖(키 대여). 동시 수정은 아래 version 조건이 막는다
-        const schema = await run(req, async (tx) => {
+        const { schema, minor } = await run(req, async (tx) => {
           const cur = await loadClaim(tx, req.params.id);
           if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
-          return rowsOf<{ schema: unknown }>(
-            await tx.execute(sql`select schema from ref.claim_template where id = ${cur.templateId}`),
-          )[0]!.schema;
+          return {
+            schema: rowsOf<{ schema: unknown }>(
+              await tx.execute(sql`select schema from ref.claim_template where id = ${cur.templateId}`),
+            )[0]!.schema,
+            minor: await insuredIsMinor(tx, b, new Date(now()).toISOString()),
+          };
         });
         const { plain: values, sensitive } = checkValues(schema, b.values, {
           accident_type: b.accidentType ?? null,
-          insured_is_minor: b.insuredIsMinor ?? false,
+          insured_is_minor: minor,
         });
         const server = await serverValues(req, b, sensitive);
         return run(req, async (tx) => {
@@ -581,7 +613,8 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 sql`select app.owner_writable(owner_user_id) as ok from app.claim where id = ${req.params.id}`,
               ),
             )[0]?.ok;
-            if (writable) return cur;
+            // 처음 읽은 cur 가 아니라 지금 값을 돌려준다(그사이 다른 요청이 같은 대상으로 바꿨으면 cur 는 옛 목록)
+            if (writable) return (await loadClaim(tx, req.params.id))!;
           }
           await tx.execute(sql`delete from app.claim_target where claim_id = ${req.params.id}`);
           for (const w of want) {
@@ -663,8 +696,11 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 reclaim_of_id, insured_customer_id, insured_name, accident_type, accident_date, values)
               select tenant_id, owner_user_id, ${req.auth!.sub}, line, template_id, sign_mode, 'reclaim', id, insured_customer_id,
                 insured_name, accident_type, accident_date, values from app.claim where id = ${o.id}
+                 and status = any(${sql.raw(`array[${RECLAIMABLE_STATUSES.map((s) => `'${s}'`).join(',')}]`)}::app.claim_status[])
               returning id`),
-          )[0]!.id;
+          )[0]?.id;
+          // 위 확인과 복사 사이에 원본이 다시 전송(sending)되면 복사하지 않는다 — 전송 중인 청구의 사본을 또 보낼 수 있다
+          if (!id) throw new HttpError(409, 'not_reclaimable', '청구 완료된 건만 재청구할 수 있습니다.');
           await tx.execute(sql`insert into app.claim_target (tenant_id, claim_id, seq, insurer_id, form_layout_id, fax_number_snapshot, is_group_insurance)
             select tenant_id, ${id}, seq, insurer_id, form_layout_id, fax_number_snapshot, is_group_insurance from app.claim_target where claim_id = ${o.id}`);
           return (await loadClaim(tx, id))!;

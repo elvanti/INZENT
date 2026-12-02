@@ -25,10 +25,14 @@ export function OtpInput({
   'aria-label': label = '인증 코드',
 }: OtpInputProps) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  // 입력 처리 중 focus() 는 onFocus 를 바로 부르는데 그때 value 는 아직 이전 값이다 — 방금 보낸 값을 따로 들고 있는다
+  const latest = useRef(value);
+  latest.current = value;
   const focus = (i: number) => refs.current[Math.min(Math.max(i, 0), OTP_LENGTH - 1)]?.focus();
 
   const set = (next: string, focusAt: number, force = false) => {
     onChange(next);
+    latest.current = next;
     if (next.length === OTP_LENGTH && (force || value.length < OTP_LENGTH)) onComplete?.(next);
     focus(focusAt);
   };
@@ -59,13 +63,20 @@ export function OtpInput({
           inputMode="numeric"
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
           maxLength={1}
+          // 첫 빈 칸 뒤 칸은 Tab 순서에서 뺀다 — 포커스를 첫 빈 칸으로 되돌리므로 Tab 으로 묶음을 빠져나가지 못하게 된다
+          tabIndex={i > value.length ? -1 : undefined}
           disabled={disabled}
           aria-label={`${label} ${i + 1}번째 자리`}
           aria-invalid={invalid || undefined}
           data-invalid={invalid ? '' : undefined}
           className={styles.cell}
           value={value[i] ?? ''}
-          onFocus={(e) => e.currentTarget.select()}
+          onFocus={(e) => {
+            // 값은 앞에서부터 이어진 숫자열이라 빈 칸을 건너뛴 칸에 쓰면 첫 빈 칸에 들어간다 — 포커스를 첫 빈 칸으로 옮긴다
+            const len = latest.current.length;
+            if (i > len) return refs.current[len]?.focus();
+            e.currentTarget.select();
+          }}
           onPaste={(e) => onPaste(i, e)}
           onKeyDown={(e) => onKeyDown(i, e)}
           onChange={(e) => {

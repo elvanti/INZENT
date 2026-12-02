@@ -106,8 +106,9 @@ export function loadConfig(raw: NodeJS.ProcessEnv, opts: { warn?: (message: stri
     BZ_DATA_DIR: env.BZ_DATA_DIR || undefined,
     BZ_TOTP_KMS_VERSION: env.BZ_TOTP_KMS_VERSION ? Number(env.BZ_TOTP_KMS_VERSION) : 1,
   };
-  if (!Number.isInteger(cfg.BZ_TOTP_KMS_VERSION) || cfg.BZ_TOTP_KMS_VERSION < 1 || cfg.BZ_TOTP_KMS_VERSION > 32767)
-    issues.push('BZ_TOTP_KMS_VERSION: 1~32767 정수');
+  // 101 부터는 테넌트 KEK 버전 자리다(bootstrap 이 coalesce(max(id), 100) + 1 로 정한다, kms_key_version.id 는 용도 무관 유일)
+  if (!Number.isInteger(cfg.BZ_TOTP_KMS_VERSION) || cfg.BZ_TOTP_KMS_VERSION < 1 || cfg.BZ_TOTP_KMS_VERSION > 100)
+    issues.push('BZ_TOTP_KMS_VERSION: 1~100 정수(101 이상은 테넌트 KEK 버전)');
   if (issues.length) throw new ConfigError(`설정 오류: ${issues.join('; ')}`);
   return cfg;
 }

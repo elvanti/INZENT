@@ -160,6 +160,22 @@ describe('청구 상태 집계', () => {
   });
 });
 
+describe('취소된 청구의 전송 기록(0041)', () => {
+  it('sending 청구를 취소하면 대기 기록은 취소되고, 진행 중 기록의 끝난 결과는 대상에도 남는다(청구 상태 그대로)', SLOW, async () => {
+    const cl = await sendingClaim();
+    const queued = await start(cl, 0);
+    const flying = await start(cl, 1);
+    await setTx(flying, 'sending');
+    await cl.setClaim('canceled');
+    const st = async (id: string) =>
+      (await t.pg.query<{ s: string }>(`select status::text s from app.claim_transmission where id = $1`, [id])).rows[0]!.s;
+    expect(await st(queued)).toBe('canceled');
+    await setTx(flying, 'delivered');
+    expect(await st(flying)).toBe('delivered');
+    expect(await statuses(cl)).toEqual({ claim: 'canceled', targets: ['canceled', 'delivered'] });
+  });
+});
+
 describe('기록 생성 규칙', () => {
   it('청구가 sending이 아니면 거부(document_ready), 대상당 열린 기록은 1개', SLOW, async () => {
     const cl = await sendingClaim(1);

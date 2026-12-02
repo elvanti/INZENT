@@ -39,13 +39,21 @@ export function checkClaimConsents(input: {
     };
   }
   const known = new Set(documents.map((d) => d.id));
+  // 고객별로 한 번 묶는다(고객·동의 종류마다 전체 기록을 다시 거르지 않게)
+  const byCustomer = new Map<string, typeof records>();
+  for (const r of records) {
+    const list = byCustomer.get(r.customerId);
+    if (list) list.push(r);
+    else byCustomer.set(r.customerId, [r]);
+  }
 
   const subjects = ids.map((customerId) => {
+    const mine = byCustomer.get(customerId) ?? [];
     const statuses = CUSTOMER_CONSENT_TYPES.map((type) =>
-      resolveConsentStatus(customerId, type, records, documents, now, options),
+      resolveConsentStatus(customerId, type, mine, documents, now, options),
     );
     const missing = statuses.filter((s) => s.state !== 'valid').map((s) => s.consentType);
-    const orphan = records.filter((r) => r.customerId === customerId && !known.has(r.consentDocumentId));
+    const orphan = mine.filter((r) => !known.has(r.consentDocumentId));
     for (const r of orphan) {
       issues.push({
         code: 'unknown_document',

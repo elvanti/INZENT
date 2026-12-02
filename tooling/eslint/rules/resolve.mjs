@@ -17,10 +17,19 @@ export function targetOf(file, specifier) {
   return p.replace(/\.(m?[jt]sx?)$/, '');
 }
 
-/** ImportDeclaration·ExportNamed/All·동적 import(문자열)의 지정자 노드마다 cb(node, value) */
+/** 지정자 문자열: 문자열 리터럴, 또는 식이 없는 템플릿(import(`@x/y`))의 내용. 그 밖(식이 있는 동적 지정자)은 null */
+export function staticSource(source) {
+  if (!source) return null;
+  if (source.type === 'Literal' && typeof source.value === 'string') return source.value;
+  if (source.type === 'TemplateLiteral' && source.expressions.length === 0) return source.quasis[0].value.cooked;
+  return null;
+}
+
+/** ImportDeclaration·ExportNamed/All·동적 import(문자열·식 없는 템플릿)의 지정자 노드마다 cb(node, value) */
 export function onImports(cb) {
   const src = (node) => {
-    if (node.source && typeof node.source.value === 'string') cb(node.source, node.source.value);
+    const value = staticSource(node.source);
+    if (value !== null) cb(node.source, value);
   };
   return {
     ImportDeclaration: src,

@@ -67,12 +67,16 @@ const isLegalPending = (e: FetchBaseQueryError | undefined) =>
   e?.status === 403 && (e.data as { error?: { code?: unknown } } | null)?.error?.code === 'legal_pending';
 
 // 동시에 여러 요청이 legal_pending을 받아도 /me는 한 번만 다시 받는다
-let reloadingMe: Promise<void> | null = null;
+// 진행 중 호출은 그 호출을 시작한 토큰에 묶는다(토큰이 바뀐 뒤의 요청이 옛 토큰의 /me 에 얹혀 건너뛰어지지 않게)
+let reloadingMe: { token: string; p: Promise<void> } | null = null;
 /** 내 정보를 다시 받아 세션에 넣는다 → me.legalPending이면 라우트 가드가 동의 화면을 띄운다(열린 세션의 재동의). 실패는 무시 */
 function reloadMe(dispatch: Dispatch, getState: () => unknown): Promise<void> {
-  reloadingMe ??= (async () => {
-    const token = selectAccessToken(getState() as State);
-    if (!token) return;
+  const current = selectAccessToken(getState() as State);
+  if (!current) return Promise.resolve();
+  if (reloadingMe?.token === current) return reloadingMe.p;
+  const mine = { token: current, p: Promise.resolve() };
+  mine.p = (async () => {
+    const token = current;
     const me = await authApi.me(token);
     // 그 사이 세션이 끝났거나 토큰이 바뀌었으면 넣지 않는다(뒤늦은 응답이 다른 세션을 덮지 않게)
     if (selectAccessToken(getState() as State) === token)
@@ -80,9 +84,10 @@ function reloadMe(dispatch: Dispatch, getState: () => unknown): Promise<void> {
   })()
     .catch(() => undefined)
     .finally(() => {
-      reloadingMe = null;
+      if (reloadingMe === mine) reloadingMe = null;
     });
-  return reloadingMe;
+  reloadingMe = mine;
+  return mine.p;
 }
 
 export function createReauthBaseQuery(

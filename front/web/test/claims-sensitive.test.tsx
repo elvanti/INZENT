@@ -61,6 +61,8 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  // 단언이 실패해도 spy(keystore.forUser 등)를 되돌린다 — 다음 테스트로 새지 않게
+  vi.restoreAllMocks();
 });
 const keys = () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }] as [number, unknown];
 

@@ -18,7 +18,7 @@ export const ref = pgSchema('ref');
 
 export const kmsKeyVersion = ref.table('kms_key_version', {
   id: smallint('id').primaryKey(),
-  purpose: text('purpose', { enum: ['pepper_hmac', 'backup_symmetric', 'totp_secret'] }).notNull(),
+  purpose: text('purpose', { enum: ['pepper_hmac', 'backup_symmetric', 'totp_secret', 'tenant_kek'] }).notNull(),
   kmsKeyArn: text('kms_key_arn').notNull(),
   status: text('status', { enum: ['active', 'retiring', 'retired'] }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

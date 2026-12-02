@@ -28,10 +28,16 @@ export default defineConfig(
     files: ['front/web/**'],
     languageOptions: { globals: globals.browser },
     rules: {
+      // checkGlobalObject: globalThis.crypto·window.crypto 처럼 전역 객체를 거친 접근도 잡는다(목록 형식은 이걸 끈다)
       'no-restricted-globals': [
         'error',
-        { name: 'crypto', message: '암호 API 는 front/web/src/platform/keystore 에서만 쓴다.' },
-        { name: 'SubtleCrypto', message: '암호 API 는 front/web/src/platform/keystore 에서만 쓴다.' },
+        {
+          checkGlobalObject: true,
+          globals: [
+            { name: 'crypto', message: '암호 API 는 front/web/src/platform/keystore 에서만 쓴다.' },
+            { name: 'SubtleCrypto', message: '암호 API 는 front/web/src/platform/keystore 에서만 쓴다.' },
+          ],
+        },
       ],
     },
   },

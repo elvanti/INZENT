@@ -222,7 +222,7 @@ export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           return b;
         });
         if (!bytes) throw new HttpError(404, 'not_found', '파일을 찾을 수 없습니다.');
-        return reply.type('application/octet-stream').send(Buffer.from(bytes));
+        return reply.type('application/octet-stream').header('cache-control', 'no-store').send(Buffer.from(bytes));
       },
     );
   };

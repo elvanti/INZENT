@@ -167,9 +167,9 @@ function toLines(items: PdfTextItem[]): Line[] {
  * 위에서부터 순서대로 줄 묶음을 행에 나눠 담는다. 각 묶음의 가운데와 행 y 의 차이 합이 가장 작게.
  * 칸은 세로 가운데 정렬이라 바르게 나누면 비용이 0 에 가깝다.
  * 한 행의 줄은 이웃 행의 순번 높이를 넘을 수 없다(넘으면 그 행 안에 있을 수 없다).
- * 빈 칸(묶음 없음)도 허용한다. 반환: 행마다 담긴 줄들.
+ * 빈 칸(묶음 없음)도 허용한다. 반환: 행마다 담긴 줄들. 어떤 행에도 담을 수 없는 줄이 있으면 null(빈칸으로 읽지 않게).
  */
-export function assignLinesToRows(lines: readonly Line[], rowYs: readonly number[]): Line[][] {
+export function assignLinesToRows(lines: readonly Line[], rowYs: readonly number[]): Line[][] | null {
   const n = lines.length;
   const m = rowYs.length;
   const result: Line[][] = rowYs.map(() => []);
@@ -197,6 +197,7 @@ export function assignLinesToRows(lines: readonly Line[], rowYs: readonly number
       }
     }
   }
+  if (dp[m]![n] === INF) return null; // 끝 상태에 닿지 못했다 — 되짚으면 빈 칸을 돌려줄 뿐이다
   let k = n;
   for (let j = m; j > 0; j--) {
     const i = from[j]![k]!;
@@ -206,10 +207,17 @@ export function assignLinesToRows(lines: readonly Line[], rowYs: readonly number
   return result;
 }
 
-function printedOnOf(items: PdfTextItem[]): string | null {
+/** 출력 시각 → 날짜. 달력에 없는 날(2025-02-29)은 기준일이 되지 않게 버리고 알린다 */
+function printedOnOf(items: PdfTextItem[], warnings: string[]): string | null {
   for (const it of items) {
     const m = PRINTED_AT.exec(it.str.trim());
-    if (m) return `${m[1]}-${m[2]!.padStart(2, '0')}-${m[3]!.padStart(2, '0')}`;
+    if (!m) continue;
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) {
+      warnings.push(`출력 시각 '${it.str.trim()}'을 날짜로 읽지 못함`);
+      continue;
+    }
+    return `${m[1]}-${m[2]!.padStart(2, '0')}-${m[3]!.padStart(2, '0')}`;
   }
   return null;
 }
@@ -233,7 +241,7 @@ export function extractHiraTable(pages: readonly PdfPageText[]): ExtractedTable 
     const headerBottom = Math.min(...headerItems.map((i) => i.y));
     const above = items.filter((i) => i.y > seqHeader.y + 14);
 
-    if (!printedOn) printedOn = printedOnOf(above);
+    if (!printedOn) printedOn = printedOnOf(above, warnings);
     if (!title) {
       const t = above.filter((i) => !PRINTED_AT.test(i.str.trim())).sort((a, b) => b.y - a.y)[0];
       title = t ? t.str.replace(/\s+/g, '') : '';
@@ -241,9 +249,20 @@ export function extractHiraTable(pages: readonly PdfPageText[]): ExtractedTable 
 
     const cols = buildColumns(headerItems);
     const labels = cols.map((c) => c.label);
+    // 머리글이 첫 쪽과 다르면 칸을 이름으로 첫 쪽 머리글에 맞춘다(위치대로 붙이면 빠진 칸 뒤가 한 칸씩 밀린다).
+    // 첫 쪽에 없는 이름이 있거나 이름이 겹쳐 맞출 수 없으면 그 쪽은 읽지 않고 알린다
+    let toHeader: number[] | null = null;
     if (headers.length === 0) headers = labels;
     else if (labels.join('|') !== headers.join('|')) {
-      warnings.push(`${pageIndex + 1}쪽: 머리글이 첫 쪽과 다름(${labels.join(', ')})`);
+      const mapped = labels.map((l) => headers.indexOf(l));
+      if (mapped.some((x) => x < 0) || new Set(mapped).size !== mapped.length) {
+        warnings.push(
+          `${pageIndex + 1}쪽: 머리글이 첫 쪽과 달라 칸을 맞출 수 없어 이 쪽을 읽지 않음(${labels.join(', ')})`,
+        );
+        return;
+      }
+      warnings.push(`${pageIndex + 1}쪽: 머리글이 첫 쪽과 다름(${labels.join(', ')}) — 칸 이름으로 맞춤`);
+      toHeader = mapped;
     }
 
     const notes = items.filter((i) => i.str.trim().startsWith('·'));
@@ -265,12 +284,19 @@ export function extractHiraTable(pages: readonly PdfPageText[]): ExtractedTable 
     const pageRows: string[][] = anchors.map((a) => [a.str.trim()]);
     for (let c = 1; c < cols.length; c++) {
       const assigned = assignLinesToRows(toLines(byCol[c]!), rowYs);
-      assigned.forEach((ls, r) => {
+      if (!assigned) warnings.push(`${pageIndex + 1}쪽 '${labels[c]}' 칸: 글자를 행에 나눌 수 없어 빈칸으로 둠`);
+      (assigned ?? rowYs.map(() => [])).forEach((ls, r) => {
         pageRows[r]!.push(joinWrapped(ls.map((l) => l.text)));
       });
     }
-    // 열 수가 첫 쪽과 다르면 길이를 맞춘다(빈칸 채움).
     for (const r of pageRows) {
+      if (toHeader) {
+        const aligned = headers.map(() => '');
+        toHeader.forEach((h, c) => (aligned[h] = r[c] ?? ''));
+        rows.push(aligned);
+        continue;
+      }
+      // 열 수가 첫 쪽과 다르면 길이를 맞춘다(빈칸 채움).
       while (r.length < headers.length) r.push('');
       rows.push(r.slice(0, Math.max(headers.length, r.length)));
     }

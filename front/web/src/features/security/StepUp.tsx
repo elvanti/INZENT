@@ -10,7 +10,8 @@ const MFA_FRESH_SEC = 5 * 60;
 export const isMfaFresh = (mfaAt: number | null, nowMs = Date.now()) =>
   mfaAt !== null && nowMs / 1000 - mfaAt < MFA_FRESH_SEC - 30;
 
-type Ensure = () => Promise<boolean>;
+/** force: 서버가 이미 mfa_required 로 거절했다 — 이 브라우저 시계로는 신선해 보여도 다이얼로그를 띄운다 */
+type Ensure = (opts?: { force?: boolean }) => Promise<boolean>;
 const Ctx = createContext<Ensure | null>(null);
 
 export function useStepUp(): Ensure {
@@ -26,10 +27,10 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const pending = useRef<((ok: boolean) => void) | null>(null);
 
-  const ensure = useCallback<Ensure>(() => {
+  const ensure = useCallback<Ensure>((opts) => {
     const me = selectSession(store.getState()).me;
     if (!me?.security.totpEnabled) return Promise.resolve(false);
-    if (isMfaFresh(me.security.mfaAt)) return Promise.resolve(true);
+    if (!opts?.force && isMfaFresh(me.security.mfaAt)) return Promise.resolve(true);
     setCode('');
     setError(null);
     setOpen(true);
@@ -64,7 +65,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
         if (!fresh) throw err;
         t = (await authApi.totpVerify(fresh, code.trim())).accessToken;
       }
-      store.dispatch(sessionActions.setSession({ accessToken: t, me: await authApi.me(t) }));
+      store.dispatch(sessionActions.setSession({ accessToken: t, me: await authApi.me(t), guard: true }));
       finish(true);
     } catch (err) {
       setError(apiErrorOf(err).message);

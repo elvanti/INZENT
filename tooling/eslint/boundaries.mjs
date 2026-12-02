@@ -90,7 +90,8 @@ const BOUNDARIES = [
   {
     // R9 [N38 미결 제안]. 모듈 자체(`../sensitive`)는 공개 진입점으로 보고 허용, 그 아래 내부(`../sensitive/x`)만 금지.
     areas: ['apiOutsideSensitive'],
-    regex: '^\\.{1,2}/(.*/)?sensitive/.',
+    // sensitive/index(.js·.ts) 는 공개 진입점이라 허용
+    regex: '^\\.{1,2}/(.*/)?sensitive/(?!index(\\.[jt]s)?$).',
     message: '경계 R9: back/api/src/modules/sensitive 내부는 그 모듈 밖에서 import 하지 않는다.',
   },
   {

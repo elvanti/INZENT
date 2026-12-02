@@ -218,3 +218,62 @@ describe('TenantKeyring', () => {
     expect(JSON.stringify(ring)).not.toContain([...a.copy].join(','));
   });
 });
+
+describe('TenantKeyring: 해제 중 닫힘·만료', () => {
+  /** unwrap 을 붙잡아 두는 KEK: release() 를 부를 때까지 끝나지 않는다 */
+  function gated() {
+    const local = new LocalKekProvider(Buffer.alloc(32, 7));
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const p: KekProvider = {
+      kind: local.kind,
+      generateDataKey: (c: KekContext) => local.generateDataKey(c),
+      unwrap: async (c: KekContext, w: Uint8Array) => {
+        await gate;
+        return local.unwrap(c, w);
+      },
+    };
+    return { p, release: () => open() };
+  }
+
+  it('close() 뒤 끝난 해제는 이번 사용에만 빌려주고 캐시에 남기지 않는다(돌려받으면 0 채움)', async () => {
+    const { store, ring: first } = setup();
+    const id = (await first.withActiveKey(T1, 'tenant_dek', grab)).id;
+    const { p, release } = gated();
+    const ring = new TenantKeyring(p, store, { now: () => 1_000_000 });
+    const pending = ring.withKeyById(T1, id, 'tenant_dek', grab);
+    ring.close();
+    release();
+    const k = await pending;
+    expect(zero(k.copy)).toBe(false);
+    expect(zero(k.key)).toBe(true);
+  });
+
+  it('같은 키의 늦은 해제가 만료된 항목을 다시 빌려주지 않는다', async () => {
+    const { store, ring: first } = setup();
+    const id = (await first.withActiveKey(T1, 'tenant_dek', grab)).id;
+    let t = 1_000_000;
+    const local = new LocalKekProvider(Buffer.alloc(32, 7));
+    const gates: (() => void)[] = [];
+    const p: KekProvider = {
+      kind: local.kind,
+      generateDataKey: (c: KekContext) => local.generateDataKey(c),
+      unwrap: async (c: KekContext, w: Uint8Array) => {
+        await new Promise<void>((r) => gates.push(r));
+        return local.unwrap(c, w);
+      },
+    };
+    const ring = new TenantKeyring(p, store, { now: () => t, ttlMs: 1000 });
+    rings.push(ring);
+    let held!: Buffer;
+    const one = ring.withKeyById(T1, id, 'tenant_dek', (k) => (held = k.key)); // 첫 해제
+    const two = ring.withKeyById(T1, id, 'tenant_dek', grab); // 같은 키 두 번째 해제(캐시 없음)
+    await new Promise((r) => setTimeout(r, 0));
+    gates[0]!();
+    await one; // 캐시 채움(만료 t+1000)
+    t += 2000; // 만료 — 청소 전
+    gates[1]!();
+    await two;
+    expect(zero(held)).toBe(true); // 만료된 항목은 두 번째 해제가 빌려 쓰지 않고 버린다(0 채움)
+  });
+});

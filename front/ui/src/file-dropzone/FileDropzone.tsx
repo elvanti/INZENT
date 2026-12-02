@@ -82,7 +82,7 @@ export function FileDropzone({
   };
   const onPaste = (e: ClipboardEvent) => add(Array.from(e.clipboardData.files));
   const onKey = (i: number, e: KeyboardEvent) => {
-    if (!e.altKey) return;
+    if (disabled || !e.altKey) return;
     const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : i;
     if (to === i || to < 0 || to >= items.length) return;
     e.preventDefault();
@@ -155,7 +155,7 @@ export function FileDropzone({
               type="button"
               variant="ghost"
               size="sm"
-              disabled={i === 0}
+              disabled={disabled || i === 0}
               onClick={() => onReorder(i, i - 1)}
               aria-label={`${it.file.name} 위로`}
             >
@@ -165,7 +165,7 @@ export function FileDropzone({
               type="button"
               variant="ghost"
               size="sm"
-              disabled={i === items.length - 1}
+              disabled={disabled || i === items.length - 1}
               onClick={() => onReorder(i, i + 1)}
               aria-label={`${it.file.name} 아래로`}
             >
@@ -175,6 +175,7 @@ export function FileDropzone({
               type="button"
               variant="ghost"
               size="sm"
+              disabled={disabled}
               onClick={() => onRemove(it.id)}
               aria-label={`${it.file.name} 삭제`}
             >

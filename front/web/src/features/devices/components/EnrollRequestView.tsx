@@ -108,6 +108,7 @@ export function EnrollRequestView() {
       try {
         const st = await dispatch(enrollmentStatus(waiting.enrollmentId));
         if (!alive) return;
+        setError(null); // 이번 확인이 됐으면 앞선 확인 실패 문구는 지운다
         setProgress({ status: st.status, done: st.rewrapDone, total: st.rewrapTotal });
         if (ENROLL_CLOSED.has(st.status)) {
           await dispatch(discardPendingDevice(waiting.deviceId, { revokeOnServer: false }));

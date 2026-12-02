@@ -15,12 +15,18 @@ export interface QrCodeProps {
 
 export function QrCode({ text, toDataUrl, alt, size = 192, onError }: QrCodeProps) {
   const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
     setSrc(null);
+    setFailed(false);
     toDataUrl(text).then(
       (u) => alive && setSrc(u),
-      () => alive && onError?.(),
+      () => {
+        if (!alive) return;
+        setFailed(true); // 변환이 끝났으니 로딩(aria-busy)도 끝낸다
+        onError?.();
+      },
     );
     return () => {
       alive = false;
@@ -30,6 +36,6 @@ export function QrCode({ text, toDataUrl, alt, size = 192, onError }: QrCodeProp
   return src ? (
     <img src={src} alt={alt} width={size} height={size} className={styles.qr} />
   ) : (
-    <div aria-busy="true" role="img" aria-label={alt} className={styles.qr} />
+    <div aria-busy={failed ? undefined : 'true'} role="img" aria-label={alt} className={styles.qr} />
   );
 }

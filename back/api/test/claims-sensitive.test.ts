@@ -270,10 +270,14 @@ describe('편집 왕복·재서명(0023 commitment)·감사', () => {
 });
 
 describe('G5: 서버가 받은 본문·로그·감사에 민감 평문 0', () => {
-  it('평문 거부·작성·읽기·수정 한 바퀴 동안 받은 본문(검증 뒤)·서버 로그(trace)·감사 로그에 평문이 없다', async () => {
+  it('평문 입력·작성·읽기·수정 한 바퀴 동안 받은 본문(검증 뒤)·서버 로그(trace)·감사 로그에 평문이 없다', async () => {
     bodies.length = 0;
     logs.length = 0;
-    await create(P.fresh, { values: { ...PLAIN_VALUES, diagnosis: SECRET.diagnosis } }); // 의도적 거부 1건
+    // 평문 민감 값 요청 1건: 서버 암호화 경로(SE-06)라 받아서 암호화한다(201). 본문에는 평문이 있지만 로그·감사·저장에는 없어야 한다
+    const plain = await create(P.fresh, { values: { ...PLAIN_VALUES, diagnosis: SECRET.diagnosis } });
+    expect(plain.statusCode).toBe(201);
+    const row = await t.pg.query<{ v: string }>(`select c::text v from app.claim c where id = $1`, [plain.json().id]);
+    expect(row.rows[0]!.v).not.toContain(SECRET.diagnosis);
     const c = await secretClaim();
     await readValues(c.id);
     const s = await sealFor(P, tenantId, { ...SECRET, diagnosis: '십자인대파열EDITED' });
