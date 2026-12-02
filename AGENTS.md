@@ -85,3 +85,20 @@ ESLint(`tooling/eslint`)가 막는 경계:
 
 - 사용자 환경은 Windows다. Git Bash에서 heredoc으로 넘긴 문자열은 `\\`가 `\`로 줄어든다. 역슬래시가 든 코드(정규식 등)는 파일 편집 도구로 고친다.
 - pnpm·node가 PATH에 없으면 `C:\Program Files\nodejs`를 앞에 붙인다. pre-push 훅을 Bash에서 돌릴 때는 `COMSPEC=C:\Windows\System32\cmd.exe`가 필요할 수 있다.
+
+## 9. 프론트 스타일(CSS Modules, 아토믹 디자인)
+
+2026-12-02 결정: Figma 시안을 아토믹 디자인 단위로 React에 옮기고, 스타일은 CSS Modules로 통일한다. Tailwind·shadcn은 걷어 내는 중이다(계획과 진행 상태: `docs/css-modules-migration.md`).
+
+- 컴포넌트 하나는 `이름.tsx` + `이름.module.css` 한 쌍이다. 전역 CSS는 `front/web/src/app/global.css`(리셋·토큰)만 둔다.
+- 색·간격·글꼴·모서리·그림자는 토큰 CSS 변수로만 쓴다(`front/design-tokens/tokens.json` → `pnpm tokens:build`). 값을 직접 적지 않는다. 토큰 이름은 Figma Variables와 맞춘다.
+- 동작·접근성은 Radix를 스타일 없이 쓰고 모양은 모듈 CSS로 입힌다. 변형은 `data-*` 속성이나 `class-variance-authority`로 나눈다.
+- 새 Tailwind 클래스, `@bozone/ui/shadcn` import, shadcn 컴포넌트를 추가하지 않는다. 기존 것을 고칠 일이 생기면 그 부품을 CSS Modules로 옮긴다.
+- 실행 중 `<style>`을 넣는 CSS-in-JS(styled-components·emotion 등)는 쓰지 않는다. CSP `style-src 'self'`가 막는다.
+
+| 아토믹 계층 | 위치 |
+|---|---|
+| atoms·molecules | `front/ui/src` |
+| organisms | `front/web/src/features/<이름>/components` |
+| templates | `front/ui/src/app-shell` 등 레이아웃 |
+| pages | `front/web/src/pages`, `front/web/src/features/<이름>/*Page.tsx` |
