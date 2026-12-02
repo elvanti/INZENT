@@ -121,6 +121,12 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
     };
     const tpl = templateIds.get(`${l.templateLine}/${l.templateVersion}`);
     if (!tpl) continue;
+    // 배치는 원본 양식 등록부(0043)를 참조한다
+    if (l.basePdf)
+      await p.query(
+        `insert into ref.form_document (sha256, title) values (decode($1, 'hex'), $2) on conflict (sha256) do nothing`,
+        [l.basePdf.sha256, l.basePdf.key],
+      );
     await p.query(
       `insert into ref.claim_form_layout (template_id, insurer_id, version, base_pdf_key, base_pdf_sha256, field_map, status)
        values ($1, $2, 1, $3, decode($4, 'hex'), $5::jsonb, 'published')`,

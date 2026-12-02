@@ -1,0 +1,623 @@
+{
+  "schemaVersion": 1,
+  "tags": [
+    {
+      "group": "line",
+      "key": "non_life",
+      "label": "손해보험"
+    },
+    {
+      "group": "line",
+      "key": "life",
+      "label": "생명보험"
+    },
+    {
+      "group": "line",
+      "key": "dental",
+      "label": "치과"
+    },
+    {
+      "group": "doc",
+      "key": "claim_form",
+      "label": "보험금 청구서"
+    },
+    {
+      "group": "doc",
+      "key": "dental_confirmation",
+      "label": "치과치료확인서"
+    },
+    {
+      "group": "insurer_kind",
+      "key": "life",
+      "label": "생명보험사"
+    },
+    {
+      "group": "insurer_kind",
+      "key": "non_life",
+      "label": "손해보험사"
+    },
+    {
+      "group": "state",
+      "key": "unused",
+      "label": "미사용"
+    }
+  ],
+  "documents": [
+    {
+      "sha256": "92a2374f148e969f2197e25edd93bc4bb4469173dbd3ebe6a4698ba0f6be0616",
+      "title": "ABL생명 치과치료확인서",
+      "insurer": "abl_life",
+      "bytes": 328127,
+      "file": "dental/ABL생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "2f03c40f5dec6a6e304ce39924036c27bc90f5781eb4fea1f72965877a4d3647",
+      "title": "AIA생명 치과치료확인서",
+      "insurer": "aia_life",
+      "bytes": 119639,
+      "file": "dental/AIA생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "0d2eff3f6e6110a4ea53ed3a5279edbbe7031a2f5bab1a33e74f39c89693cc68",
+      "title": "AIG손해보험 치과치료확인서",
+      "insurer": "aig_general",
+      "bytes": 273588,
+      "file": "dental/AIG손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "f3a049647db5c64bf8365a371116fa0fa287fb5113b4725ea723eaa2414ab3d5",
+      "title": "DB생명 치과치료확인서",
+      "insurer": "db_life",
+      "bytes": 286126,
+      "file": "dental/DB생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "e8e70e135306d6dbdf38a3f5912db5329acddadd264e9e48ddbd07a29dc1721e",
+      "title": "DB손해보험 치과치료확인서",
+      "insurer": "db_insurance",
+      "bytes": 310293,
+      "file": "dental/DB손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "bd95d2fff8ef3c31000e3bf08e02d9fcf1313627bc057e9b719d7fc5cb66e5bd",
+      "title": "KB라이프생명 치과치료확인서",
+      "insurer": "kb_life",
+      "bytes": 81355,
+      "file": "dental/KB라이프생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "43d838519611556d9bcb0107f4f69d5026ee75c58646ab3cd5a2a322ae278de8",
+      "title": "KB손해보험 치과치료확인서",
+      "insurer": "kb_insurance",
+      "bytes": 128930,
+      "file": "dental/KB손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "5e285df5035bfa300c594dcdf12897c698f59bfe2801bf33409733be466a4d33",
+      "title": "KDB생명 치과치료확인서",
+      "insurer": "kdb_life",
+      "bytes": 172154,
+      "file": "dental/KDB생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "125d0f05f052fb7446abfbd6554d1cbf1e261ca9712f32da0c574e0189913a70",
+      "title": "NH농협생명 치과치료확인서",
+      "insurer": "nh_life",
+      "bytes": 250076,
+      "file": "dental/NH농협생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "5735ddd258fc09a7ff22ef0ea68453bcfb658938a7d7acbf270338c1a8bfdca5",
+      "title": "NH농협손해보험 치과치료확인서",
+      "insurer": "nh_insurance",
+      "bytes": 335578,
+      "file": "dental/NH농협손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "22194a4d84349e6cb68922988b3ed90b2a4cc0f3755669042c26b457eb66a727",
+      "title": "iM라이프생명 치과치료확인서",
+      "insurer": "im_life",
+      "bytes": 410838,
+      "file": "dental/iM라이프생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "8b3ba87e4d72bdb0059e5a5aad0749d049813ce35b0e17b0ca6f1dea1e860f42",
+      "title": "교보생명 치과치료확인서",
+      "insurer": "kyobo_life",
+      "bytes": 47585,
+      "file": "dental/교보생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "42de553b5b47a5952b60a25454a30a6e69ab24993209ab21230b8a30ec8009da",
+      "title": "동양생명 치과치료확인서",
+      "insurer": "dongyang_life",
+      "bytes": 111983,
+      "file": "dental/동양생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "203c1214159bc3960e685e49328a5e350a7b3bfbc4d33f8de6bc900fb147c25d",
+      "title": "라이나생명 치과치료확인서",
+      "insurer": "lina_life",
+      "bytes": 130524,
+      "file": "dental/라이나생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "74922c7b5a5a8ea565e731df1d5076ce27f61c11d2844bcbd8116531537a4d62",
+      "title": "라이나손해보험 치과치료확인서",
+      "insurer": "lina_general",
+      "bytes": 166393,
+      "file": "dental/라이나손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "4e3af2913dfc3d6cbe112f29ec9fa600a27eebc2a66abed4b647dd7ea18a3e59",
+      "title": "롯데손해보험 치과치료확인서",
+      "insurer": "lotte_insurance",
+      "bytes": 21609,
+      "file": "dental/롯데손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "f4960c825c2102913a46722ce1dcbc3b3e90091e534419f47a9b6dd42b23c016",
+      "title": "메리츠화재 치과치료확인서",
+      "insurer": "meritz_fire",
+      "bytes": 33618,
+      "file": "dental/메리츠화재.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "d98b8523f0b51a9fe38a6b823bea5fe21de3a8dfb8a24b2a9fa2c125dba8ad30",
+      "title": "미래에셋생명 치과치료확인서",
+      "insurer": "miraeasset_life",
+      "bytes": 300508,
+      "file": "dental/미래에셋생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "1c8a1f46aacff990da71da959eab6312a80d3bcd574b0e32c01ddc4bd5f32d9b",
+      "title": "삼성생명 치과치료확인서",
+      "insurer": "samsung_life",
+      "bytes": 204757,
+      "file": "dental/삼성생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "a3b170bae04ff40b837b60b304ced84ae561928859120d4042eb3be142e4293e",
+      "title": "삼성화재 치과치료확인서",
+      "insurer": "samsung_fire",
+      "bytes": 53701,
+      "file": "dental/삼성화재.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "d3dc6ba9a7895122cb815cd45dd087ed016c039c59a196a24e0a354d54f4ca76",
+      "title": "신한EZ손해보험 치과치료확인서",
+      "insurer": "shinhan_ez",
+      "bytes": 10140,
+      "file": "dental/신한EZ손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "c08bc04bb3ac60d597acdf671660d426bfd3c0d89c427d8497fa711b1d509980",
+      "title": "신한라이프 치과치료확인서",
+      "insurer": "shinhan_life",
+      "bytes": 347165,
+      "file": "dental/신한라이프.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "579b9ce5cc8e367edd967a129603ffe6347341bdb4a75caf1dd106896851d883",
+      "title": "처브라이프 치과치료확인서",
+      "insurer": "chubb_life",
+      "bytes": 330441,
+      "file": "dental/처브라이프.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "d889ff7be132fb4a3f57119273c1809fbbbde1de55b4b6a45aec1776ff92162d",
+      "title": "캐롯손해보험 치과치료확인서",
+      "insurer": "carrot_general",
+      "bytes": 140553,
+      "file": "dental/캐롯손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "6a02fdd0cc92794a9540e290d7f7fdb1308e65ad3a5b69abbacdef9a43e67afe",
+      "title": "푸본현대생명 치과치료확인서",
+      "insurer": "fubonhyundai_life",
+      "bytes": 71615,
+      "file": "dental/푸본현대생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "365d9401ce46089bb4b91544bf4c70e71aaf18206dbdaf9c05d714d699809f1f",
+      "title": "하나생명 치과치료확인서",
+      "insurer": "hana_life",
+      "bytes": 66021,
+      "file": "dental/하나생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "d73bfd60d84e337776ad1690eb00ebe0eab1fb55f127d29bf148d699e02d3ee3",
+      "title": "하나손해보험 치과치료확인서",
+      "insurer": "hana_insurance",
+      "bytes": 121070,
+      "file": "dental/하나손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "fefa88b43622e34bdeb3b12de2d9a3adb37819e6a61617d1f85cc17df55b379d",
+      "title": "한화생명 치과치료확인서",
+      "insurer": "hanwha_life",
+      "bytes": 432577,
+      "file": "dental/한화생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "ec97f7657b157b04d369c6bdfbd1e8f2f0f21a841e3f00de66b1496f48a43694",
+      "title": "한화손해보험 치과치료확인서",
+      "insurer": "hanwha_general",
+      "bytes": 267570,
+      "file": "dental/한화손해보험.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "4a79fe7c59a6378c8e3e05304f5d81aa138611e62140ba42c0e2e77b3dcf6e20",
+      "title": "현대해상 치과치료확인서",
+      "insurer": "hyundai_marine",
+      "bytes": 633869,
+      "file": "dental/현대해상.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "d208e8f21128145acdeb2e85a7be7acdf1b28466a8f118f4750c08bda8a630f3",
+      "title": "흥국생명 치과치료확인서",
+      "insurer": "heungkuk_life",
+      "bytes": 520042,
+      "file": "dental/흥국생명.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:life"]
+    },
+    {
+      "sha256": "2ea3fe8f1c10b38179519b1b73fdb3d9a3aa64e42e7ecb8265aab4cb01b3a0d2",
+      "title": "흥국화재 치과치료확인서",
+      "insurer": "heungkuk_fire",
+      "bytes": 123044,
+      "file": "dental/흥국화재.pdf",
+      "tags": ["doc:dental_confirmation", "line:dental", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "18adeb27d9113573e372072b02766f16405020b7aa06424bb70a95307841409b",
+      "title": "ABL생명 보험금 청구서",
+      "insurer": "abl_life",
+      "bytes": 381357,
+      "file": "general/ABL생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "2021c5943a3e9b514a47d751368e98f072570cf59b2ea95cf8823e14dc9ef61d",
+      "title": "AIA생명 보험금 청구서",
+      "insurer": "aia_life",
+      "bytes": 1492885,
+      "file": "general/AIA생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "5721d690c5d65de5b142c3dba14da12d0875a98ec5af08bcfc0f2aaf0f737179",
+      "title": "AIG손해보험 보험금 청구서",
+      "insurer": "aig_general",
+      "bytes": 441024,
+      "file": "general/AIG손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "ee5eae26b4420a8467e1aaba62935548ce6c48eb1328038b9f1783875f75ff03",
+      "title": "DB생명 보험금 청구서",
+      "insurer": "db_life",
+      "bytes": 1434217,
+      "file": "general/DB생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "a4d74163812d28c68c09e8699adb5c2a8943a7cdf10747e5a5e733b1f49904b0",
+      "title": "DB손해보험 보험금 청구서",
+      "insurer": "db_insurance",
+      "bytes": 375820,
+      "file": "general/DB손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "61ca403ffb9f26ff1f98ec076d39d504c58207130cb11b6f5e568596edfe56b5",
+      "title": "KB라이프생명 보험금 청구서",
+      "insurer": "kb_life",
+      "bytes": 1355604,
+      "file": "general/KB라이프생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "ed8d1bfdfa1b579f99d56593410057b33242fbf7583cf5729492ad3388839b80",
+      "title": "KB손해보험 보험금 청구서",
+      "insurer": "kb_insurance",
+      "bytes": 1488959,
+      "file": "general/KB손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "b5c95424d1ac736c32f8136bf1dfc720d06d5c92a12b4a9154a383d6a6dd440e",
+      "title": "KDB생명 보험금 청구서",
+      "insurer": "kdb_life",
+      "bytes": 907738,
+      "file": "general/KDB생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "dcc225197e96a79ee15eab0b74f9ce63b19af4f7f19e2c196ed2a1a54183f5b1",
+      "title": "MG새마을금고 보험금 청구서",
+      "insurer": "mg_saemaeul",
+      "bytes": 1261114,
+      "file": "general/MG새마을금고.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "0a43b0dde13321d91fdada79071a140c6cd953fe398956b7cc0cd278d3b835ab",
+      "title": "NH농협생명 보험금 청구서",
+      "insurer": "nh_life",
+      "bytes": 326527,
+      "file": "general/NH농협생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "57b92f60fc9c886e26f8003f86a32cb79210df8524aed126a5c0a0512e55e83c",
+      "title": "NH농협손해보험 보험금 청구서",
+      "insurer": "nh_insurance",
+      "bytes": 324643,
+      "file": "general/NH농협손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "432b163136beed2da9abf5bed3775108bdae8225c14f48de87cfe12f1233813e",
+      "title": "The·K 보험금 청구서",
+      "insurer": "thek_mutual",
+      "bytes": 207327,
+      "file": "general/The·K.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "0f4cc1cf638ee92fcc2568cde450fdfa261d16120994283a09000a04402d655a",
+      "title": "iM라이프생명 보험금 청구서",
+      "insurer": "im_life",
+      "bytes": 383465,
+      "file": "general/iM라이프생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "f7a2082504a1b71c4e2d499d1fc7940a20a11ab4be1fec0a1affc71c4c4fc288",
+      "title": "교보생명 보험금 청구서",
+      "insurer": "kyobo_life",
+      "bytes": 151133,
+      "file": "general/교보생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "21aef96826773b3d5366aed8cba0ddef6bf43f8501ed58311f2be95dda589fb4",
+      "title": "동양생명 보험금 청구서",
+      "insurer": "dongyang_life",
+      "bytes": 189731,
+      "file": "general/동양생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "a5783d3ef7119dde78140fd20b04d3fef54aa22c9e846c1395dd01e48f4e0c40",
+      "title": "라이나생명 보험금 청구서",
+      "insurer": "lina_life",
+      "bytes": 169676,
+      "file": "general/라이나생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "037f135795641265b6bb49a57d14b08329b7fea69f73a7b9a2a55a6b201ce87f",
+      "title": "라이나손해보험 보험금 청구서",
+      "insurer": "lina_general",
+      "bytes": 617608,
+      "file": "general/라이나손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "7e815c6a88910d3b20f3058c5abc4e431e3d62df00dea923f5b0c51ea3f259c7",
+      "title": "롯데손해보험 보험금 청구서",
+      "insurer": "lotte_insurance",
+      "bytes": 3871931,
+      "file": "general/롯데손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "577191902364831681dd1764e52175365f7c5e9640a9063bf165cdc98768a490",
+      "title": "메리츠화재 보험금 청구서",
+      "insurer": "meritz_fire",
+      "bytes": 394364,
+      "file": "general/메리츠화재.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "caaeb980c554f8f15faa14a05ba7eaa83d47cbc279170bb192f85328f9b857a1",
+      "title": "메트라이프생명 보험금 청구서",
+      "insurer": "metlife",
+      "bytes": 633492,
+      "file": "general/메트라이프생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "4b4a4bc90a85946cad788fef51ff558fc5bb24cca85c776db3cafe723551ec06",
+      "title": "미래에셋생명 보험금 청구서",
+      "insurer": "miraeasset_life",
+      "bytes": 189679,
+      "file": "general/미래에셋생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "e08fc954da6016a069d5a81ce1ec20836377088060545eb18fce3280c206de39",
+      "title": "삼성생명 보험금 청구서",
+      "insurer": "samsung_life",
+      "bytes": 584736,
+      "file": "general/삼성생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "d7dbded705789e292e262fa0543b4611dfb3f17d0f59ec9374500e1c2f89e8ec",
+      "title": "삼성화재 보험금 청구서",
+      "insurer": "samsung_fire",
+      "bytes": 1444535,
+      "file": "general/삼성화재.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "6779211042b7f298e3499f9143dee0d71a6b868508f46c18448ec8be034d5eac",
+      "title": "수협 보험금 청구서",
+      "insurer": "suhyup_mutual",
+      "bytes": 1565344,
+      "file": "general/수협.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "881a41ca788d124889eaa8e389109d1c02952cda968af71986445cb786c3c9f0",
+      "title": "신한EZ손해보험 보험금 청구서",
+      "insurer": "shinhan_ez",
+      "bytes": 717491,
+      "file": "general/신한EZ손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "373a1467f423e3fa67201985077d8e633f959041f124764b9a7ee6671548419b",
+      "title": "신한라이프 보험금 청구서",
+      "insurer": "shinhan_life",
+      "bytes": 788749,
+      "file": "general/신한라이프.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "7885290b15b9708906f415d4ada5328f4eb7e96232649b7a8c4455f9749af629",
+      "title": "신협 보험금 청구서",
+      "insurer": "shinhyup_mutual",
+      "bytes": 1913505,
+      "file": "general/신협.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "b7380deb5b87303fd4c9ec9246ed37ad8249b531c410c3ed8d20f0eeeb7abc7a",
+      "title": "예별손해보험 보험금 청구서",
+      "insurer": "yebyeol_general",
+      "bytes": 925016,
+      "file": "general/예별손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "ce47f9cd29b414c67bd9e75c58fea4a9964923b88215eb17f5d705eadcbf30a5",
+      "title": "우체국보험 보험금 청구서",
+      "insurer": "post_office",
+      "bytes": 250736,
+      "file": "general/우체국보험.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "23f2ac601ad61bba042d7f5b1f88efadc8c6309420cccfcc7c509e17dde37193",
+      "title": "처브라이프 보험금 청구서",
+      "insurer": "chubb_life",
+      "bytes": 462124,
+      "file": "general/처브라이프.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "fd22bc649524debefb46a2d8973add272f1cfba1fa99a277fddd61a9056ad034",
+      "title": "카카오페이손해보험 보험금 청구서",
+      "insurer": "kakaopay_insurance",
+      "bytes": 211910,
+      "file": "general/카카오페이손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "0f2dc171282f99ae7d39339458a22ecaf1137eb6ef061e47448e802eea7068ba",
+      "title": "캐롯손해보험 보험금 청구서",
+      "insurer": "carrot_general",
+      "bytes": 326016,
+      "file": "general/캐롯손해보험.pdf",
+      "tags": ["doc:claim_form", "insurer_kind:non_life", "state:unused"]
+    },
+    {
+      "sha256": "622d988b0d3458135aa80cfcb0e114b12e6855810accaa17898c28ddeea2750d",
+      "title": "푸본현대생명 보험금 청구서",
+      "insurer": "fubonhyundai_life",
+      "bytes": 1490583,
+      "file": "general/푸본현대생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "a61a814e36d8e96625ac31a14f599b7a72fbf259978fa4a3b539a57c356ba069",
+      "title": "하나생명 보험금 청구서",
+      "insurer": "hana_life",
+      "bytes": 225693,
+      "file": "general/하나생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "3e3deaeb846d86e304bc75d295ccc3463f5be67e8efff43e391e2a13ced26d1c",
+      "title": "하나손해보험 보험금 청구서",
+      "insurer": "hana_insurance",
+      "bytes": 503476,
+      "file": "general/하나손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "3fc1fbd3b615c42ac0f074de0ea135e2d8769c2a4acc731dde8a668682e4400e",
+      "title": "한화생명 보험금 청구서",
+      "insurer": "hanwha_life",
+      "bytes": 3218586,
+      "file": "general/한화생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "2d93dd98a8e5bdcc94070262999be5c2d591b53dce80dfa445fb44ca483ae503",
+      "title": "한화손해보험 보험금 청구서",
+      "insurer": "hanwha_general",
+      "bytes": 325966,
+      "file": "general/한화손해보험.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "fb4d9b2855787fd9322771fd8b54e6022f826a93285e7c90ae6f4f420595bef3",
+      "title": "현대해상 보험금 청구서",
+      "insurer": "hyundai_marine",
+      "bytes": 536486,
+      "file": "general/현대해상.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    },
+    {
+      "sha256": "b639dbdbaeb584187e25cfbcfbe09935cbf785398f8f9980ce7b02b1d1d1a4c8",
+      "title": "흥국생명 보험금 청구서",
+      "insurer": "heungkuk_life",
+      "bytes": 5041204,
+      "file": "general/흥국생명.pdf",
+      "tags": ["doc:claim_form", "line:life", "insurer_kind:life"]
+    },
+    {
+      "sha256": "1fbb55d966d3b96c49c59b6cf90e184ea44e0af6785dcd032eee96df0ae402d1",
+      "title": "흥국화재 보험금 청구서",
+      "insurer": "heungkuk_fire",
+      "bytes": 303512,
+      "file": "general/흥국화재.pdf",
+      "tags": ["doc:claim_form", "line:non_life", "insurer_kind:non_life"]
+    }
+  ]
+}

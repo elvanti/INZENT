@@ -139,3 +139,37 @@ describe('양식 배치 시드', () => {
     expect(run({ path: 'insurer/ganada.json', data: insurer() })[0]).toContain('알 수 없는 시드 경로');
   });
 });
+
+describe('원본 양식 등록부(claim-forms/documents.json)', () => {
+  const SHA = 'ab'.repeat(32);
+  const DOCS = (documents: unknown[], tags: unknown[] = [{ group: 'doc', key: 'claim_form', label: '보험금 청구서' }]): SeedFile => ({
+    path: 'claim-forms/documents.json',
+    data: { schemaVersion: 1, tags, documents },
+  });
+  const doc = (over: Record<string, unknown> = {}) => ({ sha256: SHA, title: '가나다 청구서', insurer: 'ganada', bytes: 10, file: 'general/가나다.pdf', tags: ['doc:claim_form'], ...over });
+  const withPdf = layout({ basePdf: { key: 'ganada/general.pdf', sha256: SHA } });
+
+  it('배치의 원본 PDF 가 등록부에 있으면 통과, 없거나 등록부 파일이 없으면 오류', () => {
+    expect(run(INS(insurer()), LAY(withPdf), DOCS([doc()]))).toEqual([]);
+    expect(run(INS(insurer()), LAY(withPdf), DOCS([]))[0]).toContain(`원본 PDF ${SHA}가 claim-forms/documents.json에 없다`);
+    expect(run(INS(insurer()), LAY(withPdf))[0]).toContain('documents.json에 없다');
+  });
+
+  it('해시·태그 중복, 없는 태그·보험사, 태그 형식', () => {
+    const issues = run(
+      INS(insurer()),
+      DOCS(
+        [doc(), doc({ tags: ['doc:claim_form', 'doc:claim_form', 'state:unused'], insurer: 'nope' })],
+        [
+          { group: 'doc', key: 'claim_form', label: 'a' },
+          { group: 'doc', key: 'claim_form', label: 'b' },
+        ],
+      ),
+    );
+    expect(issues.join('\n')).toMatch(/태그 doc:claim_form 중복/);
+    expect(issues.join('\n')).toMatch(/원본 양식 (ab)+ 중복/);
+    expect(issues.join('\n')).toMatch(/보험사 nope가 없다/);
+    expect(issues.join('\n')).toMatch(/태그 state:unused가 tags 에 없다/);
+    expect(run(DOCS([doc({ tags: ['Doc-Claim'] })]))[0]).toContain('<group>:<key>');
+  });
+});

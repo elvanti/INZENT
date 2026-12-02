@@ -194,6 +194,35 @@ export const SeedClaimFormLayoutSchema = z
   })
   .strict();
 
+const SHA256_HEX = z.string().regex(/^[0-9a-f]{64}$/, '소문자 hex 64자');
+const SLUG = z.string().regex(/^[a-z][a-z0-9_]*$/, '영문 소문자·숫자·_');
+
+/**
+ * 원본 양식 등록부·태그(→ ref.form_document·form_tag·form_document_tag, 0043). 파일 `claim-forms/documents.json` 하나.
+ * PDF 는 양식 전용 R2 버킷(키 pdf/<sha256>)에 있고 저장소에는 없다. 배치의 basePdf.sha256 은 여기 있어야 한다.
+ * 태그는 `<group>:<key>` 로 적는다(예: line:non_life, doc:claim_form).
+ */
+export const SeedFormDocumentsSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    tags: z.array(z.object({ group: SLUG, key: z.string().regex(/^[a-z0-9][a-z0-9_]*$/), label: TEXT }).strict()),
+    documents: z.array(
+      z
+        .object({
+          sha256: SHA256_HEX,
+          title: TEXT,
+          /** 보험사 code. null = 공통 서식 */
+          insurer: z.string().nullable(),
+          bytes: z.number().int().positive(),
+          /** 원래 파일 이름(사람이 로컬 사본을 찾는 용도) */
+          file: TEXT,
+          tags: z.array(z.string().regex(/^[a-z][a-z0-9_]*:[a-z0-9][a-z0-9_]*$/, '<group>:<key>')),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
 /**
  * 설계사 약관류 문서(FN-070, → ref.consent_document, 0027). 파일 `legal/<consentType>/<version>.json`.
  * 본문은 문단 배열(줄바꿈으로 이어 붙인 문자열이 DB body_text, 그 sha256이 body_sha256). 한 번 넣은 버전은 바꿀 수 없다.
@@ -220,3 +249,4 @@ export type SeedInsurerLine = z.infer<typeof SeedInsurerLineSchema>;
 export type SeedInsurer = z.infer<typeof SeedInsurerSchema>;
 export type SeedLayoutItem = z.infer<typeof SeedLayoutItemSchema>;
 export type SeedClaimFormLayout = z.infer<typeof SeedClaimFormLayoutSchema>;
+export type SeedFormDocuments = z.infer<typeof SeedFormDocumentsSchema>;

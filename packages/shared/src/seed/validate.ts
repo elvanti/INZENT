@@ -5,9 +5,11 @@ import type { ClaimTemplate } from '../templates/dsl.js';
 import {
   LEGAL_REQUIRED_NOTICES,
   SeedClaimFormLayoutSchema,
+  SeedFormDocumentsSchema,
   SeedInsurerSchema,
   SeedLegalDocumentSchema,
   type SeedClaimFormLayout,
+  type SeedFormDocuments,
   type SeedInsurer,
   type SeedLegalDocument,
 } from './schemas.js';
@@ -28,19 +30,28 @@ export interface SeedData {
   insurers: SeedInsurer[];
   layouts: SeedClaimFormLayout[];
   legal: SeedLegalDocument[];
+  /** claim-forms/documents.json(없으면 null) */
+  formDocuments: SeedFormDocuments | null;
 }
 
 const TEMPLATE_PATH = /^claim-templates\/([a-z_]+)\/v(\d+)\.json$/;
 const INSURER_PATH = /^insurers\/([a-z0-9_]+)\.json$/;
 const LAYOUT_PATH = /^claim-forms\/([a-z_]+)\/([a-z0-9_]+)\/v(\d+)\.json$/;
 const LEGAL_PATH = /^legal\/([a-z_]+)\/(v\d+)\.json$/;
+const FORM_DOCUMENTS_PATH = 'claim-forms/documents.json';
 
 /** 약관류 문서 본문(DB body_text): 문단을 줄바꿈으로 잇는다. seed import·테스트가 같은 규칙을 쓴다. */
 export const legalBodyText = (d: Pick<SeedLegalDocument, 'body'>): string => d.body.join('\n');
 
 /** 이 검증기가 다루는 시드 파일인가(그 외 README·AGENTS.md 등은 무시). */
 export function isSeedJsonPath(path: string): boolean {
-  return TEMPLATE_PATH.test(path) || INSURER_PATH.test(path) || LAYOUT_PATH.test(path) || LEGAL_PATH.test(path);
+  return (
+    TEMPLATE_PATH.test(path) ||
+    INSURER_PATH.test(path) ||
+    LAYOUT_PATH.test(path) ||
+    LEGAL_PATH.test(path) ||
+    path === FORM_DOCUMENTS_PATH
+  );
 }
 
 /**
@@ -53,7 +64,7 @@ export function isSeedJsonPath(path: string): boolean {
 export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIssue[]; data: SeedData } {
   const issues: SeedIssue[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
-  const data: SeedData = { templates: [], insurers: [], layouts: [], legal: [] };
+  const data: SeedData = { templates: [], insurers: [], layouts: [], legal: [], formDocuments: null };
   const legalAt = new Map<string, string>();
   const templateAt = new Map<string, { t: ClaimTemplate<string>; path: string }>();
   const insurerByCode = new Map<string, { i: SeedInsurer; path: string }>();
@@ -118,10 +129,17 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
         for (const notice of LEGAL_REQUIRED_NOTICES)
           if (!legalBodyText(d).includes(notice)) add(f.path, `필수 대외 표기 문구 없음: "${notice}"`);
       data.legal.push(d);
+    } else if (f.path === FORM_DOCUMENTS_PATH) {
+      const r = SeedFormDocumentsSchema.safeParse(f.data);
+      if (!r.success) {
+        for (const i of r.error.issues) add(f.path, `${i.path.join('.') || '(root)'}: ${i.message}`);
+        continue;
+      }
+      data.formDocuments = r.data;
     } else if (f.path.endsWith('.json')) {
       add(
         f.path,
-        '알 수 없는 시드 경로(claim-templates/<line>/v<N>.json, insurers/<code>.json, claim-forms/<line>/<insurer|_generic>/v<N>.json, legal/<type>/v<N>.json)',
+        '알 수 없는 시드 경로(claim-templates/<line>/v<N>.json, insurers/<code>.json, claim-forms/<line>/<insurer|_generic>/v<N>.json, claim-forms/documents.json, legal/<type>/v<N>.json)',
       );
     }
   }
@@ -149,11 +167,32 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
     if (i.mergedInto !== null && !insurerByCode.has(i.mergedInto))
       add(path, `mergedInto ${i.mergedInto}가 없는 보험사 code`);
 
+  // 원본 양식 등록부: 해시·태그 유일, 태그·보험사 존재, 배치의 원본 PDF 는 등록부에 있어야 한다(DB 외래 키와 같은 규칙)
+  const docShas = new Set<string>();
+  if (data.formDocuments) {
+    const p = FORM_DOCUMENTS_PATH;
+    const tagKeys = new Set<string>();
+    for (const t of data.formDocuments.tags) {
+      const k = `${t.group}:${t.key}`;
+      if (tagKeys.has(k)) add(p, `태그 ${k} 중복`);
+      tagKeys.add(k);
+    }
+    for (const d of data.formDocuments.documents) {
+      if (docShas.has(d.sha256)) add(p, `원본 양식 ${d.sha256} 중복`);
+      docShas.add(d.sha256);
+      if (d.insurer !== null && !insurerByCode.has(d.insurer)) add(p, `${d.file}: 보험사 ${d.insurer}가 없다`);
+      for (const t of d.tags) if (!tagKeys.has(t)) add(p, `${d.file}: 태그 ${t}가 tags 에 없다`);
+      for (const t of d.tags.filter((t, i) => d.tags.indexOf(t) !== i)) add(p, `${d.file}: 태그 ${t} 중복`);
+    }
+  }
+
   const seenLayout = new Map<string, string>();
   for (const { l, path } of layoutsAt) {
     const key = `${l.templateLine}/${l.templateVersion}/${l.insurer ?? '_generic'}/${l.version}`;
     if (seenLayout.has(key)) add(path, `양식 ${key} 중복(${seenLayout.get(key)})`);
     else seenLayout.set(key, path);
+    if (l.basePdf && !docShas.has(l.basePdf.sha256))
+      add(path, `원본 PDF ${l.basePdf.sha256}가 ${FORM_DOCUMENTS_PATH}에 없다`);
 
     const tpl = templateAt.get(`${l.templateLine}/${l.templateVersion}`)?.t;
     if (!tpl) {
