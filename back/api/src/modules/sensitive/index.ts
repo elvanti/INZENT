@@ -920,6 +920,14 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             if (req.body.expectedVersion !== undefined)
               await assertClaimVersion(tx, req.params.id, req.body.expectedVersion);
             else await tx.execute(sql`select 1 from app.claim where id = ${req.params.id} for update`);
+            // 청구 잠금 뒤 다시 본다: 같은 키로 겹친 다른 요청이 먼저 파일을 썼으면 이 요청은 재시도가 아니다
+            if (
+              reused &&
+              rowsOf(
+                await tx.execute(sql`select 1 from app.file_object where data_key_id = ${req.body.dataKey.id} limit 1`),
+              ).length
+            )
+              throw dataKeyConflict();
             const targets = rowsOf<{ id: string; seq: number }>(
               await tx.execute(sql`select t.id, t.seq from app.claim_target t join app.claim c on c.id = t.claim_id
                                     where t.claim_id = ${req.params.id} and c.deleted_at is null`),
