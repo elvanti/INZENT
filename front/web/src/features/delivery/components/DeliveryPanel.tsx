@@ -139,6 +139,9 @@ function TargetCard({
         return;
       }
       const r = await sharePdf(bytes, fileName, `청구서 ${name}`);
+      // 'cancelled' 는 닫음과 '공유할 곳 없음'을 구분하지 못한다 — 자동으로 받지 않고 받기 길을 알려 준다
+      if (r === 'cancelled')
+        toast.show({ tone: 'info', title: '공유하지 않았습니다. 공유할 곳이 없으면 PDF 받기를 눌러 주세요.' });
       if (r === 'unsupported') {
         downloadPdf(bytes, fileName);
         toast.show({ tone: 'info', title: '이 기기에서는 공유할 수 없어 파일로 받았습니다.' });

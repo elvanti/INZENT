@@ -38,6 +38,8 @@ type Phase =
       fingerprint: string;
       proof: string;
       resumed: boolean;
+      /** 처음 진행의 confirm 응답 rewrapTotal(멈춘 뒤 이어서 진행해도 이상 신호 판정에 쓴다) */
+      expectedTotal?: number | undefined;
     }
   | { kind: 'done'; warnSkipped: boolean }
   /** 더 진행할 수 없음. cancelDeviceId가 있으면 그 대기 기기를 폐기(등록 취소)하라고 안내한다(지문 불일치, 검토 L2) */
@@ -45,6 +47,8 @@ type Phase =
 
 type RunState =
   | { kind: 'running' }
+  /** 재래핑이 끝나 활성화 요청 중 — 이때는 중단할 수 없다(서버가 활성화할 수 있다) */
+  | { kind: 'activating' }
   | { kind: 'paused'; message: string }
   /** 이 기기로 풀 수 없는 DEK(N1). 활성화할 수 없어 등록을 취소하도록 안내한다 */
   | { kind: 'incomplete'; ids: string[] }
@@ -165,7 +169,7 @@ export function EnrollApproveView() {
     resumed: boolean,
     expectedTotal?: number,
   ) => {
-    setPhase({ kind: 'rewrap', enrollmentId, deviceId, fingerprint, proof, resumed });
+    setPhase({ kind: 'rewrap', enrollmentId, deviceId, fingerprint, proof, resumed, expectedTotal });
     setRun({ kind: 'running' });
     setError(null);
     const ac = new AbortController();
@@ -201,6 +205,7 @@ export function EnrollApproveView() {
         setRun(null);
         return suspiciousStop(enrollmentId, deviceId);
       }
+      setRun({ kind: 'activating' });
       await dispatch(activateEnrollment(enrollmentId, proof, recovery));
       setRun(null);
       setPhase({ kind: 'done', warnSkipped: r.skippedUnexpected });
@@ -391,15 +396,25 @@ export function EnrollApproveView() {
               중단
             </Button>
           ) : null}
+          {run?.kind === 'activating' ? <p role="status">새 기기를 활성화하는 중입니다…</p> : null}
           {run?.kind === 'paused' || run?.kind === 'failed' ? (
             <>
               <Notice role="alert" tone="warning">
                 {run.message} 남은 키부터 이어서 옮깁니다.
               </Notice>
               <Button
-                onClick={() =>
-                  void startRewrap(phase.enrollmentId, phase.deviceId, phase.fingerprint, phase.proof, true)
-                }
+                onClick={() => {
+                  // 첫 진행이 아무것도 올리지 못하고 멈췄으면 아직 '처음 진행'이다 — 이상 신호(남이 먼저 채움) 검사를 이어 간다
+                  const first = !phase.resumed && (progress?.done ?? 0) === 0;
+                  void startRewrap(
+                    phase.enrollmentId,
+                    phase.deviceId,
+                    phase.fingerprint,
+                    phase.proof,
+                    !first,
+                    first ? phase.expectedTotal : undefined,
+                  );
+                }}
               >
                 이어서 진행
               </Button>
@@ -462,7 +477,8 @@ export function EnrollApproveView() {
           </Button>
         </>
       ) : null}
-      {error && phase.kind !== 'stopped' ? (
+      {/* 멈춘 화면에도 멈춘 원인(불러오기·취소 실패 등)을 보여 준다(같은 문구를 두 번 쓰지 않게) */}
+      {error && (phase.kind !== 'stopped' || !phase.message.includes(error.message)) ? (
         <Notice role="alert" tone="danger">
           {error.message}
         </Notice>

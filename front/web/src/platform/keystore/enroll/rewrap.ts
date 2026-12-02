@@ -106,6 +106,8 @@ export async function runRewrap(
     if (e instanceof RecoveryStop) return stop(e.reason);
     throw e;
   }
+  // 마지막 쪽을 보내는 사이 멈춤을 눌렀으면 complete 를 돌려주지 않는다(호출자가 활성화하지 않게)
+  if (opts.signal?.aborted) return stop('aborted');
   if (!opts.resumed && (opts.expectedTotal ?? 0) > unrecoverable.length && submitted === 0)
     return { kind: 'suspicious', progress };
   if (unrecoverable.length > 0) return { kind: 'incomplete', progress, unrecoverable };

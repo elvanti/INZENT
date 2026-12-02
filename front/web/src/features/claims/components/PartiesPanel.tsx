@@ -64,9 +64,10 @@ export function PartiesPanel({ claimId, claimStatus }: { claimId: string; claimS
           onLock={() => setLocked(true)}
           onRefresh={refresh}
           onDone={(refreshAfter) => {
-            setLocked(false);
             setEditing(false);
-            if (refreshAfter) void refresh().catch(() => {});
+            // 잠김(다른 세션 편집 중)은 새로 받은 상태로 풀린 것을 확인한 뒤에만 지운다(받기 실패면 잠김 유지)
+            if (refreshAfter) void refresh().then(() => setLocked(false), () => {});
+            else setLocked(false);
           }}
         />
       ) : (
@@ -95,6 +96,8 @@ export function PartiesPanel({ claimId, claimStatus }: { claimId: string; claimS
           {canEdit ? (
             <Button
               variant="secondary"
+              // 저장 직후 새 revision 을 받기 전에는 열지 않는다(옛 revision 으로 열면 다음 저장이 충돌한다)
+              disabled={parties.isFetching || locked}
               onClick={() => {
                 setLocked(false);
                 setEditing(true);
@@ -206,7 +209,7 @@ function PartiesForm({
     try {
       await setParties({ id: claimId, body: { revision: base.revision, items: toInput(items) } }).unwrap();
       toast.show({ tone: 'success', title: '당사자를 저장했습니다.' });
-      onDone(false);
+      onDone(true);
     } catch (err) {
       const info = errorOf(err);
       setError(info.message);

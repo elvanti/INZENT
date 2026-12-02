@@ -18,7 +18,14 @@ export async function loadClaimFont(path: string = CLAIM_FONT_PATH): Promise<Uin
     r = new Response(null, { status: 503 });
   }
   if (!r.ok) throw new Error(FAILED);
-  const bytes = new Uint8Array(await r.arrayBuffer());
+  // 머리를 받은 뒤 본문 읽기가 끊겨도 같은 안내(다시 시도)
+  let buf: ArrayBuffer;
+  try {
+    buf = await r.arrayBuffer();
+  } catch {
+    throw new Error(FAILED);
+  }
+  const bytes = new Uint8Array(buf);
   // 파일이 없을 때 SPA 대체 응답(index.html, 200)이 오는 서버가 있다 — 글꼴이 아니면 같은 안내
   if (!isTrueType(bytes)) throw new Error(FAILED);
   return bytes;

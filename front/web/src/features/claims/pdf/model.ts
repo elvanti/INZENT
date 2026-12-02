@@ -64,7 +64,10 @@ function estLines(text: string, size: number, maxWidth: number): number {
 export function pngSize(png: Uint8Array): { w: number; h: number } | null {
   if (png.length < 24 || png[12] !== 0x49 || png[13] !== 0x48 || png[14] !== 0x44 || png[15] !== 0x52) return null;
   const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
-  return { w: dv.getUint32(16), h: dv.getUint32(20) };
+  const w = dv.getUint32(16);
+  const h = dv.getUint32(20);
+  // 0 크기면 배율이 무한대가 되어 NaN 크기를 그린다 — 읽지 못한 것으로 본다
+  return w > 0 && h > 0 ? { w, h } : null;
 }
 
 /** 표 행 + 서명 → A4 쪽들의 칸 테두리와 오버레이 필드(쪽을 넘기며 아래로 쌓는다) */

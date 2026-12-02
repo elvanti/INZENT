@@ -485,7 +485,11 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
                 e.target.value = '';
                 if (f)
                   void run(async () => {
-                    await dispatch(recordPaperConsent(customerId, ownerUserId, picked, f));
+                    await dispatch(
+                      recordPaperConsent(customerId, ownerUserId, picked, f, (done) =>
+                        setPicked((p) => p.filter((x) => x !== done)),
+                      ),
+                    );
                     setPicked([]);
                   });
               }}

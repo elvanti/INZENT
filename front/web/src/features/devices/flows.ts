@@ -280,7 +280,8 @@ export function activateEnrollment(enrollmentId: string, proof: string, rec: Rec
         ).unwrap(),
       rec,
     );
-    await keystore.forgetApproval(userIdOf(getState()), enrollmentId);
+    // 서버는 이미 활성화했다 — 이 브라우저의 확인 기록 정리가 실패해도 실패로 알리지 않는다(남은 기록은 다음에 정리된다)
+    await keystore.forgetApproval(userIdOf(getState()), enrollmentId).catch(() => undefined);
     return r;
   };
 }
@@ -362,20 +363,16 @@ export function revokeDevice(
   opts: { active: boolean } = { active: false },
 ): Flow<void> {
   return async (dispatch, getState) => {
-    let pop: { proof: string; issuedAt: number } | undefined;
-    if (opts.active) {
-      const ch = await withRecovery(
-        () => dispatch(devicesApi.endpoints.getRevokeChallenge.initiate({ id }, { track: false })).unwrap(),
-        rec,
-      );
-      pop = { proof: await openRevokeChallenge(userIdOf(getState()), id, ch.challenge), issuedAt: ch.issuedAt };
-    }
-    await withRecovery(
-      () =>
-        dispatch(
-          devicesApi.endpoints.revokeDevice.initiate({ id, body: { reason, ...pop } }, { track: false }),
-        ).unwrap(),
-      rec,
-    );
+    // 시도마다 challenge 를 새로 받아 연다: 2단계 인증으로 멈춘 사이 증명 유효 시간(5분)이 지나도 다시 시도가 통하게
+    await withRecovery(async () => {
+      let pop: { proof: string; issuedAt: number } | undefined;
+      if (opts.active) {
+        const ch = await dispatch(devicesApi.endpoints.getRevokeChallenge.initiate({ id }, { track: false })).unwrap();
+        pop = { proof: await openRevokeChallenge(userIdOf(getState()), id, ch.challenge), issuedAt: ch.issuedAt };
+      }
+      return dispatch(
+        devicesApi.endpoints.revokeDevice.initiate({ id, body: { reason, ...pop } }, { track: false }),
+      ).unwrap();
+    }, rec);
   };
 }
