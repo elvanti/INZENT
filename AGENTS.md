@@ -118,4 +118,6 @@ feature 폴더(`front/web/src/features/<이름>/`)는 같은 모양으로 둔다
 | `components/` | 화면 조각(organisms)과 그 모듈 CSS |
 | `index.ts` | 유일한 공개 면(A1). 다른 feature·app은 이 파일로만 가져온다 |
 
+큰 feature는 하위 영역을 같은 모양의 폴더로 나눌 수 있다(예: `claims/pdf/`). DOM에 직접 닿는 브라우저 전용 도우미는 `browser.ts`에 모은다(모바일 포팅 때 이 파일만 바꾼다).
+
 - `front/web/src` 계층 방향은 `app → features → platform·state`다(A4, `tooling/eslint/rules/layers.mjs`). 없는 주소 화면처럼 기능에 속하지 않는 화면은 `app/`에 둔다.

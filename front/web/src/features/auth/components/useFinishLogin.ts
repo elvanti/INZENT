@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router';
-import { authApi } from '../../platform/api';
-import { sessionActions } from '../../state/sessionSlice';
-import { useAppDispatch } from '../../state/store';
-import { completeLogin } from './flow';
-import { localDeviceId } from '../security';
+import { authApi } from '../../../platform/api';
+import { sessionActions } from '../../../state/sessionSlice';
+import { useAppDispatch } from '../../../state/store';
+import { completeLogin } from '../flows';
+import { localDeviceId } from '../../security';
 
 /** 토큰을 받은 뒤: 내 정보·활성 조직을 정하고 원래 가려던 곳(또는 조직 선택)으로 */
 export function useFinishLogin() {

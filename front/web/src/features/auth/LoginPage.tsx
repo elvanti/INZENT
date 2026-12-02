@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
 import styles from './components/auth.module.css';
-import { useFinishLogin } from './useFinishLogin';
+import { useFinishLogin } from './components/useFinishLogin';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectIsAuthenticated } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';

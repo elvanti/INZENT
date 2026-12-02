@@ -1,5 +1,5 @@
-import { CoveragePanel } from './CoveragePanel';
-import styles from './CoveragePage.module.css';
+import { CoveragePanel } from './components/CoveragePanel';
+import styles from './components/coverage.module.css';
 
 export function CoveragePage() {
   return (

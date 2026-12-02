@@ -4,7 +4,7 @@ import { EmptyState, Notice, PageHeader, StatusBadge } from '@bozone/ui';
 import { useListClaimsPageQuery } from '../claims';
 import { useListCustomersQuery } from '../customers';
 import { useAppSelector } from '../../state/store';
-import styles from './home.module.css';
+import styles from './components/home.module.css';
 
 const IN_PROGRESS: readonly ClaimStatus[] = ['draft', 'awaiting_signature', 'signed', 'document_ready'];
 

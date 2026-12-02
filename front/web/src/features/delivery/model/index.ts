@@ -1,6 +1,6 @@
 // 수동 발송 순수 규칙(UI·React 비의존): 팩스 안내 분기, 받는 번호 검증, 멱등 키.
-import type { ListInsurersApiResponse } from '../../platform/api/generated';
-import { uuidV7 } from '../../platform/keystore';
+import type { ListInsurersApiResponse } from '../../../platform/api/generated';
+import { uuidV7 } from '../../../platform/keystore';
 
 export type InsurerInfo = ListInsurersApiResponse['items'][number];
 

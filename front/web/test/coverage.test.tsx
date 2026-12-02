@@ -2,11 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatKoreanWon } from '@bozone/shared';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { maskRrn, runAnalysis, SAMPLE_POLICY_TEXT } from '../src/features/coverage-analysis/analysis';
+import { maskRrn, runAnalysis, SAMPLE_POLICY_TEXT } from '../src/features/coverage-analysis/model/analysis';
 import { renderApp, signedIn } from './app-harness';
 
-vi.mock('../src/features/coverage-analysis/analysis', async (orig) => {
-  const actual = await orig<typeof import('../src/features/coverage-analysis/analysis')>();
+vi.mock('../src/features/coverage-analysis/model/analysis', async (orig) => {
+  const actual = await orig<typeof import('../src/features/coverage-analysis/model/analysis')>();
   return { ...actual, runAnalysis: vi.fn(actual.runAnalysis) };
 });
 
