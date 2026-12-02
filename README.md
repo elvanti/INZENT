@@ -2,6 +2,12 @@
 
 보험 설계사를 위한 다중 테넌트 청구 지원 서비스. 웹앱(React PWA)과 API 서버(Fastify), 배치 작업(jobs)으로 이뤄진 pnpm 모노레포다.
 
+| 문서 | 내용 |
+|---|---|
+| `SPEC.md` | 기능 명세: 역할, 기능별 제공 상태, 청구 상태 흐름, 데이터·보안 모델, 미결 사항 |
+| `AGENTS.md` | 코딩 에이전트(와 사람) 작업 규칙: 경계, DB·보안 규칙, 테스트, git 흐름 |
+| `back/api/openapi.json` | API 명세(코드에서 생성) |
+
 ## 구조
 
 | 경로 | 내용 |
@@ -67,6 +73,18 @@ pnpm --filter @bozone/jobs build
 
 컨테이너 이미지는 `front/Dockerfile`, `back/Dockerfile`로 만들고 `infra/compose/compose.yml`로 띄운다. 필요한 변수 이름은 `infra/compose/.env.example`에 있다.
 
+## 배포
+
+자동 배포는 없다. 운영(`BZ_ENV=production`)은 `compose.yml`에 `compose.production.yml`(SMTP 비밀번호·KMS 키 ARN·자격)을 덧붙여 쓴다.
+
+1. 마이그레이션 먼저: `docker compose ... --profile ops run --rm jobs migrate`
+2. 기준 데이터가 바뀌었으면 `jobs seed:import`
+3. 새 API·웹 이미지로 교체
+
+새 API는 그 버전의 마이그레이션이 만든 칼럼·함수를 쓰므로 순서를 바꾸지 않는다.
+
+운영 CLI(`back/jobs`) 명령: `migrate`, `bootstrap`, `seed:import`, `consent:correct`, `audit:verify`, `outbox:dispatch`(`--loop`로 주기 실행). 명령마다 쓰는 DB 역할과 옵션은 `--help`로 본다.
+
 ## 검사
 
 ```sh
@@ -74,9 +92,9 @@ pnpm verify   # lint, format:check, typecheck, test, 토큰·nginx·openapi·cod
 ```
 
 - push 전에 `.githooks/pre-push`가 `pnpm verify`를 돌리고, 실패하면 push를 막는다. 프론트·패키지·설정이 바뀐 push는 웹 빌드와 CSP 검사도 돈다.
-- main에 push하면 GitHub Actions CI(`.github/workflows/ci.yml`)가 같은 검사와 이미지 빌드를 돌린다. 배포는 하지 않는다.
+- PR과 main push마다 GitHub Actions CI(`.github/workflows/ci.yml`)가 같은 검사, 실제 PostgreSQL 검사, 통합 검사, 이미지 빌드를 돌린다. PR에는 CodeRabbit 리뷰도 붙는다.
 
 ## 브랜치
 
-- `main`: 작업 브랜치. main에 직접 커밋·push한다.
-- `backup/*`: 2026-12-01 정리 전 상태 보존용(`backup/pre-cleanup`에 정리 전 전체 이력과 문서가 있다). 수정하지 않는다.
+- `main`: 기준 브랜치. 직접 커밋하지 않고 `fix/…`·`feat/…` 브랜치에서 PR로 합친다(병합 커밋).
+- `backup/*`: 2026-12-01 정리 전 상태 보존용(`backup/pre-cleanup`에 정리 전 전체 이력과 문서, 옛 기능정의서가 있다). 수정하지 않는다.

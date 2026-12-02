@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-  # main 직행 운영이라 평소 PR 은 없다. PR 을 열면 같은 검사가 돈다.
+  # 작업은 PR 로 합친다. PR 과 main push 모두 같은 검사가 돈다.
   pull_request:
 
 permissions:
