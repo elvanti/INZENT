@@ -42,6 +42,8 @@ describe('GET /v1/claim-form-layouts/:id(·/pdf)', () => {
     ({ planner: U } = await orgWithKeyedPlanner(app, 'fl'));
     await app.pg.exec(`insert into ref.insurer (id, code, name, short_name, active) values (1, 'ga', '가나손해보험', '가나', true)`);
     await app.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 1, 'published', '{}'::jsonb, now())`);
+    for (const sha of [SHA, '0'.repeat(64)])
+      await app.pg.query(`insert into ref.form_document (sha256, title) values (decode($1, 'hex'), 'ga')`, [sha]);
     const q = async (sha: string | null, status: string, version: number) =>
       (
         await app.pg.query<{ id: string }>(

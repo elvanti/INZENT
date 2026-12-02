@@ -47,6 +47,35 @@ describe('data/ 시드 import(TASK-052)', () => {
     data: { schemaVersion: 1, templateLine: 'non_life', templateVersion: 1, insurer: 'ganada', version: 1, status, basePdf: null, fieldMap: [{ source: 'field.accident_detail_mode', kind: 'check', page: 1, x: 1, y: 1, value: 'attached' }] },
   });
 
+  const formDocs = (documents: unknown[], tags = [{ group: 'doc', key: 'claim_form', label: '보험금 청구서' }, { group: 'state', key: 'unused', label: '미사용' }]) => ({
+    path: 'claim-forms/documents.json',
+    data: { schemaVersion: 1, tags, documents },
+  });
+
+  it('원본 양식 등록부: 문서·태그를 넣고, 다시 돌리면 태그 집합을 파일대로 맞춘다. 등록부에 없는 원본 PDF 를 쓰는 배치는 거부', async () => {
+    const sha = 'cd'.repeat(32);
+    const doc = (tags: string[]) => ({ sha256: sha, title: '가나다 확인서', insurer: 'ganada', bytes: 1234, file: 'dental/가나다.pdf', tags });
+    const tagsOf = async () =>
+      (
+        await pg.query<{ t: string }>(
+          `select t.grp || ':' || t.key t from ref.form_document_tag dt join ref.form_tag t on t.id = dt.tag_id where dt.sha256 = decode($1, 'hex') order by 1`,
+          [sha],
+        )
+      ).rows.map((r) => r.t);
+    const r = await importSeed(pg, [nonLife(), insurer, formDocs([doc(['doc:claim_form', 'state:unused'])])]);
+    expect(r.formDocuments).toEqual({ documents: 1, tags: 2 });
+    expect(await tagsOf()).toEqual(['doc:claim_form', 'state:unused']);
+    await importSeed(pg, [nonLife(), insurer, formDocs([{ ...doc(['doc:claim_form']), title: '가나다 청구서' }])]);
+    expect(await tagsOf()).toEqual(['doc:claim_form']);
+    const row = await pg.query<{ title: string; insurer_id: number; byte_size: number }>(
+      `select title, insurer_id, byte_size from ref.form_document where sha256 = decode($1, 'hex')`,
+      [sha],
+    );
+    expect(row.rows[0]).toEqual({ title: '가나다 청구서', insurer_id: 9001, byte_size: 1234 });
+    const orphan = { ...layout('draft'), data: { ...layout('draft').data, basePdf: { key: 'x.pdf', sha256: 'ef'.repeat(32) } } };
+    await expect(importSeed(pg, [nonLife(), insurer, orphan, formDocs([])])).rejects.toThrow(/documents\.json에 없다/);
+  });
+
   it('보험사·업권 접수 정보·양식 배치를 넣고, 팩스번호를 고치면 반영한다', async () => {
     const tpl = nonLife();
     const r = await importSeed(pg, [tpl, insurer, layout('draft')]);
@@ -57,7 +86,8 @@ describe('data/ 시드 import(TASK-052)', () => {
     // draft 양식의 원본 PDF 만 바뀌어도 반영한다(배치만 비교·갱신하면 놓쳤다)
     const pdf = { key: 'forms/ganada-v1.pdf', sha256: 'ab'.repeat(32) };
     const withPdf = { ...layout('draft'), data: { ...layout('draft').data, basePdf: pdf } };
-    expect((await importSeed(pg, [tpl, changed, withPdf])).layouts).toMatchObject({ updated: 1 });
+    const docs = formDocs([{ sha256: pdf.sha256, title: '가나다 청구서', insurer: 'ganada', bytes: 10, file: 'ganada.pdf', tags: [] }]);
+    expect((await importSeed(pg, [tpl, changed, withPdf, docs])).layouts).toMatchObject({ updated: 1 });
     const row = await pg.query<{ k: string; h: string }>(
       `select base_pdf_key k, encode(base_pdf_sha256, 'hex') h from ref.claim_form_layout l join ref.insurer i on i.id = l.insurer_id where i.code = 'ganada'`,
     );

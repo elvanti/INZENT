@@ -85,26 +85,18 @@ DB ref.claim_form_layout 에는 base_pdf_key(이름표)·base_pdf_sha256 만 있
 원본 PDF가 R2로 가면, "R2에 어떤 PDF가 있는지"를 DB가 알아야 한다. 아직 배치가 없는 PDF(캐롯처럼)도 목록에 보여야 하기 때문이다. 그래서 PDF 등록부와 태그를 같이 만든다.
 
 ```sql
--- 원본 양식 파일(R2 객체 하나 = 한 행). 내용이 바뀌면 sha 가 바뀌므로 새 행이다
-ref.form_document (
-  sha256      bytea PRIMARY KEY,        -- R2 키 = <hex>.pdf
-  title       text NOT NULL,            -- 예: "DB손해보험 보험금 청구서"
-  insurer_id  smallint REFERENCES ref.insurer(id),  -- NULL = 공통 서식
-  page_count  int NOT NULL,
-  byte_size   int NOT NULL,
-  uploaded_at timestamptz NOT NULL DEFAULT now(),
-  uploaded_by uuid REFERENCES app.app_user(id)
-)
--- 태그 사전. group 으로 묶어 고르기 쉽게
-ref.form_tag (
-  id    smallint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  grp   text NOT NULL,   -- 'line'(non_life·life·dental) | 'doc'(청구서·치과치료확인서·위임장…) | 'insurer_kind'(생명·손해) | 'state'(미사용·검토중…)
-  key   text NOT NULL,
-  label text NOT NULL,
-  UNIQUE (grp, key)
-)
-ref.form_document_tag (sha256 bytea REFERENCES ref.form_document, tag_id smallint REFERENCES ref.form_tag, PRIMARY KEY (sha256, tag_id))
+-- 원본 양식 파일(R2 객체 하나 = 한 행). 내용이 바뀌면 sha 가 바뀌므로 새 행이다 (0043)
+ref.form_document (sha256 bytea PK, title text, insurer_id smallint NULL, byte_size int NULL, created_at)
+-- 태그 사전. grp 으로 묶는다(line·doc·insurer_kind·state)
+ref.form_tag (id smallint PK, grp text, key text, label text, UNIQUE (grp, key))
+ref.form_document_tag (sha256 → form_document ON DELETE CASCADE, tag_id → form_tag, PK (sha256, tag_id))
+-- 배치의 원본 PDF 는 등록부에 있어야 한다
+ref.claim_form_layout.base_pdf_sha256 → ref.form_document(sha256)
 ```
+
+- 정본(5단계 전까지): `data/claim-forms/documents.json`(태그 사전 + 문서 72개: sha256·제목·보험사 code·용량·원래 파일 이름·태그). `seed:import`가 배치보다 먼저 넣는다. 파일에 있는 문서는 제목·보험사·용량·태그 집합을 파일대로 맞추고, 파일에 없는 DB 행은 그대로 둔다.
+- `forms:upload --manifest data/claim-forms/documents.json`: 등록부에 없는 PDF를 제목 = 파일 이름으로 덧붙인다(사람이 고쳐 커밋).
+- 쪽수는 넣지 않았다(미리보기가 PDF를 열면 알 수 있다).
 
 ### 정한 것
 
@@ -169,7 +161,7 @@ PostgreSQL(스테이징) / R2 inzent-forms-staging-2 버킷
 | 단계 | 내용 | 확인 |
 |---|---|---|
 | **1. 원본 PDF R2 이전** | 2절 표 그대로. R2 버킷 `inzent-forms-staging-2`(2026-12-03 생성), 읽기 전용 키, `forms:upload`로 72개 업로드, `form-pdfs.ts` R2 읽기, 존재 확인 함수, Dockerfile·git에서 PDF 제거 | 스테이징에서 원본 양식 청구서 PDF 생성, 이미지 크기 감소, 키를 빼면 자체 서식으로 대체 |
-| **2. 등록부·태그** | 마이그레이션: `form_document`·`form_tag`·`form_document_tag`, 배치 외래 키, 기존 71개 + 캐롯 1개 채우기, 자동 태그. `forms:upload`가 등록부 행도 만든다 | DB 테스트(PGlite·CI postgres), 등록부 72행, 외래 키 위반 0 |
+| **2. 등록부·태그** | 마이그레이션 0043: `form_document`·`form_tag`·`form_document_tag`, 배치 외래 키, 기존 배치의 원본 PDF로 채우기. `documents.json`(72개, 자동 태그) → `seed:import`. `forms:upload --manifest` | DB 테스트(PGlite·CI postgres), 등록부 72행, 외래 키 위반 0 |
 | **3. 내부 도구 API(읽기)** | `back/internal-api` 새 앱. 운영자 로그인·TOTP, 묶음·규정·배치·등록부·태그 조회, PDF 내려받기. 감사 기록. compose에 컨테이너 추가 | `bz_operator`로 고객·청구 테이블 읽기 거절, 사용자 API에 내부 경로 없음, CORS 다른 출처 거절 |
 | **4. 미리보기 페이지** | `front/internal`(Vite + React, `@bozone/ui`·`@bozone/pdf`, CSS Modules). Vercel 프로젝트 생성·배포 보호. 4절 화면 1~4 | 스테이징 데이터로 묶음 하나의 규정·매핑·샘플 채우기 확인 |
 | 5. 업로드·태그 편집 | 내부 도구에서 PDF 업로드(해시 계산, 크기·시그니처 검사), 등록부 제목·보험사·태그 편집. R2 쓰기 키는 internal-api에만. 재인증 | 업로드 → 목록에 나타남 → 사용자 서비스에는 배치가 생기기 전까지 영향 없음 |

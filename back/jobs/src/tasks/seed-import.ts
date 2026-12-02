@@ -14,6 +14,8 @@ export interface SeedImportReport {
   insurers: number;
   insurerLines: number;
   layouts: { inserted: number; updated: number; unchanged: number };
+  /** 원본 양식 등록부(claim-forms/documents.json → ref.form_document·태그). 파일이 없으면 0 */
+  formDocuments: { documents: number; tags: number };
   legal: { inserted: number; unchanged: number };
   /** --publish-drafts(비운영 전용, R52): draft 파일을 게시본으로 넣은 수. 옵션을 쓰지 않으면 없다 */
   publishedDrafts?: { templates: number; layouts: number };
@@ -60,6 +62,7 @@ export async function importSeed(
     insurers: 0,
     insurerLines: 0,
     layouts: { inserted: 0, updated: 0, unchanged: 0 },
+    formDocuments: { documents: 0, tags: 0 },
     legal: { inserted: 0, unchanged: 0 },
   };
   // 검증은 파일 그대로 한 뒤(위), 넣을 상태만 바꾼다. 템플릿·양식을 함께 올리므로 "게시 양식은 게시 템플릿에만" 규칙도 그대로 맞는다
@@ -165,6 +168,35 @@ export async function importSeed(
           ],
         );
         report.insurerLines += 1;
+      }
+    }
+
+    // 원본 양식 등록부(0043): 배치가 등록부를 참조하므로 배치보다 먼저. 파일에 있는 것만 맞추고(제목·보험사·용량·태그 집합),
+    // 파일에 없는 DB 행은 그대로 둔다(내부 작업자 도구가 넣은 것일 수 있다)
+    if (data.formDocuments) {
+      const tagIds = new Map<string, number>();
+      for (const t of data.formDocuments.tags) {
+        const r = await db.query<{ id: number }>(
+          `insert into ref.form_tag (grp, key, label) values ($1, $2, $3)
+           on conflict (grp, key) do update set label = excluded.label returning id`,
+          [t.group, t.key, t.label],
+        );
+        tagIds.set(`${t.group}:${t.key}`, r.rows[0]!.id);
+        report.formDocuments.tags += 1;
+      }
+      for (const d of data.formDocuments.documents) {
+        const sha = Buffer.from(d.sha256, 'hex');
+        const insurerId = d.insurer === null ? null : data.insurers.find((i) => i.code === d.insurer)!.id;
+        await db.query(
+          `insert into ref.form_document (sha256, title, insurer_id, byte_size) values ($1, $2, $3, $4)
+           on conflict (sha256) do update set title = excluded.title, insurer_id = excluded.insurer_id, byte_size = excluded.byte_size`,
+          [sha, d.title, insurerId, d.bytes],
+        );
+        const ids = d.tags.map((t) => tagIds.get(t)!);
+        await db.query(`delete from ref.form_document_tag where sha256 = $1 and not (tag_id = any($2::smallint[]))`, [sha, ids]);
+        for (const id of ids)
+          await db.query(`insert into ref.form_document_tag (sha256, tag_id) values ($1, $2) on conflict do nothing`, [sha, id]);
+        report.formDocuments.documents += 1;
       }
     }
 
