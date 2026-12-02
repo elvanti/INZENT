@@ -1,49 +1,49 @@
-﻿기능ID,대분류,기능명,상태,설명,화면 경로,관련 코드·데이터,구 기능ID(v1.5),출처
-ACC-01,계정·보안,가입·로그인,제공,"이메일·비밀번호 가입(1인 조직 생성, 가입자 owner). 2단계 인증을 켠 계정은 로그인 때 TOTP 코드를 묻는다","/login, /signup",back/api/src/modules/auth,"FN-009, FN-010",SPEC §2.1
-ACC-02,계정·보안,비밀번호 재설정,제공,메일 링크로 재설정. 계정 존재 여부를 응답으로 알 수 없다,"/forgot-password, /reset-password",back/api/src/modules/auth,FN-011,SPEC §2.1
-ACC-03,계정·보안,세션,제공,access 토큰은 메모리에만 보관. httpOnly refresh 쿠키로 갱신하며 1회용으로 회전. 세션 절대 수명 7일,-,back/api/src/auth,FN-012,SPEC §2.1
-ACC-04,계정·보안,2단계 인증,제공,"TOTP 등록·복구 코드. 민감 작업(전체값 열람, 전송 시작, 기기 승인 등)은 최근 5분 안의 재인증 필요",/security,back/api/src/modules/auth,"FN-013, FN-059",SPEC §2.1
-ACC-05,계정·보안,초대·조직 전환,제공,"초대 링크 수락, 소속 조직 선택·전환(한 사람이 여러 조직에 속할 수 있음)","/invite, /select-tenant","back/api/src/modules/auth, back/api/src/modules/tenants","FN-014, FN-015",SPEC §2.1
-ACC-06,계정·보안,기기 키,제공,"브라우저마다 키쌍 생성·등록. 첫 기기 등록, 새 기기 추가(기존 기기가 승인하고 키를 옮겨 줌), 기기 회수. 활성 기기 최대 3대","/security/devices, /security/devices/add, /security/devices/approve","back/api/src/modules/devices, packages/crypto-core","FN-021, FN-056",SPEC §2.1
-ACC-07,계정·보안,기기 분실 선언·파기,보류,DB 구조만 있고 API·파기 작업은 없음,-,back/db/migrations,FN-057,"SPEC §2.1, §7"
-ACC-08,계정·보안,약관·동의,제공,설계사 약관·개인정보 처리방침·위탁 동의. 새 버전 시행 시 재동의해야 앱 사용 가능,/legal/:type,"back/api/src/modules/legal, data/",FN-070,SPEC §2.1
-ORG-01,조직,구성원,제공,"구성원 목록, 역할 변경, 초대. 권한은 이름 기반(rbac)",/organization,"back/api/src/modules/members, packages/shared/src/rbac","FN-016, FN-017",SPEC §2.2
-ORG-02,조직,보조자 배정,제공,설계사에게 보조자를 배정·해제,/organization,back/api/src/modules/members,FN-018,SPEC §2.2
-ORG-03,조직,대리 접속 승인,제공,조직이 플랫폼 지원 담당자의 접속을 기간을 정해 승인·회수,/organization,back/api/src/modules/members,FN-018,SPEC §2.2
-ORG-04,조직,감사 로그,제공,"생성·삭제·권한 변경·서명·민감 열람·인증 실패를 해시 체인으로 기록. 전체 열람 audit.read, 본인 기록 audit.read_self. audit:verify로 위변조 검사",/organization,"back/api/src/audit.ts, back/api/src/modules/tenants, packages/shared/src/audit-chain",FN-019,SPEC §2.2
-ORG-05,조직,조직 에스크로 키·개인→조직 계정 이관,범위 밖,출시 범위 밖,-,-,"FN-067, FN-068",SPEC §7
-CUS-01,고객,고객 목록·검색·등록·수정·삭제,제공,이름·연락처·생년월일 등. 주민번호는 평소 앞자리와 가린 값만 표시,"/customers, /customers/new, /customers/:id, /customers/:id/edit",back/api/src/modules/customers,"FN-024, FN-025, FN-026",SPEC §2.3
-CUS-02,고객,민감 정보,제공,"주민번호 13자리·계좌는 서버 봉투 암호화로 저장. 전체값은 담당 설계사 본인만, 등록 기기·재인증 뒤 열람(감사 기록)",/customers/:id,back/api/src/modules/sensitive,"FN-020, FN-022","SPEC §2.3, §4.2"
-CUS-03,고객,가족·관계,제공,고객끼리 관계를 잇고 끊음. 청구 당사자 자동 채움에 사용,/customers/:id,back/api/src/modules/customer-records,FN-027,SPEC §2.3
-CUS-04,고객,보험 계약,제공,"계약 등록·수정·삭제, 증권 파일 브라우저 암호화 업로드",/customers/:id,back/api/src/modules/customer-records,"FN-028, FN-061",SPEC §2.3
-CUS-05,고객,동의,제공,"고객 개인정보 동의 기록·철회, 동의 준비 상태 판정",/customers/:id,back/api/src/modules/consents,FN-029,SPEC §2.3
-CUS-06,고객,엑셀 일괄 등록,엔진만,검증·중복 판정 로직만 있음(화면·API 없음),-,packages/shared/src/customers,FN-030,SPEC §2.3
-CUS-07,고객,주민번호 상시 보관,보류,법적 근거 확인 전까지 꺼 둠,-,-,FN-062,SPEC §7
-CLM-01,보험금 청구,청구 작성,제공,보험 종류별 템플릿으로 입력 칸·조건·필수 여부 결정. 민감 입력값은 서버 암호화. 목록은 상태별 조회,"/claims, /claims/new, /claims/:id/edit","back/api/src/modules/claims, data/claim-templates, packages/shared/src/templates","FN-031, FN-032, FN-033, FN-058",SPEC §2.4
-CLM-02,보험금 청구,청구 당사자,제공,피보험자·청구인 등. 고객 관계에서 자동 채움,/claims/:id,"back/api/src/modules/claim-parties, packages/shared/src/claim-prefill",FN-043,SPEC §2.4
-CLM-03,보험금 청구,보험사 선택,제공,한 청구를 여러 보험사(대상)에 보냄,/claims/:id,back/api/src/modules/claims,FN-034,SPEC §2.4
-CLM-04,보험금 청구,첨부,제공,사진·PDF를 브라우저에서 암호화해 업로드. 순서 변경·삭제,/claims/:id,"back/api/src/modules/claim-files, back/api/src/modules/files","FN-023, FN-035",SPEC §2.4
-CLM-05,보험금 청구,대면 서명,제공,화면 손글씨 서명. 서명 뒤 내용을 고치면 서명 무효,/claims/:id,back/api/src/modules/signing,FN-036,SPEC §2.4
-CLM-06,보험금 청구,비대면 서명,제공,"고객에게 링크 발송. 고객은 생년월일로 본인 확인 뒤 서명, 서명 이미지는 고객 브라우저에서 설계사 기기 키로 암호화. 링크 회수·만료. 토큰은 URL 조각(#t=)으로만 전달","/claims/:id, /sign","back/api/src/modules/signing, packages/shared/src/signing-links","FN-037, FN-038","SPEC §2.4, §4.3"
-CLM-07,보험금 청구,청구서 PDF,제공,서명된 청구에서 보험사별 양식에 값을 얹고 첨부를 합쳐 PDF 생성. 브라우저에서 만들고 암호화해 업로드,/claims/:id,"front/pdf, data/claim-forms","FN-039, FN-040",SPEC §2.4
-CLM-08,보험금 청구,발송·결과 기록,제공,"설계사가 PDF를 직접 팩스 등으로 보내고 결과(전달·실패, 수신 번호, 증빙)를 기록(채널 self_manual)",/claims/:id,back/api/src/modules/delivery,FN-065,SPEC §2.4
-CLM-09,보험금 청구,팩스 자동 전송,보류,팩스 업체 미결정. 전송 어댑터 자리만 있음,-,back/api/src/adapters/delivery,FN-041,"SPEC §2.4, §7"
-CLM-10,보험금 청구,메모·지급액·숨김 삭제,제공,끝난 청구도 메모·지급액은 수정 가능,/claims/:id,back/api/src/modules/claims,FN-064,SPEC §2.4
-CLM-11,보험금 청구,취소·재청구,제공,취소 시 진행 중 전송 기록 정리. 재청구는 원 청구를 이어 새 청구 생성,/claims/:id,"back/api/src/modules/claims, packages/shared/src/claims/reclaim.ts",FN-034,SPEC §2.4
-CLM-12,보험금 청구,청구 내역 엑셀·일괄 전송 점검,엔진만,마스킹 내보내기·일괄 점검 로직만 있음,-,"packages/shared/src/claims/export.ts, bulk.ts",FN-042,SPEC §2.4
-CLM-13,보험금 청구,생명·치과 청구,제공,손해(non_life)·생명(life)·치과(dental) 양식과 템플릿,/claims/new,"data/claim-templates, data/claim-forms",FN-063,SPEC §2.4
-CLM-14,보험금 청구,펫·배상책임 청구,보류,템플릿 초안만 있음. 사용자가 넣기로 할 때까지 작업하지 않음,-,data/claim-templates,FN-063,"SPEC §2.4, §7"
-SAL-01,영업 도구,보장분석,제공,증권 텍스트를 붙여 넣으면 특약을 표준 보장 항목에 맞춰 합산,/coverage,packages/shared/src/coverage-analysis,FN-045,SPEC §2.5
-SAL-02,영업 도구,고지의무 판정,제공,심평원 진료 내역 PDF(비밀번호=생년월일 8자리)를 브라우저에서 열어 가입 질문별 고지 여부 판정,/tools/disclosure,packages/shared/src/hira-disclosure,FN-046,SPEC §2.5
-SAL-03,영업 도구,실손 예상 보험금,제공,세대별 실손 규칙으로 예상 지급액 계산,/tools/indemnity,packages/shared/src/silson,FN-044,SPEC §2.5
-SAL-04,영업 도구,보험사 포털,제공,"보험사·공제 연락처, 팩스 접수 방식, 온라인 청구 링크",/insurers,"back/api/src/modules/insurers, data/insurers","FN-052, FN-078",SPEC §2.5
-SAL-05,영업 도구,상담 기록·일정·실적·유지율·증권 바인더,엔진만,계산 로직과 테스트만 있음,-,"packages/shared/src/consultations, schedule, performance, binder","FN-047, FN-048, FN-049, FN-051",SPEC §2.5
-SAL-06,영업 도구,문자·알림톡,엔진만,광고 문자 규칙 검사와 발송 포트·로그 어댑터만 있음. 발송 업체 미결정,-,"packages/shared/src/messaging, back/api/src/adapters/sms","FN-050, FN-066","SPEC §2.5, §7"
-OPS-01,운영,운영 CLI,제공,"migrate, bootstrap, seed:import, consent:correct, audit:verify, outbox:dispatch",-,back/jobs,FN-008,SPEC §2.6
-OPS-02,운영,기준 데이터,제공,data/의 보험사·양식·템플릿·약관을 seed:import로 DB에 적재,-,"data/, back/jobs","FN-007, FN-078",SPEC §2.6
-OPS-03,운영,사용량 계량·요금제,엔진만,집계 로직과 DB 테이블만 있음. 구독 과금은 오픈 범위 밖,-,packages/shared/src/usage,"FN-053, FN-054",SPEC §2.6
-OPS-04,운영,보관 만료·파기,엔진만,일정 계산만 있음. 보관 기간은 법률 검토 대기,-,packages/shared/src/retention,FN-055,"SPEC §2.6, §7"
-OPS-05,운영,운영자 콘솔,보류,이름만 예약,-,front/admin(예약),FN-069,SPEC §2.6
-OPS-06,운영,모바일 앱 셸,보류,이름만 예약(웹뷰 셸 예정),-,front/mobile(예약),FN-077,SPEC §2.6
-OPS-07,운영,해지·데이터 반출,보류,법률 검토 대기,-,-,FN-071,"SPEC §2.6, §7"
-COM-01,공통,홈(할 일 요약),제공,"로그인 후 첫 화면, 할 일 요약",/,front/web/src/pages,-,SPEC §3
+﻿기능ID,대분류,기능명,상태,UI/UX 대상,설명,화면 경로,관련 코드·데이터,구 기능ID(v1.5),출처,화면 유형,IA 위치(1depth > 2depth > 3depth),UX 고려사항
+ACC-01,계정·보안,가입·로그인,제공,필수,"이메일·비밀번호 가입(1인 조직 생성, 가입자 owner). 2단계 인증을 켠 계정은 로그인 때 TOTP 코드를 묻는다","/login, /signup",back/api/src/modules/auth,"FN-009, FN-010",SPEC §2.1,인증 레이아웃 폼,계정 흐름 > 로그인·가입,"2단계 인증 계정은 코드 입력 단계로 전환, 오류 문구"
+ACC-02,계정·보안,비밀번호 재설정,제공,필수,메일 링크로 재설정. 계정 존재 여부를 응답으로 알 수 없다,"/forgot-password, /reset-password",back/api/src/modules/auth,FN-011,SPEC §2.1,인증 레이아웃 폼(요청 → 재설정),계정 흐름 > 비밀번호 재설정,계정 유무와 관계없이 같은 완료 안내
+ACC-03,계정·보안,세션,제공,공통 패턴,access 토큰은 메모리에만 보관. httpOnly refresh 쿠키로 갱신하며 1회용으로 회전. 세션 절대 수명 7일,-,back/api/src/auth,FN-012,SPEC §2.1,화면 없음(전역 처리),전역,"세션 만료 안내, 다시 로그인하면 보던 주소로 복귀"
+ACC-04,계정·보안,2단계 인증,제공,필수·공통 패턴,"TOTP 등록·복구 코드. 민감 작업(전체값 열람, 전송 시작, 기기 승인 등)은 최근 5분 안의 재인증 필요",/security,back/api/src/modules/auth,"FN-013, FN-059",SPEC §2.1,설정 페이지 + 재인증 모달,관리 > 내 계정·보안 > 2단계 인증,"민감 작업 전 재인증 모달을 공통 컴포넌트로(5분 유효), 복구 코드 보관 안내"
+ACC-05,계정·보안,초대·조직 전환,제공,필수,"초대 링크 수락, 소속 조직 선택·전환(한 사람이 여러 조직에 속할 수 있음)","/invite, /select-tenant","back/api/src/modules/auth, back/api/src/modules/tenants","FN-014, FN-015",SPEC §2.1,인증 레이아웃 + 상단바 조직 전환 메뉴,계정 흐름 > 초대·조직 선택 / 상단바,여러 조직 소속이면 현재 조직을 상시 표시
+ACC-06,계정·보안,기기 키,제공,필수,"브라우저마다 키쌍 생성·등록. 첫 기기 등록, 새 기기 추가(기존 기기가 승인하고 키를 옮겨 줌), 기기 회수. 활성 기기 최대 3대","/security/devices, /security/devices/add, /security/devices/approve","back/api/src/modules/devices, packages/crypto-core","FN-021, FN-056",SPEC §2.1,목록 + 단계형 흐름(추가·승인),관리 > 내 계정·보안 > 기기,"기기 지문 대조 단계를 눈에 띄게, 활성 최대 3대 안내"
+ACC-07,계정·보안,기기 분실 선언·파기,보류,예정,DB 구조만 있고 API·파기 작업은 없음,-,back/db/migrations,FN-057,"SPEC §2.1, §7",단계형 흐름,관리 > 내 계정·보안 > 기기,유예·파기 경고(기능 보류 중)
+ACC-08,계정·보안,약관·동의,제공,필수,설계사 약관·개인정보 처리방침·위탁 동의. 새 버전 시행 시 재동의해야 앱 사용 가능,/legal/:type,"back/api/src/modules/legal, data/",FN-070,SPEC §2.1,문서 열람 + 전체 화면 동의 게이트,메뉴 밖(공개 열람) / 로그인 직후 게이트,재동의 전에는 앱 사용을 막는 화면
+ORG-01,조직,구성원,제공,필수,"구성원 목록, 역할 변경, 초대. 권한은 이름 기반(rbac)",/organization,"back/api/src/modules/members, packages/shared/src/rbac","FN-016, FN-017",SPEC §2.2,테이블 + 초대 모달,관리 > 조직 > 구성원,"owner·admin에게만 메뉴 노출, 역할 변경 확인 다이얼로그"
+ORG-02,조직,보조자 배정,제공,필수,설계사에게 보조자를 배정·해제,/organization,back/api/src/modules/members,FN-018,SPEC §2.2,테이블 + 배정 모달,관리 > 조직 > 보조자 배정,설계사별 배정 현황이 한눈에
+ORG-03,조직,대리 접속 승인,제공,필수,조직이 플랫폼 지원 담당자의 접속을 기간을 정해 승인·회수,/organization,back/api/src/modules/members,FN-018,SPEC §2.2,테이블 + 기간 지정 폼,관리 > 조직 > 대리 접속,승인 기간·회수 상태 표시
+ORG-04,조직,감사 로그,제공,필수,"생성·삭제·권한 변경·서명·민감 열람·인증 실패를 해시 체인으로 기록. 전체 열람 audit.read, 본인 기록 audit.read_self. audit:verify로 위변조 검사",/organization,"back/api/src/audit.ts, back/api/src/modules/tenants, packages/shared/src/audit-chain",FN-019,SPEC §2.2,테이블(필터·검색),관리 > 조직 > 감사 로그,권한에 따라 전체 기록 / 본인 기록
+ORG-05,조직,조직 에스크로 키·개인→조직 계정 이관,범위 밖,해당 없음,출시 범위 밖,-,-,"FN-067, FN-068",SPEC §7,-,-,-
+CUS-01,고객,고객 목록·검색·등록·수정·삭제,제공,필수,이름·연락처·생년월일 등. 주민번호는 평소 앞자리와 가린 값만 표시,"/customers, /customers/new, /customers/:id, /customers/:id/edit",back/api/src/modules/customers,"FN-024, FN-025, FN-026",SPEC §2.3,목록 → 상세 → 폼,업무 > 고객 (목록 → 상세 → 등록·수정),"검색이 첫 동선, 주민번호는 가린 값으로 표시"
+CUS-02,고객,민감 정보,제공,공통 패턴,"주민번호 13자리·계좌는 서버 봉투 암호화로 저장. 전체값은 담당 설계사 본인만, 등록 기기·재인증 뒤 열람(감사 기록)",/customers/:id,back/api/src/modules/sensitive,"FN-020, FN-022","SPEC §2.3, §4.2",가린 필드 + 열람 버튼(재인증 모달),업무 > 고객 > 상세 > 기본정보,"전체값 열람은 담당자만, 열람이 기록된다는 안내"
+CUS-03,고객,가족·관계,제공,필수,고객끼리 관계를 잇고 끊음. 청구 당사자 자동 채움에 사용,/customers/:id,back/api/src/modules/customer-records,FN-027,SPEC §2.3,상세 탭,업무 > 고객 > 상세 > 가족·관계,고객 검색으로 연결·해제
+CUS-04,고객,보험 계약,제공,필수,"계약 등록·수정·삭제, 증권 파일 브라우저 암호화 업로드",/customers/:id,back/api/src/modules/customer-records,"FN-028, FN-061",SPEC §2.3,상세 탭 + 파일 업로드,업무 > 고객 > 상세 > 보험계약,증권 업로드 진행·암호화 안내
+CUS-05,고객,동의,제공,필수,"고객 개인정보 동의 기록·철회, 동의 준비 상태 판정",/customers/:id,back/api/src/modules/consents,FN-029,SPEC §2.3,상세 탭,업무 > 고객 > 상세 > 동의,동의 준비 상태 배지(청구 전 확인)
+CUS-06,고객,엑셀 일괄 등록,엔진만,예정,검증·중복 판정 로직만 있음(화면·API 없음),-,packages/shared/src/customers,FN-030,SPEC §2.3,업로드 + 검증 결과 표,업무 > 고객 > 목록 > 일괄 등록,오류·중복 행 표시
+CUS-07,고객,주민번호 상시 보관,보류,해당 없음,법적 근거 확인 전까지 꺼 둠,-,-,FN-062,SPEC §7,-,-,-
+CLM-01,보험금 청구,청구 작성,제공,필수,보험 종류별 템플릿으로 입력 칸·조건·필수 여부 결정. 민감 입력값은 서버 암호화. 목록은 상태별 조회,"/claims, /claims/new, /claims/:id/edit","back/api/src/modules/claims, data/claim-templates, packages/shared/src/templates","FN-031, FN-032, FN-033, FN-058",SPEC §2.4,목록(상태 탭) → 상세 → 템플릿 기반 동적 폼,업무 > 청구 (목록 → 상세 → 작성·수정),"조건부 필드, 서명 뒤 수정 시 '서명 무효' 확인"
+CLM-02,보험금 청구,청구 당사자,제공,필수,피보험자·청구인 등. 고객 관계에서 자동 채움,/claims/:id,"back/api/src/modules/claim-parties, packages/shared/src/claim-prefill",FN-043,SPEC §2.4,상세 단계 패널,업무 > 청구 > 상세 > ① 작성,자동 채움 결과를 확인·수정
+CLM-03,보험금 청구,보험사 선택,제공,필수,한 청구를 여러 보험사(대상)에 보냄,/claims/:id,back/api/src/modules/claims,FN-034,SPEC §2.4,상세 단계 패널(다중 선택),업무 > 청구 > 상세 > ① 작성,보험사 검색·다중 선택
+CLM-04,보험금 청구,첨부,제공,필수,사진·PDF를 브라우저에서 암호화해 업로드. 순서 변경·삭제,/claims/:id,"back/api/src/modules/claim-files, back/api/src/modules/files","FN-023, FN-035",SPEC §2.4,상세 단계 패널(업로드·정렬),업무 > 청구 > 상세 > ② 첨부,"순서 변경, 업로드 진행 표시, 모바일 카메라 촬영"
+CLM-05,보험금 청구,대면 서명,제공,필수,화면 손글씨 서명. 서명 뒤 내용을 고치면 서명 무효,/claims/:id,back/api/src/modules/signing,FN-036,SPEC §2.4,전체 화면 서명 패드(모달),업무 > 청구 > 상세 > ③ 서명,태블릿·모바일 가로 화면 대응
+CLM-06,보험금 청구,비대면 서명,제공,필수,"고객에게 링크 발송. 고객은 생년월일로 본인 확인 뒤 서명, 서명 이미지는 고객 브라우저에서 설계사 기기 키로 암호화. 링크 회수·만료. 토큰은 URL 조각(#t=)으로만 전달","/claims/:id, /sign","back/api/src/modules/signing, packages/shared/src/signing-links","FN-037, FN-038","SPEC §2.4, §4.3",링크 발급 모달 + 고객용 독립 화면,업무 > 청구 > 상세 > ③ 서명 / 메뉴 밖 /sign,"고객 화면은 모바일 우선·로그인 없음, 링크 복사·공유, 만료·회수 상태 표시"
+CLM-07,보험금 청구,청구서 PDF,제공,필수,서명된 청구에서 보험사별 양식에 값을 얹고 첨부를 합쳐 PDF 생성. 브라우저에서 만들고 암호화해 업로드,/claims/:id,"front/pdf, data/claim-forms","FN-039, FN-040",SPEC §2.4,상세 단계 패널(생성 버튼·진행),업무 > 청구 > 상세 > ④ 청구서 PDF,"브라우저 생성 진행 표시, 재인증 필요"
+CLM-08,보험금 청구,발송·결과 기록,제공,필수,"설계사가 PDF를 직접 팩스 등으로 보내고 결과(전달·실패, 수신 번호, 증빙)를 기록(채널 self_manual)",/claims/:id,back/api/src/modules/delivery,FN-065,SPEC §2.4,상세 단계 패널 + 결과 기록 폼,업무 > 청구 > 상세 > ⑤ 발송,"보험사별 팩스 접수 방식 안내, 번호 복사"
+CLM-09,보험금 청구,팩스 자동 전송,보류,예정,팩스 업체 미결정. 전송 어댑터 자리만 있음,-,back/api/src/adapters/delivery,FN-041,"SPEC §2.4, §7",상세 단계 패널,업무 > 청구 > 상세 > ⑤ 발송,업체 결정 뒤
+CLM-10,보험금 청구,메모·지급액·숨김 삭제,제공,필수,끝난 청구도 메모·지급액은 수정 가능,/claims/:id,back/api/src/modules/claims,FN-064,SPEC §2.4,상세 사이드 패널,업무 > 청구 > 상세 > 메모·지급액,끝난 청구에서도 편집 가능함을 표시
+CLM-11,보험금 청구,취소·재청구,제공,필수,취소 시 진행 중 전송 기록 정리. 재청구는 원 청구를 이어 새 청구 생성,/claims/:id,"back/api/src/modules/claims, packages/shared/src/claims/reclaim.ts",FN-034,SPEC §2.4,상세 액션 + 확인 다이얼로그,업무 > 청구 > 상세 > 액션,"취소 영향 안내, 재청구는 원 청구로 가는 링크"
+CLM-12,보험금 청구,청구 내역 엑셀·일괄 전송 점검,엔진만,예정,마스킹 내보내기·일괄 점검 로직만 있음,-,"packages/shared/src/claims/export.ts, bulk.ts",FN-042,SPEC §2.4,목록 보조 액션,업무 > 청구 > 목록 > 내보내기·일괄 점검,가린 값으로 내보낸다는 안내
+CLM-13,보험금 청구,생명·치과 청구,제공,필수,손해(non_life)·생명(life)·치과(dental) 양식과 템플릿,/claims/new,"data/claim-templates, data/claim-forms",FN-063,SPEC §2.4,작성 진입 시 보험 종류 선택,업무 > 청구 > 작성 > 보험 종류,손해·생명·치과 선택
+CLM-14,보험금 청구,펫·배상책임 청구,보류,해당 없음,템플릿 초안만 있음. 사용자가 넣기로 할 때까지 작업하지 않음,-,data/claim-templates,FN-063,"SPEC §2.4, §7",-,-,-
+SAL-01,영업 도구,보장분석,제공,필수,증권 텍스트를 붙여 넣으면 특약을 표준 보장 항목에 맞춰 합산,/coverage,packages/shared/src/coverage-analysis,FN-045,SPEC §2.5,도구 페이지(입력 → 결과),도구 > 보장분석,"증권 텍스트 붙여넣기, 결과 표·합계"
+SAL-02,영업 도구,고지의무 판정,제공,필수,심평원 진료 내역 PDF(비밀번호=생년월일 8자리)를 브라우저에서 열어 가입 질문별 고지 여부 판정,/tools/disclosure,packages/shared/src/hira-disclosure,FN-046,SPEC §2.5,도구 페이지(파일 → 판정 결과),도구 > 고지의무 판정,"PDF 비밀번호 입력, 브라우저 안에서만 처리된다는 안내"
+SAL-03,영업 도구,실손 예상 보험금,제공,필수,세대별 실손 규칙으로 예상 지급액 계산,/tools/indemnity,packages/shared/src/silson,FN-044,SPEC §2.5,도구 페이지(입력 → 계산),도구 > 실손 계산기,세대 선택 → 예상 지급액
+SAL-04,영업 도구,보험사 포털,제공,필수,"보험사·공제 연락처, 팩스 접수 방식, 온라인 청구 링크",/insurers,"back/api/src/modules/insurers, data/insurers","FN-052, FN-078",SPEC §2.5,목록·검색,도구 > 보험사 포털,"연락처·팩스 복사, 온라인 청구 외부 링크"
+SAL-05,영업 도구,상담 기록·일정·실적·유지율·증권 바인더,엔진만,예정,계산 로직과 테스트만 있음,-,"packages/shared/src/consultations, schedule, performance, binder","FN-047, FN-048, FN-049, FN-051",SPEC §2.5,캘린더·대시보드,업무 > 일정 / 도구 > 실적 (예정),화면 착수 시 확정
+SAL-06,영업 도구,문자·알림톡,엔진만,예정,광고 문자 규칙 검사와 발송 포트·로그 어댑터만 있음. 발송 업체 미결정,-,"packages/shared/src/messaging, back/api/src/adapters/sms","FN-050, FN-066","SPEC §2.5, §7",작성 폼,업무 > 고객 > 상세 > 액션 (예정),광고 문자 규칙 위반 안내
+OPS-01,운영,운영 CLI,제공,해당 없음,"migrate, bootstrap, seed:import, consent:correct, audit:verify, outbox:dispatch",-,back/jobs,FN-008,SPEC §2.6,-,-,-
+OPS-02,운영,기준 데이터,제공,해당 없음,data/의 보험사·양식·템플릿·약관을 seed:import로 DB에 적재,-,"data/, back/jobs","FN-007, FN-078",SPEC §2.6,-,-,-
+OPS-03,운영,사용량 계량·요금제,엔진만,해당 없음,집계 로직과 DB 테이블만 있음. 구독 과금은 오픈 범위 밖,-,packages/shared/src/usage,"FN-053, FN-054",SPEC §2.6,-,-,-
+OPS-04,운영,보관 만료·파기,엔진만,해당 없음,일정 계산만 있음. 보관 기간은 법률 검토 대기,-,packages/shared/src/retention,FN-055,"SPEC §2.6, §7",-,-,-
+OPS-05,운영,운영자 콘솔,보류,예정(별도 앱),이름만 예약,-,front/admin(예약),FN-069,SPEC §2.6,별도 앱(front/admin),-,-
+OPS-06,운영,모바일 앱 셸,보류,예정(별도 앱),이름만 예약(웹뷰 셸 예정),-,front/mobile(예약),FN-077,SPEC §2.6,웹뷰 셸,-,웹 화면을 그대로 쓰므로 모바일 대응이 전제
+OPS-07,운영,해지·데이터 반출,보류,해당 없음,법률 검토 대기,-,-,FN-071,"SPEC §2.6, §7",-,-,-
+COM-01,공통,홈(할 일 요약),제공,필수,"로그인 후 첫 화면, 할 일 요약",/,front/web/src/pages,-,SPEC §3,대시보드,업무 > 홈,할 일 요약에서 해당 고객·청구로 바로 이동

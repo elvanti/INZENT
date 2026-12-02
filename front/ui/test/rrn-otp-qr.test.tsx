@@ -2,9 +2,9 @@
 import './setup';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OtpInput } from '../src/otp-input';
-import { QrCode } from '../src/qr-code';
-import { RrnInput } from '../src/rrn-input';
+import { OtpInput } from '../src/atoms/otp-input';
+import { QrCode } from '../src/atoms/qr-code';
+import { RrnInput } from '../src/molecules/rrn-input';
 import { SensitiveField } from '../src';
 import { useState } from 'react';
 

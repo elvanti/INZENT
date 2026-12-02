@@ -96,9 +96,13 @@ ESLint(`tooling/eslint`)가 막는 경계:
 - 새 Tailwind 클래스, `@bozone/ui/shadcn` import, shadcn 컴포넌트를 추가하지 않는다. 기존 것을 고칠 일이 생기면 그 부품을 CSS Modules로 옮긴다.
 - 실행 중 `<style>`을 넣는 CSS-in-JS(styled-components·emotion 등)는 쓰지 않는다. CSP `style-src 'self'`가 막는다.
 
-| 아토믹 계층 | 위치 |
-|---|---|
-| atoms·molecules | `front/ui/src` |
-| organisms | `front/web/src/features/<이름>/components` |
-| templates | `front/ui/src/app-shell` 등 레이아웃 |
-| pages | `front/web/src/pages`, `front/web/src/features/<이름>/*Page.tsx` |
+| 아토믹 계층 | 위치 | 기준 |
+|---|---|---|
+| atoms | `front/ui/src/atoms/<이름>/` | 다른 컴포넌트를 import 하지 않는 단일 부품(Button, Badge, Checkbox, icons 등) |
+| molecules | `front/ui/src/molecules/<이름>/` | atoms를 조합한 부품(Field, TextField, Dialog, DatePicker 등) |
+| organisms | `front/web/src/features/<이름>/components` | 업무 데이터를 아는 화면 조각(예: `insurers/components/InsurerCard.tsx`) |
+| templates | `front/ui/src/templates/<이름>/` | 화면 뼈대(app-shell) |
+| pages | `front/web/src/pages`, `front/web/src/features/<이름>/*Page.tsx` | 라우트 화면 |
+
+- `front/ui` 컴포넌트는 폴더 하나에 `이름.tsx`·`이름.module.css`·`index.ts`를 둔다. 여러 부품이 같이 쓰는 CSS는 `front/ui/src/styles/`. 웹은 `@bozone/ui`로만 가져온다.
+- 아래 계층은 위 계층을 import 하지 않는다(atoms ↛ molecules ↛ templates). `front/ui/test/layers.test.ts`가 검사한다.

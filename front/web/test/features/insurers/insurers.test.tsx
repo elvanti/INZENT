@@ -31,7 +31,7 @@ describe('보험사 목록(UX-34)', () => {
     const all = screen.getAllByRole('listitem').length;
     fireEvent.change(screen.getByLabelText('보험사 검색'), { target: { value: '삼성화재' } });
     expect(screen.getAllByRole('listitem').length).toBeLessThan(all);
-    expect(screen.getByText('삼성화재', { selector: '[data-slot=card-title]' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: /^삼성화재/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '삼성화재 팩스 번호 복사' }));
     expect(writeText).toHaveBeenCalledWith('0505-162-0872');
     fireEvent.change(screen.getByLabelText('보험사 검색'), { target: { value: '' } });
