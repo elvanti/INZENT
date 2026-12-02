@@ -19,12 +19,14 @@ export const sessionSlice = createSlice({
   name: 'session',
   initialState,
   reducers: {
-    setSession: (_s, a: PayloadAction<{ accessToken: string; me: Me }>) => ({
-      status: 'authenticated',
-      accessToken: a.payload.accessToken,
-      me: a.payload.me,
-      endedBy: null,
-    }),
+    /**
+     * 로그인·전환 결과 반영. guard: 이미 열린 세션을 갱신하는 늦은 응답(단계 인증·약관·기기 연결 뒤 /me 등)이면
+     * 그 사이 로그아웃했거나 다른 사람으로 로그인했을 때 무시한다(세션을 되살리거나 남의 세션을 덮지 않게)
+     */
+    setSession: (s, a: PayloadAction<{ accessToken: string; me: Me; guard?: boolean }>) =>
+      a.payload.guard && (s.status !== 'authenticated' || s.me?.user.id !== a.payload.me.user.id)
+        ? s
+        : { status: 'authenticated', accessToken: a.payload.accessToken, me: a.payload.me, endedBy: null },
     /** refresh 결과 반영. 그 사이 세션이 끝났으면(anonymous) 무시한다(로그아웃 뒤 늦게 끝난 refresh가 토큰을 되살리지 않게) */
     setAccessToken: (s, a: PayloadAction<string>) => {
       if (s.status !== 'anonymous') s.accessToken = a.payload;

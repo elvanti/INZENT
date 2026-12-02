@@ -18,6 +18,8 @@ export function SelectTenantView() {
   if (status !== 'authenticated' || !me || !accessToken) return <Navigate to="/login" replace />;
 
   const choose = async (tenantId: string) => {
+    // 전환 중에는 다른 조직을 고르지 못한다(늦게 끝난 앞 전환이 마지막 선택을 덮지 않게)
+    if (busy) return;
     setBusy(tenantId);
     setError(null);
     try {
@@ -45,6 +47,7 @@ export function SelectTenantView() {
               block
               size="lg"
               loading={busy === m.tenantId}
+              disabled={busy !== null && busy !== m.tenantId}
               onClick={() => void choose(m.tenantId)}
             >
               {m.tenantName} · {ROLE_LABELS[m.role]}

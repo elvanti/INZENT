@@ -66,7 +66,11 @@ export function PartiesPanel({ claimId, claimStatus }: { claimId: string; claimS
           onDone={(refreshAfter) => {
             setEditing(false);
             // 잠김(다른 세션 편집 중)은 새로 받은 상태로 풀린 것을 확인한 뒤에만 지운다(받기 실패면 잠김 유지)
-            if (refreshAfter) void refresh().then(() => setLocked(false), () => {});
+            if (refreshAfter)
+              void refresh().then(
+                () => setLocked(false),
+                () => {},
+              );
             else setLocked(false);
           }}
         />

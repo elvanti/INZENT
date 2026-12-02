@@ -43,21 +43,21 @@ export function recordTargetOutcome(input: OutcomeInput): Flow<{ replayed: boole
       // 결과 기록(멱등 requestNo). 서버는 같은 requestNo 재전송을 청구 상태 검사보다 먼저 재생한다
       const record = () =>
         dispatch(
-        deliveryApi.endpoints.recordDeliveryOutcome.initiate(
-          {
-            targetId: input.targetId,
-            body: {
-              requestNo: input.requestNo,
-              channel: 'self_manual',
-              outcome: input.outcome,
-              receiverNumber: input.receiverNumber,
-              note: input.note,
-              evidenceFileId: input.evidenceFileId,
+          deliveryApi.endpoints.recordDeliveryOutcome.initiate(
+            {
+              targetId: input.targetId,
+              body: {
+                requestNo: input.requestNo,
+                channel: 'self_manual',
+                outcome: input.outcome,
+                receiverNumber: input.receiverNumber,
+                note: input.note,
+                evidenceFileId: input.evidenceFileId,
+              },
             },
-          },
-          { track: false },
-        ),
-      ).unwrap();
+            { track: false },
+          ),
+        ).unwrap();
       const claim = await dispatch(
         claimsApi.endpoints.getClaim.initiate({ id: input.claimId }, { subscribe: false, forceRefetch: true }),
       ).unwrap();

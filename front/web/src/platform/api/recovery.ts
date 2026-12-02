@@ -12,7 +12,7 @@ function httpErrorOf(e: unknown): { status: number; code: string } | null {
 
 export interface Recovery {
   /** 403 mfa_required일 때: 재인증(TOTP) 후 true면 같은 요청을 다시 보낸다 */
-  stepUp: () => Promise<boolean>;
+  stepUp: (opts?: { force?: boolean }) => Promise<boolean>;
   /** 503 retry 재시도 대기(테스트에서 바꿔 끼운다) */
   sleep?: (ms: number) => Promise<void>;
   /** 503 retry 재시도 횟수(기본 3) */
@@ -45,7 +45,8 @@ export async function withRecovery<T>(op: () => Promise<T>, rec: Recovery, onRet
     } catch (e) {
       const h = httpErrorOf(e);
       if (h?.status === 403 && h.code === 'mfa_required') {
-        if (!(await rec.stepUp())) throw new RecoveryStop('mfa');
+        // 서버가 거절했으니 로컬 시계 판단(신선함)과 상관없이 재인증한다(아니면 같은 요청을 거절당한 채로 되풀이한다)
+        if (!(await rec.stepUp({ force: true }))) throw new RecoveryStop('mfa');
         continue;
       }
       if (h?.status === 503 && h.code === 'retry') {

@@ -80,7 +80,8 @@ export function LoginView() {
           <Button variant="ghost" onClick={() => (setUseRecovery((v) => !v), setCode(''))}>
             {useRecovery ? '인증 코드로 입력' : '복구 코드 사용'}
           </Button>
-          <Button variant="ghost" onClick={() => (setMfaToken(null), setCode(''))}>
+          {/* 확인 중에는 처음으로 가지 못한다(진행 중인 확인이 끝나며 앞 로그인을 마저 끝내지 않게) */}
+          <Button variant="ghost" disabled={busy} onClick={() => (setMfaToken(null), setCode(''))}>
             처음으로
           </Button>
         </form>

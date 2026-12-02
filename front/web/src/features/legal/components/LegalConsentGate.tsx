@@ -29,7 +29,7 @@ export function LegalConsentGate() {
       await accept({ body: { consentDocumentIds: items.map((d) => d.id) } }).unwrap();
       // 동의 요청 중 401 → refresh로 토큰이 바뀌었을 수 있어 store에서 최신 토큰을 읽는다(StepUp과 같은 방식)
       const token = selectAccessToken(store.getState());
-      if (token) dispatch(sessionActions.setSession({ accessToken: token, me: await authApi.me(token) }));
+      if (token) dispatch(sessionActions.setSession({ accessToken: token, me: await authApi.me(token), guard: true }));
     } catch (e) {
       // RTK Query 오류(동의 요청) 또는 ApiError(내 정보 다시 받기)
       const v = e instanceof Error ? apiErrorOf(e) : errorOf(e);

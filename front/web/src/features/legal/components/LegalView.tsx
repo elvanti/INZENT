@@ -20,7 +20,8 @@ export function LegalView() {
   const old = useGetLegalDocumentQuery({ id: versionId ?? '' }, { skip: !versionId });
   const current = list.data?.items.find((d) => d.consentType === type);
   const versions = list.data?.versions.filter((v) => v.consentType === type) ?? [];
-  const shown = versionId ? old.data : current;
+  // 고른 버전이 이 종류의 문서일 때만 보여 준다(다른 종류 문서 id 를 주소에 넣어도 이 탭에 섞이지 않게)
+  const shown = versionId ? (old.data?.consentType === type ? old.data : undefined) : current;
   const error = list.error ?? (versionId ? old.error : undefined);
 
   return (

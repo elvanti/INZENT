@@ -37,10 +37,16 @@ import { LegalConsentGate } from '../features/legal';
 // refresh는 1회용 회전이라 동시에 두 번 부르면 두 번째가 거절된다(409 superseded) — 개발 StrictMode의 effect 두 번 실행·
 // 탭 동시 진입에서도 요청은 하나만 나가게 진행 중인 복원을 공유한다.
 let restoring: Promise<void> | null = null;
-function bootstrapSession(): Promise<void> {
+// 일시 장애(네트워크·5xx)는 로그아웃이 아니라 잠시 뒤 다시 확인한다. 계속 실패하면 로그인 화면으로
+const RESTORE_RETRIES = 3;
+function bootstrapSession(attempt = 0): Promise<void> {
   restoring ??= restoreSession(authApi, localDeviceId)
     .then((r) => {
       store.dispatch(r ? sessionActions.setSession({ accessToken: r.token, me: r.me }) : sessionActions.clear());
+    })
+    .catch(() => {
+      if (attempt + 1 >= RESTORE_RETRIES) store.dispatch(sessionActions.clear());
+      else setTimeout(() => void bootstrapSession(attempt + 1), 2000 * (attempt + 1));
     })
     .finally(() => {
       restoring = null;
@@ -72,9 +78,12 @@ function RequireAuth() {
   const location = useLocation();
   if (status === 'unknown') return <Loading />;
   if (status === 'anonymous')
-    return <Navigate to="/login" replace state={loggedOut ? undefined : { from: location.pathname }} />;
+    // 쿼리까지 돌아갈 주소로 둔다(/claims/new?customerId=… 의 고객 지정이 사라지지 않게)
+    return (
+      <Navigate to="/login" replace state={loggedOut ? undefined : { from: location.pathname + location.search }} />
+    );
   if (legalPending) return <LegalConsentGate />;
-  if (!hasTenant) return <Navigate to="/select-tenant" replace state={{ from: location.pathname }} />;
+  if (!hasTenant) return <Navigate to="/select-tenant" replace state={{ from: location.pathname + location.search }} />;
   return <Outlet />;
 }
 

@@ -36,13 +36,20 @@ let inflight: Promise<string | null> | null = null;
 
 /** 새 access 토큰(성공) 또는 null(실패). 401·재시도 후에도 409면 세션 clear. 진행 중이면 그 호출을 공유한다 */
 export function refreshSession(dispatch: Dispatch): Promise<string | null> {
+  // 시작할 때의 세션(토큰)에 묶는다: 끝나기 전에 로그아웃·다시 로그인했으면 늦은 결과(성공·실패)가 새 세션을 덮거나 끊지 않게
+  type S = { session: { accessToken: string | null } };
+  const thunk = dispatch as unknown as <T>(f: (d: Dispatch, getState: () => S) => T) => T;
+  const tokenNow = () => thunk((_d, getState) => getState().session.accessToken);
+  const started = tokenNow();
   inflight ??= refreshWithRetry()
     .then((r) => {
+      if (tokenNow() !== started) return null;
       dispatch(sessionActions.setAccessToken(r.accessToken));
       return r.accessToken;
     })
     .catch((e: unknown) => {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 409)) dispatch(sessionActions.clear());
+      if (e instanceof ApiError && (e.status === 401 || e.status === 409) && tokenNow() === started)
+        dispatch(sessionActions.clear());
       return null;
     })
     .finally(() => {

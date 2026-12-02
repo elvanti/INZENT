@@ -42,5 +42,7 @@ export async function registerThisDeviceFirst(label: string): Promise<void> {
   // 서버 등록 뒤 저장이 실패하면 이 키는 영영 못 쓴다 — 오류를 그대로 보여 준다(복구는 분실 선언 흐름, N31)
   await keystore.save({ userId: me.user.id, deviceId: r.deviceId, alg: WRAP_ALG_P256, keyPair });
   await authApi.keySetupAck(r.accessToken);
-  store.dispatch(sessionActions.setSession({ accessToken: r.accessToken, me: await authApi.me(r.accessToken) }));
+  store.dispatch(
+    sessionActions.setSession({ accessToken: r.accessToken, me: await authApi.me(r.accessToken), guard: true }),
+  );
 }

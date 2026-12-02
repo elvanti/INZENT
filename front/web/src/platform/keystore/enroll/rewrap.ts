@@ -76,11 +76,8 @@ export async function runRewrap(
   try {
     for (;;) {
       if (opts.signal?.aborted) return stop('aborted');
-      const page = await withRecovery(
-        () => port.listPage(after),
-        port,
-        () => (retried = true),
-      );
+      // 목록 받기 재시도는 '내가 보낸 것이 남과 겹침'의 근거가 아니다 — 보내기 재시도만 retried 로 센다
+      const page = await withRecovery(() => port.listPage(after), port);
       if (page.newDevice.id !== expected.deviceId || (await fingerprintOf(page.newDevice.publicKey)) !== fp)
         throw new FingerprintMismatch();
       const { wraps, unrecoverable: bad } = await rewrapForNewDevice(userId, page.newDevice, page.items);

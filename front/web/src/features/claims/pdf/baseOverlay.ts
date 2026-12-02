@@ -299,9 +299,7 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
         // 이 행이 들어갈 표(종류가 맞는 표)는 있는데 빈 줄이 모자라면 조용히 버리지 않고 알린다.
         // 맞는 표가 아예 없는 행(양식에 그 종류 칸이 없음)은 원래 찍지 않는다
         if (
-          tables.some(
-            (x) => x.source === `field.${key}` && (!x.match || x.match.in.includes(String(row[x.match.key]))),
-          )
+          tables.some((x) => x.source === `field.${key}` && (!x.match || x.match.in.includes(String(row[x.match.key]))))
         )
           droppedRows.push(`${f?.label ?? key} ${ri + 1}번째 행`);
         return;

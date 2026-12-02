@@ -49,16 +49,30 @@ export async function completeLogin(
   return me.activeTenantId ? { kind: 'ready', token, me } : { kind: 'choose_tenant', token, me };
 }
 
-/** 앱 시작: refresh 쿠키가 살아 있으면 세션 복원 */
+/**
+ * 앱 시작: refresh 쿠키가 살아 있으면 세션 복원. null = 서버가 세션을 거절(401·409) = 로그인 필요.
+ * 다른 탭이 방금 쿠키를 회전했으면(409 refresh_superseded) 잠깐 뒤 한 번 더 한다.
+ * 네트워크 오류·5xx 는 로그아웃이 아니다 — 던져서 호출자가 다시 시도하게 한다(로그인 화면으로 보내지 않게)
+ */
 export async function restoreSession(
   auth: AuthApi,
   lookup?: LocalDeviceLookup,
+  retryDelayMs = 500,
 ): Promise<{ token: string; me: Me } | null> {
-  try {
-    const { accessToken } = await auth.refresh();
-    return await bindLocalDevice(auth, accessToken, await auth.me(accessToken), lookup);
-  } catch {
-    return null;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { accessToken } = await auth.refresh();
+      return await bindLocalDevice(auth, accessToken, await auth.me(accessToken), lookup);
+    } catch (e) {
+      const status = (e as { status?: unknown }).status;
+      const code = (e as { body?: { error?: { code?: unknown } } | null }).body?.error?.code;
+      if (status === 409 && code === 'refresh_superseded' && attempt === 0) {
+        await new Promise((r) => setTimeout(r, retryDelayMs));
+        continue;
+      }
+      if (status === 401 || status === 409) return null;
+      throw e;
+    }
   }
 }
 
