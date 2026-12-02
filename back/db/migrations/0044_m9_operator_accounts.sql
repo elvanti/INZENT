@@ -35,6 +35,9 @@ ALTER TABLE app.operator_account ENABLE ROW LEVEL SECURITY; ALTER TABLE app.oper
 ALTER TABLE app.operator_event ENABLE ROW LEVEL SECURITY; ALTER TABLE app.operator_event FORCE ROW LEVEL SECURITY;
 CREATE POLICY operator_self ON app.operator_account FOR ALL TO bz_operator USING (true) WITH CHECK (true);
 CREATE POLICY operator_event_rw ON app.operator_event FOR ALL TO bz_operator USING (true) WITH CHECK (true);
+-- jobs CLI(operator:add·disable, 마이그레이터 = bz_owner 구성원)는 FORCE RLS 에 걸리므로 소유자 정책을 따로 둔다
+CREATE POLICY owner_cli ON app.operator_account FOR ALL TO bz_owner USING (true) WITH CHECK (true);
+CREATE POLICY owner_cli_event ON app.operator_event FOR ALL TO bz_owner USING (true) WITH CHECK (true);
 
 -- admin-api 가 바꿀 수 있는 것의 최종 규칙: 비활성 계정은 되살리지 못하고, TOTP 스텝은 뒤로 가지 않는다
 CREATE FUNCTION app.operator_account_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$

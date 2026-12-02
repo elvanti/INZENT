@@ -61,6 +61,15 @@ describe('0044 운영자 계정', () => {
     await expect(asOperator(`update app.operator_account set email = 'y@example.com' where id = $1`, [A1])).rejects.toThrow(/permission/);
   });
 
+  it('jobs CLI(소유자 역할)는 FORCE RLS 아래에서도 계정을 만들고 끈다', SLOW, async () => {
+    await t.pg.exec(`begin; set local role bz_owner;
+      insert into app.operator_account (email, name, setup_token_hash, setup_expires_at) values ('cli@example.com', 'cli', '\\x03', now() + interval '1 hour');
+      update app.operator_account set status = 'disabled', setup_token_hash = null, setup_expires_at = null where email = 'cli@example.com';
+      insert into app.operator_event (action) values ('account.disable');
+      commit;`);
+    expect((await t.pg.query<{ s: string }>(`select status s from app.operator_account where email = 'cli@example.com'`)).rows[0]!.s).toBe('disabled');
+  });
+
   it('활동 기록은 덧붙이기만, 사용자 앱 역할은 운영자 표에 접근하지 못한다', SLOW, async () => {
     await asOperator(`insert into app.operator_event (operator_id, action, ip) values ($1, 'login.ok', '127.0.0.1')`, [A1]);
     await expect(asOperator(`delete from app.operator_event`)).rejects.toThrow();
