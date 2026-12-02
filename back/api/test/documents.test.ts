@@ -50,9 +50,11 @@ async function makeDocs() {
 
 describe('청구 문서 → document_ready → 전송 시작', () => {
   let early: Awaited<ReturnType<typeof makeDocs>>;
-  it('서명 전(draft)에는 문서 등록 불가(409)', async () => {
+  it('서명 전(draft)에는 문서 등록 불가(409), 키도 넣지 않는다', async () => {
     early = await makeDocs();
     expect((await call('POST', `/claims/${claimId}/documents`, early.body)).json().error.code).toBe('rule_violation');
+    const keys = await t.pg.query('select 1 from app.data_key where id = $1', [early.body.dataKey.id]);
+    expect(keys.rows).toHaveLength(0);
   });
 
   it('signed → 문서 등록 → 본문 업로드 전 document-ready는 409 → 업로드 후 document_ready, 대상도 document_ready', async () => {
@@ -63,12 +65,17 @@ describe('청구 문서 → document_ready → 전송 시작', () => {
     const v = (await call('GET', `/claims/${claimId}`)).json().version;
     expect((await call('POST', `/claims/${claimId}/status`, { to: 'signed', version: v })).json().status).toBe('signed');
 
+    // 2)에서 실패한 요청(같은 암호문 두 개 — 유일성 위반)은 키만 남긴다: 같은 묶음의 재시도가 그 키를 다시 쓴다
+    const dup = { ...early.body, documents: early.body.documents.map((d) => ({ ...d, sha256Cipher: early.body.documents[0]!.sha256Cipher })) };
+    expect((await call('POST', `/claims/${claimId}/documents`, dup)).statusCode).toBeGreaterThanOrEqual(400);
+    expect((await t.pg.query('select 1 from app.data_key where id = $1', [early.body.dataKey.id])).rows).toHaveLength(1);
+
     // 같은 DEK id 에 다른 키 묶음(다른 래핑)을 실으면 그 DEK 로 문서를 쓰지 않는다(문서를 열 수 없게 되므로)
     const other = await makeDocs();
     const forged = { ...other.body, dataKey: { ...other.body.dataKey, id: early.body.dataKey.id } };
     expect((await call('POST', `/claims/${claimId}/documents`, forged)).json().error.code).toBe('data_key_conflict');
 
-    // 서명 전에 실패한 요청을 같은 묶음(같은 DEK)으로 다시 보낸다: DEK 는 앞 요청에서 이미 들어갔다
+    // 실패한 요청을 같은 묶음(같은 DEK)으로 다시 보낸다: DEK 는 앞 요청에서 이미 들어갔다
     const { body, envs } = early;
     const reg = await call('POST', `/claims/${claimId}/documents`, body);
     expect(reg.statusCode).toBe(201);
