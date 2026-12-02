@@ -57,7 +57,7 @@ export function InsurersPage() {
       />
       <ToggleBadgeGroup aria-label="보험사 분류" value={tab} onChange={setTab} options={TABS} />
       {copied ? (
-        <p role="status" className={styles.status}>
+        <p role="status" className={page.note}>
           복사했습니다: {copied}
         </p>
       ) : null}

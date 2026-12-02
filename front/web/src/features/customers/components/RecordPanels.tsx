@@ -325,7 +325,7 @@ export function RelationsPanel({ customerId }: { customerId: string }) {
       {list.data?.items.length ? (
         <ul className={page.list} aria-label="관계 목록">
           {list.data.items.map((r) => (
-            <li key={r.relatedCustomerId} className={styles.spread}>
+            <li key={r.relatedCustomerId} className={page.spread}>
               <Link to={`/customers/${r.relatedCustomerId}`}>
                 {r.relationCode} · {r.relatedName}
               </Link>
@@ -392,7 +392,7 @@ export function CustomerClaimsPanel({ customerId }: { customerId: string }) {
           {list.data.items.map((c) => (
             <li key={c.id}>
               <Link to={`/claims/${c.id}`} className={page.row}>
-                <span className={styles.spread}>
+                <span className={page.spread}>
                   <strong>{c.claimNo}번</strong>
                   <Badge>{CLAIM_STATUS_LABELS[c.status]}</Badge>
                 </span>
@@ -445,7 +445,7 @@ export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string;
       {st.data?.statuses.length ? (
         <ul className={page.list} aria-label="동의 상태">
           {st.data.statuses.map((x) => (
-            <li key={x.consentType} className={styles.spread}>
+            <li key={x.consentType} className={page.spread}>
               <span>{CONSENT_TYPE_LABELS[x.consentType]}</span>
               <Badge tone={x.outdated ? 'warning' : (CONSENT_STATE[x.state]?.tone ?? 'neutral')}>
                 {x.outdated ? '재동의 필요' : (CONSENT_STATE[x.state]?.label ?? x.state)}

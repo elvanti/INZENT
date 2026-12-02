@@ -1,6 +1,0 @@
-/* 서명 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
-.muted {
-  margin: 0;
-  font: var(--font-body-sm);
-  color: var(--color-text-secondary);
-}

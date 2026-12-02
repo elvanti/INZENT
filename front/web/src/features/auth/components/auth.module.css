@@ -1,6 +1,0 @@
-/* auth 화면에만 있는 모양(틀은 @bozone/ui AuthCard, 공용은 @bozone/ui/styles/page.module.css) */
-.muted {
-  margin: 0;
-  font: var(--font-body-sm);
-  color: var(--color-text-secondary);
-}

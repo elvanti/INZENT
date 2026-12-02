@@ -220,7 +220,7 @@ export function CustomerForm({ id }: { id?: string }) {
             error={errors.gender}
           />
         ) : (
-          <div className={styles.group}>
+          <div className={page.group}>
             <span className={page.label}>성별</span>
             <ToggleBadgeGroup
               aria-label="성별"
@@ -242,7 +242,7 @@ export function CustomerForm({ id }: { id?: string }) {
           value={f.homeAddressDetail}
           onChange={(e) => set('homeAddressDetail')(e.target.value)}
         />
-        <div className={styles.group}>
+        <div className={page.group}>
           <span className={page.label}>운전 여부</span>
           <ToggleBadgeGroup
             aria-label="운전 여부"

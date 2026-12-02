@@ -138,9 +138,9 @@ function Question({ q }: { q: QuestionResult }) {
   return (
     <section className={styles.question} aria-label={`${q.id} ${q.label}`}>
       <div className={styles.inline}>
-        <h3 className={styles.questionTitle}>
+        <h4 className={styles.questionTitle}>
           {q.id}. {q.label}
-        </h3>
+        </h4>
         <StatusBadge tone={ANSWER_TONE[q.answer]}>{q.answer}</StatusBadge>
         <span className={styles.caption}>
           {q.from} ~ {q.to}
@@ -280,11 +280,11 @@ export function DisclosurePage() {
         기기에서만 읽고 저장·전송하지 않습니다.
       </InlineNotice>
       <Panel as="div" title="심평원 진료정보 PDF">
-        <p className={styles.note}>
+        <p className={page.note}>
           심평원 &lsquo;내 진료정보 열람&rsquo;에서 받은 PDF(기본진료·세부진료·처방조제·진료정보요약)를 올리면 그
           기록으로 판정합니다. 여러 파일을 함께 올릴 수 있습니다.
         </p>
-        <div className={styles.group}>
+        <div className={page.group}>
           <TextField
             id="disc-cust"
             label="고객(잠긴 PDF는 이 고객의 생년월일로 자동으로 엽니다)"
@@ -302,11 +302,11 @@ export function DisclosurePage() {
                   </Button>
                 </li>
               ))}
-              {found.data.items.length === 0 ? <li className={styles.note}>일치하는 고객이 없습니다.</li> : null}
+              {found.data.items.length === 0 ? <li className={page.note}>일치하는 고객이 없습니다.</li> : null}
             </ul>
           ) : null}
           {customer && !customer.birth8 ? (
-            <p className={styles.note}>
+            <p className={page.note}>
               이 고객은 주민번호가 없어 잠긴 PDF를 열 수 없습니다. 고객 정보에 주민번호를 넣은 뒤 다시 골라 주세요.
             </p>
           ) : null}
@@ -399,7 +399,7 @@ export function DisclosurePage() {
           {docs.length ? null : <Button onClick={run}>판정</Button>}
         </div>
         {docs.length ? (
-          <p className={styles.note}>PDF 기록으로 아래에 바로 판정했습니다. 기준일을 바꾸면 다시 계산합니다.</p>
+          <p className={page.note}>PDF 기록으로 아래에 바로 판정했습니다. 기준일을 바꾸면 다시 계산합니다.</p>
         ) : null}
         {(docs.length ? pdfResult?.error : error) ? (
           <InlineNotice tone="danger">{docs.length ? pdfResult?.error : error}</InlineNotice>
@@ -407,7 +407,7 @@ export function DisclosurePage() {
       </Panel>
 
       {report ? (
-        <Panel as="div" title={`결과(기준일 ${report.referenceDate})`} aria-label="판정 결과">
+        <Panel title={`결과(기준일 ${report.referenceDate})`} aria-label="판정 결과">
           {report.dataFrom ? (
             <p className={styles.caption}>
               자료 {report.dataFrom} ~ {report.dataTo}
@@ -421,11 +421,11 @@ export function DisclosurePage() {
                 </StatusBadge>
               ))}
             </div>
-            <h2 className={styles.sectionTitle}>표준체</h2>
+            <h3 className={styles.sectionTitle}>표준체</h3>
             {report.standard.map((q) => (
               <Question key={q.id} q={q} />
             ))}
-            <h2 className={styles.sectionTitle}>간편체</h2>
+            <h3 className={styles.sectionTitle}>간편체</h3>
             {report.simplified.map((q) => (
               <Question key={q.id} q={q} />
             ))}

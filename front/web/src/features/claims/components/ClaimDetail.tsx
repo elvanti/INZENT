@@ -38,7 +38,6 @@ import { generatedApi } from '../../../platform/api/generated';
 import { findTemplate } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
 import { ClaimPdfPanel } from '../pdf/ClaimPdfPanel';
-import styles from './claims.module.css';
 import { PartiesPanel } from './PartiesPanel';
 import { NotesPanel } from './NotesPanel';
 import { SigningLinkShare } from './SigningLinkShare';
@@ -271,7 +270,7 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
       ) : (
         <ul className={page.list}>
           {claim.targets.map((t) => (
-            <li key={t.seq} className={styles.panelHead}>
+            <li key={t.seq} className={page.spread}>
               <span>{t.insurerName ?? t.insurerId}</span>
               <Badge>{CLAIM_TARGET_STATUS_LABELS[t.status as ClaimTargetStatus] ?? t.status}</Badge>
             </li>
@@ -348,7 +347,7 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
       {links.data?.items.length ? (
         <ul className={page.list} aria-label="발급한 링크">
           {links.data.items.map((l) => (
-            <li key={l.id} className={styles.panelHead}>
+            <li key={l.id} className={page.spread}>
               <span className={page.muted}>
                 {SIGNING_LINK_STATUS_LABELS[l.status as SigningLinkStatus] ?? l.status} ·{' '}
                 {new Date(l.expiresAt).toLocaleString('ko-KR')}까지 · 확인 {l.attempts}/{l.maxAttempts}
@@ -428,7 +427,7 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
       {valid.length ? (
         <ul className={page.list} aria-label="받은 서명">
           {valid.map((s) => (
-            <li key={s.id} className={styles.panelHead}>
+            <li key={s.id} className={page.spread}>
               <span>
                 {PARTY_ROLE_LABELS[s.partyRole] ?? s.partyRole} · {s.signerName}
               </span>
@@ -542,7 +541,7 @@ function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
       {items.length ? (
         <ol className={page.list} aria-label="첨부 목록">
           {items.map((a, i) => (
-            <li key={a.id} className={styles.panelHead}>
+            <li key={a.id} className={page.spread}>
               <span>
                 {i + 1}. {ATTACHMENT_KIND_LABELS[a.kind]} · {a.pageCount}장{a.imageMode === 'scan' ? ' · 스캔' : ''}
               </span>

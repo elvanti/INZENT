@@ -112,7 +112,7 @@ export function CoveragePanel() {
 
       {result && (
         <>
-          <div className={styles.resultHead}>
+          <div className={page.spread}>
             <h2 className={page.subtitle}>분석 결과</h2>
             <span className={styles.save}>
               <Button variant="secondary" disabled aria-describedby={saveHintId}>
@@ -125,24 +125,24 @@ export function CoveragePanel() {
           </div>
           <section aria-label="분석 결과 요약" className={styles.summary}>
             <Panel as="div">
-              <p className={styles.statLabel}>증권</p>
+              <p className={page.note}>증권</p>
               <p className={styles.statValue}>{maskRrn(result.policy.productName)}</p>
-              <p className={styles.statNote}>
+              <p className={page.note}>
                 월 {result.policy.monthlyPremium.toLocaleString('ko-KR')}원 · {result.policy.status}
               </p>
             </Panel>
             <Panel as="div">
-              <p className={styles.statLabel}>가입 특약</p>
+              <p className={page.note}>가입 특약</p>
               <p className={styles.statValue}>{result.policy.riders.length}건</p>
             </Panel>
             <Panel as="div">
-              <p className={styles.statLabel}>미가입 항목</p>
+              <p className={page.note}>미가입 항목</p>
               <p className={styles.statValue}>{result.rows.length - subscribed}건</p>
             </Panel>
           </section>
           {result.warnings.length > 0 && (
             <InlineNotice tone="warning">
-              <ul className={styles.bullets}>
+              <ul className={page.bullets}>
                 {result.warnings.map((w) => (
                   <li key={w}>{maskRrn(w)}</li>
                 ))}

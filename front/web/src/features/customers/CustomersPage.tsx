@@ -78,7 +78,7 @@ export function CustomersPage() {
           {errorOf(list.error).message}
         </InlineNotice>
       ) : !list.currentData ? (
-        <p role="status" className={styles.status}>
+        <p role="status" className={pageStyles.note}>
           불러오는 중…
         </p>
       ) : list.currentData.items.length === 0 ? (
@@ -88,7 +88,7 @@ export function CustomersPage() {
           <p className={styles.count} aria-live="polite">
             {total}명
           </p>
-          <div className={styles.tableWrap}>
+          <div className={pageStyles.tableWrap}>
             <table className={styles.table} aria-label="고객 목록">
               <thead>
                 <tr>
@@ -117,7 +117,7 @@ export function CustomersPage() {
               <Button variant="secondary" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
                 이전
               </Button>
-              <span className={styles.status}>
+              <span className={pageStyles.note}>
                 {page + 1} / {Math.ceil(total / PAGE)}
               </span>
               <Button variant="secondary" disabled={(page + 1) * PAGE >= total} onClick={() => setPage((p) => p + 1)}>

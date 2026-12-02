@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
 import page from '@bozone/ui/styles/page.module.css';
-import styles from './components/auth.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectIsAuthenticated } from '../../state/sessionSlice';
@@ -57,7 +56,7 @@ export function LoginPage() {
     return (
       <AuthCard title="2단계 인증">
         <form className={page.form} onSubmit={submitMfa} noValidate>
-          <p className={styles.muted}>
+          <p className={page.note}>
             {useRecovery ? '보관해 둔 복구 코드(XXXX-XXXX)를 입력하세요.' : '인증 앱의 6자리 코드를 입력하세요.'}
           </p>
           <TextField

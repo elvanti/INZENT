@@ -1,11 +1,4 @@
 /* 청구 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
-/* 목록 한 줄: 왼쪽 내용 + 오른쪽 배지·버튼 */
-.panelHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
 .partyFieldset {
   display: flex;
   flex-direction: column;

@@ -1,11 +1,4 @@
 /* 고객 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
-/* 양 끝 정렬 한 줄(목록 행 안 이름+배지 등) */
-.spread {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
 
 /* 고객 목록(CustomersPage): 검색·정렬 줄, 표, 쪽 넘김 */
 .toolbar {
@@ -24,19 +17,10 @@
 .sort {
   width: auto;
 }
-.status {
-  margin: 0;
-  font: var(--font-body-sm);
-  color: var(--color-text-secondary);
-}
 .count {
   margin: 0 0 var(--space-1);
   font: var(--font-body-sm);
   color: var(--color-text-secondary);
-}
-.tableWrap {
-  width: 100%;
-  overflow-x: auto;
 }
 .table {
   width: 100%;
@@ -93,11 +77,6 @@
 }
 .wide {
   grid-column: 1 / -1;
-}
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
 }
 .actions {
   display: flex;

@@ -3,7 +3,6 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 import { AuthCard, Button, Notice } from '@bozone/ui';
 import { ROLE_LABELS } from './model/roles';
 import page from '@bozone/ui/styles/page.module.css';
-import styles from './components/auth.module.css';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectSession, sessionActions } from '../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../state/store';
@@ -39,7 +38,7 @@ export function SelectTenantPage() {
         <Notice>소속된 조직이 없습니다. 초대 메일의 링크로 들어오거나 관리자에게 문의하세요.</Notice>
       ) : (
         <div className={page.form}>
-          <p className={styles.muted}>작업할 조직을 고르세요. 나중에 상단에서 바꿀 수 있습니다.</p>
+          <p className={page.note}>작업할 조직을 고르세요. 나중에 상단에서 바꿀 수 있습니다.</p>
           {me.memberships.map((m) => (
             <Button
               key={m.tenantId}

@@ -16,7 +16,6 @@ import {
   useListMembersQuery,
   useRevokeAssistantAssignmentMutation,
 } from '../api';
-import styles from './org.module.css';
 
 type Member = ListMembersApiResponse['members'][number];
 
@@ -193,7 +192,7 @@ function AssignSection() {
       {activeItems.length ? (
         <ul className={page.list} aria-label="배정 목록">
           {activeItems.map((a) => (
-            <li key={`${a.assistantUserId}-${a.plannerUserId}`} className={styles.assignRow}>
+            <li key={`${a.assistantUserId}-${a.plannerUserId}`} className={page.spread}>
               <span>
                 {nameOf(a.assistantUserId)} → {nameOf(a.plannerUserId)}
               </span>

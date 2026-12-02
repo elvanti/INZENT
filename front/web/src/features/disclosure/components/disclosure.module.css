@@ -1,18 +1,7 @@
-/* 고지의무 판정 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
-.note {
-  margin: 0;
-  font: var(--font-body-sm);
-  color: var(--color-text-secondary);
-}
 .caption {
   margin: 0;
   font: var(--font-caption);
   color: var(--color-text-secondary);
-}
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
 }
 .plainList {
   display: flex;

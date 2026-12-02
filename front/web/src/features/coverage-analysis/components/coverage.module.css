@@ -33,12 +33,6 @@
   display: flex;
   gap: var(--space-2);
 }
-.resultHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
 .save {
   display: flex;
   align-items: center;
@@ -54,23 +48,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-.statLabel {
-  margin: 0;
-  font: var(--font-body-sm);
-  color: var(--color-text-secondary);
-}
 .statValue {
   margin: 0;
   font: var(--font-label-lg);
   color: var(--color-text-primary);
-}
-.statNote {
-  margin: 0;
-  font: var(--font-body-sm);
-  color: var(--color-text-secondary);
-}
-.bullets {
-  margin: 0;
-  padding-left: var(--space-4);
-  list-style: disc;
 }

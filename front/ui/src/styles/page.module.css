@@ -14,6 +14,20 @@
   gap: var(--space-4);
 }
 
+/* 라벨·값처럼 붙어 있는 작은 묶음 */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* 한 줄 양 끝 정렬(왼쪽 내용 + 오른쪽 배지·버튼) */
+.spread {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 /* 글자 */
 .subtitle {
   margin: 0;
@@ -32,6 +46,12 @@
 .secret {
   font-family: var(--font-family-mono);
   word-break: break-all;
+}
+/* 작은 보조 글자(상태·설명 한 줄) */
+.note {
+  margin: 0;
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
 }
 /* 버튼 옆 짧은 안내(준비 중 등) */
 .hint {
@@ -76,6 +96,12 @@
   gap: var(--space-2);
 }
 
+/* 글머리표 목록 */
+.bullets {
+  margin: 0;
+  padding-left: var(--space-4);
+  list-style: disc;
+}
 /* 탭·쪽 넘김 */
 .tabs {
   display: flex;

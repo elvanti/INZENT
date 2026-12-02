@@ -63,7 +63,7 @@ export function IndemnityCalcPage() {
       <InlineNotice tone="warning">예상치이며 실제 지급액은 약관과 보험사 심사로 정해집니다.</InlineNotice>
       <Panel as="div" title="입력">
         <div className={page.stack}>
-          <div className={styles.group}>
+          <div className={page.group}>
             <span className={page.label}>세대</span>
             <ToggleBadgeGroup
               aria-label="실손 세대"
@@ -72,11 +72,11 @@ export function IndemnityCalcPage() {
               options={SILSON_GENERATIONS.map((g) => ({ value: g, label: SILSON_GENERATION_LABELS[g] }))}
             />
           </div>
-          <div className={styles.group}>
+          <div className={page.group}>
             <span className={page.label}>진료 구분</span>
             <ToggleBadgeGroup aria-label="입원·통원" value={careType} onChange={setCareType} options={CARE} />
           </div>
-          <div className={styles.group}>
+          <div className={page.group}>
             <span className={page.label}>의료기관 종별</span>
             <ToggleBadgeGroup
               aria-label="의료기관 종별"
@@ -92,7 +92,7 @@ export function IndemnityCalcPage() {
         </div>
       </Panel>
 
-      <Panel as="div" title="결과" aria-label="계산 결과">
+      <Panel title="결과" aria-label="계산 결과">
         <dl className={styles.totals}>
           <div>
             <dt>예상 지급액</dt>
@@ -133,7 +133,7 @@ export function IndemnityCalcPage() {
             </table>
           </div>
         ) : (
-          <p className={styles.note}>금액을 입력하면 줄별 내역이 보입니다.</p>
+          <p className={page.note}>금액을 입력하면 줄별 내역이 보입니다.</p>
         )}
         {result.warnings.map((w) => (
           <InlineNotice key={w} tone="warning">
@@ -142,7 +142,7 @@ export function IndemnityCalcPage() {
         ))}
         {result.unverified.length > 0 ? (
           <InlineNotice tone="info" title="확인 필요 기준">
-            <ul className={styles.bullets}>
+            <ul className={page.bullets}>
               {result.unverified.map((u) => (
                 <li key={u}>{u}</li>
               ))}

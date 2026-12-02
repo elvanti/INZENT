@@ -6,7 +6,6 @@ import pageStyles from '@bozone/ui/styles/page.module.css';
 import { useListClaimsPageQuery } from './api';
 import { errorOf } from '../../platform/api/errors';
 import { STATUS_TONE } from './model/statusTone';
-import styles from './components/claims.module.css';
 
 const PAGE = 20;
 /** 청구 목록(탭·페이지) */
@@ -47,7 +46,7 @@ export function ClaimsPage() {
             {list.currentData.items.map((c) => (
               <li key={c.id}>
                 <Link to={`/claims/${c.id}`} className={pageStyles.row}>
-                  <span className={styles.panelHead}>
+                  <span className={pageStyles.spread}>
                     <strong>
                       {c.claimNo}번 · {c.insuredName}
                     </strong>
