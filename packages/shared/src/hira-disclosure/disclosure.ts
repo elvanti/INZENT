@@ -263,7 +263,10 @@ export function evaluateDisclosure(history: HiraHistory, options: DisclosureOpti
   // 치과 진료는 그 날·그 기관 단위로만 뺀다(치과 한 번 간 병원의 다른 날 진료까지 버리지 않게).
   // 같은 날 같은 기관에 치과 아닌 진료도 있으면 빼지 않고 그 진료에 붙인다(판정에서 확인)
   const dentalVisits = new Set(
-    history.basic.filter((v) => isDentalProvider(v.provider, v.department)).map((v) => `${v.date}|${pkey(v.provider)}`),
+    // 기관·과뿐 아니라 치과 상병(K00~K08)으로 뺀 진료도 같은 기준으로(위 encounters 제외와 맞춘다)
+    history.basic
+      .filter((v) => isDentalProvider(v.provider, v.department) || isDentalKcd(v.kcd))
+      .map((v) => `${v.date}|${pkey(v.provider)}`),
   );
   const dentalOnly = (date: string, provider: string) => {
     const k = `${date}|${pkey(provider)}`;

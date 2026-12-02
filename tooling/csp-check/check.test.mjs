@@ -96,6 +96,7 @@ describe('빌드 산출물', () => {
     ['pdf 허용 URL이 다른 파일에 있으면', { 'assets/a.js': 'x("http://ns.adobe.com/xdp/")' }, /외부 URL/],
     ['IP 리터럴 URL', { 'assets/a.js': 'fetch("https://192.0.2.1/x")' }, /외부 URL/],
     ['대문자 스킴 URL', { 'assets/a.js': 'fetch("HTTPS://evil.example/x")' }, /외부 URL/],
+    ['사용자 정보가 붙은 URL', { 'assets/a.js': 'fetch("https://user@evil.example/x")' }, /외부 URL/],
     ['네트워크 경로 URL', { 'assets/a.js': 'fetch("//cdn.example.com/x")' }, /외부 URL/],
     ['분석 SDK URL', { 'assets/a.js': 'loadScript("https://www.googletagmanager.com/gtag/js?id=G-1")' }, /외부 URL/],
     ['CSS 외부 글꼴', { 'assets/a.css': '@font-face{src:url(https://fonts.gstatic.com/x.woff2)}' }, /CSS 외부 url/],

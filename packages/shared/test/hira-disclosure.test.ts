@@ -452,6 +452,14 @@ describe('판정 경계(CodeRabbit 지적)', () => {
     expect(evaluateDisclosure(many).diseases.find((d) => d.groupKey === 'I10')?.firstDate).toBe('2026-02-10');
   });
 
+  it('치과 상병(K00~K08)으로 뺀 날의 시술은 상병 미확인 수술로 남기지 않는다', () => {
+    const h = H({
+      basic: [visit('2026-11-01', '열병원', 'AK021', '상아질우식')],
+      detail: [detail('2026-11-01', '열병원', '처치 및 수술/처치 및 수술(양방)', '충수절제술-단순')],
+    });
+    expect(Q(h, 'E2').answer).toBe('아니오');
+  });
+
   it('E1: 상병을 모르는 3개월 안 수술도 E2 처럼 본다', () => {
     const h = H({ detail: [detail('2026-11-01', '열의원', '처치 및 수술/처치 및 수술(양방)', '충수절제술-단순')] });
     expect(Q(h, 'E2').answer).toBe('예');

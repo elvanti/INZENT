@@ -293,6 +293,15 @@ describe('세션 변경 시 서버 상태 캐시 비움(m2)', () => {
     expect(queries(store)).toBe(0);
   });
 
+  it('guard 갱신은 그 사이 조직을 바꿨으면 무시한다(같은 사용자여도)', async () => {
+    const store = makeStore({ devTools: false });
+    store.dispatch(sessionActions.setSession({ accessToken: 'a', me: { ...ME, activeTenantId: 't2' } }));
+    store.dispatch(sessionActions.setSession({ accessToken: 'late', me: ME, guard: true }));
+    expect(store.getState().session.accessToken).toBe('a');
+    store.dispatch(sessionActions.setSession({ accessToken: 'ok', me: { ...ME, activeTenantId: 't2' }, guard: true }));
+    expect(store.getState().session.accessToken).toBe('ok');
+  });
+
   it('같은 사용자·같은 조직의 토큰 갱신·재설정은 유지한다', async () => {
     const store = await filled();
     store.dispatch(sessionActions.setAccessToken('b'));

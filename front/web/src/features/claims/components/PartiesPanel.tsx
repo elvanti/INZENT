@@ -101,10 +101,17 @@ export function PartiesPanel({ claimId, claimStatus }: { claimId: string; claimS
             <Button
               variant="secondary"
               // 저장 직후 새 revision 을 받기 전에는 열지 않는다(옛 revision 으로 열면 다음 저장이 충돌한다)
-              disabled={parties.isFetching || locked}
+              disabled={parties.isFetching}
               onClick={() => {
-                setLocked(false);
-                setEditing(true);
+                // 잠김 뒤 새로 받기가 실패했으면 여기서 다시 받아 본다 — 받으면 풀고 연다(실패면 잠김 유지)
+                if (!locked) return setEditing(true);
+                void refresh().then(
+                  () => {
+                    setLocked(false);
+                    setEditing(true);
+                  },
+                  () => {},
+                );
               }}
             >
               당사자 입력·수정

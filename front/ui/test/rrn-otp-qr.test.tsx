@@ -111,6 +111,8 @@ describe('OtpInput', () => {
     expect(document.activeElement).toBe(cells[2]);
     cells[5]!.focus();
     expect(document.activeElement).toBe(cells[2]); // 빈 칸을 건너뛰면 첫 빈 칸으로
+    // Tab 순서: 첫 빈 칸(2)까지만 — 그 뒤 칸은 빠져 있어 Tab 으로 묶음을 나갈 수 있다
+    expect(cells.map((c) => c.tabIndex)).toEqual([0, 0, 0, -1, -1, -1]);
     expect(done).not.toHaveBeenCalled();
     cells[2]!.focus();
     fireEvent.keyDown(cells[2]!, { key: 'Backspace' });

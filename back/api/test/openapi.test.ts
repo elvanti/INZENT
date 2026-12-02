@@ -111,6 +111,15 @@ describe('breakingChanges', () => {
     expect(breakingChanges(param('string', false), param('string', true))).toEqual(['GET /v1/u: 매개변수가 필수로 바뀜 query.q']);
     const anyOf = (t: string) => spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ anyOf: [{ type: t }, { type: 'null' }] }) }) } });
     expect(breakingChanges(anyOf('string'), anyOf('integer'))[0]).toContain('요청 대안 삭제');
+    // 짝지은 대안 안쪽(nullable 객체의 필드)도 본다, 대안 순서만 바뀐 것은 비파괴
+    const nullable = (schema: unknown, order = 1) => spec({ '/v1/u': { get: op(res200({ anyOf: order ? [schema, { type: 'null' }] : [{ type: 'null' }, schema] })) } });
+    expect(breakingChanges(nullable(user), nullable(noTags))).toEqual(['GET /v1/u 200<anyOf:"object">.tags: 응답 필드 삭제']);
+    expect(breakingChanges(nullable(user), nullable(user, 0))).toEqual([]);
+    // allOf 는 합친 한 스키마로: 응답 구성원의 필드가 빠지면 파괴, 같은 모양을 allOf 로 나눠 쓰는 것은 비파괴
+    const split = { allOf: [{ type: 'object', required: ['id'], properties: { id: user.properties.id } }, { type: 'object', required: ['name'], properties: { name: user.properties.name, tags: user.properties.tags } }] };
+    expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(split)) } }))).toEqual([]);
+    const splitNoTags = { allOf: [split.allOf[0], { ...split.allOf[1], properties: { name: user.properties.name } }] };
+    expect(breakingChanges(base, spec({ '/v1/u': { get: op(res200(splitNoTags)) } }))).toEqual(['GET /v1/u 200.tags: 응답 필드 삭제']);
     const noBody = spec({ '/v1/u': { post: op(res200(user)) } });
     expect(breakingChanges(noBody, spec({ '/v1/u': { post: op(res200(user), { requestBody: bodyOf({ type: 'object' }, false) }) } }))).toEqual([]);
   });

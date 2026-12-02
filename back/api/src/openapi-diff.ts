@@ -1,11 +1,12 @@
 // OpenAPI 파괴 변경 검사(E6). 커밋된 스냅숏(openapi.json)과 새로 생성한 문서를 비교해 기존 클라이언트를 깨는 변경을 찾는다.
 // 파괴로 보는 것: 작업(경로·메서드) 삭제, 응답 상태 삭제, 응답 필드 삭제(선택 필드 포함)·필수 해제·타입 변경,
 // 요청에 새 필수 매개변수(또는 기존 매개변수가 필수로)·필수 본문 필드 추가, 요청 필드·배열 항목·매개변수 타입 변경,
-// 조합 스키마(anyOf·oneOf·allOf)의 대안 변경(요청은 대안이 빠지면, 응답은 대안이 늘면). 그 외(추가)는 비파괴.
+// 조합 스키마(anyOf·oneOf)의 대안 변경(요청은 대안이 빠지면, 응답은 대안이 늘면)과 짝지은 대안 안쪽의 변경.
+// allOf 는 구성원을 합친 한 스키마로 본다(새 필수 필드·삭제된 응답 필드를 같은 규칙으로). 그 외(추가)는 비파괴.
 
 type Json = Record<string, unknown>;
 const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'options', 'head'] as const;
-const COMPOSED = ['anyOf', 'oneOf', 'allOf'] as const;
+const COMPOSED = ['anyOf', 'oneOf'] as const;
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});
 
 function typeOf(s: Json): string {
@@ -16,15 +17,44 @@ function typeOf(s: Json): string {
   return 'any';
 }
 
+/** allOf 를 구성원(속성·필수 목록)을 합친 한 스키마로 편다 */
+function flat(s: Json): Json {
+  if (!Array.isArray(s.allOf)) return s;
+  const parts = [s, ...(s.allOf as unknown[]).map((x) => flat(obj(x)))];
+  const merged: Json = Object.assign({}, ...parts);
+  delete merged.allOf;
+  merged.properties = Object.assign({}, ...parts.map((x) => obj(x.properties)));
+  merged.required = [...new Set(parts.flatMap((x) => (x.required as string[] | undefined) ?? []))];
+  return merged;
+}
+
+/** 옛·새 대안을 타입이 같은 것끼리 짝짓는다(순서와 무관). 짝지은 대안은 안쪽까지 비교한다 */
+function pairs(oldS: Json, newS: Json): [Json, Json, string][] {
+  const out: [Json, Json, string][] = [];
+  for (const k of COMPOSED) {
+    if (!Array.isArray(oldS[k]) || !Array.isArray(newS[k])) continue;
+    const news = (newS[k] as unknown[]).map((x) => flat(obj(x)));
+    const used = new Set<number>();
+    for (const o of (oldS[k] as unknown[]).map((x) => flat(obj(x)))) {
+      const i = news.findIndex((n, j) => !used.has(j) && typeOf(n) === typeOf(o));
+      if (i < 0) continue;
+      used.add(i);
+      out.push([o, news[i]!, k]);
+    }
+  }
+  return out;
+}
+
 /** 조합 스키마의 대안 타입 목록(조합이 아니면 null) */
 function alternatives(s: Json): string[] | null {
-  for (const k of COMPOSED) if (Array.isArray(s[k])) return (s[k] as unknown[]).map((x) => typeOf(obj(x)));
+  for (const k of COMPOSED) if (Array.isArray(s[k])) return (s[k] as unknown[]).map((x) => typeOf(flat(obj(x))));
   return null;
 }
 const missingFrom = (xs: string[], ys: string[]) => xs.filter((x) => !ys.includes(x));
 
 /** 응답 쪽: 옛 필드가 사라지거나·필수가 풀리거나·타입이 바뀌면 파괴. */
-function responseSchema(oldS: Json, newS: Json, at: string, out: string[]): void {
+function responseSchema(oldRaw: Json, newRaw: Json, at: string, out: string[]): void {
+  const [oldS, newS] = [flat(oldRaw), flat(newRaw)];
   if (typeOf(oldS) !== typeOf(newS)) {
     out.push(`${at}: 응답 타입 변경 ${typeOf(oldS)} → ${typeOf(newS)}`);
     return;
@@ -32,6 +62,7 @@ function responseSchema(oldS: Json, newS: Json, at: string, out: string[]): void
   // 응답 대안이 늘면 기존 클라이언트가 모르는 모양이 온다
   const [oa, na] = [alternatives(oldS), alternatives(newS)];
   if (oa && na && missingFrom(na, oa).length) out.push(`${at}: 응답 대안 추가 ${missingFrom(na, oa).join(',')}`);
+  for (const [o, n, k] of pairs(oldS, newS)) responseSchema(o, n, `${at}<${k}:${typeOf(o)}>`, out);
   const op = obj(oldS.properties);
   const np = obj(newS.properties);
   const oldReq = new Set((oldS.required as string[] | undefined) ?? []);
@@ -45,7 +76,8 @@ function responseSchema(oldS: Json, newS: Json, at: string, out: string[]): void
 }
 
 /** 요청 쪽: 새 필수 필드가 생기거나 기존 필드 타입이 바뀌면 파괴. */
-function requestSchema(oldS: Json, newS: Json, at: string, out: string[]): void {
+function requestSchema(oldRaw: Json, newRaw: Json, at: string, out: string[]): void {
+  const [oldS, newS] = [flat(oldRaw), flat(newRaw)];
   if (typeOf(oldS) !== typeOf(newS)) {
     out.push(`${at}: 요청 타입 변경 ${typeOf(oldS)} → ${typeOf(newS)}`);
     return;
@@ -53,6 +85,7 @@ function requestSchema(oldS: Json, newS: Json, at: string, out: string[]): void 
   // 요청 대안이 빠지면 그 모양으로 보내던 클라이언트가 거부된다
   const [oa, na] = [alternatives(oldS), alternatives(newS)];
   if (oa && na && missingFrom(oa, na).length) out.push(`${at}: 요청 대안 삭제 ${missingFrom(oa, na).join(',')}`);
+  for (const [o, n, k] of pairs(oldS, newS)) requestSchema(o, n, `${at}<${k}:${typeOf(o)}>`, out);
   const oldReq = new Set((oldS.required as string[] | undefined) ?? []);
   for (const k of (newS.required as string[] | undefined) ?? [])
     if (!oldReq.has(k)) out.push(`${at}.${k}: 새 필수 요청 필드`);

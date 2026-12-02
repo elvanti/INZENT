@@ -208,6 +208,13 @@ describe('숨겨진 필드의 남은 값은 다른 조건에 영향을 주지 �
     expect(v.values).toEqual({ mode: 'simple' });
   });
 
+  it('당사자 조건만 읽는 키의 빈 값도 남기고, 단일 값 필드의 빈 배열은 거부한다', () => {
+    // note 의 조건을 떼면 reason 은 당사자(청구인) required_when 만 읽는다
+    const onlyParty = { ...t, fields: t.fields.map((f) => (f.key === 'note' ? { ...f, visible_when: undefined, required_when: undefined } : f)) };
+    expect(validateValues(onlyParty, { mode: 'detail', reason: '' }).values).toEqual({ mode: 'detail', reason: '' });
+    expect(validateValues(t, { mode: 'detail', reason: [] }).issues).toEqual([{ key: 'reason', code: 'invalid_type' }]);
+  });
+
   it('다시 보이면 필수 검사가 살아난다', () => {
     expect(validateValues(t, { mode: 'detail', reason: '사유' }).issues).toEqual([{ key: 'note', code: 'required' }]);
   });

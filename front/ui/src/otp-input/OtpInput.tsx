@@ -63,6 +63,8 @@ export function OtpInput({
           inputMode="numeric"
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
           maxLength={1}
+          // 첫 빈 칸 뒤 칸은 Tab 순서에서 뺀다 — 포커스를 첫 빈 칸으로 되돌리므로 Tab 으로 묶음을 빠져나가지 못하게 된다
+          tabIndex={i > value.length ? -1 : undefined}
           disabled={disabled}
           aria-label={`${label} ${i + 1}번째 자리`}
           aria-invalid={invalid || undefined}

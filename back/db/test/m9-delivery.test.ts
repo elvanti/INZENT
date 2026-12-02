@@ -161,7 +161,7 @@ describe('청구 상태 집계', () => {
 });
 
 describe('취소된 청구의 전송 기록(0041)', () => {
-  it('sending 청구를 취소하면 대기 기록은 취소되고, 진행 중 기록의 결과는 기록만 남는다(대상·청구 상태 그대로)', SLOW, async () => {
+  it('sending 청구를 취소하면 대기 기록은 취소되고, 진행 중 기록의 끝난 결과는 대상에도 남는다(청구 상태 그대로)', SLOW, async () => {
     const cl = await sendingClaim();
     const queued = await start(cl, 0);
     const flying = await start(cl, 1);
@@ -172,7 +172,7 @@ describe('취소된 청구의 전송 기록(0041)', () => {
     expect(await st(queued)).toBe('canceled');
     await setTx(flying, 'delivered');
     expect(await st(flying)).toBe('delivered');
-    expect(await statuses(cl)).toEqual({ claim: 'canceled', targets: ['canceled', 'sending'] });
+    expect(await statuses(cl)).toEqual({ claim: 'canceled', targets: ['canceled', 'delivered'] });
   });
 });
 

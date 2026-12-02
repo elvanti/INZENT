@@ -346,13 +346,14 @@ export function validateValues(t: AnyTemplate, values: Scope, opts: ValidateOpti
   }
 
   const { scope, visible } = resolveScope(t, values, opts.context);
-  // 조건(visible_when·required_when)이 읽는 키: 빈 값('')도 조건 결과를 바꾸므로 저장 결과에서 지우지 않는다
-  const referenced = new Set(
-    t.fields.flatMap((f) => [
+  // 조건(필드 visible_when·required_when, 당사자 required_when)이 읽는 키: 빈 값('')도 조건 결과를 바꾸므로 저장 결과에서 지우지 않는다
+  const referenced = new Set([
+    ...t.fields.flatMap((f) => [
       ...(f.visible_when ? referencedKeys(f.visible_when) : []),
       ...(f.required_when ? referencedKeys(f.required_when) : []),
     ]),
-  );
+    ...t.parties.flatMap((p) => (p.required_when ? referencedKeys(p.required_when) : [])),
+  ]);
   const cleaned: Record<string, unknown> = {};
   for (const f of t.fields) {
     if (!visible.has(f.key)) continue;
@@ -364,6 +365,9 @@ export function validateValues(t: AnyTemplate, values: Scope, opts: ValidateOpti
     }
     if (!isFilled(v)) {
       if (isRequired(f, scope)) issues.push({ key: f.key, code: 'required' });
+      // 빈 배열은 목록 필드(rows·multi_select)만 받는다 — 단일 값 필드에 [] 를 남기지 않게
+      else if (Array.isArray(v) && f.type !== 'rows' && f.type !== 'multi_select')
+        issues.push({ key: f.key, code: 'invalid_type' });
       else if (v !== undefined && v !== null && referenced.has(f.key)) cleaned[f.key] = v;
       continue;
     }

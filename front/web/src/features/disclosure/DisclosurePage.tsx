@@ -183,6 +183,8 @@ export function DisclosurePage() {
     setPdfs((fs) => fs.map((f) => (f.id === id ? { ...f, ...p } : f)));
   // 고객을 고르거나 지울 때마다 올린다. 열기가 끝났을 때 그 사이 고객이 바뀌었으면 결과를 버린다(다른 고객 결과가 섞이지 않게)
   const customerGen = useRef(0);
+  /** 지금 고른 고객의 생년월일 — 파일을 읽는(await) 사이 고객이 바뀌어도 최신 값으로 연다 */
+  const birthNow = useRef('');
   // gen 은 작업을 시작할 때 한 번 잡는다 — 중간에 고객이 바뀌면 남은 파일을 이전 생년월일로 열지 않고 멈춘다
   const openAll = async (files: PdfFile[], birth8: string, gen: number) => {
     for (const f of files) {
@@ -194,7 +196,6 @@ export function DisclosurePage() {
   };
 
   const addPdfs = async (e: ChangeEvent<HTMLInputElement>) => {
-    const gen = customerGen.current;
     const picked = [...(e.target.files ?? [])];
     e.target.value = '';
     const added = await Promise.all(
@@ -205,13 +206,16 @@ export function DisclosurePage() {
         status: 'reading' as const,
       })),
     );
+    // 바이트를 다 읽은 뒤의 고객으로 연다(읽는 사이 고객을 바꿨으면 바뀐 고객으로, 지웠으면 잠근 채)
+    const gen = customerGen.current;
     setReport(null);
     setPdfs((fs) => [...fs, ...added]);
-    await openAll(added, customer?.birth8 ?? '', gen);
+    await openAll(added, birthNow.current, gen);
   };
   const pickCustomer = async (c: { name: string; rrnMasked: string }) => {
     const birth8 = birth8Of(c.rrnMasked);
     setCustomer({ name: c.name, birth8 });
+    birthNow.current = birth8;
     setCustomerQ('');
     // 고객이 바뀌면 이미 올린 파일도 전부 새 고객의 생년월일로 다시 연다 — 다른 사람의 PDF가 이 고객 결과에 섞이지 않게
     const gen = ++customerGen.current;
@@ -223,6 +227,7 @@ export function DisclosurePage() {
     setCustomerQ(q);
     if (!customer) return;
     setCustomer(null);
+    birthNow.current = '';
     customerGen.current += 1;
     // 고객을 지우면 열어 둔 파일도 잠근다(누구의 결과인지 모르는 채 판정이 남지 않게)
     setPdfs((fs) => fs.map((f) => ({ ...f, status: 'need-password', doc: undefined, error: NEED_CUSTOMER })));

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
 import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
 import { Button, Notice, TextField } from '@bozone/ui';
@@ -30,7 +30,10 @@ export function SignFlow() {
   const [busy, setBusy] = useState(false);
   // 지금 화면의 링크. 다른 링크로 바뀐 뒤 끝난 앞 링크의 응답(열기·제출)은 버린다
   const current = useRef(token);
-  current.current = token;
+  // 렌더가 아니라 커밋 뒤에 바꾼다(버려진 렌더가 화면의 링크 응답을 무효로 만들지 않게)
+  useLayoutEffect(() => {
+    current.current = token;
+  }, [token]);
 
   useEffect(() => {
     // 링크가 바뀌면 앞 링크에서 받은 서명·이름·확인 상태를 버린다(다른 사람 링크에 앞 서명이 제출되지 않게)
@@ -64,19 +67,21 @@ export function SignFlow() {
 
   const verify = async (e: FormEvent) => {
     e.preventDefault();
+    const mine = token;
     setBusy(true);
     setError(null);
     try {
       const r = await signApi.verify(token!, birth);
+      if (current.current !== mine) return; // 그 사이 다른 링크로 바뀌었다
       if (r.ok) setStep('sign');
       else if (r.status === 'locked') {
         setStep('closed');
         setMessage(CLOSED.locked!);
       } else setError(`생년월일이 맞지 않습니다. 남은 기회 ${r.remainingAttempts}번`);
     } catch (err) {
-      setError(apiErrorOf(err).message);
+      if (current.current === mine) setError(apiErrorOf(err).message);
     } finally {
-      setBusy(false);
+      if (current.current === mine) setBusy(false);
     }
   };
 

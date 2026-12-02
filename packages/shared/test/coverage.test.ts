@@ -265,6 +265,10 @@ describe('정규화(3단계)', () => {
     const b = parsePolicyText('상품명: 상품\n2020.01.01 ~ 100세 만기\n30년납\n암진단비 | 1,000만원');
     expect([b.rawPeriodText, b.rawPaymentTermText]).toEqual(['2020.01.01 ~ 100세 만기', '30년납']);
     expect(parseAndNormalizePolicy('상품명: 상품\n2020.01.01 ~ 100세 만기\n30년납\n암진단비 | 1,000만원', opts).policy.paymentYears).toBe(30);
+    // '만기' 없는 나이 만기도 그 나이를 지킨다(기본값 100세로 바꾸지 않음)
+    const age = parseAndNormalizePolicy('상품명: 상품\n2020.01.01 ~ 90세\n30년납\n암진단비 | 1,000만원', opts);
+    expect(age.policy.endDate).toBe('90세 만기');
+    expect(age.warnings.join(' ')).not.toContain('만기를');
     // 블록형: 이름표 없는 금액(특약)이 보험료로 잡히지 않고, 보험료와 같은 금액의 특약도 빠지지 않는다
     const c = parsePolicyText('상품명: 상품\n일반암진단비\n30000000원\n월납입보험료: 50000원\n응급실내원비\n50000원');
     expect(c.rawMonthlyPremiumText).toBe('50000원');

@@ -49,7 +49,8 @@ type RunState =
   | { kind: 'running' }
   /** 재래핑이 끝나 활성화 요청 중 — 이때는 중단할 수 없다(서버가 활성화할 수 있다) */
   | { kind: 'activating' }
-  | { kind: 'paused'; message: string }
+  /** first: 처음 진행이 아무것도 보내지 않고 멈췄다 — 이어서 진행도 처음 진행으로 본다(이상 신호 검사 유지) */
+  | { kind: 'paused'; message: string; first?: boolean }
   /** 이 기기로 풀 수 없는 DEK(N1). 활성화할 수 없어 등록을 취소하도록 안내한다 */
   | { kind: 'incomplete'; ids: string[] }
   | { kind: 'failed'; message: string };
@@ -192,6 +193,8 @@ export function EnrollApproveView() {
       if (r.kind === 'paused')
         return setRun({
           kind: 'paused',
+          // 보내기를 시도했으면 응답을 못 받았어도 커밋됐을 수 있다 — 그때는 재개로 본다(정상 등록을 이상 신호로 막지 않게)
+          first: !resumed && !r.sent,
           message:
             r.reason === 'mfa'
               ? '본인 확인(2단계 인증)이 필요해 멈췄습니다.'
@@ -404,8 +407,8 @@ export function EnrollApproveView() {
               </Notice>
               <Button
                 onClick={() => {
-                  // 첫 진행이 아무것도 올리지 못하고 멈췄으면 아직 '처음 진행'이다 — 이상 신호(남이 먼저 채움) 검사를 이어 간다
-                  const first = !phase.resumed && (progress?.done ?? 0) === 0;
+                  // 첫 진행이 아무것도 보내지 않고 멈췄으면 아직 '처음 진행'이다 — 이상 신호(남이 먼저 채움) 검사를 이어 간다
+                  const first = run.kind === 'paused' && run.first === true;
                   void startRewrap(
                     phase.enrollmentId,
                     phase.deviceId,

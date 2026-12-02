@@ -160,15 +160,15 @@ CREATE TRIGGER claim_cancel_transmissions AFTER UPDATE OF status ON app.claim
 
 CREATE OR REPLACE FUNCTION app.claim_transmission_after() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp AS $$
-DECLARE v_claim uuid;
+DECLARE v_claim uuid; v_canceled boolean;
 BEGIN
   SELECT t.claim_id INTO v_claim FROM app.claim_target t WHERE t.id = NEW.claim_target_id;
-  -- 취소된 청구: 전송 결과는 이 기록에만 남기고 대상·청구 상태는 움직이지 않는다(대기 기록 취소는 위 트리거가 대상까지 canceled 로)
-  IF NEW.status <> 'canceled' AND EXISTS (SELECT 1 FROM app.claim c WHERE c.id = v_claim AND c.status = 'canceled') THEN
-    RETURN NULL;
-  END IF;
+  v_canceled := EXISTS (SELECT 1 FROM app.claim c WHERE c.id = v_claim AND c.status = 'canceled');
+  -- 취소된 청구: 진행 중이던 전송의 끝난 결과(delivered·failed)는 대상에도 남긴다(sending 으로 남아 진행 중으로 세지 않게).
+  -- 청구 상태는 움직이지 않는다(롤업 없음). 끝나지 않은 상태로의 변경은 무시한다(대기 기록 취소는 위 트리거가 대상까지 canceled 로)
+  IF v_canceled AND NEW.status NOT IN ('delivered','failed','canceled') THEN RETURN NULL; END IF;
   UPDATE app.claim_target SET status = NEW.status::text::app.target_status WHERE id = NEW.claim_target_id;
-  IF NEW.status IN ('delivered','failed','canceled') THEN PERFORM app.claim_delivery_rollup(v_claim); END IF;
+  IF NOT v_canceled AND NEW.status IN ('delivered','failed','canceled') THEN PERFORM app.claim_delivery_rollup(v_claim); END IF;
   RETURN NULL;
 END $$;
 
@@ -209,7 +209,9 @@ BEGIN
   IF NULLIF(current_setting('app.user_id', true), '') IS NOT NULL THEN RAISE EXCEPTION 'signing link: public context only'; END IF;
   SELECT claim_id INTO v_claim FROM app.signature_request WHERE token_hash = p_token_hash;
   IF v_claim IS NULL THEN RAISE EXCEPTION 'signing link not usable'; END IF;
-  PERFORM 1 FROM app.claim WHERE id = v_claim FOR SHARE;
+  -- SHARE 면 같은 링크 동시 호출 둘이 모두 청구를 쥔 채 요청 잠금을 기다리고, 먼저 간 제출의 청구 UPDATE(signed)가 교착된다.
+  -- UPDATE 와 같은 세기(NO KEY UPDATE)로 잠가 청구에서 줄 세운다(자식 행의 FK KEY SHARE 는 막지 않는다)
+  PERFORM 1 FROM app.claim WHERE id = v_claim FOR NO KEY UPDATE;
   SELECT * INTO r FROM app.signature_request WHERE token_hash = p_token_hash FOR UPDATE;
   IF r.id IS NULL THEN RAISE EXCEPTION 'signing link not usable'; END IF;
   PERFORM app.sigreq_public_ctx(r.tenant_id);

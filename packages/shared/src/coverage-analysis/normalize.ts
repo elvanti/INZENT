@@ -106,8 +106,10 @@ export function normalizePolicy(raw: RawParsedPolicy, opts: NormalizeOptions): N
   } else {
     const single = SINGLE_RE.exec(raw.rawPeriodText);
     if (single) startDate = normalizeDate(single[1] as string);
-    const age = /(\d{2,3}\s*세\s*만기)/.exec(raw.rawPeriodText);
-    if (age) endDate = (age[1] as string).replace(/\s+/g, '');
+    // 파서(PERIOD_RE)는 '~ 90세' 처럼 '만기' 없는 나이도 받는다 — 같은 꼴을 읽어 그 나이를 지킨다
+    const age =
+      /[~～-][^~～]*?(\d{2,3})\s*세/.exec(raw.rawPeriodText) ?? /(\d{2,3})\s*세\s*만기/.exec(raw.rawPeriodText);
+    if (age) endDate = `${age[1]}세 만기`;
   }
   if (!startDate) {
     startDate = toLocalDateString(opts.today);

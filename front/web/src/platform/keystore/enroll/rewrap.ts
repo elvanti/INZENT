@@ -38,7 +38,8 @@ export type RewrapResult =
   /** 이 기기로 풀 수 없는 DEK가 남아 활성화가 막힌다(N1). 사람이 확인하면 건너뛰기(D-055) 뒤 다시 돌린다 */
   | { kind: 'incomplete'; progress: RewrapProgress; unrecoverable: string[] }
   /** 중단(재인증 거절·서버 혼잡·사용자 중단). 같은 등록으로 다시 부르면 남은 것부터 이어 간다 */
-  | { kind: 'paused'; reason: 'mfa' | 'retry' | 'aborted'; progress: RewrapProgress };
+  /** sent: 래핑본 보내기를 한 번이라도 시도했다(응답을 못 받아도 서버에 들어갔을 수 있다) */
+  | { kind: 'paused'; reason: 'mfa' | 'retry' | 'aborted'; progress: RewrapProgress; sent: boolean };
 
 /** 목록의 새 기기(id·공개키 지문)가 사람이 확인한 것과 다르다. 이어 가면 안 되는 종료 상태다(등록 취소 안내, 검토 L2) */
 export class FingerprintMismatch extends Error {
@@ -70,9 +71,10 @@ export async function runRewrap(
   const unrecoverable: string[] = [];
   let retried = false;
   let submitted = 0;
+  let sent = false;
   let after: string | undefined;
   const fp = expected.fingerprint.toLowerCase();
-  const stop = (reason: 'mfa' | 'retry' | 'aborted'): RewrapResult => ({ kind: 'paused', reason, progress });
+  const stop = (reason: 'mfa' | 'retry' | 'aborted'): RewrapResult => ({ kind: 'paused', reason, progress, sent });
   try {
     for (;;) {
       if (opts.signal?.aborted) return stop('aborted');
@@ -86,7 +88,7 @@ export async function runRewrap(
       if (wraps.length > 0) {
         if (opts.signal?.aborted) return stop('aborted');
         const r = await withRecovery(
-          () => port.submit(wraps),
+          () => ((sent = true), port.submit(wraps)),
           port,
           () => (retried = true),
         );

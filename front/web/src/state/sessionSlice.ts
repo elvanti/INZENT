@@ -24,7 +24,10 @@ export const sessionSlice = createSlice({
      * 그 사이 로그아웃했거나 다른 사람으로 로그인했을 때 무시한다(세션을 되살리거나 남의 세션을 덮지 않게)
      */
     setSession: (s, a: PayloadAction<{ accessToken: string; me: Me; guard?: boolean }>) =>
-      a.payload.guard && (s.status !== 'authenticated' || s.me?.user.id !== a.payload.me.user.id)
+      a.payload.guard &&
+      (s.status !== 'authenticated' ||
+        s.me?.user.id !== a.payload.me.user.id ||
+        s.me?.activeTenantId !== a.payload.me.activeTenantId) // 같은 사람이라도 그 사이 조직을 바꿨으면 늦은 응답이 되돌리지 않게
         ? s
         : { status: 'authenticated', accessToken: a.payload.accessToken, me: a.payload.me, endedBy: null },
     /** refresh 결과 반영. 그 사이 세션이 끝났으면(anonymous) 무시한다(로그아웃 뒤 늦게 끝난 refresh가 토큰을 되살리지 않게) */
