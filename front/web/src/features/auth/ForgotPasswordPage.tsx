@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
-import styles from './components/auth.module.css';
+import page from '@bozone/ui/styles/page.module.css';
 import { apiErrorOf, authApi } from '../../platform/api';
 
 export function ForgotPasswordPage() {
@@ -30,7 +30,7 @@ export function ForgotPasswordPage() {
           가입된 이메일이면 재설정 링크를 보냈습니다. 링크는 30분 동안 한 번만 쓸 수 있습니다.
         </Notice>
       ) : (
-        <form className={styles.form} onSubmit={submit} noValidate>
+        <form className={page.form} onSubmit={submit} noValidate>
           <TextField
             label="이메일"
             type="email"

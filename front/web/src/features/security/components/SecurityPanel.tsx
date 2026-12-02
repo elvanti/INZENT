@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, MaskedText, Notice, TextField } from '@bozone/ui';
+import { Badge, Button, MaskedText, Notice, Panel, TextField } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { apiErrorOf, authApi } from '../../../platform/api';
 import { keystore } from '../../../platform/keystore';
 import { selectSession, sessionActions } from '../../../state/sessionSlice';
@@ -12,12 +13,12 @@ import styles from './security.module.css';
 /** 보안 설정: 2단계 인증(TOTP) 등록·복구 코드, 이 기기의 암호 키 등록. 둘 다 있어야 고객 민감 정보를 다룰 수 있다 */
 export function SecurityPanel() {
   return (
-    <div className={styles.stack}>
+    <div className={page.stack}>
       <TotpSection />
       <DeviceSection />
-      <nav className={styles.panel} aria-label="기기·키 관리">
+      <Panel as="nav" aria-label="기기·키 관리">
         <Link to="/security/devices">내 기기 관리(추가·승인·폐기)</Link>
-      </nav>
+      </Panel>
     </div>
   );
 }
@@ -53,15 +54,14 @@ function TotpSection() {
   };
 
   return (
-    <section className={styles.panel} aria-labelledby="totp-h">
-      <div className={styles.panelHead}>
-        <h2 id="totp-h" className={styles.subtitle}>
-          2단계 인증
-        </h2>
+    <Panel
+      title="2단계 인증"
+      actions={
         <Badge tone={me.security.totpEnabled ? 'success' : 'warning'}>
           {me.security.totpEnabled ? '사용 중' : '설정 필요'}
         </Badge>
-      </div>
+      }
+    >
       {codes ? (
         <>
           <Notice tone="warning">
@@ -77,17 +77,17 @@ function TotpSection() {
           </Button>
         </>
       ) : me.security.totpEnabled ? (
-        <p className={styles.muted}>로그인과 민감 정보 열람 때 인증 앱의 코드를 확인합니다.</p>
+        <p className={page.muted}>로그인과 민감 정보 열람 때 인증 앱의 코드를 확인합니다.</p>
       ) : setup ? (
-        <form className={styles.stack} onSubmit={confirm} noValidate>
-          <p className={styles.muted}>
+        <form className={page.stack} onSubmit={confirm} noValidate>
+          <p className={page.muted}>
             인증 앱(Google Authenticator 등)에서 &lsquo;설정 키 입력&rsquo;을 고르고 아래 키를 넣은 뒤, 앱에 뜬 6자리
             코드를 입력하세요.
           </p>
-          <span id="totp-key-label" className={styles.label}>
+          <span id="totp-key-label" className={page.label}>
             설정 키
           </span>
-          <MaskedText labelledBy="totp-key-label" className={styles.secret}>
+          <MaskedText labelledBy="totp-key-label" className={page.secret}>
             {setup.secret.replace(/(.{4})/g, '$1 ').trim()}
           </MaskedText>
           <TextField
@@ -104,7 +104,7 @@ function TotpSection() {
         </form>
       ) : (
         <>
-          <p className={styles.muted}>
+          <p className={page.muted}>
             고객 민감 정보(주민번호·계좌 등)를 열거나, 새 기기를 승인하거나, 키 분실을 선언하려면 2단계 인증이
             필요합니다.
           </p>
@@ -118,7 +118,7 @@ function TotpSection() {
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }
 
@@ -163,18 +163,17 @@ function DeviceSection() {
   };
 
   return (
-    <section className={styles.panel} aria-labelledby="device-h">
-      <div className={styles.panelHead}>
-        <h2 id="device-h" className={styles.subtitle}>
-          이 기기의 암호 키
-        </h2>
-        {state ? (
+    <Panel
+      title="이 기기의 암호 키"
+      actions={
+        state ? (
           <Badge tone={state.kind === 'linked' ? 'success' : 'warning'}>
             {state.kind === 'linked' ? '등록됨' : '등록 필요'}
           </Badge>
-        ) : null}
-      </div>
-      <p className={styles.muted}>
+        ) : null
+      }
+    >
+      <p className={page.muted}>
         고객 민감 정보는 이 기기에서 암호화되고, 등록된 기기에서만 풀 수 있습니다. 서버는 원문을 볼 수 없습니다.
       </p>
       {state?.kind === 'none_first' ? (
@@ -205,6 +204,6 @@ function DeviceSection() {
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }

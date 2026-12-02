@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { canChangeMemberRole, roleCan } from '@bozone/shared';
-import { Badge, Button, Notice, Select, TextField, useToast } from '@bozone/ui';
+import { Badge, Button, Notice, Panel, Select, TextField, useToast } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import type { TenantRole } from '../../../platform/api/auth';
 import type { ListMembersApiResponse } from '../../../platform/api/generated';
@@ -15,7 +16,6 @@ import {
   useListMembersQuery,
   useRevokeAssistantAssignmentMutation,
 } from '../api';
-import styles from './org.module.css';
 
 type Member = ListMembersApiResponse['members'][number];
 
@@ -25,7 +25,7 @@ export function OrganizationPanel() {
   if (!active || !roleCan(active.role, 'member.manage'))
     return <Notice>조직 관리는 소유자와 관리자만 할 수 있습니다.</Notice>;
   return (
-    <div className={styles.stack}>
+    <div className={page.stack}>
       <MembersSection myRole={active.role} />
       <InviteSection myRole={active.role} />
       <AssignSection />
@@ -61,24 +61,21 @@ function MembersSection({ myRole }: { myRole: TenantRole }) {
     }
   };
   return (
-    <section className={styles.panel} aria-labelledby="mem-h">
-      <h2 id="mem-h" className={styles.subtitle}>
-        구성원
-      </h2>
+    <Panel title="구성원">
       {members.isError ? (
         <Notice role="alert" tone="danger">
           {errorOf(members.error).message}
         </Notice>
       ) : null}
-      <ul className={styles.list} aria-label="구성원 목록">
+      <ul className={page.list} aria-label="구성원 목록">
         {members.data?.members.map((m) => {
           const choices = choicesFor(m);
           const editable = choices.some((r) => r !== m.role);
           return (
-            <li key={m.userId} className={styles.memberRow}>
+            <li key={m.userId} className={page.memberRow}>
               <span>
                 <strong>{m.name}</strong>
-                <span className={styles.muted}> {m.email}</span>
+                <span className={page.muted}> {m.email}</span>
               </span>
               {editable ? (
                 <Select
@@ -94,7 +91,7 @@ function MembersSection({ myRole }: { myRole: TenantRole }) {
           );
         })}
       </ul>
-    </section>
+    </Panel>
   );
 }
 
@@ -124,11 +121,8 @@ function InviteSection({ myRole }: { myRole: TenantRole }) {
     }
   };
   return (
-    <section className={styles.panel} aria-labelledby="inv-h">
-      <h2 id="inv-h" className={styles.subtitle}>
-        구성원 초대
-      </h2>
-      <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
+    <Panel title="구성원 초대">
+      <form className={page.stack} onSubmit={(e) => void submit(e)} noValidate>
         <TextField
           label="이메일"
           type="email"
@@ -158,7 +152,7 @@ function InviteSection({ myRole }: { myRole: TenantRole }) {
           초대 보내기
         </Button>
       </form>
-    </section>
+    </Panel>
   );
 }
 
@@ -184,11 +178,8 @@ function AssignSection() {
   };
   const activeItems = (list.data?.items ?? []).filter((a) => !a.revokedAt);
   return (
-    <section className={styles.panel} aria-labelledby="as-h">
-      <h2 id="as-h" className={styles.subtitle}>
-        보조자 배정
-      </h2>
-      <p className={styles.muted}>
+    <Panel title="보조자 배정">
+      <p className={page.muted}>
         보조자는 배정된 설계사의 고객·청구를 함께 다룹니다(민감 정보 복호화는 설계사 기기에서만).
       </p>
       {members.isLoading || list.isLoading ? <p role="status">불러오는 중…</p> : null}
@@ -199,9 +190,9 @@ function AssignSection() {
         </Notice>
       ) : null}
       {activeItems.length ? (
-        <ul className={styles.list} aria-label="배정 목록">
+        <ul className={page.list} aria-label="배정 목록">
           {activeItems.map((a) => (
-            <li key={`${a.assistantUserId}-${a.plannerUserId}`} className={styles.panelHead}>
+            <li key={`${a.assistantUserId}-${a.plannerUserId}`} className={page.spread}>
               <span>
                 {nameOf(a.assistantUserId)} → {nameOf(a.plannerUserId)}
               </span>
@@ -252,6 +243,6 @@ function AssignSection() {
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }

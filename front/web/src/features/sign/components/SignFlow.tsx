@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent }
 import { useLocation } from 'react-router';
 import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
 import { Button, Notice, TextField } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { apiErrorOf } from '../../../platform/api/client';
 import { encryptBytesForRecipients, sha256Hex } from '../../../platform/keystore';
 import { signApi, type OpenResult } from '../api';
 import { previewText } from '../model/preview';
 import { PARTY_ROLE_LABELS } from '../model/roles';
-import styles from './sign.module.css';
 import { SignaturePad } from './SignaturePad';
 
 const CLOSED: Record<string, string> = {
@@ -134,8 +134,8 @@ export function SignFlow() {
         </Notice>
       ) : null}
       {step === 'verify' ? (
-        <form className={styles.form} onSubmit={(e) => void verify(e)} noValidate>
-          <p className={styles.muted}>본인 확인을 위해 피보험자의 생년월일을 입력해 주세요.</p>
+        <form className={page.form} onSubmit={(e) => void verify(e)} noValidate>
+          <p className={page.note}>본인 확인을 위해 피보험자의 생년월일을 입력해 주세요.</p>
           <TextField label="생년월일" type="date" required value={birth} onChange={(e) => setBirth(e.target.value)} />
           {error ? (
             <Notice role="alert" tone="danger">
@@ -148,9 +148,9 @@ export function SignFlow() {
         </form>
       ) : null}
       {step === 'sign' && info ? (
-        <div className={styles.form}>
+        <div className={page.form}>
           {info.roles.map((r) => (
-            <section key={r} className={styles.form} aria-label={`${PARTY_ROLE_LABELS[r] ?? r} 서명`}>
+            <section key={r} className={page.form} aria-label={`${PARTY_ROLE_LABELS[r] ?? r} 서명`}>
               <TextField
                 label={`${PARTY_ROLE_LABELS[r] ?? r} 이름`}
                 required
@@ -167,7 +167,7 @@ export function SignFlow() {
               />
             </section>
           ))}
-          <p className={styles.muted}>서명 이미지는 이 휴대폰에서 암호화되어 담당 설계사만 열 수 있습니다.</p>
+          <p className={page.note}>서명 이미지는 이 휴대폰에서 암호화되어 담당 설계사만 열 수 있습니다.</p>
           {error ? (
             <Notice role="alert" tone="danger">
               {error}

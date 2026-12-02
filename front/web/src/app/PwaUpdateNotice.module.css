@@ -1,0 +1,16 @@
+/* PWA 업데이트 안내(화면 아래 고정) */
+.root {
+  position: fixed;
+  right: 0;
+  bottom: var(--space-4);
+  left: 0;
+  z-index: var(--z-index-toast);
+  width: min(32rem, calc(100% - var(--space-8)));
+  margin: 0 auto;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

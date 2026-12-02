@@ -1,14 +1,14 @@
 // 고객 계좌(2026-11-28): 은행 이름·별칭만 평문 목록, 계좌번호·예금주는 이 기기에서 암호화·복호화
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, MaskedText, Notice, TextField } from '@bozone/ui';
+import { Badge, Button, MaskedText, Notice, Panel, TextField } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { operationError } from '../../../platform/api/operationError';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
 import { useDeleteCustomerAccountMutation, useGetFeaturesQuery, useListCustomerAccountsQuery } from '../api';
 import { addAccount, readAccount, type AccountPlain } from '../flows';
-import styles from './customers.module.css';
 
 const EMPTY = { bankName: '', number: '', holderName: '', label: '' };
 
@@ -54,20 +54,14 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
   const canSave = f && f.bankName.trim() && f.number.trim() && f.holderName.trim();
 
   return (
-    <section className={styles.panel} aria-labelledby="acc-h">
-      <div className={styles.panelHead}>
-        <h2 id="acc-h" className={styles.subtitle}>
-          계좌 (암호화)
-        </h2>
-        <Badge tone="info">이 기기에서만 열림</Badge>
-      </div>
+    <Panel title="계좌 (암호화)" actions={<Badge tone="info">이 기기에서만 열림</Badge>}>
       {!ready ? (
         <Notice tone="warning">
           계좌를 저장·열람하려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다. <Link to="/security">보안 설정</Link>
         </Notice>
       ) : null}
       {list.data?.items.length ? (
-        <ul className={styles.list}>
+        <ul className={page.list}>
           {list.data.items.map((a) => (
             <li key={a.id}>
               <strong>{a.bankName}</strong>
@@ -89,7 +83,7 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
           ))}
         </ul>
       ) : (
-        <p className={styles.muted}>저장된 계좌가 없습니다.</p>
+        <p className={page.muted}>저장된 계좌가 없습니다.</p>
       )}
       {f ? (
         <>
@@ -121,7 +115,7 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
             value={f.label}
             onChange={(e) => setF({ ...f, label: e.target.value })}
           />
-          <div className={styles.pager}>
+          <div className={page.pager}>
             <Button variant="secondary" onClick={() => setF(null)}>
               취소
             </Button>
@@ -131,7 +125,7 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
           </div>
         </>
       ) : ready ? (
-        <div className={styles.pager}>
+        <div className={page.pager}>
           <Button variant="secondary" onClick={() => setF(EMPTY)}>
             계좌 추가
           </Button>
@@ -142,6 +136,6 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }

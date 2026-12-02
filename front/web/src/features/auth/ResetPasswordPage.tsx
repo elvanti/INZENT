@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
-import styles from './components/auth.module.css';
+import page from '@bozone/ui/styles/page.module.css';
 import { fragmentToken } from './flows';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { PASSWORD_MIN } from './model/roles';
@@ -38,7 +38,7 @@ export function ResetPasswordPage() {
           비밀번호를 바꿨습니다. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.
         </Notice>
       ) : (
-        <form className={styles.form} onSubmit={submit} noValidate>
+        <form className={page.form} onSubmit={submit} noValidate>
           <TextField
             label="새 비밀번호"
             type="password"

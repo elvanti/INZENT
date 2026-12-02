@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
 import { PASSWORD_MIN } from './model/roles';
-import styles from './components/auth.module.css';
+import page from '@bozone/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectIsAuthenticated } from '../../state/sessionSlice';
@@ -52,7 +52,7 @@ export function SignupPage() {
         </Link>
       }
     >
-      <form className={styles.form} onSubmit={submit} noValidate>
+      <form className={page.form} onSubmit={submit} noValidate>
         <TextField
           label="이름"
           required
@@ -93,7 +93,7 @@ export function SignupPage() {
             {error}
           </Notice>
         ) : null}
-        <p className={styles.muted}>
+        <p className={page.note}>
           가입 직후 <Link to="/legal">서비스 이용약관·개인정보 처리방침·처리 위탁</Link>에 동의해야 서비스를 쓸 수
           있습니다.
         </p>

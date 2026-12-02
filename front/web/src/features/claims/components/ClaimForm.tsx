@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { buildRenderModel, type ClaimTemplate, type Field as TemplateField, type RenderField } from '@bozone/shared';
 import { Badge, Button, Checkbox, Field, RadioGroup, Select, SensitiveField, TextField, Textarea } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { setFieldValue, type Values } from '../model/formState';
 import styles from './ClaimForm.module.css';
 
@@ -46,7 +47,7 @@ function FieldInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode
             options={rf.options}
             invalid={Boolean(error)}
           />
-          {error ? <p className={styles.error}>{error}</p> : null}
+          {error ? <p className={page.error}>{error}</p> : null}
         </div>
       );
     case 'multi_select': {
@@ -101,7 +102,7 @@ function FieldInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode
             ]}
             invalid={Boolean(error)}
           />
-          {error ? <p className={styles.error}>{error}</p> : null}
+          {error ? <p className={page.error}>{error}</p> : null}
         </div>
       );
     default:
@@ -140,7 +141,7 @@ function RowsInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode;
   };
   return (
     <div className={styles.group}>
-      <p className={styles.sectionTitle}>
+      <p className={page.subtitle}>
         {field.label}
         {rf.required && ' (필수)'}
       </p>
@@ -166,7 +167,7 @@ function RowsInput({ rf, error, onChange }: { rf: RenderField; error: ReactNode;
       <Button variant="secondary" disabled={rows.length >= max} onClick={() => onChange([...rows, {}])}>
         행 추가{rows.length >= max ? `(최대 ${max}행)` : ''}
       </Button>
-      {error ? <p className={styles.error}>{error}</p> : null}
+      {error ? <p className={page.error}>{error}</p> : null}
     </div>
   );
 }
@@ -209,7 +210,7 @@ export function ClaimFields({
     <>
       {model.sections.map((s) => (
         <section key={s.key} className={styles.section} aria-label={s.label}>
-          <h2 className={styles.sectionTitle}>{s.label}</h2>
+          <h2 className={page.subtitle}>{s.label}</h2>
           {s.description && <p className={styles.help}>{s.description}</p>}
           {s.fields.some((rf) => rf.field.key === DETAIL_MODE) ? (
             <div data-testid={`field-${DETAIL_MODE}`}>

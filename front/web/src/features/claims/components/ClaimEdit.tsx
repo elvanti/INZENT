@@ -10,7 +10,19 @@ import {
   type ClaimAccidentType,
   type InsuranceLine,
 } from '@bozone/shared';
-import { Button, Checkbox, Dialog, Notice, RadioGroup, Select, TextField, useToast } from '@bozone/ui';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  Notice,
+  PageHeader,
+  Panel,
+  RadioGroup,
+  Select,
+  TextField,
+  useToast,
+} from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { generatedApi } from '../../../platform/api/generated';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
@@ -307,13 +319,13 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
 
   return (
     <>
-      <h1 className={styles.title}>{id ? `청구 ${existing.data?.claimNo}번 수정` : '청구 작성'}</h1>
-      <form className={styles.stack} onSubmit={(e) => void submit(e)} noValidate>
+      <PageHeader title={id ? `청구 ${existing.data?.claimNo}번 수정` : '청구 작성'} />
+      <form className={page.stack} onSubmit={(e) => void submit(e)} noValidate>
         {/* 저장 중 바꾼 입력은 저장되지 않으므로 잠근다(제출 시점 값을 보낸다, 검토 I9). 저장 버튼은 밖에 둬 포커스·진행 상태를 유지 */}
-        <div className={styles.stack} inert={busy || reloading} data-testid="claim-inputs">
-          <section className={styles.panel} aria-label="기본 정보">
+        <div className={page.stack} inert={busy || reloading} data-testid="claim-inputs">
+          <Panel aria-label="기본 정보">
             {id ? (
-              <p className={styles.muted}>{CLAIM_LINE_LABELS[line]}</p>
+              <p className={page.muted}>{CLAIM_LINE_LABELS[line]}</p>
             ) : (
               <>
                 <Select
@@ -364,7 +376,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
               onChange={(e) => (setInsuredName(e.target.value), setCustomerId(null), setCustomerQ(e.target.value))}
             />
             {found.data && customerQ ? (
-              <ul className={styles.list} aria-label="고객 검색 결과">
+              <ul className={page.list} aria-label="고객 검색 결과">
                 {found.data.items.map((c) => (
                   <li key={c.id}>
                     <Button
@@ -377,7 +389,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
                   </li>
                 ))}
                 {found.data.items.length === 0 ? (
-                  <li className={styles.muted}>일치하는 고객이 없습니다. 입력한 이름으로 저장됩니다.</li>
+                  <li className={page.muted}>일치하는 고객이 없습니다. 입력한 이름으로 저장됩니다.</li>
                 ) : null}
               </ul>
             ) : null}
@@ -391,7 +403,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
               ]}
             />
             {signMode === 'untact' ? (
-              <p className={styles.muted}>
+              <p className={page.muted}>
                 비대면 서명은 등록된 고객(생년월일 또는 주민번호 있음)을 피보험자로 골라야 링크를 만들 수 있습니다.
               </p>
             ) : null}
@@ -411,9 +423,9 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
               onChange={(e) => setAccidentDate(e.target.value)}
             />
             <Checkbox label="피보험자가 미성년자입니다" checked={minor} onCheckedChange={setMinor} />
-          </section>
+          </Panel>
           {id && hasSensitive ? (
-            <section className={styles.panel} aria-label="민감 항목">
+            <Panel aria-label="민감 항목">
               {unreadable === 'reentry' ? (
                 <Notice tone="warning">
                   새로 입력한 값이 저장된 민감 항목 전체를 대체합니다(다른 기기에서 열 수 있었던 값도 사라짐). 아무것도
@@ -424,7 +436,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
                 </Notice>
               ) : null}
               {sensOpen ? (
-                <p className={styles.muted}>민감 항목을 바꾸면 이미 받은 서명은 무효가 되어 다시 받아야 합니다.</p>
+                <p className={page.muted}>민감 항목을 바꾸면 이미 받은 서명은 무효가 되어 다시 받아야 합니다.</p>
               ) : unreadable === 'notice' ? (
                 <Notice role="alert" tone="warning">
                   이 기기에서 저장된 민감 항목을 열 수 없습니다.{' '}
@@ -451,7 +463,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
                   <Link to="/security">보안 설정</Link>
                 </Notice>
               )}
-            </section>
+            </Panel>
           ) : null}
           <ClaimFields
             template={entry.template}

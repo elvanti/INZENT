@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button, Notice, Select, TextField, useToast } from '@bozone/ui';
+import { Button, Notice, Panel, Select, TextField, useToast } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useAppDispatch } from '../../../state/store';
 import { claimsApi, useListClaimPartiesQuery, useSetClaimPartiesMutation } from '../api';
@@ -42,17 +43,14 @@ export function PartiesPanel({ claimId, claimStatus }: { claimId: string; claimS
   const refresh = () => parties.refetch().unwrap();
 
   return (
-    <section className={styles.panel} aria-labelledby="parties-h">
-      <h2 id="parties-h" className={styles.subtitle}>
-        청구 당사자
-      </h2>
+    <Panel title="청구 당사자">
       {!d ? (
         parties.isError ? (
           <Notice role="alert" tone="danger">
             {errorOf(parties.error).message}
           </Notice>
         ) : (
-          <p role="status" className={styles.muted}>
+          <p role="status" className={page.muted}>
             불러오는 중…
           </p>
         )
@@ -77,7 +75,7 @@ export function PartiesPanel({ claimId, claimStatus }: { claimId: string; claimS
       ) : (
         <>
           {d.items.length ? (
-            <dl className={styles.dl}>
+            <dl className={page.dl}>
               {d.items.map((p) => (
                 <div key={p.role}>
                   <dt>{labels.get(p.role) ?? p.role}</dt>
@@ -92,7 +90,7 @@ export function PartiesPanel({ claimId, claimStatus }: { claimId: string; claimS
               ))}
             </dl>
           ) : !canEdit ? (
-            <p className={styles.muted}>등록된 당사자가 없습니다.</p>
+            <p className={page.muted}>등록된 당사자가 없습니다.</p>
           ) : null}
           {canEdit && missing.length ? (
             <Notice tone="warning">아직 적지 않은 필수 당사자: {missing.map((r) => r.label).join(', ')}</Notice>
@@ -119,7 +117,7 @@ export function PartiesPanel({ claimId, claimStatus }: { claimId: string; claimS
           ) : null}
         </>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -232,14 +230,14 @@ function PartiesForm({
   };
 
   return (
-    <form className={styles.stack} onSubmit={(e) => void save(e)} noValidate>
+    <form className={page.stack} onSubmit={(e) => void save(e)} noValidate>
       <Notice tone="info">
         내용이 바뀌면 이미 받은 서명은 무효가 되고 보낸 서명 링크는 취소됩니다. 주민등록번호는 여기에 적지 않습니다.
       </Notice>
       <Button variant="secondary" loading={filling} disabled={busy || locked} onClick={() => void prefill()}>
         고객 정보로 빈 칸 채우기
       </Button>
-      <div className={styles.stack} inert={busy} data-testid="party-inputs">
+      <div className={page.stack} inert={busy} data-testid="party-inputs">
         {base.roles.map((r) => {
           const p = items.find((x) => x.role === r.role)!;
           const note = notices.find((n) => n.role === r.role);
@@ -305,7 +303,7 @@ function PartiesForm({
           ) : null}
         </Notice>
       ) : null}
-      <div className={styles.partyActions}>
+      <div className={page.memberRow}>
         <Button variant="secondary" disabled={busy} onClick={() => onDone(true)}>
           취소
         </Button>

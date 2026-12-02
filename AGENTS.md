@@ -105,6 +105,7 @@ ESLint(`tooling/eslint`)가 막는 경계:
 | pages | `front/web/src/features/<이름>/<화면>Page.tsx` | 라우트 화면. `app/routes.tsx`가 feature `index.ts`로 가져온다 |
 
 - `front/ui` 컴포넌트는 폴더 하나에 `이름.tsx`·`이름.module.css`·`index.ts`를 둔다. 여러 부품이 같이 쓰는 CSS는 `front/ui/src/styles/`. 웹은 `@bozone/ui`로만 가져온다.
+- 여러 화면이 같이 쓰는 모양은 feature CSS에 복사하지 않는다. 레이아웃·글자는 `import page from '@bozone/ui/styles/page.module.css'`, 테두리 구역은 `Panel`, 화면 제목은 `PageHeader`를 쓴다. feature CSS에는 그 화면에만 있는 모양만 둔다.
 - 아래 계층은 위 계층을 import 하지 않는다(atoms ↛ molecules ↛ templates). `front/ui/test/layers.test.ts`가 검사한다.
 
 feature 폴더(`front/web/src/features/<이름>/`)는 같은 모양으로 둔다. 새 기능은 이 틀을 복사해 시작한다.

@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
-import { Badge, Button, Notice, RadioGroup, TextField, useToast } from '@bozone/ui';
+import { Badge, Button, Notice, Panel, RadioGroup, TextField, useToast } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi } from '../../claims';
 import { errorOf } from '../../../platform/api/errors';
 import { selectSession } from '../../../state/sessionSlice';
@@ -47,7 +48,7 @@ export function DeliveryPanel({ claimId }: { claimId: string }) {
   const isOwner = c.ownerUserId === me?.user.id;
   return (
     <section className={styles.stack} aria-labelledby="delivery-h">
-      <h2 id="delivery-h" className={styles.subtitle}>
+      <h2 id="delivery-h" className={page.subtitle}>
         청구서 보내기
       </h2>
       <p className={styles.muted}>
@@ -223,9 +224,9 @@ function TargetCard({
   };
 
   return (
-    <article className={styles.panel} aria-label={`${name} 발송`}>
+    <Panel as="article" aria-label={`${name} 발송`}>
       <div className={styles.actions}>
-        <h3 className={styles.subtitle}>{name}</h3>
+        <h3 className={page.subtitle}>{name}</h3>
         <Badge tone={done ? 'success' : target.status === 'failed' ? 'danger' : 'neutral'}>
           {done ? '발송 기록됨' : target.status === 'failed' ? '발송 실패 기록' : '발송 전'}
         </Badge>
@@ -290,9 +291,9 @@ function TargetCard({
       ) : null}
 
       {canRecord ? (
-        <form
+        <Panel
+          as="form"
           noValidate
-          className={styles.panel}
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
@@ -347,7 +348,7 @@ function TargetCard({
               결과 기록
             </Button>
           </div>
-        </form>
+        </Panel>
       ) : null}
 
       {!isOwner || target.documentFileId ? null : (
@@ -358,6 +359,6 @@ function TargetCard({
           {error}
         </Notice>
       ) : null}
-    </article>
+    </Panel>
   );
 }

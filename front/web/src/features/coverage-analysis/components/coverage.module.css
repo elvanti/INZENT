@@ -1,5 +1,55 @@
-/* 보장분석 화면 제목 */
-.title {
-  margin: 0 0 var(--space-4);
-  font: var(--font-headline);
+/* 보장분석 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
+.topRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.noShrink {
+  flex-shrink: 0;
+}
+.video {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+}
+.inputBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.save {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.summary {
+  display: grid;
+  gap: var(--space-3);
+}
+/* breakpoint.md(768px). @media 조건에는 var()를 쓸 수 없다(tokens.json 설명) */
+@media (min-width: 48rem) {
+  .summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.statValue {
+  margin: 0;
+  font: var(--font-label-lg);
+  color: var(--color-text-primary);
 }

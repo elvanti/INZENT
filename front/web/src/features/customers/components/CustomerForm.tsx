@@ -1,4 +1,4 @@
-import { cloneElement, useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import {
   analyzeRrn,
@@ -8,8 +8,8 @@ import {
   validateCustomerInput,
   type DrivingType,
 } from '@bozone/shared';
-import { InlineNotice, PageHeader, RrnInput, ToggleBadgeGroup } from '@bozone/ui';
-import { Button, Input, Label, Textarea } from '@bozone/ui/shadcn';
+import { Button, InlineNotice, PageHeader, RrnInput, Textarea, TextField, ToggleBadgeGroup } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useAppDispatch } from '../../../state/store';
 import {
@@ -22,6 +22,7 @@ import {
 import { writeSensitive } from '../flows';
 import { formatPhoneInput } from '../model/phone';
 import type { CustomerDetail, CustomerFields } from '../model/types';
+import styles from './customers.module.css';
 
 const analyze = (front6: string, back7: string) => {
   const a = analyzeRrn(front6, back7);
@@ -30,37 +31,6 @@ const analyze = (front6: string, back7: string) => {
     warning: a.complete && a.checksumOk === false ? '주민번호 체크섬이 맞지 않습니다. 확인해 주세요.' : null,
   };
 };
-
-/** 라벨+입력+도움말+오류 한 칸. 도움말·오류는 Label 밖에 두고, 오류는 입력의 aria-describedby로 잇는다 */
-function Row({
-  label,
-  error,
-  help,
-  wide,
-  children,
-}: {
-  label: string;
-  error?: string;
-  help?: string;
-  wide?: boolean;
-  children: React.ReactElement<{ 'aria-describedby'?: string }>;
-}) {
-  const errId = useId();
-  return (
-    <div className={wide ? 'col-span-full grid gap-1' : 'grid gap-1'}>
-      <Label className="grid gap-1">
-        <span>{label}</span>
-        {error ? cloneElement(children, { 'aria-describedby': errId }) : children}
-      </Label>
-      {help ? <p className="text-xs text-muted-foreground">{help}</p> : null}
-      {error ? (
-        <p id={errId} className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 type Form = Record<
   | 'name'
@@ -206,31 +176,25 @@ export function CustomerForm({ id }: { id?: string }) {
   return (
     <>
       <PageHeader title={id ? '고객 정보 수정' : '고객 등록'} />
-      <form
-        className="grid max-w-3xl grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2"
-        onSubmit={(e) => void submit(e)}
-        noValidate
-      >
-        <Row label="이름 (필수)" error={errors.name}>
-          <Input
-            required
-            maxLength={50}
-            value={f.name}
-            aria-invalid={errors.name ? true : undefined}
-            onChange={(e) => set('name')(e.target.value)}
-          />
-        </Row>
-        <Row label="휴대폰 번호" error={errors.phone}>
-          <Input
-            type="tel"
-            inputMode="tel"
-            placeholder="010-0000-0000"
-            value={f.phone}
-            aria-invalid={errors.phone ? true : undefined}
-            onChange={(e) => set('phone')(formatPhoneInput(e.target.value))}
-          />
-        </Row>
-        <div className="col-span-full">
+      <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
+        <TextField
+          label="이름"
+          required
+          maxLength={50}
+          value={f.name}
+          error={errors.name}
+          onChange={(e) => set('name')(e.target.value)}
+        />
+        <TextField
+          label="휴대폰 번호"
+          type="tel"
+          inputMode="tel"
+          placeholder="010-0000-0000"
+          value={f.phone}
+          error={errors.phone}
+          onChange={(e) => set('phone')(formatPhoneInput(e.target.value))}
+        />
+        <div className={styles.wide}>
           <RrnInput
             key={detail.data?.id ?? 'new'}
             label="주민번호"
@@ -247,17 +211,17 @@ export function CustomerForm({ id }: { id?: string }) {
           />
         </div>
         {derived ? (
-          <Row label="성별" error={errors.gender}>
-            <Input
-              readOnly
-              tabIndex={-1}
-              value={gender === 'M' ? '남' : gender === 'F' ? '여' : ''}
-              placeholder="주민번호로 자동 입력"
-            />
-          </Row>
+          <TextField
+            label="성별"
+            readOnly
+            tabIndex={-1}
+            value={gender === 'M' ? '남' : gender === 'F' ? '여' : ''}
+            placeholder="주민번호로 자동 입력"
+            error={errors.gender}
+          />
         ) : (
-          <div className="grid gap-1">
-            <span className="text-sm leading-none font-medium">성별</span>
+          <div className={page.group}>
+            <span className={page.label}>성별</span>
             <ToggleBadgeGroup
               aria-label="성별"
               value={f.gender || null}
@@ -267,23 +231,19 @@ export function CustomerForm({ id }: { id?: string }) {
                 { value: 'F', label: '여' },
               ]}
             />
-            {errors.gender ? <p className="text-sm text-destructive">{errors.gender}</p> : null}
+            {errors.gender ? <p className={page.error}>{errors.gender}</p> : null}
           </div>
         )}
-        <Row label="직업">
-          <Input value={f.jobText} onChange={(e) => set('jobText')(e.target.value)} />
-        </Row>
-        <Row label="직장명">
-          <Input value={f.workplaceName} onChange={(e) => set('workplaceName')(e.target.value)} />
-        </Row>
-        <Row label="집 주소">
-          <Input value={f.homeAddress} onChange={(e) => set('homeAddress')(e.target.value)} />
-        </Row>
-        <Row label="상세 주소">
-          <Input value={f.homeAddressDetail} onChange={(e) => set('homeAddressDetail')(e.target.value)} />
-        </Row>
-        <div className="grid gap-1">
-          <span className="text-sm leading-none font-medium">운전 여부</span>
+        <TextField label="직업" value={f.jobText} onChange={(e) => set('jobText')(e.target.value)} />
+        <TextField label="직장명" value={f.workplaceName} onChange={(e) => set('workplaceName')(e.target.value)} />
+        <TextField label="집 주소" value={f.homeAddress} onChange={(e) => set('homeAddress')(e.target.value)} />
+        <TextField
+          label="상세 주소"
+          value={f.homeAddressDetail}
+          onChange={(e) => set('homeAddressDetail')(e.target.value)}
+        />
+        <div className={page.group}>
+          <span className={page.label}>운전 여부</span>
           <ToggleBadgeGroup
             aria-label="운전 여부"
             value={f.drivingType || null}
@@ -291,26 +251,21 @@ export function CustomerForm({ id }: { id?: string }) {
             options={DRIVING_TYPES.map((t) => ({ value: t, label: DRIVING_TYPE_LABELS[t] }))}
           />
         </div>
-        <Row
-          wide
+        <Textarea
+          fieldClassName={styles.wide}
           label="메모"
+          maxLength={4000}
+          value={f.memo}
           error={errors.memo}
           help="진료 내용 등 민감한 내용은 상세 화면의 '진료 메모(암호화)'에 적어 주세요"
-        >
-          <Textarea
-            maxLength={4000}
-            value={f.memo}
-            aria-invalid={errors.memo ? true : undefined}
-            onChange={(e) => set('memo')(e.target.value)}
-          />
-        </Row>
+          onChange={(e) => set('memo')(e.target.value)}
+        />
         {dupes ? (
-          <div className="col-span-full">
+          <div className={styles.wide}>
             <InlineNotice tone="warning" role="alert">
               이름·연락처가 같은 고객이 이미 {dupes.length}명 있습니다.{' '}
               <a
                 href={`/customers/${dupes[0]}`}
-                className="underline"
                 onClick={(e) => (e.preventDefault(), navigate(`/customers/${dupes[0]}`))}
               >
                 기존 고객 보기
@@ -319,15 +274,15 @@ export function CustomerForm({ id }: { id?: string }) {
           </div>
         ) : null}
         {error ? (
-          <div className="col-span-full">
+          <div className={styles.wide}>
             <InlineNotice role="alert" tone="danger">
               {error}
             </InlineNotice>
           </div>
         ) : null}
-        <div className="col-span-full flex justify-end gap-2">
+        <div className={styles.actions}>
           {dupes && !id ? (
-            <Button type="button" variant="outline" onClick={(e) => void submit(e as unknown as FormEvent, true)}>
+            <Button type="button" variant="secondary" onClick={(e) => void submit(e as unknown as FormEvent, true)}>
               그래도 새로 등록
             </Button>
           ) : null}

@@ -15,6 +15,7 @@ export { AppShell, AppSidebar, Topbar, navItems, visibleNavItems } from './templ
 export type { AppShellProps, AppSidebarProps, TopbarProps, NavItem, NavGroup, RenderLink } from './templates/app-shell';
 export { AuthCard, type AuthCardProps } from './templates/auth-card';
 export { PageHeader, type PageHeaderProps } from './molecules/page-header';
+export { Panel, type PanelProps } from './molecules/panel';
 export { DatePicker, maskDate, formatIsoDate, parseIsoDate, type DatePickerProps } from './molecules/date-picker';
 export { StatusBadge, type StatusTone } from './atoms/status-badge';
 export { ToggleBadgeGroup, type ToggleBadgeOption } from './molecules/toggle-badge-group';

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, Dialog, Notice, RadioGroup } from '@bozone/ui';
+import { Badge, Button, Dialog, Notice, Panel, RadioGroup } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { TotpRequiredNotice, useStepUp } from '../../security';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
@@ -66,14 +67,8 @@ export function DevicesPanel() {
   };
 
   return (
-    <div className={styles.stack}>
-      <section className={styles.panel} aria-labelledby="devices-h">
-        <div className={styles.panelHead}>
-          <h2 id="devices-h" className={styles.subtitle}>
-            내 기기
-          </h2>
-          <Badge tone="neutral">사용 중 {activeCount}/3</Badge>
-        </div>
+    <div className={page.stack}>
+      <Panel title="내 기기" actions={<Badge tone="neutral">사용 중 {activeCount}/3</Badge>}>
         <p className={styles.muted}>
           고객 민감 정보는 여기 있는 사용 중 기기에서만 열 수 있습니다. 잃어버린 기기는 바로 폐기하세요.
         </p>
@@ -129,12 +124,9 @@ export function DevicesPanel() {
           </Notice>
         ) : null}
         {error?.action === 'totp' && !me?.security.totpEnabled ? <TotpRequiredNotice action="기기 폐기" /> : null}
-      </section>
+      </Panel>
 
-      <section className={styles.panel} aria-labelledby="add-h">
-        <h2 id="add-h" className={styles.subtitle}>
-          기기 추가
-        </h2>
+      <Panel title="기기 추가">
         <p className={styles.muted}>
           새 기기에서 추가를 요청하면 6자리 코드와 지문이 나옵니다. 이미 쓰는 기기에서 그 코드를 입력하고 두 화면의
           지문이 같은지 확인해 승인합니다.
@@ -153,7 +145,7 @@ export function DevicesPanel() {
           <Link to="/security/devices/add">이 기기 추가 요청(새 기기)</Link>
           <Link to="/security/devices/approve">다른 기기 승인(이미 쓰는 기기)</Link>
         </div>
-      </section>
+      </Panel>
 
       <Dialog
         open={target !== null}
@@ -165,7 +157,7 @@ export function DevicesPanel() {
             : '승인 대기 중인 등록을 취소합니다.'
         }
       >
-        <div className={styles.stack}>
+        <div className={page.stack}>
           <p className={styles.muted}>{target?.name}</p>
           {target?.active ? (
             <RadioGroup

@@ -2,7 +2,19 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import { DRIVING_TYPE_LABELS, maskPhone } from '@bozone/shared';
-import { Badge, Button, Dialog, MaskedText, Notice, SensitiveField, Textarea, useToast } from '@bozone/ui';
+import {
+  Badge,
+  Button,
+  Dialog,
+  MaskedText,
+  Notice,
+  PageHeader,
+  Panel,
+  SensitiveField,
+  Textarea,
+  useToast,
+} from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
@@ -13,7 +25,6 @@ import type { CustomerDetail as CustomerDetailData } from '../model/types';
 import { AccountsPanel } from './AccountsPanel';
 import { fieldsWithRrn } from './CustomerForm';
 import { ConsentsPanel, CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
-import styles from './customers.module.css';
 
 /** 고객 상세. 민감 정보 열람·저장 전 재인증은 security 공개 면의 useStepUp을 직접 쓴다 */
 export function CustomerDetail({ id }: { id: string }) {
@@ -65,15 +76,17 @@ export function CustomerDetail({ id }: { id: string }) {
       <p>
         <Link to="/customers">← 고객 목록</Link>
       </p>
-      <div className={styles.titleRow}>
-        <h1 className={styles.title}>{c.name}</h1>
-        <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/edit`)}>
-          수정
-        </Button>
-      </div>
-      <div className={styles.stack}>
-        <section className={styles.panel} aria-label="기본 정보">
-          <dl className={styles.dl}>
+      <PageHeader
+        title={c.name}
+        actions={
+          <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/edit`)}>
+            수정
+          </Button>
+        }
+      />
+      <div className={page.stack}>
+        <Panel aria-label="기본 정보">
+          <dl className={page.dl}>
             {rows.map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
@@ -81,7 +94,7 @@ export function CustomerDetail({ id }: { id: string }) {
               </div>
             ))}
           </dl>
-        </section>
+        </Panel>
         {/* key: 고객을 옮기면 열어 둔·입력 중인 평문을 버린다 */}
         <SensitivePanel key={c.id} customer={c} />
         <AccountsPanel key={`acc-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
@@ -179,13 +192,7 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
     }
   };
   return (
-    <section className={styles.panel} aria-labelledby="sens-h">
-      <div className={styles.panelHead}>
-        <h2 id="sens-h" className={styles.subtitle}>
-          진료 메모 (암호화)
-        </h2>
-        <Badge tone="info">이 기기에서만 열림</Badge>
-      </div>
+    <Panel title="진료 메모 (암호화)" actions={<Badge tone="info">이 기기에서만 열림</Badge>}>
       {rrnEnabled && !customer.rrnStored && !editing ? (
         <Notice tone="warning">
           주민번호 13자리가 저장돼 있지 않습니다. 보험사 원본 청구서에는 뒷자리까지 전부 필요합니다.{' '}
@@ -212,7 +219,7 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
               help="입력하면 암호화해 저장합니다"
             />
           ) : null}
-          <div className={styles.pager}>
+          <div className={page.pager}>
             <Button variant="secondary" onClick={() => (setEditing(false), setRrn(''), setNote(''))}>
               취소
             </Button>
@@ -223,18 +230,18 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
         </>
       ) : values ? (
         <>
-          <span id="note-label" className={styles.label}>
+          <span id="note-label" className={page.label}>
             진료 메모
           </span>
           <MaskedText multiline labelledBy="note-label">
             {values.medicalNote ?? '(비어 있음)'}
           </MaskedText>
           {values.rrn ? (
-            <p className={styles.muted}>
+            <p className={page.muted}>
               주민등록번호: <MaskedText>{values.rrn}</MaskedText>
             </p>
           ) : null}
-          <div className={styles.pager}>
+          <div className={page.pager}>
             <Button variant="secondary" onClick={() => setValues(null)}>
               가리기
             </Button>
@@ -242,7 +249,7 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
           </div>
         </>
       ) : (
-        <div className={styles.pager}>
+        <div className={page.pager}>
           <Button loading={busy} onClick={() => void open()}>
             보기
           </Button>
@@ -256,6 +263,6 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }

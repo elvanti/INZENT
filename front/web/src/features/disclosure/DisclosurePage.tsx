@@ -14,8 +14,21 @@ import {
 } from '@bozone/shared';
 import { generatedApi } from '../../platform/api/generated';
 import { PdfOpenError, readHiraPdf } from './pdf';
-import { DatePicker, InlineNotice, PageHeader, StatusBadge, ToggleBadgeGroup, type StatusTone } from '@bozone/ui';
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@bozone/ui/shadcn';
+import {
+  Button,
+  DatePicker,
+  Field,
+  InlineNotice,
+  PageHeader,
+  Panel,
+  StatusBadge,
+  TextField,
+  ToggleBadgeGroup,
+  type StatusTone,
+} from '@bozone/ui';
+import control from '@bozone/ui/styles/control.module.css';
+import page from '@bozone/ui/styles/page.module.css';
+import styles from './components/disclosure.module.css';
 
 const VERDICT: Record<Verdict, { label: string; tone: StatusTone }> = {
   disclose: { label: '고지', tone: 'danger' },
@@ -105,14 +118,14 @@ async function openPdf(f: PdfFile, birth8: string): Promise<Partial<PdfFile>> {
 function FindingItem({ f }: { f: Finding }) {
   const v = VERDICT[f.verdict];
   return (
-    <li className="flex flex-col gap-1 rounded-md border p-2 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
+    <li className={styles.finding}>
+      <div className={styles.inline}>
         <StatusBadge tone={v.tone}>{v.label}</StatusBadge>
-        <span className="font-medium">
+        <span className={styles.findingName}>
           {f.kcd} {f.diseaseName}
         </span>
       </div>
-      <ul className="list-disc pl-5 text-muted-foreground">
+      <ul className={styles.reasons}>
         {f.reasons.map((r) => (
           <li key={r}>{r}</li>
         ))}
@@ -123,25 +136,25 @@ function FindingItem({ f }: { f: Finding }) {
 
 function Question({ q }: { q: QuestionResult }) {
   return (
-    <section className="flex flex-col gap-2" aria-label={`${q.id} ${q.label}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold">
+    <section className={styles.question} aria-label={`${q.id} ${q.label}`}>
+      <div className={styles.inline}>
+        <h4 className={styles.questionTitle}>
           {q.id}. {q.label}
-        </h3>
+        </h4>
         <StatusBadge tone={ANSWER_TONE[q.answer]}>{q.answer}</StatusBadge>
-        <span className="text-xs text-muted-foreground">
+        <span className={styles.caption}>
           {q.from} ~ {q.to}
         </span>
       </div>
       {q.findings.length > 0 ? (
-        <ul className="flex flex-col gap-2">
+        <ul className={styles.findings}>
           {q.findings.map((f) => (
             <FindingItem key={`${f.groupKey}-${f.verdict}`} f={f} />
           ))}
         </ul>
       ) : null}
       {q.notes.map((n) => (
-        <p key={n} className="text-xs text-muted-foreground">
+        <p key={n} className={styles.caption}>
           {n}
         </p>
       ))}
@@ -260,173 +273,159 @@ export function DisclosurePage() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={page.stack}>
       <PageHeader title="고지의무 판정" description="진료 내역으로 표준체·간편체 알릴의무 항목을 판정합니다." />
       <InlineNotice tone="warning">
         참고용 판정이며 실제 고지 여부는 보험사 청약서 질문과 심사로 정해집니다. 올린 PDF와 입력한 진료 정보는 이
         기기에서만 읽고 저장·전송하지 않습니다.
       </InlineNotice>
-      <Card>
-        <CardHeader>
-          <CardTitle>심평원 진료정보 PDF</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
-            심평원 &lsquo;내 진료정보 열람&rsquo;에서 받은 PDF(기본진료·세부진료·처방조제·진료정보요약)를 올리면 그
-            기록으로 판정합니다. 여러 파일을 함께 올릴 수 있습니다.
-          </p>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="disc-cust">고객(잠긴 PDF는 이 고객의 생년월일로 자동으로 엽니다)</Label>
-            <Input
-              id="disc-cust"
-              autoComplete="off"
-              placeholder="고객 이름"
-              value={customerQ || customer?.name || ''}
-              onChange={(e) => clearCustomer(e.target.value)}
-            />
-            {found.data && customerQ ? (
-              <ul className="flex flex-col gap-1" aria-label="고객 검색 결과">
-                {found.data.items.map((c) => (
-                  <li key={c.id}>
-                    <Button variant="secondary" onClick={() => void pickCustomer(c)}>
-                      {c.name} {c.rrnMasked ? `· ${c.rrnMasked.slice(0, 6)}` : ''}
-                    </Button>
-                  </li>
-                ))}
-                {found.data.items.length === 0 ? (
-                  <li className="text-sm text-muted-foreground">일치하는 고객이 없습니다.</li>
-                ) : null}
-              </ul>
-            ) : null}
-            {customer && !customer.birth8 ? (
-              <p className="text-sm text-muted-foreground">
-                이 고객은 주민번호가 없어 잠긴 PDF를 열 수 없습니다. 고객 정보에 주민번호를 넣은 뒤 다시 골라 주세요.
-              </p>
-            ) : null}
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="disc-pdf">PDF 올리기</Label>
-            <Input id="disc-pdf" type="file" accept="application/pdf,.pdf" multiple onChange={(e) => void addPdfs(e)} />
-          </div>
-          {pdfs.length ? (
-            <ul className="flex flex-col gap-1 text-sm" aria-label="올린 PDF">
-              {pdfs.map((f) => (
-                <li key={f.id} className="flex flex-wrap items-center gap-2">
-                  <StatusBadge tone={PDF_STATUS[f.status].tone}>{PDF_STATUS[f.status].label}</StatusBadge>
-                  <span className="break-all">{f.name}</span>
-                  {f.doc ? <span className="text-muted-foreground">{HIRA_DOC_LABEL[f.doc.kind]}</span> : null}
-                  {f.error ? <span className="text-muted-foreground">{f.error}</span> : null}
-                  <Button
-                    variant="secondary"
-                    onClick={() => (setPdfs((fs) => fs.filter((x) => x.id !== f.id)), setReport(null))}
-                  >
-                    빼기
+      <Panel as="div" title="심평원 진료정보 PDF">
+        <p className={page.note}>
+          심평원 &lsquo;내 진료정보 열람&rsquo;에서 받은 PDF(기본진료·세부진료·처방조제·진료정보요약)를 올리면 그
+          기록으로 판정합니다. 여러 파일을 함께 올릴 수 있습니다.
+        </p>
+        <div className={page.group}>
+          <TextField
+            id="disc-cust"
+            label="고객(잠긴 PDF는 이 고객의 생년월일로 자동으로 엽니다)"
+            autoComplete="off"
+            placeholder="고객 이름"
+            value={customerQ || customer?.name || ''}
+            onChange={(e) => clearCustomer(e.target.value)}
+          />
+          {found.data && customerQ ? (
+            <ul className={styles.plainList} aria-label="고객 검색 결과">
+              {found.data.items.map((c) => (
+                <li key={c.id}>
+                  <Button variant="secondary" onClick={() => void pickCustomer(c)}>
+                    {c.name} {c.rrnMasked ? `· ${c.rrnMasked.slice(0, 6)}` : ''}
                   </Button>
                 </li>
               ))}
+              {found.data.items.length === 0 ? <li className={page.note}>일치하는 고객이 없습니다.</li> : null}
             </ul>
           ) : null}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{docs.length ? '기준일' : '직접 입력'}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="disc-ref">기준일(가입일){docs.length ? ' — 비우면 PDF 출력일' : ''}</Label>
-            <DatePicker id="disc-ref" aria-label="기준일" value={referenceDate} onChange={setReferenceDate} />
-          </div>
-          {/* PDF를 올렸으면 PDF 기록으로만 판정한다(직접 입력과 섞지 않음) */}
-          {(docs.length ? [] : rows).map((r, i) => (
-            <fieldset key={i} className="grid gap-2 rounded-md border p-3 sm:grid-cols-3">
-              <legend className="px-1 text-xs text-muted-foreground">진료 {i + 1}</legend>
-              <DatePicker aria-label={`진료일 ${i + 1}`} value={r.date} onChange={(v) => patch(i, { date: v })} />
-              <Input
-                aria-label={`의료기관 ${i + 1}`}
-                placeholder="의료기관"
-                value={r.provider}
-                onChange={(e) => patch(i, { provider: e.target.value })}
-              />
-              <ToggleBadgeGroup
-                aria-label={`입원·외래 ${i + 1}`}
-                value={r.visitType}
-                onChange={(v) => patch(i, { visitType: v })}
-                options={[
-                  { value: '외래', label: '외래' },
-                  { value: '입원', label: '입원' },
-                ]}
-              />
-              <Input
-                aria-label={`상병코드 ${i + 1}`}
-                placeholder="상병코드(예: I10.9)"
-                value={r.kcd}
-                onChange={(e) => patch(i, { kcd: e.target.value })}
-              />
-              <Input
-                aria-label={`상병명 ${i + 1}`}
-                placeholder="상병명"
-                value={r.name}
-                onChange={(e) => patch(i, { name: e.target.value })}
-              />
-              <div className="flex gap-2">
-                <Input
-                  aria-label={`일수 ${i + 1}`}
-                  inputMode="numeric"
-                  placeholder="입원·내원일수"
-                  value={r.days}
-                  onChange={(e) => patch(i, { days: e.target.value.replace(/[^\d]/g, '') })}
-                />
-                {rows.length > 1 ? (
-                  <Button variant="secondary" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>
-                    삭제
-                  </Button>
-                ) : null}
-              </div>
-            </fieldset>
-          ))}
-          <div className="flex gap-2">
-            {docs.length ? null : (
-              <Button variant="secondary" onClick={() => setRows((rs) => [...rs, emptyRow()])}>
-                진료 추가
-              </Button>
-            )}
-            {docs.length ? null : <Button onClick={run}>판정</Button>}
-          </div>
-          {docs.length ? (
-            <p className="text-sm text-muted-foreground">
-              PDF 기록으로 아래에 바로 판정했습니다. 기준일을 바꾸면 다시 계산합니다.
+          {customer && !customer.birth8 ? (
+            <p className={page.note}>
+              이 고객은 주민번호가 없어 잠긴 PDF를 열 수 없습니다. 고객 정보에 주민번호를 넣은 뒤 다시 골라 주세요.
             </p>
           ) : null}
-          {(docs.length ? pdfResult?.error : error) ? (
-            <InlineNotice tone="danger">{docs.length ? pdfResult?.error : error}</InlineNotice>
-          ) : null}
-        </CardContent>
-      </Card>
+        </div>
+        <label className={page.fileLabel}>
+          PDF 올리기
+          <input type="file" accept="application/pdf,.pdf" multiple onChange={(e) => void addPdfs(e)} />
+        </label>
+        {pdfs.length ? (
+          <ul className={styles.pdfList} aria-label="올린 PDF">
+            {pdfs.map((f) => (
+              <li key={f.id} className={styles.inline}>
+                <StatusBadge tone={PDF_STATUS[f.status].tone}>{PDF_STATUS[f.status].label}</StatusBadge>
+                <span className={styles.fileName}>{f.name}</span>
+                {f.doc ? <span className={styles.muted}>{HIRA_DOC_LABEL[f.doc.kind]}</span> : null}
+                {f.error ? <span className={styles.muted}>{f.error}</span> : null}
+                <Button
+                  variant="secondary"
+                  onClick={() => (setPdfs((fs) => fs.filter((x) => x.id !== f.id)), setReport(null))}
+                >
+                  빼기
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Panel>
+      <Panel as="div" title={docs.length ? '기준일' : '직접 입력'}>
+        <Field label={`기준일(가입일)${docs.length ? ' — 비우면 PDF 출력일' : ''}`} controlId="disc-ref">
+          {() => <DatePicker id="disc-ref" aria-label="기준일" value={referenceDate} onChange={setReferenceDate} />}
+        </Field>
+        {/* PDF를 올렸으면 PDF 기록으로만 판정한다(직접 입력과 섞지 않음) */}
+        {(docs.length ? [] : rows).map((r, i) => (
+          <fieldset key={i} className={styles.visit}>
+            <legend className={styles.legend}>진료 {i + 1}</legend>
+            <DatePicker aria-label={`진료일 ${i + 1}`} value={r.date} onChange={(v) => patch(i, { date: v })} />
+            <input
+              className={control.control}
+              aria-label={`의료기관 ${i + 1}`}
+              placeholder="의료기관"
+              value={r.provider}
+              onChange={(e) => patch(i, { provider: e.target.value })}
+            />
+            <ToggleBadgeGroup
+              aria-label={`입원·외래 ${i + 1}`}
+              value={r.visitType}
+              onChange={(v) => patch(i, { visitType: v })}
+              options={[
+                { value: '외래', label: '외래' },
+                { value: '입원', label: '입원' },
+              ]}
+            />
+            <input
+              className={control.control}
+              aria-label={`상병코드 ${i + 1}`}
+              placeholder="상병코드(예: I10.9)"
+              value={r.kcd}
+              onChange={(e) => patch(i, { kcd: e.target.value })}
+            />
+            <input
+              className={control.control}
+              aria-label={`상병명 ${i + 1}`}
+              placeholder="상병명"
+              value={r.name}
+              onChange={(e) => patch(i, { name: e.target.value })}
+            />
+            <div className={styles.actions}>
+              <input
+                className={control.control}
+                aria-label={`일수 ${i + 1}`}
+                inputMode="numeric"
+                placeholder="입원·내원일수"
+                value={r.days}
+                onChange={(e) => patch(i, { days: e.target.value.replace(/[^\d]/g, '') })}
+              />
+              {rows.length > 1 ? (
+                <Button variant="secondary" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>
+                  삭제
+                </Button>
+              ) : null}
+            </div>
+          </fieldset>
+        ))}
+        <div className={styles.actions}>
+          {docs.length ? null : (
+            <Button variant="secondary" onClick={() => setRows((rs) => [...rs, emptyRow()])}>
+              진료 추가
+            </Button>
+          )}
+          {docs.length ? null : <Button onClick={run}>판정</Button>}
+        </div>
+        {docs.length ? (
+          <p className={page.note}>PDF 기록으로 아래에 바로 판정했습니다. 기준일을 바꾸면 다시 계산합니다.</p>
+        ) : null}
+        {(docs.length ? pdfResult?.error : error) ? (
+          <InlineNotice tone="danger">{docs.length ? pdfResult?.error : error}</InlineNotice>
+        ) : null}
+      </Panel>
 
       {report ? (
-        <Card aria-label="판정 결과">
-          <CardHeader>
-            <CardTitle>결과(기준일 {report.referenceDate})</CardTitle>
-            {report.dataFrom ? (
-              <p className="text-xs text-muted-foreground">
-                자료 {report.dataFrom} ~ {report.dataTo}
-              </p>
-            ) : null}
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex gap-2 text-xs text-muted-foreground">
+        <Panel title={`결과(기준일 ${report.referenceDate})`} aria-label="판정 결과">
+          {report.dataFrom ? (
+            <p className={styles.caption}>
+              자료 {report.dataFrom} ~ {report.dataTo}
+            </p>
+          ) : null}
+          <div className={page.stack}>
+            <div className={styles.actions}>
               {(['disclose', 'check', 'skip'] as const).map((v) => (
                 <StatusBadge key={v} tone={VERDICT[v].tone}>
                   {VERDICT[v].label}
                 </StatusBadge>
               ))}
             </div>
-            <h2 className="text-base font-semibold">표준체</h2>
+            <h3 className={styles.sectionTitle}>표준체</h3>
             {report.standard.map((q) => (
               <Question key={q.id} q={q} />
             ))}
-            <h2 className="text-base font-semibold">간편체</h2>
+            <h3 className={styles.sectionTitle}>간편체</h3>
             {report.simplified.map((q) => (
               <Question key={q.id} q={q} />
             ))}
@@ -435,8 +434,8 @@ export function DisclosurePage() {
                 {w}
               </InlineNotice>
             ))}
-          </CardContent>
-        </Card>
+          </div>
+        </Panel>
       ) : null}
     </div>
   );
