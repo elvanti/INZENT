@@ -3,8 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { FsObjectStore } from '../src/adapters/object-store/fs.js';
-import { formPdfDir, formPdfKey, formPdfStore } from '../src/form-pdfs.js';
+import { formPdfDir, formPdfKey, formPdfStore, FsObjectStore } from '../src/index.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'forms-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

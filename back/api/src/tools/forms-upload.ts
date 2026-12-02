@@ -11,8 +11,8 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
-import { S3ObjectStore } from '../adapters/object-store/s3.js';
-import { formPdfKey } from '../form-pdfs.js';
+import { S3ObjectStore } from '@bozone/server-core';
+import { formPdfKey } from '@bozone/server-core';
 
 async function walk(dir: string): Promise<string[]> {
   const out: string[] = [];

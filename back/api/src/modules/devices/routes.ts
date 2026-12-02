@@ -9,7 +9,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { ACCESS_TTL_SEC, type AuthDeps } from '../../auth/config.js';
-import { b64url, fromB64url } from '../../auth/crypto.js';
+import { b64url, fromB64url } from '@bozone/server-core';
 import { signJwt } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
 import { rowsOf } from '../../db.js';

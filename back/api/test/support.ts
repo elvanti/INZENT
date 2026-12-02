@@ -196,7 +196,7 @@ import {
   wrapDek,
   type DeviceKeyPair,
 } from '@bozone/crypto-core';
-import { totpAt, totpStep } from '../src/auth/totp';
+import { totpAt, totpStep } from '@bozone/server-core';
 
 export const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64url');
 export const unb64 = (s: string) => new Uint8Array(Buffer.from(s, 'base64url'));

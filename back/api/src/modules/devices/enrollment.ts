@@ -17,7 +17,7 @@ import type { TenantRole } from '@bozone/shared';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { b64url, fromB64url, safeEqual } from '../../auth/crypto.js';
+import { b64url, fromB64url, safeEqual } from '@bozone/server-core';
 import { audit } from '../../audit.js';
 import { rowsOf, type Tx, pgCause } from '../../db.js';
 import { B64, mapKeyError } from '../../keys.js';

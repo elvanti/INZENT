@@ -95,7 +95,7 @@ describe('청구 문서 → document_ready → 전송 시작', () => {
     const v = (await call('GET', `/claims/${claimId}`)).json().version;
     t.clock.now += 6 * 60_000;
     expect((await call('POST', `/claims/${claimId}/status`, { to: 'sending', version: v })).json().error.code).toBe('mfa_required');
-    const { totpAt, totpStep } = await import('../src/auth/totp');
+    const { totpAt, totpStep } = await import('@bozone/server-core');
     t.clock.now += 30_000;
     const fresh = (await call('POST', '/auth/totp/verify', { code: totpAt(P.totp, totpStep(t.clock.now)) })).json().accessToken;
     const s = await call('POST', `/claims/${claimId}/status`, { to: 'sending', version: v }, fresh);

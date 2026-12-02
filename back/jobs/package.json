@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@bozone/db": "workspace:*",
+    "@bozone/server-core": "workspace:*",
     "@bozone/shared": "workspace:*",
     "pg": "8.23.1"
   },

@@ -16,9 +16,9 @@ import {
   REFRESH_MAX_AGE_SEC,
   type AuthDeps,
 } from '../../auth/config.js';
-import { b64url, hashToken, newToken, pepperHash, sha256 } from '../../auth/crypto.js';
+import { b64url, hashToken, newToken, pepperHash, sha256 } from '@bozone/server-core';
 import { signJwt, verifyJwt, type AccessClaims } from '../../auth/jwt.js';
-import { matchTotp, newTotpSecret, otpauthUri } from '../../auth/totp.js';
+import { matchTotp, newTotpSecret, otpauthUri } from '@bozone/server-core';
 import { audit } from '../../audit.js';
 import { enforce, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';
 import { pgCause, rowsOf, type Tx } from '../../db.js';

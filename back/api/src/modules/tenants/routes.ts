@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { ACCESS_TTL_SEC } from '../../auth/config.js';
-import { newToken } from '../../auth/crypto.js';
+import { newToken } from '@bozone/server-core';
 import { signJwt } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
 import { rowsOf, pgCause } from '../../db.js';
