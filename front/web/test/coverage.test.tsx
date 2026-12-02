@@ -18,6 +18,16 @@ const renderCoverage = () => {
 };
 
 describe('/coverage', () => {
+  it('사용법 보기는 다이얼로그를 열고 닫는다', () => {
+    renderCoverage();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '사용법 보기' }));
+    const dialog = screen.getByRole('dialog', { name: '보장분석 사용법' });
+    expect(within(dialog).getByText('영상 준비 중')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: /닫기/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('샘플 입력 → 분석 결과와 보장 표가 렌더된다', () => {
     renderCoverage();
     expect(screen.getByText(/저장되지 않습니다/)).toBeTruthy();
