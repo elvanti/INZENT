@@ -7,7 +7,7 @@ import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/
 import type { Mailer } from '@bozone/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { formPdfSource } from './form-pdfs.js';
+import { formPdfDir, formPdfStore } from './form-pdfs.js';
 import { LogMailer } from './adapters/mailer/log.js';
 import { SmtpMailer, type SmtpMailerOptions } from './adapters/mailer/smtp.js';
 import { FsObjectStore } from './adapters/object-store/fs.js';
@@ -100,7 +100,7 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
     for (const line of ['non_life', 'life', 'pet', 'liability', 'dental', 'mutual', 'other'])
       await p.query(`insert into ref.insurer_line (insurer_id, line) values ($1, $2::app.insurance_line)`, [id, line]);
   }
-  // 원본 양식 미리보기용: 가짜 보험사마다 실제 보험사 배치를 하나씩 빌려 붙인다(원본 PDF 는 BZ_FORMS_DIR 이 있어야 내려간다)
+  // 원본 양식 미리보기용: 가짜 보험사마다 실제 보험사 배치를 하나씩 빌려 붙인다(원본 PDF 는 양식 버킷이나 BZ_FORMS_DIR 이 있어야 내려간다)
   const borrowed = [
     [9001, 'non_life/samsung_fire'],
     [9002, 'life/samsung_life'],
@@ -176,6 +176,21 @@ export async function startServer(c: Config): Promise<Server> {
               : undefined,
         })
       : new FsObjectStore(c.BZ_OBJECT_DIR);
+  // 원본 양식 PDF: 양식 전용 버킷(읽기 전용 키). 없으면 개발 폴더
+  const formPdf = c.BZ_FORMS_S3_BUCKET
+    ? formPdfStore(
+        S3ObjectStore.create({
+          bucket: c.BZ_FORMS_S3_BUCKET,
+          region: c.BZ_S3_REGION,
+          endpoint: c.BZ_S3_ENDPOINT,
+          forcePathStyle: c.BZ_S3_FORCE_PATH_STYLE === '1',
+          credentials:
+            c.BZ_FORMS_S3_ACCESS_KEY_ID && c.BZ_FORMS_S3_SECRET_ACCESS_KEY
+              ? { accessKeyId: c.BZ_FORMS_S3_ACCESS_KEY_ID, secretAccessKey: c.BZ_FORMS_S3_SECRET_ACCESS_KEY }
+              : undefined,
+        }),
+      )
+    : formPdfDir(c.BZ_FORMS_DIR);
   const app = await buildApp({
     logger: loggerOptions({ level: c.BZ_LOG_LEVEL }),
     trustProxyCidrs: c.BZ_TRUST_PROXY_CIDRS,
@@ -189,7 +204,7 @@ export async function startServer(c: Config): Promise<Server> {
       kek: createKekProvider(c) ?? undefined,
       mailer: mailerOf(c),
       objectStore,
-      formPdf: formPdfSource(c.BZ_FORMS_DIR),
+      formPdf,
       webBaseUrl: c.BZ_WEB_BASE_URL,
       allowedOrigins: c.BZ_ALLOWED_ORIGINS,
     },

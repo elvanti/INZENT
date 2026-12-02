@@ -33,8 +33,8 @@ RUN set -eu; for t in api jobs; do \
       printf '{ "type": "module" }\n' > "/app/$t/package.json"; \
     done; \
     cp -R back/db/migrations /app/jobs/migrations; cp -R data /app/jobs/data; \
-    # 보험사 원본 양식 PDF 는 api 만(청구서 오버레이, BZ_FORMS_DIR). jobs 시드는 JSON 만 읽는다
-    cp -R data/claim-forms/_base /app/api/forms; rm -rf /app/jobs/data/claim-forms/_base
+    # 보험사 원본 양식 PDF 는 이미지에 넣지 않는다(양식 전용 버킷, BZ_FORMS_S3_BUCKET). 개발용 사본이 빌드 문맥에 있어도 뺀다
+    rm -rf /app/jobs/data/claim-forms/_base
 
 # ───────── 런타임 공통 ─────────
 # 고정 uid 10001 로 실행한다(이미지 파일은 root 소유·읽기 전용). 쓰기 경로가 없어 read_only 컨테이너로 돌릴 수 있다.
@@ -59,8 +59,7 @@ CMD ["--help"]
 FROM runtime AS api
 COPY --from=build --chown=0:0 /app/api /app
 ENV HOST=0.0.0.0 \
-    PORT=8080 \
-    BZ_FORMS_DIR=/app/forms
+    PORT=8080
 USER 10001:10001
 EXPOSE 8080
 # slim 에는 curl 이 없어 node 의 fetch 로 확인한다

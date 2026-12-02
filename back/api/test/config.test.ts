@@ -41,6 +41,18 @@ describe('설정: 파일 저장소(D-047)', () => {
       loadConfig({ ...dev, ...s3, BZ_S3_ENDPOINT: 'http://127.0.0.1:9000', BZ_S3_FORCE_PATH_STYLE: '1' }),
     ).toMatchObject({ BZ_OBJECT_STORE: 's3', BZ_S3_BUCKET: 'bz-files', BZ_S3_REGION: 'ap-northeast-2', BZ_S3_FORCE_PATH_STYLE: '1' });
   });
+  it('양식 버킷: 사용자 파일 버킷·키와 섞지 않고, 자격 증명은 둘 다 주거나 둘 다 비운다', () => {
+    const forms = { BZ_FORMS_S3_BUCKET: 'bz-forms', BZ_FORMS_S3_ACCESS_KEY_ID: 'fa', BZ_FORMS_S3_SECRET_ACCESS_KEY: 'fb' };
+    expect(errorOf({ ...dev, ...s3, BZ_S3_ACCESS_KEY_ID: 'a', BZ_S3_SECRET_ACCESS_KEY: 'b', ...forms })).toBe('');
+    expect(errorOf({ ...dev, ...s3, ...forms, BZ_FORMS_S3_BUCKET: 'bz-files' })).toMatch(/BZ_FORMS_S3_BUCKET: 양식 버킷은 사용자 파일 버킷과/);
+    expect(errorOf({ ...dev, ...s3, BZ_S3_ACCESS_KEY_ID: 'a', BZ_S3_SECRET_ACCESS_KEY: 'b', ...forms, BZ_FORMS_S3_ACCESS_KEY_ID: 'a' })).toMatch(
+      /BZ_FORMS_S3_ACCESS_KEY_ID: 양식 버킷은 사용자 파일 버킷과 다른 키/,
+    );
+    const secret = 'forms-secret-value';
+    const e = errorOf({ ...dev, BZ_FORMS_S3_BUCKET: 'bz-forms', BZ_FORMS_S3_SECRET_ACCESS_KEY: secret });
+    expect(e).toMatch(/BZ_FORMS_S3_ACCESS_KEY_ID/);
+    expect(e).not.toContain(secret);
+  });
   it('운영에서 fs 는 시작 실패(명시해도, 기본값이어도)', () => {
     expect(errorOf({ ...prod, BZ_OBJECT_STORE: 'fs' })).toMatch(/BZ_OBJECT_STORE: 운영에서 fs 파일 저장소 금지/);
     expect(errorOf(prod)).toMatch(/BZ_OBJECT_STORE: 운영에서 fs/);

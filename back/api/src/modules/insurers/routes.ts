@@ -100,8 +100,8 @@ export function insurerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'claim.read', now());
         const l = await layoutOf(req, req.params.id);
         if (!l) throw new HttpError(404, 'not_found', '양식을 찾을 수 없습니다.');
-        const pdf = l.sha && deps.formPdf ? await deps.formPdf(l.sha) : null;
-        return { id: l.id, fieldMap: l.fieldMap as Record<string, unknown>[], basePdfAvailable: pdf !== null };
+        const basePdfAvailable = l.sha && deps.formPdf ? await deps.formPdf.has(l.sha) : false;
+        return { id: l.id, fieldMap: l.fieldMap as Record<string, unknown>[], basePdfAvailable };
       },
     );
     app.get(
@@ -118,7 +118,7 @@ export function insurerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         permit(req, 'claim.read', now());
         const l = await layoutOf(req, req.params.id);
-        const pdf = l?.sha && deps.formPdf ? await deps.formPdf(l.sha) : null;
+        const pdf = l?.sha && deps.formPdf ? await deps.formPdf.get(l.sha) : null;
         if (!pdf) throw new HttpError(404, 'form_pdf_unavailable', '이 양식의 원본 PDF 가 서버에 없습니다.');
         return reply.type('application/pdf').header('cache-control', 'private, max-age=86400').send(Buffer.from(pdf));
       },
