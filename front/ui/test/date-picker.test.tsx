@@ -40,7 +40,7 @@ describe('DatePicker', () => {
   });
 });
 
-import { DatePicker as FullDatePicker, maskDate } from '../src/date-picker';
+import { DatePicker as FullDatePicker, maskDate } from '../src/molecules/date-picker';
 
 describe('DatePicker(완성형)', () => {
   function H({ min, max }: { min?: string; max?: string }) {

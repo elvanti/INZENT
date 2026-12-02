@@ -2,7 +2,7 @@
 import './setup';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FileDropzone } from '../src/file-dropzone';
+import { FileDropzone } from '../src/molecules/file-dropzone';
 
 afterEach(cleanup);
 const f = (name: string, type: string, size = 10) => new File([new Uint8Array(size)], name, { type });

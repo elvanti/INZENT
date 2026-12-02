@@ -1,16 +1,9 @@
 import { useState } from 'react';
-import {
-  INSURERS,
-  INSURER_CATEGORIES,
-  INSURER_CATEGORY_LABELS,
-  filterInsurers,
-  safeUrl,
-  telHref,
-  type PortalTab,
-} from '@bozone/shared';
-import { EmptyState, InlineNotice, PageHeader, StatusBadge, ToggleBadgeGroup } from '@bozone/ui';
-import { Button, Card, CardContent, CardHeader, CardTitle, Input } from '@bozone/ui/shadcn';
+import { INSURERS, INSURER_CATEGORIES, INSURER_CATEGORY_LABELS, filterInsurers, type PortalTab } from '@bozone/shared';
+import { EmptyState, InlineNotice, PageHeader, TextField, ToggleBadgeGroup } from '@bozone/ui';
 import { useListInsurersQuery } from './api';
+import { InsurerCard } from './components/InsurerCard';
+import styles from './components/insurers.module.css';
 
 const TABS: { value: PortalTab; label: string }[] = [
   { value: 'all', label: '전체' },
@@ -50,89 +43,32 @@ export function InsurersPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={styles.stack}>
       <PageHeader title="보험사 목록" description="보험사별 설계·약관 포털, 고객센터, 청구 팩스를 찾습니다." />
       <InlineNotice tone="info">
         번호와 주소는 정리된 자료 기준이며 바뀔 수 있습니다. 사용 전 확인해 주세요.
       </InlineNotice>
-      <Input
-        aria-label="보험사 검색"
+      <TextField
+        label="보험사 검색"
         placeholder="보험사 이름·초성 검색(예: 삼성, ㅅㅅ)"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
       <ToggleBadgeGroup aria-label="보험사 분류" value={tab} onChange={setTab} options={TABS} />
       {copied ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className={styles.status}>
           복사했습니다: {copied}
         </p>
       ) : null}
       {list.length === 0 ? (
         <EmptyState title="검색 결과가 없습니다." />
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className={styles.grid}>
           {list.map((i) => {
             const mode = modeByName.get(i.name);
             return (
               <li key={i.id}>
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex flex-wrap items-center gap-2">
-                      {i.name}
-                      <StatusBadge>{INSURER_CATEGORY_LABELS[i.category]}</StatusBadge>
-                      {mode ? <StatusBadge tone="info">{FAX_MODE[mode]}</StatusBadge> : null}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-2 text-sm">
-                    <div className="flex flex-wrap gap-2">
-                      {[...i.design, ...i.policy].map((l) => {
-                        const href = safeUrl(l.url);
-                        return href ? (
-                          <a
-                            key={l.url}
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary underline"
-                          >
-                            {l.label}
-                          </a>
-                        ) : null;
-                      })}
-                    </div>
-                    {i.phones.map((p) => {
-                      const tel = telHref(p.number);
-                      return (
-                        <div key={p.label + p.number}>
-                          {p.label}:{' '}
-                          {tel ? (
-                            <a href={tel} className="text-primary underline">
-                              {p.number}
-                            </a>
-                          ) : (
-                            p.number
-                          )}
-                        </div>
-                      );
-                    })}
-                    {i.fax.map((f) => (
-                      <div key={f.label + f.number} className="flex items-center gap-2">
-                        <span>
-                          팩스 {f.label}: {f.number}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={`${i.name} 팩스 번호 복사`}
-                          onClick={() => void copy(f.number)}
-                        >
-                          복사
-                        </Button>
-                      </div>
-                    ))}
-                    {i.fax.length === 0 && i.faxNote ? <p className="text-muted-foreground">{i.faxNote}</p> : null}
-                  </CardContent>
-                </Card>
+                <InsurerCard insurer={i} faxMode={mode ? FAX_MODE[mode] : undefined} onCopy={(n) => void copy(n)} />
               </li>
             );
           })}

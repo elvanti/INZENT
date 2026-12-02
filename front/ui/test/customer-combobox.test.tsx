@@ -2,7 +2,7 @@
 import './setup';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CustomerCombobox } from '../src/customer-combobox';
+import { CustomerCombobox } from '../src/molecules/customer-combobox';
 
 afterEach(() => {
   cleanup();

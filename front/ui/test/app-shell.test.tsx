@@ -2,8 +2,8 @@
 import './setup';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AppShell, navItems, visibleNavItems, type RenderLink } from '../src/app-shell';
-import { PageHeader } from '../src/page-header';
+import { AppShell, navItems, visibleNavItems, type RenderLink } from '../src/templates/app-shell';
+import { PageHeader } from '../src/molecules/page-header';
 
 const renderLink: RenderLink = ({ href, children, ...rest }) => (
   <a href={href} data-custom="1" {...rest}>

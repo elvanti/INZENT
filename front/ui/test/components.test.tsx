@@ -5,7 +5,7 @@ import axe from 'axe-core';
 import { useRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Badge, Button, Checkbox, Dialog, Field, Notice, RadioGroup, REVEAL_MS, Select, SensitiveField, MaskedText, TextField, Textarea, ToastProvider, useToast, TOAST_MAX } from '../src';
-import { CloseIcon } from '../src/icons';
+import { CloseIcon } from '../src/atoms/icons';
 
 afterEach(() => {
   cleanup();

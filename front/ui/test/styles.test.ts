@@ -27,7 +27,7 @@ describe('front/ui CSS 규칙', () => {
     expect(outside).not.toContain(':hover');
   });
   it('입력류 font는 var(--font-input)', () => {
-    const control = files.find((x) => x.f === 'control.module.css')!.css;
+    const control = files.find((x) => x.f === 'styles/control.module.css')!.css;
     expect(control).toMatch(/\.control\s*\{[^}]*font:\s*var\(--font-input\)/);
     for (const { f, css } of files) for (const m of css.matchAll(/(?:input|textarea|select)[^{]*\{[^}]*font:\s*([^;]+);/g)) expect(m[1], f).toBe('var(--font-input)');
   });

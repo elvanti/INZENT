@@ -3,12 +3,12 @@ import './setup';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StatusBadge } from '../src/status-badge';
-import { ToggleBadgeGroup } from '../src/toggle-badge-group';
-import { InlineNotice } from '../src/inline-notice';
-import { EmptyState } from '../src/empty-state';
-import { DescriptionList } from '../src/description-list';
-import { StepDialog } from '../src/step-dialog';
+import { StatusBadge } from '../src/atoms/status-badge';
+import { ToggleBadgeGroup } from '../src/molecules/toggle-badge-group';
+import { InlineNotice } from '../src/molecules/inline-notice';
+import { EmptyState } from '../src/molecules/empty-state';
+import { DescriptionList } from '../src/molecules/description-list';
+import { StepDialog } from '../src/molecules/step-dialog';
 
 afterEach(cleanup);
 
