@@ -193,9 +193,15 @@ export async function importSeed(
           [sha, d.title, insurerId, d.bytes],
         );
         const ids = d.tags.map((t) => tagIds.get(t)!);
-        await db.query(`delete from ref.form_document_tag where sha256 = $1 and not (tag_id = any($2::smallint[]))`, [sha, ids]);
+        await db.query(`delete from ref.form_document_tag where sha256 = $1 and not (tag_id = any($2::smallint[]))`, [
+          sha,
+          ids,
+        ]);
         for (const id of ids)
-          await db.query(`insert into ref.form_document_tag (sha256, tag_id) values ($1, $2) on conflict do nothing`, [sha, id]);
+          await db.query(`insert into ref.form_document_tag (sha256, tag_id) values ($1, $2) on conflict do nothing`, [
+            sha,
+            id,
+          ]);
         report.formDocuments.documents += 1;
       }
     }
