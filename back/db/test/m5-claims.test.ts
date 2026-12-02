@@ -153,6 +153,8 @@ describe('상태 전이·내용 잠금', () => {
     await expectPgError(setStatus(planner, id, 'document_ready'), 'P0001');
     await setStatus(planner, id, 'document_ready', 'bz_crypto');
     expect(await statusOf(id)).toBe('document_ready');
+    // 준비 완료 뒤에는 문서를 더 등록하지 못한다(본문 없는 새 문서가 끼지 않게, 0042)
+    await expectPgError(registerDocs(id), 'P0001');
   });
 
   it('상태 이력: 전이마다 한 줄, 실행 역할 기록, 앱은 고칠 수 없다', SLOW, async () => {

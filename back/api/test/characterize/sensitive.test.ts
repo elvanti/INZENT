@@ -8,7 +8,8 @@ import { b64, bearer, encryptFor, mailToken, orgWithKeyedPlanner, PW, startTestA
 
 // R02b 특성화(B 묶음): getFileKey·getSignatureStroke·registerClaimDocuments·claimDocumentReady.
 // 핵심(baseline §4): registerClaimDocuments는 tenant tx(DEK 삽입·커밋) → crypto tx(파일·문서 행·audit)로 나뉜다.
-// 두 번째 tx가 실패해도 DEK 행이 남는다 — 현재 동작으로 고정하고 refactor/R02b-B.md에 결함 B-1로 기록했다.
+// 두 번째 tx가 실패해도 DEK 행이 남는다(결함 B-1, refactor/R02b-B.md). 청구가 없거나 서명 전이면 첫 tx 가 먼저 거부해 남기지 않고,
+// 그 밖의 실패로 남은 키는 같은 묶음의 재시도가 다시 쓴다.
 vi.setConfig({ testTimeout: 60_000 });
 let t: TestApp;
 let tenantId: string;
@@ -172,15 +173,14 @@ describe('getSignatureStroke', () => {
 
 describe('registerClaimDocuments', () => {
   // R03e(B-1 1차): 청구·대상 확인을 DEK 삽입 앞(tenant tx)으로 옮겼다. 404·400은 DEK 0행. 409(문서 행 트리거의 상태 규칙)는 그대로 남는다(현재 동작).
-  it('오류(결함 B-1 잔존 고정): draft 청구는 409 rule_violation — 문서 행·doc_upload audit은 없지만, 첫 tx에서 커밋한 DEK 행은 남는다', async () => {
+  it('오류(B-1 수정): draft 청구는 409 rule_violation — 문서 행·doc_upload audit·DEK 행 모두 없다', async () => {
     const before = { d: await docCount(), a: await auditN('doc_upload') };
     const { body, dekId } = await makeDocs();
     const r = await call('POST', `/claims/${claimId}/documents`, body);
     expect([r.statusCode, r.json().error.code]).toEqual([409, 'rule_violation']);
     expect(await docCount()).toBe(before.d);
     expect(await auditN('doc_upload')).toBe(before.a);
-    expect(await dekExists(dekId)).toBe(true); // 고아 DEK(파일·문서 없이 남음)
-    expect(await q(`select 1 from app.file_object where data_key_id = $1`, [dekId])).toHaveLength(0);
+    expect(await dekExists(dekId)).toBe(false); // 첫 tx 가 청구 상태를 먼저 보고 DEK 를 넣지 않는다
   });
 
   it('오류(R03e 수정 — B-1): 없는 청구 404 not_found는 DEK 행을 남기지 않는다', async () => {

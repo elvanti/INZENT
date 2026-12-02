@@ -868,12 +868,15 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         let reused = false;
         await deps.db
           .tenant(ctxOf(req), async (tx) => {
-            const rows = rowsOf<{ seq: number; version: number }>(
-              await tx.execute(sql`select t.seq, c.version from app.claim_target t join app.claim c on c.id = t.claim_id
+            const rows = rowsOf<{ seq: number; version: number; status: string }>(
+              await tx.execute(sql`select t.seq, c.version, c.status::text as status from app.claim_target t join app.claim c on c.id = t.claim_id
                                     where t.claim_id = ${req.params.id} and c.deleted_at is null and c.owner_user_id = ${a.sub}`),
             );
             const seqs = rows.map((x) => x.seq);
             if (!seqs.length) throw new HttpError(404, 'not_found', '청구(또는 대상 보험사)를 찾을 수 없습니다.');
+            // 서명된 청구가 아니면 DEK 를 넣기 전에 거부한다(2)의 문서 트리거가 거부할 요청이 파일 없는 키를 남기지 않게)
+            if (rows[0]!.status !== 'signed')
+              throw new HttpError(409, 'rule_violation', '청구·문서 규칙에 맞지 않습니다(서명 전 문서 등록 등).');
             // version이 다르면 DEK를 넣기 전에 거부한다(2)에서 잠근 뒤 한 번 더 대조)
             if (req.body.expectedVersion !== undefined && rows[0]!.version !== req.body.expectedVersion)
               throw new HttpError(409, 'version_conflict', VERSION_CONFLICT);
