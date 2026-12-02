@@ -10,8 +10,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp, type App } from '../src/app';
 import type { AuthDeps } from '../src/auth/config';
-import { LocalKeyProvider } from '../src/auth/key-provider';
-import { totpAt, totpStep } from '@bozone/server-core';
+import { LocalKeyProvider, totpAt, totpStep } from '@bozone/server-core';
 import { createDbRunner } from '../src/db';
 
 // TASK-015 done_when: 가입→로그인→access 만료→refresh 회전→이전 refresh 재사용 거부(계열 폐기), 복구 토큰 1회·만료,

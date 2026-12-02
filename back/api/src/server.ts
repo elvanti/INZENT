@@ -7,14 +7,11 @@ import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/
 import type { Mailer } from '@bozone/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { formPdfDir, formPdfStore } from '@bozone/server-core';
+import { formPdfDir, formPdfStore, FsObjectStore, LocalKeyProvider, S3ObjectStore } from '@bozone/server-core';
 import { LogMailer } from './adapters/mailer/log.js';
 import { SmtpMailer, type SmtpMailerOptions } from './adapters/mailer/smtp.js';
-import { FsObjectStore } from '@bozone/server-core';
-import { S3ObjectStore } from '@bozone/server-core';
 import { buildApp, type App } from './app.js';
 import { createKekProvider } from './adapters/kms/index.js';
-import { LocalKeyProvider } from './auth/key-provider.js';
 import { isDir, loadConfig, type Config } from './config.js';
 import { createDbRunner, type AnyDb, type DbRunner } from './db.js';
 import { loggerOptions } from './logging.js';
