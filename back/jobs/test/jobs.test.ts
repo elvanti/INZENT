@@ -100,7 +100,7 @@ describe('data/ 시드 import(TASK-052)', () => {
     const edited = { ...pub, data: { ...(pub.data as object), title: '바뀐 제목' } };
     await expect(importSeed(pg, [edited])).rejects.toThrow(/새 버전/);
     // 중첩 속성만 바뀐 경우(최상위 키 목록에 없는 label)도 바뀐 것으로 본다
-    const d = pub.data as { sections: { label: string }[] };
+    const d = pub.data as unknown as { sections: { label: string }[] };
     const nested = { ...pub, data: { ...d, sections: [{ ...d.sections[0]!, label: '바뀐 섹션' }, ...d.sections.slice(1)] } };
     await expect(importSeed(pg, [nested])).rejects.toThrow(/새 버전/);
   });
