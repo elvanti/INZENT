@@ -37,7 +37,8 @@ const files = [];
 
 const bad = [];
 const toPx = (v, unit) => (unit === 'rem' ? Number(v) * 16 : Number(v));
-const SIZE = /font-size:\s*(\d+(?:\.\d+)?)(px|rem)/;
+// '.875rem' 처럼 앞 0 이 없는 값도 읽는다(못 읽으면 기준 미달을 놓친다)
+const SIZE = /font-size:\s*(\d*\.?\d+)(px|rem)/;
 for (const f of files) {
   const css = readFileSync(f, 'utf8');
   for (const m of css.matchAll(/@media[^{]*pointer:\s*coarse[^{]*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)) {

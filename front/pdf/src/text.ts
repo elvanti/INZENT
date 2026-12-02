@@ -40,9 +40,15 @@ export function fitText(
   text: string,
   opts: { size: number; minSize: number; maxWidth: number; maxLines: number },
 ) {
-  for (let s = opts.size; s >= opts.minSize; s -= 0.5) {
+  // 줄 수뿐 아니라 줄 너비도 본다(한 글자도 칸보다 넓으면 줄바꿈으로 줄지 않는다). minSize 도 꼭 시도한다(0.5 간격이 건너뛰지 않게)
+  const fits = (lines: string[], s: number) =>
+    lines.length <= opts.maxLines && lines.every((l) => font.widthOfTextAtSize(l, s) <= opts.maxWidth);
+  const sizes: number[] = [];
+  for (let s = opts.size; s > opts.minSize; s -= 0.5) sizes.push(s);
+  sizes.push(opts.minSize);
+  for (const s of sizes) {
     const lines = wrapText(font, text, s, opts.maxWidth);
-    if (lines.length <= opts.maxLines) return { size: s, lines, overflow: false };
+    if (fits(lines, s)) return { size: s, lines, overflow: false };
   }
   const lines = wrapText(font, text, opts.minSize, opts.maxWidth);
   return { size: opts.minSize, lines, overflow: true };

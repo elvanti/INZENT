@@ -74,7 +74,15 @@ export async function assembleBundle(input: BundleInput): Promise<BundleResult> 
     let pages;
     try {
       const src = await PDFDocument.load(bytes, { updateMetadata: false });
-      if (strip) for (const p of src.getPages()) for (const k of PAGE_ACTIVE) p.node.delete(k);
+      if (strip) {
+        // 채워진 양식 PDF 의 보이는 값(위젯 모양)은 /Annots 에 있다 — 지우기 전에 쪽 내용으로 옮긴다(flatten). 양식이 없으면 그대로
+        try {
+          src.getForm().flatten();
+        } catch {
+          // 망가진 양식 정의: 값 보존은 못 하지만 묶음은 만든다(능동 콘텐츠 제거가 우선)
+        }
+        for (const p of src.getPages()) for (const k of PAGE_ACTIVE) p.node.delete(k);
+      }
       pages = await out.copyPages(src, src.getPageIndices());
     } catch {
       throw new TypeError(`${what}를 읽지 못했습니다(암호가 걸렸거나 손상).`);

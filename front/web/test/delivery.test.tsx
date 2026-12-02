@@ -51,9 +51,15 @@ beforeEach(async () => {
   cipher = envelopeBytes(e.envelopes[0]!);
   key = wrapOf(e.dataKey);
 });
+// 테스트가 URL 객체 자체에 가짜 함수를 붙인다(stubGlobal 은 같은 객체라 되돌리지 못한다) — 원래 것을 기억해 매번 되돌린다
+const ORIGINAL_URL = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL };
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  Object.assign(URL, ORIGINAL_URL);
+  // 단언이 실패해도 가짜 시계·spy 가 다음 테스트로 새지 않게
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 /** 서버 역할(상태 보유). claim 상태는 transitionClaim·recordDeliveryOutcome 호출로 바뀐다 */

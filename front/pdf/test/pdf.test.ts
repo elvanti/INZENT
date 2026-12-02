@@ -70,6 +70,9 @@ describe('줄바꿈', () => {
   it('fitText: 줄 수에 맞을 때까지 0.5pt씩 줄이고, 최소에서도 넘치면 overflow', () => {
     expect(fitText(mono, '가나다라', { size: 2, minSize: 1, maxWidth: 4, maxLines: 1 })).toMatchObject({ size: 1, overflow: false });
     expect(fitText(mono, '가나다라마', { size: 2, minSize: 1, maxWidth: 4, maxLines: 1 })).toMatchObject({ size: 1, overflow: true });
+    // 0.5 간격이 minSize 를 건너뛰지 않는다(1.2 → 1), 한 글자가 칸보다 넓으면 줄 수가 맞아도 넘침
+    expect(fitText(mono, '가나', { size: 1.2, minSize: 1, maxWidth: 2, maxLines: 1 })).toMatchObject({ size: 1, overflow: false });
+    expect(fitText(mono, '가', { size: 2, minSize: 2, maxWidth: 1, maxLines: 1 })).toMatchObject({ overflow: true });
   });
   it('baselines: 기본은 y 부터 아래로, middle 은 설계 칸(maxLines) 가운데에 실제 줄 묶음 가운데', () => {
     expect(baselines(100, 2, 10)).toEqual([100, 90]);
