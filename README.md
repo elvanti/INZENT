@@ -77,9 +77,10 @@ pnpm --filter @bozone/jobs build
 
 자동 배포는 없다. 운영(`BZ_ENV=production`)은 `compose.yml`에 `compose.production.yml`(SMTP 비밀번호·KMS 키 ARN·자격)을 덧붙여 쓴다.
 
-1. 마이그레이션 먼저: `docker compose ... --profile ops run --rm jobs migrate`
-2. 기준 데이터가 바뀌었으면 `jobs seed:import`
-3. 새 API·웹 이미지로 교체
+1. `.env`의 `BZ_WEB_IMAGE`·`BZ_API_IMAGE`·`BZ_JOBS_IMAGE`를 새 릴리스 이미지로 바꾸고 받아 둔다(`docker compose ... pull`). jobs 이미지가 옛 릴리스면 새 마이그레이션이 적용되지 않는다
+2. 마이그레이션: `docker compose ... --profile ops run --rm jobs migrate`
+3. 기준 데이터가 바뀌었으면 `jobs seed:import`
+4. API·웹 컨테이너 교체(`docker compose ... up -d`)
 
 새 API는 그 버전의 마이그레이션이 만든 칼럼·함수를 쓰므로 순서를 바꾸지 않는다.
 
