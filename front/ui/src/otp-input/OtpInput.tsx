@@ -25,10 +25,14 @@ export function OtpInput({
   'aria-label': label = '인증 코드',
 }: OtpInputProps) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  // 입력 처리 중 focus() 는 onFocus 를 바로 부르는데 그때 value 는 아직 이전 값이다 — 방금 보낸 값을 따로 들고 있는다
+  const latest = useRef(value);
+  latest.current = value;
   const focus = (i: number) => refs.current[Math.min(Math.max(i, 0), OTP_LENGTH - 1)]?.focus();
 
   const set = (next: string, focusAt: number, force = false) => {
     onChange(next);
+    latest.current = next;
     if (next.length === OTP_LENGTH && (force || value.length < OTP_LENGTH)) onComplete?.(next);
     focus(focusAt);
   };
@@ -67,7 +71,8 @@ export function OtpInput({
           value={value[i] ?? ''}
           onFocus={(e) => {
             // 값은 앞에서부터 이어진 숫자열이라 빈 칸을 건너뛴 칸에 쓰면 첫 빈 칸에 들어간다 — 포커스를 첫 빈 칸으로 옮긴다
-            if (i > value.length) return refs.current[value.length]?.focus();
+            const len = latest.current.length;
+            if (i > len) return refs.current[len]?.focus();
             e.currentTarget.select();
           }}
           onPaste={(e) => onPaste(i, e)}

@@ -125,4 +125,23 @@ describe('청구 전송 묶음(assembleBundle)', () => {
       '첨부 1~2번 이미지를 읽지 못했습니다',
     );
   });
+
+  it('채워진 양식 첨부: 보이는 값은 남기고 숨김 위젯 값은 그리지 않는다', async () => {
+    const att = async (flags?: number) => {
+      const d = await PDFDocument.create({ updateMetadata: false });
+      const p = d.addPage([595.28, 841.89]);
+      if (flags !== undefined) {
+        const t = d.getForm().createTextField('x');
+        t.setText('XXXXXXXX');
+        t.addToPage(p, { x: 50, y: 700, width: 300, height: 60 });
+        t.acroField.getWidgets()[0]!.setFlags(flags);
+      }
+      const r = await assembleBundle({ form: { template: form, font: FONT, fields: [] }, attachments: [await d.save()] });
+      return renderPng(r.bytes, 1, 2);
+    };
+    const empty = await att();
+    expect(diffRatio(await att(2), empty)).toBeLessThanOrEqual(TOLERANCE);
+    expect(diffRatio(await att(32), empty)).toBeLessThanOrEqual(TOLERANCE);
+    expect(diffRatio(await att(4), empty)).toBeGreaterThan(TOLERANCE); // Print 만 — 보인다
+  }, 60_000);
 });

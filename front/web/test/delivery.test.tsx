@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 /** 서버 역할(상태 보유). claim 상태는 transitionClaim·recordDeliveryOutcome 호출로 바뀐다 */
-function server(o: { status?: string; fail?: [number, string] | null; owner?: string } = {}) {
+function server(o: { status?: string; fail?: [number, string] | null; owner?: string; onUpload?: () => void } = {}) {
   const s = {
     status: o.status ?? 'document_ready',
     version: 8,
@@ -104,7 +104,7 @@ function server(o: { status?: string; fail?: [number, string] | null; owner?: st
       return [200, claim()];
     },
     [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey: pub }] }],
-    'POST /v1/files': () => [201, { fileId: `e0000000-0000-4000-8000-00000000000${++s.uploads}`, uploadPath: 'x' }],
+    'POST /v1/files': () => (o.onUpload?.(), [201, { fileId: `e0000000-0000-4000-8000-00000000000${++s.uploads}`, uploadPath: 'x' }]),
     ...Object.fromEntries(
       [1, 2, 3].map((n) => [`PUT /v1/files/e0000000-0000-4000-8000-00000000000${n}/content`, () => [204, null]]),
     ),
@@ -298,6 +298,20 @@ describe('수동 발송 화면', () => {
     await waitFor(() => expect(s.requestNos).toHaveLength(3));
     expect(s.uploads).toBe(2);
     expect(s.requestNos[2]).not.toBe(s.requestNos[0]); // 다른 증빙 선택은 새 요청 번호
+  });
+
+  it('올리는 사이 다른 증빙을 골라도 진행 중인 기록은 시작 때의 요청 번호로 끝난다', async () => {
+    signedIn(fresh());
+    const el = {} as { input: HTMLInputElement };
+    const f = (c: string) => new File([c], 'proof.png', { type: 'image/png' });
+    const { s } = server({ status: 'sending', onUpload: () => fireEvent.change(el.input, { target: { files: [f('bbbb')] } }) });
+    renderApp(`/claims/${CL}`);
+    const a = await card('가나손해보험');
+    el.input = (await a.findByLabelText(/발송 증빙/)) as HTMLInputElement;
+    fireEvent.change(el.input, { target: { files: [f('aaaa')] } });
+    fireEvent.click(a.getByRole('button', { name: '결과 기록' }));
+    await waitFor(() => expect(s.requestNos).toHaveLength(1));
+    expect(s.requestNos[0]).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
   });
 
   it('담당 설계사가 아니면 PDF·기록 없이 안내만', async () => {

@@ -22,6 +22,13 @@ export function SignaturePad({ label, onChange }: { label: string; onChange: (pn
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#111827';
   }, []);
+  // 칸이 사라진 뒤(다른 링크로 바뀜 등) 끝난 PNG 만들기는 버린다
+  useEffect(
+    () => () => {
+      version.current += 1;
+    },
+    [],
+  );
 
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();

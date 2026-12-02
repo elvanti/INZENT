@@ -424,7 +424,8 @@ export function evaluateDisclosure(history: HiraHistory, options: DisclosureOpti
   // 다수 상병으로 보정
   dist = ingredientGroups();
   for (const r of rxList) {
-    if (r.groups.length !== 1 || r.groups[0] === DENTAL) continue;
+    // 상병 미확인은 보정하지 않는다 — 뒤에 생긴 진단을 앞 처방에 붙이지 않는 규칙(위)을 다수결이 되돌리지 않게
+    if (r.groups.length !== 1 || r.groups[0] === DENTAL || r.groups[0] === UNLINKED) continue;
     const counts = dist.get(r.ingredientKey);
     if (!counts) continue;
     const total = [...counts.values()].reduce((a, b) => a + b, 0);
@@ -803,11 +804,12 @@ function e1(ctx: Ctx): QuestionResult {
   const w = { start: addMonths(ctx.ref, -3), end: ctx.ref };
   const findings: Finding[] = [];
   for (const d of ctx.diseases) {
-    if (d.groupKey === UNLINKED) continue;
+    // 상병 미확인 묶음은 진단 판정(첫 진단·재검사)은 못 하지만 수술은 E2 처럼 본다
+    const unlinked = d.groupKey === UNLINKED;
     const g = ctx.groups.get(d.groupKey)!;
-    const vs = visitsIn(g, w);
+    const vs = unlinked ? [] : visitsIn(g, w);
     const surg = d.surgeries.filter((s) => s.date >= w.start && s.date <= w.end);
-    const rts = retests(d, w, ctx.opt.retestWindowDays);
+    const rts = unlinked ? [] : retests(d, w, ctx.opt.retestWindowDays);
     if (!vs.length && !surg.length && !rts.length) continue;
     const reasons: string[] = [];
     let verdict: Verdict = 'skip';
@@ -825,7 +827,7 @@ function e1(ctx: Ctx): QuestionResult {
       if (verdict === 'skip') verdict = 'check';
       reasons.push(...rts.map((r) => `추가검사 의심: ${r}`));
     }
-    const first = [...g.encounters].sort((a, b) => a.date.localeCompare(b.date))[0];
+    const first = unlinked ? undefined : [...g.encounters].sort((a, b) => a.date.localeCompare(b.date))[0];
     if (first && first.date >= w.start && ctx.dataFrom && ctx.dataFrom >= w.start) {
       // 자료가 질문 기간 안에서 시작하면 '자료상 첫 진료'가 처음 진단인지 알 수 없다(그 전 진료가 안 보일 뿐일 수 있다)
       if (verdict === 'skip') verdict = 'check';

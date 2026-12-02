@@ -108,9 +108,9 @@ export const PORTAL_HTTP_WARNINGS = snapshot.httpException;
 ALLOWED_URL_STRINGS.push(...snapshot.urls.map((exact) => ({ exact, why: '보험사 포털 링크 전용(요청 안 함)' })));
 
 // 호스트: 도메인 이름, IPv4·IPv6 리터럴. 앞: https?: 또는 따옴표·괄호 등 뒤의 네트워크 경로(//host — \b 로는 "//cdn… 을 놓쳤다).
-// 역슬래시 뒤의 // 는 정규식 리터럴(/^https?:\/\//i)이라 주소가 아니다
+// 역슬래시 뒤의 // 는 정규식 리터럴(/^https?:\/\//i)이라 주소가 아니다. 스킴은 대소문자를 가리지 않는다(HTTPS://)
 const URL_RE =
-  /(?:\bhttps?:|(?<![\w:/\\]))\/\/(?:[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9A-Fa-f:]+\])[^\s"'`)<>\\]*|\bhttps?:\/\/localhost[^\s"'`)<>\\]*/g;
+  /(?:\bhttps?:|(?<![\w:/\\]))\/\/(?:[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9A-Fa-f:]+\])[^\s"'`)<>\\]*|\bhttps?:\/\/localhost[^\s"'`)<>\\]*/gi;
 
 export function checkPolicy(csp) {
   const issues = [];

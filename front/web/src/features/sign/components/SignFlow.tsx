@@ -156,7 +156,9 @@ export function SignFlow() {
               />
               <SignaturePad
                 label={PARTY_ROLE_LABELS[r] ?? r}
-                onChange={(png) => setPads((p) => ({ ...p, [r]: png }))}
+                onChange={(png) => {
+                  if (token === current.current) setPads((p) => ({ ...p, [r]: png })); // 지난 링크의 칸에서 온 값은 버린다
+                }}
               />
             </section>
           ))}

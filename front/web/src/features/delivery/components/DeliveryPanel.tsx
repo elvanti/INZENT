@@ -186,19 +186,20 @@ function TargetCard({
         evidence ? evidenceRev.current : null,
       ]);
       if (req.current.sig !== sig) req.current = { sig, no: newRequestNo(), fileId: null };
-      let fileId = req.current.fileId;
+      // 올리는 사이 다른 파일을 고르면 req 가 비워진다 — 이번 기록은 시작할 때의 요청 번호·파일로 끝낸다
+      const cur = req.current;
+      let fileId = cur.fileId;
       if (evidence && !fileId) {
         fileId = await dispatch(
           uploadEvidence(ownerUserId, evidence.type, new Uint8Array(await evidence.arrayBuffer())),
         );
-        // 올리는 사이 다른 파일을 골랐으면 이 업로드 id 를 다음 시도에 물려주지 않는다(이번 기록에는 고른 그때의 파일을 쓴다)
-        if (req.current.sig === sig) req.current.fileId = fileId;
+        cur.fileId = fileId; // 다른 파일을 골랐으면 cur 는 이미 버려져 다음 시도에 물려지지 않는다
       }
       await dispatch(
         recordTargetOutcome({
           claimId,
           targetId: target.claimTargetId,
-          requestNo: req.current.no,
+          requestNo: cur.no,
           outcome,
           receiverNumber: trimmed || null,
           note: note.trim() || null,

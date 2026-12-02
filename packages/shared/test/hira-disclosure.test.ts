@@ -441,6 +441,21 @@ describe('판정 경계(CodeRabbit 지적)', () => {
     });
     const r = evaluateDisclosure(h);
     expect(r.diseases.find((d) => d.groupKey === 'I10')?.firstDate).toBe('2026-02-10');
+    // 뒤 처방이 3건 이상 같은 상병이어도(다수결 보정) 앞의 상병 미확인 처방을 끌어오지 않는다
+    const many = H({
+      basic: ['2026-02-10', '2026-03-10', '2026-04-10'].map((d) => visit(d, '열의원', 'AI109', '고혈압')),
+      prescriptions: [
+        rx('2026-01-10', '열약국', '가나정_(1정)', 'amlodipine', 30),
+        ...['2026-02-10', '2026-03-10', '2026-04-10'].map((d) => rx(d, '열의원', '가나정_(1정)', 'amlodipine', 30, '외래')),
+      ],
+    });
+    expect(evaluateDisclosure(many).diseases.find((d) => d.groupKey === 'I10')?.firstDate).toBe('2026-02-10');
+  });
+
+  it('E1: 상병을 모르는 3개월 안 수술도 E2 처럼 본다', () => {
+    const h = H({ detail: [detail('2026-11-01', '열의원', '처치 및 수술/처치 및 수술(양방)', '충수절제술-단순')] });
+    expect(Q(h, 'E2').answer).toBe('예');
+    expect(Q(h, 'E1').answer).toBe('예');
   });
 });
 

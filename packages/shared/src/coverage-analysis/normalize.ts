@@ -209,6 +209,7 @@ export function reassignRider(
     ...rider,
     isMatched: true,
     isIncludedInCalc: true,
+    excludedByUser: undefined, // 손으로 다시 붙이면 합산에 넣는다 — 다음 다시 대조에서 예전 제외가 되살아나지 않게(rematch 는 자기 쪽에서 다시 붙인다)
     standardCode: found.standardCode,
     categoryGroup: found.categoryGroup,
     riderName: overwriteRiderName ? found.standardName : rider.riderName,

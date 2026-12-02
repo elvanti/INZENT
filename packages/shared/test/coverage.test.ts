@@ -340,6 +340,10 @@ describe('정규화(3단계)', () => {
     expect(gone!.riders[0]).toMatchObject({ isMatched: false, isIncludedInCalc: false });
     const [back] = rematchPolicies([gone!], SAMPLE_COVERAGE_MASTER);
     expect(back!.riders[0]).toMatchObject({ standardCode: 'CVA_01', isMatched: true, isIncludedInCalc: false });
+    // 제외 → 다시 대조 → 손으로 다시 붙이면(합산 포함) 다음 다시 대조에서도 포함
+    const included = reassignRider(back!.riders[0]!, 'CVA_01', SAMPLE_COVERAGE_MASTER);
+    const [again] = rematchPolicies([{ ...back!, riders: [included, ...back!.riders.slice(1)] }], SAMPLE_COVERAGE_MASTER);
+    expect(again!.riders[0]).toMatchObject({ standardCode: 'CVA_01', isIncludedInCalc: true });
 
     const learned = SAMPLE_COVERAGE_MASTER.map((m) =>
       m.standardCode === 'ETC_04' ? { ...m, includeKeywords: [...m.includeKeywords, '보험료납입지원'] } : m,

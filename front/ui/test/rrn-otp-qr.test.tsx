@@ -104,8 +104,13 @@ describe('OtpInput', () => {
     const cells = screen.getAllByRole('textbox') as HTMLInputElement[];
     fireEvent.change(cells[0]!, { target: { value: 'a' } });
     expect(cells[0]!.value).toBe('');
+    cells[0]!.focus();
     fireEvent.change(cells[0]!, { target: { value: '1' } });
+    expect(document.activeElement).toBe(cells[1]); // 다음 칸으로 넘어간다(이전 값 기준으로 첫 칸에 되돌리지 않음)
     fireEvent.change(cells[1]!, { target: { value: '2' } });
+    expect(document.activeElement).toBe(cells[2]);
+    cells[5]!.focus();
+    expect(document.activeElement).toBe(cells[2]); // 빈 칸을 건너뛰면 첫 빈 칸으로
     expect(done).not.toHaveBeenCalled();
     cells[2]!.focus();
     fireEvent.keyDown(cells[2]!, { key: 'Backspace' });

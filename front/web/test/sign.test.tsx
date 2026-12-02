@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { decryptWithDevice, keystore } from '../src/platform/keystore';
+import { SignaturePad } from '../src/features/sign/components/SignaturePad';
 import { fakeApi, renderApp, signedOut } from './app-harness';
 
 // TASK-075 고객 화면(/sign): 로그인 없이 열람 → 생년월일 확인 → 손글씨 → 이 브라우저에서 설계사 기기 키로 암호화 → 제출
@@ -32,6 +33,19 @@ const draw = (pad: HTMLElement) => {
 };
 
 describe('/sign', () => {
+  it('서명 칸이 사라진 뒤 끝난 PNG 만들기는 넘기지 않는다(다른 링크로 바뀐 경우)', async () => {
+    let pending: BlobCallback | undefined;
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb: BlobCallback) => void (pending = cb));
+    const onChange = vi.fn();
+    const r = render(<SignaturePad label="피보험자" onChange={onChange} />);
+    draw(screen.getByRole('img'));
+    r.unmount();
+    pending!(new Blob([PNG], { type: 'image/png' }));
+    await new Promise((res) => setTimeout(res, 20));
+    expect(onChange.mock.calls.every(([v]) => v === null)).toBe(true);
+  });
+
+
   it('토큰은 #fragment에서 읽고 본문으로만 보낸다, 닫힌 링크는 이유 안내', async () => {
     const api = fakeApi({ 'POST /v1/public/sign/open': () => [200, opened({ status: 'revoked' })] });
     renderApp(`/sign#t=${TOKEN}`);
