@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppShell, navItems, visibleNavItems, type RenderLink } from '../src/templates/app-shell';
 import { PageHeader } from '../src/molecules/page-header';
+import { Panel } from '../src/molecules/panel';
 
 const renderLink: RenderLink = ({ href, children, ...rest }) => (
   <a href={href} data-custom="1" {...rest}>
@@ -73,5 +74,29 @@ describe('AppShell', () => {
     shell('owner');
     expect(screen.getByRole('heading', { level: 1, name: '고객' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '등록' })).toBeTruthy();
+  });
+});
+
+describe('Panel', () => {
+  it('제목·액션 머리줄을 그리고 넘긴 속성을 section 에 둔다', () => {
+    render(
+      <Panel title="구성원" actions={<button type="button">초대</button>} aria-label="구성원 패널">
+        내용
+      </Panel>,
+    );
+    const region = screen.getByRole('region', { name: '구성원 패널' });
+    expect(region.tagName).toBe('SECTION');
+    expect(screen.getByRole('heading', { level: 2, name: '구성원' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '초대' })).toBeTruthy();
+  });
+  it('제목이 있는 section 은 그 제목으로 이름 붙는다', () => {
+    render(<Panel title="2단계 인증">내용</Panel>);
+    expect(screen.getByRole('region', { name: '2단계 인증' })).toBeTruthy();
+  });
+  it('제목이 없으면 머리줄 없이 내용만, headingLevel 3 은 h3', () => {
+    const { container } = render(<Panel as="div">내용만</Panel>);
+    expect(container.querySelector('h2,h3')).toBeNull();
+    render(<Panel title="하위" headingLevel={3} />);
+    expect(screen.getByRole('heading', { level: 3, name: '하위' })).toBeTruthy();
   });
 });

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import styles from './PageHeader.module.css';
 
 export type PageHeaderProps = {
   title: string;
@@ -7,16 +8,17 @@ export type PageHeaderProps = {
   actions?: ReactNode;
 };
 
+/** 화면 제목(h1). 오른쪽에 화면 단위 액션(등록·수정 등), 아래에 한 줄 설명 */
 export function PageHeader({ title, description, breadcrumb, actions }: PageHeaderProps) {
   return (
-    <div className="mb-4 flex flex-col gap-2" data-slot="page-header">
+    <div className={styles.root} data-slot="page-header">
       {breadcrumb}
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-          {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+      <div className={styles.head}>
+        <div className={styles.text}>
+          <h1 className={styles.title}>{title}</h1>
+          {description ? <p className={styles.description}>{description}</p> : null}
         </div>
-        {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+        {actions ? <div className={styles.actions}>{actions}</div> : null}
       </div>
     </div>
   );
