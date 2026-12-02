@@ -2,7 +2,7 @@
 // 복사 실패(권한·비보안 컨텍스트)면 선택하기 쉬운 텍스트 영역으로 폴백한다. sign 쪽 코드는 import 하지 않는다(R39b 격리).
 import { useState } from 'react';
 import { Button, useToast } from '@bozone/ui';
-import styles from './claims.module.css';
+import page from '@bozone/ui/styles/page.module.css';
 
 export function SigningLinkShare({ link }: { link: string }) {
   const toast = useToast();
@@ -28,7 +28,7 @@ export function SigningLinkShare({ link }: { link: string }) {
   };
   return (
     <>
-      <code className={styles.secret} aria-label="서명 링크">
+      <code className={page.secret} aria-label="서명 링크">
         {link}
       </code>
       <Button variant="secondary" onClick={() => void copy()}>

@@ -1,18 +1,5 @@
-/* 이 feature 화면 공용 스타일 */
-.title {
-  margin: 0 0 var(--space-4);
-  font: var(--font-headline);
-}
-.muted {
-  margin: 0 0 var(--space-4);
-  font: var(--font-body-md);
-  color: var(--color-text-secondary);
-}
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
+/* 청구 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
+/* 메모·지급 패널은 form 자체가 패널이라 Panel 부품(section·div·nav·article)을 못 쓴다 — 같은 모양을 여기 둔다 */
 .panel {
   display: flex;
   flex-direction: column;
@@ -22,131 +9,9 @@
   border: var(--border-width-thin) solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
 }
+/* 목록 한 줄: 왼쪽 내용 + 오른쪽 배지·버튼 */
 .panelHead {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.subtitle {
-  margin: 0;
-  font: var(--font-title-sm);
-  color: var(--color-text-primary);
-}
-.label {
-  font: var(--font-label-md);
-  color: var(--color-text-primary);
-}
-.secret {
-  font-family: var(--font-family-mono);
-  word-break: break-all;
-}
-.titleRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.titleRow .title {
-  margin: 0;
-}
-.searchRow {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-.grow {
-  flex: 1;
-}
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
-  padding: 0;
-  list-style: none;
-}
-.row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-height: var(--size-tap-min);
-  padding: var(--space-3) var(--space-4);
-  color: var(--color-text-primary);
-  text-decoration: none;
-  background: var(--color-surface);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-}
-.row .muted {
-  margin: 0;
-}
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-.pair {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-2);
-}
-.dl {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-}
-.dl div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--space-2);
-}
-.dl dt {
-  font: var(--font-label-md);
-  color: var(--color-text-secondary);
-}
-.dl dd {
-  margin: 0;
-  font: var(--font-body-md);
-  color: var(--color-text-primary);
-  overflow-wrap: anywhere;
-}
-.error {
-  margin: 0;
-  font: var(--font-body-sm);
-  color: var(--color-text-danger);
-}
-.tabs {
-  display: flex;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  overflow-x: auto;
-}
-.tabs > * {
-  flex: none;
-}
-.fileLabel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  font: var(--font-label-md);
-  color: var(--color-text-primary);
-  min-width: 0;
-  max-width: 100%;
-}
-.fileLabel input {
-  min-width: 0;
-  max-width: 100%;
-  min-height: var(--size-tap-min);
-  font: var(--font-input);
-}
-.memberRow {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -166,13 +31,6 @@
   padding: 0 var(--space-1);
   font: var(--font-label-md);
   color: var(--color-text-primary);
-}
-.partyActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
 }
 .noticeAction {
   margin-top: var(--space-2);

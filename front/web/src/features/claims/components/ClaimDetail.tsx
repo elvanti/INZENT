@@ -11,7 +11,8 @@ import {
   type ClaimTargetStatus,
   type SigningLinkStatus,
 } from '@bozone/shared';
-import { Badge, Button, Checkbox, Dialog, Notice, Select, TextField, useToast } from '@bozone/ui';
+import { Badge, Button, Checkbox, Dialog, Notice, PageHeader, Panel, Select, TextField, useToast } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { PARTY_ROLE_LABELS, SignaturePad } from '../../sign';
 import { useAppDispatch } from '../../../state/store';
 import {
@@ -112,18 +113,18 @@ export function ClaimDetail({ id }: { id: string }) {
       <p>
         <Link to="/claims">← 청구 목록</Link>
       </p>
-      <div className={styles.titleRow}>
-        <h1 className={styles.title}>
-          청구 {c.claimNo}번 · {c.insuredName}
-        </h1>
-        <Badge tone={STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral'}>
-          {CLAIM_STATUS_LABELS[c.status]}
-        </Badge>
-      </div>
-      <div className={styles.stack}>
+      <PageHeader
+        title={`청구 ${c.claimNo}번 · ${c.insuredName}`}
+        actions={
+          <Badge tone={STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral'}>
+            {CLAIM_STATUS_LABELS[c.status]}
+          </Badge>
+        }
+      />
+      <div className={page.stack}>
         {c.insuredCustomerId ? <RrnNotice customerId={c.insuredCustomerId} /> : null}
-        <section className={styles.panel} aria-label="청구 정보">
-          <dl className={styles.dl}>
+        <Panel aria-label="청구 정보">
+          <dl className={page.dl}>
             {(
               [
                 ['보험 종류', CLAIM_LINE_LABELS[c.line]],
@@ -149,7 +150,7 @@ export function ClaimDetail({ id }: { id: string }) {
               내용 수정
             </Button>
           ) : null}
-        </section>
+        </Panel>
         <PartiesPanel key={`parties-${c.id}`} claimId={c.id} claimStatus={c.status} />
         <TargetsPanel claim={c} />
         <AttachmentsPanel claim={c} />
@@ -240,13 +241,10 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
     }
   };
   return (
-    <section className={styles.panel} aria-labelledby="targets-h">
-      <h2 id="targets-h" className={styles.subtitle}>
-        청구할 보험사
-      </h2>
+    <Panel title="청구할 보험사">
       {editing ? (
         <>
-          <p className={styles.muted}>최대 3곳까지 고를 수 있습니다.</p>
+          <p className={page.muted}>최대 3곳까지 고를 수 있습니다.</p>
           {editing && !insurers.data && !insurers.isError ? <p role="status">불러오는 중…</p> : null}
           {insurers.data?.items.map((i) => (
             <Checkbox
@@ -259,7 +257,7 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
             />
           ))}
           {insurers.data?.items.length === 0 ? <Notice>이 보험 종류에 등록된 보험사가 없습니다.</Notice> : null}
-          <div className={styles.pager}>
+          <div className={page.pager}>
             <Button variant="secondary" onClick={() => setEditing(false)}>
               취소
             </Button>
@@ -271,7 +269,7 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
       ) : claim.targets.length === 0 ? (
         <Notice tone="warning">아직 보험사를 고르지 않았습니다.</Notice>
       ) : (
-        <ul className={styles.list}>
+        <ul className={page.list}>
           {claim.targets.map((t) => (
             <li key={t.seq} className={styles.panelHead}>
               <span>{t.insurerName ?? t.insurerId}</span>
@@ -293,7 +291,7 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }
 
@@ -335,11 +333,8 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
     }
   };
   return (
-    <section className={styles.panel} aria-labelledby="links-h">
-      <h2 id="links-h" className={styles.subtitle}>
-        비대면 서명 링크
-      </h2>
-      <p className={styles.muted}>
+    <Panel title="비대면 서명 링크">
+      <p className={page.muted}>
         고객은 링크를 열고 생년월일로 본인 확인 후 서명합니다. 링크는 72시간 동안 유효하고 한 번만 제출할 수 있습니다.
       </p>
       {issued ? (
@@ -351,10 +346,10 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
         </>
       ) : null}
       {links.data?.items.length ? (
-        <ul className={styles.list} aria-label="발급한 링크">
+        <ul className={page.list} aria-label="발급한 링크">
           {links.data.items.map((l) => (
             <li key={l.id} className={styles.panelHead}>
-              <span className={styles.muted}>
+              <span className={page.muted}>
                 {SIGNING_LINK_STATUS_LABELS[l.status as SigningLinkStatus] ?? l.status} ·{' '}
                 {new Date(l.expiresAt).toLocaleString('ko-KR')}까지 · 확인 {l.attempts}/{l.maxAttempts}
               </span>
@@ -389,7 +384,7 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }
 
@@ -429,12 +424,9 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
   };
   if (!canSign && valid.length === 0) return null;
   return (
-    <section className={styles.panel} aria-labelledby="sig-h">
-      <h2 id="sig-h" className={styles.subtitle}>
-        서명
-      </h2>
+    <Panel title="서명">
       {valid.length ? (
-        <ul className={styles.list} aria-label="받은 서명">
+        <ul className={page.list} aria-label="받은 서명">
           {valid.map((s) => (
             <li key={s.id} className={styles.panelHead}>
               <span>
@@ -505,7 +497,7 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }
 
@@ -539,24 +531,23 @@ function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
   };
   if (!editable && items.length === 0) return null;
   return (
-    <section className={styles.panel} aria-labelledby="att-h">
-      <div className={styles.panelHead}>
-        <h2 id="att-h" className={styles.subtitle}>
-          첨부
-        </h2>
+    <Panel
+      title="첨부"
+      actions={
         <Badge tone={(list.data?.totalPages ?? 0) > ATTACHMENT_MAX_PAGES ? 'danger' : 'neutral'}>
           {list.data?.totalPages ?? 0}/{ATTACHMENT_MAX_PAGES}장
         </Badge>
-      </div>
+      }
+    >
       {items.length ? (
-        <ol className={styles.list} aria-label="첨부 목록">
+        <ol className={page.list} aria-label="첨부 목록">
           {items.map((a, i) => (
             <li key={a.id} className={styles.panelHead}>
               <span>
                 {i + 1}. {ATTACHMENT_KIND_LABELS[a.kind]} · {a.pageCount}장{a.imageMode === 'scan' ? ' · 스캔' : ''}
               </span>
               {editable ? (
-                <span className={styles.pager}>
+                <span className={page.pager}>
                   <Button
                     variant="ghost"
                     aria-label={`${i + 1}번 위로`}
@@ -601,7 +592,7 @@ function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
             onValueChange={(v) => v && setKind(v as AttachmentKind)}
           />
           <Checkbox label="스캔처럼 흑백으로 보내기" checked={scan} onCheckedChange={setScan} />
-          <label className={styles.fileLabel}>
+          <label className={page.fileLabel}>
             <span>사진·PDF 올리기(이 기기에서 암호화)</span>
             <input
               type="file"
@@ -625,6 +616,6 @@ function AttachmentsPanel({ claim }: { claim: ClaimDetail }) {
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }

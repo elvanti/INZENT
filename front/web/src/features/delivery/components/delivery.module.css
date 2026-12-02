@@ -1,9 +1,11 @@
+/* 청구서 보내기 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
 .stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   margin-top: var(--space-4);
 }
+/* 결과 기록 form 은 Panel 부품(section·div·nav·article)으로 그릴 수 없어 같은 모양을 여기 둔다 */
 .panel {
   display: flex;
   flex-direction: column;
@@ -12,11 +14,6 @@
   background: var(--color-surface);
   border: var(--border-width-thin) solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
-}
-.subtitle {
-  margin: 0;
-  font: var(--font-title-sm);
-  color: var(--color-text-primary);
 }
 .muted {
   margin: 0;

@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link } from 'react-router';
-import { Button, Notice } from '@bozone/ui';
+import { Button, Notice, Panel } from '@bozone/ui';
+import page from '@bozone/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
-import styles from '../components/claims.module.css';
 import type { ClaimDetail } from '../model/types';
 import type { ClaimDocumentsResult } from './flow';
 import { loadClaimFont } from './font';
@@ -47,10 +47,7 @@ export function ClaimPdfPanel({
   };
 
   return (
-    <section className={styles.panel} aria-labelledby="pdf-h">
-      <h2 id="pdf-h" className={styles.subtitle}>
-        청구서 PDF
-      </h2>
+    <Panel title="청구서 PDF">
       {done ? (
         <Notice tone="success">
           청구서 {done.documents.length}부를 만들어 암호화해 저장했습니다(
@@ -58,7 +55,7 @@ export function ClaimPdfPanel({
         </Notice>
       ) : (
         <>
-          <p className={styles.muted}>
+          <p className={page.muted}>
             이 기기에서 청구 내용·서명·첨부를 복호화해 보험사별 청구서를 만들고, 암호화해 저장합니다. 서버는 내용을 볼
             수 없습니다.
           </p>
@@ -80,6 +77,6 @@ export function ClaimPdfPanel({
           {error}
         </Notice>
       ) : null}
-    </section>
+    </Panel>
   );
 }
