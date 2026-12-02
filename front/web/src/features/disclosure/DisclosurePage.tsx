@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   HIRA_DOC_LABEL,
   deriveFromRrn,
@@ -181,6 +181,13 @@ export function DisclosurePage() {
   const patch = (i: number, p: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const patchPdf = (id: number, p: Partial<PdfFile>) =>
     setPdfs((fs) => fs.map((f) => (f.id === id ? { ...f, ...p } : f)));
+  // 고객을 고르거나 지울 때마다 올린다. 열기가 끝났을 때 그 사이 고객이 바뀌었으면 결과를 버린다(다른 고객 결과가 섞이지 않게)
+  const customerGen = useRef(0);
+  const openAndPatch = async (f: PdfFile, birth8: string) => {
+    const gen = customerGen.current;
+    const r = await openPdf(f, birth8);
+    if (gen === customerGen.current) patchPdf(f.id, r);
+  };
 
   const addPdfs = async (e: ChangeEvent<HTMLInputElement>) => {
     const picked = [...(e.target.files ?? [])];
@@ -195,22 +202,23 @@ export function DisclosurePage() {
     );
     setReport(null);
     setPdfs((fs) => [...fs, ...added]);
-    for (const f of added) patchPdf(f.id, await openPdf(f, customer?.birth8 ?? ''));
+    for (const f of added) await openAndPatch(f, customer?.birth8 ?? '');
   };
   const pickCustomer = async (c: { name: string; rrnMasked: string }) => {
     const birth8 = birth8Of(c.rrnMasked);
     setCustomer({ name: c.name, birth8 });
     setCustomerQ('');
     // 고객이 바뀌면 이미 올린 파일도 전부 새 고객의 생년월일로 다시 연다 — 다른 사람의 PDF가 이 고객 결과에 섞이지 않게
-    for (const f of pdfs) {
-      patchPdf(f.id, { status: 'reading', doc: undefined, error: undefined });
-      patchPdf(f.id, await openPdf(f, birth8));
-    }
+    customerGen.current += 1;
+    // 다시 열기 전에 열어 둔 파일을 모두 닫는다(첫 파일을 여는 동안 나머지 파일의 이전 고객 기록이 판정에 남지 않게)
+    setPdfs((fs) => fs.map((f) => ({ ...f, status: 'reading', doc: undefined, error: undefined })));
+    for (const f of pdfs) await openAndPatch(f, birth8);
   };
   const clearCustomer = (q: string) => {
     setCustomerQ(q);
     if (!customer) return;
     setCustomer(null);
+    customerGen.current += 1;
     // 고객을 지우면 열어 둔 파일도 잠근다(누구의 결과인지 모르는 채 판정이 남지 않게)
     setPdfs((fs) => fs.map((f) => ({ ...f, status: 'need-password', doc: undefined, error: NEED_CUSTOMER })));
   };

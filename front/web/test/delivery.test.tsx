@@ -111,6 +111,10 @@ function server(o: { status?: string; fail?: [number, string] | null; owner?: st
       s.requestNos.push(body.requestNo);
       if (s.fail) return [s.fail[0], { error: { code: s.fail[1], message: '서버 메시지' } }];
       const t = s.targets[i]!;
+      // 실제 서버처럼: 같은 requestNo 는 상태 검사 전에 재생, 처음 기록은 청구가 sending 이어야 한다
+      const prev = t.tx.find((x) => x.requestNo === body.requestNo);
+      if (prev) return [200, { transmission: prev, replayed: true, targetStatus: prev.status, claimStatus: s.status }];
+      if (s.status !== 'sending') return [409, { error: { code: 'claim_not_sending', message: '서버 메시지' } }];
       t.tx.push({ id: `x${t.tx.length}`, claimTargetId: id, channel: 'self_manual', requestNo: body.requestNo, status: body.outcome, attempt: t.tx.length + 1, receiverNumber: body.receiverNumber, note: null, evidenceFileId: null, recordedAt: 'now' });
       t.status = body.outcome;
       s.status = s.targets.every((x) => x.status === 'delivered') ? 'sent' : s.targets.some((x) => x.status === 'document_ready' || x.status === 'sending') ? 'sending' : 'partially_failed';
@@ -216,14 +220,15 @@ describe('수동 발송 화면', () => {
     expect(arg.files[0]!.type).toBe('application/pdf');
   });
 
-  it('결과 기록: transitionClaim(sending) → recordDeliveryOutcome 순서, requestNo 형식, 발송 기록됨, 다음 대상은 전이 없이 기록', async () => {
+  it('결과 기록: 먼저 기록 → claim_not_sending 이면 transitionClaim(sending) → 다시 기록, requestNo 형식, 다음 대상은 전이 없이 기록', async () => {
     signedIn(fresh());
     const { s } = server();
     renderApp(`/claims/${CL}`);
     const a = await card('가나손해보험');
     fireEvent.click(await a.findByRole('button', { name: '결과 기록' }));
     expect(await a.findByText(/발송 기록됨 · 보낸 곳 02-1234-5678/)).toBeTruthy();
-    expect(s.order).toEqual(['status:sending', 'record:1']);
+    expect(s.order).toEqual(['record:1', 'status:sending', 'record:1']);
+    expect(s.requestNos[1]).toBe(s.requestNos[0]);
     expect(s.requestNos[0]).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     expect(a.queryByRole('button', { name: '결과 기록' })).toBeNull();
 
@@ -231,12 +236,12 @@ describe('수동 발송 화면', () => {
     const b = await card('다라생명');
     fireEvent.click(await b.findByRole('button', { name: '결과 기록' }));
     expect(await b.findByText(/번호는 숫자와|전화·팩스 번호 자릿수/)).toBeTruthy();
-    expect(s.order).toEqual(['status:sending', 'record:1']);
+    expect(s.order).toEqual(['record:1', 'status:sending', 'record:1']);
     fireEvent.change(b.getByLabelText(/받은 팩스 번호/), { target: { value: '02-555-0000' } });
     fireEvent.click(b.getByRole('button', { name: '결과 기록' }));
     expect(await b.findByText(/발송 기록됨 · 보낸 곳 02-555-0000/)).toBeTruthy();
-    expect(s.order).toEqual(['status:sending', 'record:1', 'record:2']);
-    expect(s.requestNos[1]).not.toBe(s.requestNos[0]);
+    expect(s.order).toEqual(['record:1', 'status:sending', 'record:1', 'record:2']);
+    expect(s.requestNos[2]).not.toBe(s.requestNos[0]);
   });
 
   it('실패 기록 → 재시도 안내, 다시 기록할 수 있다', async () => {
@@ -259,14 +264,16 @@ describe('수동 발송 화면', () => {
     const a = await card('가나손해보험');
     fireEvent.click(await a.findByRole('button', { name: '결과 기록' }));
     expect(await a.findByText(/청구 상태가 바뀌어 기록하지 못했습니다/)).toBeTruthy();
+    // 첫 누름: 기록 → (claim_not_sending) 전이 → 기록 = 2건. 다시 누르면 이미 sending 이라 1건, 같은 requestNo
+    expect(s.requestNos).toHaveLength(2);
     fireEvent.click(a.getByRole('button', { name: '결과 기록' }));
-    await waitFor(() => expect(s.requestNos).toHaveLength(2));
-    expect(s.requestNos[1]).toBe(s.requestNos[0]);
+    await waitFor(() => expect(s.requestNos).toHaveLength(3));
+    expect(s.requestNos[2]).toBe(s.requestNos[0]);
     // 내용이 바뀌면 새 키
     fireEvent.change(a.getByLabelText('메모(선택)'), { target: { value: '메모' } });
     fireEvent.click(a.getByRole('button', { name: '결과 기록' }));
-    await waitFor(() => expect(s.requestNos).toHaveLength(3));
-    expect(s.requestNos[2]).not.toBe(s.requestNos[0]);
+    await waitFor(() => expect(s.requestNos).toHaveLength(4));
+    expect(s.requestNos[3]).not.toBe(s.requestNos[0]);
   });
 
   it('L1: 같은 이름·크기의 다른 증빙 파일로 바꾸고 재시도하면 새로 업로드한다', async () => {
@@ -278,12 +285,13 @@ describe('수동 발송 화면', () => {
     const f = (c: string, t: number) => new File([c], 'proof.png', { type: 'image/png', lastModified: t });
     fireEvent.change(input, { target: { files: [f('aaaa', 1)] } });
     fireEvent.click(a.getByRole('button', { name: '결과 기록' }));
-    await waitFor(() => expect(s.requestNos).toHaveLength(1));
+    await waitFor(() => expect(s.requestNos).toHaveLength(2)); // 기록 → 전이 → 기록
     expect(s.uploads).toBe(1);
     fireEvent.change(input, { target: { files: [f('bbbb', 2)] } });
     fireEvent.click(a.getByRole('button', { name: '결과 기록' }));
-    await waitFor(() => expect(s.requestNos).toHaveLength(2));
+    await waitFor(() => expect(s.requestNos).toHaveLength(3));
     expect(s.uploads).toBe(2);
+    expect(s.requestNos[2]).not.toBe(s.requestNos[0]); // 다른 증빙 선택은 새 요청 번호
   });
 
   it('담당 설계사가 아니면 PDF·기록 없이 안내만', async () => {

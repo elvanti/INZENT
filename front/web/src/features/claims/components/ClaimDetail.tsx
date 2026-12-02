@@ -66,7 +66,8 @@ export function ClaimDetail({ id }: { id: string }) {
   }, [claim.data]);
 
   if (!claim.data && !claim.isError) return <p role="status">불러오는 중…</p>;
-  if (claim.isError)
+  // 다시 받기만 실패했으면(이전 데이터가 남아 있으면) 화면을 지우지 않는다
+  if (claim.isError && !claim.data)
     return (
       <Notice role="alert" tone="danger">
         {errorOf(claim.error).message}
@@ -135,8 +136,9 @@ export function ClaimDetail({ id }: { id: string }) {
                   return f ? [[f.label, valueText(k, v)] as const] : [];
                 }),
               ] as [string, string | null][]
-            ).map(([k, v]) => (
-              <div key={k}>
+            ).map(([k, v], i) => (
+              // 고정 행과 템플릿 필드가 같은 이름(사고일 등)일 수 있어 위치를 섞어 키를 만든다
+              <div key={`${i}:${k}`}>
                 <dt>{k}</dt>
                 <dd>{v ?? '—'}</dd>
               </div>

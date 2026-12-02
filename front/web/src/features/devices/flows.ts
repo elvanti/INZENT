@@ -108,6 +108,11 @@ export function activatePendingDevice(deviceId: string): Flow<void> {
   return async (dispatch, getState) => {
     const userId = userIdOf(getState());
     const st = await dispatch(localDeviceStatus());
+    // 앞선 시도가 키를 올린 뒤 연결에서 실패했으면 대기 행은 없고 사용 중 슬롯에 이 기기가 있다 — 연결만 다시 한다
+    if (!st.pending && st.main?.deviceId === deviceId && st.main.status === 'active') {
+      await dispatch(linkEnrolledDevice(deviceId));
+      return;
+    }
     if (!st.pending || st.pending.deviceId !== deviceId || st.pending.status !== 'active')
       throw new Error('승인된 대기 키를 찾지 못했습니다. 화면을 다시 열어 주세요.');
     if (st.main?.status === 'active') throw new Error(ACTIVE_KEY_HERE);
@@ -116,7 +121,10 @@ export function activatePendingDevice(deviceId: string): Flow<void> {
   };
 }
 
-/** 새 기기: 끝난 등록(취소·만료·잠김)의 대기 키 정리. 만료된 pending 기기는 서버에서도 폐기한다(실패해도 대기 행은 지운다) */
+/**
+ * 새 기기: 끝난 등록(취소·만료·잠김)의 대기 키 정리. 만료된 pending 기기는 서버에서도 폐기한다.
+ * 서버 폐기가 실패하면(이미 없는 기기 제외) 대기 키를 지우지 않고 던진다 — 서버에선 살아 있는 등록의 키를 잃지 않게
+ */
 export function discardPendingDevice(deviceId: string, opts: { revokeOnServer: boolean }): Flow<void> {
   return async (dispatch, getState) => {
     const userId = userIdOf(getState());
@@ -128,7 +136,9 @@ export function discardPendingDevice(deviceId: string, opts: { revokeOnServer: b
         ),
       )
         .unwrap()
-        .catch(() => undefined);
+        .catch((e: unknown) => {
+          if ((e as { data?: { error?: { code?: string } } })?.data?.error?.code !== 'device_not_found') throw e;
+        });
     await keystore.forgetPending(userId, deviceId);
   };
 }
@@ -152,7 +162,11 @@ export function linkEnrolledDevice(deviceId: string): Flow<void> {
     const token = selectSession(getState()).accessToken;
     if (!token) throw new Error('로그인이 필요합니다.');
     const t = (await authApi.useDevice(token, deviceId)).accessToken;
-    dispatch(sessionActions.setSession({ accessToken: t, me: await authApi.me(t) }));
+    const me = await authApi.me(t);
+    // 기다리는 사이 로그아웃·다른 계정 로그인이 있었으면 늦은 응답으로 세션을 되살리거나 바꾸지 않는다
+    const now = selectSession(getState());
+    if (now.status !== 'authenticated' || now.me?.user.id !== me.user.id) return;
+    dispatch(sessionActions.setSession({ accessToken: t, me }));
   };
 }
 

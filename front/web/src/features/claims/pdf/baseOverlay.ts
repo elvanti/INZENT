@@ -46,6 +46,8 @@ export interface BaseOverlay {
   labels: string[];
   /** 배치에 있지만 청구 스냅숏에 값 출처가 없는 항목(예: party.insured.rrn) */
   missing: string[];
+  /** 표에 빈 줄이 없어 원본 양식에 찍지 못한 입력 행(필드 이름·행 번호) — 원본 경로에는 그 행을 보여 줄 자체 서식이 없다 */
+  droppedRows: string[];
 }
 
 interface Item {
@@ -275,6 +277,7 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
   }
 
   // 표: 입력 행을 배치 순서대로 첫 번째로 맞는 표의 빈 줄에 한 번만(넘치는 행은 원본에 안 찍힘 — 자체 서식에는 있음)
+  const droppedRows: string[] = [];
   const used = new Map<Table, number>();
   for (const t of tables) used.set(t, 0);
   const rowsBySource = new Map<string, Values[]>();
@@ -292,7 +295,17 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
           used.get(x)! < x.rows.length &&
           (!x.match || x.match.in.includes(String(row[x.match.key]))),
       );
-      if (!t) return;
+      if (!t) {
+        // 이 행이 들어갈 표(종류가 맞는 표)는 있는데 빈 줄이 모자라면 조용히 버리지 않고 알린다.
+        // 맞는 표가 아예 없는 행(양식에 그 종류 칸이 없음)은 원래 찍지 않는다
+        if (
+          tables.some(
+            (x) => x.source === `field.${key}` && (!x.match || x.match.in.includes(String(row[x.match.key]))),
+          )
+        )
+          droppedRows.push(`${f?.label ?? key} ${ri + 1}번째 행`);
+        return;
+      }
       const y = t.rows[used.get(t)!]!;
       used.set(t, used.get(t)! + 1);
       const size = t.size ?? 7;
@@ -322,5 +335,5 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
       }
     });
   }
-  return { fields, labels, missing: [...missing] };
+  return { fields, labels, missing: [...missing], droppedRows };
 }

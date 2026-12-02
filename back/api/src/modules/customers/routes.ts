@@ -20,6 +20,7 @@ import type { AuthDeps } from '../../auth/config.js';
 import { audit } from '../../audit.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
+import { clearStoredRrn } from '../sensitive';
 import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
@@ -356,12 +357,18 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             ),
           )[0];
           if (!cur) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+          // 앞6·뒤1이 바뀌면 저장된 13자리(암호문)는 다른 번호다 — 같은 UPDATE 에서 지운다(새 전체 번호는 민감 경로로 다시 넣는다).
+          // version 조건이 맞을 때만 반영되므로 cur 는 고치는 그 행이다
+          const prefixChanged =
+            (cur.rrnFront6 ?? null) !== (f.rrnFront6 ?? null) || (cur.rrnBack1 ?? null) !== (f.rrnBack1 ?? null);
+          const clearRrn = prefixChanged && cur.rrnStored ? clearStoredRrn() : sql``;
           const upd = rowsOf<Row>(
             await tx.execute(sql`update app.customer set customer_type = ${f.customerType}, name = ${f.name}, phone = ${f.phone},
                 birth_date = ${f.birthDate}::date, gender = ${f.gender}, rrn_front6 = ${f.rrnFront6}, rrn_back1 = ${f.rrnBack1},
                 job_code = ${f.jobCode}, job_text = ${f.jobText}, workplace_name = ${f.workplaceName}, home_address = ${f.homeAddress},
                 home_address_detail = ${f.homeAddressDetail}, office_address = ${f.officeAddress},
                 office_address_detail = ${f.officeAddressDetail}, is_driver = ${f.isDriver}, driving_type = ${f.drivingType}, memo = ${f.memo}
+                ${clearRrn}
               where id = ${req.params.id} and version = ${req.body.version} and deleted_at is null
               returning ${COLUMNS}`),
           );

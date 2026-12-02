@@ -5,9 +5,14 @@ import type { Values } from './formState';
 import { encodeSensitiveValues } from './sensitiveValues';
 import type { ClaimContent, ClaimDetail } from './types';
 
-/** 화면의 비민감 내용이 불러온 청구와 다른가(0024 대상 열 중 이 화면이 고치는 것만) */
-export function claimContentChanged(content: ClaimContent, saved: ClaimDetail): boolean {
+/**
+ * 화면의 비민감 내용이 불러온 청구와 다른가(0024 대상 열 중 이 화면이 고치는 것만).
+ * savedMinor: 불러올 때의 미성년 여부. 미성년 여부만 바꿔도 서버가 조건(visible_when)에 따라 values 를 다시 걸러
+ * 저장 내용이 바뀔 수 있으므로 바뀜으로 본다(저장 전 서명 무효 확인을 거치게)
+ */
+export function claimContentChanged(content: ClaimContent, saved: ClaimDetail, savedMinor?: boolean): boolean {
   return (
+    (savedMinor !== undefined && content.insuredIsMinor !== undefined && content.insuredIsMinor !== savedMinor) ||
     content.signMode !== saved.signMode ||
     (content.insuredCustomerId ?? null) !== saved.insuredCustomerId ||
     content.insuredName !== saved.insuredName ||

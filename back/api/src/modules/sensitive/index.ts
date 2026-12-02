@@ -68,6 +68,9 @@ export function claimValuesEncWrite(b64: string | null | undefined, dekId: strin
   return { envelope: v, column: sql`, values_enc`, value: sql`, ${v}::bytea`, set: sql`, values_enc = ${v}::bytea` };
 }
 
+/** 고객 수정 SQL 에 끼우는 '저장된 주민번호 13자리 지우기' 조각(앞6·뒤1이 바뀌었을 때). 암호문 열 이름은 이 모듈에만 둔다(R9) */
+export const clearStoredRrn = () => sql`, rrn_enc = null`;
+
 /**
  * 청구 민감 템플릿 값 서버 암호화 쓰기 조각(SE-06). sensitive = 민감 필드만 모은 값(undefined = 바꾸지 않음, 빈 객체 = 지움).
  * 업무 트랜잭션 밖에서 부른다(키를 빌린다). 결과를 claims 라우트가 생성·수정 SQL 에 끼운다.
