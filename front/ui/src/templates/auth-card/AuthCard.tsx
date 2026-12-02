@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import styles from './AuthCard.module.css';
 
-/** 로그인·가입 등 비로그인 화면의 공통 틀(가운데 카드, 360px 전폭) */
-export function AuthCard({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
+export type AuthCardProps = { title: string; children: ReactNode; footer?: ReactNode };
+
+/** 로그인·가입·고객 서명 등 비로그인 화면의 공통 틀(가운데 카드, 360px 전폭) */
+export function AuthCard({ title, children, footer }: AuthCardProps) {
   return (
     <main className={styles.page}>
       <div className={styles.card}>

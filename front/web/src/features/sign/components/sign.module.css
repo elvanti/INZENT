@@ -1,4 +1,4 @@
-/* 이 feature 화면 스타일(features/auth/AuthCard.module.css에서 쓰는 클래스만 복사: feature끼리 파일을 공유하지 않게) */
+/* 이 feature 화면 스타일(@bozone/ui AuthCard에서 쓰는 클래스만 복사: feature끼리 파일을 공유하지 않게) */
 .form {
   display: flex;
   flex-direction: column;

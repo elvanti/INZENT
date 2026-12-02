@@ -1,4 +1,4 @@
-import { AuthCard } from '../features/auth';
+import { AuthCard } from '@bozone/ui';
 import { SignFlow } from '../features/sign';
 
 export function SignPage() {

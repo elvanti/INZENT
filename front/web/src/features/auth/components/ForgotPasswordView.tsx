@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Button, Notice, TextField } from '@bozone/ui';
-import { AuthCard } from './AuthCard';
-import styles from './AuthCard.module.css';
+import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
+import styles from './auth.module.css';
 import { apiErrorOf, authApi } from '../../../platform/api';
 
 export function ForgotPasswordView() {
