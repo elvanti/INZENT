@@ -1,6 +1,6 @@
 # 화면 구성(IA) 제안
 
-`기능정의서.csv`의 `UI/UX 대상`·`화면 유형`·`IA 위치` 열과 같이 본다. 현재 메뉴(`front/ui/src/app-shell/nav.ts`: 업무·도구·관리)를 바탕으로, Figma 작업 전에 카테고리와 깊이(depth)를 정하기 위한 제안이다.
+`기능정의서.csv`의 `UI/UX 대상`·`화면 유형`·`IA 위치` 열과 같이 본다. 현재 메뉴(`front/ui/src/templates/app-shell/nav.ts`: 업무·도구·관리)를 바탕으로, Figma 작업 전에 카테고리와 깊이(depth)를 정하기 위한 제안이다.
 
 ## UI/UX 대상 표시
 
