@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthCard, Notice } from '@bozone/ui';
-import { fragmentToken } from '../flow';
-import { useFinishLogin } from '../useFinishLogin';
-import { apiErrorOf, authApi } from '../../../platform/api';
-import { useAppSelector } from '../../../state/store';
+import { fragmentToken } from './flow';
+import { useFinishLogin } from './useFinishLogin';
+import { apiErrorOf, authApi } from '../../platform/api';
+import { useAppSelector } from '../../state/store';
 
 /** 초대 링크(/invite#token=…). 로그인(또는 가입) 뒤 이 화면으로 돌아와 수락하고 그 조직으로 전환한다 */
-export function InviteView() {
+export function InvitePage() {
   const { hash, pathname } = useLocation();
   const token = useMemo(() => fragmentToken(hash), [hash]);
   const status = useAppSelector((s) => s.session.status);

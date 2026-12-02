@@ -1,6 +1,6 @@
 import { useParams } from 'react-router';
-import { ClaimDetail } from '../features/claims';
-import { DeliveryPanel } from '../features/delivery';
+import { ClaimDetail } from './components/ClaimDetail';
+import { DeliveryPanel } from '../delivery';
 
 export function ClaimDetailPage() {
   const { id } = useParams();

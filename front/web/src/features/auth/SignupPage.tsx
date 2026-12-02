@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
-import { PASSWORD_MIN } from '../model/roles';
-import styles from './auth.module.css';
-import { useFinishLogin } from '../useFinishLogin';
-import { apiErrorOf, authApi } from '../../../platform/api';
-import { selectIsAuthenticated } from '../../../state/sessionSlice';
-import { useAppSelector } from '../../../state/store';
+import { PASSWORD_MIN } from './model/roles';
+import styles from './components/auth.module.css';
+import { useFinishLogin } from './useFinishLogin';
+import { apiErrorOf, authApi } from '../../platform/api';
+import { selectIsAuthenticated } from '../../state/sessionSlice';
+import { useAppSelector } from '../../state/store';
 
-export function SignupView() {
+export function SignupPage() {
   const authed = useAppSelector(selectIsAuthenticated);
   // 초대 링크 등에서 넘어왔으면 가입 후 그곳으로(초대 수락 화면이 그 조직으로 전환)
   const from = (useLocation().state as { from?: string } | null)?.from;

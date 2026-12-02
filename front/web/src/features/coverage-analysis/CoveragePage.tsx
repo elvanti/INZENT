@@ -1,5 +1,5 @@
-import { CoveragePanel } from '../features/coverage-analysis';
-import styles from './Page.module.css';
+import { CoveragePanel } from './CoveragePanel';
+import styles from './CoveragePage.module.css';
 
 export function CoveragePage() {
   return (

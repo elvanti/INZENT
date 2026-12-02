@@ -1,10 +1,10 @@
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Notice, Select } from '@bozone/ui';
-import { errorOf } from '../../../platform/api/errors';
-import { useGetLegalDocumentQuery, useListLegalDocumentsQuery } from '../api';
-import { fmtDate } from '../model';
-import { LegalDocumentBody, SecurityLimitsNotice } from './LegalDocumentBody';
-import styles from './legal.module.css';
+import { errorOf } from '../../platform/api/errors';
+import { useGetLegalDocumentQuery, useListLegalDocumentsQuery } from './api';
+import { fmtDate } from './model';
+import { LegalDocumentBody, SecurityLimitsNotice } from './components/LegalDocumentBody';
+import styles from './components/legal.module.css';
 
 const TYPES = ['planner_terms', 'privacy_policy', 'processing_entrustment'] as const;
 
@@ -12,7 +12,7 @@ const TYPES = ['planner_terms', 'privacy_policy', 'processing_entrustment'] as c
  * 공개 약관 화면(로그인 불필요): /legal/:type. 시행 중 본문과 지난 버전(?v=<id>) 열람.
  * 대외 표기 필수 안내(키 분실 시 복구 불가·웹 코드 공급망 한계)를 본문 위에 늘 보인다.
  */
-export function LegalView() {
+export function LegalPage() {
   const { type = 'planner_terms' } = useParams();
   const [params, setParams] = useSearchParams();
   const list = useListLegalDocumentsQuery();

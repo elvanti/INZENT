@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
-import styles from './auth.module.css';
-import { apiErrorOf, authApi } from '../../../platform/api';
+import styles from './components/auth.module.css';
+import { apiErrorOf, authApi } from '../../platform/api';
 
-export function ForgotPasswordView() {
+export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -1,12 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
-import styles from './auth.module.css';
-import { fragmentToken } from '../flow';
-import { apiErrorOf, authApi } from '../../../platform/api';
-import { PASSWORD_MIN } from '../model/roles';
+import styles from './components/auth.module.css';
+import { fragmentToken } from './flow';
+import { apiErrorOf, authApi } from '../../platform/api';
+import { PASSWORD_MIN } from './model/roles';
 
-export function ResetPasswordView() {
+export function ResetPasswordPage() {
   const { hash } = useLocation();
   const token = useMemo(() => fragmentToken(hash), [hash]);
   const [password, setPassword] = useState('');

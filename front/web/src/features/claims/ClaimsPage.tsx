@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CLAIM_TAB_LABELS, CLAIM_TABS, type ClaimTab } from '@bozone/shared';
 import { Badge, Button, Notice } from '@bozone/ui';
-import { useListClaimsPageQuery } from '../api';
-import { errorOf } from '../../../platform/api/errors';
-import { STATUS_TONE } from '../model/statusTone';
-import styles from './claims.module.css';
+import { useListClaimsPageQuery } from './api';
+import { errorOf } from '../../platform/api/errors';
+import { STATUS_TONE } from './model/statusTone';
+import styles from './components/claims.module.css';
 
 const PAGE = 20;
 /** 청구 목록(탭·페이지) */
-export function ClaimsList() {
+export function ClaimsPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<ClaimTab>('all');
   const [page, setPage] = useState(0);

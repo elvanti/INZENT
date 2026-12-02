@@ -102,7 +102,20 @@ ESLint(`tooling/eslint`)가 막는 경계:
 | molecules | `front/ui/src/molecules/<이름>/` | atoms를 조합한 부품(Field, TextField, Dialog, DatePicker 등) |
 | organisms | `front/web/src/features/<이름>/components` | 업무 데이터를 아는 화면 조각(예: `insurers/components/InsurerCard.tsx`) |
 | templates | `front/ui/src/templates/<이름>/` | 화면 뼈대(app-shell) |
-| pages | `front/web/src/pages`, `front/web/src/features/<이름>/*Page.tsx` | 라우트 화면 |
+| pages | `front/web/src/features/<이름>/<화면>Page.tsx` | 라우트 화면. `app/routes.tsx`가 feature `index.ts`로 가져온다 |
 
 - `front/ui` 컴포넌트는 폴더 하나에 `이름.tsx`·`이름.module.css`·`index.ts`를 둔다. 여러 부품이 같이 쓰는 CSS는 `front/ui/src/styles/`. 웹은 `@bozone/ui`로만 가져온다.
 - 아래 계층은 위 계층을 import 하지 않는다(atoms ↛ molecules ↛ templates). `front/ui/test/layers.test.ts`가 검사한다.
+
+feature 폴더(`front/web/src/features/<이름>/`)는 같은 모양으로 둔다. 새 기능은 이 틀을 복사해 시작한다.
+
+| 파일 | 역할 |
+|---|---|
+| `<화면>Page.tsx` | 라우트 화면. 라우트 파라미터 읽기, 화면 제목, 다른 feature와의 조합은 여기서 한다 |
+| `api.ts` | 서버 호출(RTK Query 엔드포인트 주입) |
+| `flows.ts` | 여러 호출·암호화를 묶는 흐름 |
+| `model/` | 순수 로직·타입·상수 |
+| `components/` | 화면 조각(organisms)과 그 모듈 CSS |
+| `index.ts` | 유일한 공개 면(A1). 다른 feature·app은 이 파일로만 가져온다 |
+
+- `front/web/src` 계층 방향은 `app → features → platform·state`다(A4, `tooling/eslint/rules/layers.mjs`). 없는 주소 화면처럼 기능에 속하지 않는 화면은 `app/`에 둔다.

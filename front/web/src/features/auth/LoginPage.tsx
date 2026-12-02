@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
-import styles from './auth.module.css';
-import { useFinishLogin } from '../useFinishLogin';
-import { apiErrorOf, authApi } from '../../../platform/api';
-import { selectIsAuthenticated } from '../../../state/sessionSlice';
-import { useAppSelector } from '../../../state/store';
+import styles from './components/auth.module.css';
+import { useFinishLogin } from './useFinishLogin';
+import { apiErrorOf, authApi } from '../../platform/api';
+import { selectIsAuthenticated } from '../../state/sessionSlice';
+import { useAppSelector } from '../../state/store';
 
-export function LoginView() {
+export function LoginPage() {
   const authed = useAppSelector(selectIsAuthenticated);
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
   const finish = useFinishLogin();

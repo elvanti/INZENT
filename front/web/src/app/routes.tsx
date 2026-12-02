@@ -1,37 +1,31 @@
 import { useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
-import { restoreSession } from '../features/auth';
-import { localDeviceId } from '../features/security';
+import {
+  restoreSession,
+  LoginPage,
+  SignupPage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  InvitePage,
+  SelectTenantPage,
+} from '../features/auth';
+import { ClaimsPage, ClaimDetailPage, ClaimEditPage } from '../features/claims';
+import { CoveragePage } from '../features/coverage-analysis';
+import { CustomersPage, CustomerDetailPage, CustomerFormPage } from '../features/customers';
+import { DevicesPage, DeviceAddPage, DeviceApprovePage } from '../features/devices';
+import { DisclosurePage } from '../features/disclosure';
+import { HomePage } from '../features/home';
+import { IndemnityCalcPage } from '../features/indemnity-calc';
+import { InsurersPage } from '../features/insurers';
+import { LegalConsentGate, LegalPage } from '../features/legal';
+import { OrganizationPage } from '../features/org';
+import { localDeviceId, SecurityPage } from '../features/security';
+import { SignPage } from '../features/sign';
+import { NotFoundPage } from './NotFoundPage';
 import { authApi } from '../platform/api';
-import { SecurityPage } from '../pages/SecurityPage';
-import { OrganizationPage } from '../pages/OrganizationPage';
 import { sessionActions } from '../state/sessionSlice';
 import { store, useAppSelector } from '../state/store';
 import { AppLayout } from './AppLayout';
-import { LoginPage } from '../pages/LoginPage';
-import { SignupPage } from '../pages/SignupPage';
-import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
-import { ResetPasswordPage } from '../pages/ResetPasswordPage';
-import { InvitePage } from '../pages/InvitePage';
-import { SelectTenantPage } from '../pages/SelectTenantPage';
-import { HomePage } from '../pages/HomePage';
-import { CustomersPage } from '../pages/CustomersPage';
-import { CustomerFormPage } from '../pages/CustomerFormPage';
-import { CustomerDetailPage } from '../pages/CustomerDetailPage';
-import { ClaimEditPage } from '../pages/ClaimEditPage';
-import { ClaimDetailPage } from '../pages/ClaimDetailPage';
-import { CoveragePage } from '../pages/CoveragePage';
-import { ClaimsPage } from '../pages/ClaimsPage';
-import { IndemnityPage } from '../pages/IndemnityCalcPage';
-import { DisclosureToolPage } from '../pages/DisclosureToolPage';
-import { InsurersListPage } from '../pages/InsurersListPage';
-import { NotFoundPage } from '../pages/NotFoundPage';
-import { SignPage } from '../pages/SignPage';
-import { DevicesPage } from '../pages/DevicesPage';
-import { DeviceAddPage } from '../pages/DeviceAddPage';
-import { DeviceApprovePage } from '../pages/DeviceApprovePage';
-import { LegalPage } from '../pages/LegalPage';
-import { LegalConsentGate } from '../features/legal';
 
 // 앱 시작 시 한 번: refresh 쿠키로 세션 복원(성공하면 authenticated, 아니면 anonymous).
 // refresh는 1회용 회전이라 동시에 두 번 부르면 두 번째가 거절된다(409 superseded) — 개발 StrictMode의 effect 두 번 실행·
@@ -121,9 +115,9 @@ export function AppRoutes() {
           <Route path="claims/:id" element={<ClaimDetailPage />} />
           <Route path="claims/:id/edit" element={<ClaimEditPage />} />
           <Route path="coverage" element={<CoveragePage />} />
-          <Route path="tools/indemnity" element={<IndemnityPage />} />
-          <Route path="tools/disclosure" element={<DisclosureToolPage />} />
-          <Route path="insurers" element={<InsurersListPage />} />
+          <Route path="tools/indemnity" element={<IndemnityCalcPage />} />
+          <Route path="tools/disclosure" element={<DisclosurePage />} />
+          <Route path="insurers" element={<InsurersPage />} />
           <Route path="security" element={<SecurityPage />} />
           <Route path="security/devices" element={<DevicesPage />} />
           <Route path="security/devices/add" element={<DeviceAddPage />} />

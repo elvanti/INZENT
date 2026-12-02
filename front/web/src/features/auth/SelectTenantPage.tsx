@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { AuthCard, Button, Notice } from '@bozone/ui';
-import { ROLE_LABELS } from '../model/roles';
-import styles from './auth.module.css';
-import { apiErrorOf, authApi } from '../../../platform/api';
-import { selectSession, sessionActions } from '../../../state/sessionSlice';
-import { useAppDispatch, useAppSelector } from '../../../state/store';
+import { ROLE_LABELS } from './model/roles';
+import styles from './components/auth.module.css';
+import { apiErrorOf, authApi } from '../../platform/api';
+import { selectSession, sessionActions } from '../../state/sessionSlice';
+import { useAppDispatch, useAppSelector } from '../../state/store';
 
-export function SelectTenantView() {
+export function SelectTenantPage() {
   const { me, accessToken, status } = useAppSelector(selectSession);
   const dispatch = useAppDispatch();
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/';

@@ -92,7 +92,7 @@ export const APP_RULES = {
   'bozone/r9-decrypt-field': { files: CRYPTO_AREAS, ignores: DECRYPT_FIELD_ALLOW, level: 'error' },
   'bozone/dek-wrap-frozen': { files: CRYPTO_AREAS, ignores: DEK_WRAP_ALLOW, level: 'error' },
   'bozone/a3-back-layers': { files: BACK_BASE, level: 'error' },
-  'bozone/a4-front-layers': { files: ['front/web/src/{app,pages,features,platform,state}/**'], level: 'error' },
+  'bozone/a4-front-layers': { files: ['front/web/src/{app,features,platform,state}/**'], level: 'error' },
   'bozone/a6-engine-imports': { files: ENGINE_FILES, level: 'error', options: [{ engines: ENGINES }] },
   'no-restricted-globals': {
     files: ENGINE_FILES,

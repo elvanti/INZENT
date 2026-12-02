@@ -1,5 +1,5 @@
-import { EnrollRequestView } from '../features/devices';
-import styles from './Page.module.css';
+import { EnrollRequestView } from './components/EnrollRequestView';
+import styles from './components/devices.module.css';
 
 export function DeviceAddPage() {
   return (

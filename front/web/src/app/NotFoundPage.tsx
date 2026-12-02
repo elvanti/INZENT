@@ -1,4 +1,4 @@
-import styles from './Page.module.css';
+import styles from './NotFoundPage.module.css';
 
 export function NotFoundPage() {
   return (

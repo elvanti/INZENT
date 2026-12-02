@@ -46,19 +46,20 @@ describe('정적 단언', () => {
   const targets = [
     ...filesIn(join(SRC, 'features/customers')),
     ...filesIn(join(SRC, 'features/claims')),
-    ...readdirSync(join(SRC, 'pages'))
-      .filter((n) => /^(Customer|Claim).*\.tsx$/.test(n))
-      .map((n) => join(SRC, 'pages', n)),
   ].filter((p) => /\.tsx?$/.test(p));
+  // 라우트 파라미터만 넘기는 화면(*Page). 목록 화면(ClaimsPage·CustomersPage)은 화면 자체라 제외
+  const routePages = ['claims/ClaimDetailPage', 'claims/ClaimEditPage', 'customers/CustomerDetailPage', 'customers/CustomerFormPage'].map(
+    (n) => join(SRC, 'features', `${n}.tsx`),
+  );
 
-  it('customers·claims feature와 해당 page는 @tanstack/react-query·zustand·호환 세션 훅을 import하지 않는다', () => {
+  it('customers·claims feature는 @tanstack/react-query·zustand·호환 세션 훅을 import하지 않는다', () => {
     expect(targets.length).toBeGreaterThan(15);
     for (const f of targets)
       expect(read(f), f).not.toMatch(/from ['"](@tanstack\/react-query|zustand|[./]+\/state\/session)['"]/);
   });
 
-  it('page는 조합만 한다: 서버 호출·상태 훅 없이 feature 공개 면만 쓴다', () => {
-    for (const f of targets.filter((p) => p.includes('/pages/')))
+  it('라우트 화면(*Page)은 조합만 한다: 서버 호출·상태 훅 없이 화면 조각만 쓴다', () => {
+    for (const f of routePages)
       expect(read(f), f).not.toMatch(/useState|useEffect|platform\/api|fetch\(/);
   });
 

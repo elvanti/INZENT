@@ -1,10 +1,10 @@
 import { Link } from 'react-router';
 import { CLAIM_STATUS_LABELS, type ClaimStatus } from '@bozone/shared';
 import { EmptyState, Notice, PageHeader, StatusBadge } from '@bozone/ui';
-import { useListClaimsPageQuery } from '../features/claims';
-import { useListCustomersQuery } from '../features/customers';
-import { useAppSelector } from '../state/store';
-import styles from './Page.module.css';
+import { useListClaimsPageQuery } from '../claims';
+import { useListCustomersQuery } from '../customers';
+import { useAppSelector } from '../../state/store';
+import styles from './home.module.css';
 
 const IN_PROGRESS: readonly ClaimStatus[] = ['draft', 'awaiting_signature', 'signed', 'document_ready'];
 

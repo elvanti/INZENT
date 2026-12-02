@@ -1,5 +1,5 @@
-import { SecurityPanel } from '../features/security';
-import styles from './Page.module.css';
+import { SecurityPanel } from './components/SecurityPanel';
+import styles from './components/security.module.css';
 
 export function SecurityPage() {
   return (

@@ -1,5 +1,5 @@
-import { DevicesPanel } from '../features/devices';
-import styles from './Page.module.css';
+import { DevicesPanel } from './components/DevicesPanel';
+import styles from './components/devices.module.css';
 
 export function DevicesPage() {
   return (

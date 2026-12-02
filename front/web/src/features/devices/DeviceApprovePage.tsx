@@ -1,5 +1,5 @@
-import { EnrollApproveView } from '../features/devices';
-import styles from './Page.module.css';
+import { EnrollApproveView } from './components/EnrollApproveView';
+import styles from './components/devices.module.css';
 
 export function DeviceApprovePage() {
   return (

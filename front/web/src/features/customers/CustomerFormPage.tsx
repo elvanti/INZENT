@@ -1,5 +1,5 @@
 import { useParams } from 'react-router';
-import { CustomerForm } from '../features/customers';
+import { CustomerForm } from './components/CustomerForm';
 
 /** 고객 등록(/customers/new)·수정(/customers/:id/edit) */
 export function CustomerFormPage() {

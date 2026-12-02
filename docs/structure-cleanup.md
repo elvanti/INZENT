@@ -36,6 +36,9 @@
 
 1. `AuthCard`(비로그인 화면 틀)를 `@bozone/ui` templates로 옮긴다. `/sign`이 auth feature를 import하지 않고 같은 틀을 쓰게 하려는 것이다.
 2. 라우트 화면을 각 feature로 옮기고 `pages/`를 지운다. A4 lint 규칙·구조 테스트·AGENTS.md §9 표를 같이 고친다.
+3. feature 안쪽 모양을 AGENTS.md §9 표대로 맞춘다(폴더 최상위에 흩어진 화면 조각은 `components/`, 로직은 `model/`).
+
+알려진 것: 청구 상세 화면(`claims/ClaimDetailPage`)이 발송 패널(`delivery`)을 조합하고 `delivery`는 `claims`를 쓰므로 두 feature 사이에 순환 import가 있다. `delivery`가 `claims`를 렌더·호출 시점에만 써서 동작에는 문제가 없다. 발송은 청구 상세의 ⑤단계(`docs/ui-ia.md`)라 `delivery`를 `claims` 안으로 합치는 것이 근본 해결이며, 별도 단계로 다룬다.
 
 ### 2단계 이후
 

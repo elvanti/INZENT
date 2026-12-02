@@ -1,0 +1,10 @@
+/* 없는 주소 화면 */
+.title {
+  margin: 0 0 var(--space-4);
+  font: var(--font-headline);
+}
+.muted {
+  margin: 0 0 var(--space-4);
+  font: var(--font-body-md);
+  color: var(--color-text-secondary);
+}

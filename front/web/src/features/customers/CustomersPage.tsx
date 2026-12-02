@@ -21,14 +21,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@bozone/ui/shadcn';
-import { useListCustomersQuery } from '../api';
-import { errorOf } from '../../../platform/api/errors';
+import { useListCustomersQuery } from './api';
+import { errorOf } from '../../platform/api/errors';
 
 const PAGE = 20;
 type Sort = 'name' | 'recent';
 
 /** 고객 목록(검색·정렬·페이지) */
-export function CustomerList() {
+export function CustomersPage() {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
