@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
-# R50: back 이미지. 빌드 단계 하나에서 api·jobs 를 함께 만들고 대상(target)만 진입점이 다르다.
-#   docker build -f back/Dockerfile --target api  -t bozone-api  .
-#   docker build -f back/Dockerfile --target jobs -t bozone-jobs .
+# R50: back 이미지. 빌드 단계 하나에서 api·jobs·admin-api 를 함께 만들고 대상(target)만 진입점이 다르다.
+#   docker build -f back/Dockerfile --target api       -t bozone-api       .
+#   docker build -f back/Dockerfile --target jobs      -t bozone-jobs      .
+#   docker build -f back/Dockerfile --target admin-api -t bozone-admin-api .
 # 빌드 컨텍스트 = 저장소 루트(pnpm 워크스페이스·lockfile). 제외 목록은 루트 .dockerignore(env.md·.git·node_modules 등).
 #
 # 베이스: Debian(glibc) slim. alpine(musl)은 쓰지 않는다: @node-rs/argon2 의 플랫폼 바이너리를 glibc 판으로 받기 위해서다.
@@ -17,18 +18,20 @@ ENV CI=true
 # pnpm 버전은 루트 package.json 의 packageManager(pnpm@11.28.9)를 corepack 이 따른다
 RUN corepack enable
 COPY . .
-# 루트(tsup·typescript 등 공통 도구) + api·jobs 와 그 워크스페이스 의존만 설치한다(front 의존은 받지 않는다)
-RUN pnpm install --frozen-lockfile --filter bozone --filter "@bozone/api..." --filter "@bozone/jobs..."
-RUN pnpm --filter @bozone/api build && pnpm --filter @bozone/jobs build
+# 루트(tsup·typescript 등 공통 도구) + back 앱과 그 워크스페이스 의존만 설치한다(front 의존은 받지 않는다)
+RUN pnpm install --frozen-lockfile --filter bozone --filter "@bozone/api..." --filter "@bozone/jobs..." --filter "@bozone/admin-api..."
+RUN pnpm --filter @bozone/api build && pnpm --filter @bozone/jobs build && pnpm --filter @bozone/admin-api build
 # 런타임 node_modules: tsup 번들이 external(pg·@node-rs/argon2) 말고 모든 의존을 이미 담고 있다(D-046).
 # lockfile 버전 그대로 prod 의존을 펼친 뒤(hoisted) external 과 그 의존 폐포만 남긴다(api 67MB → 약 1.5MB).
 # PGlite(개발 전용 devDependency)는 prod 설치에 들어오지 않는다.
 RUN pnpm --filter @bozone/api deploy --prod --config.node-linker=hoisted /out/api \
  && pnpm --filter @bozone/jobs deploy --prod --config.node-linker=hoisted /out/jobs \
+ && pnpm --filter @bozone/admin-api deploy --prod --config.node-linker=hoisted /out/admin-api \
  && node tooling/docker/prune-runtime.mjs /out/api pg @node-rs/argon2 \
- && node tooling/docker/prune-runtime.mjs /out/jobs pg
+ && node tooling/docker/prune-runtime.mjs /out/jobs pg \
+ && node tooling/docker/prune-runtime.mjs /out/admin-api pg @node-rs/argon2
 # 이미지에 들어갈 배치: /app/{package.json(type: module), dist/, node_modules/}. jobs 는 migrations/·data/ 도 함께
-RUN set -eu; for t in api jobs; do \
+RUN set -eu; for t in api jobs admin-api; do \
       mkdir -p "/app/$t"; cp -R "back/$t/dist" "/app/$t/dist"; mv "/out/$t/node_modules" "/app/$t/node_modules"; \
       printf '{ "type": "module" }\n' > "/app/$t/package.json"; \
     done; \
@@ -51,6 +54,17 @@ ENV BZ_MIGRATIONS_DIR=/app/migrations \
 USER 10001:10001
 ENTRYPOINT ["node", "--enable-source-maps", "dist/cli.js"]
 CMD ["--help"]
+
+# ───────── admin-api: 내부 작업자 도구 API(bz_operator). 사용자 API 와 따로 띄운다 ─────────
+FROM runtime AS admin-api
+COPY --from=build --chown=0:0 /app/admin-api /app
+ENV HOST=0.0.0.0 \
+    PORT=8081
+USER 10001:10001
+EXPOSE 8081
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8081)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+CMD ["node", "--enable-source-maps", "dist/server.js"]
 
 # ───────── api ─────────
 # 마이그레이션은 api 가 하지 않는다(jobs migrate). 개발 PGlite 도 이미지에 없으므로 migrations/·data/ 와
