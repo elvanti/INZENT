@@ -66,8 +66,8 @@
     },
     { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 102, "y": 601, "w": 460, "size": 9 },
     { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 135, "y": 585, "w": 70 },
-    { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 245, "y": 585, "w": 140 },
-    { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 420, "y": 585, "w": 140 },
+    { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 248, "y": 585, "w": 140 },
+    { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 423, "y": 585, "w": 140 },
     {
       "source": "field.claim_reasons",
       "kind": "check",

@@ -64,30 +64,9 @@
       "w": 60,
       "size": 8
     },
-    {
-      "source": "field.first_visit_date.year",
-      "kind": "text",
-      "page": 1,
-      "x": 418,
-      "y": 723,
-      "size": 8
-    },
-    {
-      "source": "field.first_visit_date.month",
-      "kind": "text",
-      "page": 1,
-      "x": 465,
-      "y": 723,
-      "size": 8
-    },
-    {
-      "source": "field.first_visit_date.day",
-      "kind": "text",
-      "page": 1,
-      "x": 503,
-      "y": 723,
-      "size": 8
-    },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 414, "y": 723, "size": 8 },
+    { "source": "field.first_visit_date.month", "kind": "text", "page": 1, "x": 463.5, "y": 723, "size": 8 },
+    { "source": "field.first_visit_date.day", "kind": "text", "page": 1, "x": 502, "y": 723, "size": 8 },
     {
       "source": "field.missing_teeth",
       "kind": "check",
@@ -426,27 +405,28 @@
         },
         {
           "key": "diagnosis_date.year",
-          "x": 387
+          "x": 382.7
         },
         {
           "key": "diagnosis_date.month",
-          "x": 420
+          "x": 415.9
         },
         {
           "key": "diagnosis_date.day",
-          "x": 445
+          "x": 441.8
         },
         {
           "key": "end_date.year",
-          "x": 473
+          "x": 468.7
         },
         {
           "key": "end_date.month",
-          "x": 507
+          "x": 502.6,
+          "w": 8
         },
         {
           "key": "end_date.day",
-          "x": 532
+          "x": 527
         }
       ]
     },
@@ -473,27 +453,28 @@
         },
         {
           "key": "diagnosis_date.year",
-          "x": 387
+          "x": 382.7
         },
         {
           "key": "diagnosis_date.month",
-          "x": 420
+          "x": 415.9
         },
         {
           "key": "diagnosis_date.day",
-          "x": 445
+          "x": 441.8
         },
         {
           "key": "end_date.year",
-          "x": 473
+          "x": 468.7
         },
         {
           "key": "end_date.month",
-          "x": 507
+          "x": 502.6,
+          "w": 8
         },
         {
           "key": "end_date.day",
-          "x": 532
+          "x": 527
         }
       ]
     },
@@ -520,27 +501,28 @@
         },
         {
           "key": "diagnosis_date.year",
-          "x": 387
+          "x": 382.7
         },
         {
           "key": "diagnosis_date.month",
-          "x": 420
+          "x": 415.9
         },
         {
           "key": "diagnosis_date.day",
-          "x": 445
+          "x": 441.8
         },
         {
           "key": "end_date.year",
-          "x": 473
+          "x": 468.7
         },
         {
           "key": "end_date.month",
-          "x": 507
+          "x": 502.6,
+          "w": 8
         },
         {
           "key": "end_date.day",
-          "x": 532
+          "x": 527
         }
       ]
     },
@@ -567,27 +549,28 @@
         },
         {
           "key": "diagnosis_date.year",
-          "x": 387
+          "x": 382.7
         },
         {
           "key": "diagnosis_date.month",
-          "x": 420
+          "x": 415.9
         },
         {
           "key": "diagnosis_date.day",
-          "x": 445
+          "x": 441.8
         },
         {
           "key": "end_date.year",
-          "x": 473
+          "x": 468.7
         },
         {
           "key": "end_date.month",
-          "x": 507
+          "x": 502.6,
+          "w": 8
         },
         {
           "key": "end_date.day",
-          "x": 532
+          "x": 527
         }
       ]
     },
@@ -614,27 +597,28 @@
         },
         {
           "key": "diagnosis_date.year",
-          "x": 387
+          "x": 382.7
         },
         {
           "key": "diagnosis_date.month",
-          "x": 420
+          "x": 415.9
         },
         {
           "key": "diagnosis_date.day",
-          "x": 445
+          "x": 441.8
         },
         {
           "key": "end_date.year",
-          "x": 473
+          "x": 468.7
         },
         {
           "key": "end_date.month",
-          "x": 507
+          "x": 502.6,
+          "w": 8
         },
         {
           "key": "end_date.day",
-          "x": 532
+          "x": 527
         }
       ]
     },
@@ -661,27 +645,28 @@
         },
         {
           "key": "diagnosis_date.year",
-          "x": 387
+          "x": 382.7
         },
         {
           "key": "diagnosis_date.month",
-          "x": 420
+          "x": 415.9
         },
         {
           "key": "diagnosis_date.day",
-          "x": 445
+          "x": 441.8
         },
         {
           "key": "end_date.year",
-          "x": 473
+          "x": 468.7
         },
         {
           "key": "end_date.month",
-          "x": 507
+          "x": 502.6,
+          "w": 8
         },
         {
           "key": "end_date.day",
-          "x": 532
+          "x": 527
         }
       ]
     },
@@ -720,27 +705,28 @@
         },
         {
           "key": "diagnosis_date.year",
-          "x": 387
+          "x": 382.7
         },
         {
           "key": "diagnosis_date.month",
-          "x": 420
+          "x": 415.9
         },
         {
           "key": "diagnosis_date.day",
-          "x": 445
+          "x": 441.8
         },
         {
           "key": "end_date.year",
-          "x": 473
+          "x": 468.7
         },
         {
           "key": "end_date.month",
-          "x": 507
+          "x": 502.6,
+          "w": 8
         },
         {
           "key": "end_date.day",
-          "x": 532
+          "x": 527
         }
       ]
     },
@@ -795,39 +781,42 @@
         },
         {
           "key": "diagnosis_date.year",
-          "x": 321
+          "x": 318.4,
+          "w": 15.5
         },
         {
           "key": "diagnosis_date.month",
-          "x": 352
+          "x": 348.6
         },
         {
           "key": "diagnosis_date.day",
-          "x": 377
+          "x": 372.6
         },
         {
           "key": "extraction_date.year",
-          "x": 398
+          "x": 394.4
         },
         {
           "key": "extraction_date.month",
-          "x": 429
+          "x": 425,
+          "w": 8
         },
         {
           "key": "extraction_date.day",
-          "x": 454
+          "x": 450.9
         },
         {
           "key": "end_date.year",
-          "x": 475
+          "x": 472.8,
+          "w": 15
         },
         {
           "key": "end_date.month",
-          "x": 506
+          "x": 502.6
         },
         {
           "key": "end_date.day",
-          "x": 531
+          "x": 527.6
         }
       ]
     }

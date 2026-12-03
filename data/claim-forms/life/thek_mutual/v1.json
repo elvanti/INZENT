@@ -10,14 +10,34 @@
     "sha256": "432b163136beed2da9abf5bed3775108bdae8225c14f48de87cfe12f1233813e"
   },
   "fieldMap": [
-    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 180, "y": 700, "w": 380 },
+    { "source": "party.insured.rrn", "kind": "digits", "page": 1, "x": 189, "y": 713, "w": 170.4, "cells": 6 },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 377.6,
+      "y": 713,
+      "w": 198.9,
+      "cells": 7,
+      "skip": 6
+    },
     { "source": "party.insured.name", "kind": "text", "page": 1, "x": 180, "y": 675, "w": 190 },
     { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 440, "y": 675, "w": 125 },
     { "source": "party.insured.job", "kind": "text", "page": 1, "x": 180, "y": 651, "w": 190 },
     { "source": "party.insured.email", "kind": "text", "page": 1, "x": 440, "y": 651, "w": 125, "size": 9 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 180, "y": 619, "w": 190 },
     { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 440, "y": 619, "w": 125 },
-    { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 180, "y": 594, "w": 190 },
+    { "source": "party.beneficiary.rrn", "kind": "digits", "page": 1, "x": 233, "y": 594, "w": 33.6, "cells": 6 },
+    {
+      "source": "party.beneficiary.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 277,
+      "y": 594,
+      "w": 39.2,
+      "cells": 7,
+      "skip": 6
+    },
     { "source": "party.beneficiary.email", "kind": "text", "page": 1, "x": 440, "y": 594, "w": 125, "size": 9 },
     { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 180, "y": 570, "w": 385, "size": 9 },
     { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 216.8, "y": 545, "w": 53.2 },

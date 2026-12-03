@@ -18,13 +18,16 @@
       "y": 613,
       "w": 80
     },
+    { "source": "party.insured.rrn", "kind": "digits", "page": 1, "x": 319.4, "y": 613, "w": 105.2, "cells": 6 },
     {
       "source": "party.insured.rrn",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 317,
+      "x": 435.4,
       "y": 613,
-      "w": 230
+      "w": 121.7,
+      "cells": 7,
+      "skip": 6
     },
     {
       "source": "party.insured.job",
@@ -42,13 +45,16 @@
       "y": 568,
       "w": 80
     },
+    { "source": "party.contractor.rrn", "kind": "digits", "page": 1, "x": 319.4, "y": 568, "w": 105.2, "cells": 6 },
     {
       "source": "party.contractor.rrn",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 317,
+      "x": 435.4,
       "y": 568,
-      "w": 230
+      "w": 121.7,
+      "cells": 7,
+      "skip": 6
     },
     {
       "source": "party.insured.name",
@@ -58,13 +64,26 @@
       "y": 546,
       "w": 80
     },
+    { "source": "party.insured.phone", "kind": "digits", "page": 1, "x": 319.4, "y": 546, "w": 52.1, "cells": 3 },
     {
       "source": "party.insured.phone",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 317,
+      "x": 381.1,
       "y": 546,
-      "w": 205
+      "w": 69.3,
+      "cells": 4,
+      "skip": 3
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 460.1,
+      "y": 546,
+      "w": 69.4,
+      "cells": 4,
+      "skip": 7
     },
     {
       "source": "party.insured.address",
@@ -144,11 +163,12 @@
     },
     {
       "source": "party.beneficiary.account_number",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 317,
+      "x": 319.2,
       "y": 232,
-      "w": 230
+      "w": 237.4,
+      "cells": 14
     },
     {
       "source": "party.beneficiary.name",

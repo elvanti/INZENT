@@ -46,14 +46,7 @@
       "size": 8,
       "value": "injury"
     },
-    {
-      "source": "field.first_visit_date.year",
-      "kind": "text",
-      "page": 1,
-      "x": 466,
-      "y": 689,
-      "size": 8
-    },
+    { "source": "field.first_visit_date.year", "kind": "text", "page": 1, "x": 461, "y": 689, "size": 8 },
     {
       "source": "field.first_visit_date.month",
       "kind": "text",

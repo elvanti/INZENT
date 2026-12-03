@@ -21,11 +21,24 @@
     },
     {
       "source": "party.insured.rrn",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 294,
+      "x": 292.5,
       "y": 676.7,
-      "size": 8
+      "w": 29.2,
+      "size": 8,
+      "cells": 6
+    },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 330.5,
+      "y": 676.7,
+      "w": 34,
+      "size": 8,
+      "cells": 7,
+      "skip": 6
     },
     {
       "source": "field.treatments",
