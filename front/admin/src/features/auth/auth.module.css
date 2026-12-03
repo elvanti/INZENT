@@ -1,0 +1,17 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.error {
+  color: var(--color-text-danger);
+  font: var(--font-body-sm);
+}
+.hint {
+  color: var(--color-text-muted);
+  font: var(--font-body-sm);
+}
+.qr {
+  display: flex;
+  justify-content: center;
+}

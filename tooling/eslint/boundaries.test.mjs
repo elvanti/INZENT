@@ -240,7 +240,7 @@ describe('설정 glob 실경로 매치', { timeout: 120_000 }, () => {
   // AREA 마다 glob(ignores 제외)에 맞는 실제 lint 대상 파일을 찾고, ESLint 가 그 파일에 그 AREA 의 규칙을 계산하는지 본다.
   it('예약 이름을 뺀 모든 AREA 가 실제 파일 1개 이상에 적용된다', async () => {
     const reserved = areaNames.filter((n) => RESERVED.some((r) => AREAS[n].files[0] === `${r}/**`));
-    expect(reserved.sort()).toEqual(['admin', 'mobile']);
+    expect(reserved.sort()).toEqual(['mobile']);
     const lintable = repoFiles.filter((f) => /\.(m?[jt]sx?|cjs)$/.test(f));
     for (const [i, n] of areaNames.entries()) {
       const { files, ignores = [] } = AREAS[n];
