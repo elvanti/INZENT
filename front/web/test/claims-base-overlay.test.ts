@@ -319,4 +319,38 @@ describe('buildBaseOverlay', () => {
     const t = buildBaseOverlay({ fieldMap: [item('claim.written_date', 1)], template: life, values: {}, parties: [], insuredName: '김', signatures: {} });
     expect(t.fields[0]).toMatchObject({ text: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   });
+
+  it('나눠 찍는 전화 칸은 "-" 묶음 순서대로(10자리도), 칸보다 긴 계좌번호는 자르지 않고 글자로', () => {
+    const phone = [
+      { source: 'party.insured.phone', kind: 'digits', page: 1, x: 100, y: 1, w: 30, cells: 3 },
+      { source: 'party.insured.phone', kind: 'digits', page: 1, x: 200, y: 1, w: 40, cells: 4, skip: 3 },
+      { source: 'party.insured.phone', kind: 'digits', page: 1, x: 300, y: 1, w: 40, cells: 4, skip: 7 },
+    ];
+    const account = { source: 'party.beneficiary.account_number', kind: 'digits', page: 1, x: 10, y: 2, w: 140, cells: 14 };
+    const run = (p: string, acct: string) =>
+      buildBaseOverlay({
+        fieldMap: [...phone, account],
+        template: dental,
+        values: { payout_account_mode: 'direct', payout_account_number: acct },
+        parties: [party({ phone: p })],
+        insuredName: '홍길동',
+        signatures: {},
+      });
+    // x 묶음별로 이어 붙인 글자
+    const groups = (r: ReturnType<typeof buildBaseOverlay>) =>
+      [100, 200, 300].map((x0) =>
+        r.fields
+          .filter((f) => f.kind === 'text' && f.x >= x0 && f.x < x0 + 100 && f.y === 1)
+          .map((f) => (f.kind === 'text' ? f.text : ''))
+          .join(''),
+      );
+    expect(groups(run('01112345678', '1234'))).toEqual(['011', '1234', '5678']);
+    expect(groups(run('0111234567', '1234'))).toEqual(['011', '123', '4567']);
+    const long = run('01012345678', '123-456789-01234-56');
+    expect(long.fields.filter((f) => f.kind === 'text' && f.y === 2)).toEqual([
+      expect.objectContaining({ text: '123-456789-01234-56', x: 10, maxWidth: 140 }),
+    ]);
+    const fits = run('01012345678', '123456-78-901234');
+    expect(fits.fields.filter((f) => f.kind === 'text' && f.y === 2)).toHaveLength(14);
+  });
 });

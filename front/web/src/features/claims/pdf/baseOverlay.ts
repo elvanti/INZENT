@@ -230,6 +230,18 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     labels.push(label);
   };
 
+  // 한 값을 여러 digits 칸 묶음으로 나눠 찍는 항목(같은 출처·쪽·줄): skip 순서
+  const groupKey = (it: Item) => `${it.source}|${it.page}|${it.y}`;
+  const digitGroups = new Map<string, number[]>();
+  for (const raw of input.fieldMap)
+    if (raw.kind === 'digits') {
+      const it = raw as unknown as Item;
+      digitGroups.set(
+        groupKey(it),
+        [...(digitGroups.get(groupKey(it)) ?? []), it.skip ?? 0].sort((p, q) => p - q),
+      );
+    }
+
   for (const raw of input.fieldMap) {
     if (raw.kind === 'table') {
       tables.push(raw as unknown as Table);
@@ -271,9 +283,20 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     }
     const text = textOf(b && head === 'field' ? undefined : f, v);
     if (text === null) continue;
-    if (it.kind === 'digits' && it.cells)
-      pushDigits(it.source, it.page, it.x, it.y, text, size, it.w, it.cells, it.skip);
-    else pushText(it.source, it.page, it.x, it.y, text, size, it.w, it.lines);
+    if (it.kind === 'digits' && it.cells) {
+      const group = digitGroups.get(groupKey(it))!;
+      const nth = group.indexOf(it.skip ?? 0);
+      if (b === 'phone' && head === 'party' && group.length > 1) {
+        // 전화는 10·11자리에 따라 묶음 길이가 달라 고정 skip 대신 "-" 묶음 순서대로 칸을 채운다. 묶음을 못 나누면 첫 칸 자리에 글자로
+        const parts = text.split('-');
+        if (parts.length === group.length)
+          pushDigits(it.source, it.page, it.x, it.y, parts[nth]!, size, it.w, it.cells);
+        else if (nth === 0) pushText(it.source, it.page, it.x, it.y, text, size);
+      } else if (group.length === 1 && text.replace(/[^0-9A-Za-z]/g, '').length - (it.skip ?? 0) > it.cells)
+        // 칸보다 긴 값(긴 계좌번호 등)은 뒷자리를 버리지 않고 칸 줄에 글자로 찍는다
+        pushText(it.source, it.page, it.x, it.y, text, size, it.w);
+      else pushDigits(it.source, it.page, it.x, it.y, text, size, it.w, it.cells, it.skip);
+    } else pushText(it.source, it.page, it.x, it.y, text, size, it.w, it.lines);
   }
 
   // 표: 입력 행을 배치 순서대로 첫 번째로 맞는 표의 빈 줄에 한 번만(넘치는 행은 원본에 안 찍힘 — 자체 서식에는 있음)
