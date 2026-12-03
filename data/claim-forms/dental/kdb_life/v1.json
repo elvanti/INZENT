@@ -21,11 +21,24 @@
     },
     {
       "source": "party.insured.rrn",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 293,
+      "x": 290.5,
       "y": 700.5,
-      "size": 8
+      "w": 29.2,
+      "size": 8,
+      "cells": 6
+    },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 327,
+      "y": 700.5,
+      "w": 34,
+      "size": 8,
+      "cells": 7,
+      "skip": 6
     },
     {
       "source": "field.first_visit_date.year",

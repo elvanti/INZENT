@@ -11,9 +11,39 @@
   },
   "fieldMap": [
     { "source": "party.insured.name", "kind": "text", "page": 1, "x": 130, "y": 668, "w": 150 },
-    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 373, "y": 668, "w": 140 },
+    { "source": "party.insured.rrn", "kind": "digits", "page": 1, "x": 406, "y": 668, "w": 33.6, "cells": 6 },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 451,
+      "y": 668,
+      "w": 39.2,
+      "cells": 7,
+      "skip": 6
+    },
     { "source": "party.insured.job", "kind": "text", "page": 1, "x": 216, "y": 647, "w": 65, "size": 8 },
-    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 373, "y": 647, "w": 140 },
+    { "source": "party.insured.phone", "kind": "digits", "page": 1, "x": 396, "y": 647, "w": 16.8, "cells": 3 },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 434,
+      "y": 647,
+      "w": 22.4,
+      "cells": 4,
+      "skip": 3
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 480,
+      "y": 647,
+      "w": 22.4,
+      "cells": 4,
+      "skip": 7
+    },
     { "source": "field.accident_place", "kind": "text", "page": 1, "x": 130, "y": 472, "w": 385 },
     { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 130, "y": 440, "w": 385, "size": 9 },
     {

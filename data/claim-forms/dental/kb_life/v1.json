@@ -35,14 +35,7 @@
       "y": 687.3,
       "size": 8
     },
-    {
-      "source": "party.insured.birth_day",
-      "kind": "text",
-      "page": 1,
-      "x": 391.3,
-      "y": 687.3,
-      "size": 8
-    },
+    { "source": "party.insured.birth_day", "kind": "text", "page": 1, "x": 368, "y": 687.3, "size": 8 },
     {
       "source": "field.onset_cause",
       "kind": "check",

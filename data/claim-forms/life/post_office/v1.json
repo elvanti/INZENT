@@ -185,15 +185,7 @@
       "size": 6.5,
       "lines": 3
     },
-    {
-      "source": "field.other_insurer_name",
-      "kind": "text",
-      "page": 1,
-      "x": 160,
-      "y": 330,
-      "w": 85,
-      "size": 8
-    },
+    { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 192, "y": 333, "w": 52, "size": 8 },
     {
       "source": "party.beneficiary.name",
       "kind": "text",
@@ -244,14 +236,7 @@
       "y": 149,
       "w": 120
     },
-    {
-      "source": "party.guardian_father.name",
-      "kind": "text",
-      "page": 4,
-      "x": 435,
-      "y": 176,
-      "w": 85
-    },
+    { "source": "party.guardian_father.name", "kind": "text", "page": 4, "x": 439, "y": 176, "w": 85 },
     {
       "source": "party.beneficiary.signature",
       "kind": "signature",

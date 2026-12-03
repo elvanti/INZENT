@@ -11,8 +11,59 @@
   },
   "fieldMap": [
     { "source": "party.insured.name", "kind": "text", "page": 1, "x": 400, "y": 3075, "w": 270, "size": 43 },
-    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 1040, "y": 3075, "w": 1350, "size": 43 },
-    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 1200, "y": 2950, "w": 1250, "size": 43 },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 1089.5,
+      "y": 3075,
+      "w": 594,
+      "size": 43,
+      "cells": 6
+    },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 1734.5,
+      "y": 3075,
+      "w": 695,
+      "size": 43,
+      "cells": 7,
+      "skip": 6
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 1235.5,
+      "y": 2950,
+      "w": 297,
+      "size": 43,
+      "cells": 3
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 1584.5,
+      "y": 2950,
+      "w": 396,
+      "size": 43,
+      "cells": 4,
+      "skip": 3
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 2033.5,
+      "y": 2950,
+      "w": 397,
+      "size": 43,
+      "cells": 4,
+      "skip": 7
+    },
     {
       "source": "field.beneficiary_relation",
       "kind": "check",
@@ -50,8 +101,59 @@
       "value": "other"
     },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 400, "y": 2585, "w": 270, "size": 43 },
-    { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 1040, "y": 2585, "w": 1350, "size": 43 },
-    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 1200, "y": 2465, "w": 1250, "size": 43 },
+    {
+      "source": "party.beneficiary.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 1090.5,
+      "y": 2585,
+      "w": 594,
+      "size": 43,
+      "cells": 6
+    },
+    {
+      "source": "party.beneficiary.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 1735.5,
+      "y": 2585,
+      "w": 695,
+      "size": 43,
+      "cells": 7,
+      "skip": 6
+    },
+    {
+      "source": "party.beneficiary.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 1236.5,
+      "y": 2465,
+      "w": 297,
+      "size": 43,
+      "cells": 3
+    },
+    {
+      "source": "party.beneficiary.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 1585.5,
+      "y": 2465,
+      "w": 396,
+      "size": 43,
+      "cells": 4,
+      "skip": 3
+    },
+    {
+      "source": "party.beneficiary.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 2034.5,
+      "y": 2465,
+      "w": 397,
+      "size": 43,
+      "cells": 4,
+      "skip": 7
+    },
     { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 400, "y": 2365, "w": 1100, "size": 38 },
     { "source": "party.beneficiary.email", "kind": "text", "page": 1, "x": 1780, "y": 2365, "w": 670, "size": 38 },
     { "source": "party.beneficiary.job", "kind": "text", "page": 1, "x": 400, "y": 2278, "w": 720, "size": 43 },
@@ -67,12 +169,13 @@
     },
     {
       "source": "party.beneficiary.account_number",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 420,
+      "x": 442.5,
       "y": 1955,
-      "w": 1960,
-      "size": 43
+      "w": 1984,
+      "size": 43,
+      "cells": 20
     },
     {
       "source": "field.claim_reasons",

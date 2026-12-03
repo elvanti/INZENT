@@ -12,9 +12,19 @@
   "fieldMap": [
     { "source": "party.insured.name", "kind": "text", "page": 1, "x": 140, "y": 709, "w": 125 },
     { "source": "party.insured.job", "kind": "text", "page": 1, "x": 335, "y": 709, "w": 80, "size": 8 },
-    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 140, "y": 688, "w": 125 },
+    { "source": "party.insured.rrn", "kind": "digits", "page": 1, "x": 163, "y": 688, "w": 33.6, "cells": 6 },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 209,
+      "y": 688,
+      "w": 39.2,
+      "cells": 7,
+      "skip": 6
+    },
     { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 335, "y": 688, "w": 230 },
-    { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 160, "y": 659, "w": 140, "size": 8 },
+    { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 192, "y": 659, "w": 108, "size": 8 },
     {
       "source": "field.accident_place",
       "kind": "text",
@@ -80,8 +90,18 @@
     { "source": "party.beneficiary.name", "kind": "check", "page": 1, "x": 527, "y": 260, "size": 8 },
     { "source": "party.beneficiary.name", "kind": "text", "page": 1, "x": 148, "y": 215, "w": 140 },
     { "source": "party.beneficiary.signature", "kind": "signature", "page": 1, "x": 300, "y": 212, "w": 30, "size": 8 },
-    { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 420, "y": 215, "w": 140 },
-    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 150, "y": 155, "w": 200 },
+    { "source": "party.beneficiary.rrn", "kind": "digits", "page": 1, "x": 451, "y": 215, "w": 33.6, "cells": 6 },
+    {
+      "source": "party.beneficiary.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 497,
+      "y": 215,
+      "w": 39.2,
+      "cells": 7,
+      "skip": 6
+    },
+    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 150, "y": 160, "w": 200 },
     { "source": "party.beneficiary.address", "kind": "text", "page": 1, "x": 150, "y": 135, "w": 200, "size": 8 },
     { "source": "party.guardian_father.name", "kind": "text", "page": 1, "x": 420, "y": 195, "w": 100 },
     {

@@ -110,7 +110,7 @@
     { "source": "field.accident_place", "kind": "text", "page": 1, "x": 185, "y": 290, "w": 375, "size": 9 },
     { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 155, "y": 279, "w": 405, "size": 9 },
     { "source": "field.disease_name", "kind": "text", "page": 1, "x": 130, "y": 252, "w": 180, "size": 9 },
-    { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 185, "y": 222, "w": 100, "size": 8 },
+    { "source": "field.other_insurer_name", "kind": "text", "page": 1, "x": 205, "y": 218, "w": 90, "size": 8 },
     {
       "source": "party.beneficiary.name",
       "kind": "text",

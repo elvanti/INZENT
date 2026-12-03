@@ -32,29 +32,13 @@
       "source": "field.onset_cause",
       "kind": "check",
       "page": 1,
-      "x": 370,
-      "y": 717.5,
-      "size": 8,
+      "x": 374.5,
+      "y": 717,
+      "size": 6.5,
       "value": "disease"
     },
-    {
-      "source": "field.onset_cause",
-      "kind": "check",
-      "page": 1,
-      "x": 404,
-      "y": 717.5,
-      "size": 8,
-      "value": "injury"
-    },
-    {
-      "source": "field.onset_cause",
-      "kind": "check",
-      "page": 1,
-      "x": 437,
-      "y": 717.5,
-      "size": 8,
-      "value": "other"
-    },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 411, "y": 717, "size": 6.5, "value": "injury" },
+    { "source": "field.onset_cause", "kind": "check", "page": 1, "x": 446, "y": 717, "size": 6.5, "value": "other" },
     {
       "source": "field.onset_cause_other",
       "kind": "text",

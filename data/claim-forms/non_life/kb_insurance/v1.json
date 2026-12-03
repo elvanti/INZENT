@@ -11,8 +11,38 @@
   },
   "fieldMap": [
     { "source": "party.insured.name", "kind": "text", "page": 1, "x": 112, "y": 731, "w": 70 },
-    { "source": "party.insured.rrn", "kind": "text", "page": 1, "x": 227, "y": 731, "w": 330 },
-    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 130, "y": 702, "w": 300 },
+    { "source": "party.insured.rrn", "kind": "digits", "page": 1, "x": 234.5, "y": 731, "w": 147.7, "cells": 6 },
+    {
+      "source": "party.insured.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 396.2,
+      "y": 731,
+      "w": 172.9,
+      "cells": 7,
+      "skip": 6
+    },
+    { "source": "party.insured.phone", "kind": "digits", "page": 1, "x": 136.9, "y": 702, "w": 74.3, "cells": 3 },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 228.9,
+      "y": 702,
+      "w": 99.1,
+      "cells": 4,
+      "skip": 3
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 344.8,
+      "y": 702,
+      "w": 98.8,
+      "cells": 4,
+      "skip": 7
+    },
     {
       "source": "party.insured.job",
       "kind": "text",
@@ -25,9 +55,39 @@
     },
     { "source": "party.insured.address", "kind": "text", "page": 1, "x": 112, "y": 676, "w": 340 },
     { "source": "party.contractor.name", "kind": "text", "page": 1, "x": 112, "y": 644, "w": 70 },
-    { "source": "party.contractor.rrn", "kind": "text", "page": 1, "x": 227, "y": 644, "w": 330 },
+    { "source": "party.contractor.rrn", "kind": "digits", "page": 1, "x": 234.5, "y": 644, "w": 147.7, "cells": 6 },
+    {
+      "source": "party.contractor.rrn",
+      "kind": "digits",
+      "page": 1,
+      "x": 396.2,
+      "y": 644,
+      "w": 172.9,
+      "cells": 7,
+      "skip": 6
+    },
     { "source": "party.insured.name", "kind": "check", "page": 1, "x": 203, "y": 613, "size": 10 },
-    { "source": "party.insured.phone", "kind": "text", "page": 1, "x": 130, "y": 587, "w": 300 },
+    { "source": "party.insured.phone", "kind": "digits", "page": 1, "x": 136.9, "y": 587, "w": 74.3, "cells": 3 },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 228.9,
+      "y": 587,
+      "w": 99.1,
+      "cells": 4,
+      "skip": 3
+    },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 344.8,
+      "y": 587,
+      "w": 98.8,
+      "cells": 4,
+      "skip": 7
+    },
     { "source": "field.accident_place", "kind": "text", "page": 1, "x": 412, "y": 418, "w": 150 },
     { "source": "field.accident_cause", "kind": "text", "page": 1, "x": 71, "y": 385, "w": 275, "size": 9 },
     {
@@ -88,9 +148,17 @@
       "w": 50,
       "size": 8
     },
-    { "source": "field.accident_date.year", "kind": "text", "page": 1, "x": 166.2, "y": 414.8 },
-    { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 246.6, "y": 414.8 },
-    { "source": "field.accident_date.day", "kind": "text", "page": 1, "x": 318.6, "y": 414.8 },
+    {
+      "source": "field.accident_date.year",
+      "kind": "digits",
+      "page": 1,
+      "x": 85.6,
+      "y": 414.8,
+      "w": 112.8,
+      "cells": 4
+    },
+    { "source": "field.accident_date.month", "kind": "digits", "page": 1, "x": 212.6, "y": 414.8, "w": 57, "cells": 2 },
+    { "source": "field.accident_date.day", "kind": "digits", "page": 1, "x": 284.1, "y": 414.8, "w": 57, "cells": 2 },
     { "source": "claim.written_date.year", "kind": "text", "page": 1, "x": 46.2, "y": 73.8 },
     { "source": "claim.written_date.month", "kind": "text", "page": 1, "x": 95.6, "y": 73.8 },
     { "source": "claim.written_date.day", "kind": "text", "page": 1, "x": 130.6, "y": 73.8 },

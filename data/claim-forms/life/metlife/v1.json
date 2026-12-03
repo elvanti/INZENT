@@ -99,21 +99,37 @@
       "y": 588,
       "w": 105
     },
+    { "source": "party.insured.rrn", "kind": "digits", "page": 1, "x": 293, "y": 588, "w": 33.6, "cells": 6 },
     {
       "source": "party.insured.rrn",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 278,
+      "x": 336,
       "y": 588,
-      "w": 120
+      "w": 39.2,
+      "cells": 7,
+      "skip": 6
+    },
+    { "source": "party.insured.phone", "kind": "digits", "page": 1, "x": 453, "y": 588, "w": 16.8, "cells": 3 },
+    {
+      "source": "party.insured.phone",
+      "kind": "digits",
+      "page": 1,
+      "x": 479,
+      "y": 588,
+      "w": 22.4,
+      "cells": 4,
+      "skip": 3
     },
     {
       "source": "party.insured.phone",
-      "kind": "text",
+      "kind": "digits",
       "page": 1,
-      "x": 438,
+      "x": 510,
       "y": 588,
-      "w": 118
+      "w": 22.4,
+      "cells": 4,
+      "skip": 7
     },
     {
       "source": "party.beneficiary.name",
@@ -123,22 +139,8 @@
       "y": 509,
       "w": 105
     },
-    {
-      "source": "party.beneficiary.rrn",
-      "kind": "text",
-      "page": 1,
-      "x": 278,
-      "y": 509,
-      "w": 120
-    },
-    {
-      "source": "party.beneficiary.phone",
-      "kind": "text",
-      "page": 1,
-      "x": 438,
-      "y": 509,
-      "w": 118
-    },
+    { "source": "party.beneficiary.rrn", "kind": "text", "page": 1, "x": 278, "y": 509, "w": 120 },
+    { "source": "party.beneficiary.phone", "kind": "text", "page": 1, "x": 438, "y": 509, "w": 118 },
     {
       "source": "party.beneficiary.address",
       "kind": "text",
@@ -166,30 +168,9 @@
       "w": 118,
       "size": 8
     },
-    {
-      "source": "party.beneficiary.bank_name",
-      "kind": "text",
-      "page": 1,
-      "x": 278,
-      "y": 388,
-      "w": 110
-    },
-    {
-      "source": "party.beneficiary.account_holder",
-      "kind": "text",
-      "page": 1,
-      "x": 438,
-      "y": 388,
-      "w": 118
-    },
-    {
-      "source": "party.beneficiary.account_number",
-      "kind": "text",
-      "page": 1,
-      "x": 278,
-      "y": 372,
-      "w": 275
-    },
+    { "source": "party.beneficiary.bank_name", "kind": "text", "page": 1, "x": 278, "y": 399, "w": 110 },
+    { "source": "party.beneficiary.account_holder", "kind": "text", "page": 1, "x": 438, "y": 399, "w": 118 },
+    { "source": "party.beneficiary.account_number", "kind": "text", "page": 1, "x": 278, "y": 385, "w": 275 },
     {
       "source": "party.beneficiary.name",
       "kind": "text",
@@ -300,14 +281,7 @@
       "y": 673,
       "size": 7
     },
-    {
-      "source": "field.accident_date.month",
-      "kind": "text",
-      "page": 1,
-      "x": 309.8,
-      "y": 673,
-      "size": 7
-    },
+    { "source": "field.accident_date.month", "kind": "text", "page": 1, "x": 308.8, "y": 673, "size": 7 },
     {
       "source": "field.accident_date.day",
       "kind": "text",
