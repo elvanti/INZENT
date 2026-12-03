@@ -57,7 +57,7 @@ const SECRET_ENV = [
 
 describe('compose(R52)', () => {
   it('YAML 로 읽히고 서비스가 있다', () => {
-    expect(Object.keys(base.services).sort()).toEqual(['api', 'audit-verify', 'jobs', 'seaweedfs', 'web']);
+    expect(Object.keys(base.services).sort()).toEqual(['admin-api', 'api', 'audit-verify', 'jobs', 'seaweedfs', 'web']);
   });
 
   it.each(Object.entries(variants))('%s: MIGRATOR URL 은 jobs(일회성 작업)에만 있다', (_n, services) => {
@@ -155,7 +155,7 @@ describe('compose(R52)', () => {
     expect(usesApp.map(([n]) => n).sort()).toEqual([...APP].sort());
   });
 
-  it('S4: api·jobs 계열은 pg_hba 용 고정 주소(서로 다르고 서브넷 안)', () => {
+  it('S4: api·admin-api·jobs 계열은 pg_hba 용 고정 주소(서로 다르고 서브넷 안)', () => {
     const ips = Object.fromEntries(
       Object.entries(base.services)
         .filter(([, s]) => s.networks?.bozone?.ipv4_address)
@@ -164,6 +164,7 @@ describe('compose(R52)', () => {
     expect(ips).toEqual({
       web: '172.31.250.10',
       api: '172.31.250.11',
+      'admin-api': '172.31.250.12',
       jobs: '172.31.250.20',
       'audit-verify': '172.31.250.21',
     });

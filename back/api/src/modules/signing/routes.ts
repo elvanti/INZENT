@@ -12,7 +12,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { b64url, fromB64url, hashToken, newToken, sha256 } from '../../auth/crypto.js';
+import { b64url, fromB64url, hashToken, newToken, sha256 } from '@bozone/server-core';
 import { audit } from '../../audit.js';
 import { rowsOf } from '../../db.js';
 import { B64, DataKeyBundle } from '../../keys.js';

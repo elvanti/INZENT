@@ -21,6 +21,7 @@ import { verifyAllChains } from './tasks/audit-verify.js';
 import { bootstrap } from './tasks/bootstrap.js';
 import { ConsentCorrectError, correctConsent } from './tasks/consent-correct.js';
 import { runMigrate } from './tasks/migrate.js';
+import { addOperator, disableOperator, OperatorError } from './tasks/operator.js';
 import { runDispatch } from './tasks/outbox-dispatch.js';
 import { importSeed, readSeedDir } from './tasks/seed-import.js';
 
@@ -156,6 +157,37 @@ const COMMANDS: Record<string, Command> = {
       return 0;
     },
   },
+  // 내부 작업자 계정(0044). 설정 토큰 원문은 stdout 에 한 번만 나온다(로그에 남기지 말고 운영자에게 직접 전달)
+  'operator:add': {
+    url: 'BZ_DB_URL_MIGRATOR',
+    role: 'migrator',
+    options: { email: { type: 'string' }, name: { type: 'string' } },
+    async run(db, v, _c, d) {
+      if (typeof v.email !== 'string' || typeof v.name !== 'string') throw new UsageError('--email·--name 필요');
+      try {
+        d.out(json({ cmd: 'operator:add', ...(await addOperator(db, { email: v.email, name: v.name })) }));
+      } catch (e) {
+        if (e instanceof OperatorError) throw new UsageError(e.message);
+        throw e;
+      }
+      return 0;
+    },
+  },
+  'operator:disable': {
+    url: 'BZ_DB_URL_MIGRATOR',
+    role: 'migrator',
+    options: { email: { type: 'string' } },
+    async run(db, v, _c, d) {
+      if (typeof v.email !== 'string') throw new UsageError('--email 필요');
+      try {
+        d.out(json({ cmd: 'operator:disable', ...(await disableOperator(db, v.email)) }));
+      } catch (e) {
+        if (e instanceof OperatorError) throw new UsageError(e.message);
+        throw e;
+      }
+      return 0;
+    },
+  },
   'audit:verify': {
     url: 'BZ_DB_URL_JOBS',
     role: 'bz_jobs',
@@ -206,6 +238,8 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
                                             BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR. --publish-drafts·--overwrite-published: 비운영 전용, draft 를 게시본으로·다른 게시본 덮어쓰기)
   consent:correct --tenant <id> --record <id> --granted-at <ISO> --reason <text> --operator <text> [--dry-run]
                                             BZ_DB_URL_MIGRATOR   마이그레이터(미래 granted_at 정정, 감사 consent_correct)
+  operator:add --email <주소> --name <이름>   BZ_DB_URL_MIGRATOR   마이그레이터(내부 작업자 계정 발급·재발급, 일회성 설정 토큰 출력)
+  operator:disable --email <주소>            BZ_DB_URL_MIGRATOR   마이그레이터(내부 작업자 계정 비활성화)
   audit:verify                              BZ_DB_URL_JOBS       bz_jobs
   outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
 

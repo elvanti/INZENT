@@ -4,7 +4,7 @@
 import type { FastifyRequest } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { fromB64url } from './auth/crypto.js';
+import { fromB64url } from '@bozone/server-core';
 import { HttpError } from './http-error.js';
 import { pgCause, type Tx } from './db.js';
 

@@ -2,37 +2,10 @@
 // 고정 창(window) 카운터, 키는 'IP'와 '대상 email' 두 축(한 IP의 여러 계정 시도와 한 계정을 여러 IP로 노리는 시도를 각각 막음).
 // 메모리 보관: 단일 API 인스턴스 배포(stack S2 [제안]) 기준. 인스턴스가 늘면 공유 저장소(PG·Redis) 어댑터로 바꾼다.
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { RateLimiter, type RateRule } from '@bozone/server-core';
 import { HttpError } from './http-error.js';
 
-export interface RateRule {
-  /** 창 안 최대 횟수 */
-  max: number;
-  windowSec: number;
-}
-
-export class RateLimiter {
-  private readonly hits = new Map<string, { count: number; resetAt: number }>();
-  constructor(private readonly now: () => number = Date.now) {}
-
-  /** 한도를 넘으면 남은 초, 아니면 null(그리고 1회 센다) */
-  take(key: string, rule: RateRule): number | null {
-    const t = this.now();
-    const cur = this.hits.get(key);
-    if (!cur || cur.resetAt <= t) {
-      this.hits.set(key, { count: 1, resetAt: t + rule.windowSec * 1000 });
-      this.sweep(t);
-      return null;
-    }
-    if (cur.count >= rule.max) return Math.ceil((cur.resetAt - t) / 1000);
-    cur.count += 1;
-    return null;
-  }
-
-  private sweep(t: number) {
-    if (this.hits.size < 10_000) return;
-    for (const [k, v] of this.hits) if (v.resetAt <= t) this.hits.delete(k);
-  }
-}
+export { RateLimiter, type RateRule };
 
 /**
  * [제안] 값. 계정(email) 축이 대입을 막는 주된 장치다. IP 축은 넓게 둔다 — GA 지점처럼 여러 설계사가 한 공인 IP(NAT)로

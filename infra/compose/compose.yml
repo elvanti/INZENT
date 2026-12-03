@@ -49,6 +49,9 @@ secrets:
   s3_access_key_id: { file: '${BZ_SECRETS_DIR:-./secrets}/s3_access_key_id' }
   s3_secret_access_key: { file: '${BZ_SECRETS_DIR:-./secrets}/s3_secret_access_key' }
   s3_config: { file: '${BZ_SECRETS_DIR:-./secrets}/s3_config.json' } # seaweedfs(profile s3-local) 전용
+  db_url_operator: { file: '${BZ_SECRETS_DIR:-./secrets}/db_url_operator' } # admin-api(profile admin) 전용
+  admin_jwt_secret: { file: '${BZ_SECRETS_DIR:-./secrets}/admin_jwt_secret' }
+  admin_totp_key: { file: '${BZ_SECRETS_DIR:-./secrets}/admin_totp_key' }
   mailpit_ui_auth: { file: '${BZ_SECRETS_DIR:-./secrets}/mailpit_ui_auth' } # mailpit(스테이징) UI htpasswd(bcrypt)
 
 services:
@@ -117,6 +120,33 @@ services:
     extra_hosts: ['pg-host:172.31.250.1']
     restart: unless-stopped
     # healthcheck 는 이미지(back/Dockerfile HEALTHCHECK /v1/health)
+
+  # 내부 작업자 도구 API(profile admin). web(nginx)이 /internal-api/ 를 접두사를 떼고 넘긴다. 포트를 게시하지 않는다.
+  # DB 역할 bz_operator(고객·청구 표 권한 없음), JWT·TOTP 키는 사용자 api 와 다른 비밀 파일.
+  # 양식 버킷 읽기 키(BZ_FORMS_S3_*_FILE)는 api 처럼 환경별 덮어쓰기 파일이 붙인다.
+  #   docker compose ... --profile admin up -d admin-api
+  admin-api:
+    <<: *hardening
+    profiles: [admin]
+    image: ${BZ_ADMIN_API_IMAGE:-bozone-admin-api:local}
+    build: { context: ../.., dockerfile: back/Dockerfile, target: admin-api }
+    networks:
+      bozone:
+        ipv4_address: 172.31.250.12 # pg_hba: bz_operator 는 이 주소에서만
+    environment:
+      BZ_TRUST_PROXY_CIDRS: 172.31.250.10/32
+      # 내부 도구(Vercel) 출처. 비우면 admin-api 가 시작하지 않는다(profile 밖 환경의 배포를 막지 않으려고 :? 를 쓰지 않음)
+      BZ_ADMIN_ALLOWED_ORIGIN: ${BZ_ADMIN_ALLOWED_ORIGIN:-}
+      BZ_ADMIN_DB_URL_FILE: /run/secrets/db_url_operator
+      BZ_ADMIN_JWT_SECRET_FILE: /run/secrets/admin_jwt_secret
+      BZ_ADMIN_TOTP_KEY_FILE: /run/secrets/admin_totp_key
+      BZ_FORMS_S3_BUCKET: ${BZ_FORMS_S3_BUCKET:-}
+      BZ_S3_REGION: ${BZ_S3_REGION:-ap-northeast-2}
+      BZ_S3_ENDPOINT: ${BZ_S3_ENDPOINT:-}
+    secrets: [db_url_operator, admin_jwt_secret, admin_totp_key]
+    extra_hosts: ['pg-host:172.31.250.1']
+    restart: unless-stopped
+    # healthcheck 는 이미지(back/Dockerfile HEALTHCHECK /health)
 
   # 일회성 배포 작업(마이그레이터 역할): migrate·bootstrap·seed:import·consent:correct. MIGRATOR URL 은 여기에만 준다
   #   docker compose ... --profile ops run --rm jobs migrate

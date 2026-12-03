@@ -138,11 +138,11 @@ ref.claim_form_layout.base_pdf_sha256 → ref.form_document(sha256)
 [작업자 브라우저]
    │ Vercel 배포 보호(팀 계정)
    ▼
-inzent-internal (Vercel, 정적 React — front/internal)
-   │ 운영자 로그인(app.platform_staff + TOTP), access 토큰은 메모리만
+inzent-internal (Vercel, 정적 React — front/admin)
+   │ 운영자 로그인(app.operator_account + TOTP), access 토큰은 메모리만
    ▼
-스테이징 서버 internal-api 컨테이너 (back/internal-api)
-   │ 지금은 nginx 하위 경로 또는 별도 하위 도메인으로 노출(도메인 연결 전 임시), CORS = Vercel 운영 주소 하나
+스테이징 서버 admin-api 컨테이너 (back/admin-api)
+   │ 지금은 nginx 하위 경로 bozone.subpa.kr/internal-api/ 로 노출(접두사는 nginx 가 뗀다), CORS = Vercel 운영 주소 하나
    │ DB 역할 bz_operator   R2 키: 양식 버킷 읽기(1~4단계) → 읽기·쓰기(5단계~)
    ▼
 PostgreSQL(스테이징) / R2 inzent-forms-staging-2 버킷
@@ -151,7 +151,9 @@ PostgreSQL(스테이징) / R2 inzent-forms-staging-2 버킷
 ```
 
 - 내부 도구 API는 사용자 API(`back/api`)와 **다른 앱·다른 컨테이너**다. 사용자 API에는 내부 경로를 두지 않는다.
-- `bz_operator`(이미 있는 역할, "고객·청구 테이블 권한 없음")와 `app.platform_staff`(이미 있는 표)를 쓴다. 둘 다 지금 코드에서 쓰는 곳이 없다.
+- DB 역할은 `bz_operator`(이미 있는 역할, "고객·청구 테이블 권한 없음")다. 계정은 사용자 계정과 섞지 않고 새 표 `app.operator_account`(0044)에 둔다. 비밀번호·TOTP·토큰 키가 사용자 쪽과 모두 따로다(`app.platform_staff`는 사용자 계정을 가리키는 옛 설계라 쓰지 않는다).
+- 공용 코드(토큰·JWT·TOTP·객체 저장소·원본 PDF·비밀 파일)는 `back/server-core`에 두고 api·jobs·admin-api가 같이 쓴다.
+- 앱은 경로 접두사를 모른다. 나중에 서브도메인(예: `internal-api.inzent.co.kr`)으로 옮길 때는 nginx(또는 Tunnel) 라우팅만 바꾼다.
 - 도메인과 Cloudflare가 준비되면 Access·Tunnel을 앞에 붙이고 임시 노출을 닫는다.
 
 ## 6. 단계
@@ -162,15 +164,15 @@ PostgreSQL(스테이징) / R2 inzent-forms-staging-2 버킷
 |---|---|---|
 | **1. 원본 PDF R2 이전** | 2절 표 그대로. R2 버킷 `inzent-forms-staging-2`(2026-12-03 생성), 읽기 전용 키, `forms:upload`로 72개 업로드, `form-pdfs.ts` R2 읽기, 존재 확인 함수, Dockerfile·git에서 PDF 제거 | 스테이징에서 원본 양식 청구서 PDF 생성, 이미지 크기 감소, 키를 빼면 자체 서식으로 대체 |
 | **2. 등록부·태그** | 마이그레이션 0043: `form_document`·`form_tag`·`form_document_tag`, 배치 외래 키, 기존 배치의 원본 PDF로 채우기. `documents.json`(72개, 자동 태그) → `seed:import`. `forms:upload --manifest` | DB 테스트(PGlite·CI postgres), 등록부 72행, 외래 키 위반 0 |
-| **3. 내부 도구 API(읽기)** | `back/internal-api` 새 앱. 운영자 로그인·TOTP, 묶음·규정·배치·등록부·태그 조회, PDF 내려받기. 감사 기록. compose에 컨테이너 추가 | `bz_operator`로 고객·청구 테이블 읽기 거절, 사용자 API에 내부 경로 없음, CORS 다른 출처 거절 |
-| **4. 미리보기 페이지** | `front/internal`(Vite + React, `@bozone/ui`·`@bozone/pdf`, CSS Modules). Vercel 프로젝트 생성·배포 보호. 4절 화면 1~4 | 스테이징 데이터로 묶음 하나의 규정·매핑·샘플 채우기 확인 |
-| 5. 업로드·태그 편집 | 내부 도구에서 PDF 업로드(해시 계산, 크기·시그니처 검사), 등록부 제목·보험사·태그 편집. R2 쓰기 키는 internal-api에만. 재인증 | 업로드 → 목록에 나타남 → 사용자 서비스에는 배치가 생기기 전까지 영향 없음 |
+| **3. 내부 도구 API(읽기)** | `back/admin-api` 새 앱. 운영자 로그인·TOTP, 묶음·규정·배치·등록부·태그 조회, PDF 내려받기. 감사 기록. compose에 컨테이너 추가 | `bz_operator`로 고객·청구 테이블 읽기 거절, 사용자 API에 내부 경로 없음, CORS 다른 출처 거절 |
+| **4. 미리보기 페이지** | `front/admin`(Vite + React, `@bozone/ui`·`@bozone/pdf`, CSS Modules). Vercel 프로젝트 생성·배포 보호. 4절 화면 1~4 | 스테이징 데이터로 묶음 하나의 규정·매핑·샘플 채우기 확인 |
+| 5. 업로드·태그 편집 | 내부 도구에서 PDF 업로드(해시 계산, 크기·시그니처 검사), 등록부 제목·보험사·태그 편집. R2 쓰기 키는 admin-api에만. 재인증 | 업로드 → 목록에 나타남 → 사용자 서비스에는 배치가 생기기 전까지 영향 없음 |
 | 6. 좌표 편집기 | 새 버전 초안 → 칸 편집 → 미리보기 → 게시. 좌표 정본을 DB로 넘기고 `deploy.sh`의 배치 덮어쓰기 시드 제거 | v2 게시 뒤 새 청구가 v2로 만들어짐, 배포해도 편집이 유지됨 |
 | 7. 도메인·Access | `inzent.co.kr` Cloudflare, Access·Tunnel, 임시 노출 닫기 | Access 없이 직접 호출하면 거절 |
 
 ## 7. 남은 질문
 
-- 3~4단계 동안 internal-api의 임시 노출: 스테이징 nginx 하위 경로(`bozone.subpa.kr/internal-api`)로 할지, 별도 하위 도메인으로 할지. 서버의 다른 서비스 nginx 설정을 건드리지 않는 쪽을 고른다.
-- 운영자 계정 발급: 처음 한 명은 jobs CLI(`staff:add`)로 만든다(가입 화면 없음).
+- (결정 2026-12-03) 3~4단계 임시 노출은 하위 경로 `bozone.subpa.kr/internal-api/`. 서브도메인 이전은 라우팅 변경만으로 한다.
+- (결정 2026-12-03) 운영자 계정 발급·비활성화는 jobs CLI(`operator:add`·`operator:disable`)만. admin-api 에는 가입·초대가 없다.
 - `doc` 태그의 종류: 청구서·치과치료확인서 말고 위임장·개인정보 동의서 같은 양식이 들어올 예정인지.
 - 펫·배상책임 양식은 보류 상태라 다루지 않는다(AGENTS.md §1).

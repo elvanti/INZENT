@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { FsObjectStore } from '../src/adapters/object-store/fs';
+import { FsObjectStore } from '@bozone/server-core';
 import { loadConfig } from '../src/config';
 import { startServer, type Server } from '../src/server';
 

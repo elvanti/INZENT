@@ -70,7 +70,7 @@ afterAll(async () => {
 /** 매 테스트 새 고객 + 평문 저장. 시계를 되돌릴 수 없으니 fresh 토큰은 테스트마다 새로 받는다 */
 async function fresh() {
   t.clock.now += 30_000;
-  const { totpAt, totpStep } = await import('../src/auth/totp');
+  const { totpAt, totpStep } = await import('@bozone/server-core');
   return (await call('POST', '/auth/totp/verify', P.token, { code: totpAt(P.totp, totpStep(t.clock.now)) })).json().accessToken as string;
 }
 async function customerWithSecrets() {

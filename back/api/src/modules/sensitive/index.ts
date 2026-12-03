@@ -10,7 +10,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { b64url, fromB64url } from '../../auth/crypto.js';
+import { b64url, fromB64url } from '@bozone/server-core';
 import { audit } from '../../audit.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
 import { createHash, randomUUID } from 'node:crypto';

@@ -1,11 +1,9 @@
-// refactor/dedup-back.md D2: readSecretFiles 는 api·jobs 에 두 벌 있다(R20 전까지). 두 쪽이 갈라지지 않게
-// 공유 표(tooling/fixtures/read-secret-files.cases.json)를 양쪽 테스트에서 같은 방식으로 돌려 글자까지 같은 출력을 단언한다.
-// 이 파일은 back/api/test·back/jobs/test 에 같은 내용으로 있다(앱끼리 import 금지). 한쪽만 고치지 않는다.
+// readSecretFiles(api·jobs·admin-api 공용, R20 에서 두 벌을 하나로 합침). 표: tooling/fixtures/read-secret-files.cases.json
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { readSecretFiles } from '../src/config';
+import { readSecretFiles } from '../src/secret-files.js';
 
 interface Case {
   name: string;

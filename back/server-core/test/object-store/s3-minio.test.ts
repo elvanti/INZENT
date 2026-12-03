@@ -4,7 +4,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { CreateBucketCommand, HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
-import { S3ObjectStore } from '../../../src/adapters/object-store/s3';
+import { S3ObjectStore } from '../../src/index.js';
 
 const url = process.env.BZ_S3_TEST_URL;
 const bucket = process.env.BZ_S3_TEST_BUCKET ?? 'bz-test';

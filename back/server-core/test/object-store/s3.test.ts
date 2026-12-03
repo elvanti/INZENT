@@ -1,7 +1,7 @@
 // S3ObjectStore 단위 테스트: S3 클라이언트 자리에 가짜(send 하나)를 넣어 명령·응답·오류 매핑을 확인한다.
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
-import { ObjectStoreError, S3ObjectStore, s3ClientConfig, type S3Sender } from '../../../src/adapters/object-store/s3';
+import { ObjectStoreError, S3ObjectStore, s3ClientConfig, type S3Sender } from '../../src/index.js';
 
 const s3Error = (name: string, status: number) =>
   Object.assign(new Error(name), { name, $metadata: { httpStatusCode: status } });
