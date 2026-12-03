@@ -159,6 +159,10 @@ describe('배치 새 버전', () => {
     expect([await status('claim_form_layout', L1), await status('claim_form_layout', l2)]).toEqual(['retired', 'published']);
     expect((await post(`/v1/layouts/${l2}`, { fieldMap: [] })).json().error).toBe('not_draft');
     expect((await del(`/v1/layouts/${l2}`)).json().error).toBe('not_draft');
+    // 방금 게시에 쓴 코드로 다시 게시하면 '방금 쓴 코드'
+    const l3 = (await post('/v1/layouts', { templateId: T1, insurerId: 9001, fromId: l2 })).json().id;
+    expect((await post(`/v1/layouts/${l3}/publish`, { code: c })).json().error).toBe('code_used');
+    await del(`/v1/layouts/${l3}`);
   });
 
   it('초안은 지울 수 있다', async () => {

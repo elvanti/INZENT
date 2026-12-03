@@ -12,7 +12,17 @@ export function App() {
   const [op, setOp] = useState<Operator | null>(null);
   useEffect(() => onSessionExpired(() => setOp(null)), []);
 
-  if (route.path[0] === 'setup') return <SetupPage token={route.query.get('token') ?? ''} />;
+  if (route.path[0] === 'setup')
+    return (
+      <SetupPage
+        token={route.query.get('token') ?? ''}
+        onLogin={(o) => {
+          setOp(o);
+          // 설정 링크(토큰)를 주소에서 지운다
+          go('documents');
+        }}
+      />
+    );
   if (!op)
     return (
       <LoginPage
