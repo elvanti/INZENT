@@ -38,9 +38,25 @@ export interface FieldMapItem {
   size?: number;
   value?: string;
   cells?: number;
+  /** digits: 앞에서 건너뛸 숫자 수 */
+  skip?: number;
+  /** text: w 안에서 줄바꿈할 최대 줄 수(2~4) */
+  lines?: number;
   rows?: number[];
-  columns?: { key: string; x: number; w?: number }[];
+  columns?: TableColumn[];
   match?: { key: string; in: string[] };
+}
+export interface TableColumn {
+  key: string;
+  x: number;
+  dy?: number;
+  w?: number;
+  kind?: 'text' | 'check' | 'digits';
+  value?: string;
+  cells?: number;
+  lines?: number;
+  map?: Record<string, string>;
+  fallbackKey?: string;
 }
 export interface LayoutDetail extends LayoutSummary {
   fieldMap: FieldMapItem[];

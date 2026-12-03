@@ -101,3 +101,30 @@
 .pick:hover {
   color: var(--color-text-primary);
 }
+.inspector {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.code {
+  font: var(--font-body-sm);
+  font-family: var(--font-family-mono);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  resize: vertical;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+.code[data-invalid] {
+  border-color: var(--color-border-error);
+}

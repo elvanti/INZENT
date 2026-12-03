@@ -1,7 +1,7 @@
 // 값 출처(source) → 사람이 읽는 이름. field.<키>[.year|.month|.day] · party.<역할>.<항목> · claim.<항목>
 import type { FieldMapItem, TemplateSchema } from './types';
 
-const PARTY_ATTR: Record<string, string> = {
+export const PARTY_ATTR: Record<string, string> = {
   name: '이름',
   rrn: '주민번호',
   rrn_front: '주민번호 앞자리',
