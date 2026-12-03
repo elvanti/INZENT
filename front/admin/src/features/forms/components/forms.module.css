@@ -1,0 +1,196 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  margin-right: var(--space-4);
+}
+.groupName {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  margin-right: var(--space-1);
+}
+.chip {
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: var(--font-body-sm);
+  padding: var(--space-1) var(--space-3);
+  cursor: pointer;
+}
+.chip[data-on] {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary-subtle);
+}
+.search {
+  min-width: 16rem;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--font-body-sm);
+}
+.table th {
+  text-align: left;
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+}
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+  vertical-align: top;
+}
+.table tbody tr {
+  cursor: pointer;
+}
+.table tbody tr:hover {
+  background: var(--color-surface-muted);
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.tag {
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font: var(--font-caption);
+  padding: 0 var(--space-2);
+}
+.tag[data-warn] {
+  background: var(--color-warning-subtle);
+  color: var(--color-warning-on-subtle);
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.error {
+  color: var(--color-text-danger);
+}
+.mono {
+  font: var(--font-caption);
+  font-family: var(--font-family-mono);
+  color: var(--color-text-muted);
+}
+
+/* 상세: 왼쪽 PDF, 오른쪽 칸 목록 */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  gap: var(--space-4);
+  align-items: start;
+}
+.side {
+  position: sticky;
+  top: var(--space-4);
+  max-height: calc(100vh - var(--space-8));
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.page {
+  position: relative;
+  align-self: center;
+  box-shadow: var(--shadow-md);
+  background: var(--white);
+}
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.box {
+  position: absolute;
+  border: var(--border-width-thin) solid var(--blue-400);
+  background: color-mix(in oklch, var(--blue-200) 35%, transparent);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  padding: 0;
+}
+.box[data-kind='check'] {
+  border-color: var(--green-400);
+  background: color-mix(in oklch, var(--green-50) 50%, transparent);
+}
+.box[data-kind='signature'] {
+  border-color: var(--amber-400);
+  background: color-mix(in oklch, var(--amber-50) 50%, transparent);
+}
+.box[data-kind='table'] {
+  border-style: dashed;
+}
+.box[data-active] {
+  border: var(--border-width-thick) solid var(--red-400);
+  background: color-mix(in oklch, var(--red-50) 60%, transparent);
+  z-index: 1;
+}
+.fieldList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font: var(--font-body-sm);
+}
+.fieldItem {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: baseline;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.fieldItem:hover {
+  background: var(--color-surface-muted);
+}
+.fieldItem[data-active] {
+  background: var(--color-primary-subtle);
+}
+.kind {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+.rules {
+  font: var(--font-body-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.rules h3 {
+  font: var(--font-label-md);
+  margin: 0 0 var(--space-1);
+}
+.rules p {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+}
+.rules ul {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+.required {
+  color: var(--color-text-danger);
+  margin-left: var(--space-1);
+}
+.select {
+  font: var(--font-body-sm);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}

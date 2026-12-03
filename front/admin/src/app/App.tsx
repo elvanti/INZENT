@@ -1,0 +1,45 @@
+// 화면 고르기: 설정 링크 → 설정, 로그인 전 → 로그인, 그 뒤 원본 양식 목록·상세. 로그인 상태는 메모리에만(새로고침하면 다시 로그인).
+import { Button } from '@bozone/ui';
+import { useEffect, useState } from 'react';
+import { LoginPage, SetupPage, type Operator } from '../features/auth';
+import { DocumentPage, DocumentsPage } from '../features/forms';
+import { onSessionExpired, setAccessToken } from '../platform/api';
+import { go, useRoute } from '../platform/route';
+import styles from './App.module.css';
+
+export function App() {
+  const route = useRoute();
+  const [op, setOp] = useState<Operator | null>(null);
+  useEffect(() => onSessionExpired(() => setOp(null)), []);
+
+  if (route.path[0] === 'setup') return <SetupPage token={route.query.get('token') ?? ''} />;
+  if (!op)
+    return (
+      <LoginPage
+        onLogin={(o) => {
+          setOp(o);
+          if (route.path[0] !== 'documents') go('documents');
+        }}
+      />
+    );
+  const logout = () => {
+    setAccessToken(null);
+    setOp(null);
+  };
+  return (
+    <>
+      <header className={styles.top}>
+        <span className={styles.brand}>inzent 내부 도구</span>
+        <span className={styles.who}>
+          {op.name} ({op.email})
+          <Button variant="ghost" onClick={logout}>
+            로그아웃
+          </Button>
+        </span>
+      </header>
+      <main className={styles.main}>
+        {route.path[0] === 'documents' && route.path[1] ? <DocumentPage sha={route.path[1]} /> : <DocumentsPage />}
+      </main>
+    </>
+  );
+}

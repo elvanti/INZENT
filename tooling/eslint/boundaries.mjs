@@ -7,10 +7,10 @@
 // 한계: 정적 import/export 만 검사한다(동적 import()·require 는 보지 않는다).
 // 상대 경로 차단은 `../**/packages/`·`../**/front/`·`../**/back/` 로 시작하는 지정자만 잡는다(형제 패키지를 `../db` 처럼 가리키는 경우는 자기 패키지 안의 상대 import 와 구분 불가).
 const APPS = ['web', 'admin', 'api', 'admin-api', 'jobs', 'crypto-worker', 'mobile'];
-// front/admin·front/mobile 은 예약 이름이다(아직 디렉터리 없음).
+// front/mobile 은 예약 이름이다(아직 디렉터리 없음). front/admin 은 내부 작업자 도구(2026-12-03).
 export const FRONT = ['web', 'admin', 'mobile', 'ui', 'pdf', 'design-tokens'];
 export const BACK = ['api', 'admin-api', 'jobs', 'db', 'server-core'];
-export const RESERVED = ['front/admin', 'front/mobile'];
+export const RESERVED = ['front/mobile'];
 
 const internal = (names) => `^@bozone/(${names.join('|')})(/|$)`;
 
