@@ -234,6 +234,13 @@ export function registerEditRoutes(app: FastifyInstance, ctx: EditContext) {
       const t = await templateFor(q, id, true);
       if (t.status !== 'draft') throw notDraft();
       await q.query(`select pg_advisory_xact_lock(hashtext('claim_template:' || $1))`, [t.line]);
+      // 옛 초안을 게시하면 더 새 게시본이 폐기된다
+      const newer = await q.query(
+        `select 1 from ref.claim_template where line = $1::app.insurance_line and status = 'published' and version > $2`,
+        [t.line, t.version],
+      );
+      if (newer.rows[0])
+        throw error(409, 'stale_draft', '이 초안보다 새 버전이 이미 게시되어 있습니다. 초안을 지우세요.');
       const issues = await templateIssues(q, id, t.schema);
       if (issues.length) throw error(400, 'invalid', '게시할 수 없습니다. 문제를 고친 뒤 다시 시도하세요.', issues);
       await ctx.confirmCode(q, req, op.id, code);
@@ -412,6 +419,13 @@ export function registerEditRoutes(app: FastifyInstance, ctx: EditContext) {
       if (l.status !== 'draft') throw notDraft();
       if (t.status !== 'published')
         throw error(409, 'template_not_published', '템플릿 초안 밑의 배치는 템플릿을 게시할 때 함께 게시됩니다.');
+      const newer = await q.query(
+        `select 1 from ref.claim_form_layout
+          where template_id = $1 and insurer_id is not distinct from $2 and status = 'published' and version > $3`,
+        [t.id, l.insurer_id, l.version],
+      );
+      if (newer.rows[0])
+        throw error(409, 'stale_draft', '이 초안보다 새 버전이 이미 게시되어 있습니다. 초안을 지우세요.');
       const issues = await layoutCheck(q, t.id, l.field_map);
       if (issues.length) throw error(400, 'invalid', '게시할 수 없습니다. 문제를 고친 뒤 다시 시도하세요.', issues);
       await ctx.confirmCode(q, req, op.id, code);

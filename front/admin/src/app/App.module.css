@@ -9,6 +9,21 @@
 .brand {
   font: var(--font-title-sm);
 }
+.nav {
+  display: flex;
+  gap: var(--space-4);
+  margin-right: auto;
+  margin-left: var(--space-6);
+}
+.nav a {
+  color: var(--color-text-secondary);
+  font: var(--font-body-sm);
+  text-decoration: none;
+}
+.nav a[data-on] {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
 .who {
   display: flex;
   align-items: center;

@@ -58,6 +58,16 @@ export interface TemplateSchema {
   }[];
   parties: { role: string; label: string; required?: boolean; signature?: boolean }[];
 }
+export type Status = 'draft' | 'published' | 'retired';
+export const STATUS_LABEL: Record<string, string> = { draft: '초안', published: '게시', retired: '폐기' };
+export interface TemplateSummary {
+  id: string;
+  line: string;
+  version: number;
+  status: string;
+  publishedAt: string | null;
+  layoutCount: number;
+}
 export interface TemplateDetail {
   id: string;
   line: string;

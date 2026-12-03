@@ -1,10 +1,11 @@
-// 원본 양식 목록: 태그(묶음별)로 거르고 제목으로 찾는다. 행을 누르면 상세(PDF·배치).
-import { PageHeader, Panel } from '@bozone/ui';
+// 원본 양식 목록: 태그(묶음별)로 거르고 제목으로 찾는다. 행을 누르면 상세(PDF·배치). PDF 를 새로 올릴 수 있다.
+import { Button, PageHeader, Panel } from '@bozone/ui';
 import page from '@bozone/ui/styles/page.module.css';
 import { useMemo, useState } from 'react';
 import { go } from '../../platform/route';
 import { fetchDocuments, fetchInsurers, fetchTags } from './api';
 import styles from './components/forms.module.css';
+import { UploadDialog } from './components/UploadDialog';
 import { useLoad } from './useLoad';
 
 const GROUP_LABEL: Record<string, string> = { line: '업권', doc: '서류', insurer_kind: '보험사 종류', state: '상태' };
@@ -15,6 +16,7 @@ export function DocumentsPage() {
   const insurers = useLoad(fetchInsurers, []);
   const [on, setOn] = useState<Set<string>>(new Set());
   const [q, setQ] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   const groups = useMemo(() => {
     const m = new Map<string, { key: string; label: string }[]>();
@@ -46,7 +48,14 @@ export function DocumentsPage() {
     <div className={page.stack}>
       <PageHeader
         title="원본 양식"
-        description="보험사 원본 PDF 와 그 위에 찍히는 배치(칸 좌표)를 봅니다. 읽기 전용입니다."
+        description="보험사 원본 PDF 와 그 위에 찍히는 배치(칸 좌표)를 보고 고칩니다."
+        actions={<Button onClick={() => setUploading(true)}>PDF 올리기</Button>}
+      />
+      <UploadDialog
+        open={uploading}
+        insurers={insurers.data ?? []}
+        onClose={() => setUploading(false)}
+        onDone={(sha) => go(`documents/${sha}`)}
       />
       <Panel title="거르기">
         <div className={styles.filters}>

@@ -209,6 +209,27 @@ describe('템플릿 새 버전', () => {
     expect((await del(`/v1/templates/${t2}`)).json().error).toBe('not_draft');
   });
 
+  it('더 새 버전이 게시된 옛 초안은 게시하지 않는다(템플릿·배치)', async () => {
+    const old = await pg.query<{ id: string }>(
+      `insert into ref.claim_template (line, version, status, schema) values ('non_life', 0, 'draft', $1) returning id`,
+      [JSON.stringify({ ...nonLife, status: 'draft', version: 0 })],
+    );
+    expect((await post(`/v1/templates/${old.rows[0]!.id}/publish`, { code: code() })).json().error).toBe('stale_draft');
+    await pg.query(`delete from ref.claim_template where id = $1`, [old.rows[0]!.id]);
+    const cur = (await get(`/v1/layouts?templateId=${t2}&insurerId=9001`)).json().layouts[0];
+    // 초안 v2 를 만든 뒤 v3 이 (다른 경로로) 게시된 경우
+    const oldL = await pg.query<{ id: string }>(
+      `insert into ref.claim_form_layout (template_id, insurer_id, version, field_map, status) values ($1, 9001, $2, '[]', 'draft') returning id`,
+      [cur.templateId, cur.version + 1],
+    );
+    await pg.query(
+      `insert into ref.claim_form_layout (template_id, insurer_id, version, field_map, status) values ($1, 9001, $2, '[]', 'published')`,
+      [cur.templateId, cur.version + 2],
+    );
+    expect((await post(`/v1/layouts/${oldL.rows[0]!.id}/publish`, { code: code() })).json().error).toBe('stale_draft');
+    await pg.query(`delete from ref.claim_form_layout where id = $1`, [oldL.rows[0]!.id]);
+  });
+
   it('초안 템플릿을 지우면 그 밑 배치 초안도 지운다', async () => {
     const r = await post('/v1/templates', { fromId: (await get('/v1/templates')).json().templates.at(-1).id });
     expect((await del(`/v1/templates/${r.json().id}`)).json()).toEqual({ ok: true });
