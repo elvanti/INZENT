@@ -43,7 +43,7 @@ beforeAll(async () => {
     totpKey: TOTP_KEY,
     allowedOrigin: ORIGIN,
     now: () => clock,
-    formPdf: { get: async (s) => (s === SHA ? pdf : null), has: async (s) => s === SHA },
+    formPdf: { get: async (s) => (s === SHA ? pdf : null), has: async (s) => s === SHA, put: async () => undefined },
   });
 }, 120_000);
 afterAll(async () => {

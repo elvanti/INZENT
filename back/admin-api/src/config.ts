@@ -56,7 +56,7 @@ const Env = z
       ctx.addIssue({
         code: 'custom',
         path: ['BZ_FORMS_S3_ACCESS_KEY_ID'],
-        message: '양식 버킷을 쓰면 읽기 키가 필요하다',
+        message: '양식 버킷을 쓰면 키(읽기·쓰기)가 필요하다',
       });
     if (e.BZ_ADMIN_JWT_SECRET.equals(e.BZ_ADMIN_TOTP_KEY))
       ctx.addIssue({ code: 'custom', path: ['BZ_ADMIN_TOTP_KEY'], message: 'BZ_ADMIN_JWT_SECRET 과 달라야 한다' });

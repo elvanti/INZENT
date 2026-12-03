@@ -35,6 +35,11 @@ export interface SeedImportOptions {
    * 이 DB 를 참조하는 기존 claim 도 새 내용을 보게 되므로 스테이징에서만 쓴다. 허용은 CLI 가 정한다(--publish-drafts 와 같은 BZ_ENV 목록).
    */
   overwritePublished?: boolean;
+  /**
+   * 양식(템플릿·배치·원본 양식 등록부·태그)은 DB 에 없는 것만 넣고 있는 행은 건드리지 않는다(5단계부터 정본은 DB, 내부 작업자 도구가 고친다).
+   * 배포 때 쓴다. overwritePublished 와 함께 쓸 수 없다. 보험사·약관류는 영향 없음.
+   */
+  formsInsertOnly?: boolean;
   /** 실행 환경(BZ_ENV). overwritePublished 는 DB 표식(ref.deployment_env)이 이 값과 같을 때만 진행한다 */
   env?: string;
 }
@@ -75,6 +80,8 @@ export async function importSeed(
       templates: data.templates.filter((t) => t.status === 'draft').length,
       layouts: data.layouts.filter((l) => l.status === 'draft').length,
     };
+  if (opts.overwritePublished && opts.formsInsertOnly)
+    throw new SeedImportError('--overwrite-published 와 --forms-insert-only 는 함께 쓸 수 없다');
   if (opts.overwritePublished) report.overwritten = { templates: [], layouts: [] };
   await db.query('begin');
   try {
@@ -106,6 +113,10 @@ export async function importSeed(
         continue;
       }
       templateIds.set(`${t.line}/${t.version}`, cur.id);
+      if (opts.formsInsertOnly) {
+        report.templates.unchanged += 1;
+        continue;
+      }
       // 구조 전체를 키 순서 무관하게 비교한다(JSON.stringify 의 키 목록 replacer 는 중첩 객체의 다른 키까지 걸러 내 바뀐 것을 놓쳤다)
       const same = isDeepStrictEqual(cur.schema, raw);
       if (same && cur.status === t.status) {
@@ -177,8 +188,11 @@ export async function importSeed(
       const tagIds = new Map<string, number>();
       for (const t of data.formDocuments.tags) {
         const r = await db.query<{ id: number }>(
-          `insert into ref.form_tag (grp, key, label) values ($1, $2, $3)
-           on conflict (grp, key) do update set label = excluded.label returning id`,
+          opts.formsInsertOnly
+            ? `with ins as (insert into ref.form_tag (grp, key, label) values ($1, $2, $3) on conflict (grp, key) do nothing returning id)
+               select id from ins union all select id from ref.form_tag where grp = $1 and key = $2`
+            : `insert into ref.form_tag (grp, key, label) values ($1, $2, $3)
+               on conflict (grp, key) do update set label = excluded.label returning id`,
           [t.group, t.key, t.label],
         );
         tagIds.set(`${t.group}:${t.key}`, r.rows[0]!.id);
@@ -187,6 +201,11 @@ export async function importSeed(
       for (const d of data.formDocuments.documents) {
         const sha = Buffer.from(d.sha256, 'hex');
         const insurerId = d.insurer === null ? null : data.insurers.find((i) => i.code === d.insurer)!.id;
+        if (
+          opts.formsInsertOnly &&
+          (await db.query(`select 1 from ref.form_document where sha256 = $1`, [sha])).rows.length > 0
+        )
+          continue;
         await db.query(
           `insert into ref.form_document (sha256, title, insurer_id, byte_size) values ($1, $2, $3, $4)
            on conflict (sha256) do update set title = excluded.title, insurer_id = excluded.insurer_id, byte_size = excluded.byte_size`,
@@ -222,6 +241,10 @@ export async function importSeed(
           [templateId, insurerId, l.version],
         )
       ).rows[0];
+      if (cur && opts.formsInsertOnly) {
+        report.layouts.unchanged += 1;
+        continue;
+      }
       const pdfSha = l.basePdf ? Buffer.from(l.basePdf.sha256, 'hex') : null;
       if (!cur) {
         await db.query(

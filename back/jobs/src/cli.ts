@@ -82,6 +82,7 @@ const COMMANDS: Record<string, Command> = {
       dir: { type: 'string' },
       'publish-drafts': { type: 'boolean' },
       'overwrite-published': { type: 'boolean' },
+      'forms-insert-only': { type: 'boolean' },
     },
     async run(db, v, c, d) {
       const dir = (v.dir as string | undefined) ?? c.BZ_DATA_DIR;
@@ -111,7 +112,12 @@ const COMMANDS: Record<string, Command> = {
         );
         return 2;
       }
-      const report = await importSeed(db, readSeedDir(dir), { publishDrafts, overwritePublished, env: d.env?.BZ_ENV });
+      const report = await importSeed(db, readSeedDir(dir), {
+        publishDrafts,
+        overwritePublished,
+        formsInsertOnly: v['forms-insert-only'] === true,
+        env: d.env?.BZ_ENV,
+      });
       // 기록: draft 를 게시본으로 넣었다는 사실을 경고 로그와 결과에 남긴다(DB 감사 action 은 없다 — 테넌트 없는 기준 데이터라 체인이 없다)
       if (publishDrafts)
         d.err(
@@ -234,8 +240,8 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
 명령                                        접속 URL env         DB 역할
   migrate                                   BZ_DB_URL_MIGRATOR   마이그레이터(LOGIN, bz_owner 구성원)
   bootstrap                                 BZ_DB_URL_MIGRATOR   마이그레이터
-  seed:import [--dir <경로>] [--publish-drafts] [--overwrite-published]
-                                            BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR. --publish-drafts·--overwrite-published: 비운영 전용, draft 를 게시본으로·다른 게시본 덮어쓰기)
+  seed:import [--dir <경로>] [--publish-drafts] [--overwrite-published] [--forms-insert-only]
+                                            BZ_DB_URL_MIGRATOR   마이그레이터(기본 --dir = BZ_DATA_DIR. --publish-drafts·--overwrite-published: 비운영 전용, draft 를 게시본으로·다른 게시본 덮어쓰기. --forms-insert-only: 양식은 DB 에 없는 것만 넣기)
   consent:correct --tenant <id> --record <id> --granted-at <ISO> --reason <text> --operator <text> [--dry-run]
                                             BZ_DB_URL_MIGRATOR   마이그레이터(미래 granted_at 정정, 감사 consent_correct)
   operator:add --email <주소> --name <이름>   BZ_DB_URL_MIGRATOR   마이그레이터(내부 작업자 계정 발급·재발급, 일회성 설정 토큰 출력)
