@@ -205,6 +205,9 @@ importers:
       '@bozone/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
+      '@bozone/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@bozone/ui':
         specifier: workspace:*
         version: link:../ui

@@ -43,7 +43,7 @@ beforeAll(async () => {
     totpKey: TOTP_KEY,
     allowedOrigin: ORIGIN,
     now: () => clock,
-    formPdf: { get: async (s) => (s === SHA ? pdf : null), has: async (s) => s === SHA },
+    formPdf: { get: async (s) => (s === SHA ? pdf : null), has: async (s) => s === SHA, put: async () => undefined },
   });
 }, 120_000);
 afterAll(async () => {
@@ -73,7 +73,15 @@ describe('admin-api 인증', () => {
     expect(r.statusCode).toBe(200);
     expect(r.json().otpauthUri).toMatch(/^otpauth:\/\/totp\/inzent-internal/);
     expect((await post('/v1/setup/confirm', { token: TOKEN, code: '000000' })).json().error).toBe('invalid_code');
-    expect((await post('/v1/setup/confirm', { token: TOKEN, code: await code() })).statusCode).toBe(200);
+    const setupCode = await code();
+    const done = await post('/v1/setup/confirm', { token: TOKEN, code: setupCode });
+    expect(done.statusCode).toBe(200);
+    // 설정을 마치면 바로 로그인된다(같은 30초 안에 같은 코드로 다시 로그인하지 않아도 되게)
+    expect(done.json()).toMatchObject({ ok: true, expiresIn: 1800, operator: { email: 'op@example.com' } });
+    expect((await get('/v1/me', done.json().accessToken)).json()).toMatchObject({ email: 'op@example.com' });
+    // 그래도 같은 30초 안에 로그인하면 '방금 쓴 코드'라고 알려 준다(틀렸다고 하지 않는다)
+    const { mfaToken } = (await post('/v1/login', { email: 'op@example.com', password: 'long-enough-pass' })).json();
+    expect((await post('/v1/login/mfa', { mfaToken, code: setupCode })).json().error).toBe('code_used');
     const row = await pg.query<{ status: string; t: unknown }>(`select status, setup_token_hash t from app.operator_account`);
     expect(row.rows[0]).toEqual({ status: 'active', t: null });
     // 토큰은 한 번만
@@ -92,8 +100,18 @@ describe('admin-api 인증', () => {
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ expiresIn: 1800, operator: { email: 'op@example.com', name: '운영자' } });
     access = r.json().accessToken;
-    expect((await post('/v1/login/mfa', { mfaToken, code: c })).statusCode).toBe(401);
-    expect(await events()).toEqual(['setup.password', 'setup.done', 'login.fail', 'login.fail', 'login.ok', 'login.mfa_fail']);
+    expect((await post('/v1/login/mfa', { mfaToken, code: c })).json().error).toBe('code_used');
+    expect((await post('/v1/login/mfa', { mfaToken, code: '000000' })).statusCode).toBe(401);
+    expect(await events()).toEqual([
+      'setup.password',
+      'setup.done',
+      'login.mfa_fail',
+      'login.fail',
+      'login.fail',
+      'login.ok',
+      'login.mfa_fail',
+      'login.mfa_fail',
+    ]);
   });
 
   it('access 토큰: 만료·누락은 401', async () => {

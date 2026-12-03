@@ -16,6 +16,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** 검증 문제 목록(편집·게시 거절 사유) */
+    readonly issues: string[] = [],
   ) {
     super(message);
   }
@@ -24,15 +26,15 @@ export class ApiError extends Error {
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   if (accessToken) headers.set('authorization', `Bearer ${accessToken}`);
-  if (init.body) headers.set('content-type', 'application/json');
+  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
   const r = await fetch(`${BASE}${path}`, { ...init, headers, credentials: 'omit' });
   if (r.ok) return r;
-  const body = (await r.json().catch(() => ({}))) as { error?: string; message?: string };
+  const body = (await r.json().catch(() => ({}))) as { error?: string; message?: string; issues?: string[] };
   if (r.status === 401 && accessToken) {
     accessToken = null;
     onExpired();
   }
-  throw new ApiError(r.status, body.error ?? 'error', body.message ?? `요청 실패(${r.status})`);
+  throw new ApiError(r.status, body.error ?? 'error', body.message ?? `요청 실패(${r.status})`, body.issues);
 }
 
 export const getJson = async <T>(path: string): Promise<T> => (await call(path)).json() as Promise<T>;
@@ -40,3 +42,7 @@ export const postJson = async <T>(path: string, body: unknown): Promise<T> =>
   (await call(path, { method: 'POST', body: JSON.stringify(body) })).json() as Promise<T>;
 export const getBytes = async (path: string): Promise<Uint8Array> =>
   new Uint8Array(await (await call(path)).arrayBuffer());
+export const deleteJson = async <T>(path: string): Promise<T> =>
+  (await call(path, { method: 'DELETE' })).json() as Promise<T>;
+export const postBytes = async <T>(path: string, body: Blob, type: string): Promise<T> =>
+  (await call(path, { method: 'POST', body, headers: { 'content-type': type } })).json() as Promise<T>;

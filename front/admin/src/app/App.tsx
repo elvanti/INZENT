@@ -1,8 +1,8 @@
-// 화면 고르기: 설정 링크 → 설정, 로그인 전 → 로그인, 그 뒤 원본 양식 목록·상세. 로그인 상태는 메모리에만(새로고침하면 다시 로그인).
+// 화면 고르기: 설정 링크 → 설정, 로그인 전 → 로그인, 그 뒤 원본 양식 목록·상세와 청구 템플릿. 로그인 상태는 메모리에만(새로고침하면 다시 로그인).
 import { Button } from '@bozone/ui';
 import { useEffect, useState } from 'react';
 import { LoginPage, SetupPage, type Operator } from '../features/auth';
-import { DocumentPage, DocumentsPage } from '../features/forms';
+import { DocumentPage, DocumentsPage, TemplateEditPage, TemplatesPage } from '../features/forms';
 import { onSessionExpired, setAccessToken } from '../platform/api';
 import { go, useRoute } from '../platform/route';
 import styles from './App.module.css';
@@ -12,13 +12,23 @@ export function App() {
   const [op, setOp] = useState<Operator | null>(null);
   useEffect(() => onSessionExpired(() => setOp(null)), []);
 
-  if (route.path[0] === 'setup') return <SetupPage token={route.query.get('token') ?? ''} />;
+  if (route.path[0] === 'setup')
+    return (
+      <SetupPage
+        token={route.query.get('token') ?? ''}
+        onLogin={(o) => {
+          setOp(o);
+          // 설정 링크(토큰)를 주소에서 지운다
+          go('documents');
+        }}
+      />
+    );
   if (!op)
     return (
       <LoginPage
         onLogin={(o) => {
           setOp(o);
-          if (route.path[0] !== 'documents') go('documents');
+          if (route.path[0] !== 'documents' && route.path[0] !== 'templates') go('documents');
         }}
       />
     );
@@ -30,6 +40,14 @@ export function App() {
     <>
       <header className={styles.top}>
         <span className={styles.brand}>inzent 내부 도구</span>
+        <nav className={styles.nav}>
+          <a href="#/documents" data-on={route.path[0] !== 'templates' ? '' : undefined}>
+            원본 양식
+          </a>
+          <a href="#/templates" data-on={route.path[0] === 'templates' ? '' : undefined}>
+            청구 템플릿
+          </a>
+        </nav>
         <span className={styles.who}>
           {op.name} ({op.email})
           <Button variant="ghost" onClick={logout}>
@@ -38,7 +56,15 @@ export function App() {
         </span>
       </header>
       <main className={styles.main}>
-        {route.path[0] === 'documents' && route.path[1] ? <DocumentPage sha={route.path[1]} /> : <DocumentsPage />}
+        {route.path[0] === 'templates' && route.path[1] ? (
+          <TemplateEditPage id={route.path[1]} />
+        ) : route.path[0] === 'templates' ? (
+          <TemplatesPage />
+        ) : route.path[0] === 'documents' && route.path[1] ? (
+          <DocumentPage sha={route.path[1]} />
+        ) : (
+          <DocumentsPage />
+        )}
       </main>
     </>
   );

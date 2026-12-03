@@ -38,9 +38,25 @@ export interface FieldMapItem {
   size?: number;
   value?: string;
   cells?: number;
+  /** digits: 앞에서 건너뛸 숫자 수 */
+  skip?: number;
+  /** text: w 안에서 줄바꿈할 최대 줄 수(2~4) */
+  lines?: number;
   rows?: number[];
-  columns?: { key: string; x: number; w?: number }[];
+  columns?: TableColumn[];
   match?: { key: string; in: string[] };
+}
+export interface TableColumn {
+  key: string;
+  x: number;
+  dy?: number;
+  w?: number;
+  kind?: 'text' | 'check' | 'digits';
+  value?: string;
+  cells?: number;
+  lines?: number;
+  map?: Record<string, string>;
+  fallbackKey?: string;
 }
 export interface LayoutDetail extends LayoutSummary {
   fieldMap: FieldMapItem[];
@@ -57,6 +73,16 @@ export interface TemplateSchema {
     options?: { value: string; label: string }[];
   }[];
   parties: { role: string; label: string; required?: boolean; signature?: boolean }[];
+}
+export type Status = 'draft' | 'published' | 'retired';
+export const STATUS_LABEL: Record<string, string> = { draft: '초안', published: '게시', retired: '폐기' };
+export interface TemplateSummary {
+  id: string;
+  line: string;
+  version: number;
+  status: string;
+  publishedAt: string | null;
+  layoutCount: number;
 }
 export interface TemplateDetail {
   id: string;

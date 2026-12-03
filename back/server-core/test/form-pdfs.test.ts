@@ -60,3 +60,24 @@ describe('formPdfStore(양식 전용 버킷)', () => {
     get.mockRestore();
   });
 });
+
+describe('올리기(내부 작업자 도구)', () => {
+  it('버킷: pdf/<sha256> 에 두고 바로 읽힌다, 해시가 다르면 거절', async () => {
+    const store = new FsObjectStore(join(dir, 'bucket-put'));
+    const src = formPdfStore(store);
+    const a = enc('%PDF put a');
+    await src.put(sha(a), a);
+    expect(await store.get(formPdfKey(sha(a)))).toEqual(a);
+    expect(await formPdfStore(store).get(sha(a))).toEqual(a);
+    await expect(src.put('0'.repeat(64), a)).rejects.toThrow(/해시/);
+  });
+  it('개발 폴더: uploads/ 에 쓰고 색인에 넣는다, 폴더가 없으면 거절', async () => {
+    const src = formPdfDir(join(dir, 'dev'));
+    mkdirSync(join(dir, 'dev'), { recursive: true });
+    const a = enc('%PDF dev a');
+    await src.put(sha(a), a);
+    expect(await src.get(sha(a))).toEqual(a);
+    expect(await formPdfDir(join(dir, 'dev')).has(sha(a))).toBe(true);
+    await expect(formPdfDir(undefined).put(sha(a), a)).rejects.toThrow(/BZ_FORMS_DIR/);
+  });
+});

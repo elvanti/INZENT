@@ -1,6 +1,7 @@
 // data/ 시드 전체 검증(TASK-050). 파일 목록을 받아 형식·경로 규칙·유일성·교차 참조를 한 번에 본다.
 // 파일 읽기는 호출하는 쪽(테스트·CLI·import 잡)이 한다. 이 모듈은 순수 함수다.
 import { parseTemplate } from '../templates/engine.js';
+import { layoutIssues } from './layout-check.js';
 import type { ClaimTemplate } from '../templates/dsl.js';
 import {
   LEGAL_REQUIRED_NOTICES,
@@ -207,65 +208,7 @@ export function validateSeedFiles(files: readonly SeedFile[]): { issues: SeedIss
       else if (!ins.lines.some((x) => x.line === l.templateLine))
         add(path, `보험사 ${l.insurer}는 ${l.templateLine} 업권이 없다`);
     }
-    const fields = new Map(tpl.fields.map((x) => [x.key, x]));
-    const parties = new Map(tpl.parties.map((p) => [p.role as string, p]));
-    l.fieldMap.forEach((it, idx) => {
-      const where = `fieldMap.${idx}(${it.source})`;
-      const [head, a, b] = it.source.split('.');
-      if (it.kind === 'table') {
-        // 표: rows 필드의 칸·선택지만
-        const fld = fields.get(a!);
-        if (!fld || fld.type !== 'rows') return add(path, `${where}: 템플릿에 반복 행 필드 ${a}가 없다`);
-        const cols = new Map((fld.columns ?? []).map((c) => [c.key, c]));
-        for (const c of it.columns) {
-          const [ck, part] = c.key.split('.');
-          const col = cols.get(ck!);
-          if (!col) add(path, `${where}: 칸 ${ck}가 ${a}에 없다`);
-          else if (part && col.type !== 'date') add(path, `${where}: ${ck}.${part}는 날짜 칸에만`);
-          else if (c.kind === 'check' && !(c.value && col.options?.some((o) => o.value === c.value)))
-            add(path, `${where}: 체크 칸 ${ck}의 값 ${c.value ?? '(없음)'}이 선택지에 없다`);
-          else if ((c.kind === 'digits') !== (c.cells !== undefined))
-            add(path, `${where}: ${ck}의 cells 는 digits 칸에만, digits 칸에는 꼭`);
-          else if (c.lines !== undefined && (c.kind !== 'text' || c.w === undefined))
-            add(path, `${where}: ${ck}의 lines 는 w 가 있는 글자 칸에만`);
-          else if (c.map) {
-            for (const v of Object.keys(c.map))
-              if (!col.options?.some((o) => o.value === v)) add(path, `${where}: map 값 ${v}가 칸 ${ck} 선택지에 없다`);
-          }
-          if (c.fallbackKey && !cols.has(c.fallbackKey))
-            add(path, `${where}: fallbackKey ${c.fallbackKey}가 ${a}에 없다`);
-        }
-        if (it.match) {
-          const col = cols.get(it.match.key);
-          if (!col?.options) add(path, `${where}: match 칸 ${it.match.key}는 선택형 칸이어야 한다`);
-          else
-            for (const v of it.match.in)
-              if (!col.options.some((o) => o.value === v)) add(path, `${where}: match 값 ${v}가 선택지에 없다`);
-        }
-        return;
-      }
-      if (head === 'field') {
-        const fld = fields.get(a!);
-        if (!fld) add(path, `${where}: 템플릿에 필드 ${a}가 없다`);
-        else if (b === 'hour' ? fld.type !== 'time' : b !== undefined && fld.type !== 'date')
-          add(path, `${where}: .${b}는 ${b === 'hour' ? '시각' : '날짜'} 필드에만`);
-        else if (
-          it.kind === 'check' &&
-          fld.options &&
-          it.value !== undefined &&
-          !fld.options.some((o) => o.value === it.value)
-        )
-          add(path, `${where}: 옵션 값 ${it.value}가 필드 ${a}에 없다`);
-      } else if (head === 'claim' && a === 'accident_type') {
-        // 청구 첫 화면의 사고 유형(claims.accident_type): 양식의 □질병 □상해(재해) □교통 체크칸
-        if (it.kind !== 'check' || !['disease', 'injury', 'traffic'].includes(it.value ?? ''))
-          add(path, `${where}: claim.accident_type 은 check 칸, value 는 disease·injury·traffic`);
-      } else if (head === 'party') {
-        const p = parties.get(a!);
-        if (!p) add(path, `${where}: 템플릿에 당사자 역할 ${a}가 없다`);
-        else if (b === 'signature' && !p.signature) add(path, `${where}: ${a}는 서명 대상이 아니다`);
-      }
-    });
+    for (const m of layoutIssues(l.fieldMap, tpl)) add(path, m);
   }
   return { issues, data };
 }

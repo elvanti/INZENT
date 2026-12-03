@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@bozone/design-tokens": "workspace:*",
+    "@bozone/shared": "workspace:*",
     "@bozone/ui": "workspace:*",
     "pdfjs-dist": "6.5.438",
     "pretendard": "1.3.9",

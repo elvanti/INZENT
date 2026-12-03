@@ -134,6 +134,36 @@ describe('data/ 시드 import(TASK-052)', () => {
     const nested = { ...pub, data: { ...d, sections: [{ ...d.sections[0]!, label: '바뀐 섹션' }, ...d.sections.slice(1)] } };
     await expect(importSeed(pg, [nested])).rejects.toThrow(/새 버전/);
   });
+
+  it('--forms-insert-only: 양식은 없는 것만 넣고, DB 에서 고친 템플릿·배치·등록부·태그는 그대로 둔다(정본은 DB)', async () => {
+    const pub = { ...nonLife(), data: { ...(nonLife().data as object), status: 'published' } };
+    const sha = '9a'.repeat(32);
+    const doc = { sha256: sha, title: '파일 제목', insurer: null, bytes: 5, file: 'x.pdf', tags: ['doc:claim_form'] };
+    await importSeed(pg, [pub, insurer, layout('published'), formDocs([doc])]);
+    // 내부 작업자 도구가 고친 것처럼
+    await pg.query(`update ref.form_document set title = 'DB 제목' where sha256 = decode($1, 'hex')`, [sha]);
+    await pg.query(`delete from ref.form_document_tag where sha256 = decode($1, 'hex')`, [sha]);
+    await pg.query(`update ref.form_tag set label = 'DB 라벨' where grp = 'doc' and key = 'claim_form'`);
+    // 파일 쪽 내용이 달라도(게시본이라 원래면 "새 버전" 오류) 건드리지 않는다
+    const edited = { ...pub, data: { ...(pub.data as object), title: '바뀐 제목' } };
+    const changedLayout = { ...layout('published'), data: { ...layout('published').data, fieldMap: [] } };
+    const newSha = '9b'.repeat(32);
+    const r = await importSeed(
+      pg,
+      [edited, insurer, changedLayout, formDocs([{ ...doc, title: '파일 제목2' }, { ...doc, sha256: newSha, title: '새 양식' }])],
+      { formsInsertOnly: true },
+    );
+    expect(r).toMatchObject({ templates: { updated: 0 }, layouts: { updated: 0, inserted: 0 } });
+    const title = async (h: string) =>
+      (await pg.query<{ t: string }>(`select title t from ref.form_document where sha256 = decode($1, 'hex')`, [h])).rows[0]?.t;
+    expect(await title(sha)).toBe('DB 제목');
+    expect(await title(newSha)).toBe('새 양식');
+    const tags = await pg.query(`select 1 from ref.form_document_tag where sha256 = decode($1, 'hex')`, [sha]);
+    expect(tags.rows).toHaveLength(0);
+    const label = await pg.query<{ l: string }>(`select label l from ref.form_tag where grp = 'doc' and key = 'claim_form'`);
+    expect(label.rows[0]!.l).toBe('DB 라벨');
+    await expect(importSeed(pg, [pub], { formsInsertOnly: true, overwritePublished: true })).rejects.toThrow(/함께 쓸 수 없다/);
+  });
 });
 
 const T1 = '00000000-0000-4000-8000-0000000000a1';
