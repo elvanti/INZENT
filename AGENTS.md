@@ -55,6 +55,11 @@ ESLint(`tooling/eslint`)가 막는 경계:
 - 잠금 순서는 **청구 → 자식 행(대상·문서·서명 요청)** 이다. 반대 순서로 잡으면 교착이 난다. 나중에 그 행을 `UPDATE`할 트랜잭션은 처음부터 `FOR NO KEY UPDATE`로 잡는다(`FOR SHARE` 둘이 서로를 기다리는 교착 방지).
 - 청구 상태 전이 표는 DB `ref.claim_status_transition`과 `packages/shared/src/claims/status.ts`가 같아야 한다(테스트가 대조).
 - 배포는 마이그레이션 먼저, 새 API 나중이다. 새 API가 새 칼럼·함수를 쓰면 PR 본문에 적는다.
+- **양식·템플릿·배치의 정본은 DB다**(`docs/form-editor-plan.md` §6-1). 배포의 `seed:import`는 DB에 없는 것만 넣고 이미 있는 행은 건드리지 않는다. 그래서 `data/`의 게시된 파일(`v1.json` 등)을 그 자리에서 고쳐도 DB에는 들어가지 않는다.
+  - 기본은 내부 도구(`front/admin`)에서 새 버전 초안을 만들어 고치고 게시한다.
+  - 저장소에서 고칠 때는 게시된 파일을 고치지 말고 다음 번호 파일을 새로 만든다(예: `data/claim-forms/<업권>/<보험사>/v2.json`, 안의 `version`도 2). 배치의 `templateVersion`은 지금 게시된 템플릿 버전이어야 한다. 사용자 화면은 가장 높은 게시 버전을 쓰고, 이미 만든 청구는 이전 버전을 그대로 쓴다.
+  - 같은 번호의 버전을 내부 도구로 이미 만들었으면 시드가 건너뛴다(로그의 `unchanged`). 번호를 먼저 확인한다.
+  - 게시본 덮어쓰기(`seed:import --overwrite-published`)는 스테이징 전용 일회성 보정이다. 배포·운영 명령에 넣지 않는다.
 
 ## 5. 보안·개인정보
 
