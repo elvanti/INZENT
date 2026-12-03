@@ -1,3 +1,4 @@
+import type { TemplateInput } from '@bozone/shared';
 import { deleteJson, getBytes, getJson, postBytes, postJson } from '../../platform/api';
 import type {
   FieldMapItem,
@@ -7,7 +8,6 @@ import type {
   LayoutSummary,
   Tag,
   TemplateDetail,
-  TemplateSchema,
   TemplateSummary,
 } from './model/types';
 
@@ -34,7 +34,7 @@ export const createTag = (tag: { group: string; key: string; label: string }) =>
 
 export const createTemplateDraft = (fromId: string) =>
   postJson<{ id: string; version: number; layouts: number }>('/v1/templates', { fromId });
-export const saveTemplate = (id: string, schema: TemplateSchema) =>
+export const saveTemplate = (id: string, schema: TemplateInput) =>
   postJson<{ issues: string[] }>(`/v1/templates/${id}`, { schema });
 export const publishTemplate = (id: string, code: string) =>
   postJson<{ ok: true; layouts: number }>(`/v1/templates/${id}/publish`, { code });

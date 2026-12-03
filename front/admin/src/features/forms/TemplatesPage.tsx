@@ -1,13 +1,14 @@
 // 청구 템플릿(규정) 버전: 업권별 목록, 새 버전 초안(보험사별 최신 게시 배치를 함께 복사), 게시(인증 코드), 초안 지우기.
+// 버전을 누르면 편집 화면(게시·폐기본은 읽기 전용)으로 간다.
 // 템플릿을 게시하면 그 밑 배치 초안도 함께 게시되고, 같은 업권의 이전 게시 템플릿은 폐기된다.
 import { Button, PageHeader, Panel } from '@bozone/ui';
 import page from '@bozone/ui/styles/page.module.css';
 import { useMemo, useState } from 'react';
 import { ApiError } from '../../platform/api';
-import { createTemplateDraft, deleteTemplate, fetchTemplate, fetchTemplates, publishTemplate } from './api';
+import { go } from '../../platform/route';
+import { createTemplateDraft, deleteTemplate, fetchTemplates, publishTemplate } from './api';
 import { IssueList } from './components/IssueList';
 import { PublishDialog } from './components/PublishDialog';
-import { RulesPanel } from './components/RulesPanel';
 import edit from './components/edit.module.css';
 import styles from './components/forms.module.css';
 import { STATUS_LABEL, type TemplateSummary } from './model/types';
@@ -16,8 +17,6 @@ import { useLoad } from './useLoad';
 export function TemplatesPage() {
   const [rev, setRev] = useState(0);
   const list = useLoad(fetchTemplates, [rev]);
-  const [viewing, setViewing] = useState<string | null>(null);
-  const detail = useLoad(() => (viewing ? fetchTemplate(viewing) : Promise.resolve(null)), [viewing, rev]);
   const [publishing, setPublishing] = useState<TemplateSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -45,7 +44,7 @@ export function TemplatesPage() {
     <div className={page.stack}>
       <PageHeader
         title="청구 템플릿"
-        description="업권별 입력 규정의 버전입니다. 새 버전 초안을 만들면 보험사별 최신 게시 배치가 함께 복사됩니다."
+        description="업권별 입력 규정의 버전입니다. 버전을 눌러 열고, 초안은 고칠 수 있습니다. 새 버전 초안을 만들면 보험사별 최신 게시 배치가 함께 복사됩니다."
       />
       {error ? (
         <Panel title="처리하지 못했습니다">
@@ -75,15 +74,11 @@ export function TemplatesPage() {
           >
             <ul className={edit.versions}>
               {ts.map((t) => (
-                <li key={t.id} className={edit.version} data-active={viewing === t.id ? '' : undefined}>
+                <li key={t.id} className={edit.version}>
                   <span className={edit.status} data-status={t.status}>
                     {STATUS_LABEL[t.status] ?? t.status}
                   </span>
-                  <button
-                    type="button"
-                    className={edit.pick}
-                    onClick={() => setViewing(viewing === t.id ? null : t.id)}
-                  >
+                  <button type="button" className={edit.pick} onClick={() => go(`templates/${t.id}`)}>
                     v{t.version} · 배치 {t.layoutCount}
                     {t.publishedAt ? ` · ${new Date(t.publishedAt).toLocaleDateString('ko-KR')} 게시` : ''}
                   </button>
@@ -102,12 +97,6 @@ export function TemplatesPage() {
                 </li>
               ))}
             </ul>
-            {viewing && ts.some((t) => t.id === viewing) && detail.data ? (
-              <div className={edit.stack}>
-                <p className={styles.muted}>{detail.data.schema.title}</p>
-                <RulesPanel schema={detail.data.schema} />
-              </div>
-            ) : null}
           </Panel>
         );
       })}

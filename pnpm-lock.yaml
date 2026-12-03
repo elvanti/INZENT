@@ -205,6 +205,9 @@ importers:
       '@bozone/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
+      '@bozone/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@bozone/ui':
         specifier: workspace:*
         version: link:../ui
@@ -224,9 +227,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@bozone/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@types/qrcode':
         specifier: 1.5.6
         version: 1.5.6

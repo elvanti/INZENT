@@ -2,7 +2,7 @@
 import { Button } from '@bozone/ui';
 import { useEffect, useState } from 'react';
 import { LoginPage, SetupPage, type Operator } from '../features/auth';
-import { DocumentPage, DocumentsPage, TemplatesPage } from '../features/forms';
+import { DocumentPage, DocumentsPage, TemplateEditPage, TemplatesPage } from '../features/forms';
 import { onSessionExpired, setAccessToken } from '../platform/api';
 import { go, useRoute } from '../platform/route';
 import styles from './App.module.css';
@@ -46,7 +46,9 @@ export function App() {
         </span>
       </header>
       <main className={styles.main}>
-        {route.path[0] === 'templates' ? (
+        {route.path[0] === 'templates' && route.path[1] ? (
+          <TemplateEditPage id={route.path[1]} />
+        ) : route.path[0] === 'templates' ? (
           <TemplatesPage />
         ) : route.path[0] === 'documents' && route.path[1] ? (
           <DocumentPage sha={route.path[1]} />

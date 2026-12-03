@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { changeKind, checkValues, sourceOptions, usableKinds } from '../model/edit';
 import { KIND_LABEL } from '../model/labels';
 import type { FieldMapItem, TemplateSchema } from '../model/types';
+import { ListField } from './ListField';
 import styles from './edit.module.css';
 
 type SimpleKind = Exclude<FieldMapItem['kind'], 'table'>;
@@ -152,18 +153,11 @@ export function ItemInspector({
       </div>
       {item.kind === 'table' ? (
         <>
-          <TextField
+          <ListField
             label="줄 기준선 y(쉼표로)"
-            value={(item.rows ?? []).join(', ')}
-            onChange={(e) =>
-              set(
-                'rows',
-                e.target.value
-                  .split(',')
-                  .map((x) => Number(x.trim()))
-                  .filter((x) => Number.isFinite(x)),
-              )
-            }
+            value={item.rows ?? []}
+            parse={(x) => (Number.isFinite(Number(x)) ? Number(x) : undefined)}
+            onChange={(rows) => set('rows', rows)}
           />
           <JsonField
             label="칸(columns)"
