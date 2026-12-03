@@ -3,6 +3,7 @@ import {
   BarChart3,
   Building2,
   Calculator,
+  CreditCard,
   FileText,
   Home,
   Landmark,
@@ -44,6 +45,7 @@ export const navItems: NavItem[] = [
   { key: 'disclosure', label: '고지의무 판정', href: '/disclosure', icon: Scale, group: 'tools' },
   { key: 'insurers', label: '보험사 목록', href: '/insurers', icon: Landmark, group: 'tools' },
   { key: 'org', label: '조직', href: '/org', icon: Building2, group: 'admin', roles: ['owner', 'admin'] },
+  { key: 'billing', label: '결제', href: '/billing', icon: CreditCard, group: 'admin', roles: ['owner', 'admin'] },
   { key: 'security', label: '보안', href: '/security', icon: ShieldCheck, group: 'admin' },
 ];
 

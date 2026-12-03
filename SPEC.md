@@ -107,7 +107,7 @@ draft·awaiting_signature·signed ──▶ canceled
 |---|---|---|
 | 운영 CLI(`back/jobs`) | 제공 | `migrate`, `bootstrap`, `seed:import`, `consent:correct`, `audit:verify`, `outbox:dispatch` |
 | 기준 데이터 | 제공 | `data/`의 보험사·양식·템플릿·약관을 `seed:import`로 DB에 넣는다 |
-| 사용량 계량·요금제 | 엔진만 | 집계 로직과 DB 테이블만 있다. 구독 과금은 오픈 범위 밖 |
+| 사용량 계량·요금제 | 엔진만 | 집계 로직과 DB 테이블만 있다. 구독 과금은 오픈 범위 밖. 결제 화면(`/billing`)은 예시 요금제로 만든 UI뿐이고 서버·PG 연동은 N6 결정 뒤 |
 | 보관 만료·파기 | 엔진만 | 일정 계산만 있다. 보관 기간은 법률 검토 대기 |
 | 운영자 콘솔 | 보류 | `front/admin` 이름만 예약 |
 | 모바일 앱 셸 | 보류 | `front/mobile` 이름만 예약(웹뷰 셸 예정) |
@@ -124,6 +124,7 @@ draft·awaiting_signature·signed ──▶ canceled
 | `/coverage`, `/tools/disclosure`, `/tools/indemnity`, `/insurers` | 영업 도구 |
 | `/security`, `/security/devices`, `/security/devices/add`, `/security/devices/approve` | 2단계 인증·기기 |
 | `/organization` | 구성원·보조자·대리 접속·감사 |
+| `/billing`, `/billing/invoice`, `/billing/complete` | 요금제 선택·청구 확인·결제 완료(예시 화면, 실제 결제 없음) |
 | `/legal/:type` | 약관 열람 |
 | `/sign` | 고객용 비대면 서명(로그인 없음, 토큰은 URL `#t=` 조각) |
 
