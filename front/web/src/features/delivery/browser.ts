@@ -30,11 +30,17 @@ export function canSharePdf(): boolean {
 
 export type ShareResult = 'shared' | 'cancelled' | 'unsupported';
 
-export async function sharePdf(bytes: Uint8Array, fileName: string, title: string): Promise<ShareResult> {
+/** text 는 받는 앱에 같이 넘긴다(팩스 앱은 이것을 받는 번호 칸에 채우기도 한다) */
+export async function sharePdf(
+  bytes: Uint8Array,
+  fileName: string,
+  title: string,
+  text?: string,
+): Promise<ShareResult> {
   const file = new File([bytes.slice().buffer], fileName, { type: 'application/pdf' });
   if (!canSharePdf() || !navigator.canShare({ files: [file] })) return 'unsupported';
   try {
-    await navigator.share({ files: [file], title });
+    await navigator.share(text ? { files: [file], title, text } : { files: [file], title });
     return 'shared';
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
