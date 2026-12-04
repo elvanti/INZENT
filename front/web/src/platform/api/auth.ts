@@ -18,7 +18,8 @@ export interface SecurityStatus {
   mfaAt: number | null;
 }
 export interface Me {
-  user: { id: string; email: string; name: string };
+  /** phone: 본인 연락처(옛 응답·시험 데이터에는 없을 수 있다) */
+  user: { id: string; email: string; name: string; phone?: string | null };
   activeTenantId: string | null;
   memberships: Membership[];
   security: SecurityStatus;

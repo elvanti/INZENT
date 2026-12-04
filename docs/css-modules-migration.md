@@ -36,5 +36,5 @@
 
 - Figma Variables 이름 규칙(1단계가 기다린다)
 - 다크 모드 유지 여부(`global.css`에 다크 테마가 있다)
-- `packages/shared/src/binder`(엔진만)가 Tailwind 클래스로 HTML을 만든다. 화면을 만들 때 `BINDER_CSS`로 옮기는 것을 제안, 그때까지 둔다
+- (해결) 증권 바인더 렌더러의 Tailwind 클래스는 화면을 만들 때 `front/web/src/features/binder/components/BinderSheet.module.css`(쓰는 클래스만 뽑은 정적 CSS, `.sheet` 범위)로 옮겼다. Tailwind를 걷어도 남는다. 인라인 style은 `data-style` + CSSOM
 - 2~3단계 순서: 먼저 나오는 Figma 시안 화면이 쓰는 부품부터

@@ -23,7 +23,14 @@ describe('binder 템플릿', () => {
       const html = renderBinder({ ...createBinderState(template), petInfo: { 이름: '초코', memo: '알레르기' } });
       expect(html.match(/<section class="a4-page/g)).toHaveLength(BINDER_TEMPLATES[template].pages.length);
       expect(html).not.toContain('undefined');
+      // CSP(style-src 'self')가 막는 인라인 style 속성은 쓰지 않는다(화면이 data-style 을 CSSOM 으로 적용)
+      expect(html).not.toMatch(/\sstyle="/);
     }
+  });
+
+  it('기본 소속은 INZENT', () => {
+    expect(BINDER_COMPANY).toBe('INZENT');
+    expect(renderBinderPage(createBinderState(), 0)).toContain('>INZENT</div>');
   });
 });
 

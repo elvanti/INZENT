@@ -22,6 +22,14 @@ const INVITABLE_BY: Partial<Record<string, readonly string[]>> = {
   admin: ['planner', 'assistant'],
 };
 const INVITE_TTL_DAYS = 7;
+/** 숫자 8~15자리(+ - ( ) 공백 허용). 빈 문자열은 지우기 */
+const PlannerPhone = z
+  .string()
+  .max(40)
+  .refine(
+    (v) => v.trim() === '' || (/^[0-9+\-() ]+$/.test(v) && /^(\D*\d){8,15}\D*$/.test(v)),
+    '전화번호 형식이 아닙니다.',
+  );
 
 export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
@@ -38,7 +46,8 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           tags: ['me'],
           response: {
             200: z.object({
-              user: z.object({ id: z.uuid(), email: z.string(), name: z.string() }),
+              /** phone: 설계사 본인 연락처(증권 바인더 속지 등에 자동으로 들어간다). 없으면 null */
+              user: z.object({ id: z.uuid(), email: z.string(), name: z.string(), phone: z.string().nullable() }),
               activeTenantId: z.uuid().nullable(),
               memberships: z.array(
                 z.object({ tenantId: z.uuid(), tenantName: z.string(), kind: z.string(), role: Role }),
@@ -59,8 +68,15 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         const a = req.auth!;
         return deps.db.user(a.sub, async (tx) => {
-          const u = rowsOf<{ id: string; email: string; name: string; ks: string | null; totp: boolean }>(
-            await tx.execute(sql`select u.id, u.email::text as email, u.name, u.key_setup_done_at::text as ks,
+          const u = rowsOf<{
+            id: string;
+            email: string;
+            name: string;
+            phone: string | null;
+            ks: string | null;
+            totp: boolean;
+          }>(
+            await tx.execute(sql`select u.id, u.email::text as email, u.name, u.phone, u.key_setup_done_at::text as ks,
                                         exists (select 1 from app.user_totp t where t.user_id = u.id and t.confirmed_at is not null and t.disabled_at is null) as totp
                                    from app.app_user u where u.id = ${a.sub}`),
           )[0]!;
@@ -70,7 +86,7 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                                   where m.user_id = ${a.sub} and m.status = 'active' and t.status = 'active' order by t.name`),
           );
           return {
-            user: { id: u.id, email: u.email, name: u.name },
+            user: { id: u.id, email: u.email, name: u.name, phone: u.phone },
             activeTenantId: a.tid,
             memberships: ms,
             security: {
@@ -82,6 +98,27 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             legalPending: (await myLegalStatus(tx, a.sub, new Date(now()).toISOString())).pending,
           };
         });
+      },
+    );
+
+    // 내 연락처 고치기. 정책 self_update(0002)가 본인 행만 허용한다
+    app.patch(
+      '/me/profile',
+      {
+        preHandler: authed,
+        schema: {
+          operationId: 'updateMyProfile',
+          tags: ['me'],
+          body: z.object({ phone: PlannerPhone.nullable() }),
+          response: { 200: z.object({ phone: z.string().nullable() }) },
+        },
+      },
+      async (req) => {
+        const phone = req.body.phone?.trim() || null;
+        await deps.db.user(req.auth!.sub, (tx) =>
+          tx.execute(sql`update app.app_user set phone = ${phone} where id = ${req.auth!.sub}`),
+        );
+        return { phone };
       },
     );
 

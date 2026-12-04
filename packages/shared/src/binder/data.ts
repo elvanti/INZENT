@@ -3,7 +3,7 @@ import type { DoctorRow, DoctorTableKey, Pair } from './types.js';
 // 출처: 사용자 원본 "바른지사 증권 바인더 속지.html"(2026-11-16). 번호·명의 목록은 원본 그대로이며 미검증이다.
 
 /** 소속 기본값. 사용자가 입력칸에서 바꾼다. */
-export const BINDER_COMPANY = '티금융서비스 / 바른지사';
+export const BINDER_COMPANY = 'INZENT';
 
 export const NON_LIFE_INSURERS: readonly Pair[] = [
   ['삼성화재', '1588-5114'],

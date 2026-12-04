@@ -522,9 +522,12 @@
                         },
                         "name": {
                           "type": "string"
+                        },
+                        "phone": {
+                          "type": ["string", "null"]
                         }
                       },
-                      "required": ["id", "email", "name"],
+                      "required": ["id", "email", "name", "phone"],
                       "additionalProperties": false
                     },
                     "activeTenantId": {
@@ -606,6 +609,55 @@
                     }
                   },
                   "required": ["user", "activeTenantId", "memberships", "security", "legalPending"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/profile": {
+      "patch": {
+        "operationId": "updateMyProfile",
+        "tags": ["me"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["phone"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "phone": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["phone"],
                   "additionalProperties": false
                 }
               }

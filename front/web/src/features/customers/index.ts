@@ -3,4 +3,4 @@ export { CustomersPage } from './CustomersPage';
 export { CustomerDetailPage } from './CustomerDetailPage';
 export { CustomerFormPage } from './CustomerFormPage';
 export type { CustomerDetail as CustomerDetailData, CustomerFields } from './model/types';
-export { useListCustomersQuery } from './api';
+export { useGetCustomerQuery, useListCustomersQuery } from './api';

@@ -79,9 +79,14 @@ export function CustomerDetail({ id }: { id: string }) {
       <PageHeader
         title={c.name}
         actions={
-          <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/edit`)}>
-            수정
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => navigate(`/binder?customer=${c.id}`)}>
+              바인더 속지
+            </Button>
+            <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/edit`)}>
+              수정
+            </Button>
+          </>
         }
       />
       <div className={page.stack}>

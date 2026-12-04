@@ -9,7 +9,7 @@ let owner: U & { tenantId: string };
 let ownerNoTenant: string;
 let planner: U;
 
-const call = (method: 'GET' | 'POST' | 'DELETE', url: string, token: string | null, payload?: unknown) =>
+const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, token: string | null, payload?: unknown) =>
   t.app.inject({ method, url: `/v1${url}`, headers: token ? bearer(token) : {}, payload: payload as object | undefined });
 async function signup(email: string, name: string) {
   const s = await call('POST', '/auth/signup', null, { email, password: PW, name });
@@ -38,7 +38,7 @@ describe('getMe', () => {
     const r = await call('GET', '/me', planner.token);
     expect(r.statusCode).toBe(200);
     expect(r.json()).toEqual({
-      user: { id: planner.userId, email: 'p@ch-tn.com', name: '나설계' },
+      user: { id: planner.userId, email: 'p@ch-tn.com', name: '나설계', phone: null },
       activeTenantId: owner.tenantId,
       memberships: expect.arrayContaining([{ tenantId: owner.tenantId, tenantName: expect.any(String), kind: expect.any(String), role: 'planner' }]),
       security: { totpEnabled: false, keySetupDoneAt: null, sessionDeviceId: null, mfaAt: null },
@@ -54,6 +54,20 @@ describe('getMe', () => {
       const r = await call('GET', '/me', tok);
       expect([r.statusCode, r.json().error.code]).toEqual([401, 'unauthorized']);
     }
+  });
+});
+
+describe('updateMyProfile', () => {
+  it('본인 연락처를 저장·지우고 getMe 에 나온다, 형식이 틀리면 400', async () => {
+    const r = await call('PATCH', '/me/profile', planner.token, { phone: ' 010-1234-5678 ' });
+    expect([r.statusCode, r.json()]).toEqual([200, { phone: '010-1234-5678' }]);
+    expect((await call('GET', '/me', planner.token)).json().user.phone).toBe('010-1234-5678');
+    expect((await call('GET', '/me', owner.token)).json().user.phone).toBeNull(); // 다른 사람 행은 그대로
+    expect((await call('PATCH', '/me/profile', planner.token, { phone: '전화' })).statusCode).toBe(400);
+    expect((await call('PATCH', '/me/profile', planner.token, { phone: '123' })).statusCode).toBe(400);
+    expect((await call('PATCH', '/me/profile', null, { phone: null })).statusCode).toBe(401);
+    expect((await call('PATCH', '/me/profile', planner.token, { phone: '' })).json()).toEqual({ phone: null });
+    expect((await call('GET', '/me', planner.token)).json().user.phone).toBeNull();
   });
 });
 

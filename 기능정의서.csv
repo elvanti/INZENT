@@ -37,8 +37,9 @@ SAL-01,영업 도구,보장분석,제공,필수,증권 텍스트를 붙여 넣�
 SAL-02,영업 도구,고지의무 판정,제공,필수,심평원 진료 내역 PDF(비밀번호=생년월일 8자리)를 브라우저에서 열어 가입 질문별 고지 여부 판정,/tools/disclosure,packages/shared/src/hira-disclosure,FN-046,SPEC §2.5,도구 페이지(파일 → 판정 결과),도구 > 고지의무 판정,"PDF 비밀번호 입력, 브라우저 안에서만 처리된다는 안내"
 SAL-03,영업 도구,실손 예상 보험금,제공,필수,세대별 실손 규칙으로 예상 지급액 계산,/tools/indemnity,packages/shared/src/silson,FN-044,SPEC §2.5,도구 페이지(입력 → 계산),도구 > 실손 계산기,세대 선택 → 예상 지급액
 SAL-04,영업 도구,보험사 포털,제공,필수,"보험사·공제 연락처, 팩스 접수 방식, 온라인 청구 링크",/insurers,"back/api/src/modules/insurers, data/insurers","FN-052, FN-078",SPEC §2.5,목록·검색,도구 > 보험사 포털,"연락처·팩스 복사, 온라인 청구 외부 링크"
-SAL-05,영업 도구,상담 기록·일정·실적·유지율·증권 바인더,엔진만,예정,계산 로직과 테스트만 있음,-,"packages/shared/src/consultations, schedule, performance, binder","FN-047, FN-048, FN-049, FN-051",SPEC §2.5,캘린더·대시보드,업무 > 일정 / 도구 > 실적 (예정),화면 착수 시 확정
+SAL-05,영업 도구,상담 기록·일정·실적·유지율,엔진만,예정,계산 로직과 테스트만 있음,-,"packages/shared/src/consultations, schedule, performance","FN-047, FN-048, FN-049, FN-051",SPEC §2.5,캘린더·대시보드,업무 > 일정 / 도구 > 실적 (예정),화면 착수 시 확정
 SAL-06,영업 도구,문자·알림톡,엔진만,예정,광고 문자 규칙 검사와 발송 포트·로그 어댑터만 있음. 발송 업체 미결정,-,"packages/shared/src/messaging, back/api/src/adapters/sms","FN-050, FN-066","SPEC §2.5, §7",작성 폼,업무 > 고객 > 상세 > 액션 (예정),광고 문자 규칙 위반 안내
+SAL-07,영업 도구,증권 바인더 속지,제공,필수,"INZENT 속지 8종(펫 포함). 고객·담당 설계사·소속 자동 입력, 칸 수정, 페이지별 인쇄 제외, 미리보기·인쇄. 설계사 연락처는 내 정보로 저장",/binder,"packages/shared/src/binder, front/web/src/features/binder",-,SPEC §2.5,편집·미리보기,업무 > 증권 바인더,고객 상세에서 바로 열기
 OPS-01,운영,운영 CLI,제공,해당 없음,"migrate, bootstrap, seed:import, consent:correct, audit:verify, outbox:dispatch",-,back/jobs,FN-008,SPEC §2.6,-,-,-
 OPS-02,운영,기준 데이터,제공,해당 없음,data/의 보험사·양식·템플릿·약관을 seed:import로 DB에 적재,-,"data/, back/jobs","FN-007, FN-078",SPEC §2.6,-,-,-
 OPS-03,운영,사용량 계량·요금제,엔진만,해당 없음,집계 로직과 DB 테이블만 있음. 구독 과금은 오픈 범위 밖,-,packages/shared/src/usage,"FN-053, FN-054",SPEC §2.6,-,-,-

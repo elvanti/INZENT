@@ -37,6 +37,9 @@ const injectedRtkApi = api.injectEndpoints({
     getMe: build.query<GetMeApiResponse, GetMeApiArg>({
       query: () => ({ url: `/v1/me` }),
     }),
+    updateMyProfile: build.mutation<UpdateMyProfileApiResponse, UpdateMyProfileApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/profile`, method: 'PATCH', body: queryArg.body }),
+    }),
     switchTenant: build.mutation<SwitchTenantApiResponse, SwitchTenantApiArg>({
       query: (queryArg) => ({ url: `/v1/me/active-tenant`, method: 'POST', body: queryArg.body }),
     }),
@@ -491,6 +494,7 @@ export type GetMeApiResponse = /** status 200 Default Response */ {
     id: string;
     email: string;
     name: string;
+    phone: string | null;
   };
   activeTenantId: string | null;
   memberships: {
@@ -508,6 +512,14 @@ export type GetMeApiResponse = /** status 200 Default Response */ {
   legalPending: boolean;
 };
 export type GetMeApiArg = void;
+export type UpdateMyProfileApiResponse = /** status 200 Default Response */ {
+  phone: string | null;
+};
+export type UpdateMyProfileApiArg = {
+  body: {
+    phone: string | null;
+  };
+};
 export type SwitchTenantApiResponse = /** status 200 Default Response */ {
   accessToken: string;
   expiresIn: number;
