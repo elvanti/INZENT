@@ -119,6 +119,15 @@ const injectedRtkApi = api.injectEndpoints({
     reclaimClaim: build.mutation<ReclaimClaimApiResponse, ReclaimClaimApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}/reclaim`, method: 'POST' }),
     }),
+    sendClaimFax: build.mutation<SendClaimFaxApiResponse, SendClaimFaxApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/claim-targets/${queryArg.targetId}/fax`,
+        method: 'POST',
+        params: {
+          requestNo: queryArg.requestNo,
+        },
+      }),
+    }),
     recordDeliveryOutcome: build.mutation<RecordDeliveryOutcomeApiResponse, RecordDeliveryOutcomeApiArg>({
       query: (queryArg) => ({
         url: `/v1/claim-targets/${queryArg.targetId}/transmissions`,
@@ -1122,18 +1131,19 @@ export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
 export type ReclaimClaimApiArg = {
   id: string;
 };
-export type RecordDeliveryOutcomeApiResponse =
+export type SendClaimFaxApiResponse =
   | /** status 200 Default Response */ {
       transmission: {
         id: string;
         claimTargetId: string;
-        channel: 'self_manual';
+        channel: 'self_manual' | 'popbill_fax';
         requestNo: string;
         status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
         attempt: number;
         receiverNumber: string | null;
         note: string | null;
         evidenceFileId: string | null;
+        vendorResultCode: number | null;
         recordedAt: string;
       };
       replayed: boolean;
@@ -1153,13 +1163,100 @@ export type RecordDeliveryOutcomeApiResponse =
       transmission: {
         id: string;
         claimTargetId: string;
-        channel: 'self_manual';
+        channel: 'self_manual' | 'popbill_fax';
         requestNo: string;
         status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
         attempt: number;
         receiverNumber: string | null;
         note: string | null;
         evidenceFileId: string | null;
+        vendorResultCode: number | null;
+        recordedAt: string;
+      };
+      replayed: boolean;
+      targetStatus: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+      claimStatus:
+        | 'draft'
+        | 'awaiting_signature'
+        | 'signed'
+        | 'document_ready'
+        | 'sending'
+        | 'sent'
+        | 'partially_failed'
+        | 'failed'
+        | 'canceled';
+    }
+  | /** status 202 Default Response */ {
+      transmission: {
+        id: string;
+        claimTargetId: string;
+        channel: 'self_manual' | 'popbill_fax';
+        requestNo: string;
+        status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+        attempt: number;
+        receiverNumber: string | null;
+        note: string | null;
+        evidenceFileId: string | null;
+        vendorResultCode: number | null;
+        recordedAt: string;
+      };
+      replayed: boolean;
+      targetStatus: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+      claimStatus:
+        | 'draft'
+        | 'awaiting_signature'
+        | 'signed'
+        | 'document_ready'
+        | 'sending'
+        | 'sent'
+        | 'partially_failed'
+        | 'failed'
+        | 'canceled';
+    };
+export type SendClaimFaxApiArg = {
+  requestNo: string;
+  targetId: string;
+};
+export type RecordDeliveryOutcomeApiResponse =
+  | /** status 200 Default Response */ {
+      transmission: {
+        id: string;
+        claimTargetId: string;
+        channel: 'self_manual' | 'popbill_fax';
+        requestNo: string;
+        status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+        attempt: number;
+        receiverNumber: string | null;
+        note: string | null;
+        evidenceFileId: string | null;
+        vendorResultCode: number | null;
+        recordedAt: string;
+      };
+      replayed: boolean;
+      targetStatus: 'pending' | 'document_ready' | 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+      claimStatus:
+        | 'draft'
+        | 'awaiting_signature'
+        | 'signed'
+        | 'document_ready'
+        | 'sending'
+        | 'sent'
+        | 'partially_failed'
+        | 'failed'
+        | 'canceled';
+    }
+  | /** status 201 Default Response */ {
+      transmission: {
+        id: string;
+        claimTargetId: string;
+        channel: 'self_manual' | 'popbill_fax';
+        requestNo: string;
+        status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
+        attempt: number;
+        receiverNumber: string | null;
+        note: string | null;
+        evidenceFileId: string | null;
+        vendorResultCode: number | null;
         recordedAt: string;
       };
       replayed: boolean;
@@ -1198,6 +1295,7 @@ export type GetClaimDeliveryApiResponse = /** status 200 Default Response */ {
     | 'partially_failed'
     | 'failed'
     | 'canceled';
+  faxAutoSend: boolean;
   summary: {
     total: number;
     delivered: number;
@@ -1214,13 +1312,14 @@ export type GetClaimDeliveryApiResponse = /** status 200 Default Response */ {
     transmissions: {
       id: string;
       claimTargetId: string;
-      channel: 'self_manual';
+      channel: 'self_manual' | 'popbill_fax';
       requestNo: string;
       status: 'queued' | 'sending' | 'delivered' | 'failed' | 'canceled';
       attempt: number;
       receiverNumber: string | null;
       note: string | null;
       evidenceFileId: string | null;
+      vendorResultCode: number | null;
       recordedAt: string;
     }[];
   }[];

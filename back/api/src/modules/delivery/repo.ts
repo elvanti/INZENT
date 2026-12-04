@@ -14,23 +14,27 @@ export interface TransmissionRow {
   receiverNumber: string | null;
   note: string | null;
   evidenceFileId: string | null;
+  /** 팩스 업체 결과 코드(popbill_fax, 결과 확인 뒤) */
+  vendorResultCode: number | null;
   recordedAt: string;
 }
 const COLS =
   sql.raw(`x.id, x.claim_target_id as "claimTargetId", x.channel::text as channel, x.request_no as "requestNo",
   x.status::text as status, x.attempt::int as attempt, x.receiver_number as "receiverNumber", x.result_note as note,
-  x.evidence_file_id as "evidenceFileId", coalesce(x.completed_at, x.created_at)::text as "recordedAt"`);
+  x.evidence_file_id as "evidenceFileId", x.vendor_result_code as "vendorResultCode", coalesce(x.completed_at, x.created_at)::text as "recordedAt"`);
 
 export interface TargetRow {
   id: string;
   claimId: string;
   status: string;
   claimStatus: string;
+  /** 청구 때 고정한 보험사 접수 팩스(숫자만) */
+  faxNumber: string | null;
 }
 /** 대상 + 청구 상태(RLS: 담당자 가시성 밖이면 없다) */
 export async function targetOf(tx: Tx, targetId: string): Promise<TargetRow | undefined> {
   return rowsOf<TargetRow>(
-    await tx.execute(sql`select t.id, t.claim_id as "claimId", t.status::text as status, c.status::text as "claimStatus"
+    await tx.execute(sql`select t.id, t.claim_id as "claimId", t.status::text as status, c.status::text as "claimStatus", t.fax_number_snapshot as "faxNumber"
                            from app.claim_target t join app.claim c on c.id = t.claim_id
                           where t.id = ${targetId} and c.deleted_at is null`),
   )[0];
@@ -57,6 +61,15 @@ export async function liveDocument(tx: Tx, targetId: string): Promise<string | u
   )[0]?.id;
 }
 
+/** 대상의 살아 있는 fax_bundle 과 그 평문 PDF 해시(hex). 팩스로 넘길 PDF 가 생성본과 같은지 서버가 확인한다 */
+export async function liveDocumentHash(tx: Tx, targetId: string): Promise<{ id: string; sha256: string } | undefined> {
+  return rowsOf<{ id: string; sha256: string }>(
+    await tx.execute(sql`select d.id, encode(d.pdf_sha256, 'hex') as sha256 from app.claim_document d
+                          where d.claim_target_id = ${targetId} and d.kind = 'fax_bundle'
+                            and d.superseded_by is null and d.invalidated_at is null`),
+  )[0];
+}
+
 export interface NewTransmission {
   tenantId: string;
   userId: string;
@@ -81,6 +94,13 @@ export async function insertQueued(tx: Tx, n: NewTransmission): Promise<string |
 
 export async function setStatus(tx: Tx, id: string, status: TransmissionRow['status']): Promise<void> {
   await tx.execute(sql`update app.claim_transmission set status = ${status}::app.delivery_status where id = ${id}`);
+}
+
+/** popbill_fax: 업체 접수 번호와 함께 sending */
+export async function setVendorReceipt(tx: Tx, id: string, receiptNo: string): Promise<void> {
+  await tx.execute(
+    sql`update app.claim_transmission set vendor_receipt_no = ${receiptNo}, status = 'sending' where id = ${id}`,
+  );
 }
 
 export async function load(tx: Tx, id: string): Promise<TransmissionRow> {

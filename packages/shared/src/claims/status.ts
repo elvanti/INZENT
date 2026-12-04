@@ -121,6 +121,8 @@ export const CLAIM_TARGET_TRANSITIONS: readonly (readonly [ClaimTargetStatus, Cl
   ['sending', 'delivered'],
   ['sending', 'failed'],
   ['queued', 'canceled'],
+  // 팩스 업체가 접수를 거절(받지 않음이 확실, 0047)
+  ['queued', 'failed'],
   ['failed', 'queued'],
 ];
 

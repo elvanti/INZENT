@@ -8,12 +8,13 @@ import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
-import { ClaimDeliveryOut, RecordOutcomeIn, RecordOutcomeOut } from './schemas.js';
-import { DeliveryService } from './service.js';
+import { HttpError } from '../../http-error.js';
+import { ClaimDeliveryOut, RecordOutcomeIn, RecordOutcomeOut, SendFaxQuery } from './schemas.js';
+import { DeliveryService, FAX_PDF_MAX_BYTES } from './service.js';
 
 export function deliveryRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
-  const svc = new DeliveryService(deps.db);
+  const svc = new DeliveryService(deps.db, deps.faxVendor);
   const ctxOf = (req: FastifyRequest) => ({
     tenantId: req.tenant!.tenantId,
     userId: req.auth!.sub,
@@ -22,6 +23,34 @@ export function deliveryRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
 
   return async (app) => {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
+    // 팩스 전송 본문: 브라우저가 복호화한 PDF 원시 바이트(이 플러그인 안에서만). 서버는 저장하지 않고 업체로 넘긴다(AGENTS §5 예외)
+    app.addContentTypeParser(
+      'application/pdf',
+      { parseAs: 'buffer', bodyLimit: FAX_PDF_MAX_BYTES },
+      (_req, body, done) => done(null, body),
+    );
+
+    app.post(
+      '/claim-targets/:targetId/fax',
+      {
+        preHandler: pre,
+        bodyLimit: FAX_PDF_MAX_BYTES,
+        schema: {
+          operationId: 'sendClaimFax',
+          tags: ['delivery'],
+          params: z.object({ targetId: z.uuid() }),
+          querystring: SendFaxQuery,
+          response: { 200: RecordOutcomeOut, 201: RecordOutcomeOut, 202: RecordOutcomeOut },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'claim.write', now());
+        const body = req.body as unknown;
+        if (!Buffer.isBuffer(body)) throw new HttpError(415, 'pdf_required', 'application/pdf 본문이 필요합니다.');
+        const { out, status } = await svc.sendFax(req, ctxOf(req), req.params.targetId, req.query.requestNo, body);
+        return reply.status(status).send(out);
+      },
+    );
 
     app.post(
       '/claim-targets/:targetId/transmissions',

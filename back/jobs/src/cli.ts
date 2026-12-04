@@ -6,6 +6,7 @@ import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
+import { popbillFaxVendor, type FaxVendor } from '@bozone/server-core';
 import pg from 'pg';
 import {
   ConfigError,
@@ -22,6 +23,7 @@ import { bootstrap } from './tasks/bootstrap.js';
 import { ConsentCorrectError, correctConsent } from './tasks/consent-correct.js';
 import { runMigrate } from './tasks/migrate.js';
 import { addOperator, disableOperator, OperatorError } from './tasks/operator.js';
+import { runFaxPoll } from './tasks/fax-poll.js';
 import { runDispatch } from './tasks/outbox-dispatch.js';
 import { importSeed, readSeedDir } from './tasks/seed-import.js';
 
@@ -36,6 +38,8 @@ export interface Deps {
   env?: NodeJS.ProcessEnv;
   /** 기본 @bozone/db MIGRATIONS_DIR(BZ_MIGRATIONS_DIR) */
   migrationsDir?: string;
+  /** fax:poll 업체(테스트 주입). 없으면 POPBILL_* 설정으로 만든다 */
+  faxVendor?: FaxVendor;
 }
 
 type Role = 'migrator' | 'bz_jobs';
@@ -233,6 +237,28 @@ const COMMANDS: Record<string, Command> = {
       return 0;
     },
   },
+  'fax:poll': {
+    url: 'BZ_DB_URL_JOBS',
+    role: 'bz_jobs',
+    options: { loop: { type: 'boolean' }, interval: { type: 'string' } },
+    async run(db, v, c, d) {
+      const vendor = d.faxVendor ?? (c.popbill ? popbillFaxVendor(c.popbill) : null);
+      if (!vendor)
+        throw new ConfigError(
+          '설정 오류: fax:poll 에 POPBILL_LINK_ID·POPBILL_SECRET_KEY·POPBILL_CORP_NUM·POPBILL_SENDER_NUMBER 필요',
+        );
+      const sec = v.interval === undefined ? 120 : Number(v.interval);
+      if (!Number.isInteger(sec) || sec < 1 || sec * 1000 > 2_147_483_647)
+        throw new UsageError('--interval 은 1 이상 2147483 이하의 정수(초)');
+      await runFaxPoll(db, vendor, {
+        loop: v.loop === true,
+        intervalMs: sec * 1000,
+        ...(d.signal && { signal: d.signal }),
+        onReport: (r) => d.out(json({ cmd: 'fax:poll', ...r })),
+      });
+      return 0;
+    },
+  },
 };
 
 export const HELP = `사용법: bozone-jobs <명령> [옵션]
@@ -248,6 +274,7 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
   operator:disable --email <주소>            BZ_DB_URL_MIGRATOR   마이그레이터(내부 작업자 계정 비활성화)
   audit:verify                              BZ_DB_URL_JOBS       bz_jobs
   outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
+  fax:poll [--loop] [--interval <초>]        BZ_DB_URL_JOBS       bz_jobs(팝빌 팩스 결과 확인, 기본 120초. POPBILL_* 필요)
 
 그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1)
 종료 코드
@@ -389,7 +416,7 @@ const isMain = (() => {
   }
 })();
 if (isMain) {
-  // 신호를 쓰는 것은 상주 루프(outbox:dispatch --loop)뿐이다. 일회성 명령(migrate 등)에 처리기를 달면 Ctrl+C 가 기본 종료를
+  // 신호를 쓰는 것은 상주 루프(outbox:dispatch·fax:poll --loop)뿐이다. 일회성 명령(migrate 등)에 처리기를 달면 Ctrl+C 가 기본 종료를
   // 막아 DB 대기 중인 명령이 멈추지 않는다
   const ac = new AbortController();
   if (process.argv.includes('--loop')) {

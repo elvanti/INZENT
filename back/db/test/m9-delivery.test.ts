@@ -98,9 +98,9 @@ const statuses = async (cl: Cl) => ({
 });
 
 describe('상태 전이 표', () => {
-  it('허용 4건뿐이다(queued→sending|canceled, sending→delivered|failed)', async () => {
+  it('허용 5건뿐이다(queued→sending|canceled|failed, sending→delivered|failed — queued→failed 는 업체 거절, 0047)', async () => {
     const r = await t.pg.query<{ f: string; t: string }>(`select from_status::text f, to_status::text t from ref.delivery_status_transition order by 1, 2`);
-    expect(r.rows.map((x) => `${x.f}>${x.t}`)).toEqual(['queued>canceled', 'queued>sending', 'sending>delivered', 'sending>failed']);
+    expect(r.rows.map((x) => `${x.f}>${x.t}`)).toEqual(['queued>canceled', 'queued>failed', 'queued>sending', 'sending>delivered', 'sending>failed']);
   });
 
   it('허용 전이는 통과하고 거부 전이·종결 기록 변경은 막힌다(대상 상태가 따라 움직인다)', SLOW, async () => {
@@ -108,7 +108,6 @@ describe('상태 전이 표', () => {
     const a = await start(cl, 0);
     expect((await statuses(cl)).targets).toEqual(['queued', 'document_ready']);
     await expectPgError(setTx(a, 'delivered'), 'BZD07'); // queued → delivered ✗
-    await expectPgError(setTx(a, 'failed'), 'BZD07');
     await setTx(a, 'sending');
     expect((await statuses(cl)).targets).toEqual(['sending', 'document_ready']);
     await expectPgError(setTx(a, 'queued'), 'BZD07'); // sending → queued ✗
@@ -261,9 +260,9 @@ describe('격리·가시성', () => {
     await expect(start(cl, 0, { c: owner })).rejects.toThrow();
   });
 
-  it('bz_app은 self_manual 외 채널을 쓰지 못한다(enum에 self_manual만 있다)', async () => {
+  it('채널은 self_manual·popbill_fax 둘이다(0046)', async () => {
     const r = await t.pg.query<{ v: string }>(`select unnest(enum_range(null::app.delivery_channel))::text v`);
-    expect(r.rows.map((x) => x.v)).toEqual(['self_manual']);
+    expect(r.rows.map((x) => x.v)).toEqual(['self_manual', 'popbill_fax']);
   });
 });
 
@@ -343,5 +342,65 @@ describe('감사 코드', () => {
   it('delivery_record가 등록돼 있다', async () => {
     const r = await t.pg.query<{ c: string }>(`select code c from audit.action_code where code like 'delivery\\_%'`);
     expect(r.rows.map((x) => x.c)).toEqual(['delivery_record']);
+  });
+});
+
+describe('팝빌 팩스 채널(0047)', () => {
+  const fax = (cl: Cl, i: number, requestNo = reqNo()) =>
+    run(
+      planner,
+      async (tx) =>
+        (
+          await tx.execute<{ id: string }>(sql`insert into app.claim_transmission (tenant_id, claim_target_id, claim_document_id, channel, request_no, receiver_number, recorded_by_user_id)
+            values (${TA}, ${cl.tg[i]}, ${cl.docs[i]}, 'popbill_fax', ${requestNo}, '0212345678', ${PA}) returning id`)
+        ).rows[0]!.id,
+    );
+  const upd = (id: string, set: ReturnType<typeof sql>, role: Role = 'bz_app') =>
+    run(planner, (tx) => tx.execute(sql`update app.claim_transmission set ${set} where id = ${id}`), role);
+
+  it('접수 번호 없이 sending 불가, 접수 번호는 한 번만, 업체 칸은 popbill_fax 기록에만', SLOW, async () => {
+    const cl = await sendingClaim();
+    const a = await fax(cl, 0);
+    await expectPgError(upd(a, sql`status = 'sending'`), 'BZD08');
+    await upd(a, sql`status = 'sending', vendor_receipt_no = '026120403000000001'`);
+    await expectPgError(upd(a, sql`vendor_receipt_no = '026120403000000002'`), 'BZD06');
+    const m = await start(cl, 1);
+    await expectPgError(upd(m, sql`vendor_receipt_no = '1'`), '23514');
+  });
+
+  it('bz_app 은 popbill_fax 를 delivered 로 만들거나 결과 코드를 쓰지 못한다(결과는 jobs)', SLOW, async () => {
+    const cl = await sendingClaim(1);
+    const a = await fax(cl, 0);
+    await upd(a, sql`status = 'sending', vendor_receipt_no = '026120403000000003'`);
+    await expectPgError(upd(a, sql`status = 'delivered'`), '42501');
+    await expectPgError(upd(a, sql`vendor_result_code = 100`), '42501');
+  });
+
+  it('bz_jobs: popbill_fax 기록만 보고 결과를 쓴다 → 대상·청구 상태가 따라온다', SLOW, async () => {
+    const cl = await sendingClaim();
+    const a = await fax(cl, 0);
+    await upd(a, sql`status = 'sending', vendor_receipt_no = '026120403000000004'`);
+    const m = await start(cl, 1);
+    await finish(m, 'delivered');
+    const seen = await run(
+      planner,
+      async (tx) => (await tx.execute<{ id: string }>(sql`select id from app.claim_transmission where claim_target_id in (${cl.tg[0]}, ${cl.tg[1]})`)).rows,
+      'bz_jobs',
+    );
+    expect(seen.map((r) => r.id)).toEqual([a]);
+    const touched = await run(planner, (tx) => tx.execute(sql`update app.claim_transmission set vendor_result_code = 1 where id = ${m}`), 'bz_jobs');
+    expect(touched.rowCount ?? (touched as unknown as { affectedRows: number }).affectedRows).toBe(0);
+    await upd(a, sql`status = 'delivered', vendor_result_code = 100`, 'bz_jobs');
+    expect(await statuses(cl)).toEqual({ claim: 'sent', targets: ['delivered', 'delivered'] });
+  });
+
+  it('업체 거절: queued → failed 바로, 그 뒤 재시도(attempt 2)가 된다', SLOW, async () => {
+    const cl = await sendingClaim(); // 대상 2개: 다른 대상이 진행 중이라 청구는 sending 에 남는다
+    const a = await fax(cl, 0);
+    await upd(a, sql`status = 'failed'`);
+    expect(await statuses(cl)).toEqual({ claim: 'sending', targets: ['failed', 'document_ready'] });
+    const b = await fax(cl, 0);
+    const r = await t.pg.query<{ attempt: number; retry_of_id: string }>(`select attempt, retry_of_id from app.claim_transmission where id = $1`, [b]);
+    expect(r.rows[0]).toEqual({ attempt: 2, retry_of_id: a });
   });
 });

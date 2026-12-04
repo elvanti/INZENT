@@ -8,3 +8,5 @@ export * from './object-store/fs.js';
 export * from './object-store/s3.js';
 export * from './key-provider.js';
 export * from './rate-limit.js';
+export * from './fax/vendor.js';
+export * from './fax/popbill.js';
