@@ -87,3 +87,39 @@ export const ClaimDeliveryOut = z.object({
   ),
 });
 export type ClaimDeliveryDto = z.infer<typeof ClaimDeliveryOut>;
+
+/** 조직 팩스(팝빌) 설정. 비밀 키는 응답에 싣지 않는다 */
+export const FaxSettingOut = z.object({
+  /** 서버에 팩스 키 저장 기능이 켜져 있는가(BZ_FAX_CRED_KEY) */
+  available: z.boolean(),
+  configured: z.boolean(),
+  linkId: z.string().nullable(),
+  corpNum: z.string().nullable(),
+  senderNumber: z.string().nullable(),
+  testMode: z.boolean(),
+  updatedAt: z.string().nullable(),
+});
+export type FaxSettingDto = z.infer<typeof FaxSettingOut>;
+
+const digits = (min: number, max: number, msg: string) =>
+  z
+    .string()
+    .transform((s) => s.replace(/[^0-9]/g, ''))
+    .refine((s) => s.length >= min && s.length <= max, msg);
+export const FaxSettingIn = z.object({
+  linkId: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_.-]{1,40}$/, '연동 아이디 형식이 올바르지 않습니다.'),
+  /** 팝빌 비밀 키(base64). 처음 저장할 때만 필수, 비우면 저장된 키를 그대로 쓴다 */
+  secretKey: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, '비밀 키 형식이 올바르지 않습니다.')
+    .max(200)
+    .optional(),
+  corpNum: digits(10, 10, '사업자번호는 숫자 10자리입니다.'),
+  senderNumber: digits(8, 12, '발신번호 형식이 올바르지 않습니다.'),
+  testMode: z.boolean(),
+});
+export type FaxSettingBody = z.infer<typeof FaxSettingIn>;

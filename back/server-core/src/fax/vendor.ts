@@ -13,6 +13,8 @@ export interface FaxResult {
 }
 
 export interface FaxVendor {
+  /** 키가 맞는지 확인(업체 토큰 받기). 틀리면 FaxRejectedError, 연결 실패는 일반 오류 */
+  verify(): Promise<void>;
   /** 접수. requestNo 는 우리 멱등 키(전송 기록 request_no) 그대로 */
   send(i: { pdf: Uint8Array; fileName: string; receiver: string; requestNo: string }): Promise<{ receiptNo: string }>;
   /** requestNo 로 결과 조회. 업체에 접수 기록이 없으면 null */
@@ -35,7 +37,11 @@ export function memoryFaxVendor() {
   const sent = new Map<string, { receiver: string; bytes: number; result: FaxResult }>();
   let n = 0;
   let reject: FaxRejectedError | null = null;
+  let badKey: FaxRejectedError | null = null;
   const vendor: FaxVendor = {
+    async verify() {
+      if (badKey) throw badKey;
+    },
     async send({ pdf, receiver, requestNo }) {
       if (reject) throw reject;
       const prior = sent.get(requestNo);
@@ -57,6 +63,10 @@ export function memoryFaxVendor() {
     sent,
     rejectNext(e: FaxRejectedError | null) {
       reject = e;
+    },
+    /** verify() 가 이 오류로 거절한다(null 이면 통과) */
+    rejectVerify(e: FaxRejectedError | null) {
+      badKey = e;
     },
     settle(requestNo: string, state: Exclude<FaxState, 'pending'>, chargedPages = 2) {
       const s = sent.get(requestNo)!;

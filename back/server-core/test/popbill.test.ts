@@ -1,8 +1,8 @@
 import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { FaxRejectedError, mapResult, popbillConfigFromEnv, popbillFaxVendor } from '../src/index.js';
+import { FaxRejectedError, LocalKeyProvider, mapResult, memoryFaxVendor, popbillFaxVendor, TenantFaxVendors } from '../src/index.js';
 
-// 팝빌 REST 클라이언트: 토큰 서명·재사용, 전송 형식, 결과 매핑, 설정 검사(가짜 fetch, 실제 호출 없음)
+// 팝빌 REST 클라이언트: 토큰 서명·재사용, 전송 형식, 결과 매핑, 조직별 업체(가짜 fetch, 실제 호출 없음)
 const SECRET = Buffer.from('test-secret-key').toString('base64');
 const cfg = { linkId: 'LINK', secretKey: SECRET, corpNum: '123-45-67890', senderNumber: '02-1234-5678', test: true };
 const NOW = Date.parse('2026-12-04T03:00:00Z');
@@ -93,18 +93,34 @@ describe('mapResult', () => {
   });
 });
 
-describe('popbillConfigFromEnv', () => {
-  const full = {
-    POPBILL_LINK_ID: 'L',
-    POPBILL_SECRET_KEY: SECRET,
-    POPBILL_CORP_NUM: '123-45-67890',
-    POPBILL_SENDER_NUMBER: '02-1234-5678',
-  };
-  it('없으면 꺼짐, 일부만 있으면 오류, 기본은 테스트 환경', () => {
-    expect(popbillConfigFromEnv({})).toEqual({ config: null, issues: [] });
-    expect(popbillConfigFromEnv({ POPBILL_LINK_ID: 'L' }).issues).toHaveLength(3);
-    expect(popbillConfigFromEnv(full).config?.test).toBe(true);
-    expect(popbillConfigFromEnv({ ...full, POPBILL_TEST: 'false' }).config?.test).toBe(false);
-    expect(popbillConfigFromEnv({ ...full, POPBILL_CORP_NUM: '123' }).issues).toEqual(['POPBILL_CORP_NUM: 사업자번호 10자리']);
+describe('verify', () => {
+  it('늘 새 토큰을 받는다, 키가 틀리면 거절', async () => {
+    let bad = false;
+    const { f, calls } = fakeFetch({
+      [TOKEN]: () => (bad ? json(401, { code: -99999993, message: '인증 실패' }) : tokenOk()),
+    });
+    const v = popbillFaxVendor(cfg, f, () => NOW);
+    await v.verify();
+    await v.verify();
+    expect(calls).toHaveLength(2);
+    bad = true;
+    await expect(v.verify()).rejects.toBeInstanceOf(FaxRejectedError);
+  });
+});
+
+describe('TenantFaxVendors', () => {
+  it('비밀 키는 감싸 두고, 같은 설정이면 업체를 다시 쓰고, 바뀌면 새로 만든다', async () => {
+    const made: string[] = [];
+    const vendors = new TenantFaxVendors(new LocalKeyProvider(new Uint8Array(32).fill(1)), (c) => {
+      made.push(c.secretKey);
+      return memoryFaxVendor().vendor;
+    });
+    const secretSealed = await vendors.seal(SECRET);
+    expect(Buffer.from(secretSealed).toString('utf8')).not.toContain(SECRET);
+    const s = { linkId: 'L', secretSealed, corpNum: '1234567890', senderNumber: '0212345678', testMode: true, updatedAt: 'a' };
+    const a = await vendors.open('t1', s);
+    expect(await vendors.open('t1', s)).toBe(a);
+    expect(await vendors.open('t1', { ...s, updatedAt: 'b' })).not.toBe(a);
+    expect(made).toEqual([SECRET, SECRET]);
   });
 });

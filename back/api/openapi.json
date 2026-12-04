@@ -4838,6 +4838,130 @@
         }
       }
     },
+    "/v1/tenant/fax-setting": {
+      "get": {
+        "operationId": "getFaxSetting",
+        "tags": ["delivery"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "linkId": {
+                      "type": ["string", "null"]
+                    },
+                    "corpNum": {
+                      "type": ["string", "null"]
+                    },
+                    "senderNumber": {
+                      "type": ["string", "null"]
+                    },
+                    "testMode": {
+                      "type": "boolean"
+                    },
+                    "updatedAt": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["available", "configured", "linkId", "corpNum", "senderNumber", "testMode", "updatedAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveFaxSetting",
+        "tags": ["delivery"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linkId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,40}$"
+                  },
+                  "secretKey": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+                  },
+                  "corpNum": {
+                    "type": "string"
+                  },
+                  "senderNumber": {
+                    "type": "string"
+                  },
+                  "testMode": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["linkId", "corpNum", "senderNumber", "testMode"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "linkId": {
+                      "type": ["string", "null"]
+                    },
+                    "corpNum": {
+                      "type": ["string", "null"]
+                    },
+                    "senderNumber": {
+                      "type": ["string", "null"]
+                    },
+                    "testMode": {
+                      "type": "boolean"
+                    },
+                    "updatedAt": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["available", "configured", "linkId", "corpNum", "senderNumber", "testMode", "updatedAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteFaxSetting",
+        "tags": ["delivery"],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/v1/customers/{id}/relations": {
       "get": {
         "operationId": "listRelations",

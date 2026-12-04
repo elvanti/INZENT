@@ -141,6 +141,15 @@ const injectedRtkApi = api.injectEndpoints({
     getClaimDelivery: build.query<GetClaimDeliveryApiResponse, GetClaimDeliveryApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.claimId}/delivery` }),
     }),
+    getFaxSetting: build.query<GetFaxSettingApiResponse, GetFaxSettingApiArg>({
+      query: () => ({ url: `/v1/tenant/fax-setting` }),
+    }),
+    saveFaxSetting: build.mutation<SaveFaxSettingApiResponse, SaveFaxSettingApiArg>({
+      query: (queryArg) => ({ url: `/v1/tenant/fax-setting`, method: 'PUT', body: queryArg.body }),
+    }),
+    deleteFaxSetting: build.mutation<DeleteFaxSettingApiResponse, DeleteFaxSettingApiArg>({
+      query: () => ({ url: `/v1/tenant/fax-setting`, method: 'DELETE' }),
+    }),
     listRelations: build.query<ListRelationsApiResponse, ListRelationsApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/relations` }),
     }),
@@ -1339,6 +1348,36 @@ export type GetClaimDeliveryApiResponse = /** status 200 Default Response */ {
 export type GetClaimDeliveryApiArg = {
   claimId: string;
 };
+export type GetFaxSettingApiResponse = /** status 200 Default Response */ {
+  available: boolean;
+  configured: boolean;
+  linkId: string | null;
+  corpNum: string | null;
+  senderNumber: string | null;
+  testMode: boolean;
+  updatedAt: string | null;
+};
+export type GetFaxSettingApiArg = void;
+export type SaveFaxSettingApiResponse = /** status 200 Default Response */ {
+  available: boolean;
+  configured: boolean;
+  linkId: string | null;
+  corpNum: string | null;
+  senderNumber: string | null;
+  testMode: boolean;
+  updatedAt: string | null;
+};
+export type SaveFaxSettingApiArg = {
+  body: {
+    linkId: string;
+    secretKey?: string;
+    corpNum: string;
+    senderNumber: string;
+    testMode: boolean;
+  };
+};
+export type DeleteFaxSettingApiResponse = unknown;
+export type DeleteFaxSettingApiArg = void;
 export type ListRelationsApiResponse = /** status 200 Default Response */ {
   items: {
     relatedCustomerId: string;

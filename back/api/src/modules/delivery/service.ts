@@ -3,7 +3,7 @@
 // 수신처·메모·파일 id를 넣지 않는다. 멱등: 같은 requestNo + 같은 내용은 새로 만들지 않고 같은 결과(replayed), 다른 내용은 409.
 // R30 이전 경로: AppError·mapPgError(core/)가 아직 없어 HttpError(http-error.ts)와 이 파일의 mapDeliveryError를 쓴다.
 import type { TenantCtx } from '@bozone/db';
-import { FaxRejectedError, type FaxVendor } from '@bozone/server-core';
+import { FaxRejectedError, type FaxVendor, type TenantFaxVendors } from '@bozone/server-core';
 import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import { DELIVERY_CHANNELS, DeliveryInputError } from '../../adapters/delivery/index.js';
@@ -12,6 +12,8 @@ import { pgCause, type DbRunner, type Tx } from '../../db.js';
 import { HttpError } from '../../http-error.js';
 import {
   claimStatus,
+  deleteFaxSetting,
+  faxSettingOf,
   findByRequestNo,
   insertQueued,
   liveDocument,
@@ -24,9 +26,18 @@ import {
   targetOf,
   targetsOf,
   transmissionsOf,
+  upsertFaxSetting,
+  type FaxSettingRow,
   type TransmissionRow,
 } from './repo.js';
-import type { ClaimDeliveryDto, RecordOutcomeBody, RecordOutcomeDto, TransmissionDto } from './schemas.js';
+import type {
+  ClaimDeliveryDto,
+  FaxSettingBody,
+  FaxSettingDto,
+  RecordOutcomeBody,
+  RecordOutcomeDto,
+  TransmissionDto,
+} from './schemas.js';
 
 /** 0020 규칙 거부(사용자 정의 SQLSTATE BZD01~BZD08)·권한(42501)을 도메인 오류로. 문구가 아니라 코드로 매핑한다 */
 function mapDeliveryError(e: unknown): never {
@@ -65,6 +76,9 @@ function mapDeliveryError(e: unknown): never {
 const iso = (ts: string) => new Date(ts).toISOString();
 const dto = (r: TransmissionRow): TransmissionDto => ({ ...r, recordedAt: iso(r.recordedAt) });
 
+const faxUnavailable = () =>
+  new HttpError(409, 'fax_unavailable', '팩스 자동 전송이 설정되지 않았습니다. 직접 보내고 결과를 기록해 주세요.');
+
 /** 팩스로 보낼 PDF 최대 크기(팝빌은 상한을 밝히지 않는다. 청구서 묶음은 보통 수 MB) */
 export const FAX_PDF_MAX_BYTES = 20 * 1024 * 1024;
 const isPdf = (b: Uint8Array) => b.length > 5 && Buffer.from(b.subarray(0, 5)).toString('latin1') === '%PDF-';
@@ -72,8 +86,22 @@ const isPdf = (b: Uint8Array) => b.length > 5 && Buffer.from(b.subarray(0, 5)).t
 export class DeliveryService {
   constructor(
     private readonly db: DbRunner,
-    private readonly fax?: FaxVendor,
+    private readonly faxVendors?: TenantFaxVendors,
   ) {}
+
+  /** 조직 설정으로 업체를 연다. 설정이 없으면 409, 서버 키가 바뀌어 열 수 없으면 409(설정을 다시 저장해야 한다) */
+  private async vendorOf(tenantId: string, setting: FaxSettingRow | undefined): Promise<FaxVendor> {
+    if (!this.faxVendors || !setting) throw faxUnavailable();
+    try {
+      return await this.faxVendors.open(tenantId, setting);
+    } catch {
+      throw new HttpError(
+        409,
+        'fax_setting_broken',
+        '조직 팩스 설정을 읽을 수 없습니다. 관리자가 조직 화면에서 팝빌 키를 다시 저장해 주세요.',
+      );
+    }
+  }
 
   /**
    * 팝빌 팩스 전송: queued 기록을 커밋한 뒤 PDF를 업체에 넘기고(저장하지 않는다) 접수 번호와 함께 sending, 거절이면 failed.
@@ -87,13 +115,7 @@ export class DeliveryService {
     requestNo: string,
     pdf: Uint8Array,
   ): Promise<{ out: RecordOutcomeDto; status: 200 | 201 | 202 }> {
-    const fax = this.fax;
-    if (!fax)
-      throw new HttpError(
-        409,
-        'fax_unavailable',
-        '팩스 자동 전송이 설정되지 않았습니다. 직접 보내고 결과를 기록해 주세요.',
-      );
+    if (!this.faxVendors) throw faxUnavailable();
     if (!isPdf(pdf)) throw new HttpError(400, 'pdf_required', 'PDF 파일만 보낼 수 있습니다.');
 
     const started = await this.db
@@ -113,6 +135,7 @@ export class DeliveryService {
             'fax_number_missing',
             '이 보험사는 접수 팩스 번호가 없습니다. 직접 보내고 결과를 기록해 주세요.',
           );
+        const fax = await this.vendorOf(ctx.tenantId, await faxSettingOf(tx));
         const doc = await liveDocumentHash(tx, targetId);
         if (!doc) throw new HttpError(409, 'documents_missing', '이 대상에 전송할 문서가 없습니다.');
         // 생성한 청구서 묶음 그대로만 보낸다(다른 PDF를 보험사 팩스로 보내는 경로가 되지 않게)
@@ -142,14 +165,14 @@ export class DeliveryService {
           entityId: id,
           meta: { outcome: 'queued', method: 'popbill_fax' },
         });
-        return { kind: 'new' as const, id, receiver: target.faxNumber };
+        return { kind: 'new' as const, id, receiver: target.faxNumber, fax };
       })
       .catch(mapDeliveryError);
     if (started.kind === 'replay') return { out: started.out, status: 200 };
 
     let next: { receiptNo: string } | { rejected: FaxRejectedError } | null;
     try {
-      next = await fax.send({ pdf, fileName: `claim-${requestNo}.pdf`, receiver: started.receiver, requestNo });
+      next = await started.fax.send({ pdf, fileName: `claim-${requestNo}.pdf`, receiver: started.receiver, requestNo });
     } catch (e) {
       if (e instanceof FaxRejectedError) next = { rejected: e };
       else {
@@ -269,7 +292,7 @@ export class DeliveryService {
         return {
           claimId,
           claimStatus: cs as ClaimDeliveryDto['claimStatus'],
-          faxAutoSend: this.fax !== undefined,
+          faxAutoSend: this.faxVendors !== undefined && (await faxSettingOf(tx)) !== undefined,
           summary: {
             total: targets.length,
             delivered: count('delivered'),
@@ -286,4 +309,100 @@ export class DeliveryService {
       })
       .catch(mapDeliveryError);
   }
+
+  /** 조직 팩스 설정(비밀 키 없이) */
+  async faxSetting(ctx: TenantCtx): Promise<FaxSettingDto> {
+    const row = await this.db.tenant(ctx, (tx) => faxSettingOf(tx));
+    return {
+      available: this.faxVendors !== undefined,
+      configured: row !== undefined,
+      linkId: row?.linkId ?? null,
+      corpNum: row?.corpNum ?? null,
+      senderNumber: row?.senderNumber ?? null,
+      testMode: row?.testMode ?? false,
+      updatedAt: row ? iso(row.updatedAt) : null,
+    };
+  }
+
+  /**
+   * 저장 전에 팝빌 토큰을 받아 키가 맞는지 확인한다(틀린 키를 저장해 두고 전송 때 실패하지 않게).
+   * 비밀 키를 비우면 저장된 키로 확인하고 그대로 둔다. 키 평문은 확인·감싸기에만 쓰고 남기지 않는다.
+   */
+  async saveFaxSetting(req: FastifyRequest, ctx: TenantCtx, b: FaxSettingBody): Promise<FaxSettingDto> {
+    const vendors = this.faxVendors;
+    if (!vendors) throw new HttpError(409, 'fax_unavailable', '이 서버는 팩스 자동 전송을 쓰지 않습니다.');
+    let secretKey = b.secretKey || null;
+    if (!secretKey) {
+      const prior = await this.db.tenant(ctx, (tx) => faxSettingOf(tx));
+      if (!prior) throw new HttpError(400, 'secret_key_required', '처음 저장할 때는 비밀 키가 필요합니다.');
+      secretKey = await vendors.unseal(prior.secretSealed).catch(() => {
+        throw new HttpError(
+          409,
+          'fax_setting_broken',
+          '저장된 비밀 키를 읽을 수 없습니다. 비밀 키를 다시 입력해 주세요.',
+        );
+      });
+    }
+    try {
+      await vendors
+        .unsaved({ linkId: b.linkId, secretKey, corpNum: b.corpNum, senderNumber: b.senderNumber, test: b.testMode })
+        .verify();
+    } catch (e) {
+      if (e instanceof FaxRejectedError)
+        throw new HttpError(
+          422,
+          'fax_setting_rejected',
+          `팝빌이 이 연동 정보를 받지 않았습니다(${e.code}). 연동 아이디·비밀 키·사업자번호·테스트 환경 여부를 확인해 주세요.`,
+        );
+      req.log.warn({ err: { name: (e as Error)?.name } }, 'fax setting verify failed');
+      throw new HttpError(502, 'fax_vendor_unreachable', '팝빌에 연결하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+    }
+    const sealed = b.secretKey ? await vendors.seal(b.secretKey) : null;
+    await this.db
+      .tenant(ctx, async (tx) => {
+        const ok = await upsertFaxSetting(tx, {
+          ...b,
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          secretSealed: sealed,
+        });
+        if (!ok) throw new HttpError(400, 'secret_key_required', '처음 저장할 때는 비밀 키가 필요합니다.');
+        await audit(tx, req, {
+          action: 'fax_setting',
+          tenantId: ctx.tenantId,
+          actorId: ctx.userId,
+          entityType: 'tenant',
+          entityId: ctx.tenantId,
+          meta: { outcome: 'saved' },
+        });
+      })
+      .catch(mapFaxSettingError);
+    vendors.forget(ctx.tenantId);
+    return this.faxSetting(ctx);
+  }
+
+  async deleteFaxSetting(req: FastifyRequest, ctx: TenantCtx): Promise<void> {
+    await this.db
+      .tenant(ctx, async (tx) => {
+        if (!(await deleteFaxSetting(tx))) return;
+        await audit(tx, req, {
+          action: 'fax_setting',
+          tenantId: ctx.tenantId,
+          actorId: ctx.userId,
+          entityType: 'tenant',
+          entityId: ctx.tenantId,
+          meta: { outcome: 'deleted' },
+        });
+      })
+      .catch(mapFaxSettingError);
+    this.faxVendors?.forget(ctx.tenantId);
+  }
+}
+
+function mapFaxSettingError(e: unknown): never {
+  if (e instanceof HttpError) throw e;
+  const c = pgCause(e);
+  if (c.code === '42501') throw new HttpError(403, 'forbidden', '조직 팩스 설정은 대표·관리자만 바꿀 수 있습니다.');
+  if (c.code === '23514') throw new HttpError(400, 'fax_setting_invalid', '팩스 설정 값이 올바르지 않습니다.');
+  throw e;
 }

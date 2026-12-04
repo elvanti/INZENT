@@ -14,7 +14,7 @@ import pgDriver from 'pg';
 import { buildApp, type App } from '../src/app';
 import type { AuthDeps } from '../src/auth/config';
 import { LocalKekProvider } from '../src/adapters/kms';
-import { LocalKeyProvider, totpAt, totpStep } from '@bozone/server-core';
+import { LocalKeyProvider, TenantFaxVendors, totpAt, totpStep, type FaxVendor } from '@bozone/server-core';
 import { createDbRunner } from '../src/db';
 import { loggerOptions } from '../src/logging';
 
@@ -110,8 +110,8 @@ export async function startTestApp(
     bodies?: unknown[];
     /** 보험사 원본 양식 PDF 찾기(form-pdfs) */
     formPdf?: AuthDeps['formPdf'];
-    /** 팩스 업체(가짜 팝빌) */
-    faxVendor?: AuthDeps['faxVendor'];
+    /** 팩스 업체(가짜 팝빌). 주면 조직 설정 키와 상관없이 모든 조직이 이 업체를 쓴다(설정 저장은 따로 해야 한다) */
+    faxVendor?: FaxVendor;
   } = {},
 ): Promise<TestApp> {
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
@@ -138,7 +138,9 @@ export async function startTestApp(
     mailer: opts.mailer ?? { send: async (m) => (mails.push(m), { messageId: String(mails.length) }) },
     objectStore: new FakeObjectStore(),
     ...(opts.formPdf && { formPdf: opts.formPdf }),
-    ...(opts.faxVendor && { faxVendor: opts.faxVendor }),
+    ...(opts.faxVendor && {
+      faxVendors: new TenantFaxVendors(new LocalKeyProvider(randomBytes(32)), () => opts.faxVendor!),
+    }),
     webBaseUrl: ORIGIN,
     allowedOrigins: [ORIGIN],
     now: () => clock.now,

@@ -3,7 +3,8 @@ import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
-import { memoryFaxVendor, type FaxVendor } from '@bozone/server-core';
+import { randomBytes } from 'node:crypto';
+import { LocalKeyProvider, memoryFaxVendor, TenantFaxVendors, type FaxVendor } from '@bozone/server-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { pollFaxOnce } from '../src/tasks/fax-poll';
 
@@ -11,6 +12,9 @@ import { pollFaxOnce } from '../src/tasks/fax-poll';
 // 대상·청구 상태 집계는 DB 테스트(m9-delivery)가 검증하므로 여기서는 전송 기록만 시드로 넣는다(복제 모드 = 트리거·FK 끔)
 vi.setConfig({ testTimeout: 60_000 });
 let pg: PGlite;
+const KEY = new LocalKeyProvider(randomBytes(32));
+/** 조직 설정과 상관없이 이 업체를 쓰는 조직별 업체 묶음 */
+const vendorsOf = (v: FaxVendor) => new TenantFaxVendors(KEY, () => v);
 const T = '00000000-0000-4000-8000-0000000000f1';
 const U = '00000000-0000-4000-8000-0000000000f2';
 beforeAll(async () => {
@@ -19,6 +23,11 @@ beforeAll(async () => {
   await pg.exec(`insert into app.tenant (id, kind, name) values ('${T}', 'solo', 'F');
     insert into app.app_user (id, email, password_hash, name) values ('${U}', 'fax@x.com', 'x', '팩스');
     insert into ref.insurer (id, code, name, short_name) values (1, 'ga', '가나', '가나')`);
+  // 조직 팩스 설정(0048): 업체는 가짜라 키 값은 쓰이지 않는다
+  await pg.query(
+    "insert into app.tenant_fax_setting (tenant_id, link_id, secret_sealed, corp_num, sender_number, updated_by_user_id) values ($1, 'L', $2, '1234567890', '0212345678', $3)",
+    [T, await vendorsOf(memoryFaxVendor().vendor).seal('fake-secret'), U],
+  );
 }, 120_000);
 afterAll(async () => {
   await pg?.close();
@@ -77,7 +86,7 @@ describe('fax:poll', () => {
     mem.settle('poll-bad-01', 'failed', 0);
     mem.settle('poll-lost-01', 'delivered', 1);
 
-    expect(await pollFaxOnce(pg, mem.vendor, { role: 'bz_jobs' })).toEqual({
+    expect(await pollFaxOnce(pg, vendorsOf(mem.vendor), { role: 'bz_jobs' })).toEqual({
       checked: 6,
       delivered: 2,
       failed: 2,
@@ -98,16 +107,27 @@ describe('fax:poll', () => {
       { k: `fax:${T}:${mem.sent.get('poll-lost-01')!.result.receiptNo}`, qty: '1.000' },
     ]);
     // 다시 돌려도 끝난 건은 묻지 않고 사용량도 늘지 않는다
-    expect((await pollFaxOnce(pg, mem.vendor, { role: 'bz_jobs' })).checked).toBe(2);
+    expect((await pollFaxOnce(pg, vendorsOf(mem.vendor), { role: 'bz_jobs' })).checked).toBe(2);
     expect(await usage()).toHaveLength(2);
   });
 
   it('업체 조회 실패는 그 건만 건너뛴다(기록 그대로, 다음 실행에 다시)', async () => {
-    const down: FaxVendor = { send: async () => ({ receiptNo: '1' }), result: async () => Promise.reject(new Error('503')) };
+    const down: FaxVendor = { verify: async () => {}, send: async () => ({ receiptNo: '1' }), result: async () => Promise.reject(new Error('503')) };
     const id = await row({ requestNo: 'poll-down-01', status: 'sending', receipt: '900000000000000001' });
-    const r = await pollFaxOnce(pg, down, { role: 'bz_jobs' });
+    const r = await pollFaxOnce(pg, vendorsOf(down), { role: 'bz_jobs' });
     expect(r.errors).toBeGreaterThanOrEqual(1);
     expect(r.failedTenants).toBe(0);
     expect((await get(id)).status).toBe('sending');
+  });
+
+  it('조직 팩스 설정이 없으면 그 조직은 묻지 않는다(기록 그대로)', async () => {
+    const asked: string[] = [];
+    const spy: FaxVendor = { verify: async () => {}, send: async () => ({ receiptNo: '1' }), result: async (r) => (asked.push(r), null) };
+    const id = await row({ requestNo: 'poll-noset-01', status: 'queued', ageMin: 30 });
+    await pg.exec(`delete from app.tenant_fax_setting`);
+    const r = await pollFaxOnce(pg, vendorsOf(spy), { role: 'bz_jobs' });
+    expect(r).toMatchObject({ checked: 0, failedTenants: 0 });
+    expect(asked).toEqual([]);
+    expect((await get(id)).status).toBe('queued');
   });
 });

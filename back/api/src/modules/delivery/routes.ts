@@ -9,12 +9,19 @@ import type { AuthDeps } from '../../auth/config.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { HttpError } from '../../http-error.js';
-import { ClaimDeliveryOut, RecordOutcomeIn, RecordOutcomeOut, SendFaxQuery } from './schemas.js';
+import {
+  ClaimDeliveryOut,
+  FaxSettingIn,
+  FaxSettingOut,
+  RecordOutcomeIn,
+  RecordOutcomeOut,
+  SendFaxQuery,
+} from './schemas.js';
 import { DeliveryService, FAX_PDF_MAX_BYTES } from './service.js';
 
 export function deliveryRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
-  const svc = new DeliveryService(deps.db, deps.faxVendor);
+  const svc = new DeliveryService(deps.db, deps.faxVendors);
   const ctxOf = (req: FastifyRequest) => ({
     tenantId: req.tenant!.tenantId,
     userId: req.auth!.sub,
@@ -85,6 +92,48 @@ export function deliveryRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'claim.read', now());
         return svc.claimDelivery(ctxOf(req), req.params.claimId);
+      },
+    );
+
+    // 조직 팩스(팝빌) 설정: 대표·관리자(tenant.settings). 조직 구성원 모두가 이 키로 보낸다. 비밀 키는 응답에 싣지 않는다
+    app.get(
+      '/tenant/fax-setting',
+      {
+        preHandler: pre,
+        schema: { operationId: 'getFaxSetting', tags: ['delivery'], response: { 200: FaxSettingOut } },
+      },
+      async (req, reply) => {
+        permit(req, 'tenant.settings', now());
+        reply.header('Cache-Control', 'no-store');
+        return svc.faxSetting(ctxOf(req));
+      },
+    );
+
+    app.put(
+      '/tenant/fax-setting',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'saveFaxSetting',
+          tags: ['delivery'],
+          body: FaxSettingIn,
+          response: { 200: FaxSettingOut },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'tenant.settings', now());
+        reply.header('Cache-Control', 'no-store');
+        return svc.saveFaxSetting(req, ctxOf(req), req.body);
+      },
+    );
+
+    app.delete(
+      '/tenant/fax-setting',
+      { preHandler: pre, schema: { operationId: 'deleteFaxSetting', tags: ['delivery'], response: { 204: z.null() } } },
+      async (req, reply) => {
+        permit(req, 'tenant.settings', now());
+        await svc.deleteFaxSetting(req, ctxOf(req));
+        return reply.status(204).send(null);
       },
     );
   };

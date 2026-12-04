@@ -1,11 +1,12 @@
 // 팩스 결과 확인(N19 팝빌). 열린 popbill_fax 전송 기록(queued·sending)마다 업체에 requestNo 로 묻고 끝난 결과를 기록한다.
 // - sending → delivered|failed + 결과 코드. 과금 장수가 있으면 사용량(fax_page, 멱등 키 fax:<tenant>:<접수번호>)을 남긴다
 // - queued(API 가 업체 응답을 못 받음): 업체에 있으면 접수 번호를 채워 sending(끝났으면 이어서 종결), 오래도록 없으면 failed(재시도 가능)
+// - 조직마다 자기 팝빌 키(0048 설정)로 묻는다. 설정이 없는 조직은 건너뛴다(다시 저장하면 이어서 확인)
 // - 업체 조회 실패(네트워크·5xx)는 그 건만 건너뛰고 다음 실행에 다시 묻는다. 한 테넌트가 실패해도 다른 테넌트는 처리한다
 // 실행 역할: bz_jobs(popbill_fax 기록만 보고 상태·업체 칸만 바꾼다, 0047). 업체 호출 동안 트랜잭션을 쥐므로 배치를 작게 둔다.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { faxDeliveredUsage } from '@bozone/shared';
-import type { FaxResult, FaxVendor } from '@bozone/server-core';
+import type { FaxResult, TenantFaxSetting, TenantFaxVendors } from '@bozone/server-core';
 import { inJobTenant, type Sql } from '../sql.js';
 
 export interface FaxPollReport {
@@ -31,7 +32,7 @@ export const STALE_QUEUED_MS = 15 * 60_000;
 
 export async function pollFaxOnce(
   db: Sql,
-  vendor: FaxVendor,
+  vendors: TenantFaxVendors,
   opts: { batch?: number; staleQueuedMs?: number; role?: 'bz_jobs' } = {},
 ): Promise<FaxPollReport> {
   const batch = opts.batch ?? 50;
@@ -50,6 +51,13 @@ export async function pollFaxOnce(
         db,
         tenantId,
         async () => {
+          const setting = (
+            await db.query<TenantFaxSetting>(
+              'select link_id as "linkId", secret_sealed as "secretSealed", corp_num as "corpNum", sender_number as "senderNumber", test_mode as "testMode", updated_at::text as "updatedAt" from app.tenant_fax_setting',
+            )
+          ).rows[0];
+          if (!setting) return;
+          const vendor = await vendors.open(tenantId, setting);
           const rows = (
             await db.query<OpenRow>(
               `select id, request_no as "requestNo", status::text as status, vendor_receipt_no as "receiptNo",
@@ -140,11 +148,11 @@ async function recordUsage(db: Sql, tenantId: string, res: FaxResult): Promise<v
 
 export async function runFaxPoll(
   db: Sql,
-  vendor: FaxVendor,
+  vendors: TenantFaxVendors,
   opts: { loop: boolean; intervalMs: number; signal?: AbortSignal; onReport: (r: FaxPollReport) => void },
 ): Promise<void> {
   for (;;) {
-    opts.onReport(await pollFaxOnce(db, vendor));
+    opts.onReport(await pollFaxOnce(db, vendors));
     if (!opts.loop || opts.signal?.aborted) return;
     try {
       await sleep(opts.intervalMs, undefined, { signal: opts.signal });

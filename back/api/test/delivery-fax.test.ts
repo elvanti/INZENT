@@ -12,9 +12,11 @@ let t: TestApp;
 let P: KeyedUser;
 let Q: KeyedUser;
 let tenantId: string;
+let owner: string;
 const mem = memoryFaxVendor();
 let down = false;
 const vendor: FaxVendor = {
+  verify: () => mem.vendor.verify(),
   send: (i) => (down ? Promise.reject(new Error('network')) : mem.vendor.send(i)),
   result: (r) => mem.vendor.result(r),
 };
@@ -30,6 +32,12 @@ const send = (target: string, requestNo = reqNo(), body: Buffer | object = PDF, 
     headers: { ...bearer(token), 'content-type': Buffer.isBuffer(body) ? 'application/pdf' : 'application/json' },
     payload: body as Buffer,
   });
+
+const SECRET = Buffer.from('fake-popbill-secret-0001').toString('base64');
+const SETTING = { linkId: 'INZENT_TEST', secretKey: SECRET, corpNum: '123-45-67890', senderNumber: '02-1234-5678', testMode: true };
+const putSetting = (body: object = SETTING, token = owner) =>
+  t.app.inject({ method: 'PUT', url: '/v1/tenant/fax-setting', headers: bearer(token), payload: body });
+const getSetting = (token = owner) => t.app.inject({ method: 'GET', url: '/v1/tenant/fax-setting', headers: bearer(token) });
 
 async function mkFile(u: KeyedUser) {
   const x = await encryptFor(t, u.fresh, tenantId, u.userId, new Uint8Array(32).fill(3), 7);
@@ -65,11 +73,14 @@ beforeAll(async () => {
   t = await startTestApp({ faxVendor: vendor });
   const o = await orgWithKeyedPlanner(t, 'fx');
   tenantId = o.tenantId;
+  owner = o.ownerToken;
   P = o.planner;
   Q = (await orgWithKeyedPlanner(t, 'fq')).planner;
   const tpl = readFileSync(fileURLToPath(new URL('../../../data/claim-templates/non_life/v1.json', import.meta.url)), 'utf8');
   await t.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 1, 'published', $1::jsonb, now())`, [tpl]);
   await t.pg.exec(`insert into ref.insurer (id, code, name, short_name) values (1, 'ga', '가나', '가나'), (2, 'da', '다라', '다라')`);
+  const s = await putSetting();
+  expect(s.statusCode, s.body).toBe(200);
 }, 240_000);
 afterAll(async () => {
   await t?.close();
@@ -142,6 +153,54 @@ describe('팩스 전송(popbill_fax)', () => {
     const r = await send(c.t1);
     expect(r.statusCode).toBe(409);
     expect(r.json().error.code).toBe('fax_number_missing');
+  });
+});
+
+describe('조직 팩스 설정(0048)', () => {
+  it('대표만(planner 403), 비밀 키는 응답·감사에 없다, 비우면 저장된 키를 그대로 쓴다', async () => {
+    expect((await getSetting(P.token)).statusCode).toBe(403);
+    expect((await putSetting(SETTING, P.token)).statusCode).toBe(403);
+    const g = await getSetting();
+    expect(g.headers['cache-control']).toBe('no-store');
+    expect(g.json()).toMatchObject({
+      available: true,
+      configured: true,
+      linkId: 'INZENT_TEST',
+      corpNum: '1234567890',
+      senderNumber: '0212345678',
+      testMode: true,
+    });
+    expect(g.body).not.toContain(SECRET);
+    const kept = await putSetting({ ...SETTING, secretKey: undefined, senderNumber: '0298765432' });
+    expect(kept.statusCode, kept.body).toBe(200);
+    expect(kept.json().senderNumber).toBe('0298765432');
+    // DB 에는 감싼 값만
+    const row = (await q<{ s: string }>(`select encode(secret_sealed, 'escape') s from app.tenant_fax_setting`))[0]!;
+    expect(row.s).not.toContain(SECRET);
+    const a = await q<{ meta: unknown }>(`select meta from audit.audit_log where action = 'fax_setting' and tenant_id = $1`, [tenantId]);
+    expect(a.map((x) => x.meta)).toEqual([{ outcome: 'saved' }, { outcome: 'saved' }]);
+  });
+
+  it('팝빌이 키를 거절하면 422 이고 저장하지 않는다, 처음 저장에 키가 없으면 400', async () => {
+    mem.rejectVerify(new FaxRejectedError(-99999993, '인증 실패'));
+    const r = await putSetting({ ...SETTING, linkId: 'WRONG' });
+    mem.rejectVerify(null);
+    expect(r.statusCode).toBe(422);
+    expect(r.json().error.code).toBe('fax_setting_rejected');
+    expect((await getSetting()).json().linkId).toBe('INZENT_TEST');
+    const o = await orgWithKeyedPlanner(t, 'fs');
+    const first = await putSetting({ ...SETTING, secretKey: undefined }, o.ownerToken);
+    expect(first.json().error.code).toBe('secret_key_required');
+  });
+
+  it('삭제하면 자동 전송이 꺼진다', async () => {
+    const c = await sendingClaim();
+    const d = await t.app.inject({ method: 'DELETE', url: '/v1/tenant/fax-setting', headers: bearer(owner) });
+    expect(d.statusCode).toBe(204);
+    expect((await getSetting()).json().configured).toBe(false);
+    expect((await t.app.inject({ method: 'GET', url: `/v1/claims/${c.id}/delivery`, headers: bearer(P.token) })).json().faxAutoSend).toBe(false);
+    expect((await send(c.t1)).json().error.code).toBe('fax_unavailable');
+    expect((await putSetting()).statusCode).toBe(200);
   });
 });
 

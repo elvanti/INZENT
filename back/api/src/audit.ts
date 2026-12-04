@@ -31,6 +31,7 @@ export type AuditAction =
   | 'doc_upload'
   | 'sigreq_create'
   | 'delivery_record'
+  | 'fax_setting'
   | 'support_access';
 
 /** meta 허용 키. 값도 코드·역할 이름·행 id 같은 비개인정보만 넣는다(slot·slot_id·new_file_id: FN-057 파일 재입력 닫기). */

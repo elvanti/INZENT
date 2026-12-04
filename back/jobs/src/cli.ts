@@ -6,7 +6,7 @@ import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
-import { popbillFaxVendor, type FaxVendor } from '@bozone/server-core';
+import { LocalKeyProvider, TenantFaxVendors } from '@bozone/server-core';
 import pg from 'pg';
 import {
   ConfigError,
@@ -38,8 +38,8 @@ export interface Deps {
   env?: NodeJS.ProcessEnv;
   /** 기본 @bozone/db MIGRATIONS_DIR(BZ_MIGRATIONS_DIR) */
   migrationsDir?: string;
-  /** fax:poll 업체(테스트 주입). 없으면 POPBILL_* 설정으로 만든다 */
-  faxVendor?: FaxVendor;
+  /** fax:poll 조직별 업체(테스트 주입). 없으면 BZ_FAX_CRED_KEY 로 만든다 */
+  faxVendors?: TenantFaxVendors;
 }
 
 type Role = 'migrator' | 'bz_jobs';
@@ -242,15 +242,13 @@ const COMMANDS: Record<string, Command> = {
     role: 'bz_jobs',
     options: { loop: { type: 'boolean' }, interval: { type: 'string' } },
     async run(db, v, c, d) {
-      const vendor = d.faxVendor ?? (c.popbill ? popbillFaxVendor(c.popbill) : null);
-      if (!vendor)
-        throw new ConfigError(
-          '설정 오류: fax:poll 에 POPBILL_LINK_ID·POPBILL_SECRET_KEY·POPBILL_CORP_NUM·POPBILL_SENDER_NUMBER 필요',
-        );
+      const vendors =
+        d.faxVendors ?? (c.BZ_FAX_CRED_KEY ? new TenantFaxVendors(new LocalKeyProvider(c.BZ_FAX_CRED_KEY)) : null);
+      if (!vendors) throw new ConfigError('설정 오류: fax:poll 에 BZ_FAX_CRED_KEY 필요(api 와 같은 값)');
       const sec = v.interval === undefined ? 120 : Number(v.interval);
       if (!Number.isInteger(sec) || sec < 1 || sec * 1000 > 2_147_483_647)
         throw new UsageError('--interval 은 1 이상 2147483 이하의 정수(초)');
-      await runFaxPoll(db, vendor, {
+      await runFaxPoll(db, vendors, {
         loop: v.loop === true,
         intervalMs: sec * 1000,
         ...(d.signal && { signal: d.signal }),
@@ -274,7 +272,7 @@ export const HELP = `사용법: bozone-jobs <명령> [옵션]
   operator:disable --email <주소>            BZ_DB_URL_MIGRATOR   마이그레이터(내부 작업자 계정 비활성화)
   audit:verify                              BZ_DB_URL_JOBS       bz_jobs
   outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
-  fax:poll [--loop] [--interval <초>]        BZ_DB_URL_JOBS       bz_jobs(팝빌 팩스 결과 확인, 기본 120초. POPBILL_* 필요)
+  fax:poll [--loop] [--interval <초>]        BZ_DB_URL_JOBS       bz_jobs(팝빌 팩스 결과 확인, 기본 120초. BZ_FAX_CRED_KEY 필요)
 
 그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1)
 종료 코드

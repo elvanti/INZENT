@@ -3,7 +3,7 @@
 // 비밀(접속 URL)은 `<이름>_FILE` 로도 받는다(R43, @bozone/server-core readSecretFiles).
 // zod 대신 직접 검사한다: jobs 패키지에 zod 의존성이 없다(R44 시점 의존성 추가 금지). 의존성이 생기면 같은 키로 zod 스키마로 바꾼다.
 
-import { popbillConfigFromEnv, readSecretFiles, type PopbillConfig } from '@bozone/server-core';
+import { readSecretFiles } from '@bozone/server-core';
 
 export interface Config {
   /** 마이그레이터 LOGIN 역할(bz_owner 구성원) 접속 URL: migrate·bootstrap·seed:import */
@@ -14,8 +14,8 @@ export interface Config {
   BZ_DATA_DIR?: string;
   /** bootstrap 이 넣는 ref.kms_key_version.id(api 의 같은 이름 변수와 같은 값) */
   BZ_TOTP_KMS_VERSION: number;
-  /** 팝빌 팩스(fax:poll). POPBILL_* 가 없으면 null */
-  popbill: PopbillConfig | null;
+  /** 조직 팩스 설정의 팝빌 비밀 키를 여는 서버 키(fax:poll, api 와 같은 값). 없으면 fax:poll 을 못 돌린다 */
+  BZ_FAX_CRED_KEY?: Uint8Array;
 }
 
 export type DbUrlKey = 'BZ_DB_URL_MIGRATOR' | 'BZ_DB_URL_JOBS';
@@ -39,7 +39,7 @@ export class ConfigError extends Error {
 }
 
 /** 파일로도 받는 비밀(R43). 마이그레이터 URL 은 일회성 배포 작업 컨테이너에만 마운트한다(R44-S1). */
-const SECRET_KEYS = ['BZ_DB_URL_MIGRATOR', 'BZ_DB_URL_JOBS', 'POPBILL_SECRET_KEY'] as const;
+const SECRET_KEYS = ['BZ_DB_URL_MIGRATOR', 'BZ_DB_URL_JOBS', 'BZ_FAX_CRED_KEY'] as const;
 
 /**
  * 빈 문자열 env 는 "없음"으로 본다(스테이징 첫 기동 결함). compose 의 `${X:-}` 는 값이 없으면 빈 문자열을 넘기는데,
@@ -65,14 +65,19 @@ export function loadConfig(raw: NodeJS.ProcessEnv, opts: { warn?: (message: stri
       issues.push(`${k}: postgres:// 형식 URL이어야 한다`);
     return v;
   };
-  const popbill = popbillConfigFromEnv(env);
-  issues.push(...popbill.issues);
+  let faxKey: Uint8Array | undefined;
+  if (env.BZ_FAX_CRED_KEY) {
+    faxKey = /^[A-Za-z0-9_-]+={0,2}$/.test(env.BZ_FAX_CRED_KEY)
+      ? Buffer.from(env.BZ_FAX_CRED_KEY, 'base64url')
+      : undefined;
+    if (faxKey?.length !== 32) issues.push('BZ_FAX_CRED_KEY: 정확히 32바이트(base64url)');
+  }
   const cfg: Config = {
     BZ_DB_URL_MIGRATOR: url('BZ_DB_URL_MIGRATOR'),
     BZ_DB_URL_JOBS: url('BZ_DB_URL_JOBS'),
     BZ_DATA_DIR: env.BZ_DATA_DIR || undefined,
     BZ_TOTP_KMS_VERSION: env.BZ_TOTP_KMS_VERSION ? Number(env.BZ_TOTP_KMS_VERSION) : 1,
-    popbill: popbill.config,
+    ...(faxKey && { BZ_FAX_CRED_KEY: faxKey }),
   };
   // 101 부터는 테넌트 KEK 버전 자리다(bootstrap 이 coalesce(max(id), 100) + 1 로 정한다, kms_key_version.id 는 용도 무관 유일)
   if (!Number.isInteger(cfg.BZ_TOTP_KMS_VERSION) || cfg.BZ_TOTP_KMS_VERSION < 1 || cfg.BZ_TOTP_KMS_VERSION > 100)

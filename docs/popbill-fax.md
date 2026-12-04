@@ -26,17 +26,34 @@
 
 ## 켜기
 
-환경 변수 4개가 모두 있어야 켜진다. 하나도 없으면 꺼지고(직접 발송만), 일부만 있으면 api·jobs가 시작하지 않는다.
+2026-12-04 결정: **조직마다 자기 팝빌 키**를 쓴다. 조직 대표·관리자가 조직 관리 화면의 **팩스(팝빌)**에 한 번 넣으면 그 조직 구성원 모두가 그 계정으로 보내고, 요금도 그 계정에서 나간다. 설정이 없는 조직은 직접 발송만 보인다.
+
+### 서버(한 번)
 
 | 이름 | 값 |
 |---|---|
-| `POPBILL_LINK_ID` | 팝빌 연동 아이디 |
-| `POPBILL_SECRET_KEY` | 비밀 키. 파일로 준다: `POPBILL_SECRET_KEY_FILE=/run/secrets/popbill_secret_key` |
-| `POPBILL_CORP_NUM` | 연동 회원 사업자번호 10자리 |
-| `POPBILL_SENDER_NUMBER` | 팝빌에 미리 등록한 발신번호. 등록하지 않으면 결과 코드 301 |
-| `POPBILL_TEST` | 기본 `true`(테스트 환경). 운영 전송은 `false`를 명시한다 |
+| `BZ_FAX_CRED_KEY` | 조직 비밀 키를 감싸는 서버 키(32바이트 base64url). api와 jobs에 같은 값. 파일로 준다: `BZ_FAX_CRED_KEY_FILE=/run/secrets/fax_cred_key` |
 
-비밀 파일은 환경별 덮어쓰기 compose 파일(스테이징 `compose.staging.yml`, 운영 `compose.production.yml`)이 `api` 서비스에 붙인다. 기본 `compose.yml`에는 넣지 않는다(키 파일이 없는 환경의 배포를 막지 않게, 양식 버킷 키와 같은 방식).
+- 없으면 팩스 자동 전송과 설정 화면이 꺼진다(설정 화면에 "이 서버는 쓰지 않습니다").
+- 바꾸면 저장된 조직 설정을 열 수 없다(전송이 409 `fax_setting_broken`). 각 조직이 비밀 키를 다시 저장해야 한다.
+- 예전 `POPBILL_*` 환경 변수는 쓰지 않는다.
+- 배포 순서: 마이그레이션 0048(`app.tenant_fax_setting`) 먼저, 새 api·jobs 나중.
+- 비밀 파일은 환경별 덮어쓰기 compose 파일(스테이징 `compose.staging.yml`, 운영 `compose.production.yml`)이 `api`·결과 확인 서비스에 붙인다. 기본 `compose.yml`에는 넣지 않는다(키 파일이 없는 환경의 배포를 막지 않게).
+
+### 조직(설정 화면)
+
+| 칸 | 값 |
+|---|---|
+| 연동 아이디 | 팝빌 LinkID |
+| 비밀 키 | 팝빌 SecretKey. 저장 뒤에는 다시 보여 주지 않는다. 바꿀 때만 입력 |
+| 사업자번호 | 연동 회원 사업자번호 10자리 |
+| 발신번호 | 팝빌에 미리 등록한 발신번호. 등록하지 않으면 결과 코드 301 |
+| 테스트 환경 | 기본 켜짐. 운영 전송은 끈다 |
+
+- 저장할 때 서버가 팝빌 토큰을 받아 확인한다. 틀리면 422 `fax_setting_rejected`로 저장하지 않는다.
+- 비밀 키는 `BZ_FAX_CRED_KEY`로 감싼 값만 DB에 둔다(KeyProvider 용도 `fax_credential`). 응답·로그·감사에 싣지 않는다.
+- API: `GET·PUT·DELETE /v1/tenant/fax-setting`(권한 `tenant.settings` = 대표·관리자). 저장·삭제는 감사 `fax_setting`.
+- `jobs fax:poll`은 조직마다 그 조직 설정으로 묻는다. 설정을 지운 조직의 열린 기록은 다시 저장할 때까지 그대로 둔다.
 
 결과 확인은 호스트 cron이 부른다(`audit-verify`와 같은 방식). 주소는 `bz_jobs` `pg_hba`에 허용한 것을 쓴다. 다른 cron 작업과 겹치는 시각이면 주소가 충돌한다.
 
@@ -46,7 +63,7 @@
 
 상주로 돌릴 때는 `jobs fax:poll --loop --interval 120`.
 
-팝빌 쪽 준비:
+팝빌 쪽 준비(조직마다):
 - 연동 회원 가입
 - 팩스 서비스(scope 160) 신청
 - 발신번호 등록

@@ -144,3 +144,52 @@ export async function transmissionsOf(tx: Tx, claimId: string): Promise<Transmis
                           where t.claim_id = ${claimId} order by t.seq, x.attempt`),
   );
 }
+
+/** 조직 팩스 설정(0048). 감싼 비밀 키는 업체를 만들 때만 쓰고 응답에 싣지 않는다 */
+export interface FaxSettingRow {
+  linkId: string;
+  secretSealed: Uint8Array;
+  corpNum: string;
+  senderNumber: string;
+  testMode: boolean;
+  updatedAt: string;
+}
+export async function faxSettingOf(tx: Tx): Promise<FaxSettingRow | undefined> {
+  // bytea: pg 는 Buffer, PGlite 는 Uint8Array(둘 다 Uint8Array)
+  return rowsOf<FaxSettingRow>(
+    await tx.execute(sql`select link_id as "linkId", secret_sealed as "secretSealed", corp_num as "corpNum",
+                                sender_number as "senderNumber", test_mode as "testMode", updated_at::text as "updatedAt"
+                           from app.tenant_fax_setting`),
+  )[0];
+}
+
+export async function upsertFaxSetting(
+  tx: Tx,
+  s: {
+    tenantId: string;
+    userId: string;
+    linkId: string;
+    secretSealed: Uint8Array | null;
+    corpNum: string;
+    senderNumber: string;
+    testMode: boolean;
+  },
+): Promise<boolean> {
+  // 비밀 키를 안 보내면(null) 저장된 값을 그대로 둔다. 처음 저장인데 없으면 0행 → 호출부가 거절
+  const r = await tx.execute(
+    s.secretSealed
+      ? sql`insert into app.tenant_fax_setting (tenant_id, link_id, secret_sealed, corp_num, sender_number, test_mode, updated_by_user_id)
+            values (${s.tenantId}, ${s.linkId}, ${Buffer.from(s.secretSealed)}::bytea, ${s.corpNum}, ${s.senderNumber}, ${s.testMode}, ${s.userId})
+            on conflict (tenant_id) do update set link_id = excluded.link_id, secret_sealed = excluded.secret_sealed,
+              corp_num = excluded.corp_num, sender_number = excluded.sender_number, test_mode = excluded.test_mode,
+              updated_by_user_id = excluded.updated_by_user_id returning 1`
+      : sql`update app.tenant_fax_setting set link_id = ${s.linkId}, corp_num = ${s.corpNum}, sender_number = ${s.senderNumber},
+              test_mode = ${s.testMode}, updated_by_user_id = ${s.userId} returning 1`,
+  );
+  return rowsOf(r).length > 0;
+}
+
+export async function deleteFaxSetting(tx: Tx): Promise<boolean> {
+  const r = await tx.execute(sql`delete from app.tenant_fax_setting returning 1`);
+  return rowsOf(r).length > 0;
+}

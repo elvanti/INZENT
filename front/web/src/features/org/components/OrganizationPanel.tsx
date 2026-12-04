@@ -16,10 +16,11 @@ import {
   useListMembersQuery,
   useRevokeAssistantAssignmentMutation,
 } from '../api';
+import { FaxSettingSection } from './FaxSettingSection';
 
 type Member = ListMembersApiResponse['members'][number];
 
-/** 조직 관리(소유자·관리자): 구성원 역할, 초대, 보조자 배정 */
+/** 조직 관리(소유자·관리자): 구성원 역할, 초대, 보조자 배정, 팩스(팝빌) 설정 */
 export function OrganizationPanel() {
   const active = useAppSelector(selectActiveMembership);
   if (!active || !roleCan(active.role, 'member.manage'))
@@ -29,6 +30,7 @@ export function OrganizationPanel() {
       <MembersSection myRole={active.role} />
       <InviteSection myRole={active.role} />
       <AssignSection />
+      {roleCan(active.role, 'tenant.settings') ? <FaxSettingSection /> : null}
     </div>
   );
 }

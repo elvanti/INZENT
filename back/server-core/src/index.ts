@@ -10,3 +10,4 @@ export * from './key-provider.js';
 export * from './rate-limit.js';
 export * from './fax/vendor.js';
 export * from './fax/popbill.js';
+export * from './fax/tenant.js';

@@ -12,9 +12,8 @@ import {
   formPdfStore,
   FsObjectStore,
   LocalKeyProvider,
-  popbillConfigFromEnv,
-  popbillFaxVendor,
   S3ObjectStore,
+  TenantFaxVendors,
 } from '@bozone/server-core';
 import { LogMailer } from './adapters/mailer/log.js';
 import { SmtpMailer, type SmtpMailerOptions } from './adapters/mailer/smtp.js';
@@ -202,8 +201,6 @@ export async function startServer(c: Config): Promise<Server> {
         }),
       )
     : formPdfDir(c.BZ_FORMS_DIR);
-  // 팝빌 설정이 없으면 팩스 자동 전송 꺼짐(loadConfig 가 일부만 있는 설정은 이미 거부했다)
-  const popbill = popbillConfigFromEnv(c).config;
   const app = await buildApp({
     logger: loggerOptions({ level: c.BZ_LOG_LEVEL }),
     trustProxyCidrs: c.BZ_TRUST_PROXY_CIDRS,
@@ -218,7 +215,8 @@ export async function startServer(c: Config): Promise<Server> {
       mailer: mailerOf(c),
       objectStore,
       formPdf,
-      faxVendor: popbill ? popbillFaxVendor(popbill) : undefined,
+      // 조직마다 자기 팝빌 키(설정 화면). 서버 키가 없으면 팩스 자동 전송·설정이 꺼진다
+      faxVendors: c.BZ_FAX_CRED_KEY ? new TenantFaxVendors(new LocalKeyProvider(c.BZ_FAX_CRED_KEY)) : undefined,
       webBaseUrl: c.BZ_WEB_BASE_URL,
       allowedOrigins: c.BZ_ALLOWED_ORIGINS,
     },

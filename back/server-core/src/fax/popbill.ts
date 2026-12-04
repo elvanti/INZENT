@@ -70,6 +70,11 @@ export function popbillFaxVendor(cfg: PopbillConfig, doFetch: Fetch = fetch, now
   }
 
   return {
+    async verify() {
+      token = null; // 저장 전 확인은 늘 새로 받는다(키를 바꿨을 수 있다)
+      await bearer();
+    },
+
     async send({ pdf, fileName, receiver, requestNo }) {
       const form = new FormData();
       form.append(
@@ -114,40 +119,6 @@ export function popbillFaxVendor(cfg: PopbillConfig, doFetch: Fetch = fetch, now
       if (!r) return null;
       return mapResult(r);
     },
-  };
-}
-
-/** 비밀 값 이름(`<이름>_FILE` 로도 받는다) */
-export const POPBILL_SECRET_KEYS = ['POPBILL_SECRET_KEY'] as const;
-
-/**
- * 환경 변수에서 팝빌 설정. 하나도 없으면 null(팩스 자동 전송 꺼짐), 일부만 있으면 오류 목록.
- * POPBILL_LINK_ID·POPBILL_SECRET_KEY·POPBILL_CORP_NUM·POPBILL_SENDER_NUMBER, POPBILL_TEST(기본 true — 운영은 'false' 를 명시)
- */
-const POPBILL_KEYS = ['POPBILL_LINK_ID', 'POPBILL_SECRET_KEY', 'POPBILL_CORP_NUM', 'POPBILL_SENDER_NUMBER'] as const;
-type PopbillEnv = Readonly<Partial<Record<(typeof POPBILL_KEYS)[number] | 'POPBILL_TEST', string>>>;
-
-export function popbillConfigFromEnv(env: PopbillEnv): { config: PopbillConfig | null; issues: string[] } {
-  const keys = POPBILL_KEYS;
-  const missing = keys.filter((k) => !env[k]);
-  if (missing.length === keys.length) return { config: null, issues: [] };
-  if (missing.length)
-    return { config: null, issues: missing.map((k) => `${k}: 팝빌 설정의 나머지 값이 있는데 비어 있다`) };
-  const issues: string[] = [];
-  if (!/^\d{10}$/.test(popbillDigits(env.POPBILL_CORP_NUM!))) issues.push('POPBILL_CORP_NUM: 사업자번호 10자리');
-  if (!/^\d{8,12}$/.test(popbillDigits(env.POPBILL_SENDER_NUMBER!)))
-    issues.push('POPBILL_SENDER_NUMBER: 전화번호 형식');
-  if (!['true', 'false', undefined].includes(env.POPBILL_TEST)) issues.push("POPBILL_TEST: 'true' 또는 'false'");
-  if (issues.length) return { config: null, issues };
-  return {
-    config: {
-      linkId: env.POPBILL_LINK_ID!,
-      secretKey: env.POPBILL_SECRET_KEY!,
-      corpNum: env.POPBILL_CORP_NUM!,
-      senderNumber: env.POPBILL_SENDER_NUMBER!,
-      test: env.POPBILL_TEST !== 'false',
-    },
-    issues: [],
   };
 }
 
