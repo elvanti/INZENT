@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 const CHANNELS = ['self_manual'] as const;
+const ALL_CHANNELS = ['self_manual', 'popbill_fax'] as const;
 const DELIVERY_STATUSES = ['queued', 'sending', 'delivered', 'failed', 'canceled'] as const;
 const CLAIM_STATUSES = [
   'draft',
@@ -33,13 +34,15 @@ export type RecordOutcomeBody = z.infer<typeof RecordOutcomeIn>;
 export const TransmissionOut = z.object({
   id: z.uuid(),
   claimTargetId: z.uuid(),
-  channel: z.enum(CHANNELS),
+  channel: z.enum(ALL_CHANNELS),
   requestNo: z.string(),
   status: z.enum(DELIVERY_STATUSES),
   attempt: z.number().int(),
   receiverNumber: z.string().nullable(),
   note: z.string().nullable(),
   evidenceFileId: z.uuid().nullable(),
+  /** 팩스 업체 결과 코드(팝빌 result: 100 성공, 504 잘못된 번호 등). 수기 기록·결과 전에는 null */
+  vendorResultCode: z.number().int().nullable(),
   recordedAt: z.string(),
 });
 export type TransmissionDto = z.infer<typeof TransmissionOut>;
@@ -51,11 +54,18 @@ export const RecordOutcomeOut = z.object({
   targetStatus: z.enum(TARGET_STATUSES),
   claimStatus: z.enum(CLAIM_STATUSES),
 });
+export const SendFaxQuery = z.object({
+  /** 멱등 키(전송 한 번마다 새로). 팝빌 requestNum 으로도 쓴다(36자 이하) */
+  requestNo: z.string().regex(/^[A-Za-z0-9_-]{8,36}$/),
+});
+
 export type RecordOutcomeDto = z.infer<typeof RecordOutcomeOut>;
 
 export const ClaimDeliveryOut = z.object({
   claimId: z.uuid(),
   claimStatus: z.enum(CLAIM_STATUSES),
+  /** 팩스 자동 전송(팝빌)이 설정돼 있으면 true — 화면이 '팩스로 보내기'를 보일지 정한다 */
+  faxAutoSend: z.boolean(),
   /** 대상(보험사) 상태 집계 */
   summary: z.object({
     total: z.number().int(),

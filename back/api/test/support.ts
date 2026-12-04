@@ -110,6 +110,8 @@ export async function startTestApp(
     bodies?: unknown[];
     /** 보험사 원본 양식 PDF 찾기(form-pdfs) */
     formPdf?: AuthDeps['formPdf'];
+    /** 팩스 업체(가짜 팝빌) */
+    faxVendor?: AuthDeps['faxVendor'];
   } = {},
 ): Promise<TestApp> {
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
@@ -136,6 +138,7 @@ export async function startTestApp(
     mailer: opts.mailer ?? { send: async (m) => (mails.push(m), { messageId: String(mails.length) }) },
     objectStore: new FakeObjectStore(),
     ...(opts.formPdf && { formPdf: opts.formPdf }),
+    ...(opts.faxVendor && { faxVendor: opts.faxVendor }),
     webBaseUrl: ORIGIN,
     allowedOrigins: [ORIGIN],
     now: () => clock.now,

@@ -7,7 +7,15 @@ import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/
 import type { Mailer } from '@bozone/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { formPdfDir, formPdfStore, FsObjectStore, LocalKeyProvider, S3ObjectStore } from '@bozone/server-core';
+import {
+  formPdfDir,
+  formPdfStore,
+  FsObjectStore,
+  LocalKeyProvider,
+  popbillConfigFromEnv,
+  popbillFaxVendor,
+  S3ObjectStore,
+} from '@bozone/server-core';
 import { LogMailer } from './adapters/mailer/log.js';
 import { SmtpMailer, type SmtpMailerOptions } from './adapters/mailer/smtp.js';
 import { buildApp, type App } from './app.js';
@@ -194,6 +202,8 @@ export async function startServer(c: Config): Promise<Server> {
         }),
       )
     : formPdfDir(c.BZ_FORMS_DIR);
+  // 팝빌 설정이 없으면 팩스 자동 전송 꺼짐(loadConfig 가 일부만 있는 설정은 이미 거부했다)
+  const popbill = popbillConfigFromEnv(c).config;
   const app = await buildApp({
     logger: loggerOptions({ level: c.BZ_LOG_LEVEL }),
     trustProxyCidrs: c.BZ_TRUST_PROXY_CIDRS,
@@ -208,6 +218,7 @@ export async function startServer(c: Config): Promise<Server> {
       mailer: mailerOf(c),
       objectStore,
       formPdf,
+      faxVendor: popbill ? popbillFaxVendor(popbill) : undefined,
       webBaseUrl: c.BZ_WEB_BASE_URL,
       allowedOrigins: c.BZ_ALLOWED_ORIGINS,
     },

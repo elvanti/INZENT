@@ -40,3 +40,17 @@ export function newRequestNo(): string {
 export function pdfFileName(claimNo: number, insurerName: string): string {
   return `청구${claimNo}_${insurerName.replace(/[\\/:*?"<>|\s]+/g, '')}.pdf`;
 }
+
+/** 팝빌 결과 코드(전송 실패) 안내. 모르는 코드는 일반 문구 */
+const FAX_RESULT: Record<number, string> = {
+  503: '보험사 팩스가 통화 중이었습니다',
+  504: '받는 팩스 번호가 잘못되었습니다',
+  505: '보험사 팩스가 응답하지 않았습니다',
+  507: '보험사 팩스가 수신을 거부했습니다',
+  508: '통신망이 혼잡했습니다',
+  513: '없는 번호입니다',
+  516: '받는 번호가 팩스 기기가 아닙니다',
+};
+export function faxResultText(code: number | null): string {
+  return (code !== null && FAX_RESULT[code]) || '팩스 전송에 실패했습니다';
+}

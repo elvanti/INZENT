@@ -3,7 +3,7 @@
 // 채널 코드(DB enum delivery_channel)와 어댑터를 더한다. 어댑터는 modules/를 import하지 않는다(ARCHITECTURE A3).
 
 /** DB enum app.delivery_channel 과 같은 값 */
-export type DeliveryChannelCode = 'self_manual';
+export type DeliveryChannelCode = 'self_manual' | 'popbill_fax';
 
 export interface DeliveryChannel {
   readonly code: DeliveryChannelCode;

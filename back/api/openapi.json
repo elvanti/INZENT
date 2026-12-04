@@ -3894,6 +3894,374 @@
         }
       }
     },
+    "/v1/claim-targets/{targetId}/fax": {
+      "post": {
+        "operationId": "sendClaimFax",
+        "tags": ["delivery"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,36}$"
+            },
+            "in": "query",
+            "name": "requestNo",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "targetId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transmission": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "claimTargetId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        "requestNo": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["queued", "sending", "delivered", "failed", "canceled"]
+                        },
+                        "attempt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "receiverNumber": {
+                          "type": ["string", "null"]
+                        },
+                        "note": {
+                          "type": ["string", "null"]
+                        },
+                        "evidenceFileId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "vendorResultCode": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "recordedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "claimTargetId",
+                        "channel",
+                        "requestNo",
+                        "status",
+                        "attempt",
+                        "receiverNumber",
+                        "note",
+                        "evidenceFileId",
+                        "vendorResultCode",
+                        "recordedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "targetStatus": {
+                      "type": "string",
+                      "enum": ["pending", "document_ready", "queued", "sending", "delivered", "failed", "canceled"]
+                    },
+                    "claimStatus": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "awaiting_signature",
+                        "signed",
+                        "document_ready",
+                        "sending",
+                        "sent",
+                        "partially_failed",
+                        "failed",
+                        "canceled"
+                      ]
+                    }
+                  },
+                  "required": ["transmission", "replayed", "targetStatus", "claimStatus"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transmission": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "claimTargetId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        "requestNo": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["queued", "sending", "delivered", "failed", "canceled"]
+                        },
+                        "attempt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "receiverNumber": {
+                          "type": ["string", "null"]
+                        },
+                        "note": {
+                          "type": ["string", "null"]
+                        },
+                        "evidenceFileId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "vendorResultCode": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "recordedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "claimTargetId",
+                        "channel",
+                        "requestNo",
+                        "status",
+                        "attempt",
+                        "receiverNumber",
+                        "note",
+                        "evidenceFileId",
+                        "vendorResultCode",
+                        "recordedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "targetStatus": {
+                      "type": "string",
+                      "enum": ["pending", "document_ready", "queued", "sending", "delivered", "failed", "canceled"]
+                    },
+                    "claimStatus": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "awaiting_signature",
+                        "signed",
+                        "document_ready",
+                        "sending",
+                        "sent",
+                        "partially_failed",
+                        "failed",
+                        "canceled"
+                      ]
+                    }
+                  },
+                  "required": ["transmission", "replayed", "targetStatus", "claimStatus"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transmission": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "claimTargetId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        "requestNo": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["queued", "sending", "delivered", "failed", "canceled"]
+                        },
+                        "attempt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "receiverNumber": {
+                          "type": ["string", "null"]
+                        },
+                        "note": {
+                          "type": ["string", "null"]
+                        },
+                        "evidenceFileId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "vendorResultCode": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "recordedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "claimTargetId",
+                        "channel",
+                        "requestNo",
+                        "status",
+                        "attempt",
+                        "receiverNumber",
+                        "note",
+                        "evidenceFileId",
+                        "vendorResultCode",
+                        "recordedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "targetStatus": {
+                      "type": "string",
+                      "enum": ["pending", "document_ready", "queued", "sending", "delivered", "failed", "canceled"]
+                    },
+                    "claimStatus": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "awaiting_signature",
+                        "signed",
+                        "document_ready",
+                        "sending",
+                        "sent",
+                        "partially_failed",
+                        "failed",
+                        "canceled"
+                      ]
+                    }
+                  },
+                  "required": ["transmission", "replayed", "targetStatus", "claimStatus"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/claim-targets/{targetId}/transmissions": {
       "post": {
         "operationId": "recordDeliveryOutcome",
@@ -3993,7 +4361,7 @@
                         },
                         "channel": {
                           "type": "string",
-                          "enum": ["self_manual"]
+                          "enum": ["self_manual", "popbill_fax"]
                         },
                         "requestNo": {
                           "type": "string"
@@ -4025,6 +4393,18 @@
                             }
                           ]
                         },
+                        "vendorResultCode": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "recordedAt": {
                           "type": "string"
                         }
@@ -4039,6 +4419,7 @@
                         "receiverNumber",
                         "note",
                         "evidenceFileId",
+                        "vendorResultCode",
                         "recordedAt"
                       ],
                       "additionalProperties": false
@@ -4093,7 +4474,7 @@
                         },
                         "channel": {
                           "type": "string",
-                          "enum": ["self_manual"]
+                          "enum": ["self_manual", "popbill_fax"]
                         },
                         "requestNo": {
                           "type": "string"
@@ -4125,6 +4506,18 @@
                             }
                           ]
                         },
+                        "vendorResultCode": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "recordedAt": {
                           "type": "string"
                         }
@@ -4139,6 +4532,7 @@
                         "receiverNumber",
                         "note",
                         "evidenceFileId",
+                        "vendorResultCode",
                         "recordedAt"
                       ],
                       "additionalProperties": false
@@ -4216,6 +4610,9 @@
                         "failed",
                         "canceled"
                       ]
+                    },
+                    "faxAutoSend": {
+                      "type": "boolean"
                     },
                     "summary": {
                       "type": "object",
@@ -4310,7 +4707,7 @@
                                 },
                                 "channel": {
                                   "type": "string",
-                                  "enum": ["self_manual"]
+                                  "enum": ["self_manual", "popbill_fax"]
                                 },
                                 "requestNo": {
                                   "type": "string"
@@ -4342,6 +4739,18 @@
                                     }
                                   ]
                                 },
+                                "vendorResultCode": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "recordedAt": {
                                   "type": "string"
                                 }
@@ -4356,6 +4765,7 @@
                                 "receiverNumber",
                                 "note",
                                 "evidenceFileId",
+                                "vendorResultCode",
                                 "recordedAt"
                               ],
                               "additionalProperties": false
@@ -4367,7 +4777,7 @@
                       }
                     }
                   },
-                  "required": ["claimId", "claimStatus", "summary", "targets"],
+                  "required": ["claimId", "claimStatus", "faxAutoSend", "summary", "targets"],
                   "additionalProperties": false
                 }
               }

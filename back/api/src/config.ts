@@ -1,6 +1,6 @@
 // 서버 설정(환경 변수). 잘못되면 시작 전에 멈춘다(fail fast). 비밀 값은 env.md·시크릿 저장소로만 주입하고 커밋하지 않는다.
 import { statSync } from 'node:fs';
-import { readSecretFiles } from '@bozone/server-core';
+import { popbillConfigFromEnv, readSecretFiles } from '@bozone/server-core';
 import { BlockList, isIP } from 'node:net';
 import { z } from 'zod';
 
@@ -170,6 +170,14 @@ const Env = z
     BZ_FORMS_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
     BZ_FORMS_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     BZ_FORMS_DIR: dirPath,
+    /**
+     * 팝빌 팩스 자동 전송(N19). 넷 다 없으면 꺼짐(설계사 직접 발송만), 일부만 있으면 오류. POPBILL_TEST 기본 true — 운영 전송은 'false' 를 명시
+     */
+    POPBILL_LINK_ID: z.string().min(1).optional(),
+    POPBILL_SECRET_KEY: z.string().min(1).optional(),
+    POPBILL_CORP_NUM: z.string().min(1).optional(),
+    POPBILL_SENDER_NUMBER: z.string().min(1).optional(),
+    POPBILL_TEST: z.enum(['true', 'false']).optional(),
     /** 메일 어댑터(D-048). log: 개발 전용(본문·링크 토큰을 콘솔에 찍으므로 운영 금지), smtp: 운영(SES SMTP)·로컬 mailpit */
     BZ_MAILER: z.enum(['log', 'smtp']).optional(),
     BZ_SMTP_HOST: z.string().min(1).optional(),
@@ -342,6 +350,7 @@ const SECRET_KEYS = [
   'BZ_KEK_LOCAL_KEY',
   'BZ_KMS_ACCESS_KEY_ID',
   'BZ_KMS_SECRET_ACCESS_KEY',
+  'POPBILL_SECRET_KEY',
 ] as const;
 
 /** api 가 읽는 env 이름 전부(스키마 + 비밀 `_FILE` + 거부용 마이그레이터). tooling/compose 검사가 compose env 키와 대조한다 */
@@ -378,6 +387,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, opts: { warn?: (message: s
   // 권한 경고는 실패해도 먼저 알린다(같이 고칠 수 있게)
   for (const w of files.warnings) warn(w);
   const r = Env.safeParse(files.env);
+  issues.push(...popbillConfigFromEnv(files.env).issues);
   if (!r.success) issues.push(...r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`));
   // 운영은 신뢰 프록시를 반드시 정한다(R45 P1): 비어 있으면 nginx 뒤에서 모든 요청이 한 IP 로 묶여 속도 제한 키가 하나가 되고,
   // 정상 부하나 공격자 한 명이 모두를 429 로 막는다. 프록시 없이 직접 노출하는 구성만 'none' 을 명시한다

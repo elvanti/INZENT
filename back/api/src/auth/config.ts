@@ -19,6 +19,8 @@ export interface AuthDeps {
   objectStore: ObjectStore;
   /** 보험사 원본 양식 PDF(양식 전용 버킷 또는 개발 폴더, 내용 해시로 찾기). 없으면 원본 양식 PDF 없음 */
   formPdf?: import('@bozone/server-core').FormPdfSource;
+  /** 팩스 업체(팝빌). 없으면 팩스 자동 전송이 503 fax_unavailable */
+  faxVendor?: import('@bozone/server-core').FaxVendor;
   /** 재설정 링크의 웹 주소(예: https://app.example.com) */
   webBaseUrl: string;
   /** refresh·logout(쿠키만으로 동작)의 Origin 허용 목록(CSRF, stack §7-1a) */

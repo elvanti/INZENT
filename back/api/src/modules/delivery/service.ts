@@ -3,6 +3,8 @@
 // 수신처·메모·파일 id를 넣지 않는다. 멱등: 같은 requestNo + 같은 내용은 새로 만들지 않고 같은 결과(replayed), 다른 내용은 409.
 // R30 이전 경로: AppError·mapPgError(core/)가 아직 없어 HttpError(http-error.ts)와 이 파일의 mapDeliveryError를 쓴다.
 import type { TenantCtx } from '@bozone/db';
+import { FaxRejectedError, type FaxVendor } from '@bozone/server-core';
+import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import { DELIVERY_CHANNELS, DeliveryInputError } from '../../adapters/delivery/index.js';
 import { audit } from '../../audit.js';
@@ -13,9 +15,11 @@ import {
   findByRequestNo,
   insertQueued,
   liveDocument,
+  liveDocumentHash,
   lockRequest,
   load,
   setStatus,
+  setVendorReceipt,
   statusesAfter,
   targetOf,
   targetsOf,
@@ -61,8 +65,114 @@ function mapDeliveryError(e: unknown): never {
 const iso = (ts: string) => new Date(ts).toISOString();
 const dto = (r: TransmissionRow): TransmissionDto => ({ ...r, recordedAt: iso(r.recordedAt) });
 
+/** 팩스로 보낼 PDF 최대 크기(팝빌은 상한을 밝히지 않는다. 청구서 묶음은 보통 수 MB) */
+export const FAX_PDF_MAX_BYTES = 20 * 1024 * 1024;
+const isPdf = (b: Uint8Array) => b.length > 5 && Buffer.from(b.subarray(0, 5)).toString('latin1') === '%PDF-';
+
 export class DeliveryService {
-  constructor(private readonly db: DbRunner) {}
+  constructor(
+    private readonly db: DbRunner,
+    private readonly fax?: FaxVendor,
+  ) {}
+
+  /**
+   * 팝빌 팩스 전송: queued 기록을 커밋한 뒤 PDF를 업체에 넘기고(저장하지 않는다) 접수 번호와 함께 sending, 거절이면 failed.
+   * 업체 응답을 못 받으면(네트워크·5xx) queued 로 두고 202 — 결과 확인 작업(jobs fax:poll)이 requestNo 로 업체에 물어 정리한다.
+   * 같은 requestNo 재요청은 다시 보내지 않고 지금 상태를 돌려준다.
+   */
+  async sendFax(
+    req: FastifyRequest,
+    ctx: TenantCtx,
+    targetId: string,
+    requestNo: string,
+    pdf: Uint8Array,
+  ): Promise<{ out: RecordOutcomeDto; status: 200 | 201 | 202 }> {
+    const fax = this.fax;
+    if (!fax)
+      throw new HttpError(
+        409,
+        'fax_unavailable',
+        '팩스 자동 전송이 설정되지 않았습니다. 직접 보내고 결과를 기록해 주세요.',
+      );
+    if (!isPdf(pdf)) throw new HttpError(400, 'pdf_required', 'PDF 파일만 보낼 수 있습니다.');
+
+    const started = await this.db
+      .tenant(ctx, async (tx) => {
+        await lockRequest(tx, ctx.tenantId, requestNo);
+        const target = await targetOf(tx, targetId);
+        if (!target) throw new HttpError(404, 'not_found', '청구 대상을 찾을 수 없습니다.');
+        const prior = await findByRequestNo(tx, requestNo);
+        if (prior) {
+          if (prior.claimTargetId !== targetId || prior.channel !== 'popbill_fax')
+            throw new HttpError(409, 'request_no_conflict', '같은 requestNo로 다른 내용이 이미 기록되었습니다.');
+          return { kind: 'replay' as const, out: await this.result(tx, prior, true) };
+        }
+        if (!target.faxNumber)
+          throw new HttpError(
+            409,
+            'fax_number_missing',
+            '이 보험사는 접수 팩스 번호가 없습니다. 직접 보내고 결과를 기록해 주세요.',
+          );
+        const doc = await liveDocumentHash(tx, targetId);
+        if (!doc) throw new HttpError(409, 'documents_missing', '이 대상에 전송할 문서가 없습니다.');
+        // 생성한 청구서 묶음 그대로만 보낸다(다른 PDF를 보험사 팩스로 보내는 경로가 되지 않게)
+        if (createHash('sha256').update(pdf).digest('hex') !== doc.sha256)
+          throw new HttpError(
+            409,
+            'pdf_mismatch',
+            '보낼 PDF가 이 보험사용으로 만든 청구서와 다릅니다. 화면을 새로 고친 뒤 다시 보내 주세요.',
+          );
+        const id = await insertQueued(tx, {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          targetId,
+          documentId: doc.id,
+          channel: 'popbill_fax',
+          requestNo,
+          receiverNumber: target.faxNumber,
+          note: null,
+          evidenceFileId: null,
+        });
+        if (!id) throw new HttpError(409, 'request_no_conflict', '이미 사용된 requestNo입니다.');
+        await audit(tx, req, {
+          action: 'delivery_record',
+          tenantId: ctx.tenantId,
+          actorId: ctx.userId,
+          entityType: 'claim_transmission',
+          entityId: id,
+          meta: { outcome: 'queued', method: 'popbill_fax' },
+        });
+        return { kind: 'new' as const, id, receiver: target.faxNumber };
+      })
+      .catch(mapDeliveryError);
+    if (started.kind === 'replay') return { out: started.out, status: 200 };
+
+    let next: { receiptNo: string } | { rejected: FaxRejectedError } | null;
+    try {
+      next = await fax.send({ pdf, fileName: `claim-${requestNo}.pdf`, receiver: started.receiver, requestNo });
+    } catch (e) {
+      if (e instanceof FaxRejectedError) next = { rejected: e };
+      else {
+        // 접수됐는지 모른다: queued 로 두고 결과 확인 작업에 맡긴다(오류 내용에 PDF·번호가 섞이지 않게 이름만 남긴다)
+        req.log.warn({ err: { name: (e as Error)?.name } }, 'fax vendor send failed (outcome unknown)');
+        next = null;
+      }
+    }
+    const out = await this.db
+      .tenant(ctx, async (tx) => {
+        if (next && 'receiptNo' in next) await setVendorReceipt(tx, started.id, next.receiptNo);
+        else if (next) await setStatus(tx, started.id, 'failed');
+        return this.result(tx, await load(tx, started.id), false);
+      })
+      .catch(mapDeliveryError);
+    if (next && 'rejected' in next)
+      throw new HttpError(
+        422,
+        'fax_rejected',
+        `팩스 업체가 접수를 거절했습니다(${next.rejected.code}). 다시 보내거나 직접 보내고 결과를 기록해 주세요.`,
+      );
+    return { out, status: next ? 201 : 202 };
+  }
 
   /** 수기 결과 기록: queued → sending → delivered|failed를 한 트랜잭션에서(대상·청구 상태는 DB 트리거가 따라 움직인다) */
   async recordOutcome(
@@ -159,6 +269,7 @@ export class DeliveryService {
         return {
           claimId,
           claimStatus: cs as ClaimDeliveryDto['claimStatus'],
+          faxAutoSend: this.fax !== undefined,
           summary: {
             total: targets.length,
             delivered: count('delivered'),

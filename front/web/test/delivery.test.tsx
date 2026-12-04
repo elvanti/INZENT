@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 /** 서버 역할(상태 보유). claim 상태는 transitionClaim·recordDeliveryOutcome 호출로 바뀐다 */
-function server(o: { status?: string; fail?: [number, string] | null; owner?: string; onUpload?: () => void } = {}) {
+function server(o: { status?: string; fail?: [number, string] | null; owner?: string; onUpload?: () => void; autoFax?: boolean } = {}) {
   const s = {
     status: o.status ?? 'document_ready',
     version: 8,
@@ -76,6 +76,7 @@ function server(o: { status?: string; fail?: [number, string] | null; owner?: st
     uploads: 0,
     order: [] as string[],
     requestNos: [] as string[],
+    faxBytes: [] as Uint8Array[],
   };
   const claim = () => ({
     id: CL, claimNo: 7, line: 'non_life', status: s.status, tab: null, insuredName: '홍길동', insuredCustomerId: null, ownerUserId: o.owner ?? USER, targetCount: 3,
@@ -87,13 +88,13 @@ function server(o: { status?: string; fail?: [number, string] | null; owner?: st
       { seq: 3, insurerId: 3, insurerName: '마바화재', faxNumber: null, isGroupInsurance: false, status: s.targets[2]!.status },
     ],
   });
-  const routes: Record<string, (b: unknown) => [number, unknown]> = {
+  const routes: Record<string, (b: unknown, init: RequestInit) => [number, unknown]> = {
     [`GET /v1/claims/${CL}`]: () => [200, claim()],
     [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],
     [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
     [`GET /v1/insurers?line=non_life`]: () => [200, { items: INSURERS }],
     [`GET /v1/claims/${CL}/delivery`]: () => [200, {
-      claimId: CL, claimStatus: s.status,
+      claimId: CL, claimStatus: s.status, faxAutoSend: o.autoFax === true,
       summary: { total: 3, delivered: 0, failed: 0, canceled: 0, inProgress: 3 },
       targets: s.targets.map((t, i) => ({ claimTargetId: TG[i], seq: i + 1, insurerId: i + 1, status: t.status, documentFileId: FILE[i], transmissions: t.tx })),
     }],
@@ -127,7 +128,19 @@ function server(o: { status?: string; fail?: [number, string] | null; owner?: st
       return [201, { transmission: t.tx.at(-1), replayed: false, targetStatus: body.outcome, claimStatus: s.status }];
     };
   });
-  const api = fakeApi(routes as never);
+  TG.forEach((id, i) => {
+    // 팩스 자동 전송(쿼리 requestNo 는 매번 달라 아래 Proxy 가 '?*' 키로 찾는다)
+    routes[`POST /v1/claim-targets/${id}/fax?*`] = (_b, init) => {
+      s.order.push(`fax:${i + 1}`);
+      s.faxBytes.push(new Uint8Array(init.body as ArrayBuffer));
+      if (s.status !== 'sending') return [409, { error: { code: 'claim_not_sending', message: '서버 메시지' } }];
+      const t = s.targets[i]!;
+      t.tx.push({ id: `f${t.tx.length}`, claimTargetId: id, channel: 'popbill_fax', requestNo: 'x', status: 'sending', attempt: t.tx.length + 1, receiverNumber: '0212345678', note: null, evidenceFileId: null, vendorResultCode: null, recordedAt: 'now' } as unknown as Tx);
+      t.status = 'sending';
+      return [201, { transmission: t.tx.at(-1), replayed: false, targetStatus: 'sending', claimStatus: s.status }];
+    };
+  });
+  const api = fakeApi(new Proxy(routes, { get: (r, k: string) => r[k] ?? r[`${k.split('?')[0]}?*`] }) as never);
   return { s, api };
 }
 const card = async (name: string) => within(await screen.findByRole('article', { name: `${name} 발송` }));
@@ -213,17 +226,24 @@ describe('수동 발송 화면', () => {
     click.mockRestore();
   });
 
-  it('Web Share 지원 시 PDF를 파일로 공유한다', async () => {
+  it('팩스 앱으로 보내기: 접수 팩스 번호를 복사하고 PDF를 공유한다(모바일팩스 등은 API가 없어 공유 창으로 넘긴다)', async () => {
     signedIn(fresh());
     server();
     const share = vi.fn(async () => undefined);
-    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share, canShare: () => true }));
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal(
+      'navigator',
+      Object.assign(Object.create(navigator), { share, canShare: () => true, clipboard: { writeText } }),
+    );
     renderApp(`/claims/${CL}`);
     const a = await card('가나손해보험');
-    fireEvent.click((await a.findAllByRole('button', { name: '공유' }))[0]!);
+    fireEvent.click(await a.findByRole('button', { name: '팩스 앱으로 보내기' }));
     await waitFor(() => expect(share).toHaveBeenCalledOnce());
-    const arg = (share.mock.calls[0] as unknown as [{ files: File[] }])[0];
+    expect(writeText).toHaveBeenCalledWith('02-1234-5678');
+    const arg = (share.mock.calls[0] as unknown as [{ files: File[]; text?: string }])[0];
     expect(arg.files[0]!.type).toBe('application/pdf');
+    expect(arg.text).toBe('02-1234-5678'); // 번호를 공유 본문으로 같이 넘긴다(받는 앱이 번호 칸에 채울 수 있게)
+    expect(await screen.findByText(/팩스 앱에서 붙여 넣어 보낸 뒤/)).toBeTruthy();
   });
 
   it('결과 기록: 먼저 기록 → claim_not_sending 이면 transitionClaim(sending) → 다시 기록, requestNo 형식, 다음 대상은 전이 없이 기록', async () => {
@@ -312,6 +332,34 @@ describe('수동 발송 화면', () => {
     fireEvent.click(a.getByRole('button', { name: '결과 기록' }));
     await waitFor(() => expect(s.requestNos).toHaveLength(1));
     expect(s.requestNos[0]).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+  });
+
+  it('팩스 자동 전송: 이 기기에서 푼 PDF 를 서버로(저장소·store 0), claim_not_sending 이면 전이 뒤 다시, 전송 중 안내', async () => {
+    signedIn(fresh());
+    const { s } = server({ autoFax: true });
+    renderApp(`/claims/${CL}`);
+    const a = await card('가나손해보험');
+    fireEvent.click(await a.findByRole('button', { name: '팩스로 보내기' }));
+    expect(await a.findByText(/팩스를 보내는 중입니다/)).toBeTruthy();
+    expect(s.order).toEqual(['fax:1', 'status:sending', 'fax:1']);
+    expect(Array.from(s.faxBytes[1]!)).toEqual(Array.from(PDF));
+    expect(a.queryByRole('button', { name: '팩스로 보내기' })).toBeNull();
+    expect(a.getByText('팩스 전송 중')).toBeTruthy();
+    const { store } = await import('../src/state/store');
+    expect(JSON.stringify(store.getState())).not.toContain('테스트 청구서 평문');
+    expect(Object.keys(store.getState().api.mutations)).toEqual([]);
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+    // 고정 팩스가 없는 보험사(customer_issued)에는 자동 전송 버튼이 없다
+    expect((await card('다라생명')).queryByRole('button', { name: '팩스로 보내기' })).toBeNull();
+  });
+
+  it('팩스 자동 전송이 꺼져 있으면 버튼이 없다(직접 발송·결과 기록만)', async () => {
+    signedIn(fresh());
+    server();
+    renderApp(`/claims/${CL}`);
+    const a = await card('가나손해보험');
+    expect(await a.findByRole('button', { name: '결과 기록' })).toBeTruthy();
+    expect(a.queryByRole('button', { name: '팩스로 보내기' })).toBeNull();
   });
 
   it('담당 설계사가 아니면 PDF·기록 없이 안내만', async () => {
