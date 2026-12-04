@@ -77,7 +77,11 @@ const iso = (ts: string) => new Date(ts).toISOString();
 const dto = (r: TransmissionRow): TransmissionDto => ({ ...r, recordedAt: iso(r.recordedAt) });
 
 const faxUnavailable = () =>
-  new HttpError(409, 'fax_unavailable', '팩스 자동 전송이 설정되지 않았습니다. 직접 보내고 결과를 기록해 주세요.');
+  new HttpError(
+    409,
+    'fax_unavailable',
+    '팩스 키가 등록되지 않았습니다. 개인은 본인이, 조직은 대표·관리자가 팩스(팝빌) 설정에서 등록해 주세요. 지금은 팩스 앱으로 보내고 결과를 기록할 수 있습니다.',
+  );
 
 /** 팩스로 보낼 PDF 최대 크기(팝빌은 상한을 밝히지 않는다. 청구서 묶음은 보통 수 MB) */
 export const FAX_PDF_MAX_BYTES = 20 * 1024 * 1024;

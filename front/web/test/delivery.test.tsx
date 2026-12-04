@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { encryptBytesForRecipients, envelopeBytes, keystore } from '../src/platform/keystore';
 import { downloadPdf } from '../src/features/delivery/browser';
-import { faxGuideOf, newRequestNo, receiverNumberError } from '../src/features/delivery/model';
+import { faxGuideOf, faxKeyMissingText, newRequestNo, receiverNumberError } from '../src/features/delivery/model';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
 configure({ asyncUtilTimeout: 20_000 });
@@ -224,6 +224,27 @@ describe('수동 발송 화면', () => {
     expect(Object.keys(store.getState().api.mutations)).toEqual([]);
     expect(api.calls.filter((c) => /^(POST|PUT|PATCH|DELETE) /.test(c.key))).toEqual([]);
     click.mockRestore();
+  });
+
+  it('조직 팩스 키가 없으면 미등록 안내와 함께 자동 전송 버튼은 없고, 팩스 앱으로 보내기는 남는다', async () => {
+    signedIn(fresh());
+    server();
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share: vi.fn(), canShare: () => true }));
+    renderApp(`/claims/${CL}`);
+    const a = await card('가나손해보험');
+    // 개인 사용자는 본인이 등록한다(등록 화면 링크)
+    expect(await screen.findByText(/본인의 팝빌 키를 등록하면/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: '팩스 키 등록하러 가기' })).toBeTruthy();
+    expect(a.queryByRole('button', { name: '팩스로 보내기' })).toBeNull();
+    expect(a.getByRole('button', { name: '팩스 앱으로 보내기' })).toBeTruthy();
+  });
+
+  it('팩스 키 미등록 안내: 개인은 본인, 조직 대표·관리자는 조직 키 등록, 조직 설계사는 조직장에게 요청', () => {
+    expect(faxKeyMissingText('solo', true)).toMatch(/본인의 팝빌 키/);
+    expect(faxKeyMissingText('org', true)).toMatch(/구성원 모두가/);
+    expect(faxKeyMissingText('org', false)).toMatch(/조직장\(대표·관리자\)에게 등록을 요청/);
+    for (const k of ['solo', 'org'])
+      for (const c of [true, false]) expect(faxKeyMissingText(k, c)).toMatch(/팩스 앱\(모바일팩스 등\)으로 보내거나/);
   });
 
   it('팩스 앱으로 보내기: 접수 팩스 번호를 복사하고 PDF를 공유한다(모바일팩스 등은 API가 없어 공유 창으로 넘긴다)', async () => {

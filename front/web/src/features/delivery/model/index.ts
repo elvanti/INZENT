@@ -54,3 +54,16 @@ const FAX_RESULT: Record<number, string> = {
 export function faxResultText(code: number | null): string {
   return (code !== null && FAX_RESULT[code]) || '팩스 전송에 실패했습니다';
 }
+
+/**
+ * 팩스 키 미등록 안내. 개인(solo)은 본인이, 조직(org)은 대표·관리자가 등록한다(같은 설정 화면, 테넌트 단위 키).
+ * canRegister: 지금 사용자가 등록할 수 있는가(owner·admin). 자동 전송만 막히고 팩스 앱·PDF 받기는 그대로다.
+ */
+export function faxKeyMissingText(tenantKind: string | undefined, canRegister: boolean): string {
+  const rest = '지금은 팩스 앱(모바일팩스 등)으로 보내거나 PDF를 받아 직접 보내 주세요.';
+  if (tenantKind !== 'org')
+    return `팩스 키가 등록되지 않아 자동 전송을 쓸 수 없습니다. 팩스(팝빌) 설정에서 본인의 팝빌 키를 등록하면 바로 보낼 수 있습니다. ${rest}`;
+  return canRegister
+    ? `조직의 팩스 키가 등록되지 않아 자동 전송을 쓸 수 없습니다. 팩스(팝빌) 설정에서 조직의 팝빌 키를 등록하면 구성원 모두가 보낼 수 있습니다. ${rest}`
+    : `조직의 팩스 키가 등록되지 않아 자동 전송을 쓸 수 없습니다. 조직장(대표·관리자)에게 등록을 요청해 주세요. ${rest}`;
+}

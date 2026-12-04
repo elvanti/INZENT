@@ -30,7 +30,7 @@ export function OrganizationPanel() {
       <MembersSection myRole={active.role} />
       <InviteSection myRole={active.role} />
       <AssignSection />
-      {roleCan(active.role, 'tenant.settings') ? <FaxSettingSection /> : null}
+      {roleCan(active.role, 'tenant.settings') ? <FaxSettingSection personal={active.kind !== 'org'} /> : null}
     </div>
   );
 }

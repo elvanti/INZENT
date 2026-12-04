@@ -1,16 +1,26 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { roleCan } from '@bozone/shared';
 import { operationError } from '../../../platform/api/operationError';
 import { Badge, Button, Notice, Panel, RadioGroup, TextField, useToast } from '@bozone/ui';
 import page from '@bozone/ui/styles/page.module.css';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi } from '../../claims';
 import { errorOf } from '../../../platform/api/errors';
-import { selectSession } from '../../../state/sessionSlice';
+import { selectActiveMembership, selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
 import { useGetClaimDeliveryQuery } from '../api';
 import { canSharePdf, copyText, downloadPdf, sharePdf } from '../browser';
 import { openDeliveryPdf, recordTargetOutcome, sendTargetFax, uploadEvidence } from '../flows';
-import { faxGuideOf, faxResultText, newRequestNo, pdfFileName, receiverNumberError, type InsurerInfo } from '../model';
+import {
+  faxGuideOf,
+  faxKeyMissingText,
+  faxResultText,
+  newRequestNo,
+  pdfFileName,
+  receiverNumberError,
+  type InsurerInfo,
+} from '../model';
 import styles from './delivery.module.css';
 
 /** 청구서 PDF가 만들어진 뒤(document_ready) 보낸 뒤까지 보여 준다 */
@@ -25,7 +35,8 @@ const MESSAGES: Record<string, string> = {
   delivery_in_progress: '다른 기록이 진행 중입니다. 잠시 뒤 화면을 새로 확인해 주세요.',
   request_no_conflict: '같은 요청 번호로 다른 내용이 기록되어 있습니다. 화면을 새로 확인한 뒤 다시 시도해 주세요.',
   documents_missing: '청구서 PDF가 없습니다. 청구서를 먼저 만들어 주세요.',
-  fax_unavailable: '팩스 자동 전송을 지금 쓸 수 없습니다. PDF를 받아 직접 보내고 결과를 기록해 주세요.',
+  fax_unavailable:
+    '팩스 키가 등록되지 않아 자동 전송을 쓸 수 없습니다. 팩스 앱으로 보내거나 PDF를 받아 직접 보내고 결과를 기록해 주세요.',
 };
 const messageOf = (e: unknown) => {
   const v = errorOf(e);
@@ -44,6 +55,8 @@ export function DeliveryPanel({ claimId }: { claimId: string }) {
     { skip: !claim.data || !VISIBLE.includes(claim.data.status) },
   );
   const me = useAppSelector((s) => selectSession(s).me);
+  const active = useAppSelector(selectActiveMembership);
+  const canRegisterFax = !!active && roleCan(active.role, 'tenant.settings');
   const c = claim.data;
   if (!c || !VISIBLE.includes(c.status)) return null;
   const isOwner = c.ownerUserId === me?.user.id;
@@ -57,6 +70,18 @@ export function DeliveryPanel({ claimId }: { claimId: string }) {
           ? '팩스로 보내기를 누르면 이 기기에서 푼 청구서 PDF를 팩스 업체로 바로 보냅니다(서버에 저장하지 않음). 팩스를 쓸 수 없는 보험사는 PDF를 받아 직접 보내고 결과를 기록합니다.'
           : '청구서 PDF를 받아 보험사에 직접 보내고(팩스 등), 보낸 결과를 여기에 기록합니다. 서버는 청구서를 보내지 않으며 PDF는 이 기기에서만 풀립니다.'}
       </p>
+      {isOwner && delivery.data && !delivery.data.faxAutoSend ? (
+        // 자동 전송만 막힌다: 팩스 앱(모바일팩스 등)으로 보내기·PDF 받기는 그대로 쓴다
+        <Notice tone="warning">
+          {faxKeyMissingText(active?.kind, canRegisterFax)}
+          {canRegisterFax ? (
+            <>
+              {' '}
+              <Link to="/organization">팩스 키 등록하러 가기</Link>
+            </>
+          ) : null}
+        </Notice>
+      ) : null}
       {!isOwner ? <Notice tone="info">담당 설계사의 기기에서만 청구서를 받고 결과를 기록할 수 있습니다.</Notice> : null}
       {delivery.isError ? (
         <Notice tone="danger" role="alert">
