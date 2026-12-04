@@ -1,7 +1,7 @@
 // 조건식(visible_when·required_when) 만들기. 묶음(그리고·또는·아님)은 안에 조건을 넣고, 단순 조건은 항목 + 값.
 // 값 입력은 참조 항목의 종류를 따른다: 선택지가 있으면 고르기, 예/아니오면 참·거짓, 숫자면 숫자.
-import { Button, Checkbox, Select, TextField } from '@bozone/ui';
-import type { Condition } from '@bozone/shared';
+import { Button, Checkbox, Select, TextField } from '@inzent/ui';
+import type { Condition } from '@inzent/shared';
 import { changeCondKind, COND_LABEL, condKind, conditionKeys, type CondKind, type Tpl } from '../model/template-edit';
 import { ListField } from './ListField';
 import styles from './edit.module.css';

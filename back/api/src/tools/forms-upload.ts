@@ -3,7 +3,7 @@
 //
 //   BZ_FORMS_S3_BUCKET=… BZ_S3_ENDPOINT=https://<계정>.r2.cloudflarestorage.com BZ_S3_REGION=auto \
 //   BZ_FORMS_S3_ACCESS_KEY_ID_FILE=… BZ_FORMS_S3_SECRET_ACCESS_KEY_FILE=… \
-//   pnpm --filter @bozone/api forms:upload <폴더> [--dry-run] [--manifest data/claim-forms/documents.json]
+//   pnpm --filter @inzent/api forms:upload <폴더> [--dry-run] [--manifest data/claim-forms/documents.json]
 //
 // 쓰기 키가 필요하다(api 컨테이너의 읽기 전용 키와 다른 키). 출력에는 파일 이름·해시·개수만 쓴다.
 // --manifest: 원본 양식 등록부(documents.json, seed:import 가 DB 로 넣음)에 없는 PDF 를 제목 = 파일 이름, 보험사·태그 없음으로 덧붙인다.
@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
-import { formPdfKey, S3ObjectStore } from '@bozone/server-core';
+import { formPdfKey, S3ObjectStore } from '@inzent/server-core';
 
 async function walk(dir: string): Promise<string[]> {
   const out: string[] = [];

@@ -5,14 +5,14 @@
 //   열람 → 생년월일 확인(DB 안에서 비교, 5회 실패 영구 잠김) → 설계사 기기 공개키 → 브라우저가 서명 이미지를 새 DEK로 암호화·래핑해 제출.
 //   서버는 봉투 헤더만 검사하고 저장, 규칙은 DB(0015)가 강제한다.
 import { randomUUID } from 'node:crypto';
-import { readEnvelopeHeader } from '@bozone/crypto-core';
-import { ENC_FIELD_TYPE_IDS, PARTY_ROLES } from '@bozone/shared';
+import { readEnvelopeHeader } from '@inzent/crypto-core';
+import { ENC_FIELD_TYPE_IDS, PARTY_ROLES } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { b64url, fromB64url, hashToken, newToken, sha256 } from '@bozone/server-core';
+import { b64url, fromB64url, hashToken, newToken, sha256 } from '@inzent/server-core';
 import { audit } from '../../audit.js';
 import { rowsOf } from '../../db.js';
 import { B64, DataKeyBundle } from '../../keys.js';

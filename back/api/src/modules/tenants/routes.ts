@@ -1,12 +1,12 @@
 // 내 정보·조직 전환·기능 플래그·구성원·초대(TASK-016). DB 정책·트리거(D-026·D-027·D-030)가 최종 강제하고,
 // API는 권한 카탈로그(shared rbac)로 먼저 막아 의미 있는 오류를 준다. 다른 조직의 대상은 404(존재 여부 노출 금지).
-import { canChangeMemberRole, ROLE_CHANGE_DENIED_MESSAGES } from '@bozone/shared';
+import { canChangeMemberRole, ROLE_CHANGE_DENIED_MESSAGES } from '@inzent/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { ACCESS_TTL_SEC } from '../../auth/config.js';
-import { newToken } from '@bozone/server-core';
+import { newToken } from '@inzent/server-core';
 import { signJwt } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
 import { rowsOf, pgCause } from '../../db.js';

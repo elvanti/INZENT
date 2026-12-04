@@ -6,7 +6,7 @@ import type { AuthDeps } from '../src/auth/config';
 import { breakingChanges } from '../src/openapi-diff';
 
 // E6: OpenAPI 자동 생성 + 파괴 변경 검사. 스냅숏 back/api/openapi.json 을 커밋한다.
-// API를 바꿨으면: pnpm --filter @bozone/api openapi:write → 파괴 변경이면 API_VERSION을 올리고 커밋 메시지에 이유를 적는다.
+// API를 바꿨으면: pnpm --filter @inzent/api openapi:write → 파괴 변경이면 API_VERSION을 올리고 커밋 메시지에 이유를 적는다.
 const SNAPSHOT = fileURLToPath(new URL('../openapi.json', import.meta.url));
 
 /** 문서 생성용: 경로만 등록하고 실제로 호출하지 않으므로 의존성은 쓰이지 않는다 */
@@ -42,7 +42,7 @@ beforeAll(async () => {
 describe('OpenAPI 스냅숏', () => {
   it('생성한 문서 = 커밋된 openapi.json (다르면 파괴 변경 목록과 함께 실패)', () => {
     if (process.env.UPDATE_OPENAPI) writeFileSync(SNAPSHOT, `${JSON.stringify(generated, null, 2)}\n`);
-    expect(existsSync(SNAPSHOT), 'back/api/openapi.json 없음 — pnpm --filter @bozone/api openapi:write').toBe(true);
+    expect(existsSync(SNAPSHOT), 'back/api/openapi.json 없음 — pnpm --filter @inzent/api openapi:write').toBe(true);
     // 비교는 내용(JSON) 기준 — 파일 서식은 prettier가 맡는다
     const committed: unknown = JSON.parse(readFileSync(SNAPSHOT, 'utf8'));
     if (JSON.stringify(committed) !== JSON.stringify(generated)) {
@@ -50,7 +50,7 @@ describe('OpenAPI 스냅숏', () => {
       throw new Error(
         breaking.length
           ? `파괴 변경 ${breaking.length}건(의도했다면 API_VERSION을 올리고 openapi:write):\n- ${breaking.join('\n- ')}`
-          : 'API 문서가 바뀜(비파괴) — pnpm --filter @bozone/api openapi:write 로 스냅숏을 갱신해 커밋',
+          : 'API 문서가 바뀜(비파괴) — pnpm --filter @inzent/api openapi:write 로 스냅숏을 갱신해 커밋',
       );
     }
   });

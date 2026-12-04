@@ -54,7 +54,7 @@ DB ref.claim_form_layout 에는 base_pdf_key(이름표)·base_pdf_sha256 만 있
 | | `back/api/src/config.ts` | 양식 버킷 설정(`BZ_FORMS_S3_BUCKET` 등, 읽기 전용 키는 비밀 파일). 개발용 `BZ_FORMS_DIR`는 남긴다 |
 | | `back/api/src/server.ts` | `formPdfSource(...)` 연결 한 줄. 이미 있는 `S3ObjectStore`·`FsObjectStore` 어댑터를 쓴다 |
 | | `back/api/src/modules/insurers/routes.ts` | `basePdfAvailable`을 구하려고 **PDF 전체를 내려받는다**(103행). R2에서는 매번 내려받게 되므로 "있는지만" 묻는 함수로 바꾼다 |
-| | `back/api/src/tools/forms-upload.ts`(`pnpm --filter @bozone/api forms:upload <폴더>`) | 폴더의 PDF를 `pdf/<sha256>` 키로 R2에 올린다(이미 있으면 건너뜀). 처음 한 번 72개를 올린다. jobs에는 S3 의존성이 없어서 S3 어댑터가 있는 api 패키지의 일회성 도구로 둔다 |
+| | `back/api/src/tools/forms-upload.ts`(`pnpm --filter @inzent/api forms:upload <폴더>`) | 폴더의 PDF를 `pdf/<sha256>` 키로 R2에 올린다(이미 있으면 건너뜀). 처음 한 번 72개를 올린다. jobs에는 S3 의존성이 없어서 S3 어댑터가 있는 api 패키지의 일회성 도구로 둔다 |
 | 이미지 | `back/Dockerfile` | `cp -R data/claim-forms/_base`와 `BZ_FORMS_DIR` 기본값 삭제(3줄). api 이미지가 약 43MB 줄어든다 |
 | 저장소 | `data/claim-forms/_base/**.pdf`, `.gitignore`, `README.md` | PDF 72개를 지우고 다시 무시 목록에 넣는다. 개발 안내를 고친다. 과거 커밋의 43MB는 그대로 남는다(강제 push 금지) |
 | 스테이징 서버 | `~/inzent-deploy/compose.env`, `compose.staging.yml`, 비밀 폴더 | `BZ_FORMS_S3_BUCKET=inzent-forms-staging-2`, api에 `BZ_FORMS_S3_ACCESS_KEY_ID_FILE`·`BZ_FORMS_S3_SECRET_ACCESS_KEY_FILE`과 secrets 선언(키 파일이 없는 환경의 배포를 막지 않도록 공통 compose가 아니라 환경별 파일에 둔다) |
@@ -165,7 +165,7 @@ PostgreSQL(스테이징) / R2 inzent-forms-staging-2 버킷
 | **1. 원본 PDF R2 이전** | 2절 표 그대로. R2 버킷 `inzent-forms-staging-2`(2026-12-03 생성), 읽기 전용 키, `forms:upload`로 72개 업로드, `form-pdfs.ts` R2 읽기, 존재 확인 함수, Dockerfile·git에서 PDF 제거 | 스테이징에서 원본 양식 청구서 PDF 생성, 이미지 크기 감소, 키를 빼면 자체 서식으로 대체 |
 | **2. 등록부·태그** | 마이그레이션 0043: `form_document`·`form_tag`·`form_document_tag`, 배치 외래 키, 기존 배치의 원본 PDF로 채우기. `documents.json`(72개, 자동 태그) → `seed:import`. `forms:upload --manifest` | DB 테스트(PGlite·CI postgres), 등록부 72행, 외래 키 위반 0 |
 | **3. 내부 도구 API(읽기)** | `back/admin-api` 새 앱. 운영자 로그인·TOTP, 묶음·규정·배치·등록부·태그 조회, PDF 내려받기. 감사 기록. compose에 컨테이너 추가 | `bz_operator`로 고객·청구 테이블 읽기 거절, 사용자 API에 내부 경로 없음, CORS 다른 출처 거절 |
-| **4. 미리보기 페이지** | `front/admin`(Vite + React, `@bozone/ui`·`@bozone/pdf`, CSS Modules). Vercel 프로젝트 생성·배포 보호. 4절 화면 1~4 | 스테이징 데이터로 묶음 하나의 규정·매핑·샘플 채우기 확인 |
+| **4. 미리보기 페이지** | `front/admin`(Vite + React, `@inzent/ui`·`@inzent/pdf`, CSS Modules). Vercel 프로젝트 생성·배포 보호. 4절 화면 1~4 | 스테이징 데이터로 묶음 하나의 규정·매핑·샘플 채우기 확인 |
 | 5. 업로드·태그 편집 | 내부 도구에서 PDF 업로드(해시 계산, 크기·시그니처 검사), 등록부 제목·보험사·태그 편집. R2 쓰기 키는 admin-api에만. 재인증 | 업로드 → 목록에 나타남 → 사용자 서비스에는 배치가 생기기 전까지 영향 없음 |
 | 6. 좌표 편집기 | 새 버전 초안 → 칸 편집 → 미리보기 → 게시. 좌표 정본을 DB로 넘기고 `deploy.sh`의 배치 덮어쓰기 시드 제거 | v2 게시 뒤 새 청구가 v2로 만들어짐, 배포해도 편집이 유지됨 |
 | 7. 도메인·Access | `inzent.co.kr` Cloudflare, Access·Tunnel, 임시 노출 닫기 | Access 없이 직접 호출하면 거절 |

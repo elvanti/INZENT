@@ -15,7 +15,7 @@ import {
   uuidV7,
   wrapDek,
   type DeviceKeyPair,
-} from '@bozone/crypto-core';
+} from '@inzent/crypto-core';
 import { keystore } from '../../../src/platform/keystore';
 import { fingerprintOf } from '../../../src/platform/keystore/enroll';
 import { retryDelay } from '../../../src/platform/api/recovery';

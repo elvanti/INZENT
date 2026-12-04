@@ -3,7 +3,7 @@
 // → 새 DEK 암호화 → 문서 등록·업로드 → document_ready. 서버로 간 모든 요청 본문(JSON·바이너리)에 평문 값·평문 PDF가 0이고,
 // 올라간 암호문은 이 기기 키로 풀면 보험사별 PDF(해시·쪽 수 일치)다. store(RTK 캐시·mutations)에도 평문이 없다.
 import 'fake-indexeddb/auto';
-import { blankForm } from '@bozone/pdf';
+import { blankForm } from '@inzent/pdf';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, configure, fireEvent, screen } from '@testing-library/react';
 import {

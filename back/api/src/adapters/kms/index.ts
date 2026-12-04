@@ -1,5 +1,5 @@
 // KEK 공급자 선택(조립 루트가 부른다). 운영 local 거부는 config.ts 가 기동 전에 한다(반박 M2).
-import type { KekProvider } from '@bozone/shared';
+import type { KekProvider } from '@inzent/shared';
 import type { Config } from '../../config.js';
 import { AwsKmsKekProvider } from './aws.js';
 import { LocalKekProvider } from './local.js';

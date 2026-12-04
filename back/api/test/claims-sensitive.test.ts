@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { decryptField, encryptField, unwrapDek, type DataKey } from '@bozone/crypto-core';
-import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
+import { decryptField, encryptField, unwrapDek, type DataKey } from '@inzent/crypto-core';
+import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   b64,

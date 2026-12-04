@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { decryptField, encryptField, unwrapDek } from '@bozone/crypto-core';
+import { decryptField, encryptField, unwrapDek } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { b64, bearer, encryptFor, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 

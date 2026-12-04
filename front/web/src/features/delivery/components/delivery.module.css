@@ -1,4 +1,4 @@
-/* 청구서 보내기 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
+/* 청구서 보내기 화면에만 있는 모양(공용은 @inzent/ui/styles/page.module.css) */
 .stack {
   display: flex;
   flex-direction: column;

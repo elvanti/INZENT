@@ -1,8 +1,8 @@
 // 청구 템플릿(규정) 버전: 업권별 목록, 새 버전 초안(보험사별 최신 게시 배치를 함께 복사), 게시(인증 코드), 초안 지우기.
 // 버전을 누르면 편집 화면(게시·폐기본은 읽기 전용)으로 간다.
 // 템플릿을 게시하면 그 밑 배치 초안도 함께 게시되고, 같은 업권의 이전 게시 템플릿은 폐기된다.
-import { Button, PageHeader, Panel } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Button, PageHeader, Panel } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { useMemo, useState } from 'react';
 import { ApiError } from '../../platform/api';
 import { go } from '../../platform/route';

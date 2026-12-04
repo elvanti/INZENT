@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
-import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
+import { AuthCard, Button, Notice, TextField } from '@inzent/ui';
 import { PASSWORD_MIN } from './model/roles';
-import page from '@bozone/ui/styles/page.module.css';
+import page from '@inzent/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectIsAuthenticated } from '../../state/sessionSlice';

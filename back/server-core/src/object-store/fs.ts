@@ -2,7 +2,7 @@
 // 그래도 '..'·절대 경로를 거부한다. 저장되는 것은 브라우저가 암호화한 봉투뿐이다.
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
-import type { ObjectStore } from '@bozone/shared';
+import type { ObjectStore } from '@inzent/shared';
 
 export class FsObjectStore implements ObjectStore {
   private readonly root: string;

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { formatKoreanWon } from '@bozone/shared';
+import { formatKoreanWon } from '@inzent/shared';
 import {
   Button,
   Checkbox,
@@ -10,8 +10,8 @@ import {
   StatusBadge,
   Textarea,
   type StatusTone,
-} from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+} from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { SAMPLE_POLICY_TEXT, maskRrn, maskRrnFull, runAnalysis, type CoverageResult } from '../model/analysis';
 import styles from './coverage.module.css';
 

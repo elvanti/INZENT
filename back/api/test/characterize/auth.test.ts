@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { totpAt, totpStep } from '@bozone/server-core';
+import { totpAt, totpStep } from '@inzent/server-core';
 import { bearer, claimsOf, ORIGIN, PW, startTestApp, type TestApp } from '../support';
 
 // R02b 특성화(B 묶음): loginMfa·logout·totpConfirm·totpStepUp. 현재 동작을 고정한다(리팩터 전후 비교용).

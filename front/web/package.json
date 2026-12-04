@@ -1,5 +1,5 @@
 {
-  "name": "@bozone/web",
+  "name": "@inzent/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,11 +11,11 @@
     "codegen": "rtk-query-codegen-openapi src/platform/api/codegen.config.mjs && prettier --write src/platform/api/generated.ts"
   },
   "dependencies": {
-    "@bozone/crypto-core": "workspace:*",
-    "@bozone/design-tokens": "workspace:*",
-    "@bozone/pdf": "workspace:*",
-    "@bozone/shared": "workspace:*",
-    "@bozone/ui": "workspace:*",
+    "@inzent/crypto-core": "workspace:*",
+    "@inzent/design-tokens": "workspace:*",
+    "@inzent/pdf": "workspace:*",
+    "@inzent/shared": "workspace:*",
+    "@inzent/ui": "workspace:*",
     "@reduxjs/toolkit": "2.15.0",
     "@tailwindcss/vite": "4.3.5",
     "papaparse": "5.7.1",

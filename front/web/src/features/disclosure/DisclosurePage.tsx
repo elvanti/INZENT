@@ -11,7 +11,7 @@ import {
   type ParsedHiraDocument,
   type QuestionResult,
   type Verdict,
-} from '@bozone/shared';
+} from '@inzent/shared';
 import { generatedApi } from '../../platform/api/generated';
 import { PdfOpenError, readHiraPdf } from './pdf';
 import {
@@ -25,9 +25,9 @@ import {
   TextField,
   ToggleBadgeGroup,
   type StatusTone,
-} from '@bozone/ui';
-import control from '@bozone/ui/styles/control.module.css';
-import page from '@bozone/ui/styles/page.module.css';
+} from '@inzent/ui';
+import control from '@inzent/ui/styles/control.module.css';
+import page from '@inzent/ui/styles/page.module.css';
 import styles from './components/disclosure.module.css';
 
 const VERDICT: Record<Verdict, { label: string; tone: StatusTone }> = {

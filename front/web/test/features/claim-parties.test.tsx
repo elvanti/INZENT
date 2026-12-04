@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { ToastProvider } from '@bozone/ui';
+import { ToastProvider } from '@inzent/ui';
 import { fakeApi, renderApp, signedIn } from '../app-harness';
 import { baseApi } from '../../src/platform/api/baseApi';
 import { store } from '../../src/state/store';

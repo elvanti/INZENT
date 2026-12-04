@@ -8,7 +8,7 @@ import {
   S3Client,
   type S3ClientConfig,
 } from '@aws-sdk/client-s3';
-import type { ObjectStore } from '@bozone/shared';
+import type { ObjectStore } from '@inzent/shared';
 
 /** 테스트에서 가짜를 넣을 수 있게 send 하나만 요구한다. */
 export interface S3Sender {

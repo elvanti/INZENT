@@ -1,4 +1,4 @@
-// @bozone/crypto-core 공개 API. 브라우저·Node 22 공용(WebCrypto 만 사용). 설명은 README.md.
+// @inzent/crypto-core 공개 API. 브라우저·Node 22 공용(WebCrypto 만 사용). 설명은 README.md.
 export { CRYPTO_ERROR_CODES, CryptoCoreError, type CryptoErrorCode } from './errors.js';
 export { WRAP_ALG_P256, WRAP_ALGS, type WrapAlg } from './hpke.js';
 export { generateDeviceKeyPair, exportDevicePublicKey, type DeviceKeyPair } from './device-key.js';

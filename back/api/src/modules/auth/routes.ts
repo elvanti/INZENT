@@ -25,7 +25,7 @@ import {
   otpauthUri,
   pepperHash,
   sha256,
-} from '@bozone/server-core';
+} from '@inzent/server-core';
 import { signJwt, verifyJwt, type AccessClaims } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
 import { enforce, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CLAIM_TAB_LABELS, CLAIM_TABS, type ClaimTab } from '@bozone/shared';
-import { Badge, Button, Notice, PageHeader } from '@bozone/ui';
-import pageStyles from '@bozone/ui/styles/page.module.css';
+import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, CLAIM_TAB_LABELS, CLAIM_TABS, type ClaimTab } from '@inzent/shared';
+import { Badge, Button, Notice, PageHeader } from '@inzent/ui';
+import pageStyles from '@inzent/ui/styles/page.module.css';
 import { useListClaimsPageQuery } from './api';
 import { errorOf } from '../../platform/api/errors';
 import { STATUS_TONE } from './model/statusTone';

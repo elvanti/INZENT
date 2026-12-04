@@ -1,4 +1,4 @@
-// shadcn/ui 컴포넌트(W0). 기존 @bozone/ui 배럴과 이름(Button·Dialog 등)이 겹쳐 별도 경로 '@bozone/ui/shadcn' 로 쓴다.
+// shadcn/ui 컴포넌트(W0). 기존 @inzent/ui 배럴과 이름(Button·Dialog 등)이 겹쳐 별도 경로 '@inzent/ui/shadcn' 로 쓴다.
 export { Badge, badgeVariants } from './badge';
 export { Button, buttonVariants } from './button';
 export { Calendar, CalendarDayButton } from './calendar';

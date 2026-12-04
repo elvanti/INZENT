@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
-import { DRIVING_TYPE_LABELS, maskPhone } from '@bozone/shared';
+import { DRIVING_TYPE_LABELS, maskPhone } from '@inzent/shared';
 import {
   Badge,
   Button,
@@ -13,8 +13,8 @@ import {
   SensitiveField,
   Textarea,
   useToast,
-} from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+} from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';

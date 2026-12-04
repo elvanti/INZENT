@@ -1,7 +1,7 @@
 // 청구 민감 템플릿 값(D-053 T2-1, UI 비의존). 템플릿의 sensitive 필드 값은 이 기기에서 JSON으로 묶어 한 봉투(claim_values)로 암호화한다.
 // 평문은 화면 상태(메모리)에만 두고 store·캐시·로그에 넣지 않는다. 같은 값을 다시 암호화하면 암호문이 바뀌어 서명이 무효가 되므로(0023),
 // 불러온 값과 같으면 보내지 않는다.
-import type { ClaimTemplate } from '@bozone/shared';
+import type { ClaimTemplate } from '@inzent/shared';
 import type { Values } from './formState';
 
 export const sensitiveKeysOf = (t: ClaimTemplate): Set<string> =>

@@ -10,14 +10,14 @@
 //   active 기기 폐기는 남는 다른 active 기기(세션 dev)의 소지 증명 + 세션 생존 확인이 필요하다(T1-4 H1, 아래 revokeChallenge)
 // - 알림 메일(커밋 뒤, 개인정보 없음): 새 기기 활성화(T1-4 M1)·active 기기 폐기(T1-4 H1)
 import { createHash, createHmac, randomInt, randomUUID } from 'node:crypto';
-import { createDataKey, disposeDataKey, encryptField, wrapDek } from '@bozone/crypto-core';
+import { createDataKey, disposeDataKey, encryptField, wrapDek } from '@inzent/crypto-core';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { TenantRole } from '@bozone/shared';
+import type { TenantRole } from '@inzent/shared';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { b64url, fromB64url, safeEqual } from '@bozone/server-core';
+import { b64url, fromB64url, safeEqual } from '@inzent/server-core';
 import { audit } from '../../audit.js';
 import { rowsOf, type Tx, pgCause } from '../../db.js';
 import { B64, mapKeyError } from '../../keys.js';

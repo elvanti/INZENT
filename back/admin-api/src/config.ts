@@ -1,7 +1,7 @@
 // admin-api 설정. 잘못되면 시작하지 않고, 오류에는 변수 이름과 이유만 쓴다(값 출력 금지).
 // 사용자 API 와 키를 나눈다(JWT·TOTP 키 모두 admin-api 전용 비밀 파일). 한쪽이 새도 다른 쪽에 못 들어간다.
 // 경로 접두사(/internal-api 등)는 모른다 — 앞단 nginx 가 떼고 넘긴다. 나중에 서브도메인으로 옮겨도 이 앱은 그대로다.
-import { readSecretFiles } from '@bozone/server-core';
+import { readSecretFiles } from '@inzent/server-core';
 import { z } from 'zod';
 
 export const SECRET_KEYS = [

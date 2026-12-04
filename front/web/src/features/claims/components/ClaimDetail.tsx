@@ -10,9 +10,9 @@ import {
   SIGNING_LINK_STATUS_LABELS,
   type ClaimTargetStatus,
   type SigningLinkStatus,
-} from '@bozone/shared';
-import { Badge, Button, Checkbox, Dialog, Notice, PageHeader, Panel, Select, TextField, useToast } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+} from '@inzent/shared';
+import { Badge, Button, Checkbox, Dialog, Notice, PageHeader, Panel, Select, TextField, useToast } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { PARTY_ROLE_LABELS, SignaturePad } from '../../sign';
 import { useAppDispatch } from '../../../state/store';
 import {
@@ -409,7 +409,7 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
   useEffect(() => {
     if (!nameEdited) setName(claim.insuredName);
   }, [claim.insuredName, nameEdited]);
-  const preview = `bozone 대면 서명\n청구 ${claim.claimNo}번\n피보험자 ${claim.insuredName}\n보험사 ${claim.targets.map((t) => t.insurerName ?? t.insurerId).join(', ')}`;
+  const preview = `INZENT 대면 서명\n청구 ${claim.claimNo}번\n피보험자 ${claim.insuredName}\n보험사 ${claim.targets.map((t) => t.insurerName ?? t.insurerId).join(', ')}`;
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);

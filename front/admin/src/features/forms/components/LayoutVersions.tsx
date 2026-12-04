@@ -1,6 +1,6 @@
 // 이 원본 PDF 를 쓰는 배치의 버전들: 고르기, 새 버전 초안, 게시(인증 코드), 초안 지우기, 이 PDF 로 새 배치 만들기.
 // 템플릿 초안 밑의 배치는 템플릿을 게시할 때 함께 게시된다(여기서 따로 게시하지 않는다).
-import { Button, Select } from '@bozone/ui';
+import { Button, Select } from '@inzent/ui';
 import { useEffect, useState } from 'react';
 import { ApiError } from '../../../platform/api';
 import { createLayoutDraft, deleteLayout, publishLayout } from '../api';

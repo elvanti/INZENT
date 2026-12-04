@@ -48,7 +48,7 @@ jobs:
       - run: pnpm exec vitest run front/
       # 명령 정의는 루트 package.json 한 곳(verify:*)에 둔다(D4)
       - run: pnpm verify:tokens
-      - run: pnpm --filter @bozone/web build
+      - run: pnpm --filter @inzent/web build
       # TASK-097: 엄격 CSP(script-src 'self', unsafe-* 없음) + 빌드 산출물의 외부 오리진 참조·인라인 스크립트 0건
       - run: node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json
       # R51(D2): nginx 보안 헤더 조각이 security-headers.json 과 일치해야 한다
@@ -79,8 +79,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vitest run back/ packages/
-      - run: pnpm --filter @bozone/api build
-      - run: pnpm --filter @bozone/jobs build
+      - run: pnpm --filter @inzent/api build
+      - run: pnpm --filter @inzent/jobs build
       # back 생성물(openapi.json 스냅샷)을 재생성한 뒤, 테스트·빌드가 남긴 변경과 함께 작업 트리가 깨끗해야 한다(R14-2).
       # 미추적(untracked) 파일도 잡기 위해 porcelain 출력으로 판정한다.
       # openapi:write 는 비포맷 JSON 을 쓰므로 커밋본(prettier 포맷)과 비교하려면 prettier 를 거쳐야 한다.

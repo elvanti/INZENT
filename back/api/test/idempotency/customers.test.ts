@@ -1,4 +1,4 @@
-import { uuidV7 } from '@bozone/crypto-core';
+import { uuidV7 } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bearer, PW, startTestApp, type TestApp } from '../support';
 

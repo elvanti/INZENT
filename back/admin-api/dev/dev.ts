@@ -1,5 +1,5 @@
 // 로컬 개발 서버(번들·이미지에 들어가지 않는다): 인메모리 PGlite + data/ 기준 데이터 + 설정 대기 운영자 한 명.
-//   pnpm --filter @bozone/admin-api dev
+//   pnpm --filter @inzent/admin-api dev
 // 원본 PDF 는 로컬 사본(data/claim-forms/_base, 버킷에서 받은 것)을 읽는다. 키는 실행마다 새로 만든다(재시작하면 다시 설정).
 // 실제 배포의 기준 데이터는 jobs seed:import 가 넣는다. 여기서는 열람에 필요한 행만 그대로 옮긴다.
 import { createHash, randomBytes } from 'node:crypto';
@@ -10,8 +10,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
-import { formPdfDir } from '@bozone/server-core';
+import { loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
+import { formPdfDir } from '@inzent/server-core';
 import { buildApp } from '../src/app.js';
 import { createDb } from '../src/db.js';
 

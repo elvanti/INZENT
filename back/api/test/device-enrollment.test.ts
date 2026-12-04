@@ -6,10 +6,10 @@ import {
   rewrapDek,
   unwrapDek,
   type DeviceKeyPair,
-} from '@bozone/crypto-core';
-import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
+} from '@inzent/crypto-core';
+import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { totpAt, totpStep } from '@bozone/server-core';
+import { totpAt, totpStep } from '@inzent/server-core';
 import { APPROVER_CHALLENGE_FIELD_TYPE, REVOKE_CHALLENGE_FIELD_TYPE } from '../src/modules/devices/enrollment';
 import { b64, bearer, claimsOf, encryptFor, orgWithKeyedPlanner, PW, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 

@@ -1,5 +1,5 @@
 // SQL만(app.claim_party). tx를 첫 인자로 받고 PG 오류는 매핑하지 않는다(매핑은 routes 트랜잭션 경계).
-import type { PrefillCustomer, PrefillRelation } from '@bozone/shared';
+import type { PrefillCustomer, PrefillRelation } from '@inzent/shared';
 import { sql } from 'drizzle-orm';
 import { rowsOf, type Tx } from '../../db.js';
 import type { Party } from './schemas.js';

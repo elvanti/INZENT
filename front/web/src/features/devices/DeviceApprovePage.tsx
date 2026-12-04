@@ -1,4 +1,4 @@
-import { PageHeader } from '@bozone/ui';
+import { PageHeader } from '@inzent/ui';
 import { EnrollApproveView } from './components/EnrollApproveView';
 
 export function DeviceApprovePage() {

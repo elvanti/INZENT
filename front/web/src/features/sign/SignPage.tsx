@@ -1,4 +1,4 @@
-import { AuthCard } from '@bozone/ui';
+import { AuthCard } from '@inzent/ui';
 import { SignFlow } from './components/SignFlow';
 
 export function SignPage() {

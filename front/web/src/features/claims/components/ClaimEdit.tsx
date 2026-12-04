@@ -9,7 +9,7 @@ import {
   type ClaimInsurerGroup,
   type ClaimAccidentType,
   type InsuranceLine,
-} from '@bozone/shared';
+} from '@inzent/shared';
 import {
   Button,
   Checkbox,
@@ -21,8 +21,8 @@ import {
   Select,
   TextField,
   useToast,
-} from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+} from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { generatedApi } from '../../../platform/api/generated';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';

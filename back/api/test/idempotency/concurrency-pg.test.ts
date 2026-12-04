@@ -1,7 +1,7 @@
 // 멱등성 I-1~I-5 의 실 PostgreSQL 동시성 확인. BZ_PG_URL(슈퍼유저)이 있을 때만 돈다(CI db-postgres 잡).
 // PGlite 는 연결 하나라 Promise.all 도 직렬로 돈다. 여기서는 풀(max 8)로 요청 N개를 실제로 겹쳐 보내 중복이 0인지 본다.
 import { createHash } from 'node:crypto';
-import { uuidV7 } from '@bozone/crypto-core';
+import { uuidV7 } from '@inzent/crypto-core';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

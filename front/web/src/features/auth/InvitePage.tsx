@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
-import { AuthCard, Notice } from '@bozone/ui';
+import { AuthCard, Notice } from '@inzent/ui';
 import { fragmentToken } from './flows';
 import { useFinishLogin } from './components/useFinishLogin';
 import { apiErrorOf, authApi } from '../../platform/api';

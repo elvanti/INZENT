@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
-import { AppShell, Button, navItems, useToast, type NavItem } from '@bozone/ui';
+import { AppShell, Button, navItems, useToast, type NavItem } from '@inzent/ui';
 import { apiErrorOf, authApi } from '../platform/api';
 import { ROLE_LABELS } from '../features/auth';
 import { selectActiveMembership, sessionActions } from '../state/sessionSlice';
@@ -40,7 +40,7 @@ export function AppLayout() {
 
   return (
     <AppShell
-      brand="bozone"
+      brand="INZENT"
       items={NAV}
       role={active?.role ?? ''}
       activeHref={pathname}

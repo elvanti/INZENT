@@ -112,7 +112,7 @@ describe('앱 내부·engine 경계 lint(R11b)', { timeout: 120_000 }, () => {
   it.each([
     ['packages/shared/src/consents/status.ts', '../templates/dsl', 'internal'],
     ['packages/shared/src/rbac/index.ts', '../audit-chain/canonical', 'internal'],
-    ['packages/shared/src/claims/status.ts', '@bozone/crypto-core', 'bozone'],
+    ['packages/shared/src/claims/status.ts', '@inzent/crypto-core', 'bozone'],
     ['packages/shared/src/audit-chain/canonical.ts', 'node:crypto', 'node'],
     ['packages/shared/src/seed/index.ts', 'fs', 'node'],
   ])('A6: %s 에서 %s import 는 위반(%s)', async (file, spec, kind) => {
@@ -161,7 +161,7 @@ describe('앱 내부·engine 경계 lint(R11b)', { timeout: 120_000 }, () => {
   });
 
   // D-060(SE-06): crypto-core 이름 단위 제한
-  const named = (n) => `import { ${n} } from '@bozone/crypto-core';\nexport { ${n} };\n`;
+  const named = (n) => `import { ${n} } from '@inzent/crypto-core';\nexport { ${n} };\n`;
   it.each([
     ['back/api/src/modules/customers/routes.ts', 'decryptField', 'bozone/r9-decrypt-field'],
     ['back/jobs/src/tasks/x.ts', 'decryptField', 'bozone/r9-decrypt-field'],
@@ -175,23 +175,23 @@ describe('앱 내부·engine 경계 lint(R11b)', { timeout: 120_000 }, () => {
   it('D-060: namespace import·export * 도 위반, 다른 이름은 허용', async () => {
     const f = 'back/api/src/modules/claims/x.ts';
     expect(
-      (await messages(f, "import * as c from '@bozone/crypto-core';\nexport { c };\n", 'bozone/r9-decrypt-field'))
+      (await messages(f, "import * as c from '@inzent/crypto-core';\nexport { c };\n", 'bozone/r9-decrypt-field'))
         .length,
     ).toBe(1);
-    expect((await messages(f, "export * from '@bozone/crypto-core';\n", 'bozone/dek-wrap-frozen')).length).toBe(1);
+    expect((await messages(f, "export * from '@inzent/crypto-core';\n", 'bozone/dek-wrap-frozen')).length).toBe(1);
     expect(await messages(f, named('readEnvelopeHeader'), 'bozone/r9-decrypt-field')).toEqual([]);
     expect(
-      (await messages(f, "export const m = import('@bozone/crypto-core');\n", 'bozone/r9-decrypt-field')).length,
+      (await messages(f, "export const m = import('@inzent/crypto-core');\n", 'bozone/r9-decrypt-field')).length,
     ).toBe(1);
     // 식 없는 템플릿 동적 import, 따옴표 이름 import·re-export 도 같다
     expect(
-      (await messages(f, 'export const m = import(`@bozone/crypto-core`);\n', 'bozone/r9-decrypt-field')).length,
+      (await messages(f, 'export const m = import(`@inzent/crypto-core`);\n', 'bozone/r9-decrypt-field')).length,
     ).toBe(1);
     expect(
       (
         await messages(
           f,
-          'import { "decryptField" as d } from \'@bozone/crypto-core\';\nexport { d };\n',
+          'import { "decryptField" as d } from \'@inzent/crypto-core\';\nexport { d };\n',
           'bozone/r9-decrypt-field',
         )
       ).length,

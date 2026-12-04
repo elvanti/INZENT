@@ -1,5 +1,5 @@
-import { PageHeader } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { PageHeader } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 
 export function NotFoundPage() {
   return (

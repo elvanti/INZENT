@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
-import { tokens } from '@bozone/design-tokens';
+import { tokens } from '@inzent/design-tokens';
 import { stripApiOrigin } from '../../tooling/csp-check/api-origin.mjs';
 
 // PWA: 앱 셸(정적 자산)만 precache 한다.
@@ -44,8 +44,8 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false, // 등록은 src/app/PwaUpdatePrompt.tsx 가 직접 한다
       manifest: {
-        name: 'bozone',
-        short_name: 'bozone',
+        name: 'INZENT',
+        short_name: 'INZENT',
         description: '보험 청구 관리',
         lang: 'ko',
         display: 'standalone',

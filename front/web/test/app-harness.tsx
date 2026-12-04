@@ -1,7 +1,7 @@
 // 웹 테스트 공용: 로그인된 세션 상태, 앱 렌더(ToastProvider + MemoryRouter), 가짜 API(fetch 대체).
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@bozone/ui';
+import { ToastProvider } from '@inzent/ui';
 import { Provider } from 'react-redux';
 import { StepUpProvider } from '../src/features/security';
 import { vi } from 'vitest';

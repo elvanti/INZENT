@@ -1,7 +1,7 @@
 // D-053 T2-4(FN-040): 청구서 자체 서식 배치(UI 비의존). 템플릿 값 → 표 행(선택지 이름, 민감 값 포함) → A4 칸·오버레이,
 // 실제 front/pdf 조립으로 칸 넘침 없음·쪽 수를 확인한다(글꼴은 front/pdf 테스트 글꼴).
 import { readFileSync } from 'node:fs';
-import { assembleBundle, blankForm } from '@bozone/pdf';
+import { assembleBundle, blankForm } from '@inzent/pdf';
 import { describe, expect, it } from 'vitest';
 import { TEMPLATES } from '../src/features/claims';
 import { claimFormRows, layoutClaimForm } from '../src/features/claims/pdf/model';

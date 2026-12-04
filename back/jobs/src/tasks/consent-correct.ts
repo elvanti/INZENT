@@ -2,7 +2,7 @@
 // 그런 기록이 있으면 그 시각이 지날 때까지 동의 종류가 invalid 이고 재동의·철회(CHECK revoked_at >= granted_at)도 막힌다.
 // API 로는 생기지 않는다(마이그레이션·직접 INSERT 만). 실행 역할은 bz_migrator(소유자 구성원, UPDATE 상속). RLS 때문에 테넌트 컨텍스트를 건다.
 // 같은 트랜잭션에서 audit.append('consent_correct'). meta 는 record·before·after·reason·operator 만(개인정보 금지).
-import { checkAuditMetaKeys } from '@bozone/shared';
+import { checkAuditMetaKeys } from '@inzent/shared';
 import { inJobTenant, type Sql } from '../sql.js';
 
 const CONSENT_CORRECT_AUDIT_KEYS = ['record', 'before', 'after', 'reason', 'operator'] as const;

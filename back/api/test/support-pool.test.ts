@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
+import { loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { poolClient, type PoolLike } from './support';
 

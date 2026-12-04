@@ -1,7 +1,7 @@
 // 내부 작업자(운영자) 계정 발급·비활성화(0044). 실행 역할: 마이그레이터(소유자 구성원) — admin-api(bz_operator)는 계정을 만들거나 끄지 못한다.
 // 발급: pending 계정 + 일회성 설정 토큰(원문은 이 출력에 한 번만, DB 에는 sha256). 운영자는 내부 도구에서 이 토큰으로 비밀번호·TOTP 를 등록한다.
 // 이미 있는 계정에 다시 발급하면 비밀번호·TOTP 를 지우고 pending 으로 되돌린다(분실·교체). 비활성 계정은 다시 발급해야 쓸 수 있다.
-import { newToken } from '@bozone/server-core';
+import { newToken } from '@inzent/server-core';
 import type { Sql } from '../sql.js';
 
 export class OperatorError extends Error {

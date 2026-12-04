@@ -1,6 +1,6 @@
 // 반복 행(rows) 항목의 칸 정의: key·이름·종류·필수·최대 글자 수, 선택형 칸은 선택지.
-import { Button, Checkbox, Select, TextField } from '@bozone/ui';
-import { ROW_COLUMN_TYPES, type RowColumn } from '@bozone/shared';
+import { Button, Checkbox, Select, TextField } from '@inzent/ui';
+import { ROW_COLUMN_TYPES, type RowColumn } from '@inzent/shared';
 import { FIELD_TYPE_LABEL, move } from '../model/template-edit';
 import { OptionsEditor } from './OptionsEditor';
 import styles from './edit.module.css';

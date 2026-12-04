@@ -1,4 +1,4 @@
-import { exportDevicePublicKey, generateDeviceKeyPair } from '@bozone/crypto-core';
+import { exportDevicePublicKey, generateDeviceKeyPair } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { b64, bearer, claimsOf, PW, startTestApp, type TestApp } from '../support';
 

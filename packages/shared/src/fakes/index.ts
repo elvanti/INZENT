@@ -1,4 +1,4 @@
-// 테스트 전용: `@bozone/shared/fakes` 서브패스로만 import 한다(프로덕션 배럴 `@bozone/shared` 에서 제외).
+// 테스트 전용: `@inzent/shared/fakes` 서브패스로만 import 한다(프로덕션 배럴 `@inzent/shared` 에서 제외).
 // 최소 Fake. 호출을 기록하고 고정된 형태를 반환한다. 계약 테스트(extensibility §5)의 기준 구현이 될 수 있다.
 import type { DeliveryCapabilities, DeliveryChannel, DeliveryPort, DeliveryStatusResult } from '../ports/delivery.js';
 import type { Mailer, MailMessage } from '../ports/mailer.js';

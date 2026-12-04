@@ -6,7 +6,7 @@ import {
   type DataKeyWrapRow,
   type DeviceRecipient,
   type FieldCryptoPort,
-} from '@bozone/shared';
+} from '@inzent/shared';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   CRYPTO_ERROR_CODES,

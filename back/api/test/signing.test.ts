@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createDataKey, decryptField, encryptField, unwrapDek, uuidV7, wrapDek } from '@bozone/crypto-core';
-import { FakeObjectStore } from '@bozone/shared/fakes';
+import { createDataKey, decryptField, encryptField, unwrapDek, uuidV7, wrapDek } from '@inzent/crypto-core';
+import { FakeObjectStore } from '@inzent/shared/fakes';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { hashToken } from '@bozone/server-core';
+import { hashToken } from '@inzent/server-core';
 import { b64, bearer, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
 // TASK-075 비대면 서명 링크 끝-끝: 설계사 발급 → 고객(로그인 없음) 열람·생년월일 확인·서명 이미지 암호화 제출 → 청구 signed →

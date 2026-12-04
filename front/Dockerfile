@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# R51: 웹(@bozone/web) 정적 빌드 + 비루트 nginx. 빌드 컨텍스트 = 저장소 루트(pnpm 워크스페이스·lockfile 이 루트에 있다).
+# R51: 웹(@inzent/web) 정적 빌드 + 비루트 nginx. 빌드 컨텍스트 = 저장소 루트(pnpm 워크스페이스·lockfile 이 루트에 있다).
 #   docker build -f front/Dockerfile -t bozone-web .
 # 제외 목록은 루트 .dockerignore(R50)를 쓴다. 이 빌드에는 front/·packages/·tooling/csp-check/·루트 package.json·pnpm-lock.yaml·
 # pnpm-workspace.yaml 이 필요하다(back/ 은 쓰지 않는다).
@@ -12,8 +12,8 @@ WORKDIR /repo
 RUN corepack enable
 COPY . .
 # 루트(typescript 등 공통 도구) + 웹과 그 워크스페이스 의존만 설치한다(api 의 네이티브 의존 argon2 등은 받지 않는다)
-RUN pnpm install --frozen-lockfile --filter bozone --filter "@bozone/web..."
-RUN pnpm tokens:build && pnpm --filter @bozone/web build
+RUN pnpm install --frozen-lockfile --filter bozone --filter "@inzent/web..."
+RUN pnpm tokens:build && pnpm --filter @inzent/web build
 # 이미지에 들어갈 산출물과 nginx 헤더 조각을 여기서 다시 검사한다(CI 와 같은 검사, 어긋나면 빌드 실패)
 RUN node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json \
  && node tooling/csp-check/nginx-headers.mjs --check front/nginx/security-headers.conf front/web/security-headers.json

@@ -1,5 +1,5 @@
 // 원본 양식 정보 고치기: 제목·보험사·태그. 태그 사전에 없는 것은 여기서 새로 만든다.
-import { Button, Panel, Select, TextField } from '@bozone/ui';
+import { Button, Panel, Select, TextField } from '@inzent/ui';
 import { useEffect, useState } from 'react';
 import { createTag, editDocument } from '../api';
 import type { FormDocument, Insurer, Tag } from '../model/types';

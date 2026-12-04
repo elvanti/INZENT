@@ -1,5 +1,5 @@
 // 폼 입력값 → 엔진 값 변환(UI 비의존). 빈 입력은 키를 제거한다.
-import type { Field } from '@bozone/shared';
+import type { Field } from '@inzent/shared';
 
 export type Values = Record<string, unknown>;
 

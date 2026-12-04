@@ -1,8 +1,8 @@
 // 고객 계좌(2026-11-28): 은행 이름·별칭만 평문 목록, 계좌번호·예금주는 이 기기에서 암호화·복호화
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, MaskedText, Notice, Panel, TextField } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Badge, Button, MaskedText, Notice, Panel, TextField } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { operationError } from '../../../platform/api/operationError';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';

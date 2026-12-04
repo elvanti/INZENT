@@ -1,4 +1,4 @@
-// 주민등록번호 13자리 입력(앞6-뒤7). 로직 없음: 유효성·체크섬은 부모가 주는 analyze(@bozone/shared analyzeRrn 기반)가 판단한다.
+// 주민등록번호 13자리 입력(앞6-뒤7). 로직 없음: 유효성·체크섬은 부모가 주는 analyze(@inzent/shared analyzeRrn 기반)가 판단한다.
 // 뒤 7자리는 기본 가림, 보기 토글, 포커스가 입력·토글 밖으로 나가면 다시 가린다. 값은 로그·aria에 넣지 않는다.
 import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { Button } from '../../atoms/button';

@@ -1,7 +1,7 @@
 // KeyProvider(shared ports) 로컬 구현: AES-256-GCM, 키는 환경 변수(32바이트). 운영 KMS 어댑터 전까지(stack §6 KMS).
 // 형식: version(1) | iv(12) | tag(16) | ciphertext. AAD = 용도 이름(용도를 바꿔 끼워 복호화 못 하게).
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import type { KeyPurpose, KeyProvider } from '@bozone/shared';
+import type { KeyPurpose, KeyProvider } from '@inzent/shared';
 
 export class LocalKeyProvider implements KeyProvider {
   constructor(private readonly key: Uint8Array) {

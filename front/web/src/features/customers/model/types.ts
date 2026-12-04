@@ -16,7 +16,7 @@ export type Relation = ListRelationsApiResponse['items'][number];
 export type RelationCode = AddRelationApiArg['body']['relationCode'];
 export type ConsentStatus = CustomerConsentsApiResponse['statuses'][number];
 export type ConsentDocument = ListConsentDocumentsApiResponse['items'][number];
-/** 서버 검증과 같은 입력 모양(@bozone/shared CustomerInput). 주민번호는 앞 6자리 + 뒷자리 첫 숫자만(평문 열) */
+/** 서버 검증과 같은 입력 모양(@inzent/shared CustomerInput). 주민번호는 앞 6자리 + 뒷자리 첫 숫자만(평문 열) */
 export type CustomerFields = {
   name: string;
   phone?: string | null;

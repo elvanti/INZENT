@@ -12,7 +12,7 @@ import {
   type Gender,
   type PolicyInput,
   type RelationCode,
-} from '@bozone/shared';
+} from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';

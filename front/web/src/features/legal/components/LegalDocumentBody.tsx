@@ -1,4 +1,4 @@
-import { Notice } from '@bozone/ui';
+import { Notice } from '@inzent/ui';
 import { bodyBlocks, SECURITY_LIMITS } from '../model';
 import styles from './legal.module.css';
 

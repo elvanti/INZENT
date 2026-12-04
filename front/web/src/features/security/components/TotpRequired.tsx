@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Notice } from '@bozone/ui';
+import { Notice } from '@inzent/ui';
 
 /**
  * N25 B(D-053): 민감 열람·전송·반출, 기기 승인·분실 선언은 2단계 인증(TOTP) 등록이 필수다(비밀번호로 대신하지 않는다).

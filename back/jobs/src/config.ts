@@ -1,9 +1,9 @@
 // jobs 설정(환경 변수). api config 와 같은 형식: 잘못되면 명령을 시작하기 전에 멈추고, 오류에는 변수 이름과 이유만 적는다(값 출력 금지).
 // 접속 URL 은 명령마다 다른 역할이다(D-029, back/jobs/README.md 역할 표). 어느 URL 이 필요한지는 명령이 정한다(requireUrl).
-// 비밀(접속 URL)은 `<이름>_FILE` 로도 받는다(R43, @bozone/server-core readSecretFiles).
+// 비밀(접속 URL)은 `<이름>_FILE` 로도 받는다(R43, @inzent/server-core readSecretFiles).
 // zod 대신 직접 검사한다: jobs 패키지에 zod 의존성이 없다(R44 시점 의존성 추가 금지). 의존성이 생기면 같은 키로 zod 스키마로 바꾼다.
 
-import { readSecretFiles } from '@bozone/server-core';
+import { readSecretFiles } from '@inzent/server-core';
 
 export interface Config {
   /** 마이그레이터 LOGIN 역할(bz_owner 구성원) 접속 URL: migrate·bootstrap·seed:import */

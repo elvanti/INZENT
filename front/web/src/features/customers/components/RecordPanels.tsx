@@ -7,10 +7,10 @@ import {
   SELECTABLE_LINES,
   CONSENT_TYPE_LABELS,
   type InsuranceLine,
-} from '@bozone/shared';
-import { Badge, Button, Checkbox, Dialog, Notice, Panel, RadioGroup, Select, TextField } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
-import type { ConsentType } from '@bozone/shared';
+} from '@inzent/shared';
+import { Badge, Button, Checkbox, Dialog, Notice, Panel, RadioGroup, Select, TextField } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
+import type { ConsentType } from '@inzent/shared';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { openEncryptedFile, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
 import { useStepUp } from '../../security';

@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createDataKey, encryptField, uuidV7, wrapDek } from '@bozone/crypto-core';
-import { FakeObjectStore } from '@bozone/shared/fakes';
+import { createDataKey, encryptField, uuidV7, wrapDek } from '@inzent/crypto-core';
+import { FakeObjectStore } from '@inzent/shared/fakes';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { b64, bearer, mailToken, orgWithKeyedPlanner, PW, startTestApp, unb64, type KeyedUser, type TestApp } from '../support';
 

@@ -6,7 +6,7 @@ import {
   type SmsRejectReason,
   type SmsSendResult,
   type SmsSender,
-} from '@bozone/shared';
+} from '@inzent/shared';
 
 /** 010-1234-5678 → 010-****-5678 (숫자 11/10자리 지원, 그 외는 뒤 4자리만). */
 export function maskPhone(raw: string): string {

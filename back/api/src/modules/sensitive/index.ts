@@ -3,18 +3,18 @@
 //   응답은 기본 마스킹(GET …/sensitive-view). 전체값(view=full)은 K7 게이트(service.assertFullView) 뒤에만, 매번 sensitive_full_view 감사.
 // 옛 브라우저 경로(D-024, 전환기 — SE-17 front 전환·SE-20 제거 전까지): 브라우저가 기기 래핑 DEK 로 만든 봉투 + 래핑본을 받는 쓰기와
 //   요청 기기 앞 래핑본을 돌려주는 읽기. 서버는 봉투 헤더만 검사한다. 한 요청에 두 경로를 섞을 수 없다.
-import { readEnvelopeHeader } from '@bozone/crypto-core';
-import { deriveFromRrn, ENC_FIELD_TYPE_IDS, maskRrn, type PARTY_ROLES } from '@bozone/shared';
+import { readEnvelopeHeader } from '@inzent/crypto-core';
+import { deriveFromRrn, ENC_FIELD_TYPE_IDS, maskRrn, type PARTY_ROLES } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { b64url, fromB64url } from '@bozone/server-core';
+import { b64url, fromB64url } from '@inzent/server-core';
 import { audit } from '../../audit.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
 import { createHash, randomUUID } from 'node:crypto';
-import type { TenantCtx } from '@bozone/db';
+import type { TenantCtx } from '@inzent/db';
 import { rowsOf, type DbRunner, type Tx, pgCause } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { HttpError } from '../../http-error.js';

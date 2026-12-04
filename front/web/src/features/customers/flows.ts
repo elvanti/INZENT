@@ -2,7 +2,7 @@
 // - 진료 메모·주민번호 전체: 이 기기에서 암호화해 봉투만 보내고, 받은 봉투는 이 기기 키로 푼다(D-024).
 //   평문은 화면 상태(메모리)에만 있고 store·캐시·로그·토스트에 넣지 않는다(getCustomerSensitive는 봉투만 담고 keepUnusedDataFor: 0).
 // - 종이 동의서: 서명된 사진·PDF를 이 기기에서 암호화해 근거로 첨부하고 동의를 기록한다. 파일 이름은 보내지 않는다.
-import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
+import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { decryptEnvelopes, encryptFieldsForRecipients, type WrapForDevice } from '../../platform/keystore';
 import type { PutCustomerSensitiveApiArg } from '../../platform/api/generated';
 import { selectSession } from '../../state/sessionSlice';

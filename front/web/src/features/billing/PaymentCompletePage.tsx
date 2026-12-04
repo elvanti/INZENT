@@ -1,6 +1,6 @@
 import { Link, Navigate, useLocation } from 'react-router';
-import { Notice, PageHeader, Panel } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Notice, PageHeader, Panel } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { ExampleNotice } from './components/ExampleNotice';
 import styles from './components/billing.module.css';
 import { findPlan, won } from './model/plans';

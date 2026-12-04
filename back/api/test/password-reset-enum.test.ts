@@ -1,6 +1,6 @@
 // R42-M1: 비밀번호 재설정 요청이 계정 존재를 드러내지 않는다. 계정 유무·메일 발송 성공/실패/지연과 무관하게
 // 같은 202·같은 본문을 돌려주고, 응답은 메일 발송 완료를 기다리지 않는다(시간 차이로 열거되지 않게).
-import type { MailMessage, Mailer } from '@bozone/shared';
+import type { MailMessage, Mailer } from '@inzent/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PW, startTestApp, type TestApp } from './support';
 

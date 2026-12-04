@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router';
-import { Notice, Select } from '@bozone/ui';
+import { Notice, Select } from '@inzent/ui';
 import { errorOf } from '../../platform/api/errors';
 import { useGetLegalDocumentQuery, useListLegalDocumentsQuery } from './api';
 import { fmtDate } from './model';
@@ -26,7 +26,7 @@ export function LegalPage() {
 
   return (
     <main className={styles.page}>
-      <p className={styles.brand}>bozone</p>
+      <p className={styles.brand}>INZENT</p>
       <h1 className={styles.title}>약관·정책</h1>
       <nav aria-label="문서 종류">
         <ul className={styles.tabs}>

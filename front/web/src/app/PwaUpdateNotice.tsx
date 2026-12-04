@@ -1,4 +1,4 @@
-import { Button, InlineNotice } from '@bozone/ui';
+import { Button, InlineNotice } from '@inzent/ui';
 import styles from './PwaUpdateNotice.module.css';
 
 /** 표시 전용. 대기 중인 새 서비스 워커가 있으면 하단에 안내하고, 누르면 onUpdate(skipWaiting + reload). */

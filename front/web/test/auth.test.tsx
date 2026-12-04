@@ -120,7 +120,7 @@ describe('가입·재설정·초대·로그아웃', () => {
   it('초대: 미로그인이면 로그인으로(돌아올 곳 유지), 로그인 상태면 수락 후 그 조직으로', async () => {
     const tok = 'B'.repeat(43);
     renderApp(`/invite#token=${tok}`);
-    expect(screen.getByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'INZENT 로그인' })).toBeTruthy();
     cleanup();
     signedIn(ME(T1));
     const api = fakeApi({
@@ -172,7 +172,7 @@ describe('가입·재설정·초대·로그아웃', () => {
     });
     renderApp('/coverage');
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
-    expect(await screen.findByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'INZENT 로그인' })).toBeTruthy();
     expect(api.calls.map((c) => c.key)).toEqual(['POST /v1/auth/logout']);
     expect(useSessionStore.getState()).toMatchObject({ status: 'anonymous', accessToken: null });
     type(/^이메일/, 'p@x.com');

@@ -14,7 +14,7 @@ import {
   exportDevicePublicKey,
   unwrapDek,
   wrapDek,
-} from '@bozone/crypto-core';
+} from '@inzent/crypto-core';
 import { keystore, sha256Hex, WRAP_ALG_P256 } from '..';
 
 /** 소지 증명 봉투의 필드 유형 id(서버 APPROVER_CHALLENGE_FIELD_TYPE과 같다. 실제 민감 필드 id 범위 밖) */

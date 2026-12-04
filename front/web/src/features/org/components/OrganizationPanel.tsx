@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { canChangeMemberRole, roleCan } from '@bozone/shared';
-import { Badge, Button, Notice, Panel, Select, TextField, useToast } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { canChangeMemberRole, roleCan } from '@inzent/shared';
+import { Badge, Button, Notice, Panel, Select, TextField, useToast } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import type { TenantRole } from '../../../platform/api/auth';
 import type { ListMembersApiResponse } from '../../../platform/api/generated';

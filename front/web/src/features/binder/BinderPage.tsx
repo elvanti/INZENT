@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router';
-import { createBinderState, togglePageExcluded, type BinderTemplateKey } from '@bozone/shared';
-import { Button, Notice, PageHeader, Panel, Select, TextField, useToast } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { createBinderState, togglePageExcluded, type BinderTemplateKey } from '@inzent/shared';
+import { Button, Notice, PageHeader, Panel, Select, TextField, useToast } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { operationError } from '../../platform/api/operationError';
 import { selectActiveMembership, selectSession } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';

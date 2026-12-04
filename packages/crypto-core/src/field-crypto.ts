@@ -1,4 +1,4 @@
-// TASK-032: @bozone/shared FieldCryptoPort 구현과 인메모리 키스토어.
+// TASK-032: @inzent/shared FieldCryptoPort 구현과 인메모리 키스토어.
 // 포트 타입은 shared 에 있고(경계 R2 때문에 shared 는 이 패키지를 import 하지 못한다) 구현은 여기 있다.
 // 기기 키를 어디에 두는지만 DeviceKeystore 로 분리했다: 테스트·PoC 는 createMemoryKeystore, 실서비스는 TASK-031 의
 // IndexedDB 키스토어가 같은 인터페이스를 구현한다. createFieldCrypto 와 그 호출부는 둘 다 그대로다.
@@ -12,7 +12,7 @@ import {
   type EncryptFieldsInput,
   type FieldCryptoPort,
   type RewrapDekInput,
-} from '@bozone/shared';
+} from '@inzent/shared';
 import { randomBytes } from './bytes.js';
 import {
   MAX_ENCRYPTIONS_PER_DEK,

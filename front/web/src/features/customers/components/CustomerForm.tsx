@@ -7,9 +7,9 @@ import {
   DRIVING_TYPES,
   validateCustomerInput,
   type DrivingType,
-} from '@bozone/shared';
-import { Button, InlineNotice, PageHeader, RrnInput, Textarea, TextField, ToggleBadgeGroup } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+} from '@inzent/shared';
+import { Button, InlineNotice, PageHeader, RrnInput, Textarea, TextField, ToggleBadgeGroup } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useAppDispatch } from '../../../state/store';
 import {
@@ -96,7 +96,7 @@ const toFields = (f: Form): CustomerFields => ({
 export const fieldsWithRrn = (c: CustomerDetail, rrn13: string): CustomerFields =>
   toFields({ ...fromDetail(c), rrnFront6: rrn13.slice(0, 6), rrnBack: rrn13.slice(6) });
 
-/** 고객 등록(/customers/new)·수정(/customers/:id/edit). 검증은 서버와 같은 @bozone/shared 규칙으로 먼저 */
+/** 고객 등록(/customers/new)·수정(/customers/:id/edit). 검증은 서버와 같은 @inzent/shared 규칙으로 먼저 */
 export function CustomerForm({ id }: { id?: string }) {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();

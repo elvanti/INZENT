@@ -1,4 +1,4 @@
-/* 보안 설정 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
+/* 보안 설정 화면에만 있는 모양(공용은 @inzent/ui/styles/page.module.css) */
 .codes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

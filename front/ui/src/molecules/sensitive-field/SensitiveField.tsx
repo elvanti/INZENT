@@ -183,7 +183,7 @@ export function SensitiveField({
   );
 }
 
-/** 읽기 전용 표시. 마스킹 로직은 갖지 않는다(@bozone/shared의 mask 유틸 결과를 받아 보여 주기만). */
+/** 읽기 전용 표시. 마스킹 로직은 갖지 않는다(@inzent/shared의 mask 유틸 결과를 받아 보여 주기만). */
 export function MaskedText({
   children,
   labelledBy,

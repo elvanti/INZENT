@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { CLAIM_TRANSITIONS } from '@bozone/shared';
+import { CLAIM_TRANSITIONS } from '@inzent/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { claim, claimAttachment, claimParty, claimStatusHistory, claimTarget, signature, signatureRequest } from './support/schema/app';
 import { claimFormLayout, claimTemplate } from './support/schema/ref';

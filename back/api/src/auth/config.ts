@@ -1,4 +1,4 @@
-import type { KekProvider, KeyProvider, Mailer, ObjectStore } from '@bozone/shared';
+import type { KekProvider, KeyProvider, Mailer, ObjectStore } from '@inzent/shared';
 import type { DbRunner } from '../db.js';
 
 export interface AuthDeps {
@@ -18,9 +18,9 @@ export interface AuthDeps {
   /** 암호문 파일 저장소(S3/MinIO 어댑터 전까지는 테스트·개발용 메모리 구현) */
   objectStore: ObjectStore;
   /** 보험사 원본 양식 PDF(양식 전용 버킷 또는 개발 폴더, 내용 해시로 찾기). 없으면 원본 양식 PDF 없음 */
-  formPdf?: import('@bozone/server-core').FormPdfSource;
+  formPdf?: import('@inzent/server-core').FormPdfSource;
   /** 조직별 팩스 업체(팝빌, 조직 설정의 키). 없으면 팩스 자동 전송·설정이 꺼진다 */
-  faxVendors?: import('@bozone/server-core').TenantFaxVendors;
+  faxVendors?: import('@inzent/server-core').TenantFaxVendors;
   /** 재설정 링크의 웹 주소(예: https://app.example.com) */
   webBaseUrl: string;
   /** refresh·logout(쿠키만으로 동작)의 Origin 허용 목록(CSRF, stack §7-1a) */

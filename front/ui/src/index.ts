@@ -1,4 +1,4 @@
-// @bozone/ui 1차(TASK-021, DESIGN_SPEC v0.4 §5). 외형은 CSS Modules + 의미 토큰만, Radix는 동작·접근성만.
+// @inzent/ui 1차(TASK-021, DESIGN_SPEC v0.4 §5). 외형은 CSS Modules + 의미 토큰만, Radix는 동작·접근성만.
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './atoms/button';
 export { Field, type FieldBaseProps, type FieldControlProps, type FieldProps } from './molecules/field';
 export { TextField, Textarea, type TextFieldProps, type TextareaProps } from './molecules/text-field';

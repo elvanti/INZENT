@@ -1,4 +1,4 @@
-import type { TemplateInput } from '@bozone/shared';
+import type { TemplateInput } from '@inzent/shared';
 import { deleteJson, getBytes, getJson, postBytes, postJson } from '../../platform/api';
 import type {
   FieldMapItem,

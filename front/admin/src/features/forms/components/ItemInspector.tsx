@@ -1,5 +1,5 @@
 // 고른 칸의 속성: 종류·값 출처·쪽·좌표·폭·글자 크기, 종류별(체크 값·칸 수·줄 수), 반복 행 표(줄·칸 JSON).
-import { Button, Select, TextField } from '@bozone/ui';
+import { Button, Select, TextField } from '@inzent/ui';
 import { useEffect, useState } from 'react';
 import { changeKind, checkValues, sourceOptions, usableKinds } from '../model/edit';
 import { KIND_LABEL } from '../model/labels';

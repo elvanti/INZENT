@@ -4,8 +4,8 @@
 // 서버로 가는 것은 암호문·해시·쪽수·크기뿐이다(D-024, G5). 평문(값·첨부·PDF)은 이 함수의 지역 변수에만 있고 store·캐시·로그에 넣지 않는다.
 // 읽는 것은 청구 스냅숏뿐이다(0024 검토 M1): claim·서명·첨부 행과 values_enc, 그 파일들. 고객·계좌 등 원본 레코드는 읽지 않고, 첨부 행도 쓰지 않는다.
 // 요청은 모두 track:false(mutations에 남기지 않음), 민감 응답(sensitive-values·파일 키)은 keepUnusedDataFor 0(platform/api/sensitive.ts).
-import { assembleBundle, blankForm } from '@bozone/pdf';
-import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
+import { assembleBundle, blankForm } from '@inzent/pdf';
+import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import {
   createFieldCrypto,
   decryptEnvelopes,

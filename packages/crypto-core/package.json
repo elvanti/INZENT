@@ -1,5 +1,5 @@
 {
-  "name": "@bozone/crypto-core",
+  "name": "@inzent/crypto-core",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
   },
   "sideEffects": false,
   "dependencies": {
-    "@bozone/shared": "workspace:*",
+    "@inzent/shared": "workspace:*",
     "@hpke/common": "1.10.1",
     "@hpke/core": "1.9.0"
   },

@@ -2,7 +2,7 @@
 // bz_crypto 풀(db.crypto)만 wrapped_kek 를 읽는다(0030 열 GRANT). 키 관리는 사람이 아니라 시스템 동작이라
 // 테넌트 격리(RLS)만 걸고 사용자는 시스템 자리값으로 둔다(생성 감사는 0030 트리거가 actor system 으로 남긴다).
 // 업무 트랜잭션과 따로 돈다: 호출자는 업무 트랜잭션 밖에서 키를 빌린다(PGlite 단일 연결에서 중첩 트랜잭션 교착 방지).
-import { TENANT_KEY_DB_PURPOSE, type TenantKeyPurpose } from '@bozone/shared';
+import { TENANT_KEY_DB_PURPOSE, type TenantKeyPurpose } from '@inzent/shared';
 import { sql } from 'drizzle-orm';
 import { rowsOf, type DbRunner } from '../../db.js';
 import { HttpError } from '../../http-error.js';

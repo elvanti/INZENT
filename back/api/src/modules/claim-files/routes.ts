@@ -2,7 +2,7 @@
 // DB가 강제(0007): 첨부는 draft에서만·파일 = 청구 소유자 것·살아 있는 첨부 합계 50장·순서 유일, 서명은 draft·awaiting_signature에서만·
 // 이미지 = 청구 소유자 파일·불변(무효화 표시만)·역할당 살아 있는 서명 1개. 비대면 서명은 링크 검증 경로(TASK-075) 전용.
 // 서명 뒤 draft에서 첨부가 바뀌면(추가·삭제·순서 등) DB(0024)가 서명을 무효화하고 열린 서명 링크를 회수한다(D-054).
-import { CLAIM_ATTACHMENT_IMAGE_MODES, CLAIM_ATTACHMENT_KINDS, PARTY_ROLES } from '@bozone/shared';
+import { CLAIM_ATTACHMENT_IMAGE_MODES, CLAIM_ATTACHMENT_KINDS, PARTY_ROLES } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';

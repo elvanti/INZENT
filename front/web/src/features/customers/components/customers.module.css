@@ -1,4 +1,4 @@
-/* 고객 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
+/* 고객 화면에만 있는 모양(공용은 @inzent/ui/styles/page.module.css) */
 
 /* 고객 목록(CustomersPage): 검색·정렬 줄, 표, 쪽 넘김 */
 .toolbar {

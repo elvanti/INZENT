@@ -1,9 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { roleCan } from '@bozone/shared';
+import { roleCan } from '@inzent/shared';
 import { operationError } from '../../../platform/api/operationError';
-import { Badge, Button, Notice, Panel, RadioGroup, TextField, useToast } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Badge, Button, Notice, Panel, RadioGroup, TextField, useToast } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi } from '../../claims';
 import { errorOf } from '../../../platform/api/errors';
 import { selectActiveMembership, selectSession } from '../../../state/sessionSlice';

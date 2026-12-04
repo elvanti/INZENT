@@ -1,5 +1,5 @@
 // 화면 고르기: 설정 링크 → 설정, 로그인 전 → 로그인, 그 뒤 원본 양식 목록·상세와 청구 템플릿. 로그인 상태는 메모리에만(새로고침하면 다시 로그인).
-import { Button } from '@bozone/ui';
+import { Button } from '@inzent/ui';
 import { useEffect, useState } from 'react';
 import { LoginPage, SetupPage, type Operator } from '../features/auth';
 import { DocumentPage, DocumentsPage, TemplateEditPage, TemplatesPage } from '../features/forms';

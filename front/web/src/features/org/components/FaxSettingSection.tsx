@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, Checkbox, Notice, Panel, TextField, useToast } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Button, Checkbox, Notice, Panel, TextField, useToast } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useDeleteFaxSettingMutation, useGetFaxSettingQuery, useSaveFaxSettingMutation } from '../api';
 

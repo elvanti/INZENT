@@ -1,7 +1,7 @@
 // 테넌트 컨텍스트(TASK-016). access 토큰의 tid가 가리키는 테넌트에서 '지금' active인 membership의 역할만 인가에 쓴다
 // (토큰에 역할을 넣지 않는다 — 역할 변경·정지가 다음 요청부터 바로 반영. D-030 역할 출처 = 현재 테넌트 membership).
 // 약관 동의(재동의)가 남아 있으면 403 legal_pending(FN-070, plugins/legal.ts).
-import { authorizeRole, type TenantRole } from '@bozone/shared';
+import { authorizeRole, type TenantRole } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import { sql } from 'drizzle-orm';
 import type { DbRunner } from '../db.js';

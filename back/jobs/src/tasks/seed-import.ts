@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { legalBodyText, validateSeedFiles, type SeedFile } from '@bozone/shared';
+import { legalBodyText, validateSeedFiles, type SeedFile } from '@inzent/shared';
 import type { Sql } from '../sql.js';
 
 export interface SeedImportReport {

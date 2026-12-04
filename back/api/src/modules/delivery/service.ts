@@ -2,8 +2,8 @@
 // 트랜잭션은 요청당 한 번, 감사는 그 트랜잭션 안에서(일이 롤백되면 기록도 없다). 감사 meta는 코드값(outcome·method)만 —
 // 수신처·메모·파일 id를 넣지 않는다. 멱등: 같은 requestNo + 같은 내용은 새로 만들지 않고 같은 결과(replayed), 다른 내용은 409.
 // R30 이전 경로: AppError·mapPgError(core/)가 아직 없어 HttpError(http-error.ts)와 이 파일의 mapDeliveryError를 쓴다.
-import type { TenantCtx } from '@bozone/db';
-import { FaxRejectedError, type FaxVendor, type TenantFaxVendors } from '@bozone/server-core';
+import type { TenantCtx } from '@inzent/db';
+import { FaxRejectedError, type FaxVendor, type TenantFaxVendors } from '@inzent/server-core';
 import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import { DELIVERY_CHANNELS, DeliveryInputError } from '../../adapters/delivery/index.js';

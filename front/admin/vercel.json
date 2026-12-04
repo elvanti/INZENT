@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --filter @bozone/admin...",
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --filter @inzent/admin...",
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
   "headers": [

@@ -1,5 +1,5 @@
 // 원본 양식 PDF 올리기: 파일·제목·보험사. 같은 파일(내용 해시)이 이미 있으면 서버가 거절한다.
-import { Button, Dialog, Select, TextField } from '@bozone/ui';
+import { Button, Dialog, Select, TextField } from '@inzent/ui';
 import { useState } from 'react';
 import { uploadDocument } from '../api';
 import type { Insurer } from '../model/types';

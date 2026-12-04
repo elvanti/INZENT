@@ -1,5 +1,5 @@
 {
-  "name": "@bozone/admin",
+  "name": "@inzent/admin",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,9 +11,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@bozone/design-tokens": "workspace:*",
-    "@bozone/shared": "workspace:*",
-    "@bozone/ui": "workspace:*",
+    "@inzent/design-tokens": "workspace:*",
+    "@inzent/shared": "workspace:*",
+    "@inzent/ui": "workspace:*",
     "pdfjs-dist": "6.5.438",
     "pretendard": "1.3.9",
     "qrcode": "1.5.4",

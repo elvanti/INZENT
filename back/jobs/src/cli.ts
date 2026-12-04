@@ -5,8 +5,8 @@
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
-import { MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
-import { LocalKeyProvider, TenantFaxVendors } from '@bozone/server-core';
+import { MIGRATIONS_DIR, type SqlClient } from '@inzent/db';
+import { LocalKeyProvider, TenantFaxVendors } from '@inzent/server-core';
 import pg from 'pg';
 import {
   ConfigError,
@@ -36,7 +36,7 @@ export interface Deps {
   signal?: AbortSignal;
   /** 명령 env(main 이 채운다) */
   env?: NodeJS.ProcessEnv;
-  /** 기본 @bozone/db MIGRATIONS_DIR(BZ_MIGRATIONS_DIR) */
+  /** 기본 @inzent/db MIGRATIONS_DIR(BZ_MIGRATIONS_DIR) */
   migrationsDir?: string;
   /** fax:poll 조직별 업체(테스트 주입). 없으면 BZ_FAX_CRED_KEY 로 만든다 */
   faxVendors?: TenantFaxVendors;
@@ -259,7 +259,7 @@ const COMMANDS: Record<string, Command> = {
   },
 };
 
-export const HELP = `사용법: bozone-jobs <명령> [옵션]
+export const HELP = `사용법: inzent-jobs <명령> [옵션]
 
 명령                                        접속 URL env         DB 역할
   migrate                                   BZ_DB_URL_MIGRATOR   마이그레이터(LOGIN, bz_owner 구성원)

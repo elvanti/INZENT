@@ -6,7 +6,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { randomBytes } from 'node:crypto';
-import { createDataKey, encryptField, uuidV7, wrapDek } from '@bozone/crypto-core';
+import { createDataKey, encryptField, uuidV7, wrapDek } from '@inzent/crypto-core';
 import { keystore } from '../../../src/platform/keystore';
 import { store } from '../../../src/state/store';
 import { ME, T1, fakeApi, renderApp, signedIn } from '../../app-harness';

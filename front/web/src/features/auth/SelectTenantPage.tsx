@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { AuthCard, Button, Notice } from '@bozone/ui';
+import { AuthCard, Button, Notice } from '@inzent/ui';
 import { ROLE_LABELS } from './model/roles';
-import page from '@bozone/ui/styles/page.module.css';
+import page from '@inzent/ui/styles/page.module.css';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectSession, sessionActions } from '../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../state/store';

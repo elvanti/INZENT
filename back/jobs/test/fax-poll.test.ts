@@ -2,9 +2,9 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
+import { loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
 import { randomBytes } from 'node:crypto';
-import { LocalKeyProvider, memoryFaxVendor, TenantFaxVendors, type FaxVendor } from '@bozone/server-core';
+import { LocalKeyProvider, memoryFaxVendor, TenantFaxVendors, type FaxVendor } from '@inzent/server-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { pollFaxOnce } from '../src/tasks/fax-poll';
 

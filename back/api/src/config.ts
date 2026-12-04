@@ -1,6 +1,6 @@
 // 서버 설정(환경 변수). 잘못되면 시작 전에 멈춘다(fail fast). 비밀 값은 env.md·시크릿 저장소로만 주입하고 커밋하지 않는다.
 import { statSync } from 'node:fs';
-import { readSecretFiles } from '@bozone/server-core';
+import { readSecretFiles } from '@inzent/server-core';
 import { BlockList, isIP } from 'node:net';
 import { z } from 'zod';
 
@@ -157,7 +157,7 @@ const Env = z
      */
     BZ_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
     BZ_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
-    /** 마이그레이션 SQL 디렉터리(개발 PGlite 경로가 읽음). 없으면 @bozone/db 기본값(소스 실행 기준) */
+    /** 마이그레이션 SQL 디렉터리(개발 PGlite 경로가 읽음). 없으면 @inzent/db 기본값(소스 실행 기준) */
     BZ_MIGRATIONS_DIR: dirPath,
     /** data/ 디렉터리(개발 시드가 claim-templates 를 읽음). 없으면 소스 실행 기준 저장소 루트의 data/ */
     BZ_DATA_DIR: dirPath,
@@ -187,7 +187,7 @@ const Env = z
     BZ_SMTP_REQUIRE_TLS: z.enum(['0', '1']).default('1'),
     BZ_SMTP_USER: z.string().min(1).optional(),
     BZ_SMTP_PASSWORD: z.string().min(1).optional(),
-    /** 보내는 주소. 'bozone <no-reply@example.com>' 또는 주소만 */
+    /** 보내는 주소. 'INZENT <no-reply@example.com>' 또는 주소만 */
     BZ_MAIL_FROM: z
       .string()
       .regex(/^[^\r\n]+@[^\r\n]+$/, '메일 주소 형식')

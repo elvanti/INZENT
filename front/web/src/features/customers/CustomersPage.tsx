@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { maskPhone } from '@bozone/shared';
-import { Button, EmptyState, InlineNotice, PageHeader, StatusBadge } from '@bozone/ui';
-import control from '@bozone/ui/styles/control.module.css';
-import pageStyles from '@bozone/ui/styles/page.module.css';
+import { maskPhone } from '@inzent/shared';
+import { Button, EmptyState, InlineNotice, PageHeader, StatusBadge } from '@inzent/ui';
+import control from '@inzent/ui/styles/control.module.css';
+import pageStyles from '@inzent/ui/styles/page.module.css';
 import { useListCustomersQuery } from './api';
 import { errorOf } from '../../platform/api/errors';
 import styles from './components/customers.module.css';

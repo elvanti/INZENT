@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
-import { CLAIM_STATUS_LABELS, type ClaimStatus } from '@bozone/shared';
-import { EmptyState, Notice, PageHeader, StatusBadge } from '@bozone/ui';
+import { CLAIM_STATUS_LABELS, type ClaimStatus } from '@inzent/shared';
+import { EmptyState, Notice, PageHeader, StatusBadge } from '@inzent/ui';
 import { useListClaimsPageQuery } from '../claims';
 import { useListCustomersQuery } from '../customers';
 import { useAppSelector } from '../../state/store';

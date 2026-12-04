@@ -5,7 +5,7 @@
 // 한계: 이름 import 한정이다. createFieldCrypto(...).decryptField 같은 메서드 호출은 보지 않는다(front 옛 경로, SE-17 에서 제거).
 import { staticSource } from './resolve.mjs';
 
-const SOURCE = '@bozone/crypto-core';
+const SOURCE = '@inzent/crypto-core';
 
 function namesRule(names, description, message) {
   return {
@@ -33,7 +33,7 @@ function namesRule(names, description, message) {
         }
         if (node.type === 'ExportAllDeclaration') context.report({ node, messageId: 'namespace' });
       };
-      // 식 없는 템플릿(import(`@bozone/crypto-core`))도 같은 지정자다
+      // 식 없는 템플릿(import(`@inzent/crypto-core`))도 같은 지정자다
       const dynamic = (node) => {
         if (staticSource(node.source) === SOURCE) context.report({ node, messageId: 'dynamic' });
       };

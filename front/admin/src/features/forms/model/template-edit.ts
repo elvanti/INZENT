@@ -9,7 +9,7 @@ import {
   type FieldType,
   type PartyRole,
   type TemplateInput,
-} from '@bozone/shared';
+} from '@inzent/shared';
 
 // zod 입력 타입은 조건식(lazy)을 unknown 으로 둔다. 편집기는 Condition 으로 다룬다(그대로 TemplateInput 에 들어간다)
 type WithCond<T, K extends string> = Omit<T, K> & { [P in K]?: Condition };

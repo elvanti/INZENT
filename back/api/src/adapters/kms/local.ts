@@ -2,7 +2,7 @@
 // 래핑 형식: version(1) | iv(12) | tag(16) | ciphertext(32). AES-256-GCM, AAD = KEK 문맥(context.ts).
 // 운영(BZ_ENV=production)에서는 config.ts 가 이 공급자로 기동하는 것을 거부한다(반박 M2).
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import type { GeneratedDataKey, KekContext, KekProvider } from '@bozone/shared';
+import type { GeneratedDataKey, KekContext, KekProvider } from '@inzent/shared';
 import { contextAad } from './context.js';
 import { KekError } from './errors.js';
 

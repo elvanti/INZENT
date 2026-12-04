@@ -1,5 +1,5 @@
 // 증권 바인더 속지: 고객·설계사 정보로 칸을 채우는 순수 로직
-import { BINDER_COMPANY, BINDER_TEMPLATE_KEYS, BINDER_TEMPLATES, type BinderTemplateKey } from '@bozone/shared';
+import { BINDER_COMPANY, BINDER_TEMPLATE_KEYS, BINDER_TEMPLATES, type BinderTemplateKey } from '@inzent/shared';
 
 export const isTemplateKey = (v: string): v is BinderTemplateKey =>
   (BINDER_TEMPLATE_KEYS as readonly string[]).includes(v);

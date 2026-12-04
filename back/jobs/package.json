@@ -1,5 +1,5 @@
 {
-  "name": "@bozone/jobs",
+  "name": "@inzent/jobs",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,9 +12,9 @@
     "dev": "tsup --silent && BZ_MIGRATIONS_DIR=\"${BZ_MIGRATIONS_DIR:-../db/migrations}\" BZ_DATA_DIR=\"${BZ_DATA_DIR:-../../data}\" node dist/cli.js"
   },
   "dependencies": {
-    "@bozone/db": "workspace:*",
-    "@bozone/server-core": "workspace:*",
-    "@bozone/shared": "workspace:*",
+    "@inzent/db": "workspace:*",
+    "@inzent/server-core": "workspace:*",
+    "@inzent/shared": "workspace:*",
     "pg": "8.23.1"
   },
   "devDependencies": {

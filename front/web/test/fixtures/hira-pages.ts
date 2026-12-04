@@ -1,5 +1,5 @@
 // 심평원 진료정보 PDF 의 글자 배치를 흉내 낸 합성 페이지. 실제 고객 자료가 아니다(이름·기관·금액 모두 지어냄). packages/shared/test/fixtures/hira-pages.ts 에서 옮김(패키지 경계 때문에 복사).
-import type { PdfPageText, PdfTextItem } from '@bozone/shared';
+import type { PdfPageText, PdfTextItem } from '@inzent/shared';
 
 export interface ColumnSpec {
   /** 머리글 줄들(위 → 아래) */

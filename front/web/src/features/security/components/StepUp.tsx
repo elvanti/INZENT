@@ -1,6 +1,6 @@
 // 민감 작업 전 재인증(최근 MFA 5분, 서버 isMfaFresh와 같은 기준). 필요하면 TOTP 코드 다이얼로그를 띄우고 새 access로 세션을 갱신한다.
 import { createContext, useCallback, useContext, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Button, Dialog, Notice, TextField } from '@bozone/ui';
+import { Button, Dialog, Notice, TextField } from '@inzent/ui';
 import { ApiError, apiErrorOf, authApi, refreshAccessToken } from '../../../platform/api';
 import { selectSession, sessionActions } from '../../../state/sessionSlice';
 import { store } from '../../../state/store';

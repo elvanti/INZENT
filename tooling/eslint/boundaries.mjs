@@ -2,7 +2,7 @@
 // 패키지 단위 규칙 R1·R2·R4·R7, 디렉터리 경계(front ↛ back, back ↛ front, packages ↛ front|back), 상대 경로 우회 차단,
 // R9(sensitive 내부 import, db.crypto 접근 위치)를 다룬다. 앱 내부 규칙(A1~A7)과 engine 규칙은 R11b 에서 추가한다.
 //
-// 전제: 내부 패키지는 '@bozone/<디렉터리 이름>' 으로 import 한다(예: back/db -> @bozone/db).
+// 전제: 내부 패키지는 '@inzent/<디렉터리 이름>' 으로 import 한다(예: back/db -> @inzent/db).
 //       FRONT·BACK 이름 목록이 실제 front/*·back/* 디렉터리와 같은지는 boundaries.test.mjs 가 검사한다.
 // 한계: 정적 import/export 만 검사한다(동적 import()·require 는 보지 않는다).
 // 상대 경로 차단은 `../**/packages/`·`../**/front/`·`../**/back/` 로 시작하는 지정자만 잡는다(형제 패키지를 `../db` 처럼 가리키는 경우는 자기 패키지 안의 상대 import 와 구분 불가).
@@ -12,7 +12,7 @@ export const FRONT = ['web', 'admin', 'mobile', 'ui', 'pdf', 'design-tokens'];
 export const BACK = ['api', 'admin-api', 'jobs', 'db', 'server-core'];
 export const RESERVED = ['front/mobile'];
 
-const internal = (names) => `^@bozone/(${names.join('|')})(/|$)`;
+const internal = (names) => `^@inzent/(${names.join('|')})(/|$)`;
 
 // ESLint 는 같은 규칙을 여러 설정 항목이 설정하면 뒤의 것만 적용한다(옵션을 합치지 않음).
 // 그래서 파일 영역을 서로 겹치지 않는 AREAS 로 나누고, 영역마다 해당하는 모든 경계를 한 번에 합쳐 설정한다.
@@ -49,7 +49,7 @@ const BOUNDARIES = [
   },
   {
     areas: ['shared'],
-    regex: '^@bozone/',
+    regex: '^@inzent/',
     message: '경계 R2: packages/shared 는 내부 패키지에 의존하지 않는다.',
   },
   {
@@ -70,7 +70,7 @@ const BOUNDARIES = [
   },
   {
     areas: ['mobile'],
-    regex: '^@bozone/(?!shared(/|$))',
+    regex: '^@inzent/(?!shared(/|$))',
     message: '경계 R7: front/mobile 은 내부 패키지 중 packages/shared 만 import 한다.',
   },
   {
@@ -92,7 +92,7 @@ const BOUNDARIES = [
     // 워크스페이스 밖(other: tooling/·루트 설정)은 패키지가 아니라서 상대 경로로 소스를 읽는 것을 허용한다(예: tooling/seed-validate).
     areas: ALL.filter((a) => a !== 'other'),
     regex: '^(\\.\\./)+(packages|front|back)/',
-    message: '경계 상대경로: 다른 워크스페이스 패키지는 상대 경로가 아니라 패키지 이름(@bozone/*)으로만 import 한다.',
+    message: '경계 상대경로: 다른 워크스페이스 패키지는 상대 경로가 아니라 패키지 이름(@inzent/*)으로만 import 한다.',
   },
   {
     // R9 [N38 미결 제안]. 모듈 자체(`../sensitive`)는 공개 진입점으로 보고 허용, 그 아래 내부(`../sensitive/x`)만 금지.

@@ -1,6 +1,6 @@
 // 손글씨 서명 칸(캔버스). 획을 그리면 PNG 바이트를 onChange로 넘긴다(지우면 null). 바이트는 호출자가 바로 암호화한다.
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@bozone/ui';
+import { Button } from '@inzent/ui';
 import styles from './SignaturePad.module.css';
 
 const PAD_W = 600;

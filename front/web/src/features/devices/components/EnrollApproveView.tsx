@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Button, Checkbox, Notice, Panel, TextField } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Button, Checkbox, Notice, Panel, TextField } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { TotpRequiredNotice, useStepUp } from '../../security';
 import { FingerprintMismatch, type RewrapProgress } from '../../../platform/keystore/enroll';
 import { selectSession } from '../../../state/sessionSlice';

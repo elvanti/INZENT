@@ -1,6 +1,6 @@
 // 원본 양식 목록: 태그(묶음별)로 거르고 제목으로 찾는다. 행을 누르면 상세(PDF·배치). PDF 를 새로 올릴 수 있다.
-import { Button, PageHeader, Panel } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Button, PageHeader, Panel } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { useMemo, useState } from 'react';
 import { go } from '../../platform/route';
 import { fetchDocuments, fetchInsurers, fetchTags } from './api';

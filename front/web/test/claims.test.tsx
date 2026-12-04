@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useNavigate } from 'react-router';
-import { ToastProvider } from '@bozone/ui';
+import { ToastProvider } from '@inzent/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../src/app/routes';
 import { TEMPLATES, claimsApi, findTemplate, latestTemplateOf, loadTemplates, nonSensitiveValues } from '../src/features/claims';

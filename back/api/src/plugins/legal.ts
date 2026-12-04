@@ -1,7 +1,7 @@
 // 약관 동의 강제(FN-070 검토 M1). requireTenant(조직 업무 API의 단일 관문)가 부른다. 판정은 shared resolvePlannerLegal.
 // 이 관문을 지나지 않는 /me·/me/legal*·/auth/*·공개 /legal/*·/public/sign/*은 동의 전에도 쓸 수 있다.
 // 설계사용 문서가 하나도 없으면(시드 전) 동의할 것이 없어 막지 않는다. 문서 SQL의 단일 원천이다(modules/legal/repo가 다시 쓴다).
-import { resolvePlannerLegal, type LegalAcceptance, type LegalDocument, type PlannerConsentType } from '@bozone/shared';
+import { resolvePlannerLegal, type LegalAcceptance, type LegalDocument, type PlannerConsentType } from '@inzent/shared';
 import { sql } from 'drizzle-orm';
 import { rowsOf, type Tx } from '../db.js';
 

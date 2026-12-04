@@ -7,7 +7,7 @@ import {
   resolveParties,
   type ClaimPartyDraft,
   type PartyRequirement,
-} from '@bozone/shared';
+} from '@inzent/shared';
 import { z } from 'zod';
 import { HttpError } from '../../http-error.js';
 

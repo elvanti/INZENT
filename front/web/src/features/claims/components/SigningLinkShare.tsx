@@ -1,8 +1,8 @@
 // 서명 링크 복사·공유(D-053 T2-6, FN-066). 링크(토큰 포함)는 props 로만 받아 렌더하고 로그·store 에 남기지 않는다.
 // 복사 실패(권한·비보안 컨텍스트)면 선택하기 쉬운 텍스트 영역으로 폴백한다. sign 쪽 코드는 import 하지 않는다(R39b 격리).
 import { useState } from 'react';
-import { Button, useToast } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Button, useToast } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 
 export function SigningLinkShare({ link }: { link: string }) {
   const toast = useToast();

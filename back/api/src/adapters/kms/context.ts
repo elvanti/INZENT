@@ -1,5 +1,5 @@
 // KEK 문맥 직렬화. KMS EncryptionContext 와 로컬 KEK AAD 가 같은 세 값을 쓴다(D-060 ②, schema §11-1).
-import type { KekContext } from '@bozone/shared';
+import type { KekContext } from '@inzent/shared';
 
 /** KMS EncryptionContext. 키 이름은 schema §11-1 그대로 */
 export function encryptionContext(ctx: KekContext): Record<string, string> {

@@ -3,7 +3,7 @@
 // - 저장은 역할 전체 교체지만 바뀐 행만 쓴다: 같은 내용이면 서명이 무효가 되지 않는다(0024 트리거). 잠금 순서는 청구 행 → 당사자(0024)
 // - 주민번호 앞 6자리·성별 자리는 응답·요청에 두지 않고, 고객을 고르면 서버가 그 고객에서 복사한다
 // - 다른 고객으로 바꾸면 행을 새로 만든다(옛 사람의 값·암호문이 새 사람에게 남지 않게)
-import { planClaimPartyPrefill } from '@bozone/shared';
+import { planClaimPartyPrefill } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';

@@ -2,8 +2,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { loadMigrations, migrate, MIGRATIONS_DIR } from '@bozone/db';
-import { resolveConsentStatus, type ConsentRecord } from '@bozone/shared';
+import { loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
+import { resolveConsentStatus, type ConsentRecord } from '@inzent/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { correctConsent, ConsentCorrectError } from '../src/tasks/consent-correct';
 

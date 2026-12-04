@@ -22,7 +22,7 @@ import {
   WRAP_ALG_P256,
   type DeviceKeyPair,
   type DeviceKeystore,
-} from '@bozone/crypto-core';
+} from '@inzent/crypto-core';
 
 export { WRAP_ALG_P256, uuidV7 };
 const DB_NAME = 'bozone-keystore';

@@ -4,8 +4,8 @@
 // 값 출처: field.<key>[.year|.month|.day](청구 값) · party.<역할>.<항목>(청구 당사자 스냅숏) · table(반복 행).
 // 주민번호·생년월일은 당사자와 연결된 등록 고객 정보에서 가져온다(2026-11-28 사용자 결정 — 청구 스냅숏만 읽는 0024 M1 의 예외).
 // 그 밖에 출처가 없는 항목(계좌 등)은 찍지 않고 missing 에 모은다.
-import type { OverlayField } from '@bozone/pdf';
-import type { ClaimTemplate, Field } from '@bozone/shared';
+import type { OverlayField } from '@inzent/pdf';
+import type { ClaimTemplate, Field } from '@inzent/shared';
 
 type Values = Record<string, unknown>;
 export interface OverlayParty {

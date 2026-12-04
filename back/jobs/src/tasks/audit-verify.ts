@@ -4,7 +4,7 @@
 // - chain_head(마지막 순번·해시)와 대조한다 — 끝 행 삭제·잘림을 잡는다
 // 한계(문서화): 마지막 앵커 이후에 체인 끝을 잘라내고 chain_head까지 함께 고치면(DB 소유자 권한 필요) 다음 앵커 전까지는 탐지 공백이다.
 // 실행 역할: bz_jobs(0004·0014 정책: 컨텍스트 테넌트 체인의 audit_log·anchor·chain_head 읽기), 플랫폼 체인은 0…0 컨텍스트.
-import { verifyAuditChain, type AuditAnchor, type AuditChainProblem, type AuditLogRow } from '@bozone/shared';
+import { verifyAuditChain, type AuditAnchor, type AuditChainProblem, type AuditLogRow } from '@inzent/shared';
 import { inJobTenant, PLATFORM_CHAIN, type Sql } from '../sql.js';
 
 export interface ChainVerifyResult {

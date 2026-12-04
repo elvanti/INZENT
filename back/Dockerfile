@@ -19,14 +19,14 @@ ENV CI=true
 RUN corepack enable
 COPY . .
 # 루트(tsup·typescript 등 공통 도구) + back 앱과 그 워크스페이스 의존만 설치한다(front 의존은 받지 않는다)
-RUN pnpm install --frozen-lockfile --filter bozone --filter "@bozone/api..." --filter "@bozone/jobs..." --filter "@bozone/admin-api..."
-RUN pnpm --filter @bozone/api build && pnpm --filter @bozone/jobs build && pnpm --filter @bozone/admin-api build
+RUN pnpm install --frozen-lockfile --filter bozone --filter "@inzent/api..." --filter "@inzent/jobs..." --filter "@inzent/admin-api..."
+RUN pnpm --filter @inzent/api build && pnpm --filter @inzent/jobs build && pnpm --filter @inzent/admin-api build
 # 런타임 node_modules: tsup 번들이 external(pg·@node-rs/argon2) 말고 모든 의존을 이미 담고 있다(D-046).
 # lockfile 버전 그대로 prod 의존을 펼친 뒤(hoisted) external 과 그 의존 폐포만 남긴다(api 67MB → 약 1.5MB).
 # PGlite(개발 전용 devDependency)는 prod 설치에 들어오지 않는다.
-RUN pnpm --filter @bozone/api deploy --prod --config.node-linker=hoisted /out/api \
- && pnpm --filter @bozone/jobs deploy --prod --config.node-linker=hoisted /out/jobs \
- && pnpm --filter @bozone/admin-api deploy --prod --config.node-linker=hoisted /out/admin-api \
+RUN pnpm --filter @inzent/api deploy --prod --config.node-linker=hoisted /out/api \
+ && pnpm --filter @inzent/jobs deploy --prod --config.node-linker=hoisted /out/jobs \
+ && pnpm --filter @inzent/admin-api deploy --prod --config.node-linker=hoisted /out/admin-api \
  && node tooling/docker/prune-runtime.mjs /out/api pg @node-rs/argon2 \
  && node tooling/docker/prune-runtime.mjs /out/jobs pg \
  && node tooling/docker/prune-runtime.mjs /out/admin-api pg @node-rs/argon2

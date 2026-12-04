@@ -35,10 +35,10 @@ importers:
 
   back/admin-api:
     dependencies:
-      '@bozone/server-core':
+      '@inzent/server-core':
         specifier: workspace:*
         version: link:../server-core
-      '@bozone/shared':
+      '@inzent/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@node-rs/argon2':
@@ -54,7 +54,7 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@bozone/db':
+      '@inzent/db':
         specifier: workspace:*
         version: link:../db
       '@electric-sql/pglite':
@@ -78,16 +78,16 @@ importers:
       '@aws-sdk/client-kms':
         specifier: 3.1164.0
         version: 3.1164.0
-      '@bozone/crypto-core':
+      '@inzent/crypto-core':
         specifier: workspace:*
         version: link:../../packages/crypto-core
-      '@bozone/db':
+      '@inzent/db':
         specifier: workspace:*
         version: link:../db
-      '@bozone/server-core':
+      '@inzent/server-core':
         specifier: workspace:*
         version: link:../server-core
-      '@bozone/shared':
+      '@inzent/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@fastify/swagger':
@@ -143,7 +143,7 @@ importers:
         specifier: 0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.16)(@types/pg@8.23.1)(pg@8.23.1)
     devDependencies:
-      '@bozone/shared':
+      '@inzent/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@electric-sql/pglite':
@@ -161,13 +161,13 @@ importers:
 
   back/jobs:
     dependencies:
-      '@bozone/db':
+      '@inzent/db':
         specifier: workspace:*
         version: link:../db
-      '@bozone/server-core':
+      '@inzent/server-core':
         specifier: workspace:*
         version: link:../server-core
-      '@bozone/shared':
+      '@inzent/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       pg:
@@ -192,7 +192,7 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1164.0
         version: 3.1164.0
-      '@bozone/shared':
+      '@inzent/shared':
         specifier: workspace:*
         version: link:../../packages/shared
     devDependencies:
@@ -202,13 +202,13 @@ importers:
 
   front/admin:
     dependencies:
-      '@bozone/design-tokens':
+      '@inzent/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
-      '@bozone/shared':
+      '@inzent/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@bozone/ui':
+      '@inzent/ui':
         specifier: workspace:*
         version: link:../ui
       pdfjs-dist:
@@ -275,7 +275,7 @@ importers:
 
   front/ui:
     dependencies:
-      '@bozone/design-tokens':
+      '@inzent/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
       '@radix-ui/react-checkbox':
@@ -339,19 +339,19 @@ importers:
 
   front/web:
     dependencies:
-      '@bozone/crypto-core':
+      '@inzent/crypto-core':
         specifier: workspace:*
         version: link:../../packages/crypto-core
-      '@bozone/design-tokens':
+      '@inzent/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
-      '@bozone/pdf':
+      '@inzent/pdf':
         specifier: workspace:*
         version: link:../pdf
-      '@bozone/shared':
+      '@inzent/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@bozone/ui':
+      '@inzent/ui':
         specifier: workspace:*
         version: link:../ui
       '@reduxjs/toolkit':
@@ -433,7 +433,7 @@ importers:
 
   packages/crypto-core:
     dependencies:
-      '@bozone/shared':
+      '@inzent/shared':
         specifier: workspace:*
         version: link:../shared
       '@hpke/common':

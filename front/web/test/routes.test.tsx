@@ -4,7 +4,7 @@ import { StrictMode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { Provider } from 'react-redux';
-import { ToastProvider } from '@bozone/ui';
+import { ToastProvider } from '@inzent/ui';
 import { AppRoutes } from '../src/app/routes';
 import { ME, T1, T2, fakeApi, renderApp, signedIn, signedOut } from './app-harness';
 import { useSessionStore } from '../src/state/session';
@@ -19,7 +19,7 @@ describe('라우트 가드', () => {
   it('미인증이면 /claims/new 에서 /login 으로 리다이렉트', () => {
     signedOut();
     renderApp('/claims/new');
-    expect(screen.getByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'INZENT 로그인' })).toBeTruthy();
   });
 
   it('인증되면 홈과 404 가 보이고, 활성 조직·역할이 표시된다', () => {
@@ -74,7 +74,7 @@ describe('라우트 가드', () => {
     useSessionStore.setState({ status: 'unknown', accessToken: null, me: null });
     fakeApi({ 'POST /v1/auth/refresh': () => [401, { error: { code: 'unauthorized', message: 'x' } }] });
     renderApp('/');
-    expect(await screen.findByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'INZENT 로그인' })).toBeTruthy();
   });
 });
 
@@ -98,7 +98,7 @@ describe('앱 셸', () => {
     fakeApi({ 'POST /v1/auth/logout': () => [204, null] });
     renderApp('/security');
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
-    expect(await screen.findByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'INZENT 로그인' })).toBeTruthy();
   });
 });
 
@@ -120,7 +120,7 @@ describe('도구 라우트', () => {
   it.each(['/tools/indemnity', '/tools/disclosure', '/insurers'])('%s 는 미인증이면 로그인으로', (path) => {
     signedOut();
     renderApp(path);
-    expect(screen.getByRole('heading', { name: 'bozone 로그인' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'INZENT 로그인' })).toBeTruthy();
   });
 
   it('인증되면 세 경로가 열린다(404 아님)', () => {

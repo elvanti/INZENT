@@ -13,6 +13,6 @@ export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
 export async function pagesOf(file: File, bytes: Uint8Array): Promise<number> {
   if (file.type !== 'application/pdf') return 1;
   // pdf-lib·fontkit(iconv-lite 포함)은 크다 — PDF 첨부를 고를 때만 별도 청크로 불러온다(초기 번들 제외).
-  const { countPdfPages } = await import('@bozone/pdf');
+  const { countPdfPages } = await import('@inzent/pdf');
   return countPdfPages(bytes);
 }

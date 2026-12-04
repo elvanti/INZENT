@@ -1,7 +1,7 @@
 // 원본 양식 상세: PDF 위에 배치 칸, 오른쪽에 정보(제목·보험사·태그 편집), 배치 버전(초안·게시), 칸 목록(값 출처)과 규정.
 // 칸·목록을 누르면 서로 표시된다. 초안 배치는 화면에서 고친다(끌어 옮기기·폭·추가·속성) — 저장 전까지는 이 화면에만 있다.
-import { Button, PageHeader, Panel, Select } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Button, PageHeader, Panel, Select } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError } from '../../platform/api';
 import { go } from '../../platform/route';

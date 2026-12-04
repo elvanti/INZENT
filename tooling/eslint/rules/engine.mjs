@@ -6,13 +6,13 @@ import { fileOf, onImports, targetOf } from './resolve.mjs';
 const NODE_BUILTINS = new Set(builtinModules);
 const SHARED = 'packages/shared/src/';
 
-/** A6 의존: @bozone/* 금지, Node 내장 모듈(I/O) 금지, 다른 engine 은 그 index 로만. options: [{ engines: string[] }] */
+/** A6 의존: @inzent/* 금지, Node 내장 모듈(I/O) 금지, 다른 engine 은 그 index 로만. options: [{ engines: string[] }] */
 export const a6EngineImports = {
   meta: {
     type: 'problem',
     docs: { description: 'A6: engine 의존 규약' },
     messages: {
-      bozone: '경계 A6: engine 은 다른 @bozone/* 패키지를 import 하지 않는다(zod·contracts·lib·다른 engine 공개 면만).',
+      bozone: '경계 A6: engine 은 다른 @inzent/* 패키지를 import 하지 않는다(zod·contracts·lib·다른 engine 공개 면만).',
       node: "경계 A6: engine 은 Node 내장 모듈('{{name}}')을 import 하지 않는다(I/O 는 호출자가 주입).",
       internal:
         "경계 A6: 다른 engine '{{engine}}' 의 내부 파일({{rest}})을 import 하지 않는다. 그 engine 의 index 로 import 한다.",
@@ -25,7 +25,7 @@ export const a6EngineImports = {
     const engines = new Set(context.options[0]?.engines ?? []);
     const self = file.slice(SHARED.length).split('/')[0];
     return onImports((node, spec) => {
-      if (/^@bozone\//.test(spec)) return context.report({ node, messageId: 'bozone' });
+      if (/^@inzent\//.test(spec)) return context.report({ node, messageId: 'bozone' });
       const bare = spec.replace(/^node:/, '').split('/')[0];
       if (spec.startsWith('node:') || NODE_BUILTINS.has(bare))
         return context.report({ node, messageId: 'node', data: { name: spec } });

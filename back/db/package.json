@@ -1,5 +1,5 @@
 {
-  "name": "@bozone/db",
+  "name": "@inzent/db",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "drizzle-orm": "0.45.4"
   },
   "devDependencies": {
-    "@bozone/shared": "workspace:*",
+    "@inzent/shared": "workspace:*",
     "@electric-sql/pglite": "0.5.16",
     "@types/node": "^22.20.5",
     "@types/pg": "8.23.1",

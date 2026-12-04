@@ -29,7 +29,7 @@ node tooling/verify/generated.mjs tokens   # 디자인 토큰을 바꿨으면
 
 | 경로 | 역할 |
 |---|---|
-| `packages/shared` | 프론트·백 공용 도메인 엔진(순수 로직). 다른 `@bozone/*`를 import 하지 않는다 |
+| `packages/shared` | 프론트·백 공용 도메인 엔진(순수 로직). 다른 `@inzent/*`를 import 하지 않는다 |
 | `packages/crypto-core` | 브라우저 암호화(봉투·HPKE 래핑) |
 | `back/api` | Fastify + zod. 모듈은 `src/modules/<이름>/routes.ts` |
 | `back/db` | SQL 마이그레이션, DB 테스트 |
@@ -40,7 +40,7 @@ node tooling/verify/generated.mjs tokens   # 디자인 토큰을 바꿨으면
 
 ESLint(`tooling/eslint`)가 막는 경계:
 
-- `front`↛`back`, `back`↛`front`, `packages`↛`front`·`back`. 상대 경로로 우회하지 않는다. 내부 패키지는 `@bozone/<이름>`으로 import.
+- `front`↛`back`, `back`↛`front`, `packages`↛`front`·`back`. 상대 경로로 우회하지 않는다. 내부 패키지는 `@inzent/<이름>`으로 import.
 - **R9:** `db.crypto`(bz_crypto 풀)는 `back/api/src/modules/sensitive`와 조립 루트(`server.ts`·`container.ts`)에서만 쓴다. 계산 속성(`db[k]`, `{ [k]: x } = db`)으로 우회하지 않는다.
 - 암호문 칼럼 이름(`rrn_enc`, `values_enc` 등)은 `sensitive` 모듈 밖 코드에 쓰지 않는다(테스트가 검사). 다른 모듈이 필요하면 `sensitive/index.ts`에 도우미를 내보낸다.
 - `.old` 표식이 붙은 경로는 import 하지 않는다.
@@ -99,7 +99,7 @@ ESLint(`tooling/eslint`)가 막는 경계:
 - 컴포넌트 하나는 `이름.tsx` + `이름.module.css` 한 쌍이다. 전역 CSS는 `front/web/src/app/global.css`(리셋·토큰)만 둔다.
 - 색·간격·글꼴·모서리·그림자는 토큰 CSS 변수로만 쓴다(`front/design-tokens/tokens.json` → `pnpm tokens:build`). 값을 직접 적지 않는다. 토큰 이름은 Figma Variables와 맞춘다.
 - 동작·접근성은 Radix를 스타일 없이 쓰고 모양은 모듈 CSS로 입힌다. 변형은 `data-*` 속성이나 `class-variance-authority`로 나눈다.
-- 새 Tailwind 클래스, `@bozone/ui/shadcn` import, shadcn 컴포넌트를 추가하지 않는다. 기존 것을 고칠 일이 생기면 그 부품을 CSS Modules로 옮긴다.
+- 새 Tailwind 클래스, `@inzent/ui/shadcn` import, shadcn 컴포넌트를 추가하지 않는다. 기존 것을 고칠 일이 생기면 그 부품을 CSS Modules로 옮긴다.
 - 실행 중 `<style>`을 넣는 CSS-in-JS(styled-components·emotion 등)는 쓰지 않는다. CSP `style-src 'self'`가 막는다.
 
 | 아토믹 계층 | 위치 | 기준 |
@@ -110,8 +110,8 @@ ESLint(`tooling/eslint`)가 막는 경계:
 | templates | `front/ui/src/templates/<이름>/` | 화면 뼈대(app-shell) |
 | pages | `front/web/src/features/<이름>/<화면>Page.tsx` | 라우트 화면. `app/routes.tsx`가 feature `index.ts`로 가져온다 |
 
-- `front/ui` 컴포넌트는 폴더 하나에 `이름.tsx`·`이름.module.css`·`index.ts`를 둔다. 여러 부품이 같이 쓰는 CSS는 `front/ui/src/styles/`. 웹은 `@bozone/ui`로만 가져온다.
-- 여러 화면이 같이 쓰는 모양은 feature CSS에 복사하지 않는다. 레이아웃·글자는 `import page from '@bozone/ui/styles/page.module.css'`, 테두리 구역은 `Panel`, 화면 제목은 `PageHeader`를 쓴다. feature CSS에는 그 화면에만 있는 모양만 둔다.
+- `front/ui` 컴포넌트는 폴더 하나에 `이름.tsx`·`이름.module.css`·`index.ts`를 둔다. 여러 부품이 같이 쓰는 CSS는 `front/ui/src/styles/`. 웹은 `@inzent/ui`로만 가져온다.
+- 여러 화면이 같이 쓰는 모양은 feature CSS에 복사하지 않는다. 레이아웃·글자는 `import page from '@inzent/ui/styles/page.module.css'`, 테두리 구역은 `Panel`, 화면 제목은 `PageHeader`를 쓴다. feature CSS에는 그 화면에만 있는 모양만 둔다.
 - 아래 계층은 위 계층을 import 하지 않는다(atoms ↛ molecules ↛ templates). `front/ui/test/layers.test.ts`가 검사한다.
 
 feature 폴더(`front/web/src/features/<이름>/`)는 같은 모양으로 둔다. 새 기능은 이 틀을 복사해 시작한다.

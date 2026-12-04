@@ -6,8 +6,8 @@
 //   0 채움은 마지막 사용이 끝날 때 한다. 빌려줄 때 키가 전부 0이면 KEY_ZEROED 로 거부한다(0 키 암호화 방어).
 // 저장소 DB 구현은 key-store.ts(SE-06), 데이터 경로 연결은 service.ts.
 import { randomUUID } from 'node:crypto';
-import { readEnvelopeHeader } from '@bozone/crypto-core';
-import type { KekContext, KekProvider, TenantKeyPurpose } from '@bozone/shared';
+import { readEnvelopeHeader } from '@inzent/crypto-core';
+import type { KekContext, KekProvider, TenantKeyPurpose } from '@inzent/shared';
 
 /** data_key 테넌트 키 행(scope='tenant')에서 keyring 이 쓰는 열 */
 export interface TenantKeyRecord {

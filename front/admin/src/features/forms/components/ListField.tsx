@@ -1,5 +1,5 @@
 // 쉼표로 나눈 값 목록 입력. 친 글자를 그대로 들고 있어야 쉼표·빈칸을 칠 수 있다(값에서 다시 만들면 쉼표가 사라진다).
-import { TextField } from '@bozone/ui';
+import { TextField } from '@inzent/ui';
 import { useEffect, useRef, useState } from 'react';
 
 export function ListField<T>({

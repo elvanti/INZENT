@@ -15,7 +15,7 @@ import {
   type BaseClaims,
   type FormPdfStore,
   type RateRule,
-} from '@bozone/server-core';
+} from '@inzent/server-core';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db, Sql } from './db.js';

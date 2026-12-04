@@ -1,6 +1,6 @@
 // 템플릿 편집기의 속성 창: 기본 정보·구역·항목·당사자. 고친 값은 바로 위로 올려 보내고 검사는 편집 화면이 한다.
-import { Button, Checkbox, Select, Textarea, TextField } from '@bozone/ui';
-import { FIELD_TYPES, PARTY_ROLES, type Condition, type FieldType, type PartyRole } from '@bozone/shared';
+import { Button, Checkbox, Select, Textarea, TextField } from '@inzent/ui';
+import { FIELD_TYPES, PARTY_ROLES, type Condition, type FieldType, type PartyRole } from '@inzent/shared';
 import { useEffect, useState } from 'react';
 import {
   changeFieldType,

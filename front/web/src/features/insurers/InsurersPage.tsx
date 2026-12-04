@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { INSURERS, INSURER_CATEGORIES, INSURER_CATEGORY_LABELS, filterInsurers, type PortalTab } from '@bozone/shared';
-import { EmptyState, InlineNotice, PageHeader, TextField, ToggleBadgeGroup } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { INSURERS, INSURER_CATEGORIES, INSURER_CATEGORY_LABELS, filterInsurers, type PortalTab } from '@inzent/shared';
+import { EmptyState, InlineNotice, PageHeader, TextField, ToggleBadgeGroup } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { useListInsurersQuery } from './api';
 import { InsurerCard } from './components/InsurerCard';
 import styles from './components/insurers.module.css';

@@ -1,6 +1,6 @@
 // 배치 편집기의 순수 로직. 편집기가 만드는 칸이 서버 형식 검사(SeedLayoutItemSchema)와 템플릿 대조(layoutIssues)를 통과하는지 실제 템플릿으로 본다.
 import { readFileSync } from 'node:fs';
-import { layoutIssues, parseTemplate, SeedLayoutItemSchema } from '@bozone/shared';
+import { layoutIssues, parseTemplate, SeedLayoutItemSchema } from '@inzent/shared';
 import { describe, expect, it } from 'vitest';
 import {
   changeKind,

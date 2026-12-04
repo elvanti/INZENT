@@ -1,5 +1,5 @@
-import { INSURER_CATEGORY_LABELS, safeUrl, telHref, type Insurer } from '@bozone/shared';
-import { Button, StatusBadge } from '@bozone/ui';
+import { INSURER_CATEGORY_LABELS, safeUrl, telHref, type Insurer } from '@inzent/shared';
+import { Button, StatusBadge } from '@inzent/ui';
 import styles from './insurers.module.css';
 
 /** 보험사 한 곳의 포털 링크·고객센터·청구 팩스(organism). */

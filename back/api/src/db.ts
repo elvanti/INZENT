@@ -1,6 +1,6 @@
 // API의 DB 접근 단위. 요청마다 트랜잭션 하나, 컨텍스트는 그 트랜잭션에만(SET LOCAL, schema §4-2).
 // 운영 풀은 bz_app으로 직접 로그인한다(assertAppRole). 테스트(PGlite 슈퍼유저)는 lowerRole로 트랜잭션 첫 줄에서 역할을 내린다.
-import { withTenant, withUser, type TenantCtx } from '@bozone/db';
+import { withTenant, withUser, type TenantCtx } from '@inzent/db';
 import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 

@@ -41,9 +41,9 @@ fi
 if [ "$run_build" = 0 ]; then
   echo "build·csp-check 생략(변경 없음)"
 elif [ "${PREPUSH_DRY_RUN:-}" = 1 ]; then
-  echo "[dry-run] pnpm --filter @bozone/web build && node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json"
+  echo "[dry-run] pnpm --filter @inzent/web build && node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json"
 else
-  pnpm --filter @bozone/web build && node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json || {
+  pnpm --filter @inzent/web build && node tooling/csp-check/check.mjs front/web/dist front/web/security-headers.json || {
     echo "pre-push 검사 실패(build·csp-check): push 중단"
     exit 1
   }

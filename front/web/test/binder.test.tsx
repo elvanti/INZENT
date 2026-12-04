@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { BINDER_TEMPLATE_KEYS, createBinderState, renderBinder } from '@bozone/shared';
+import { BINDER_TEMPLATE_KEYS, createBinderState, renderBinder } from '@inzent/shared';
 import { companyOf } from '../src/features/binder/model';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 

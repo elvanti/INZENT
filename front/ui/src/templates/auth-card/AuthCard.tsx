@@ -8,7 +8,7 @@ export function AuthCard({ title, children, footer }: AuthCardProps) {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
-        <p className={styles.brand}>bozone</p>
+        <p className={styles.brand}>INZENT</p>
         <h1 className={styles.title}>{title}</h1>
         {children}
       </div>

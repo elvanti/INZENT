@@ -1,5 +1,5 @@
 // 게시 확인: 인증 코드를 한 번 더 받는다. 서버가 검증 문제로 거절하면 목록을 보여 준다.
-import { Button, Dialog, OtpInput } from '@bozone/ui';
+import { Button, Dialog, OtpInput } from '@inzent/ui';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../../../platform/api';
 import { IssueList } from './IssueList';

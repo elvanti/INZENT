@@ -45,7 +45,7 @@ export function matchTotp(secret: Uint8Array, code: string, nowMs: number, lastU
   return hit;
 }
 
-export function otpauthUri(secret: Uint8Array, account: string, issuer = 'bozone'): string {
+export function otpauthUri(secret: Uint8Array, account: string, issuer = 'INZENT'): string {
   const label = encodeURIComponent(`${issuer}:${account}`);
   return `otpauth://totp/${label}?secret=${base32(secret)}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }

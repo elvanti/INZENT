@@ -1,5 +1,5 @@
 // api 번들(D-046): dist/server.js 하나(ESM, node22). 컨테이너(P5)는 dist/ 와 external 의존만 `pnpm deploy --prod` 로 설치해 실행한다.
-// 번들에 넣는 것: @bozone/* 워크스페이스 패키지(소스 .ts 를 exports 로 내보내므로 번들 없이는 node 로 실행할 수 없다)와 순수 JS 의존.
+// 번들에 넣는 것: @inzent/* 워크스페이스 패키지(소스 .ts 를 exports 로 내보내므로 번들 없이는 node 로 실행할 수 없다)와 순수 JS 의존.
 // external(번들 밖, 런타임 node_modules 에서 읽음)
 // - 네이티브 바이너리: @node-rs/argon2(플랫폼별 .node 를 런타임에 고른다)
 // - pg: pg-native 선택적 require 와 드라이버 교체 지점이라 런타임 설치본을 쓴다(D-046)

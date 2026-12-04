@@ -1,7 +1,7 @@
 // 조직별 팝빌 설정 → 팩스 업체(2026-12-04 결정: 조직마다 자기 팝빌 키). api(전송)와 jobs(결과 확인)가 같이 쓴다.
 // 비밀 키는 서버 키(BZ_FAX_CRED_KEY, 용도 fax_credential)로 감싼 값만 DB 에 두고, 업체를 만들 때만 연다.
 // 연 비밀 키는 업체 객체 안(메모리)에만 있다: 로그·오류·응답에 싣지 않는다.
-import type { KeyProvider } from '@bozone/shared';
+import type { KeyProvider } from '@inzent/shared';
 import { popbillFaxVendor, type PopbillConfig } from './popbill.js';
 import type { FaxVendor } from './vendor.js';
 

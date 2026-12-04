@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DecryptCommand, GenerateDataKeyCommand, KMSClient } from '@aws-sdk/client-kms';
-import { TENANT_KEY_DB_PURPOSE, type KekContext } from '@bozone/shared';
+import { TENANT_KEY_DB_PURPOSE, type KekContext } from '@inzent/shared';
 import { describe, expect, it } from 'vitest';
 import {
   AwsKmsKekProvider,

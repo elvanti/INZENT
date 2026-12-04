@@ -1,5 +1,5 @@
 // 첫 설정: jobs operator:add 가 준 링크(#/setup?token=…) → 비밀번호 → 인증 앱 등록(QR) → 코드 확인 → 바로 로그인.
-import { AuthCard, Button, OtpInput, QrCode, TextField } from '@bozone/ui';
+import { AuthCard, Button, OtpInput, QrCode, TextField } from '@inzent/ui';
 import { useState, type FormEvent } from 'react';
 import { setAccessToken } from '../../platform/api';
 import { setupConfirm, setupPassword, type Operator } from './api';

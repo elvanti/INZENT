@@ -1,8 +1,8 @@
 // 청구 템플릿(규정) 편집: 왼쪽은 구조(기본 정보·당사자·구역·항목), 오른쪽은 고른 것의 속성. 초안만 고칠 수 있다.
 // 고친 내용은 저장 전까지 이 화면에만 있고, 서버와 같은 검사를 화면에서 바로 돌려 보여 준다.
 // 저장 응답의 문제(밑의 배치 초안과 맞지 않는 칸 포함)는 따로 보여 준다.
-import { Button, PageHeader, Panel } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Button, PageHeader, Panel } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError } from '../../platform/api';
 import { go } from '../../platform/route';

@@ -1,4 +1,4 @@
-/* 내부 도구 전역: 리셋·글꼴만. 색·간격은 토큰(@bozone/design-tokens/tokens.css) */
+/* 내부 도구 전역: 리셋·글꼴만. 색·간격은 토큰(@inzent/design-tokens/tokens.css) */
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 
 *,

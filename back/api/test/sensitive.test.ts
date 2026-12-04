@@ -8,9 +8,9 @@ import {
   uuidV7,
   wrapDek,
   type DeviceKeyPair,
-} from '@bozone/crypto-core';
+} from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { totpAt, totpStep } from '@bozone/server-core';
+import { totpAt, totpStep } from '@inzent/server-core';
 import { bearer, claimsOf, mailToken, PW, startTestApp, type TestApp } from './support';
 
 // TASK-046(민감 필드 쓰기)·TASK-033(민감 읽기 문지기 일부) 끝-끝: 브라우저 역할(crypto-core)이 암호화·래핑하고,

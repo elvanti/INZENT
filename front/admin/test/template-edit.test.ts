@@ -1,6 +1,6 @@
 // 템플릿 편집기의 순수 로직. 실제 템플릿에 편집을 해도 서버와 같은 검사(parseTemplate)를 통과하는 상태가 유지되는지 본다.
 import { readFileSync } from 'node:fs';
-import { FIELD_TYPES, referencedKeys } from '@bozone/shared';
+import { FIELD_TYPES, referencedKeys } from '@inzent/shared';
 import { describe, expect, it } from 'vitest';
 import {
   addField,

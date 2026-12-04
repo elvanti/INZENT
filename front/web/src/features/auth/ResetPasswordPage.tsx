@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
-import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { AuthCard, Button, Notice, TextField } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { fragmentToken } from './flows';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { PASSWORD_MIN } from './model/roles';

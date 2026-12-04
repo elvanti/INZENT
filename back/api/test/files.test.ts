@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { decryptField, unwrapDek } from '@bozone/crypto-core';
+import { decryptField, unwrapDek } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bearer, encryptFor, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 

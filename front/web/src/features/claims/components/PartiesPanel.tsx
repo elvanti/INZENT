@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button, Notice, Panel, Select, TextField, useToast } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Button, Notice, Panel, Select, TextField, useToast } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useAppDispatch } from '../../../state/store';
 import { claimsApi, useListClaimPartiesQuery, useSetClaimPartiesMutation } from '../api';

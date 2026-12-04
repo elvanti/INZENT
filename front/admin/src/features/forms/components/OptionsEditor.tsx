@@ -1,5 +1,5 @@
 // 선택지(value·label) 목록 편집: 추가·지우기·순서. value 는 저장되는 값이라 배치의 체크 칸이 이 값을 가리킨다.
-import { Button, TextField } from '@bozone/ui';
+import { Button, TextField } from '@inzent/ui';
 import { move } from '../model/template-edit';
 import styles from './edit.module.css';
 

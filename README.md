@@ -50,7 +50,7 @@ BZ_DEV_PGLITE=1 BZ_DEV_SEED=1 \
 BZ_WEB_BASE_URL=http://127.0.0.1:5173 BZ_ALLOWED_ORIGINS=http://127.0.0.1:5173 \
 BZ_FORMS_DIR="$PWD/data/claim-forms/_base" \
 BZ_JWT_SECRET=$(key) BZ_PEPPER=$(key) BZ_DEVICE_CODE_PEPPER=$(key) BZ_TOTP_KEY=$(key) \
-pnpm --filter @bozone/api dev
+pnpm --filter @inzent/api dev
 
 # 웹 (기본 포트 5173, /v1 요청을 BZ_DEV_API로 프록시. 기본 http://127.0.0.1:8080)
 pnpm tokens:build
@@ -58,16 +58,16 @@ pnpm dev
 ```
 
 - `BZ_DEV_SEED=1`이면 `data/`의 청구 양식·템플릿을 게시본으로 넣는다. 인메모리 DB에서만 쓸 수 있다.
-- 보험사 원본 양식 PDF는 저장소에 없다(운영·스테이징은 양식 전용 R2 버킷 `BZ_FORMS_S3_BUCKET`). 로컬에서 원본 양식 위에 청구서를 만들려면 원본 PDF 사본을 `data/claim-forms/_base/`(git 무시)에 두고 `BZ_FORMS_DIR`로 가리킨다. 없으면 자체 서식으로 만든다. 버킷에 올리기: `pnpm --filter @bozone/api forms:upload data/claim-forms/_base`(쓰기 키 필요, `back/api/src/tools/forms-upload.ts` 참고).
+- 보험사 원본 양식 PDF는 저장소에 없다(운영·스테이징은 양식 전용 R2 버킷 `BZ_FORMS_S3_BUCKET`). 로컬에서 원본 양식 위에 청구서를 만들려면 원본 PDF 사본을 `data/claim-forms/_base/`(git 무시)에 두고 `BZ_FORMS_DIR`로 가리킨다. 없으면 자체 서식으로 만든다. 버킷에 올리기: `pnpm --filter @inzent/api forms:upload data/claim-forms/_base`(쓰기 키 필요, `back/api/src/tools/forms-upload.ts` 참고).
 - 환경 변수 전체 목록과 검증 규칙: `back/api/src/config.ts`
 
 ## 빌드
 
 ```sh
 pnpm tokens:build
-pnpm --filter @bozone/web build    # front/web/dist
-pnpm --filter @bozone/api build    # back/api/dist/server.js
-pnpm --filter @bozone/jobs build
+pnpm --filter @inzent/web build    # front/web/dist
+pnpm --filter @inzent/api build    # back/api/dist/server.js
+pnpm --filter @inzent/jobs build
 ```
 
 번들된 API(`node dist/server.js`)는 `BZ_MIGRATIONS_DIR`(→ `back/db/migrations`)와 `BZ_DATA_DIR`(→ `data`)를 따로 줘야 한다.

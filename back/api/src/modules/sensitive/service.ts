@@ -3,8 +3,8 @@
 // - 키를 빌리는 일(keyring → bz_crypto 트랜잭션)은 업무 트랜잭션 밖에서 한다.
 // - 전체값 열람(K7, D-061 ⑦): 권한(담당 설계사·owner 본인 고객만, assistant·admin 불가) → 세션 active + 기기 → TOTP 5분.
 // - 오류에는 평문·키·봉투를 싣지 않는다(코드와 고정 문구만).
-import { readEnvelopeHeader } from '@bozone/crypto-core';
-import { authorizeRole, ENC_FIELD_TYPE_IDS, maskRrn, type EncFieldType } from '@bozone/shared';
+import { readEnvelopeHeader } from '@inzent/crypto-core';
+import { authorizeRole, ENC_FIELD_TYPE_IDS, maskRrn, type EncFieldType } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import { sql } from 'drizzle-orm';
 import type { AuthDeps } from '../../auth/config.js';

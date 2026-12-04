@@ -2,7 +2,7 @@
 // - 공개(로그인 없음): 시행 중 문서 본문과 버전 이력. 본문은 seed:import가 data/legal에서 넣는다(0027, 버전은 바꿀 수 없음)
 // - 본인: 동의 상태(재동의 필요 개정이면 다시 pending)와 동의 기록. 계정(사람) 단위라 조직 문맥이 없어도 된다(db.user)
 // - 동의는 지금 시행 중인 문서에만(API 선검사 + DB 트리거), 수락 시각은 DB now(), 이미 동의한 문서는 그대로(멱등)
-import { CONSENT_TYPE_LABELS, resolvePlannerLegal } from '@bozone/shared';
+import { CONSENT_TYPE_LABELS, resolvePlannerLegal } from '@inzent/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';

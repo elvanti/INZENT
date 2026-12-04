@@ -1,7 +1,7 @@
 // 감사 기록(TASK-017). 기록은 audit.append(해시 체인, DEFINER) 하나로만, 그 일을 한 같은 트랜잭션 안에서 한다
 // (일이 롤백되면 기록도 사라지고, 기록이 실패하면 일도 실패). 실패 시도(로그인 실패 등)는 별도 트랜잭션으로 남긴다.
 // meta에는 개인정보를 넣지 않는다 — 허용 키 목록 밖이면 기록 전에 막는다.
-import { checkAuditMetaKeys, type AuditJson } from '@bozone/shared';
+import { checkAuditMetaKeys, type AuditJson } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import { sql } from 'drizzle-orm';
 import type { Tx } from './db.js';

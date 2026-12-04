@@ -8,8 +8,8 @@ import {
   rowsText,
   type ClaimTemplate,
   type RenderField,
-} from '@bozone/shared';
-import type { FormBox, OverlayField } from '@bozone/pdf';
+} from '@inzent/shared';
+import type { FormBox, OverlayField } from '@inzent/pdf';
 import type { ClaimDetail } from '../model/types';
 
 export interface FormRow {

@@ -1,6 +1,6 @@
 // 결제 화면용 요금제·청구 계산. 요금·포함량·PG 가 정해지지 않아(N6) 아래 요금제는 화면 확인용 예시다.
 // shortcut: 예시 값을 코드에 둔다, ref.plan 읽기 API가 생기면 그 응답으로 바꾼다.
-import { draftUsageInvoice, USAGE_KINDS, type UsageKind } from '@bozone/shared';
+import { draftUsageInvoice, USAGE_KINDS, type UsageKind } from '@inzent/shared';
 
 export interface Plan {
   id: string;

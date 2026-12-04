@@ -5,16 +5,16 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { loadMigrations, migrate, MIGRATIONS_DIR, type SqlClient } from '@bozone/db';
-import type { Mailer, MailMessage } from '@bozone/shared';
-import { FakeObjectStore } from '@bozone/shared/fakes';
+import { loadMigrations, migrate, MIGRATIONS_DIR, type SqlClient } from '@inzent/db';
+import type { Mailer, MailMessage } from '@inzent/shared';
+import { FakeObjectStore } from '@inzent/shared/fakes';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { drizzle } from 'drizzle-orm/pglite';
 import pgDriver from 'pg';
 import { buildApp, type App } from '../src/app';
 import type { AuthDeps } from '../src/auth/config';
 import { LocalKekProvider } from '../src/adapters/kms';
-import { LocalKeyProvider, TenantFaxVendors, totpAt, totpStep, type FaxVendor } from '@bozone/server-core';
+import { LocalKeyProvider, TenantFaxVendors, totpAt, totpStep, type FaxVendor } from '@inzent/server-core';
 import { createDbRunner } from '../src/db';
 import { loggerOptions } from '../src/logging';
 
@@ -200,7 +200,7 @@ import {
   uuidV7,
   wrapDek,
   type DeviceKeyPair,
-} from '@bozone/crypto-core';
+} from '@inzent/crypto-core';
 
 export const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64url');
 export const unb64 = (s: string) => new Uint8Array(Buffer.from(s, 'base64url'));

@@ -1,5 +1,5 @@
 // zod 요청·응답 스키마(OpenAPI 원천). 동의 판정은 shared resolvePlannerLegal.
-import { PLANNER_CONSENT_TYPES } from '@bozone/shared';
+import { PLANNER_CONSENT_TYPES } from '@inzent/shared';
 import { z } from 'zod';
 
 const LegalType = z.enum(PLANNER_CONSENT_TYPES);

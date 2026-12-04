@@ -5,8 +5,8 @@
 // - 업체 조회 실패(네트워크·5xx)는 그 건만 건너뛰고 다음 실행에 다시 묻는다. 한 테넌트가 실패해도 다른 테넌트는 처리한다
 // 실행 역할: bz_jobs(popbill_fax 기록만 보고 상태·업체 칸만 바꾼다, 0047). 업체 호출 동안 트랜잭션을 쥐므로 배치를 작게 둔다.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { faxDeliveredUsage } from '@bozone/shared';
-import type { FaxResult, TenantFaxSetting, TenantFaxVendors } from '@bozone/server-core';
+import { faxDeliveredUsage } from '@inzent/shared';
+import type { FaxResult, TenantFaxSetting, TenantFaxVendors } from '@inzent/server-core';
 import { inJobTenant, type Sql } from '../sql.js';
 
 export interface FaxPollReport {

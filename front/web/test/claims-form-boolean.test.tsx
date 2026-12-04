@@ -2,7 +2,7 @@
 // 예/아니오(boolean) 항목: 필수일 때 "아니오"로도 답할 수 있어야 한다(체크박스 하나였을 때는 막혔다 — 브라우저 점검 2026-11-29)
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { validateValues } from '@bozone/shared';
+import { validateValues } from '@inzent/shared';
 import { ClaimFields } from '../src/features/claims/components/ClaimForm';
 import { TEMPLATES } from '../src/features/claims/model/templates';
 

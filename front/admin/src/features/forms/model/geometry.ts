@@ -1,4 +1,4 @@
-// 배치 칸 → 그 쪽 위 사각형(pt, 왼쪽 아래 원점). 실제로 찍히는 글자 크기·줄바꿈은 @bozone/pdf renderOverlay 가 정한다 — 여기는 위치 확인용 근사.
+// 배치 칸 → 그 쪽 위 사각형(pt, 왼쪽 아래 원점). 실제로 찍히는 글자 크기·줄바꿈은 @inzent/pdf renderOverlay 가 정한다 — 여기는 위치 확인용 근사.
 import type { FieldMapItem } from './types';
 
 export interface Box {

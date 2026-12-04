@@ -75,7 +75,7 @@ describe('설정: 실행 경로 주입(BZ_MIGRATIONS_DIR·BZ_DATA_DIR)', () => {
   writeFileSync(file, '');
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  it('있는 디렉터리면 그대로, 지정하지 않으면 undefined(@bozone/db·소스 기본값 사용)', () => {
+  it('있는 디렉터리면 그대로, 지정하지 않으면 undefined(@inzent/db·소스 기본값 사용)', () => {
     expect(loadConfig({ ...dev, BZ_MIGRATIONS_DIR: dir, BZ_DATA_DIR: dir })).toMatchObject({
       BZ_MIGRATIONS_DIR: dir,
       BZ_DATA_DIR: dir,
@@ -91,7 +91,7 @@ describe('설정: 실행 경로 주입(BZ_MIGRATIONS_DIR·BZ_DATA_DIR)', () => {
 });
 
 describe('설정: 메일러(D-048)', () => {
-  const smtp = { BZ_MAILER: 'smtp', BZ_SMTP_HOST: 'email-smtp.ap-northeast-2.amazonaws.com', BZ_MAIL_FROM: 'bozone <no-reply@example.com>' };
+  const smtp = { BZ_MAILER: 'smtp', BZ_SMTP_HOST: 'email-smtp.ap-northeast-2.amazonaws.com', BZ_MAIL_FROM: 'INZENT <no-reply@example.com>' };
   const prodS3 = { ...prod, ...s3 };
   it('개발: 기본은 미지정(LogMailer), smtp 는 호스트·보내는 주소 필수, 포트 기본 587·SECURE 기본 0', () => {
     expect(loadConfig(dev).BZ_MAILER).toBeUndefined();

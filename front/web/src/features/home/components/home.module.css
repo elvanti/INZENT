@@ -1,4 +1,4 @@
-/* 홈 화면에만 있는 모양(공용은 @bozone/ui/styles/page.module.css) */
+/* 홈 화면에만 있는 모양(공용은 @inzent/ui/styles/page.module.css) */
 .cards {
   display: flex;
   flex-direction: column;

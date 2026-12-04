@@ -2,7 +2,7 @@
 // 메일 본문에는 재설정·초대 링크 토큰이 들어간다. 그래서 이 어댑터는 본문·수신자를 어디에도 기록하지 않는다:
 // nodemailer logger·debug 를 끄고, 오류 메시지에는 SMTP 코드만 남기며 원인 객체(cause)를 붙이지 않는다(로거가 cause 를 직렬화할 수 있음).
 import nodemailer from 'nodemailer';
-import type { MailMessage, Mailer } from '@bozone/shared';
+import type { MailMessage, Mailer } from '@inzent/shared';
 
 /** 테스트에서 가짜를 넣을 수 있게 sendMail 하나만 요구한다. */
 export interface MailTransport {

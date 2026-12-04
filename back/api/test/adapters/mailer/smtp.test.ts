@@ -18,7 +18,7 @@ function fake(impl?: MailTransport['sendMail']) {
       return impl ? impl(m) : { messageId: '<m1@example.com>' };
     },
   };
-  return { sent, mailer: new SmtpMailer(transport, 'bozone <no-reply@example.com>') };
+  return { sent, mailer: new SmtpMailer(transport, 'INZENT <no-reply@example.com>') };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -27,7 +27,7 @@ describe('SmtpMailer(가짜 transport)', () => {
   it('보내는 주소·수신자·제목·본문(링크 포함)을 그대로 넘기고 messageId 를 돌려준다', async () => {
     const { sent, mailer } = fake();
     expect(await mailer.send(reset)).toEqual({ messageId: '<m1@example.com>' });
-    expect(sent).toEqual([{ from: 'bozone <no-reply@example.com>', ...reset }]);
+    expect(sent).toEqual([{ from: 'INZENT <no-reply@example.com>', ...reset }]);
   });
 
   it('전송 오류는 MailerError(코드만)로 바꾸고, 수신자·본문·토큰·서버 응답 원문은 메시지와 속성에 없다', async () => {

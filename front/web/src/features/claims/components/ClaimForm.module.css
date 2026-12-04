@@ -1,4 +1,4 @@
-/* 레이아웃만. 입력·버튼·안내 외형은 @bozone/ui(TASK-021). 공용 모양은 @bozone/ui/styles/page.module.css */
+/* 레이아웃만. 입력·버튼·안내 외형은 @inzent/ui(TASK-021). 공용 모양은 @inzent/ui/styles/page.module.css */
 /* 양식 구역: Panel과 비슷하지만 안쪽 간격이 space-4 라 따로 둔다 */
 .section {
   display: flex;

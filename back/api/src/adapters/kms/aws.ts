@@ -1,7 +1,7 @@
 // KekProvider AWS KMS 구현(운영, 서울 리전, D-060 K1). GenerateDataKey(AES_256)·Decrypt 에 EncryptionContext 를 붙인다.
 // 래핑본 = KMS CiphertextBlob. 다른 테넌트·키·용도 행에 옮기면 KMS 가 InvalidCiphertextException 으로 거부한다.
 import { DecryptCommand, GenerateDataKeyCommand, KMSClient, type KMSClientConfig } from '@aws-sdk/client-kms';
-import type { GeneratedDataKey, KekContext, KekProvider } from '@bozone/shared';
+import type { GeneratedDataKey, KekContext, KekProvider } from '@inzent/shared';
 import { encryptionContext } from './context.js';
 import { KekError } from './errors.js';
 

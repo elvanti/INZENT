@@ -1,5 +1,5 @@
 // Node 22 ↔ 실제 Chrome(WebCrypto) 교차 복호화 확인. CI 에 넣지 않는다(로컬 수동 실행).
-//   pnpm --filter @bozone/crypto-core test:chrome
+//   pnpm --filter @inzent/crypto-core test:chrome
 //   CHROME=/path/to/chrome 로 바꿀 수 있다(기본: macOS Google Chrome).
 // 흐름: (1) Node 가 src 로 봉투·래핑본 생성 (2) Chrome 이 골든 + Node 봉투 복호화, 자체 봉투 생성
 //       (3) Node 가 Chrome 봉투 복호화. 키는 테스트 전용 고정 ikm 기기 키(golden-envelope-v1.json).

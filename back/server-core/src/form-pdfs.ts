@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ObjectStore } from '@bozone/shared';
+import type { ObjectStore } from '@inzent/shared';
 
 export interface FormPdfSource {
   /** 원본 PDF 바이트. 없거나 내용 해시가 다르면 null */

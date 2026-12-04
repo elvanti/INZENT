@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createDataKey, encryptField, uuidV7, wrapDek } from '@bozone/crypto-core';
+import { createDataKey, encryptField, uuidV7, wrapDek } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { b64, bearer, encryptFor, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
@@ -95,7 +95,7 @@ describe('청구 문서 → document_ready → 전송 시작', () => {
     const v = (await call('GET', `/claims/${claimId}`)).json().version;
     t.clock.now += 6 * 60_000;
     expect((await call('POST', `/claims/${claimId}/status`, { to: 'sending', version: v })).json().error.code).toBe('mfa_required');
-    const { totpAt, totpStep } = await import('@bozone/server-core');
+    const { totpAt, totpStep } = await import('@inzent/server-core');
     t.clock.now += 30_000;
     const fresh = (await call('POST', '/auth/totp/verify', { code: totpAt(P.totp, totpStep(t.clock.now)) })).json().accessToken;
     const s = await call('POST', `/claims/${claimId}/status`, { to: 'sending', version: v }, fresh);

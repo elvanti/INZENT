@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { FaxRejectedError, memoryFaxVendor, type FaxVendor } from '@bozone/server-core';
+import { FaxRejectedError, memoryFaxVendor, type FaxVendor } from '@inzent/server-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bearer, encryptFor, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
 

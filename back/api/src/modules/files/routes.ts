@@ -5,14 +5,14 @@
 // - 내려받기: 파일이 보이는 사람에게 암호문 그대로(복호화 키는 민감 경로 GET /v1/files/:id/key — 소유자 기기 + 최근 MFA)
 // 청구 문서(claim_document 용도)는 민감 경로(bz_crypto)에서만 등록한다(0008) — 여기서는 받지 않는다.
 import { randomUUID } from 'node:crypto';
-import { readEnvelopeHeader } from '@bozone/crypto-core';
-import { ENC_FIELD_TYPE_IDS } from '@bozone/shared';
+import { readEnvelopeHeader } from '@inzent/crypto-core';
+import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { sha256 } from '@bozone/server-core';
+import { sha256 } from '@inzent/server-core';
 import { audit } from '../../audit.js';
 import { rowsOf, pgCause } from '../../db.js';
 import { DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';

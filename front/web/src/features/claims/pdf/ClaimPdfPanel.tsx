@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link } from 'react-router';
-import { Button, Notice, Panel } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Button, Notice, Panel } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';

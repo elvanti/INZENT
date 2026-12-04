@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
-import { AuthCard, Button, Notice, TextField } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { AuthCard, Button, Notice, TextField } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectIsAuthenticated } from '../../state/sessionSlice';
@@ -89,7 +89,7 @@ export function LoginPage() {
 
   return (
     <AuthCard
-      title="bozone 로그인"
+      title="INZENT 로그인"
       footer={
         <>
           <Link to="/signup" state={{ from }}>

@@ -47,32 +47,32 @@ const matching = (glob) => repoFiles.filter((f) => globToRegExp(glob).test(f));
 // eslint 설정 첫 로드와 CLI 실행은 느린 기기에서 기본 5초를 넘는다(PRoot 실측 5~15초).
 describe('패키지 경계 lint', { timeout: 60_000 }, () => {
   it.each([
-    ['front/ui/src/Button.tsx', '@bozone/web', 'R1'],
-    ['back/db/src/index.ts', '@bozone/api/src/plugins', 'R1'],
-    ['packages/crypto-core/src/index.ts', '@bozone/jobs', 'R1'],
-    ['packages/shared/src/index.ts', '@bozone/db', 'R2'],
-    ['packages/shared/src/index.ts', '@bozone/web', 'R2'],
-    ['front/web/src/main.tsx', '@bozone/db', 'R4'],
-    ['front/admin/src/main.tsx', '@bozone/db/schema', 'R4'],
-    ['front/admin/src/main.tsx', '@bozone/crypto-core', 'R4'],
-    ['front/mobile/App.tsx', '@bozone/ui', 'R7'],
-    ['front/web/src/main.tsx', '@bozone/api', 'front↛back'],
-    ['front/ui/src/Button.tsx', '@bozone/db', 'front↛back'],
-    ['front/pdf/src/index.ts', '@bozone/jobs/src/outbox', 'front↛back'],
-    ['back/api/src/server.ts', '@bozone/ui', 'back↛front'],
-    ['back/jobs/src/outbox.ts', '@bozone/pdf', 'back↛front'],
-    ['back/db/src/index.ts', '@bozone/design-tokens', 'back↛front'],
-    ['back/api/src/modules/sensitive/index.ts', '@bozone/web', 'back↛front'],
-    ['packages/crypto-core/src/index.ts', '@bozone/ui', 'packages↛front|back'],
-    ['packages/crypto-core/src/index.ts', '@bozone/db', 'packages↛front|back'],
-    ['packages/shared/src/index.ts', '@bozone/api', 'packages↛front|back'],
+    ['front/ui/src/Button.tsx', '@inzent/web', 'R1'],
+    ['back/db/src/index.ts', '@inzent/api/src/plugins', 'R1'],
+    ['packages/crypto-core/src/index.ts', '@inzent/jobs', 'R1'],
+    ['packages/shared/src/index.ts', '@inzent/db', 'R2'],
+    ['packages/shared/src/index.ts', '@inzent/web', 'R2'],
+    ['front/web/src/main.tsx', '@inzent/db', 'R4'],
+    ['front/admin/src/main.tsx', '@inzent/db/schema', 'R4'],
+    ['front/admin/src/main.tsx', '@inzent/crypto-core', 'R4'],
+    ['front/mobile/App.tsx', '@inzent/ui', 'R7'],
+    ['front/web/src/main.tsx', '@inzent/api', 'front↛back'],
+    ['front/ui/src/Button.tsx', '@inzent/db', 'front↛back'],
+    ['front/pdf/src/index.ts', '@inzent/jobs/src/outbox', 'front↛back'],
+    ['back/api/src/server.ts', '@inzent/ui', 'back↛front'],
+    ['back/jobs/src/outbox.ts', '@inzent/pdf', 'back↛front'],
+    ['back/db/src/index.ts', '@inzent/design-tokens', 'back↛front'],
+    ['back/api/src/modules/sensitive/index.ts', '@inzent/web', 'back↛front'],
+    ['packages/crypto-core/src/index.ts', '@inzent/ui', 'packages↛front|back'],
+    ['packages/crypto-core/src/index.ts', '@inzent/db', 'packages↛front|back'],
+    ['packages/shared/src/index.ts', '@inzent/api', 'packages↛front|back'],
   ])('%s 에서 %s import 는 %s 위반', async (filePath, specifier, rule) => {
     const errors = await boundaryErrors(filePath, specifier);
     expect(errors.some((m) => m.includes(`경계 ${rule}`))).toBe(true);
   });
 
-  it('여러 경계가 한 파일에 겹치면 모두 적용된다(packages/shared 에서 @bozone/web: R1 과 R2)', async () => {
-    const errors = await boundaryErrors('packages/shared/src/index.ts', '@bozone/web');
+  it('여러 경계가 한 파일에 겹치면 모두 적용된다(packages/shared 에서 @inzent/web: R1 과 R2)', async () => {
+    const errors = await boundaryErrors('packages/shared/src/index.ts', '@inzent/web');
     expect(errors.some((m) => m.includes('경계 R1'))).toBe(true);
     expect(errors.some((m) => m.includes('경계 R2'))).toBe(true);
   });
@@ -182,8 +182,8 @@ describe('패키지 경계 lint', { timeout: 60_000 }, () => {
 
   // 실제 eslint.config.mjs 가 CLI 에서도 같은 규칙을 적용하는지(--stdin-filename, 실제 파일 경로).
   it.each([
-    ['front/web/src/main.tsx', "import '@bozone/api';\n", 'no-restricted-imports', 'front↛back'],
-    ['back/api/src/server.ts', "import '@bozone/web';\n", 'no-restricted-imports', 'back↛front'],
+    ['front/web/src/main.tsx', "import '@inzent/api';\n", 'no-restricted-imports', 'front↛back'],
+    ['back/api/src/server.ts', "import '@inzent/web';\n", 'no-restricted-imports', 'back↛front'],
     ['front/web/src/main.tsx', 'crypto.randomUUID();\n', 'no-restricted-globals', '암호 API'],
   ])('CLI --stdin-filename %s 에 실제 설정의 규칙이 걸린다(%s)', (filePath, input, ruleId, text) => {
     // pnpm 대신 node 로 eslint CLI 를 직접 띄운다. Windows 에서 'pnpm' 은 .cmd 라 spawnSync 가 못 찾는다(ENOENT).
@@ -198,20 +198,20 @@ describe('패키지 경계 lint', { timeout: 60_000 }, () => {
   });
 
   it.each([
-    ['front/ui/src/Button.tsx', '@bozone/design-tokens'],
-    ['back/db/src/index.ts', '@bozone/shared'],
-    ['back/db/src/index.ts', '@bozone/crypto-core'],
+    ['front/ui/src/Button.tsx', '@inzent/design-tokens'],
+    ['back/db/src/index.ts', '@inzent/shared'],
+    ['back/db/src/index.ts', '@inzent/crypto-core'],
     ['packages/shared/src/index.ts', 'zod'],
-    ['packages/crypto-core/src/index.ts', '@bozone/shared'],
-    ['front/web/src/main.tsx', '@bozone/crypto-core'],
-    ['front/web/src/main.tsx', '@bozone/ui'],
-    ['front/web/src/main.tsx', '@bozone/pdf'],
-    ['front/web/src/main.tsx', '@bozone/shared'],
-    ['front/admin/src/main.tsx', '@bozone/ui'],
-    ['front/mobile/App.tsx', '@bozone/shared/bridge'],
-    ['back/api/src/server.ts', '@bozone/db'],
-    ['back/api/src/server.ts', '@bozone/crypto-core'],
-    ['back/jobs/src/outbox.ts', '@bozone/db'],
+    ['packages/crypto-core/src/index.ts', '@inzent/shared'],
+    ['front/web/src/main.tsx', '@inzent/crypto-core'],
+    ['front/web/src/main.tsx', '@inzent/ui'],
+    ['front/web/src/main.tsx', '@inzent/pdf'],
+    ['front/web/src/main.tsx', '@inzent/shared'],
+    ['front/admin/src/main.tsx', '@inzent/ui'],
+    ['front/mobile/App.tsx', '@inzent/shared/bridge'],
+    ['back/api/src/server.ts', '@inzent/db'],
+    ['back/api/src/server.ts', '@inzent/crypto-core'],
+    ['back/jobs/src/outbox.ts', '@inzent/db'],
   ])('%s 에서 %s import 는 허용', async (filePath, specifier) => {
     expect(await boundaryErrors(filePath, specifier)).toEqual([]);
   });
@@ -232,7 +232,7 @@ describe('설정 glob 실경로 매치', { timeout: 120_000 }, () => {
       for (const d of dirs) {
         expect(names, `${dir}/${d.name} 가 boundaries.mjs 목록에 없다`).toContain(d.name);
         const pkg = JSON.parse(readFileSync(`${root}${dir}/${d.name}/package.json`, 'utf8'));
-        expect(pkg.name).toBe(`@bozone/${d.name}`);
+        expect(pkg.name).toBe(`@inzent/${d.name}`);
       }
     }
   });

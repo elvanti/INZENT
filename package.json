@@ -1,5 +1,5 @@
 {
-  "name": "bozone",
+  "name": "inzent",
   "private": true,
   "packageManager": "pnpm@11.28.9",
   "engines": {
@@ -7,15 +7,15 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
-    "dev": "pnpm --filter @bozone/web dev",
-    "preview": "pnpm --filter @bozone/web preview",
+    "dev": "pnpm --filter @inzent/web dev",
+    "preview": "pnpm --filter @inzent/web preview",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
-    "tokens:build": "pnpm --filter @bozone/design-tokens build",
-    "tokens:check": "pnpm --filter @bozone/design-tokens check",
+    "tokens:build": "pnpm --filter @inzent/design-tokens build",
+    "tokens:check": "pnpm --filter @inzent/design-tokens check",
     "verify:tokens": "node tooling/verify/generated.mjs tokens && pnpm tokens:check",
     "verify:nginx": "node tooling/csp-check/nginx-headers.mjs --check front/nginx/security-headers.conf front/web/security-headers.json",
     "verify:openapi": "node tooling/verify/generated.mjs openapi",

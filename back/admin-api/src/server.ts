@@ -1,5 +1,5 @@
 // admin-api 진입점. DB 는 bz_operator 로 로그인한 풀만 받는다(다른 역할이면 시작하지 않는다).
-import { formPdfDir, formPdfStore, S3ObjectStore } from '@bozone/server-core';
+import { formPdfDir, formPdfStore, S3ObjectStore } from '@inzent/server-core';
 import pg from 'pg';
 import { buildApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';

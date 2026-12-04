@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createDataKey, encryptField, exportDevicePublicKey, generateDeviceKeyPair, uuidV7, wrapDek } from '@bozone/crypto-core';
+import { createDataKey, encryptField, exportDevicePublicKey, generateDeviceKeyPair, uuidV7, wrapDek } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { totpAt, totpStep } from '@bozone/server-core';
+import { totpAt, totpStep } from '@inzent/server-core';
 import { b64, bearer, encryptFor, mailToken, orgWithKeyedPlanner, PW, startTestApp, unb64, type KeyedUser, type TestApp } from '../support';
 
 // R02b 특성화(B 묶음): getFileKey·getSignatureStroke·registerClaimDocuments·claimDocumentReady.

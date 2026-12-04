@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, MaskedText, Notice, Panel, TextField } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { Badge, Button, MaskedText, Notice, Panel, TextField } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { apiErrorOf, authApi } from '../../../platform/api';
 import { keystore } from '../../../platform/keystore';
 import { selectSession, sessionActions } from '../../../state/sessionSlice';

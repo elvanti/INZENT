@@ -1,7 +1,7 @@
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
-import { roleCan } from '@bozone/shared';
-import { Button, Notice, PageHeader, Panel } from '@bozone/ui';
-import page from '@bozone/ui/styles/page.module.css';
+import { roleCan } from '@inzent/shared';
+import { Button, Notice, PageHeader, Panel } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
 import { selectActiveMembership } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';
 import { ExampleNotice } from './components/ExampleNotice';

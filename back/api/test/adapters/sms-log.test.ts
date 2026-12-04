@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMessageAdFormat, type SmsMessage } from '@bozone/shared';
+import { applyMessageAdFormat, type SmsMessage } from '@inzent/shared';
 import { LogSmsSender, maskPhone } from '../../src/adapters/sms/log';
 
 // D-053 T2-6(FN-050·066): SmsSender 포트 계약 + 로그 어댑터(마스킹·본문 0·광고 규칙 거부)

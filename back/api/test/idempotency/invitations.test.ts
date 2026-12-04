@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { MailMessage } from '@bozone/shared';
+import type { MailMessage } from '@inzent/shared';
 import { bearer, PW, startTestApp, type TestApp } from '../support';
 
 // 멱등성 리뷰(refactor/idempotency-review.md I-3): createInvitation 재전송, 메일 실패 후 재시도.

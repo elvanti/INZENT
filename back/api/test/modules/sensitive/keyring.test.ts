@@ -1,7 +1,7 @@
 // SE-03 TenantKeyring: 생성·래핑 저장, 캐시(TTL·0 채움·축출·evict·close), 사용 중 축출 지연·0 키 거부(리뷰 M1),
 // AAD(봉투 dek_id) 기반 선택과 테넌트 불일치 거부,
 // 래핑본을 다른 테넌트 행에 옮겨 넣으면 KEK 문맥 검사로 실패.
-import type { KekContext, KekProvider, TenantKeyPurpose } from '@bozone/shared';
+import type { KekContext, KekProvider, TenantKeyPurpose } from '@inzent/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LocalKekProvider } from '../../../src/adapters/kms';
 // keyring 은 sensitive 공개 면에 없다(평문 경로 비공개, SE-06 리뷰 M1). 단위 테스트만 내부를 직접 읽는다

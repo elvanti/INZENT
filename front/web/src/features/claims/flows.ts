@@ -1,8 +1,8 @@
 // 청구의 여러 단계 흐름(암호화 → 파일 등록 → 암호문 업로드 → 연결). redux-thunk로 store의 dispatch·getState를 쓴다(UI 비의존).
 // 서버·저장소에는 암호문만 간다. 사용 키는 청구 담당 설계사 기기 전부에 래핑한다.
 // 민감 템플릿 값(D-053 T2-1): 저장·불러오기 모두 여기서 암복호화하고, 평문은 호출한 화면의 상태로만 돌려준다(요청은 track:false).
-import { CryptoCoreError } from '@bozone/crypto-core';
-import { ENC_FIELD_TYPE_IDS, type ClaimTemplate, type InsuranceLine } from '@bozone/shared';
+import { CryptoCoreError } from '@inzent/crypto-core';
+import { ENC_FIELD_TYPE_IDS, type ClaimTemplate, type InsuranceLine } from '@inzent/shared';
 import {
   createFieldCrypto,
   decryptEnvelopes,

@@ -1,4 +1,4 @@
-import { Notice } from '@bozone/ui';
+import { Notice } from '@inzent/ui';
 
 /** 요금·PG 가 정해지기 전(N6)이라 화면마다 예시임을 알린다 */
 export function ExampleNotice() {

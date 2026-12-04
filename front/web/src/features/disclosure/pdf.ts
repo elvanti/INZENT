@@ -1,6 +1,6 @@
 // 심평원 '내 진료정보 열람' PDF 열기(암호 해제 포함) → 페이지별 글자 조각. test/poc/hira-disclosure/src/lib/pdf.ts 에서 옮김.
 // 파일은 이 브라우저 메모리에서만 다루고 저장·전송하지 않는다(진료기록 저장 정책 미정).
-import type { PdfPageText } from '@bozone/shared';
+import type { PdfPageText } from '@inzent/shared';
 
 /** pdf.js 중 여기서 쓰는 부분만(테스트는 Node 용 legacy 빌드를 넘긴다). */
 export interface PdfJsLike {

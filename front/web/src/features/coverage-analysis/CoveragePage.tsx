@@ -1,4 +1,4 @@
-import { PageHeader } from '@bozone/ui';
+import { PageHeader } from '@inzent/ui';
 import { CoveragePanel } from './components/CoveragePanel';
 
 export function CoveragePage() {

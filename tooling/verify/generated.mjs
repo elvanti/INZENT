@@ -9,18 +9,18 @@ const STEPS = {
     file: 'back/api/openapi.json',
     // openapi:write 는 비포맷 JSON 을 쓰므로 커밋본(prettier 포맷)과 비교하려면 prettier 를 거친다
     cmds: [
-      ['pnpm', '--filter', '@bozone/api', 'openapi:write'],
+      ['pnpm', '--filter', '@inzent/api', 'openapi:write'],
       ['pnpm', 'exec', 'prettier', '--write', 'back/api/openapi.json'],
     ],
   },
   codegen: {
     file: 'front/web/src/platform/api/generated.ts',
-    cmds: [['pnpm', '--filter', '@bozone/web', 'codegen']],
+    cmds: [['pnpm', '--filter', '@inzent/web', 'codegen']],
   },
   // 패키지 내보내기 파일이라 커밋본이 tokens.json 과 어긋나면 그 값이 소비자에게 간다
   tokens: {
     file: ['front/design-tokens/tokens.css', 'front/design-tokens/tokens.ts'],
-    cmds: [['pnpm', '--filter', '@bozone/design-tokens', 'build']],
+    cmds: [['pnpm', '--filter', '@inzent/design-tokens', 'build']],
   },
 };
 
