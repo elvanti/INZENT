@@ -246,6 +246,22 @@ export async function importSeed(
         continue;
       }
       const pdfSha = l.basePdf ? Buffer.from(l.basePdf.sha256, 'hex') : null;
+      if (!cur && opts.formsInsertOnly) {
+        // insert-only 는 DB 템플릿을 그대로 쓰는데 배치는 저장소 템플릿 파일로만 검사했다. 넣기 직전에 둘이 같은지 본다.
+        // 넣을 배치의 템플릿만, 커밋까지 다른 편집이 끼지 않게 잠근다(템플릿을 전부 잠그면 게시와 교착할 수 있다)
+        const tpl = (
+          await db.query<{ schema: unknown }>(`select schema from ref.claim_template where id = $1 for share`, [
+            templateId,
+          ])
+        ).rows[0]!;
+        const raw = files.find((f) => f.path === `claim-templates/${l.templateLine}/v${l.templateVersion}.json`)!.data;
+        // 상태는 --publish-drafts 로 파일과 달라질 수 있어 비교에서 뺀다
+        const body = (x: unknown) => ({ ...(x as object), status: undefined });
+        if (!isDeepStrictEqual(body(tpl.schema), body(raw)))
+          throw new SeedImportError(
+            `양식 ${l.templateLine}/${l.insurer ?? '_generic'}/v${l.version}: DB 의 템플릿 ${l.templateLine}/v${l.templateVersion}이 저장소 파일과 다르다 — 저장소의 이 배치 파일을 빼고 내부 도구에서 만들거나, 저장소 템플릿 파일을 DB 와 맞춘다`,
+          );
+      }
       if (!cur) {
         await db.query(
           `insert into ref.claim_form_layout (template_id, insurer_id, version, base_pdf_key, base_pdf_sha256, field_map, status)
