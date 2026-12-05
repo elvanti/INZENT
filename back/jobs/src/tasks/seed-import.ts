@@ -94,6 +94,8 @@ export async function importSeed(
         );
     }
     const templateIds = new Map<string, string>();
+    // --forms-insert-only 에서 DB 템플릿이 저장소 파일과 다른 것. 저장소 배치는 파일 기준으로 검사했으니 그런 템플릿에 새로 붙이지 않는다
+    const drifted = new Set<string>();
     for (const t of templatesIn) {
       const raw = files.find((f) => f.path === `claim-templates/${t.line}/v${t.version}.json`)!.data;
       const cur = (
@@ -114,6 +116,9 @@ export async function importSeed(
       }
       templateIds.set(`${t.line}/${t.version}`, cur.id);
       if (opts.formsInsertOnly) {
+        // 상태는 --publish-drafts 로 파일과 달라질 수 있어 비교에서 뺀다
+        const body = (x: unknown) => ({ ...(x as object), status: undefined });
+        if (!isDeepStrictEqual(body(cur.schema), body(raw))) drifted.add(`${t.line}/${t.version}`);
         report.templates.unchanged += 1;
         continue;
       }
@@ -246,6 +251,10 @@ export async function importSeed(
         continue;
       }
       const pdfSha = l.basePdf ? Buffer.from(l.basePdf.sha256, 'hex') : null;
+      if (!cur && drifted.has(`${l.templateLine}/${l.templateVersion}`))
+        throw new SeedImportError(
+          `양식 ${l.templateLine}/${l.insurer ?? '_generic'}/v${l.version}: DB 의 템플릿 ${l.templateLine}/v${l.templateVersion}이 저장소 파일과 다르다 — 배치를 그 DB 템플릿에 맞춰 내부 도구에서 만들거나, 저장소 템플릿 파일을 DB 와 맞춘다`,
+        );
       if (!cur) {
         await db.query(
           `insert into ref.claim_form_layout (template_id, insurer_id, version, base_pdf_key, base_pdf_sha256, field_map, status)

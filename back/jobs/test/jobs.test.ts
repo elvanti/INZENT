@@ -164,6 +164,21 @@ describe('data/ 시드 import(TASK-052)', () => {
     expect(label.rows[0]!.l).toBe('DB 라벨');
     await expect(importSeed(pg, [pub], { formsInsertOnly: true, overwritePublished: true })).rejects.toThrow(/함께 쓸 수 없다/);
   });
+
+  it('--forms-insert-only: DB 템플릿이 저장소 파일과 다르면 그 템플릿에 새 배치를 넣지 않는다(파일 기준으로만 검사했으므로)', async () => {
+    const pub = { ...nonLife(), data: { ...(nonLife().data as object), status: 'published' } };
+    await importSeed(pg, [pub, insurer, layout('published')]);
+    const v2 = { path: 'claim-forms/non_life/ganada/v2.json', data: { ...layout('draft').data, version: 2 } };
+    // 파일과 DB 가 같으면 새 배치를 넣는다(상태 차이는 --publish-drafts 때문일 수 있어 보지 않는다)
+    const asDraft = { ...pub, data: { ...(pub.data as object), status: 'draft' } };
+    expect(await importSeed(pg, [asDraft, insurer, v2], { formsInsertOnly: true, publishDrafts: true })).toMatchObject({ layouts: { inserted: 1 } });
+    // 내부 도구가 같은 번호 템플릿 내용을 바꾼 것처럼(파일과 달라짐)
+    const v3 = { path: 'claim-forms/non_life/ganada/v3.json', data: { ...layout('published').data, version: 3 } };
+    const edited = { ...pub, data: { ...(pub.data as object), title: '파일 제목' } };
+    await expect(importSeed(pg, [edited, insurer, v3], { formsInsertOnly: true })).rejects.toThrow(/저장소 파일과 다르다/);
+    const n = await pg.query(`select 1 from ref.claim_form_layout where version = 3`);
+    expect(n.rows).toHaveLength(0);
+  });
 });
 
 const T1 = '00000000-0000-4000-8000-0000000000a1';
