@@ -67,10 +67,12 @@ export function HomePage() {
         </section>
       </div>
       {needsSetup ? (
-        <Notice tone="warning">
-          고객 민감 정보를 다루려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다.{' '}
-          <Link to="/security">보안 설정으로 가기</Link>
-        </Notice>
+        <div className={styles.notice}>
+          <Notice tone="warning">
+            고객 민감 정보를 다루려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다.{' '}
+            <Link to="/security">보안 설정으로 가기</Link>
+          </Notice>
+        </div>
       ) : null}
 
       <div className={styles.columns}>

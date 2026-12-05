@@ -55,6 +55,7 @@ export function AppSidebar({ items, role, activeHref, renderLink, brand, footer 
                         <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
                           {renderLink({
                             href: item.href,
+                            className: styles.navLink,
                             'aria-current': active ? 'page' : undefined,
                             children: (
                               <>

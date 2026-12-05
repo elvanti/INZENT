@@ -76,7 +76,8 @@
 .num {
   color: var(--color-text-secondary);
 }
-.right {
+/* 공용 표 th 의 왼쪽 정렬보다 세게 */
+.main .right {
   text-align: right;
 }
 .rowLink {
@@ -187,4 +188,8 @@
     font: var(--font-title-md);
     color: var(--color-inverse-text);
   }
+}
+
+.notice {
+  margin-bottom: var(--space-6);
 }

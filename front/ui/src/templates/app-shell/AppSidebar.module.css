@@ -14,3 +14,10 @@
 :global([data-collapsible='icon']) .brandName {
   display: none;
 }
+/* 메뉴 링크는 본문 링크 모양(제이드·밑줄)을 받지 않는다. base 층이라 shadcn 활성·호버 색(utilities)이 그대로 이긴다 */
+@layer base {
+  .navLink {
+    color: inherit;
+    text-decoration: none;
+  }
+}
