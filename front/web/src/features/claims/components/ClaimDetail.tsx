@@ -34,6 +34,7 @@ import { saveInPersonSignature, uploadAttachment } from '../flows';
 import { ATTACHMENT_KIND_LABELS, ATTACHMENT_MAX_PAGES } from '../model/attachments';
 import { errorOf } from '../../../platform/api/errors';
 import { STATUS_TONE } from '../model/statusTone';
+import { ClaimSteps } from './ClaimSteps';
 import { generatedApi } from '../../../platform/api/generated';
 import { findTemplate } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
@@ -120,6 +121,7 @@ export function ClaimDetail({ id }: { id: string }) {
           </Badge>
         }
       />
+      <ClaimSteps status={c.status} />
       <div className={page.stack}>
         {c.insuredCustomerId ? <RrnNotice customerId={c.insuredCustomerId} /> : null}
         <Panel aria-label="청구 정보">

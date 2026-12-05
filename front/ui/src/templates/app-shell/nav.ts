@@ -51,6 +51,11 @@ export const navItems: NavItem[] = [
   { key: 'security', label: '보안', href: '/security', icon: ShieldCheck, group: 'admin' },
 ];
 
+/** 현재 경로가 항목 href 와 같거나 그 하위면 활성 */
+export function isActiveHref(href: string, current: string) {
+  return href === '/' ? current === '/' : current === href || current.startsWith(`${href}/`);
+}
+
 export function visibleNavItems(items: readonly NavItem[], role: string): NavItem[] {
   return items.filter((i) => !i.roles || i.roles.includes(role));
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BrandMark } from '../../atoms/brand-mark';
 import {
   Sidebar,
   SidebarContent,
@@ -12,7 +13,8 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from '../../shadcn/sidebar';
-import { NAV_GROUP_LABEL, NAV_GROUP_ORDER, visibleNavItems, type NavItem, type RenderLink } from './nav';
+import styles from './AppSidebar.module.css';
+import { NAV_GROUP_LABEL, NAV_GROUP_ORDER, isActiveHref, visibleNavItems, type NavItem, type RenderLink } from './nav';
 
 export type AppSidebarProps = {
   items: readonly NavItem[];
@@ -24,15 +26,18 @@ export type AppSidebarProps = {
   footer?: ReactNode;
 };
 
-function isActive(href: string, current: string) {
-  return href === '/' ? current === '/' : current === href || current.startsWith(`${href}/`);
-}
-
 export function AppSidebar({ items, role, activeHref, renderLink, brand, footer }: AppSidebarProps) {
   const visible = visibleNavItems(items, role);
   return (
     <Sidebar collapsible="icon">
-      {brand ? <SidebarHeader>{brand}</SidebarHeader> : null}
+      {brand ? (
+        <SidebarHeader>
+          <div className={styles.brand}>
+            <BrandMark />
+            <span className={styles.brandName}>{brand}</span>
+          </div>
+        </SidebarHeader>
+      ) : null}
       <SidebarContent>
         {NAV_GROUP_ORDER.map((group) => {
           const groupItems = visible.filter((i) => i.group === group);
@@ -43,7 +48,7 @@ export function AppSidebar({ items, role, activeHref, renderLink, brand, footer 
               <SidebarGroupContent>
                 <SidebarMenu>
                   {groupItems.map((item) => {
-                    const active = isActive(item.href, activeHref);
+                    const active = isActiveHref(item.href, activeHref);
                     const Icon = item.icon;
                     return (
                       <SidebarMenuItem key={item.key}>

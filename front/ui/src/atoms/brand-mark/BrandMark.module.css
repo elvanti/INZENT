@@ -1,0 +1,25 @@
+.mark {
+  flex: none;
+  display: block;
+}
+.tile {
+  fill: var(--color-inverse-surface);
+}
+.shield {
+  fill: var(--color-inverse-text);
+  transform: scale(0.82);
+  transform-origin: center;
+}
+.person {
+  fill: var(--color-primary);
+  transform: scale(0.82);
+  transform-origin: center;
+}
+.arc {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  transform: scale(0.82);
+  transform-origin: center;
+}

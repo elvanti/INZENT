@@ -55,7 +55,7 @@ describe('참조 해소', () => {
 describe('semanticColors', () => {
   it('이름·참조·풀린 값을 돌려준다', () => {
     const primary = semanticColors('light').find((c) => c.name === 'color-primary');
-    expect(primary).toMatchObject({ ref: ['color', 'primitive', 'blue', '700'], value: '#1D4ED8' });
+    expect(primary).toMatchObject({ ref: ['color', 'primitive', 'jade', '700'], value: '#0E7C66' });
   });
 
   it('라이트와 다크의 토큰 이름 집합이 같다', () => {

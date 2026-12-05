@@ -10,7 +10,7 @@ const files = (readdirSync(SRC, { recursive: true }) as string[])
   .map((f) => f.split('\\').join('/'))
   .filter((f) => f.endsWith('.module.css'))
   .map((f) => ({ f, css: readFileSync(SRC + f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
-const RAW = /--(white|scrim|slate|night|blue|green|red|amber|orange|yellow|sky|teal|gray|neutral)-?/;
+const RAW = /--(white|scrim|slate|night|blue|green|red|amber|orange|yellow|sky|teal|gray|neutral|ink|paper|jade|honey|brick|denim)-?/;
 const semantic = new Set([...TOKENS.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]!).filter((n) => !RAW.test(n)));
 
 describe('front/ui CSS 규칙', () => {

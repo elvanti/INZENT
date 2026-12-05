@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { SidebarInset, SidebarProvider } from '../../shadcn/sidebar';
+import styles from './AppShell.module.css';
+import { MobileTabBar } from './MobileTabBar';
 import { AppSidebar, type AppSidebarProps } from './AppSidebar';
 import { Topbar, type TopbarProps } from './Topbar';
 
@@ -20,8 +22,9 @@ export function AppShell({ items, role, activeHref, renderLink, brand, footer, c
       <SidebarInset>
         <Topbar {...topbar} />
         {/* SidebarInset 이 이미 main 이다 — 보이는 main 은 하나만 */}
-        <div className="mx-auto w-full max-w-[1280px] flex-1 p-4 md:p-6">{children}</div>
+        <div className={styles.content}>{children}</div>
       </SidebarInset>
+      <MobileTabBar items={items} role={role} activeHref={activeHref} renderLink={renderLink} />
     </SidebarProvider>
   );
 }

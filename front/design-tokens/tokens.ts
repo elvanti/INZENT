@@ -58,48 +58,93 @@ export const tokens = {
         "700": "#0369A1",
         "800": "#075985",
         "950": "#0C2438"
+      },
+      "ink": {
+        "300": "#A9B4BE",
+        "500": "#5F6974",
+        "600": "#4A5560",
+        "700": "#26313B",
+        "800": "#1B2630",
+        "900": "#101820"
+      },
+      "paper": {
+        "50": "#F7F6F2",
+        "100": "#EDEBE5",
+        "200": "#E3E1DA",
+        "300": "#C8C5BB",
+        "400": "#A5A196",
+        "500": "#858174"
+      },
+      "jade": {
+        "50": "#E4F3EE",
+        "200": "#CFE8E0",
+        "400": "#2FB592",
+        "700": "#0E7C66",
+        "800": "#0A5E4E",
+        "900": "#074538"
+      },
+      "honey": {
+        "100": "#FCF0DC",
+        "400": "#E8A33D",
+        "800": "#7A4A06"
+      },
+      "brick": {
+        "50": "#FBE7E4",
+        "600": "#C2382B",
+        "800": "#8F1D14"
+      },
+      "denim": {
+        "50": "#E3ECF7",
+        "700": "#2F5F9E",
+        "800": "#1F4673"
       }
     },
     "light": {
-      "primary": "#1D4ED8",
-      "primaryHover": "#1E40AF",
-      "primaryActive": "#1E3A8A",
-      "primarySubtle": "#EFF6FF",
+      "primary": "#0E7C66",
+      "primaryHover": "#0A5E4E",
+      "primaryActive": "#074538",
+      "primarySubtle": "#E4F3EE",
       "onPrimary": "#FFFFFF",
-      "onPrimarySubtle": "#1E40AF",
-      "bgCanvas": "#F8FAFC",
+      "onPrimarySubtle": "#0A5E4E",
+      "bgCanvas": "#F7F6F2",
       "surface": "#FFFFFF",
-      "surfaceMuted": "#F1F5F9",
+      "surfaceMuted": "#EDEBE5",
       "surfaceOverlay": "#FFFFFF",
       "surfaceScrim": "rgba(11, 18, 32, 0.5)",
-      "textPrimary": "#0F172A",
-      "textSecondary": "#475569",
-      "textMuted": "#64748B",
-      "textLink": "#1D4ED8",
+      "textPrimary": "#101820",
+      "textSecondary": "#4A5560",
+      "textMuted": "#5F6974",
+      "textLink": "#0A5E4E",
       "textInverse": "#FFFFFF",
-      "textDisabled": "#94A3B8",
-      "textDanger": "#991B1B",
-      "textPlaceholder": "#475569",
-      "borderSubtle": "#E2E8F0",
-      "borderControl": "#64748B",
-      "borderError": "#B91C1C",
-      "focusRing": "#1D4ED8",
-      "successSolid": "#15803D",
+      "textDisabled": "#A5A196",
+      "textDanger": "#8F1D14",
+      "textPlaceholder": "#4A5560",
+      "borderSubtle": "#E3E1DA",
+      "borderControl": "#858174",
+      "borderError": "#C2382B",
+      "focusRing": "#0E7C66",
+      "successSolid": "#0E7C66",
       "successOnSolid": "#FFFFFF",
-      "successSubtle": "#F0FDF4",
-      "successOnSubtle": "#166534",
-      "warningSolid": "#F59E0B",
-      "warningOnSolid": "#0F172A",
-      "warningSubtle": "#FFFBEB",
-      "warningOnSubtle": "#78350F",
-      "dangerSolid": "#B91C1C",
+      "successSubtle": "#E4F3EE",
+      "successOnSubtle": "#0A5E4E",
+      "warningSolid": "#E8A33D",
+      "warningOnSolid": "#101820",
+      "warningSubtle": "#FCF0DC",
+      "warningOnSubtle": "#7A4A06",
+      "dangerSolid": "#C2382B",
       "dangerOnSolid": "#FFFFFF",
-      "dangerSubtle": "#FEF2F2",
-      "dangerOnSubtle": "#991B1B",
-      "infoSolid": "#0369A1",
+      "dangerSubtle": "#FBE7E4",
+      "dangerOnSubtle": "#8F1D14",
+      "infoSolid": "#2F5F9E",
       "infoOnSolid": "#FFFFFF",
-      "infoSubtle": "#F0F9FF",
-      "infoOnSubtle": "#075985"
+      "infoSubtle": "#E3ECF7",
+      "infoOnSubtle": "#1F4673",
+      "inverseSurface": "#101820",
+      "inverseRaised": "#1B2630",
+      "inverseText": "#F7F6F2",
+      "inverseTextMuted": "#A9B4BE",
+      "inverseBorder": "#26313B",
+      "inverseAccent": "#2FB592"
     },
     "dark": {
       "primary": "#60A5FA",
@@ -140,7 +185,13 @@ export const tokens = {
       "infoSolid": "#38BDF8",
       "infoOnSolid": "#0B1220",
       "infoSubtle": "#0C2438",
-      "infoOnSubtle": "#38BDF8"
+      "infoOnSubtle": "#38BDF8",
+      "inverseSurface": "#1B263D",
+      "inverseRaised": "#131C31",
+      "inverseText": "#F1F5F9",
+      "inverseTextMuted": "#CBD5E1",
+      "inverseBorder": "#334155",
+      "inverseAccent": "#2FB592"
     }
   },
   "space": {
@@ -156,9 +207,9 @@ export const tokens = {
     "12": 48
   },
   "radius": {
-    "sm": 6,
-    "md": 10,
-    "lg": 14,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
     "xl": 20,
     "full": 9999
   },
@@ -240,6 +291,11 @@ export const tokens = {
     "headline": {
       "fontSize": 24,
       "lineHeight": 32,
+      "fontWeight": 700
+    },
+    "display": {
+      "fontSize": 32,
+      "lineHeight": 40,
       "fontWeight": 700
     },
     "input": {

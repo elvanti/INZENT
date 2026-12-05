@@ -83,7 +83,7 @@
   text-decoration: none;
   background: var(--color-surface);
   border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 .row .muted {
   margin: 0;
@@ -176,15 +176,19 @@
 .table tbody tr:last-child {
   border-bottom: 0;
 }
+.table thead tr {
+  background: var(--color-bg-canvas);
+}
 .table th {
   height: var(--size-control-sm);
   padding: 0 var(--space-2);
   font: var(--font-label-md);
+  color: var(--color-text-secondary);
   text-align: left;
   white-space: nowrap;
 }
 .table td {
-  padding: var(--space-2);
+  padding: var(--space-3) var(--space-2);
   vertical-align: middle;
   white-space: nowrap;
 }

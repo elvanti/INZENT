@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BrandMark } from '../../atoms/brand-mark';
 import styles from './AuthCard.module.css';
 
 export type AuthCardProps = { title: string; children: ReactNode; footer?: ReactNode };
@@ -8,7 +9,10 @@ export function AuthCard({ title, children, footer }: AuthCardProps) {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
-        <p className={styles.brand}>INZENT</p>
+        <p className={styles.brand}>
+          <BrandMark />
+          INZENT
+        </p>
         <h1 className={styles.title}>{title}</h1>
         {children}
       </div>

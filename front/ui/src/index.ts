@@ -6,6 +6,7 @@ export { Select, type SelectOption, type SelectProps } from './molecules/select'
 export { Checkbox, type CheckboxProps } from './atoms/checkbox';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './atoms/radio-group';
 export { Badge, type BadgeProps, type BadgeTone } from './atoms/badge';
+export { BrandMark, type BrandMarkProps } from './atoms/brand-mark';
 export { Notice, type NoticeProps } from './molecules/notice';
 export { MaskedText, REVEAL_MS, SensitiveField, type SensitiveFieldProps } from './molecules/sensitive-field';
 export { Dialog, type DialogProps } from './molecules/dialog';

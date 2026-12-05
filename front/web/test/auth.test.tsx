@@ -27,7 +27,7 @@ describe('로그인', () => {
     type(/^이메일/, 'p@x.com');
     type(/^비밀번호/, 'correct horse battery');
     fireEvent.click(screen.getByRole('button', { name: '로그인' }));
-    expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
     expect(api.calls.map((c) => c.key).filter((k) => !k.startsWith('GET /v1/customers') && !k.startsWith('GET /v1/claims'))).toEqual(['POST /v1/auth/login', 'GET /v1/me', 'POST /v1/me/active-tenant', 'GET /v1/me']);
     expect(api.calls[2]!.body).toEqual({ tenantId: T1 });
     expect(useSessionStore.getState().accessToken).toBe('a1');
@@ -54,7 +54,7 @@ describe('로그인', () => {
     fireEvent.click(screen.getByRole('button', { name: '복구 코드 사용' }));
     type(/^복구 코드/, 'abcd-efgh');
     fireEvent.click(screen.getByRole('button', { name: '확인' }));
-    expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
     expect(api.calls.find((c) => c.key === 'POST /v1/auth/login/mfa' && (c.body as { recoveryCode?: string }).recoveryCode)!.body).toEqual({ mfaToken: 'm1', recoveryCode: 'ABCD-EFGH' });
   });
 
@@ -73,7 +73,7 @@ describe('로그인', () => {
     type(/^비밀번호/, 'pw');
     fireEvent.click(screen.getByRole('button', { name: '로그인' }));
     fireEvent.click(await screen.findByRole('button', { name: 'B 지점 · 설계사' }));
-    expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
     expect(screen.getByText('B 지점 · 설계사')).toBeTruthy();
   });
 });
@@ -97,7 +97,7 @@ describe('가입·재설정·초대·로그아웃', () => {
     type('비밀번호 확인 (필수)', 'correct horse battery');
     expect(btn.disabled).toBe(false);
     fireEvent.click(btn);
-    expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
     expect(api.calls[0]!.body).toEqual({ name: '김설계', email: 'p@x.com', password: 'correct horse battery' });
   });
 
@@ -133,7 +133,7 @@ describe('가입·재설정·초대·로그아웃', () => {
       'POST /v1/me/active-tenant': () => [200, { accessToken: 'a2', expiresIn: 900 }],
     });
     renderApp(`/invite#token=${tok}`);
-    expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
     expect(api.calls[0]!.body).toEqual({ token: tok });
     expect(screen.getByText('B 지점 · 보조자')).toBeTruthy();
   });
@@ -178,7 +178,7 @@ describe('가입·재설정·초대·로그아웃', () => {
     type(/^이메일/, 'p@x.com');
     type(/^비밀번호/, 'pw');
     fireEvent.click(screen.getByRole('button', { name: '로그인' }));
-    expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
   });
 });
 

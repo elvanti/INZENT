@@ -32,7 +32,7 @@ describe('라우트 가드', () => {
   it('인증 상태에서 /login 은 홈으로 보낸다', () => {
     signedIn();
     renderApp('/login');
-    expect(screen.getByRole('heading', { name: '홈' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
   });
 
   it('활성 조직이 없으면 조직 선택으로', () => {
@@ -59,7 +59,7 @@ describe('라우트 가드', () => {
         </Provider>
       </StrictMode>,
     );
-    expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
     expect(api.calls.filter((c) => c.key === 'POST /v1/auth/refresh')).toHaveLength(1);
   });
 
@@ -68,7 +68,7 @@ describe('라우트 가드', () => {
     fakeApi({ 'POST /v1/auth/refresh': () => [200, { accessToken: 'r1', expiresIn: 900 }], 'GET /v1/me': () => [200, ME(T1)] });
     renderApp('/');
     expect(screen.getByRole('status').textContent).toContain('불러오는 중');
-    expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
     expect(useSessionStore.getState().accessToken).toBe('r1');
     cleanup();
     useSessionStore.setState({ status: 'unknown', accessToken: null, me: null });
@@ -102,17 +102,27 @@ describe('앱 셸', () => {
   });
 });
 
-describe('홈 진행 중 청구', () => {
-  it('작성 중·서명 대기 청구를 합쳐 상태별 개수로 보여 준다', async () => {
+describe('홈', () => {
+  it('탭별 건수·지금 할 일·최근 청구를 보여 준다', async () => {
     signedIn();
-    const row = (id: string, status: string, tab: string) => ({ id, claimNo: 1, line: 'pet', status, tab, insuredName: '홍', insuredCustomerId: null, ownerUserId: 'u', targetCount: 0, updatedAt: '2026-11-01T00:00:00Z' });
+    const row = (id: string, claimNo: number, status: string, tab: string, insuredName: string) => ({ id, claimNo, line: 'non_life', status, tab, insuredName, insuredCustomerId: null, ownerUserId: 'u', targetCount: 1, updatedAt: '2026-11-01T00:00:00Z' });
+    const failedRow = row('f', 7, 'failed', 'failed', '정고객');
+    const signRow = row('s', 8, 'awaiting_signature', 'untact', '이고객');
     fakeApi({
-      'GET /v1/claims?tab=drafting&limit=50&offset=0': () => [200, { items: [row('a', 'draft', 'drafting')], total: 1 }],
-      'GET /v1/claims?tab=untact&limit=50&offset=0': () => [200, { items: [row('b', 'awaiting_signature', 'untact')], total: 1 }],
+      'GET /v1/claims?tab=all&limit=5&offset=0': () => [200, { items: [signRow, failedRow], total: 2 }],
+      'GET /v1/claims?tab=drafting&limit=1&offset=0': () => [200, { items: [], total: 3 }],
+      'GET /v1/claims?tab=untact&limit=5&offset=0': () => [200, { items: [signRow], total: 1 }],
+      'GET /v1/claims?tab=failed&limit=5&offset=0': () => [200, { items: [failedRow], total: 1 }],
+      'GET /v1/claims?tab=completed&limit=1&offset=0': () => [200, { items: [], total: 4 }],
     });
     renderApp('/');
-    expect(await screen.findByText('비대면 서명 대기 1')).toBeTruthy();
-    expect(screen.getByText('진행 중 청구')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '오늘 할 일 2건' })).toBeTruthy();
+    const stats = screen.getByRole('region', { name: '청구 현황' });
+    expect(stats.textContent).toBe('작성 중3서명 대기1전송 실패1전송 완료4');
+    const todo = screen.getByRole('region', { name: '지금 할 일' });
+    expect([...todo.querySelectorAll('a')].map((l) => l.getAttribute('href'))).toEqual(['/claims/f', '/claims/s']);
+    expect(todo.textContent).toContain('전송에 실패했습니다. 다시 보내 주세요.');
+    expect(screen.getByRole('link', { name: '이고객' }).getAttribute('href')).toBe('/claims/s');
   });
 });
 

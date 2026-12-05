@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Button, Checkbox, Notice } from '@inzent/ui';
+import { Button, Checkbox, Notice, BrandMark } from '@inzent/ui';
 import { apiErrorOf, authApi } from '../../../platform/api';
 import { errorOf } from '../../../platform/api/errors';
 import { selectAccessToken, sessionActions } from '../../../state/sessionSlice';
@@ -44,7 +44,10 @@ export function LegalConsentGate() {
 
   return (
     <main className={styles.page}>
-      <p className={styles.brand}>INZENT</p>
+      <p className={styles.brand}>
+        <BrandMark />
+        INZENT
+      </p>
       <h1 className={styles.title}>약관 동의</h1>
       <p className={styles.meta}>
         서비스를 쓰려면 아래 문서를 읽고 동의해 주세요. 개정된 문서는 다시 동의가 필요할 수 있습니다.

@@ -14,49 +14,49 @@
 /* 토큰: DESIGN_SPEC_v2 §1-2(OKLCH). 대비 검증은 UX-01b. 기존 --color-* 는 CSS Modules 화면 전환기 호환용으로 tokens.css 에 남는다 */
 :root {
   color-scheme: light;
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 
-  --background: oklch(0.984 0.003 247.86);
-  --foreground: oklch(0.208 0.042 265.76);
+  --background: oklch(0.973 0.005 95.1);
+  --foreground: oklch(0.205 0.02 248.83);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.511 0.262 276.97);
+  --primary: oklch(0.432 0.078 175.24);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.968 0.007 247.9);
-  --secondary-foreground: oklch(0.279 0.041 260.03);
-  --muted: oklch(0.968 0.007 247.9);
-  --muted-foreground: oklch(0.446 0.043 257.28);
-  --accent: oklch(0.962 0.018 272.31);
-  --accent-foreground: oklch(0.398 0.195 277.37);
-  --destructive: oklch(0.505 0.213 27.52);
+  --secondary: oklch(0.94 0.008 91.49);
+  --secondary-foreground: oklch(0.263 0.024 246.32);
+  --muted: oklch(0.94 0.008 91.49);
+  --muted-foreground: oklch(0.516 0.021 250.77);
+  --accent: oklch(0.952 0.017 174.05);
+  --accent-foreground: oklch(0.432 0.078 175.24);
+  --destructive: oklch(0.546 0.177 29.39);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.929 0.013 255.51);
-  --input: oklch(0.554 0.046 257.42);
-  --ring: oklch(0.511 0.262 276.97);
+  --border: oklch(0.909 0.01 93.58);
+  --input: oklch(0.603 0.02 92.8);
+  --ring: oklch(0.525 0.097 174.06);
 
-  --success: oklch(0.527 0.154 150.07);
-  --success-subtle: oklch(0.982 0.018 155.83);
-  --success-subtle-foreground: oklch(0.448 0.119 151.33);
-  --warning-subtle: oklch(0.987 0.022 95.28);
-  --warning-subtle-foreground: oklch(0.414 0.112 45.9);
-  --danger-subtle: oklch(0.971 0.013 17.38);
-  --danger-subtle-foreground: oklch(0.444 0.177 26.9);
-  --info-subtle: oklch(0.977 0.013 236.62);
-  --info-subtle-foreground: oklch(0.443 0.11 240.79);
+  --success: oklch(0.525 0.097 174.06);
+  --success-subtle: oklch(0.952 0.017 174.05);
+  --success-subtle-foreground: oklch(0.432 0.078 175.24);
+  --warning-subtle: oklch(0.959 0.029 80.66);
+  --warning-subtle-foreground: oklch(0.455 0.098 67.03);
+  --danger-subtle: oklch(0.943 0.022 27.81);
+  --danger-subtle-foreground: oklch(0.425 0.151 29.44);
+  --info-subtle: oklch(0.94 0.018 253.34);
+  --info-subtle-foreground: oklch(0.39 0.089 253.76);
 
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.372 0.044 257.29);
-  --sidebar-primary: oklch(0.511 0.262 276.97);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.962 0.018 272.31);
-  --sidebar-accent-foreground: oklch(0.398 0.195 277.37);
-  --sidebar-border: oklch(0.929 0.013 255.51);
-  --sidebar-ring: oklch(0.511 0.262 276.97);
+  --sidebar: oklch(0.205 0.02 248.83);
+  --sidebar-foreground: oklch(0.857 0.013 244.28);
+  --sidebar-primary: oklch(0.694 0.124 170.85);
+  --sidebar-primary-foreground: oklch(0.205 0.02 248.83);
+  --sidebar-accent: oklch(0.973 0.005 95.1);
+  --sidebar-accent-foreground: oklch(0.205 0.02 248.83);
+  --sidebar-border: oklch(0.307 0.024 246.1);
+  --sidebar-ring: oklch(0.694 0.124 170.85);
 
-  --hero-from: oklch(0.208 0.042 265.76);
-  --hero-via: oklch(0.257 0.09 281.29);
+  --hero-from: oklch(0.205 0.02 248.83);
+  --hero-via: oklch(0.263 0.024 246.32);
   --hero-foreground: oklch(1 0 0);
 
   /* 크기·밀도(§1-6): 데스크톱 조밀형, 터치는 44px 유지 */
@@ -186,6 +186,8 @@
     font: var(--font-body-md);
     color: var(--color-text-primary);
     background: var(--color-bg-canvas);
+    /* 금액·날짜·번호가 줄마다 같은 폭으로 맞게 */
+    font-variant-numeric: tabular-nums;
     -webkit-text-size-adjust: 100%;
   }
   h1 {

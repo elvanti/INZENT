@@ -65,6 +65,22 @@ describe('AppShell', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.querySelector('a[href="/customers"]')).not.toBeNull();
   });
+  it('모바일 하단 탭: 홈·고객·청구 링크 + 더보기는 Sheet 를 연다', () => {
+    shell('owner', 400);
+    const bar = screen.getByRole('navigation', { name: '하단 메뉴' });
+    const links = [...bar.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.getAttribute('aria-current')]);
+    expect(links).toEqual([
+      ['/', null],
+      ['/customers', 'page'],
+      ['/claims', null],
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: '더보기' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+  it('넓은 화면에는 하단 탭이 없다', () => {
+    shell('owner');
+    expect(screen.queryByRole('navigation', { name: '하단 메뉴' })).toBeNull();
+  });
   it('접힘 상태를 localStorage 에 저장한다', () => {
     shell('owner');
     fireEvent.click(screen.getByRole('button', { name: '사이드바 접기/펼치기' }));
