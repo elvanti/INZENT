@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Menu } from 'lucide-react';
-import { useSidebar, SidebarTrigger } from '../../shadcn/sidebar';
-import { Separator } from '../../shadcn/separator';
+import { Menu, PanelLeft } from 'lucide-react';
+import { useSidebar } from '../../shadcn/sidebar';
+import focus from '../../styles/focus.module.css';
+import styles from './Topbar.module.css';
 
 export type TopbarProps = {
   userName: string;
@@ -15,27 +16,24 @@ export type TopbarProps = {
 };
 
 export function Topbar({ userName, orgName, breadcrumb, status, logoutSlot }: TopbarProps) {
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, toggleSidebar } = useSidebar();
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-      {isMobile ? (
-        <button
-          type="button"
-          aria-label="메뉴 열기"
-          onClick={() => setOpenMobile(true)}
-          className="inline-flex size-10 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <Menu className="size-4" aria-hidden="true" />
-        </button>
-      ) : (
-        <SidebarTrigger aria-label="사이드바 접기/펼치기" />
-      )}
-      <Separator orientation="vertical" className="mx-1 h-4" />
-      <div className="min-w-0 flex-1">{breadcrumb}</div>
+    <header className={styles.bar}>
+      <button
+        type="button"
+        className={`${styles.iconButton} ${focus.ring}`}
+        aria-label={isMobile ? '메뉴 열기' : '사이드바 접기/펼치기'}
+        onClick={() => (isMobile ? setOpenMobile(true) : toggleSidebar())}
+      >
+        {isMobile ? <Menu aria-hidden="true" /> : <PanelLeft aria-hidden="true" />}
+      </button>
+      <div className={styles.crumb}>{breadcrumb}</div>
       {status}
-      <div className="flex items-center gap-2 text-sm" data-slot="topbar-user">
-        <span className="truncate font-medium">{userName}</span>
-        {orgName ? <span className="hidden truncate text-muted-foreground sm:inline">{orgName}</span> : null}
+      <div className={styles.user} data-slot="topbar-user">
+        <span className={styles.who}>
+          <span className={styles.name}>{userName}</span>
+          {orgName ? <span className={styles.org}>{orgName}</span> : null}
+        </span>
         {logoutSlot}
       </div>
     </header>

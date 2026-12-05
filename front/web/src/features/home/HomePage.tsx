@@ -47,29 +47,31 @@ export function HomePage() {
 
   return (
     <>
-      <PageHeader
-        title={todoTotal === undefined ? '오늘 할 일' : `오늘 할 일 ${todoTotal}건`}
-        description={formatToday(new Date())}
-        actions={<Button onClick={() => navigate('/claims/new')}>+ 새 청구</Button>}
-      />
+      {/* 휴대폰에서는 제목·건수 띠가 잉크 바탕 머리 띠가 된다 */}
+      <div className={styles.hero}>
+        <PageHeader
+          title={todoTotal === undefined ? '오늘 할 일' : `오늘 할 일 ${todoTotal}건`}
+          description={formatToday(new Date())}
+          actions={<Button onClick={() => navigate('/claims/new')}>+ 새 청구</Button>}
+        />
+        <section aria-label="청구 현황" className={styles.stats}>
+          {stats.map((s) => (
+            <div key={s.label} className={styles.stat}>
+              <span className={styles.statLabel}>
+                <span aria-hidden="true" className={styles.dot} data-tone={s.tone} />
+                {s.label}
+              </span>
+              <strong className={styles.statValue}>{s.q.data ? s.q.data.total : '–'}</strong>
+            </div>
+          ))}
+        </section>
+      </div>
       {needsSetup ? (
         <Notice tone="warning">
           고객 민감 정보를 다루려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다.{' '}
           <Link to="/security">보안 설정으로 가기</Link>
         </Notice>
       ) : null}
-
-      <section aria-label="청구 현황" className={styles.stats}>
-        {stats.map((s) => (
-          <div key={s.label} className={styles.stat}>
-            <span className={styles.statLabel}>
-              <span aria-hidden="true" className={styles.dot} data-tone={s.tone} />
-              {s.label}
-            </span>
-            <strong className={styles.statValue}>{s.q.data ? s.q.data.total : '–'}</strong>
-          </div>
-        ))}
-      </section>
 
       <div className={styles.columns}>
         <Panel

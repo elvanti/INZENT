@@ -151,3 +151,40 @@
   min-height: var(--size-tap-min);
   color: var(--color-text-primary);
 }
+
+/* 휴대폰: 제목·건수를 잉크 바탕 머리 띠로(본문 여백을 넘어 가장자리까지) */
+@media (max-width: 47.9375rem) {
+  .hero {
+    margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-6);
+    padding: var(--space-5) var(--space-4) var(--space-6);
+    color: var(--color-inverse-text);
+    background: var(--color-inverse-surface);
+  }
+  .hero :global([data-slot='page-header']) {
+    margin-bottom: var(--space-4);
+  }
+  .hero :global([data-slot='page-header']) p {
+    color: var(--color-inverse-text-muted);
+  }
+  .hero .stats {
+    gap: var(--space-2);
+    margin-bottom: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .hero .stat {
+    gap: var(--space-1);
+    padding: var(--space-3);
+    background: var(--color-inverse-raised);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+  }
+  .hero .statLabel {
+    color: var(--color-inverse-text-muted);
+  }
+  .hero .statValue {
+    font: var(--font-title-md);
+    color: var(--color-inverse-text);
+  }
+}

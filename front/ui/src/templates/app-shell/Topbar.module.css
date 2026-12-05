@@ -1,0 +1,76 @@
+/* 본문 위 한 줄: 메뉴(접기) 버튼 · 경로 · 사용자 이름과 조직 · 로그아웃 */
+.bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--size-control-md) + var(--space-3));
+  padding: 0 var(--space-4);
+  background: var(--color-bg-canvas);
+  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+}
+@media (min-width: 48rem) {
+  .bar {
+    padding: 0 var(--space-12) 0 var(--space-4);
+  }
+}
+.iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  padding: 0;
+  color: var(--color-text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.iconButton svg {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+@media (hover: hover) {
+  .iconButton:hover {
+    color: var(--color-text-primary);
+    background: var(--color-surface-muted);
+  }
+}
+.crumb {
+  flex: 1;
+  min-width: 0;
+}
+.user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: right;
+}
+.name {
+  overflow: hidden;
+  font: var(--font-label-md);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.org {
+  display: none;
+  overflow: hidden;
+  font: var(--font-caption);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (min-width: 40rem) {
+  .org {
+    display: block;
+  }
+}
