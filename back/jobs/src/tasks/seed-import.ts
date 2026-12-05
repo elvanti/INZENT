@@ -100,7 +100,8 @@ export async function importSeed(
       const raw = files.find((f) => f.path === `claim-templates/${t.line}/v${t.version}.json`)!.data;
       const cur = (
         await db.query<{ id: string; status: string; schema: unknown }>(
-          `select id, status, schema from ref.claim_template where line = $1::app.insurance_line and version = $2`,
+          // insert-only 는 템플릿을 고치지 않고 내용 비교만 한다. 비교 뒤 배치를 넣을 때까지 다른 편집이 끼지 않게 잠근다
+          `select id, status, schema from ref.claim_template where line = $1::app.insurance_line and version = $2${opts.formsInsertOnly ? ' for share' : ''}`,
           [t.line, t.version],
         )
       ).rows[0];
@@ -253,7 +254,7 @@ export async function importSeed(
       const pdfSha = l.basePdf ? Buffer.from(l.basePdf.sha256, 'hex') : null;
       if (!cur && drifted.has(`${l.templateLine}/${l.templateVersion}`))
         throw new SeedImportError(
-          `양식 ${l.templateLine}/${l.insurer ?? '_generic'}/v${l.version}: DB 의 템플릿 ${l.templateLine}/v${l.templateVersion}이 저장소 파일과 다르다 — 배치를 그 DB 템플릿에 맞춰 내부 도구에서 만들거나, 저장소 템플릿 파일을 DB 와 맞춘다`,
+          `양식 ${l.templateLine}/${l.insurer ?? '_generic'}/v${l.version}: DB 의 템플릿 ${l.templateLine}/v${l.templateVersion}이 저장소 파일과 다르다 — 저장소의 이 배치 파일을 빼고 내부 도구에서 만들거나, 저장소 템플릿 파일을 DB 와 맞춘다`,
         );
       if (!cur) {
         await db.query(
