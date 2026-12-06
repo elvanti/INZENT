@@ -79,7 +79,7 @@ ESLint(`tooling/eslint`)가 막는 경계:
 
 ## 7. git
 
-- `main`에 직접 커밋하지 않는다. `fix/<주제>`·`feat/<주제>` 브랜치 → PR(base `main`) → CI 통과·리뷰 반영 → 병합 커밋으로 합친다.
+- `main`에 바로 커밋·push 해도 된다(2026-12-07 결정, PR 필수 아님). 리뷰가 필요한 큰 작업만 `fix/<주제>`·`feat/<주제>` 브랜치 → PR(base `main`)로 합친다.
 - 커밋 메시지: `type(scope): 한국어 요약`(예: `fix(db): 문서 등록은 signed 에서만(0042)`), 본문에 이유.
 - `.githooks/pre-push`가 `pnpm verify`(6~9분, 프론트 변경 시 웹 빌드·CSP 검사 포함)를 돌린다. `--no-verify`, hooksPath 바꾸기 등으로 건너뛰지 않는다.
 - 강제 push, 이미 push한 커밋의 amend·rebase는 하지 않는다. 되돌릴 때는 `git revert`.
