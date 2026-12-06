@@ -19,6 +19,7 @@ export * from './signing-links/index.js';
 export * from './consents/index.js';
 export * from './crypto-ports/index.js';
 export * from './silson/index.js';
+export * from './interest/index.js';
 export * from './messaging/index.js';
 export * from './claims/index.js';
 export * from './schedule/index.js';

@@ -1,0 +1,40 @@
+.inputs {
+  display: grid;
+  gap: var(--space-3);
+}
+/* breakpoint.md(768px). @media 조건에는 var()를 쓸 수 없다 */
+@media (min-width: 48rem) {
+  .inputs {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+@media (min-width: 48rem) {
+  .totals {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.totals dt {
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
+}
+.totals dd {
+  margin: 0;
+  font: var(--font-title-sm);
+  color: var(--color-text-primary);
+}
+/* 만기 금액은 한 줄 전체, 크게 */
+.maturity {
+  grid-column: 1 / -1;
+  padding-top: var(--space-3);
+  border-top: var(--border-width-thin) solid var(--color-border-subtle);
+}
+.maturity dd {
+  font: var(--font-headline);
+  color: var(--color-primary);
+}

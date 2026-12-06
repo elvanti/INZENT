@@ -1,0 +1,161 @@
+// 공공데이터포털(data.go.kr) 검색: 심평원 질병정보서비스(질병명칭/코드조회)·식약처 의약품개요정보(e약은요).
+// 명세(2026-12-07 data.go.kr 15119055·15075057 확인): 질병은 XML 만, 필수 sickType·medTp·diseaseType·searchText.
+// 약은 type=json, 인증키 이름이 ServiceKey(대문자 S). 상세 기능 경로(getDissNameCodeList1·getDrbEasyDrugList)는 명세 화면에
+// 이름이 없어 포털 관례로 정했다 — 실제 키로 첫 호출 때 확인한다.
+// 검색어는 질병명·약 이름뿐이라 개인정보가 아니다. 인증키는 로그·오류 문구에 싣지 않는다.
+
+export interface DiseaseHit {
+  code: string;
+  name: string;
+}
+export interface DrugHit {
+  itemSeq: string;
+  name: string;
+  company: string;
+  efficacy: string;
+  usage: string;
+  warning: string;
+  caution: string;
+  interaction: string;
+  sideEffect: string;
+  storage: string;
+}
+export interface SearchPage<T> {
+  items: T[];
+  total: number;
+}
+
+export interface PublicDataClient {
+  searchDiseases(query: string, page: number): Promise<SearchPage<DiseaseHit>>;
+  searchDrugs(query: string, page: number): Promise<SearchPage<DrugHit>>;
+}
+
+/** 업체 응답 실패(키 오류·한도 초과·형식 이상). 원인 문구는 업체 결과 코드만 */
+export class PublicDataError extends Error {
+  constructor(readonly reason: string) {
+    super(`public data error: ${reason}`);
+  }
+}
+
+const DISEASE_URL = 'https://apis.data.go.kr/B551182/diseaseInfoService1/getDissNameCodeList1';
+const DRUG_URL = 'https://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList';
+export const PAGE_SIZE = 20;
+
+const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unxml = (s: string) =>
+  s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&(amp|lt|gt|quot|apos);/g, (_, e: string) => XML_ENTITIES[e]!)
+    .replace(/&#(\d+);/g, (_, d: string) => String.fromCharCode(Number(d)))
+    .trim();
+const tag = (xml: string, name: string) => {
+  const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(xml);
+  return m ? unxml(m[1]!) : '';
+};
+
+/** 질병 응답(XML) → 결과. resultCode 가 00 이 아니면 오류 */
+export function parseDiseaseXml(xml: string): SearchPage<DiseaseHit> {
+  const code = tag(xml, 'resultCode');
+  if (code && code !== '00') throw new PublicDataError(`disease_${code}`);
+  if (!/<response[\s>]/.test(xml)) throw new PublicDataError('disease_format');
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)]
+    .map((m) => ({ code: tag(m[1]!, 'sickCd'), name: tag(m[1]!, 'sickNm') }))
+    .filter((i) => i.code && i.name);
+  return { items, total: Number(tag(xml, 'totalCount')) || items.length };
+}
+
+type Raw = Record<string, unknown>;
+const text = (v: unknown) => (typeof v === 'string' ? v.replace(/<[^>]+>/g, '').trim() : '');
+
+/** 약 응답(JSON) → 결과. body.items 가 배열이거나 { item: [...] } 인 두 꼴을 모두 받는다 */
+export function parseDrugJson(json: unknown): SearchPage<DrugHit> {
+  const root = (json ?? {}) as Raw;
+  const header = (root.header ?? (root.response as Raw | undefined)?.header) as Raw | undefined;
+  const code = header?.resultCode;
+  if (code !== undefined && code !== '00') throw new PublicDataError(`drug_${String(code)}`);
+  const body = (root.body ?? (root.response as Raw | undefined)?.body) as Raw | undefined;
+  if (!body) throw new PublicDataError('drug_format');
+  const rawItems = body.items;
+  const list: Raw[] = Array.isArray(rawItems)
+    ? (rawItems as Raw[])
+    : rawItems && typeof rawItems === 'object'
+      ? ([] as Raw[]).concat(((rawItems as Raw).item as Raw | Raw[] | undefined) ?? [])
+      : [];
+  const items = list
+    .map((r) => ({
+      itemSeq: text(String(r.itemSeq ?? '')),
+      name: text(r.itemName),
+      company: text(r.entpName),
+      efficacy: text(r.efcyQesitm),
+      usage: text(r.useMethodQesitm),
+      warning: text(r.atpnWarnQesitm),
+      caution: text(r.atpnQesitm),
+      interaction: text(r.intrcQesitm),
+      sideEffect: text(r.seQesitm),
+      storage: text(r.depositMethodQesitm),
+    }))
+    .filter((d) => d.itemSeq && d.name);
+  return { items, total: Number(body.totalCount) || items.length };
+}
+
+/** 'I10', 'i10.9', 'K35' 처럼 코드 모양이면 코드 검색, 아니면 이름 검색 */
+export const looksLikeKcd = (q: string) => /^[A-Za-z]\d{2}(\.?\d{0,2})?$/.test(q.trim());
+
+export class DataGoKrClient implements PublicDataClient {
+  constructor(
+    private readonly serviceKey: string,
+    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly timeoutMs = 8_000,
+  ) {}
+
+  private async get(url: string, params: Record<string, string>): Promise<Response> {
+    const u = new URL(url);
+    for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+    let res: Response;
+    try {
+      res = await this.fetchImpl(u, { signal: AbortSignal.timeout(this.timeoutMs) });
+    } catch {
+      throw new PublicDataError('network');
+    }
+    if (!res.ok) throw new PublicDataError(`http_${res.status}`);
+    return res;
+  }
+
+  async searchDiseases(query: string, page: number): Promise<SearchPage<DiseaseHit>> {
+    const byCode = looksLikeKcd(query);
+    const q = byCode ? query.trim().toUpperCase().replace('.', '') : query.trim();
+    const res = await this.get(DISEASE_URL, {
+      serviceKey: this.serviceKey,
+      pageNo: String(page),
+      numOfRows: String(PAGE_SIZE),
+      // 3자리 코드는 3단 상병(대표 병명), 그 밖은 4단 상병(세부 병명)
+      sickType: byCode && q.length === 3 ? '1' : '2',
+      medTp: '1',
+      diseaseType: byCode ? 'SICK_CD' : 'SICK_NM',
+      searchText: q,
+    });
+    return parseDiseaseXml(await res.text());
+  }
+
+  async searchDrugs(query: string, page: number): Promise<SearchPage<DrugHit>> {
+    const res = await this.get(DRUG_URL, {
+      ServiceKey: this.serviceKey,
+      pageNo: String(page),
+      numOfRows: String(PAGE_SIZE),
+      itemName: query.trim(),
+      type: 'json',
+    });
+    const body = await res.text();
+    // 키 오류 등은 json 을 달라고 해도 XML 오류 본문으로 온다
+    if (body.trimStart().startsWith('<')) {
+      const code = tag(body, 'returnReasonCode') || tag(body, 'resultCode') || 'format';
+      throw new PublicDataError(`drug_${code}`);
+    }
+    try {
+      return parseDrugJson(JSON.parse(body));
+    } catch (e) {
+      if (e instanceof PublicDataError) throw e;
+      throw new PublicDataError('drug_format');
+    }
+  }
+}

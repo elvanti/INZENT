@@ -1,5 +1,7 @@
 // 실손의료보험 세대별 계산 기준표. 숫자는 모두 이 표에만 둔다(고칠 때 여기만 고친다).
 // 확인 출처(2026-11-17 조회): 4세대 출시 발표(2020-12, 금융위원회) 보도 — 비즈워치 2020-12-10, CEO스코어데일리 2020-12-11, 지역내일 2020-12-24.
+// 5세대(2026-05-06 출시) 확인 출처(2026-12-07 조회): 국민일보 2026-05-06 「'반값' 5세대 실손 오늘부터 판매」, 네이트뉴스(2026-05-05) 「5세대 실손 6일 출시」,
+//   파이낸셜뉴스 2026-11-29, 토스뱅크 5세대 실손 안내.
 // verified: false 인 값은 위 출처에 없는 값이다([확인필요], 표준약관 대조 전). 화면은 이 표시를 그대로 보여 준다.
 
 export const SILSON_GENERATIONS = ['gen2', 'gen3', 'gen4', 'gen5'] as const;
@@ -9,7 +11,7 @@ export const SILSON_GENERATION_LABELS: Record<SilsonGeneration, string> = {
   gen2: '2세대(2009.10~2017.3)',
   gen3: '3세대(2017.4~2021.6)',
   gen4: '4세대(2021.7~)',
-  gen5: '5세대(개편안, 도입 추진)',
+  gen5: '5세대(2026.5~)',
 };
 
 /** 의료기관 종별. */
@@ -68,6 +70,12 @@ export interface SilsonRuleSet {
   pharmacyPerVisitLimit?: SilsonValue<number> | undefined;
   /** 5세대 중증(산정특례) 급여 자기부담률. */
   severeCoveredRate?: SilsonValue<number> | undefined;
+  /** 5세대 통원 급여: 건강보험 외래 본인부담률(종별)과 연동. 자기부담률 = max(이 값, 급여 최저율). */
+  nhisOutpatientRates?: SilsonValue<Record<SilsonGrade, number>> | undefined;
+  /** 5세대 비중증 비급여 연간 한도(원). 중증 비급여는 inpatientAnnualLimit. */
+  nonSevereAnnualLimit?: SilsonValue<number> | undefined;
+  /** 5세대 중증 비급여: 상급·종합병원 입원 연간 자기부담 상한(원). */
+  severeInpatientDeductibleCap?: SilsonValue<number> | undefined;
 }
 
 /**
@@ -144,21 +152,31 @@ export const SILSON_RULES: Record<SilsonGeneration, SilsonRuleSet> = {
     outpatientPerVisitLimit: u(200_000, '통원 회당 20만원 확인. 급여·비급여 각각인지는 [확인필요]'),
     inpatientAnnualLimit: v(50_000_000, '입원 급여·비급여 각 연 5천만원'),
   },
-  // 5세대: 도입 추진 개편안. 확정 약관이 없어 전부 참조 시안 가정치(약관 확인 필요).
+  // 5세대(2026.5 출시): 비급여를 중증(riderRate 30%)·비중증(nonCoveredRate 50%)으로 나눈다.
+  // 비중증 비급여 중 도수·체외충격파·비급여 주사는 보장 제외(계산에서 0원).
   gen5: {
     generation: 'gen5',
-    coveredRates: u([30], '참조 시안 값, 약관 확인 필요'),
-    severeCoveredRate: u(20, '중증(산정특례) 우대. 참조 시안 값, 약관 확인 필요'),
-    nonCoveredRate: u(40, '참조 시안 값, 약관 확인 필요'),
-    riderRate: u(50, '과잉 관리 비급여 특약 50%. 참조 시안 값, 약관 확인 필요'),
-    riderMinDeductible: u(50_000, '참조 시안 값, 약관 확인 필요'),
-    outpatientMinDeductible: u(
-      { clinic: 15_000, hospital: 15_000, general: 25_000, tertiary: 25_000 },
-      '참조 시안 값, 약관 확인 필요',
+    coveredRates: v([20], '급여 입원 20%(4세대와 같음), 통원은 건강보험 본인부담률과 연동(최저 20%)'),
+    severeCoveredRate: u(20, '중증(산정특례) 통원 급여는 건강보험 연동 없이 20%로 본 값 [확인필요]'),
+    nhisOutpatientRates: v(
+      { clinic: 30, hospital: 40, general: 50, tertiary: 60 },
+      '건강보험 외래 본인부담률(의원 30·병원 40·종합 50·상급 60%)과 연동',
     ),
-    nonCoveredMinDeductible: u(40_000, '참조 시안 값, 약관 확인 필요'),
+    nonCoveredRate: v(50, '비중증 비급여 자기부담 50%'),
+    riderRate: v(30, '중증 비급여 자기부담 30%'),
+    riderMinDeductible: u(30_000, '중증 비급여 통원 최소 3만원(2차 자료) [확인필요]'),
+    outpatientMinDeductible: u(
+      { clinic: 10_000, hospital: 10_000, general: 20_000, tertiary: 20_000 },
+      '급여 통원 최소 1만~2만원 보도. 종별 나눔은 4세대 준용 [확인필요]',
+    ),
+    nonCoveredMinDeductible: u(30_000, '비중증 비급여 통원 최소 3만원(4세대 준용) [확인필요]'),
     pharmacyMinDeductible: null,
-    outpatientPerVisitLimit: u(150_000, '급여·비급여 각각. 참조 시안 값, 약관 확인 필요'),
-    inpatientAnnualLimit: u(50_000_000, '참조 시안에 입원 한도 없음. 4세대 값을 준용(미사용, 약관 확인 필요)'),
+    outpatientPerVisitLimit: u(200_000, '통원 회당 20만원(4세대 준용, 급여·비급여 각각) [확인필요]'),
+    inpatientAnnualLimit: v(50_000_000, '급여·중증 비급여 연 5천만원'),
+    nonSevereAnnualLimit: v(10_000_000, '비중증 비급여 연 1천만원'),
+    severeInpatientDeductibleCap: u(
+      5_000_000,
+      '중증 비급여 상급·종합병원 입원 연간 자기부담 500만원 상한(토스뱅크 안내) [확인필요]',
+    ),
   },
 };

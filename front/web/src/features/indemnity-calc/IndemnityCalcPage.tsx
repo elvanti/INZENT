@@ -22,7 +22,15 @@ const CARE: { value: SilsonCareType; label: string }[] = [
   { value: 'outpatient', label: '통원' },
   { value: 'inpatient', label: '입원' },
 ];
-type Amounts = Record<'covered' | SilsonNonCoveredKind, string>;
+const SEVERITY: { value: 'nonsevere' | 'severe'; label: string }[] = [
+  { value: 'nonsevere', label: '비중증' },
+  { value: 'severe', label: '중증(암·뇌·심장·희귀난치 등)' },
+];
+const RIDER: { value: 'yes' | 'no'; label: string }[] = [
+  { value: 'yes', label: '가입' },
+  { value: 'no', label: '미가입' },
+];
+type Amounts = Record<'covered' | 'pharmacy' | SilsonNonCoveredKind, string>;
 const toWon = (s: string) => (s.trim() === '' ? 0 : Number(s));
 
 /** 실손 예상 보험금 계산기(UX-31). 입력은 브라우저 안에서만 계산하고 저장·전송하지 않는다. */
@@ -30,7 +38,16 @@ export function IndemnityCalcPage() {
   const [generation, setGeneration] = useState<SilsonGeneration>('gen4');
   const [careType, setCareType] = useState<SilsonCareType>('outpatient');
   const [grade, setGrade] = useState<SilsonGrade>('clinic');
-  const [amounts, setAmounts] = useState<Amounts>({ covered: '', general: '', manual: '', injection: '', mri: '' });
+  const [severity, setSeverity] = useState<'nonsevere' | 'severe'>('nonsevere');
+  const [rider, setRider] = useState<'yes' | 'no'>('yes');
+  const [amounts, setAmounts] = useState<Amounts>({
+    covered: '',
+    pharmacy: '',
+    general: '',
+    manual: '',
+    injection: '',
+    mri: '',
+  });
 
   const result = useMemo(
     () =>
@@ -39,11 +56,15 @@ export function IndemnityCalcPage() {
         careType,
         grade,
         coveredSelfPay: toWon(amounts.covered),
+        // 처방조제는 통원에만 넣는다(입원이면 계산에서 빼 경고가 뜨지 않게)
+        pharmacySelfPay: careType === 'outpatient' ? toWon(amounts.pharmacy) : 0,
+        hasNonCoveredRider: rider === 'yes',
+        gen5Severe: generation === 'gen5' && severity === 'severe',
         nonCovered: SILSON_NONCOVERED_KINDS.map((kind) => ({ kind, amount: toWon(amounts[kind]) })).filter(
           (n) => n.amount !== 0,
         ),
       }),
-    [generation, careType, grade, amounts],
+    [generation, careType, grade, amounts, severity, rider],
   );
   const field = (key: keyof Amounts, label: string) => (
     <TextField
@@ -85,8 +106,25 @@ export function IndemnityCalcPage() {
               options={SILSON_GRADES.map((g) => ({ value: g, label: SILSON_GRADE_LABELS[g] }))}
             />
           </div>
+          {generation === 'gen5' ? (
+            <div className={page.group}>
+              <span className={page.label}>질병 구분(5세대)</span>
+              <ToggleBadgeGroup aria-label="중증 여부" value={severity} onChange={setSeverity} options={SEVERITY} />
+              <p className={page.note}>
+                5세대는 비급여를 중증 30%·비중증 50%로 나눕니다. 비중증의 도수·체외충격파·비급여 주사는 보장하지
+                않습니다.
+              </p>
+            </div>
+          ) : null}
+          {generation !== 'gen2' ? (
+            <div className={page.group}>
+              <span className={page.label}>비급여 특약</span>
+              <ToggleBadgeGroup aria-label="비급여 특약" value={rider} onChange={setRider} options={RIDER} />
+            </div>
+          ) : null}
           <div className={styles.amounts}>
             {field('covered', '급여 본인부담금(원)')}
+            {careType === 'outpatient' ? field('pharmacy', '처방조제(약국) 본인부담금(원)') : null}
             {SILSON_NONCOVERED_KINDS.map((k) => field(k, `${SILSON_NONCOVERED_LABELS[k]}(원)`))}
           </div>
         </div>

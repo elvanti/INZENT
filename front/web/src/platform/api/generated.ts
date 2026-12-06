@@ -395,6 +395,24 @@ const injectedRtkApi = api.injectEndpoints({
     getClaimFormLayoutPdf: build.query<GetClaimFormLayoutPdfApiResponse, GetClaimFormLayoutPdfApiArg>({
       query: (queryArg) => ({ url: `/v1/claim-form-layouts/${queryArg.id}/pdf` }),
     }),
+    searchDiseases: build.query<SearchDiseasesApiResponse, SearchDiseasesApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/tools/diseases`,
+        params: {
+          q: queryArg.q,
+          page: queryArg.page,
+        },
+      }),
+    }),
+    searchDrugs: build.query<SearchDrugsApiResponse, SearchDrugsApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/tools/drugs`,
+        params: {
+          q: queryArg.q,
+          page: queryArg.page,
+        },
+      }),
+    }),
     listLegalDocuments: build.query<ListLegalDocumentsApiResponse, ListLegalDocumentsApiArg>({
       query: () => ({ url: `/v1/legal/documents` }),
     }),
@@ -2562,6 +2580,36 @@ export type GetClaimFormLayoutApiArg = {
 export type GetClaimFormLayoutPdfApiResponse = /** status 200 Default Response */ unknown;
 export type GetClaimFormLayoutPdfApiArg = {
   id: string;
+};
+export type SearchDiseasesApiResponse = /** status 200 Default Response */ {
+  items: {
+    code: string;
+    name: string;
+  }[];
+  total: number;
+};
+export type SearchDiseasesApiArg = {
+  q: string;
+  page?: number;
+};
+export type SearchDrugsApiResponse = /** status 200 Default Response */ {
+  items: {
+    itemSeq: string;
+    name: string;
+    company: string;
+    efficacy: string;
+    usage: string;
+    warning: string;
+    caution: string;
+    interaction: string;
+    sideEffect: string;
+    storage: string;
+  }[];
+  total: number;
+};
+export type SearchDrugsApiArg = {
+  q: string;
+  page?: number;
 };
 export type ListLegalDocumentsApiResponse = /** status 200 Default Response */ {
   items: {

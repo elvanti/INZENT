@@ -177,6 +177,11 @@ const Env = z
     BZ_FAX_CRED_KEY: b64Key(32)
       .refine((b) => b.length === 32, '정확히 32바이트')
       .optional(),
+    /**
+     * 공공데이터포털(data.go.kr) 인증키(일반 인증키 Decoding 값). 질병코드(심평원 질병정보서비스)·약(식약처 e약은요) 검색에 쓴다.
+     * 없으면 두 검색이 503 search_unavailable
+     */
+    BZ_DATA_GO_KR_KEY: z.string().min(1).optional(),
     /** 메일 어댑터(D-048). log: 개발 전용(본문·링크 토큰을 콘솔에 찍으므로 운영 금지), smtp: 운영(SES SMTP)·로컬 mailpit */
     BZ_MAILER: z.enum(['log', 'smtp']).optional(),
     BZ_SMTP_HOST: z.string().min(1).optional(),
@@ -350,6 +355,7 @@ const SECRET_KEYS = [
   'BZ_KMS_ACCESS_KEY_ID',
   'BZ_KMS_SECRET_ACCESS_KEY',
   'BZ_FAX_CRED_KEY',
+  'BZ_DATA_GO_KR_KEY',
 ] as const;
 
 /** api 가 읽는 env 이름 전부(스키마 + 비밀 `_FILE` + 거부용 마이그레이터). tooling/compose 검사가 compose env 키와 대조한다 */
