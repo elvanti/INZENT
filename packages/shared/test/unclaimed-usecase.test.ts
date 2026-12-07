@@ -186,6 +186,7 @@ describe('공개 면', () => {
         'UNCLAIMED_COMMON',
         'findUnclaimed',
         'findUnclaimedForCustomer',
+        'fromCodefHira',
         'fromHira',
         'hiraPdfSource',
         'inferSilsonGeneration',
