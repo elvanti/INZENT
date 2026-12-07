@@ -31,6 +31,11 @@ export function candidateKey(policyId: string, code: string, date: string, provi
   return `${policyId}|${code}|${date}|${provider}`;
 }
 
+/** 확인할 것이 하나라도 있으면 확인 필요, 없으면 청구 가능. */
+export function tierOf(checks: readonly string[]): 'claimable' | 'needs_check' {
+  return checks.length > 0 ? 'needs_check' : 'claimable';
+}
+
 const won = (n: number): string => `${n.toLocaleString('ko-KR')}원`;
 
 /** 판정 하나를 만드는 동안 쌓는 근거·확인 사항. 기준값은 use()로만 꺼내 미확인 값을 빠짐없이 모은다. */
@@ -124,7 +129,7 @@ function build(
   return {
     candidate: {
       key: candidateKey(ctx.policy.policyId, code, e.date, e.provider),
-      tier: notes.checks.length > 0 ? 'needs_check' : 'claimable',
+      tier: tierOf(notes.checks),
       policyId: ctx.policy.policyId,
       riderId: rider.riderId,
       standardCode: code,

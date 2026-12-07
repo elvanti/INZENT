@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Evaluated, MedicalProcedure, MedicalVisit, UnclaimedPolicy } from '../src/index.js';
+import type {
+  DraftCandidate,
+  Evaluated,
+  MedicalProcedure,
+  MedicalVisit,
+  PaidRecord,
+  PriorClaim,
+  UnclaimedPolicy,
+} from '../src/index.js';
 import {
   DIAGNOSIS_GROUPS,
   UNCLAIMED_COMMON,
@@ -13,6 +21,8 @@ import {
   firstDiagnosisDate,
   calculateSilson,
   evaluatePolicy,
+  normalizeInsurerName,
+  applyPaidAndClaims,
 } from '../src/index.js';
 
 describe('unclaimed 기준표', () => {
@@ -505,5 +515,102 @@ describe('평가', () => {
 
   it('규칙 없는 특약은 후보도 제외도 없다', () => {
     expect(run(policy({ riders: [rider('ETC_01', 1000), rider('HSP_08', 1000)] }), [visit({ id: 'x', date: '2025-01-01' })])).toEqual([]);
+  });
+});
+
+describe('받은 건 대조', () => {
+  const pol: UnclaimedPolicy = {
+    policyId: 'p1',
+    insurerName: '현대해상',
+    productName: '테스트보험',
+    startDate: '2022-01-01',
+    endDate: null,
+    silsonGeneration: 'gen4',
+    riders: [{ riderId: 'r1', standardCode: 'SRG_01', riderName: '질병수술비', amount: 500000 }],
+  };
+  const cand = (o: Partial<DraftCandidate> = {}): DraftCandidate => ({
+    key: 'p1|SRG_01|2025-03-12|가나병원',
+    tier: 'claimable',
+    policyId: 'p1',
+    riderId: 'r1',
+    standardCode: 'SRG_01',
+    label: '질병수술비',
+    event: { date: '2025-03-12', provider: '가나병원', kcd: null, diseaseName: '', careType: 'outpatient', days: 1, visitIds: [] },
+    estimate: { amount: 500000, formula: '가입금액 500,000원 × 1회' },
+    deadline: '2028-03-12',
+    daysLeft: 400,
+    urgent: false,
+    reasons: [],
+    checks: [],
+    ...o,
+  });
+  const base = { payments: [] as PaidRecord[] | null, priorClaims: [] as PriorClaim[], dismissedKeys: [] as string[] };
+  const paid = (o: Partial<PaidRecord>): PaidRecord => ({
+    insurerName: '현대해상화재보험(주)',
+    accidentDate: '2025-03-12',
+    paidDate: '2025-04-01',
+    amount: 150000,
+    description: '',
+    ...o,
+  });
+  const apply = (c: DraftCandidate, input: Partial<typeof base>, riderAmount = 500000) =>
+    applyPaidAndClaims(c, pol, { ...base, ...input }, riderAmount);
+  const cand1 = (r: ReturnType<typeof apply>): DraftCandidate => {
+    if (!('candidate' in r)) throw new Error('제외되면 안 된다');
+    return r.candidate;
+  };
+
+  it('보험사 이름 표기를 통일한다', () => {
+    expect(normalizeInsurerName('현대해상화재보험(주)')).toBe(normalizeInsurerName('현대해상'));
+    expect(normalizeInsurerName('삼성화재해상보험 주식회사')).toBe(normalizeInsurerName('삼성화재'));
+  });
+
+  it('대상 아님으로 뺀 key 는 dismissed 로 제외', () => {
+    const r = apply(cand(), { dismissedKeys: ['p1|SRG_01|2025-03-12|가나병원'] });
+    expect(r).toMatchObject({ excluded: { reason: 'dismissed' } });
+  });
+
+  it('INZENT 청구 기간과 겹치면 already_claimed', () => {
+    const pc: PriorClaim = { insurerName: '현대해상', policyId: null, from: '2025-03-01', to: '2025-03-31', source: 'inzent' };
+    expect(apply(cand(), { priorClaims: [pc] })).toMatchObject({ excluded: { reason: 'already_claimed' } });
+    expect(apply(cand(), { priorClaims: [{ ...pc, insurerName: '다른생명' }] })).toHaveProperty('candidate');
+    expect(apply(cand(), { priorClaims: [{ ...pc, policyId: 'p9' }] })).toHaveProperty('candidate');
+  });
+
+  it('같은 날 같은 보험사 지급은 빼지 않고 확인 필요로 낮춘다', () => {
+    const c = cand1(apply(cand(), { payments: [paid({})] }));
+    expect(c.tier).toBe('needs_check');
+    expect(c.checks.join()).toContain('150,000원');
+    expect(c.checks.join()).not.toContain('받은 것으로 보임');
+  });
+
+  it('지급액이 가입금액과 같으면 이 특약으로 받은 것으로 보인다', () => {
+    const c = cand1(apply(cand(), { payments: [paid({ amount: 500000 })] }));
+    expect(c.checks.join()).toContain('이 특약으로 받은 것으로 보임');
+  });
+
+  it('실손은 예상액 ±10% 지급이면 받은 것으로 보인다', () => {
+    const s = cand({ key: 'p1|SILSON|2025-03-12|가나병원', standardCode: 'SILSON', estimate: { amount: 20000, formula: '' } });
+    expect(cand1(apply(s, { payments: [paid({ amount: 21500 })] })).checks.join()).toContain('받은 것으로 보임');
+    expect(cand1(apply(s, { payments: [paid({ amount: 25000 })] })).checks.join()).not.toContain('받은 것으로 보임');
+  });
+
+  it('다른 보험사 지급은 영향이 없다', () => {
+    expect(cand1(apply(cand(), { payments: [paid({ insurerName: '삼성화재' })] })).tier).toBe('claimable');
+  });
+
+  it('사고일 없는 지급: 사건 뒤 180일 안이면 대조 불확실, 밖이면 무시', () => {
+    const inside = cand1(apply(cand(), { payments: [paid({ accidentDate: null, paidDate: '2025-06-20' })] }));
+    const outside = cand1(apply(cand(), { payments: [paid({ accidentDate: null, paidDate: '2025-09-28' })] }));
+    expect(inside.tier).toBe('needs_check');
+    expect(inside.checks.join()).toContain('대조 불확실');
+    expect(outside.tier).toBe('claimable');
+  });
+
+  it('원본 후보를 바꾸지 않는다', () => {
+    const c = cand();
+    apply(c, { payments: [paid({})] });
+    expect(c.checks).toEqual([]);
+    expect(c.tier).toBe('claimable');
   });
 });
