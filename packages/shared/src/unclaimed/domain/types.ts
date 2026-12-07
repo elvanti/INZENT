@@ -67,17 +67,17 @@ export interface UnclaimedResult {
   notEvaluated: { policyId: string; riderId: string; riderName: string; reason: string }[];
   paymentCheck: 'checked' | 'unavailable'; // unavailable 이면 화면에 "지급 내역 미확인" 표시
   dataRange: { from: string | null; to: string | null };
-  totals: { claimable: number; confirmClaim: number; needsCheck: number }; // 예상 금액 합(금액 있는 것만)
+  totals: { claimable: number; needsCheck: number }; // 예상 금액 합(금액 있는 것만). 실손 청구 가능 / 정액 확인 필요
 }
 
 /**
  * 화면은 실손(standardCode 'SILSON')과 정액을 따로 보여 준다.
- * 실손 — 지급 내역으로 청구 여부가 보이므로 claimable(청구 안 함)·needs_check(지급이 있거나 확인할 것 있음).
- *   지급 내역을 받지 못했으면(payments null) claimable 대신 confirm_claim.
- * 정액 — CODEF 가 정액 지급 내역을 주지 않아 모두 confirm_claim(계약 기간 중 특약으로 받을 수 있는 사고가 있었음,
+ * 실손 — 지급 내역으로 청구 여부가 보이므로 claimable(청구 안 함)만 보여 준다. 지급이 있거나 확인할 것이 있거나
+ *   지급 내역을 받지 못한 실손은 excluded 'silson_not_claimable'(이유는 detail)로 돌린다.
+ * 정액 — CODEF 가 정액 지급 내역을 주지 않아 모두 needs_check(계약 기간 중 특약으로 받을 수 있는 사고가 있었음,
  *   이미 받았는지 확인 후 청구). 확인할 것이 있으면 checks 에 적는다.
  */
-export type UnclaimedTier = 'claimable' | 'confirm_claim' | 'needs_check';
+export type UnclaimedTier = 'claimable' | 'needs_check';
 
 export interface UnclaimedCandidate {
   key: string; // 안정 키: policyId|standardCode|사건일|기관(정액은 |riderId 추가). dismiss·저장에 쓴다
@@ -116,7 +116,8 @@ export type ExcludeReason =
   | 'duplicate_silson'
   | 'no_amount'
   | 'rider_excluded_name' // 특약이 이름으로 빼는 수술(백내장 등)
-  | 'no_rider'; // 실손은 있으나 그 원인(상해/질병) 담보가 없음
+  | 'no_rider' // 실손은 있으나 그 원인(상해/질병) 담보가 없음
+  | 'silson_not_claimable'; // 실손인데 청구 가능이 아님(같은 사고 지급 있음·확인할 것 있음·지급 내역 못 받음)
 
 export interface ExcludedCandidate {
   key: string;

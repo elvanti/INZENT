@@ -133,12 +133,12 @@ interface UnclaimedResult {
   notEvaluated: { policyId: string; riderId: string; riderName: string; reason: string }[];
   paymentCheck: 'checked' | 'unavailable'; // unavailable 이면 화면에 "지급 내역 미확인" 표시
   dataRange: { from: string | null; to: string | null };
-  totals: { claimable: number; confirmClaim: number; needsCheck: number }; // 예상 금액 합(금액 있는 것만)
+  totals: { claimable: number; needsCheck: number };    // 예상 금액 합(금액 있는 것만)
 }
 
 interface UnclaimedCandidate {
   key: string;            // 안정 키. 정액: policyId|standardCode|사건일|기관|riderId, 실손: policyId|SILSON|사건일|기관. dismiss·저장에 쓴다
-  tier: 'claimable' | 'confirm_claim' | 'needs_check'; // 아래 '청구 확인' 참고
+  tier: 'claimable' | 'needs_check';  // 실손은 claimable 만, 정액은 needs_check 만(아래 참고)
   policyId: string; riderId: string; standardCode: string; label: string;
   event: { date: string; provider: string; kcd: string | null; diseaseName: string; careType: string; days: number; visitIds: string[] };
   estimate: { amount: number | null; formula: string };
@@ -159,10 +159,10 @@ interface UnclaimedCandidate {
 6. 판정에 쓴 기준값이 모두 `verified: true`.
 7. 이미 받은 건이 아님(§5.6). 이것은 지급 내역으로만 대조할 수 있다.
 
-**단계와 화면(2026-12-08 사용자 결정)**: CODEF는 정액 특약 지급 내역을 주지 않는다(내보험다보여는 실손 지급 내역만, 보험사 계약정보 API는 지급 내역 없음). 화면은 실손과 정액을 따로 보여 준다.
-- **실손**: 지급 내역으로 청구 여부가 보이므로 `claimable`(1~6 만족, 같은 사고 실손 지급 없음)과 `needs_check`(지급이 있거나 확인할 것 있음)로 나눈다. 지급 내역을 받지 못했으면(`payments: null`) `claimable` 대신 `confirm_claim`.
-- **정액**: 모두 `confirm_claim`("청구 확인": 계약 기간 중 특약으로 받을 수 있는 사고가 있었음 — 이미 받았는지 고객·보험사에 확인 후 청구) 하나로 낸다. 확인할 것(의증, 약관상 제외 가능, 가입 전 같은 병 등)은 `checks`에 적는다.
-- `totals`는 `claimable`·`needsCheck`(실손)와 `confirmClaim`(정액 + 지급 내역 없는 실손)으로 나눈다.
+**보여 주는 것은 둘뿐(2026-12-08 사용자 결정)**: CODEF는 정액 특약 지급 내역을 주지 않는다(내보험다보여는 실손 지급 내역만, 보험사 계약정보 API는 지급 내역 없음).
+- **실손 = 청구 가능만**: 지급 내역으로 청구 여부가 보이므로 `claimable`(1~6 만족, 같은 사고 실손 지급 없음)만 `candidates`에 낸다. 같은 사고 지급이 있거나 확인할 것이 있거나 지급 내역을 받지 못한(`payments: null`) 실손은 `excluded: silson_not_claimable`(이유는 `detail`)로 돌린다.
+- **정액 = 확인 필요만**: 모두 `needs_check`(계약 기간 중 특약으로 받을 수 있는 사고가 있었음 — 이미 받았는지 설계사가 확인 후 청구). 확인할 것(의증, 약관상 제외 가능, 가입 전 같은 병 등)은 `checks`에 적는다.
+- `totals`는 `claimable`(실손)과 `needsCheck`(정액) 둘.
 
 ### 5.4 v1 규칙
 
@@ -222,7 +222,7 @@ KCD 범위(일반암 C00–C97 중 유사암 제외, 유사암 C44·C73·D00–D
 
 ### 5.7 심평원 PDF 어댑터
 
-`fromHira(history: HiraHistory)` → `{ visits, procedures, dataRange }`. 기본진료정보 → `MedicalVisit`(본인부담 null, 등급 null), 세부진료정보 → `classifySurgery`로 `MedicalProcedure`. 처방조제는 v1에서 실손 약국 건으로만 쓴다(금액 없어 확인 필요). 진료 id는 PDF 줄 번호가 아니라 내용(날짜·기관(띄어쓰기 제외)·입원외래·상병·일수·총진료비, 한 PDF 안 같은 줄은 순번)으로 만들어 기간이 겹치는 PDF 둘을 넣어도 한 번만 센다. 이 어댑터로 실제 PDF를 넣으면 실손은 대부분 확인 필요(금액 없음), 정액은 모두 청구 확인으로 나오는 것이 정상이다. 골절은 KCD 범위가 `verified: false`라 확인할 것("미확인 기준")이 붙는다.
+`fromHira(history: HiraHistory)` → `{ visits, procedures, dataRange }`. 기본진료정보 → `MedicalVisit`(본인부담 null, 등급 null), 세부진료정보 → `classifySurgery`로 `MedicalProcedure`. 처방조제는 v1에서 실손 약국 건으로만 쓴다(금액 없어 확인 필요). 진료 id는 PDF 줄 번호가 아니라 내용(날짜·기관(띄어쓰기 제외)·입원외래·상병·일수·총진료비, 한 PDF 안 같은 줄은 순번)으로 만들어 기간이 겹치는 PDF 둘을 넣어도 한 번만 센다. 이 어댑터로 실제 PDF를 넣으면 실손은 금액이 없어 목록에 나오지 않고 정액은 모두 확인 필요로 나오는 것이 정상이다. 골절은 KCD 범위가 `verified: false`라 확인할 것("미확인 기준")이 붙는다.
 
 ## 6. 테스트
 

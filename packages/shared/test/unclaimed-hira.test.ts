@@ -92,7 +92,7 @@ describe('fromHira', () => {
     expect(fromHira({ ...history(), basic: [], detail: [] }).dataRange).toEqual({ from: null, to: null });
   });
 
-  it('findUnclaimed 와 이어 붙이면 수술비·입원일당은 청구 확인, 실손 외래는 확인 필요다', () => {
+  it('findUnclaimed 와 이어 붙이면 정액(수술비·입원일당)은 확인 필요, 실손은 청구 가능 목록에 없다', () => {
     const r = findUnclaimed({
       ...fromHira(history()),
       today: '2026-12-07',
@@ -115,16 +115,16 @@ describe('fromHira', () => {
       priorClaims: [],
       dismissedKeys: [],
     });
-    const confirm = r.candidates.filter((c) => c.tier === 'confirm_claim').map((c) => c.standardCode);
+    const confirm = r.candidates.filter((c) => c.tier === 'needs_check').map((c) => c.standardCode);
     expect(confirm).toContain('SRG_04');
     expect(confirm).toContain('HSP_05');
-    const silson = r.candidates.filter((c) => c.standardCode === 'SILSON');
-    expect(silson.length).toBeGreaterThan(0);
-    expect(silson.every((c) => c.tier === 'needs_check')).toBe(true);
+    // 심평원 자료는 본인부담금이 없고 지급 내역도 못 받아 실손은 청구 가능으로 낼 수 없다.
+    expect(r.candidates.filter((c) => c.standardCode === 'SILSON')).toEqual([]);
+    expect(r.excluded.some((e) => e.reason === 'silson_not_claimable')).toBe(true);
     expect(r.dataRange).toEqual({ from: '2025-03-10', to: '2025-06-20' });
   });
 
-  it('상해: 입원 둘째 날 수술(기관 띄어쓰기 다름)은 상해수술비 청구 확인, 질병수술비 후보는 없다', () => {
+  it('상해: 입원 둘째 날 수술(기관 띄어쓰기 다름)은 상해수술비 확인 필요, 질병수술비 후보는 없다', () => {
     const h = history();
     const injury: HiraHistory = {
       ...h,
@@ -167,7 +167,7 @@ describe('fromHira', () => {
       dismissedKeys: [],
     });
     const sept = r.candidates.filter((c) => c.event.date === '2025-09-02');
-    expect(sept.map((c) => [c.standardCode, c.tier])).toEqual([['SRG_12', 'confirm_claim']]);
+    expect(sept.map((c) => [c.standardCode, c.tier])).toEqual([['SRG_12', 'needs_check']]);
     expect(sept[0]!.event.kcd).toBe('S82.1');
   });
 });

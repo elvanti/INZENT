@@ -9,7 +9,6 @@ import type {
   UnclaimedInput,
   UnclaimedPolicy,
   UnclaimedResult,
-  UnclaimedTier,
 } from './types.js';
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -80,7 +79,8 @@ function mergeSilsonGroup(
 }
 
 /** 정렬: 기한 임박 → 기한 가까운 순 → 예상 금액 큰 순(모름은 마지막) → key. */
-function compareCandidates(a: DraftCandidate, b: DraftCandidate): number {
+type Sortable = Pick<UnclaimedCandidate, 'urgent' | 'daysLeft' | 'estimate' | 'key'>;
+function compareCandidates(a: Sortable, b: Sortable): number {
   if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
   if (a.daysLeft !== b.daysLeft) return a.daysLeft - b.daysLeft;
   const x = a.estimate.amount;
@@ -150,23 +150,36 @@ export function findUnclaimed(input: UnclaimedInput): UnclaimedResult {
     excluded.push(...m.excluded);
     if (m.candidate) cands.push(m.candidate);
   }
-  cands.sort(compareCandidates);
+  // 실손은 지급 내역으로 청구 여부가 보이므로 청구 가능만 보여 주고, 나머지는 이유를 남겨 excluded 로 돌린다.
+  // 정액은 지급 내역이 없어 확인할 것이 있든 없든 모두 확인 필요 하나로 보여 준다(확인할 것은 checks 에).
+  const candidates: UnclaimedCandidate[] = [];
+  for (const c of cands) {
+    if (c.standardCode !== 'SILSON') {
+      candidates.push({ ...c, tier: 'needs_check' });
+    } else if (input.payments !== null && c.tier === 'claimable') {
+      candidates.push({ ...c, tier: 'claimable' });
+    } else {
+      const detail =
+        input.payments === null ? '실손 지급 내역을 받지 못해 청구 여부를 알 수 없음' : c.checks.join(' · ');
+      excluded.push({
+        key: c.key,
+        policyId: c.policyId,
+        standardCode: c.standardCode,
+        label: c.label,
+        eventDate: c.event.date,
+        provider: c.event.provider,
+        reason: 'silson_not_claimable',
+        detail,
+      });
+    }
+  }
+  candidates.sort(compareCandidates);
   excluded.sort((a, b) => cmp(a.key, b.key) || cmp(a.reason, b.reason));
 
-  // 지급 내역으로 이미 받았는지 대조할 수 있는 것은 실손뿐이다. 정액은 확인할 것이 있든 없든 모두 청구 확인 하나로
-  // 보여 주고(확인할 것은 checks 에), 실손은 지급 내역을 받았을 때만 청구 가능·확인 필요로 나눈다.
-  const tierFor = (c: DraftCandidate): UnclaimedTier => {
-    if (c.standardCode !== 'SILSON') return 'confirm_claim';
-    if (input.payments === null && c.tier === 'claimable') return 'confirm_claim';
-    return c.tier;
-  };
-  const candidates: UnclaimedCandidate[] = cands.map((c) => ({ ...c, tier: tierFor(c) }));
-
-  const totals = { claimable: 0, confirmClaim: 0, needsCheck: 0 };
+  const totals = { claimable: 0, needsCheck: 0 };
   for (const c of candidates) {
     if (c.estimate.amount === null) continue;
     if (c.tier === 'claimable') totals.claimable += c.estimate.amount;
-    else if (c.tier === 'confirm_claim') totals.confirmClaim += c.estimate.amount;
     else totals.needsCheck += c.estimate.amount;
   }
 
