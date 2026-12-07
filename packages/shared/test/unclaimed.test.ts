@@ -237,3 +237,38 @@ describe('사건', () => {
     expect(firstDiagnosisDate(vs, DIAGNOSIS_GROUPS.burn)).toBeNull();
   });
 });
+
+describe('사건 보정', () => {
+  const visit = (o: Partial<MedicalVisit> & { id: string; date: string }): MedicalVisit => ({
+    provider: '가나의원',
+    providerGrade: null,
+    careType: 'outpatient',
+    days: 1,
+    kcd: 'J00',
+    diseaseName: '감기',
+    medicine: '양방',
+    totalCost: 10000,
+    coveredSelfPay: null,
+    nonCoveredSelfPay: null,
+    source: 'manual',
+    ...o,
+  });
+
+  it('약국 줄은 기관명을 못 알아봐도 금액 없는 외래 묶음에 들어가지 않는다', () => {
+    const ev = buildSilsonEvents(
+      [
+        visit({ id: 'p1', date: '2026-05-01', provider: '다라온누리', careType: 'pharmacy' }),
+        visit({ id: 'p2', date: '2026-05-10', provider: '다라온누리', careType: 'pharmacy' }),
+      ],
+      '2026-12-07',
+    );
+    expect(ev).toHaveLength(2);
+    expect(ev.every((e) => e.visitCount === 1)).toBe(true);
+  });
+
+  it('같은 날·기관·이름의 수술 줄은 사건 1개', () => {
+    const p = { date: '2026-04-01', provider: '가나의원', name: '충수절제술', level: 'surgery' as const };
+    const ev = buildFixedEvents([], [p, { ...p }], '2026-12-07');
+    expect(ev.filter((e) => e.kind === 'surgery')).toHaveLength(1);
+  });
+});

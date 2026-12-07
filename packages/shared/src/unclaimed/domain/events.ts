@@ -53,6 +53,7 @@ export function buildSilsonEvents(visits: readonly MedicalVisit[], today: string
   const lines = usable(visits, today);
   const events: UnclaimedEvent[] = [];
   const outByDay = new Map<string, UnclaimedEvent>();
+  const pharmacyOnly = new Set<UnclaimedEvent>(); // 외래 없이 약국만 있는 사건. 기관명을 못 알아봐도 외래 묶음에 넣지 않는다.
 
   for (const v of lines.filter((x) => x.careType === 'inpatient')) events.push(baseEvent('silson_visit', v));
 
@@ -72,7 +73,9 @@ export function buildSilsonEvents(visits: readonly MedicalVisit[], today: string
   }
 
   for (const v of lines.filter(isPharmacyLine)) {
-    const sameDay = events.find((e) => e.careType === 'outpatient' && e.date === v.date && !isPharmacy(e.provider));
+    const sameDay = events.find(
+      (e) => e.careType === 'outpatient' && e.date === v.date && !isPharmacy(e.provider) && !pharmacyOnly.has(e),
+    );
     if (sameDay) {
       sameDay.visitIds.push(v.id);
       sameDay.pharmacySelfPay = sumOrNull([sameDay.pharmacySelfPay, v.coveredSelfPay]);
@@ -81,22 +84,28 @@ export function buildSilsonEvents(visits: readonly MedicalVisit[], today: string
       e.careType = 'outpatient';
       e.pharmacySelfPay = v.coveredSelfPay;
       e.coveredSelfPay = null;
+      pharmacyOnly.add(e);
       events.push(e);
     }
   }
 
-  return chainNoAmount(events, today).sort(
+  return chainNoAmount(events, today, pharmacyOnly).sort(
     (a, b) => cmp(a.date, b.date) || cmp(a.provider, b.provider) || cmp(a.visitIds[0]!, b.visitIds[0]!),
   );
 }
 
 /** 금액 없는 외래를 같은 기관·같은 병군끼리 이어 한 사건으로 만든다. 청구 기한이 지난 것은 먼저 뺀다. */
-function chainNoAmount(events: UnclaimedEvent[], today: string): UnclaimedEvent[] {
+function chainNoAmount(
+  events: UnclaimedEvent[],
+  today: string,
+  pharmacyOnly: ReadonlySet<UnclaimedEvent>,
+): UnclaimedEvent[] {
   const years = UNCLAIMED_COMMON.claimYears.value;
   const keep: UnclaimedEvent[] = [];
   const groups = new Map<string, UnclaimedEvent[]>();
   for (const e of events) {
-    const chainable = e.careType === 'outpatient' && e.coveredSelfPay === null && !isPharmacy(e.provider);
+    const chainable =
+      e.careType === 'outpatient' && e.coveredSelfPay === null && !isPharmacy(e.provider) && !pharmacyOnly.has(e);
     if (!chainable) {
       keep.push(e);
       continue;
@@ -169,7 +178,14 @@ export function buildFixedEvents(
 ): UnclaimedEvent[] {
   const lines = usable(visits, today);
   const care = lines.filter((v) => !isPharmacyLine(v));
-  const procs = procedures.filter((p) => p.date <= today);
+  // 같은 날·기관·이름이 겹친 수술 줄은 한 건으로 본다.
+  const seenProc = new Set<string>();
+  const procs = procedures.filter((p) => {
+    const k = `${p.date}|${p.provider}|${p.name}`;
+    if (p.date > today || seenProc.has(k)) return false;
+    seenProc.add(k);
+    return true;
+  });
   const events: UnclaimedEvent[] = [];
 
   const diagnosisIds = [
