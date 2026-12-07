@@ -21,9 +21,12 @@ function usable(visits: readonly MedicalVisit[], today: string): MedicalVisit[] 
 /** 기관 비교용 이름. 심평원 출력마다 띄어쓰기가 달라 공백을 뺀다. */
 export const providerKey = (provider: string): string => provider.replace(/\s+/g, '');
 
-/** 진료(입원이면 입원 기간)가 그 날을 덮는지. */
+/**
+ * 진료가 그 날을 덮는지. 입원만 입원 기간을 덮는다. 심평원 외래 줄의 days 는 한 명세서의 내원 일수라
+ * 이어진 날이 아니므로 외래는 그 날 하나만 덮는다.
+ */
 const covers = (v: MedicalVisit, date: string): boolean =>
-  v.date <= date && date <= addDays(v.date, Math.max(v.days, 1) - 1);
+  v.careType === 'inpatient' ? v.date <= date && date <= addDays(v.date, Math.max(v.days, 1) - 1) : v.date === date;
 
 const isPharmacyLine = (v: MedicalVisit): boolean => v.careType === 'pharmacy' || isPharmacy(v.provider);
 
@@ -54,6 +57,7 @@ function baseEvent(kind: UnclaimedEvent['kind'], v: MedicalVisit): UnclaimedEven
     confident: false,
     surgeryLevel: null,
     surgeryName: null,
+    causeMixed: false,
   };
 }
 
@@ -67,7 +71,7 @@ export function buildSilsonEvents(visits: readonly MedicalVisit[], today: string
   for (const v of lines.filter((x) => x.careType === 'inpatient')) events.push(baseEvent('silson_visit', v));
 
   for (const v of lines.filter((x) => x.careType === 'outpatient' && !isPharmacyLine(x))) {
-    const key = `${v.date}|${v.provider}`;
+    const key = `${v.date}|${providerKey(v.provider)}`;
     const cur = outByDay.get(key);
     if (!cur) {
       const e = baseEvent('silson_visit', v);
@@ -162,7 +166,9 @@ function isConfident(group: readonly MedicalVisit[], procedures: readonly Medica
   if (new Set(group.map((v) => v.date)).size >= 2) return true;
   if (group.some((v) => v.careType === 'inpatient')) return true;
   return group.some((v) =>
-    procedures.some((p) => p.level === 'surgery' && p.date === v.date && p.provider === v.provider),
+    procedures.some(
+      (p) => p.level === 'surgery' && covers(v, p.date) && providerKey(p.provider) === providerKey(v.provider),
+    ),
   );
 }
 
@@ -265,6 +271,12 @@ export function buildFixedEvents(
     e.visitCount = e.visitIds.length;
     e.surgeryLevel = p.level;
     e.surgeryName = p.name;
+    // 덮는 진료 상병이 질병·상해로 엇갈리면 어느 쪽 수술비인지 정하지 않는다(잘못된 청구 가능 방지).
+    if (new Set(at.filter((v) => v.kcd).map((v) => isInjuryKcd(v.kcd))).size > 1) {
+      e.kcd = null;
+      e.injury = false;
+      e.causeMixed = true;
+    }
     events.push(e);
   }
 

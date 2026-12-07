@@ -71,7 +71,7 @@ export interface UnclaimedResult {
 }
 
 export interface UnclaimedCandidate {
-  key: string; // 안정 키: policyId|standardCode|사건일|기관. dismiss·저장에 쓴다
+  key: string; // 안정 키: policyId|standardCode|사건일|기관(정액은 |riderId 추가). dismiss·저장에 쓴다
   tier: 'claimable' | 'needs_check';
   policyId: string;
   riderId: string;
@@ -144,4 +144,5 @@ export interface UnclaimedEvent {
   confident: boolean;
   surgeryLevel: 'surgery' | 'check' | null;
   surgeryName: string | null;
+  causeMixed: boolean; // 수술 날을 덮는 진료 상병이 질병·상해로 엇갈려 원인을 정하지 못함
 }

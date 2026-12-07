@@ -1091,3 +1091,117 @@ describe('최종 리뷰 보정', () => {
     expect(gen4.excluded[0]!.detail).not.toContain('미확인');
   });
 });
+
+describe('남은 리뷰 보정(R18·R19)', () => {
+  const TODAY = '2026-12-07';
+  const visit = (o: Partial<MedicalVisit> & { id: string; date: string }): MedicalVisit => ({
+    provider: 'A병원',
+    providerGrade: 'hospital',
+    careType: 'outpatient',
+    days: 1,
+    kcd: 'J00',
+    diseaseName: '감기',
+    medicine: '양방',
+    totalCost: 50000,
+    coveredSelfPay: 30000,
+    nonCoveredSelfPay: null,
+    source: 'manual',
+    ...o,
+  });
+  const policy = (riders: UnclaimedPolicy['riders']): UnclaimedPolicy => ({
+    policyId: 'p1',
+    insurerName: '가나생명',
+    productName: '테스트보험',
+    startDate: '2022-01-01',
+    endDate: null,
+    silsonGeneration: 'gen4',
+    riders,
+  });
+  const rider = (standardCode: string, amount: number) => ({
+    riderId: `r-${standardCode}`,
+    standardCode,
+    riderName: standardCode,
+    amount,
+  });
+  const input = (o: Partial<UnclaimedInput>): UnclaimedInput => ({
+    today: TODAY,
+    visits: [],
+    procedures: [],
+    policies: [],
+    payments: [],
+    priorClaims: [],
+    dismissedKeys: [],
+    ...o,
+  });
+  const surgery = (date: string, name: string): MedicalProcedure => ({ date, provider: 'A병원', name, level: 'surgery' });
+  const unique = (keys: readonly string[]) => expect(new Set(keys).size).toBe(keys.length);
+
+  it('R18: 여러 날 외래 줄은 다른 날 수술의 원인이 되지 않는다', () => {
+    const r = findUnclaimed(
+      input({
+        visits: [
+          visit({ id: 'o', date: '2026-03-04', days: 3, kcd: 'S80.0', diseaseName: '무릎 타박상' }),
+          visit({ id: 'h', date: '2026-03-05', careType: 'inpatient', days: 4, kcd: 'K35.8', diseaseName: '충수염' }),
+        ],
+        procedures: [surgery('2026-03-06', '충수절제술')],
+        policies: [policy([rider('SRG_04', 500_000), rider('SRG_12', 300_000)])],
+      }),
+    );
+    const srg = r.candidates.filter((c) => c.standardCode.startsWith('SRG_'));
+    expect(srg.map((c) => [c.standardCode, c.event.kcd])).toEqual([['SRG_04', 'K35.8']]);
+  });
+
+  it('R18: 수술 날을 덮는 진료 상병이 질병·상해로 엇갈리면 원인 모름(둘 다 확인 필요)', () => {
+    const r = findUnclaimed(
+      input({
+        visits: [
+          visit({ id: 'e', date: '2026-03-06', kcd: 'S80.0', diseaseName: '무릎 타박상' }),
+          visit({ id: 'h', date: '2026-03-05', careType: 'inpatient', days: 4, kcd: 'K35.8', diseaseName: '충수염' }),
+        ],
+        procedures: [surgery('2026-03-06', '충수절제술')],
+        policies: [policy([rider('SRG_04', 500_000), rider('SRG_12', 300_000)])],
+      }),
+    );
+    const srg = r.candidates.filter((c) => c.standardCode.startsWith('SRG_'));
+    expect(srg.map((c) => c.standardCode).sort()).toEqual(['SRG_04', 'SRG_12']);
+    for (const c of srg) {
+      expect(c.tier).toBe('needs_check');
+      expect(c.checks).toContain('질병·상해 구분 확인(상병 엇갈림)');
+    }
+  });
+
+  it('R19: 같은 날·같은 기관 골절 부위 2개는 골절진단비 후보 1건', () => {
+    const r = findUnclaimed(
+      input({
+        visits: [
+          visit({ id: 'a', date: '2025-03-04', kcd: 'S52.5', diseaseName: '요골 골절' }),
+          visit({ id: 'b', date: '2025-03-04', provider: 'A 병원', kcd: 'S82.0', diseaseName: '슬개골 골절' }),
+        ],
+        policies: [policy([rider('INJ_03', 300_000)])],
+      }),
+    );
+    const inj = r.candidates.filter((c) => c.standardCode === 'INJ_03');
+    expect(inj).toHaveLength(1);
+    expect(inj[0]!.event.visitIds.sort()).toEqual(['a', 'b']);
+    unique(r.candidates.map((c) => c.key));
+    expect(r.totals.needsCheck).toBe(300_000);
+  });
+
+  it('R19: 같은 날 시작한 같은 기관 입원 2줄은 입원일당 후보 1건, 긴 쪽 일수, 확인 필요', () => {
+    const r = findUnclaimed(
+      input({
+        visits: [
+          visit({ id: 'h1', date: '2025-05-01', careType: 'inpatient', days: 5, kcd: 'K35.8', totalCost: 900000 }),
+          visit({ id: 'h2', date: '2025-05-01', provider: 'A 병원', careType: 'inpatient', days: 3, kcd: 'K35.8', totalCost: 400000 }),
+        ],
+        policies: [policy([rider('HSP_05', 30_000)])],
+      }),
+    );
+    const hsp = r.candidates.filter((c) => c.standardCode === 'HSP_05');
+    expect(hsp).toHaveLength(1);
+    expect(hsp[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: 150_000 }, event: { endDate: '2025-05-05', days: 5 } });
+    expect(hsp[0]!.checks).toContain('같은 날 시작한 입원 기록 여러 줄(입원일수 확인)');
+    unique(r.candidates.map((c) => c.key));
+    expect(r.totals.claimable).toBe(0);
+  });
+});

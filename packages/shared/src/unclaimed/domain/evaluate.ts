@@ -235,9 +235,14 @@ function evaluateDiagnosis(
   const group = DIAGNOSIS_GROUPS[rule.group];
   const t = fixedTarget(rider);
   const out: Evaluated[] = [];
-  const events = fixedEvents.filter(
+  const matched = fixedEvents.filter(
     (e) => (e.kind === 'diagnosis' || e.kind === 'fracture' || e.kind === 'burn') && e.ruleGroup === rule.group,
   );
+  // 같은 날·같은 기관에서 골절 부위가 둘이어도 한 사고라 진단금은 1회로 본다.
+  const events = sameDayGroups(matched).map((list) => ({
+    ...mergeVisits(list),
+    confident: list.some((x) => x.confident),
+  }));
 
   for (const e of events) {
     const notes = new Notes();
@@ -306,6 +311,28 @@ function evaluateDiagnosis(
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const NO_CAUSE_CHECK = '질병·상해 구분 확인(상병 없음)';
+const MIXED_CAUSE_CHECK = '질병·상해 구분 확인(상병 엇갈림)';
+const SAME_DAY_INPATIENT_CHECK = '같은 날 시작한 입원 기록 여러 줄(입원일수 확인)';
+
+/**
+ * 후보 key 는 사건일·기관으로 정해지므로 같은 날·같은 기관 사건은 특약마다 한 건으로 합친다.
+ * 합치지 않으면 key 가 겹치고(하나를 대상 아님 처리하면 둘 다 사라짐) 합계가 부풀어 오른다.
+ */
+function sameDayGroups(events: readonly UnclaimedEvent[]): UnclaimedEvent[][] {
+  const groups = new Map<string, UnclaimedEvent[]>();
+  for (const e of events) {
+    const k = `${e.date}|${providerKey(e.provider)}`;
+    groups.set(k, [...(groups.get(k) ?? []), e]);
+  }
+  return [...groups.values()];
+}
+
+/** 첫 사건을 바탕으로 진료 id 를 합친다. */
+function mergeVisits(list: readonly UnclaimedEvent[]): UnclaimedEvent {
+  const e: UnclaimedEvent = { ...list[0]!, visitIds: [...new Set(list.flatMap((x) => x.visitIds))] };
+  e.visitCount = e.visitIds.length;
+  return e;
+}
 const PRIOR_SAME_DISEASE_CHECK = '가입 전 같은 병 진료 기록';
 
 /**
@@ -377,7 +404,7 @@ function evaluateSurgery(
     }
     notes.reasons.push(`${e.provider} ${names.join('·')}`);
     if (sorted.every((x) => x.surgeryLevel === 'check')) notes.check('수술인지 확인');
-    if (e.kcd === null) notes.check(NO_CAUSE_CHECK);
+    if (e.kcd === null) notes.check(e.causeMixed ? MIXED_CAUSE_CHECK : NO_CAUSE_CHECK);
     coverageChecks(ctx, rule.cause, e, visits, notes);
     if (rule.alwaysCheck) {
       // 종수술·병원 등급 수술은 분류표 없이 금액을 알 수 없다.
@@ -404,10 +431,16 @@ function evaluateInpatientDaily(
 ): Evaluated[] {
   const out: Evaluated[] = [];
   const t = fixedTarget(rider);
-  for (const e of fixedEvents) {
-    if (e.kind !== 'inpatient' || e.days < 1) continue;
-    if ((e.injury ? 'injury' : 'disease') !== rule.cause) continue;
+  const matched = fixedEvents.filter(
+    (e) => e.kind === 'inpatient' && e.days >= 1 && (e.injury ? 'injury' : 'disease') === rule.cause,
+  );
+  for (const list of sameDayGroups(matched)) {
+    // 같은 날 시작한 입원 줄이 여럿이면 같은 입원이 나뉜 명세서일 수 있어 일수를 더하지 않고 긴 쪽만 센다.
+    const longest = [...list].sort((a, b) => b.days - a.days)[0]!;
+    const e: UnclaimedEvent = { ...mergeVisits(list), days: longest.days, endDate: longest.endDate };
+    e.deadlineFrom = e.endDate;
     const notes = new Notes();
+    if (list.length > 1) notes.check(SAME_DAY_INPATIENT_CHECK);
     const early = commonExclusion(ctx, t, e, notes);
     if (early) {
       out.push(early);
