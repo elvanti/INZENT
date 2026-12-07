@@ -1,0 +1,241 @@
+// 진료·수술 자료를 판정 규칙이 보는 사건 단위로 묶는다. 설계 §5.4~5.5.
+import { addDays, addMonths, chainIntervals } from '../hira-disclosure/dates.js';
+import { isPharmacy, kcdGroupKey } from '../hira-disclosure/kcd.js';
+import { DIAGNOSIS_GROUPS, UNCLAIMED_COMMON, isInjuryKcd, kcdInGroup, type DiagnosisGroup } from './rules.js';
+import type { MedicalProcedure, MedicalVisit, UnclaimedEvent } from './types.js';
+
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** 같은 id 하나로 줄이고 날짜·기관·id 순으로 정렬한다. */
+export function dedupeVisits(visits: readonly MedicalVisit[]): MedicalVisit[] {
+  const byId = new Map<string, MedicalVisit>();
+  for (const v of visits) if (!byId.has(v.id)) byId.set(v.id, v);
+  return [...byId.values()].sort((a, b) => cmp(a.date, b.date) || cmp(a.provider, b.provider) || cmp(a.id, b.id));
+}
+
+/** 오늘 이후 진료를 빼고 중복을 없앤다. 약국 줄은 careType 이나 기관명으로 가린다. */
+function usable(visits: readonly MedicalVisit[], today: string): MedicalVisit[] {
+  return dedupeVisits(visits).filter((v) => v.date <= today);
+}
+
+const isPharmacyLine = (v: MedicalVisit): boolean => v.careType === 'pharmacy' || isPharmacy(v.provider);
+
+const sumOrNull = (xs: readonly (number | null)[]): number | null =>
+  xs.some((x) => x !== null) ? xs.reduce<number>((s, x) => s + (x ?? 0), 0) : null;
+
+function baseEvent(kind: UnclaimedEvent['kind'], v: MedicalVisit): UnclaimedEvent {
+  const inpatient = v.careType === 'inpatient';
+  return {
+    kind,
+    date: v.date,
+    endDate: inpatient ? addDays(v.date, Math.max(v.days, 1) - 1) : v.date,
+    provider: v.provider,
+    providerGrade: v.providerGrade,
+    careType: inpatient ? 'inpatient' : 'outpatient',
+    injury: isInjuryKcd(v.kcd),
+    kcd: v.kcd,
+    diseaseName: v.diseaseName,
+    days: v.days,
+    visitIds: [v.id],
+    coveredSelfPay: v.coveredSelfPay,
+    pharmacySelfPay: null,
+    totalCost: v.totalCost,
+    visitCount: 1,
+    ruleGroup: null,
+    confident: false,
+    surgeryLevel: null,
+    surgeryName: null,
+  };
+}
+
+/** 실손 후보 단위: 입원 1줄, 같은 날·같은 기관 외래, 금액 없는 외래 묶음, 약국. */
+export function buildSilsonEvents(visits: readonly MedicalVisit[], today: string): UnclaimedEvent[] {
+  const lines = usable(visits, today);
+  const events: UnclaimedEvent[] = [];
+  const outByDay = new Map<string, UnclaimedEvent>();
+
+  for (const v of lines.filter((x) => x.careType === 'inpatient')) events.push(baseEvent('silson_visit', v));
+
+  for (const v of lines.filter((x) => x.careType === 'outpatient' && !isPharmacyLine(x))) {
+    const key = `${v.date}|${v.provider}`;
+    const cur = outByDay.get(key);
+    if (!cur) {
+      const e = baseEvent('silson_visit', v);
+      outByDay.set(key, e);
+      events.push(e);
+    } else {
+      // 상병은 첫 줄을 유지하고 금액·id 만 더한다.
+      cur.visitIds.push(v.id);
+      cur.coveredSelfPay = sumOrNull([cur.coveredSelfPay, v.coveredSelfPay]);
+      cur.totalCost = sumOrNull([cur.totalCost, v.totalCost]);
+    }
+  }
+
+  for (const v of lines.filter(isPharmacyLine)) {
+    const sameDay = events.find((e) => e.careType === 'outpatient' && e.date === v.date && !isPharmacy(e.provider));
+    if (sameDay) {
+      sameDay.visitIds.push(v.id);
+      sameDay.pharmacySelfPay = sumOrNull([sameDay.pharmacySelfPay, v.coveredSelfPay]);
+    } else {
+      const e = baseEvent('silson_visit', v);
+      e.careType = 'outpatient';
+      e.pharmacySelfPay = v.coveredSelfPay;
+      e.coveredSelfPay = null;
+      events.push(e);
+    }
+  }
+
+  return chainNoAmount(events, today).sort(
+    (a, b) => cmp(a.date, b.date) || cmp(a.provider, b.provider) || cmp(a.visitIds[0]!, b.visitIds[0]!),
+  );
+}
+
+/** 금액 없는 외래를 같은 기관·같은 병군끼리 이어 한 사건으로 만든다. 청구 기한이 지난 것은 먼저 뺀다. */
+function chainNoAmount(events: UnclaimedEvent[], today: string): UnclaimedEvent[] {
+  const years = UNCLAIMED_COMMON.claimYears.value;
+  const keep: UnclaimedEvent[] = [];
+  const groups = new Map<string, UnclaimedEvent[]>();
+  for (const e of events) {
+    const chainable = e.careType === 'outpatient' && e.coveredSelfPay === null && !isPharmacy(e.provider);
+    if (!chainable) {
+      keep.push(e);
+      continue;
+    }
+    // 오래된 한 건이 묶음 머리가 되어 전체가 만료로 보이는 것을 막는다.
+    if (today >= addMonths(e.date, years * 12)) continue;
+    const key = `${e.provider}|${e.kcd ? kcdGroupKey(e.kcd) : ''}`;
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  for (const list of groups.values()) {
+    const chains = chainIntervals(
+      list.map((e) => ({ start: e.date, end: e.date })),
+      UNCLAIMED_COMMON.outpatientChainGapDays.value,
+    );
+    for (const c of chains) {
+      const members = list.filter((e) => e.date >= c.start && e.date <= c.end);
+      const head = { ...members[0]! };
+      head.visitIds = members.flatMap((m) => m.visitIds);
+      head.visitCount = members.reduce((s, m) => s + m.visitCount, 0);
+      head.totalCost = sumOrNull(members.map((m) => m.totalCost));
+      head.pharmacySelfPay = sumOrNull(members.map((m) => m.pharmacySelfPay));
+      head.endDate = c.end;
+      keep.push(head);
+    }
+  }
+  return keep;
+}
+
+/** 그 군 코드가 처음 나온 날. 없으면 null. 오늘 이후 자료도 거르지 않는다(호출부가 거른다). */
+export function firstDiagnosisDate(visits: readonly MedicalVisit[], group: DiagnosisGroup): string | null {
+  let first: string | null = null;
+  for (const v of visits) {
+    if (v.kcd && !isPharmacyLine(v) && kcdInGroup(v.kcd, group) && (first === null || v.date < first)) first = v.date;
+  }
+  return first;
+}
+
+function isConfident(group: readonly MedicalVisit[], procedures: readonly MedicalProcedure[]): boolean {
+  if (new Set(group.map((v) => v.date)).size >= 2) return true;
+  if (group.some((v) => v.careType === 'inpatient')) return true;
+  return group.some((v) =>
+    procedures.some((p) => p.level === 'surgery' && p.date === v.date && p.provider === v.provider),
+  );
+}
+
+function groupEvent(
+  kind: UnclaimedEvent['kind'],
+  groupId: string,
+  members: readonly MedicalVisit[],
+  procedures: readonly MedicalProcedure[],
+): UnclaimedEvent {
+  const first = members[0]!;
+  const e = baseEvent(kind, first);
+  e.endDate = members.reduce((m, v) => {
+    const end = baseEvent(kind, v).endDate;
+    return end > m ? end : m;
+  }, first.date);
+  e.visitIds = members.map((v) => v.id);
+  e.visitCount = members.length;
+  e.ruleGroup = groupId;
+  e.confident = isConfident(members, procedures);
+  return e;
+}
+
+/** 진단·골절·화상·수술·입원 사건. 계약과 무관하게 진료 자료만 본다. */
+export function buildFixedEvents(
+  visits: readonly MedicalVisit[],
+  procedures: readonly MedicalProcedure[],
+  today: string,
+): UnclaimedEvent[] {
+  const lines = usable(visits, today);
+  const care = lines.filter((v) => !isPharmacyLine(v));
+  const procs = procedures.filter((p) => p.date <= today);
+  const events: UnclaimedEvent[] = [];
+
+  const diagnosisIds = [
+    'cancer',
+    'minor_cancer',
+    'cerebrovascular',
+    'stroke',
+    'cerebral_hemorrhage',
+    'ischemic_heart',
+    'acute_mi',
+  ] as const;
+  for (const id of diagnosisIds) {
+    const members = care.filter((v) => v.kcd && kcdInGroup(v.kcd, DIAGNOSIS_GROUPS[id]));
+    if (members.length) events.push(groupEvent('diagnosis', id, members, procs));
+  }
+
+  for (const id of ['fracture', 'fracture_no_tooth'] as const) {
+    const members = care.filter((v) => v.kcd && kcdInGroup(v.kcd, DIAGNOSIS_GROUPS[id]));
+    const byPart = new Map<string, MedicalVisit[]>();
+    for (const v of members) byPart.set(kcdGroupKey(v.kcd!), [...(byPart.get(kcdGroupKey(v.kcd!)) ?? []), v]);
+    for (const list of byPart.values()) {
+      const chains = chainIntervals(
+        list.map((v) => ({ start: v.date, end: baseEvent('fracture', v).endDate })),
+        UNCLAIMED_COMMON.fractureEpisodeDays.value,
+      );
+      for (const c of chains) {
+        const inChain = list.filter((v) => v.date >= c.start && v.date <= c.end);
+        events.push(groupEvent('fracture', id, inChain, procs));
+      }
+    }
+  }
+
+  const burn = care.filter((v) => v.kcd && kcdInGroup(v.kcd, DIAGNOSIS_GROUPS.burn));
+  if (burn.length) events.push(groupEvent('burn', 'burn', burn, procs));
+
+  for (const p of procs) {
+    const same = care.find((v) => v.date === p.date && v.provider === p.provider && v.kcd);
+    const base = same ?? care.find((v) => v.date === p.date && v.provider === p.provider);
+    const e: UnclaimedEvent = base
+      ? baseEvent('surgery', base)
+      : {
+          ...baseEvent('surgery', {
+            id: '',
+            date: p.date,
+            provider: p.provider,
+            providerGrade: null,
+            careType: 'outpatient',
+            days: 1,
+            kcd: null,
+            diseaseName: '',
+            medicine: '',
+            totalCost: null,
+            coveredSelfPay: null,
+            nonCoveredSelfPay: null,
+            source: 'manual',
+          }),
+          visitIds: [],
+        };
+    e.visitIds = care.filter((v) => v.date === p.date && v.provider === p.provider).map((v) => v.id);
+    e.visitCount = e.visitIds.length;
+    e.surgeryLevel = p.level;
+    e.surgeryName = p.name;
+    events.push(e);
+  }
+
+  for (const v of care.filter((x) => x.careType === 'inpatient')) events.push(baseEvent('inpatient', v));
+
+  return events.sort((a, b) => cmp(a.date, b.date) || cmp(a.kind, b.kind) || cmp(a.provider, b.provider));
+}
