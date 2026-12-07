@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { affected, asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
-import { AA, asUser, ctx, DA1, DA2, inTenant, KA, OB, P256, PA, SEED_M2, TA, TB } from './fixtures-m2';
+import { AA, asUser, ctx, DA1, DA2, inTenant, KA, OB, P256, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
 import { CA1, CA2, SEED_M3 } from './fixtures-m3';
 
 // 0049: 미청구 조회 링크(고객 공개 경로, 토큰만)와 고객별 결정 묶음.
@@ -53,6 +53,9 @@ describe('미청구 조회 링크 공개 경로(0049)', () => {
     for (let i = 0; i < 4; i++) expect(await verify(tok, '1991-01-01')).toEqual({ ok: false, status: 'opened', remaining_attempts: 4 - i });
     expect(await verify(tok, '1990-01-01')).toEqual({ ok: true, status: 'opened', remaining_attempts: 1 });
     expect((await open(tok)).verified).toBe(true);
+    // 확인된 링크는 틀린 날짜로도 시도가 줄거나 잠기지 않는다(감사도 더 남기지 않는다 — 제출 테스트의 감사 순서가 확인한다)
+    for (let i = 0; i < 2; i++) expect(await verify(tok, '1991-01-01')).toEqual({ ok: true, status: 'opened', remaining_attempts: 1 });
+    expect(await statusOf(tok)).toBe('opened');
   });
 
   it('CODEF 호출 상한: API별 1차 3회·2way 10회, 모르는 API는 거부', SLOW, async () => {
@@ -138,6 +141,14 @@ describe('미청구 조회 링크 공개 경로(0049)', () => {
       ),
       '42501',
     );
+    // 배정 assistant 도 발급하지 못한다(제출물이 발급자 기기 키로 암호화되므로 담당 설계사 본인만)
+    await expectPgError(
+      inTenant(t.db, ctx(TA, SA, 'assistant'), (tx) =>
+        tx.execute(sql`insert into app.unclaimed_request (tenant_id, customer_id, token_hash, expires_at, created_by)
+          values (${TA}, ${CA1}, ${H('a8')}::bytea, now() + interval '3 days', ${SA})`),
+      ),
+      '42501',
+    );
   });
 
   it('로그인한 사용자 컨텍스트·모르는 토큰으로는 부를 수 없다', SLOW, async () => {
@@ -178,6 +189,14 @@ describe('미청구 결정 묶음(0049)', () => {
       planner((tx) => tx.execute(sql`update app.unclaimed_decision_set set file_id = ${wrong}, updated_by = ${PA} where customer_id = ${CA1}`)),
       '42501',
     );
+    // 배정 assistant 는 결정 묶음을 쓰지 못한다(새로 넣기 42501, 바꾸기 0행)
+    const assistant = <T>(fn: Parameters<typeof inTenant<T>>[2]) => inTenant<T>(t.db, ctx(TA, SA, 'assistant'), fn);
+    const ok = await file('unclaimed_decisions');
+    await expectPgError(
+      assistant((tx) => tx.execute(sql`insert into app.unclaimed_decision_set (tenant_id, customer_id, file_id, updated_by) values (${TA}, ${CA2}, ${ok}, ${SA})`)),
+      '42501',
+    );
+    expect(affected(await assistant((tx) => tx.execute(sql`update app.unclaimed_decision_set set updated_by = ${SA} where customer_id = ${CA1}`)))).toBe(0);
     const other = await inTenant(t.db, ctx(TB, OB, 'owner'), async (tx) => (await tx.execute(sql`select customer_id from app.unclaimed_decision_set`)).rows);
     expect(other).toEqual([]);
   });

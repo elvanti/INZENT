@@ -81,7 +81,9 @@ CREATE TRIGGER unclaimed_request_transition BEFORE UPDATE ON app.unclaimed_reque
 ALTER TABLE app.unclaimed_request      ENABLE ROW LEVEL SECURITY; ALTER TABLE app.unclaimed_request      FORCE ROW LEVEL SECURITY;
 ALTER TABLE app.unclaimed_decision_set ENABLE ROW LEVEL SECURITY; ALTER TABLE app.unclaimed_decision_set FORCE ROW LEVEL SECURITY;
 
--- 가시성·쓰기는 부모 고객을 따른다(정책 안 서브쿼리에도 customer RLS가 걸린다, 0005 via_customer_* 와 같다)
+-- 가시성·회수는 부모 고객을 따른다(정책 안 서브쿼리에도 customer RLS가 걸린다, 0005 via_customer_* 와 같다).
+-- 발급·결정 쓰기는 고객 담당 설계사 본인만: 제출물은 발급자 기기 키로, 결정 파일은 쓴 사람 키로 암호화되므로
+-- 배정 assistant 가 하면 담당 설계사가 열 수 없다
 CREATE POLICY tenant_isolation ON app.unclaimed_request
   USING (tenant_id = app.current_tenant()) WITH CHECK (tenant_id = app.current_tenant());
 CREATE POLICY via_customer_read ON app.unclaimed_request AS RESTRICTIVE FOR SELECT TO bz_app USING (
@@ -89,7 +91,7 @@ CREATE POLICY via_customer_read ON app.unclaimed_request AS RESTRICTIVE FOR SELE
 CREATE POLICY via_customer_ins ON app.unclaimed_request AS RESTRICTIVE FOR INSERT TO bz_app WITH CHECK (
   created_by = app.current_user_id()
   AND EXISTS (SELECT 1 FROM app.customer c WHERE c.id = unclaimed_request.customer_id AND c.deleted_at IS NULL
-                AND app.owner_writable(c.owner_user_id)));
+                AND c.owner_user_id = app.current_user_id()));
 -- 설계사 쪽 수정은 회수·만료·잠금 표시만. 고객 쪽(열람·확인·호출 횟수·제출)은 아래 DEFINER 함수가 한다
 CREATE POLICY via_customer_upd ON app.unclaimed_request AS RESTRICTIVE FOR UPDATE TO bz_app
   USING (EXISTS (SELECT 1 FROM app.customer c WHERE c.id = unclaimed_request.customer_id AND app.owner_writable(c.owner_user_id)))
@@ -103,11 +105,12 @@ CREATE POLICY via_customer_read ON app.unclaimed_decision_set AS RESTRICTIVE FOR
 -- 결정 파일 = 쓰는 사람 본인 소유의 결정 묶음 파일(남의 키로 암호화된 파일을 가리키면 쓴 사람도 못 연다)
 CREATE POLICY via_customer_ins ON app.unclaimed_decision_set AS RESTRICTIVE FOR INSERT TO bz_app WITH CHECK (
   updated_by = app.current_user_id()
-  AND EXISTS (SELECT 1 FROM app.customer c WHERE c.id = unclaimed_decision_set.customer_id AND app.owner_writable(c.owner_user_id))
+  AND EXISTS (SELECT 1 FROM app.customer c WHERE c.id = unclaimed_decision_set.customer_id AND c.deleted_at IS NULL
+                AND c.owner_user_id = app.current_user_id())
   AND EXISTS (SELECT 1 FROM app.file_object f WHERE f.id = unclaimed_decision_set.file_id
                 AND f.owner_user_id = app.current_user_id() AND f.purpose::text = 'unclaimed_decisions'));
 CREATE POLICY via_customer_upd ON app.unclaimed_decision_set AS RESTRICTIVE FOR UPDATE TO bz_app
-  USING (EXISTS (SELECT 1 FROM app.customer c WHERE c.id = unclaimed_decision_set.customer_id AND app.owner_writable(c.owner_user_id)))
+  USING (EXISTS (SELECT 1 FROM app.customer c WHERE c.id = unclaimed_decision_set.customer_id AND c.owner_user_id = app.current_user_id()))
   WITH CHECK (
     updated_by = app.current_user_id()
     AND EXISTS (SELECT 1 FROM app.file_object f WHERE f.id = unclaimed_decision_set.file_id
@@ -186,6 +189,12 @@ BEGIN
     RETURN;
   END IF;
   IF r.status <> 'opened' THEN RAISE EXCEPTION 'unclaimed link not usable'; END IF;
+  -- 이미 확인한 링크는 시도를 더 세지 않는다(CODEF 조회 중 잘못 넣은 날짜로 확인된 링크가 잠기지 않게)
+  IF r.verified_at IS NOT NULL THEN
+    RETURN QUERY SELECT true, 'opened'::text, greatest(r.max_attempts - r.attempts, 0);
+    PERFORM app.sigreq_public_ctx(NULL);
+    RETURN;
+  END IF;
   SELECT c.birth_date INTO v_birth FROM app.customer c WHERE c.id = r.customer_id;
   IF v_birth IS NULL THEN RAISE EXCEPTION 'unclaimed link: customer birth date unknown'; END IF;
   IF p_birth_date IS NOT NULL AND p_birth_date = v_birth THEN
