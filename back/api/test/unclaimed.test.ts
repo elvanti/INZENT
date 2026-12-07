@@ -1,0 +1,197 @@
+import { Writable } from 'node:stream';
+import { createHash } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { CodefError, type CodefApi, type CodefClient } from '../src/adapters/codef/client';
+import { b64, bearer, encryptFor, orgWithKeyedPlanner, sealForKeys, startTestApp, type KeyedUser, type TestApp } from './support';
+
+// 미청구 조회 링크 끝-끝: 설계사 발급 → 고객(로그인 없음) 열람·생년월일 확인 → CODEF 중계(호출 상한) → 엔진 입력 암호화 제출 →
+// 설계사 기기로 복호화. 결정 묶음 낙관적 잠금. CODEF 입력 값은 로그에 남지 않는다
+vi.setConfig({ testTimeout: 60_000 });
+const IDENTITY = '9001011234567'; // 가짜 주민번호
+const PASSWORD = 'pw-SECRET-codef-1';
+const logs: string[] = [];
+const logStream = new Writable({
+  write(chunk: Buffer, _enc, cb) {
+    logs.push(chunk.toString('utf8'));
+    cb();
+  },
+});
+const codefCalls: { api: CodefApi; body: Record<string, unknown> }[] = [];
+const fakeCodef: CodefClient = {
+  publicKey: 'PK-codef',
+  async call(api, body) {
+    codefCalls.push({ api, body });
+    if (body.fail) throw new CodefError('http');
+    return { code: 'CF-00000', message: '성공', extraMessage: '', data: { api, rows: [1, 2] } };
+  },
+};
+
+let t: TestApp;
+let P: KeyedUser;
+let ownerToken: string;
+let tenantId: string;
+let customerId: string;
+let token: string;
+const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: unknown, tok = P.fresh) =>
+  t.app.inject({ method, url: `/v1${url}`, headers: bearer(tok), payload: payload as object | undefined });
+const pub = (url: string, payload: unknown) =>
+  t.app.inject({ method: 'POST', url: `/v1/public/unclaimed/${url}`, payload: payload as object });
+const tokenOf = (link: string) => /#t=([A-Za-z0-9_-]{43})$/.exec(link)![1]!;
+const hex = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+
+beforeAll(async () => {
+  t = await startTestApp({ codef: fakeCodef, logStream });
+  ({ planner: P, ownerToken, tenantId } = await orgWithKeyedPlanner(t, 'uc'));
+  customerId = (await call('POST', '/customers', { fields: { name: '홍길동', birthDate: '1990-01-01' } })).json().id;
+}, 180_000);
+afterAll(async () => {
+  await t?.close();
+});
+
+describe('미청구 조회 링크', () => {
+  it('발급: 생년월일 없으면 400, 링크는 #fragment 토큰, 열린 링크가 있으면 409, 남의 고객은 거부', async () => {
+    const noBirth = (await call('POST', '/customers', { fields: { name: '김철수' } })).json().id;
+    const nb = await call('POST', `/customers/${noBirth}/unclaimed-links`);
+    expect([nb.statusCode, nb.json().error.code]).toEqual([400, 'customer_birth_date_required']);
+
+    const r = await call('POST', `/customers/${customerId}/unclaimed-links`);
+    expect(r.statusCode).toBe(201);
+    expect(r.json().link.startsWith('https://app.example.com/unclaimed#t=')).toBe(true);
+    expect(r.headers['cache-control']).toBe('no-store');
+    token = tokenOf(r.json().link);
+    const again = await call('POST', `/customers/${customerId}/unclaimed-links`);
+    expect([again.statusCode, again.json().error.code]).toEqual([409, 'link_open']);
+
+    // 같은 조직 owner(고객 담당 아님)·다른 조직 설계사
+    expect([403, 404]).toContain((await call('POST', `/customers/${customerId}/unclaimed-links`, undefined, ownerToken)).statusCode);
+    // 기기 키가 없는 담당자(owner 본인 고객)는 고객이 제출할 곳이 없어 발급 전에 막는다
+    const ownCust = (await call('POST', '/customers', { fields: { name: '박영희', birthDate: '1980-02-02' } }, ownerToken)).json().id;
+    const nk = await call('POST', `/customers/${ownCust}/unclaimed-links`, undefined, ownerToken);
+    expect([nk.statusCode, nk.json().error.code]).toEqual([409, 'planner_keys_missing']);
+    const { planner: Q } = await orgWithKeyedPlanner(t, 'uc2');
+    expect([403, 404]).toContain((await call('POST', `/customers/${customerId}/unclaimed-links`, undefined, Q.fresh)).statusCode);
+  });
+
+  it('고객: 열람(가린 이름·CODEF 공개키) → 확인 전 중계 거부 → 틀린 생년월일 차감 → 맞으면 통과', async () => {
+    const o = await pub('open', { token });
+    expect(o.json()).toMatchObject({ status: 'opened', customerName: '홍**', remainingAttempts: 5, verified: false, codefPublicKey: 'PK-codef' });
+    expect(o.headers['cache-control']).toBe('no-store');
+    const early = await pub('medical', { token, input: { identity: IDENTITY } });
+    expect([early.statusCode, early.json().error.code]).toEqual([400, 'link_unusable']);
+    expect(codefCalls).toHaveLength(0);
+    expect((await pub('verify', { token, birthDate: '1991-01-01' })).json()).toEqual({ ok: false, status: 'opened', remainingAttempts: 4 });
+    expect((await pub('verify', { token, birthDate: '1990-01-01' })).json()).toMatchObject({ ok: true });
+  });
+
+  it('중계: 기관 코드·조회 기간은 서버가 정하고 응답은 그대로, 1차 4회째는 거부', async () => {
+    const r = await pub('medical', { token, input: { identity: IDENTITY, organization: '9999', startDate: '19000101', userName: '홍길동' } });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.json()).toEqual({ code: 'CF-00000', message: '성공', extraMessage: '', data: { api: 'medical', rows: [1, 2] } });
+    // 시계 2026-11-18T10:00Z = 서울 2026-11-18
+    expect(codefCalls.at(-1)).toEqual({ api: 'medical', body: { identity: IDENTITY, organization: '0020', startDate: '20231118', endDate: '20261118', userName: '홍길동' } });
+
+    const two = await pub('medical/2way', { token, input: { is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: 'x', startDate: '20200101' } });
+    expect(two.statusCode).toBe(200);
+    expect(codefCalls.at(-1)!.body).toEqual({ is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: '0020', startDate: '20200101' });
+
+    await pub('insurance', { token, input: { password: PASSWORD } });
+    expect(codefCalls.at(-1)).toEqual({ api: 'insurance', body: { password: PASSWORD, organization: '0001' } });
+    await pub('register/2way', { token, input: { is2Way: true } });
+    expect(codefCalls.at(-1)).toEqual({ api: 'register', body: { is2Way: true, organization: '0001' } });
+
+    expect((await pub('medical', { token, input: {} })).statusCode).toBe(200);
+    expect((await pub('medical', { token, input: {} })).statusCode).toBe(200);
+    const fourth = await pub('medical', { token, input: {} });
+    expect([fourth.statusCode, fourth.json().error.code]).toEqual([400, 'link_unusable']);
+    expect(fourth.headers['cache-control']).toBe('no-store');
+  });
+
+  // 5xx 응답 code 는 errors.ts 가 internal_error 로 가린다(웹은 상태 번호로 구분). 의도한 code 는 로그의 errCode 로 남는다
+  it('CODEF 오류는 502(codef_failed), CODEF 설정이 없으면 503(codef_unconfigured)', async () => {
+    const f = await pub('insurance', { token, input: { fail: true, password: PASSWORD } });
+    expect(f.statusCode).toBe(502);
+    expect(f.headers['cache-control']).toBe('no-store');
+    expect(f.body).not.toContain(PASSWORD);
+    expect(logs.join('')).toContain('"errCode":"codef_failed"');
+    const saved = t.deps.codef;
+    t.deps.codef = undefined;
+    try {
+      const u = await pub('medical', { token, input: {} });
+      expect(u.statusCode).toBe(503);
+      expect(logs.join('')).toContain('"errCode":"codef_unconfigured"');
+    } finally {
+      t.deps.codef = saved;
+    }
+  });
+
+  it('제출: 설계사 기기 키로 래핑한 엔진 입력 암호문 → submitted, 설계사가 암호문과 자기 기기 앞 래핑본을 받음, 이후 링크 사용 불가', async () => {
+    const k = (await pub('keys', { token })).json();
+    expect(k.keys).toEqual([{ deviceKeyId: P.deviceId, alg: 'hpke-p256-sha256-aes256gcm', publicKey: expect.any(String) }]);
+    const input = new TextEncoder().encode(JSON.stringify({ visits: [], procedures: [], policies: [], payments: [] }));
+    const { dataKey, envelope: env } = await sealForKeys(k, k.tenantId, input, 7);
+    const body = { token, dataKey, file: { cipher: b64(env), sizeBytes: input.length, sha256Cipher: hex(env) } };
+    const bad = await pub('submit', { ...body, file: { ...body.file, sha256Cipher: '0'.repeat(64) } });
+    expect([bad.statusCode, bad.json().error.code]).toEqual([400, 'content_mismatch']);
+    const s = await pub('submit', body);
+    expect([s.statusCode, s.json()]).toEqual([200, { status: 'submitted' }]);
+
+    const links = await call('GET', `/customers/${customerId}/unclaimed-links`);
+    expect(links.headers['cache-control']).toBe('no-store');
+    const item = links.json().items[0];
+    expect(item).toMatchObject({ status: 'submitted', inputFileId: expect.any(String), submittedAt: expect.any(String) });
+    const content = await t.app.inject({ method: 'GET', url: `/v1/files/${item.inputFileId}/content`, headers: bearer(P.fresh) });
+    expect(new Uint8Array(content.rawPayload)).toEqual(env);
+    // 복호화는 설계사 브라우저가 한다(테스트에서 decryptField 는 R9 경계 밖). 이 기기 앞 래핑본이 제출한 그대로 오는지만 본다
+    const key = await t.app.inject({ method: 'GET', url: `/v1/files/${item.inputFileId}/key`, headers: bearer(P.fresh) });
+    expect(key.json()).toEqual({ dataKeyId: dataKey.id, alg: dataKey.wraps[0]!.alg, enc: dataKey.wraps[0]!.enc, wrappedDek: dataKey.wraps[0]!.wrappedDek });
+
+    expect((await pub('insurance', { token, input: {} })).json().error.code).toBe('link_unusable');
+    expect((await pub('submit', body)).json().error.code).toBe('link_unusable');
+  });
+
+  it('회수: 열린 링크를 회수하면 열 수 없고, 다시 회수하면 404', async () => {
+    const r = await call('POST', `/customers/${customerId}/unclaimed-links`);
+    const id = r.json().requestId;
+    expect((await call('POST', `/unclaimed-links/${id}/revoke`)).statusCode).toBe(204);
+    expect((await pub('open', { token: tokenOf(r.json().link) })).json().error.code).toBe('link_unusable');
+    expect((await call('POST', `/unclaimed-links/${id}/revoke`)).statusCode).toBe(404);
+  });
+});
+
+describe('결정 묶음', () => {
+  it('처음은 version 0 → 파일 등록 후 PUT 0 → 1, 같은 version 으로 다시 PUT 하면 409, 남의 용도 파일은 거부', async () => {
+    const g = await call('GET', `/customers/${customerId}/unclaimed-decisions`);
+    expect(g.json()).toEqual({ fileId: null, version: 0 });
+    expect(g.headers['cache-control']).toBe('no-store');
+    const plain = new TextEncoder().encode('{"version":1,"decisions":{}}');
+    const reg = async (purpose: string) => {
+      const e = await encryptFor(t, P.fresh, tenantId, P.userId, plain, 7);
+      const r = await call('POST', '/files', { purpose, mime: 'application/json', sizeBytes: plain.length, cipherBytes: e.envelope.length, sha256Cipher: hex(e.envelope), dataKey: e.dataKey });
+      expect(r.statusCode).toBe(201);
+      return r.json().fileId as string;
+    };
+    const fileId = await reg('unclaimed_decisions');
+    const p1 = await call('PUT', `/customers/${customerId}/unclaimed-decisions`, { fileId, version: 0 });
+    expect([p1.statusCode, p1.json()]).toEqual([200, { version: 1 }]);
+    const stale = await call('PUT', `/customers/${customerId}/unclaimed-decisions`, { fileId, version: 0 });
+    expect([stale.statusCode, stale.json().error.code]).toEqual([409, 'version_conflict']);
+    const fileId2 = await reg('unclaimed_decisions');
+    expect((await call('PUT', `/customers/${customerId}/unclaimed-decisions`, { fileId: fileId2, version: 1 })).json()).toEqual({ version: 2 });
+    expect((await call('GET', `/customers/${customerId}/unclaimed-decisions`)).json()).toEqual({ fileId: fileId2, version: 2 });
+
+    const other = await reg('claim_attachment');
+    const wrong = await call('PUT', `/customers/${customerId}/unclaimed-decisions`, { fileId: other, version: 2 });
+    expect([wrong.statusCode, wrong.json().error.code]).toEqual([400, 'bad_file']);
+  });
+});
+
+describe('누출 없음', () => {
+  it('CODEF 입력 값(주민번호·비밀번호)이 로그 어디에도 없다', () => {
+    const log = logs.join('');
+    expect(logs.length).toBeGreaterThan(10);
+    expect(log).not.toContain(IDENTITY);
+    expect(log).not.toContain(PASSWORD);
+    expect(log).not.toContain(token);
+  });
+});

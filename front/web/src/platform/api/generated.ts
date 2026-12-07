@@ -363,6 +363,25 @@ const injectedRtkApi = api.injectEndpoints({
     revokeSigningLink: build.mutation<RevokeSigningLinkApiResponse, RevokeSigningLinkApiArg>({
       query: (queryArg) => ({ url: `/v1/signing-links/${queryArg.id}/revoke`, method: 'POST' }),
     }),
+    issueUnclaimedLink: build.mutation<IssueUnclaimedLinkApiResponse, IssueUnclaimedLinkApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/unclaimed-links`, method: 'POST' }),
+    }),
+    listUnclaimedLinks: build.query<ListUnclaimedLinksApiResponse, ListUnclaimedLinksApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/unclaimed-links` }),
+    }),
+    revokeUnclaimedLink: build.mutation<RevokeUnclaimedLinkApiResponse, RevokeUnclaimedLinkApiArg>({
+      query: (queryArg) => ({ url: `/v1/unclaimed-links/${queryArg.id}/revoke`, method: 'POST' }),
+    }),
+    getUnclaimedDecisions: build.query<GetUnclaimedDecisionsApiResponse, GetUnclaimedDecisionsApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/unclaimed-decisions` }),
+    }),
+    putUnclaimedDecisions: build.mutation<PutUnclaimedDecisionsApiResponse, PutUnclaimedDecisionsApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/customers/${queryArg.id}/unclaimed-decisions`,
+        method: 'PUT',
+        body: queryArg.body,
+      }),
+    }),
     listAssistantAssignments: build.query<ListAssistantAssignmentsApiResponse, ListAssistantAssignmentsApiArg>({
       query: () => ({ url: `/v1/tenant/assistant-assignments` }),
     }),
@@ -2030,7 +2049,8 @@ export type RegisterFileApiArg = {
       | 'id_card'
       | 'signature_image'
       | 'excel_import'
-      | 'thumbnail';
+      | 'thumbnail'
+      | 'unclaimed_decisions';
     mime: string;
     sizeBytes: number;
     cipherBytes: number;
@@ -2497,6 +2517,48 @@ export type ListSigningLinksApiArg = {
 export type RevokeSigningLinkApiResponse = unknown;
 export type RevokeSigningLinkApiArg = {
   id: string;
+};
+export type IssueUnclaimedLinkApiResponse = /** status 201 Default Response */ {
+  requestId: string;
+  link: string;
+  expiresAt: string;
+};
+export type IssueUnclaimedLinkApiArg = {
+  id: string;
+};
+export type ListUnclaimedLinksApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    status: string;
+    expiresAt: string;
+    openedAt: string | null;
+    submittedAt: string | null;
+    inputFileId: string | null;
+  }[];
+};
+export type ListUnclaimedLinksApiArg = {
+  id: string;
+};
+export type RevokeUnclaimedLinkApiResponse = unknown;
+export type RevokeUnclaimedLinkApiArg = {
+  id: string;
+};
+export type GetUnclaimedDecisionsApiResponse = /** status 200 Default Response */ {
+  fileId: string | null;
+  version: number;
+};
+export type GetUnclaimedDecisionsApiArg = {
+  id: string;
+};
+export type PutUnclaimedDecisionsApiResponse = /** status 200 Default Response */ {
+  version: number;
+};
+export type PutUnclaimedDecisionsApiArg = {
+  id: string;
+  body: {
+    fileId: string;
+    version: number;
+  };
 };
 export type ListAssistantAssignmentsApiResponse = /** status 200 Default Response */ {
   items: {

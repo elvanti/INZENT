@@ -31,6 +31,7 @@ import { legalRoutes } from './modules/legal/index.js';
 import { memberRoutes } from './modules/members/routes.js';
 import { signingRoutes } from './modules/signing/routes.js';
 import { tenantRoutes } from './modules/tenants/routes.js';
+import { unclaimedRoutes } from './modules/unclaimed/index.js';
 import { healthRoutes } from './routes/health.js';
 import { API_VERSION } from './version.js';
 
@@ -116,6 +117,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(claimPartyRoutes(opts.auth));
         await v1.register(consentRoutes(opts.auth));
         await v1.register(signingRoutes(opts.auth));
+        await v1.register(unclaimedRoutes(opts.auth));
         await v1.register(memberRoutes(opts.auth));
         await v1.register(insurerRoutes(opts.auth));
         await v1.register(referenceSearchRoutes(opts.auth));
