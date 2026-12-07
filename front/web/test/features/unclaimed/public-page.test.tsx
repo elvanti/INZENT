@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { constants, generateKeyPairSync, privateDecrypt } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { decryptWithDevice, keystore } from '../../../src/platform/keystore';
+import { fakeApi, renderApp, signedOut } from '../../app-harness';
+
+// 고객 미청구 조회 화면(/unclaimed#t=…): 생년월일 확인 → 진료 내역(간편인증) → 보험 계약(내보험다보여) → 설계사에게 보내기
+const TOKEN = 'U'.repeat(43);
+const TENANT = '11111111-1111-4111-8111-111111111111';
+const DEV = '44444444-4444-4444-8444-444444444444';
+const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const PUB = rsa.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+const rsaOpen = (b64: string) =>
+  privateDecrypt({ key: rsa.privateKey, padding: constants.RSA_PKCS1_PADDING }, Buffer.from(b64, 'base64')).toString();
+const opened = (over = {}) => ({
+  status: 'opened',
+  customerName: '홍*동',
+  expiresAt: '2026-12-11T05:00:00.000Z',
+  remainingAttempts: 5,
+  verified: false,
+  codefPublicKey: PUB,
+  ...over,
+});
+const ok = (data: unknown): [number, unknown] => [200, { code: 'CF-00000', message: '성공', extraMessage: '', data }];
+const HIRA = {
+  resBasicTreatList: [
+    {
+      resTreatStartDate: '20250310',
+      resHospitalName: '가나병원',
+      resTreatType: '입원',
+      resDiseaseCode: 'K80.2',
+      resDiseaseName: '담석',
+      resVisitDays: '5',
+      resTotalAmount: '3,000,000',
+      resPublicCharge: '2400000',
+      resDeductibleAmt: '600000',
+    },
+  ],
+  resDetailTreatList: [],
+};
+const CREDIT4U = { resFlatRateContractList: [], resActualLossContractList: [], resActualLossPaymentList: [] };
+
+beforeEach(() => signedOut());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('/unclaimed', () => {
+  it('#t= 가 없으면 링크가 올바르지 않다고 안내한다', async () => {
+    renderApp('/unclaimed');
+    expect((await screen.findByRole('alert')).textContent).toContain('링크가 올바르지 않습니다');
+  });
+
+  it('확인 전이면 생년월일을 묻고, 토큰은 본문으로만 보낸다', async () => {
+    const api = fakeApi({ 'POST /v1/public/unclaimed/open': () => [200, opened()] });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    expect(await screen.findByLabelText(/^생년월일/)).toBeTruthy();
+    expect(api.calls[0]!.body).toEqual({ token: TOKEN });
+  });
+
+  it('CODEF 설정이 없으면(공개키 null) 조회할 수 없다고 안내한다', async () => {
+    fakeApi({ 'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true, codefPublicKey: null })] });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    expect((await screen.findByRole('alert')).textContent).toContain('지금은 조회할 수 없습니다');
+  });
+
+  it('진료 내역·보험 계약 조회 → 설계사 기기 키로 암호화 제출 → 완료 문구, 비밀번호·주민번호 뒷자리는 CODEF 공개키 암호문', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    let insuranceN = 0;
+    const api = fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/medical': () => ok(HIRA),
+      'POST /v1/public/unclaimed/insurance': () =>
+        insuranceN++ === 0
+          ? [200, { code: 'CF-12831', message: '', extraMessage: '', data: {} }]
+          : ok(CREDIT4U),
+      'POST /v1/public/unclaimed/keys': () => [
+        200,
+        { tenantId: TENANT, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] },
+      ],
+      'POST /v1/public/unclaimed/submit': () => [200, { status: 'submitted' }],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+
+    fireEvent.change(await screen.findByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호/), { target: { value: 'Test!pass_123' } });
+    fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
+    // 본인인증 필요(CF-12831) → 안내 후 본인인증 정보를 붙여 다시 조회
+    expect((await screen.findByRole('alert')).textContent).toContain('본인인증');
+    fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: '설계사에게 보내기' }));
+    expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.')).toBeTruthy();
+
+    const med = api.calls.find((c) => c.key === 'POST /v1/public/unclaimed/medical')!.body as {
+      input: Record<string, unknown>;
+    };
+    expect(med.input).toMatchObject({ loginType: '5', userName: '홍길동', identity: '9001011234567', phoneNo: '01000000000' });
+    const ins = api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/insurance').map((c) => (c.body as { input: Record<string, string> }).input);
+    expect(ins[0]!.identity).toBeUndefined();
+    expect(rsaOpen(ins[0]!.password!)).toBe('Test!pass_123');
+    expect(rsaOpen(ins[1]!.identity!)).toBe('1234567');
+    expect(ins[1]).toMatchObject({ identityEncYn: 'Y', birthDate: '19900101' });
+
+    const sub = api.calls.find((c) => c.key === 'POST /v1/public/unclaimed/submit')!.body as {
+      dataKey: { id: string; wraps: { deviceKeyId: string; alg: string; enc: string; wrappedDek: string }[] };
+      file: { cipher: string };
+    };
+    expect(JSON.stringify(sub)).not.toContain('가나병원');
+    const w = sub.dataKey.wraps[0]!;
+    const [plain] = await decryptWithDevice('planner', TENANT, { ...w, dataKeyId: sub.dataKey.id }, [
+      { fieldTypeId: 7, envelope: sub.file.cipher },
+    ]);
+    const body = JSON.parse(plain!);
+    expect(body.version).toBe(1);
+    expect(body.medical.visits[0]).toMatchObject({ date: '2025-03-10', careType: 'inpatient', coveredSelfPay: 600000 });
+    expect(body.insurance.payments).toEqual([]);
+    await waitFor(() => expect(screen.queryByLabelText(/^비밀번호/)).toBeNull());
+  });
+});

@@ -26,6 +26,7 @@ import { LegalConsentGate, LegalPage } from '../features/legal';
 import { OrganizationPage } from '../features/org';
 import { localDeviceId, SecurityPage } from '../features/security';
 import { SignPage } from '../features/sign';
+import { UnclaimedPublicPage } from '../features/unclaimed';
 import { NotFoundPage } from './NotFoundPage';
 import { authApi } from '../platform/api';
 import { sessionActions } from '../state/sessionSlice';
@@ -97,6 +98,7 @@ export function AppRoutes() {
     <Routes>
       {/* 고객용(로그인 없음, 세션 복원과 무관) */}
       <Route path="/sign" element={<SignPage />} />
+      <Route path="/unclaimed" element={<UnclaimedPublicPage />} />
       {/* 약관·처리방침·위탁(공개, FN-070) */}
       <Route path="/legal" element={<Navigate to="/legal/planner_terms" replace />} />
       <Route path="/legal/:type" element={<LegalPage />} />

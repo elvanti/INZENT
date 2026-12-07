@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import {
+  afterCodef,
+  checkCredit4uId,
+  checkCredit4uPassword,
+  lookbackRange,
+  twoWayExtra,
+  type Step,
+} from '../../../src/features/unclaimed/model/customerFlow';
+import { codefMessage } from '../../../src/features/unclaimed/model/codefMessages';
+
+// 고객 링크 단계 상태 기계(spec §5 고객 화면, §6 오류): CODEF 응답의 code·continue2Way·extraInfo로 다음 단계를 고른다
+const tw = { jobIndex: 0, threadIndex: 0, jti: 'jti-1', twoWayTimestamp: 1733600000000 };
+const need2 = (extraInfo: Record<string, unknown>, method?: string) => ({
+  code: 'CF-03002',
+  message: '추가 인증 필요',
+  extraMessage: '',
+  data: { continue2Way: true, method, ...tw, extraInfo },
+});
+const ok = (data: unknown) => ({ code: 'CF-00000', message: '성공', extraMessage: '', data });
+const medical: Step = { kind: 'medical' };
+const login: Step = { kind: 'insurance', mode: 'login', needIdentity: false };
+
+describe('afterCodef', () => {
+  it('심평원 1차 CF-03002 + commSimpleAuth → 승인 대기, [승인했어요]의 2way 는 simpleAuth + twoWayInfo', () => {
+    const t = afterCodef('medical', medical, need2({ commSimpleAuth: 'true' }));
+    expect(t.step).toEqual({ kind: 'medicalWait', twoWay: tw });
+    expect(twoWayExtra(t.step)).toEqual({ simpleAuth: '1', is2Way: true, twoWayInfo: tw });
+  });
+
+  it('내보험다보여 1차 reqSecureNo → 보안문자(이미지), 다음 reqSMSAuthNo → SMS', () => {
+    const a = afterCodef('insurance', login, need2({ reqSecureNo: 'iVBORw0KGgo=' }));
+    expect(a.step).toEqual({ kind: 'secure', api: 'insurance', twoWay: tw, image: 'iVBORw0KGgo=' });
+    expect(twoWayExtra(a.step, '123456')).toEqual({ secureNo: '123456', secureNoRefresh: '0', is2Way: true, twoWayInfo: tw });
+    const b = afterCodef('insurance', a.step, need2({ reqSMSAuthNo: '' }));
+    expect(b.step).toEqual({ kind: 'sms', api: 'insurance', twoWay: tw });
+    expect(twoWayExtra(b.step, '654321')).toEqual({ smsAuthNo: '654321', is2Way: true, twoWayInfo: tw });
+  });
+
+  it('첫 응답이 CF-00000 이면 추가 인증 없이 다음으로(심평원 → 계약, 계약 → 보내기)', () => {
+    const m = afterCodef('medical', medical, ok({ resBasicTreatList: [] }));
+    expect(m.step).toEqual(login);
+    expect(m.done).toEqual({ api: 'medical', data: { resBasicTreatList: [] } });
+    const i = afterCodef('insurance', login, ok({ resFlatRateContractList: [] }));
+    expect(i.step).toEqual({ kind: 'ready' });
+    expect(i.done?.api).toBe('insurance');
+  });
+
+  it('가입 성공은 로그인 단계로 돌아가 안내한다(조회는 새 아이디로)', () => {
+    const r = afterCodef('register', { kind: 'insurance', mode: 'register', needIdentity: false }, ok({}));
+    expect(r.step).toEqual(login);
+    expect(r.notice).toContain('가입');
+    expect(r.done).toBeUndefined();
+  });
+
+  it('CF-12827 은 보안문자·SMS 중이었어도 로그인 단계로 돌아가 안내 문구를 띄운다', () => {
+    const r = afterCodef('insurance', { kind: 'sms', api: 'insurance', twoWay: tw }, {
+      code: 'CF-12827',
+      message: '아이디 오류',
+      extraMessage: '',
+      data: {},
+    });
+    expect(r.step).toEqual(login);
+    expect(r.notice).toBe(codefMessage('CF-12827', ''));
+  });
+
+  it('CF-12831(본인인증 필요)은 로그인 단계에서 본인인증 정보를 함께 보내게 한다', () => {
+    const r = afterCodef('insurance', login, { code: 'CF-12831', message: '', extraMessage: '', data: {} });
+    expect(r.step).toEqual({ kind: 'insurance', mode: 'login', needIdentity: true });
+  });
+
+  it('심평원 오류(시간 초과 등)는 진료 내역 입력으로 돌아간다', () => {
+    const r = afterCodef('medical', { kind: 'medicalWait', twoWay: tw }, {
+      code: 'CF-99999',
+      message: '인증 대기 시간이 초과되었습니다',
+      extraMessage: '',
+      data: {},
+    });
+    expect(r.step).toEqual(medical);
+    expect(r.notice).toContain('시간');
+  });
+
+  it('추가 인증 종류를 알 수 없으면 그 단계 입력으로 돌아가 다시 시도하게 한다', () => {
+    const r = afterCodef('insurance', login, need2({ somethingElse: 'x' }));
+    expect(r.step).toEqual(login);
+    expect(r.notice).toBeTruthy();
+  });
+});
+
+describe('입력 규칙·기간', () => {
+  it('아이디 6~12자, 비밀번호 9~20자 영문·숫자·특수문자', () => {
+    expect(checkCredit4uId('abc12')).toBeTruthy();
+    expect(checkCredit4uId('abc123')).toBeNull();
+    expect(checkCredit4uPassword('abcd1234')).toBeTruthy();
+    expect(checkCredit4uPassword('abcd12345')).toBeTruthy();
+    expect(checkCredit4uPassword('abcd1234!')).toBeNull();
+  });
+  it('조회 기간은 오늘부터 3년 전까지(YYYY-MM-DD)', () => {
+    expect(lookbackRange(new Date('2026-12-08T10:00:00+09:00'))).toEqual({ from: '2023-12-08', to: '2026-12-08' });
+  });
+});
+
+describe('codefMessage', () => {
+  it('모르는 코드는 잠시 뒤 다시 시도 안내', () => {
+    expect(codefMessage('CF-77777', '')).toContain('잠시 뒤 다시 시도해 주세요');
+  });
+});
