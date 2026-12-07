@@ -108,7 +108,6 @@ export type ExcludeReason =
   | 'expired'
   | 'outside_contract'
   | 'waiting_period'
-  | 'diagnosed_before_contract'
   | 'below_deductible'
   | 'already_claimed'
   | 'already_paid'

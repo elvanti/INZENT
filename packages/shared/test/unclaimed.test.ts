@@ -432,12 +432,17 @@ describe('평가', () => {
     expect(r[0]!.checks).toContain('조직검사 등 확정 진단 서류 필요');
   });
 
-  it('암: 계약 전 진단 → diagnosed_before_contract, 자료가 계약 뒤부터면 확인 필요', () => {
+  it('암: 계약 전 진단이 있어도 빼지 않고 계약 뒤 첫 진단을 확인 필요로(특약이 있으면 보험사가 인수한 것), 자료가 계약 뒤부터면 가입 전 진단 여부 모름', () => {
     const before = run(cancerPolicy, [
       visit({ id: 'c0', date: '2023-05-01', kcd: 'C50.9' }),
       visit({ id: 'c1', date: '2024-06-01', kcd: 'C50.9' }),
     ]);
-    expect(excl(before).map((x) => x.reason)).toEqual(['diagnosed_before_contract']);
+    expect(excl(before)).toEqual([]);
+    const c = cands(before)[0]!;
+    expect(c).toMatchObject({ tier: 'needs_check', event: { date: '2024-06-01', visitIds: ['c1'] } });
+    expect(c.checks).toContain('가입 전(2023-05-01) 일반암 진단 기록 — 고지 여부·최초 진단 조건 확인');
+    // 계약 전 진단만 있고 계약 뒤 진료가 없으면 낼 것이 없다.
+    expect(cands(run(cancerPolicy, [visit({ id: 'c0', date: '2023-05-01', kcd: 'C50.9' })]))).toEqual([]);
     const vs = [visit({ id: 'c1', date: '2024-06-01', kcd: 'C50.9' }), visit({ id: 'c2', date: '2024-07-01', kcd: 'C50.9' })];
     expect(cands(run(cancerPolicy, vs, [], '2024-03-01'))[0]!.checks).toContain('가입 전 진단 여부 모름');
     expect(cands(run(cancerPolicy, vs, [], null))[0]!.checks).toContain('가입 전 진단 여부 모름');

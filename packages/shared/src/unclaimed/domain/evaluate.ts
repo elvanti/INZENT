@@ -244,7 +244,8 @@ function evaluateDiagnosis(
     confident: list.some((x) => x.confident),
   }));
 
-  for (const e of events) {
+  for (const groupEvent of events) {
+    let e = groupEvent;
     const notes = new Notes();
     notes.use(group.ranges);
 
@@ -254,12 +255,31 @@ function evaluateDiagnosis(
         group,
       );
       if (first !== null && first < policy.startDate) {
-        out.push(
-          excluded(ctx, t, e, 'diagnosed_before_contract', `계약 전(${first})에 이미 ${group.label} 진단 기록이 있음`),
-        );
-        continue;
-      }
-      if (dataFrom === null || dataFrom > policy.startDate) notes.check('가입 전 진단 여부 모름');
+        // 특약이 들어 있으면 보험사가 인수한 것이라 빼지 않는다. 다만 고지하지 않았거나 약관이 최초 진단만 보장할 수
+        // 있어 확인으로 남기고, 사건은 계약 뒤 첫 진단으로 다시 잡는다(계약 전 날짜면 계약 기간 밖으로 빠진다).
+        const after = visits
+          .filter((v) => e.visitIds.includes(v.id) && v.date >= policy.startDate && v.date <= ctx.today)
+          .sort((a, b) => cmp(a.date, b.date) || cmp(a.id, b.id));
+        const head = after[0];
+        if (head) {
+          const endDate = head.careType === 'inpatient' ? addDays(head.date, Math.max(head.days, 1) - 1) : head.date;
+          e = {
+            ...e,
+            date: head.date,
+            endDate,
+            deadlineFrom: head.date,
+            provider: head.provider,
+            providerGrade: head.providerGrade,
+            careType: head.careType === 'inpatient' ? 'inpatient' : 'outpatient',
+            kcd: head.kcd,
+            diseaseName: head.diseaseName,
+            days: head.days,
+            visitIds: after.map((v) => v.id),
+            visitCount: after.length,
+          };
+        }
+        notes.check(`가입 전(${first}) ${group.label} 진단 기록 — 고지 여부·최초 진단 조건 확인`);
+      } else if (dataFrom === null || dataFrom > policy.startDate) notes.check('가입 전 진단 여부 모름');
     }
 
     const early = commonExclusion(ctx, t, e, notes);
