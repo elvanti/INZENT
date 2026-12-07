@@ -6,6 +6,29 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { BASIC_COLUMNS, hiraPage } from './fixtures/hira-pages';
 import { PdfOpenError } from '../src/features/disclosure/pdf';
 import { fakeApi, renderApp, signedIn } from './app-harness';
+import type { LinkHira } from '../src/features/unclaimed';
+
+// 고객 링크 조회 결과(미청구 제출본 v2)는 이 기기 복호화 흐름을 흉내 낸다 — 복호화 자체는 unclaimed 테스트가 본다
+const linkHira = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>());
+vi.mock('../src/features/unclaimed', async (orig) => ({
+  ...(await orig<typeof import('../src/features/unclaimed')>()),
+  loadLinkHira: (id: string) => () => linkHira(id),
+}));
+// 2025-10-01 충수염 입원 4일 — 지어낸 자료. 조회일 2025-11-20 기준 3개월 안
+const LINK_OK: LinkHira = {
+  kind: 'ok',
+  range: { from: '2020-11-20', to: '2025-11-20' },
+  history: {
+    basic: [
+      { seq: 1, date: '2025-10-01', provider: '셋병원', department: '외과', visitType: '입원', rawCode: 'AK358', kcd: 'K35.8', diseaseName: '급성 충수염', medicine: '양방', days: 4, totalCost: 1200000 },
+    ],
+    detail: [],
+    prescriptions: [],
+    summary: [],
+    printedOn: null,
+    warnings: [],
+  },
+};
 
 const read = vi.hoisted(() => vi.fn());
 vi.mock('../src/features/disclosure/pdf', async (orig) => ({
@@ -42,6 +65,7 @@ const CUSTOMERS = {
 afterEach(() => {
   cleanup();
   read.mockReset();
+  linkHira.mockReset();
 });
 
 const upload = (name: string) =>
@@ -136,5 +160,49 @@ describe('고지의무 판정 — 심평원 PDF', () => {
     fireEvent.click(within(list).getByRole('button', { name: '빼기' }));
     await waitFor(() => expect(screen.queryByRole('list', { name: '올린 PDF' })).toBeNull());
     expect(screen.getByLabelText('상병코드 1')).toBeTruthy();
+  });
+});
+
+describe('고지의무 판정 — 고객 링크 조회 결과(spec §10)', () => {
+  it('고객을 고르고 [고객 링크 조회 결과로 보기]를 누르면 PDF 없이 판정(기준일을 비우면 조회한 날)', async () => {
+    linkHira.mockResolvedValue(LINK_OK);
+    signedIn();
+    fakeApi(CUSTOMERS);
+    renderApp('/tools/disclosure');
+    expect(screen.queryByRole('button', { name: '고객 링크 조회 결과로 보기' })).toBeNull();
+    await pick('최', /최손해/);
+    fireEvent.click(screen.getByRole('button', { name: '고객 링크 조회 결과로 보기' }));
+    const result = await screen.findByLabelText('판정 결과');
+    expect(linkHira).toHaveBeenCalledWith('c1');
+    expect(within(result).getByText('결과(기준일 2025-11-20)')).toBeTruthy();
+    expect(within(within(result).getByLabelText(/^S1 /)).getByText('예')).toBeTruthy();
+    // 링크 결과로 판정하는 동안 직접 입력은 섞지 않는다
+    expect(screen.queryByLabelText('상병코드 1')).toBeNull();
+    // 다른 고객을 고르면 이전 고객의 링크 결과를 지운다
+    await pick('박', /박다른/);
+    await waitFor(() => expect(screen.queryByLabelText('판정 결과')).toBeNull());
+  });
+
+  it('제출본이 없거나 옛 형식이면 안내만 하고 판정하지 않는다', async () => {
+    linkHira.mockResolvedValueOnce({ kind: 'old' }).mockResolvedValueOnce({ kind: 'none' });
+    signedIn();
+    fakeApi(CUSTOMERS);
+    renderApp('/tools/disclosure');
+    await pick('최', /최손해/);
+    fireEvent.click(screen.getByRole('button', { name: '고객 링크 조회 결과로 보기' }));
+    await screen.findByText(/예전 형식/);
+    fireEvent.click(screen.getByRole('button', { name: '고객 링크 조회 결과로 보기' }));
+    await screen.findByText(/링크로 제출한 조회 결과가 없습니다/);
+    expect(screen.queryByLabelText('판정 결과')).toBeNull();
+  });
+
+  it('미청구 화면에서 ?customer=<id> 로 오면 그 고객을 고르고 링크 결과를 바로 연다', async () => {
+    linkHira.mockResolvedValue(LINK_OK);
+    signedIn();
+    fakeApi({ 'GET /v1/customers/c1': () => [200, { id: 'c1', name: '최손해', rrnMasked: '920408-1******' }] });
+    renderApp('/tools/disclosure?customer=c1');
+    const result = await screen.findByLabelText('판정 결과');
+    expect(within(result).getByText('결과(기준일 2025-11-20)')).toBeTruthy();
+    expect((screen.getByLabelText(/^고객/) as HTMLInputElement).value).toBe('최손해');
   });
 });

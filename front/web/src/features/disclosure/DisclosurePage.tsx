@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   HIRA_DOC_LABEL,
   deriveFromRrn,
@@ -13,6 +14,10 @@ import {
   type Verdict,
 } from '@inzent/shared';
 import { generatedApi } from '../../platform/api/generated';
+import { errorOf } from '../../platform/api/errors';
+import { useAppDispatch } from '../../state/store';
+import { useGetCustomerQuery } from '../customers';
+import { loadLinkHira, type LinkHira } from '../unclaimed';
 import { PdfOpenError, readHiraPdf } from './pdf';
 import {
   Button,
@@ -98,6 +103,14 @@ const birth8Of = (rrnMasked: string): string =>
     ? deriveFromRrn(rrnMasked.slice(0, 6), rrnMasked.charAt(7))?.birthDate.replaceAll('-', '')
     : undefined) ?? '';
 
+/** 고객 링크 조회(미청구 보험금 찾기에서 고객이 보낸 심평원 자료) 불러오기 상태 */
+type LinkState = null | { kind: 'loading' } | { kind: 'error'; message: string } | LinkHira;
+const LINK_NOTE: Partial<Record<NonNullable<LinkState>['kind'], string>> = {
+  loading: '고객 링크 조회 결과를 이 기기에서 여는 중입니다.',
+  none: '이 고객이 링크로 제출한 조회 결과가 없습니다. 미청구 보험금 찾기에서 조회 링크를 보내거나 PDF를 올려 주세요.',
+  old: '이 고객의 조회 결과는 예전 형식(3년, 처방 없음)이라 고지의무에 쓸 수 없습니다. 링크로 다시 조회하거나 PDF를 올려 주세요.',
+};
+
 const NEED_CUSTOMER = '잠긴 PDF입니다. 위에서 고객을 고르면 그 고객의 생년월일 8자리로 자동으로 엽니다.';
 const NOT_THIS_CUSTOMER = '고른 고객의 생년월일로 열리지 않습니다. 이 고객의 PDF가 맞는지 확인해 주세요.';
 
@@ -171,7 +184,9 @@ export function DisclosurePage() {
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [pdfs, setPdfs] = useState<PdfFile[]>([]);
   const [customerQ, setCustomerQ] = useState('');
-  const [customer, setCustomer] = useState<{ name: string; birth8: string } | null>(null);
+  const [customer, setCustomer] = useState<{ id: string; name: string; birth8: string } | null>(null);
+  const [link, setLink] = useState<LinkState>(null);
+  const dispatch = useAppDispatch();
   const found = useListCustomersQuery(
     { q: customerQ, sort: 'name', limit: 5, offset: 0 },
     { skip: customerQ.trim().length === 0 },
@@ -190,7 +205,18 @@ export function DisclosurePage() {
       return { error: e instanceof Error ? e.message : '판정에 실패했습니다.' };
     }
   }, [docs, referenceDate]);
-  const report = docs.length ? (pdfResult?.report ?? null) : manualReport;
+  // 링크 조회 결과: 기준일을 비우면 조회한 날(출력일이 없다). PDF 를 올리면 PDF 가 우선
+  const linkResult = useMemo(() => {
+    if (link?.kind !== 'ok') return null;
+    try {
+      return { report: evaluateDisclosure(link.history, { referenceDate: referenceDate ?? link.range.to }) };
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : '판정에 실패했습니다.' };
+    }
+  }, [link, referenceDate]);
+  const source = docs.length ? 'pdf' : linkResult ? 'link' : 'manual';
+  const auto = source === 'pdf' ? pdfResult : source === 'link' ? linkResult : null;
+  const report = auto ? (auto.report ?? null) : manualReport;
   const patch = (i: number, p: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const patchPdf = (id: number, p: Partial<PdfFile>) =>
     setPdfs((fs) => fs.map((f) => (f.id === id ? { ...f, ...p } : f)));
@@ -225,9 +251,10 @@ export function DisclosurePage() {
     setPdfs((fs) => [...fs, ...added]);
     await openAll(added, birthNow.current, gen);
   };
-  const pickCustomer = async (c: { name: string; rrnMasked: string }) => {
+  const pickCustomer = async (c: { id: string; name: string; rrnMasked: string }) => {
     const birth8 = birth8Of(c.rrnMasked);
-    setCustomer({ name: c.name, birth8 });
+    setCustomer({ id: c.id, name: c.name, birth8 });
+    setLink(null);
     birthNow.current = birth8;
     setCustomerQ('');
     // 고객이 바뀌면 이미 올린 파일도 전부 새 고객의 생년월일로 다시 연다 — 다른 사람의 PDF가 이 고객 결과에 섞이지 않게
@@ -240,11 +267,36 @@ export function DisclosurePage() {
     setCustomerQ(q);
     if (!customer) return;
     setCustomer(null);
+    setLink(null);
     birthNow.current = '';
     customerGen.current += 1;
     // 고객을 지우면 열어 둔 파일도 잠근다(누구의 결과인지 모르는 채 판정이 남지 않게)
     setPdfs((fs) => fs.map((f) => ({ ...f, status: 'need-password', doc: undefined, error: NEED_CUSTOMER })));
   };
+
+  /** 고객 링크 조회 결과로 보기. 늦게 끝난 응답이 다른 고객 화면에 붙지 않게 세대를 본다 */
+  const openLink = async (customerId: string) => {
+    const gen = customerGen.current;
+    setLink({ kind: 'loading' });
+    try {
+      const r = await dispatch(loadLinkHira(customerId));
+      if (gen === customerGen.current) setLink(r);
+    } catch (e) {
+      if (gen === customerGen.current) setLink({ kind: 'error', message: errorOf(e).message });
+    }
+  };
+
+  // 미청구 화면의 [고지의무 보기](?customer=<id>)로 왔으면 그 고객을 고르고 링크 결과를 바로 연다(한 번만)
+  const [params] = useSearchParams();
+  const fromLink = params.get('customer');
+  const preset = useGetCustomerQuery({ id: fromLink ?? '' }, { skip: !fromLink });
+  const presetDone = useRef(false);
+  useEffect(() => {
+    const c = preset.data;
+    if (!c || presetDone.current) return;
+    presetDone.current = true;
+    void pickCustomer(c).then(() => openLink(c.id));
+  }, [preset.data]); // 처음 한 번만(presetDone)
 
   const run = () => {
     setError(null);
@@ -310,6 +362,25 @@ export function DisclosurePage() {
               이 고객은 주민번호가 없어 잠긴 PDF를 열 수 없습니다. 고객 정보에 주민번호를 넣은 뒤 다시 골라 주세요.
             </p>
           ) : null}
+          {customer && link?.kind !== 'ok' ? (
+            <div className={styles.actions}>
+              <Button
+                variant="secondary"
+                disabled={link?.kind === 'loading'}
+                onClick={() => void openLink(customer.id)}
+              >
+                고객 링크 조회 결과로 보기
+              </Button>
+            </div>
+          ) : null}
+          {link && LINK_NOTE[link.kind] ? <p className={page.note}>{LINK_NOTE[link.kind]}</p> : null}
+          {link?.kind === 'error' ? <InlineNotice tone="danger">{link.message}</InlineNotice> : null}
+          {link?.kind === 'ok' && !docs.length ? (
+            <p className={page.note}>
+              고객이 링크로 보낸 심평원 자료({link.range.from} ~ {link.range.to})로 아래에 판정했습니다. PDF를 올리면
+              PDF가 우선합니다.
+            </p>
+          ) : null}
         </div>
         <label className={page.fileLabel}>
           PDF 올리기
@@ -334,12 +405,15 @@ export function DisclosurePage() {
           </ul>
         ) : null}
       </Panel>
-      <Panel as="div" title={docs.length ? '기준일' : '직접 입력'}>
-        <Field label={`기준일(가입일)${docs.length ? ' — 비우면 PDF 출력일' : ''}`} controlId="disc-ref">
+      <Panel as="div" title={auto ? '기준일' : '직접 입력'}>
+        <Field
+          label={`기준일(가입일)${source === 'pdf' ? ' — 비우면 PDF 출력일' : source === 'link' ? ' — 비우면 조회한 날' : ''}`}
+          controlId="disc-ref"
+        >
           {() => <DatePicker id="disc-ref" aria-label="기준일" value={referenceDate} onChange={setReferenceDate} />}
         </Field>
-        {/* PDF를 올렸으면 PDF 기록으로만 판정한다(직접 입력과 섞지 않음) */}
-        {(docs.length ? [] : rows).map((r, i) => (
+        {/* PDF·링크 결과가 있으면 그 기록으로만 판정한다(직접 입력과 섞지 않음) */}
+        {(auto ? [] : rows).map((r, i) => (
           <fieldset key={i} className={styles.visit}>
             <legend className={styles.legend}>진료 {i + 1}</legend>
             <DatePicker aria-label={`진료일 ${i + 1}`} value={r.date} onChange={(v) => patch(i, { date: v })} />
@@ -391,19 +465,17 @@ export function DisclosurePage() {
           </fieldset>
         ))}
         <div className={styles.actions}>
-          {docs.length ? null : (
+          {auto ? null : (
             <Button variant="secondary" onClick={() => setRows((rs) => [...rs, emptyRow()])}>
               진료 추가
             </Button>
           )}
-          {docs.length ? null : <Button onClick={run}>판정</Button>}
+          {auto ? null : <Button onClick={run}>판정</Button>}
         </div>
-        {docs.length ? (
+        {source === 'pdf' ? (
           <p className={page.note}>PDF 기록으로 아래에 바로 판정했습니다. 기준일을 바꾸면 다시 계산합니다.</p>
         ) : null}
-        {(docs.length ? pdfResult?.error : error) ? (
-          <InlineNotice tone="danger">{docs.length ? pdfResult?.error : error}</InlineNotice>
-        ) : null}
+        {(auto ? auto.error : error) ? <InlineNotice tone="danger">{auto ? auto.error : error}</InlineNotice> : null}
       </Panel>
 
       {report ? (

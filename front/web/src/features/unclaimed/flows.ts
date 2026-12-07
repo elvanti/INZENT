@@ -4,7 +4,8 @@ import { selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
 import { openEncryptedFile, uploadEncryptedFile } from '../claims';
 import { unclaimedApi } from './api';
-import type { UnclaimedSubmission } from './model/customerFlow';
+import type { HiraHistory } from '@inzent/shared';
+import { hiraHistoryOf, type UnclaimedSubmission } from './model/customerFlow';
 import {
   applyChanges,
   emptyDecisions,
@@ -19,6 +20,24 @@ const decode = (b: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(b
 /** 고객이 제출한 엔진 입력(링크 발급자 기기 키로 암호화됨)을 이 기기에서 푼다 */
 export function loadSubmission(fileId: string): Flow<UnclaimedSubmission> {
   return async (dispatch) => decode(await dispatch(openEncryptedFile(fileId))) as UnclaimedSubmission;
+}
+
+/** 고지의무 화면용 링크 조회 결과: 없음 / 옛 제출본(처방·5년 없음) / 심평원 이력 */
+export type LinkHira =
+  { kind: 'none' } | { kind: 'old' } | { kind: 'ok'; history: HiraHistory; range: { from: string; to: string } };
+
+/** 고객의 가장 최근 제출본에서 심평원 이력을 꺼낸다(spec §10). 이 기기에서 풀고 평문은 메모리에만 둔다 */
+export function loadLinkHira(customerId: string): Flow<LinkHira> {
+  return async (dispatch) => {
+    const links = await dispatch(
+      unclaimedApi.endpoints.listUnclaimedLinks.initiate({ id: customerId }, { subscribe: false, forceRefetch: true }),
+    ).unwrap();
+    const fileId = links.items.find((l) => l.status === 'submitted' && l.inputFileId)?.inputFileId;
+    if (!fileId) return { kind: 'none' };
+    const sub = await dispatch(loadSubmission(fileId));
+    const history = hiraHistoryOf(sub);
+    return history && sub.version === 2 ? { kind: 'ok', history, range: sub.medical.range } : { kind: 'old' };
+  };
 }
 
 export interface SavedDecisions {
