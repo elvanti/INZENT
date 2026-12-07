@@ -9,7 +9,7 @@ import {
   type RiderRule,
   type RuleValue,
 } from './rules.js';
-import { firstDiagnosisDate } from './events.js';
+import { firstDiagnosisDate, providerKey } from './events.js';
 import type {
   ExcludeReason,
   ExcludedCandidate,
@@ -27,8 +27,16 @@ export type Evaluated = { candidate: DraftCandidate } | { excluded: ExcludedCand
 
 type Rider = UnclaimedPolicy['riders'][number];
 
-export function candidateKey(policyId: string, code: string, date: string, provider: string): string {
-  return `${policyId}|${code}|${date}|${provider}`;
+/** 실손은 계약당 한 후보라 riderId 를 넣지 않고, 정액은 같은 코드 특약이 둘일 수 있어 riderId 까지 넣는다. */
+export function candidateKey(
+  policyId: string,
+  code: string,
+  date: string,
+  provider: string,
+  riderId: string | null,
+): string {
+  const base = `${policyId}|${code}|${date}|${provider}`;
+  return riderId === null ? base : `${base}|${riderId}`;
 }
 
 /** 확인할 것이 하나라도 있으면 확인 필요, 없으면 청구 가능. */
@@ -56,20 +64,26 @@ interface Ctx {
   today: string;
 }
 
-function excluded(
-  ctx: Ctx,
-  code: string,
-  label: string,
-  e: UnclaimedEvent,
-  reason: ExcludeReason,
-  detail: string,
-): Evaluated {
+/** 판정 대상 특약. 실손은 riderId 를 null 로 둔다(key 규칙). */
+interface Target {
+  code: string;
+  label: string;
+  riderId: string | null;
+}
+
+const fixedTarget = (rider: Rider): Target => ({
+  code: rider.standardCode,
+  label: rider.riderName,
+  riderId: rider.riderId,
+});
+
+function excluded(ctx: Ctx, t: Target, e: UnclaimedEvent, reason: ExcludeReason, detail: string): Evaluated {
   return {
     excluded: {
-      key: candidateKey(ctx.policy.policyId, code, e.date, e.provider),
+      key: candidateKey(ctx.policy.policyId, t.code, e.date, e.provider, t.riderId),
       policyId: ctx.policy.policyId,
-      standardCode: code,
-      label,
+      standardCode: t.code,
+      label: t.label,
       eventDate: e.date,
       provider: e.provider,
       reason,
@@ -83,19 +97,11 @@ function outsideContract(policy: UnclaimedPolicy, date: string): boolean {
 }
 
 /** 계약 기간·소멸시효를 보고, 통과하면 null 을 돌려 준다. 기한 계산에 쓴 기준값은 notes 에 남는다. */
-function commonExclusion(
-  ctx: Ctx,
-  code: string,
-  label: string,
-  e: UnclaimedEvent,
-  notes: Notes,
-  checkContract = true,
-): Evaluated | null {
-  if (checkContract && outsideContract(ctx.policy, e.date)) {
+function commonExclusion(ctx: Ctx, t: Target, e: UnclaimedEvent, notes: Notes): Evaluated | null {
+  if (outsideContract(ctx.policy, e.date)) {
     return excluded(
       ctx,
-      code,
-      label,
+      t,
       e,
       'outside_contract',
       `계약 기간(${ctx.policy.startDate}~${ctx.policy.endDate ?? '유지'}) 밖`,
@@ -103,7 +109,7 @@ function commonExclusion(
   }
   const deadline = deadlineOf(e, notes);
   if (ctx.today >= deadline) {
-    return excluded(ctx, code, label, e, 'expired', `청구 기한 ${deadline} 지남`);
+    return excluded(ctx, t, e, 'expired', `청구 기한 ${deadline} 지남`);
   }
   return null;
 }
@@ -117,8 +123,7 @@ function deadlineOf(e: UnclaimedEvent, notes: Notes): string {
 function build(
   ctx: Ctx,
   rider: Rider,
-  code: string,
-  label: string,
+  t: Target,
   e: UnclaimedEvent,
   notes: Notes,
   estimate: { amount: number | null; formula: string },
@@ -128,12 +133,12 @@ function build(
   const urgent = daysLeft <= notes.use(UNCLAIMED_COMMON.urgentDays);
   return {
     candidate: {
-      key: candidateKey(ctx.policy.policyId, code, e.date, e.provider),
+      key: candidateKey(ctx.policy.policyId, t.code, e.date, e.provider, t.riderId),
       tier: tierOf(notes.checks),
       policyId: ctx.policy.policyId,
       riderId: rider.riderId,
-      standardCode: code,
-      label,
+      standardCode: t.code,
+      label: t.label,
       event: {
         date: e.date,
         endDate: e.endDate,
@@ -156,10 +161,9 @@ function build(
 
 function evaluateSilson(ctx: Ctx, rider: Rider, e: UnclaimedEvent): Evaluated | null {
   const { policy } = ctx;
-  const code = 'SILSON';
-  const label = e.injury ? '실손 급여(상해)' : '실손 급여(질병)';
+  const t: Target = { code: 'SILSON', label: e.injury ? '실손 급여(상해)' : '실손 급여(질병)', riderId: null };
   const notes = new Notes();
-  const early = commonExclusion(ctx, code, label, e, notes);
+  const early = commonExclusion(ctx, t, e, notes);
   if (early) return early;
 
   const where = e.careType === 'inpatient' ? `입원 ${e.date}~${e.endDate}` : `외래 ${e.visitCount}회`;
@@ -169,7 +173,7 @@ function evaluateSilson(ctx: Ctx, rider: Rider, e: UnclaimedEvent): Evaluated | 
   const generation: SilsonGeneration | null = policy.silsonGeneration ?? inferSilsonGeneration(policy.startDate);
   if (generation === null) {
     notes.check('1세대 등 계산 기준 없음');
-    return build(ctx, rider, code, label, e, notes, { amount: null, formula: '계산 기준 없음' });
+    return build(ctx, rider, t, e, notes, { amount: null, formula: '계산 기준 없음' });
   }
   if (inferred) notes.reasons.push('세대 추정');
 
@@ -180,17 +184,10 @@ function evaluateSilson(ctx: Ctx, rider: Rider, e: UnclaimedEvent): Evaluated | 
     if (e.careType === 'outpatient' && e.totalCost !== null) {
       const min = SILSON_RULES[generation].outpatientMinDeductible.value[grade];
       if (e.totalCost < min) {
-        return excluded(
-          ctx,
-          code,
-          label,
-          e,
-          'below_deductible',
-          `총진료비 ${won(e.totalCost)}이 최소 공제 ${won(min)} 미만`,
-        );
+        return excluded(ctx, t, e, 'below_deductible', `총진료비 ${won(e.totalCost)}이 최소 공제 ${won(min)} 미만`);
       }
     }
-    return build(ctx, rider, code, label, e, notes, { amount: null, formula: '급여 본인부담금을 몰라 계산하지 못함' });
+    return build(ctx, rider, t, e, notes, { amount: null, formula: '급여 본인부담금을 몰라 계산하지 못함' });
   }
 
   if (e.providerGrade === null) notes.check('기관 등급 추정');
@@ -204,10 +201,10 @@ function evaluateSilson(ctx: Ctx, rider: Rider, e: UnclaimedEvent): Evaluated | 
   });
   for (const u of result.unverified) notes.check(`확인되지 않은 기준 사용: ${u}`);
   if (result.totalPayout <= 0) {
-    return excluded(ctx, code, label, e, 'no_amount', '공제 후 예상 지급액이 0원');
+    return excluded(ctx, t, e, 'no_amount', '공제 후 예상 지급액이 0원');
   }
   const formula = result.lines.map((l) => `${l.label}: ${l.formula}`).join(' / ');
-  return build(ctx, rider, code, label, e, notes, { amount: result.totalPayout, formula });
+  return build(ctx, rider, t, e, notes, { amount: result.totalPayout, formula });
 }
 
 function evaluateDiagnosis(
@@ -220,8 +217,7 @@ function evaluateDiagnosis(
 ): Evaluated[] {
   const { policy } = ctx;
   const group = DIAGNOSIS_GROUPS[rule.group];
-  const code = rider.standardCode;
-  const label = rider.riderName;
+  const t = fixedTarget(rider);
   const out: Evaluated[] = [];
   const events = fixedEvents.filter(
     (e) => (e.kind === 'diagnosis' || e.kind === 'fracture' || e.kind === 'burn') && e.ruleGroup === rule.group,
@@ -238,28 +234,21 @@ function evaluateDiagnosis(
       );
       if (first !== null && first < policy.startDate) {
         out.push(
-          excluded(
-            ctx,
-            code,
-            label,
-            e,
-            'diagnosed_before_contract',
-            `계약 전(${first})에 이미 ${group.label} 진단 기록이 있음`,
-          ),
+          excluded(ctx, t, e, 'diagnosed_before_contract', `계약 전(${first})에 이미 ${group.label} 진단 기록이 있음`),
         );
         continue;
       }
       if (dataFrom === null || dataFrom > policy.startDate) notes.check('가입 전 진단 여부 모름');
     }
 
-    const early = commonExclusion(ctx, code, label, e, notes);
+    const early = commonExclusion(ctx, t, e, notes);
     if (early) {
       out.push(early);
       continue;
     }
 
     if (rider.amount <= 0) {
-      out.push(excluded(ctx, code, label, e, 'no_amount', '가입금액 없음'));
+      out.push(excluded(ctx, t, e, 'no_amount', '가입금액 없음'));
       continue;
     }
     let amount: number | null = rider.amount;
@@ -270,7 +259,7 @@ function evaluateDiagnosis(
       const days = notes.use(rule.waitingDays);
       if (e.date < addDays(policy.startDate, days)) {
         if (rule.waitingDays.verified) {
-          out.push(excluded(ctx, code, label, e, 'waiting_period', `면책 기간(계약일 + ${days}일) 안`));
+          out.push(excluded(ctx, t, e, 'waiting_period', `면책 기간(계약일 + ${days}일) 안`));
           continue;
         }
         // 면책 기간이 상품마다 달라 제외하지 않고 확인으로 남긴다.
@@ -293,11 +282,16 @@ function evaluateDiagnosis(
     if (rule.alwaysCheck) notes.check(rule.alwaysCheck);
 
     notes.reasons.push(`${group.label} ${e.visitCount > 1 ? `${e.visitCount}회 ` : ''}${e.date} ${e.provider}`);
-    out.push(build(ctx, rider, code, label, e, notes, { amount, formula }));
+    out.push(build(ctx, rider, t, e, notes, { amount, formula }));
   }
   return out;
 }
 
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+const NO_CAUSE_CHECK = '질병·상해 구분 확인(상병 없음)';
+
+/** 같은 날·같은 기관 수술은 특약마다 한 후보로 합친다(수술비는 같은 날 여러 수술이어도 1회로 보는 게 보수적이다). */
 function evaluateSurgery(
   ctx: Ctx,
   rider: Rider,
@@ -305,34 +299,51 @@ function evaluateSurgery(
   fixedEvents: readonly UnclaimedEvent[],
 ): Evaluated[] {
   const out: Evaluated[] = [];
-  const code = rider.standardCode;
-  const label = rider.riderName;
+  const t = fixedTarget(rider);
+  const groups = new Map<string, UnclaimedEvent[]>();
   for (const e of fixedEvents) {
     if (e.kind !== 'surgery') continue;
-    if ((e.injury ? 'injury' : 'disease') !== rule.cause) continue;
+    // 상병을 못 찾은 수술은 원인을 모르므로 질병·상해 수술비 양쪽에 확인 필요로 낸다.
+    if (e.kcd !== null && (e.injury ? 'injury' : 'disease') !== rule.cause) continue;
     const name = e.surgeryName ?? '';
     if (rule.excludeNames.some((x) => name.includes(x))) continue;
+    const k = `${e.date}|${providerKey(e.provider)}`;
+    groups.set(k, [...(groups.get(k) ?? []), e]);
+  }
+
+  for (const list of groups.values()) {
+    const sorted = [...list].sort(
+      (a, b) => cmp(a.provider, b.provider) || cmp(a.surgeryName ?? '', b.surgeryName ?? ''),
+    );
+    const head = sorted[0]!;
+    const e: UnclaimedEvent = {
+      ...head,
+      visitIds: [...new Set(sorted.flatMap((x) => x.visitIds))],
+    };
+    e.visitCount = e.visitIds.length;
+    const names = sorted.map((x) => x.surgeryName ?? '');
 
     const notes = new Notes();
-    const early = commonExclusion(ctx, code, label, e, notes);
+    const early = commonExclusion(ctx, t, e, notes);
     if (early) {
       out.push(early);
       continue;
     }
     if (rider.amount <= 0) {
-      out.push(excluded(ctx, code, label, e, 'no_amount', '가입금액 없음'));
+      out.push(excluded(ctx, t, e, 'no_amount', '가입금액 없음'));
       continue;
     }
-    notes.reasons.push(`${e.provider} ${name}`);
-    if (e.surgeryLevel === 'check') notes.check('수술인지 확인');
+    notes.reasons.push(`${e.provider} ${names.join('·')}`);
+    if (sorted.every((x) => x.surgeryLevel === 'check')) notes.check('수술인지 확인');
+    if (e.kcd === null) notes.check(NO_CAUSE_CHECK);
     if (rule.alwaysCheck) {
       // 종수술·병원 등급 수술은 분류표 없이 금액을 알 수 없다.
       notes.check(rule.alwaysCheck);
-      out.push(build(ctx, rider, code, label, e, notes, { amount: null, formula: '종·등급별 지급액은 분류표로 확인' }));
+      out.push(build(ctx, rider, t, e, notes, { amount: null, formula: '종·등급별 지급액은 분류표로 확인' }));
       continue;
     }
     out.push(
-      build(ctx, rider, code, label, e, notes, {
+      build(ctx, rider, t, e, notes, {
         amount: rider.amount,
         formula: `가입금액 ${won(rider.amount)} × 1회`,
       }),
@@ -348,24 +359,23 @@ function evaluateInpatientDaily(
   fixedEvents: readonly UnclaimedEvent[],
 ): Evaluated[] {
   const out: Evaluated[] = [];
-  const code = rider.standardCode;
-  const label = rider.riderName;
+  const t = fixedTarget(rider);
   for (const e of fixedEvents) {
     if (e.kind !== 'inpatient' || e.days < 1) continue;
     if ((e.injury ? 'injury' : 'disease') !== rule.cause) continue;
     const notes = new Notes();
-    const early = commonExclusion(ctx, code, label, e, notes);
+    const early = commonExclusion(ctx, t, e, notes);
     if (early) {
       out.push(early);
       continue;
     }
     if (rider.amount <= 0) {
-      out.push(excluded(ctx, code, label, e, 'no_amount', '가입금액 없음'));
+      out.push(excluded(ctx, t, e, 'no_amount', '가입금액 없음'));
       continue;
     }
     notes.reasons.push(`${e.provider} 입원 ${e.date}~${e.endDate}(${e.days}일)`);
     out.push(
-      build(ctx, rider, code, label, e, notes, {
+      build(ctx, rider, t, e, notes, {
         amount: rider.amount * e.days,
         formula: `일당 ${won(rider.amount)} × ${e.days}일`,
       }),

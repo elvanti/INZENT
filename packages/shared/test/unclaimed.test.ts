@@ -532,7 +532,7 @@ describe('받은 건 대조', () => {
     riders: [{ riderId: 'r1', standardCode: 'SRG_01', riderName: '질병수술비', amount: 500000 }],
   };
   const cand = (o: Partial<DraftCandidate> = {}): DraftCandidate => ({
-    key: 'p1|SRG_01|2025-03-12|가나병원',
+    key: 'p1|SRG_01|2025-03-12|가나병원|r1',
     tier: 'claimable',
     policyId: 'p1',
     riderId: 'r1',
@@ -572,7 +572,7 @@ describe('받은 건 대조', () => {
   });
 
   it('대상 아님으로 뺀 key 는 dismissed 로 제외', () => {
-    const r = apply(cand(), { dismissedKeys: ['p1|SRG_01|2025-03-12|가나병원'] });
+    const r = apply(cand(), { dismissedKeys: ['p1|SRG_01|2025-03-12|가나병원|r1'] });
     expect(r).toMatchObject({ excluded: { reason: 'dismissed' } });
   });
 
@@ -836,5 +836,132 @@ describe('findUnclaimed', () => {
     const b = findUnclaimed(input({ visits: [...visits].reverse().concat(visits[1]!), policies }));
     expect(b).toEqual(a);
     expect(a.candidates.length).toBeGreaterThan(0);
+  });
+});
+
+describe('최종 리뷰 보정', () => {
+  const TODAY = '2026-12-07';
+  const visit = (o: Partial<MedicalVisit> & { id: string; date: string }): MedicalVisit => ({
+    provider: '가나의원',
+    providerGrade: 'clinic',
+    careType: 'outpatient',
+    days: 1,
+    kcd: 'J00',
+    diseaseName: '감기',
+    medicine: '양방',
+    totalCost: 50000,
+    coveredSelfPay: 30000,
+    nonCoveredSelfPay: null,
+    source: 'manual',
+    ...o,
+  });
+  const policy = (o: Partial<UnclaimedPolicy> & { riders: UnclaimedPolicy['riders'] }): UnclaimedPolicy => ({
+    policyId: 'p1',
+    insurerName: '가나생명',
+    productName: '테스트보험',
+    startDate: '2022-01-01',
+    endDate: null,
+    silsonGeneration: 'gen4',
+    ...o,
+  });
+  const rider = (standardCode: string, amount: number, riderId = `r-${standardCode}`) => ({
+    riderId,
+    standardCode,
+    riderName: standardCode,
+    amount,
+  });
+  const input = (o: Partial<UnclaimedInput>): UnclaimedInput => ({
+    today: TODAY,
+    visits: [],
+    procedures: [],
+    policies: [],
+    payments: [],
+    priorClaims: [],
+    dismissedKeys: [],
+    ...o,
+  });
+  const surgery = (date: string, provider: string, name: string): MedicalProcedure => ({
+    date,
+    provider,
+    name,
+    level: 'surgery',
+  });
+
+  it('수술: 입원 둘째 날 수술은 그 입원 진료 상병으로 원인을 정한다(기관 띄어쓰기 무시)', () => {
+    const visits = [
+      visit({ id: 'h', date: '2026-03-01', provider: 'A 병원', careType: 'inpatient', days: 5, kcd: 'S82.1', diseaseName: '경골 골절' }),
+    ];
+    const r = findUnclaimed(
+      input({
+        visits,
+        procedures: [surgery('2026-03-02', 'A병원', '경골 관혈적 정복술')],
+        policies: [policy({ riders: [rider('SRG_04', 500_000), rider('SRG_12', 300_000)] })],
+      }),
+    );
+    const srg = r.candidates.filter((c) => c.standardCode.startsWith('SRG_'));
+    expect(srg.map((c) => c.standardCode)).toEqual(['SRG_12']);
+    expect(srg[0]).toMatchObject({ tier: 'claimable', event: { date: '2026-03-02', kcd: 'S82.1' } });
+  });
+
+  it('수술: 진료 상병을 못 찾으면 질병·상해 수술비 모두 확인 필요', () => {
+    const r = findUnclaimed(
+      input({
+        procedures: [surgery('2026-03-02', 'A병원', '관혈적 정복술')],
+        policies: [policy({ riders: [rider('SRG_04', 500_000), rider('SRG_12', 300_000)] })],
+      }),
+    );
+    const srg = r.candidates.filter((c) => c.standardCode.startsWith('SRG_'));
+    expect(srg.map((c) => c.standardCode).sort()).toEqual(['SRG_04', 'SRG_12']);
+    for (const c of srg) {
+      expect(c.tier).toBe('needs_check');
+      expect(c.checks).toContain('질병·상해 구분 확인(상병 없음)');
+    }
+  });
+
+  it('같은 날 같은 기관 수술 2건은 특약마다 후보 1건이고 합계가 두 배가 아니다', () => {
+    const r = findUnclaimed(
+      input({
+        visits: [visit({ id: 's', date: '2025-04-01', kcd: 'K35.8' })],
+        procedures: [surgery('2025-04-01', '가나의원', '충수절제술'), surgery('2025-04-01', '가나 의원', '복강경 유착박리술')],
+        policies: [policy({ riders: [rider('SRG_04', 500_000)] })],
+      }),
+    );
+    const srg = r.candidates.filter((c) => c.standardCode === 'SRG_04');
+    expect(srg).toHaveLength(1);
+    expect(srg[0]!.reasons.join(' ')).toContain('충수절제술');
+    expect(srg[0]!.reasons.join(' ')).toContain('복강경 유착박리술');
+    expect(r.totals.claimable).toBe(500_000);
+  });
+
+  it('정액 후보 key 는 policyId|코드|사건일|기관|riderId, 같은 코드 특약 2개도 겹치지 않는다', () => {
+    const visits = [
+      visit({ id: 'a', date: '2025-03-10' }),
+      visit({ id: 's', date: '2025-04-01', kcd: 'K35.8', careType: 'inpatient', days: 3 }),
+      visit({ id: 'c', date: '2025-06-01', kcd: 'C50.9' }),
+      visit({ id: 'f', date: '2025-07-01', kcd: 'S82.0' }),
+    ];
+    const r = findUnclaimed(
+      input({
+        visits,
+        procedures: [surgery('2025-04-01', '가나의원', '충수절제술'), surgery('2025-04-01', '가나의원', '배액술')],
+        policies: [
+          policy({
+            riders: [
+              rider('SIL_03', 0),
+              rider('SRG_04', 500_000, 'r-a'),
+              rider('SRG_04', 300_000, 'r-b'),
+              rider('HSP_05', 30_000),
+              rider('CAN_01', 1_000_000),
+              rider('INJ_03', 100_000),
+            ],
+          }),
+        ],
+      }),
+    );
+    const keys = r.candidates.map((c) => c.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toContain('p1|SRG_04|2025-04-01|가나의원|r-a');
+    expect(keys).toContain('p1|SRG_04|2025-04-01|가나의원|r-b');
+    expect(keys).toContain('p1|SILSON|2025-03-10|가나의원');
   });
 });

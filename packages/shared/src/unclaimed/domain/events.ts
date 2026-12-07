@@ -18,6 +18,13 @@ function usable(visits: readonly MedicalVisit[], today: string): MedicalVisit[] 
   return dedupeVisits(visits).filter((v) => v.date <= today);
 }
 
+/** 기관 비교용 이름. 심평원 출력마다 띄어쓰기가 달라 공백을 뺀다. */
+export const providerKey = (provider: string): string => provider.replace(/\s+/g, '');
+
+/** 진료(입원이면 입원 기간)가 그 날을 덮는지. */
+const covers = (v: MedicalVisit, date: string): boolean =>
+  v.date <= date && date <= addDays(v.date, Math.max(v.days, 1) - 1);
+
 const isPharmacyLine = (v: MedicalVisit): boolean => v.careType === 'pharmacy' || isPharmacy(v.provider);
 
 const sumOrNull = (xs: readonly (number | null)[]): number | null =>
@@ -181,7 +188,7 @@ export function buildFixedEvents(
   // 같은 날·기관·이름이 겹친 수술 줄은 한 건으로 본다.
   const seenProc = new Set<string>();
   const procs = procedures.filter((p) => {
-    const k = `${p.date}|${p.provider}|${p.name}`;
+    const k = `${p.date}|${providerKey(p.provider)}|${p.name}`;
     if (p.date > today || seenProc.has(k)) return false;
     seenProc.add(k);
     return true;
@@ -222,29 +229,32 @@ export function buildFixedEvents(
   if (burn.length) events.push(groupEvent('burn', 'burn', burn, procs));
 
   for (const p of procs) {
-    const same = care.find((v) => v.date === p.date && v.provider === p.provider && v.kcd);
-    const base = same ?? care.find((v) => v.date === p.date && v.provider === p.provider);
-    const e: UnclaimedEvent = base
-      ? baseEvent('surgery', base)
-      : {
-          ...baseEvent('surgery', {
-            id: '',
-            date: p.date,
-            provider: p.provider,
-            providerGrade: null,
-            careType: 'outpatient',
-            days: 1,
-            kcd: null,
-            diseaseName: '',
-            medicine: '',
-            totalCost: null,
-            coveredSelfPay: null,
-            nonCoveredSelfPay: null,
-            source: 'manual',
-          }),
-          visitIds: [],
-        };
-    e.visitIds = care.filter((v) => v.date === p.date && v.provider === p.provider).map((v) => v.id);
+    // 심평원 기본 진료는 입원 시작일만 있어 입원 둘째 날 이후 수술은 같은 날 진료가 없다. 그 날을 덮는 진료에서 상병을 찾는다.
+    const at = care.filter((v) => providerKey(v.provider) === providerKey(p.provider) && covers(v, p.date));
+    const base = at.find((v) => v.date === p.date && v.kcd) ?? at.find((v) => v.kcd) ?? at[0];
+    const e: UnclaimedEvent = baseEvent(
+      'surgery',
+      base ?? {
+        id: '',
+        date: p.date,
+        provider: p.provider,
+        providerGrade: null,
+        careType: 'outpatient',
+        days: 1,
+        kcd: null,
+        diseaseName: '',
+        medicine: '',
+        totalCost: null,
+        coveredSelfPay: null,
+        nonCoveredSelfPay: null,
+        source: 'manual',
+      },
+    );
+    // 수술비 사건은 수술한 날 하루다(기한·대조도 그 날 기준).
+    e.date = p.date;
+    e.endDate = p.date;
+    e.provider = p.provider;
+    e.visitIds = at.map((v) => v.id);
     e.visitCount = e.visitIds.length;
     e.surgeryLevel = p.level;
     e.surgeryName = p.name;
