@@ -66,6 +66,35 @@ describe('findUnclaimedForCustomer', () => {
     expect(two.candidates).toEqual(one.candidates);
   });
 
+  it('겹치는 심평원 PDF 두 개의 같은 입원은 줄 번호가 달라도 한 번만 센다', async () => {
+    const stay = (seq: number): HiraHistory => ({
+      basic: [
+        {
+          seq,
+          date: '2025-06-20',
+          provider: '다라병원',
+          department: '외과',
+          visitType: '입원',
+          rawCode: 'AK358',
+          kcd: 'K35.8',
+          diseaseName: '급성 충수염',
+          medicine: '양방',
+          days: 5,
+          totalCost: 2500000,
+        },
+      ],
+      detail: [],
+      prescriptions: [],
+      summary: [],
+      printedOn: '2026-01-16',
+      warnings: [],
+    });
+    const r = await findUnclaimedForCustomer(sources({ medical: [hiraPdfSource(stay(3)), hiraPdfSource(stay(11))] }), TODAY);
+    const hsp = r.candidates.filter((c) => c.standardCode === 'HSP_05');
+    expect(hsp).toHaveLength(1);
+    expect(hsp[0]!.estimate.amount).toBe(150000);
+  });
+
   it('지급 내역 출처가 없거나 null 을 주면 unavailable, 빈 목록이면 checked', async () => {
     const none = await findUnclaimedForCustomer(sources({ payments: null }), TODAY);
     const nul = await findUnclaimedForCustomer(

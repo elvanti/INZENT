@@ -58,7 +58,7 @@ describe('fromHira', () => {
     expect(visits.every((v) => v.coveredSelfPay === null && v.nonCoveredSelfPay === null)).toBe(true);
     expect(visits.every((v) => v.providerGrade === null && v.source === 'hira_pdf')).toBe(true);
     expect(visits[0]).toMatchObject({
-      id: 'hira:1:2025-03-10:가나의원',
+      id: 'hira:2025-03-10|가나의원|외래|J00|1|40000#1',
       kcd: 'J00',
       diseaseName: '급성 비인두염',
       medicine: '양방',
@@ -67,6 +67,15 @@ describe('fromHira', () => {
     });
     expect(visits[2]).toMatchObject({ days: 5, kcd: 'K35.8' });
     expect(visits[3]!.kcd).toBeNull();
+  });
+
+  it('진료 id 는 내용으로 만든다: 줄 번호가 달라도 같은 줄은 같은 id, 한 PDF 안의 똑같은 두 줄은 다른 id', () => {
+    const row = { date: '2025-03-10', provider: '가나 의원' };
+    const a = fromHira({ ...history(), basic: [basic({ seq: 7, ...row })] }).visits;
+    const b = fromHira({ ...history(), basic: [basic({ seq: 1, date: '2025-03-10', provider: '가나의원' })] }).visits;
+    expect(a[0]!.id).toBe(b[0]!.id);
+    const twice = fromHira({ ...history(), basic: [basic({ seq: 1, ...row }), basic({ seq: 2, ...row })] }).visits;
+    expect(new Set(twice.map((v) => v.id)).size).toBe(2);
   });
 
   it('세부 진료 중 수술·확인 대상만 같은 날·기관·이름 중복 없이 뽑는다', () => {

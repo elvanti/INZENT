@@ -10,13 +10,30 @@ function careTypeOf(v: BasicVisit): MedicalVisit['careType'] {
   return v.visitType === '입원' ? 'inpatient' : 'outpatient';
 }
 
+const compact = (s: string): string => s.replace(/\s+/g, '');
+
+/**
+ * 진료 줄 id 를 내용으로 만든다. seq 는 PDF 마다 다시 매겨져 기간이 겹치는 PDF 두 개를 넣으면 같은 진료가 두 번 셌다.
+ * 한 PDF 안에 내용이 똑같은 줄이 여럿이면 순번(#n)으로 나눠, 다른 PDF 의 같은 줄과는 같은 id 가 되게 한다.
+ */
+function visitIds(basic: readonly BasicVisit[]): string[] {
+  const seen = new Map<string, number>();
+  return basic.map((v) => {
+    const content = [v.date, compact(v.provider), v.visitType, v.kcd ?? '', v.days, v.totalCost ?? ''].join('|');
+    const n = (seen.get(content) ?? 0) + 1;
+    seen.set(content, n);
+    return `hira:${content}#${n}`;
+  });
+}
+
 export function fromHira(history: HiraHistory): {
   visits: MedicalVisit[];
   procedures: MedicalProcedure[];
   dataRange: { from: string | null; to: string | null };
 } {
-  const visits: MedicalVisit[] = history.basic.map((v) => ({
-    id: `hira:${v.seq}:${v.date}:${v.provider}`,
+  const ids = visitIds(history.basic);
+  const visits: MedicalVisit[] = history.basic.map((v, i) => ({
+    id: ids[i]!,
     date: v.date,
     provider: v.provider,
     providerGrade: null, // PDF 에 기관 종별이 없다
@@ -37,7 +54,7 @@ export function fromHira(history: HiraHistory): {
   for (const d of history.detail) {
     const level = classifySurgery(d);
     if (!level) continue;
-    const key = `${d.date}|${d.provider}|${d.name}`;
+    const key = `${d.date}|${compact(d.provider)}|${d.name}`;
     if (seen.has(key)) continue;
     seen.add(key);
     procedures.push({ date: d.date, provider: d.provider, name: d.name, level });

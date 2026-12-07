@@ -12,7 +12,7 @@ export async function findUnclaimedForCustomer(sources: UnclaimedSources, today:
   ]);
   return findUnclaimed({
     today,
-    // 겹치는 진료는 id 가 같아 domain 의 dedupeVisits 가 합친다.
+    // 어댑터가 진료 id 를 내용으로 만들어 출처가 겹쳐도 같은 진료는 id 가 같고, domain 의 dedupeVisits 가 합친다.
     visits: medical.flatMap((m) => m.visits),
     procedures: medical.flatMap((m) => m.procedures),
     policies,
