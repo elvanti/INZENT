@@ -45,7 +45,7 @@ export interface CodefCredit4uData {
       resReasonForPayment: string;
       resPaidAmount: string;
       resPaymentDate: string;
-      resJudgeResult: string;
+      resJudgeResult?: string;
     }[];
   }[];
 }
@@ -139,7 +139,8 @@ export function fromCodefCredit4u(
   const payments = data.resActualLossPaymentList
     ? data.resActualLossPaymentList.flatMap((p) =>
         p.resDetailList
-          .filter((d) => !d.resJudgeResult.includes('부지급'))
+          // '일부지급' 같은 부분 지급은 지급이 있었다는 근거라 남긴다. 정확히 '부지급'만 뺀다.
+          .filter((d) => (d.resJudgeResult ?? '').trim() !== '부지급')
           .map((d) => ({
             insurerName: normalizeInsurerName(p.resCompanyNm),
             accidentDate: dateOrNull(p.resOccurDateTime.slice(0, 8)),

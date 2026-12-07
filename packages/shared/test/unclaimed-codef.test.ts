@@ -237,6 +237,26 @@ describe('fromCodefCredit4u', () => {
     ]);
   });
 
+  it('일부지급·판정 누락 지급은 남기고 정확히 부지급만 뺀다', () => {
+    const detail = { resType: '입원', resReasonForPayment: '질병입원의료비', resPaymentDate: '20250320', resPaidAmount: '0' };
+    const { payments } = run({
+      resActualLossPaymentList: [
+        {
+          resCompanyNm: '가나손해보험',
+          resPolicyNumber: '98****',
+          resInsuranceName: '테스트실손',
+          resOccurDateTime: '20250310093000',
+          resDetailList: [
+            { ...detail, resJudgeResult: '일부지급' },
+            { ...detail },
+            { ...detail, resJudgeResult: ' 부지급 ' },
+          ],
+        },
+      ],
+    });
+    expect(payments).toHaveLength(2);
+  });
+
   it('지급 목록 키가 없으면 null, 빈 배열이면 빈 배열', () => {
     expect(run({}).payments).toBeNull();
     expect(run({ resActualLossPaymentList: [] }).payments).toEqual([]);
