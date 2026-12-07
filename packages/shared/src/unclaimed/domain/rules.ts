@@ -1,7 +1,7 @@
 // 미청구 보험금 판정 기준표. 기간·KCD 범위·코드별 규칙은 모두 이 표에만 둔다(고칠 때 여기만 고친다).
 // verified: false 인 값은 표준약관·질병분류표로 확인하지 않은 값이다. 이 값이 판정에 쓰인 후보는 "청구 가능"이 될 수 없다.
-import { kcdInRange } from '../hira-disclosure/kcd.js';
-import type { SilsonGeneration } from '../silson/index.js';
+import { kcdInRange } from '../../hira-disclosure/kcd.js';
+import type { SilsonGeneration } from '../../silson/index.js';
 
 /** 표의 값 하나. verified=false 는 [확인필요]. */
 export interface RuleValue<T> {

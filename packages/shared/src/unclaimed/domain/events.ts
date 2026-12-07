@@ -1,6 +1,6 @@
 // 진료·수술 자료를 판정 규칙이 보는 사건 단위로 묶는다. 설계 §5.4~5.5.
-import { addDays, addMonths, chainIntervals } from '../hira-disclosure/dates.js';
-import { isPharmacy, kcdGroupKey } from '../hira-disclosure/kcd.js';
+import { addDays, addMonths, chainIntervals } from '../../hira-disclosure/dates.js';
+import { isPharmacy, kcdGroupKey } from '../../hira-disclosure/kcd.js';
 import { DIAGNOSIS_GROUPS, UNCLAIMED_COMMON, isInjuryKcd, kcdInGroup, type DiagnosisGroup } from './rules.js';
 import type { MedicalProcedure, MedicalVisit, UnclaimedEvent } from './types.js';
 

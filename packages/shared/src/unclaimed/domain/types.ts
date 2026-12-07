@@ -1,5 +1,5 @@
 // 미청구 보험금 판정 엔진의 입력·출력 모양. 설계: docs/superpowers/specs/2026-12-07-unclaimed-finder-engine-design.md §5.2~5.3
-import type { SilsonGeneration, SilsonGrade } from '../silson/index.js';
+import type { SilsonGeneration, SilsonGrade } from '../../silson/index.js';
 
 export interface UnclaimedInput {
   today: string; // YYYY-MM-DD
