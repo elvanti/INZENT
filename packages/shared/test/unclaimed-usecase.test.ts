@@ -176,3 +176,24 @@ describe('구조 경계', () => {
     }
   });
 });
+
+describe('공개 면', () => {
+  it('unclaimed/index.ts 는 정해진 이름만 내보낸다(내부 단계는 domain 파일에서 직접 가져온다)', async () => {
+    const api = await import('../src/unclaimed/index.js');
+    expect(Object.keys(api).sort()).toEqual(
+      [
+        'DIAGNOSIS_GROUPS',
+        'UNCLAIMED_COMMON',
+        'findUnclaimed',
+        'findUnclaimedForCustomer',
+        'fromHira',
+        'hiraPdfSource',
+        'inferSilsonGeneration',
+        'isInjuryKcd',
+        'kcdInGroup',
+        'normalizeInsurerName',
+        'ruleFor',
+      ].sort(),
+    );
+  });
+});

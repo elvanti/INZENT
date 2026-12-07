@@ -105,7 +105,9 @@ export type ExcludeReason =
   | 'already_paid'
   | 'dismissed'
   | 'duplicate_silson'
-  | 'no_amount';
+  | 'no_amount'
+  | 'rider_excluded_name' // 특약이 이름으로 빼는 수술(백내장 등)
+  | 'no_rider'; // 실손은 있으나 그 원인(상해/질병) 담보가 없음
 
 export interface ExcludedCandidate {
   key: string;

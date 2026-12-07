@@ -30,7 +30,7 @@ function drop(c: DraftCandidate, reason: ExcludedCandidate['reason'], detail: st
 }
 
 /**
- * 후보 하나를 대조한다. 같은 날 같은 보험사 지급이 있어도 다른 특약 후보는 빼지 않고 확인 필요로 낮춘다.
+ * 후보 하나를 대조한다. 사건 기간 중 같은 보험사 지급이 있어도 다른 특약 후보는 빼지 않고 확인 필요로 낮춘다.
  * 입력 후보는 바꾸지 않는다.
  */
 export function applyPaidAndClaims(
@@ -70,7 +70,7 @@ export function applyPaidAndClaims(
     if (normalizeInsurerName(p.insurerName) !== insurer) continue;
     if (p.accidentDate !== null) {
       if (p.accidentDate < start || p.accidentDate > end) continue;
-      add(`같은 날 ${p.amount === null ? '' : `${won(p.amount)} `}지급 있음 — 포함 여부 확인`);
+      add(`사건 기간 중 ${p.amount === null ? '' : `${won(p.amount)} `}지급 있음 — 포함 여부 확인`);
       if (p.amount !== null) {
         const silsonMatch =
           c.standardCode === 'SILSON' &&

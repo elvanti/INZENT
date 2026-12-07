@@ -74,6 +74,12 @@ interface Target {
   riderId: string | null;
 }
 
+const silsonTarget = (e: UnclaimedEvent): Target => ({
+  code: 'SILSON',
+  label: e.injury ? '실손 급여(상해)' : '실손 급여(질병)',
+  riderId: null,
+});
+
 const fixedTarget = (rider: Rider): Target => ({
   code: rider.standardCode,
   label: rider.riderName,
@@ -163,7 +169,7 @@ function build(
 
 function evaluateSilson(ctx: Ctx, rider: Rider, e: UnclaimedEvent): Evaluated | null {
   const { policy } = ctx;
-  const t: Target = { code: 'SILSON', label: e.injury ? '실손 급여(상해)' : '실손 급여(질병)', riderId: null };
+  const t = silsonTarget(e);
   const notes = new Notes();
   const early = commonExclusion(ctx, t, e, notes);
   if (early) return early;
@@ -184,9 +190,17 @@ function evaluateSilson(ctx: Ctx, rider: Rider, e: UnclaimedEvent): Evaluated | 
   if (e.coveredSelfPay === null) {
     notes.check('영수증 확인');
     if (e.careType === 'outpatient' && e.totalCost !== null) {
-      const min = SILSON_RULES[generation].outpatientMinDeductible.value[grade];
+      const minRule = SILSON_RULES[generation].outpatientMinDeductible;
+      const min = minRule.value[grade];
       if (e.totalCost < min) {
-        return excluded(ctx, t, e, 'below_deductible', `총진료비 ${won(e.totalCost)}이 최소 공제 ${won(min)} 미만`);
+        const unsure = minRule.verified ? '' : '(미확인 기준)';
+        return excluded(
+          ctx,
+          t,
+          e,
+          'below_deductible',
+          `총진료비 ${won(e.totalCost)}이 최소 공제 ${won(min)} 미만${unsure}`,
+        );
       }
     }
     return build(ctx, rider, t, e, notes, { amount: null, formula: '급여 본인부담금을 몰라 계산하지 못함' });
@@ -328,13 +342,18 @@ function evaluateSurgery(
     if (e.kind !== 'surgery') continue;
     // 상병을 못 찾은 수술은 원인을 모르므로 질병·상해 수술비 양쪽에 확인 필요로 낸다.
     if (e.kcd !== null && (e.injury ? 'injury' : 'disease') !== rule.cause) continue;
-    const name = e.surgeryName ?? '';
-    if (rule.excludeNames.some((x) => name.includes(x))) continue;
     const k = `${e.date}|${providerKey(e.provider)}`;
     groups.set(k, [...(groups.get(k) ?? []), e]);
   }
 
-  for (const list of groups.values()) {
+  const isExcludedName = (x: UnclaimedEvent): boolean =>
+    rule.excludeNames.some((n) => (x.surgeryName ?? '').includes(n));
+  for (const all of groups.values()) {
+    const list = all.filter((x) => !isExcludedName(x));
+    if (list.length === 0) {
+      out.push(excluded(ctx, t, all[0]!, 'rider_excluded_name', '백내장·대장용종 등 제외 수술'));
+      continue;
+    }
     const sorted = [...list].sort(
       (a, b) => cmp(a.provider, b.provider) || cmp(a.surgeryName ?? '', b.surgeryName ?? ''),
     );
@@ -426,7 +445,15 @@ export function evaluatePolicy(
   const diseaseRider = policy.riders.find((r) => r.standardCode === 'SIL_03');
   for (const e of silsonEvents) {
     const rider = e.injury ? injuryRider : diseaseRider;
-    if (!rider) continue;
+    if (!rider) {
+      // 실손이 아예 없는 계약은 남길 것이 없다. 실손은 있는데 원인 담보가 없을 때만 이유를 남긴다.
+      if (injuryRider || diseaseRider) {
+        out.push(
+          excluded(ctx, silsonTarget(e), e, 'no_rider', `해당 원인(${e.injury ? '상해' : '질병'}) 실손 담보 없음`),
+        );
+      }
+      continue;
+    }
     const r = evaluateSilson(ctx, rider, e);
     if (r) out.push(r);
   }

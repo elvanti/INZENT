@@ -123,4 +123,51 @@ describe('fromHira', () => {
     expect(silson.every((c) => c.tier === 'needs_check')).toBe(true);
     expect(r.dataRange).toEqual({ from: '2025-03-10', to: '2025-06-20' });
   });
+
+  it('상해: 입원 둘째 날 수술(기관 띄어쓰기 다름)은 상해수술비 청구 가능, 질병수술비 후보는 없다', () => {
+    const h = history();
+    const injury: HiraHistory = {
+      ...h,
+      basic: [
+        ...h.basic,
+        basic({
+          seq: 5,
+          date: '2025-09-01',
+          provider: '라마 정형외과',
+          department: '정형외과',
+          visitType: '입원',
+          rawCode: 'AS821',
+          kcd: 'S82.1',
+          diseaseName: '경골 근위부의 골절',
+          days: 7,
+          totalCost: 3200000,
+        }),
+      ],
+      detail: [...h.detail, detail({ seq: 7, date: '2025-09-02', provider: '라마정형외과', name: '경골 골절 관혈적 정복 및 내고정술' })],
+    };
+    const r = findUnclaimed({
+      ...fromHira(injury),
+      today: '2026-12-07',
+      policies: [
+        {
+          policyId: 'p1',
+          insurerName: '가나생명',
+          productName: '테스트보험',
+          startDate: '2022-01-01',
+          endDate: null,
+          silsonGeneration: 'gen4',
+          riders: [
+            { riderId: 'r-srg', standardCode: 'SRG_04', riderName: '질병수술비', amount: 500000 },
+            { riderId: 'r-inj', standardCode: 'SRG_12', riderName: '상해수술비', amount: 300000 },
+          ],
+        },
+      ],
+      payments: null,
+      priorClaims: [],
+      dismissedKeys: [],
+    });
+    const sept = r.candidates.filter((c) => c.event.date === '2025-09-02');
+    expect(sept.map((c) => [c.standardCode, c.tier])).toEqual([['SRG_12', 'claimable']]);
+    expect(sept[0]!.event.kcd).toBe('S82.1');
+  });
 });

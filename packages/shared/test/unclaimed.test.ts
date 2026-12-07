@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../src/hira-disclosure/dates.js';
 import type {
-  DraftCandidate,
-  Evaluated,
   MedicalProcedure,
   MedicalVisit,
   PaidRecord,
@@ -17,16 +15,14 @@ import {
   isInjuryKcd,
   kcdInGroup,
   ruleFor,
-  buildFixedEvents,
-  buildSilsonEvents,
-  dedupeVisits,
-  firstDiagnosisDate,
   calculateSilson,
-  evaluatePolicy,
   normalizeInsurerName,
-  applyPaidAndClaims,
   findUnclaimed,
 } from '../src/index.js';
+// 내부 단계는 공개 면에 없어 domain 파일에서 직접 가져온다.
+import { buildFixedEvents, buildSilsonEvents, dedupeVisits, firstDiagnosisDate } from '../src/unclaimed/domain/events.js';
+import { evaluatePolicy, type DraftCandidate, type Evaluated } from '../src/unclaimed/domain/evaluate.js';
+import { applyPaidAndClaims } from '../src/unclaimed/domain/match-paid.js';
 
 describe('unclaimed 기준표', () => {
   it('ETC·표에 없는 코드는 규칙이 없다', () => {
@@ -587,6 +583,7 @@ describe('받은 건 대조', () => {
     const c = cand1(apply(cand(), { payments: [paid({})] }));
     expect(c.tier).toBe('needs_check');
     expect(c.checks.join()).toContain('150,000원');
+    expect(c.checks).toContain('사건 기간 중 150,000원 지급 있음 — 포함 여부 확인');
     expect(c.checks.join()).not.toContain('받은 것으로 보임');
   });
 
@@ -622,10 +619,10 @@ describe('받은 건 대조', () => {
     expect(apply(bundle, { priorClaims: [{ ...pc, from: '2025-01-01' }] })).toMatchObject({ excluded: { reason: 'already_claimed' } });
   });
 
-  it('입원 기간 안 사고일 지급은 같은 날 지급으로 본다', () => {
+  it('입원 기간 안 사고일 지급은 사건 기간 중 지급으로 본다', () => {
     const inp = cand({ event: { ...cand().event, date: '2025-03-10', endDate: '2025-03-14', careType: 'inpatient', days: 5 } });
     const c = cand1(apply(inp, { payments: [paid({ accidentDate: '2025-03-13' })] }));
-    expect(c.checks.join()).toContain('같은 날');
+    expect(c.checks.join()).toContain('사건 기간 중');
   });
 
   it('사고일 없는 지급은 사건 끝 날짜 기준으로 180일을 잰다', () => {
@@ -1056,5 +1053,41 @@ describe('최종 리뷰 보정', () => {
     }
     const clean = findUnclaimed(input({ visits: [stay], procedures, policies: [policy({ riders })] }));
     expect(clean.candidates.filter((x) => x.standardCode !== 'SILSON').every((x) => x.tier === 'claimable')).toBe(true);
+  });
+
+  it('R17: 질병수술비(SRG_01) 제외 수술은 조용히 버리지 않고 excluded 에 남긴다', () => {
+    const r = findUnclaimed(
+      input({
+        visits: [visit({ id: 's', date: '2025-04-01', kcd: 'H25.9' })],
+        procedures: [surgery('2025-04-01', '가나의원', '백내장 수술')],
+        policies: [policy({ riders: [rider('SRG_01', 500_000)] })],
+      }),
+    );
+    expect(r.candidates.filter((c) => c.standardCode === 'SRG_01')).toEqual([]);
+    expect(r.excluded.filter((x) => x.standardCode === 'SRG_01')).toEqual([
+      expect.objectContaining({ reason: 'rider_excluded_name', detail: '백내장·대장용종 등 제외 수술' }),
+    ]);
+  });
+
+  it('R17: 원인에 맞는 실손 담보가 없으면 no_rider 로 남기고, 실손이 아예 없는 계약은 남기지 않는다', () => {
+    const visits = [visit({ id: 'a', date: '2025-03-10' })];
+    const r = findUnclaimed(input({ visits, policies: [policy({ riders: [rider('SIL_01', 0)] })] }));
+    expect(r.excluded).toEqual([
+      expect.objectContaining({ key: 'p1|SILSON|2025-03-10|가나의원', reason: 'no_rider', detail: '해당 원인(질병) 실손 담보 없음' }),
+    ]);
+    const none = findUnclaimed(input({ visits, policies: [policy({ riders: [rider('HSP_05', 30_000)] })] }));
+    expect(none.excluded).toEqual([]);
+  });
+
+  it('R17: 최소 공제가 미확인 값이면 below_deductible 사유에 (미확인 기준)을 붙인다', () => {
+    const visits = [visit({ id: 'a', date: '2025-03-10', coveredSelfPay: null, totalCost: 5000 })];
+    const gen3 = findUnclaimed(
+      input({ visits, policies: [policy({ startDate: '2018-01-01', silsonGeneration: 'gen3', riders: [rider('SIL_03', 0)] })] }),
+    );
+    expect(gen3.excluded[0]).toMatchObject({ reason: 'below_deductible' });
+    expect(gen3.excluded[0]!.detail).toContain('(미확인 기준)');
+    const gen4 = findUnclaimed(input({ visits, policies: [policy({ riders: [rider('SIL_03', 0)] })] }));
+    expect(gen4.excluded[0]).toMatchObject({ reason: 'below_deductible' });
+    expect(gen4.excluded[0]!.detail).not.toContain('미확인');
   });
 });
