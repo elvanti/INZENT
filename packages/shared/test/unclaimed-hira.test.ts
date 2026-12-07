@@ -43,6 +43,7 @@ const history = (): HiraHistory => ({
     detail({ seq: 3, date: '2025-06-21', provider: '다라병원', name: '창상처치' }), // 수술 아님
     detail({ seq: 4, date: '2025-06-22', provider: '다라병원', name: '관절경하 활막 생검술' }),
     detail({ seq: 5, date: '2025-03-10', provider: '가나의원', name: '감기약', category: '약제' }),
+    detail({ seq: 6, date: '2025-06-23', provider: '다라병원', name: '관절강내주사술' }), // 수술 이름은 아니지만 …술 → 확인 대상
   ],
   prescriptions: [],
   summary: [],
@@ -73,6 +74,7 @@ describe('fromHira', () => {
     expect(procedures).toEqual([
       { date: '2025-06-21', provider: '다라병원', name: '충수절제술', level: 'surgery' },
       { date: '2025-06-22', provider: '다라병원', name: '관절경하 활막 생검술', level: 'surgery' },
+      { date: '2025-06-23', provider: '다라병원', name: '관절강내주사술', level: 'check' },
     ]);
   });
 
@@ -108,6 +110,7 @@ describe('fromHira', () => {
     expect(claimable).toContain('SRG_04');
     expect(claimable).toContain('HSP_05');
     const silson = r.candidates.filter((c) => c.standardCode === 'SILSON');
+    expect(silson.length).toBeGreaterThan(0);
     expect(silson.every((c) => c.tier === 'needs_check')).toBe(true);
     expect(r.dataRange).toEqual({ from: '2025-03-10', to: '2025-06-20' });
   });
