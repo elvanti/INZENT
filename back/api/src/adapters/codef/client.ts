@@ -1,0 +1,133 @@
+// 코드에프(CODEF) 호출 어댑터. 요청 본문에는 주민번호·인증 정보가 실리므로 본문·토큰·클라이언트 비밀·응답 본문은
+// 로그와 오류 문구에 싣지 않는다(오류는 이유 하나만).
+
+export type CodefApi = 'medical' | 'insurance' | 'register';
+export interface CodefResult {
+  code: string;
+  message: string;
+  extraMessage: string;
+  data: unknown;
+}
+export interface CodefClient {
+  /** 요청 본문의 비밀번호·주민번호 등을 감쌀 RSA 공개키(base64 DER) */
+  readonly publicKey: string;
+  call(api: CodefApi, body: Record<string, unknown>): Promise<CodefResult>;
+}
+
+export class CodefError extends Error {
+  constructor(readonly reason: 'auth' | 'http' | 'format' | 'timeout') {
+    super(`codef error: ${reason}`);
+  }
+}
+
+const PATHS: Record<CodefApi, string> = {
+  medical: '/v1/kr/public/hw/hira-list/my-medical-information',
+  insurance: '/v1/kr/insurance/0001/credit4u/contract-info',
+  register: '/v1/kr/insurance/0001/credit4u/register',
+};
+const BASES = { demo: 'https://development.codef.io', prod: 'https://api.codef.io' } as const;
+const TOKEN_URL = 'https://oauth.codef.io/oauth/token';
+// 만료 직전에 쓰다 401 이 나지 않게 1분 일찍 새로 받는다
+const EARLY_MS = 60_000;
+
+export class HttpCodefClient implements CodefClient {
+  readonly publicKey: string;
+  private readonly clientId: string;
+  private readonly clientSecret: string;
+  private readonly base: string;
+  private readonly fetchImpl: typeof fetch;
+  private readonly now: () => number;
+  private readonly timeoutMs: number;
+  private token?: { value: string; expiresAt: number };
+  private pending?: Promise<string>;
+
+  constructor(opts: {
+    clientId: string;
+    clientSecret: string;
+    env: 'demo' | 'prod';
+    publicKey: string;
+    fetchImpl?: typeof fetch;
+    now?: () => number;
+    timeoutMs?: number;
+  }) {
+    this.clientId = opts.clientId;
+    this.clientSecret = opts.clientSecret;
+    this.base = BASES[opts.env];
+    this.publicKey = opts.publicKey;
+    this.fetchImpl = opts.fetchImpl ?? fetch;
+    this.now = opts.now ?? Date.now;
+    // 보험다보여·심평원 조회는 업체 쪽 수집이 길다
+    this.timeoutMs = opts.timeoutMs ?? 300_000;
+  }
+
+  private async send(url: string, init: RequestInit, httpReason: 'auth' | 'http'): Promise<Response> {
+    let res: Response;
+    try {
+      res = await this.fetchImpl(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
+    } catch (e) {
+      throw new CodefError(e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : httpReason);
+    }
+    if (!res.ok) throw new CodefError(httpReason);
+    return res;
+  }
+
+  private accessToken(): Promise<string> {
+    if (this.token && this.now() < this.token.expiresAt) return Promise.resolve(this.token.value);
+    // 동시에 여러 호출이 와도 토큰은 한 번만 받는다
+    this.pending ??= this.fetchToken().finally(() => {
+      this.pending = undefined;
+    });
+    return this.pending;
+  }
+
+  private async fetchToken(): Promise<string> {
+    const basic = Buffer.from(`${this.clientId}:${this.clientSecret}`).toString('base64');
+    const res = await this.send(
+      TOKEN_URL,
+      {
+        method: 'POST',
+        headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'grant_type=client_credentials&scope=read',
+      },
+      'auth',
+    );
+    let json: { access_token?: unknown; expires_in?: unknown };
+    try {
+      json = (await res.json()) as typeof json;
+    } catch {
+      throw new CodefError('auth');
+    }
+    if (typeof json.access_token !== 'string' || typeof json.expires_in !== 'number') throw new CodefError('auth');
+    this.token = { value: json.access_token, expiresAt: this.now() + json.expires_in * 1000 - EARLY_MS };
+    return json.access_token;
+  }
+
+  async call(api: CodefApi, body: Record<string, unknown>): Promise<CodefResult> {
+    const token = await this.accessToken();
+    const res = await this.send(
+      `${this.base}${PATHS[api]}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      'http',
+    );
+    try {
+      const parsed = JSON.parse(decodeURIComponent((await res.text()).replace(/\+/g, ' '))) as {
+        result?: { code?: unknown; message?: unknown; extraMessage?: unknown };
+        data?: unknown;
+      };
+      const r = parsed.result;
+      if (!r || typeof r.code !== 'string') throw new Error('format');
+      return {
+        code: r.code,
+        message: typeof r.message === 'string' ? r.message : '',
+        extraMessage: typeof r.extraMessage === 'string' ? r.extraMessage : '',
+        data: parsed.data,
+      };
+    } catch {
+      throw new CodefError('format');
+    }
+  }
+}

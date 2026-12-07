@@ -182,6 +182,14 @@ const Env = z
      * 없으면 두 검색이 503 search_unavailable
      */
     BZ_DATA_GO_KR_KEY: z.string().min(1).optional(),
+    /**
+     * 코드에프(CODEF) 미청구 조회. 클라이언트 ID·비밀·RSA 공개키(base64 DER)는 셋이 같이 있어야 켜진다. 없으면 조회 기능이 꺼진다.
+     * BZ_CODEF_ENV: demo(개발 서버, 기본)·prod
+     */
+    BZ_CODEF_CLIENT_ID: z.string().min(1).optional(),
+    BZ_CODEF_CLIENT_SECRET: z.string().min(1).optional(),
+    BZ_CODEF_PUBLIC_KEY: z.string().min(1).optional(),
+    BZ_CODEF_ENV: z.enum(['demo', 'prod']).default('demo'),
     /** 메일 어댑터(D-048). log: 개발 전용(본문·링크 토큰을 콘솔에 찍으므로 운영 금지), smtp: 운영(SES SMTP)·로컬 mailpit */
     BZ_MAILER: z.enum(['log', 'smtp']).optional(),
     BZ_SMTP_HOST: z.string().min(1).optional(),
@@ -324,6 +332,13 @@ const Env = z
         path: ['BZ_KMS_ACCESS_KEY_ID'],
         message: 'BZ_KMS_ACCESS_KEY_ID·BZ_KMS_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다',
       });
+    const codef = [e.BZ_CODEF_CLIENT_ID, e.BZ_CODEF_CLIENT_SECRET, e.BZ_CODEF_PUBLIC_KEY].filter(Boolean).length;
+    if (codef !== 0 && codef !== 3)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BZ_CODEF_CLIENT_ID'],
+        message: 'BZ_CODEF_CLIENT_ID·BZ_CODEF_CLIENT_SECRET·BZ_CODEF_PUBLIC_KEY 는 셋 다 주거나 셋 다 비운다',
+      });
     if (e.BZ_DEV_SEED === '1' && e.BZ_DEV_PGLITE !== '1')
       ctx.addIssue({
         code: 'custom',
@@ -356,6 +371,8 @@ const SECRET_KEYS = [
   'BZ_KMS_SECRET_ACCESS_KEY',
   'BZ_FAX_CRED_KEY',
   'BZ_DATA_GO_KR_KEY',
+  'BZ_CODEF_CLIENT_ID',
+  'BZ_CODEF_CLIENT_SECRET',
 ] as const;
 
 /** api 가 읽는 env 이름 전부(스키마 + 비밀 `_FILE` + 거부용 마이그레이터). tooling/compose 검사가 compose env 키와 대조한다 */

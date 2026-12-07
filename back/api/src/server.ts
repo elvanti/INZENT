@@ -1,5 +1,6 @@
 // API 서버 진입점. 개발: `pnpm --filter @inzent/api dev`(BZ_DEV_PGLITE=1이면 로컬 PostgreSQL 없이 인메모리 DB).
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
+import { HttpCodefClient } from './adapters/codef/client.js';
 import { DataGoKrClient } from './adapters/public-data/data-go-kr.js';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -218,6 +219,15 @@ export async function startServer(c: Config): Promise<Server> {
       formPdf,
       // 조직마다 자기 팝빌 키(설정 화면). 서버 키가 없으면 팩스 자동 전송·설정이 꺼진다
       publicData: c.BZ_DATA_GO_KR_KEY ? new DataGoKrClient(c.BZ_DATA_GO_KR_KEY) : undefined,
+      codef:
+        c.BZ_CODEF_CLIENT_ID && c.BZ_CODEF_CLIENT_SECRET && c.BZ_CODEF_PUBLIC_KEY
+          ? new HttpCodefClient({
+              clientId: c.BZ_CODEF_CLIENT_ID,
+              clientSecret: c.BZ_CODEF_CLIENT_SECRET,
+              publicKey: c.BZ_CODEF_PUBLIC_KEY,
+              env: c.BZ_CODEF_ENV,
+            })
+          : undefined,
       faxVendors: c.BZ_FAX_CRED_KEY ? new TenantFaxVendors(new LocalKeyProvider(c.BZ_FAX_CRED_KEY)) : undefined,
       webBaseUrl: c.BZ_WEB_BASE_URL,
       allowedOrigins: c.BZ_ALLOWED_ORIGINS,

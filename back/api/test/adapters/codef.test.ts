@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { CodefError, HttpCodefClient } from '../../src/adapters/codef/client';
+
+const enc = (v: unknown) => encodeURIComponent(JSON.stringify(v));
+const ok = { result: { code: 'CF-00000', message: '성공' }, data: { a: 1 } };
+
+type Call = { url: string; init: RequestInit };
+function fake(apiBody: () => Response = () => new Response(enc(ok))) {
+  const calls: Call[] = [];
+  let tokens = 0;
+  const fetchImpl = (async (url: string | URL, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    if (String(url).startsWith('https://oauth.codef.io/')) {
+      tokens += 1;
+      return new Response(JSON.stringify({ access_token: `tok${tokens}`, expires_in: 600 }));
+    }
+    return apiBody();
+  }) as typeof fetch;
+  return { calls, fetchImpl, tokenCount: () => tokens };
+}
+const mk = (f: ReturnType<typeof fake>, over: Partial<ConstructorParameters<typeof HttpCodefClient>[0]> = {}) =>
+  new HttpCodefClient({ clientId: 'id', clientSecret: 'sec', env: 'demo', publicKey: 'PK', fetchImpl: f.fetchImpl, ...over });
+
+describe('CODEF 클라이언트', () => {
+  it('토큰을 Basic 헤더로 받고 재사용하며, 응답을 풀어 준다', async () => {
+    const f = fake();
+    const c = mk(f);
+    const r = await c.call('medical', { x: 1 });
+    expect(r).toMatchObject({ code: 'CF-00000', message: '성공', data: { a: 1 } });
+    await c.call('insurance', {});
+    expect(f.tokenCount()).toBe(1);
+    const tokenCall = f.calls[0]!;
+    expect((tokenCall.init.headers as Record<string, string>).Authorization).toBe(
+      `Basic ${Buffer.from('id:sec').toString('base64')}`,
+    );
+    expect(String(tokenCall.init.body)).toBe('grant_type=client_credentials&scope=read');
+    expect(f.calls[1]!.url).toBe('https://development.codef.io/v1/kr/public/hw/hira-list/my-medical-information');
+    expect((f.calls[1]!.init.headers as Record<string, string>).Authorization).toBe('Bearer tok1');
+    expect(f.calls[2]!.url).toBe('https://development.codef.io/v1/kr/insurance/0001/credit4u/contract-info');
+  });
+
+  it('만료 1분 전이 지나면 토큰을 다시 받는다', async () => {
+    const f = fake();
+    let t = 0;
+    const c = mk(f, { now: () => t });
+    await c.call('register', {});
+    t = 539_000;
+    await c.call('register', {});
+    expect(f.tokenCount()).toBe(1);
+    t = 541_000;
+    await c.call('register', {});
+    expect(f.tokenCount()).toBe(2);
+    expect(f.calls.at(-1)!.url).toBe('https://development.codef.io/v1/kr/insurance/0001/credit4u/register');
+  });
+
+  it('prod 는 api.codef.io 를 쓴다', async () => {
+    const f = fake();
+    await mk(f, { env: 'prod' }).call('medical', {});
+    expect(f.calls[1]!.url.startsWith('https://api.codef.io/')).toBe(true);
+  });
+
+  it('+ 로 온 공백을 풀어 읽는다', async () => {
+    const f = fake(() => new Response(enc(ok).replace(/%20/g, '+')));
+    const body = { result: { code: 'CF-00000', message: 'a b' }, data: null };
+    const g = fake(() => new Response(enc(body).replace(/%20/g, '+')));
+    expect((await mk(g).call('medical', {})).message).toBe('a b');
+    expect((await mk(f).call('medical', {})).code).toBe('CF-00000');
+  });
+
+  it('HTTP 500 은 http 오류이고 메시지에 요청 값이 없다', async () => {
+    const f = fake(() => new Response('boom', { status: 500 }));
+    const err = await mk(f)
+      .call('medical', { identity: '9001011234567' })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CodefError);
+    expect((err as CodefError).reason).toBe('http');
+    expect(String((err as Error).message)).not.toContain('9001011234567');
+    expect(String((err as Error).message)).not.toContain('sec');
+  });
+
+  it('본문 형식이 이상하면 format, 토큰 실패는 auth', async () => {
+    const bad = fake(() => new Response('%E0%A4%A'));
+    await expect(mk(bad).call('medical', {})).rejects.toMatchObject({ reason: 'format' });
+    const authFail = (async () => new Response('no', { status: 401 })) as unknown as typeof fetch;
+    await expect(mk(fake(), { fetchImpl: authFail }).call('medical', {})).rejects.toMatchObject({ reason: 'auth' });
+  });
+
+  it('시간 초과는 timeout', async () => {
+    const hang = ((_u: unknown, init: RequestInit) =>
+      new Promise((_r, rej) => {
+        init.signal!.addEventListener('abort', () => rej(init.signal!.reason));
+      })) as unknown as typeof fetch;
+    await expect(mk(fake(), { fetchImpl: hang, timeoutMs: 20 }).call('medical', {})).rejects.toMatchObject({
+      reason: 'timeout',
+    });
+  });
+});

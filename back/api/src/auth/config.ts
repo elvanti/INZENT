@@ -23,6 +23,7 @@ export interface AuthDeps {
   faxVendors?: import('@inzent/server-core').TenantFaxVendors;
   /** 공공데이터포털 검색(질병코드·약). 없으면 두 검색이 503 */
   publicData?: import('../adapters/public-data/data-go-kr.js').PublicDataClient;
+  codef?: import('../adapters/codef/client.js').CodefClient;
   /** 재설정 링크의 웹 주소(예: https://app.example.com) */
   webBaseUrl: string;
   /** refresh·logout(쿠키만으로 동작)의 Origin 허용 목록(CSRF, stack §7-1a) */
