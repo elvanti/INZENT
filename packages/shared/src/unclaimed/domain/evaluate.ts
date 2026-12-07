@@ -165,7 +165,7 @@ function evaluateSilson(ctx: Ctx, rider: Rider, e: UnclaimedEvent): Evaluated | 
     notes.check('1세대 등 계산 기준 없음');
     return build(ctx, rider, code, label, e, notes, { amount: null, formula: '계산 기준 없음' });
   }
-  if (inferred) notes.check('세대 추정');
+  if (inferred) notes.reasons.push('세대 추정');
 
   const grade: SilsonGrade = e.providerGrade ?? 'clinic';
 
@@ -252,17 +252,29 @@ function evaluateDiagnosis(
       continue;
     }
 
-    let amount = rider.amount;
+    if (rider.amount <= 0) {
+      out.push(excluded(ctx, code, label, e, 'no_amount', '가입금액 없음'));
+      continue;
+    }
+    let amount: number | null = rider.amount;
     let formula = `가입금액 ${won(rider.amount)}`;
 
+    let waitingUnsure = false;
     if (rule.waitingDays) {
       const days = notes.use(rule.waitingDays);
       if (e.date < addDays(policy.startDate, days)) {
-        out.push(excluded(ctx, code, label, e, 'waiting_period', `면책 기간(계약일 + ${days}일) 안`));
-        continue;
+        if (rule.waitingDays.verified) {
+          out.push(excluded(ctx, code, label, e, 'waiting_period', `면책 기간(계약일 + ${days}일) 안`));
+          continue;
+        }
+        // 면책 기간이 상품마다 달라 제외하지 않고 확인으로 남긴다.
+        waitingUnsure = true;
+        amount = null;
+        formula = '면책 기간 확인 전';
+        notes.check('면책 기간일 수 있음(약관 확인)');
       }
     }
-    if (rule.reduction) {
+    if (rule.reduction && !waitingUnsure) {
       const days = notes.use(rule.reduction.days);
       const rate = notes.use(rule.reduction.rate);
       if (e.date < addDays(policy.startDate, days)) {
@@ -301,6 +313,10 @@ function evaluateSurgery(
       out.push(early);
       continue;
     }
+    if (rider.amount <= 0) {
+      out.push(excluded(ctx, code, label, e, 'no_amount', '가입금액 없음'));
+      continue;
+    }
     notes.reasons.push(`${e.provider} ${name}`);
     if (e.surgeryLevel === 'check') notes.check('수술인지 확인');
     if (rule.alwaysCheck) {
@@ -335,6 +351,10 @@ function evaluateInpatientDaily(
     const early = commonExclusion(ctx, code, label, e, notes);
     if (early) {
       out.push(early);
+      continue;
+    }
+    if (rider.amount <= 0) {
+      out.push(excluded(ctx, code, label, e, 'no_amount', '가입금액 없음'));
       continue;
     }
     notes.reasons.push(`${e.provider} 입원 ${e.date}~${e.endDate}(${e.days}일)`);

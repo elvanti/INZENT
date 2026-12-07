@@ -355,7 +355,8 @@ describe('평가', () => {
   it('세대를 모르면 계약일로 추정하고 확인 필요', () => {
     const v = visit({ id: 'a', date: '2025-03-10' });
     const c = cands(run(policy({ silsonGeneration: null, riders: [rider('SIL_03', 0)] }), [v]));
-    expect(c[0]!.checks).toContain('세대 추정');
+    expect(c[0]!.reasons).toContain('세대 추정');
+    expect(c[0]).toMatchObject({ tier: 'claimable', estimate: { amount: 20000 } });
     const old = cands(run(policy({ startDate: '2005-01-01', silsonGeneration: null, riders: [rider('SIL_03', 0)] }), [v]));
     expect(old[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: null } });
     expect(old[0]!.checks).toContain('1세대 등 계산 기준 없음');
@@ -374,15 +375,40 @@ describe('평가', () => {
   it('실손 입원도 계산하고 입원은 공제 없이 지급', () => {
     const v = visit({ id: 'h', date: '2026-03-10', careType: 'inpatient', days: 3, coveredSelfPay: 100000 });
     const c = cands(run(policy({ riders: [rider('SIL_03', 0)] }), [v]));
-    expect(c[0]!.estimate.amount).toBeGreaterThan(0);
+    const expected = calculateSilson({
+      generation: 'gen4',
+      careType: 'inpatient',
+      grade: 'clinic',
+      coveredSelfPay: 100000,
+      nonCovered: [],
+    });
+    expect(expected.totalDeductible).toBe(20000);
+    expect(expected.totalPayout).toBe(80000);
+    expect(c[0]!.estimate.amount).toBe(80000);
   });
 
   const cancerRider = rider('CAN_01', 30_000_000, '암진단비');
   const cancerPolicy = policy({ startDate: '2024-01-01', riders: [cancerRider] });
 
-  it('암: 면책 기간 안 → waiting_period', () => {
+  // 면책 기간이 verified:false 라 제외하지 않고 확인 필요로 둔다. verified:true 규칙으로 waiting_period 제외를 시험하려면
+  // 규칙을 주입해야 하는데 evaluatePolicy 는 ruleFor 표만 쓰므로 여기서는 미확인 경로만 시험한다.
+  it('암: 면책 기간 안(미확인 기준) → 제외 없이 확인 필요, 금액 없음', () => {
     const r = run(cancerPolicy, [visit({ id: 'c', date: '2024-02-01', kcd: 'C50.9' })]);
-    expect(excl(r).map((x) => x.reason)).toEqual(['waiting_period']);
+    expect(excl(r)).toEqual([]);
+    const c = cands(r);
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: null } });
+    expect(c[0]!.checks).toContain('면책 기간일 수 있음(약관 확인)');
+  });
+
+  it('가입금액이 0이면 no_amount 로 제외', () => {
+    const vs = [visit({ id: 'h', date: '2025-05-01', careType: 'inpatient', days: 5, kcd: 'K35.8' })];
+    const procs: MedicalProcedure[] = [{ date: '2025-05-01', provider: '가나의원', name: '충수절제술', level: 'surgery' }];
+    expect(excl(run(policy({ riders: [rider('HSP_05', 0)] }), vs)).map((x) => x.reason)).toEqual(['no_amount']);
+    expect(excl(run(policy({ riders: [rider('SRG_04', 0)] }), vs, procs)).map((x) => x.reason)).toEqual(['no_amount']);
+    const fx = [visit({ id: 'f1', date: '2025-02-01', kcd: 'S82.0' }), visit({ id: 'f2', date: '2025-02-10', kcd: 'S82.0' })];
+    expect(excl(run(policy({ riders: [rider('INJ_03', 0)] }), fx)).map((x) => x.reason)).toEqual(['no_amount']);
+    expect(cands(run(policy({ riders: [rider('INJ_03', 0)] }), fx))).toEqual([]);
   });
 
   it('암: 감액 기간 안 2회 → 확인 필요, 금액 절반', () => {
