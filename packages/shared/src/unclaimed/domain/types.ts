@@ -125,6 +125,7 @@ export interface UnclaimedEvent {
   kind: EventKind;
   date: string;
   endDate: string;
+  deadlineFrom: string; // 청구 기한(+3년)을 세는 날. 입원은 퇴원일, 진단은 진단일, 묶음 외래는 시효 안 첫 진료일
   provider: string;
   providerGrade: SilsonGrade | null;
   careType: 'inpatient' | 'outpatient';

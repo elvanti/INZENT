@@ -158,13 +158,13 @@ describe('사건', () => {
     expect(ev[1]).toMatchObject({ date: '2026-03-30', visitCount: 1 });
   });
 
-  it('실손: 청구 기한이 지난 금액 없는 외래는 묶기 전에 뺀다', () => {
+  it('실손: 시효 지난 금액 없는 외래도 묶되 key 날짜는 첫 진료, 기한·횟수·금액은 시효 안 진료로 센다', () => {
     const mk = (id: string, date: string) =>
       visit({ id, date, provider: '가나정형외과', kcd: 'M54.5', coveredSelfPay: null, totalCost: 5000 });
-    // old 는 3년이 지났고(2026-11-20 만료) a 와 19일 간격이라 그대로 이으면 사건 전체가 만료로 보인다.
+    // old 는 3년이 지났고(2026-11-20 만료) a 와 19일 간격. 묶음 전체가 만료로 보이면 안 되고(R2), key 는 시간이 지나도 같아야 한다.
     const ev2 = buildSilsonEvents([mk('old', '2023-11-20'), mk('a', '2023-12-10'), mk('b', '2026-11-20')], TODAY);
-    expect(ev2.map((e) => e.date)).toEqual(['2023-12-10', '2026-11-20']);
-    expect(ev2[0]!.visitCount).toBe(1);
+    expect(ev2.map((e) => e.date)).toEqual(['2023-11-20', '2026-11-20']);
+    expect(ev2[0]).toMatchObject({ deadlineFrom: '2023-12-10', visitCount: 1, totalCost: 5000, visitIds: ['a'] });
   });
 
   it('내일 날짜 진료는 어떤 사건에도 없다', () => {
@@ -963,5 +963,55 @@ describe('최종 리뷰 보정', () => {
     expect(keys).toContain('p1|SRG_04|2025-04-01|가나의원|r-a');
     expect(keys).toContain('p1|SRG_04|2025-04-01|가나의원|r-b');
     expect(keys).toContain('p1|SILSON|2025-03-10|가나의원');
+  });
+
+  it('진단 기한은 진단일 기준: 입원 진단 뒤 추적 외래가 있어도 기한이 늘지 않는다', () => {
+    const visits = [
+      visit({ id: 'c1', date: '2022-01-10', kcd: 'C16.9', careType: 'inpatient', days: 10 }),
+      visit({ id: 'c2', date: '2025-05-01', kcd: 'C16.9' }),
+    ];
+    const r = findUnclaimed(
+      input({ visits, policies: [policy({ startDate: '2020-01-01', riders: [rider('CAN_01', 30_000_000)] })] }),
+    );
+    expect(r.candidates.filter((c) => c.standardCode === 'CAN_01')).toEqual([]);
+    expect(r.excluded.find((x) => x.standardCode === 'CAN_01')).toMatchObject({ reason: 'expired' });
+  });
+
+  it('진단 후보의 사건 기간은 진단 진료 자기 기간이다(지급 대조용)', () => {
+    const visits = [
+      visit({ id: 'c1', date: '2025-01-10', kcd: 'C16.9', careType: 'inpatient', days: 5 }),
+      visit({ id: 'c2', date: '2025-08-01', kcd: 'C16.9' }),
+    ];
+    const r = findUnclaimed(
+      input({ visits, policies: [policy({ startDate: '2020-01-01', riders: [rider('CAN_01', 30_000_000)] })] }),
+    );
+    const c = r.candidates.find((x) => x.standardCode === 'CAN_01')!;
+    expect(c.event).toMatchObject({ date: '2025-01-10', endDate: '2025-01-14' });
+    expect(c.deadline).toBe('2028-01-10');
+  });
+
+  it('대상 아님으로 뺀 금액 없는 외래 묶음은 첫 진료가 시효를 넘겨도 다시 나오지 않는다', () => {
+    const mk = (id: string, date: string) =>
+      visit({ id, date, provider: '가나정형외과', kcd: 'M54.5', coveredSelfPay: null, totalCost: 30000 });
+    const visits = [mk('a', '2023-12-10'), mk('b', '2023-12-30')];
+    const policies = [policy({ riders: [rider('SIL_03', 0)] })];
+    const first = findUnclaimed(input({ visits, policies }));
+    const sil = first.candidates.filter((c) => c.standardCode === 'SILSON');
+    expect(sil).toHaveLength(1);
+    const key = sil[0]!.key;
+    const later = findUnclaimed(input({ today: '2026-12-25', visits, policies, dismissedKeys: [key] }));
+    expect(later.candidates.filter((c) => c.standardCode === 'SILSON')).toEqual([]);
+    expect(later.excluded.find((x) => x.key === key)).toMatchObject({ reason: 'dismissed' });
+  });
+
+  it('실손 묶음의 첫 진료가 시효를 넘겨도 뒤 진료가 시효 안이면 묶음은 만료가 아니다(R2)', () => {
+    const mk = (id: string, date: string) =>
+      visit({ id, date, provider: '가나정형외과', kcd: 'M54.5', coveredSelfPay: null, totalCost: 30000 });
+    const r = findUnclaimed(
+      input({ visits: [mk('old', '2023-11-20'), mk('a', '2023-12-10')], policies: [policy({ riders: [rider('SIL_03', 0)] })] }),
+    );
+    const sil = r.candidates.filter((c) => c.standardCode === 'SILSON');
+    expect(sil).toHaveLength(1);
+    expect(sil[0]).toMatchObject({ key: 'p1|SILSON|2023-11-20|가나정형외과', deadline: '2026-12-10' });
   });
 });

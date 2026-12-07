@@ -32,10 +32,12 @@ const sumOrNull = (xs: readonly (number | null)[]): number | null =>
 
 function baseEvent(kind: UnclaimedEvent['kind'], v: MedicalVisit): UnclaimedEvent {
   const inpatient = v.careType === 'inpatient';
+  const endDate = inpatient ? addDays(v.date, Math.max(v.days, 1) - 1) : v.date;
   return {
     kind,
     date: v.date,
-    endDate: inpatient ? addDays(v.date, Math.max(v.days, 1) - 1) : v.date,
+    endDate,
+    deadlineFrom: inpatient ? endDate : v.date,
     provider: v.provider,
     providerGrade: v.providerGrade,
     careType: inpatient ? 'inpatient' : 'outpatient',
@@ -101,7 +103,11 @@ export function buildSilsonEvents(visits: readonly MedicalVisit[], today: string
   );
 }
 
-/** 금액 없는 외래를 같은 기관·같은 병군끼리 이어 한 사건으로 만든다. 청구 기한이 지난 것은 먼저 뺀다. */
+/**
+ * 금액 없는 외래를 같은 기관·같은 병군끼리 이어 한 사건으로 만든다.
+ * 시효가 지난 진료도 묶음에 넣어 사건일(key)은 처음 진료로 고정한다. 빼고 묶으면 첫 진료가 시효를 넘길 때 key 가 바뀌어
+ * '대상 아님'으로 뺀 묶음이 다시 나온다. 대신 기한·횟수·금액은 시효 안 진료로만 세어 묶음 전체가 만료로 보이지 않게 한다(R2).
+ */
 function chainNoAmount(
   events: UnclaimedEvent[],
   today: string,
@@ -117,8 +123,6 @@ function chainNoAmount(
       keep.push(e);
       continue;
     }
-    // 오래된 한 건이 묶음 머리가 되어 전체가 만료로 보이는 것을 막는다.
-    if (today >= addMonths(e.date, years * 12)) continue;
     const key = `${e.provider}|${e.kcd ? kcdGroupKey(e.kcd) : ''}`;
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
@@ -129,12 +133,16 @@ function chainNoAmount(
     );
     for (const c of chains) {
       const members = list.filter((e) => e.date >= c.start && e.date <= c.end);
+      const live = members.filter((m) => today < addMonths(m.date, years * 12));
+      // 모두 시효가 지났으면 전원으로 세어 만료로 제외된 것이 보이게 한다.
+      const counted = live.length > 0 ? live : members;
       const head = { ...members[0]! };
-      head.visitIds = members.flatMap((m) => m.visitIds);
-      head.visitCount = members.reduce((s, m) => s + m.visitCount, 0);
-      head.totalCost = sumOrNull(members.map((m) => m.totalCost));
-      head.pharmacySelfPay = sumOrNull(members.map((m) => m.pharmacySelfPay));
+      head.visitIds = counted.flatMap((m) => m.visitIds);
+      head.visitCount = counted.reduce((s, m) => s + m.visitCount, 0);
+      head.totalCost = sumOrNull(counted.map((m) => m.totalCost));
+      head.pharmacySelfPay = sumOrNull(counted.map((m) => m.pharmacySelfPay));
       head.endDate = c.end;
+      head.deadlineFrom = counted[0]!.date;
       keep.push(head);
     }
   }
@@ -165,11 +173,9 @@ function groupEvent(
   procedures: readonly MedicalProcedure[],
 ): UnclaimedEvent {
   const first = members[0]!;
+  // 진단금은 진단일에 청구권이 생긴다. 추적 진료까지 늘리면 기한이 늘고 대조 기간이 넓어져, 사건 기간은 첫 진료 자기 기간으로 둔다.
   const e = baseEvent(kind, first);
-  e.endDate = members.reduce((m, v) => {
-    const end = baseEvent(kind, v).endDate;
-    return end > m ? end : m;
-  }, first.date);
+  e.deadlineFrom = first.date;
   e.visitIds = members.map((v) => v.id);
   e.visitCount = members.length;
   e.ruleGroup = groupId;
@@ -253,6 +259,7 @@ export function buildFixedEvents(
     // 수술비 사건은 수술한 날 하루다(기한·대조도 그 날 기준).
     e.date = p.date;
     e.endDate = p.date;
+    e.deadlineFrom = p.date;
     e.provider = p.provider;
     e.visitIds = at.map((v) => v.id);
     e.visitCount = e.visitIds.length;

@@ -114,10 +114,9 @@ function commonExclusion(ctx: Ctx, t: Target, e: UnclaimedEvent, notes: Notes): 
   return null;
 }
 
-/** 사건일(입원은 퇴원일) + 소멸시효. */
+/** 기한 기준일(사건마다 다름, UnclaimedEvent.deadlineFrom) + 소멸시효. */
 function deadlineOf(e: UnclaimedEvent, notes: Notes): string {
-  const base = e.careType === 'inpatient' ? e.endDate : e.date;
-  return addMonths(base, notes.use(UNCLAIMED_COMMON.claimYears) * 12);
+  return addMonths(e.deadlineFrom, notes.use(UNCLAIMED_COMMON.claimYears) * 12);
 }
 
 function build(
