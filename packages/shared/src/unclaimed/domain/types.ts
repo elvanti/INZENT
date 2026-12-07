@@ -47,7 +47,7 @@ export interface UnclaimedPolicy {
 /** 2단계 응답 모양이 정해지면 어댑터가 맞춘다. */
 export interface PaidRecord {
   insurerName: string;
-  accidentDate: string | null; // 사고·진료일
+  accidentDate: string | null; // 사고·진료일. 지급 내역은 실손 지급뿐(CODEF 내보험다보여 실손형 지급내역)
   paidDate: string | null;
   amount: number | null;
   description: string;
@@ -71,10 +71,11 @@ export interface UnclaimedResult {
 }
 
 /**
- * claimable: 받을 조건을 채우고 지급 내역 대조까지 마침(지급 내역을 받은 실손만).
- * confirm_claim: 받을 조건은 채웠으나 이미 받았는지 조회할 수 없음(정액 특약 전부, 지급 내역 없는 실손).
- *   CODEF 는 정액 지급 내역을 주지 않아, 설계사가 고객·보험사에 청구 여부를 확인한 뒤 청구한다.
- * needs_check: 약관·자료상 받을 수 있는지부터 확인할 것이 있음.
+ * 화면은 실손(standardCode 'SILSON')과 정액을 따로 보여 준다.
+ * 실손 — 지급 내역으로 청구 여부가 보이므로 claimable(청구 안 함)·needs_check(지급이 있거나 확인할 것 있음).
+ *   지급 내역을 받지 못했으면(payments null) claimable 대신 confirm_claim.
+ * 정액 — CODEF 가 정액 지급 내역을 주지 않아 모두 confirm_claim(계약 기간 중 특약으로 받을 수 있는 사고가 있었음,
+ *   이미 받았는지 확인 후 청구). 확인할 것이 있으면 checks 에 적는다.
  */
 export type UnclaimedTier = 'claimable' | 'confirm_claim' | 'needs_check';
 

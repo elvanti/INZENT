@@ -30,14 +30,13 @@ function drop(c: DraftCandidate, reason: ExcludedCandidate['reason'], detail: st
 }
 
 /**
- * 후보 하나를 대조한다. 사건 기간 중 같은 보험사 지급이 있어도 다른 특약 후보는 빼지 않고 확인 필요로 낮춘다.
- * 입력 후보는 바꾸지 않는다.
+ * 후보 하나를 대조한다. 지급 내역(실손 지급뿐)은 실손 후보에만 대어 확인 필요로 낮추고,
+ * 정액 후보에는 근거에 참고로만 남긴다(실손·정액은 따로 청구했을 수 있다). 입력 후보는 바꾸지 않는다.
  */
 export function applyPaidAndClaims(
   c: DraftCandidate,
   policy: UnclaimedPolicy,
   input: Pick<UnclaimedInput, 'payments' | 'priorClaims' | 'dismissedKeys'>,
-  riderAmount: number,
 ): { candidate: DraftCandidate } | { excluded: ExcludedCandidate } {
   if (input.dismissedKeys.includes(c.key)) return drop(c, 'dismissed', '대상 아님으로 뺀 항목');
 
@@ -65,27 +64,30 @@ export function applyPaidAndClaims(
   const lookaheadEnd = addDays(end, UNCLAIMED_COMMON.paidLookaheadDays.value);
   const tol = UNCLAIMED_COMMON.silsonPaidTolerance.value;
   const estimate = c.estimate.amount;
+  const reasons = [...c.reasons];
+  const samePaid = (input.payments ?? []).filter((p) => normalizeInsurerName(p.insurerName) === insurer);
 
-  for (const p of input.payments ?? []) {
-    if (normalizeInsurerName(p.insurerName) !== insurer) continue;
-    if (p.accidentDate !== null) {
-      if (p.accidentDate < start || p.accidentDate > end) continue;
-      add(`사건 기간 중 ${p.amount === null ? '' : `${won(p.amount)} `}지급 있음 — 포함 여부 확인`);
-      if (p.amount !== null) {
-        const silsonMatch =
-          c.standardCode === 'SILSON' &&
-          estimate !== null &&
-          estimate > 0 &&
-          Math.abs(p.amount - estimate) <= estimate * tol;
-        if (silsonMatch || (c.standardCode !== 'SILSON' && p.amount === riderAmount)) {
-          add('이 특약으로 받은 것으로 보임');
+  if (c.standardCode !== 'SILSON') {
+    // 지급 내역은 실손 지급뿐이다. 실손만 청구하고 정액은 안 했을 수 있어 정액 후보를 낮추지 않고 참고로만 남긴다.
+    for (const p of samePaid) {
+      if (p.accidentDate === null || p.accidentDate < start || p.accidentDate > end) continue;
+      const note = `같은 사고로 실손 지급 있음(${p.paidDate ?? p.accidentDate}) — 정액 청구 여부는 따로 확인`;
+      if (!reasons.includes(note)) reasons.push(note);
+    }
+  } else {
+    for (const p of samePaid) {
+      if (p.accidentDate !== null) {
+        if (p.accidentDate < start || p.accidentDate > end) continue;
+        add(`사건 기간 중 ${p.amount === null ? '' : `${won(p.amount)} `}실손 지급 있음 — 포함 여부 확인`);
+        if (p.amount !== null && estimate !== null && estimate > 0 && Math.abs(p.amount - estimate) <= estimate * tol) {
+          add('이 실손으로 받은 것으로 보임');
         }
+      } else if (p.paidDate !== null && p.paidDate >= start && p.paidDate <= lookaheadEnd) {
+        add('지급 내역과 대조 불확실');
       }
-    } else if (p.paidDate !== null && p.paidDate >= start && p.paidDate <= lookaheadEnd) {
-      add('지급 내역과 대조 불확실');
     }
   }
 
-  if (checks.length === c.checks.length) return { candidate: c };
-  return { candidate: { ...c, checks, tier: tierOf(checks) } };
+  if (checks.length === c.checks.length && reasons.length === c.reasons.length) return { candidate: c };
+  return { candidate: { ...c, reasons, checks, tier: tierOf(checks) } };
 }
