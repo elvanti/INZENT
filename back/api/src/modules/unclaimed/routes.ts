@@ -38,7 +38,7 @@ const isServerRejected = (e: unknown) => {
   return typeof c.severity === 'string' && typeof c.code === 'string' && /^[0-9A-Z]{5}$/.test(c.code);
 };
 
-/** 서울 날짜 yyyyMMdd(오늘, 3년 전). 2월 29일의 3년 전은 2월 28일 */
+/** 서울 날짜 yyyyMMdd(오늘, 5년 전). 고지의무가 5년을 보고 미청구는 엔진이 기한(3년)으로 거른다(spec §10). 2월 29일의 5년 전은 2월 28일 */
 function medicalRange(nowMs: number): { startDate: string; endDate: string } {
   const p = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Seoul',
@@ -48,7 +48,7 @@ function medicalRange(nowMs: number): { startDate: string; endDate: string } {
   }).format(nowMs);
   const [y, m, d] = p.split('-');
   const md = `${m}${d}` === '0229' ? '0228' : `${m}${d}`;
-  return { startDate: `${Number(y) - 3}${md}`, endDate: `${y}${m}${d}` };
+  return { startDate: `${Number(y) - 5}${md}`, endDate: `${y}${m}${d}` };
 }
 
 const LinkOut = z.object({
