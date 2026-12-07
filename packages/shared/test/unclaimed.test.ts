@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addDays } from '../src/hira-disclosure/dates.js';
 import type {
   DraftCandidate,
   Evaluated,
@@ -6,6 +7,7 @@ import type {
   MedicalVisit,
   PaidRecord,
   PriorClaim,
+  UnclaimedInput,
   UnclaimedPolicy,
 } from '../src/index.js';
 import {
@@ -23,6 +25,7 @@ import {
   evaluatePolicy,
   normalizeInsurerName,
   applyPaidAndClaims,
+  findUnclaimed,
 } from '../src/index.js';
 
 describe('unclaimed 기준표', () => {
@@ -637,5 +640,145 @@ describe('받은 건 대조', () => {
     apply(c, { payments: [paid({})] });
     expect(c.checks).toEqual([]);
     expect(c.tier).toBe('claimable');
+  });
+});
+
+describe('findUnclaimed', () => {
+  const TODAY = '2026-12-07';
+  const visit = (o: Partial<MedicalVisit> & { id: string; date: string }): MedicalVisit => ({
+    provider: '가나의원',
+    providerGrade: 'clinic',
+    careType: 'outpatient',
+    days: 1,
+    kcd: 'J00',
+    diseaseName: '감기',
+    medicine: '양방',
+    totalCost: 50000,
+    coveredSelfPay: 30000,
+    nonCoveredSelfPay: null,
+    source: 'manual',
+    ...o,
+  });
+  const policy = (o: Partial<UnclaimedPolicy> & { riders: UnclaimedPolicy['riders'] }): UnclaimedPolicy => ({
+    policyId: 'p1',
+    insurerName: '가나생명',
+    productName: '테스트보험',
+    startDate: '2022-01-01',
+    endDate: null,
+    silsonGeneration: 'gen4',
+    ...o,
+  });
+  const rider = (standardCode: string, amount: number, riderName = standardCode) => ({
+    riderId: `r-${standardCode}`,
+    standardCode,
+    riderName,
+    amount,
+  });
+  const input = (o: Partial<UnclaimedInput>): UnclaimedInput => ({
+    today: TODAY,
+    visits: [],
+    procedures: [],
+    policies: [],
+    payments: [],
+    priorClaims: [],
+    dismissedKeys: [],
+    ...o,
+  });
+
+  it('반목표 1: 같은 의원 감기 외래 50회(금액 모름)는 청구 가능 0건, 확인 필요 2건 이하', () => {
+    const visits = Array.from({ length: 50 }, (_, i) =>
+      visit({
+        id: `v${i}`,
+        date: addDays('2025-01-06', i * 7),
+        kcd: 'J06.9',
+        totalCost: null,
+        coveredSelfPay: null,
+      }),
+    );
+    const r = findUnclaimed(input({ visits, policies: [policy({ riders: [rider('SIL_03', 0)] })] }));
+    expect(r.candidates.filter((c) => c.tier === 'claimable')).toHaveLength(0);
+    expect(r.candidates.filter((c) => c.tier === 'needs_check').length).toBeLessThanOrEqual(2);
+  });
+
+  it('반목표 2: 유방암 진료 1회로 암진단비를 청구 가능으로 올리지 않는다', () => {
+    const visits = [visit({ id: 'a', date: '2025-03-10', kcd: 'C50.9', diseaseName: '유방암' })];
+    const r = findUnclaimed(input({ visits, policies: [policy({ riders: [rider('CAN_01', 30000000)] })] }));
+    expect(r.candidates.filter((c) => c.tier === 'claimable' && c.standardCode !== 'SILSON')).toHaveLength(0);
+  });
+
+  it('실손 두 계약이 같은 외래에 겹치면 후보 1건, 중복 가입 확인, 합계는 두 배가 아니다', () => {
+    const visits = [visit({ id: 'a', date: '2025-03-10' })];
+    const policies = [
+      policy({ policyId: 'p1', riders: [rider('SIL_03', 0)] }),
+      policy({ policyId: 'p2', insurerName: '다라화재', riders: [rider('SIL_03', 0)] }),
+    ];
+    const r = findUnclaimed(input({ visits, policies }));
+    const sil = r.candidates.filter((c) => c.standardCode === 'SILSON');
+    expect(sil).toHaveLength(1);
+    expect(sil[0]!.tier).toBe('needs_check');
+    expect(sil[0]!.checks.join(' ')).toMatch(/중복 가입/);
+    expect(r.totals.claimable).toBe(0);
+    expect(r.totals.needsCheck).toBe(20000);
+  });
+
+  it('금액이 모두 모르면 가장 먼저 가입한 계약의 후보를 남긴다', () => {
+    const visits = [visit({ id: 'a', date: '2025-03-10', coveredSelfPay: null, totalCost: null })];
+    const policies = [
+      policy({ policyId: 'pB', startDate: '2023-01-01', riders: [rider('SIL_03', 0)] }),
+      policy({ policyId: 'pA', startDate: '2022-06-01', riders: [rider('SIL_03', 0)] }),
+    ];
+    const r = findUnclaimed(input({ visits, policies }));
+    const sil = r.candidates.filter((c) => c.standardCode === 'SILSON');
+    expect(sil.map((c) => c.policyId)).toEqual(['pA']);
+  });
+
+  it('지급 내역이 null 이면 paymentCheck 는 unavailable', () => {
+    expect(findUnclaimed(input({ payments: null })).paymentCheck).toBe('unavailable');
+    expect(findUnclaimed(input({ payments: [] })).paymentCheck).toBe('checked');
+  });
+
+  it('ETC 특약은 보류 항목, 표에 없는 코드는 판정 규칙 없음으로 notEvaluated', () => {
+    const r = findUnclaimed(
+      input({ policies: [policy({ riders: [rider('HSP_08', 10000), rider('ETC_01', 10000)] })] }),
+    );
+    expect(r.notEvaluated).toEqual([
+      { policyId: 'p1', riderId: 'r-ETC_01', riderName: 'ETC_01', reason: '보류 항목' },
+      { policyId: 'p1', riderId: 'r-HSP_08', riderName: 'HSP_08', reason: '판정 규칙 없음' },
+    ]);
+  });
+
+  it('dataRange 는 진료 최소·최대 날짜', () => {
+    const visits = [visit({ id: 'a', date: '2025-03-10' }), visit({ id: 'b', date: '2024-01-02' })];
+    expect(findUnclaimed(input({ visits })).dataRange).toEqual({ from: '2024-01-02', to: '2025-03-10' });
+    expect(findUnclaimed(input({})).dataRange).toEqual({ from: null, to: null });
+  });
+
+  it('기한 임박 후보가 금액 큰 비긴급 후보보다 앞에 온다', () => {
+    const visits = [
+      visit({ id: 'a', date: '2023-12-20' }), // 기한 2026-12-20 → 임박
+      visit({ id: 'b', date: '2025-06-10', coveredSelfPay: 900000, totalCost: 1000000 }),
+    ];
+    const r = findUnclaimed(input({ visits, policies: [policy({ riders: [rider('SIL_03', 0)] })] }));
+    expect(r.candidates.length).toBeGreaterThanOrEqual(2);
+    expect(r.candidates[0]!.urgent).toBe(true);
+    expect(r.candidates[1]!.urgent).toBe(false);
+    expect(r.candidates[1]!.estimate.amount!).toBeGreaterThan(r.candidates[0]!.estimate.amount!);
+  });
+
+  it('visits 순서를 뒤집고 같은 id 줄을 중복해도 결과가 같다', () => {
+    const visits = [
+      visit({ id: 'a', date: '2025-03-10' }),
+      visit({ id: 'b', date: '2025-04-10', kcd: 'S82.0', diseaseName: '골절' }),
+      visit({ id: 'c', date: '2025-05-01', careType: 'inpatient', days: 5, kcd: 'K35.8', providerGrade: 'general' }),
+      visit({ id: 'd', date: '2025-06-01', kcd: 'C50.9' }),
+    ];
+    const policies = [
+      policy({ policyId: 'p1', riders: [rider('SIL_03', 0), rider('SIL_01', 0), rider('CAN_01', 1000000), rider('HSP_05', 30000)] }),
+      policy({ policyId: 'p2', insurerName: '다라화재', riders: [rider('SIL_03', 0), rider('ETC_01', 1), rider('HSP_08', 1)] }),
+    ];
+    const a = findUnclaimed(input({ visits, policies }));
+    const b = findUnclaimed(input({ visits: [...visits].reverse().concat(visits[1]!), policies }));
+    expect(b).toEqual(a);
+    expect(a.candidates.length).toBeGreaterThan(0);
   });
 });
