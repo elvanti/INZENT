@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 진료 기록 × 계약·특약 × 지급·청구 이력에서 "청구 가능 / 확인 필요" 미청구 후보를 내는 순수 엔진 `findUnclaimed`와 심평원 PDF 어댑터 `fromHira`를 `packages/shared`에 만든다.
+**Goal:** 진료 기록 × 계약·특약 × 지급·청구 이력에서 "청구 가능 / 확인 필요" 미청구 후보를 내는 순수 판정 핵심(`domain/findUnclaimed`), 포트와 유스케이스(`application/`), 심평원 PDF 어댑터(`adapters/hira-pdf`)를 `packages/shared/src/unclaimed` 모듈로 만든다(모듈러 모놀리스 + 헥사고날).
 
 **Architecture:** 진료 기록을 먼저 "사건"(실손 진료, 진단, 골절 사고, 수술, 입원)으로 만들고, 계약의 특약마다 규칙표(`rules.ts`)로 사건을 평가해 후보를 만든 뒤, 이미 받은 건 대조와 실손 중복 정리를 거쳐 정렬한다. 기준값은 모두 `rules.ts`의 `{ value, verified }`로 두고, 미확인 값이 쓰인 후보는 "청구 가능"이 될 수 없다.
 
@@ -34,24 +34,29 @@
 
 | 파일 | 책임 |
 |---|---|
-| `packages/shared/src/unclaimed/types.ts` | 입력·사건·출력 타입(설계 §5.2·5.3 그대로 + 내부 `UnclaimedEvent`) |
-| `packages/shared/src/unclaimed/rules.ts` | 기준표: 공통 기간값, KCD 군, 표준 코드별 규칙, 실손 세대 추정 |
-| `packages/shared/src/unclaimed/events.ts` | 진료·수술 → 사건 |
-| `packages/shared/src/unclaimed/evaluate.ts` | 특약 × 사건 → 후보 초안(계약 기간·시효·면책·확신·금액) |
-| `packages/shared/src/unclaimed/match-paid.ts` | 이미 받은 건·dismiss 대조, 보험사 이름 정규화 |
-| `packages/shared/src/unclaimed/find.ts` | `findUnclaimed` 조립: 실손 중복 정리, 정렬, 합계, notEvaluated |
-| `packages/shared/src/unclaimed/from-hira.ts` | `HiraHistory` → `{ visits, procedures, dataRange }` |
-| `packages/shared/src/unclaimed/index.ts` | 공개 면 |
+| `packages/shared/src/unclaimed/domain/types.ts` | 입력·사건·출력 타입(설계 §5.2·5.3 그대로 + 내부 `UnclaimedEvent`) |
+| `packages/shared/src/unclaimed/domain/rules.ts` | 기준표: 공통 기간값, KCD 군, 표준 코드별 규칙, 실손 세대 추정 |
+| `packages/shared/src/unclaimed/domain/events.ts` | 진료·수술 → 사건 |
+| `packages/shared/src/unclaimed/domain/evaluate.ts` | 특약 × 사건 → 후보 초안(계약 기간·시효·면책·확신·금액) |
+| `packages/shared/src/unclaimed/domain/match-paid.ts` | 이미 받은 건·dismiss 대조, 보험사 이름 정규화 |
+| `packages/shared/src/unclaimed/domain/find.ts` | `findUnclaimed` 조립: 실손 중복 정리, 정렬, 합계, notEvaluated |
+| `packages/shared/src/unclaimed/adapters/hira-pdf.ts` | `HiraHistory` → `{ visits, procedures, dataRange }`, Task 7에서 `MedicalRecordSource` 구현 추가 |
+| `packages/shared/src/unclaimed/application/ports.ts` | 들어오는 자료의 포트 |
+| `packages/shared/src/unclaimed/application/find-unclaimed-for-customer.ts` | 유스케이스 |
+| `packages/shared/src/unclaimed/index.ts` | 모듈의 유일한 공개 면 |
 | `packages/shared/src/index.ts` | `export * from './unclaimed/index.js';` 추가 |
 | `packages/shared/test/unclaimed.test.ts` | Task 1~5 테스트 |
 | `packages/shared/test/unclaimed-hira.test.ts` | Task 6 테스트 |
+| `packages/shared/test/unclaimed-usecase.test.ts` | Task 7 테스트 |
+
+**구조(설계 §5.1, 모듈러 모놀리스 + 헥사고날):** `domain/`은 순수 판정(입출력·시간·외부 API 모름), `application/`은 포트와 유스케이스, `adapters/`는 포트 구현. `domain/`은 `application/`·`adapters/`를 import 하지 않고, `application/`은 `adapters/`를 import 하지 않는다. 바깥은 `index.ts`로만 들어온다. Task 1·2는 처음에 `unclaimed/` 바로 아래에 만들어졌으므로 Task 3 Step 0에서 `domain/`으로 옮긴다.
 
 ---
 
 ### Task 1: 타입과 기준표
 
 **Files:**
-- Create: `packages/shared/src/unclaimed/types.ts`, `packages/shared/src/unclaimed/rules.ts`, `packages/shared/src/unclaimed/index.ts`
+- Create: `packages/shared/src/unclaimed/domain/types.ts`, `packages/shared/src/unclaimed/domain/rules.ts`, `packages/shared/src/unclaimed/index.ts`
 - Modify: `packages/shared/src/index.ts` (끝에 export 한 줄)
 - Test: `packages/shared/test/unclaimed.test.ts`
 
@@ -112,7 +117,7 @@
 ### Task 2: 사건 만들기
 
 **Files:**
-- Create: `packages/shared/src/unclaimed/events.ts`
+- Create: `packages/shared/src/unclaimed/domain/events.ts`
 - Test: `packages/shared/test/unclaimed.test.ts` (`describe('사건')`)
 
 **Interfaces:**
@@ -149,7 +154,7 @@
 ### Task 3: 특약 × 사건 평가
 
 **Files:**
-- Create: `packages/shared/src/unclaimed/evaluate.ts`
+- Create: `packages/shared/src/unclaimed/domain/evaluate.ts`
 - Test: `packages/shared/test/unclaimed.test.ts` (`describe('평가')`)
 
 **Interfaces:**
@@ -170,6 +175,7 @@
 - 입원일당: cause 같은 입원 사건마다 amount = 가입금액 × days.
 - 모든 후보: `deadline = addMonths(date, claimYears*12)`(입원은 `endDate` 기준), `today >= deadline` → excluded `expired`; `daysLeft = daysBetween(today, deadline)`, `urgent = daysLeft <= urgentDays`. 사용한 `RuleValue` 중 `verified:false`가 있으면 needs_check(사유: note).
 
+- [ ] **Step 0: 구조 옮기기(동작 변경 없음)** — `git mv`로 `unclaimed/types.ts`·`rules.ts`·`events.ts`를 `unclaimed/domain/`으로 옮기고 import 경로(`../silson/...` → `../../silson/...` 등)와 `unclaimed/index.ts`의 export를 고친다. 기존 테스트 21개 PASS, typecheck 통과 확인 후 커밋 `refactor(shared): 미청구 판정 핵심을 domain 으로 옮김`.
 - [ ] **Step 1: 실패하는 테스트**
   - gen4 실손(계약 2022-01-01), 의원 외래 급여 본인부담 30,000 → claimable, amount = `calculateSilson` totalPayout(20,000), key `p1|SILSON|…`.
   - 같은 조건 gen3 계약(2018-01-01) → needs_check(Review Focus 1).
@@ -189,7 +195,7 @@
 ### Task 4: 이미 받은 건 대조
 
 **Files:**
-- Create: `packages/shared/src/unclaimed/match-paid.ts`
+- Create: `packages/shared/src/unclaimed/domain/match-paid.ts`
 - Test: `packages/shared/test/unclaimed.test.ts` (`describe('받은 건 대조')`)
 
 **Interfaces:**
@@ -218,7 +224,7 @@
 ### Task 5: `findUnclaimed` 조립
 
 **Files:**
-- Create: `packages/shared/src/unclaimed/find.ts`
+- Create: `packages/shared/src/unclaimed/domain/find.ts`
 - Test: `packages/shared/test/unclaimed.test.ts` (`describe('findUnclaimed')`)
 
 **Interfaces:**
@@ -243,7 +249,7 @@
 ### Task 6: 심평원 PDF 어댑터
 
 **Files:**
-- Create: `packages/shared/src/unclaimed/from-hira.ts`
+- Create: `packages/shared/src/unclaimed/adapters/hira-pdf.ts`
 - Modify: `packages/shared/src/unclaimed/index.ts` (export 추가)
 - Test: `packages/shared/test/unclaimed-hira.test.ts`
 
@@ -262,3 +268,43 @@
 - [ ] **Step 3:** 구현
 - [ ] **Step 4:** `pnpm exec vitest run packages/shared/test/unclaimed.test.ts packages/shared/test/unclaimed-hira.test.ts` PASS, `pnpm --filter @inzent/shared typecheck`, `pnpm exec prettier --check packages/shared/src/unclaimed packages/shared/test/unclaimed*.test.ts`
 - [ ] **Step 5:** 커밋 `feat(shared): 심평원 진료 내역을 미청구 판정 입력으로 변환`
+
+### Task 7: 포트와 유스케이스
+
+**Files:**
+- Create: `packages/shared/src/unclaimed/application/ports.ts`, `packages/shared/src/unclaimed/application/find-unclaimed-for-customer.ts`
+- Modify: `packages/shared/src/unclaimed/adapters/hira-pdf.ts` (포트 구현 추가), `packages/shared/src/unclaimed/index.ts`
+- Test: `packages/shared/test/unclaimed-usecase.test.ts`
+
+**Interfaces:**
+- Consumes: Task 5 `findUnclaimed`, `UnclaimedInput`; Task 6 `fromHira`.
+- Produces:
+  ```ts
+  // application/ports.ts — 모두 비동기(이후 CODEF·암호화 저장 어댑터가 네트워크를 탄다)
+  interface MedicalRecordSource { load(): Promise<{ visits: MedicalVisit[]; procedures: MedicalProcedure[] }> }
+  interface PolicySource { load(): Promise<UnclaimedPolicy[]> }
+  /** 지급 내역을 받지 못하면 null 을 돌려준다(오류를 던지지 않는다). */
+  interface PaymentSource { load(): Promise<PaidRecord[] | null> }
+  interface ClaimHistorySource { load(): Promise<{ priorClaims: PriorClaim[]; dismissedKeys: string[] }> }
+  interface UnclaimedSources { medical: readonly MedicalRecordSource[]; policies: PolicySource;
+    payments: PaymentSource | null; history: ClaimHistorySource }
+
+  // application/find-unclaimed-for-customer.ts
+  function findUnclaimedForCustomer(sources: UnclaimedSources, today: string): Promise<UnclaimedResult>;
+
+  // adapters/hira-pdf.ts
+  function hiraPdfSource(history: HiraHistory): MedicalRecordSource;
+  ```
+
+규칙: 의료 자료 출처가 여럿이면(심평원 PDF + 이후 건보) visits·procedures를 이어 붙여 넘긴다(중복은 domain의 `dedupeVisits`가 같은 id로 처리). `payments`가 null이거나 그 `load()`가 null이면 `input.payments = null`. 출처의 `load()`가 던진 오류는 감싸지 않고 그대로 올린다(호출자가 화면에서 처리). `application/`은 `adapters/`를 import 하지 않는다.
+
+- [ ] **Step 1: 실패하는 테스트** — 메모리 가짜 포트로:
+  - 의료 출처 2개(같은 id 진료 1줄 겹침) + 질병수술비 계약 → 후보가 한 번만 나옴.
+  - `payments: null` → 결과 `paymentCheck: 'unavailable'`; `load()`가 null → 같음; `[]` → `'checked'`.
+  - 정책 출처 `load()`가 `new Error('조회 실패')`로 reject → `findUnclaimedForCustomer`도 같은 오류로 reject.
+  - `hiraPdfSource(h).load()` 결과가 `fromHira(h)`의 visits·procedures와 같음.
+  - 구조 검사: `application/*.ts`와 `domain/*.ts` 원문에 `adapters/` import가 없고, `domain/*.ts`에 `application/` import가 없음(`node:fs`로 파일을 읽어 정규식 검사).
+- [ ] **Step 2:** `pnpm exec vitest run packages/shared/test/unclaimed-usecase.test.ts` → FAIL
+- [ ] **Step 3:** 구현, `index.ts`에서 포트 타입·`findUnclaimedForCustomer`·`hiraPdfSource` 공개
+- [ ] **Step 4:** `pnpm exec vitest run packages/shared/test/unclaimed*.test.ts` PASS, typecheck, prettier
+- [ ] **Step 5:** 커밋 `feat(shared): 미청구 찾기 포트와 유스케이스`

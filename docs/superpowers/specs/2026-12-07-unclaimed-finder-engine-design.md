@@ -54,15 +54,15 @@
 
 ## 5. 설계
 
-### 5.1 위치
+### 5.1 위치와 구조(모듈러 모놀리스 + 헥사고날, 2026-12-07 사용자 요청)
 
-`packages/shared/src/unclaimed/`
-- `types.ts` 입력·출력 모양
-- `rules.ts` 판정 기준표(표준 보장 코드별 규칙, 공통 기간값)
-- `find.ts` `findUnclaimed(input)` 본체
-- `match-paid.ts` 이미 받은 건 대조
-- `from-hira.ts` `ParsedHiraDocument[]` → 입력 변환
-- `index.ts` 공개 면. `packages/shared/src/index.ts`에 추가
+`packages/shared/src/unclaimed/`는 한 모듈이고, 바깥은 `index.ts`로만 들어온다.
+
+- `domain/`(헥사곤 안쪽, 순수): `types.ts` 입력·출력 모양, `rules.ts` 판정 기준표, `events.ts` 사건, `evaluate.ts` 특약별 판정, `match-paid.ts` 이미 받은 건 대조, `find.ts` `findUnclaimed(input)`. 입출력·시간·외부 API를 모른다.
+- `application/`: `ports.ts`(들어오는 자료의 포트: `MedicalRecordSource`, `PolicySource`, `PaymentSource`, `ClaimHistorySource`), `find-unclaimed-for-customer.ts`(유스케이스: 포트에서 모아 `findUnclaimed` 호출).
+- `adapters/`: `hira-pdf.ts`(`MedicalRecordSource` 구현, 심평원 PDF). 이후 단계의 어댑터는 그 단계의 모듈에 둔다. CODEF 클라이언트는 `back/api/src/adapters/codef/`, 서버 중계는 `back/api/src/modules/unclaimed/`, 웹 쪽 포트 구현(우리 API 호출, 암호화 저장)은 `front/web/src/features/unclaimed/`.
+- 판정은 브라우저에서 하므로(§1 3단계) 유스케이스는 shared에 두고 웹이 어댑터를 끼워 실행한다.
+- `index.ts`가 `packages/shared/src/index.ts`에 export 된다. 다른 코드는 `domain/` 내부 파일을 직접 import 하지 않는다.
 
 ### 5.2 입력
 
