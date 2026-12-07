@@ -16,3 +16,5 @@ export { findUnclaimedForCustomer } from './application/find-unclaimed-for-custo
 export { fromHira, hiraPdfSource } from './adapters/hira-pdf.js';
 export { fromCodefHira } from './adapters/codef-hira.js';
 export type { CodefHiraData } from './adapters/codef-hira.js';
+export { fromCodefCredit4u } from './adapters/codef-credit4u.js';
+export type { CodefCredit4uData } from './adapters/codef-credit4u.js';

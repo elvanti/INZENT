@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { fromCodefHira, type CodefHiraData } from '../src/unclaimed/index.js';
+import { createCoverageMatcher } from '../src/coverage-analysis/match.js';
+import { SAMPLE_COVERAGE_MASTER } from '../src/coverage-analysis/master-sample.js';
+import {
+  fromCodefCredit4u,
+  fromCodefHira,
+  normalizeInsurerName,
+  type CodefCredit4uData,
+  type CodefHiraData,
+} from '../src/unclaimed/index.js';
 
 const line = (o: Partial<NonNullable<CodefHiraData['resBasicTreatList']>[number]> = {}) => ({
   resTreatStartDate: '20250310',
@@ -79,5 +87,165 @@ describe('fromCodefHira', () => {
     );
     expect(visits.map((v) => v.date)).toEqual(['2025-03-10', '2025-05-01']);
     expect(new Set(visits.map((v) => v.id)).size).toBe(2);
+  });
+});
+
+describe('fromCodefCredit4u', () => {
+  const matcher = createCoverageMatcher(SAMPLE_COVERAGE_MASTER);
+  const cover = (o: Record<string, string> = {}) => ({
+    resInsuredPerson: '홍*동',
+    resCoverageName: '질병수술비',
+    resCoverageAmount: '1,000,000',
+    resAgreementType: '특약',
+    resCoverageStatus: '정상',
+    ...o,
+  });
+  const flat = (o: Record<string, unknown> = {}) => ({
+    resCompanyNm: '가나손해보험',
+    resPolicyNumber: '12****',
+    resInsuranceName: '테스트건강',
+    commStartDate: '20230301',
+    commEndDate: '20991231',
+    resContractStatus: '정상',
+    resCoverageLists: [cover()],
+    ...o,
+  });
+  const silsonCover = (o: Record<string, string> = {}) => ({
+    commStartDate: '20200101',
+    commEndDate: '20240101',
+    resType: '급여',
+    resCoverageName: '질병입원의료비',
+    resCoverageAmount: '30,000,000',
+    resCoverageStatus: '정상',
+    ...o,
+  });
+  const silson = (o: Record<string, unknown> = {}) => ({
+    resCompanyNm: '가나손해보험',
+    resPolicyNumber: '98****',
+    resInsuranceName: '테스트실손',
+    resContractStatus: '정상',
+    resInsuredPerson: '홍*동',
+    resCoverageLists: [
+      silsonCover({ resCoverageName: '상해입원의료비', resCoverageAmount: '50,000,000' }),
+      silsonCover({ commEndDate: '종신' }),
+    ],
+    ...o,
+  });
+  const run = (d: CodefCredit4uData) => fromCodefCredit4u(d, matcher, '홍길동');
+
+  it('정액 계약과 특약을 바꾼다', () => {
+    expect(matcher.match('특약', '질병수술비')?.standardCode).toBe('SRG_04');
+    const { policies, payments, skipped } = run({ resFlatRateContractList: [flat()] });
+    expect(policies).toHaveLength(1);
+    expect(policies[0]).toMatchObject({
+      insurerName: normalizeInsurerName('가나손해보험'),
+      productName: '테스트건강',
+      startDate: '2023-03-01',
+      endDate: '2099-12-31',
+      silsonGeneration: null,
+    });
+    expect(policies[0]!.riders).toMatchObject([{ standardCode: 'SRG_04', amount: 1000000, riderName: '질병수술비' }]);
+    expect(payments).toBeNull();
+    expect(skipped).toEqual({ notInsured: 0, unmatchedRiders: 0 });
+  });
+
+  it('종신이면 종료일 null, 해지 계약도 포함한다', () => {
+    const { policies } = run({
+      resFlatRateContractList: [
+        flat({ commEndDate: '종신' }),
+        flat({ resPolicyNumber: '34****', resContractStatus: '해지', commEndDate: '20240630' }),
+      ],
+    });
+    expect(policies.map((p) => p.endDate)).toEqual([null, '2024-06-30']);
+  });
+
+  it('못 맞춘 특약은 빼고 센다', () => {
+    const { policies, skipped } = run({
+      resFlatRateContractList: [flat({ resCoverageLists: [cover(), cover({ resCoverageName: '알수없는보장xyz' })] })],
+    });
+    expect(policies[0]!.riders).toHaveLength(1);
+    expect(skipped.unmatchedRiders).toBe(1);
+  });
+
+  it('피보험자가 다른 보장은 빼고, 남는 특약이 없으면 계약을 센다', () => {
+    const { policies, skipped } = run({
+      resFlatRateContractList: [
+        flat({ resCoverageLists: [cover(), cover({ resInsuredPerson: '김*수' })] }),
+        flat({ resPolicyNumber: '56****', resCoverageLists: [cover({ resInsuredPerson: '홍*순' })] }),
+        flat({ resPolicyNumber: '78****', resCoverageLists: [cover({ resInsuredPerson: '홍*' })] }),
+      ],
+    });
+    expect(policies).toHaveLength(1);
+    expect(policies[0]!.riders).toHaveLength(1);
+    expect(skipped.notInsured).toBe(2);
+  });
+
+  it('실손 계약은 상해 SIL_01, 그 밖은 SIL_03, 날짜는 보장에서 모은다', () => {
+    const { policies } = run({ resActualLossContractList: [silson()] });
+    expect(policies).toHaveLength(1);
+    expect(policies[0]).toMatchObject({ startDate: '2020-01-01', endDate: null, silsonGeneration: null });
+    expect(policies[0]!.riders.map((r) => [r.standardCode, r.amount])).toEqual([
+      ['SIL_01', 50000000],
+      ['SIL_03', 30000000],
+    ]);
+  });
+
+  it('실손 종료일은 가장 늦은 보장 종료일', () => {
+    const { policies } = run({
+      resActualLossContractList: [
+        silson({
+          resCoverageLists: [
+            silsonCover(),
+            silsonCover({ commStartDate: '20210101', commEndDate: '20250101' }),
+          ],
+        }),
+      ],
+    });
+    expect(policies[0]).toMatchObject({ startDate: '2020-01-01', endDate: '2025-01-01' });
+  });
+
+  it('실손 피보험자가 다르면 계약을 센다', () => {
+    const { policies, skipped } = run({ resActualLossContractList: [silson({ resInsuredPerson: '김*수' })] });
+    expect(policies).toEqual([]);
+    expect(skipped.notInsured).toBe(1);
+  });
+
+  it('실손 지급 내역: 부지급은 빼고 날짜·금액을 바꾼다', () => {
+    const detail = { resType: '입원', resReasonForPayment: '질병입원의료비', resPaymentDate: '20250320' };
+    const { payments } = run({
+      resActualLossPaymentList: [
+        {
+          resCompanyNm: '가나손해보험',
+          resPolicyNumber: '98****',
+          resInsuranceName: '테스트실손',
+          resOccurDateTime: '20250310093000',
+          resDetailList: [
+            { ...detail, resPaidAmount: '1,200,000', resJudgeResult: '지급' },
+            { ...detail, resPaidAmount: '0', resJudgeResult: '부지급' },
+          ],
+        },
+      ],
+    });
+    expect(payments).toEqual([
+      {
+        insurerName: normalizeInsurerName('가나손해보험'),
+        accidentDate: '2025-03-10',
+        paidDate: '2025-03-20',
+        amount: 1200000,
+        description: '질병입원의료비',
+      },
+    ]);
+  });
+
+  it('지급 목록 키가 없으면 null, 빈 배열이면 빈 배열', () => {
+    expect(run({}).payments).toBeNull();
+    expect(run({ resActualLossPaymentList: [] }).payments).toEqual([]);
+  });
+
+  it('policyId 는 같은 입력이면 같고 회사|증권번호|시작일로 만든다', () => {
+    const a = run({ resFlatRateContractList: [flat()] }).policies[0]!;
+    const b = run({ resFlatRateContractList: [flat()] }).policies[0]!;
+    expect(a.policyId).toBe(b.policyId);
+    expect(a.policyId).toBe('credit4u:가나손해보험|12****|2023-03-01');
   });
 });

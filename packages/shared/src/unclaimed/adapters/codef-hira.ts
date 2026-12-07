@@ -2,6 +2,7 @@
 import { normalizeHiraCode } from '../../hira-disclosure/kcd.js';
 import type { BasicVisit, DetailItem, HiraHistory } from '../../hira-disclosure/types.js';
 import type { MedicalProcedure, MedicalVisit } from '../domain/types.js';
+import { amount, isoDate } from './codef-common.js';
 import { fromHira } from './hira-pdf.js';
 
 export interface CodefHiraData {
@@ -24,15 +25,6 @@ export interface CodefHiraData {
     resCodeName?: string;
   }[];
   resPrescribeDrugList?: unknown[];
-}
-
-/** '20250310' → '2025-03-10' */
-const isoDate = (s: string): string => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
-
-/** '3,000,000' → 3000000. 빈 값·숫자가 아닌 값은 null. */
-function amount(s: string): number | null {
-  const t = s.replace(/[,\s]/g, '');
-  return /^\d+$/.test(t) ? Number(t) : null;
 }
 
 export function fromCodefHira(
