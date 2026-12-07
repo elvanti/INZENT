@@ -79,6 +79,7 @@ export interface UnclaimedCandidate {
   label: string;
   event: {
     date: string;
+    endDate: string; // 단일일 사건은 date 와 같다. 입원·묶음 외래는 마지막 날
     provider: string;
     kcd: string | null;
     diseaseName: string;

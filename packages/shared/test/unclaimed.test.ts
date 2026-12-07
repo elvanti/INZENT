@@ -535,7 +535,7 @@ describe('받은 건 대조', () => {
     riderId: 'r1',
     standardCode: 'SRG_01',
     label: '질병수술비',
-    event: { date: '2025-03-12', provider: '가나병원', kcd: null, diseaseName: '', careType: 'outpatient', days: 1, visitIds: [] },
+    event: { date: '2025-03-12', endDate: '2025-03-12', provider: '가나병원', kcd: null, diseaseName: '', careType: 'outpatient', days: 1, visitIds: [] },
     estimate: { amount: 500000, formula: '가입금액 500,000원 × 1회' },
     deadline: '2028-03-12',
     daysLeft: 400,
@@ -563,6 +563,9 @@ describe('받은 건 대조', () => {
   it('보험사 이름 표기를 통일한다', () => {
     expect(normalizeInsurerName('현대해상화재보험(주)')).toBe(normalizeInsurerName('현대해상'));
     expect(normalizeInsurerName('삼성화재해상보험 주식회사')).toBe(normalizeInsurerName('삼성화재'));
+    expect(normalizeInsurerName('삼성화재해상보험')).toBe(normalizeInsurerName('삼성화재'));
+    expect(normalizeInsurerName('메리츠화재해상보험(주)')).toBe(normalizeInsurerName('메리츠화재'));
+    expect(normalizeInsurerName('KB손해보험')).toBe(normalizeInsurerName('KB손해보험(주)'));
   });
 
   it('대상 아님으로 뺀 key 는 dismissed 로 제외', () => {
@@ -605,6 +608,28 @@ describe('받은 건 대조', () => {
     expect(inside.tier).toBe('needs_check');
     expect(inside.checks.join()).toContain('대조 불확실');
     expect(outside.tier).toBe('claimable');
+  });
+
+  it('묶음 외래: 일부 기간만 청구됐으면 확인 필요, 전체를 덮으면 already_claimed', () => {
+    const bundle = cand({ event: { ...cand().event, date: '2025-01-03', endDate: '2025-01-20', days: 4 } });
+    const pc: PriorClaim = { insurerName: '현대해상', policyId: 'p1', from: '2025-01-15', to: '2025-01-31', source: 'inzent' };
+    const part = cand1(apply(bundle, { priorClaims: [pc] }));
+    expect(part.tier).toBe('needs_check');
+    expect(part.checks.join()).toContain('일부 기간 청구됨');
+    expect(apply(bundle, { priorClaims: [{ ...pc, from: '2025-01-01' }] })).toMatchObject({ excluded: { reason: 'already_claimed' } });
+  });
+
+  it('입원 기간 안 사고일 지급은 같은 날 지급으로 본다', () => {
+    const inp = cand({ event: { ...cand().event, date: '2025-03-10', endDate: '2025-03-14', careType: 'inpatient', days: 5 } });
+    const c = cand1(apply(inp, { payments: [paid({ accidentDate: '2025-03-13' })] }));
+    expect(c.checks.join()).toContain('같은 날');
+  });
+
+  it('사고일 없는 지급은 사건 끝 날짜 기준으로 180일을 잰다', () => {
+    const inp = cand({ event: { ...cand().event, date: '2025-03-01', endDate: '2025-03-31', careType: 'inpatient', days: 31 } });
+    // 끝+150일 = 2025-08-28 (시작+180일 밖이지만 끝+180일 안)
+    const c = cand1(apply(inp, { payments: [paid({ accidentDate: null, paidDate: '2025-08-28' })] }));
+    expect(c.checks.join()).toContain('대조 불확실');
   });
 
   it('원본 후보를 바꾸지 않는다', () => {

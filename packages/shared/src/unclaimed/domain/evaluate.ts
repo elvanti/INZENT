@@ -36,7 +36,7 @@ export function tierOf(checks: readonly string[]): 'claimable' | 'needs_check' {
   return checks.length > 0 ? 'needs_check' : 'claimable';
 }
 
-const won = (n: number): string => `${n.toLocaleString('ko-KR')}원`;
+export const won = (n: number): string => `${n.toLocaleString('ko-KR')}원`;
 
 /** 판정 하나를 만드는 동안 쌓는 근거·확인 사항. 기준값은 use()로만 꺼내 미확인 값을 빠짐없이 모은다. */
 class Notes {
@@ -136,6 +136,7 @@ function build(
       label,
       event: {
         date: e.date,
+        endDate: e.endDate,
         provider: e.provider,
         kcd: e.kcd,
         diseaseName: e.diseaseName,
