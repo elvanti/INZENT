@@ -5,3 +5,5 @@ export * from './domain/evaluate.js';
 export * from './domain/match-paid.js';
 export * from './domain/find.js';
 export * from './adapters/hira-pdf.js';
+export * from './application/ports.js';
+export * from './application/find-unclaimed-for-customer.js';

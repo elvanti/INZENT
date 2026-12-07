@@ -2,6 +2,7 @@
 import { classifySurgery } from '../../hira-disclosure/disclosure.js';
 import { isPharmacy } from '../../hira-disclosure/kcd.js';
 import type { BasicVisit, HiraHistory } from '../../hira-disclosure/types.js';
+import type { MedicalRecordSource } from '../application/ports.js';
 import type { MedicalProcedure, MedicalVisit } from '../domain/types.js';
 
 function careTypeOf(v: BasicVisit): MedicalVisit['careType'] {
@@ -44,4 +45,14 @@ export function fromHira(history: HiraHistory): {
 
   const dates = visits.map((v) => v.date).sort();
   return { visits, procedures, dataRange: { from: dates[0] ?? null, to: dates[dates.length - 1] ?? null } };
+}
+
+/** 심평원 PDF 이력을 진료 자료 포트로 감싼다. */
+export function hiraPdfSource(history: HiraHistory): MedicalRecordSource {
+  return {
+    load: async () => {
+      const { visits, procedures } = fromHira(history);
+      return { visits, procedures };
+    },
+  };
 }
