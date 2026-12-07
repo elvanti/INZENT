@@ -185,6 +185,7 @@ describe('공개 면', () => {
         'DIAGNOSIS_GROUPS',
         'UNCLAIMED_COMMON',
         'findUnclaimed',
+        'codefHiraHistory',
         'findUnclaimedForCustomer',
         'fromCodefCredit4u',
         'fromCodefHira',

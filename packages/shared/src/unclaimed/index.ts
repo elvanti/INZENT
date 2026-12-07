@@ -14,7 +14,7 @@ export { normalizeInsurerName } from './domain/match-paid.js';
 export type * from './application/ports.js';
 export { findUnclaimedForCustomer } from './application/find-unclaimed-for-customer.js';
 export { fromHira, hiraPdfSource } from './adapters/hira-pdf.js';
-export { fromCodefHira } from './adapters/codef-hira.js';
+export { codefHiraHistory, fromCodefHira } from './adapters/codef-hira.js';
 export type { CodefHiraData } from './adapters/codef-hira.js';
 export { fromCodefCredit4u } from './adapters/codef-credit4u.js';
 export type { CodefCredit4uData } from './adapters/codef-credit4u.js';

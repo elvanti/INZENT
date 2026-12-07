@@ -3,6 +3,7 @@ import { createCoverageMatcher } from '../src/coverage-analysis/match.js';
 import { SAMPLE_COVERAGE_MASTER } from '../src/coverage-analysis/master-sample.js';
 import {
   fromCodefCredit4u,
+  codefHiraHistory,
   fromCodefHira,
   normalizeInsurerName,
   type CodefCredit4uData,
@@ -316,5 +317,30 @@ describe('fromCodefHira 기관 등급(2026-12-08 사용자 결정: 추천 방식
       { from: '2023-12-08', to: '2026-12-08' },
     );
     expect(visits.map((v) => v.providerGrade)).toEqual(['clinic', 'clinic', 'tertiary', 'tertiary', 'tertiary']);
+  });
+});
+
+describe('codefHiraHistory(고지의무 입력, spec §10)', () => {
+  it('기본진료·세부진료·처방을 HiraHistory 로, 상병명 (양방) 접두·약국 코드도 PDF 와 같게', () => {
+    const h = codefHiraHistory([
+      {
+        resBasicTreatList: [line({ resDiseaseName: '(양방)담석', resDepartment: '외과' }), line({ resDiseaseCode: '', resTreatType: '외래', resVisitDays: '' })],
+        resDetailTreatList: [{ resTreatStartDate: '20250310', resHospitalName: '가나병원', resTreatType: '처치 및 수술', resCodeName: '복강경 담낭절제술' }],
+        resPrescribeDrugList: [
+          { resTreatStartDate: '20250312', resHospitalName: '다라약국', resTreatType: '처방조제', resDrugName: '졸피뎀정', resIngredients: '졸피뎀타르타르산염', resOneDose: '1', resDailyDosesNumber: '1', resTotalDosingdays: '30' },
+        ],
+      },
+      null as never,
+    ]);
+    expect(h.basic[0]).toMatchObject({ seq: 1, date: '2025-03-10', provider: '가나병원', department: '외과', visitType: '입원', kcd: 'K80.2', diseaseName: '담석', medicine: '양방', days: 5, totalCost: 3000000 });
+    expect(h.basic[1]).toMatchObject({ seq: 2, kcd: null, visitType: '외래', days: 1 });
+    expect(h.detail[0]).toMatchObject({ date: '2025-03-10', category: '처치 및 수술', name: '복강경 담낭절제술' });
+    expect(h.prescriptions[0]).toEqual({ seq: 1, date: '2025-03-12', provider: '다라약국', dispenseType: '처방조제', drugName: '졸피뎀정', ingredient: '졸피뎀타르타르산염', dose: '1', timesPerDay: '1', totalDays: 30 });
+    expect(h.printedOn).toBeNull();
+  });
+  it('날짜를 못 읽는 줄은 빼고 경고에 남긴다', () => {
+    const h = codefHiraHistory({ resBasicTreatList: [line({ resTreatStartDate: '' })] });
+    expect(h.basic).toEqual([]);
+    expect(h.warnings.length).toBe(1);
   });
 });
