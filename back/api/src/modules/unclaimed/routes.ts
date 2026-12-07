@@ -406,11 +406,11 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               sql`select app.unclaimed_count_call(${hashToken(req.body.token)}::bytea, ${api}, ${twoWay})`,
             );
           }, req.body.token);
-          // 조회 기간은 1차 요청에서만 정한다(2way 는 1차 요청을 이어 가는 것이라 고객이 보낸 그대로)
+          // 조회 기간은 서버가 정한다. 2way 도 1차 파라미터를 다시 보내야 해서 같이 덮어쓴다(고객 값은 무시)
           const body = {
             ...req.body.input,
             organization: ORGANIZATION[api],
-            ...(api === 'medical' && !twoWay && medicalRange(now())),
+            ...(api === 'medical' && medicalRange(now())),
           };
           try {
             return await codef.call(api, body);

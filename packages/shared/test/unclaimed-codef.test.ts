@@ -36,7 +36,7 @@ describe('fromCodefHira', () => {
       coveredSelfPay: 600000,
       nonCoveredSelfPay: null,
       source: 'hira',
-      providerGrade: null,
+      providerGrade: 'tertiary', // 이름으로 정한 보수적 등급
     });
     expect(dataRange).toEqual(range);
   });
@@ -267,5 +267,54 @@ describe('fromCodefCredit4u', () => {
     const b = run({ resFlatRateContractList: [flat()] }).policies[0]!;
     expect(a.policyId).toBe(b.policyId);
     expect(a.policyId).toBe('credit4u:가나손해보험|12****|2023-03-01');
+  });
+});
+
+describe('CODEF 응답 키가 빠지거나 data 가 비었을 때(리뷰 Focus 2)', () => {
+  const matcher = createCoverageMatcher(SAMPLE_COVERAGE_MASTER);
+  it('내보험다보여: data null·보장 목록 없음·문자열 칸 없음에도 던지지 않는다', () => {
+    expect(fromCodefCredit4u(null as never, matcher, '홍길동')).toEqual({
+      policies: [],
+      payments: null,
+      skipped: { notInsured: 0, unmatchedRiders: 0 },
+    });
+    const r = fromCodefCredit4u(
+      {
+        resFlatRateContractList: [
+          { resCompanyNm: '가나손해보험', resPolicyNumber: '1', resInsuranceName: 'x', commStartDate: '20230301', commEndDate: '20991231', resContractStatus: '정상' } as never,
+        ],
+        resActualLossContractList: [
+          { resCompanyNm: '가나손해보험', resPolicyNumber: '2', resInsuredPerson: '홍*동', resCoverageLists: [{ commStartDate: '20200101', commEndDate: '20991231' }] } as never,
+        ],
+      },
+      matcher,
+      '홍길동',
+    );
+    expect(r.policies).toHaveLength(1);
+    expect(r.policies[0]!.riders[0]!.standardCode).toBe('SIL_03');
+    expect(r.skipped.notInsured).toBe(0);
+  });
+  it('심평원: data null 이면 빈 결과', () => {
+    expect(fromCodefHira(null as never, { from: '2023-12-08', to: '2026-12-08' }).visits).toEqual([]);
+  });
+});
+
+describe('fromCodefHira 기관 등급(2026-12-08 사용자 결정: 추천 방식)', () => {
+  // CODEF 응답에 기관 종별이 없어 이름으로 보수적으로 정한다. 의원은 의원, 그 밖은 공제가 가장 큰 상급종합 기준
+  const row = (name: string, type = '외래') => ({
+    resTreatStartDate: '20250310',
+    resHospitalName: name,
+    resTreatType: type,
+    resVisitDays: '1',
+    resTotalAmount: '50000',
+    resPublicCharge: '30000',
+    resDeductibleAmt: '20000',
+  });
+  it('의원 → clinic, 병원·종합병원·이름 모름 → tertiary', () => {
+    const { visits } = fromCodefHira(
+      { resBasicTreatList: [row('가나내과의원'), row('다라한의원'), row('마바병원'), row('사아대학교병원'), row('자차보건소')] },
+      { from: '2023-12-08', to: '2026-12-08' },
+    );
+    expect(visits.map((v) => v.providerGrade)).toEqual(['clinic', 'clinic', 'tertiary', 'tertiary', 'tertiary']);
   });
 });

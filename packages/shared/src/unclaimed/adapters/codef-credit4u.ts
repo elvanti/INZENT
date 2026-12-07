@@ -57,11 +57,66 @@ function isInsured(masked: string, insuredName: string): boolean {
   return m.length === n.length && m.length > 0 && m[0] === n[0] && m[m.length - 1] === n[n.length - 1];
 }
 
+// CODEF 응답은 목록·칸이 빠져 올 수 있다(가입 0건 등). 입구에서 한 번 채워 둔다:
+// 빠진 목록은 빈 목록, 빠진 문자열은 빈 문자열. 실손 지급 목록 키 자체가 없을 때만 그대로 둔다(payments: null 판단).
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const arr = <T>(v: T[] | undefined | null): T[] => (Array.isArray(v) ? v : []);
+function filled<T extends object>(row: T | null | undefined, keys: readonly (keyof T)[]): T {
+  const out = { ...(row ?? {}) } as T;
+  for (const k of keys) (out as Record<keyof T, unknown>)[k] = str((row as Record<keyof T, unknown> | null)?.[k]);
+  return out;
+}
+type Flat = NonNullable<CodefCredit4uData['resFlatRateContractList']>[number];
+type Loss = NonNullable<CodefCredit4uData['resActualLossContractList']>[number];
+type Paid = NonNullable<CodefCredit4uData['resActualLossPaymentList']>[number];
+function clean(input: CodefCredit4uData | null | undefined): CodefCredit4uData {
+  const d = input ?? {};
+  const head = ['resCompanyNm', 'resPolicyNumber', 'resInsuranceName'] as const;
+  return {
+    resFlatRateContractList: arr(d.resFlatRateContractList).map((c) => ({
+      ...filled<Flat>(c, [...head, 'resContractStatus', 'commStartDate', 'commEndDate']),
+      resCoverageLists: arr(c?.resCoverageLists).map((v) =>
+        filled(v, [
+          'resInsuredPerson',
+          'resCoverageName',
+          'resCoverageAmount',
+          'resAgreementType',
+          'resCoverageStatus',
+        ]),
+      ),
+    })),
+    resActualLossContractList: arr(d.resActualLossContractList).map((c) => ({
+      ...filled<Loss>(c, [...head, 'resContractStatus', 'resInsuredPerson']),
+      resCoverageLists: arr(c?.resCoverageLists).map((v) =>
+        filled(v, [
+          'commStartDate',
+          'commEndDate',
+          'resType',
+          'resCoverageName',
+          'resCoverageAmount',
+          'resCoverageStatus',
+        ]),
+      ),
+    })),
+    ...(d.resActualLossPaymentList
+      ? {
+          resActualLossPaymentList: arr(d.resActualLossPaymentList).map((p) => ({
+            ...filled<Paid>(p, [...head, 'resOccurDateTime']),
+            resDetailList: arr(p?.resDetailList).map((x) => ({
+              ...filled(x, ['resType', 'resReasonForPayment', 'resPaidAmount', 'resPaymentDate']),
+              ...(typeof x?.resJudgeResult === 'string' ? { resJudgeResult: x.resJudgeResult } : {}),
+            })),
+          })),
+        }
+      : {}),
+  };
+}
+
 /** 날짜 문자열 → ISO. 종신·빈 값·형식이 다른 값은 null. */
 const dateOrNull = (s: string): string | null => (/^\d{8}$/.test(s) ? isoDate(s) : null);
 
 export function fromCodefCredit4u(
-  data: CodefCredit4uData,
+  input: CodefCredit4uData | null | undefined,
   matcher: CoverageMatcher,
   insuredName: string,
 ): {
@@ -69,6 +124,7 @@ export function fromCodefCredit4u(
   payments: PaidRecord[] | null;
   skipped: { notInsured: number; unmatchedRiders: number };
 } {
+  const data = clean(input);
   const policies: UnclaimedPolicy[] = [];
   const skipped = { notInsured: 0, unmatchedRiders: 0 };
 
@@ -76,6 +132,8 @@ export function fromCodefCredit4u(
     const startDate = dateOrNull(c.commStartDate);
     if (!startDate) continue;
     const policyId = `credit4u:${c.resCompanyNm}|${c.resPolicyNumber}|${startDate}`;
+    // 보장 목록이 아예 없으면 판단할 것이 없다(피보험자 아님으로 세지 않는다)
+    if (c.resCoverageLists.length === 0) continue;
     const mine = c.resCoverageLists.filter((v) => isInsured(v.resInsuredPerson, insuredName));
     if (mine.length === 0) {
       skipped.notInsured += 1;

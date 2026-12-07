@@ -21,9 +21,12 @@ export function UnclaimedPage() {
   const customer = useGetCustomerQuery({ id }, { skip: !id });
   const links = useListUnclaimedLinksQuery({ id }, { skip: !id });
   const inputFileId = links.data?.items.find((l) => l.status === 'submitted' && l.inputFileId)?.inputFileId ?? null;
-  const [data, setData] = useState<{ fileId: string; submission: UnclaimedSubmission; saved: SavedDecisions } | null>(
-    null,
-  );
+  const [data, setData] = useState<{
+    fileId: string;
+    submission: UnclaimedSubmission;
+    /** null = 결정 묶음을 이 기기에서 풀지 못함(결과는 보이되 결정은 바꾸지 않는다) */
+    saved: SavedDecisions | null;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -31,8 +34,18 @@ export function UnclaimedPage() {
     if (!inputFileId) return;
     let alive = true;
     setError(null);
-    Promise.all([dispatch(loadSubmission(inputFileId)), dispatch(loadDecisions(id))])
-      .then(([submission, saved]) => alive && setData({ fileId: inputFileId, submission, saved }))
+    // 결정 묶음을 못 풀어도 제출본 결과는 보인다(둘을 묶으면 결정 파일 하나 때문에 결과 전체가 안 보인다)
+    const decisions = dispatch(loadDecisions(id)).catch(() => null);
+    dispatch(loadSubmission(inputFileId))
+      .then(async (submission) => {
+        const saved = await decisions;
+        if (!alive) return;
+        setData({ fileId: inputFileId, submission, saved });
+        if (!saved)
+          setError(
+            '해당 없음·청구 결정을 불러오지 못해 결정 없이 판정했습니다. 결정은 바꿀 수 없습니다. 새로고침해 다시 시도해 주세요.',
+          );
+      })
       .catch((e: unknown) => alive && setError(errorOf(e).message));
     return () => {
       alive = false;
@@ -50,17 +63,18 @@ export function UnclaimedPage() {
       policies: insurance.policies,
       payments: insurance.payments,
       priorClaims: [],
-      dismissedKeys: dismissedKeys(current.saved.set),
+      dismissedKeys: current.saved ? dismissedKeys(current.saved.set) : [],
     });
   }, [current]);
-  const claimed = useMemo(() => new Set(current ? claimedKeys(current.saved.set) : []), [current]);
+  const claimed = useMemo(() => new Set(current?.saved ? claimedKeys(current.saved.set) : []), [current]);
 
   const change = async (key: string, changes: DecisionChanges): Promise<boolean> => {
-    if (!current) return false;
+    if (!current?.saved) return false;
+    const base = current.saved;
     setBusyKey(key);
     setError(null);
     try {
-      const saved = await dispatch(saveDecisions(id, current.saved, changes));
+      const saved = await dispatch(saveDecisions(id, base, changes));
       setData((d) => (d && d.fileId === current.fileId ? { ...d, saved } : d));
       return true;
     } catch (e) {
@@ -99,7 +113,7 @@ export function UnclaimedPage() {
           result={result}
           submission={current.submission}
           claimed={claimed}
-          busyKey={busyKey}
+          busyKey={current.saved ? busyKey : 'decisions-unavailable'}
           onClaim={(c) => void claim(c)}
           onDismiss={(c) => void change(c.key, { [c.key]: { decision: 'not_applicable', decidedAt: now() } })}
           onRestore={(key) => void change(key, { [key]: null })}

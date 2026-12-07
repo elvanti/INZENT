@@ -30,10 +30,10 @@ describe('afterCodef', () => {
 
   it('내보험다보여 1차 reqSecureNo → 보안문자(이미지), 다음 reqSMSAuthNo → SMS', () => {
     const a = afterCodef('insurance', login, need2({ reqSecureNo: 'iVBORw0KGgo=' }));
-    expect(a.step).toEqual({ kind: 'secure', api: 'insurance', twoWay: tw, image: 'iVBORw0KGgo=' });
+    expect(a.step).toEqual({ kind: 'secure', api: 'insurance', twoWay: tw, image: 'iVBORw0KGgo=', needIdentity: false });
     expect(twoWayExtra(a.step, '123456')).toEqual({ secureNo: '123456', secureNoRefresh: '0', is2Way: true, twoWayInfo: tw });
     const b = afterCodef('insurance', a.step, need2({ reqSMSAuthNo: '' }));
-    expect(b.step).toEqual({ kind: 'sms', api: 'insurance', twoWay: tw });
+    expect(b.step).toEqual({ kind: 'sms', api: 'insurance', twoWay: tw, needIdentity: false });
     expect(twoWayExtra(b.step, '654321')).toEqual({ smsAuthNo: '654321', is2Way: true, twoWayInfo: tw });
   });
 
@@ -54,7 +54,7 @@ describe('afterCodef', () => {
   });
 
   it('CF-12827 은 보안문자·SMS 중이었어도 로그인 단계로 돌아가 안내 문구를 띄운다', () => {
-    const r = afterCodef('insurance', { kind: 'sms', api: 'insurance', twoWay: tw }, {
+    const r = afterCodef('insurance', { kind: 'sms', api: 'insurance', twoWay: tw, needIdentity: false }, {
       code: 'CF-12827',
       message: '아이디 오류',
       extraMessage: '',
@@ -67,6 +67,17 @@ describe('afterCodef', () => {
   it('CF-12831(본인인증 필요)은 로그인 단계에서 본인인증 정보를 함께 보내게 한다', () => {
     const r = afterCodef('insurance', login, { code: 'CF-12831', message: '', extraMessage: '', data: {} });
     expect(r.step).toEqual({ kind: 'insurance', mode: 'login', needIdentity: true });
+  });
+
+  it('본인인증 필요(CF-12831) 뒤 보안문자를 틀려도 본인인증 정보를 계속 보낸다(호출 한도를 헛되이 쓰지 않게)', () => {
+    const withId: Step = { kind: 'insurance', mode: 'login', needIdentity: true };
+    const secure = afterCodef('insurance', withId, need2({ reqSecureNo: 'img' })).step;
+    const wrong = afterCodef('insurance', secure, { code: 'CF-12837', message: '', extraMessage: '', data: {} });
+    expect(wrong.step).toEqual(withId);
+    const sms = afterCodef('insurance', secure, need2({ reqSMSAuthNo: '' })).step;
+    expect(afterCodef('insurance', sms, { code: 'CF-99999', message: '', extraMessage: '', data: {} }).step).toEqual(
+      withId,
+    );
   });
 
   it('심평원 오류(시간 초과 등)는 진료 내역 입력으로 돌아간다', () => {

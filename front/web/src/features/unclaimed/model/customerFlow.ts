@@ -29,9 +29,10 @@ export type Step =
   | { kind: 'medical' }
   | { kind: 'medicalWait'; twoWay: TwoWayInfo }
   | { kind: 'insurance'; mode: 'login' | 'register'; needIdentity: boolean }
-  | { kind: 'secure'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; image: string }
-  | { kind: 'sms'; api: 'insurance' | 'register'; twoWay: TwoWayInfo }
-  | { kind: 'pass'; api: 'insurance' | 'register'; twoWay: TwoWayInfo }
+  // 추가 인증 단계도 needIdentity 를 들고 간다: 보안문자를 틀려 입력으로 돌아갈 때 본인인증 정보를 다시 빼면 같은 오류로 호출 한도만 쓴다
+  | { kind: 'secure'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; image: string; needIdentity: boolean }
+  | { kind: 'sms'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
+  | { kind: 'pass'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
   | { kind: 'ready' };
 export interface Transition {
   step: Step;
@@ -45,7 +46,7 @@ const SUCCESS = 'CF-00000';
 const NEED_2WAY = 'CF-03002';
 
 function needIdentityOf(from: Step): boolean {
-  return from.kind === 'insurance' ? from.needIdentity : false;
+  return 'needIdentity' in from ? from.needIdentity : false;
 }
 /** 그 API 의 입력 단계(오류가 나면 여기서 다시 시작한다) */
 function formOf(api: CodefApi, needIdentity: boolean): Step {
@@ -74,11 +75,13 @@ export function afterCodef(api: CodefApi, from: Step, res: CodefResult): Transit
     const extra = (d.extraInfo ?? {}) as Record<string, unknown>;
     const twoWay = twoWayOf(d);
     if (api !== 'medical' && (typeof extra.reqSecureNo === 'string' || d.method === 'secureNo'))
-      return { step: { kind: 'secure', api, twoWay, image: String(extra.reqSecureNo ?? '') } };
+      return { step: { kind: 'secure', api, twoWay, image: String(extra.reqSecureNo ?? ''), needIdentity } };
     if (api !== 'medical' && ('reqSMSAuthNo' in extra || d.method === 'smsAuthNo'))
-      return { step: { kind: 'sms', api, twoWay } };
+      return { step: { kind: 'sms', api, twoWay, needIdentity } };
     if ('commSimpleAuth' in extra || d.method === 'simpleAuth')
-      return { step: api === 'medical' ? { kind: 'medicalWait', twoWay } : { kind: 'pass', api, twoWay } };
+      return {
+        step: api === 'medical' ? { kind: 'medicalWait', twoWay } : { kind: 'pass', api, twoWay, needIdentity },
+      };
     return {
       step: formOf(api, needIdentity),
       notice: '추가 인증 방식을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',

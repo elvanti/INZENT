@@ -67,6 +67,8 @@ export function CustomerSteps() {
   }, [token]);
 
   const close = (m: string) => {
+    // 더 쓸 수 없는 링크면 입력한 주민번호·비밀번호·조회 결과를 바로 버린다(탭을 닫을 때까지 남기지 않게)
+    forget();
     setPhase('closed');
     setMessage(m);
   };

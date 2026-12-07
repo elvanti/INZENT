@@ -66,7 +66,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function setup(opts: { conflictFirst?: boolean } = {}) {
+async function setup(opts: { conflictFirst?: boolean; brokenDecisions?: boolean } = {}) {
   const { keyPair, publicKey } = await keystore.generate();
   await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
   const recipients = [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }];
@@ -101,7 +101,10 @@ async function setup(opts: { conflictFirst?: boolean } = {}) {
         ],
       },
     ],
-    [`GET /v1/customers/${C1}/unclaimed-decisions`]: () => [200, { fileId: null, version }],
+    [`GET /v1/customers/${C1}/unclaimed-decisions`]: () => [
+      200,
+      { fileId: opts.brokenDecisions ? '99999999-9999-4999-8999-999999999999' : null, version },
+    ],
     [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: recipients }],
     'POST /v1/files': (b) => {
       const id = `7777777${++n}-7777-4777-8777-777777777777`;
@@ -133,7 +136,8 @@ async function setup(opts: { conflictFirst?: boolean } = {}) {
       return new Response(null, { status: 204 });
     }
     if (m && method === 'GET') {
-      const f = files[m[1]!]!;
+      const f = files[m[1]!];
+      if (!f) return new Response(JSON.stringify({ error: { code: 'not_found', message: '없음' } }), { status: 404 });
       return m[2] === 'content'
         ? new Response(f.cipher.slice().buffer)
         : new Response(JSON.stringify(f.key), { status: 200 });
@@ -190,6 +194,13 @@ describe('/customers/:id/unclaimed', () => {
       .map((c) => (c.body as { version: number }).version);
     expect(versions).toEqual([0, 3]);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('결정 묶음을 이 기기에서 못 풀어도 결과 목록은 보이고 오류를 알린다', async () => {
+    await setup({ brokenDecisions: true });
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toContain('결정');
   });
 
   it('[청구]: 결정을 저장하고 보험사·사고일을 채운 청구 작성으로 간다', async () => {
