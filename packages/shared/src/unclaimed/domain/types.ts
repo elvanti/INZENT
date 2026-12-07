@@ -67,12 +67,20 @@ export interface UnclaimedResult {
   notEvaluated: { policyId: string; riderId: string; riderName: string; reason: string }[];
   paymentCheck: 'checked' | 'unavailable'; // unavailable 이면 화면에 "지급 내역 미확인" 표시
   dataRange: { from: string | null; to: string | null };
-  totals: { claimable: number; needsCheck: number }; // 예상 금액 합(금액 있는 것만)
+  totals: { claimable: number; confirmClaim: number; needsCheck: number }; // 예상 금액 합(금액 있는 것만)
 }
+
+/**
+ * claimable: 받을 조건을 채우고 지급 내역 대조까지 마침(지급 내역을 받은 실손만).
+ * confirm_claim: 받을 조건은 채웠으나 이미 받았는지 조회할 수 없음(정액 특약 전부, 지급 내역 없는 실손).
+ *   CODEF 는 정액 지급 내역을 주지 않아, 설계사가 고객·보험사에 청구 여부를 확인한 뒤 청구한다.
+ * needs_check: 약관·자료상 받을 수 있는지부터 확인할 것이 있음.
+ */
+export type UnclaimedTier = 'claimable' | 'confirm_claim' | 'needs_check';
 
 export interface UnclaimedCandidate {
   key: string; // 안정 키: policyId|standardCode|사건일|기관(정액은 |riderId 추가). dismiss·저장에 쓴다
-  tier: 'claimable' | 'needs_check';
+  tier: UnclaimedTier;
   policyId: string;
   riderId: string;
   standardCode: string;

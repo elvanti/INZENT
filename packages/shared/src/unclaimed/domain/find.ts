@@ -3,7 +3,13 @@ import { buildFixedEvents, buildSilsonEvents, dedupeVisits } from './events.js';
 import { evaluatePolicy, tierOf, type DraftCandidate } from './evaluate.js';
 import { applyPaidAndClaims } from './match-paid.js';
 import { ruleFor } from './rules.js';
-import type { ExcludedCandidate, UnclaimedInput, UnclaimedPolicy, UnclaimedResult } from './types.js';
+import type {
+  ExcludedCandidate,
+  UnclaimedCandidate,
+  UnclaimedInput,
+  UnclaimedPolicy,
+  UnclaimedResult,
+} from './types.js';
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -147,15 +153,22 @@ export function findUnclaimed(input: UnclaimedInput): UnclaimedResult {
   cands.sort(compareCandidates);
   excluded.sort((a, b) => cmp(a.key, b.key) || cmp(a.reason, b.reason));
 
-  const totals = { claimable: 0, needsCheck: 0 };
-  for (const c of cands) {
+  // 지급 내역으로 이미 받았는지 대조할 수 있는 것은 지급 내역을 받은 실손뿐이다. 나머지는 청구 확인.
+  const candidates: UnclaimedCandidate[] = cands.map((c) => ({
+    ...c,
+    tier: c.tier === 'claimable' && (c.standardCode !== 'SILSON' || input.payments === null) ? 'confirm_claim' : c.tier,
+  }));
+
+  const totals = { claimable: 0, confirmClaim: 0, needsCheck: 0 };
+  for (const c of candidates) {
     if (c.estimate.amount === null) continue;
     if (c.tier === 'claimable') totals.claimable += c.estimate.amount;
+    else if (c.tier === 'confirm_claim') totals.confirmClaim += c.estimate.amount;
     else totals.needsCheck += c.estimate.amount;
   }
 
   return {
-    candidates: cands,
+    candidates,
     excluded,
     notEvaluated: notEvaluatedOf(input.policies),
     paymentCheck: input.payments === null ? 'unavailable' : 'checked',

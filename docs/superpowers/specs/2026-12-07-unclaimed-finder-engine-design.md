@@ -133,12 +133,12 @@ interface UnclaimedResult {
   notEvaluated: { policyId: string; riderId: string; riderName: string; reason: string }[];
   paymentCheck: 'checked' | 'unavailable'; // unavailable 이면 화면에 "지급 내역 미확인" 표시
   dataRange: { from: string | null; to: string | null };
-  totals: { claimable: number; needsCheck: number }; // 예상 금액 합(금액 있는 것만)
+  totals: { claimable: number; confirmClaim: number; needsCheck: number }; // 예상 금액 합(금액 있는 것만)
 }
 
 interface UnclaimedCandidate {
   key: string;            // 안정 키. 정액: policyId|standardCode|사건일|기관|riderId, 실손: policyId|SILSON|사건일|기관. dismiss·저장에 쓴다
-  tier: 'claimable' | 'needs_check';
+  tier: 'claimable' | 'confirm_claim' | 'needs_check'; // 아래 '청구 확인' 참고
   policyId: string; riderId: string; standardCode: string; label: string;
   event: { date: string; provider: string; kcd: string | null; diseaseName: string; careType: string; days: number; visitIds: string[] };
   estimate: { amount: number | null; formula: string };
@@ -157,7 +157,9 @@ interface UnclaimedCandidate {
 4. 상병 확신(§5.5)을 통과.
 5. 예상 금액이 있고 0보다 큼.
 6. 판정에 쓴 기준값이 모두 `verified: true`.
-7. 이미 받은 건이 아님(§5.6). `paymentCheck: unavailable`이면 1~6을 만족해도 "청구 가능"으로 두되 결과 전체에 "지급 내역 미확인" 표시(사용자 결정: INZENT 이력 + 설계사 체크로 대체).
+7. 이미 받은 건이 아님(§5.6). 이것은 지급 내역으로만 대조할 수 있다.
+
+**"청구 확인"(`confirm_claim`, 2026-12-08 사용자 결정)**: CODEF는 정액 특약 지급 내역을 주지 않는다(내보험다보여는 실손 지급 내역만, 보험사 계약정보 API는 지급 내역 없음). 그래서 1~6을 만족한 후보 가운데 **지급 내역을 받은 실손만 `claimable`**, 정액 특약 전부와 지급 내역이 없는(`payments: null`) 실손은 `confirm_claim`(계약 기간 중 특약으로 받을 수 있는 사고가 있었음 — 이미 받았는지 고객·보험사에 확인 후 청구)으로 낸다. `totals.confirmClaim`에 따로 합한다.
 
 ### 5.4 v1 규칙
 

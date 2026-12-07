@@ -897,7 +897,7 @@ describe('최종 리뷰 보정', () => {
     );
     const srg = r.candidates.filter((c) => c.standardCode.startsWith('SRG_'));
     expect(srg.map((c) => c.standardCode)).toEqual(['SRG_12']);
-    expect(srg[0]).toMatchObject({ tier: 'claimable', event: { date: '2026-03-02', kcd: 'S82.1' } });
+    expect(srg[0]).toMatchObject({ tier: 'confirm_claim', event: { date: '2026-03-02', kcd: 'S82.1' } });
   });
 
   it('수술: 진료 상병을 못 찾으면 질병·상해 수술비 모두 확인 필요', () => {
@@ -927,7 +927,7 @@ describe('최종 리뷰 보정', () => {
     expect(srg).toHaveLength(1);
     expect(srg[0]!.reasons.join(' ')).toContain('충수절제술');
     expect(srg[0]!.reasons.join(' ')).toContain('복강경 유착박리술');
-    expect(r.totals.claimable).toBe(500_000);
+    expect(r.totals.confirmClaim).toBe(500_000);
   });
 
   it('정액 후보 key 는 policyId|코드|사건일|기관|riderId, 같은 코드 특약 2개도 겹치지 않는다', () => {
@@ -1052,7 +1052,7 @@ describe('최종 리뷰 보정', () => {
       expect(c.checks).toContain('가입 전 같은 병 진료 기록');
     }
     const clean = findUnclaimed(input({ visits: [stay], procedures, policies: [policy({ riders })] }));
-    expect(clean.candidates.filter((x) => x.standardCode !== 'SILSON').every((x) => x.tier === 'claimable')).toBe(true);
+    expect(clean.candidates.filter((x) => x.standardCode !== 'SILSON').every((x) => x.tier === 'confirm_claim')).toBe(true);
   });
 
   it('R17: 질병수술비(SRG_01) 제외 수술은 조용히 버리지 않고 excluded 에 남긴다', () => {
@@ -1203,5 +1203,73 @@ describe('남은 리뷰 보정(R18·R19)', () => {
     expect(hsp[0]!.checks).toContain('같은 날 시작한 입원 기록 여러 줄(입원일수 확인)');
     unique(r.candidates.map((c) => c.key));
     expect(r.totals.claimable).toBe(0);
+  });
+});
+
+describe('청구 확인 단계(정액 지급내역 조회 불가)', () => {
+  const TODAY = '2026-12-07';
+  const visit = (o: Partial<MedicalVisit> & { id: string; date: string }): MedicalVisit => ({
+    provider: 'A병원',
+    providerGrade: 'hospital',
+    careType: 'outpatient',
+    days: 1,
+    kcd: 'K35.8',
+    diseaseName: '충수염',
+    medicine: '양방',
+    totalCost: 900000,
+    coveredSelfPay: 300000,
+    nonCoveredSelfPay: null,
+    source: 'manual',
+    ...o,
+  });
+  const policy = (riders: UnclaimedPolicy['riders']): UnclaimedPolicy => ({
+    policyId: 'p1',
+    insurerName: '가나손해보험',
+    productName: '테스트보험',
+    startDate: '2022-01-01',
+    endDate: null,
+    silsonGeneration: 'gen4',
+    riders,
+  });
+  const rider = (standardCode: string, amount: number) => ({
+    riderId: `r-${standardCode}`,
+    standardCode,
+    riderName: standardCode,
+    amount,
+  });
+  const run = (payments: PaidRecord[] | null, riders: UnclaimedPolicy['riders']) =>
+    findUnclaimed({
+      today: TODAY,
+      visits: [visit({ id: 'h', date: '2025-05-01', careType: 'inpatient', days: 5 })],
+      procedures: [{ date: '2025-05-02', provider: 'A병원', name: '충수절제술', level: 'surgery' }],
+      policies: [policy(riders)],
+      payments,
+      priorClaims: [],
+      dismissedKeys: [],
+    });
+
+  it('계약 기간 중 사고로 받을 조건을 채운 정액 후보는 청구 확인(지급 여부를 조회할 수 없어서)', () => {
+    const r = run([], [rider('SRG_04', 500_000), rider('HSP_05', 30_000)]);
+    const tiers = Object.fromEntries(r.candidates.map((c) => [c.standardCode, c.tier]));
+    expect(tiers).toEqual({ SRG_04: 'confirm_claim', HSP_05: 'confirm_claim' });
+    expect(r.totals).toEqual({ claimable: 0, confirmClaim: 650_000, needsCheck: 0 });
+  });
+
+  it('실손은 지급내역을 대조했으면 청구 가능, 지급내역이 없으면 청구 확인', () => {
+    expect(run([], [rider('SIL_03', 0)]).candidates[0]!.tier).toBe('claimable');
+    expect(run(null, [rider('SIL_03', 0)]).candidates[0]!.tier).toBe('confirm_claim');
+  });
+
+  it('확인할 것이 있는 정액 후보는 그대로 확인 필요', () => {
+    const r = findUnclaimed({
+      today: TODAY,
+      visits: [visit({ id: 'h', date: '2025-05-01', careType: 'inpatient', days: 5, kcd: 'O82.0', diseaseName: '제왕절개' })],
+      procedures: [],
+      policies: [policy([rider('HSP_05', 30_000)])],
+      payments: [],
+      priorClaims: [],
+      dismissedKeys: [],
+    });
+    expect(r.candidates[0]!.tier).toBe('needs_check');
   });
 });
