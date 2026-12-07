@@ -30,3 +30,4 @@ export {
   type DeviceKeystore,
   type FieldCryptoOptions,
 } from './field-crypto.js';
+export { encryptRsaPkcs1 } from './rsa-pkcs1.js';

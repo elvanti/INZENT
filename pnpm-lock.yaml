@@ -54,12 +54,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@inzent/db':
-        specifier: workspace:*
-        version: link:../db
       '@electric-sql/pglite':
         specifier: 0.5.16
         version: 0.5.16
+      '@inzent/db':
+        specifier: workspace:*
+        version: link:../db
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
@@ -78,6 +78,9 @@ importers:
       '@aws-sdk/client-kms':
         specifier: 3.1164.0
         version: 3.1164.0
+      '@fastify/swagger':
+        specifier: 9.9.5
+        version: 9.9.5
       '@inzent/crypto-core':
         specifier: workspace:*
         version: link:../../packages/crypto-core
@@ -90,9 +93,6 @@ importers:
       '@inzent/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@fastify/swagger':
-        specifier: 9.9.5
-        version: 9.9.5
       '@node-rs/argon2':
         specifier: 2.2.2
         version: 2.2.2
@@ -143,12 +143,12 @@ importers:
         specifier: 0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.16)(@types/pg@8.23.1)(pg@8.23.1)
     devDependencies:
-      '@inzent/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@electric-sql/pglite':
         specifier: 0.5.16
         version: 0.5.16
+      '@inzent/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
@@ -433,16 +433,19 @@ importers:
 
   packages/crypto-core:
     dependencies:
-      '@inzent/shared':
-        specifier: workspace:*
-        version: link:../shared
       '@hpke/common':
         specifier: 1.10.1
         version: 1.10.1
       '@hpke/core':
         specifier: 1.9.0
         version: 1.9.0
+      '@inzent/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
       vite:
         specifier: 8.3.8
         version: 8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
