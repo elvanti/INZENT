@@ -9,7 +9,7 @@ import type {
   PaidRecord,
   UnclaimedPolicy,
 } from '@inzent/shared';
-import { fromCodefCredit4u, fromCodefHira } from '@inzent/shared';
+import { codefHiraHistory, fromCodefCredit4u, fromCodefHira, type HiraHistory } from '@inzent/shared';
 import { codefMessage } from './codefMessages';
 
 export type CodefApi = 'medical' | 'insurance' | 'register';
@@ -124,35 +124,70 @@ const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
   day: '2-digit',
 });
-/** 조회 기간: 서울 날짜로 오늘부터 3년 전까지(소멸시효). 2/29 의 3년 전은 2/28(서버와 같은 규칙) */
-export function lookbackRange(now: Date): { from: string; to: string } {
+/** 서울 날짜로 오늘부터 years 년 전까지. 2/29 의 n년 전은 2/28(서버와 같은 규칙) */
+export function lookbackRange(now: Date, years = 3): { from: string; to: string } {
   const to = SEOUL_DAY.format(now);
   const [y, m, d] = to.split('-').map(Number) as [number, number, number];
   const day = m === 2 && d === 29 ? 28 : d;
-  return { from: `${y - 3}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`, to };
+  return { from: `${y - years}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`, to };
 }
+/** 심평원 조회 기간(spec §10): 고지의무가 5년을 본다. 서버도 같은 기간으로 덮어쓴다 */
+export const HIRA_YEARS = 5;
 
-/** 설계사 화면이 읽는 제출본(엔진 입력). 판정 결과가 아니라 입력을 보내 규칙이 바뀌어도 다시 판정할 수 있다(spec §4) */
-export interface UnclaimedSubmission {
+interface InsurancePart {
+  policies: UnclaimedPolicy[];
+  payments: PaidRecord[] | null;
+  skipped: { notInsured: number; unmatchedRiders: number };
+}
+/** 심평원 응답 중 판정에 쓰는 목록만(그 밖의 키는 버린다) */
+export type HiraLists = Pick<CodefHiraData, 'resBasicTreatList' | 'resDetailTreatList' | 'resPrescribeDrugList'>;
+/** 옛 제출본: 미청구 엔진 입력만 담았다(고지의무에는 못 쓴다) */
+export interface SubmissionV1 {
   version: 1;
   fetchedAt: string;
   medical: { visits: MedicalVisit[]; procedures: MedicalProcedure[]; dataRange: { from: string; to: string } };
-  insurance: {
-    policies: UnclaimedPolicy[];
-    payments: PaidRecord[] | null;
-    skipped: { notInsured: number; unmatchedRiders: number };
-  };
+  insurance: InsurancePart;
 }
+/**
+ * 설계사 화면이 읽는 제출본. 판정 결과가 아니라 입력을 보내 규칙이 바뀌어도 다시 판정할 수 있다(spec §4).
+ * 심평원은 목록 원본(5년)을 담아 미청구·고지의무가 각자 바꿔 쓴다(spec §10)
+ */
+export interface SubmissionV2 {
+  version: 2;
+  fetchedAt: string;
+  medical: { lists: HiraLists[]; range: { from: string; to: string } };
+  insurance: InsurancePart;
+}
+export type UnclaimedSubmission = SubmissionV1 | SubmissionV2;
 
 export function buildSubmission(
   medicalData: unknown,
   insuranceData: unknown,
   ctx: { insuredName: string; range: { from: string; to: string }; matcher: CoverageMatcher; now: Date },
-): UnclaimedSubmission {
+): SubmissionV2 {
+  const raw = (Array.isArray(medicalData) ? medicalData : [medicalData]) as (CodefHiraData | null)[];
   return {
-    version: 1,
+    version: 2,
     fetchedAt: ctx.now.toISOString(),
-    medical: fromCodefHira(medicalData as CodefHiraData | CodefHiraData[], ctx.range),
+    medical: {
+      lists: raw
+        .filter((d): d is CodefHiraData => d != null)
+        .map((d) => ({
+          resBasicTreatList: d.resBasicTreatList ?? [],
+          resDetailTreatList: d.resDetailTreatList ?? [],
+          resPrescribeDrugList: d.resPrescribeDrugList ?? [],
+        })),
+      range: ctx.range,
+    },
     insurance: fromCodefCredit4u(insuranceData as CodefCredit4uData, ctx.matcher, ctx.insuredName),
   };
+}
+
+/** 미청구 엔진의 진료 입력(v1 은 담긴 그대로, v2 는 목록 원본에서) */
+export function medicalOf(sub: UnclaimedSubmission): SubmissionV1['medical'] {
+  return sub.version === 1 ? sub.medical : fromCodefHira(sub.medical.lists, sub.medical.range);
+}
+/** 고지의무 입력. v1 은 처방·5년 자료가 없어 null(다시 조회 필요) */
+export function hiraHistoryOf(sub: UnclaimedSubmission): HiraHistory | null {
+  return sub.version === 2 ? codefHiraHistory(sub.medical.lists) : null;
 }

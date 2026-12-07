@@ -13,6 +13,7 @@ import {
   buildSubmission,
   checkCredit4uId,
   checkCredit4uPassword,
+  HIRA_YEARS,
   lookbackRange,
   twoWayExtra,
   type CodefApi,
@@ -60,7 +61,7 @@ export function CustomerSteps() {
   // 2way 는 1차 입력을 그대로 다시 보내고 그 위에 추가 인증 값을 더한다(입력값은 이 화면 메모리에만)
   const firstInput = useRef<Partial<Record<CodefApi, Record<string, unknown>>>>({});
   const results = useRef<{ medical?: unknown; insurance?: unknown }>({});
-  const range = useRef(lookbackRange(new Date()));
+  const range = useRef(lookbackRange(new Date(), HIRA_YEARS));
   const current = useRef(token);
   useLayoutEffect(() => {
     current.current = token;
@@ -225,8 +226,8 @@ export function CustomerSteps() {
       ) : null}
       {info && (phase === 'verify' || phase === 'steps') ? (
         <Notice>
-          {info.customerName} 님의 진료 내역과 보험 계약을 불러와 담당 설계사에게 보냅니다.{' '}
-          {new Date(info.expiresAt).toLocaleString('ko-KR')}까지 유효합니다.
+          {info.customerName} 님의 진료 내역(최근 5년)과 보험 계약을 불러와 담당 설계사에게 보냅니다. 미청구 보험금과
+          계약 전 알릴 의무(고지의무) 확인에 씁니다. {new Date(info.expiresAt).toLocaleString('ko-KR')}까지 유효합니다.
         </Notice>
       ) : null}
 
@@ -252,7 +253,7 @@ export function CustomerSteps() {
           {step.kind === 'medical' ? (
             <form className={page.form} onSubmit={requestMedical} noValidate>
               <p className={page.note}>
-                건강보험심사평가원 진료 내역(최근 3년)을 간편인증으로 불러옵니다. 요청하면 선택한 앱으로 인증 알림이
+                건강보험심사평가원 진료 내역(최근 5년)을 간편인증으로 불러옵니다. 요청하면 선택한 앱으로 인증 알림이
                 갑니다.
               </p>
               <TextField

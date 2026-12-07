@@ -39,6 +39,8 @@ const HIRA = {
     },
   ],
   resDetailTreatList: [],
+  resPrescribeDrugList: [{ resTreatStartDate: '20250312', resHospitalName: '다라약국', resDrugName: '졸피뎀정' }],
+  resSomethingElse: 'x', // 판정에 안 쓰는 키는 제출본에 넣지 않는다
 };
 const CREDIT4U = { resFlatRateContractList: [], resActualLossContractList: [], resActualLossPaymentList: [] };
 
@@ -122,8 +124,11 @@ describe('/unclaimed', () => {
       { fieldTypeId: 7, envelope: sub.file.cipher },
     ]);
     const body = JSON.parse(plain!);
-    expect(body.version).toBe(1);
-    expect(body.medical.visits[0]).toMatchObject({ date: '2025-03-10', careType: 'inpatient', coveredSelfPay: 600000 });
+    // v2: 심평원 목록 원본(처방 포함, 5년)을 담아 미청구·고지의무가 각자 쓴다(spec §10)
+    expect(body.version).toBe(2);
+    expect(body.medical.lists[0].resPrescribeDrugList[0].resDrugName).toBe('졸피뎀정');
+    expect(body.medical.lists[0].resSomethingElse).toBeUndefined();
+    expect(body.medical.range.to.slice(0, 4) - body.medical.range.from.slice(0, 4)).toBe(5);
     expect(body.insurance.payments).toEqual([]);
     await waitFor(() => expect(screen.queryByLabelText(/^비밀번호/)).toBeNull());
   });

@@ -10,7 +10,7 @@ import { useListUnclaimedLinksQuery } from './api';
 import { LinkPanel } from './components/LinkPanel';
 import { ResultLists } from './components/ResultLists';
 import { loadDecisions, loadSubmission, saveDecisions, type SavedDecisions } from './flows';
-import { lookbackRange, type UnclaimedSubmission } from './model/customerFlow';
+import { lookbackRange, medicalOf, type UnclaimedSubmission } from './model/customerFlow';
 import { claimedKeys, dismissedKeys, type DecisionChanges } from './model/decisions';
 
 /** 미청구 보험금 찾기(/customers/:id/unclaimed): 조회 링크 → 고객 제출본을 이 기기에서 풀어 판정 → [청구]·[해당 없음] */
@@ -55,7 +55,8 @@ export function UnclaimedPage() {
   const current = data && data.fileId === inputFileId ? data : null;
   const result = useMemo(() => {
     if (!current) return null;
-    const { medical, insurance } = current.submission;
+    const medical = medicalOf(current.submission);
+    const { insurance } = current.submission;
     return findUnclaimed({
       today: lookbackRange(new Date()).to,
       visits: medical.visits,

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   afterCodef,
   checkCredit4uId,
+  buildSubmission,
   checkCredit4uPassword,
+  hiraHistoryOf,
+  medicalOf,
   lookbackRange,
   twoWayExtra,
   type Step,
@@ -114,5 +117,25 @@ describe('입력 규칙·기간', () => {
 describe('codefMessage', () => {
   it('모르는 코드는 잠시 뒤 다시 시도 안내', () => {
     expect(codefMessage('CF-77777', '')).toContain('잠시 뒤 다시 시도해 주세요');
+  });
+});
+
+describe('제출본 v2 읽기(spec §10)', () => {
+  const matcher = { match: () => null } as never;
+  const hira = {
+    resBasicTreatList: [
+      { resTreatStartDate: '20250310', resHospitalName: '가나의원', resTreatType: '외래', resDiseaseCode: 'I10', resVisitDays: '1', resTotalAmount: '30000', resPublicCharge: '20000', resDeductibleAmt: '10000' },
+    ],
+    resPrescribeDrugList: [{ resTreatStartDate: '20250310', resHospitalName: '가나약국', resDrugName: '혈압약', resTotalDosingdays: '30' }],
+  };
+  const sub = buildSubmission(hira, {}, { insuredName: '홍길동', range: { from: '2021-12-08', to: '2026-12-08' }, matcher, now: new Date('2026-12-08T00:00:00Z') });
+  it('미청구 입력과 고지의무 입력을 같은 조회에서 만든다', () => {
+    expect(medicalOf(sub).visits[0]).toMatchObject({ date: '2025-03-10', providerGrade: 'clinic', coveredSelfPay: 10000 });
+    expect(hiraHistoryOf(sub)!.prescriptions[0]).toMatchObject({ drugName: '혈압약', totalDays: 30 });
+  });
+  it('옛 v1 제출본은 미청구만, 고지의무는 null', () => {
+    const v1 = { version: 1 as const, fetchedAt: '', medical: { visits: [], procedures: [], dataRange: { from: '', to: '' } }, insurance: sub.insurance };
+    expect(medicalOf(v1).visits).toEqual([]);
+    expect(hiraHistoryOf(v1)).toBeNull();
   });
 });
