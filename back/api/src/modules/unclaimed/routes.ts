@@ -16,6 +16,7 @@ import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
 import { b64url, fromB64url, hashToken, newToken, sha256 } from '@inzent/server-core';
 import { CodefError, type CodefApi } from '../../adapters/codef/client.js';
+import { audit } from '../../audit.js';
 import { pgCause, rowsOf } from '../../db.js';
 import { DataKeyBundle } from '../../keys.js';
 import { requireAccess } from '../../plugins/auth.js';
@@ -120,12 +121,20 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                                 where customer_id = ${req.params.id} and status in ('pending','opened') and expires_at <= now()`);
             await tx.execute(sql`update app.unclaimed_request set status = 'locked'
                                 where customer_id = ${req.params.id} and status in ('pending','opened') and attempts >= max_attempts`);
-            return rowsOf<{ id: string; expires_at: string }>(
+            const row = rowsOf<{ id: string; expires_at: string }>(
               await tx.execute(sql`insert into app.unclaimed_request (tenant_id, customer_id, token_hash, expires_at, created_by)
                 values (${req.tenant!.tenantId}, ${req.params.id}, ${tok.hash}::bytea,
                   now() + make_interval(hours => ${LINK_TTL_HOURS}), ${me})
                 returning id, expires_at::text`),
             )[0]!;
+            await audit(tx, req, {
+              action: 'unclaimed_create',
+              tenantId: req.tenant!.tenantId,
+              actorId: me,
+              entityType: 'unclaimed_request',
+              entityId: row.id,
+            });
+            return row;
           })
           .catch((e: unknown) => {
             if (pgCause(e).code === '23505')
@@ -190,15 +199,22 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         permit(req, 'signing_link.revoke', now());
-        const n = await deps.db.tenant(
-          ctxOf(req),
-          async (tx) =>
-            rowsOf(
-              await tx.execute(
-                sql`update app.unclaimed_request set status = 'revoked' where id = ${req.params.id} and status in ('pending','opened') returning id`,
-              ),
-            ).length,
-        );
+        const n = await deps.db.tenant(ctxOf(req), async (tx) => {
+          const r = rowsOf<{ id: string }>(
+            await tx.execute(
+              sql`update app.unclaimed_request set status = 'revoked' where id = ${req.params.id} and status in ('pending','opened') returning id`,
+            ),
+          );
+          if (r[0])
+            await audit(tx, req, {
+              action: 'unclaimed_revoke',
+              tenantId: req.tenant!.tenantId,
+              actorId: req.auth!.sub,
+              entityType: 'unclaimed_request',
+              entityId: r[0].id,
+            });
+          return r.length;
+        });
         if (n !== 1) throw new HttpError(404, 'not_found', '회수할 수 있는 링크가 없습니다.');
         return reply.status(204).send(null);
       },

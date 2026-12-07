@@ -30,6 +30,8 @@ export type AuditAction =
   | 'download'
   | 'doc_upload'
   | 'sigreq_create'
+  | 'unclaimed_create'
+  | 'unclaimed_revoke'
   | 'delivery_record'
   | 'fax_setting'
   | 'support_access';

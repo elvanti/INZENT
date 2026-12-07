@@ -11,13 +11,13 @@
 --  · 제출(submit): 확인 통과·열림·미만료일 때만. 고객 브라우저가 발급자 기기 공개키로 래핑한 새 DEK(created_by = customer_link,
 --    소유자 = 발급자) + 암호문 입력 파일(unclaimed_input) → 링크 submitted(이후 모든 함수 거부)
 --  · 결정 묶음: 고객당 한 행, 낙관적 잠금(version). 파일은 쓰는 사람 소유의 unclaimed_decisions 용도만
--- 감사는 열람·확인(실패 포함)·제출만 남긴다. CODEF 요청·응답은 DB 어디에도 두지 않는다(AGENTS.md §5 예외).
+-- 감사는 발급·회수(API가 남김)·열람·확인(실패 포함)·제출만 남긴다. CODEF 요청·응답은 DB 어디에도 두지 않는다(AGENTS.md §5 예외).
 -- ADD VALUE 한 값은 같은 트랜잭션에서 쓰지 못한다: 아래 정책·검사는 새 값을 text로 비교하고, 함수 본문은 실행 때 해석된다.
 
 ALTER TYPE app.file_purpose ADD VALUE 'unclaimed_input';
 ALTER TYPE app.file_purpose ADD VALUE 'unclaimed_decisions';
 
-INSERT INTO audit.action_code (code) VALUES ('unclaimed_open'), ('unclaimed_verify'), ('unclaimed_submit');
+INSERT INTO audit.action_code (code) VALUES ('unclaimed_create'), ('unclaimed_revoke'), ('unclaimed_open'), ('unclaimed_verify'), ('unclaimed_submit');
 
 CREATE TYPE app.unclaimed_status AS ENUM ('pending','opened','submitted','expired','revoked','locked');
 

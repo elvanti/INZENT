@@ -157,6 +157,22 @@ describe('미청구 조회 링크', () => {
     expect((await pub('open', { token: tokenOf(r.json().link) })).json().error.code).toBe('link_unusable');
     expect((await call('POST', `/unclaimed-links/${id}/revoke`)).statusCode).toBe(404);
   });
+
+  it('감사: 발급·회수는 누가·어느 링크인지 한 번씩 남는다(spec §4.2)', async () => {
+    const r = await call('POST', `/customers/${customerId}/unclaimed-links`);
+    const id = r.json().requestId;
+    await call('POST', `/unclaimed-links/${id}/revoke`);
+    const rows = (
+      await t.pg.query<{ action: string; actor_id: string }>(
+        `select action, actor_id from audit.audit_log where entity_id = $1 and action in ('unclaimed_create','unclaimed_revoke') order by id`,
+        [id],
+      )
+    ).rows;
+    expect(rows).toEqual([
+      { action: 'unclaimed_create', actor_id: P.userId },
+      { action: 'unclaimed_revoke', actor_id: P.userId },
+    ]);
+  });
 });
 
 describe('결정 묶음', () => {
