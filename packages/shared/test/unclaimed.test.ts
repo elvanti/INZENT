@@ -1405,3 +1405,53 @@ describe('실손은 청구 가능만 보여 준다', () => {
     expect(Object.keys(r.totals).sort()).toEqual(['claimable', 'needsCheck']);
   });
 });
+
+describe('사용자 기준 예시(2026-12-08)', () => {
+  const run = (surgeryDate: string) =>
+    findUnclaimed({
+      today: '2026-12-08',
+      visits: [
+        {
+          id: 'v',
+          date: surgeryDate,
+          provider: '가나병원',
+          providerGrade: 'hospital',
+          careType: 'inpatient',
+          days: 3,
+          kcd: 'K80.2',
+          diseaseName: '담석',
+          medicine: '양방',
+          totalCost: 3_000_000,
+          coveredSelfPay: 600_000,
+          nonCoveredSelfPay: null,
+          source: 'manual',
+        },
+      ],
+      procedures: [{ date: surgeryDate, provider: '가나병원', name: '복강경 담낭절제술', level: 'surgery' }],
+      policies: [
+        {
+          policyId: 'p1',
+          insurerName: '가나손해보험',
+          productName: '테스트보험',
+          startDate: '2023-03-01',
+          endDate: null,
+          silsonGeneration: 'gen4',
+          riders: [{ riderId: 'r', standardCode: 'SRG_04', riderName: '질병수술비', amount: 1_000_000 }],
+        },
+      ],
+      payments: [],
+      priorClaims: [],
+      dismissedKeys: [],
+    });
+
+  it('질병수술비 특약 가입 뒤 질병 수술 기록이 있으면 확인 필요', () => {
+    const r = run('2024-05-15');
+    expect(r.candidates.map((c) => [c.standardCode, c.tier])).toEqual([['SRG_04', 'needs_check']]);
+  });
+
+  it('수술일부터 3년(소멸시효)이 지났으면 보여 주지 않고 기한 지남으로 남긴다', () => {
+    const r = run('2023-05-15');
+    expect(r.candidates).toEqual([]);
+    expect(r.excluded).toEqual([expect.objectContaining({ standardCode: 'SRG_04', reason: 'expired' })]);
+  });
+});
