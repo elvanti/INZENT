@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MedicalVisit } from '../src/index.js';
+import type { Evaluated, MedicalProcedure, MedicalVisit, UnclaimedPolicy } from '../src/index.js';
 import {
   DIAGNOSIS_GROUPS,
   UNCLAIMED_COMMON,
@@ -11,6 +11,8 @@ import {
   buildSilsonEvents,
   dedupeVisits,
   firstDiagnosisDate,
+  calculateSilson,
+  evaluatePolicy,
 } from '../src/index.js';
 
 describe('unclaimed 기준표', () => {
@@ -270,5 +272,212 @@ describe('사건 보정', () => {
     const p = { date: '2026-04-01', provider: '가나의원', name: '충수절제술', level: 'surgery' as const };
     const ev = buildFixedEvents([], [p, { ...p }], '2026-12-07');
     expect(ev.filter((e) => e.kind === 'surgery')).toHaveLength(1);
+  });
+});
+
+describe('평가', () => {
+  const TODAY = '2026-12-07';
+  const visit = (o: Partial<MedicalVisit> & { id: string; date: string }): MedicalVisit => ({
+    provider: '가나의원',
+    providerGrade: 'clinic',
+    careType: 'outpatient',
+    days: 1,
+    kcd: 'J00',
+    diseaseName: '감기',
+    medicine: '양방',
+    totalCost: 50000,
+    coveredSelfPay: 30000,
+    nonCoveredSelfPay: null,
+    source: 'manual',
+    ...o,
+  });
+  const policy = (o: Partial<UnclaimedPolicy> & { riders: UnclaimedPolicy['riders'] }): UnclaimedPolicy => ({
+    policyId: 'p1',
+    insurerName: '가나생명',
+    productName: '테스트보험',
+    startDate: '2022-01-01',
+    endDate: null,
+    silsonGeneration: 'gen4',
+    ...o,
+  });
+  const rider = (standardCode: string, amount: number, riderName = standardCode) => ({
+    riderId: `r-${standardCode}`,
+    standardCode,
+    riderName,
+    amount,
+  });
+  const run = (p: UnclaimedPolicy, visits: MedicalVisit[], procs: MedicalProcedure[] = [], dataFrom: string | null = '2020-01-01') =>
+    evaluatePolicy(p, buildSilsonEvents(visits, TODAY), buildFixedEvents(visits, procs, TODAY), visits, dataFrom, TODAY);
+  const cands = (r: Evaluated[]) => r.flatMap((x) => ('candidate' in x ? [x.candidate] : []));
+  const excl = (r: Evaluated[]) => r.flatMap((x) => ('excluded' in x ? [x.excluded] : []));
+
+  it('gen4 실손 의원 외래 급여 30,000원 → 청구 가능, 금액은 calculateSilson', () => {
+    const v = visit({ id: 'a', date: '2025-03-10' });
+    const expected = calculateSilson({
+      generation: 'gen4',
+      careType: 'outpatient',
+      grade: 'clinic',
+      coveredSelfPay: 30000,
+      nonCovered: [],
+    }).totalPayout;
+    expect(expected).toBe(20000);
+    const c = cands(run(policy({ riders: [rider('SIL_03', 0)] }), [v]));
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({
+      tier: 'claimable',
+      key: 'p1|SILSON|2025-03-10|가나의원',
+      estimate: { amount: 20000 },
+    });
+    expect(c[0]!.estimate.formula).not.toBe('');
+  });
+
+  it('상해 사건엔 SIL_01, 질병엔 SIL_03 이 있어야 한다', () => {
+    const inj = visit({ id: 'a', date: '2025-03-10', kcd: 'S82.0' });
+    expect(cands(run(policy({ riders: [rider('SIL_03', 0)] }), [inj]))).toHaveLength(0);
+    expect(cands(run(policy({ riders: [rider('SIL_01', 0)] }), [inj]))).toHaveLength(1);
+  });
+
+  it('gen3 는 확인되지 않은 기준이 쓰여 확인 필요', () => {
+    const v = visit({ id: 'a', date: '2025-03-10' });
+    const c = cands(run(policy({ startDate: '2018-01-01', silsonGeneration: 'gen3', riders: [rider('SIL_03', 0)] }), [v]));
+    expect(c).toHaveLength(1);
+    expect(c[0]!.tier).toBe('needs_check');
+    expect(c[0]!.checks.join(' ')).toMatch(/확인되지 않은/);
+  });
+
+  it('기관 등급을 모르면 의원으로 보고 확인 필요', () => {
+    const v = visit({ id: 'a', date: '2025-03-10', providerGrade: null });
+    const c = cands(run(policy({ riders: [rider('SIL_03', 0)] }), [v]));
+    expect(c[0]!.tier).toBe('needs_check');
+    expect(c[0]!.checks).toContain('기관 등급 추정');
+  });
+
+  it('세대를 모르면 계약일로 추정하고 확인 필요', () => {
+    const v = visit({ id: 'a', date: '2025-03-10' });
+    const c = cands(run(policy({ silsonGeneration: null, riders: [rider('SIL_03', 0)] }), [v]));
+    expect(c[0]!.checks).toContain('세대 추정');
+    const old = cands(run(policy({ startDate: '2005-01-01', silsonGeneration: null, riders: [rider('SIL_03', 0)] }), [v]));
+    expect(old[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: null } });
+    expect(old[0]!.checks).toContain('1세대 등 계산 기준 없음');
+  });
+
+  it('금액 없는 외래: 총진료비 합이 최소 공제 미만이면 제외, 이상이면 영수증 확인', () => {
+    const mk = (id: string, date: string, cost: number) => visit({ id, date, coveredSelfPay: null, totalCost: cost, kcd: 'M54.5' });
+    const low = run(policy({ riders: [rider('SIL_03', 0)] }), [mk('a', '2026-01-03', 5000), mk('b', '2026-01-10', 3000)]);
+    expect(excl(low)).toHaveLength(1);
+    expect(excl(low)[0]).toMatchObject({ reason: 'below_deductible', standardCode: 'SILSON' });
+    const high = cands(run(policy({ riders: [rider('SIL_03', 0)] }), [mk('a', '2026-01-03', 30000)]));
+    expect(high[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: null } });
+    expect(high[0]!.checks).toContain('영수증 확인');
+  });
+
+  it('실손 입원도 계산하고 입원은 공제 없이 지급', () => {
+    const v = visit({ id: 'h', date: '2026-03-10', careType: 'inpatient', days: 3, coveredSelfPay: 100000 });
+    const c = cands(run(policy({ riders: [rider('SIL_03', 0)] }), [v]));
+    expect(c[0]!.estimate.amount).toBeGreaterThan(0);
+  });
+
+  const cancerRider = rider('CAN_01', 30_000_000, '암진단비');
+  const cancerPolicy = policy({ startDate: '2024-01-01', riders: [cancerRider] });
+
+  it('암: 면책 기간 안 → waiting_period', () => {
+    const r = run(cancerPolicy, [visit({ id: 'c', date: '2024-02-01', kcd: 'C50.9' })]);
+    expect(excl(r).map((x) => x.reason)).toEqual(['waiting_period']);
+  });
+
+  it('암: 감액 기간 안 2회 → 확인 필요, 금액 절반', () => {
+    const r = cands(
+      run(cancerPolicy, [
+        visit({ id: 'c1', date: '2024-06-01', kcd: 'C50.9' }),
+        visit({ id: 'c2', date: '2024-07-01', kcd: 'C50.9' }),
+      ]),
+    );
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: 15_000_000 } });
+    expect(r[0]!.checks).toContain('조직검사 등 확정 진단 서류 필요');
+  });
+
+  it('암: 계약 전 진단 → diagnosed_before_contract, 자료가 계약 뒤부터면 확인 필요', () => {
+    const before = run(cancerPolicy, [
+      visit({ id: 'c0', date: '2023-05-01', kcd: 'C50.9' }),
+      visit({ id: 'c1', date: '2024-06-01', kcd: 'C50.9' }),
+    ]);
+    expect(excl(before).map((x) => x.reason)).toEqual(['diagnosed_before_contract']);
+    const vs = [visit({ id: 'c1', date: '2024-06-01', kcd: 'C50.9' }), visit({ id: 'c2', date: '2024-07-01', kcd: 'C50.9' })];
+    expect(cands(run(cancerPolicy, vs, [], '2024-03-01'))[0]!.checks).toContain('가입 전 진단 여부 모름');
+    expect(cands(run(cancerPolicy, vs, [], null))[0]!.checks).toContain('가입 전 진단 여부 모름');
+    expect(cands(run(cancerPolicy, vs, [], '2020-01-01'))[0]!.checks).not.toContain('가입 전 진단 여부 모름');
+  });
+
+  it('암 1회 의증 → 의증일 수 있음', () => {
+    const r = cands(run(cancerPolicy, [visit({ id: 'c1', date: '2024-09-01', kcd: 'C50.9' })]));
+    expect(r[0]!.checks).toContain('의증일 수 있음');
+  });
+
+  it('골절진단비: 범위가 미확인이라 확인 필요, 사유에 note', () => {
+    const p = policy({ riders: [rider('INJ_03', 300_000, '골절진단비')] });
+    const r = cands(
+      run(p, [visit({ id: 'f1', date: '2025-02-01', kcd: 'S82.0' }), visit({ id: 'f2', date: '2025-02-10', kcd: 'S82.0' })]),
+    );
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: 300_000 } });
+    expect(r[0]!.checks).toContain('약관 골절 범위 대조 전');
+  });
+
+  it('질병수술비: 같은 날 수술 → 청구 가능, 상해수술비만 있으면 후보 없음', () => {
+    const vs = [visit({ id: 's', date: '2025-04-01', kcd: 'K35.8' })];
+    const procs: MedicalProcedure[] = [{ date: '2025-04-01', provider: '가나의원', name: '충수절제술', level: 'surgery' }];
+    const c = cands(run(policy({ riders: [rider('SRG_04', 500_000, '질병수술비')] }), vs, procs));
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ tier: 'claimable', estimate: { amount: 500_000 } });
+    expect(cands(run(policy({ riders: [rider('SRG_12', 500_000)] }), vs, procs))).toHaveLength(0);
+  });
+
+  it('수술: check 수준·제외 이름·종수술 규칙', () => {
+    const vs = [visit({ id: 's', date: '2025-04-01', kcd: 'H25.9' })];
+    const proc = (name: string, level: 'surgery' | 'check'): MedicalProcedure[] => [
+      { date: '2025-04-01', provider: '가나의원', name, level },
+    ];
+    expect(cands(run(policy({ riders: [rider('SRG_01', 500_000)] }), vs, proc('백내장 수술', 'surgery')))).toHaveLength(0);
+    const chk = cands(run(policy({ riders: [rider('SRG_04', 500_000)] }), vs, proc('주사', 'check')));
+    expect(chk[0]!.tier).toBe('needs_check');
+    expect(chk[0]!.checks).toContain('수술인지 확인');
+    const cls = cands(run(policy({ riders: [rider('SRG_05', 500_000)] }), vs, proc('수술', 'surgery')));
+    expect(cls[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: null } });
+  });
+
+  it('질병입원일당: 5일 → 가입금액 × 5', () => {
+    const v = visit({ id: 'h', date: '2025-05-01', careType: 'inpatient', days: 5, kcd: 'K35.8' });
+    const c = cands(run(policy({ riders: [rider('HSP_05', 30_000, '질병입원일당')] }), [v]));
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ tier: 'claimable', estimate: { amount: 150_000 } });
+  });
+
+  it('계약 기간 밖 사건은 outside_contract', () => {
+    const v = visit({ id: 'h', date: '2025-05-01', careType: 'inpatient', days: 5, kcd: 'K35.8' });
+    const p = policy({ endDate: '2024-12-31', riders: [rider('HSP_05', 30_000)] });
+    expect(excl(run(p, [v])).map((x) => x.reason)).toEqual(['outside_contract']);
+  });
+
+  it('소멸시효: 만료·임박', () => {
+    const p = policy({ riders: [rider('SIL_03', 0)] });
+    const at = (date: string) => run(p, [visit({ id: 'x', date })]);
+    expect(excl(at('2023-12-01')).map((x) => x.reason)).toEqual(['expired']);
+    const a = cands(at('2024-06-01'))[0]!;
+    expect(a).toMatchObject({ deadline: '2027-06-01', daysLeft: 176, urgent: false });
+    const b = cands(at('2024-01-01'))[0]!;
+    expect(b).toMatchObject({ deadline: '2027-01-01', daysLeft: 25, urgent: true });
+    // 기한 당일은 이미 지남
+    expect(excl(at('2023-12-07')).map((x) => x.reason)).toEqual(['expired']);
+  });
+
+  it('입원 기한은 퇴원일 기준', () => {
+    const v = visit({ id: 'h', date: '2023-12-05', careType: 'inpatient', days: 5, kcd: 'K35.8' });
+    const c = cands(run(policy({ riders: [rider('HSP_05', 30_000)] }), [v]));
+    expect(c[0]!.deadline).toBe('2026-12-09');
+  });
+
+  it('규칙 없는 특약은 후보도 제외도 없다', () => {
+    expect(run(policy({ riders: [rider('ETC_01', 1000), rider('HSP_08', 1000)] }), [visit({ id: 'x', date: '2025-01-01' })])).toEqual([]);
   });
 });

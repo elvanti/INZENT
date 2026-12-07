@@ -1,0 +1,380 @@
+// 특약 × 사건 평가. 계약 하나를 진료 사건에 대어 후보(청구 가능·확인 필요)와 뺀 것을 낸다. 설계 §5.3~5.4.
+import { addDays, addMonths, daysBetween } from '../../hira-disclosure/dates.js';
+import { SILSON_RULES, calculateSilson, type SilsonGeneration, type SilsonGrade } from '../../silson/index.js';
+import {
+  DIAGNOSIS_GROUPS,
+  UNCLAIMED_COMMON,
+  inferSilsonGeneration,
+  ruleFor,
+  type RiderRule,
+  type RuleValue,
+} from './rules.js';
+import { firstDiagnosisDate } from './events.js';
+import type {
+  ExcludeReason,
+  ExcludedCandidate,
+  MedicalVisit,
+  UnclaimedCandidate,
+  UnclaimedEvent,
+  UnclaimedPolicy,
+} from './types.js';
+
+export interface DraftCandidate extends Omit<UnclaimedCandidate, 'tier'> {
+  tier: 'claimable' | 'needs_check';
+}
+
+export type Evaluated = { candidate: DraftCandidate } | { excluded: ExcludedCandidate };
+
+type Rider = UnclaimedPolicy['riders'][number];
+
+export function candidateKey(policyId: string, code: string, date: string, provider: string): string {
+  return `${policyId}|${code}|${date}|${provider}`;
+}
+
+const won = (n: number): string => `${n.toLocaleString('ko-KR')}원`;
+
+/** 판정 하나를 만드는 동안 쌓는 근거·확인 사항. 기준값은 use()로만 꺼내 미확인 값을 빠짐없이 모은다. */
+class Notes {
+  readonly reasons: string[] = [];
+  readonly checks: string[] = [];
+  check(text: string): void {
+    if (!this.checks.includes(text)) this.checks.push(text);
+  }
+  use<T>(v: RuleValue<T>): T {
+    if (!v.verified) this.check(v.note ?? '확인되지 않은 기준값 사용');
+    return v.value;
+  }
+}
+
+interface Ctx {
+  policy: UnclaimedPolicy;
+  today: string;
+}
+
+function excluded(
+  ctx: Ctx,
+  code: string,
+  label: string,
+  e: UnclaimedEvent,
+  reason: ExcludeReason,
+  detail: string,
+): Evaluated {
+  return {
+    excluded: {
+      key: candidateKey(ctx.policy.policyId, code, e.date, e.provider),
+      policyId: ctx.policy.policyId,
+      standardCode: code,
+      label,
+      eventDate: e.date,
+      provider: e.provider,
+      reason,
+      detail,
+    },
+  };
+}
+
+function outsideContract(policy: UnclaimedPolicy, date: string): boolean {
+  return date < policy.startDate || (policy.endDate !== null && date > policy.endDate);
+}
+
+/** 계약 기간·소멸시효를 보고, 통과하면 null 을 돌려 준다. 기한 계산에 쓴 기준값은 notes 에 남는다. */
+function commonExclusion(
+  ctx: Ctx,
+  code: string,
+  label: string,
+  e: UnclaimedEvent,
+  notes: Notes,
+  checkContract = true,
+): Evaluated | null {
+  if (checkContract && outsideContract(ctx.policy, e.date)) {
+    return excluded(
+      ctx,
+      code,
+      label,
+      e,
+      'outside_contract',
+      `계약 기간(${ctx.policy.startDate}~${ctx.policy.endDate ?? '유지'}) 밖`,
+    );
+  }
+  const deadline = deadlineOf(e, notes);
+  if (ctx.today >= deadline) {
+    return excluded(ctx, code, label, e, 'expired', `청구 기한 ${deadline} 지남`);
+  }
+  return null;
+}
+
+/** 사건일(입원은 퇴원일) + 소멸시효. */
+function deadlineOf(e: UnclaimedEvent, notes: Notes): string {
+  const base = e.careType === 'inpatient' ? e.endDate : e.date;
+  return addMonths(base, notes.use(UNCLAIMED_COMMON.claimYears) * 12);
+}
+
+function build(
+  ctx: Ctx,
+  rider: Rider,
+  code: string,
+  label: string,
+  e: UnclaimedEvent,
+  notes: Notes,
+  estimate: { amount: number | null; formula: string },
+): Evaluated {
+  const deadline = deadlineOf(e, notes);
+  const daysLeft = daysBetween(ctx.today, deadline);
+  const urgent = daysLeft <= notes.use(UNCLAIMED_COMMON.urgentDays);
+  return {
+    candidate: {
+      key: candidateKey(ctx.policy.policyId, code, e.date, e.provider),
+      tier: notes.checks.length > 0 ? 'needs_check' : 'claimable',
+      policyId: ctx.policy.policyId,
+      riderId: rider.riderId,
+      standardCode: code,
+      label,
+      event: {
+        date: e.date,
+        provider: e.provider,
+        kcd: e.kcd,
+        diseaseName: e.diseaseName,
+        careType: e.careType,
+        days: e.careType === 'inpatient' ? e.days : e.visitCount,
+        visitIds: e.visitIds,
+      },
+      estimate,
+      deadline,
+      daysLeft,
+      urgent,
+      reasons: notes.reasons,
+      checks: notes.checks,
+    },
+  };
+}
+
+function evaluateSilson(ctx: Ctx, rider: Rider, e: UnclaimedEvent): Evaluated | null {
+  const { policy } = ctx;
+  const code = 'SILSON';
+  const label = e.injury ? '실손 급여(상해)' : '실손 급여(질병)';
+  const notes = new Notes();
+  const early = commonExclusion(ctx, code, label, e, notes);
+  if (early) return early;
+
+  const where = e.careType === 'inpatient' ? `입원 ${e.date}~${e.endDate}` : `외래 ${e.visitCount}회`;
+  notes.reasons.push(`${e.provider} ${where}`);
+
+  const inferred = policy.silsonGeneration === null;
+  const generation: SilsonGeneration | null = policy.silsonGeneration ?? inferSilsonGeneration(policy.startDate);
+  if (generation === null) {
+    notes.check('1세대 등 계산 기준 없음');
+    return build(ctx, rider, code, label, e, notes, { amount: null, formula: '계산 기준 없음' });
+  }
+  if (inferred) notes.check('세대 추정');
+
+  const grade: SilsonGrade = e.providerGrade ?? 'clinic';
+
+  if (e.coveredSelfPay === null) {
+    notes.check('영수증 확인');
+    if (e.careType === 'outpatient' && e.totalCost !== null) {
+      const min = SILSON_RULES[generation].outpatientMinDeductible.value[grade];
+      if (e.totalCost < min) {
+        return excluded(
+          ctx,
+          code,
+          label,
+          e,
+          'below_deductible',
+          `총진료비 ${won(e.totalCost)}이 최소 공제 ${won(min)} 미만`,
+        );
+      }
+    }
+    return build(ctx, rider, code, label, e, notes, { amount: null, formula: '급여 본인부담금을 몰라 계산하지 못함' });
+  }
+
+  if (e.providerGrade === null) notes.check('기관 등급 추정');
+  const result = calculateSilson({
+    generation,
+    careType: e.careType,
+    grade,
+    coveredSelfPay: e.coveredSelfPay,
+    nonCovered: [],
+    pharmacySelfPay: e.pharmacySelfPay ?? undefined,
+  });
+  for (const u of result.unverified) notes.check(`확인되지 않은 기준 사용: ${u}`);
+  if (result.totalPayout <= 0) {
+    return excluded(ctx, code, label, e, 'no_amount', '공제 후 예상 지급액이 0원');
+  }
+  const formula = result.lines.map((l) => `${l.label}: ${l.formula}`).join(' / ');
+  return build(ctx, rider, code, label, e, notes, { amount: result.totalPayout, formula });
+}
+
+function evaluateDiagnosis(
+  ctx: Ctx,
+  rider: Rider,
+  rule: Extract<RiderRule, { kind: 'diagnosis' }>,
+  fixedEvents: readonly UnclaimedEvent[],
+  visits: readonly MedicalVisit[],
+  dataFrom: string | null,
+): Evaluated[] {
+  const { policy } = ctx;
+  const group = DIAGNOSIS_GROUPS[rule.group];
+  const code = rider.standardCode;
+  const label = rider.riderName;
+  const out: Evaluated[] = [];
+  const events = fixedEvents.filter(
+    (e) => (e.kind === 'diagnosis' || e.kind === 'fracture' || e.kind === 'burn') && e.ruleGroup === rule.group,
+  );
+
+  for (const e of events) {
+    const notes = new Notes();
+    notes.use(group.ranges);
+
+    if (e.kind === 'diagnosis') {
+      const first = firstDiagnosisDate(
+        visits.filter((v) => v.date <= ctx.today),
+        group,
+      );
+      if (first !== null && first < policy.startDate) {
+        out.push(
+          excluded(
+            ctx,
+            code,
+            label,
+            e,
+            'diagnosed_before_contract',
+            `계약 전(${first})에 이미 ${group.label} 진단 기록이 있음`,
+          ),
+        );
+        continue;
+      }
+      if (dataFrom === null || dataFrom > policy.startDate) notes.check('가입 전 진단 여부 모름');
+    }
+
+    const early = commonExclusion(ctx, code, label, e, notes);
+    if (early) {
+      out.push(early);
+      continue;
+    }
+
+    let amount = rider.amount;
+    let formula = `가입금액 ${won(rider.amount)}`;
+
+    if (rule.waitingDays) {
+      const days = notes.use(rule.waitingDays);
+      if (e.date < addDays(policy.startDate, days)) {
+        out.push(excluded(ctx, code, label, e, 'waiting_period', `면책 기간(계약일 + ${days}일) 안`));
+        continue;
+      }
+    }
+    if (rule.reduction) {
+      const days = notes.use(rule.reduction.days);
+      const rate = notes.use(rule.reduction.rate);
+      if (e.date < addDays(policy.startDate, days)) {
+        amount = Math.floor(rider.amount * rate);
+        formula = `가입금액 ${won(rider.amount)} × ${Math.round(rate * 100)}%(감액 기간)`;
+        notes.check('감액 기간 안: 지급률 확인');
+      }
+    }
+    if (!e.confident) notes.check('의증일 수 있음');
+    if (rule.alwaysCheck) notes.check(rule.alwaysCheck);
+
+    notes.reasons.push(`${group.label} ${e.visitCount > 1 ? `${e.visitCount}회 ` : ''}${e.date} ${e.provider}`);
+    out.push(build(ctx, rider, code, label, e, notes, { amount, formula }));
+  }
+  return out;
+}
+
+function evaluateSurgery(
+  ctx: Ctx,
+  rider: Rider,
+  rule: Extract<RiderRule, { kind: 'surgery' }>,
+  fixedEvents: readonly UnclaimedEvent[],
+): Evaluated[] {
+  const out: Evaluated[] = [];
+  const code = rider.standardCode;
+  const label = rider.riderName;
+  for (const e of fixedEvents) {
+    if (e.kind !== 'surgery') continue;
+    if ((e.injury ? 'injury' : 'disease') !== rule.cause) continue;
+    const name = e.surgeryName ?? '';
+    if (rule.excludeNames.some((x) => name.includes(x))) continue;
+
+    const notes = new Notes();
+    const early = commonExclusion(ctx, code, label, e, notes);
+    if (early) {
+      out.push(early);
+      continue;
+    }
+    notes.reasons.push(`${e.provider} ${name}`);
+    if (e.surgeryLevel === 'check') notes.check('수술인지 확인');
+    if (rule.alwaysCheck) {
+      // 종수술·병원 등급 수술은 분류표 없이 금액을 알 수 없다.
+      notes.check(rule.alwaysCheck);
+      out.push(build(ctx, rider, code, label, e, notes, { amount: null, formula: '종·등급별 지급액은 분류표로 확인' }));
+      continue;
+    }
+    out.push(
+      build(ctx, rider, code, label, e, notes, {
+        amount: rider.amount,
+        formula: `가입금액 ${won(rider.amount)} × 1회`,
+      }),
+    );
+  }
+  return out;
+}
+
+function evaluateInpatientDaily(
+  ctx: Ctx,
+  rider: Rider,
+  rule: Extract<RiderRule, { kind: 'inpatient_daily' }>,
+  fixedEvents: readonly UnclaimedEvent[],
+): Evaluated[] {
+  const out: Evaluated[] = [];
+  const code = rider.standardCode;
+  const label = rider.riderName;
+  for (const e of fixedEvents) {
+    if (e.kind !== 'inpatient' || e.days < 1) continue;
+    if ((e.injury ? 'injury' : 'disease') !== rule.cause) continue;
+    const notes = new Notes();
+    const early = commonExclusion(ctx, code, label, e, notes);
+    if (early) {
+      out.push(early);
+      continue;
+    }
+    notes.reasons.push(`${e.provider} 입원 ${e.date}~${e.endDate}(${e.days}일)`);
+    out.push(
+      build(ctx, rider, code, label, e, notes, {
+        amount: rider.amount * e.days,
+        formula: `일당 ${won(rider.amount)} × ${e.days}일`,
+      }),
+    );
+  }
+  return out;
+}
+
+/** 계약 하나의 특약을 사건에 대어 후보·제외를 낸다. 규칙이 없는 특약은 낼 것이 없다(notEvaluated 는 호출부). */
+export function evaluatePolicy(
+  policy: UnclaimedPolicy,
+  silsonEvents: readonly UnclaimedEvent[],
+  fixedEvents: readonly UnclaimedEvent[],
+  visits: readonly MedicalVisit[],
+  dataFrom: string | null,
+  today: string,
+): Evaluated[] {
+  const ctx: Ctx = { policy, today };
+  const out: Evaluated[] = [];
+
+  const injuryRider = policy.riders.find((r) => r.standardCode === 'SIL_01');
+  const diseaseRider = policy.riders.find((r) => r.standardCode === 'SIL_03');
+  for (const e of silsonEvents) {
+    const rider = e.injury ? injuryRider : diseaseRider;
+    if (!rider) continue;
+    const r = evaluateSilson(ctx, rider, e);
+    if (r) out.push(r);
+  }
+
+  for (const rider of policy.riders) {
+    const rule = ruleFor(rider.standardCode);
+    if (!rule) continue;
+    if (rule.kind === 'diagnosis') out.push(...evaluateDiagnosis(ctx, rider, rule, fixedEvents, visits, dataFrom));
+    else if (rule.kind === 'surgery') out.push(...evaluateSurgery(ctx, rider, rule, fixedEvents));
+    else if (rule.kind === 'inpatient_daily') out.push(...evaluateInpatientDaily(ctx, rider, rule, fixedEvents));
+  }
+  return out;
+}
