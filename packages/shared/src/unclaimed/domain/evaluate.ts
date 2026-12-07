@@ -1,10 +1,13 @@
 // 특약 × 사건 평가. 계약 하나를 진료 사건에 대어 후보(청구 가능·확인 필요)와 뺀 것을 낸다. 설계 §5.3~5.4.
 import { addDays, addMonths, daysBetween } from '../../hira-disclosure/dates.js';
+import { kcdGroupKey } from '../../hira-disclosure/kcd.js';
 import { SILSON_RULES, calculateSilson, type SilsonGeneration, type SilsonGrade } from '../../silson/index.js';
 import {
   DIAGNOSIS_GROUPS,
+  POSSIBLY_EXCLUDED_KCD,
   UNCLAIMED_COMMON,
   inferSilsonGeneration,
+  kcdInRanges,
   ruleFor,
   type RiderRule,
   type RuleValue,
@@ -289,6 +292,26 @@ function evaluateDiagnosis(
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const NO_CAUSE_CHECK = '질병·상해 구분 확인(상병 없음)';
+const PRIOR_SAME_DISEASE_CHECK = '가입 전 같은 병 진료 기록';
+
+/**
+ * 수술비·입원일당 공통 확인(R14·R15). 질병 담보에서 보장 제외일 수 있는 상병이면 미확인 기준으로,
+ * 가입 전에 같은 병(kcdGroupKey) 진료가 있으면 고지·부담보 대상일 수 있어 확인 필요로 둔다.
+ */
+function coverageChecks(
+  ctx: Ctx,
+  cause: 'disease' | 'injury',
+  e: UnclaimedEvent,
+  visits: readonly MedicalVisit[],
+  notes: Notes,
+): void {
+  if (e.kcd === null) return;
+  if (cause === 'disease' && kcdInRanges(e.kcd, POSSIBLY_EXCLUDED_KCD.value)) notes.use(POSSIBLY_EXCLUDED_KCD);
+  const g = kcdGroupKey(e.kcd);
+  if (visits.some((v) => v.kcd !== null && v.date < ctx.policy.startDate && kcdGroupKey(v.kcd) === g)) {
+    notes.check(PRIOR_SAME_DISEASE_CHECK);
+  }
+}
 
 /** 같은 날·같은 기관 수술은 특약마다 한 후보로 합친다(수술비는 같은 날 여러 수술이어도 1회로 보는 게 보수적이다). */
 function evaluateSurgery(
@@ -296,6 +319,7 @@ function evaluateSurgery(
   rider: Rider,
   rule: Extract<RiderRule, { kind: 'surgery' }>,
   fixedEvents: readonly UnclaimedEvent[],
+  visits: readonly MedicalVisit[],
 ): Evaluated[] {
   const out: Evaluated[] = [];
   const t = fixedTarget(rider);
@@ -335,6 +359,7 @@ function evaluateSurgery(
     notes.reasons.push(`${e.provider} ${names.join('·')}`);
     if (sorted.every((x) => x.surgeryLevel === 'check')) notes.check('수술인지 확인');
     if (e.kcd === null) notes.check(NO_CAUSE_CHECK);
+    coverageChecks(ctx, rule.cause, e, visits, notes);
     if (rule.alwaysCheck) {
       // 종수술·병원 등급 수술은 분류표 없이 금액을 알 수 없다.
       notes.check(rule.alwaysCheck);
@@ -356,6 +381,7 @@ function evaluateInpatientDaily(
   rider: Rider,
   rule: Extract<RiderRule, { kind: 'inpatient_daily' }>,
   fixedEvents: readonly UnclaimedEvent[],
+  visits: readonly MedicalVisit[],
 ): Evaluated[] {
   const out: Evaluated[] = [];
   const t = fixedTarget(rider);
@@ -373,6 +399,7 @@ function evaluateInpatientDaily(
       continue;
     }
     notes.reasons.push(`${e.provider} 입원 ${e.date}~${e.endDate}(${e.days}일)`);
+    coverageChecks(ctx, rule.cause, e, visits, notes);
     out.push(
       build(ctx, rider, t, e, notes, {
         amount: rider.amount * e.days,
@@ -408,8 +435,9 @@ export function evaluatePolicy(
     const rule = ruleFor(rider.standardCode);
     if (!rule) continue;
     if (rule.kind === 'diagnosis') out.push(...evaluateDiagnosis(ctx, rider, rule, fixedEvents, visits, dataFrom));
-    else if (rule.kind === 'surgery') out.push(...evaluateSurgery(ctx, rider, rule, fixedEvents));
-    else if (rule.kind === 'inpatient_daily') out.push(...evaluateInpatientDaily(ctx, rider, rule, fixedEvents));
+    else if (rule.kind === 'surgery') out.push(...evaluateSurgery(ctx, rider, rule, fixedEvents, visits));
+    else if (rule.kind === 'inpatient_daily')
+      out.push(...evaluateInpatientDaily(ctx, rider, rule, fixedEvents, visits));
   }
   return out;
 }

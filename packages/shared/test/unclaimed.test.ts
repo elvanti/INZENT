@@ -1014,4 +1014,47 @@ describe('최종 리뷰 보정', () => {
     expect(sil).toHaveLength(1);
     expect(sil[0]).toMatchObject({ key: 'p1|SILSON|2023-11-20|가나정형외과', deadline: '2026-12-10' });
   });
+
+  it('R14: 제왕절개(O82.0) 수술·입원은 질병수술비·질병입원일당 모두 확인 필요', () => {
+    const r = findUnclaimed(
+      input({
+        visits: [visit({ id: 'o', date: '2025-05-01', kcd: 'O82.0', diseaseName: '제왕절개 분만', careType: 'inpatient', days: 5 })],
+        procedures: [surgery('2025-05-01', '가나의원', '제왕절개술')],
+        policies: [policy({ riders: [rider('SRG_04', 500_000), rider('HSP_05', 30_000)] })],
+      }),
+    );
+    for (const code of ['SRG_04', 'HSP_05']) {
+      const c = r.candidates.find((x) => x.standardCode === code)!;
+      expect(c.tier).toBe('needs_check');
+      expect(c.checks).toContain('약관상 보장 제외일 수 있음');
+    }
+  });
+
+  it('R14: 우울증(F32) 30일 입원은 질병입원일당 확인 필요', () => {
+    const r = findUnclaimed(
+      input({
+        visits: [visit({ id: 'f', date: '2025-05-01', kcd: 'F32.9', diseaseName: '우울에피소드', careType: 'inpatient', days: 30 })],
+        policies: [policy({ riders: [rider('HSP_05', 30_000)] })],
+      }),
+    );
+    const c = r.candidates.find((x) => x.standardCode === 'HSP_05')!;
+    expect(c.tier).toBe('needs_check');
+    expect(c.checks).toContain('약관상 보장 제외일 수 있음');
+  });
+
+  it('R15: 가입 전 같은 병 진료가 있으면 수술비·입원일당 확인 필요', () => {
+    const procedures = [surgery('2025-05-01', '가나의원', '충수절제술')];
+    const riders = [rider('SRG_04', 500_000), rider('HSP_05', 30_000)];
+    const stay = visit({ id: 'h', date: '2025-05-01', kcd: 'K35.8', careType: 'inpatient', days: 5 });
+    const before = findUnclaimed(
+      input({ visits: [visit({ id: 'k', date: '2021-06-01', kcd: 'K35.3' }), stay], procedures, policies: [policy({ riders })] }),
+    );
+    for (const code of ['SRG_04', 'HSP_05']) {
+      const c = before.candidates.find((x) => x.standardCode === code)!;
+      expect(c.tier).toBe('needs_check');
+      expect(c.checks).toContain('가입 전 같은 병 진료 기록');
+    }
+    const clean = findUnclaimed(input({ visits: [stay], procedures, policies: [policy({ riders })] }));
+    expect(clean.candidates.filter((x) => x.standardCode !== 'SILSON').every((x) => x.tier === 'claimable')).toBe(true);
+  });
 });

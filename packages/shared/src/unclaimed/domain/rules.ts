@@ -122,6 +122,24 @@ export const DIAGNOSIS_GROUPS = {
 
 export type DiagnosisGroupId = keyof typeof DIAGNOSIS_GROUPS;
 
+/**
+ * 약관상 보장 제외일 수 있는 상병(R14): 임신·출산(O00–O99), 선천 기형(Q00–Q99), 정신·행동(F04–F99).
+ * 질병수술비·질병입원일당에서 이 상병이면 확인 필요로 둔다. 상품마다 면책 범위가 달라 미확인 값이다.
+ */
+export const POSSIBLY_EXCLUDED_KCD: RuleValue<Range> = {
+  value: [
+    ['O00', 'O99'],
+    ['Q00', 'Q99'],
+    ['F04', 'F99'],
+  ],
+  verified: false,
+  note: '약관상 보장 제외일 수 있음',
+};
+
+export function kcdInRanges(kcd: string, ranges: Range): boolean {
+  return ranges.some(([a, b]) => kcdInRange(kcd, a, b));
+}
+
 export type RiderRule =
   | { kind: 'silson_covered' }
   | {
@@ -230,6 +248,5 @@ export function isInjuryKcd(kcd: string | null): boolean {
 }
 
 export function kcdInGroup(kcd: string, group: DiagnosisGroup): boolean {
-  if (!group.ranges.value.some(([a, b]) => kcdInRange(kcd, a, b))) return false;
-  return !(group.exclude ?? []).some(([a, b]) => kcdInRange(kcd, a, b));
+  return kcdInRanges(kcd, group.ranges.value) && !kcdInRanges(kcd, group.exclude ?? []);
 }
