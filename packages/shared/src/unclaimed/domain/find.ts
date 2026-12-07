@@ -9,32 +9,67 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const DUPLICATE_CHECK = '중복 가입: 비례 보상';
 
-/** 같은 사건(날짜·기관·종료일)에 실손 후보가 여러 계약이면 금액이 가장 작은 하나만 남긴다. */
-function mergeDuplicateSilson(cands: DraftCandidate[], startOf: ReadonlyMap<string, string>): DraftCandidate[] {
-  const groups = new Map<string, DraftCandidate[]>();
-  for (const c of cands) {
-    if (c.standardCode !== 'SILSON') continue;
-    const k = `${c.event.date}|${c.event.provider}|${c.event.endDate}`;
-    groups.set(k, [...(groups.get(k) ?? []), c]);
+/** 같은 사건(날짜·기관·종료일)의 실손 후보 묶음 키. */
+const silsonGroupKey = (c: DraftCandidate): string => `${c.event.date}|${c.event.provider}|${c.event.endDate}`;
+
+/**
+ * 같은 사건에 실손 후보가 여러 계약이면 하나만 남긴다(금액을 아는 것 중 최소, 모두 모르면 가장 먼저 가입한 계약, 동률은 계약 id).
+ * 지급·청구·'대상 아님' 대조는 묶음 전원의 계약에 대해 하고, 하나라도 걸리면 남긴 후보를 뺀다.
+ * 그래야 남긴 후보를 뺐을 때 다른 계약의 후보가 새 키로 다시 나타나지 않는다.
+ */
+function mergeSilsonGroup(
+  group: DraftCandidate[],
+  policyOf: ReadonlyMap<string, UnclaimedPolicy>,
+  input: UnclaimedInput,
+): { candidate?: DraftCandidate; excluded: ExcludedCandidate[] } {
+  const known = group.filter((c) => c.estimate.amount !== null);
+  const pool = known.length > 0 ? known : group;
+  const start = (c: DraftCandidate): string => policyOf.get(c.policyId)?.startDate ?? '';
+  const kept = [...pool].sort(
+    (a, b) =>
+      (known.length > 0 ? a.estimate.amount! - b.estimate.amount! : 0) ||
+      cmp(start(a), start(b)) ||
+      cmp(a.policyId, b.policyId),
+  )[0]!;
+
+  const out: ExcludedCandidate[] = group
+    .filter((c) => c !== kept)
+    .map((c) => ({
+      key: c.key,
+      policyId: c.policyId,
+      standardCode: c.standardCode,
+      label: c.label,
+      eventDate: c.event.date,
+      provider: c.event.provider,
+      reason: 'duplicate_silson' as const,
+      detail: `중복 가입: ${kept.policyId} 계약 후보로 합침`,
+    }));
+
+  // 실손은 가입금액이 없어 ±10% 비교는 추정액으로 한다(0 을 넘기면 가입금액 일치 판정이 안 걸린다).
+  const checks = [...kept.checks];
+  const add = (t: string): void => {
+    if (!checks.includes(t)) checks.push(t);
+  };
+  const members = [kept, ...group.filter((c) => c !== kept)];
+  for (const m of members) {
+    const r = applyPaidAndClaims(m, policyOf.get(m.policyId)!, input, 0);
+    if ('excluded' in r) {
+      out.push({
+        ...r.excluded,
+        key: kept.key,
+        policyId: kept.policyId,
+        standardCode: kept.standardCode,
+        label: kept.label,
+        eventDate: kept.event.date,
+        provider: kept.event.provider,
+        detail: m === kept ? r.excluded.detail : `${m.policyId} 계약 기준: ${r.excluded.detail}`,
+      });
+      return { excluded: out };
+    }
+    for (const t of r.candidate.checks) add(t);
   }
-  const dropped = new Set<DraftCandidate>();
-  const replaced = new Map<DraftCandidate, DraftCandidate>();
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
-    // 금액을 아는 후보가 있으면 그중 최소, 모두 모르면 가장 먼저 가입한 계약. 동률은 계약 id 순.
-    const known = group.filter((c) => c.estimate.amount !== null);
-    const pool = known.length > 0 ? known : group;
-    const best = [...pool].sort(
-      (a, b) =>
-        (known.length > 0 ? a.estimate.amount! - b.estimate.amount! : 0) ||
-        cmp(startOf.get(a.policyId) ?? '', startOf.get(b.policyId) ?? '') ||
-        cmp(a.policyId, b.policyId),
-    )[0]!;
-    for (const c of group) if (c !== best) dropped.add(c);
-    const checks = best.checks.includes(DUPLICATE_CHECK) ? best.checks : [...best.checks, DUPLICATE_CHECK];
-    replaced.set(best, { ...best, checks, tier: tierOf(checks) });
-  }
-  return cands.filter((c) => !dropped.has(c)).map((c) => replaced.get(c) ?? c);
+  add(DUPLICATE_CHECK);
+  return { candidate: { ...kept, checks, tier: tierOf(checks) }, excluded: out };
 }
 
 /** 정렬: 기한 임박 → 기한 가까운 순 → 예상 금액 큰 순(모름은 마지막) → key. */
@@ -75,8 +110,10 @@ export function findUnclaimed(input: UnclaimedInput): UnclaimedResult {
   const silsonEvents = buildSilsonEvents(visits, input.today);
   const fixedEvents = buildFixedEvents(visits, input.procedures, input.today);
 
-  let cands: DraftCandidate[] = [];
+  const policyOf = new Map(input.policies.map((p) => [p.policyId, p]));
+  const cands: DraftCandidate[] = [];
   const excluded: ExcludedCandidate[] = [];
+  const silsonGroups = new Map<string, DraftCandidate[]>();
   for (const policy of input.policies) {
     for (const ev of evaluatePolicy(policy, silsonEvents, fixedEvents, visits, dataRange.from, input.today)) {
       if ('excluded' in ev) {
@@ -84,16 +121,29 @@ export function findUnclaimed(input: UnclaimedInput): UnclaimedResult {
         continue;
       }
       const c = ev.candidate;
-      // 실손은 가입금액이 없어 ±10% 비교는 추정액으로 한다(0 을 넘기면 가입금액 일치 판정이 안 걸린다).
-      const riderAmount =
-        c.standardCode === 'SILSON' ? 0 : (policy.riders.find((r) => r.riderId === c.riderId)?.amount ?? 0);
-      const r = applyPaidAndClaims(c, policy, input, riderAmount);
+      if (c.standardCode === 'SILSON') {
+        const k = silsonGroupKey(c);
+        silsonGroups.set(k, [...(silsonGroups.get(k) ?? []), c]);
+        continue;
+      }
+      const amount = policy.riders.find((r) => r.riderId === c.riderId)?.amount ?? 0;
+      const r = applyPaidAndClaims(c, policy, input, amount);
       if ('excluded' in r) excluded.push(r.excluded);
       else cands.push(r.candidate);
     }
   }
-
-  cands = mergeDuplicateSilson(cands, new Map(input.policies.map((p) => [p.policyId, p.startDate])));
+  for (const group of silsonGroups.values()) {
+    if (group.length === 1) {
+      const policy = policyOf.get(group[0]!.policyId)!;
+      const r = applyPaidAndClaims(group[0]!, policy, input, 0);
+      if ('excluded' in r) excluded.push(r.excluded);
+      else cands.push(r.candidate);
+      continue;
+    }
+    const m = mergeSilsonGroup(group, policyOf, input);
+    excluded.push(...m.excluded);
+    if (m.candidate) cands.push(m.candidate);
+  }
   cands.sort(compareCandidates);
   excluded.sort((a, b) => cmp(a.key, b.key) || cmp(a.reason, b.reason));
 

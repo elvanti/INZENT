@@ -104,6 +104,7 @@ export type ExcludeReason =
   | 'already_claimed'
   | 'already_paid'
   | 'dismissed'
+  | 'duplicate_silson'
   | 'no_amount';
 
 export interface ExcludedCandidate {

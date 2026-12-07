@@ -704,6 +704,7 @@ describe('findUnclaimed', () => {
     const visits = [visit({ id: 'a', date: '2025-03-10', kcd: 'C50.9', diseaseName: '유방암' })];
     const r = findUnclaimed(input({ visits, policies: [policy({ riders: [rider('CAN_01', 30000000)] })] }));
     expect(r.candidates.filter((c) => c.tier === 'claimable' && c.standardCode !== 'SILSON')).toHaveLength(0);
+    expect(r.candidates.find((c) => c.standardCode === 'CAN_01')?.tier).toBe('needs_check');
   });
 
   it('실손 두 계약이 같은 외래에 겹치면 후보 1건, 중복 가입 확인, 합계는 두 배가 아니다', () => {
@@ -730,6 +731,61 @@ describe('findUnclaimed', () => {
     const r = findUnclaimed(input({ visits, policies }));
     const sil = r.candidates.filter((c) => c.standardCode === 'SILSON');
     expect(sil.map((c) => c.policyId)).toEqual(['pA']);
+  });
+
+  describe('실손 중복 가입 묶음 대조', () => {
+    const visits = [visit({ id: 'a', date: '2025-03-10' })];
+    const policies = [
+      policy({ policyId: 'p1', startDate: '2022-01-01', riders: [rider('SIL_03', 0)] }),
+      policy({ policyId: 'p2', insurerName: '다라화재', startDate: '2023-01-01', riders: [rider('SIL_03', 0)] }),
+    ];
+    const silson = (r: ReturnType<typeof findUnclaimed>) => r.candidates.filter((c) => c.standardCode === 'SILSON');
+    const KEY1 = 'p1|SILSON|2025-03-10|가나의원';
+    const KEY2 = 'p2|SILSON|2025-03-10|가나의원';
+
+    it('남긴 후보의 key 를 대상 아님으로 빼면 실손 후보가 없다', () => {
+      const r = findUnclaimed(input({ visits, policies, dismissedKeys: [KEY1] }));
+      expect(silson(r)).toHaveLength(0);
+      expect(r.excluded.map((e) => e.reason)).toContain('dismissed');
+    });
+
+    it('합쳐져 빠진 쪽 key 를 대상 아님으로 빼도 실손 후보가 없다', () => {
+      const r = findUnclaimed(input({ visits, policies, dismissedKeys: [KEY2] }));
+      expect(silson(r)).toHaveLength(0);
+    });
+
+    it('p1 청구 이력이 사건을 덮으면 p2 에서도 청구 가능 후보가 나오지 않는다', () => {
+      const priorClaims: PriorClaim[] = [
+        { insurerName: '가나생명', policyId: 'p1', from: '2025-03-10', to: '2025-03-10', source: 'inzent' },
+      ];
+      const r = findUnclaimed(input({ visits, policies, priorClaims }));
+      expect(silson(r)).toHaveLength(0);
+      expect(r.excluded.some((e) => e.reason === 'already_claimed')).toBe(true);
+    });
+
+    it('합쳐진 후보는 excluded 에 duplicate_silson 으로 남고 남긴 계약을 적는다', () => {
+      const r = findUnclaimed(input({ visits, policies }));
+      const d = r.excluded.filter((e) => e.reason === 'duplicate_silson');
+      expect(d).toHaveLength(1);
+      expect(d[0]!.key).toBe(KEY2);
+      expect(d[0]!.detail).toContain('p1');
+    });
+
+    it('금액을 아는 두 후보가 다르면 id 가 앞서는 큰 쪽이 아니라 작은 쪽을 남긴다', () => {
+      const v = [visit({ id: 'a', date: '2025-03-10', providerGrade: 'general', coveredSelfPay: 400000, totalCost: 500000 })];
+      const ps = [
+        policy({ policyId: 'p9', silsonGeneration: 'gen4', riders: [rider('SIL_03', 0)] }),
+        policy({ policyId: 'p0', silsonGeneration: 'gen2', startDate: '2012-01-01', riders: [rider('SIL_03', 0)] }),
+      ];
+      const alone = (p: UnclaimedPolicy) => silson(findUnclaimed(input({ visits: v, policies: [p] })))[0]!.estimate.amount!;
+      const a0 = alone(ps[0]!); // p9(gen4), 작다
+      const a9 = alone(ps[1]!); // p0(gen2), 크다
+      expect(a0).toBeLessThan(a9);
+      const r = findUnclaimed(input({ visits: v, policies: ps }));
+      expect(silson(r)).toHaveLength(1);
+      expect(silson(r)[0]!.estimate.amount).toBe(Math.min(a0, a9));
+      expect(silson(r)[0]!.policyId).toBe('p9');
+    });
   });
 
   it('지급 내역이 null 이면 paymentCheck 는 unavailable', () => {
