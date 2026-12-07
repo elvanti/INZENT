@@ -63,6 +63,17 @@ describe('템플릿', () => {
 });
 
 describe('청구 작성', () => {
+  it('미청구 찾기에서 넘어온 쿼리(보험사·사고일)는 아는 값만 미리 채운다', async () => {
+    fakeApi({});
+    renderApp('/claims/new?insurer=가나손해보험&accidentDate=2024-05-15');
+    expect((screen.getByLabelText(/^사고일/) as HTMLInputElement).value).toBe('2024-05-15');
+    expect((screen.getByLabelText(/^보험 종류/) as HTMLSelectElement).value).toBe('non_life');
+    cleanup();
+    renderApp('/claims/new?insurer=카카오손해&accidentDate=2024-02-30');
+    expect((screen.getByLabelText(/^사고일/) as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText(/^보험 종류/) as HTMLSelectElement).value).toBe('other');
+    expect((screen.getByLabelText(/^보험사/) as HTMLSelectElement).value).toBe('kakaopay_insurance');
+  });
   it('미성년·교통사고에 따라 항목이 나타나고, 필수 누락은 저장 전에 막고, 사고정보는 직접입력으로 펼치고, 저장하면 상세로', async () => {
     const api = fakeApi({
       'POST /v1/claims': () => [201, claim({ signMode: 'in_person' })],

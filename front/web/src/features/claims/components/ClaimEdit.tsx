@@ -41,6 +41,7 @@ import { errorOf } from '../../../platform/api/errors';
 import type { Values } from '../model/formState';
 import { claimContentChanged, saveConfirmation } from '../model/contentChange';
 import { sensitiveChange, sensitiveKeysOf, sensitiveValuesOf } from '../model/sensitiveValues';
+import { claimPrefillOf } from '../model/prefill';
 import { findTemplate, latestTemplateOf, TEMPLATES } from '../model/templates';
 import type { ClaimContent, ClaimDetail } from '../model/types';
 import { ClaimFields, countIssues, nonSensitiveValues } from './ClaimForm';
@@ -63,7 +64,9 @@ const isGroup = (k: Kind): k is ClaimInsurerGroup => k in CLAIM_INSURER_GROUPS;
  * 이 기기 앞 래핑본이 없으면(FN-058) 안내 후 다시 열기 또는 새로 입력해 통째로 대체(저장 전 확인)할 수 있다. 그 밖의 복호화 오류는 재시도 안내.
  * 내용이 바뀌면 저장 직전에 서명·열린 서명 링크를 다시 받아 무효·회수를 확인받는다(D-054, DB가 무효 표시·회수. 못 받으면 "있을 수 있음").
  */
-export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }) {
+export function ClaimEdit({ id, preset, query }: { id?: string; preset: string | null; query?: URLSearchParams }) {
+  // 새 청구만: 미청구 찾기에서 넘어온 보험사·사고일(아는 값만). 처음 그릴 때 한 번 읽는다
+  const [prefill] = useState(() => (id || !query ? {} : claimPrefillOf(query, LINES)));
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const ensureStepUp = useStepUp();
@@ -83,10 +86,12 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
     input: SaveClaimInput;
     confirm: NonNullable<ReturnType<typeof saveConfirmation>>;
   } | null>(null);
-  const [line, setLine] = useState<InsuranceLine>(LINES.includes('non_life') ? 'non_life' : LINES[0]!);
+  const [line, setLine] = useState<InsuranceLine>(
+    prefill.group?.line ?? prefill.line ?? (LINES.includes('non_life') ? 'non_life' : LINES[0]!),
+  );
   // 공제·기타: 묶음과 고른 보험사(그 보험사 양식 업권으로 작성, 저장하면 청구 보험사로 지정)
-  const [kind, setKind] = useState<Kind>(line);
-  const [groupInsurer, setGroupInsurer] = useState('');
+  const [kind, setKind] = useState<Kind>(prefill.group?.kind ?? line);
+  const [groupInsurer, setGroupInsurer] = useState(prefill.group?.code ?? '');
   const [setTargets] = useSetClaimTargetsMutation();
   const groupLine = isGroup(kind)
     ? CLAIM_INSURER_GROUPS[kind].insurers.find((i) => i.code === groupInsurer)?.line
@@ -97,7 +102,7 @@ export function ClaimEdit({ id, preset }: { id?: string; preset: string | null }
   const [insuredName, setInsuredName] = useState('');
   const [signMode, setSignMode] = useState<'in_person' | 'untact'>('in_person');
   const [accidentType, setAccidentType] = useState<ClaimAccidentType | null>(null);
-  const [accidentDate, setAccidentDate] = useState('');
+  const [accidentDate, setAccidentDate] = useState(prefill.accidentDate ?? '');
   const [minor, setMinor] = useState(false);
   /** 불러올 때의 미성년 여부(바꾸면 저장 전 확인) */
   const [baseMinor, setBaseMinor] = useState<boolean | undefined>(undefined);

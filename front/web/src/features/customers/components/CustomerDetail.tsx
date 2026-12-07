@@ -80,6 +80,9 @@ export function CustomerDetail({ id }: { id: string }) {
         title={c.name}
         actions={
           <>
+            <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/unclaimed`)}>
+              미청구 보험금 찾기
+            </Button>
             <Button variant="secondary" onClick={() => navigate(`/binder?customer=${c.id}`)}>
               바인더 속지
             </Button>

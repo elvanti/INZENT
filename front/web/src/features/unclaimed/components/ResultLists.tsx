@@ -1,0 +1,133 @@
+import type { ExcludeReason, UnclaimedCandidate, UnclaimedResult } from '@inzent/shared';
+import { Button, Notice, Panel } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
+import type { UnclaimedSubmission } from '../model/customerFlow';
+import { CandidateCard } from './CandidateCard';
+import styles from './ResultLists.module.css';
+
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+const REASON: Record<ExcludeReason, string> = {
+  expired: '청구 기한 지남',
+  outside_contract: '계약 기간 밖',
+  waiting_period: '면책·감액 기간',
+  below_deductible: '자기부담금 이하',
+  already_claimed: '이미 청구함',
+  already_paid: '이미 지급받음',
+  dismissed: '해당 없음',
+  duplicate_silson: '중복 가입 합침',
+  no_amount: '금액 없음',
+  rider_excluded_name: '특약 제외 수술',
+  no_rider: '해당 담보 없음',
+  silson_not_claimable: '실손 청구 가능 아님',
+};
+
+/** ② 결과: 실손 · 청구 가능 / 정액 · 확인 필요 두 목록 + 접힌 영역(해당 없음·판정하지 못한 특약·제외된 건) */
+export function ResultLists({
+  result,
+  submission,
+  claimed,
+  busyKey,
+  onClaim,
+  onDismiss,
+  onRestore,
+}: {
+  result: UnclaimedResult;
+  submission: UnclaimedSubmission;
+  claimed: ReadonlySet<string>;
+  busyKey: string | null;
+  onClaim: (c: UnclaimedCandidate) => void;
+  onDismiss: (c: UnclaimedCandidate) => void;
+  onRestore: (key: string) => void;
+}) {
+  const claimable = result.candidates.filter((c) => c.tier === 'claimable');
+  const needsCheck = result.candidates.filter((c) => c.tier === 'needs_check');
+  const dismissed = result.excluded.filter((x) => x.reason === 'dismissed');
+  const others = result.excluded.filter((x) => x.reason !== 'dismissed');
+  const { notInsured } = submission.insurance.skipped;
+  const list = (items: UnclaimedCandidate[], empty: string) =>
+    items.length === 0 ? (
+      <p className={page.muted}>{empty}</p>
+    ) : (
+      <ul className={styles.list}>
+        {items.map((c) => (
+          <CandidateCard
+            key={c.key}
+            c={c}
+            claimed={claimed.has(c.key)}
+            busy={busyKey !== null}
+            onClaim={() => onClaim(c)}
+            onDismiss={() => onDismiss(c)}
+          />
+        ))}
+      </ul>
+    );
+
+  return (
+    <Panel title={`② 결과 (${submission.fetchedAt.slice(0, 10)} 조회)`}>
+      <div className={page.stack}>
+        {result.paymentCheck === 'unavailable' ? (
+          <Notice tone="warning">지급 내역을 받지 못해 실손은 판정하지 않았습니다.</Notice>
+        ) : null}
+        <section aria-labelledby="uc-claimable">
+          <h3 id="uc-claimable" className={styles.title}>
+            실손 · 청구 가능{' '}
+            <span className={page.muted}>
+              {claimable.length}건 합계 {won(result.totals.claimable)}
+            </span>
+          </h3>
+          {list(claimable, '청구할 수 있는 실손 건이 없습니다.')}
+        </section>
+        <section aria-labelledby="uc-check">
+          <h3 id="uc-check" className={styles.title}>
+            정액 · 확인 필요 <span className={page.muted}>{needsCheck.length}건</span>
+          </h3>
+          {list(needsCheck, '확인할 정액 건이 없습니다.')}
+        </section>
+
+        <details className={styles.fold}>
+          <summary>해당 없음 {dismissed.length}건</summary>
+          <ul className={styles.list}>
+            {dismissed.map((x) => (
+              <li key={x.key} className={styles.row}>
+                <span>
+                  {x.eventDate} {x.provider} {x.label}
+                </span>
+                <Button variant="ghost" disabled={busyKey !== null} onClick={() => onRestore(x.key)}>
+                  되돌리기
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </details>
+        <details className={styles.fold}>
+          <summary>판정하지 못한 특약 {result.notEvaluated.length}개</summary>
+          <ul className={styles.list}>
+            {result.notEvaluated.map((n) => (
+              <li key={`${n.policyId}|${n.riderId}`} className={styles.row}>
+                {n.riderName} <span className={page.muted}>{n.reason}</span>
+              </li>
+            ))}
+          </ul>
+          {submission.insurance.skipped.unmatchedRiders > 0 ? (
+            <p className={page.muted}>보장 이름을 맞추지 못한 특약 {submission.insurance.skipped.unmatchedRiders}개</p>
+          ) : null}
+        </details>
+        <details className={styles.fold}>
+          <summary>제외된 건 {others.length}건</summary>
+          <ul className={styles.list}>
+            {others.map((x) => (
+              <li key={x.key} className={styles.row}>
+                {x.eventDate} {x.provider} {x.label}{' '}
+                <span className={page.muted}>
+                  {REASON[x.reason]}
+                  {x.detail ? ` · ${x.detail}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {notInsured > 0 ? <p className={page.muted}>본인이 피보험자가 아닌 계약 {notInsured}개</p> : null}
+        </details>
+      </div>
+    </Panel>
+  );
+}

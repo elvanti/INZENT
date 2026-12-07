@@ -1,0 +1,205 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { findUnclaimed } from '@inzent/shared';
+import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { encryptBytesForRecipients, envelopeBytes, keystore } from '../../../src/platform/keystore';
+import type { UnclaimedSubmission } from '../../../src/features/unclaimed/model/customerFlow';
+import { ME, T1, fakeApi, renderApp, signedIn } from '../../app-harness';
+
+// 설계사 화면(/customers/:id/unclaimed): 최신 제출본을 이 기기에서 풀어 두 목록 → [해당 없음]·[청구] 결정을 암호화 묶음으로 저장
+const C1 = '55555555-5555-4555-8555-555555555555';
+const DEV = '44444444-4444-4444-8444-444444444444';
+const INPUT = '66666666-6666-4666-8666-666666666666';
+const USER = ME(T1).user.id;
+const me = () => ({ ...ME(T1), security: { ...ME(T1).security, sessionDeviceId: DEV } });
+
+const SUB: UnclaimedSubmission = {
+  version: 1,
+  fetchedAt: '2026-12-08T01:00:00.000Z',
+  medical: {
+    visits: [
+      {
+        id: 'hira:1',
+        date: '2025-03-10',
+        provider: '가나병원',
+        providerGrade: 'hospital',
+        careType: 'inpatient',
+        days: 5,
+        kcd: 'K80.2',
+        diseaseName: '담석',
+        medicine: '',
+        totalCost: 3000000,
+        coveredSelfPay: 600000,
+        nonCoveredSelfPay: null,
+        source: 'hira',
+      },
+    ],
+    procedures: [{ date: '2025-03-10', provider: '가나병원', name: '복강경 담낭절제술', level: 'surgery' }],
+    dataRange: { from: '2023-12-08', to: '2026-12-08' },
+  },
+  insurance: {
+    policies: [
+      {
+        policyId: 'credit4u:가나손해보험|12|2020-03-01',
+        insurerName: '가나손해보험',
+        productName: '테스트건강',
+        startDate: '2020-03-01',
+        endDate: null,
+        silsonGeneration: null,
+        riders: [
+          { riderId: 'r1', standardCode: 'SIL_03', riderName: '질병입원의료비', amount: 50000000 },
+          { riderId: 'r2', standardCode: 'SRG_01', riderName: '질병수술비', amount: 1000000 },
+        ],
+      },
+    ],
+    payments: [],
+    skipped: { notInsured: 1, unmatchedRiders: 0 },
+  },
+};
+
+beforeEach(() => signedIn(me()));
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function setup(opts: { conflictFirst?: boolean } = {}) {
+  const { keyPair, publicKey } = await keystore.generate();
+  await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+  const recipients = [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }];
+  // 고객 브라우저가 한 것처럼 제출본을 설계사 기기 키로 암호화
+  const enc = await encryptBytesForRecipients({ tenantId: T1, generation: 1, recipients }, [
+    { fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: new TextEncoder().encode(JSON.stringify(SUB)) },
+  ]);
+  const files: Record<string, { cipher: Uint8Array; key: object }> = {
+    [INPUT]: {
+      cipher: envelopeBytes(enc.envelopes[0]!),
+      key: { dataKeyId: enc.dataKey.id, ...enc.dataKey.wraps[0]! },
+    },
+  };
+  let n = 0;
+  let pending: object = {};
+  let version = 0;
+  let conflict = opts.conflictFirst ?? false;
+  const api = fakeApi({
+    [`GET /v1/customers/${C1}`]: () => [200, { id: C1, name: '홍길동' }],
+    [`GET /v1/customers/${C1}/unclaimed-links`]: () => [
+      200,
+      {
+        items: [
+          {
+            id: 'l1',
+            status: 'submitted',
+            expiresAt: '2026-12-11T01:00:00.000Z',
+            openedAt: '2026-12-08T00:30:00.000Z',
+            submittedAt: '2026-12-08T01:00:00.000Z',
+            inputFileId: INPUT,
+          },
+        ],
+      },
+    ],
+    [`GET /v1/customers/${C1}/unclaimed-decisions`]: () => [200, { fileId: null, version }],
+    [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: recipients }],
+    'POST /v1/files': (b) => {
+      const id = `7777777${++n}-7777-4777-8777-777777777777`;
+      const k = (b as { dataKey: { id: string; wraps: object[] } }).dataKey;
+      pending = { id, key: { dataKeyId: k.id, ...k.wraps[0] } };
+      return [201, { fileId: id, uploadPath: 'x' }];
+    },
+    [`PUT /v1/customers/${C1}/unclaimed-decisions`]: (b) => {
+      const body = b as { version: number };
+      if (conflict) {
+        conflict = false;
+        version = 3; // 다른 탭이 먼저 바꿈
+        return [409, { error: { code: 'version_conflict', message: '다른 곳에서 먼저 바뀌었습니다.' } }];
+      }
+      if (body.version !== version) return [409, { error: { code: 'version_conflict', message: 'x' } }];
+      version += 1;
+      return [200, { version }];
+    },
+  });
+  // 파일 본문·키(생성 경로는 위 표에 없는 동적 id 라 fetch 를 한 겹 더 감싼다)
+  const inner = globalThis.fetch;
+  vi.stubGlobal('fetch', async (i: Request | string, o?: RequestInit) => {
+    const url = String(i instanceof Request ? i.url : i);
+    const method = i instanceof Request ? i.method : (o?.method ?? 'GET');
+    const m = /\/v1\/files\/([0-9a-f-]+)\/(content|key)$/.exec(url);
+    if (m && method === 'PUT') {
+      const p = pending as { id: string; key: object };
+      files[m[1]!] = { cipher: new Uint8Array(await (i as Request).clone().arrayBuffer()), key: p.key };
+      return new Response(null, { status: 204 });
+    }
+    if (m && method === 'GET') {
+      const f = files[m[1]!]!;
+      return m[2] === 'content'
+        ? new Response(f.cipher.slice().buffer)
+        : new Response(JSON.stringify(f.key), { status: 200 });
+    }
+    return inner(i as Request, o);
+  });
+  return api;
+}
+
+describe('/customers/:id/unclaimed', () => {
+  it('제출본을 풀어 두 목록 제목·버튼을 보이고, 피보험자 아닌 계약 수를 접어 둔다', async () => {
+    const expected = findUnclaimed({
+      today: '2026-12-08',
+      visits: SUB.medical.visits,
+      procedures: SUB.medical.procedures,
+      policies: SUB.insurance.policies,
+      payments: [],
+      priorClaims: [],
+      dismissedKeys: [],
+    });
+    expect(expected.candidates.some((c) => c.tier === 'claimable')).toBe(true); // 고정값이 실손 후보를 만든다
+    await setup();
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^정액 · 확인 필요/ })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: '청구' }).length).toBe(expected.candidates.length);
+    expect(screen.getAllByRole('button', { name: '해당 없음' }).length).toBe(expected.candidates.length);
+    expect(screen.getByText('본인이 피보험자가 아닌 계약 1개')).toBeTruthy();
+  });
+
+  it('[해당 없음]: 카드가 목록에서 빠지고 PUT 한 번, 되돌리기로 다시 나온다', async () => {
+    const api = await setup();
+    renderApp(`/customers/${C1}/unclaimed`);
+    const list = (await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).parentElement!;
+    const before = within(list).getAllByRole('button', { name: '해당 없음' }).length;
+    fireEvent.click(within(list).getAllByRole('button', { name: '해당 없음' })[0]!);
+    await waitFor(() => expect(within(list).queryAllByRole('button', { name: '해당 없음' }).length).toBe(before - 1));
+    const puts = api.calls.filter((c) => c.key === `PUT /v1/customers/${C1}/unclaimed-decisions`);
+    expect(puts).toHaveLength(1);
+    expect(api.calls.find((c) => c.key === 'POST /v1/files')!.body).toMatchObject({ purpose: 'unclaimed_decisions' });
+    expect(screen.getByText('해당 없음 1건')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
+    await waitFor(() => expect(within(list).getAllByRole('button', { name: '해당 없음' }).length).toBe(before));
+  });
+
+  it('다른 탭이 먼저 바꿨으면(409) 다시 읽어 한 번 더 저장한다', async () => {
+    const api = await setup({ conflictFirst: true });
+    renderApp(`/customers/${C1}/unclaimed`);
+    const list = (await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).parentElement!;
+    fireEvent.click(within(list).getAllByRole('button', { name: '해당 없음' })[0]!);
+    await waitFor(() => expect(screen.getByText('해당 없음 1건')).toBeTruthy());
+    const versions = api.calls
+      .filter((c) => c.key === `PUT /v1/customers/${C1}/unclaimed-decisions`)
+      .map((c) => (c.body as { version: number }).version);
+    expect(versions).toEqual([0, 3]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('[청구]: 결정을 저장하고 보험사·사고일을 채운 청구 작성으로 간다', async () => {
+    const api = await setup();
+    renderApp(`/customers/${C1}/unclaimed`);
+    const list = (await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).parentElement!;
+    fireEvent.click(within(list).getAllByRole('button', { name: '청구' })[0]!);
+    expect(await screen.findByRole('heading', { name: '청구 작성' })).toBeTruthy();
+    expect((screen.getByLabelText(/^사고일/) as HTMLInputElement).value).toBe('2025-03-10');
+    expect((screen.getByLabelText(/^보험 종류/) as HTMLSelectElement).value).toBe('non_life');
+    expect(api.calls.filter((c) => c.key === `PUT /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(1);
+  });
+});
