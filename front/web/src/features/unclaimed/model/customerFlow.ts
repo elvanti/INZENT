@@ -125,7 +125,7 @@ export function afterCodef(api: CodefApi, from: Step, res: CodefResult): Transit
   const relogin = res.code === 'CF-12827';
   return {
     step: formOf(relogin && api === 'register' ? 'register' : api, needIdentity || res.code === 'CF-12831'),
-    notice: codefMessage(res.code, `${res.message} ${res.extraMessage}`),
+    notice: codefMessage(res.code, res.message, res.extraMessage),
   };
 }
 

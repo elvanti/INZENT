@@ -116,6 +116,12 @@ describe('입력 규칙·기간', () => {
 });
 
 describe('codefMessage', () => {
+  it('CF-12100(기관 오류 메시지)은 기관이 보낸 문구를 보여 주되 긴 숫자는 가린다', () => {
+    const m = codefMessage('CF-12100', '해당 기관 오류', '인증번호가 일치하지 않습니다. 01012345678');
+    expect(m).toContain('인증번호가 일치하지 않습니다');
+    expect(m).not.toMatch(/\d{4,}/);
+    expect(codefMessage('CF-12100', '', '')).toContain('(CF-12100)');
+  });
   it('모르는 코드는 잠시 뒤 다시 시도 안내', () => {
     expect(codefMessage('CF-77777', '')).toContain('잠시 뒤 다시 시도해 주세요');
     // 원인을 찾을 수 있게 코드는 붙인다(코드는 개인정보가 아니다)

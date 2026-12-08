@@ -8,7 +8,7 @@ export interface Person {
   rrn: string;
   /** 휴대폰(숫자만) */
   phone: string;
-  /** 0 SKT · 1 KT · 2 LG U+ */
+  /** 0 SKT · 1 KT · 2 LG U+ · 3~5 알뜰폰(SKT·KT·LG U+망) */
   telecom: string;
   /** 간편인증 앱(loginTypeLevel) */
   authApp: string;
@@ -23,6 +23,10 @@ export const TELECOMS = [
   { value: '0', label: 'SKT' },
   { value: '1', label: 'KT' },
   { value: '2', label: 'LG U+' },
+  // 알뜰폰은 망별로 따로 받는다(CODEF 계약정보·회원가입신청 문서 telecom 3~5)
+  { value: '3', label: '알뜰폰(SKT망)' },
+  { value: '4', label: '알뜰폰(KT망)' },
+  { value: '5', label: '알뜰폰(LG U+망)' },
 ] as const;
 
 export type Encrypt = (plain: string) => Promise<string>;
