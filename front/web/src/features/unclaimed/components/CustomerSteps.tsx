@@ -379,7 +379,18 @@ export function CustomerSteps() {
                   : '내보험다보여(신용정보원) 계정으로 가입한 보험 계약과 실손 지급 내역을 불러옵니다.'}
               </p>
               {step.needIdentity ? (
-                <p className={page.note}>앞에서 입력한 이름·주민등록번호·휴대폰으로 본인인증을 함께 진행합니다.</p>
+                <>
+                  <p className={page.note}>
+                    앞에서 입력한 이름·주민등록번호·휴대폰으로 본인인증을 함께 진행합니다. 알뜰폰이면 통신사를 망에 맞게
+                    골라 주세요.
+                  </p>
+                  <Select
+                    label="통신사"
+                    options={TELECOMS}
+                    value={person.telecom}
+                    onValueChange={(v) => setPerson((p) => ({ ...p, telecom: v }))}
+                  />
+                </>
               ) : null}
               <TextField
                 label="내보험다보여 아이디"
