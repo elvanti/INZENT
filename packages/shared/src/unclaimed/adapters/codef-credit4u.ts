@@ -112,6 +112,12 @@ function clean(input: CodefCredit4uData | null | undefined): CodefCredit4uData {
   };
 }
 
+/**
+ * 계약·보장 상태가 유지 중인가. 내보험다보여 종료일은 만기일이라 해지·실효 계약도 만기까지 보장되는 것처럼 보인다.
+ * 해지일은 오지 않으므로 정상(유지)이 아니면 계약째 뺀다. 상태 칸이 비어 오면 유지로 본다(빼면 멀쩡한 계약을 놓친다).
+ */
+const active = (status: string): boolean => status.trim() === '' || /정상|유지/.test(status);
+
 /** 날짜 문자열 → ISO. 종신·빈 값·형식이 다른 값은 null. */
 const dateOrNull = (s: string): string | null => (/^\d{8}$/.test(s) ? isoDate(s) : null);
 
@@ -122,11 +128,12 @@ export function fromCodefCredit4u(
 ): {
   policies: UnclaimedPolicy[];
   payments: PaidRecord[] | null;
-  skipped: { notInsured: number; unmatchedRiders: number };
+  /** ended: 정상이 아닌(해지·실효 등) 계약 수 */
+  skipped: { notInsured: number; unmatchedRiders: number; ended: number };
 } {
   const data = clean(input);
   const policies: UnclaimedPolicy[] = [];
-  const skipped = { notInsured: 0, unmatchedRiders: 0 };
+  const skipped = { notInsured: 0, unmatchedRiders: 0, ended: 0 };
 
   for (const c of data.resFlatRateContractList ?? []) {
     const startDate = dateOrNull(c.commStartDate);
@@ -134,7 +141,13 @@ export function fromCodefCredit4u(
     const policyId = `credit4u:${c.resCompanyNm}|${c.resPolicyNumber}|${startDate}`;
     // 보장 목록이 아예 없으면 판단할 것이 없다(피보험자 아님으로 세지 않는다)
     if (c.resCoverageLists.length === 0) continue;
-    const mine = c.resCoverageLists.filter((v) => isInsured(v.resInsuredPerson, insuredName));
+    if (!active(c.resContractStatus)) {
+      skipped.ended += 1;
+      continue;
+    }
+    const mine = c.resCoverageLists.filter(
+      (v) => isInsured(v.resInsuredPerson, insuredName) && active(v.resCoverageStatus),
+    );
     if (mine.length === 0) {
       skipped.notInsured += 1;
       continue;
@@ -168,6 +181,10 @@ export function fromCodefCredit4u(
   for (const c of data.resActualLossContractList ?? []) {
     if (!isInsured(c.resInsuredPerson, insuredName)) {
       skipped.notInsured += 1;
+      continue;
+    }
+    if (!active(c.resContractStatus)) {
+      skipped.ended += 1;
       continue;
     }
     const starts = c.resCoverageLists.map((v) => dateOrNull(v.commStartDate)).filter((d): d is string => d !== null);

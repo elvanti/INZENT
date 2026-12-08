@@ -69,7 +69,7 @@ const SUB: UnclaimedSubmission = {
       },
     ],
     payments: [],
-    skipped: { notInsured: 1, unmatchedRiders: 0 },
+    skipped: { notInsured: 1, unmatchedRiders: 0, ended: 2 },
   },
 };
 
@@ -198,6 +198,7 @@ describe('/customers/:id/unclaimed', () => {
     expect(screen.getAllByRole('button', { name: '청구' }).length).toBe(expected.candidates.length);
     expect(screen.getAllByRole('button', { name: '해당 없음' }).length).toBe(expected.candidates.length);
     expect(screen.getByText('본인이 피보험자가 아닌 계약 1개')).toBeTruthy();
+    expect(screen.getByText(/^해지·실효 등 정상이 아닌 계약 2개/)).toBeTruthy();
   });
 
   it('같은 진료의 정액 특약은 진료 하나로 묶고, 특약마다 보험사·금액·버튼을 둔다(겹친 줄·수술 아닌 CI 는 빠진다)', async () => {

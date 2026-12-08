@@ -43,7 +43,7 @@ export function ResultLists({
   const needsCheck = result.candidates.filter((c) => c.tier === 'needs_check');
   const dismissed = result.excluded.filter((x) => x.reason === 'dismissed');
   const others = result.excluded.filter((x) => x.reason !== 'dismissed');
-  const { notInsured } = submission.insurance.skipped;
+  const { notInsured, ended = 0 } = submission.insurance.skipped;
   const insurers = new Map(submission.insurance.policies.map((p) => [p.policyId, p.insurerName]));
   const insurerOf = (policyId: string) => insurers.get(policyId) ?? '';
   // 진료(사건일·기관)로 묶는다. 묶음 순서는 정렬된 후보에서 처음 나온 순서(기한 임박·금액 순)를 따른다
@@ -141,6 +141,12 @@ export function ResultLists({
             ))}
           </ul>
           {notInsured > 0 ? <p className={page.muted}>본인이 피보험자가 아닌 계약 {notInsured}개</p> : null}
+          {ended > 0 ? (
+            <p className={page.muted}>
+              해지·실효 등 정상이 아닌 계약 {ended}개(해지일을 알 수 없어 판정하지 않았습니다. 해지 전 진료는 직접
+              확인해 주세요)
+            </p>
+          ) : null}
         </details>
       </div>
     </Panel>
