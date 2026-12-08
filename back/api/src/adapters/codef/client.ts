@@ -109,7 +109,8 @@ export class HttpCodefClient implements CodefClient {
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        // CODEF 는 본문을 URL 디코딩해 읽는다. 인코딩하지 않으면 RSA 암호문(base64)의 + 가 공백이 되어 CF-04028
+        body: encodeURIComponent(JSON.stringify(body)),
       },
       'http',
     );

@@ -58,15 +58,16 @@ describe('미청구 조회 링크 공개 경로(0049)', () => {
     expect(await statusOf(tok)).toBe('opened');
   });
 
-  it('CODEF 호출 상한: API별 1차 3회·2way 10회, 모르는 API는 거부', SLOW, async () => {
-    for (let i = 0; i < 3; i++) await countCall(tok, 'medical');
+  // 0050: 1차 6회(본인인증 필요 시 화면이 바로 다시 불러 한 번 로그인에 2회를 쓴다)
+  it('CODEF 호출 상한: API별 1차 6회·2way 10회, 모르는 API는 거부', SLOW, async () => {
+    for (let i = 0; i < 6; i++) await countCall(tok, 'medical');
     await expectPgError(countCall(tok, 'medical'), 'P0001');
     await countCall(tok, 'insurance');
     for (let i = 0; i < 10; i++) await countCall(tok, 'medical', true);
     await expectPgError(countCall(tok, 'medical', true), 'P0001');
     await expectPgError(countCall(tok, 'other'), 'P0001');
     const r = await t.pg.query<{ c: unknown }>(`select codef_calls c from app.unclaimed_request where token_hash = $1`, [tok]);
-    expect(r.rows[0]!.c).toEqual({ medical: 3, insurance: 1, medical_2way: 10 });
+    expect(r.rows[0]!.c).toEqual({ medical: 6, insurance: 1, medical_2way: 10 });
   });
 
   it('제출: 발급자 기기 키·DEK(customer_link)·입력 파일(unclaimed_input) → submitted, 이후 모든 함수 거부', SLOW, async () => {

@@ -83,7 +83,7 @@ describe('미청구 조회 링크', () => {
     expect((await pub('verify', { token, birthDate: '1990-01-01' })).json()).toMatchObject({ ok: true });
   });
 
-  it('중계: 기관 코드·조회 기간(1차·2way 모두)은 서버가 정하고 응답은 그대로, 1차 4회째는 거부', async () => {
+  it('중계: 기관 코드·조회 기간(1차·2way 모두)은 서버가 정하고 응답은 그대로, 1차 7회째는 거부', async () => {
     const r = await pub('medical', { token, input: { identity: IDENTITY, organization: '9999', startDate: '19000101', userName: '홍길동' } });
     expect(r.statusCode).toBe(200);
     expect(r.headers['cache-control']).toBe('no-store');
@@ -101,11 +101,11 @@ describe('미청구 조회 링크', () => {
     await pub('register/2way', { token, input: { is2Way: true } });
     expect(codefCalls.at(-1)).toEqual({ api: 'register', body: { is2Way: true, organization: '0001' } });
 
-    expect((await pub('medical', { token, input: {} })).statusCode).toBe(200);
-    expect((await pub('medical', { token, input: {} })).statusCode).toBe(200);
-    const fourth = await pub('medical', { token, input: {} });
-    expect([fourth.statusCode, fourth.json().error.code]).toEqual([400, 'link_unusable']);
-    expect(fourth.headers['cache-control']).toBe('no-store');
+    // 1차 상한 6회(0050): 위 1회 + 5회까지 통과, 7회째 거부
+    for (let i = 0; i < 5; i++) expect((await pub('medical', { token, input: {} })).statusCode).toBe(200);
+    const over = await pub('medical', { token, input: {} });
+    expect([over.statusCode, over.json().error.code]).toEqual([400, 'link_unusable']);
+    expect(over.headers['cache-control']).toBe('no-store');
   });
 
   // 5xx 응답 code 는 errors.ts 가 internal_error 로 가린다(웹은 상태 번호로 구분). 의도한 code 는 로그의 errCode 로 남는다

@@ -59,6 +59,14 @@ describe('CODEF 클라이언트', () => {
     expect(f.calls[1]!.url.startsWith('https://api.codef.io/')).toBe(true);
   });
 
+  it('요청 본문은 URL 인코딩한 JSON 이다(암호문의 + 가 공백으로 읽히면 CF-04028)', async () => {
+    const f = fake();
+    await mk(f).call('insurance', { password: 'ab+c/d==', userName: '홍 길동' });
+    const sent = String(f.calls[1]!.init.body);
+    expect(sent).not.toContain('+');
+    expect(JSON.parse(decodeURIComponent(sent))).toEqual({ password: 'ab+c/d==', userName: '홍 길동' });
+  });
+
   it('+ 로 온 공백을 풀어 읽는다', async () => {
     const f = fake(() => new Response(enc(ok).replace(/%20/g, '+')));
     const body = { result: { code: 'CF-00000', message: 'a b' }, data: null };
