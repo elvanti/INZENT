@@ -148,7 +148,7 @@ describe('fromCodefCredit4u', () => {
     });
     expect(policies[0]!.riders).toMatchObject([{ standardCode: 'SRG_04', amount: 1000000, riderName: '질병수술비' }]);
     expect(payments).toBeNull();
-    expect(skipped).toEqual({ notInsured: 0, unmatchedRiders: 0, ended: 0 });
+    expect(skipped).toEqual({ notInsured: 0, unmatchedRiders: 0 });
   });
 
   it('종신이면 종료일 null', () => {
@@ -156,20 +156,23 @@ describe('fromCodefCredit4u', () => {
     expect(policies.map((p) => p.endDate)).toEqual([null]);
   });
 
-  // 내보험다보여 종료일은 만기일이라 해지·실효 계약이 만기까지 보장되는 것처럼 보였다. 해지일은 오지 않아 계약째 빼고 센다
-  it('정상이 아닌 계약(해지·실효 등)과 정상이 아닌 보장은 빼고 계약 수를 센다(정액·실손)', () => {
+  // 내보험다보여 종료일은 만기일이고 해지일은 오지 않는다. 해지·실효 계약도 살아 있던 동안의 사고는 보장되므로
+  // 빼지 않고 상태를 달아 둔다(화면이 따로 모아 해지일 확인을 묻는다)
+  it('정상이 아닌 계약·보장도 판정에 넣고 상태를 달아 둔다(정액·실손)', () => {
     const { policies, skipped } = run({
       resFlatRateContractList: [
         flat(),
         flat({ resPolicyNumber: '34****', resContractStatus: '해지' }),
-        flat({ resPolicyNumber: '56****', resContractStatus: '실효' }),
         flat({ resPolicyNumber: '78****', resCoverageLists: [cover(), cover({ resCoverageName: '상해수술비', resCoverageStatus: '소멸' })] }),
       ],
-      resActualLossContractList: [silson({ resContractStatus: '해지' })],
+      resActualLossContractList: [silson({ resContractStatus: '실효' })],
     });
-    expect(policies.map((p) => p.policyId.split('|')[1])).toEqual(['12****', '78****']);
-    expect(policies[1]!.riders.map((r) => r.riderName)).toEqual(['질병수술비']);
-    expect(skipped.ended).toBe(3);
+    expect(policies.map((p) => p.status ?? null)).toEqual([null, '해지', null, '실효']);
+    expect(policies[2]!.riders.map((r) => [r.riderName, r.status ?? null])).toEqual([
+      ['질병수술비', null],
+      ['상해수술비', '소멸'],
+    ]);
+    expect(skipped).toEqual({ notInsured: 0, unmatchedRiders: 0 });
   });
 
   it('못 맞춘 특약은 빼고 센다', () => {
@@ -289,7 +292,7 @@ describe('CODEF 응답 키가 빠지거나 data 가 비었을 때(리뷰 Focus 2
     expect(fromCodefCredit4u(null as never, matcher, '홍길동')).toEqual({
       policies: [],
       payments: null,
-      skipped: { notInsured: 0, unmatchedRiders: 0, ended: 0 },
+      skipped: { notInsured: 0, unmatchedRiders: 0 },
     });
     const r = fromCodefCredit4u(
       {

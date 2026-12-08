@@ -40,8 +40,11 @@ export interface UnclaimedPolicy {
   productName: string;
   startDate: string;
   endDate: string | null; // 해지·만기일. 모르면 null
+  /** 정상이 아닌 계약 상태(해지·실효 등). 해지일을 몰라 endDate 로 막지 못한다 — 화면이 따로 모아 확인을 묻는다 */
+  status?: string;
   silsonGeneration: SilsonGeneration | null; // null이면 계약일로 추정
-  riders: { riderId: string; standardCode: string; riderName: string; amount: number }[];
+  /** status: 정상이 아닌 보장 상태(소멸 등) */
+  riders: { riderId: string; standardCode: string; riderName: string; amount: number; status?: string }[];
 }
 
 /** 2단계 응답 모양이 정해지면 어댑터가 맞춘다. */

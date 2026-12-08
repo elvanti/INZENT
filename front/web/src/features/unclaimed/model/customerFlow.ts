@@ -209,8 +209,7 @@ export const HIRA_YEARS = 5;
 interface InsurancePart {
   policies: UnclaimedPolicy[];
   payments: PaidRecord[] | null;
-  /** ended: 해지·실효 등 정상이 아닌 계약 수(이 칸이 생기기 전 제출본에는 없다) */
-  skipped: { notInsured: number; unmatchedRiders: number; ended?: number };
+  skipped: { notInsured: number; unmatchedRiders: number };
 }
 /** 심평원 응답 중 판정에 쓰는 목록만(그 밖의 키는 버린다) */
 export type HiraLists = Pick<CodefHiraData, 'resBasicTreatList' | 'resDetailTreatList' | 'resPrescribeDrugList'>;

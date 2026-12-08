@@ -12,6 +12,7 @@ const CARE: Record<string, string> = { inpatient: '입원', outpatient: '통원'
 export function EventGroup({
   items,
   insurerOf,
+  statusOf,
   claimed,
   busy,
   onClaim,
@@ -19,6 +20,8 @@ export function EventGroup({
 }: {
   items: UnclaimedCandidate[];
   insurerOf: (policyId: string) => string;
+  /** 해지·실효 등 정상이 아닌 계약·보장 상태 */
+  statusOf: (c: UnclaimedCandidate) => string | undefined;
   claimed: ReadonlySet<string>;
   busy: boolean;
   onClaim: (c: UnclaimedCandidate) => void;
@@ -62,6 +65,7 @@ export function EventGroup({
                 {c.checks.length > 0 ? ` · 확인할 것: ${c.checks.join(', ')}` : null}
               </span>
             </div>
+            {statusOf(c) ? <Badge tone="warning">{statusOf(c)}</Badge> : null}
             {claimed.has(c.key) ? <Badge tone="success">청구 작성함</Badge> : null}
             <div className={styles.actions}>
               <Button disabled={busy} onClick={() => onClaim(c)}>

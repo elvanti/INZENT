@@ -67,9 +67,20 @@ const SUB: UnclaimedSubmission = {
           { riderId: 'd3', standardCode: 'SRG_04', riderName: 'CI보장특약', amount: 10000000 },
         ],
       },
+      {
+        // 해지된 계약: 해지일을 몰라 따로 모아 확인을 묻는다
+        policyId: 'credit4u:마바생명|56|2018-01-01',
+        insurerName: '마바생명',
+        productName: '마바건강',
+        startDate: '2018-01-01',
+        endDate: null,
+        status: '해지',
+        silsonGeneration: null,
+        riders: [{ riderId: 'm1', standardCode: 'SRG_04', riderName: '질병수술비', amount: 500000 }],
+      },
     ],
     payments: [],
-    skipped: { notInsured: 1, unmatchedRiders: 0, ended: 2 },
+    skipped: { notInsured: 1, unmatchedRiders: 0 },
   },
 };
 
@@ -198,7 +209,6 @@ describe('/customers/:id/unclaimed', () => {
     expect(screen.getAllByRole('button', { name: '청구' }).length).toBe(expected.candidates.length);
     expect(screen.getAllByRole('button', { name: '해당 없음' }).length).toBe(expected.candidates.length);
     expect(screen.getByText('본인이 피보험자가 아닌 계약 1개')).toBeTruthy();
-    expect(screen.getByText(/^해지·실효 등 정상이 아닌 계약 2개/)).toBeTruthy();
   });
 
   it('같은 진료의 정액 특약은 진료 하나로 묶고, 특약마다 보험사·금액·버튼을 둔다(겹친 줄·수술 아닌 CI 는 빠진다)', async () => {
@@ -211,6 +221,17 @@ describe('/customers/:id/unclaimed', () => {
     const rows = within(groups[0]!).getAllByRole('listitem').filter((li) => within(li).queryByRole('button', { name: '청구' }));
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['가나손해보험 질병수술비', '다라생명 질병수술비']);
     expect(within(list).queryByText(/CI보장특약/)).toBeNull();
+  });
+
+  it('해지·실효 계약 결과는 따로 모아 해지 전 사고인지 확인하게 한다', async () => {
+    await setup();
+    renderApp(`/customers/${C1}/unclaimed`);
+    const lapsed = (await screen.findByRole('heading', { name: /^해지·실효 계약/ })).parentElement!;
+    expect(within(lapsed).getByText(/해지일을 알 수 없습니다/)).toBeTruthy();
+    expect(within(lapsed).getByRole('listitem', { name: '마바생명 질병수술비' })).toBeTruthy();
+    expect(within(lapsed).getByText('해지')).toBeTruthy();
+    const active = screen.getByRole('heading', { name: /^정액 · 확인 필요/ }).parentElement!;
+    expect(within(active).queryByText(/마바생명/)).toBeNull();
   });
 
   it('[해당 없음]: 카드가 목록에서 빠지고 PUT 한 번, 되돌리기로 다시 나온다', async () => {

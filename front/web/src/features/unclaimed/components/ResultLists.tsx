@@ -39,13 +39,21 @@ export function ResultLists({
   onDismiss: (c: UnclaimedCandidate) => void;
   onRestore: (key: string) => void;
 }) {
-  const claimable = result.candidates.filter((c) => c.tier === 'claimable');
-  const needsCheck = result.candidates.filter((c) => c.tier === 'needs_check');
+  // 해지·실효 계약(또는 소멸 보장): 해지일을 몰라 살아 있던 때 사고인지 알 수 없다 → 따로 모아 확인을 묻는다
+  const policyOf = new Map(submission.insurance.policies.map((p) => [p.policyId, p]));
+  const lapsedOf = (c: UnclaimedCandidate): string | undefined => {
+    const p = policyOf.get(c.policyId);
+    return p?.status ?? p?.riders.find((r) => r.riderId === c.riderId)?.status;
+  };
+  const live = result.candidates.filter((c) => !lapsedOf(c));
+  const lapsed = result.candidates.filter((c) => lapsedOf(c));
+  const claimable = live.filter((c) => c.tier === 'claimable');
+  const needsCheck = live.filter((c) => c.tier === 'needs_check');
+  const claimableTotal = claimable.reduce((a, c) => a + (c.estimate.amount ?? 0), 0);
   const dismissed = result.excluded.filter((x) => x.reason === 'dismissed');
   const others = result.excluded.filter((x) => x.reason !== 'dismissed');
-  const { notInsured, ended = 0 } = submission.insurance.skipped;
-  const insurers = new Map(submission.insurance.policies.map((p) => [p.policyId, p.insurerName]));
-  const insurerOf = (policyId: string) => insurers.get(policyId) ?? '';
+  const { notInsured } = submission.insurance.skipped;
+  const insurerOf = (policyId: string) => policyOf.get(policyId)?.insurerName ?? '';
   // 진료(사건일·기관)로 묶는다. 묶음 순서는 정렬된 후보에서 처음 나온 순서(기한 임박·금액 순)를 따른다
   const groups = (items: UnclaimedCandidate[]) => {
     const by = new Map<string, UnclaimedCandidate[]>();
@@ -65,6 +73,7 @@ export function ResultLists({
             key={k}
             items={g}
             insurerOf={insurerOf}
+            statusOf={lapsedOf}
             claimed={claimed}
             busy={busyKey !== null}
             onClaim={onClaim}
@@ -84,7 +93,7 @@ export function ResultLists({
           <h3 id="uc-claimable" className={styles.title}>
             실손 · 청구 가능{' '}
             <span className={page.muted}>
-              {claimable.length}건 합계 {won(result.totals.claimable)}
+              {claimable.length}건 합계 {won(claimableTotal)}
             </span>
           </h3>
           {list(claimable, '청구할 수 있는 실손 건이 없습니다.')}
@@ -98,6 +107,20 @@ export function ResultLists({
           </h3>
           {list(needsCheck, '확인할 정액 건이 없습니다.')}
         </section>
+        {lapsed.length > 0 ? (
+          <section aria-labelledby="uc-lapsed">
+            <h3 id="uc-lapsed" className={styles.title}>
+              해지·실효 계약 · 해지 전 사고면 청구 가능{' '}
+              <span className={page.muted}>
+                진료 {groups(lapsed).length}건 · 특약 {lapsed.length}개
+              </span>
+            </h3>
+            <p className={page.muted}>
+              해지일을 알 수 없습니다. 사고일이 해지·실효 전이면 청구할 수 있으니 보험사에서 해지일을 확인해 주세요.
+            </p>
+            {list(lapsed, '')}
+          </section>
+        ) : null}
 
         <details className={styles.fold}>
           <summary>해당 없음 {dismissed.length}건</summary>
@@ -141,12 +164,6 @@ export function ResultLists({
             ))}
           </ul>
           {notInsured > 0 ? <p className={page.muted}>본인이 피보험자가 아닌 계약 {notInsured}개</p> : null}
-          {ended > 0 ? (
-            <p className={page.muted}>
-              해지·실효 등 정상이 아닌 계약 {ended}개(해지일을 알 수 없어 판정하지 않았습니다. 해지 전 진료는 직접
-              확인해 주세요)
-            </p>
-          ) : null}
         </details>
       </div>
     </Panel>
