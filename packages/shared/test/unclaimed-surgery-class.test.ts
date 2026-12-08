@@ -33,10 +33,14 @@ describe('surgeryClassOf', () => {
     expect(surgeryClassOf('피부 종양 절제술', 'C44.3')).toBeNull();
   });
 
+  // 표준 표 항목은 없지만 보험사들이 보통 1종으로 지급한다(설계사 확인, 2026-12-08)
+  it('하비갑개 수술·피부 양성종양 적출은 통상 1종', () => {
+    expect(surgeryClassOf('하비갑개점막하절제술[중비갑개점막하 절제술포함]', null)).toEqual({ cls: 1, item: '통상' });
+    expect(surgeryClassOf('피부양성종양적출술(기타근육층에달하는것)', null)).toEqual({ cls: 1, item: '통상' });
+  });
+
   it('분류표에 없는 처치는 none, 모르는 이름은 null', () => {
     expect(surgeryClassOf('교합조정술[1치당]', null)).toBe('none'); // 치과 처치 제외
-    expect(surgeryClassOf('하비갑개점막하절제술[중비갑개점막하 절제술포함]', null)).toBe('none');
-    expect(surgeryClassOf('피부양성종양적출술(기타근육층에달하는것)', null)).toBe('none');
     expect(surgeryClassOf('알수없는수술', null)).toBeNull();
     expect(surgeryClassOf('복강경하 자궁근종 절제술', null)).toEqual({ cls: 2, item: '52' });
   });

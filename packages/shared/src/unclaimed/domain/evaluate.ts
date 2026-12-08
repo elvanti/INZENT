@@ -440,12 +440,15 @@ function evaluateSurgery(
       }
       if (known.length === found.length) {
         const top = known.reduce((a, b) => (b.cls > a.cls ? b : a));
-        const where = `표준 분류표 ${top.item}항`;
+        // 통상 = 표준 표 항목은 없지만 보험사들이 보통 그 종으로 지급하는 수술
+        const where = top.item === '통상' ? '통상 분류' : `표준 분류표 ${top.item}항`;
         if (top.cls !== riderCls) {
           out.push(excluded(ctx, t, e, 'no_rider', `${top.cls}종 수술(${where}) — ${riderCls}종 특약 아님`));
           continue;
         }
-        notes.reasons.push(`표준 수술분류표 ${top.item}항 → ${top.cls}종 수술`);
+        notes.reasons.push(
+          top.item === '통상' ? `통상 분류 → ${top.cls}종 수술` : `표준 수술분류표 ${top.item}항 → ${top.cls}종 수술`,
+        );
         notes.check('가입 상품 약관의 수술분류표로 종 확인');
         out.push(
           build(ctx, rider, t, e, notes, {
