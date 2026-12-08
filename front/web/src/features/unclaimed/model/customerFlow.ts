@@ -33,6 +33,8 @@ export type Step =
   | { kind: 'secure'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; image: string; needIdentity: boolean }
   | { kind: 'sms'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
   | { kind: 'pass'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
+  // 가입 마지막 단계: 가입 이메일로 받은 인증번호
+  | { kind: 'email'; api: 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
   | { kind: 'ready' };
 export interface Transition {
   step: Step;
@@ -40,6 +42,8 @@ export interface Transition {
   notice?: string;
   /** 그 API 조회가 끝났을 때 받은 data(엔진 입력으로 바꿀 것) */
   done?: { api: 'medical' | 'insurance'; data: unknown };
+  /** 가입 성공: 화면이 같은 아이디·비밀번호로 바로 계약 조회를 이어 간다 */
+  registered?: boolean;
 }
 
 const SUCCESS = 'CF-00000';
@@ -63,22 +67,53 @@ function twoWayOf(d: Record<string, unknown>): TwoWayInfo {
   };
 }
 
+/**
+ * 추가 인증 종류. extraInfo 는 요청하지 않은 키도 빈 값으로 함께 올 수 있어(CODEF 문서 예시)
+ * 값이 든 키 → method 이름 → 키가 있는지 순으로 본다.
+ */
+function twoWayKind(extra: Record<string, unknown>, method: unknown): 'secure' | 'email' | 'sms' | 'simple' | null {
+  const filled = (k: string) => typeof extra[k] === 'string' && (extra[k] as string).length > 0;
+  if (filled('reqSecureNo')) return 'secure';
+  if (filled('reqEmailAuthNo')) return 'email';
+  if (filled('reqSMSAuthNo')) return 'sms';
+  if (filled('commSimpleAuth')) return 'simple';
+  const m = typeof method === 'string' ? method : '';
+  if (/secure/i.test(m)) return 'secure';
+  if (/email/i.test(m)) return 'email';
+  if (/sms/i.test(m)) return 'sms';
+  if (/simple/i.test(m)) return 'simple';
+  if ('reqEmailAuthNo' in extra) return 'email';
+  if ('reqSMSAuthNo' in extra) return 'sms';
+  if ('commSimpleAuth' in extra) return 'simple';
+  if ('reqSecureNo' in extra) return 'secure';
+  return null;
+}
+
 export function afterCodef(api: CodefApi, from: Step, res: CodefResult): Transition {
   const needIdentity = needIdentityOf(from);
   if (res.code === SUCCESS) {
     if (api === 'medical') return { step: formOf('insurance', false), done: { api, data: res.data } };
     if (api === 'insurance') return { step: { kind: 'ready' }, done: { api, data: res.data } };
-    return { step: formOf('insurance', false), notice: '내보험다보여 가입이 끝났습니다. 만든 아이디로 조회해 주세요.' };
+    // 가입은 응답 코드가 성공이어도 resRegistrationStatus 로 결과가 갈린다(CODEF 회원가입신청 문서)
+    const r = (res.data ?? {}) as { resRegistrationStatus?: unknown; resResultDesc?: unknown };
+    if (r.resRegistrationStatus === '1')
+      return { step: formOf('insurance', false), notice: '내보험다보여 가입이 끝났습니다.', registered: true };
+    const why = typeof r.resResultDesc === 'string' && r.resResultDesc.trim() ? r.resResultDesc.trim() : null;
+    return {
+      step: formOf('register', needIdentity),
+      notice: why ? `가입하지 못했습니다: ${why}` : '가입하지 못했습니다. 입력한 내용을 확인해 다시 시도해 주세요.',
+    };
   }
   const d = (res.data ?? {}) as Record<string, unknown>;
   if (res.code === NEED_2WAY && d.continue2Way === true) {
     const extra = (d.extraInfo ?? {}) as Record<string, unknown>;
     const twoWay = twoWayOf(d);
-    if (api !== 'medical' && (typeof extra.reqSecureNo === 'string' || d.method === 'secureNo'))
+    const kind = twoWayKind(extra, d.method);
+    if (api !== 'medical' && kind === 'secure')
       return { step: { kind: 'secure', api, twoWay, image: String(extra.reqSecureNo ?? ''), needIdentity } };
-    if (api !== 'medical' && ('reqSMSAuthNo' in extra || d.method === 'smsAuthNo'))
-      return { step: { kind: 'sms', api, twoWay, needIdentity } };
-    if ('commSimpleAuth' in extra || d.method === 'simpleAuth')
+    if (api === 'register' && kind === 'email') return { step: { kind: 'email', api, twoWay, needIdentity } };
+    if (api !== 'medical' && kind === 'sms') return { step: { kind: 'sms', api, twoWay, needIdentity } };
+    if (kind === 'simple')
       return {
         step: api === 'medical' ? { kind: 'medicalWait', twoWay } : { kind: 'pass', api, twoWay, needIdentity },
       };
@@ -104,9 +139,46 @@ export function twoWayExtra(step: Step, answer = '', refresh = false): Record<st
       return { secureNo: answer, secureNoRefresh: refresh ? '1' : '0', is2Way: true, twoWayInfo: step.twoWay };
     case 'sms':
       return { smsAuthNo: answer, is2Way: true, twoWayInfo: step.twoWay };
+    case 'email':
+      return { emailAuthNo: answer, is2Way: true, twoWayInfo: step.twoWay };
     default:
       throw new Error('추가 인증 단계가 아닙니다.');
   }
+}
+
+/**
+ * 앞 추가 인증 값 누적. SMS·PASS 요청은 1차 입력 + 보안문자 값 + SMS 값을 함께 보낸다(CODEF 문서 "추가인증 처리방식").
+ * twoWayInfo·is2Way 는 매 요청 최신 값을 쓰고, 보안문자 새로고침 표시는 다음 요청에 남기지 않는다.
+ */
+export function mergeTwoWay(acc: Record<string, unknown>, extra: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...acc, ...extra };
+  for (const k of ['twoWayInfo', 'is2Way', 'secureNoRefresh']) delete next[k];
+  return next;
+}
+
+/** 내보험다보여 가입 이메일이 받는 도메인(CODEF 회원가입신청 문서) */
+const CREDIT4U_EMAIL_DOMAINS = [
+  'naver.com',
+  'hanmail.net',
+  'daum.net',
+  'nate.com',
+  'korea.kr',
+  'kcredit.or.kr',
+  'korea.com',
+  'yahoo.com',
+  'goe.go.kr',
+  'chol.com',
+  'sen.go.kr',
+  'gyo6.net',
+  'jnu.ac.kr',
+  'kakao.com',
+];
+export function checkCredit4uEmail(email: string): string | null {
+  const m = /^[^@\s]+@([^@\s]+\.[^@\s]+)$/.exec(email.trim());
+  if (!m) return '이메일 주소를 확인해 주세요.';
+  return CREDIT4U_EMAIL_DOMAINS.includes(m[1]!.toLowerCase())
+    ? null
+    : '내보험다보여는 naver.com, daum.net, hanmail.net, kakao.com, nate.com 등 정해진 메일만 받습니다. 그 메일 주소를 넣어 주세요.';
 }
 
 /** 내보험다보여 규칙(spec §3). 어기면 CODEF 가 CF-12827 을 주므로 화면에서 먼저 막는다. 통과면 null */

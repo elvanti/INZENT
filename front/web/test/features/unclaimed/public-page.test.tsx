@@ -90,19 +90,21 @@ describe('/unclaimed', () => {
     renderApp(`/unclaimed#t=${TOKEN}`);
 
     fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
-    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    const rrn = screen.getByLabelText(/^주민등록번호/) as HTMLInputElement;
+    fireEvent.change(rrn, { target: { value: '9001011234567' } });
+    // 앞 6자리 뒤에 '-'를 넣어 보인다
+    expect(rrn.value).toBe('900101-1234567');
     fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
     fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
 
     fireEvent.change(await screen.findByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
     fireEvent.change(screen.getByLabelText(/^비밀번호/), { target: { value: 'Test!pass_123' } });
     fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
-    // 본인인증 필요(CF-12831) → 안내 후 본인인증 정보를 붙여 다시 조회
-    expect((await screen.findByRole('alert')).textContent).toContain('본인인증');
-    fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
-
-    fireEvent.click(await screen.findByRole('button', { name: '설계사에게 보내기' }));
+    // 본인인증 필요(CF-12831) → 고객이 다시 누르지 않아도 앞에서 넣은 본인 정보를 붙여 바로 다시 조회하고,
+    // 두 조회가 끝나면 [보내기] 없이 바로 암호화해 보낸다(고객은 인증만, 결과는 설계사만 본다)
     expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '설계사에게 보내기' })).toBeNull();
+    expect(screen.queryByText(/가나병원/)).toBeNull();
 
     const med = api.calls.find((c) => c.key === 'POST /v1/public/unclaimed/medical')!.body as {
       input: Record<string, unknown>;
@@ -112,7 +114,7 @@ describe('/unclaimed', () => {
     expect(ins[0]!.identity).toBeUndefined();
     expect(rsaOpen(ins[0]!.password!)).toBe('Test!pass_123');
     expect(rsaOpen(ins[1]!.identity!)).toBe('1234567');
-    expect(ins[1]).toMatchObject({ identityEncYn: 'Y', birthDate: '19900101' });
+    expect(ins[1]).toMatchObject({ identityEncYn: 'Y', birthDate: '900101' });
 
     const sub = api.calls.find((c) => c.key === 'POST /v1/public/unclaimed/submit')!.body as {
       dataKey: { id: string; wraps: { deviceKeyId: string; alg: string; enc: string; wrappedDek: string }[] };

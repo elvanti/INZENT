@@ -7,14 +7,24 @@ import page from '@inzent/ui/styles/page.module.css';
 import { ApiError, apiErrorOf } from '../../../platform/api/client';
 import { encryptBytesForRecipients, envelopeBytes, sha256Hex } from '../../../platform/keystore';
 import { unclaimedPublicApi, type OpenResult } from '../publicApi';
-import { AUTH_APPS, insuranceInput, medicalInput, registerInput, TELECOMS, type Person } from '../model/codefInputs';
+import {
+  AUTH_APPS,
+  insuranceInput,
+  medicalInput,
+  phoneView,
+  registerInput,
+  TELECOMS,
+  type Person,
+} from '../model/codefInputs';
 import {
   afterCodef,
   buildSubmission,
+  checkCredit4uEmail,
   checkCredit4uId,
   checkCredit4uPassword,
   HIRA_YEARS,
   lookbackRange,
+  mergeTwoWay,
   twoWayExtra,
   type CodefApi,
   type Step,
@@ -29,6 +39,11 @@ const CLOSED: Record<string, string> = {
 };
 const DONE_TEXT = '조회가 끝났습니다. 담당 설계사가 확인합니다.';
 const digits = (s: string) => s.replace(/\D/g, '');
+/** 주민번호를 000000-0000000 모양으로(숫자 13자리까지) */
+const rrnView = (s: string) => {
+  const d = digits(s).slice(0, 13);
+  return d.length > 6 ? `${d.slice(0, 6)}-${d.slice(6)}` : d;
+};
 
 /** 중계 오류 → 안내. 5xx 본문 code 는 서버가 가리므로 상태 번호로 나눈다 */
 function relayError(e: unknown): { closed: boolean; message: string } {
@@ -60,9 +75,12 @@ export function CustomerSteps() {
   const [answer, setAnswer] = useState('');
   // 2way 는 1차 입력을 그대로 다시 보내고 그 위에 추가 인증 값을 더한다(입력값은 이 화면 메모리에만)
   const firstInput = useRef<Partial<Record<CodefApi, Record<string, unknown>>>>({});
+  const twoWayAcc = useRef<Partial<Record<CodefApi, Record<string, unknown>>>>({});
   const results = useRef<{ medical?: unknown; insurance?: unknown }>({});
   const range = useRef(lookbackRange(new Date(), HIRA_YEARS));
   const current = useRef(token);
+  /** 두 조회가 끝나면 한 번만 자동으로 보낸다(실패하면 [다시 보내기]) */
+  const sent = useRef(false);
   useLayoutEffect(() => {
     current.current = token;
   }, [token]);
@@ -75,6 +93,7 @@ export function CustomerSteps() {
   };
   const forget = () => {
     firstInput.current = {};
+    twoWayAcc.current = {};
     results.current = {};
     setPerson({ name: '', rrn: '', phone: '', telecom: '0', authApp: '1' });
     setAcc({ id: '', password: '', email: '' });
@@ -91,6 +110,7 @@ export function CustomerSteps() {
     setNotice(null);
     setBusy(false);
     setBirth('');
+    sent.current = false;
     if (!token) return close('링크가 올바르지 않습니다. 받은 문자의 링크를 다시 눌러 주세요.');
     unclaimedPublicApi
       .open(token)
@@ -136,13 +156,37 @@ export function CustomerSteps() {
   const enc = (plain: string) => encryptRsaPkcs1(info!.codefPublicKey!, plain);
 
   /** CODEF 한 번 부르고 다음 단계로 */
-  const call = async (api: CodefApi, input: Record<string, unknown>, twoWay: boolean) => {
+  const call = async (
+    api: CodefApi,
+    input: Record<string, unknown>,
+    twoWay: boolean,
+    from: Step = step,
+  ): Promise<void> => {
     const mine = token;
-    if (!twoWay) firstInput.current[api] = input;
-    const body = twoWay ? { ...firstInput.current[api], ...input } : input;
+    if (!twoWay) {
+      firstInput.current[api] = input;
+      twoWayAcc.current[api] = {};
+    }
+    // 2way: 1차 입력 + 앞 추가 인증 값(보안문자 등) + 이번 값(CODEF "추가인증 처리방식")
+    const body = twoWay ? { ...firstInput.current[api], ...twoWayAcc.current[api], ...input } : input;
     const res = await unclaimedPublicApi.codef(token!, api, twoWay, body);
     if (current.current !== mine) return;
-    const t = afterCodef(api, step, res);
+    if (twoWay) twoWayAcc.current[api] = mergeTwoWay(twoWayAcc.current[api] ?? {}, input);
+    // 본인인증 필요(처음이거나 1년 지남): 고객이 다시 누르지 않게 앞에서 넣은 본인 정보를 붙여 바로 다시 부른다
+    if (api === 'insurance' && !twoWay && res.code === 'CF-12831' && !('identity' in input))
+      return call('insurance', await insuranceInput(acc, cleanPerson(), enc), false, {
+        kind: 'insurance',
+        mode: 'login',
+        needIdentity: true,
+      });
+    const t = afterCodef(api, from, res);
+    // 가입이 끝나면 고객이 다시 넣지 않게 같은 아이디·비밀번호로 바로 계약을 조회한다
+    if (t.registered)
+      return call('insurance', await insuranceInput(acc, null, enc), false, {
+        kind: 'insurance',
+        mode: 'login',
+        needIdentity: false,
+      });
     if (t.done) results.current[t.done.api] = t.done.data;
     setAnswer('');
     setStep(t.step);
@@ -170,7 +214,8 @@ export function CustomerSteps() {
     const bad = checkCredit4uId(acc.id) ?? checkCredit4uPassword(acc.password);
     if (bad) return setNotice(bad);
     if (step.mode === 'register') {
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(acc.email)) return setNotice('이메일 주소를 확인해 주세요.');
+      const badEmail = checkCredit4uEmail(acc.email);
+      if (badEmail) return setNotice(badEmail);
       void run(async () => call('register', await registerInput(acc, cleanPerson(), enc), false));
       return;
     }
@@ -186,6 +231,7 @@ export function CustomerSteps() {
 
   const submit = () =>
     void run(async () => {
+      sent.current = true;
       const mine = token;
       const sub = buildSubmission(results.current.medical, results.current.insurance, {
         insuredName: person.name.trim(),
@@ -209,6 +255,11 @@ export function CustomerSteps() {
       forget();
       setPhase('done');
     });
+
+  // 고객은 인증만 한다: 두 조회가 끝나면 결과를 보여 주지 않고 바로 설계사에게 보낸다(한 번만, sent)
+  useEffect(() => {
+    if (phase === 'steps' && step.kind === 'ready' && !sent.current) submit();
+  }, [phase, step.kind]); // submit 은 매 렌더 새로 만들어지지만 sent 로 한 번만 부른다
 
   const alert = notice ? (
     <Notice role="alert" tone="danger">
@@ -246,7 +297,9 @@ export function CustomerSteps() {
         <>
           <ol className={styles.progress} aria-label="진행 단계">
             <li data-active={step.kind === 'medical' || step.kind === 'medicalWait' || undefined}>진료 내역</li>
-            <li data-active={['insurance', 'secure', 'sms', 'pass'].includes(step.kind) || undefined}>보험 계약</li>
+            <li data-active={['insurance', 'secure', 'sms', 'pass', 'email'].includes(step.kind) || undefined}>
+              보험 계약
+            </li>
             <li data-active={step.kind === 'ready' || undefined}>보내기</li>
           </ol>
 
@@ -270,9 +323,10 @@ export function CustomerSteps() {
                 inputMode="numeric"
                 autoComplete="off"
                 maxLength={14}
-                help="숫자 13자리. 조회에만 쓰고 저장하지 않습니다."
+                placeholder="000000-0000000"
+                help="조회에만 쓰고 저장하지 않습니다."
                 value={person.rrn}
-                onChange={(e) => setPerson((p) => ({ ...p, rrn: e.target.value }))}
+                onChange={(e) => setPerson((p) => ({ ...p, rrn: rrnView(e.target.value) }))}
               />
               <TextField
                 label="휴대폰 번호"
@@ -280,8 +334,9 @@ export function CustomerSteps() {
                 inputMode="tel"
                 autoComplete="tel"
                 maxLength={13}
+                placeholder="010-0000-0000"
                 value={person.phone}
-                onChange={(e) => setPerson((p) => ({ ...p, phone: e.target.value }))}
+                onChange={(e) => setPerson((p) => ({ ...p, phone: phoneView(e.target.value) }))}
               />
               <Select
                 label="통신사"
@@ -350,6 +405,7 @@ export function CustomerSteps() {
                   type="email"
                   required
                   autoComplete="email"
+                  help="naver.com, daum.net, hanmail.net, kakao.com, nate.com 등만 됩니다. 이 메일로 인증번호가 갑니다."
                   value={acc.email}
                   onChange={(e) => setAcc((a) => ({ ...a, email: e.target.value }))}
                 />
@@ -377,7 +433,7 @@ export function CustomerSteps() {
             </form>
           ) : null}
 
-          {step.kind === 'secure' || step.kind === 'sms' ? (
+          {step.kind === 'secure' || step.kind === 'sms' || step.kind === 'email' ? (
             <form
               className={page.form}
               onSubmit={(e) => {
@@ -391,11 +447,13 @@ export function CustomerSteps() {
                   <p className={page.note}>그림에 보이는 숫자를 입력해 주세요.</p>
                   <img className={styles.captcha} src={`data:image/png;base64,${step.image}`} alt="보안문자" />
                 </>
+              ) : step.kind === 'email' ? (
+                <p className={page.note}>가입할 때 넣은 이메일로 받은 인증번호를 입력해 주세요.</p>
               ) : (
                 <p className={page.note}>휴대폰으로 받은 인증번호를 입력해 주세요.</p>
               )}
               <TextField
-                label={step.kind === 'secure' ? '보안문자' : '인증번호'}
+                label={step.kind === 'secure' ? '보안문자' : step.kind === 'email' ? '이메일 인증번호' : '인증번호'}
                 required
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -417,13 +475,15 @@ export function CustomerSteps() {
 
           {step.kind === 'ready' ? (
             <div className={page.form}>
-              <p className={page.note}>
-                진료 내역과 보험 계약을 모두 불러왔습니다. 이 휴대폰에서 암호화해 담당 설계사만 열 수 있게 보냅니다.
+              <p className={page.note} role="status">
+                인증이 끝났습니다. 불러온 내용은 이 기기에서 암호화해 담당 설계사에게만 보냅니다.
               </p>
               {alert}
-              <Button block size="lg" loading={busy} onClick={submit}>
-                설계사에게 보내기
-              </Button>
+              {notice ? (
+                <Button block size="lg" loading={busy} onClick={submit}>
+                  다시 보내기
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </>

@@ -7,6 +7,16 @@ const MESSAGES: Record<string, string> = {
   'CF-12100': '입력한 정보가 맞지 않습니다. 다시 확인해 주세요.',
   'CF-13000': '조회 기관이 요청을 받지 못했습니다. 처음부터 다시 요청해 주세요.',
   'CF-12837': '보안문자가 맞지 않습니다. 다시 입력해 주세요.',
+  // 내보험다보여 회원가입신청(CODEF 문서)
+  'CF-12824': '아이디는 6~12자여야 합니다.',
+  'CF-12825': '아이디는 영문으로 시작하는 영문·숫자 6~12자여야 합니다(특수문자 불가).',
+  'CF-13349': '이미 등록된 아이디입니다. 다른 아이디를 넣어 주세요.',
+  'CF-12826': '비밀번호는 9~20자여야 합니다.',
+  'CF-13341': '이미 등록된 이메일입니다. 다른 이메일 주소를 넣어 주세요.',
+  'CF-13342': '이메일 형식이 맞지 않습니다.',
+  'CF-13343': '쓸 수 없는 이메일입니다. naver.com, daum.net, kakao.com 등 정해진 메일 주소를 넣어 주세요.',
+  'CF-13300': '인증번호를 여러 번 틀렸습니다. 처음부터 다시 요청해 주세요.',
+  'CF-12102': '인증이 취소되었습니다. 다시 요청해 주세요.',
 };
 const TIMEOUT = '인증 시간이 지났습니다. 처음부터 다시 요청해 주세요.';
 const CANCELLED = '인증이 취소되었습니다. 다시 요청해 주세요.';
@@ -18,5 +28,6 @@ export function codefMessage(code: string, message: string): string {
   if (known) return known;
   if (/시간|timeout/i.test(message)) return TIMEOUT;
   if (/취소|cancel/i.test(message)) return CANCELLED;
-  return FALLBACK;
+  // 처음 보는 코드는 원인을 찾을 수 있게 코드를 붙인다(코드는 개인정보가 아니다)
+  return code ? `${FALLBACK} (${code})` : FALLBACK;
 }

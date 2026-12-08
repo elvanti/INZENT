@@ -49,9 +49,10 @@ describe('afterCodef', () => {
     expect(i.done?.api).toBe('insurance');
   });
 
-  it('가입 성공은 로그인 단계로 돌아가 안내한다(조회는 새 아이디로)', () => {
-    const r = afterCodef('register', { kind: 'insurance', mode: 'register', needIdentity: false }, ok({}));
+  it('가입 성공(resRegistrationStatus 1)은 로그인 단계로, 화면이 같은 아이디로 바로 조회한다', () => {
+    const r = afterCodef('register', { kind: 'insurance', mode: 'register', needIdentity: false }, ok({ resRegistrationStatus: '1' }));
     expect(r.step).toEqual(login);
+    expect(r.registered).toBe(true);
     expect(r.notice).toContain('가입');
     expect(r.done).toBeUndefined();
   });
@@ -117,6 +118,8 @@ describe('입력 규칙·기간', () => {
 describe('codefMessage', () => {
   it('모르는 코드는 잠시 뒤 다시 시도 안내', () => {
     expect(codefMessage('CF-77777', '')).toContain('잠시 뒤 다시 시도해 주세요');
+    // 원인을 찾을 수 있게 코드는 붙인다(코드는 개인정보가 아니다)
+    expect(codefMessage('CF-77777', '')).toContain('(CF-77777)');
   });
 });
 

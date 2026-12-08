@@ -27,13 +27,6 @@ export const TELECOMS = [
 
 export type Encrypt = (plain: string) => Promise<string>;
 
-/** 주민번호 13자리 → YYYYMMDD(7번째 자리로 세기) */
-export function birthOf(rrn: string): string {
-  const g = rrn[6] ?? '';
-  const century = '1256'.includes(g) ? '19' : '3478'.includes(g) ? '20' : '18';
-  return `${century}${rrn.slice(0, 6)}`;
-}
-
 export function medicalInput(p: Person, requestId: string): Record<string, unknown> {
   return {
     loginType: '5',
@@ -46,10 +39,20 @@ export function medicalInput(p: Person, requestId: string): Record<string, unkno
   };
 }
 
+/** 휴대폰 번호를 010-0000-0000 모양으로(숫자 11자리까지, 10자리면 010-000-0000) */
+export function phoneView(s: string): string {
+  const d = s.replace(/\D/g, '').slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 7) return `${d.slice(0, 3)}-${d.slice(3)}`;
+  const mid = d.length === 10 ? 3 : 4;
+  return `${d.slice(0, 3)}-${d.slice(3, 3 + mid)}-${d.slice(3 + mid)}`;
+}
+
+// 내보험다보여 본인인증: identityEncYn "Y" 면 birthDate 는 yymmdd, identity 는 뒤 7자리 암호문(CODEF 계약정보·회원가입신청 문서)
 async function identityFields(p: Person, enc: Encrypt): Promise<Record<string, unknown>> {
   return {
     userName: p.name,
-    birthDate: birthOf(p.rrn),
+    birthDate: p.rrn.slice(0, 6),
     identity: await enc(p.rrn.slice(6)),
     identityEncYn: 'Y',
     phoneNo: p.phone,
@@ -77,5 +80,12 @@ export async function registerInput(
   person: Person,
   enc: Encrypt,
 ): Promise<Record<string, unknown>> {
-  return { id: acc.id, password: await enc(acc.password), email: acc.email, ...(await identityFields(person, enc)) };
+  // type "0": 1차 요청의 id·password·email 로 가입(본인인증 → 보안문자 → SMS/PASS → 이메일 인증번호)
+  return {
+    type: '0',
+    id: acc.id,
+    password: await enc(acc.password),
+    email: acc.email,
+    ...(await identityFields(person, enc)),
+  };
 }
