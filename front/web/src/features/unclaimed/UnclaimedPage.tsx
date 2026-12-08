@@ -6,6 +6,7 @@ import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../platform/api/errors';
 import { useAppDispatch } from '../../state/store';
 import { useGetCustomerQuery } from '../customers';
+import { useStepUp } from '../security';
 import { useListUnclaimedLinksQuery } from './api';
 import { LinkPanel } from './components/LinkPanel';
 import { ResultLists } from './components/ResultLists';
@@ -27,6 +28,7 @@ export function UnclaimedPage() {
     /** null = 결정 묶음을 이 기기에서 풀지 못함(결과는 보이되 결정은 바꾸지 않는다) */
     saved: SavedDecisions | null;
   } | null>(null);
+  const ensureStepUp = useStepUp();
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -36,7 +38,13 @@ export function UnclaimedPage() {
     setError(null);
     // 결정 묶음을 못 풀어도 제출본 결과는 보인다(둘을 묶으면 결정 파일 하나 때문에 결과 전체가 안 보인다)
     const decisions = dispatch(loadDecisions(id)).catch(() => null);
-    dispatch(loadSubmission(inputFileId))
+    // 제출본 키는 최근 2단계 인증을 요구한다(mfa_required) → 본인 확인 창을 띄우고 한 번만 다시 연다
+    const open = () => dispatch(loadSubmission(inputFileId));
+    open()
+      .catch(async (e: unknown) => {
+        if (errorOf(e).code !== 'mfa_required' || !(await ensureStepUp({ force: true }))) throw e;
+        return open();
+      })
       .then(async (submission) => {
         const saved = await decisions;
         if (!alive) return;
@@ -50,7 +58,7 @@ export function UnclaimedPage() {
     return () => {
       alive = false;
     };
-  }, [dispatch, id, inputFileId]);
+  }, [dispatch, ensureStepUp, id, inputFileId]);
 
   const current = data && data.fileId === inputFileId ? data : null;
   const result = useMemo(() => {

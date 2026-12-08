@@ -66,7 +66,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function setup(opts: { conflictFirst?: boolean; brokenDecisions?: boolean } = {}) {
+async function setup(opts: { conflictFirst?: boolean; brokenDecisions?: boolean; mfaFirst?: boolean } = {}) {
   const { keyPair, publicKey } = await keystore.generate();
   await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
   const recipients = [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }];
@@ -84,6 +84,7 @@ async function setup(opts: { conflictFirst?: boolean; brokenDecisions?: boolean 
   let pending: object = {};
   let version = 0;
   let conflict = opts.conflictFirst ?? false;
+  let mfaStale = opts.mfaFirst ?? false;
   const api = fakeApi({
     [`GET /v1/customers/${C1}`]: () => [200, { id: C1, name: '홍길동' }],
     [`GET /v1/customers/${C1}/unclaimed-links`]: () => [
@@ -112,6 +113,8 @@ async function setup(opts: { conflictFirst?: boolean; brokenDecisions?: boolean 
       pending = { id, key: { dataKeyId: k.id, ...k.wraps[0] } };
       return [201, { fileId: id, uploadPath: 'x' }];
     },
+    'POST /v1/auth/totp/verify': () => ((mfaStale = false), [200, { accessToken: 'f1', expiresIn: 900 }]),
+    'GET /v1/me': () => [200, { ...me(), security: { ...me().security, totpEnabled: true, mfaAt: Math.floor(Date.now() / 1000) } }],
     [`PUT /v1/customers/${C1}/unclaimed-decisions`]: (b) => {
       const body = b as { version: number };
       if (conflict) {
@@ -136,6 +139,10 @@ async function setup(opts: { conflictFirst?: boolean; brokenDecisions?: boolean 
       return new Response(null, { status: 204 });
     }
     if (m && method === 'GET') {
+      if (m[2] === 'key' && mfaStale)
+        return new Response(JSON.stringify({ error: { code: 'mfa_required', message: '2단계 인증을 다시 확인해 주세요.' } }), {
+          status: 403,
+        });
       const f = files[m[1]!];
       if (!f) return new Response(JSON.stringify({ error: { code: 'not_found', message: '없음' } }), { status: 404 });
       return m[2] === 'content'
@@ -148,6 +155,17 @@ async function setup(opts: { conflictFirst?: boolean; brokenDecisions?: boolean 
 }
 
 describe('/customers/:id/unclaimed', () => {
+  it('키를 열 때 최근 2단계 인증을 요구하면(mfa_required) 본인 확인 창을 띄우고 다시 연다', async () => {
+    signedIn({ ...me(), security: { ...me().security, totpEnabled: true, mfaAt: Math.floor(Date.now() / 1000) - 600 } });
+    await setup({ mfaFirst: true });
+    renderApp(`/customers/${C1}/unclaimed`);
+    await screen.findByRole('dialog', { name: '본인 확인' });
+    fireEvent.change(screen.getByLabelText('인증 코드'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('제출본을 풀어 두 목록 제목·버튼을 보이고, 피보험자 아닌 계약 수를 접어 둔다', async () => {
     const expected = findUnclaimed({
       today: '2026-12-08',

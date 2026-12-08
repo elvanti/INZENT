@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { BASIC_COLUMNS, hiraPage } from './fixtures/hira-pages';
 import { PdfOpenError } from '../src/features/disclosure/pdf';
-import { fakeApi, renderApp, signedIn } from './app-harness';
+import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 import type { LinkHira } from '../src/features/unclaimed';
 
 // 고객 링크 조회 결과(미청구 제출본 v2)는 이 기기 복호화 흐름을 흉내 낸다 — 복호화 자체는 unclaimed 테스트가 본다
@@ -181,6 +181,29 @@ describe('고지의무 판정 — 고객 링크 조회 결과(spec §10)', () =>
     // 다른 고객을 고르면 이전 고객의 링크 결과를 지운다
     await pick('박', /박다른/);
     await waitFor(() => expect(screen.queryByLabelText('판정 결과')).toBeNull());
+  });
+
+  it('링크 결과 키가 최근 2단계 인증을 요구하면(mfa_required) 본인 확인 뒤 다시 연다', async () => {
+    const now = () => Math.floor(Date.now() / 1000);
+    const base = ME(T1);
+    const sec = (mfaAt: number) => ({ ...base, security: { ...base.security, totpEnabled: true, mfaAt } });
+    linkHira
+      .mockRejectedValueOnce({ status: 403, data: { error: { code: 'mfa_required', message: '2단계 인증을 다시 확인해 주세요.' } } })
+      .mockResolvedValueOnce(LINK_OK);
+    signedIn(sec(now() - 600));
+    fakeApi({
+      ...CUSTOMERS,
+      'POST /v1/auth/totp/verify': () => [200, { accessToken: 'f1', expiresIn: 900 }],
+      'GET /v1/me': () => [200, sec(now())],
+    });
+    renderApp('/tools/disclosure');
+    await pick('최', /최손해/);
+    fireEvent.click(screen.getByRole('button', { name: '고객 링크 조회 결과로 보기' }));
+    await screen.findByRole('dialog', { name: '본인 확인' });
+    fireEvent.change(screen.getByLabelText('인증 코드'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    expect(await screen.findByLabelText('판정 결과')).toBeTruthy();
+    expect(linkHira).toHaveBeenCalledTimes(2);
   });
 
   it('제출본이 없거나 옛 형식이면 안내만 하고 판정하지 않는다', async () => {

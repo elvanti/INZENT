@@ -17,6 +17,7 @@ import { generatedApi } from '../../platform/api/generated';
 import { errorOf } from '../../platform/api/errors';
 import { useAppDispatch } from '../../state/store';
 import { useGetCustomerQuery } from '../customers';
+import { useStepUp } from '../security';
 import { loadLinkHira, type LinkHira } from '../unclaimed';
 import { PdfOpenError, readHiraPdf } from './pdf';
 import {
@@ -187,6 +188,7 @@ export function DisclosurePage() {
   const [customer, setCustomer] = useState<{ id: string; name: string; birth8: string } | null>(null);
   const [link, setLink] = useState<LinkState>(null);
   const dispatch = useAppDispatch();
+  const ensureStepUp = useStepUp();
   const found = useListCustomersQuery(
     { q: customerQ, sort: 'name', limit: 5, offset: 0 },
     { skip: customerQ.trim().length === 0 },
@@ -279,7 +281,11 @@ export function DisclosurePage() {
     const gen = customerGen.current;
     setLink({ kind: 'loading' });
     try {
-      const r = await dispatch(loadLinkHira(customerId));
+      // 제출본 키는 최근 2단계 인증을 요구한다(mfa_required) → 본인 확인 뒤 한 번만 다시 연다
+      const r = await dispatch(loadLinkHira(customerId)).catch(async (e: unknown) => {
+        if (errorOf(e).code !== 'mfa_required' || !(await ensureStepUp({ force: true }))) throw e;
+        return dispatch(loadLinkHira(customerId));
+      });
       if (gen === customerGen.current) setLink(r);
     } catch (e) {
       if (gen === customerGen.current) setLink({ kind: 'error', message: errorOf(e).message });
