@@ -196,6 +196,7 @@ describe('공개 면', () => {
         'kcdInGroup',
         'normalizeInsurerName',
         'ruleFor',
+        'tidyPolicies',
       ].sort(),
     );
   });

@@ -2,7 +2,7 @@ import type { ExcludeReason, UnclaimedCandidate, UnclaimedResult } from '@inzent
 import { Button, Notice, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import type { UnclaimedSubmission } from '../model/customerFlow';
-import { CandidateCard } from './CandidateCard';
+import { EventGroup } from './CandidateCard';
 import styles from './ResultLists.module.css';
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
@@ -44,19 +44,31 @@ export function ResultLists({
   const dismissed = result.excluded.filter((x) => x.reason === 'dismissed');
   const others = result.excluded.filter((x) => x.reason !== 'dismissed');
   const { notInsured } = submission.insurance.skipped;
+  const insurers = new Map(submission.insurance.policies.map((p) => [p.policyId, p.insurerName]));
+  const insurerOf = (policyId: string) => insurers.get(policyId) ?? '';
+  // 진료(사건일·기관)로 묶는다. 묶음 순서는 정렬된 후보에서 처음 나온 순서(기한 임박·금액 순)를 따른다
+  const groups = (items: UnclaimedCandidate[]) => {
+    const by = new Map<string, UnclaimedCandidate[]>();
+    for (const c of items) {
+      const k = `${c.event.date}|${c.event.provider}`;
+      by.set(k, [...(by.get(k) ?? []), c]);
+    }
+    return [...by.entries()];
+  };
   const list = (items: UnclaimedCandidate[], empty: string) =>
     items.length === 0 ? (
       <p className={page.muted}>{empty}</p>
     ) : (
       <ul className={styles.list}>
-        {items.map((c) => (
-          <CandidateCard
-            key={c.key}
-            c={c}
-            claimed={claimed.has(c.key)}
+        {groups(items).map(([k, g]) => (
+          <EventGroup
+            key={k}
+            items={g}
+            insurerOf={insurerOf}
+            claimed={claimed}
             busy={busyKey !== null}
-            onClaim={() => onClaim(c)}
-            onDismiss={() => onDismiss(c)}
+            onClaim={onClaim}
+            onDismiss={onDismiss}
           />
         ))}
       </ul>
@@ -79,7 +91,10 @@ export function ResultLists({
         </section>
         <section aria-labelledby="uc-check">
           <h3 id="uc-check" className={styles.title}>
-            정액 · 확인 필요 <span className={page.muted}>{needsCheck.length}건</span>
+            정액 · 확인 필요{' '}
+            <span className={page.muted}>
+              진료 {groups(needsCheck).length}건 · 특약 {needsCheck.length}개
+            </span>
           </h3>
           {list(needsCheck, '확인할 정액 건이 없습니다.')}
         </section>

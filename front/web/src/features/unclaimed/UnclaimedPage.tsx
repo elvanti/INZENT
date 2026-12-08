@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { findUnclaimed, type UnclaimedCandidate } from '@inzent/shared';
+import { findUnclaimed, tidyPolicies, type UnclaimedCandidate } from '@inzent/shared';
 import { Notice, PageHeader, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../platform/api/errors';
@@ -69,7 +69,8 @@ export function UnclaimedPage() {
       today: lookbackRange(new Date()).to,
       visits: medical.visits,
       procedures: medical.procedures,
-      policies: insurance.policies,
+      // 이미 저장된 제출본에도 적용되게 판정할 때 정리한다(겹친 특약·수술 아닌 CI 등)
+      policies: tidyPolicies(insurance.policies),
       payments: insurance.payments,
       priorClaims: [],
       dismissedKeys: current.saved ? dismissedKeys(current.saved.set) : [],

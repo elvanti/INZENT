@@ -211,3 +211,26 @@ export function fromCodefCredit4u(
 
   return { policies, payments, skipped };
 }
+
+/**
+ * 내보험다보여 계약을 판정 전에 정리한다(이미 저장된 제출본에도 쓴다 — 제출 때가 아니라 판정 때 부른다).
+ * - 한 계약 안에서 이름·금액이 같은 특약은 하나만 남긴다. 같은 보장이 분류만 달리 두 줄로 오는 일이 있다.
+ * - 수술 분류(SRG)로 맞춰졌어도 이름에 '술'이 없으면 뺀다. CI·주계약·진단비·치료비가 계약 분류 때문에
+ *   수술로 잡혀 진료마다 후보가 생겼다(수술비가 아닌 보장).
+ * riderId 는 바꾸지 않는다(저장된 결정의 key 가 riderId 를 쓴다).
+ */
+export function tidyPolicies(policies: readonly UnclaimedPolicy[]): UnclaimedPolicy[] {
+  const out: UnclaimedPolicy[] = [];
+  for (const p of policies) {
+    const seen = new Set<string>();
+    const riders = p.riders.filter((r) => {
+      if (r.standardCode.startsWith('SRG_') && !r.riderName.includes('술')) return false;
+      const k = `${r.riderName.trim()}|${r.amount}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    if (riders.length > 0) out.push({ ...p, riders });
+  }
+  return out;
+}

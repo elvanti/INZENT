@@ -5,59 +5,75 @@ import styles from './ResultLists.module.css';
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 const CARE: Record<string, string> = { inpatient: '입원', outpatient: '통원' };
 
-/** 후보 한 건: 사건·예상 금액·기한·근거(실손) 또는 확인할 것(정액) + [청구]·[해당 없음] */
-export function CandidateCard({
-  c,
+/**
+ * 진료 한 건과 그 진료로 청구할 수 있는 특약들. 가입 계약이 많으면 진료 하나에 특약이 수십 개라
+ * 특약마다 카드를 만들면 같은 진료가 반복돼 읽을 수 없다. 진료는 한 번만, 특약은 줄로 보인다.
+ */
+export function EventGroup({
+  items,
+  insurerOf,
   claimed,
   busy,
   onClaim,
   onDismiss,
 }: {
-  c: UnclaimedCandidate;
-  claimed: boolean;
+  items: UnclaimedCandidate[];
+  insurerOf: (policyId: string) => string;
+  claimed: ReadonlySet<string>;
   busy: boolean;
-  onClaim: () => void;
-  onDismiss: () => void;
+  onClaim: (c: UnclaimedCandidate) => void;
+  onDismiss: (c: UnclaimedCandidate) => void;
 }) {
-  const e = c.event;
+  const e = items[0]!.event;
   const care = CARE[e.careType] ?? e.careType;
+  const known = items.map((c) => c.estimate.amount).filter((n): n is number => n !== null);
+  const deadline = items.map((c) => c.deadline).reduce((a, b) => (b < a ? b : a));
+  const reasons = [...new Set(items.flatMap((c) => c.reasons))];
   return (
-    <li className={styles.card} aria-label={`${e.date} ${e.provider} ${c.label}`}>
+    <li className={styles.card} role="group" aria-label={`${e.date} ${e.provider}`}>
       <div className={styles.head}>
         <strong>
-          {c.tier === 'needs_check' ? `${c.label} ` : null}
           {e.date} {e.provider} {care}
           {e.careType === 'inpatient' && e.days > 0 ? ` ${e.days}일` : null}
         </strong>
-        {c.urgent ? <Badge tone="warning">기한 임박</Badge> : null}
-        {claimed ? <Badge tone="success">청구 작성함</Badge> : null}
+        {items.some((c) => c.urgent) ? <Badge tone="warning">기한 임박</Badge> : null}
       </div>
       <p className={styles.meta}>
-        {c.estimate.amount !== null ? `예상 ${won(c.estimate.amount)}` : '금액 확인 필요'} · 기한 {c.deadline}
+        특약 {items.length}개{known.length > 0 ? ` · 예상 합계 ${won(known.reduce((a, b) => a + b, 0))}` : null} · 기한{' '}
+        {deadline}
         {e.diseaseName ? ` · ${e.diseaseName}` : null}
       </p>
-      {c.reasons.length > 0 ? (
+      {reasons.length > 0 ? (
         <ul className={styles.notes} aria-label="근거">
-          {c.reasons.map((r) => (
+          {reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ul>
       ) : null}
-      {c.checks.length > 0 ? (
-        <ul className={styles.notes} aria-label="확인할 것">
-          {c.checks.map((r) => (
-            <li key={r}>확인할 것: {r}</li>
-          ))}
-        </ul>
-      ) : null}
-      <div className={styles.actions}>
-        <Button disabled={busy} onClick={onClaim}>
-          청구
-        </Button>
-        <Button variant="secondary" disabled={busy} onClick={onDismiss}>
-          해당 없음
-        </Button>
-      </div>
+      <ul className={styles.riders}>
+        {items.map((c) => (
+          <li key={c.key} className={styles.rider} aria-label={`${insurerOf(c.policyId)} ${c.label}`}>
+            <div className={styles.riderText}>
+              <span>
+                <span className={styles.insurer}>{insurerOf(c.policyId)}</span> {c.label}
+              </span>
+              <span className={styles.meta}>
+                {c.estimate.amount !== null ? `예상 ${won(c.estimate.amount)}` : '금액 확인 필요'}
+                {c.checks.length > 0 ? ` · 확인할 것: ${c.checks.join(', ')}` : null}
+              </span>
+            </div>
+            {claimed.has(c.key) ? <Badge tone="success">청구 작성함</Badge> : null}
+            <div className={styles.actions}>
+              <Button disabled={busy} onClick={() => onClaim(c)}>
+                청구
+              </Button>
+              <Button variant="secondary" disabled={busy} onClick={() => onDismiss(c)}>
+                해당 없음
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </li>
   );
 }

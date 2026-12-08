@@ -3,6 +3,7 @@ import { createCoverageMatcher } from '../src/coverage-analysis/match.js';
 import { SAMPLE_COVERAGE_MASTER } from '../src/coverage-analysis/master-sample.js';
 import {
   fromCodefCredit4u,
+  tidyPolicies,
   codefHiraHistory,
   fromCodefHira,
   normalizeInsurerName,
@@ -342,5 +343,48 @@ describe('codefHiraHistory(고지의무 입력, spec §10)', () => {
     const h = codefHiraHistory({ resBasicTreatList: [line({ resTreatStartDate: '' })] });
     expect(h.basic).toEqual([]);
     expect(h.warnings.length).toBe(1);
+  });
+});
+
+describe('tidyPolicies(내보험다보여 계약 정리)', () => {
+  const rider = (riderId: string, riderName: string, standardCode: string, amount = 100000) => ({
+    riderId,
+    riderName,
+    standardCode,
+    amount,
+  });
+  const policy = (riders: ReturnType<typeof rider>[]) => ({
+    policyId: 'p1',
+    insurerName: '가나생명',
+    productName: '테스트건강',
+    startDate: '2020-01-01',
+    endDate: null,
+    silsonGeneration: null,
+    riders,
+  });
+
+  it('한 계약 안에서 이름·금액이 같은 특약은 처음 것만 남긴다(분류가 둘로 와도)', () => {
+    const out = tidyPolicies([
+      policy([rider('p1#1', '1-5종수술특약(3종)', 'SRG_09'), rider('p1#2', '1-5종수술특약(3종)', 'SRG_17'), rider('p1#3', '질병수술비', 'SRG_04')]),
+    ]);
+    expect(out[0]!.riders.map((r) => r.riderId)).toEqual(['p1#1', 'p1#3']);
+  });
+
+  it('수술 분류(SRG)인데 이름에 "술"이 없으면(CI·주계약·진단·치료비) 수술 특약으로 보지 않는다', () => {
+    const out = tidyPolicies([
+      policy([
+        rider('p1#1', '주계약', 'SRG_04'),
+        rider('p1#2', '두번보장CI특약(갱신형)', 'SRG_04'),
+        rider('p1#3', '일반암진단', 'SRG_07'),
+        rider('p1#4', '재해치료비특약', 'SRG_12'),
+        rider('p1#5', '창상봉합술치료비', 'SRG_21'),
+        rider('p1#6', '골절진단비', 'INJ_03'),
+      ]),
+    ]);
+    expect(out[0]!.riders.map((r) => r.riderName)).toEqual(['창상봉합술치료비', '골절진단비']);
+  });
+
+  it('남는 특약이 없으면 계약을 뺀다', () => {
+    expect(tidyPolicies([policy([rider('p1#1', '주계약', 'SRG_04')])])).toEqual([]);
   });
 });

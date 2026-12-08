@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { findUnclaimed } from '@inzent/shared';
+import { findUnclaimed, tidyPolicies } from '@inzent/shared';
 import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { encryptBytesForRecipients, envelopeBytes, keystore } from '../../../src/platform/keystore';
 import type { UnclaimedSubmission } from '../../../src/features/unclaimed/model/customerFlow';
@@ -51,6 +51,20 @@ const SUB: UnclaimedSubmission = {
         riders: [
           { riderId: 'r1', standardCode: 'SIL_03', riderName: '질병입원의료비', amount: 50000000 },
           { riderId: 'r2', standardCode: 'SRG_01', riderName: '질병수술비', amount: 1000000 },
+        ],
+      },
+      {
+        policyId: 'credit4u:다라생명|34|2019-01-01',
+        insurerName: '다라생명',
+        productName: '다라종합',
+        startDate: '2019-01-01',
+        endDate: null,
+        silsonGeneration: null,
+        riders: [
+          { riderId: 'd1', standardCode: 'SRG_04', riderName: '질병수술비', amount: 300000 },
+          // 같은 보장이 분류만 달리 두 줄, 수술비 아닌 CI 가 수술로 분류된 줄 → 판정 전에 뺀다(tidyPolicies)
+          { riderId: 'd2', standardCode: 'SRG_09', riderName: '질병수술비', amount: 300000 },
+          { riderId: 'd3', standardCode: 'SRG_04', riderName: 'CI보장특약', amount: 10000000 },
         ],
       },
     ],
@@ -171,7 +185,7 @@ describe('/customers/:id/unclaimed', () => {
       today: '2026-12-08',
       visits: SUB.medical.visits,
       procedures: SUB.medical.procedures,
-      policies: SUB.insurance.policies,
+      policies: tidyPolicies(SUB.insurance.policies),
       payments: [],
       priorClaims: [],
       dismissedKeys: [],
@@ -184,6 +198,18 @@ describe('/customers/:id/unclaimed', () => {
     expect(screen.getAllByRole('button', { name: '청구' }).length).toBe(expected.candidates.length);
     expect(screen.getAllByRole('button', { name: '해당 없음' }).length).toBe(expected.candidates.length);
     expect(screen.getByText('본인이 피보험자가 아닌 계약 1개')).toBeTruthy();
+  });
+
+  it('같은 진료의 정액 특약은 진료 하나로 묶고, 특약마다 보험사·금액·버튼을 둔다(겹친 줄·수술 아닌 CI 는 빠진다)', async () => {
+    await setup();
+    renderApp(`/customers/${C1}/unclaimed`);
+    const list = (await screen.findByRole('heading', { name: /^정액 · 확인 필요/ })).parentElement!;
+    const groups = within(list).getAllByRole('group');
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.getAttribute('aria-label')).toBe('2025-03-10 가나병원');
+    const rows = within(groups[0]!).getAllByRole('listitem').filter((li) => within(li).queryByRole('button', { name: '청구' }));
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['가나손해보험 질병수술비', '다라생명 질병수술비']);
+    expect(within(list).queryByText(/CI보장특약/)).toBeNull();
   });
 
   it('[해당 없음]: 카드가 목록에서 빠지고 PUT 한 번, 되돌리기로 다시 나온다', async () => {
