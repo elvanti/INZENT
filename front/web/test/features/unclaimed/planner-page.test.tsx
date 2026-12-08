@@ -65,6 +65,9 @@ const SUB: UnclaimedSubmission = {
           // 같은 보장이 분류만 달리 두 줄, 수술비 아닌 CI 가 수술로 분류된 줄 → 판정 전에 뺀다(tidyPolicies)
           { riderId: 'd2', standardCode: 'SRG_09', riderName: '질병수술비', amount: 300000 },
           { riderId: 'd3', standardCode: 'SRG_04', riderName: 'CI보장특약', amount: 10000000 },
+          // 복강경 담낭절제술 = 표준 분류표 36항 3종 → 3종 특약만 금액, 2종 특약은 제외
+          { riderId: 'd4', standardCode: 'SRG_07', riderName: '1-5종수술특약(3종)', amount: 2000000 },
+          { riderId: 'd5', standardCode: 'SRG_06', riderName: '1-5종수술특약(2종)', amount: 1000000 },
         ],
       },
       {
@@ -219,8 +222,10 @@ describe('/customers/:id/unclaimed', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]!.getAttribute('aria-label')).toBe('2025-03-10 가나병원');
     const rows = within(groups[0]!).getAllByRole('listitem').filter((li) => within(li).queryByRole('button', { name: '청구' }));
-    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['가나손해보험 질병수술비', '다라생명 질병수술비']);
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['다라생명 1-5종수술특약(3종)', '가나손해보험 질병수술비', '다라생명 질병수술비']);
     expect(within(list).queryByText(/CI보장특약/)).toBeNull();
+    expect(within(rows[0]!).getByText(/^3종 수술비 · 예상 2,000,000원/)).toBeTruthy();
+    expect(within(list).queryByText(/1-5종수술특약(2종)/)).toBeNull();
   });
 
   it('해지·실효 계약 결과는 따로 모아 해지 전 사고인지 확인하게 한다', async () => {

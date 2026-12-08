@@ -155,7 +155,7 @@ export type RiderRule =
 const CANCER_CHECK = '조직검사 등 확정 진단 서류 필요';
 const BRAIN_HEART_CHECK = '영상·검사 결과로 확정 진단 필요';
 const BURN_CHECK = '심재성 2도 이상 여부 확인';
-const SURGERY_CLASS_CHECK = '수술 분류표·병원 종별 확인 필요';
+export const SURGERY_CLASS_CHECK = '수술 분류표·병원 종별 확인 필요';
 
 const cancerRule = (group: 'cancer'): RiderRule => ({
   kind: 'diagnosis',

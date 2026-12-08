@@ -486,6 +486,26 @@ describe('평가', () => {
     expect(cls[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: null } });
   });
 
+  it('종수술: 표준 분류표로 종이 정해지면 그 종 특약만 가입금액으로, 다른 종 특약은 제외', () => {
+    const vs = [visit({ id: 'p', date: '2025-04-01', kcd: 'K63.5' })];
+    const procs: MedicalProcedure[] = [
+      { date: '2025-04-01', provider: '가나의원', name: '결장경하 종양 수술-폴립 절제술', level: 'surgery' },
+    ];
+    const p = policy({
+      riders: [rider('SRG_06', 300_000, '1-5종수술특약(2종)'), rider('SRG_09', 3_000_000, '1-5종수술특약(3종)')],
+    });
+    const r = run(p, vs, procs);
+    const c = cands(r);
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ tier: 'needs_check', estimate: { amount: 300_000 } });
+    expect(c[0]!.reasons).toContain('표준 수술분류표 88-2항 → 2종 수술');
+    expect(c[0]!.checks).toContain('가입 상품 약관의 수술분류표로 종 확인');
+    expect(excl(r).map((x) => [x.reason, x.detail])).toEqual([['no_rider', '2종 수술(표준 분류표 88-2항) — 3종 특약 아님']]);
+    // 분류표에 없는 처치(치과)면 종수술 특약은 제외
+    const dental: MedicalProcedure[] = [{ date: '2025-04-01', provider: '가나의원', name: '교합조정술[1치당]', level: 'surgery' }];
+    expect(excl(run(p, vs, dental)).map((x) => x.reason)).toEqual(['no_rider', 'no_rider']);
+  });
+
   it('질병입원일당: 5일 → 가입금액 × 5', () => {
     const v = visit({ id: 'h', date: '2025-05-01', careType: 'inpatient', days: 5, kcd: 'K35.8' });
     const c = cands(run(policy({ riders: [rider('HSP_05', 30_000, '질병입원일당')] }), [v]));

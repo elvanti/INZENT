@@ -11,8 +11,10 @@ import {
   ruleFor,
   type RiderRule,
   type RuleValue,
+  SURGERY_CLASS_CHECK,
 } from './rules.js';
 import { firstDiagnosisDate, providerKey } from './events.js';
+import { riderClassOf, surgeryClassOf, type SurgeryClass } from './surgery-class.js';
 import type {
   ExcludeReason,
   ExcludedCandidate,
@@ -426,6 +428,34 @@ function evaluateSurgery(
     if (sorted.every((x) => x.surgeryLevel === 'check')) notes.check('수술인지 확인');
     if (e.kcd === null) notes.check(e.causeMixed ? MIXED_CAUSE_CHECK : NO_CAUSE_CHECK);
     coverageChecks(ctx, rule.cause, e, visits, notes);
+    // 종수술 특약: 표준 수술분류표로 수술의 종이 정해지면 그 종 특약만 가입금액으로 내고 다른 종은 뺀다
+    const riderCls = rule.alwaysCheck === SURGERY_CLASS_CHECK ? riderClassOf(rider.riderName) : null;
+    if (riderCls !== null) {
+      const found = sorted.map((x) => surgeryClassOf(x.surgeryName ?? '', e.kcd));
+      const known = found.filter((x): x is SurgeryClass => x !== null && x !== 'none');
+      // 같은 날 여러 수술이면 가장 높은 종(보험사는 보통 하나만 준다). 하나라도 모르면 종을 정하지 않는다
+      if (found.every((x) => x === 'none')) {
+        out.push(excluded(ctx, t, e, 'no_rider', '표준 수술분류표에 없는 처치'));
+        continue;
+      }
+      if (known.length === found.length) {
+        const top = known.reduce((a, b) => (b.cls > a.cls ? b : a));
+        const where = `표준 분류표 ${top.item}항`;
+        if (top.cls !== riderCls) {
+          out.push(excluded(ctx, t, e, 'no_rider', `${top.cls}종 수술(${where}) — ${riderCls}종 특약 아님`));
+          continue;
+        }
+        notes.reasons.push(`표준 수술분류표 ${top.item}항 → ${top.cls}종 수술`);
+        notes.check('가입 상품 약관의 수술분류표로 종 확인');
+        out.push(
+          build(ctx, rider, t, e, notes, {
+            amount: rider.amount,
+            formula: `${top.cls}종 수술 가입금액 ${won(rider.amount)}`,
+          }),
+        );
+        continue;
+      }
+    }
     if (rule.alwaysCheck) {
       // 종수술·병원 등급 수술은 분류표 없이 금액을 알 수 없다.
       notes.check(rule.alwaysCheck);

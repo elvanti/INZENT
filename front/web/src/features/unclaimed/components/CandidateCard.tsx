@@ -4,6 +4,9 @@ import styles from './ResultLists.module.css';
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 const CARE: Record<string, string> = { inpatient: '입원', outpatient: '통원' };
+/** 엔진이 표준 수술분류표로 정한 종(근거 문구 '… → N종 수술') */
+const classOf = (c: UnclaimedCandidate): string | null =>
+  c.reasons.map((r) => /→ ([1-5])종 수술$/.exec(r)?.[1]).find((x) => x !== undefined) ?? null;
 
 /**
  * 진료 한 건과 그 진료로 청구할 수 있는 특약들. 가입 계약이 많으면 진료 하나에 특약이 수십 개라
@@ -61,6 +64,7 @@ export function EventGroup({
                 <span className={styles.insurer}>{insurerOf(c.policyId)}</span> {c.label}
               </span>
               <span className={styles.meta}>
+                {classOf(c) ? `${classOf(c)}종 수술비 · ` : null}
                 {c.estimate.amount !== null ? `예상 ${won(c.estimate.amount)}` : '금액 확인 필요'}
                 {c.checks.length > 0 ? ` · 확인할 것: ${c.checks.join(', ')}` : null}
               </span>
