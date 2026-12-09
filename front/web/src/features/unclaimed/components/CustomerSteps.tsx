@@ -21,6 +21,7 @@ import {
   buildSubmission,
   checkCredit4uEmail,
   checkCredit4uId,
+  checkCredit4uNewAccount,
   checkCredit4uPassword,
   HIRA_YEARS,
   lookbackRange,
@@ -246,6 +247,8 @@ export function CustomerSteps() {
     const bad = checkCredit4uId(acc.id) ?? checkCredit4uPassword(acc.password);
     if (bad) return setNotice(bad);
     if (step.mode === 'register') {
+      const badNew = checkCredit4uNewAccount(acc, cleanPerson());
+      if (badNew) return setNotice(badNew);
       if (passwordAgain !== acc.password) return setNotice('비밀번호 확인이 비밀번호와 다릅니다.');
       const badEmail = checkCredit4uEmail(acc.email);
       if (badEmail) return setNotice(badEmail);

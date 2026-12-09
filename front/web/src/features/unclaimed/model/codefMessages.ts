@@ -21,7 +21,8 @@ const MESSAGES: Record<string, string> = {
 const TIMEOUT = '인증 시간이 지났습니다. 처음부터 다시 요청해 주세요.';
 const CANCELLED = '인증이 취소되었습니다. 다시 요청해 주세요.';
 const FALLBACK = '조회하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
-const masked = (s: string) => s.replace(/\d{4,}/g, '****').slice(0, 160);
+/** 4자리 넘는 숫자(전화·주민번호 등)를 가리고 160자로 자른다 */
+export const masked = (s: string) => s.replace(/\d{4,}/g, '****').slice(0, 160);
 
 /**
  * 아는 코드는 정해 둔 문구로 바꾼다. 모르는 코드와 CF-12100("해당 기관 오류 메시지가 있습니다")은 CODEF·기관 문구를

@@ -112,13 +112,13 @@ describe('/unclaimed', () => {
     fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
     fireEvent.click(await screen.findByRole('button', { name: '계정이 없어요' }));
     fireEvent.change(screen.getByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
-    fireEvent.change(screen.getByLabelText(/^비밀번호 \(/), { target: { value: 'Test!pass_123' } });
-    fireEvent.change(screen.getByLabelText(/^비밀번호 확인/), { target: { value: 'Test!pass_124' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호 \(/), { target: { value: 'Qz7!Wm4#Rp' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호 확인/), { target: { value: 'Qz7!Wm4#Rq' } });
     fireEvent.change(screen.getByLabelText(/^이메일/), { target: { value: 'hong@naver.com' } });
     fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
     expect(await screen.findByText('비밀번호 확인이 비밀번호와 다릅니다.')).toBeTruthy();
     expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/register')).toBe(false);
-    fireEvent.change(screen.getByLabelText(/^비밀번호 확인/), { target: { value: 'Test!pass_123' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호 확인/), { target: { value: 'Qz7!Wm4#Rp' } });
     fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
     await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/register')).toBe(true));
   });

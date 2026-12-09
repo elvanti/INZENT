@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   afterCodef,
   checkCredit4uId,
+  checkCredit4uNewAccount,
   buildSubmission,
   checkCredit4uPassword,
   carsOf, contractsOf,
@@ -214,5 +215,35 @@ describe('medicalInput(심평원 1차 입력)', () => {
     expect(medicalInput({ ...p, authApp: '5' }, 'r1')).toMatchObject({ loginType: '5', loginTypeLevel: '5', telecom: '1' });
     expect(medicalInput({ ...p, authApp: '5', telecom: '5' }, 'r1').telecom).toBe('2');
     expect(medicalInput({ ...p, authApp: '5', telecom: '0' }, 'r1').telecom).toBe('0');
+  });
+});
+
+describe('내보험다보여 가입 생성 규칙(회원가입신청 문서)', () => {
+  const who = { rrn: '9001011234567', phone: '01012345678' };
+  const chk = (id: string, password: string) => checkCredit4uNewAccount({ id, password }, who);
+  it('아이디는 영문으로 시작하는 영문·숫자 6~12자', () => {
+    expect(chk('1hong01', 'Qz7!Wm4#Rp')).toContain('영문으로 시작');
+    expect(chk('hong_01', 'Qz7!Wm4#Rp')).toContain('영문으로 시작');
+    expect(chk('hong01', 'Qz7!Wm4#Rp')).toBeNull();
+  });
+  it('같은 문자 3번·연속 3자·아이디·생년월일·휴대폰 번호가 든 비밀번호는 막는다', () => {
+    expect(chk('hong01', 'Qz7!Wm4#Rppp')).toContain('연속');
+    expect(chk('hong01', 'Qz7!abc#Rp')).toContain('연속');
+    expect(chk('hong01', 'Qz7!321#Rp')).toContain('연속');
+    expect(chk('hong01', 'Qz!hong01#')).toContain('아이디');
+    expect(chk('hong01', 'Qz!900101#')).toContain('생년월일');
+    expect(chk('hong01', 'Q!12345678z')).toBeTruthy();
+  });
+  it('로그인 검사(checkCredit4uPassword)는 생성 규칙을 쓰지 않는다: 예전 계정을 막지 않는다', () => {
+    expect(checkCredit4uPassword('abcd1234!')).toBeNull();
+  });
+});
+
+describe('추가 인증 재요청 사유', () => {
+  it('extraInfo.errorMessage 가 있으면 같은 단계로 다시 받으며 사유를 보여 준다(긴 숫자는 가림)', () => {
+    const t = afterCodef('medical', medical, need2({ reqSMSAuthNo: '', errorMessage: '인증번호가 틀렸습니다 01012345678' }));
+    expect(t.step.kind).toBe('sms');
+    expect(t.notice).toContain('인증번호가 틀렸습니다');
+    expect(t.notice).not.toContain('01012345678');
   });
 });
