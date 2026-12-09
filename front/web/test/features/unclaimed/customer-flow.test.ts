@@ -4,6 +4,7 @@ import {
   checkCredit4uId,
   buildSubmission,
   checkCredit4uPassword,
+  contractsOf,
   hiraHistoryOf,
   medicalOf,
   lookbackRange,
@@ -129,7 +130,7 @@ describe('codefMessage', () => {
   });
 });
 
-describe('제출본 v2 읽기(spec §10)', () => {
+describe('제출본 v3 읽기(spec §10)', () => {
   const matcher = { match: () => null } as never;
   const hira = {
     resBasicTreatList: [
@@ -137,10 +138,29 @@ describe('제출본 v2 읽기(spec §10)', () => {
     ],
     resPrescribeDrugList: [{ resTreatStartDate: '20250310', resHospitalName: '가나약국', resDrugName: '혈압약', resTotalDosingdays: '30' }],
   };
-  const sub = buildSubmission(hira, {}, { insuredName: '홍길동', range: { from: '2021-12-08', to: '2026-12-08' }, matcher, now: new Date('2026-12-08T00:00:00Z') });
+  const credit4u = {
+    resFlatRateContractList: [
+      { resCompanyNm: '가나생명', resPolicyNumber: '2023****', resInsuranceName: '(무)가나건강', resContractStatus: '정상', commStartDate: '20230412', commEndDate: '20680412', resPremium: '52300', resPaymentCycle: '월납', resPaymentPeriod: '20년', resCoverageLists: [{ resInsuredPerson: '홍*동', resCoverageName: '질병수술비', resCoverageAmount: '300000', resAgreementType: '수술', resCoverageStatus: '정상' }] },
+    ],
+    resFlatRateStatisticsList: [{ resCoverageName: '골절진단', resSelfCoverageAmt: '300', resAvgGroupCoverageAmt: '380' }],
+  };
+  const sub = buildSubmission(hira, credit4u, { insuredName: '홍길동', range: { from: '2021-12-08', to: '2026-12-08' }, matcher, now: new Date('2026-12-08T00:00:00Z') });
   it('미청구 입력과 고지의무 입력을 같은 조회에서 만든다', () => {
     expect(medicalOf(sub).visits[0]).toMatchObject({ date: '2025-03-10', providerGrade: 'clinic', coveredSelfPay: 10000 });
     expect(hiraHistoryOf(sub)!.prescriptions[0]).toMatchObject({ drugName: '혈압약', totalDays: 30 });
+  });
+  it('buildSubmission 은 v3 로 계약·통계를 담는다', () => {
+    expect(sub.version).toBe(3);
+    expect(contractsOf(sub)).toHaveLength(1);
+    expect(contractsOf(sub)![0]).toMatchObject({ productName: '(무)가나건강', monthlyPremium: 52300, insuredIsSelf: true });
+    expect(sub.insurance.statistics[0]!.name).toBe('골절진단');
+  });
+  it('contractsOf 는 v2 에 null, v2 도 고지의무 이력을 낸다', () => {
+    const { contracts: _c, statistics: _s, ...insurance } = sub.insurance;
+    const v2 = { ...sub, version: 2 as const, insurance };
+    expect(contractsOf(v2)).toBeNull();
+    expect(hiraHistoryOf(v2)!.prescriptions).toHaveLength(1);
+    expect(medicalOf(v2).visits).toHaveLength(1);
   });
   it('옛 v1 제출본은 미청구만, 고지의무는 null', () => {
     const v1 = { version: 1 as const, fetchedAt: '', medical: { visits: [], procedures: [], dataRange: { from: '', to: '' } }, insurance: sub.insurance };

@@ -36,7 +36,7 @@ export function loadLinkHira(customerId: string): Flow<LinkHira> {
     if (!fileId) return { kind: 'none' };
     const sub = await dispatch(loadSubmission(fileId));
     const history = hiraHistoryOf(sub);
-    return history && sub.version === 2 ? { kind: 'ok', history, range: sub.medical.range } : { kind: 'old' };
+    return history && sub.version !== 1 ? { kind: 'ok', history, range: sub.medical.range } : { kind: 'old' };
   };
 }
 

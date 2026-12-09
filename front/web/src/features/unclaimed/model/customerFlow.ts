@@ -9,7 +9,15 @@ import type {
   PaidRecord,
   UnclaimedPolicy,
 } from '@inzent/shared';
-import { codefHiraHistory, fromCodefCredit4u, fromCodefHira, type HiraHistory } from '@inzent/shared';
+import {
+  codefHiraHistory,
+  fromCodefContracts,
+  fromCodefCredit4u,
+  fromCodefHira,
+  type CoverageStatistic,
+  type HiraHistory,
+  type InsuranceContract,
+} from '@inzent/shared';
 import { codefMessage } from './codefMessages';
 
 export type CodefApi = 'medical' | 'insurance' | 'register';
@@ -230,16 +238,23 @@ export interface SubmissionV2 {
   medical: { lists: HiraLists[]; range: { from: string; to: string } };
   insurance: InsurancePart;
 }
-export type UnclaimedSubmission = SubmissionV1 | SubmissionV2;
+/** v2 + 고객이 가진 보험(카드·보장분석)과 보장별 연령대 통계(리포트용) */
+export interface SubmissionV3 {
+  version: 3;
+  fetchedAt: string;
+  medical: SubmissionV2['medical'];
+  insurance: InsurancePart & { contracts: InsuranceContract[]; statistics: CoverageStatistic[] };
+}
+export type UnclaimedSubmission = SubmissionV1 | SubmissionV2 | SubmissionV3;
 
 export function buildSubmission(
   medicalData: unknown,
   insuranceData: unknown,
   ctx: { insuredName: string; range: { from: string; to: string }; matcher: CoverageMatcher; now: Date },
-): SubmissionV2 {
+): SubmissionV3 {
   const raw = (Array.isArray(medicalData) ? medicalData : [medicalData]) as (CodefHiraData | null)[];
   return {
-    version: 2,
+    version: 3,
     fetchedAt: ctx.now.toISOString(),
     medical: {
       lists: raw
@@ -251,7 +266,10 @@ export function buildSubmission(
         })),
       range: ctx.range,
     },
-    insurance: fromCodefCredit4u(insuranceData as CodefCredit4uData, ctx.matcher, ctx.insuredName),
+    insurance: {
+      ...fromCodefCredit4u(insuranceData as CodefCredit4uData, ctx.matcher, ctx.insuredName),
+      ...fromCodefContracts(insuranceData as CodefCredit4uData, ctx.insuredName),
+    },
   };
 }
 
@@ -261,5 +279,9 @@ export function medicalOf(sub: UnclaimedSubmission): SubmissionV1['medical'] {
 }
 /** 고지의무 입력. v1 은 처방·5년 자료가 없어 null(다시 조회 필요) */
 export function hiraHistoryOf(sub: UnclaimedSubmission): HiraHistory | null {
-  return sub.version === 2 ? codefHiraHistory(sub.medical.lists) : null;
+  return sub.version === 1 ? null : codefHiraHistory(sub.medical.lists);
+}
+/** 가진 보험 계약. v3 전 제출본은 null(다시 조회 필요) */
+export function contractsOf(sub: UnclaimedSubmission): InsuranceContract[] | null {
+  return sub.version === 3 ? sub.insurance.contracts : null;
 }

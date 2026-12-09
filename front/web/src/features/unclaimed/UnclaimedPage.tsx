@@ -109,7 +109,7 @@ export function UnclaimedPage() {
       </p>
       <PageHeader title="미청구 보험금 찾기" description={customer.data?.name} />
       <LinkPanel customerId={id} />
-      {current?.submission.version === 2 ? (
+      {current && current.submission.version !== 1 ? (
         // 같은 조회(심평원 5년)를 고지의무 화면에서 따로 본다(spec §10)
         <p>
           <Link to={`/tools/disclosure?customer=${id}`}>같은 조회 결과로 고지의무 보기 →</Link>

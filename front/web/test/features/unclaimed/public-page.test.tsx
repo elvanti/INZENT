@@ -126,8 +126,9 @@ describe('/unclaimed', () => {
       { fieldTypeId: 7, envelope: sub.file.cipher },
     ]);
     const body = JSON.parse(plain!);
-    // v2: 심평원 목록 원본(처방 포함, 5년)을 담아 미청구·고지의무가 각자 쓴다(spec §10)
-    expect(body.version).toBe(2);
+    // v3: 심평원 목록 원본(처방 포함, 5년)과 가진 보험 계약을 담아 미청구·고지의무·가입내역이 각자 쓴다
+    expect(body.version).toBe(3);
+    expect(Array.isArray(body.insurance.contracts)).toBe(true);
     expect(body.medical.lists[0].resPrescribeDrugList[0].resDrugName).toBe('졸피뎀정');
     expect(body.medical.lists[0].resSomethingElse).toBeUndefined();
     expect(body.medical.range.to.slice(0, 4) - body.medical.range.from.slice(0, 4)).toBe(5);
