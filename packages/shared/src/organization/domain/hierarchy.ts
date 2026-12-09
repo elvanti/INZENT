@@ -35,20 +35,17 @@ export function wouldCreateCycle(
   return false;
 }
 
-/** 상위자를 정하지 않았을 때: 팀장(본인이 아니면) → 대표. 대표 자신은 없음. */
-export function defaultParent(
-  member: Pick<OrgMember, 'userId' | 'role' | 'teamId'>,
-  teams: readonly OrgTeam[],
-  ownerUserId: string,
-): string | null {
-  if (member.role === 'owner') return null;
+/**
+ * 상위자를 정하지 않았을 때: 그 팀의 팀장(본인이 아니면), 아니면 없음(조직 바로 아래).
+ * 대표가 여러 명일 수 있어 대표를 기본값으로 두지 않는다. DB app.approve_join 과 같다.
+ */
+export function defaultParent(member: Pick<OrgMember, 'userId' | 'teamId'>, teams: readonly OrgTeam[]): string | null {
   const leader = member.teamId ? teams.find((t) => t.id === member.teamId)?.leaderUserId : null;
-  if (leader && leader !== member.userId) return leader;
-  return member.userId === ownerUserId ? null : ownerUserId;
+  return leader && leader !== member.userId ? leader : null;
 }
 
 /**
- * 조직도 트리. 상위자가 없거나 목록에 없는 구성원은 뿌리(보통 대표 하나)가 된다.
+ * 조직도 트리. 상위자가 없거나 목록에 없는 구성원은 뿌리(대표들·조직 바로 아래)가 된다.
  * 자식은 입력 순서를 지킨다(정렬은 호출자가 정한다).
  */
 export function buildOrgChart(members: readonly Pick<OrgMember, 'userId' | 'parentUserId'>[]): OrgNode[] {

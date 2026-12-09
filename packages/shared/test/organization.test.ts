@@ -71,12 +71,12 @@ describe('조직도', () => {
     expect(tree.map((n) => n.userId).sort()).toEqual(['a', 'b']);
   });
 
-  it('기본 상위자: 팀장 → 대표, 대표는 없음, 팀장 본인은 대표', () => {
+  it('기본 상위자: 팀장, 팀장 본인·팀 없음은 없음(대표가 여러 명일 수 있다)', () => {
     const teams = [{ id: 't1', leaderUserId: 'lead' }];
-    expect(defaultParent({ userId: 'p1', role: 'planner', teamId: 't1' }, teams, 'own')).toBe('lead');
-    expect(defaultParent({ userId: 'p1', role: 'planner', teamId: null }, teams, 'own')).toBe('own');
-    expect(defaultParent({ userId: 'lead', role: 'team_lead', teamId: 't1' }, teams, 'own')).toBe('own');
-    expect(defaultParent({ userId: 'own', role: 'owner', teamId: null }, teams, 'own')).toBeNull();
+    expect(defaultParent({ userId: 'p1', teamId: 't1' }, teams)).toBe('lead');
+    expect(defaultParent({ userId: 'p1', teamId: null }, teams)).toBeNull();
+    expect(defaultParent({ userId: 'lead', teamId: 't1' }, teams)).toBeNull();
+    expect(defaultParent({ userId: 'p1', teamId: 't9' }, teams)).toBeNull();
   });
 });
 

@@ -41,7 +41,7 @@ describe('zod 스키마', () => {
 // 기대값은 코드가 아니라 문서에서 옮겼다("enum 은 추가만" 방어: 값이 바뀌면 이 테스트가 깨진다).
 describe('enum 값 고정 (plan/schema.md §3-0·§6, plan/extensibility.md §5-1, scope-draft S02)', () => {
   it('schema §3-0 상태·구분 enum', () => {
-    expect(TENANT_ROLES).toEqual(['owner', 'admin', 'planner', 'assistant']);
+    expect(TENANT_ROLES).toEqual(['owner', 'admin', 'team_lead', 'planner', 'assistant']); // 팀장 0052
     expect(CLAIM_STATUSES).toEqual([
       'draft', 'awaiting_signature', 'signed', 'document_ready', 'sending', 'sent', 'partially_failed', 'failed', 'canceled',
     ]);
