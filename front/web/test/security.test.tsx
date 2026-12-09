@@ -164,6 +164,8 @@ describe('보안 화면', () => {
     expect(screen.getByRole('heading', { name: '보안 설정' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '설정 시작' }));
     expect(await screen.findByText('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP')).toBeTruthy();
+    // 인증 앱은 QR 로 등록한다(키 입력은 대안)
+    expect(await screen.findByRole('img', { name: '인증 앱 등록용 QR 코드' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('인증 코드'), { target: { value: '654321' } });
     fireEvent.click(screen.getByRole('button', { name: '등록 완료' }));
     expect((await screen.findByRole('list', { name: '복구 코드' })).children).toHaveLength(10);
