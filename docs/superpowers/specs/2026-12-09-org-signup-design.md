@@ -14,7 +14,8 @@
 | 링크·코드로 들어온 사람 | **승인 대기**(`membership.status = pending`). 대표·관리자는 전체를, 팀장은 자기 팀으로 신청한 사람을 승인한다. 일괄 승인할 수 있다 |
 | 이메일 초대 | 지금처럼 둔다(역할을 정해 보내고 수락하면 바로 구성원) |
 | 상위자 지정 | 가입자가 고르거나(코드 확인 뒤, 같은 팀 이름만 보임) 링크의 팀으로 정해지고, 대표·관리자·팀장이 바꿀 수 있다. 정하지 않으면 팀장, 팀도 없으면 대표 |
-| 조직 지표(실적·건수·유지율·가입자 수) | 이번 범위 밖 |
+| 대표·관리자 | 여러 명. 관계 테이블 `tenant_officer`(§3) |
+| 실적 통계 | 조직·팀별 1일 단위 기록 테이블(§3 `0054`). 지표는 행으로 두어 나중에 더한다 |
 | 개인 조직 | 조직을 만들거나 참여하는 가입자에게는 만들지 않는다. 이미 개인으로 가입한 사람은 설정에서 코드를 넣어 참여 신청한다 |
 
 ## 2. 권한(시트 → 권한 이름)
@@ -41,10 +42,24 @@
 
 - `0052`: `app.tenant_role`에 `team_lead` 추가. 열거형 값은 같은 트랜잭션에서 쓸 수 없어 따로 둔다.
 - `0053`:
-  - `app.tenant.join_code`(UNIQUE, NULL 허용: 개인 조직은 없음).
-  - `app.team(id, tenant_id, name, leader_user_id, created_at, updated_at)`. 팀장은 같은 조직의 구성원이어야 한다(`(tenant_id, leader_user_id)` → membership). 한 사람은 한 팀만 이끈다.
+  - `app.tenant`에 `join_code`(UNIQUE, NULL 허용: 개인 조직은 없음), `phone`, `intro`. 팩스 API 키는 기존 `app.tenant_fax_setting`(0048, 1:1, 비밀 키는 서버 키로 감쌈)을 그대로 쓴다.
+  - **대표·관리자는 여러 명**(2026-12-09 결정). 관계 테이블 `app.tenant_officer(tenant_id, user_id, office('owner'|'admin'), appointed_by, appointed_at)`, PK `(tenant_id, user_id)`, `(tenant_id, user_id)` → membership.
+    - 직책의 정본은 이 테이블이고, `membership.role`은 트리거가 맞춘다(인가는 지금처럼 `membership.role`을 읽는다). 해임하면 역할은 플래너로 돌아간다.
+    - `membership_one_owner`(조직당 대표 1명) 인덱스를 없애고 "활성 대표가 최소 1명" 트리거로 바꾼다.
+    - 대표는 대표·관리자를 임명·해임하고, 관리자는 직책을 임명하지 못한다. 마지막 대표와 자기 자신은 해임할 수 없다.
+    - 결과: 해지·결제 같은 대표 전용 일을 대표 누구나 할 수 있다. 소유권 이전(`tenant.transfer_ownership`)은 "대표 임명·해임"으로 바뀐다.
+  - `app.team(id, tenant_id, name, description, leader_user_id, created_at, updated_at)`. 팀장은 같은 조직의 구성원이어야 한다(`(tenant_id, leader_user_id)` → membership). 한 사람은 한 팀만 이끈다. 다른 필드는 정해지는 대로 더한다.
   - `app.membership`에 `team_id`, `parent_user_id`(둘 다 같은 조직 안을 가리키는 복합 FK), `status`에 `pending` 추가.
   - 트리거: 상위자 순환 금지, 대표는 상위자 없음, 팀장 역할과 `team.leader_user_id` 일치, 팀장은 자기 팀 신청만 승인.
+- `0054` 실적 통계(지표를 나중에 더할 수 있게, 칼럼이 아니라 행으로):
+  - `ref.stat_metric(key, label, unit('count'|'ratio'|'krw'), scopes('tenant','team'), active, sort)`. 지표를 더할 때는 이 표에 한 행을 넣고 배치 계산만 추가한다(스키마 변경 없음).
+  - `app.tenant_daily_stat(tenant_id, day, metric, value, base)` PK `(tenant_id, metric, day)`.
+  - `app.team_daily_stat(tenant_id, team_id, day, metric, value, base)` PK `(team_id, metric, day)`.
+  - `base`는 비율 지표의 분모다. 비율은 `value/base`로 읽는다. 그래서 기간 합산·팀 → 조직 재집계를 할 때 평균의 평균이 되지 않는다.
+  - 날마다 그날의 팀 소속으로 기록한다. 구성원이 팀을 옮겨도 지난 기록은 바뀌지 않는다.
+  - 구성원(bz_app)은 읽기만, 쓰기는 배치 작업(bz_jobs, `jobs stats:daily`)만 한다. 같은 날을 다시 돌리면 덮어쓴다(멱등).
+  - 첫 지표: `customer_count`(고객 수), `insured_count`(보험 가입자 수: `existing` 계약이 하나 이상 있는 고객), `retention_rate`(보험 유지율).
+    - 유지율은 지금 계산할 수 없다. `app.policy`에 해지·실효 상태와 날짜가 없기 때문이다(`contract_status`는 `existing`·`planned`뿐). 지표 행만 두고 `active = false`로 두었다가, 계약 상태 칼럼과 기준(몇 회차)이 정해지면 켠다.
   - DEFINER 함수: `app.signup_org`(사람 + 조직(kind=org, 코드) + 대표), `app.signup_join`(사람 + 승인 대기 구성원, 개인 조직 없음), `app.join_by_code`(로그인한 사람의 참여 신청), `app.join_preview`(코드 → 조직 이름·팀 목록, 로그인 전).
   - `ref.role_permission` 시드에 새 권한·역할 행.
 
