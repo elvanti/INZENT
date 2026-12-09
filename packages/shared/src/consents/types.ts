@@ -68,6 +68,8 @@ export interface ConsentRecord {
   method: ConsentMethod;
   signatureId?: string | null;
   evidenceFileId?: string | null;
+  /** 비대면 링크 동의의 근거: 고객이 확인을 통과한 미청구 조회 링크(0051) */
+  unclaimedRequestId?: string | null;
   collectedByUserId: string;
   grantedAt: string;
   expiresAt?: string | null;

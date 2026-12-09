@@ -24,7 +24,8 @@ import { readSensitive, writeSensitive, type SensitiveValues } from '../flows';
 import type { CustomerDetail as CustomerDetailData } from '../model/types';
 import { AccountsPanel } from './AccountsPanel';
 import { fieldsWithRrn } from './CustomerForm';
-import { ConsentsPanel, CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
+import { ConsentState } from './ConsentState';
+import { CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
 
 /**
  * 고객 상세 아래 탭 묶음을 그리는 함수. 탭 내용(가입내역·미청구·고지의무)은 다른 feature 라
@@ -107,13 +108,18 @@ export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: Cu
                 <dd>{v ?? '—'}</dd>
               </div>
             ))}
+            <div>
+              <dt>개인정보 동의</dt>
+              <dd>
+                <ConsentState customerId={c.id} />
+              </dd>
+            </div>
           </dl>
           {/* key: 고객을 옮기면 열어 둔·입력 중인 평문을 버린다 */}
           <SensitivePanel key={c.id} customer={c} />
           <AccountsPanel key={`acc-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
         </Panel>
         {renderTabs ? renderTabs(c.id, { policies }) : policies}
-        <ConsentsPanel customerId={c.id} ownerUserId={c.ownerUserId} />
         <CustomerClaimsPanel customerId={c.id} />
         <RelationsPanel customerId={c.id} />
         <Button variant="danger" onClick={() => setConfirmDelete(true)}>

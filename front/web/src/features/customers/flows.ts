@@ -1,7 +1,6 @@
 // 고객의 여러 단계 흐름. redux-thunk로 store의 dispatch·getState를 쓴다(UI 비의존).
 // - 진료 메모·주민번호 전체: 이 기기에서 암호화해 봉투만 보내고, 받은 봉투는 이 기기 키로 푼다(D-024).
 //   평문은 화면 상태(메모리)에만 있고 store·캐시·로그·토스트에 넣지 않는다(getCustomerSensitive는 봉투만 담고 keepUnusedDataFor: 0).
-// - 종이 동의서: 서명된 사진·PDF를 이 기기에서 암호화해 근거로 첨부하고 동의를 기록한다. 파일 이름은 보내지 않는다.
 import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { decryptEnvelopes, encryptFieldsForRecipients, type WrapForDevice } from '../../platform/keystore';
 import type { PutCustomerSensitiveApiArg } from '../../platform/api/generated';
@@ -124,45 +123,6 @@ export function writeSensitive(
         { track: false },
       ),
     ).unwrap();
-  };
-}
-
-/** 종이 동의서 근거 파일(consent_evidence) 암호화 업로드 → 동의 기록(paper_upload) */
-export function recordPaperConsent(
-  customerId: string,
-  ownerUserId: string,
-  documentIds: string[],
-  file: File,
-  /** 문서 하나를 기록할 때마다(부분 실패 뒤 재시도가 이미 기록한 문서를 다시 기록하지 않게 화면이 선택에서 뺀다) */
-  onRecorded?: (consentDocumentId: string) => void,
-): Flow<void> {
-  return async (dispatch) => {
-    if (!['image/jpeg', 'image/png', 'application/pdf'].includes(file.type))
-      throw new Error('JPG·PNG 사진 또는 PDF만 올릴 수 있습니다.');
-    // 읽기·암호화 전에 크기부터(큰 파일을 통째로 메모리에 올린 뒤에야 실패하지 않게)
-    if (file.size > ATTACHMENT_MAX_BYTES) throw new Error('파일은 20MB 이하만 올릴 수 있습니다.');
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const evidenceFileId = await dispatch(
-      uploadEncryptedFile(
-        ownerUserId,
-        'consent_evidence',
-        file.type,
-        bytes,
-        '담당 설계사의 기기 키가 없어 올릴 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
-      ),
-    );
-    for (const consentDocumentId of documentIds) {
-      await dispatch(
-        customersApi.endpoints.recordConsent.initiate(
-          {
-            id: customerId,
-            body: { consentDocumentId, granted: true, method: 'paper_upload', evidenceFileId },
-          },
-          { track: false },
-        ),
-      ).unwrap();
-      onRecorded?.(consentDocumentId);
-    }
   };
 }
 

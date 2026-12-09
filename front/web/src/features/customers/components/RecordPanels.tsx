@@ -1,16 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
-import {
-  CLAIM_LINE_LABELS,
-  CLAIM_STATUS_LABELS,
-  SELECTABLE_LINES,
-  CONSENT_TYPE_LABELS,
-  type InsuranceLine,
-} from '@inzent/shared';
-import { Badge, Button, Checkbox, Dialog, Notice, Panel, RadioGroup, Select, TextField } from '@inzent/ui';
+import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, SELECTABLE_LINES, type InsuranceLine } from '@inzent/shared';
+import { Badge, Button, Dialog, Notice, Panel, RadioGroup, Select, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
-import type { ConsentType } from '@inzent/shared';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { openEncryptedFile, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
 import { useStepUp } from '../../security';
@@ -18,9 +11,7 @@ import { selectActiveMembership, selectSession } from '../../../state/sessionSli
 import {
   useAddRelationMutation,
   useCreatePolicyMutation,
-  useCustomerConsentsQuery,
   useDeletePolicyMutation,
-  useListConsentDocumentsQuery,
   useListCustomersQuery,
   useListPoliciesQuery,
   useListRelationsQuery,
@@ -28,7 +19,7 @@ import {
   useSetPolicyCertificateMutation,
 } from '../api';
 import { downloadFile } from '../browser';
-import { attachCertificate, recordPaperConsent } from '../flows';
+import { attachCertificate } from '../flows';
 import { RELATION_CODES } from '../model/records';
 import type { RelationCode } from '../model/types';
 import styles from './customers.module.css';
@@ -421,87 +412,6 @@ export function CustomerClaimsPanel({ customerId }: { customerId: string }) {
       <Button variant="secondary" onClick={() => navigate(`/claims/new?customerId=${customerId}`)}>
         이 고객으로 청구 작성
       </Button>
-    </Panel>
-  );
-}
-
-const CONSENT_STATE: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }> = {
-  valid: { label: '동의함', tone: 'success' },
-  missing: { label: '없음', tone: 'warning' },
-  expired: { label: '만료', tone: 'warning' },
-  revoked: { label: '철회', tone: 'danger' },
-  refused: { label: '거부', tone: 'danger' },
-  invalid: { label: '확인 필요', tone: 'danger' },
-};
-
-/** 동의(F06): 유형별 상태, 서명된 종이 동의서를 사진으로 올려 기록(이 기기에서 암호화) */
-export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
-  const dispatch = useAppDispatch();
-  const st = useCustomerConsentsQuery({ id: customerId });
-  const docs = useListConsentDocumentsQuery();
-  const [picked, setPicked] = useState<string[]>([]);
-  const { run, busy, errorNode } = useRun();
-  const needs = (st.data?.statuses ?? [])
-    .filter((x) => x.state !== 'valid' || x.outdated)
-    .map((x) => x.consentType as string);
-  const available = (docs.data?.items ?? []).filter((d) => needs.includes(d.consentType));
-  return (
-    <Panel
-      title="동의"
-      actions={
-        st.data ? (
-          <Badge tone={st.data.ready ? 'success' : 'warning'}>{st.data.ready ? '청구 가능' : '동의 필요'}</Badge>
-        ) : null
-      }
-    >
-      {st.data?.statuses.length ? (
-        <ul className={page.list} aria-label="동의 상태">
-          {st.data.statuses.map((x) => (
-            <li key={x.consentType} className={page.spread}>
-              <span>{CONSENT_TYPE_LABELS[x.consentType]}</span>
-              <Badge tone={x.outdated ? 'warning' : (CONSENT_STATE[x.state]?.tone ?? 'neutral')}>
-                {x.outdated ? '재동의 필요' : (CONSENT_STATE[x.state]?.label ?? x.state)}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {available.length ? (
-        <>
-          <p className={page.muted}>고객이 서명한 종이 동의서를 찍어 올리면, 고른 항목의 동의를 기록합니다.</p>
-          {available.map((d) => (
-            <Checkbox
-              key={d.id}
-              label={`${CONSENT_TYPE_LABELS[d.consentType as ConsentType]} (${d.version})`}
-              checked={picked.includes(d.id)}
-              onCheckedChange={(on) => setPicked((p) => (on ? [...p, d.id] : p.filter((x) => x !== d.id)))}
-            />
-          ))}
-          <label className={page.fileLabel}>
-            <span>서명된 동의서 사진·PDF 올리기(이 기기에서 암호화)</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,application/pdf"
-              disabled={busy || picked.length === 0}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = '';
-                if (f)
-                  void run(async () => {
-                    await dispatch(
-                      recordPaperConsent(customerId, ownerUserId, picked, f, (done) =>
-                        setPicked((p) => p.filter((x) => x !== done)),
-                      ),
-                    );
-                    setPicked([]);
-                  });
-              }}
-            />
-          </label>
-          {busy ? <p role="status">암호화해 올리는 중…</p> : null}
-        </>
-      ) : null}
-      {errorNode}
     </Panel>
   );
 }

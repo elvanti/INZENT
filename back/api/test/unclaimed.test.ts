@@ -43,6 +43,12 @@ beforeAll(async () => {
   t = await startTestApp({ codef: fakeCodef, logStream });
   ({ planner: P, ownerToken, tenantId } = await orgWithKeyedPlanner(t, 'uc'));
   customerId = (await call('POST', '/customers', { fields: { name: '홍길동', birthDate: '1990-01-01' } })).json().id;
+  for (const type of ['collect_use', 'unique_id', 'sensitive', 'third_party', 'claim_delegation'])
+    await t.pg.query(
+      `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, body_text, effective_at)
+       values ($1, 'v1', sha256(convert_to($2, 'UTF8')), $3, $2, '2026-01-01')`,
+      [type, `${type} 본문`, `seed:legal/${type}/v1`],
+    );
 }, 180_000);
 afterAll(async () => {
   await t?.close();
@@ -81,6 +87,35 @@ describe('미청구 조회 링크', () => {
     expect(codefCalls).toHaveLength(0);
     expect((await pub('verify', { token, birthDate: '1991-01-01' })).json()).toEqual({ ok: false, status: 'opened', remainingAttempts: 4 });
     expect((await pub('verify', { token, birthDate: '1990-01-01' })).json()).toMatchObject({ ok: true });
+  });
+
+  it('동의: 확인한 링크에서 5종 본문을 받고, 본 묶음 그대로 동의하면 고객 동의가 유효해진다(다시 열면 consented)', async () => {
+    const d = await pub('consent-documents', { token });
+    expect(d.statusCode).toBe(200);
+    expect(d.headers['cache-control']).toBe('no-store');
+    const docs = d.json().documents as { id: string; consentType: string; body: string }[];
+    expect(d.json().consented).toBe(false);
+    expect(docs.map((x) => x.consentType)).toEqual(['collect_use', 'unique_id', 'sensitive', 'third_party', 'claim_delegation']);
+    expect(docs[2]!.body).toBe('sensitive 본문');
+    const wrong = await pub('consent', { token, documentIds: [...docs.slice(0, 4).map((x) => x.id), crypto.randomUUID()] });
+    expect([wrong.statusCode, wrong.json().error.code]).toEqual([409, 'consent_changed']);
+    expect((await pub('consent', { token, documentIds: docs.map((x) => x.id) })).statusCode).toBe(204);
+    expect((await pub('consent-documents', { token })).json().consented).toBe(true);
+    // 설계사 쪽 동의 기록(근거 = 링크). 판정은 동의 시각(DB now())과 고정된 테스트 시계가 어긋나 여기서 보지 않는다(shared 테스트가 본다)
+    const recs = (await call('GET', `/customers/${customerId}/consents`)).json().statuses as {
+      consentType: string;
+      recordId: string | null;
+      issues: { code: string }[];
+    }[];
+    expect(recs.every((s) => s.recordId && s.issues.every((i) => i.code === 'granted_in_future'))).toBe(true);
+    const rows = await t.pg.query<{ method: string; link: boolean }>(
+      `select method, unclaimed_request_id is not null link from app.consent_record where customer_id = $1`,
+      [customerId],
+    );
+    expect(rows.rows).toEqual(Array(5).fill({ method: 'untact_link', link: true }));
+    // 모르는 토큰
+    const bad = await pub('consent', { token: 'x'.repeat(43), documentIds: docs.map((x) => x.id) });
+    expect([bad.statusCode, bad.json().error.code]).toEqual([400, 'link_unusable']);
   });
 
   it('중계: 기관 코드·조회 기간(1차·2way 모두)은 서버가 정하고 응답은 그대로, 1차 7회째는 거부', async () => {

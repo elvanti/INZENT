@@ -8,7 +8,7 @@
 // 모든 응답은 Cache-Control: no-store.
 import { randomUUID } from 'node:crypto';
 import { readEnvelopeHeader } from '@inzent/crypto-core';
-import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { CUSTOMER_CONSENT_TYPES, ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
@@ -462,6 +462,95 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           generation: rows[0]!.generation,
           keys: rows.map((k) => ({ deviceKeyId: k.device_key_id, alg: k.alg, publicKey: b64url(k.public_key) })),
         };
+      },
+    );
+
+    // 동의서 5종(0051): 확인 통과한 링크만. 이미 유효한 동의가 있는 고객이면 consented(다시 묻지 않는다)
+    app.post(
+      '/public/unclaimed/consent-documents',
+      {
+        schema: {
+          operationId: 'publicUnclaimedConsentDocuments',
+          tags: ['public-unclaimed'],
+          body: z.object({ token: Token }),
+          response: {
+            200: z.object({
+              consented: z.boolean(),
+              documents: z.array(
+                z.object({
+                  id: z.uuid(),
+                  consentType: z.enum(CUSTOMER_CONSENT_TYPES),
+                  version: z.string(),
+                  body: z.string(),
+                }),
+              ),
+            }),
+          },
+        },
+      },
+      async (req, reply) => {
+        publicLimit(req, reply);
+        const rows = await callDb(
+          async (tx) =>
+            rowsOf<{
+              id: string;
+              consent_type: (typeof CUSTOMER_CONSENT_TYPES)[number];
+              version: string;
+              body_text: string | null;
+              granted: boolean;
+            }>(
+              await tx.execute(sql`select * from app.unclaimed_consent_documents(${hashToken(req.body.token)}::bytea)`),
+            ),
+          req.body.token,
+        );
+        if (rows.length !== CUSTOMER_CONSENT_TYPES.length)
+          throw new HttpError(503, 'consent_documents_missing', '지금은 동의서를 불러올 수 없습니다.');
+        return {
+          consented: rows.every((r) => r.granted),
+          documents: rows.map((r) => ({
+            id: r.id,
+            consentType: r.consent_type,
+            version: r.version,
+            body: r.body_text ?? '',
+          })),
+        };
+      },
+    );
+
+    app.post(
+      '/public/unclaimed/consent',
+      {
+        schema: {
+          operationId: 'publicUnclaimedConsent',
+          tags: ['public-unclaimed'],
+          body: z.object({
+            token: Token,
+            documentIds: z.array(z.uuid()).length(CUSTOMER_CONSENT_TYPES.length),
+          }),
+          response: { 204: z.null() },
+        },
+      },
+      async (req, reply) => {
+        publicLimit(req, reply);
+        try {
+          await deps.db.anon((tx) =>
+            tx.execute(
+              sql`select app.unclaimed_consent(${hashToken(req.body.token)}::bytea, ${`{${req.body.documentIds.join(',')}}`}::uuid[])`,
+            ),
+          );
+        } catch (e) {
+          const c = pgCause(e);
+          if (c.code === 'P0001' && c.message?.includes('consent documents changed'))
+            throw new HttpError(409, 'consent_changed', '동의서가 바뀌었습니다. 새로 고친 뒤 다시 동의해 주세요.');
+          if (c.code === 'P0001' && c.message?.includes('consent documents missing'))
+            throw new HttpError(503, 'consent_documents_missing', '지금은 동의서를 불러올 수 없습니다.');
+          if (c.code === 'P0001') {
+            await settle(req.body.token);
+            throw UNUSABLE();
+          }
+          throw e;
+        }
+        return reply.code(204).send(null);
       },
     );
 

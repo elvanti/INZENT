@@ -2,7 +2,7 @@
 // 보험사별 PDF 양식 배치(→ ref.claim_form_layout, 0007). 청구 템플릿 형식은 templates/dsl.ts(TemplateSchema)가 원천이다.
 // DB CHECK와 같은 규칙을 먼저 여기서 막는다(시드 import 잡이 DB 오류로 중간에 멈추지 않게).
 import { z } from 'zod';
-import { PLANNER_CONSENT_TYPES } from '../consents/types.js';
+import { CONSENT_TYPES } from '../consents/types.js';
 import { INSURANCE_LINES } from '../templates/dsl.js';
 
 // 형식만이 아니라 달력에 있는 날짜(2026-02-30·2026-99-99 거부)
@@ -224,13 +224,13 @@ export const SeedFormDocumentsSchema = z
   .strict();
 
 /**
- * 설계사 약관류 문서(FN-070, → ref.consent_document, 0027). 파일 `legal/<consentType>/<version>.json`.
+ * 약관류·동의서 문서(설계사 FN-070, 고객 동의서 5종, → ref.consent_document, 0027). 파일 `legal/<consentType>/<version>.json`.
  * 본문은 문단 배열(줄바꿈으로 이어 붙인 문자열이 DB body_text, 그 sha256이 body_sha256). 한 번 넣은 버전은 바꿀 수 없다.
  */
 export const SeedLegalDocumentSchema = z
   .object({
     schemaVersion: z.literal(1),
-    consentType: z.enum(PLANNER_CONSENT_TYPES),
+    consentType: z.enum(CONSENT_TYPES),
     version: z.string().regex(/^v\d+$/, 'v<숫자>'),
     effectiveAt: z.iso.datetime({ offset: true }),
     /** 직전 버전 동의로 충족되지 않고 다시 동의받아야 하는 개정인가(첫 버전은 무관) */

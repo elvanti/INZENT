@@ -79,9 +79,10 @@ describe('약관류 시드 검증(legal/<type>/v<N>.json)', () => {
     expect(r.data.legal[0]!.requiresReconsent).toBe(false);
   });
 
-  it('경로와 내용이 다르면, 설계사용이 아닌 유형이면 실패', () => {
+  it('경로와 내용이 다르면, 모르는 유형이면 실패. 고객 동의서 유형은 받는다', () => {
     expect(run(base, 'legal/planner_terms/v1.json')[0]).toContain('경로');
-    expect(run({ ...base, consentType: 'collect_use' }, 'legal/collect_use/v0.json').length).toBeGreaterThan(0);
+    expect(run({ ...base, consentType: 'pet_terms' }, 'legal/pet_terms/v0.json').length).toBeGreaterThan(0);
+    expect(run({ ...base, consentType: 'collect_use' }, 'legal/collect_use/v0.json')).toEqual([]);
   });
 
   const at = (version: string, effectiveAt: string, over: Record<string, unknown> = {}) => ({

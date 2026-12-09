@@ -303,31 +303,29 @@ describe('증권 파일(FN-061)', () => {
 });
 
 describe('동의', () => {
-  it('없는 동의 항목을 골라 서명된 종이 동의서를 올리면 근거 파일(암호화)과 함께 항목마다 기록', async () => {
-    const { publicKey } = await keystore.generate();
-    signedIn();
-    let valid = false;
-    const statuses = () => ['collect_use', 'unique_id'].map((t) => ({ consentType: t, state: valid ? 'valid' : 'missing', outdated: false, recordId: null, documentVersion: null, issues: [] }));
-    const api = fakeApi({
+  // 동의는 고객이 미청구 조회 링크에서 한다. 고객 상세는 기본 정보 안에 상태만 보여 주고 받는 UI(종이 업로드)는 없다
+  const consentApi = (ready: boolean) =>
+    fakeApi({
       [`GET /v1/customers/${C1}`]: () => [200, detail()],
       'GET /v1/me/features': () => [200, { features: {} }],
-      [`GET /v1/customers/${C1}/consents`]: () => [200, { ready: valid, statuses: statuses() }],
-      'GET /v1/consent-documents': () => [200, { items: [{ id: 'd1', consentType: 'collect_use', version: 'v1', effectiveAt: 'x', requiresReconsent: false }, { id: 'd2', consentType: 'unique_id', version: 'v1', effectiveAt: 'x', requiresReconsent: false }] }],
-      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
-      'POST /v1/files': () => [201, { fileId: '99999999-9999-4999-8999-999999999999', uploadPath: 'x' }],
-      'PUT /v1/files/99999999-9999-4999-8999-999999999999/content': () => [204, null],
-      [`POST /v1/customers/${C1}/consents`]: () => ((valid = true), [201, { id: 'r' }]),
+      [`GET /v1/customers/${C1}/consents`]: () => [200, { ready, statuses: [] }],
     });
+  it('5종이 모두 유효하면 기본 정보에 "동의 완료"만', async () => {
+    signedIn();
+    const api = consentApi(true);
     renderApp(`/customers/${C1}`);
-    expect(await screen.findByText('동의 필요')).toBeTruthy();
-    fireEvent.click(await screen.findByText(/개인\(신용\)정보 수집·이용 \(v1\)/));
-    fireEvent.click(screen.getByText(/고유식별정보 처리 \(v1\)/));
-    fireEvent.change(screen.getByLabelText(/서명된 동의서/), { target: { files: [new File([Uint8Array.from([255, 216, 255, 0])], '홍길동_동의서.jpg', { type: 'image/jpeg' })] } });
-    expect(await screen.findByText('청구 가능')).toBeTruthy();
-    expect(api.calls.find((c) => c.key === 'POST /v1/files')!.body).toMatchObject({ purpose: 'consent_evidence', mime: 'image/jpeg', ownerUserId: USER });
-    expect(JSON.stringify(api.calls.map((c) => c.body))).not.toContain('동의서.jpg');
-    expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/consents`).map((c) => c.body)).toEqual(
-      ['d1', 'd2'].map((consentDocumentId) => ({ consentDocumentId, granted: true, method: 'paper_upload', evidenceFileId: '99999999-9999-4999-8999-999999999999' })),
-    );
+    const row = (await screen.findByText('개인정보 동의')).parentElement!;
+    expect(await within(row).findByText('동의 완료')).toBeTruthy();
+    expect(screen.queryByLabelText(/서명된 동의서/)).toBeNull();
+    expect(api.calls.some((c) => c.key === 'GET /v1/consent-documents')).toBe(false);
+  });
+
+  it('아직이면 "동의 전"과 링크에서 받는다는 안내', async () => {
+    signedIn();
+    consentApi(false);
+    renderApp(`/customers/${C1}`);
+    const row = (await screen.findByText('개인정보 동의')).parentElement!;
+    expect(await within(row).findByText('동의 전')).toBeTruthy();
+    expect(within(row).getByText(/미청구 조회 링크를 보내면 고객이 링크에서 동의합니다/)).toBeTruthy();
   });
 });

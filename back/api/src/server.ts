@@ -2,11 +2,12 @@
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
 import { HttpCodefClient } from './adapters/codef/client.js';
 import { DataGoKrClient } from './adapters/public-data/data-go-kr.js';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
-import type { Mailer } from '@inzent/shared';
+import { CUSTOMER_CONSENT_TYPES, legalBodyText, type Mailer, type SeedLegalDocument } from '@inzent/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import {
@@ -90,12 +91,28 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
     [9002, 'dev-da', '(개발용) 다라생명', '(개발)다라'],
     [9003, 'dev-ma', '(개발용) 마바화재', '(개발)마바'],
   ] as const;
-  // 고객 동의서(개발용 버전, 본문 해시는 0 — 실제 동의서 원문·버전은 법률 검토 후 data/로, N41)
-  for (const t of ['collect_use', 'unique_id', 'sensitive', 'third_party', 'claim_delegation'])
-    await p.query(
-      `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, effective_at) values ($1, 'dev-1', decode(repeat('00', 32), 'hex'), $2, now() - interval '1 day')`,
-      [t, `dev/consent/${t}`],
-    );
+  // 고객 동의서: data/legal 의 실제 본문(운영은 seed:import 가 같은 파일을 넣는다)
+  for (const t of CUSTOMER_CONSENT_TYPES) {
+    const tdir = join(dataDir, 'legal', t);
+    if (!existsSync(tdir)) continue;
+    for (const f of readdirSync(tdir).filter((x) => /^v\d+\.json$/.test(x))) {
+      const d = JSON.parse(readFileSync(join(tdir, f), 'utf8')) as SeedLegalDocument;
+      const body = legalBodyText(d);
+      await p.query(
+        `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, body_text, requires_reconsent, effective_at)
+         values ($1, $2, decode($3, 'hex'), $4, $5, $6, least($7::timestamptz, now() - interval '1 day'))`,
+        [
+          t,
+          d.version,
+          createHash('sha256').update(body, 'utf8').digest('hex'),
+          `seed:legal/${t}/${d.version}`,
+          body,
+          d.requiresReconsent,
+          d.effectiveAt,
+        ],
+      );
+    }
+  }
   for (const [id, code, name, short] of insurers) {
     await p.query(`insert into ref.insurer (id, code, name, short_name) values ($1, $2, $3, $4)`, [
       id,

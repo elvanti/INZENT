@@ -99,8 +99,9 @@ describe('개발 서버(PGlite)', () => {
     const dentalLayout = dt.json().targets[0].formLayoutId as string;
     expect(dentalLayout).toBeTruthy();
     expect(dentalLayout).not.toBe(layoutId);
-    const docs = (await s.app.inject({ method: 'GET', url: '/v1/consent-documents', headers: h })).json().items as { version: string }[];
-    expect(docs.length).toBe(5);
-    expect(docs.every((d) => d.version === 'dev-1')).toBe(true);
+    // 고객 동의서는 data/legal 의 실제 본문(개발용 자리표시 아님)
+    const docs = (await s.app.inject({ method: 'GET', url: '/v1/consent-documents', headers: h })).json().items as { version: string; consentType: string }[];
+    expect(docs.map((d) => d.consentType).sort()).toEqual(['claim_delegation', 'collect_use', 'sensitive', 'third_party', 'unique_id']);
+    expect(docs.every((d) => d.version === 'v1')).toBe(true);
   });
 });

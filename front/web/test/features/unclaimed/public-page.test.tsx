@@ -42,6 +42,13 @@ const HIRA = {
   resPrescribeDrugList: [{ resTreatStartDate: '20250312', resHospitalName: '다라약국', resDrugName: '졸피뎀정' }],
   resSomethingElse: 'x', // 판정에 안 쓰는 키는 제출본에 넣지 않는다
 };
+const TYPES = ['collect_use', 'unique_id', 'sensitive', 'third_party', 'claim_delegation'] as const;
+const DOCS = TYPES.map((consentType, i) => ({
+  id: `d000000${i}-0000-4000-8000-000000000000`,
+  consentType,
+  version: 'v1',
+  body: `## 1. 목적\n${consentType} 본문`,
+}));
 const CREDIT4U = { resFlatRateContractList: [], resActualLossContractList: [], resActualLossPaymentList: [] };
 
 beforeEach(() => signedOut());
@@ -78,6 +85,7 @@ describe('/unclaimed', () => {
     let insuranceN = 0;
     const api = fakeApi({
       'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
       'POST /v1/public/unclaimed/medical': () => ok(HIRA),
       'POST /v1/public/unclaimed/insurance': () =>
         insuranceN++ === 0
@@ -90,6 +98,9 @@ describe('/unclaimed', () => {
       'POST /v1/public/unclaimed/submit': () => [200, { status: 'submitted' }],
     });
     renderApp(`/unclaimed#t=${TOKEN}`);
+    // 이미 동의한 고객은 다시 묻지 않고 동의 완료로 보여 준다
+    expect(await screen.findByText('개인정보 처리 동의 완료')).toBeTruthy();
+    expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/consent')).toBe(false);
 
     fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
     const rrn = screen.getByLabelText(/^주민등록번호/) as HTMLInputElement;
@@ -136,5 +147,59 @@ describe('/unclaimed', () => {
     expect(body.medical.range.to.slice(0, 4) - body.medical.range.from.slice(0, 4)).toBe(5);
     expect(body.insurance.payments).toEqual([]);
     await waitFor(() => expect(screen.queryByLabelText(/^비밀번호/)).toBeNull());
+  });
+
+  it('생년월일 확인 뒤 동의 5종: 전체 동의 전에는 못 넘어가고, 본문을 펼쳐 볼 수 있고, 동의하면 본 문서 id 를 보내고 조회로', async () => {
+    const api = fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened()],
+      'POST /v1/public/unclaimed/verify': () => [200, { ok: true, status: 'opened', remainingAttempts: 5 }],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: false, documents: DOCS }],
+      'POST /v1/public/unclaimed/consent': () => [204, null],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^생년월일/), { target: { value: '1990-01-01' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    const next = await screen.findByRole('button', { name: '동의하고 계속' });
+    expect((next as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByLabelText(/^이름/)).toBeNull(); // 동의 전에는 조회 화면이 없다
+    // 항목 하나씩: 4개만 체크하면 아직 못 넘어간다
+    const LABELS = ['개인(신용)정보 수집·이용', '고유식별정보 처리', '민감정보 처리', '제3자 제공', '보험금 청구 대리 위임'];
+    const items = LABELS.map((l) => screen.getByRole('checkbox', { name: `[필수] ${l} 동의` }));
+    for (const c of items.slice(0, 4)) fireEvent.click(c);
+    expect((next as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('checkbox', { name: /^전체 동의/ }).getAttribute('aria-checked')).toBe('mixed');
+    // 전체 동의 → 모두 체크, 다시 누르면 모두 해제
+    fireEvent.click(screen.getByRole('checkbox', { name: /^전체 동의/ }));
+    expect(items.every((c) => c.getAttribute('aria-checked') === 'true')).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /^전체 동의/ }));
+    expect(items.every((c) => c.getAttribute('aria-checked') === 'false')).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /^전체 동의/ }));
+    // 본문(소제목 포함)
+    expect(screen.getAllByRole('heading', { name: '1. 목적', hidden: true })).toHaveLength(5);
+    expect(screen.getByText('sensitive 본문')).toBeTruthy();
+    fireEvent.click(next);
+    expect(await screen.findByLabelText(/^이름/)).toBeTruthy();
+    expect(api.calls.find((c) => c.key === 'POST /v1/public/unclaimed/consent')!.body).toEqual({
+      token: TOKEN,
+      documentIds: DOCS.map((d) => d.id),
+    });
+  });
+
+  it('그사이 동의서가 바뀌면(409) 안내하고 새 본문을 다시 받아 처음부터 체크하게 한다', async () => {
+    let n = 0;
+    const api = fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [
+        200,
+        { consented: false, documents: n++ === 0 ? DOCS : DOCS.map((d) => ({ ...d, id: d.id.replace('d', 'e'), version: 'v2' })) },
+      ],
+      'POST /v1/public/unclaimed/consent': () => [409, { error: { code: 'consent_changed', message: '동의서가 바뀌었습니다. 새로 고친 뒤 다시 동의해 주세요.' } }],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /^전체 동의/ }));
+    fireEvent.click(screen.getByRole('button', { name: '동의하고 계속' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('동의서가 바뀌었습니다');
+    await waitFor(() => expect(api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/consent-documents').length).toBe(2));
+    expect(screen.getByRole('checkbox', { name: /^전체 동의/ }).getAttribute('aria-checked')).toBe('false');
   });
 });

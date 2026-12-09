@@ -43,6 +43,13 @@ describe('validateConsentRecord', () => {
     expect(codes(rec({ signatureId: null }))).toContain('missing_signature');
     expect(codes(rec({ method: 'untact_link', signatureId: undefined }))).toContain('missing_signature');
   });
+
+  it('미청구 조회 링크에서 받은 동의는 링크가 근거라 서명이 없어도 된다(링크 방식일 때만)', () => {
+    expect(codes(rec({ method: 'untact_link', signatureId: null, unclaimedRequestId: 'l1' }))).toEqual([]);
+    expect(codes(rec({ method: 'in_person_signature', signatureId: null, unclaimedRequestId: 'l1' }))).toContain(
+      'missing_signature',
+    );
+  });
   it('종이 업로드인데 증빙 파일이 없으면 missing_evidence', () => {
     expect(codes(rec({ method: 'paper_upload', signatureId: null }))).toEqual(['missing_evidence']);
     expect(codes(rec({ method: 'paper_upload', signatureId: null, evidenceFileId: 'f1' }))).toEqual([]);

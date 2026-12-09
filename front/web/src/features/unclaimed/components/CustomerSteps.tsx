@@ -6,7 +6,7 @@ import { Button, Notice, Select, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { ApiError, apiErrorOf } from '../../../platform/api/client';
 import { encryptBytesForRecipients, envelopeBytes, sha256Hex } from '../../../platform/keystore';
-import { unclaimedPublicApi, type OpenResult } from '../publicApi';
+import { unclaimedPublicApi, type ConsentDocumentsResult, type OpenResult } from '../publicApi';
 import {
   AUTH_APPS,
   insuranceInput,
@@ -29,6 +29,7 @@ import {
   type CodefApi,
   type Step,
 } from '../model/customerFlow';
+import { ConsentStep } from './ConsentStep';
 import styles from './CustomerSteps.module.css';
 
 const CLOSED: Record<string, string> = {
@@ -57,9 +58,9 @@ function relayError(e: unknown): { closed: boolean; message: string } {
   return { closed: false, message: err.message };
 }
 
-type Phase = 'loading' | 'closed' | 'verify' | 'steps' | 'done';
+type Phase = 'loading' | 'closed' | 'verify' | 'consent' | 'steps' | 'done';
 
-/** 고객용 미청구 조회(로그인 없음): 생년월일 확인 → 진료 내역 → 보험 계약 → 이 브라우저에서 설계사 기기 키로 암호화해 제출 */
+/** 고객용 미청구 조회(로그인 없음): 생년월일 확인 → 동의(이미 했으면 건너뜀) → 진료 내역 → 보험 계약 → 이 브라우저에서 설계사 기기 키로 암호화해 제출 */
 export function CustomerSteps() {
   const { hash } = useLocation();
   const token = useMemo(() => /[#&]t=([A-Za-z0-9_-]{43})/.exec(hash)?.[1] ?? null, [hash]);
@@ -70,6 +71,7 @@ export function CustomerSteps() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [birth, setBirth] = useState('');
+  const [consents, setConsents] = useState<ConsentDocumentsResult | null>(null);
   const [person, setPerson] = useState<Person>({ name: '', rrn: '', phone: '', telecom: '0', authApp: '1' });
   const [acc, setAcc] = useState({ id: '', password: '', email: '' });
   const [answer, setAnswer] = useState('');
@@ -100,6 +102,29 @@ export function CustomerSteps() {
     setAnswer('');
   };
 
+  /** 확인 뒤: 동의서 5종을 받아 이미 동의한 고객이면 바로 조회로, 아니면 동의 화면 */
+  const toConsent = async (tok: string) => {
+    const c = await unclaimedPublicApi.consentDocuments(tok);
+    if (current.current !== tok) return;
+    setConsents(c);
+    setPhase(c.consented ? 'steps' : 'consent');
+  };
+
+  const agree = (ids: string[]) =>
+    void run(async () => {
+      const mine = token!;
+      try {
+        await unclaimedPublicApi.consent(mine, ids);
+      } catch (e) {
+        // 그사이 동의서가 개정되면 새 본문을 다시 보여 준다(안내는 run 이 띄운다)
+        if (e instanceof ApiError && e.status === 409) await toConsent(mine);
+        throw e;
+      }
+      if (current.current !== mine) return;
+      setConsents((c) => c && { ...c, consented: true });
+      setPhase('steps');
+    });
+
   useEffect(() => {
     // 링크가 바뀌면 앞 링크의 입력·조회 결과를 버린다(다른 사람 링크로 제출되지 않게)
     forget();
@@ -110,6 +135,7 @@ export function CustomerSteps() {
     setNotice(null);
     setBusy(false);
     setBirth('');
+    setConsents(null);
     sent.current = false;
     if (!token) return close('링크가 올바르지 않습니다. 받은 문자의 링크를 다시 눌러 주세요.');
     unclaimedPublicApi
@@ -119,7 +145,8 @@ export function CustomerSteps() {
         setInfo(o);
         if (o.status !== 'opened' && o.status !== 'pending') return close(CLOSED[o.status] ?? '쓸 수 없는 링크입니다.');
         if (!o.codefPublicKey) return close('지금은 조회할 수 없습니다. 담당 설계사에게 알려 주세요.');
-        setPhase(o.verified ? 'steps' : 'verify');
+        if (!o.verified) return setPhase('verify');
+        return toConsent(token);
       })
       .catch((e: unknown) => {
         if (current.current === token) close(apiErrorOf(e).message);
@@ -147,7 +174,7 @@ export function CustomerSteps() {
     e.preventDefault();
     void run(async () => {
       const r = await unclaimedPublicApi.verify(token!, birth);
-      if (r.ok) setPhase('steps');
+      if (r.ok) await toConsent(token!);
       else if (r.status === 'locked') close(CLOSED.locked!);
       else setNotice(`생년월일이 맞지 않습니다. 남은 기회 ${r.remainingAttempts}번`);
     });
@@ -275,7 +302,7 @@ export function CustomerSteps() {
           {message}
         </Notice>
       ) : null}
-      {info && (phase === 'verify' || phase === 'steps') ? (
+      {info && (phase === 'verify' || phase === 'consent' || phase === 'steps') ? (
         <Notice>
           {info.customerName} 님의 진료 내역(최근 5년)과 보험 계약(자동차보험 포함)을 불러와 담당 설계사에게 보냅니다.
           보장분석, 미청구 보험금, 계약 전 알릴 의무(고지의무) 확인에 씁니다.{' '}
@@ -294,8 +321,23 @@ export function CustomerSteps() {
         </form>
       ) : null}
 
+      {phase === 'consent' && consents ? (
+        <ConsentStep
+          key={consents.documents.map((d) => d.id).join()}
+          documents={consents.documents}
+          busy={busy}
+          alert={alert}
+          onAgree={agree}
+        />
+      ) : null}
+
       {phase === 'steps' ? (
         <>
+          {consents?.consented ? (
+            <p className={styles.consented} role="status">
+              개인정보 처리 동의 완료
+            </p>
+          ) : null}
           <ol className={styles.progress} aria-label="진행 단계">
             <li data-active={step.kind === 'medical' || step.kind === 'medicalWait' || undefined}>진료 내역</li>
             <li data-active={['insurance', 'secure', 'sms', 'pass', 'email'].includes(step.kind) || undefined}>
