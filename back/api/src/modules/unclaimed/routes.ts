@@ -407,10 +407,11 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             );
           }, req.body.token);
           // 조회 기간은 서버가 정한다. 2way 도 1차 파라미터를 다시 보내야 해서 같이 덮어쓴다(고객 값은 무시)
+          // 심평원은 민감상병 포함(type 1, 기본은 미포함): 미청구·고지의무에 정신과 등 민감 진료도 봐야 한다(2026-12-09 사용자 결정, 민감정보 동의 범위)
           const body = {
             ...req.body.input,
             organization: ORGANIZATION[api],
-            ...(api === 'medical' && medicalRange(now())),
+            ...(api === 'medical' && { ...medicalRange(now()), type: '1' }),
           };
           try {
             return await codef.call(api, body);

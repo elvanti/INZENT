@@ -118,18 +118,18 @@ describe('미청구 조회 링크', () => {
     expect([bad.statusCode, bad.json().error.code]).toEqual([400, 'link_unusable']);
   });
 
-  it('중계: 기관 코드·조회 기간(1차·2way 모두)은 서버가 정하고 응답은 그대로, 1차 7회째는 거부', async () => {
-    const r = await pub('medical', { token, input: { identity: IDENTITY, organization: '9999', startDate: '19000101', userName: '홍길동' } });
+  it('중계: 기관 코드·조회 기간·민감상병 포함(1차·2way 모두)은 서버가 정하고 응답은 그대로, 1차 7회째는 거부', async () => {
+    const r = await pub('medical', { token, input: { identity: IDENTITY, organization: '9999', startDate: '19000101', type: '0', userName: '홍길동' } });
     expect(r.statusCode).toBe(200);
     expect(r.headers['cache-control']).toBe('no-store');
     expect(r.json()).toEqual({ code: 'CF-00000', message: '성공', extraMessage: '', data: { api: 'medical', rows: [1, 2] } });
     // 시계 2026-11-18T10:00Z = 서울 2026-11-18
-    expect(codefCalls.at(-1)).toEqual({ api: 'medical', body: { identity: IDENTITY, organization: '0020', startDate: '20211118', endDate: '20261118', userName: '홍길동' } });
+    expect(codefCalls.at(-1)).toEqual({ api: 'medical', body: { identity: IDENTITY, organization: '0020', startDate: '20211118', endDate: '20261118', type: '1', userName: '홍길동' } });
 
     const two = await pub('medical/2way', { token, input: { is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: 'x', startDate: '20200101' } });
     expect(two.statusCode).toBe(200);
     // 2way 도 1차 파라미터를 다시 보내야 해서 기간을 서버가 다시 정한다(고객이 보낸 기간은 무시)
-    expect(codefCalls.at(-1)!.body).toEqual({ is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: '0020', startDate: '20211118', endDate: '20261118' });
+    expect(codefCalls.at(-1)!.body).toEqual({ is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: '0020', startDate: '20211118', endDate: '20261118', type: '1' });
 
     await pub('insurance', { token, input: { password: PASSWORD } });
     expect(codefCalls.at(-1)).toEqual({ api: 'insurance', body: { password: PASSWORD, organization: '0001' } });
