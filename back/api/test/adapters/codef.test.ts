@@ -1,5 +1,6 @@
+import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { CodefError, HttpCodefClient } from '../../src/adapters/codef/client';
+import { CodefError, codefPublicKeySpki, HttpCodefClient } from '../../src/adapters/codef/client';
 
 const enc = (v: unknown) => encodeURIComponent(JSON.stringify(v));
 const ok = { result: { code: 'CF-00000', message: '성공' }, data: { a: 1 } };
@@ -101,5 +102,25 @@ describe('CODEF 클라이언트', () => {
     await expect(mk(fake(), { fetchImpl: hang, timeoutMs: 20 }).call('medical', {})).rejects.toMatchObject({
       reason: 'timeout',
     });
+  });
+});
+
+describe('CODEF 공개키 정리(codefPublicKeySpki)', () => {
+  const spki = generateKeyPairSync('rsa', { modulusLength: 1024 })
+    .publicKey.export({ format: 'der', type: 'spki' })
+    .toString('base64');
+  it('PEM 머리줄·줄바꿈·글자 그대로의 \\n·따옴표를 걷고, PKCS#1 은 SPKI 로 바꾼다', () => {
+    const lines = spki.match(/.{1,64}/g)!;
+    expect(codefPublicKeySpki(spki)).toBe(spki);
+    expect(codefPublicKeySpki(`"-----BEGIN PUBLIC KEY-----\n${lines.join('\n')}\n-----END PUBLIC KEY-----"`)).toBe(spki);
+    expect(codefPublicKeySpki(`-----BEGIN PUBLIC KEY-----\\n${lines.join('\\n')}\\n-----END PUBLIC KEY-----`)).toBe(spki);
+    const pkcs1 = createPublicKey({ key: Buffer.from(spki, 'base64'), format: 'der', type: 'spki' })
+      .export({ format: 'der', type: 'pkcs1' })
+      .toString('base64');
+    expect(codefPublicKeySpki(pkcs1)).toBe(spki);
+  });
+  it('RSA 공개키가 아니면(데모 시크릿 등 다른 값) null — 서버는 시작하고 미청구 조회만 끈다', () => {
+    expect(codefPublicKeySpki('demo-client-secret-0000')).toBeNull();
+    expect(codefPublicKeySpki('')).toBeNull();
   });
 });

@@ -1,5 +1,27 @@
 // 코드에프(CODEF) 호출 어댑터. 요청 본문에는 주민번호·인증 정보가 실리므로 본문·토큰·클라이언트 비밀·응답 본문은
 // 로그와 오류 문구에 싣지 않는다(오류는 이유 하나만).
+import { createPublicKey } from 'node:crypto';
+
+/**
+ * 서버 env 의 CODEF 공개키를 브라우저가 읽는 SPKI base64 로 바꾼다. 붙여 넣을 때 섞이는 PEM 머리줄·줄바꿈(글자 그대로의 \\n 포함)·
+ * 따옴표를 걷고, PKCS#1(RSAPublicKey)도 받는다. RSA 공개키가 아니면 null(미청구 조회를 끈다)
+ */
+export function codefPublicKeySpki(raw: string): string | null {
+  const b64 = raw
+    .replace(/-----(BEGIN|END) [A-Z ]+-----/g, '')
+    .replace(/\\[nr]/g, '')
+    .replace(/["'\s]/g, '');
+  const der = Buffer.from(b64, 'base64');
+  for (const type of ['spki', 'pkcs1'] as const) {
+    try {
+      const k = createPublicKey({ key: der, format: 'der', type });
+      if (k.asymmetricKeyType === 'rsa') return k.export({ format: 'der', type: 'spki' }).toString('base64');
+    } catch {
+      // 다음 형식으로
+    }
+  }
+  return null;
+}
 
 export type CodefApi = 'medical' | 'insurance' | 'register';
 export interface CodefResult {
