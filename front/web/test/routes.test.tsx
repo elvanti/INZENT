@@ -79,11 +79,14 @@ describe('라우트 가드', () => {
 });
 
 describe('앱 셸', () => {
-  it('메뉴 9개, 조직 메뉴는 owner·admin에게만', () => {
+  it('메뉴(보장분석·증권 바인더 없음), 조직 메뉴는 owner·admin에게만', () => {
     signedIn();
     renderApp('/security');
     const nav = (n: string) => screen.queryByRole('link', { name: n });
-    expect(['홈', '고객', '청구', '보장분석', '실손 계산기', '고지의무 판정', '보험사 목록', '보안', '조직'].map((n) => !!nav(n))).toEqual(Array(9).fill(true));
+    expect(['홈', '고객', '청구', '실손 계산기', '고지의무 판정', '보험사 목록', '보안', '조직'].map((n) => !!nav(n))).toEqual(Array(8).fill(true));
+    // 보장분석·증권 바인더는 메뉴에 없다(2026-12-09)
+    expect(nav('보장분석')).toBeNull();
+    expect(nav('증권 바인더')).toBeNull();
     expect(nav('실손 계산기')!.getAttribute('href')).toBe('/tools/indemnity');
     expect(nav('고지의무 판정')!.getAttribute('href')).toBe('/tools/disclosure');
     expect(nav('조직')!.getAttribute('href')).toBe('/organization');
