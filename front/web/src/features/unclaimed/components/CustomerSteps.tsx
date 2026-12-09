@@ -75,7 +75,7 @@ export function CustomerSteps() {
   const [busy, setBusy] = useState(false);
   const [birth, setBirth] = useState('');
   const [consents, setConsents] = useState<ConsentDocumentsResult | null>(null);
-  const [person, setPerson] = useState<Person>({ name: '', rrn: '', phone: '', telecom: '0', authApp: '1' });
+  const [person, setPerson] = useState<Person>({ name: '', rrn: '', phone: '', telecom: '0', authApp: 'sms' });
   const [acc, setAcc] = useState({ id: '', password: '', email: '' });
   const [passwordAgain, setPasswordAgain] = useState('');
   const [answer, setAnswer] = useState('');
@@ -101,7 +101,7 @@ export function CustomerSteps() {
     firstInput.current = {};
     twoWayAcc.current = {};
     results.current = {};
-    setPerson({ name: '', rrn: '', phone: '', telecom: '0', authApp: '1' });
+    setPerson({ name: '', rrn: '', phone: '', telecom: '0', authApp: 'sms' });
     setAcc({ id: '', password: '', email: '' });
     setPasswordAgain('');
     setAnswer('');
@@ -257,6 +257,8 @@ export function CustomerSteps() {
     );
   };
 
+  const onMedical = step.kind === 'medical' || step.kind === 'medicalWait' || ('api' in step && step.api === 'medical');
+
   const continue2Way = (refresh = false) => {
     const api: CodefApi = step.kind === 'medicalWait' ? 'medical' : 'api' in step ? step.api : 'insurance';
     void run(() => call(api, twoWayExtra(step, answer.trim(), refresh), true));
@@ -345,8 +347,12 @@ export function CustomerSteps() {
             </p>
           ) : null}
           <ol className={styles.progress} aria-label="진행 단계">
-            <li data-active={step.kind === 'medical' || step.kind === 'medicalWait' || undefined}>진료 내역</li>
-            <li data-active={['insurance', 'secure', 'sms', 'pass', 'email'].includes(step.kind) || undefined}>
+            <li data-active={onMedical || undefined}>진료 내역</li>
+            <li
+              data-active={
+                (!onMedical && ['insurance', 'secure', 'sms', 'pass', 'email'].includes(step.kind)) || undefined
+              }
+            >
               보험 계약
             </li>
             <li data-active={step.kind === 'ready' || undefined}>보내기</li>
@@ -355,8 +361,8 @@ export function CustomerSteps() {
           {step.kind === 'medical' ? (
             <form className={page.form} onSubmit={requestMedical} noValidate>
               <p className={page.note}>
-                건강보험심사평가원 진료 내역(최근 5년)을 간편인증으로 불러옵니다. 요청하면 선택한 앱으로 인증 알림이
-                갑니다.
+                건강보험심사평가원 진료 내역(최근 5년)을 불러옵니다. 휴대폰 문자를 고르면 인증번호 문자가, 인증 앱을
+                고르면 그 앱으로 인증 알림이 갑니다.
               </p>
               <TextField
                 label="이름"
@@ -394,7 +400,7 @@ export function CustomerSteps() {
                 onValueChange={(v) => setPerson((p) => ({ ...p, telecom: v }))}
               />
               <Select
-                label="인증 앱"
+                label="인증 방법"
                 options={AUTH_APPS}
                 value={person.authApp}
                 onValueChange={(v) => setPerson((p) => ({ ...p, authApp: v }))}

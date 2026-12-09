@@ -39,8 +39,8 @@ export type Step =
   | { kind: 'medicalWait'; twoWay: TwoWayInfo }
   | { kind: 'insurance'; mode: 'login' | 'register'; needIdentity: boolean }
   // 추가 인증 단계도 needIdentity 를 들고 간다: 보안문자를 틀려 입력으로 돌아갈 때 본인인증 정보를 다시 빼면 같은 오류로 호출 한도만 쓴다
-  | { kind: 'secure'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; image: string; needIdentity: boolean }
-  | { kind: 'sms'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
+  | { kind: 'secure'; api: CodefApi; twoWay: TwoWayInfo; image: string; needIdentity: boolean }
+  | { kind: 'sms'; api: CodefApi; twoWay: TwoWayInfo; needIdentity: boolean }
   | { kind: 'pass'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
   // 가입 마지막 단계: 가입 이메일로 받은 인증번호
   | { kind: 'email'; api: 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
@@ -118,10 +118,10 @@ export function afterCodef(api: CodefApi, from: Step, res: CodefResult): Transit
     const extra = (d.extraInfo ?? {}) as Record<string, unknown>;
     const twoWay = twoWayOf(d);
     const kind = twoWayKind(extra, d.method);
-    if (api !== 'medical' && kind === 'secure')
+    if (kind === 'secure')
       return { step: { kind: 'secure', api, twoWay, image: String(extra.reqSecureNo ?? ''), needIdentity } };
     if (api === 'register' && kind === 'email') return { step: { kind: 'email', api, twoWay, needIdentity } };
-    if (api !== 'medical' && kind === 'sms') return { step: { kind: 'sms', api, twoWay, needIdentity } };
+    if (kind === 'sms') return { step: { kind: 'sms', api, twoWay, needIdentity } };
     if (kind === 'simple')
       return {
         step: api === 'medical' ? { kind: 'medicalWait', twoWay } : { kind: 'pass', api, twoWay, needIdentity },

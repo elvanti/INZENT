@@ -12,6 +12,7 @@ import {
   type Step,
 } from '../../../src/features/unclaimed/model/customerFlow';
 import { codefMessage } from '../../../src/features/unclaimed/model/codefMessages';
+import { medicalInput } from '../../../src/features/unclaimed/model/codefInputs';
 
 // 고객 링크 단계 상태 기계(spec §5 고객 화면, §6 오류): CODEF 응답의 code·continue2Way·extraInfo로 다음 단계를 고른다
 const tw = { jobIndex: 0, threadIndex: 0, jti: 'jti-1', twoWayTimestamp: 1733600000000 };
@@ -26,6 +27,24 @@ const medical: Step = { kind: 'medical' };
 const login: Step = { kind: 'insurance', mode: 'login', needIdentity: false };
 
 describe('afterCodef', () => {
+  it('심평원 휴대폰 문자 인증: 보안문자(자동인식 실패 시) → SMS 인증번호 → 성공이면 보험 계약 단계로', () => {
+    const a = afterCodef('medical', medical, need2({ reqSecureNo: 'iVBORw0KGgo=' }));
+    expect(a.step).toEqual({ kind: 'secure', api: 'medical', twoWay: tw, image: 'iVBORw0KGgo=', needIdentity: false });
+    const b = afterCodef('medical', a.step, need2({ reqSMSAuthNo: '' }));
+    expect(b.step).toEqual({ kind: 'sms', api: 'medical', twoWay: tw, needIdentity: false });
+    expect(twoWayExtra(b.step, '654321')).toEqual({ smsAuthNo: '654321', is2Way: true, twoWayInfo: tw });
+    const c = afterCodef('medical', b.step, ok({ resList: [] }));
+    expect(c.step).toEqual(login);
+    expect(c.done?.api).toBe('medical');
+  });
+
+  it('심평원 SMS 인증번호가 틀리면(오류 코드) 진료 내역 입력으로 돌아간다', () => {
+    const t = afterCodef('medical', { kind: 'sms', api: 'medical', twoWay: tw, needIdentity: false }, {
+      code: 'CF-12100', message: '인증번호 오류', extraMessage: '', data: {},
+    });
+    expect(t.step).toEqual(medical);
+  });
+
   it('심평원 1차 CF-03002 + commSimpleAuth → 승인 대기, [승인했어요]의 2way 는 simpleAuth + twoWayInfo', () => {
     const t = afterCodef('medical', medical, need2({ commSimpleAuth: 'true' }));
     expect(t.step).toEqual({ kind: 'medicalWait', twoWay: tw });
@@ -181,5 +200,19 @@ describe('제출본 v3 읽기(spec §10)', () => {
     const v1 = { version: 1 as const, fetchedAt: '', medical: { visits: [], procedures: [], dataRange: { from: '', to: '' } }, insurance: sub.insurance };
     expect(medicalOf(v1).visits).toEqual([]);
     expect(hiraHistoryOf(v1)).toBeNull();
+  });
+});
+
+describe('medicalInput(심평원 1차 입력)', () => {
+  const p = { name: '홍길동', rrn: '9001011234567', phone: '01000000000', telecom: '4', authApp: 'sms' };
+  it('휴대폰 문자: loginType 2·loginTypeLevel 1·authMethod 0, 보안문자 자동인식', () => {
+    expect(medicalInput(p, 'r1')).toMatchObject({
+      loginType: '2', loginTypeLevel: '1', authMethod: '0', secureNoYN: '1', telecom: '4', phoneNo: '01000000000', id: 'r1',
+    });
+  });
+  it('간편인증 통신사 PASS 는 telecom 0~2 만 받으므로 알뜰폰(3~5)은 같은 망 통신사로 보낸다', () => {
+    expect(medicalInput({ ...p, authApp: '5' }, 'r1')).toMatchObject({ loginType: '5', loginTypeLevel: '5', telecom: '1' });
+    expect(medicalInput({ ...p, authApp: '5', telecom: '5' }, 'r1').telecom).toBe('2');
+    expect(medicalInput({ ...p, authApp: '5', telecom: '0' }, 'r1').telecom).toBe('0');
   });
 });

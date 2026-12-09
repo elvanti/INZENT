@@ -166,7 +166,8 @@ describe('/unclaimed', () => {
     const med = api.calls.find((c) => c.key === 'POST /v1/public/unclaimed/medical')!.body as {
       input: Record<string, unknown>;
     };
-    expect(med.input).toMatchObject({ loginType: '5', userName: '홍길동', identity: '9001011234567', phoneNo: '01000000000' });
+    // 기본 인증 방법은 휴대폰 문자(loginType 2·loginTypeLevel 1·authMethod 0)
+    expect(med.input).toMatchObject({ loginType: '2', loginTypeLevel: '1', authMethod: '0', userName: '홍길동', identity: '9001011234567', phoneNo: '01000000000' });
     const ins = api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/insurance').map((c) => (c.body as { input: Record<string, string> }).input);
     expect(ins[0]!.identity).toBeUndefined();
     expect(rsaOpen(ins[0]!.password!)).toBe('Test!pass_123');
