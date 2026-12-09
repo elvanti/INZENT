@@ -413,8 +413,9 @@ describe('/customers/:id 탭', () => {
     await setup();
     renderApp(`/customers/${C1}`);
     const info = await screen.findByRole('region', { name: '기본 정보' });
-    expect(within(info).getByRole('heading', { name: '진료 메모 (암호화)' })).toBeTruthy();
-    expect(within(info).getByRole('heading', { name: '계좌 (암호화)' })).toBeTruthy();
+    // 기본 정보 구역이 먼저 그려지고 안의 구역은 늦게 나올 수 있어 기다린다(CI에서 간헐 실패).
+    expect(await within(info).findByRole('heading', { name: '진료 메모 (암호화)' })).toBeTruthy();
+    expect(await within(info).findByRole('heading', { name: '계좌 (암호화)' })).toBeTruthy();
   });
 });
 
