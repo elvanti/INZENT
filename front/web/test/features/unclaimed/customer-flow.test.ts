@@ -128,6 +128,12 @@ describe('codefMessage', () => {
     // 원인을 찾을 수 있게 코드는 붙인다(코드는 개인정보가 아니다)
     expect(codefMessage('CF-77777', '')).toContain('(CF-77777)');
   });
+  it('모르는 코드라도 CODEF 문구가 있으면 긴 숫자를 가려 코드와 함께 보여 준다', () => {
+    const m = codefMessage('CF-12069', '요청 처리 실패', 'SMS 인증번호가 만료되었습니다 01012345678');
+    expect(m).toContain('SMS 인증번호가 만료되었습니다');
+    expect(m).toContain('(CF-12069)');
+    expect(m).not.toContain('01012345678');
+  });
 });
 
 describe('제출본 v3 읽기(spec §10)', () => {
