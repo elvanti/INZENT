@@ -1,6 +1,6 @@
 import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { CodefError, codefPublicKeySpki, HttpCodefClient } from '../../src/adapters/codef/client';
+import { CODEF_PUBLIC_KEY, CodefError, codefPublicKeySpki, HttpCodefClient } from '../../src/adapters/codef/client';
 
 const enc = (v: unknown) => encodeURIComponent(JSON.stringify(v));
 const ok = { result: { code: 'CF-00000', message: '성공' }, data: { a: 1 } };
@@ -118,6 +118,10 @@ describe('CODEF 공개키 정리(codefPublicKeySpki)', () => {
       .export({ format: 'der', type: 'pkcs1' })
       .toString('base64');
     expect(codefPublicKeySpki(pkcs1)).toBe(spki);
+  });
+  it('저장소의 계정 공개키는 RSA 공개키로 읽히고, 잘린 값(스테이징 364자)은 읽히지 않는다', () => {
+    expect(codefPublicKeySpki(CODEF_PUBLIC_KEY)).toBe(CODEF_PUBLIC_KEY);
+    expect(codefPublicKeySpki(CODEF_PUBLIC_KEY.slice(0, 364))).toBeNull();
   });
   it('RSA 공개키가 아니면(데모 시크릿 등 다른 값) null — 서버는 시작하고 미청구 조회만 끈다', () => {
     expect(codefPublicKeySpki('demo-client-secret-0000')).toBeNull();

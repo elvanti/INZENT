@@ -3,6 +3,13 @@
 import { createPublicKey } from 'node:crypto';
 
 /**
+ * 이 서비스 CODEF 계정의 RSA 공개키(마이페이지 키 관리의 public_key, 데모·정식 공용). 비밀이 아니라 저장소에 둔다.
+ * BZ_CODEF_PUBLIC_KEY 가 없거나 RSA 공개키로 읽히지 않으면 이 값을 쓴다(2026-12-09: 스테이징 env 값이 잘려 조회가 꺼졌다)
+ */
+export const CODEF_PUBLIC_KEY =
+  'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvAU1m/KvUEaVsQXF12/XxGVqcopx4cGPPNRm5Y/5+q5BePdO05fXkjoYRl97w3eI4I5ycnz0oBwAwuCq1MiR+4/5UettbYkRVbXwIgJs5g/53fJWwcueZDv+osEd8D5NVRkEdvBtE6yDv58U+vd0mKZt8DMWu/0vAmbQEqzK91BaGsiP2MaQvqMxLw1Pp5Ih1xpUSXeWVLtLcQwc+z+0kxSFlnBkg37rwFSo8Vm4KjoLkiYxIxlNUY/xyGemWwg3/MvbWvaN4yrQOodLZnBiUHPjDJ/GD8o9z+j2ymnudMpgTHZ4KLt07MnWzM1zVDtyBilojteqpKo156jpntLhDwIDAQAB';
+
+/**
  * 서버 env 의 CODEF 공개키를 브라우저가 읽는 SPKI base64 로 바꾼다. 붙여 넣을 때 섞이는 PEM 머리줄·줄바꿈(글자 그대로의 \\n 포함)·
  * 따옴표를 걷고, PKCS#1(RSAPublicKey)도 받는다. RSA 공개키가 아니면 null(미청구 조회를 끈다)
  */
