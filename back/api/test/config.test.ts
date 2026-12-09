@@ -1,6 +1,6 @@
 // R41 설정: 파일 저장소 선택(운영 fs 거부, D-047), s3 필수값, 실행 경로 주입(R40 리뷰 R1: 경로 없음은 시작 전 설정 오류).
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { generateKeyPairSync } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -70,6 +70,11 @@ describe('설정: 파일 저장소(D-047)', () => {
     const creds = { BZ_CODEF_CLIENT_ID: 'cid', BZ_CODEF_CLIENT_SECRET: 'csec-value' };
     const pem = `"-----BEGIN PUBLIC KEY-----\n${rsaPk.match(/.{1,64}/g)!.join('\n')}\n-----END PUBLIC KEY-----"`;
     expect(loadConfig({ ...dev, ...creds, BZ_CODEF_PUBLIC_KEY: pem }).BZ_CODEF_PUBLIC_KEY).toBe(rsaPk);
+    // PKCS#1(RSAPublicKey) 으로 넣어도 브라우저가 읽는 SPKI 로 바꾼다
+    const pkcs1 = createPublicKey({ key: Buffer.from(rsaPk, 'base64'), format: 'der', type: 'spki' })
+      .export({ format: 'der', type: 'pkcs1' })
+      .toString('base64');
+    expect(loadConfig({ ...dev, ...creds, BZ_CODEF_PUBLIC_KEY: pkcs1 }).BZ_CODEF_PUBLIC_KEY).toBe(rsaPk);
     expect(errorOf({ ...dev, ...creds, BZ_CODEF_PUBLIC_KEY: 'not-a-key' })).toMatch(/BZ_CODEF_PUBLIC_KEY/);
   });
   it('운영에서 fs 는 시작 실패(명시해도, 기본값이어도)', () => {

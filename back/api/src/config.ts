@@ -193,18 +193,18 @@ const Env = z
       .string()
       .min(1)
       .transform((s, ctx) => {
-        // 붙여 넣을 때 섞이는 PEM 머리줄·줄바꿈·따옴표를 걷는다. 그대로 두면 고객 브라우저의 비밀번호 암호화가 실패한다
-        const b64 = s.replace(/-----(BEGIN|END) [A-Z ]+-----/g, '').replace(/["'\s]/g, '');
-        try {
-          if (
-            createPublicKey({ key: Buffer.from(b64, 'base64'), format: 'der', type: 'spki' }).asymmetricKeyType ===
-            'rsa'
-          )
-            return b64;
-        } catch {
-          // 아래 오류로
+        // 붙여 넣을 때 섞이는 PEM 머리줄·줄바꿈·따옴표를 걷는다. PKCS#1(RSAPublicKey)도 받아 브라우저가 읽는 SPKI 로 바꾼다.
+        // 그대로 두면 고객 브라우저의 비밀번호 암호화가 실패한다
+        const der = Buffer.from(s.replace(/-----(BEGIN|END) [A-Z ]+-----/g, '').replace(/["'\s]/g, ''), 'base64');
+        for (const type of ['spki', 'pkcs1'] as const) {
+          try {
+            const k = createPublicKey({ key: der, format: 'der', type });
+            if (k.asymmetricKeyType === 'rsa') return k.export({ format: 'der', type: 'spki' }).toString('base64');
+          } catch {
+            // 다음 형식으로
+          }
         }
-        ctx.addIssue({ code: 'custom', message: 'CODEF RSA 공개키(base64 SPKI)가 아니다' });
+        ctx.addIssue({ code: 'custom', message: 'CODEF RSA 공개키(base64 SPKI·PKCS#1)가 아니다' });
         return z.NEVER;
       })
       .optional(),
