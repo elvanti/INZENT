@@ -65,7 +65,8 @@ export function CustomerTabs({ customerId, policies }: { customerId: string; pol
 }
 
 export const renderCustomerTabs = (customerId: string, slots: { policies: ReactNode }) => (
-  <CustomerTabs customerId={customerId} policies={slots.policies} />
+  // key: 고객을 옮기면 탭 상태(열어 둔 제출본·결정)를 버린다
+  <CustomerTabs key={customerId} customerId={customerId} policies={slots.policies} />
 );
 
 /** 옛 주소 /customers/:id/unclaimed(청구 작성에서 돌아오는 길·알림 링크) → 고객 상세 [미청구 보험금] 탭 */

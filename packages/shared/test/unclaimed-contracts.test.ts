@@ -55,6 +55,18 @@ describe('fromCodefContracts', () => {
     expect(one({ resPremium: '500000', resPaymentCycle: '일시납' }).monthlyPremium).toBe(0);
   });
 
+  it('납입주기가 없으면 월 보험료를 모른다(null), N개월납은 N으로 나눈다', () => {
+    expect(one({ resPaymentCycle: undefined }).monthlyPremium).toBeNull();
+    expect(one({ resPremium: '150000', resPaymentCycle: '3개월납' }).monthlyPremium).toBe(50000);
+    expect(one({ resPremium: '600000', resPaymentCycle: '6월납' }).monthlyPremium).toBe(100000);
+  });
+
+  it('납입완료·납입면제 계약은 살아 있는 계약이다', () => {
+    expect(one({ resContractStatus: '납입완료' }).active).toBe(true);
+    expect(one({ resContractStatus: '납입면제' }).active).toBe(true);
+    expect(one({ resContractStatus: '실효' }).active).toBe(false);
+  });
+
   it('보험료 칸이 없거나 숫자가 아니면 null', () => {
     expect(one({ resPremium: undefined })).toMatchObject({ premium: null, monthlyPremium: null });
     expect(one({ resPremium: '-' })).toMatchObject({ premium: null, monthlyPremium: null });
@@ -148,6 +160,24 @@ describe('contractsToCoveragePolicies', () => {
       startDate: '2023-04-12',
       endDate: '2068-04-12',
     });
+    expect(policies[0]!.riders.map((r) => r.originalRawName)).toEqual(['질병수술비']);
+  });
+
+  it('살아 있는 계약 안의 만기·소멸 특약은 합산하지 않는다', () => {
+    const { contracts } = fromCodefContracts(
+      {
+        resFlatRateContractList: [
+          flat({
+            resCoverageLists: [
+              cov(),
+              cov({ resCoverageName: '암진단비', resCoverageAmount: '30000000', resAgreementType: '진단', resCoverageStatus: '만기' }),
+            ],
+          }),
+        ],
+      } as CodefCredit4uData,
+      ME,
+    );
+    const policies = contractsToCoveragePolicies(contracts, { customerId: 'c1', master: SAMPLE_COVERAGE_MASTER, today: new Date('2026-12-09') });
     expect(policies[0]!.riders.map((r) => r.originalRawName)).toEqual(['질병수술비']);
   });
 });

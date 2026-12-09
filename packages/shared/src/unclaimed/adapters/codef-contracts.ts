@@ -60,12 +60,20 @@ export interface CoverageStatistic {
 
 const date = (s: string): string | null => (/^\d{8}$/.test(s) ? isoDate(s) : null);
 const orNull = (s: string | undefined): string | null => (s && s.trim() ? s.trim() : null);
-const isActive = (status: string) => status.trim() === '' || /정상|유지|부활/.test(status);
+/** 살아 있는 계약·특약: 정상·유지·계약부활, 보험료만 끝난 납입완료·납입면제. 빈 상태는 정상으로 본다 */
+export const isActiveStatus = (status: string) =>
+  status.trim() === '' || /정상|유지|부활|납입완료|납입면제/.test(status);
 const isRenewal = (...names: string[]) => names.some((n) => n.includes('갱신') && !n.includes('비갱신'));
 
-function monthly(premium: number | null, cycle: string | null): number | null {
-  if (premium === null) return null;
-  if (!cycle || /월/.test(cycle)) return premium;
+/**
+ * 1회 보험료 → 월 보험료. 주기를 모르면 null(합계에서 뺀다). 월납 그대로, N개월납 ÷N, 연납 ÷12, 일시납·그 밖 0.
+ * 카드 문구(ContractCards)도 이 값으로 정한다 — 둘이 어긋나지 않게.
+ */
+export function monthlyPremiumOf(premium: number | null, cycle: string | null): number | null {
+  if (premium === null || !cycle) return null;
+  const months = /(\d+)\s*개?월/.exec(cycle);
+  if (months) return Math.round(premium / Math.max(1, Number(months[1])));
+  if (/월/.test(cycle)) return premium;
   if (/연|년/.test(cycle)) return Math.round(premium / 12);
   return 0;
 }
@@ -95,13 +103,13 @@ export function fromCodefContracts(
       policyNumber: c.resPolicyNumber,
       contractor: orNull(c.resContractor),
       status: c.resContractStatus,
-      active: isActive(c.resContractStatus),
+      active: isActiveStatus(c.resContractStatus),
       startDate: date(c.commStartDate),
       endDate: date(c.commEndDate),
       premium,
       paymentCycle,
       paymentPeriod: orNull(c.resPaymentPeriod),
-      monthlyPremium: monthly(premium, paymentCycle),
+      monthlyPremium: monthlyPremiumOf(premium, paymentCycle),
       renewal: isRenewal(c.resInsuranceName, ...riders.map((r) => r.name)),
       insuredIsSelf: riders.some((r) => r.isSelf),
       riders,
@@ -119,7 +127,7 @@ export function fromCodefContracts(
       policyNumber: c.resPolicyNumber,
       contractor: null,
       status: c.resContractStatus,
-      active: isActive(c.resContractStatus),
+      active: isActiveStatus(c.resContractStatus),
       startDate: starts.length ? starts.reduce((a, b) => (b < a ? b : a)) : null,
       // 종료일을 모르는 보장이 하나라도 있으면 계약 종료도 모른다(판정과 같은 규칙)
       endDate: ends.length && !ends.includes(null) ? ends.reduce((a, b) => (a! > b! ? a : b)) : null,
@@ -161,7 +169,8 @@ export function contractsToCoveragePolicies(
       const renewal = c.renewal ? RenewalType.RENEWAL : RenewalType.NON_RENEWAL;
       const policyId = `credit4u-${i + 1}`;
       const riders = c.riders
-        .filter((r) => r.isSelf)
+        // 살아 있는 계약 안에서도 만기·소멸된 특약(10년 갱신 만료 등)은 현재 보장이 아니다
+        .filter((r) => r.isSelf && isActiveStatus(r.status))
         .map((r, j) =>
           toInsuranceRider(
             { rawCategory: r.type, rawRiderName: r.name, rawAmountText: String(r.amount), rawStatus: r.status },

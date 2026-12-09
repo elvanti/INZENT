@@ -195,6 +195,7 @@ describe('공개 면', () => {
         'isInjuryKcd',
         'contractsToCoveragePolicies',
         'fromCodefContracts',
+        'isActiveStatus',
         'kcdInGroup',
         'normalizeInsurerName',
         'ruleFor',

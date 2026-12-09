@@ -78,6 +78,22 @@ describe('ContractCards', () => {
     expect(within(card).getByText('정상')).toBeTruthy();
   });
 
+  it('주기를 모르면 보험료 정보 없음, N개월납은 월로 적지 않고, 납입기간에 납이 두 번 붙지 않는다', () => {
+    show(
+      v3([
+        contract({ productName: '(무)주기없음', paymentCycle: null, monthlyPremium: null }),
+        contract({ productName: '(무)분기', premium: 150000, paymentCycle: '3개월납', monthlyPremium: 50000, paymentPeriod: '20년납' }),
+      ]),
+    );
+    expect(within(screen.getByRole('listitem', { name: '가나생명 (무)주기없음' })).getByText('보험료 정보 없음')).toBeTruthy();
+    expect(within(screen.getByRole('listitem', { name: '가나생명 (무)분기' })).getByText('150,000원 · 3개월납 · 20년납')).toBeTruthy();
+  });
+
+  it('만기·소멸된 특약은 줄에 상태를 붙인다', () => {
+    show(v3([contract({ riders: [{ name: '암진단비', amount: 30000000, type: '진단', status: '만기', insured: '김*천', isSelf: true }] })]));
+    expect(screen.getByText('암진단비 · 30,000,000원 · 만기')).toBeTruthy();
+  });
+
   it('특약이 6개 이상이면 5줄과 더 보기', () => {
     const riders = Array.from({ length: 7 }, (_, i) => ({
       name: `특약${i + 1}`,

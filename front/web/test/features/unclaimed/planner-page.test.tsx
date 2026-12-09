@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { Provider } from 'react-redux';
+import { ToastProvider } from '@inzent/ui';
+import { StepUpProvider } from '../../../src/features/security';
+import { useCustomerSubmission } from '../../../src/features/unclaimed';
+import { baseApi } from '../../../src/platform/api/baseApi';
+import { store } from '../../../src/state/store';
 import { findUnclaimed, tidyPolicies } from '@inzent/shared';
 import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { encryptBytesForRecipients, envelopeBytes, keystore } from '../../../src/platform/keystore';
@@ -11,6 +18,7 @@ import { ME, T1, fakeApi, renderApp, signedIn } from '../../app-harness';
 // 설계사 화면(/customers/:id/unclaimed): 최신 제출본을 이 기기에서 풀어 두 목록 → [해당 없음]·[청구] 결정을 암호화 묶음으로 저장
 const C1 = '55555555-5555-4555-8555-555555555555';
 const DEV = '44444444-4444-4444-8444-444444444444';
+const C2 = '88888888-8888-4888-8888-888888888888';
 const INPUT = '66666666-6666-4666-8666-666666666666';
 const USER = ME(T1).user.id;
 const me = () => ({ ...ME(T1), security: { ...ME(T1).security, sessionDeviceId: DEV } });
@@ -137,6 +145,8 @@ async function setup(
         ],
       },
     ],
+    // 다른 고객(C2)의 링크 목록은 끝나지 않는다 — 고객을 바꾼 사이를 붙잡아 본다
+    [`GET /v1/customers/${C2}/unclaimed-links`]: () => new Promise<[number, unknown]>(() => {}),
     [`GET /v1/customers/${C1}/unclaimed-decisions`]: () => [
       200,
       { fileId: opts.brokenDecisions ? '99999999-9999-4999-8999-999999999999' : null, version },
@@ -338,5 +348,25 @@ describe('/customers/:id 탭', () => {
     fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '미청구 보험금' }), { button: 0 });
     expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
     expect(inputKeyGets).toBe(1);
+  });
+});
+
+describe('useCustomerSubmission', () => {
+  it('다른 고객으로 바꾸면 그 고객 링크 목록이 올 때까지 이전 고객 제출본을 내주지 않는다', async () => {
+    await setup();
+    store.dispatch(baseApi.util.resetApiState());
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <Provider store={store}>
+        <ToastProvider>
+          <StepUpProvider>{children}</StepUpProvider>
+        </ToastProvider>
+      </Provider>
+    );
+    const { result, rerender } = renderHook(({ id }) => useCustomerSubmission(id), { wrapper, initialProps: { id: C1 } });
+    await waitFor(() => expect(result.current.kind).toBe('ok'));
+    rerender({ id: C2 });
+    expect(result.current.kind).toBe('loading');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(result.current.kind).toBe('loading');
   });
 });

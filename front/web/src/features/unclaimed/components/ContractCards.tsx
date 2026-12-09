@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { formatExactWon, type InsuranceContract } from '@inzent/shared';
+import { formatExactWon, isActiveStatus, type InsuranceContract } from '@inzent/shared';
 import { Badge, Button, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { contractsOf } from '../model/customerFlow';
@@ -10,11 +10,15 @@ import styles from './ContractCards.module.css';
 /** 카드에 처음 보이는 특약 줄 수 */
 const FIRST_RIDERS = 5;
 
+/** 월 보험료를 모르면(보험료·주기 없음) 합계에서 빠지므로 카드도 '보험료 정보 없음'으로 맞춘다 */
 function premiumText(c: InsuranceContract): string {
-  if (c.premium === null) return '보험료 정보 없음';
-  const cycle = c.paymentCycle ?? '';
-  const head = /월/.test(cycle) ? `월 ${formatExactWon(c.premium)}` : formatExactWon(c.premium);
-  return [head, cycle, c.paymentPeriod ? `${c.paymentPeriod}납` : ''].filter(Boolean).join(' · ');
+  if (c.premium === null || c.monthlyPremium === null || !c.paymentCycle) return '보험료 정보 없음';
+  const cycle = c.paymentCycle;
+  // '월 ○원'은 매달 내는 월납만(3개월납 등은 1회 금액 그대로)
+  const head =
+    c.monthlyPremium === c.premium && /월/.test(cycle) ? `월 ${formatExactWon(c.premium)}` : formatExactWon(c.premium);
+  const period = c.paymentPeriod ? (c.paymentPeriod.endsWith('납') ? c.paymentPeriod : `${c.paymentPeriod}납`) : '';
+  return [head, cycle, period].filter(Boolean).join(' · ');
 }
 
 function ContractCard({ c }: { c: InsuranceContract }) {
@@ -39,6 +43,7 @@ function ContractCard({ c }: { c: InsuranceContract }) {
           {riders.map((r, i) => (
             <li key={i}>
               {r.name} · {formatExactWon(r.amount)}
+              {isActiveStatus(r.status) ? '' : ` · ${r.status}`}
             </li>
           ))}
         </ul>

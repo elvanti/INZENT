@@ -17,7 +17,9 @@ export function useCustomerSubmission(customerId: string): CustomerSubmission {
   const dispatch = useAppDispatch();
   const ensureStepUp = useStepUp();
   const links = useListUnclaimedLinksQuery({ id: customerId }, { skip: !customerId });
-  const inputFileId = links.data?.items.find((l) => l.status === 'submitted' && l.inputFileId)?.inputFileId ?? null;
+  // data 가 아니라 currentData: 고객을 바꾼 사이 이전 고객 목록(→ 이전 고객 제출본)을 내주지 않는다
+  const current = links.currentData;
+  const inputFileId = current?.items.find((l) => l.status === 'submitted' && l.inputFileId)?.inputFileId ?? null;
   const [state, setState] = useState<{ fileId: string; value: CustomerSubmission } | null>(null);
 
   useEffect(() => {
@@ -41,8 +43,7 @@ export function useCustomerSubmission(customerId: string): CustomerSubmission {
     };
   }, [dispatch, ensureStepUp, inputFileId]);
 
-  if (links.isError) return { kind: 'error', message: errorOf(links.error).message };
-  if (!links.data) return { kind: 'loading' };
+  if (!current) return links.isError ? { kind: 'error', message: errorOf(links.error).message } : { kind: 'loading' };
   if (!inputFileId) return { kind: 'none' };
   return state && state.fileId === inputFileId ? state.value : { kind: 'loading' };
 }
