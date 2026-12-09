@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { AuthCard, Button, Notice } from '@inzent/ui';
 import { ROLE_LABELS } from './model/roles';
+import { useListMyJoinRequestsQuery } from './api';
 import page from '@inzent/ui/styles/page.module.css';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectSession, sessionActions } from '../../state/sessionSlice';
@@ -14,6 +15,7 @@ export function SelectTenantPage() {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const pending = useListMyJoinRequestsQuery(undefined, { skip: status !== 'authenticated' }).data?.requests ?? [];
   if (status !== 'authenticated' || !me || !accessToken) return <Navigate to="/login" replace />;
 
   const choose = async (tenantId: string) => {
@@ -35,7 +37,9 @@ export function SelectTenantPage() {
   return (
     <AuthCard title="조직 선택">
       {me.memberships.length === 0 ? (
-        <Notice>소속된 조직이 없습니다. 초대 메일의 링크로 들어오거나 관리자에게 문의하세요.</Notice>
+        pending.length ? null : (
+          <Notice>소속된 조직이 없습니다. 조직 코드로 참여를 신청하거나 초대 메일의 링크로 들어오세요.</Notice>
+        )
       ) : (
         <div className={page.form}>
           <p className={page.note}>작업할 조직을 고르세요. 나중에 상단에서 바꿀 수 있습니다.</p>
@@ -54,6 +58,18 @@ export function SelectTenantPage() {
           ))}
         </div>
       )}
+      {pending.length ? (
+        <div className={page.group}>
+          <span className={page.label}>승인 대기</span>
+          {pending.map((r) => (
+            <p key={r.tenantId} className={page.note}>
+              {r.tenantName}
+              {r.teamName ? ` · ${r.teamName}` : ''} — 대표자·팀장의 승인을 기다리고 있습니다.
+            </p>
+          ))}
+        </div>
+      ) : null}
+      <Link to="/join">조직 코드로 참여 신청</Link>
       {error ? (
         <Notice role="alert" tone="danger">
           {error}

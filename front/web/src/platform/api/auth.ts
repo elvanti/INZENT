@@ -74,6 +74,18 @@ export function createAuthApi(t: AuthTransport) {
   return {
     signup: (b: { email: string; password: string; name: string }) =>
       call<{ userId: string; tenantId: string }>('/auth/signup', { body: b }),
+    /** 조직 만들기 가입: 가입자 = 대표자, 조직 코드가 생긴다 */
+    signupOrg: (b: { email: string; password: string; name: string; orgName: string }) =>
+      call<{ userId: string; tenantId: string; joinCode: string }>('/auth/signup/org', { body: b }),
+    /** 조직 참여 가입: 승인 대기로만 들어간다 */
+    signupJoin: (b: {
+      email: string;
+      password: string;
+      name: string;
+      code: string;
+      teamId?: string | null;
+      parentUserId?: string | null;
+    }) => call<{ userId: string; tenantId: string }>('/auth/signup/join', { body: b }),
     login: (b: { email: string; password: string }) => call<LoginResponse>('/auth/login', { body: b }),
     loginMfa: (b: { mfaToken: string; code?: string; recoveryCode?: string }) =>
       call<TokenResponse>('/auth/login/mfa', { body: b }),

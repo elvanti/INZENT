@@ -9,10 +9,19 @@ import { InlineNotice } from '../src/molecules/inline-notice';
 import { EmptyState } from '../src/molecules/empty-state';
 import { DescriptionList } from '../src/molecules/description-list';
 import { StepDialog } from '../src/molecules/step-dialog';
+import { Stepper } from '../src/atoms/stepper';
 
 afterEach(cleanup);
 
 describe('UX-16 소형 부품', () => {
+  it('Stepper는 지금 단계를 aria-current="step"으로, 지난 단계는 완료로 읽힌다', () => {
+    render(<Stepper steps={['가입 방법', '계정', '확인']} current={1} />);
+    expect(screen.getByText('2/3 단계')).toBeTruthy();
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((li) => li.getAttribute('data-state'))).toEqual(['done', 'current', 'todo']);
+    expect(items[1]!.getAttribute('aria-current')).toBe('step');
+    expect(items[0]!.textContent).toContain('(완료)');
+  });
   it('StatusBadge는 텍스트와 tone을 가진다', () => {
     render(<StatusBadge tone="success">동의 완료</StatusBadge>);
     expect(screen.getByText('동의 완료').getAttribute('data-tone')).toBe('success');
