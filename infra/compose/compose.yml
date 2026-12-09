@@ -89,6 +89,11 @@ services:
       BZ_SMTP_HOST: ${BZ_SMTP_HOST:-}
       # 공공데이터포털 인증키(질병코드·약 검색). 비우면 두 검색만 꺼진다
       BZ_DATA_GO_KR_KEY: ${BZ_DATA_GO_KR_KEY:-}
+      # 코드에프(CODEF) 미청구 조회. ID·비밀·공개키는 셋 다 주거나 셋 다 비운다(비우면 조회만 꺼진다). ENV 는 demo·prod
+      BZ_CODEF_CLIENT_ID: ${BZ_CODEF_CLIENT_ID:-}
+      BZ_CODEF_CLIENT_SECRET: ${BZ_CODEF_CLIENT_SECRET:-}
+      BZ_CODEF_PUBLIC_KEY: ${BZ_CODEF_PUBLIC_KEY:-}
+      BZ_CODEF_ENV: ${BZ_CODEF_ENV:-demo}
       BZ_SMTP_PORT: ${BZ_SMTP_PORT:-587}
       BZ_SMTP_SECURE: ${BZ_SMTP_SECURE:-0}
       BZ_SMTP_REQUIRE_TLS: ${BZ_SMTP_REQUIRE_TLS:-1}
