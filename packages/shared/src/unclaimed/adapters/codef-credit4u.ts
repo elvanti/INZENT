@@ -12,6 +12,11 @@ export interface CodefCredit4uData {
     resContractStatus: string;
     commStartDate: string;
     commEndDate: string; // YYYYMMDD 또는 '종신'
+    // 가진 보험 카드용(판정에는 안 쓴다). 해지·만기 등에서 빠져 올 수 있다
+    resContractor?: string;
+    resPremium?: string; // 1회 보험료
+    resPaymentCycle?: string;
+    resPaymentPeriod?: string;
     resCoverageLists: {
       resInsuredPerson: string;
       resCoverageName: string;
@@ -35,6 +40,13 @@ export interface CodefCredit4uData {
       resCoverageStatus: string;
     }[];
   }[];
+  /** 보장별 본인 금액 대 같은 연령대 평균(리포트용, 단위는 응답 그대로) */
+  resFlatRateStatisticsList?: {
+    resCoverageName: string;
+    resSelfCoverageAmt: string;
+    resAvgGroupCoverageAmt: string;
+    resCoverageCode?: string;
+  }[];
   resActualLossPaymentList?: {
     resCompanyNm: string;
     resPolicyNumber: string;
@@ -51,7 +63,7 @@ export interface CodefCredit4uData {
 }
 
 /** 내보험다보여는 이름 가운데를 *로 가린다. 길이와 첫·끝 글자가 같으면 같은 사람으로 본다. */
-function isInsured(masked: string, insuredName: string): boolean {
+export function isInsured(masked: string, insuredName: string): boolean {
   const m = [...masked.trim()];
   const n = [...insuredName.trim()];
   return m.length === n.length && m.length > 0 && m[0] === n[0] && m[m.length - 1] === n[n.length - 1];
@@ -66,15 +78,25 @@ function filled<T extends object>(row: T | null | undefined, keys: readonly (key
   for (const k of keys) (out as Record<keyof T, unknown>)[k] = str((row as Record<keyof T, unknown> | null)?.[k]);
   return out;
 }
+/** 있으면 문자열로 두고, 없거나 문자열이 아니면 키를 뺀다 */
+function opt<T extends object>(row: T | null | undefined, keys: readonly (keyof T)[]): Partial<T> {
+  const out: Partial<T> = {};
+  for (const k of keys) {
+    const v = (row as Record<keyof T, unknown> | null)?.[k];
+    if (typeof v === 'string') (out as Record<keyof T, unknown>)[k] = v;
+  }
+  return out;
+}
 type Flat = NonNullable<CodefCredit4uData['resFlatRateContractList']>[number];
 type Loss = NonNullable<CodefCredit4uData['resActualLossContractList']>[number];
 type Paid = NonNullable<CodefCredit4uData['resActualLossPaymentList']>[number];
-function clean(input: CodefCredit4uData | null | undefined): CodefCredit4uData {
+export function clean(input: CodefCredit4uData | null | undefined): CodefCredit4uData {
   const d = input ?? {};
   const head = ['resCompanyNm', 'resPolicyNumber', 'resInsuranceName'] as const;
   return {
     resFlatRateContractList: arr(d.resFlatRateContractList).map((c) => ({
       ...filled<Flat>(c, [...head, 'resContractStatus', 'commStartDate', 'commEndDate']),
+      ...opt(c, ['resContractor', 'resPremium', 'resPaymentCycle', 'resPaymentPeriod']),
       resCoverageLists: arr(c?.resCoverageLists).map((v) =>
         filled(v, [
           'resInsuredPerson',
@@ -97,6 +119,10 @@ function clean(input: CodefCredit4uData | null | undefined): CodefCredit4uData {
           'resCoverageStatus',
         ]),
       ),
+    })),
+    resFlatRateStatisticsList: arr(d.resFlatRateStatisticsList).map((v) => ({
+      ...filled(v, ['resCoverageName', 'resSelfCoverageAmt', 'resAvgGroupCoverageAmt']),
+      ...opt(v, ['resCoverageCode']),
     })),
     ...(d.resActualLossPaymentList
       ? {

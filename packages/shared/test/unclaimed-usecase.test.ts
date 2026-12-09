@@ -193,6 +193,8 @@ describe('공개 면', () => {
         'hiraPdfSource',
         'inferSilsonGeneration',
         'isInjuryKcd',
+        'contractsToCoveragePolicies',
+        'fromCodefContracts',
         'kcdInGroup',
         'normalizeInsurerName',
         'ruleFor',
