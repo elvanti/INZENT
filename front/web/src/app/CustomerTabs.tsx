@@ -1,12 +1,12 @@
-// 고객 상세의 탭 묶음 조합: 고객 제출본을 한 번 열어 [가입내역]·[미청구 보험금]·[고지의무]가 나눠 쓴다.
+// 고객 상세의 탭 묶음 조합: 고객 제출본을 한 번 열어 [가입내역]·[미청구 보험금]·[고지의무]·[자동차보험]이 나눠 쓴다.
 // 탭 내용은 각 feature 의 공개 면에서 가져온다(customers 가 직접 가져오면 순환이 된다).
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { Notice, Panel, Tabs } from '@inzent/ui';
+import { Notice, Tabs } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { TO_TABS } from '../features/customers';
 import { DisclosureTab } from '../features/disclosure';
-import { ContractCards, LinkPanel, UnclaimedTab, useCustomerSubmission } from '../features/unclaimed';
+import { CarCards, ContractCards, LinkPanel, UnclaimedTab, useCustomerSubmission } from '../features/unclaimed';
 
 const TABS = ['policies', 'unclaimed', 'disclosure', 'car'] as const;
 type Tab = (typeof TABS)[number];
@@ -64,11 +64,7 @@ export function CustomerTabs({ customerId, policies }: { customerId: string; pol
             {
               value: 'car',
               label: '자동차보험',
-              content: (
-                <Panel title="자동차보험">
-                  <p className={page.muted}>자동차보험 조회는 준비 중입니다.</p>
-                </Panel>
-              ),
+              content: <CarCards data={data} />,
             },
           ]}
         />

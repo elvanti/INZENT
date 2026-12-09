@@ -328,13 +328,13 @@ describe('/customers/:id 탭', () => {
     expect(await screen.findByText('다시 조회하면 가진 보험이 보입니다.')).toBeTruthy();
   });
 
-  it('?tab=disclosure 면 고지의무 탭, 자동차보험 탭은 준비 중', async () => {
+  it('?tab=disclosure 면 고지의무 탭, 자동차보험 탭은 옛 제출본이면 다시 조회 안내', async () => {
     await setup();
     renderApp(`/customers/${C1}?tab=disclosure`);
     await screen.findByRole('tablist', { name: '고객 조회 결과' });
     expect(selected()).toBe('고지의무');
     fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '자동차보험' }), { button: 0 });
-    expect(await screen.findByText('자동차보험 조회는 준비 중입니다.')).toBeTruthy();
+    expect(await screen.findByText('다시 조회하면 자동차보험이 보입니다.')).toBeTruthy();
     expect(selected()).toBe('자동차보험');
   });
 

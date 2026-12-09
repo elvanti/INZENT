@@ -47,6 +47,21 @@ export interface CodefCredit4uData {
     resAvgGroupCoverageAmt: string;
     resCoverageCode?: string;
   }[];
+  /** 자동차보험 계약(가진 보험 카드용, 판정에는 안 쓴다). 차명·차량번호는 빠져 올 수 있다 */
+  resCarContractList?: {
+    resCompanyNm: string;
+    resPolicyNumber: string;
+    resInsuranceName: string;
+    resContractStatus: string;
+    commStartDate: string;
+    commEndDate: string;
+    commCarName?: string;
+    resCarNo?: string;
+    resContractor?: string;
+    resPremium?: string;
+    resPaymentCycle?: string;
+    resCoverageLists: { resCoverageName: string; resCoverageAmount: string; resCoverageStatus: string }[];
+  }[];
   resActualLossPaymentList?: {
     resCompanyNm: string;
     resPolicyNumber: string;
@@ -89,6 +104,7 @@ function opt<T extends object>(row: T | null | undefined, keys: readonly (keyof 
 }
 type Flat = NonNullable<CodefCredit4uData['resFlatRateContractList']>[number];
 type Loss = NonNullable<CodefCredit4uData['resActualLossContractList']>[number];
+type Car = NonNullable<CodefCredit4uData['resCarContractList']>[number];
 type Paid = NonNullable<CodefCredit4uData['resActualLossPaymentList']>[number];
 export function clean(input: CodefCredit4uData | null | undefined): CodefCredit4uData {
   const d = input ?? {};
@@ -123,6 +139,13 @@ export function clean(input: CodefCredit4uData | null | undefined): CodefCredit4
     resFlatRateStatisticsList: arr(d.resFlatRateStatisticsList).map((v) => ({
       ...filled(v, ['resCoverageName', 'resSelfCoverageAmt', 'resAvgGroupCoverageAmt']),
       ...opt(v, ['resCoverageCode']),
+    })),
+    resCarContractList: arr(d.resCarContractList).map((c) => ({
+      ...filled<Car>(c, [...head, 'resContractStatus', 'commStartDate', 'commEndDate']),
+      ...opt(c, ['commCarName', 'resCarNo', 'resContractor', 'resPremium', 'resPaymentCycle']),
+      resCoverageLists: arr(c?.resCoverageLists).map((v) =>
+        filled(v, ['resCoverageName', 'resCoverageAmount', 'resCoverageStatus']),
+      ),
     })),
     ...(d.resActualLossPaymentList
       ? {

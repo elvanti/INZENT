@@ -62,6 +62,8 @@ describe('/unclaimed', () => {
     renderApp(`/unclaimed#t=${TOKEN}`);
     expect(await screen.findByLabelText(/^생년월일/)).toBeTruthy();
     expect(api.calls[0]!.body).toEqual({ token: TOKEN });
+    // 무엇을 가져가 어디에 쓰는지 고객에게 알린다(자동차보험 계약도 함께 간다)
+    expect(screen.getByText(/보험 계약\(자동차보험 포함\)을 불러와.*보장분석, 미청구 보험금, 계약 전 알릴 의무/)).toBeTruthy();
   });
 
   it('CODEF 설정이 없으면(공개키 null) 조회할 수 없다고 안내한다', async () => {

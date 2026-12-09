@@ -128,7 +128,7 @@ describe('fromCodefContracts', () => {
       ME,
     );
     expect(r.statistics).toEqual([{ name: '골절진단', selfAmount: '300', groupAverage: '380', code: 'A4301' }]);
-    expect(fromCodefContracts(null, ME)).toEqual({ contracts: [], statistics: [] });
+    expect(fromCodefContracts(null, ME)).toEqual({ contracts: [], statistics: [], cars: [] });
   });
 });
 
@@ -179,5 +179,53 @@ describe('contractsToCoveragePolicies', () => {
     );
     const policies = contractsToCoveragePolicies(contracts, { customerId: 'c1', master: SAMPLE_COVERAGE_MASTER, today: new Date('2026-12-09') });
     expect(policies[0]!.riders.map((r) => r.originalRawName)).toEqual(['질병수술비']);
+  });
+});
+
+describe('fromCodefContracts — 자동차보험', () => {
+  const car = (o: Record<string, unknown> = {}) => ({
+    resCompanyNm: '다라손해보험',
+    resPolicyNumber: '2026****',
+    resInsuranceName: '개인용자동차보험',
+    resContractStatus: '정상',
+    commStartDate: '20260301',
+    commEndDate: '20270301',
+    commCarName: '가나세단',
+    resCarNo: '12가****',
+    resPremium: '853,000',
+    resPaymentCycle: '일시납',
+    resPaymentPeriod: '일시납',
+    resContractor: '김*천',
+    resCoverageLists: [
+      { resCoverageName: '대인배상Ⅱ', resCoverageAmount: '무한', resCoverageStatus: '정상', resInsuredPerson: '김*천' },
+    ],
+    ...o,
+  });
+  const cars = (list: unknown) => fromCodefContracts({ resCarContractList: list } as CodefCredit4uData, ME).cars;
+
+  it('자동차보험 계약을 차명·차량번호·보험료·기간·담보와 함께 담는다(담보 금액은 원문 그대로)', () => {
+    expect(cars([car()])).toEqual([
+      {
+        insurerName: '다라손해',
+        productName: '개인용자동차보험',
+        policyNumber: '2026****',
+        carName: '가나세단',
+        carNo: '12가****',
+        contractor: '김*천',
+        status: '정상',
+        active: true,
+        startDate: '2026-03-01',
+        endDate: '2027-03-01',
+        premium: 853000,
+        paymentCycle: '일시납',
+        coverages: [{ name: '대인배상Ⅱ', amount: '무한', status: '정상' }],
+      },
+    ]);
+  });
+
+  it('목록이 없으면 빈 목록, 차량번호·차명이 빠지면 null, 해지는 active=false', () => {
+    expect(cars(undefined)).toEqual([]);
+    const c = cars([car({ resCarNo: undefined, commCarName: '', resContractStatus: '해지', resCoverageLists: undefined })])[0]!;
+    expect(c).toMatchObject({ carNo: null, carName: null, active: false, coverages: [] });
   });
 });

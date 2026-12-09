@@ -277,8 +277,9 @@ export function CustomerSteps() {
       ) : null}
       {info && (phase === 'verify' || phase === 'steps') ? (
         <Notice>
-          {info.customerName} 님의 진료 내역(최근 5년)과 보험 계약을 불러와 담당 설계사에게 보냅니다. 미청구 보험금과
-          계약 전 알릴 의무(고지의무) 확인에 씁니다. {new Date(info.expiresAt).toLocaleString('ko-KR')}까지 유효합니다.
+          {info.customerName} 님의 진료 내역(최근 5년)과 보험 계약(자동차보험 포함)을 불러와 담당 설계사에게 보냅니다.
+          보장분석, 미청구 보험금, 계약 전 알릴 의무(고지의무) 확인에 씁니다.{' '}
+          {new Date(info.expiresAt).toLocaleString('ko-KR')}까지 유효합니다.
         </Notice>
       ) : null}
 

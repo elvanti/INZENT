@@ -19,4 +19,9 @@ export type { CodefHiraData } from './adapters/codef-hira.js';
 export { fromCodefCredit4u, tidyPolicies } from './adapters/codef-credit4u.js';
 export type { CodefCredit4uData } from './adapters/codef-credit4u.js';
 export { contractsToCoveragePolicies, fromCodefContracts, isActiveStatus } from './adapters/codef-contracts.js';
-export type { CoverageStatistic, InsuranceContract, InsuranceContractRider } from './adapters/codef-contracts.js';
+export type {
+  CarContract,
+  CoverageStatistic,
+  InsuranceContract,
+  InsuranceContractRider,
+} from './adapters/codef-contracts.js';

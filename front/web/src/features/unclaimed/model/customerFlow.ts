@@ -16,6 +16,7 @@ import {
   fromCodefHira,
   type CoverageStatistic,
   type HiraHistory,
+  type CarContract,
   type InsuranceContract,
 } from '@inzent/shared';
 import { codefMessage } from './codefMessages';
@@ -238,12 +239,12 @@ export interface SubmissionV2 {
   medical: { lists: HiraLists[]; range: { from: string; to: string } };
   insurance: InsurancePart;
 }
-/** v2 + 고객이 가진 보험(카드·보장분석)과 보장별 연령대 통계(리포트용) */
+/** v2 + 고객이 가진 보험(카드·보장분석)과 보장별 연령대 통계(리포트용). cars 는 2026-12-09 뒤 제출본에만 있다 */
 export interface SubmissionV3 {
   version: 3;
   fetchedAt: string;
   medical: SubmissionV2['medical'];
-  insurance: InsurancePart & { contracts: InsuranceContract[]; statistics: CoverageStatistic[] };
+  insurance: InsurancePart & { contracts: InsuranceContract[]; statistics: CoverageStatistic[]; cars?: CarContract[] };
 }
 export type UnclaimedSubmission = SubmissionV1 | SubmissionV2 | SubmissionV3;
 
@@ -284,4 +285,8 @@ export function hiraHistoryOf(sub: UnclaimedSubmission): HiraHistory | null {
 /** 가진 보험 계약. v3 전 제출본은 null(다시 조회 필요) */
 export function contractsOf(sub: UnclaimedSubmission): InsuranceContract[] | null {
   return sub.version === 3 ? sub.insurance.contracts : null;
+}
+/** 자동차보험 계약. 담기 전 제출본은 null(다시 조회 필요) */
+export function carsOf(sub: UnclaimedSubmission): CarContract[] | null {
+  return sub.version === 3 ? (sub.insurance.cars ?? null) : null;
 }

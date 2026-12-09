@@ -50,6 +50,25 @@ export interface InsuranceContract {
   riders: InsuranceContractRider[];
 }
 
+/** 자동차보험 계약(내보험다보여). 담보 금액은 '무한'·'1억원'처럼 글이라 원문 그대로 둔다 */
+export interface CarContract {
+  insurerName: string;
+  productName: string;
+  policyNumber: string;
+  carName: string | null;
+  /** 내보험다보여가 가린 그대로 */
+  carNo: string | null;
+  contractor: string | null;
+  status: string;
+  active: boolean;
+  startDate: string | null;
+  endDate: string | null;
+  /** 1회 보험료(원) */
+  premium: number | null;
+  paymentCycle: string | null;
+  coverages: { name: string; amount: string; status: string }[];
+}
+
 export interface CoverageStatistic {
   name: string;
   /** 응답 단위 그대로(문서 예시상 만원으로 보임, 리포트 작업 때 확인) */
@@ -81,7 +100,7 @@ export function monthlyPremiumOf(premium: number | null, cycle: string | null): 
 export function fromCodefContracts(
   input: CodefCredit4uData | null | undefined,
   insuredName: string,
-): { contracts: InsuranceContract[]; statistics: CoverageStatistic[] } {
+): { contracts: InsuranceContract[]; statistics: CoverageStatistic[]; cars: CarContract[] } {
   const data = clean(input);
   const contracts: InsuranceContract[] = [];
 
@@ -154,7 +173,26 @@ export function fromCodefContracts(
     groupAverage: s.resAvgGroupCoverageAmt,
     code: orNull(s.resCoverageCode),
   }));
-  return { contracts, statistics };
+  const cars = (data.resCarContractList ?? []).map((c) => ({
+    insurerName: normalizeInsurerName(c.resCompanyNm),
+    productName: c.resInsuranceName,
+    policyNumber: c.resPolicyNumber,
+    carName: orNull(c.commCarName),
+    carNo: orNull(c.resCarNo),
+    contractor: orNull(c.resContractor),
+    status: c.resContractStatus,
+    active: isActiveStatus(c.resContractStatus),
+    startDate: date(c.commStartDate),
+    endDate: date(c.commEndDate),
+    premium: amount(c.resPremium ?? ''),
+    paymentCycle: orNull(c.resPaymentCycle),
+    coverages: c.resCoverageLists.map((v) => ({
+      name: v.resCoverageName,
+      amount: v.resCoverageAmount.trim(),
+      status: v.resCoverageStatus,
+    })),
+  }));
+  return { contracts, statistics, cars };
 }
 
 /** 보장분석 입력: 살아 있고 본인이 피보험자인 계약의 본인 특약만 */

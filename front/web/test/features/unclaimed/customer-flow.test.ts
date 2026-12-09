@@ -4,7 +4,7 @@ import {
   checkCredit4uId,
   buildSubmission,
   checkCredit4uPassword,
-  contractsOf,
+  carsOf, contractsOf,
   hiraHistoryOf,
   medicalOf,
   lookbackRange,
@@ -143,6 +143,9 @@ describe('제출본 v3 읽기(spec §10)', () => {
       { resCompanyNm: '가나생명', resPolicyNumber: '2023****', resInsuranceName: '(무)가나건강', resContractStatus: '정상', commStartDate: '20230412', commEndDate: '20680412', resPremium: '52300', resPaymentCycle: '월납', resPaymentPeriod: '20년', resCoverageLists: [{ resInsuredPerson: '홍*동', resCoverageName: '질병수술비', resCoverageAmount: '300000', resAgreementType: '수술', resCoverageStatus: '정상' }] },
     ],
     resFlatRateStatisticsList: [{ resCoverageName: '골절진단', resSelfCoverageAmt: '300', resAvgGroupCoverageAmt: '380' }],
+    resCarContractList: [
+      { resCompanyNm: '다라손해보험', resPolicyNumber: '2026****', resInsuranceName: '개인용자동차보험', resContractStatus: '정상', commStartDate: '20260301', commEndDate: '20270301', commCarName: '가나세단', resCarNo: '12가****', resPremium: '853000', resPaymentCycle: '일시납', resCoverageLists: [{ resCoverageName: '대인배상Ⅱ', resCoverageAmount: '무한', resCoverageStatus: '정상' }] },
+    ],
   };
   const sub = buildSubmission(hira, credit4u, { insuredName: '홍길동', range: { from: '2021-12-08', to: '2026-12-08' }, matcher, now: new Date('2026-12-08T00:00:00Z') });
   it('미청구 입력과 고지의무 입력을 같은 조회에서 만든다', () => {
@@ -154,6 +157,12 @@ describe('제출본 v3 읽기(spec §10)', () => {
     expect(contractsOf(sub)).toHaveLength(1);
     expect(contractsOf(sub)![0]).toMatchObject({ productName: '(무)가나건강', monthlyPremium: 52300, insuredIsSelf: true });
     expect(sub.insurance.statistics[0]!.name).toBe('골절진단');
+  });
+  it('같은 내보험다보여 응답의 자동차보험 계약도 담고, 담기 전 제출본은 carsOf 가 null', () => {
+    expect(carsOf(sub)).toEqual([expect.objectContaining({ carName: '가나세단', carNo: '12가****', premium: 853000 })]);
+    const before = { ...sub.insurance };
+    delete before.cars;
+    expect(carsOf({ ...sub, insurance: before })).toBeNull();
   });
   it('contractsOf 는 v2 에 null, v2 도 고지의무 이력을 낸다', () => {
     const { policies, payments, skipped } = sub.insurance;
