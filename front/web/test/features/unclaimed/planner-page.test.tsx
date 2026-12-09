@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
@@ -348,6 +348,40 @@ describe('/customers/:id 탭', () => {
     fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '미청구 보험금' }), { button: 0 });
     expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
     expect(inputKeyGets).toBe(1);
+  });
+
+  it('미청구 탭을 다녀와도 결정을 다시 불러오지 않는다(한 번 연 탭은 그대로 둔다)', async () => {
+    const api = await setup();
+    renderApp(`/customers/${C1}?tab=unclaimed`);
+    await screen.findByRole('heading', { name: /^실손 · 청구 가능/ });
+    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '가입내역' }), { button: 0 });
+    await screen.findByText('다시 조회하면 가진 보험이 보입니다.');
+    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '미청구 보험금' }), { button: 0 });
+    await screen.findByRole('heading', { name: /^실손 · 청구 가능/ });
+    expect(api.calls.filter((c) => c.key === `GET /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(1);
+  });
+
+  it('열지 않은 탭은 그리지 않는다(미청구 탭을 안 열면 결정을 불러오지 않는다)', async () => {
+    const api = await setup();
+    renderApp(`/customers/${C1}`);
+    await screen.findByText('다시 조회하면 가진 보험이 보입니다.');
+    expect(api.calls.filter((c) => c.key === `GET /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(0);
+  });
+
+  it('[미청구 보험금 찾기] 버튼은 미청구 탭을 열고 탭 묶음으로 화면을 옮긴다', async () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    await setup();
+    renderApp(`/customers/${C1}`);
+    await screen.findByRole('tablist', { name: '고객 조회 결과' });
+    expect(scroll).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '미청구 보험금 찾기' }));
+    await waitFor(() => expect(selected()).toBe('미청구 보험금'));
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
   });
 });
 

@@ -27,6 +27,12 @@
   outline: var(--focus-ring-width) solid var(--color-focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
+/* 탭 내용은 Tab 키로 들어오는 자리(tabIndex 0)라 들어온 것이 보여야 한다 */
 .content:focus-visible {
-  outline: none;
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-sm);
+}
+.content[hidden] {
+  display: none;
 }

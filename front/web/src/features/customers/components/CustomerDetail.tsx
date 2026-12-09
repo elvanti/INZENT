@@ -31,6 +31,9 @@ import { ConsentsPanel, CustomerClaimsPanel, PoliciesPanel, RelationsPanel } fro
  * app 이 조합해 넘긴다(그 feature 들이 customers 를 가져다 써서, 여기서 가져오면 순환이 된다).
  * policies: 이 feature 의 손 입력 계약 목록 — [가입내역] 탭 아래에 둔다.
  */
+/** 특정 탭을 열며 고객 상세로 올 때 넘기는 주소 상태. 탭 묶음이 받아 그 자리까지 화면을 내린다 */
+export const TO_TABS = { toTabs: true } as const;
+
 export type CustomerTabsRender = (customerId: string, slots: { policies: ReactNode }) => ReactNode;
 
 /** 고객 상세. 민감 정보 열람·저장 전 재인증은 security 공개 면의 useStepUp을 직접 쓴다 */
@@ -88,7 +91,10 @@ export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: Cu
         title={c.name}
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}?tab=unclaimed`)}>
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/customers/${c.id}?tab=unclaimed`, { state: TO_TABS })}
+            >
               미청구 보험금 찾기
             </Button>
             <Button variant="secondary" onClick={() => navigate(`/binder?customer=${c.id}`)}>

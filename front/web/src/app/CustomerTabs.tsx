@@ -1,9 +1,10 @@
 // 고객 상세의 탭 묶음 조합: 고객 제출본을 한 번 열어 [가입내역]·[미청구 보험금]·[고지의무]가 나눠 쓴다.
 // 탭 내용은 각 feature 의 공개 면에서 가져온다(customers 가 직접 가져오면 순환이 된다).
-import type { ReactNode } from 'react';
-import { Navigate, useParams, useSearchParams } from 'react-router';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Navigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { Notice, Panel, Tabs } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
+import { TO_TABS } from '../features/customers';
 import { DisclosureTab } from '../features/disclosure';
 import { ContractCards, LinkPanel, UnclaimedTab, useCustomerSubmission } from '../features/unclaimed';
 
@@ -16,6 +17,12 @@ export function CustomerTabs({ customerId, policies }: { customerId: string; pol
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
   const tab: Tab = isTab(raw) ? raw : 'policies';
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const toTabs = (location.state as { toTabs?: boolean } | null)?.toTabs === true;
+  useEffect(() => {
+    if (toTabs) tabsRef.current?.scrollIntoView({ block: 'start' });
+  }, [toTabs, location.key]);
   const choose = (v: Tab) =>
     setParams(
       (p) => {
@@ -32,34 +39,40 @@ export function CustomerTabs({ customerId, policies }: { customerId: string; pol
           {data.message}
         </Notice>
       ) : null}
-      <Tabs
-        aria-label="고객 조회 결과"
-        value={tab}
-        onValueChange={choose}
-        items={[
-          {
-            value: 'policies',
-            label: '가입내역',
-            content: (
-              <div className={page.stack}>
-                <ContractCards customerId={customerId} data={data} />
-                {policies}
-              </div>
-            ),
-          },
-          { value: 'unclaimed', label: '미청구 보험금', content: <UnclaimedTab customerId={customerId} data={data} /> },
-          { value: 'disclosure', label: '고지의무', content: <DisclosureTab data={data} /> },
-          {
-            value: 'car',
-            label: '자동차보험',
-            content: (
-              <Panel title="자동차보험">
-                <p className={page.muted}>자동차보험 조회는 준비 중입니다.</p>
-              </Panel>
-            ),
-          },
-        ]}
-      />
+      <div ref={tabsRef}>
+        <Tabs
+          aria-label="고객 조회 결과"
+          value={tab}
+          onValueChange={choose}
+          items={[
+            {
+              value: 'policies',
+              label: '가입내역',
+              content: (
+                <div className={page.stack}>
+                  <ContractCards customerId={customerId} data={data} />
+                  {policies}
+                </div>
+              ),
+            },
+            {
+              value: 'unclaimed',
+              label: '미청구 보험금',
+              content: <UnclaimedTab customerId={customerId} data={data} />,
+            },
+            { value: 'disclosure', label: '고지의무', content: <DisclosureTab data={data} /> },
+            {
+              value: 'car',
+              label: '자동차보험',
+              content: (
+                <Panel title="자동차보험">
+                  <p className={page.muted}>자동차보험 조회는 준비 중입니다.</p>
+                </Panel>
+              ),
+            },
+          ]}
+        />
+      </div>
     </div>
   );
 }
@@ -72,5 +85,5 @@ export const renderCustomerTabs = (customerId: string, slots: { policies: ReactN
 /** 옛 주소 /customers/:id/unclaimed(청구 작성에서 돌아오는 길·알림 링크) → 고객 상세 [미청구 보험금] 탭 */
 export function UnclaimedRedirect() {
   const { id = '' } = useParams();
-  return <Navigate replace to={`/customers/${id}?tab=unclaimed`} />;
+  return <Navigate replace to={`/customers/${id}?tab=unclaimed`} state={TO_TABS} />;
 }
