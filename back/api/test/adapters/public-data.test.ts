@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DataGoKrClient,
   PublicDataError,
@@ -68,6 +68,14 @@ describe('DataGoKrClient 요청', () => {
     const p = urls.map((u) => Object.fromEntries(u.searchParams));
     expect(p[0]).toMatchObject({ serviceKey: 'KEY+/=', diseaseType: 'SICK_CD', sickType: '1', searchText: 'I10', medTp: '1' });
     expect(p[1]).toMatchObject({ diseaseType: 'SICK_NM', sickType: '2', searchText: '고혈압', pageNo: '2' });
+  });
+  it('제한 시간: 느린 질병명 검색(실측 23초)은 기다리고 nginx(60초)보다는 먼저 끊는다', async () => {
+    const spy = vi.spyOn(AbortSignal, 'timeout');
+    await new DataGoKrClient('K', capture(DISEASE_XML).f).searchDiseases('고혈압', 1);
+    const ms = spy.mock.calls[0]![0];
+    spy.mockRestore();
+    expect(ms).toBeGreaterThanOrEqual(30_000);
+    expect(ms).toBeLessThan(60_000);
   });
   it('약: ServiceKey(대문자)·type=json, XML 오류 본문·HTTP 오류는 PublicDataError', async () => {
     const ok = capture(JSON.stringify(DRUG));
