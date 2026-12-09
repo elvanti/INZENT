@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { CarContract } from '@inzent/shared';
-import { CarCards } from '../../../src/features/unclaimed/components/CarCards';
+import { CarCards } from '../../../src/features/car-insurance';
 import type { UnclaimedSubmission } from '../../../src/features/unclaimed/model/customerFlow';
 import type { CustomerSubmission } from '../../../src/features/unclaimed/useCustomerSubmission';
 

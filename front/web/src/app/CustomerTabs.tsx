@@ -6,9 +6,10 @@ import { Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { Notice, Panel, Tabs } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { BinderTab } from '../features/binder';
+import { CarCards } from '../features/car-insurance';
 import { TO_TABS } from '../features/customers';
 import { DisclosureTab } from '../features/disclosure';
-import { CarCards, ContractCards, LinkButton, UnclaimedTab, useCustomerSubmission } from '../features/unclaimed';
+import { ContractCards, LinkButton, UnclaimedTab, useCustomerSubmission } from '../features/unclaimed';
 
 const TABS = ['policies', 'unclaimed', 'disclosure', 'car', 'claims', 'relations', 'binder'] as const;
 type Tab = (typeof TABS)[number];
