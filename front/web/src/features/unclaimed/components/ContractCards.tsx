@@ -1,0 +1,104 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { formatExactWon, type InsuranceContract } from '@inzent/shared';
+import { Badge, Button, Panel } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
+import { contractsOf } from '../model/customerFlow';
+import type { CustomerSubmission } from '../useCustomerSubmission';
+import styles from './ContractCards.module.css';
+
+/** 카드에 처음 보이는 특약 줄 수 */
+const FIRST_RIDERS = 5;
+
+function premiumText(c: InsuranceContract): string {
+  if (c.premium === null) return '보험료 정보 없음';
+  const cycle = c.paymentCycle ?? '';
+  const head = /월/.test(cycle) ? `월 ${formatExactWon(c.premium)}` : formatExactWon(c.premium);
+  return [head, cycle, c.paymentPeriod ? `${c.paymentPeriod}납` : ''].filter(Boolean).join(' · ');
+}
+
+function ContractCard({ c }: { c: InsuranceContract }) {
+  const [all, setAll] = useState(false);
+  const riders = all ? c.riders : c.riders.slice(0, FIRST_RIDERS);
+  const more = c.riders.length - FIRST_RIDERS;
+  return (
+    <li className={styles.card} aria-label={`${c.insurerName} ${c.productName}`}>
+      <div className={styles.head}>
+        <span className={styles.insurer}>{c.insurerName}</span>
+        <Badge tone={c.active ? 'success' : 'neutral'}>{c.status || '정상'}</Badge>
+        {c.insuredIsSelf ? null : <Badge tone="info">피보험자 다름</Badge>}
+        {c.renewal ? <Badge tone="neutral">갱신형</Badge> : null}
+      </div>
+      <p className={styles.name}>{c.productName}</p>
+      <p className={styles.meta}>
+        {c.startDate ?? '시작일 모름'} ~ {c.endDate ?? '종신'}
+      </p>
+      <p className={styles.meta}>{premiumText(c)}</p>
+      {riders.length ? (
+        <ul className={styles.riders} aria-label="특약">
+          {riders.map((r, i) => (
+            <li key={i}>
+              {r.name} · {formatExactWon(r.amount)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {!all && more > 0 ? (
+        <div>
+          <Button variant="ghost" onClick={() => setAll(true)}>
+            특약 {more}개 더 보기
+          </Button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** [가입내역] 탭: 고객 링크 조회(내보험다보여)로 받은 가진 보험 카드 */
+export function ContractCards({ customerId, data }: { customerId: string; data: CustomerSubmission }) {
+  const title = '가진 보험';
+  if (data.kind === 'loading') return <p role="status">가진 보험을 여는 중…</p>;
+  if (data.kind === 'error') return null; // 오류는 탭 묶음이 한 번만 알린다
+  const contracts = data.kind === 'ok' ? contractsOf(data.submission) : null;
+  if (!contracts)
+    return (
+      <Panel title={title}>
+        <p className={page.muted}>
+          {data.kind === 'none'
+            ? '고객 링크로 조회하면 가진 보험이 여기에 나옵니다.'
+            : '다시 조회하면 가진 보험이 보입니다.'}
+        </p>
+      </Panel>
+    );
+  const live = contracts.filter((c) => c.active);
+  const ended = contracts.filter((c) => !c.active);
+  const monthly = live.filter((c) => c.insuredIsSelf).reduce((a, c) => a + (c.monthlyPremium ?? 0), 0);
+  const fetched = data.kind === 'ok' ? data.submission.fetchedAt.slice(0, 10) : '';
+  return (
+    <Panel title={title}>
+      <div className={page.stack}>
+        <p className={page.muted}>
+          {`가진 보험 · 내보험다보여 ${fetched} 조회 · 정상 ${live.length}건 · 월 보험료 합계 ${formatExactWon(monthly)}`}
+        </p>
+        <ul className={styles.list} aria-label="정상 계약">
+          {live.map((c, i) => (
+            <ContractCard key={i} c={c} />
+          ))}
+        </ul>
+        {ended.length ? (
+          <details>
+            <summary>해지·만기 계약 {ended.length}건</summary>
+            <ul className={styles.list} aria-label="해지·만기 계약">
+              {ended.map((c, i) => (
+                <ContractCard key={i} c={c} />
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        <p>
+          <Link to={`/coverage?customer=${customerId}`}>이 조회 결과로 보장분석 →</Link>
+        </p>
+      </div>
+    </Panel>
+  );
+}
