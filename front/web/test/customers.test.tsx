@@ -124,14 +124,14 @@ describe('고객 상세', () => {
     renderApp(`/customers/${C1}`);
     expect(await screen.findByRole('heading', { name: '홍길동' })).toBeTruthy();
     expect(screen.getByText('010-****-5678')).toBeTruthy();
-    expect(screen.getByText(/2단계 인증과 이 기기의 암호 키 등록이 필요/)).toBeTruthy();
+    expect(screen.getByText(/이 기기의 키를 등록하면 진료 메모가 보입니다/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '고객 삭제' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '삭제' }));
     expect(await screen.findByRole('heading', { name: '고객' })).toBeTruthy();
     expect(api.calls.map((c) => c.key)).toContain(`DELETE /v1/customers/${C1}`);
   });
 
-  it('진료 메모: 이 기기에서 암호화 → 서버엔 봉투만 → 다시 열면 이 기기 키로 복호화', async () => {
+  it('진료 메모: 일반 칸처럼 바로 보이고 [수정]으로 고침(재인증 없음) — 저장은 이 기기에서 암호화해 봉투만, 다시 열면 이 기기 키로 복호화', async () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
     signedIn(fresh());
@@ -148,18 +148,23 @@ describe('고객 상세', () => {
       [`GET /v1/customers/${C1}/sensitive`]: () => [200, { rrnEnc: null, ...stored }],
     });
     renderApp(`/customers/${C1}`);
-    fireEvent.click(await screen.findByRole('button', { name: '새로 쓰기' }));
-    type('진료 메모', NOTE);
-    fireEvent.click(screen.getByRole('button', { name: '암호화해 저장' }));
-    // 열어 보지 않고 저장하면 다시 잠긴 상태(FN-057 검토 H1: 열지 않은 값을 빈 값으로 착각하지 않게)
-    await screen.findByRole('button', { name: '보기' });
+    const edit = async () => {
+      const panel = (await screen.findByRole('heading', { name: '진료 메모' })).closest('section')!;
+      await waitFor(() => expect((within(panel).getByRole('button', { name: '수정' }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(within(panel).getByRole('button', { name: '수정' }));
+    };
+    await edit();
+    fireEvent.change(screen.getByRole('textbox', { name: '진료 메모' }), { target: { value: NOTE } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText(NOTE, { selector: 'p' })).toBeTruthy();
     const put = api.calls.find((c) => c.key.startsWith('PUT'))!;
     expect(JSON.stringify(put.body)).not.toContain('요추');
     expect(put.body).toMatchObject({ version: 1 });
-    expect(screen.queryByText(NOTE)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '보기' }));
-    expect(await screen.findByText(NOTE)).toBeTruthy();
-    await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/customers/${C1}/sensitive`)).toBe(true));
+    expect(screen.queryByRole('dialog')).toBeNull(); // 재인증 창 없음
+    // 다시 열면 서버 봉투를 이 기기 키로 풀어 바로 보인다
+    cleanup();
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByText(NOTE, { selector: 'p' })).toBeTruthy();
   });
 
   it('주민번호 13자리 입력: 앞 6자리·뒤 첫 숫자를 먼저 고객 정보로 저장(생년월일·성별은 서버가 정함) → 그 버전으로 암호화', async () => {
@@ -173,12 +178,13 @@ describe('고객 상세', () => {
       [`PATCH /v1/customers/${C1}`]: () => [200, { ...bare, birthDate: '1990-01-01', gender: 'M', rrnMasked: '900101-1******', version: 2 }],
       [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] }],
       [`PUT /v1/customers/${C1}/sensitive`]: () => [200, { id: C1, version: 3, hasRrn: true, hasMedicalNote: false }],
+      [`GET /v1/customers/${C1}/sensitive`]: () => [200, { rrnEnc: null, medicalNoteEnc: null, wraps: [] }],
     });
     renderApp(`/customers/${C1}`);
     fireEvent.click(await screen.findByRole('button', { name: '주민번호 13자리 입력' }));
     type('주민등록번호 앞 6자리', '900101');
     type('주민등록번호 뒤 7자리', '1234567');
-    fireEvent.click(screen.getByRole('button', { name: '암호화해 저장' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('PUT'))).toBe(true));
     const keys = api.calls.map((c) => c.key);
     expect(keys.indexOf(`PATCH /v1/customers/${C1}`)).toBeLessThan(keys.indexOf(`PUT /v1/customers/${C1}/sensitive`));

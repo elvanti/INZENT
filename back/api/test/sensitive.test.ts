@@ -112,10 +112,14 @@ describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기
     expect((await t.pg.query(`select 1 from audit.audit_log where action = 'sensitive_fetch' and entity_id = $1`, [customerId])).rows).toHaveLength(1);
   });
 
-  it('문지기: MFA가 오래되면 403 mfa_required, 기기 없는 세션은 403 device_required', async () => {
+  it('문지기: MFA가 오래되면 주민번호는 빼고(rrnEnc null) 진료 메모만, 기기 없는 세션은 403 device_required', async () => {
     t.clock.now += 6 * 60_000;
     const stale = (await call('POST', `/devices/${P.deviceId}/use`, P.fresh)).json().accessToken; // 같은 mfa_at, 시간만 지남
-    expect((await call('GET', `/customers/${customerId}/sensitive`, stale)).json().error.code).toBe('mfa_required');
+    // 2026-12-09 사용자 결정: 진료 메모·계좌는 재인증 없이, 주민번호는 최근 MFA가 있을 때만
+    const r = await call('GET', `/customers/${customerId}/sensitive`, stale);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().rrnEnc).toBeNull();
+    expect(r.json().wraps).toEqual([]);
     expect((await call('GET', `/customers/${customerId}/sensitive`, ownerToken)).json().error.code).toBe('device_required');
     t.clock.now += 30_000;
     P.fresh = (await call('POST', '/auth/totp/verify', stale, { code: totpAt(P.totp, totpStep(t.clock.now)) })).json().accessToken;
@@ -174,6 +178,12 @@ describe('고객 계좌 저장·읽기·삭제', () => {
     const w = s.wraps[0];
     const dek = await unwrapDek({ alg: w.alg, enc: unb64(w.enc), wrappedDek: unb64(w.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId, dataKeyId: w.dataKeyId });
     expect(new TextDecoder().decode(await decryptField(dek, { tenantId, fieldTypeId: 2 }, unb64(s.accountEnc)))).toBe(ACC);
+    // 계좌는 MFA가 오래돼도 읽힌다(2026-12-09)
+    t.clock.now += 6 * 60_000;
+    const stale = (await call('POST', `/devices/${P.deviceId}/use`, P.fresh)).json().accessToken;
+    expect((await call('GET', `/customers/${customerId}/accounts/${accountId}/sensitive`, stale)).statusCode).toBe(200);
+    t.clock.now += 30_000;
+    P.fresh = (await call('POST', '/auth/totp/verify', stale, { code: totpAt(P.totp, totpStep(t.clock.now)) })).json().accessToken;
     expect((await t.app.inject({ method: 'DELETE', url: `/v1/customers/${customerId}/accounts/${accountId}`, headers: bearer(P.fresh) })).statusCode).toBe(204);
     expect((await call('GET', `/customers/${customerId}/accounts`, P.fresh)).json().items).toEqual([]);
   });

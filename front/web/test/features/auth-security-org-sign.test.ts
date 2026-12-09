@@ -40,7 +40,8 @@ describe('정적 단언', () => {
     expect(read(join(SRC, 'features/claims/ClaimDetailPage.tsx'))).not.toMatch(/\/sign'|SigningUi|signing=/);
     expect(read(join(SRC, 'features/customers/CustomerDetailPage.tsx'))).not.toMatch(/\/security'|ensureStepUp/);
     expect(read(join(SRC, 'features/claims/components/ClaimDetail.tsx'))).toContain("from '../../sign'");
-    expect(read(join(SRC, 'features/customers/components/CustomerDetail.tsx'))).toContain("from '../../security'");
+    // 진료 메모·계좌는 재인증 없이 보이므로(2026-12-09) 고객 상세는 security 를 쓰지 않는다. 증권 파일 받기가 쓴다
+    expect(read(join(SRC, 'features/customers/components/RecordPanels.tsx'))).toContain("from '../../security'");
   });
   it('L5 errorOf는 platform/api, Flow는 state/store에 있고 claims·customers가 그것을 쓴다', () => {
     expect(read(join(SRC, 'platform/api/errors.ts'))).toMatch(/export function errorOf/);

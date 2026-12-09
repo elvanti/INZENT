@@ -2,22 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import { DRIVING_TYPE_LABELS, maskPhone } from '@inzent/shared';
-import {
-  Badge,
-  Button,
-  Dialog,
-  MaskedText,
-  Notice,
-  PageHeader,
-  Panel,
-  SensitiveField,
-  Textarea,
-  useToast,
-} from '@inzent/ui';
+import { Button, Dialog, Notice, PageHeader, Panel, SensitiveField, Textarea, useToast } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
-import { useStepUp } from '../../security';
 import { errorOf } from '../../../platform/api/errors';
 import { useDeleteCustomerMutation, useGetCustomerQuery, useGetFeaturesQuery, useUpdateCustomerMutation } from '../api';
 import { readSensitive, writeSensitive, type SensitiveValues } from '../flows';
@@ -26,6 +14,7 @@ import { AccountsPanel } from './AccountsPanel';
 import { fieldsWithRrn } from './CustomerForm';
 import { ConsentState } from './ConsentState';
 import { CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
+import styles from './customers.module.css';
 
 /**
  * 고객 상세 아래 탭 묶음을 그리는 함수. 탭 내용(가입내역·미청구·고지의무)은 다른 feature 라
@@ -43,7 +32,7 @@ export type CustomerTabsRender = (
 /** 머리줄 [수정] 옆에 붙는 다른 feature 의 버튼(예: 미청구 조회 [링크 만들기]). app 이 조합해 넘긴다 */
 export type CustomerActionsRender = (customerId: string) => ReactNode;
 
-/** 고객 상세. 민감 정보 열람·저장 전 재인증은 security 공개 면의 useStepUp을 직접 쓴다 */
+/** 고객 상세 */
 export function CustomerDetail({
   id,
   renderTabs,
@@ -171,9 +160,11 @@ export function CustomerDetail({
   );
 }
 
-/** 진료 메모(항상)·주민번호 전체(조직이 저장을 켠 경우, N1)를 이 기기에서 암호화·복호화 */
+/**
+ * 진료 메모(항상)·주민번호 전체(조직이 저장을 켠 경우, N1). 저장은 이 기기 키로 암호화하지만 화면에서는 일반 칸처럼
+ * 바로 보이고 바로 고친다(2026-12-09 사용자 결정: 재인증 없이). 주민번호 전체 열람은 여전히 재인증이 필요해 여기서는 입력만 한다.
+ */
 function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
-  const ensureStepUp = useStepUp();
   const dispatch = useAppDispatch();
   const sec = useAppSelector((s) => selectSession(s).me?.security);
   const features = useGetFeaturesQuery();
@@ -185,26 +176,27 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
   const [rrn, setRrn] = useState('');
   const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
-  // 화면을 떠나면 평문을 버린다
-  useEffect(() => () => setValues(null), []);
-  const ready = Boolean(sec?.totpEnabled && sec.sessionDeviceId);
+  const ready = Boolean(sec?.sessionDeviceId);
 
-  const open = async () => {
-    setError(null);
-    if (!(await ensureStepUp())) return;
-    setBusy(true);
-    try {
-      setValues(await dispatch(readSensitive(customer.id)));
-    } catch (e) {
-      setError(operationError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  // 보낼 항목만 정한다. 입력도 없고 열어 본 기존 메모도 없으면 메모는 보내지 않는다(빈 값이 기존 메모를 덮거나 재입력 표시를 닫지 않게)
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    dispatch(readSensitive(customer.id)).then(
+      (v) => live && setValues(v),
+      (e: unknown) => live && setError(operationError(e)),
+    );
+    // 화면을 떠나면 평문을 버린다
+    return () => {
+      live = false;
+      setValues(null);
+    };
+  }, [ready, customer.id, dispatch]);
+
+  // 보낼 항목만 정한다. 입력도 없고 기존 메모도 없으면 메모는 보내지 않는다(빈 값이 기존 메모를 덮거나 재입력 표시를 닫지 않게)
   const writeNote = Boolean(note || values?.medicalNote);
   const writeRrn = rrnEnabled && rrn.length === 13;
   const canSave = (writeNote || writeRrn) && !(rrnEnabled && rrn.length > 0 && !writeRrn);
+  const edit = () => (setNote(values?.medicalNote ?? ''), setEditing(true));
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -225,8 +217,7 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
           ...(writeRrn ? { rrn: rrnText } : {}),
         }),
       );
-      // 열어 보지 않고 저장했으면 나머지 값은 모르므로 다시 '보기' 전 상태로 둔다
-      setValues((v) => v && { medicalNote: writeNote ? note : v.medicalNote, rrn: writeRrn ? rrnText : v.rrn });
+      setValues((v) => ({ medicalNote: writeNote ? note : (v?.medicalNote ?? null), rrn: v?.rrn ?? null }));
       setEditing(false);
       setRrn('');
       setNote('');
@@ -238,12 +229,12 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
   };
   return (
     // [기본 정보] 안에 들어간다
-    <Panel plain headingLevel={3} title="진료 메모 (암호화)" actions={<Badge tone="info">이 기기에서만 열림</Badge>}>
+    <Panel plain headingLevel={3} title="진료 메모">
       {rrnEnabled && !customer.rrnStored && !editing ? (
         <Notice tone="warning">
           주민번호 13자리가 저장돼 있지 않습니다. 보험사 원본 청구서에는 뒷자리까지 전부 필요합니다.{' '}
           {ready ? (
-            <Button variant="secondary" onClick={() => (setNote(values?.medicalNote ?? ''), setEditing(true))}>
+            <Button variant="secondary" onClick={edit}>
               주민번호 13자리 입력
             </Button>
           ) : null}
@@ -251,58 +242,38 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
       ) : null}
       {!ready ? (
         <Notice tone="warning">
-          열람하려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다. <Link to="/security">보안 설정</Link>
+          이 기기의 키를 등록하면 진료 메모가 보입니다. <Link to="/security">보안 설정</Link>
         </Notice>
       ) : editing ? (
         <>
           <Textarea label="진료 메모" maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
           {rrnEnabled ? (
-            <SensitiveField
-              kind="rrn"
-              label="주민등록번호 전체(선택)"
-              value={rrn}
-              onChange={setRrn}
-              help="입력하면 암호화해 저장합니다"
-            />
+            <SensitiveField kind="rrn" label="주민등록번호 전체(선택)" value={rrn} onChange={setRrn} />
           ) : null}
           <div className={page.pager}>
             <Button variant="secondary" onClick={() => (setEditing(false), setRrn(''), setNote(''))}>
               취소
             </Button>
             <Button loading={busy} onClick={() => void save()} disabled={!canSave}>
-              암호화해 저장
+              저장
             </Button>
-          </div>
-        </>
-      ) : values ? (
-        <>
-          <span id="note-label" className={page.label}>
-            진료 메모
-          </span>
-          <MaskedText multiline labelledBy="note-label">
-            {values.medicalNote ?? '(비어 있음)'}
-          </MaskedText>
-          {values.rrn ? (
-            <p className={page.muted}>
-              주민등록번호: <MaskedText>{values.rrn}</MaskedText>
-            </p>
-          ) : null}
-          <div className={page.pager}>
-            <Button variant="secondary" onClick={() => setValues(null)}>
-              가리기
-            </Button>
-            <Button onClick={() => (setNote(values.medicalNote ?? ''), setEditing(true))}>수정</Button>
           </div>
         </>
       ) : (
-        <div className={page.pager}>
-          <Button loading={busy} onClick={() => void open()}>
-            보기
-          </Button>
-          <Button variant="secondary" onClick={() => (setNote(''), setEditing(true))}>
-            새로 쓰기
-          </Button>
-        </div>
+        <>
+          {values ? (
+            <p className={styles.noteText}>{values.medicalNote || '—'}</p>
+          ) : error ? null : (
+            <p role="status" className={page.muted}>
+              불러오는 중…
+            </p>
+          )}
+          <div className={page.pager}>
+            <Button variant="secondary" onClick={edit} disabled={!values && !error}>
+              수정
+            </Button>
+          </div>
+        </>
       )}
       {error ? (
         <Notice role="alert" tone="danger">

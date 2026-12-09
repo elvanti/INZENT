@@ -133,6 +133,8 @@ async function setup(
     // 계좌 구역은 조직이 계좌 저장을 켰을 때만 보인다
     'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
     [`GET /v1/customers/${C1}/accounts`]: () => [200, { items: [] }],
+    // 진료 메모는 열자마자 이 기기에서 푼다(2026-12-09)
+    [`GET /v1/customers/${C1}/sensitive`]: () => [200, { rrnEnc: null, medicalNoteEnc: null, wraps: [] }],
     [`GET /v1/customers/${C1}/unclaimed-links`]: () => [
       200,
       {
@@ -399,13 +401,14 @@ describe('/customers/:id 탭', () => {
     await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
   });
 
-  it('머리줄에는 [수정]만 두고, 바인더 속지는 아래 탭으로 연다(고객 이름이 채워진다)', async () => {
+  it('머리줄에는 [수정]·[링크 만들기]만 두고, 바인더 속지는 아래 탭으로 연다(고객 이름이 채워진다)', async () => {
     await setup();
     renderApp(`/customers/${C1}`);
     await screen.findByRole('tablist', { name: '고객 조회 결과' });
     expect(screen.queryByRole('button', { name: '미청구 보험금 찾기' })).toBeNull();
     expect(screen.queryByRole('button', { name: '바인더 속지' })).toBeNull();
-    expect(screen.getByRole('button', { name: '수정' })).toBeTruthy();
+    const header = screen.getByRole('heading', { level: 1, name: '홍길동' }).parentElement!.parentElement!;
+    expect(within(header).getAllByRole('button').map((b) => b.textContent)).toEqual(['수정', '링크 만들기']);
     fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '바인더 속지' }), { button: 0 });
     await waitFor(() => expect((screen.getByLabelText('고객 이름') as HTMLInputElement).value).toBe('홍길동'));
     expect(screen.getByRole('button', { name: '인쇄' })).toBeTruthy();
@@ -416,8 +419,8 @@ describe('/customers/:id 탭', () => {
     renderApp(`/customers/${C1}`);
     const info = await screen.findByRole('region', { name: '기본 정보' });
     // 기본 정보 구역이 먼저 그려지고 안의 구역은 늦게 나올 수 있어 기다린다(CI에서 간헐 실패).
-    expect(await within(info).findByRole('heading', { name: '진료 메모 (암호화)' })).toBeTruthy();
-    expect(await within(info).findByRole('heading', { name: '계좌 (암호화)' })).toBeTruthy();
+    expect(await within(info).findByRole('heading', { name: '진료 메모' })).toBeTruthy();
+    expect(await within(info).findByRole('heading', { name: '계좌' })).toBeTruthy();
   });
 });
 

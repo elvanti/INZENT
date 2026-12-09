@@ -4,7 +4,7 @@
 // 옛 브라우저 경로(D-024, 전환기 — SE-17 front 전환·SE-20 제거 전까지): 브라우저가 기기 래핑 DEK 로 만든 봉투 + 래핑본을 받는 쓰기와
 //   요청 기기 앞 래핑본을 돌려주는 읽기. 서버는 봉투 헤더만 검사한다. 한 요청에 두 경로를 섞을 수 없다.
 import { readEnvelopeHeader } from '@inzent/crypto-core';
-import { deriveFromRrn, ENC_FIELD_TYPE_IDS, maskRrn, type PARTY_ROLES } from '@inzent/shared';
+import { deriveFromRrn, ENC_FIELD_TYPE_IDS, maskRrn, roleCan, type PARTY_ROLES } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
@@ -175,6 +175,11 @@ async function assertClaimVersion(tx: Tx, claimId: string, expected: number): Pr
   )[0];
   if (!c) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
   if (c.version !== expected) throw new HttpError(409, 'version_conflict', VERSION_CONFLICT);
+}
+
+/** 계좌·진료 메모 읽기(2026-12-09): 민감 열람 역할은 그대로 요구하되 최근 MFA는 보지 않는다. 주민번호·청구 민감값은 permit 그대로 */
+function permitWithoutMfa(req: FastifyRequest): void {
+  if (!roleCan(req.tenant!.role, 'customer.sensitive.read')) throw new HttpError(403, 'forbidden', '권한이 없습니다.');
 }
 
 export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
@@ -423,8 +428,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
-        permit(req, 'customer.sensitive.read', now());
-        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        // 계좌는 재인증 없이(2026-12-09 사용자 결정: 고객 상세에서 일반 칸처럼). 역할·이 세션 기기·감사는 그대로
+        permitWithoutMfa(req);
         const out = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
           const r = rowsOf<{ enc: Uint8Array }>(
             await tx.execute(sql`select account_enc as enc from app.customer_bank_account
@@ -595,14 +600,17 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
-        permit(req, 'customer.sensitive.read', now()); // 민감 권한: 최근 MFA 필요(mfa_required)
-        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        // 진료 메모는 재인증 없이(2026-12-09 사용자 결정), 주민번호는 최근 MFA가 있을 때만 싣는다(없으면 rrnEnc null)
+        const withRrn = isMfaFresh(a.mfa_at, now());
+        if (withRrn) permit(req, 'customer.sensitive.read', now());
+        else permitWithoutMfa(req);
         const out = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
-          const c = rowsOf<{ rrn: Uint8Array | null; med: Uint8Array | null }>(
+          const row = rowsOf<{ rrn: Uint8Array | null; med: Uint8Array | null }>(
             await tx.execute(
               sql`select rrn_enc as rrn, medical_note_enc as med from app.customer where id = ${req.params.id} and deleted_at is null`,
             ),
           )[0];
+          const c = row && { rrn: withRrn ? row.rrn : null, med: row.med };
           if (!c) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
           const dekIds = [c.rrn, c.med].filter((x): x is Uint8Array => !!x).map((x) => readEnvelopeHeader(x).dekId);
           const wraps = dekIds.length

@@ -1,19 +1,18 @@
-// 고객 계좌(2026-11-28): 은행 이름·별칭만 평문 목록, 계좌번호·예금주는 이 기기에서 암호화·복호화
+// 고객 계좌(2026-11-28): 은행 이름·별칭만 평문 목록, 계좌번호·예금주는 이 기기에서 암호화·복호화.
+// 화면에서는 일반 칸처럼 바로 보인다(2026-12-09 사용자 결정: 재인증 없이 목록을 받자마자 이 기기에서 푼다).
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, MaskedText, Notice, Panel, TextField } from '@inzent/ui';
+import { Button, Notice, Panel, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { operationError } from '../../../platform/api/operationError';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
-import { useStepUp } from '../../security';
 import { useDeleteCustomerAccountMutation, useGetFeaturesQuery, useListCustomerAccountsQuery } from '../api';
 import { addAccount, readAccount, type AccountPlain } from '../flows';
 
 const EMPTY = { bankName: '', number: '', holderName: '', label: '' };
 
 export function AccountsPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
-  const ensureStepUp = useStepUp();
   const dispatch = useAppDispatch();
   const sec = useAppSelector((s) => selectSession(s).me?.security);
   const features = useGetFeaturesQuery();
@@ -24,10 +23,23 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
   const [f, setF] = useState<typeof EMPTY | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
+  const ready = Boolean(sec?.sessionDeviceId);
+  const items = list.data?.items;
+  useEffect(() => {
+    if (!ready || !items) return;
+    let live = true;
+    for (const a of items)
+      dispatch(readAccount(customerId, a.id)).then(
+        (plain) => live && setOpened((o) => ({ ...o, [a.id]: plain })),
+        (e: unknown) => live && setError(operationError(e)),
+      );
+    return () => {
+      live = false;
+    };
+  }, [ready, items, customerId, dispatch]);
   // 화면을 떠나면 평문을 버린다
   useEffect(() => () => setOpened({}), []);
   if (!enabled) return null;
-  const ready = Boolean(sec?.totpEnabled && sec.sessionDeviceId);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -40,12 +52,6 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
       setBusy(false);
     }
   };
-  const view = (id: string) =>
-    run(async () => {
-      if (!(await ensureStepUp())) return;
-      const plain = await dispatch(readAccount(customerId, id));
-      setOpened((o) => ({ ...o, [id]: plain }));
-    });
   const save = () =>
     run(async () => {
       await dispatch(addAccount(customerId, ownerUserId, f!));
@@ -55,10 +61,10 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
 
   return (
     // 고객 상세 [기본 정보] 안에 들어간다
-    <Panel plain headingLevel={3} title="계좌 (암호화)" actions={<Badge tone="info">이 기기에서만 열림</Badge>}>
+    <Panel plain headingLevel={3} title="계좌">
       {!ready ? (
         <Notice tone="warning">
-          계좌를 저장·열람하려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다. <Link to="/security">보안 설정</Link>
+          이 기기의 키를 등록하면 계좌를 저장하고 볼 수 있습니다. <Link to="/security">보안 설정</Link>
         </Notice>
       ) : null}
       {list.data?.items.length ? (
@@ -67,13 +73,7 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
             <li key={a.id}>
               <strong>{a.bankName}</strong>
               {a.label ? ` (${a.label})` : ''}{' '}
-              {opened[a.id] ? (
-                <MaskedText>{`${opened[a.id]!.number} · ${opened[a.id]!.holderName}`}</MaskedText>
-              ) : ready ? (
-                <Button variant="secondary" loading={busy} onClick={() => void view(a.id)}>
-                  보기
-                </Button>
-              ) : null}{' '}
+              {opened[a.id] ? `${opened[a.id]!.number} · ${opened[a.id]!.holderName}` : null}{' '}
               <Button
                 variant="secondary"
                 onClick={() => void run(async () => void (await remove({ id: customerId, accountId: a.id }).unwrap()))}
@@ -121,7 +121,7 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
               취소
             </Button>
             <Button loading={busy} disabled={!canSave} onClick={() => void save()}>
-              암호화해 저장
+              저장
             </Button>
           </div>
         </>
