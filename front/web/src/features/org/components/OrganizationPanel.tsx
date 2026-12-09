@@ -35,6 +35,9 @@ export function OrganizationPanel() {
   );
 }
 
+/** 초대로 줄 수 있는 역할. 대표는 임명으로, 팀장은 팀장 임명으로만 준다 */
+type InviteRole = 'admin' | 'planner' | 'assistant';
+
 function MembersSection({ myRole }: { myRole: TenantRole }) {
   const toast = useToast();
   const me = useAppSelector(selectSession).me?.user.id;
@@ -98,10 +101,9 @@ function MembersSection({ myRole }: { myRole: TenantRole }) {
 }
 
 function InviteSection({ myRole }: { myRole: TenantRole }) {
-  const roles: Exclude<TenantRole, 'owner'>[] =
-    myRole === 'owner' ? ['admin', 'planner', 'assistant'] : ['planner', 'assistant'];
+  const roles: InviteRole[] = myRole === 'owner' ? ['admin', 'planner', 'assistant'] : ['planner', 'assistant'];
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<Exclude<TenantRole, 'owner'>>('planner');
+  const [role, setRole] = useState<InviteRole>('planner');
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [invite, { isLoading: busy }] = useCreateInvitationMutation();
@@ -138,7 +140,7 @@ function InviteSection({ myRole }: { myRole: TenantRole }) {
           required
           options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
           value={role}
-          onValueChange={(v) => v && setRole(v as Exclude<TenantRole, 'owner'>)}
+          onValueChange={(v) => v && setRole(v as InviteRole)}
         />
         {done ? (
           <Notice role="status" tone="success">

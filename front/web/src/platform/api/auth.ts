@@ -2,7 +2,7 @@
 // 로그인·refresh 같은 토큰 발급 호출은 401 재시도 래퍼(api)를 거치지 않는다.
 import { ApiError } from './client';
 
-export type TenantRole = 'owner' | 'admin' | 'planner' | 'assistant';
+export type TenantRole = 'owner' | 'admin' | 'team_lead' | 'planner' | 'assistant';
 export interface Membership {
   tenantId: string;
   tenantName: string;

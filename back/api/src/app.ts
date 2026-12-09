@@ -29,6 +29,7 @@ import { referenceSearchRoutes } from './modules/reference-search/routes.js';
 import { deliveryRoutes } from './modules/delivery/index.js';
 import { legalRoutes } from './modules/legal/index.js';
 import { memberRoutes } from './modules/members/routes.js';
+import { organizationRoutes } from './modules/organization/index.js';
 import { signingRoutes } from './modules/signing/routes.js';
 import { tenantRoutes } from './modules/tenants/routes.js';
 import { unclaimedRoutes } from './modules/unclaimed/index.js';
@@ -119,6 +120,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(signingRoutes(opts.auth));
         await v1.register(unclaimedRoutes(opts.auth));
         await v1.register(memberRoutes(opts.auth));
+        await v1.register(organizationRoutes(opts.auth));
         await v1.register(insurerRoutes(opts.auth));
         await v1.register(referenceSearchRoutes(opts.auth));
         await v1.register(legalRoutes(opts.auth));

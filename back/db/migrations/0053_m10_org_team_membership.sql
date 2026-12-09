@@ -545,6 +545,24 @@ BEGIN
    WHERE id = v_m.id;
 END $$;
 
+-- 본인의 승인 대기 신청(사용자 컨텍스트). 승인 전에는 조직·팀 행을 읽을 수 없어(member_read·tenant_isolation) 이름만 여기서 준다
+CREATE FUNCTION app.my_join_requests()
+RETURNS TABLE (tenant_id uuid, tenant_name text, team_name text, requested_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE r record;
+BEGIN
+  IF app.current_user_id() IS NULL OR app.current_tenant() IS NOT NULL THEN
+    RAISE EXCEPTION 'my_join_requests requires user context only';
+  END IF;
+  FOR r IN SELECT m.tenant_id, m.team_id, m.created_at FROM app.membership m
+            WHERE m.user_id = app.current_user_id() AND m.status = 'pending' ORDER BY m.created_at LOOP
+    PERFORM set_config('app.tenant_id', r.tenant_id::text, true);
+    RETURN QUERY SELECT t.id, t.name, (SELECT tm.name FROM app.team tm WHERE tm.id = r.team_id), r.created_at
+                   FROM app.tenant t WHERE t.id = r.tenant_id;
+  END LOOP;
+  PERFORM set_config('app.tenant_id', '', true);
+END $$;
+
 -- ───────── ⑥ 권한 이름·팀장 시드 ─────────
 INSERT INTO ref.permission (name, sensitive, mfa) VALUES
   ('join_code.read', false, false), ('join_code.rotate', false, false), ('team.manage', false, false),
@@ -583,10 +601,10 @@ END $$;
 REVOKE EXECUTE ON FUNCTION app.membership_parent_check(), app.membership_keeps_owner(), app.membership_sync_officer(),
   app.team_demote_leader(), app.join_tenant_of(text), app.join_put_pending(uuid, uuid, uuid, uuid),
   app.signup_org(citext, text, text, text, text), app.join_preview(text), app.join_team_members(text, uuid),
-  app.signup_join(citext, text, text, text, uuid, uuid), app.request_join(text, uuid, uuid), app.org_actor(),
+  app.signup_join(citext, text, text, text, uuid, uuid), app.request_join(text, uuid, uuid), app.my_join_requests(), app.org_actor(),
   app.approve_join(uuid, app.tenant_role, uuid, uuid), app.reject_join(uuid), app.place_member(uuid, uuid, uuid),
   app.appoint_team_lead(uuid, uuid), app.set_officer(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.signup_org(citext, text, text, text, text), app.join_preview(text),
   app.join_team_members(text, uuid), app.signup_join(citext, text, text, text, uuid, uuid),
-  app.request_join(text, uuid, uuid), app.approve_join(uuid, app.tenant_role, uuid, uuid), app.reject_join(uuid),
+  app.request_join(text, uuid, uuid), app.my_join_requests(), app.approve_join(uuid, app.tenant_role, uuid, uuid), app.reject_join(uuid),
   app.place_member(uuid, uuid, uuid), app.appoint_team_lead(uuid, uuid), app.set_officer(uuid, text) TO bz_app;

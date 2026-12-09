@@ -34,7 +34,16 @@ export type AuditAction =
   | 'unclaimed_revoke'
   | 'delivery_record'
   | 'fax_setting'
-  | 'support_access';
+  | 'support_access'
+  // 조직·팀(0053)
+  | 'join_request'
+  | 'join_approve'
+  | 'join_reject'
+  | 'join_code_rotate'
+  | 'team_change'
+  | 'team_lead_appoint'
+  | 'member_place'
+  | 'officer_change';
 
 /** meta 허용 키. 값도 코드·역할 이름·행 id 같은 비개인정보만 넣는다(slot·slot_id·new_file_id: FN-057 파일 재입력 닫기). */
 const AUDIT_META_KEYS = [

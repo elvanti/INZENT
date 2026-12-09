@@ -1,6 +1,6 @@
 // 내 정보·조직 전환·기능 플래그·구성원·초대(TASK-016). DB 정책·트리거(D-026·D-027·D-030)가 최종 강제하고,
 // API는 권한 카탈로그(shared rbac)로 먼저 막아 의미 있는 오류를 준다. 다른 조직의 대상은 404(존재 여부 노출 금지).
-import { canChangeMemberRole, ROLE_CHANGE_DENIED_MESSAGES } from '@inzent/shared';
+import { canChangeMemberRole, ROLE_CHANGE_DENIED_MESSAGES, TENANT_ROLES } from '@inzent/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -15,7 +15,7 @@ import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { myLegalStatus } from '../legal/index.js';
 
-const Role = z.enum(['owner', 'admin', 'planner', 'assistant']);
+const Role = z.enum(TENANT_ROLES);
 /** 역할별로 낼 수 있는(= 교체할 수 있는) 초대 역할. DB 정책 admin_write_ins(0002)·D-030 과 같다 */
 const INVITABLE_BY: Partial<Record<string, readonly string[]>> = {
   owner: ['admin', 'planner', 'assistant'],

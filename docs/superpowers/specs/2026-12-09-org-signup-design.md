@@ -88,6 +88,39 @@ front/web/src/features/org/    코드·링크 복사, 승인 대기, 팀, 조직
 - 기존 `tenants`·`members` 모듈의 SQL은 옮기지 않는다(범위 밖). 새 코드만 이 구조로 짓는다.
 - 최종 규칙은 DB 트리거, 앱 검사는 빨리 거절하려는 것(AGENTS §4).
 
+### 4-1. API(modules/organization)
+
+| 경로 | 문지기 | 내용 |
+|---|---|---|
+| `POST /auth/signup/org` | 없음(IP 제한) | 조직 만들기 가입. 가입자 = 대표, 조직 코드 발급 |
+| `POST /auth/signup/join` | 없음(IP 제한 넓게) | 조직 참여 가입. 승인 대기로만 들어간다 |
+| `GET /join/:code`, `/join/:code/members` | 없음(IP 제한) | 코드 미리보기(조직·팀 이름), 상위자 후보(이름만) |
+| `GET·POST /me/join-requests` | 로그인 | 내 승인 대기 신청, 이미 가입한 사람의 코드 입력 |
+| `GET·PATCH /org` | 구성원 · `tenant.settings` | 조직 정보·코드(보조는 null)·대표 목록, 이름·전화·소개 |
+| `POST /org/join-code/rotate` | `join_code.rotate` | 코드 다시 발급. 이미 가입·대기 중인 사람은 그대로 |
+| `GET /org/chart` | 구성원 | 팀 + 활성 구성원(팀·상위자) |
+| `GET /org/join-requests`, `POST .../approve`·`.../reject` | `member.approve` | 승인 대기(팀장은 자기 팀만), 최대 100건 일괄 |
+| `PUT /org/members/:id/placement` | `member.place` | 팀·상위자 바꾸기 |
+| `PUT /org/members/:id/office` | `tenant.transfer_ownership`(대표, 최근 MFA) | 대표·관리자 임명·해임 |
+| `POST·PATCH·DELETE /org/teams…`, `PUT …/leader` | `team.manage`·`team.update`·`team.lead.appoint` | 팀, 팀장 임명 |
+| `GET /org/stats` | 구성원 | 지표 하나의 기간(최대 366일) 1일 값 |
+
+가입(비밀번호 해시·IP 제한)은 auth 모듈이 맡고 조직 쓰기는 이 모듈 service 를 부른다(`organization/index.ts`).
+
+### 4-2. 트랜잭션·병목
+
+- 비밀번호 해시(argon2)는 트랜잭션 밖. 트랜잭션은 DB 함수 한두 번으로 짧다.
+- 감사 기록(`audit.append`)은 체인 머리 행을 `FOR UPDATE` 로 커밋까지 쥔다. 그래서 트랜잭션 맨 끝에 남긴다. 로그인 전·조직 선택 전 참여 신청은 0011 가드 때문에 플랫폼 체인(대상 = 조직 id)에 남는다.
+- 일괄 승인·거절: 한 트랜잭션, 건마다 savepoint(하나가 실패해도 나머지 반영), 사람 id 순으로 잠가 승인자 둘이 겹쳐도 교착하지 않는다. 한 번에 100건까지(체인 잠금을 오래 쥐지 않게). 대표 유지 제약 트리거는 대표 행이 바뀔 때만 돈다.
+- 조직 코드 충돌(32^8)은 새 트랜잭션으로 최대 3번 다시 시도.
+- 참여 가입 IP 제한은 시간당 500(한 지점 NAT 에서 수백 명 동시 가입), 일반 가입은 20 그대로. 코드 대입은 미리보기 제한(15분 300)이 늦춘다.
+- 통계 조회는 PK `(tenant_id|team_id, metric, day)` 범위 스캔.
+
+### 4-3. 정규화에서 일부러 둔 중복
+
+- `tenant_officer` 는 `membership.role`(owner·admin)의 거울이다. 임명자·임명 시각을 남기려고 테이블로 두고, 트리거 하나(`membership_sync_officer`)만 쓴다. 권한 검사는 계속 `membership.role` 을 읽는다.
+- `team.leader_user_id` 와 `membership.role = 'team_lead'` 도 두 곳이다. 둘 다 `app.appoint_team_lead`·`set_officer`·팀 삭제 트리거만 바꾼다(직접 수정은 정책·가드가 막는다).
+
 ## 5. 가입 화면 단계
 
 1. 유형: 개인 / 조직 만들기 / 조직 참여. 링크로 오면 건너뛰고 조직 이름을 보여 준다.

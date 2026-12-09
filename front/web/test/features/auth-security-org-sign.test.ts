@@ -82,7 +82,7 @@ describe('L7 NO_REAUTH_URL 드리프트 검사: 생성물의 토큰 발급 엔�
     .map((m) => m[1]![0]!.toLowerCase() + m[1]!.slice(1));
 
   it('엔드포인트·URL을 읽을 수 있다', () => {
-    expect(urlOf.size).toBe(114); // 생성물의 엔드포인트 전부(여러 줄 포맷 포함). 생성물이 늘면 이 숫자를 갱신한다
+    expect(urlOf.size).toBe(134); // 생성물의 엔드포인트 전부(여러 줄 포맷 포함). 생성물이 늘면 이 숫자를 갱신한다
     expect(urlOf.size).toBe([...gen.matchAll(/: build\.(?:query|mutation)</g)].length);
     expect(issuing.length).toBeGreaterThanOrEqual(5);
     expect(issuing).toContain('login'); // union 응답(토큰 | mfaRequired)도 검사 대상
@@ -102,7 +102,7 @@ describe('L7 NO_REAUTH_URL 드리프트 검사: 생성물의 토큰 발급 엔�
 
 describe('L2 비밀을 받는 auth 엔드포인트의 생성 훅은 src에서 쓰지 않는다', () => {
   it('비밀번호·MFA 코드·TOTP 비밀이 RTK mutations 상태에 남지 않게 authApi(독립 fetch)만 쓴다', () => {
-    const names = ['Signup', 'Login', 'LoginMfa', 'PasswordResetRequest', 'PasswordResetConfirm', 'TotpSetup', 'TotpConfirm', 'TotpStepUp', 'AcceptInvitation'];
+    const names = ['Signup', 'SignupOrg', 'SignupJoin', 'Login', 'LoginMfa', 'PasswordResetRequest', 'PasswordResetConfirm', 'TotpSetup', 'TotpConfirm', 'TotpStepUp', 'AcceptInvitation'];
     const re = new RegExp(`\\buse(${names.join('|')})(Mutation|Query)\\b|\\b(${names.map((n) => n[0]!.toLowerCase() + n.slice(1)).join('|')})\\.(initiate|useMutation)`);
     for (const f of code('.').filter((p) => !p.endsWith('platform/api/generated.ts'))) expect(read(f), f).not.toMatch(re);
   });
