@@ -1,4 +1,5 @@
 // 서버 설정(환경 변수). 잘못되면 시작 전에 멈춘다(fail fast). 비밀 값은 env.md·시크릿 저장소로만 주입하고 커밋하지 않는다.
+import { createPublicKey } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { readSecretFiles } from '@inzent/server-core';
 import { BlockList, isIP } from 'node:net';
@@ -188,7 +189,25 @@ const Env = z
      */
     BZ_CODEF_CLIENT_ID: z.string().min(1).optional(),
     BZ_CODEF_CLIENT_SECRET: z.string().min(1).optional(),
-    BZ_CODEF_PUBLIC_KEY: z.string().min(1).optional(),
+    BZ_CODEF_PUBLIC_KEY: z
+      .string()
+      .min(1)
+      .transform((s, ctx) => {
+        // 붙여 넣을 때 섞이는 PEM 머리줄·줄바꿈·따옴표를 걷는다. 그대로 두면 고객 브라우저의 비밀번호 암호화가 실패한다
+        const b64 = s.replace(/-----(BEGIN|END) [A-Z ]+-----/g, '').replace(/["'\s]/g, '');
+        try {
+          if (
+            createPublicKey({ key: Buffer.from(b64, 'base64'), format: 'der', type: 'spki' }).asymmetricKeyType ===
+            'rsa'
+          )
+            return b64;
+        } catch {
+          // 아래 오류로
+        }
+        ctx.addIssue({ code: 'custom', message: 'CODEF RSA 공개키(base64 SPKI)가 아니다' });
+        return z.NEVER;
+      })
+      .optional(),
     BZ_CODEF_ENV: z.enum(['demo', 'prod']).default('demo'),
     /** 메일 어댑터(D-048). log: 개발 전용(본문·링크 토큰을 콘솔에 찍으므로 운영 금지), smtp: 운영(SES SMTP)·로컬 mailpit */
     BZ_MAILER: z.enum(['log', 'smtp']).optional(),

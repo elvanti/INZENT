@@ -1,5 +1,6 @@
 // R41 설정: 파일 저장소 선택(운영 fs 거부, D-047), s3 필수값, 실행 경로 주입(R40 리뷰 R1: 경로 없음은 시작 전 설정 오류).
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -14,6 +15,9 @@ const base = {
   BZ_ALLOWED_ORIGINS: 'https://app.example.com',
 };
 const dev = { ...base, BZ_DEV_PGLITE: '1' };
+const rsaPk = generateKeyPairSync('rsa', { modulusLength: 1024 })
+  .publicKey.export({ format: 'der', type: 'spki' })
+  .toString('base64');
 const prod = {
   ...base,
   BZ_ENV: 'production',
@@ -54,13 +58,19 @@ describe('설정: 파일 저장소(D-047)', () => {
     expect(e).not.toContain(secret);
   });
   it('CODEF: 셋은 같이 주거나 같이 비운다(값은 오류에 안 나옴), 환경 기본은 demo', () => {
-    const all = { BZ_CODEF_CLIENT_ID: 'cid', BZ_CODEF_CLIENT_SECRET: 'csec-value', BZ_CODEF_PUBLIC_KEY: 'pk' };
+    const all = { BZ_CODEF_CLIENT_ID: 'cid', BZ_CODEF_CLIENT_SECRET: 'csec-value', BZ_CODEF_PUBLIC_KEY: rsaPk };
     expect(loadConfig(dev).BZ_CODEF_CLIENT_ID).toBeUndefined();
     expect(loadConfig({ ...dev, ...all })).toMatchObject({ BZ_CODEF_ENV: 'demo' });
     const e = errorOf({ ...dev, BZ_CODEF_CLIENT_ID: 'cid', BZ_CODEF_CLIENT_SECRET: 'csec-value' });
     expect(e).toMatch(/BZ_CODEF_CLIENT_ID/);
     expect(e).not.toContain('csec-value');
-    expect(errorOf({ ...dev, BZ_CODEF_PUBLIC_KEY: 'pk' })).toMatch(/BZ_CODEF_CLIENT_ID/);
+    expect(errorOf({ ...dev, BZ_CODEF_PUBLIC_KEY: rsaPk })).toMatch(/BZ_CODEF_CLIENT_ID/);
+  });
+  it('CODEF 공개키: PEM 머리줄·줄바꿈·따옴표는 걷고, RSA 공개키가 아니면 시작 실패', () => {
+    const creds = { BZ_CODEF_CLIENT_ID: 'cid', BZ_CODEF_CLIENT_SECRET: 'csec-value' };
+    const pem = `"-----BEGIN PUBLIC KEY-----\n${rsaPk.match(/.{1,64}/g)!.join('\n')}\n-----END PUBLIC KEY-----"`;
+    expect(loadConfig({ ...dev, ...creds, BZ_CODEF_PUBLIC_KEY: pem }).BZ_CODEF_PUBLIC_KEY).toBe(rsaPk);
+    expect(errorOf({ ...dev, ...creds, BZ_CODEF_PUBLIC_KEY: 'not-a-key' })).toMatch(/BZ_CODEF_PUBLIC_KEY/);
   });
   it('운영에서 fs 는 시작 실패(명시해도, 기본값이어도)', () => {
     expect(errorOf({ ...prod, BZ_OBJECT_STORE: 'fs' })).toMatch(/BZ_OBJECT_STORE: 운영에서 fs 파일 저장소 금지/);

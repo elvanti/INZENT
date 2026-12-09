@@ -79,6 +79,25 @@ describe('/unclaimed', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('지금은 조회할 수 없습니다');
   });
 
+  it('CODEF 공개키가 깨져 비밀번호를 암호화하지 못하면 네트워크 오류가 아니라 조회할 수 없다고 안내하고 보내지 않는다', async () => {
+    const api = fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true, codefPublicKey: '-----BEGIN PUBLIC KEY-----' })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': () => ok(HIRA),
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    fireEvent.change(await screen.findByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호/), { target: { value: 'Test!pass_123' } });
+    fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
+    expect(await screen.findByText('지금은 조회할 수 없습니다. 담당 설계사에게 알려 주세요.')).toBeTruthy();
+    expect(screen.queryByText(/네트워크를 확인해 주세요/)).toBeNull();
+    expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/insurance')).toBe(false);
+  });
+
   it('진료 내역·보험 계약 조회 → 설계사 기기 키로 암호화 제출 → 완료 문구, 비밀번호·주민번호 뒷자리는 CODEF 공개키 암호문', async () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });

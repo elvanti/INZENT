@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
-import { encryptRsaPkcs1, uuidV7 } from '@inzent/crypto-core';
+import { CryptoCoreError, encryptRsaPkcs1, uuidV7 } from '@inzent/crypto-core';
 import { createCoverageMatcher, ENC_FIELD_TYPE_IDS, SAMPLE_COVERAGE_MASTER } from '@inzent/shared';
 import { Button, Notice, Select, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
@@ -48,6 +48,9 @@ const rrnView = (s: string) => {
 
 /** 중계 오류 → 안내. 5xx 본문 code 는 서버가 가리므로 상태 번호로 나눈다 */
 function relayError(e: unknown): { closed: boolean; message: string } {
+  // 비밀번호 암호화 실패(서버의 CODEF 공개키 설정 문제). 네트워크 문제로 보이지 않게 따로 안내한다
+  if (e instanceof CryptoCoreError)
+    return { closed: false, message: '지금은 조회할 수 없습니다. 담당 설계사에게 알려 주세요.' };
   if (e instanceof ApiError && e.status === 503)
     return { closed: false, message: '지금은 조회할 수 없습니다. 담당 설계사에게 알려 주세요.' };
   if (e instanceof ApiError && e.status === 502)
