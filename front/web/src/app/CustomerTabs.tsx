@@ -1,14 +1,15 @@
-// 고객 상세의 탭 묶음 조합: 고객 제출본을 한 번 열어 [가입내역]·[미청구 보험금]·[고지의무]·[자동차보험]이 나눠 쓴다.
+// 고객 상세의 탭 묶음 조합: 고객 제출본을 한 번 열어 [가입내역]·[미청구 보험금]·[고지의무]·[자동차보험]이 나눠 쓰고, [바인더 속지]는 그 고객 속지를 만든다.
 // 탭 내용은 각 feature 의 공개 면에서 가져온다(customers 가 직접 가져오면 순환이 된다).
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { Notice, Panel, Tabs } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
+import { BinderTab } from '../features/binder';
 import { TO_TABS } from '../features/customers';
 import { DisclosureTab } from '../features/disclosure';
 import { CarCards, ContractCards, LinkPanel, UnclaimedTab, useCustomerSubmission } from '../features/unclaimed';
 
-const TABS = ['policies', 'unclaimed', 'disclosure', 'car'] as const;
+const TABS = ['policies', 'unclaimed', 'disclosure', 'car', 'binder'] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (v: string | null): v is Tab => (TABS as readonly (string | null)[]).includes(v);
 
@@ -69,6 +70,7 @@ export function CustomerTabs({ customerId, policies }: { customerId: string; pol
               label: '자동차보험',
               content: <CarCards data={data} />,
             },
+            { value: 'binder', label: '바인더 속지', content: <BinderTab customerId={customerId} /> },
           ]}
         />
       </div>

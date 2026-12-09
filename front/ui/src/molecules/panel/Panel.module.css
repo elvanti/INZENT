@@ -24,3 +24,9 @@
   font: var(--font-title-md);
   color: var(--color-text-primary);
 }
+.panel[data-plain] {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}

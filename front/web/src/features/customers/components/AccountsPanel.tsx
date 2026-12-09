@@ -54,7 +54,8 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
   const canSave = f && f.bankName.trim() && f.number.trim() && f.holderName.trim();
 
   return (
-    <Panel title="계좌 (암호화)" actions={<Badge tone="info">이 기기에서만 열림</Badge>}>
+    // 고객 상세 [기본 정보] 안에 들어간다
+    <Panel plain headingLevel={3} title="계좌 (암호화)" actions={<Badge tone="info">이 기기에서만 열림</Badge>}>
       {!ready ? (
         <Notice tone="warning">
           계좌를 저장·열람하려면 2단계 인증과 이 기기의 암호 키 등록이 필요합니다. <Link to="/security">보안 설정</Link>

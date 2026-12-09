@@ -91,21 +91,11 @@ export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: Cu
       </p>
       <PageHeader
         title={c.name}
+        // 미청구·바인더 속지는 아래 탭에 있다
         actions={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => navigate(`/customers/${c.id}?tab=unclaimed`, { state: TO_TABS })}
-            >
-              미청구 보험금 찾기
-            </Button>
-            <Button variant="secondary" onClick={() => navigate(`/binder?customer=${c.id}`)}>
-              바인더 속지
-            </Button>
-            <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/edit`)}>
-              수정
-            </Button>
-          </>
+          <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/edit`)}>
+            수정
+          </Button>
         }
       />
       <div className={page.stack}>
@@ -118,11 +108,11 @@ export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: Cu
               </div>
             ))}
           </dl>
+          {/* key: 고객을 옮기면 열어 둔·입력 중인 평문을 버린다 */}
+          <SensitivePanel key={c.id} customer={c} />
+          <AccountsPanel key={`acc-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
         </Panel>
         {renderTabs ? renderTabs(c.id, { policies }) : policies}
-        {/* key: 고객을 옮기면 열어 둔·입력 중인 평문을 버린다 */}
-        <SensitivePanel key={c.id} customer={c} />
-        <AccountsPanel key={`acc-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
         <ConsentsPanel customerId={c.id} ownerUserId={c.ownerUserId} />
         <CustomerClaimsPanel customerId={c.id} />
         <RelationsPanel customerId={c.id} />
@@ -216,7 +206,8 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
     }
   };
   return (
-    <Panel title="진료 메모 (암호화)" actions={<Badge tone="info">이 기기에서만 열림</Badge>}>
+    // [기본 정보] 안에 들어간다
+    <Panel plain headingLevel={3} title="진료 메모 (암호화)" actions={<Badge tone="info">이 기기에서만 열림</Badge>}>
       {rrnEnabled && !customer.rrnStored && !editing ? (
         <Notice tone="warning">
           주민번호 13자리가 저장돼 있지 않습니다. 보험사 원본 청구서에는 뒷자리까지 전부 필요합니다.{' '}

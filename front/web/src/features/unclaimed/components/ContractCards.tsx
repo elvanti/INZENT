@@ -67,7 +67,9 @@ export function ContractCards({ customerId, data }: { customerId: string; data: 
   if (!contracts)
     return (
       <p className={page.muted}>
-        {data.kind === 'none' ? '고객 링크로 조회하면 가진 보험이 여기에 나옵니다.' : '다시 조회하면 가진 보험이 보입니다.'}
+        {data.kind === 'none'
+          ? '고객 링크로 조회하면 가진 보험이 여기에 나옵니다.'
+          : '다시 조회하면 가진 보험이 보입니다.'}
       </p>
     );
   const live = contracts.filter((c) => c.active);
@@ -76,27 +78,27 @@ export function ContractCards({ customerId, data }: { customerId: string; data: 
   const fetched = data.kind === 'ok' ? data.submission.fetchedAt.slice(0, 10) : '';
   return (
     <div className={page.stack}>
-        <p className={page.muted}>
-          {`가진 보험 · 내보험다보여 ${fetched} 조회 · 정상 ${live.length}건 · 월 보험료 합계 ${formatExactWon(monthly)}`}
-        </p>
-        <ul className={styles.list} aria-label="정상 계약">
-          {live.map((c, i) => (
-            <ContractCard key={i} c={c} />
-          ))}
-        </ul>
-        {ended.length ? (
-          <details>
-            <summary>해지·만기 계약 {ended.length}건</summary>
-            <ul className={styles.list} aria-label="해지·만기 계약">
-              {ended.map((c, i) => (
-                <ContractCard key={i} c={c} />
-              ))}
-            </ul>
-          </details>
-        ) : null}
-        <p>
-          <Link to={`/coverage?customer=${customerId}`}>이 조회 결과로 보장분석 →</Link>
-        </p>
+      <p className={page.muted}>
+        {`가진 보험 · 내보험다보여 ${fetched} 조회 · 정상 ${live.length}건 · 월 보험료 합계 ${formatExactWon(monthly)}`}
+      </p>
+      <ul className={styles.list} aria-label="정상 계약">
+        {live.map((c, i) => (
+          <ContractCard key={i} c={c} />
+        ))}
+      </ul>
+      {ended.length ? (
+        <details>
+          <summary>해지·만기 계약 {ended.length}건</summary>
+          <ul className={styles.list} aria-label="해지·만기 계약">
+            {ended.map((c, i) => (
+              <ContractCard key={i} c={c} />
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      <p>
+        <Link to={`/coverage?customer=${customerId}`}>이 조회 결과로 보장분석 →</Link>
+      </p>
     </div>
   );
 }

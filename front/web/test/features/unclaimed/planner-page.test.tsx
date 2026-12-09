@@ -130,6 +130,9 @@ async function setup(
   let mfaStale = opts.mfaFirst ?? false;
   const api = fakeApi({
     [`GET /v1/customers/${C1}`]: () => [200, { id: C1, name: '홍길동' }],
+    // 계좌 구역은 조직이 계좌 저장을 켰을 때만 보인다
+    'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
+    [`GET /v1/customers/${C1}/accounts`]: () => [200, { items: [] }],
     [`GET /v1/customers/${C1}/unclaimed-links`]: () => [
       200,
       {
@@ -323,6 +326,7 @@ describe('/customers/:id 탭', () => {
       '미청구 보험금',
       '고지의무',
       '자동차보험',
+      '바인더 속지',
     ]);
     expect(selected()).toBe('가입내역');
     expect(await screen.findByText('다시 조회하면 가진 보험이 보입니다.')).toBeTruthy();
@@ -379,7 +383,7 @@ describe('/customers/:id 탭', () => {
     expect(api.calls.filter((c) => c.key === `GET /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(0);
   });
 
-  it('[미청구 보험금 찾기] 버튼은 미청구 탭을 열고 탭 묶음으로 화면을 옮긴다', async () => {
+  it('옛 미청구 주소로 오면 미청구 탭을 열고 탭 묶음으로 화면을 옮긴다', async () => {
     const scroll = vi.fn();
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = scroll;
@@ -387,12 +391,30 @@ describe('/customers/:id 탭', () => {
       Element.prototype.scrollIntoView = original;
     });
     await setup();
-    renderApp(`/customers/${C1}`);
+    renderApp(`/customers/${C1}/unclaimed`);
     await screen.findByRole('tablist', { name: '고객 조회 결과' });
-    expect(scroll).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: '미청구 보험금 찾기' }));
     await waitFor(() => expect(selected()).toBe('미청구 보험금'));
     await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+  });
+
+  it('머리줄에는 [수정]만 두고, 바인더 속지는 아래 탭으로 연다(고객 이름이 채워진다)', async () => {
+    await setup();
+    renderApp(`/customers/${C1}`);
+    await screen.findByRole('tablist', { name: '고객 조회 결과' });
+    expect(screen.queryByRole('button', { name: '미청구 보험금 찾기' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '바인더 속지' })).toBeNull();
+    expect(screen.getByRole('button', { name: '수정' })).toBeTruthy();
+    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '바인더 속지' }), { button: 0 });
+    await waitFor(() => expect((screen.getByLabelText('고객 이름') as HTMLInputElement).value).toBe('홍길동'));
+    expect(screen.getByRole('button', { name: '인쇄' })).toBeTruthy();
+  });
+
+  it('진료 메모·계좌는 [기본 정보] 구역 안에 둔다(따로 떨어진 구역이 아니다)', async () => {
+    await setup();
+    renderApp(`/customers/${C1}`);
+    const info = await screen.findByRole('region', { name: '기본 정보' });
+    expect(within(info).getByRole('heading', { name: '진료 메모 (암호화)' })).toBeTruthy();
+    expect(within(info).getByRole('heading', { name: '계좌 (암호화)' })).toBeTruthy();
   });
 });
 
