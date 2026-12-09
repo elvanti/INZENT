@@ -3,7 +3,7 @@ export { UnclaimedPublicPage } from './UnclaimedPublicPage';
 export { loadLinkHira, type LinkHira } from './flows';
 export { UnclaimedTab } from './UnclaimedTab';
 export { useCustomerSubmission, type CustomerSubmission } from './useCustomerSubmission';
-export { LinkPanel } from './components/LinkPanel';
+export { LinkButton } from './components/LinkButton';
 export { ContractCards } from './components/ContractCards';
 export { CarCards } from './components/CarCards';
 export { contractsOf, hiraHistoryOf } from './model/customerFlow';

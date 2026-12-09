@@ -31,14 +31,28 @@ import { CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPane
  * 고객 상세 아래 탭 묶음을 그리는 함수. 탭 내용(가입내역·미청구·고지의무)은 다른 feature 라
  * app 이 조합해 넘긴다(그 feature 들이 customers 를 가져다 써서, 여기서 가져오면 순환이 된다).
  * policies: 이 feature 의 손 입력 증권 목록(테두리 없이) — [가입내역] 탭의 [보험 내역] 구역 안에 둔다.
+ * claims·relations: [청구 이력]·[관계] 탭 내용.
  */
 /** 특정 탭을 열며 고객 상세로 올 때 넘기는 주소 상태. 탭 묶음이 받아 그 자리까지 화면을 내린다 */
 export const TO_TABS = { toTabs: true } as const;
 
-export type CustomerTabsRender = (customerId: string, slots: { policies: ReactNode }) => ReactNode;
+export type CustomerTabsRender = (
+  customerId: string,
+  slots: { policies: ReactNode; claims: ReactNode; relations: ReactNode },
+) => ReactNode;
+/** 머리줄 [수정] 옆에 붙는 다른 feature 의 버튼(예: 미청구 조회 [링크 만들기]). app 이 조합해 넘긴다 */
+export type CustomerActionsRender = (customerId: string) => ReactNode;
 
 /** 고객 상세. 민감 정보 열람·저장 전 재인증은 security 공개 면의 useStepUp을 직접 쓴다 */
-export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: CustomerTabsRender }) {
+export function CustomerDetail({
+  id,
+  renderTabs,
+  renderActions,
+}: {
+  id: string;
+  renderTabs?: CustomerTabsRender;
+  renderActions?: CustomerActionsRender;
+}) {
   const navigate = useNavigate();
   const toast = useToast();
   const detail = useGetCustomerQuery({ id });
@@ -70,6 +84,8 @@ export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: Cu
   const policies = (
     <PoliciesPanel key={`policies-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} bare={Boolean(renderTabs)} />
   );
+  const claims = <CustomerClaimsPanel customerId={c.id} />;
+  const relations = <RelationsPanel customerId={c.id} />;
   const rows: [string, string | null][] = [
     ['주민번호', c.rrnMasked || null],
     ['생년월일', c.birthDate],
@@ -94,9 +110,12 @@ export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: Cu
         title={c.name}
         // 미청구·바인더 속지는 아래 탭에 있다
         actions={
-          <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/edit`)}>
-            수정
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/edit`)}>
+              수정
+            </Button>
+            {renderActions?.(c.id)}
+          </>
         }
       />
       <div className={page.stack}>
@@ -119,9 +138,15 @@ export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: Cu
           <SensitivePanel key={c.id} customer={c} />
           <AccountsPanel key={`acc-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
         </Panel>
-        {renderTabs ? renderTabs(c.id, { policies }) : policies}
-        <CustomerClaimsPanel customerId={c.id} />
-        <RelationsPanel customerId={c.id} />
+        {renderTabs ? (
+          renderTabs(c.id, { policies, claims, relations })
+        ) : (
+          <>
+            {policies}
+            {claims}
+            {relations}
+          </>
+        )}
         <Button variant="danger" onClick={() => setConfirmDelete(true)}>
           고객 삭제
         </Button>

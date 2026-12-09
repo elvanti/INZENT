@@ -317,7 +317,7 @@ describe('/customers/:id 탭', () => {
   const tabs = () => screen.getByRole('tablist', { name: '고객 조회 결과' });
   const selected = () => within(tabs()).getByRole('tab', { selected: true }).textContent;
 
-  it('탭 네 개가 보이고 기본은 가입내역(옛 제출본이면 다시 조회 안내)', async () => {
+  it('탭이 보이고 기본은 가입내역(옛 제출본이면 다시 조회 안내)', async () => {
     await setup();
     renderApp(`/customers/${C1}`);
     await screen.findByRole('tablist', { name: '고객 조회 결과' });
@@ -326,6 +326,8 @@ describe('/customers/:id 탭', () => {
       '미청구 보험금',
       '고지의무',
       '자동차보험',
+      '청구 이력',
+      '관계',
       '바인더 속지',
     ]);
     expect(selected()).toBe('가입내역');

@@ -210,9 +210,12 @@ describe('고객 부가 기록', () => {
       [`POST /v1/customers/${C1}/relations`]: (b) => ((relations = [{ relatedCustomerId: C2, relatedName: '김배우', relationCode: (b as { relationCode: string }).relationCode }]), [201, relations[0]]),
       [`DELETE /v1/customers/${C1}/relations/${C2}`]: () => ((relations = []), [204, null]),
     });
-    renderApp(`/customers/${C1}`);
+    // 청구 이력·관계는 고객 상세 아래 탭에 있다
+    const tab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 });
+    renderApp(`/customers/${C1}?tab=claims`);
     expect(await screen.findByText('3번')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '증권 추가' }));
+    tab('가입내역');
+    fireEvent.click(await screen.findByRole('button', { name: '증권 추가' }));
     type(/^상품명/, '무배당 건강보험');
     fireEvent.change(screen.getByRole('combobox', { name: '보험 종류' }), { target: { value: 'life' } });
     await screen.findByRole('option', { name: '다라생명' });
@@ -223,13 +226,46 @@ describe('고객 부가 기록', () => {
     expect(api.calls.find((c) => c.key === `POST /v1/customers/${C1}/policies`)!.body).toEqual({ contractorCustomerId: C1, insuredCustomerId: C1, productName: '무배당 건강보험', line: 'life', insurerId: 2, policyNumber: null, premium: 52300, contractDate: null, contractStatus: 'existing' });
     fireEvent.click(screen.getByRole('button', { name: '무배당 건강보험 삭제' }));
     await waitFor(() => expect(screen.queryByText('만기 임박')).toBeNull());
+    tab('관계');
     type(/^연결할 고객 찾기/, '김');
     fireEvent.click(await screen.findByRole('button', { name: '김배우을(를) 가족(으)로 연결' }));
     expect(await screen.findByRole('link', { name: '가족 · 김배우' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '김배우 관계 해제' }));
     await waitFor(() => expect(screen.queryByRole('link', { name: '가족 · 김배우' })).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: '이 고객으로 청구 작성' }));
+    tab('청구 이력');
+    fireEvent.click(await screen.findByRole('button', { name: '이 고객으로 청구 작성' }));
     expect(await screen.findByRole('heading', { name: '청구 작성' })).toBeTruthy();
+  });
+});
+
+describe('미청구 조회 링크', () => {
+  it('[링크 만들기]는 머리줄 [수정] 옆 버튼 하나 — 누르면 링크를 만들어 창에 링크·복사를 보여 주고, 쓰는 중이면 새로 만들지 않는다', async () => {
+    signedIn();
+    let links: object[] = [];
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/unclaimed-links`]: () => [200, { items: links }],
+      [`POST /v1/customers/${C1}/unclaimed-links`]: () => {
+        links = [{ id: 'l9', status: 'pending', expiresAt: '2026-12-12T00:00:00.000Z', openedAt: null, submittedAt: null, inputFileId: null }];
+        return [201, { requestId: 'l9', link: 'https://example.test/u#tok', expiresAt: '2026-12-12T00:00:00.000Z' }];
+      },
+    });
+    renderApp(`/customers/${C1}`);
+    const header = (await screen.findByRole('heading', { level: 1, name: '홍길동' })).parentElement!.parentElement!;
+    expect(within(header).getByRole('button', { name: '수정' })).toBeTruthy();
+    // 탭 위에 따로 있던 [① 조회 링크] 구역은 없다
+    expect(screen.queryByRole('heading', { name: '① 조회 링크' })).toBeNull();
+    fireEvent.click(within(header).getByRole('button', { name: '링크 만들기' }));
+    const dialog = await screen.findByRole('dialog', { name: '조회 링크' });
+    expect(await within(dialog).findByText('https://example.test/u#tok')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '복사' })).toBeTruthy();
+    expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/unclaimed-links`)).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    fireEvent.click(within(header).getByRole('button', { name: '링크 만들기' }));
+    const again = await screen.findByRole('dialog', { name: '조회 링크' });
+    expect(within(again).getByRole('button', { name: '회수' })).toBeTruthy();
+    expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/unclaimed-links`)).toHaveLength(1);
   });
 });
 

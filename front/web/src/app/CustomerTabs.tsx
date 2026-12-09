@@ -1,4 +1,5 @@
-// 고객 상세의 탭 묶음 조합: 고객 제출본을 한 번 열어 [가입내역]·[미청구 보험금]·[고지의무]·[자동차보험]이 나눠 쓰고, [바인더 속지]는 그 고객 속지를 만든다.
+// 고객 상세의 탭 묶음 조합: 고객 제출본을 한 번 열어 [가입내역]·[미청구 보험금]·[고지의무]·[자동차보험]이 나눠 쓰고, [청구 이력]·[관계]는 customers 구역,
+// [바인더 속지]는 그 고객 속지를 만든다. 미청구 조회 [링크 만들기]는 머리줄 [수정] 옆에 붙는다(renderCustomerActions).
 // 탭 내용은 각 feature 의 공개 면에서 가져온다(customers 가 직접 가져오면 순환이 된다).
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, useLocation, useParams, useSearchParams } from 'react-router';
@@ -7,13 +8,15 @@ import page from '@inzent/ui/styles/page.module.css';
 import { BinderTab } from '../features/binder';
 import { TO_TABS } from '../features/customers';
 import { DisclosureTab } from '../features/disclosure';
-import { CarCards, ContractCards, LinkPanel, UnclaimedTab, useCustomerSubmission } from '../features/unclaimed';
+import { CarCards, ContractCards, LinkButton, UnclaimedTab, useCustomerSubmission } from '../features/unclaimed';
 
-const TABS = ['policies', 'unclaimed', 'disclosure', 'car', 'binder'] as const;
+const TABS = ['policies', 'unclaimed', 'disclosure', 'car', 'claims', 'relations', 'binder'] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (v: string | null): v is Tab => (TABS as readonly (string | null)[]).includes(v);
 
-export function CustomerTabs({ customerId, policies }: { customerId: string; policies: ReactNode }) {
+type Slots = { policies: ReactNode; claims: ReactNode; relations: ReactNode };
+
+export function CustomerTabs({ customerId, policies, claims, relations }: { customerId: string } & Slots) {
   const data = useCustomerSubmission(customerId);
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
@@ -34,7 +37,6 @@ export function CustomerTabs({ customerId, policies }: { customerId: string; pol
     );
   return (
     <div className={page.stack}>
-      <LinkPanel customerId={customerId} />
       {data.kind === 'error' ? (
         <Notice role="alert" tone="danger">
           {data.message}
@@ -70,6 +72,8 @@ export function CustomerTabs({ customerId, policies }: { customerId: string; pol
               label: '자동차보험',
               content: <CarCards data={data} />,
             },
+            { value: 'claims', label: '청구 이력', content: claims },
+            { value: 'relations', label: '관계', content: relations },
             { value: 'binder', label: '바인더 속지', content: <BinderTab customerId={customerId} /> },
           ]}
         />
@@ -78,9 +82,11 @@ export function CustomerTabs({ customerId, policies }: { customerId: string; pol
   );
 }
 
-export const renderCustomerTabs = (customerId: string, slots: { policies: ReactNode }) => (
+export const renderCustomerActions = (customerId: string) => <LinkButton customerId={customerId} />;
+
+export const renderCustomerTabs = (customerId: string, slots: Slots) => (
   // key: 고객을 옮기면 탭 상태(열어 둔 제출본·결정)를 버린다
-  <CustomerTabs key={customerId} customerId={customerId} policies={slots.policies} />
+  <CustomerTabs key={customerId} customerId={customerId} {...slots} />
 );
 
 /** 옛 주소 /customers/:id/unclaimed(청구 작성에서 돌아오는 길·알림 링크) → 고객 상세 [미청구 보험금] 탭 */
