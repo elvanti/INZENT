@@ -20,6 +20,7 @@ export { Panel, type PanelProps } from './molecules/panel';
 export { DatePicker, maskDate, formatIsoDate, parseIsoDate, type DatePickerProps } from './molecules/date-picker';
 export { StatusBadge, type StatusTone } from './atoms/status-badge';
 export { ToggleBadgeGroup, type ToggleBadgeOption } from './molecules/toggle-badge-group';
+export { Tabs, type TabItem } from './molecules/tabs';
 export { InlineNotice, type InlineNoticeTone } from './molecules/inline-notice';
 export { EmptyState } from './molecules/empty-state';
 export { DescriptionList, type DescriptionItem } from './molecules/description-list';

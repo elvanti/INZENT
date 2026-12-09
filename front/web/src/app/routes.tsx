@@ -26,7 +26,8 @@ import { LegalConsentGate, LegalPage } from '../features/legal';
 import { OrganizationPage } from '../features/org';
 import { localDeviceId, SecurityPage } from '../features/security';
 import { SignPage } from '../features/sign';
-import { UnclaimedPage, UnclaimedPublicPage } from '../features/unclaimed';
+import { UnclaimedPublicPage } from '../features/unclaimed';
+import { UnclaimedRedirect, renderCustomerTabs } from './CustomerTabs';
 import { NotFoundPage } from './NotFoundPage';
 import { authApi } from '../platform/api';
 import { sessionActions } from '../state/sessionSlice';
@@ -115,9 +116,9 @@ export function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="customers/new" element={<CustomerFormPage />} />
-          <Route path="customers/:id" element={<CustomerDetailPage />} />
+          <Route path="customers/:id" element={<CustomerDetailPage renderTabs={renderCustomerTabs} />} />
           <Route path="customers/:id/edit" element={<CustomerFormPage />} />
-          <Route path="customers/:id/unclaimed" element={<UnclaimedPage />} />
+          <Route path="customers/:id/unclaimed" element={<UnclaimedRedirect />} />
           <Route path="claims" element={<ClaimsPage />} />
           <Route path="claims/new" element={<ClaimEditPage />} />
           <Route path="claims/:id" element={<ClaimDetailPage />} />

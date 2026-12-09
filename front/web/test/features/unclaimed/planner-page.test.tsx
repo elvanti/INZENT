@@ -87,7 +87,12 @@ const SUB: UnclaimedSubmission = {
   },
 };
 
-beforeEach(() => signedIn(me()));
+/** 제출본 키를 받은 횟수(탭을 바꿔도 한 번만 여는지) */
+let inputKeyGets = 0;
+beforeEach(() => {
+  signedIn(me());
+  inputKeyGets = 0;
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -169,6 +174,7 @@ async function setup(
       return new Response(null, { status: 204 });
     }
     if (m && method === 'GET') {
+      if (m[1] === INPUT && m[2] === 'key') inputKeyGets += 1;
       if (m[2] === 'key' && mfaStale)
         return new Response(JSON.stringify({ error: { code: 'mfa_required', message: '2단계 인증을 다시 확인해 주세요.' } }), {
           status: 403,
@@ -291,5 +297,46 @@ describe('/customers/:id/unclaimed', () => {
     expect((screen.getByLabelText(/^사고일/) as HTMLInputElement).value).toBe('2025-03-10');
     expect((screen.getByLabelText(/^보험 종류/) as HTMLSelectElement).value).toBe('non_life');
     expect(api.calls.filter((c) => c.key === `PUT /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(1);
+  });
+});
+
+describe('/customers/:id 탭', () => {
+  const tabs = () => screen.getByRole('tablist', { name: '고객 조회 결과' });
+  const selected = () => within(tabs()).getByRole('tab', { selected: true }).textContent;
+
+  it('탭 네 개가 보이고 기본은 가입내역(옛 제출본이면 다시 조회 안내)', async () => {
+    await setup();
+    renderApp(`/customers/${C1}`);
+    await screen.findByRole('tablist', { name: '고객 조회 결과' });
+    expect(within(tabs()).getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      '가입내역',
+      '미청구 보험금',
+      '고지의무',
+      '자동차보험',
+    ]);
+    expect(selected()).toBe('가입내역');
+    expect(await screen.findByText('다시 조회하면 가진 보험이 보입니다.')).toBeTruthy();
+  });
+
+  it('?tab=disclosure 면 고지의무 탭, 자동차보험 탭은 준비 중', async () => {
+    await setup();
+    renderApp(`/customers/${C1}?tab=disclosure`);
+    await screen.findByRole('tablist', { name: '고객 조회 결과' });
+    expect(selected()).toBe('고지의무');
+    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '자동차보험' }), { button: 0 });
+    expect(await screen.findByText('자동차보험 조회는 준비 중입니다.')).toBeTruthy();
+    expect(selected()).toBe('자동차보험');
+  });
+
+  it('옛 미청구 주소는 미청구 탭으로 가고, 탭을 바꿔도 제출본은 한 번만 연다', async () => {
+    await setup();
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
+    expect(selected()).toBe('미청구 보험금');
+    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '가입내역' }), { button: 0 });
+    await screen.findByText('다시 조회하면 가진 보험이 보입니다.');
+    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '미청구 보험금' }), { button: 0 });
+    expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
+    expect(inputKeyGets).toBe(1);
   });
 });

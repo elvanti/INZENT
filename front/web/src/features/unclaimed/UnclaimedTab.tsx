@@ -81,12 +81,12 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
     void navigate(`/claims/new?${q.toString()}`);
   };
 
-  const shownError = data.kind === 'error' ? data.message : error;
   return (
     <div className={page.stack}>
-      {shownError ? (
+      {/* 제출본 열기 오류는 탭 묶음이 한 번만 알린다 */}
+      {error ? (
         <Notice role="alert" tone="danger">
-          {shownError}
+          {error}
         </Notice>
       ) : null}
       {data.kind === 'none' ? (

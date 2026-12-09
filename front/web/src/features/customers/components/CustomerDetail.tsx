@@ -26,8 +26,15 @@ import { AccountsPanel } from './AccountsPanel';
 import { fieldsWithRrn } from './CustomerForm';
 import { ConsentsPanel, CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
 
+/**
+ * 고객 상세 아래 탭 묶음을 그리는 함수. 탭 내용(가입내역·미청구·고지의무)은 다른 feature 라
+ * app 이 조합해 넘긴다(그 feature 들이 customers 를 가져다 써서, 여기서 가져오면 순환이 된다).
+ * policies: 이 feature 의 손 입력 계약 목록 — [가입내역] 탭 아래에 둔다.
+ */
+export type CustomerTabsRender = (customerId: string, slots: { policies: ReactNode }) => ReactNode;
+
 /** 고객 상세. 민감 정보 열람·저장 전 재인증은 security 공개 면의 useStepUp을 직접 쓴다 */
-export function CustomerDetail({ id }: { id: string }) {
+export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: CustomerTabsRender }) {
   const navigate = useNavigate();
   const toast = useToast();
   const detail = useGetCustomerQuery({ id });
@@ -56,6 +63,7 @@ export function CustomerDetail({ id }: { id: string }) {
       setConfirmDelete(false);
     }
   };
+  const policies = <PoliciesPanel key={`policies-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />;
   const rows: [string, string | null][] = [
     ['주민번호', c.rrnMasked || null],
     ['생년월일', c.birthDate],
@@ -80,7 +88,7 @@ export function CustomerDetail({ id }: { id: string }) {
         title={c.name}
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/unclaimed`)}>
+            <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}?tab=unclaimed`)}>
               미청구 보험금 찾기
             </Button>
             <Button variant="secondary" onClick={() => navigate(`/binder?customer=${c.id}`)}>
@@ -103,12 +111,12 @@ export function CustomerDetail({ id }: { id: string }) {
             ))}
           </dl>
         </Panel>
+        {renderTabs ? renderTabs(c.id, { policies }) : policies}
         {/* key: 고객을 옮기면 열어 둔·입력 중인 평문을 버린다 */}
         <SensitivePanel key={c.id} customer={c} />
         <AccountsPanel key={`acc-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
         <ConsentsPanel customerId={c.id} ownerUserId={c.ownerUserId} />
         <CustomerClaimsPanel customerId={c.id} />
-        <PoliciesPanel key={`policies-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
         <RelationsPanel customerId={c.id} />
         <Button variant="danger" onClick={() => setConfirmDelete(true)}>
           고객 삭제
