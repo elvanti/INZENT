@@ -105,7 +105,8 @@ export function resolveConsentStatus(
   if (!record.granted) return { ...base, state: 'refused', issues: [] };
   if (record.revokedAt && t(record.revokedAt) <= n) return { ...base, state: 'revoked', issues: [] };
   if (record.expiresAt && t(record.expiresAt) <= n) return { ...base, state: 'expired', issues: [] };
-  if (outdated && options.requireCurrentVersion) {
+  // 지금 버전이 재동의를 요구하는 개정이면 이전 버전 동의로는 유효하지 않다
+  if (outdated && (options.requireCurrentVersion || current?.requiresReconsent)) {
     return {
       ...base,
       state: 'invalid',

@@ -57,6 +57,8 @@ export interface ConsentDocument {
   version: string;
   effectiveAt: string;
   retiredAt?: string | null;
+  /** 이전 버전 동의로 충족되지 않는 개정(다시 동의받아야 함) */
+  requiresReconsent?: boolean;
 }
 
 /** app.consent_record 한 행. */

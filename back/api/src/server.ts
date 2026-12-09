@@ -100,7 +100,7 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
       const body = legalBodyText(d);
       await p.query(
         `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, body_text, requires_reconsent, effective_at)
-         values ($1, $2, decode($3, 'hex'), $4, $5, $6, least($7::timestamptz, now() - interval '1 day'))`,
+         values ($1, $2, decode($3, 'hex'), $4, $5, $6, least($7::timestamptz, now()))`,
         [
           t,
           d.version,

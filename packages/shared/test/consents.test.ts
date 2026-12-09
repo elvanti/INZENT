@@ -126,6 +126,14 @@ describe('resolveConsentStatus', () => {
     expect(strict.state).toBe('invalid');
     expect(strict.issues.map((i) => i.code)).toContain('outdated_version');
   });
+  it('지금 버전이 재동의를 요구하는 개정이면 구버전 동의는 invalid(outdated_version), 지금 버전 동의는 valid', () => {
+    const docs = DOCS.map((d) => (d.id === 'd-cu-2' ? { ...d, requiresReconsent: true } : d));
+    const old = rec({ consentDocumentId: 'd-cu-1', grantedAt: '2026-03-01T00:00', createdAt: '2026-03-01T00:00' });
+    const s = resolveConsentStatus('c1', 'collect_use', [old], docs, NOW);
+    expect(s.state).toBe('invalid');
+    expect(s.issues.map((i) => i.code)).toEqual(['outdated_version']);
+    expect(resolveConsentStatus('c1', 'collect_use', [rec()], docs, NOW).state).toBe('valid');
+  });
   it('증빙 없는 기록은 invalid', () => {
     const s = st([rec({ signatureId: null })]);
     expect(s.state).toBe('invalid');
