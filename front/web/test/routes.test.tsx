@@ -26,7 +26,7 @@ describe('라우트 가드', () => {
     signedIn();
     renderApp('/nope');
     expect(screen.getByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeTruthy();
-    expect(screen.getByText('김설계 사무소 · 소유자')).toBeTruthy();
+    expect(screen.getByText('김설계 사무소 · 대표자')).toBeTruthy();
   });
 
   it('인증 상태에서 /login 은 홈으로 보낸다', () => {

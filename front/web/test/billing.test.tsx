@@ -39,7 +39,7 @@ describe('/billing', () => {
   it('관리자는 볼 수만 있고 결제는 못 한다', () => {
     as('admin');
     renderApp('/billing/invoice?plan=team');
-    expect(screen.getByText('요금제 변경과 결제는 조직 소유자만 할 수 있습니다.')).toBeTruthy();
+    expect(screen.getByText('요금제 변경과 결제는 조직 대표자만 할 수 있습니다.')).toBeTruthy();
     expect(screen.getByRole('button', { name: '53,900원 결제하기' }).hasAttribute('disabled')).toBe(true);
   });
 

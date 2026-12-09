@@ -58,7 +58,7 @@ describe('조직 팩스 설정', () => {
     signedIn(ME(T1, [{ tenantId: T1, tenantName: '김설계 사무소', kind: 'personal', role: 'planner' }]));
     fakeApi({});
     renderApp('/organization');
-    expect(await screen.findByText(/소유자와 관리자만/)).toBeTruthy();
+    expect(await screen.findByText(/대표자와 관리자만/)).toBeTruthy();
     expect(screen.queryByText('팩스(팝빌)')).toBeNull();
   });
 });

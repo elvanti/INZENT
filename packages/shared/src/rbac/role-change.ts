@@ -48,7 +48,7 @@ export const ROLE_CHANGE_DENIED_MESSAGES: Record<Exclude<RoleChangeDecision, { a
   not_permitted: '역할을 바꿀 권한이 없습니다.',
   unknown_role: '알 수 없는 역할입니다.',
   self_change: '자기 역할은 바꿀 수 없습니다.',
-  owner_transfer_only: '대표 역할은 대표 임명·해임으로만 바꿀 수 있습니다.',
+  owner_transfer_only: '대표자 역할은 대표자 임명·해임으로만 바꿀 수 있습니다.',
   team_lead_appoint_only: '팀장 역할은 팀장 임명으로만 바꿀 수 있습니다.',
   admin_scope: '관리자는 설계사·보조자 사이만 바꿀 수 있습니다.',
 };

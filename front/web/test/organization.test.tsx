@@ -21,7 +21,7 @@ describe('/organization', () => {
   it('설계사에게는 안내만', () => {
     as('planner');
     renderApp('/organization');
-    expect(screen.getByText('조직 관리는 소유자와 관리자만 할 수 있습니다.')).toBeTruthy();
+    expect(screen.getByText('조직 관리는 대표자와 관리자만 할 수 있습니다.')).toBeTruthy();
   });
 
   it('소유자: 역할 변경(본인 행은 배지), 초대, 보조자 배정·해제', async () => {

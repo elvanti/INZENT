@@ -20,11 +20,11 @@ import { FaxSettingSection } from './FaxSettingSection';
 
 type Member = ListMembersApiResponse['members'][number];
 
-/** 조직 관리(소유자·관리자): 구성원 역할, 초대, 보조자 배정, 팩스(팝빌) 설정 */
+/** 조직 관리(대표자·관리자): 구성원 역할, 초대, 보조자 배정, 팩스(팝빌) 설정 */
 export function OrganizationPanel() {
   const active = useAppSelector(selectActiveMembership);
   if (!active || !roleCan(active.role, 'member.manage'))
-    return <Notice>조직 관리는 소유자와 관리자만 할 수 있습니다.</Notice>;
+    return <Notice>조직 관리는 대표자와 관리자만 할 수 있습니다.</Notice>;
   return (
     <div className={page.stack}>
       <MembersSection myRole={active.role} />
@@ -43,7 +43,7 @@ function MembersSection({ myRole }: { myRole: TenantRole }) {
   const me = useAppSelector(selectSession).me?.user.id;
   const members = useListMembersQuery();
   const [changeRole] = useChangeMemberRoleMutation();
-  // D-030: shared canChangeMemberRole이 허용하는 역할만 보인다(소유자 역할은 소유권 이전 전용, 관리자는 설계사↔보조자만)
+  // D-030: shared canChangeMemberRole이 허용하는 역할만 보인다(대표자 역할은 대표자 임명·해임 전용, 관리자는 설계사↔보조자만)
   const ROLES: TenantRole[] = ['admin', 'planner', 'assistant'];
   const choicesFor = (m: Member) =>
     ROLES.filter(

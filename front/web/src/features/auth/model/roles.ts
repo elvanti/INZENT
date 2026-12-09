@@ -1,5 +1,5 @@
 export const ROLE_LABELS = {
-  owner: '소유자',
+  owner: '대표자',
   admin: '관리자',
   team_lead: '팀장',
   planner: '설계사',

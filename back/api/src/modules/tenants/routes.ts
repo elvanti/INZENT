@@ -319,7 +319,7 @@ export function tenantRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               throw new HttpError(
                 403,
                 'forbidden',
-                '이 이메일에는 관리자 초대가 대기 중입니다. 소유자만 바꿀 수 있습니다.',
+                '이 이메일에는 관리자 초대가 대기 중입니다. 대표자만 바꿀 수 있습니다.',
               );
             const replaced = rowsOf<{ id: string }>(
               await tx.execute(sql`delete from app.invitation

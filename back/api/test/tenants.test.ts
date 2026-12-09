@@ -98,9 +98,9 @@ describe('초대·구성원·역할 변경 (D-026·D-030)', () => {
       return [r.statusCode, r.json().error.code, r.json().error.message];
     };
     expect(await deny(planner.userId, admin.token, 'admin')).toEqual([403, 'forbidden', '관리자는 설계사·보조자 사이만 바꿀 수 있습니다.']);
-    expect(await deny(owner.userId, admin.token, 'planner')).toEqual([403, 'forbidden', '대표 역할은 대표 임명·해임으로만 바꿀 수 있습니다.']);
+    expect(await deny(owner.userId, admin.token, 'planner')).toEqual([403, 'forbidden', '대표자 역할은 대표자 임명·해임으로만 바꿀 수 있습니다.']);
     expect(await deny(owner.userId, owner.token, 'admin')).toEqual([403, 'forbidden', '자기 역할은 바꿀 수 없습니다.']);
-    expect(await deny(planner.userId, owner.token, 'owner')).toEqual([403, 'forbidden', '대표 역할은 대표 임명·해임으로만 바꿀 수 있습니다.']);
+    expect(await deny(planner.userId, owner.token, 'owner')).toEqual([403, 'forbidden', '대표자 역할은 대표자 임명·해임으로만 바꿀 수 있습니다.']);
   });
 
   it('owner 역할 부여는 이 경로로 불가(소유권 이전 함수 전용)', async () => {
