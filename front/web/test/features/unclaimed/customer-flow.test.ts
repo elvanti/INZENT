@@ -129,9 +129,9 @@ describe('codefMessage', () => {
     expect(codefMessage('CF-77777', '')).toContain('(CF-77777)');
   });
   it('모르는 코드라도 CODEF 문구가 있으면 긴 숫자를 가려 코드와 함께 보여 준다', () => {
-    const m = codefMessage('CF-12069', '요청 처리 실패', 'SMS 인증번호가 만료되었습니다 01012345678');
+    const m = codefMessage('CF-19999', '요청 처리 실패', 'SMS 인증번호가 만료되었습니다 01012345678');
     expect(m).toContain('SMS 인증번호가 만료되었습니다');
-    expect(m).toContain('(CF-12069)');
+    expect(m).toContain('(CF-19999)');
     expect(m).not.toContain('01012345678');
   });
 });

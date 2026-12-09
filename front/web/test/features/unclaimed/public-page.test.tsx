@@ -98,6 +98,31 @@ describe('/unclaimed', () => {
     expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/insurance')).toBe(false);
   });
 
+  it('내보험다보여 가입은 비밀번호 확인이 비밀번호와 같아야 보낸다', async () => {
+    const api = fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': () => ok(HIRA),
+      'POST /v1/public/unclaimed/register': () => [200, { code: 'CF-03002', message: '', extraMessage: '', data: { continue2Way: true, jobIndex: 0, threadIndex: 0, jti: 'j', twoWayTimestamp: 1, extraInfo: { reqSMSAuthNo: 'true' } } }],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '계정이 없어요' }));
+    fireEvent.change(screen.getByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호 \(/), { target: { value: 'Test!pass_123' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호 확인/), { target: { value: 'Test!pass_124' } });
+    fireEvent.change(screen.getByLabelText(/^이메일/), { target: { value: 'hong@naver.com' } });
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByText('비밀번호 확인이 비밀번호와 다릅니다.')).toBeTruthy();
+    expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/register')).toBe(false);
+    fireEvent.change(screen.getByLabelText(/^비밀번호 확인/), { target: { value: 'Test!pass_123' } });
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/register')).toBe(true));
+  });
+
   it('진료 내역·보험 계약 조회 → 설계사 기기 키로 암호화 제출 → 완료 문구, 비밀번호·주민번호 뒷자리는 CODEF 공개키 암호문', async () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });

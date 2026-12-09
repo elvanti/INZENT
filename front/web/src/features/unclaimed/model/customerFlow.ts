@@ -131,6 +131,9 @@ export function afterCodef(api: CodefApi, from: Step, res: CodefResult): Transit
       notice: '추가 인증 방식을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
     };
   }
+  // 이미 가입된 주민번호(CF-12069)면 가입이 아니라 로그인할 고객이다
+  if (api === 'register' && res.code === 'CF-12069')
+    return { step: formOf('insurance', needIdentity), notice: codefMessage(res.code, res.message, res.extraMessage) };
   const relogin = res.code === 'CF-12827';
   return {
     step: formOf(relogin && api === 'register' ? 'register' : api, needIdentity || res.code === 'CF-12831'),

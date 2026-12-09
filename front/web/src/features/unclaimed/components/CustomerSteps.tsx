@@ -77,6 +77,7 @@ export function CustomerSteps() {
   const [consents, setConsents] = useState<ConsentDocumentsResult | null>(null);
   const [person, setPerson] = useState<Person>({ name: '', rrn: '', phone: '', telecom: '0', authApp: '1' });
   const [acc, setAcc] = useState({ id: '', password: '', email: '' });
+  const [passwordAgain, setPasswordAgain] = useState('');
   const [answer, setAnswer] = useState('');
   // 2way 는 1차 입력을 그대로 다시 보내고 그 위에 추가 인증 값을 더한다(입력값은 이 화면 메모리에만)
   const firstInput = useRef<Partial<Record<CodefApi, Record<string, unknown>>>>({});
@@ -102,6 +103,7 @@ export function CustomerSteps() {
     results.current = {};
     setPerson({ name: '', rrn: '', phone: '', telecom: '0', authApp: '1' });
     setAcc({ id: '', password: '', email: '' });
+    setPasswordAgain('');
     setAnswer('');
   };
 
@@ -244,6 +246,7 @@ export function CustomerSteps() {
     const bad = checkCredit4uId(acc.id) ?? checkCredit4uPassword(acc.password);
     if (bad) return setNotice(bad);
     if (step.mode === 'register') {
+      if (passwordAgain !== acc.password) return setNotice('비밀번호 확인이 비밀번호와 다릅니다.');
       const badEmail = checkCredit4uEmail(acc.email);
       if (badEmail) return setNotice(badEmail);
       void run(async () => call('register', await registerInput(acc, cleanPerson(), enc), false));
@@ -456,6 +459,17 @@ export function CustomerSteps() {
                 value={acc.password}
                 onChange={(e) => setAcc((a) => ({ ...a, password: e.target.value }))}
               />
+              {step.mode === 'register' ? (
+                <TextField
+                  label="비밀번호 확인"
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  maxLength={20}
+                  value={passwordAgain}
+                  onChange={(e) => setPasswordAgain(e.target.value)}
+                />
+              ) : null}
               {step.mode === 'register' ? (
                 <TextField
                   label="이메일"
