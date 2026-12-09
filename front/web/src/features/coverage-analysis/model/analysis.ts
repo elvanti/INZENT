@@ -1,8 +1,10 @@
 import {
   SAMPLE_COVERAGE_MASTER,
   analyzeCoverage,
+  contractsToCoveragePolicies,
   parseAndNormalizePolicy,
   type CoverageAnalysisRow,
+  type InsuranceContract,
   type InsurancePolicy,
 } from '@inzent/shared';
 
@@ -28,7 +30,8 @@ export const SAMPLE_POLICY_TEXT = `KB손해보험
 배상책임 | 가족일상생활배상책임Ⅱ | 1억원 | 유지`;
 
 export interface CoverageResult {
-  policy: InsurancePolicy;
+  /** 붙여 넣기는 한 건, 고객 조회 결과는 정상 계약 전부 */
+  policies: InsurancePolicy[];
   warnings: string[];
   rows: CoverageAnalysisRow[];
 }
@@ -39,5 +42,15 @@ export function runAnalysis(text: string, today: Date = new Date()): CoverageRes
     master: SAMPLE_COVERAGE_MASTER,
     today,
   });
-  return { policy, warnings, rows: analyzeCoverage([policy], SAMPLE_COVERAGE_MASTER) };
+  return { policies: [policy], warnings, rows: analyzeCoverage([policy], SAMPLE_COVERAGE_MASTER) };
+}
+
+/** 고객 링크 조회(내보험다보여) 계약으로 분석. 살아 있고 본인이 피보험자인 계약·특약만 합산한다 */
+export function runAnalysisFromContracts(
+  contracts: readonly InsuranceContract[],
+  customerId: string,
+  today: Date = new Date(),
+): CoverageResult {
+  const policies = contractsToCoveragePolicies(contracts, { customerId, master: SAMPLE_COVERAGE_MASTER, today });
+  return { policies, warnings: [], rows: analyzeCoverage(policies, SAMPLE_COVERAGE_MASTER) };
 }

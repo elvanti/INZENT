@@ -17,11 +17,12 @@ import styles from './coverage.module.css';
 
 const DIAGNOSIS_TONE: Record<string, StatusTone> = { 충분: 'success', 부족: 'warning', 미가입: 'neutral' };
 
-export function CoveragePanel() {
+/** initial: 고객 조회 결과로 미리 낸 분석(있으면 입력을 접고 결과부터 보인다) */
+export function CoveragePanel({ initial = null }: { initial?: CoverageResult | null }) {
   const [text, setText] = useState('');
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!initial);
   const [editing, setEditing] = useState(true);
-  const [result, setResult] = useState<CoverageResult | null>(null);
+  const [result, setResult] = useState<CoverageResult | null>(initial);
   const [error, setError] = useState<string | null>(null);
   const [onlyMatched, setOnlyMatched] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -126,14 +127,19 @@ export function CoveragePanel() {
           <section aria-label="분석 결과 요약" className={styles.summary}>
             <Panel as="div">
               <p className={page.note}>증권</p>
-              <p className={styles.statValue}>{maskRrn(result.policy.productName)}</p>
+              <p className={styles.statValue}>
+                {result.policies.length === 1
+                  ? maskRrn(result.policies[0]!.productName)
+                  : `${result.policies.length}건`}
+              </p>
               <p className={page.note}>
-                월 {result.policy.monthlyPremium.toLocaleString('ko-KR')}원 · {result.policy.status}
+                월 {result.policies.reduce((a, p) => a + p.monthlyPremium, 0).toLocaleString('ko-KR')}원 ·{' '}
+                {result.policies[0]?.status ?? '유지'}
               </p>
             </Panel>
             <Panel as="div">
               <p className={page.note}>가입 특약</p>
-              <p className={styles.statValue}>{result.policy.riders.length}건</p>
+              <p className={styles.statValue}>{result.policies.reduce((a, p) => a + p.riders.length, 0)}건</p>
             </Panel>
             <Panel as="div">
               <p className={page.note}>미가입 항목</p>
@@ -160,13 +166,15 @@ export function CoveragePanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {result.policy.riders.map((r) => (
-                    <tr key={r.riderId}>
-                      <td className={page.cellWrap}>{maskRrn(r.originalRawName)}</td>
-                      <td>{r.isMatched ? r.riderName : '미분류'}</td>
-                      <td>{formatKoreanWon(r.coverageAmount)}</td>
-                    </tr>
-                  ))}
+                  {result.policies
+                    .flatMap((p) => p.riders)
+                    .map((r) => (
+                      <tr key={r.riderId}>
+                        <td className={page.cellWrap}>{maskRrn(r.originalRawName)}</td>
+                        <td>{r.isMatched ? r.riderName : '미분류'}</td>
+                        <td>{formatKoreanWon(r.coverageAmount)}</td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
