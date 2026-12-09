@@ -94,7 +94,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function setup(opts: { conflictFirst?: boolean; brokenDecisions?: boolean; mfaFirst?: boolean } = {}) {
+async function setup(
+  opts: { conflictFirst?: boolean; brokenDecisions?: boolean; mfaFirst?: boolean; noSubmission?: boolean } = {},
+) {
   const { keyPair, publicKey } = await keystore.generate();
   await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
   const recipients = [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }];
@@ -118,7 +120,7 @@ async function setup(opts: { conflictFirst?: boolean; brokenDecisions?: boolean;
     [`GET /v1/customers/${C1}/unclaimed-links`]: () => [
       200,
       {
-        items: [
+        items: opts.noSubmission ? [] : [
           {
             id: 'l1',
             status: 'submitted',
@@ -192,6 +194,12 @@ describe('/customers/:id/unclaimed', () => {
     fireEvent.click(screen.getByRole('button', { name: '확인' }));
     expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('고객이 아직 조회 결과를 보내지 않았으면 안내만 보인다', async () => {
+    await setup({ noSubmission: true });
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByText('고객이 조회 결과를 보내면 여기에 두 목록이 나옵니다.')).toBeTruthy();
   });
 
   it('제출본을 풀어 두 목록 제목·버튼을 보이고, 피보험자 아닌 계약 수를 접어 둔다', async () => {

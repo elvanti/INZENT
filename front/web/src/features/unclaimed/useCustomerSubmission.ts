@@ -1,0 +1,48 @@
+// 고객의 가장 최근 제출본을 이 기기에서 한 번 연다. 고객 상세의 탭들(가입내역·미청구·고지의무)이 같이 쓴다.
+import { useEffect, useState } from 'react';
+import { errorOf } from '../../platform/api/errors';
+import { useAppDispatch } from '../../state/store';
+import { useStepUp } from '../security';
+import { useListUnclaimedLinksQuery } from './api';
+import { loadSubmission } from './flows';
+import type { UnclaimedSubmission } from './model/customerFlow';
+
+export type CustomerSubmission =
+  | { kind: 'loading' }
+  | { kind: 'none' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ok'; fileId: string; submission: UnclaimedSubmission };
+
+export function useCustomerSubmission(customerId: string): CustomerSubmission {
+  const dispatch = useAppDispatch();
+  const ensureStepUp = useStepUp();
+  const links = useListUnclaimedLinksQuery({ id: customerId }, { skip: !customerId });
+  const inputFileId = links.data?.items.find((l) => l.status === 'submitted' && l.inputFileId)?.inputFileId ?? null;
+  const [state, setState] = useState<{ fileId: string; value: CustomerSubmission } | null>(null);
+
+  useEffect(() => {
+    if (!inputFileId) return;
+    let alive = true;
+    // 제출본 키는 최근 2단계 인증을 요구한다(mfa_required) → 본인 확인 창을 띄우고 한 번만 다시 연다
+    const open = () => dispatch(loadSubmission(inputFileId));
+    open()
+      .catch(async (e: unknown) => {
+        if (errorOf(e).code !== 'mfa_required' || !(await ensureStepUp({ force: true }))) throw e;
+        return open();
+      })
+      .then(
+        (submission) =>
+          alive && setState({ fileId: inputFileId, value: { kind: 'ok', fileId: inputFileId, submission } }),
+        (e: unknown) =>
+          alive && setState({ fileId: inputFileId, value: { kind: 'error', message: errorOf(e).message } }),
+      );
+    return () => {
+      alive = false;
+    };
+  }, [dispatch, ensureStepUp, inputFileId]);
+
+  if (links.isError) return { kind: 'error', message: errorOf(links.error).message };
+  if (!links.data) return { kind: 'loading' };
+  if (!inputFileId) return { kind: 'none' };
+  return state && state.fileId === inputFileId ? state.value : { kind: 'loading' };
+}
