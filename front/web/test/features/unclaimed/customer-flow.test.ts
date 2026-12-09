@@ -156,8 +156,8 @@ describe('제출본 v3 읽기(spec §10)', () => {
     expect(sub.insurance.statistics[0]!.name).toBe('골절진단');
   });
   it('contractsOf 는 v2 에 null, v2 도 고지의무 이력을 낸다', () => {
-    const { contracts: _c, statistics: _s, ...insurance } = sub.insurance;
-    const v2 = { ...sub, version: 2 as const, insurance };
+    const { policies, payments, skipped } = sub.insurance;
+    const v2 = { ...sub, version: 2 as const, insurance: { policies, payments, skipped } };
     expect(contractsOf(v2)).toBeNull();
     expect(hiraHistoryOf(v2)!.prescriptions).toHaveLength(1);
     expect(medicalOf(v2).visits).toHaveLength(1);
