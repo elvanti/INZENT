@@ -328,6 +328,17 @@ describe('/customers/:id 탭', () => {
     expect(await screen.findByText('다시 조회하면 가진 보험이 보입니다.')).toBeTruthy();
   });
 
+  it('가입내역은 조회한 보험과 직접 등록한 증권을 [보험 내역] 한 구역에 모으고, 안에 [증권 추가]만 둔다', async () => {
+    await setup();
+    renderApp(`/customers/${C1}`);
+    const box = await screen.findByRole('region', { name: '보험 내역' });
+    expect(await within(box).findByText('다시 조회하면 가진 보험이 보입니다.')).toBeTruthy();
+    expect(within(box).getByRole('button', { name: '증권 추가' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '가진 보험' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '가입 보험(증권)' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '계약 추가' })).toBeNull();
+  });
+
   it('?tab=disclosure 면 고지의무 탭, 자동차보험 탭은 옛 제출본이면 다시 조회 안내', async () => {
     await setup();
     renderApp(`/customers/${C1}?tab=disclosure`);

@@ -68,7 +68,16 @@ const CONTRACT_GROUPS: readonly [ContractStatus, string][] = [
   ['planned', '계약 예정인 보험'],
 ];
 
-export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
+export function PoliciesPanel({
+  customerId,
+  ownerUserId,
+  bare = false,
+}: {
+  customerId: string;
+  ownerUserId: string;
+  /** 다른 구역([보험 내역]) 안에 넣을 때: 자체 테두리·제목·빈 목록 문구 없이 */
+  bare?: boolean;
+}) {
   const dispatch = useAppDispatch();
   const ensureStepUp = useStepUp();
   // 파일은 담당 설계사의 기기 키로만 풀린다
@@ -124,8 +133,9 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
       });
     }
   };
+  const Box = bare ? BareBox : TitledBox;
   return (
-    <Panel title="가입 보험(증권)">
+    <Box>
       {list.data?.items.length ? (
         CONTRACT_GROUPS.map(([status, title]) => {
           const items = list.data!.items.filter((p) => p.contractStatus === status);
@@ -212,7 +222,7 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
             </div>
           ) : null;
         })
-      ) : list.isSuccess ? (
+      ) : list.isSuccess && !bare ? (
         <p className={page.muted}>등록한 계약이 없습니다.</p>
       ) : null}
       <Dialog
@@ -302,13 +312,15 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
         <>
           {errorNode}
           <Button variant="secondary" onClick={() => setAdding(true)}>
-            계약 추가
+            증권 추가
           </Button>
         </>
       )}
-    </Panel>
+    </Box>
   );
 }
+const TitledBox = ({ children }: { children: ReactNode }) => <Panel title="가입 보험(증권)">{children}</Panel>;
+const BareBox = ({ children }: { children: ReactNode }) => <div className={page.stack}>{children}</div>;
 
 /** 관계(F03): 다른 고객과 연결 */
 export function RelationsPanel({ customerId }: { customerId: string }) {

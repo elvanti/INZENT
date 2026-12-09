@@ -2,7 +2,7 @@
 // 탭 내용은 각 feature 의 공개 면에서 가져온다(customers 가 직접 가져오면 순환이 된다).
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { Notice, Tabs } from '@inzent/ui';
+import { Notice, Panel, Tabs } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { TO_TABS } from '../features/customers';
 import { DisclosureTab } from '../features/disclosure';
@@ -49,10 +49,13 @@ export function CustomerTabs({ customerId, policies }: { customerId: string; pol
               value: 'policies',
               label: '가입내역',
               content: (
-                <div className={page.stack}>
-                  <ContractCards customerId={customerId} data={data} />
-                  {policies}
-                </div>
+                // 조회한 보험(내보험다보여)과 직접 등록한 증권을 한 구역에
+                <Panel title="보험 내역">
+                  <div className={page.stack}>
+                    <ContractCards customerId={customerId} data={data} />
+                    {policies}
+                  </div>
+                </Panel>
               ),
             },
             {

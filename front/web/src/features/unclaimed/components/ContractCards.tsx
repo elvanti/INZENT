@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { formatExactWon, isActiveStatus, type InsuranceContract } from '@inzent/shared';
-import { Badge, Button, Panel } from '@inzent/ui';
+import { Badge, Button } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { contractsOf } from '../model/customerFlow';
 import type { CustomerSubmission } from '../useCustomerSubmission';
@@ -59,29 +59,23 @@ function ContractCard({ c }: { c: InsuranceContract }) {
   );
 }
 
-/** [가입내역] 탭: 고객 링크 조회(내보험다보여)로 받은 가진 보험 카드 */
+/** [가입내역] 탭 [보험 내역] 안: 고객 링크 조회(내보험다보여)로 받은 가진 보험 카드(구역 테두리·제목은 탭이 둔다) */
 export function ContractCards({ customerId, data }: { customerId: string; data: CustomerSubmission }) {
-  const title = '가진 보험';
   if (data.kind === 'loading') return <p role="status">가진 보험을 여는 중…</p>;
   if (data.kind === 'error') return null; // 오류는 탭 묶음이 한 번만 알린다
   const contracts = data.kind === 'ok' ? contractsOf(data.submission) : null;
   if (!contracts)
     return (
-      <Panel title={title}>
-        <p className={page.muted}>
-          {data.kind === 'none'
-            ? '고객 링크로 조회하면 가진 보험이 여기에 나옵니다.'
-            : '다시 조회하면 가진 보험이 보입니다.'}
-        </p>
-      </Panel>
+      <p className={page.muted}>
+        {data.kind === 'none' ? '고객 링크로 조회하면 가진 보험이 여기에 나옵니다.' : '다시 조회하면 가진 보험이 보입니다.'}
+      </p>
     );
   const live = contracts.filter((c) => c.active);
   const ended = contracts.filter((c) => !c.active);
   const monthly = live.filter((c) => c.insuredIsSelf).reduce((a, c) => a + (c.monthlyPremium ?? 0), 0);
   const fetched = data.kind === 'ok' ? data.submission.fetchedAt.slice(0, 10) : '';
   return (
-    <Panel title={title}>
-      <div className={page.stack}>
+    <div className={page.stack}>
         <p className={page.muted}>
           {`가진 보험 · 내보험다보여 ${fetched} 조회 · 정상 ${live.length}건 · 월 보험료 합계 ${formatExactWon(monthly)}`}
         </p>
@@ -103,7 +97,6 @@ export function ContractCards({ customerId, data }: { customerId: string; data: 
         <p>
           <Link to={`/coverage?customer=${customerId}`}>이 조회 결과로 보장분석 →</Link>
         </p>
-      </div>
-    </Panel>
+    </div>
   );
 }

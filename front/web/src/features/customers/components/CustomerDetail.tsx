@@ -29,7 +29,7 @@ import { ConsentsPanel, CustomerClaimsPanel, PoliciesPanel, RelationsPanel } fro
 /**
  * 고객 상세 아래 탭 묶음을 그리는 함수. 탭 내용(가입내역·미청구·고지의무)은 다른 feature 라
  * app 이 조합해 넘긴다(그 feature 들이 customers 를 가져다 써서, 여기서 가져오면 순환이 된다).
- * policies: 이 feature 의 손 입력 계약 목록 — [가입내역] 탭 아래에 둔다.
+ * policies: 이 feature 의 손 입력 증권 목록(테두리 없이) — [가입내역] 탭의 [보험 내역] 구역 안에 둔다.
  */
 /** 특정 탭을 열며 고객 상세로 올 때 넘기는 주소 상태. 탭 묶음이 받아 그 자리까지 화면을 내린다 */
 export const TO_TABS = { toTabs: true } as const;
@@ -66,7 +66,9 @@ export function CustomerDetail({ id, renderTabs }: { id: string; renderTabs?: Cu
       setConfirmDelete(false);
     }
   };
-  const policies = <PoliciesPanel key={`policies-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />;
+  const policies = (
+    <PoliciesPanel key={`policies-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} bare={Boolean(renderTabs)} />
+  );
   const rows: [string, string | null][] = [
     ['주민번호', c.rrnMasked || null],
     ['생년월일', c.birthDate],

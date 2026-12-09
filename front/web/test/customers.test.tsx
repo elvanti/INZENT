@@ -212,7 +212,7 @@ describe('고객 부가 기록', () => {
     });
     renderApp(`/customers/${C1}`);
     expect(await screen.findByText('3번')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '계약 추가' }));
+    fireEvent.click(screen.getByRole('button', { name: '증권 추가' }));
     type(/^상품명/, '무배당 건강보험');
     fireEvent.change(screen.getByRole('combobox', { name: '보험 종류' }), { target: { value: 'life' } });
     await screen.findByRole('option', { name: '다라생명' });
