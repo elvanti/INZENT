@@ -9,7 +9,6 @@ import {
   Landmark,
   Percent,
   Pill,
-  Scale,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -43,12 +42,11 @@ export const navItems: NavItem[] = [
   { key: 'home', label: '홈', href: '/', icon: Home, group: 'work' },
   { key: 'customers', label: '고객', href: '/customers', icon: Users, group: 'work' },
   { key: 'claims', label: '청구', href: '/claims', icon: FileText, group: 'work' },
-  // 보장분석·증권 바인더는 메뉴에서 뺐다(2026-12-09 사용자 결정). 화면은 고객 상세 탭·링크로 연다
+  // 보장분석·증권 바인더·고지의무 판정은 메뉴에서 뺐다(2026-12-09 사용자 결정). 화면은 고객 상세 탭·링크로 연다
   { key: 'calc', label: '실손 계산기', href: '/calculator', icon: Calculator, group: 'tools' },
   { key: 'interest', label: '단리 계산기', href: '/tools/interest', icon: Percent, group: 'tools' },
   { key: 'disease', label: '질병코드 검색', href: '/tools/disease', icon: Stethoscope, group: 'tools' },
   { key: 'drug', label: '약 검색', href: '/tools/drug', icon: Pill, group: 'tools' },
-  { key: 'disclosure', label: '고지의무 판정', href: '/disclosure', icon: Scale, group: 'tools' },
   { key: 'caregiver', label: '간병인 찾기', href: '/tools/caregiver', icon: HeartHandshake, group: 'tools' },
   { key: 'insurers', label: '보험사 목록', href: '/insurers', icon: Landmark, group: 'tools' },
   { key: 'org', label: '조직', href: '/org', icon: Building2, group: 'admin', roles: ['owner', 'admin'] },
