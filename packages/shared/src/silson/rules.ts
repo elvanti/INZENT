@@ -76,6 +76,8 @@ export interface SilsonRuleSet {
   nonSevereAnnualLimit?: SilsonValue<number> | undefined;
   /** 5세대 중증 비급여: 상급·종합병원 입원 연간 자기부담 상한(원). */
   severeInpatientDeductibleCap?: SilsonValue<number> | undefined;
+  /** 5세대 비중증 비급여 병·의원 입원 회당 한도 */
+  nonSevereInpatientPerStayLimit?: SilsonValue<number> | undefined;
 }
 
 /**
@@ -169,11 +171,18 @@ export const SILSON_RULES: Record<SilsonGeneration, SilsonRuleSet> = {
       { clinic: 10_000, hospital: 10_000, general: 20_000, tertiary: 20_000 },
       '급여 통원 최소 1만~2만원 보도. 종별 나눔은 4세대 준용 [확인필요]',
     ),
-    nonCoveredMinDeductible: u(30_000, '비중증 비급여 통원 최소 3만원(4세대 준용) [확인필요]'),
+    nonCoveredMinDeductible: u(
+      50_000,
+      '비중증 비급여 통원 max(5만원, 50%)(2026-05 출시 보도, CodeRabbit 지적 2026-12-10) [확인필요]',
+    ),
     pharmacyMinDeductible: null,
     outpatientPerVisitLimit: u(200_000, '통원 회당 20만원(4세대 준용, 급여·비급여 각각) [확인필요]'),
     inpatientAnnualLimit: v(50_000_000, '급여·중증 비급여 연 5천만원'),
     nonSevereAnnualLimit: v(10_000_000, '비중증 비급여 연 1천만원'),
+    nonSevereInpatientPerStayLimit: u(
+      3_000_000,
+      '비중증 비급여 입원 회당 300만원(보도). 병·의원에만인지 모든 종별인지 자료가 엇갈려 병·의원에만 적용 [확인필요]',
+    ),
     severeInpatientDeductibleCap: u(
       5_000_000,
       '중증 비급여 상급·종합병원 입원 연간 자기부담 500만원 상한(토스뱅크 안내) [확인필요]',
