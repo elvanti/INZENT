@@ -5,10 +5,11 @@ import { Notice, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../platform/api/errors';
 import { useAppDispatch } from '../../state/store';
-import { ResultLists } from './components/ResultLists';
+import { ResultLists, type LapsedPolicy } from './components/ResultLists';
 import { loadDecisions, saveDecisions, type SavedDecisions } from './flows';
 import { lookbackRange, medicalOf } from './model/customerFlow';
-import { claimedKeys, dismissedKeys, type DecisionChanges } from './model/decisions';
+import { claimedKeys, dismissedKeys, type DecisionChanges, type PolicyEndChanges } from './model/decisions';
+import { aliveAtLeastUntil, withPolicyEnds } from './model/lapse';
 import type { CustomerSubmission } from './useCustomerSubmission';
 
 const NO_DECISIONS =
@@ -42,6 +43,10 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
 
   const decisions = saved && saved.fileId === fileId ? saved : null;
   const submission = data.kind === 'ok' ? data.submission : null;
+  const policyEnds = decisions?.value?.set.policyEnds;
+  // 이미 저장된 제출본에도 적용되게 판정할 때 정리한다(겹친 특약·수술 아닌 CI 등)
+  const tidied = useMemo(() => (submission ? tidyPolicies(submission.insurance.policies) : []), [submission]);
+  const policies = useMemo(() => withPolicyEnds(tidied, policyEnds), [tidied, policyEnds]);
   const result = useMemo(() => {
     if (!submission || !decisions) return null;
     const medical = medicalOf(submission);
@@ -49,21 +54,32 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
       today: lookbackRange(new Date()).to,
       visits: medical.visits,
       procedures: medical.procedures,
-      // 이미 저장된 제출본에도 적용되게 판정할 때 정리한다(겹친 특약·수술 아닌 CI 등)
-      policies: tidyPolicies(submission.insurance.policies),
+      policies,
       payments: submission.insurance.payments,
       priorClaims: [],
       dismissedKeys: decisions.value ? dismissedKeys(decisions.value.set) : [],
     });
-  }, [submission, decisions]);
+  }, [submission, decisions, policies]);
+  // 해지일을 물을 계약: 해지·실효 상태이고, 해지일 확인이 필요한 후보가 있거나 이미 해지일을 넣은 것
+  const lapsedPolicies = useMemo((): LapsedPolicy[] => {
+    if (!submission || !result) return [];
+    const withCandidate = new Set(result.candidates.map((c) => c.policyId));
+    return tidied
+      .filter((p) => p.status && (withCandidate.has(p.policyId) || policyEnds?.[p.policyId]))
+      .map((p) => ({
+        policy: p,
+        end: policyEnds?.[p.policyId] ?? null,
+        aliveUntil: aliveAtLeastUntil(p, submission.insurance.payments),
+      }));
+  }, [submission, result, tidied, policyEnds]);
   const claimed = useMemo(() => new Set(decisions?.value ? claimedKeys(decisions.value.set) : []), [decisions]);
 
-  const change = async (key: string, changes: DecisionChanges): Promise<boolean> => {
+  const change = async (key: string, changes: DecisionChanges, ends: PolicyEndChanges = {}): Promise<boolean> => {
     if (!decisions?.value || !fileId) return false;
     setBusyKey(key);
     setError(null);
     try {
-      const value = await dispatch(saveDecisions(customerId, decisions.value, changes));
+      const value = await dispatch(saveDecisions(customerId, decisions.value, changes, ends));
       setSaved((s) => (s && s.fileId === fileId ? { fileId, value } : s));
       return true;
     } catch (e) {
@@ -102,6 +118,9 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
           onClaim={(c) => void claim(c)}
           onDismiss={(c) => void change(c.key, { [c.key]: { decision: 'not_applicable', decidedAt: now() } })}
           onRestore={(key) => void change(key, { [key]: null })}
+          policies={policies}
+          lapsedPolicies={lapsedPolicies}
+          onSetEnd={decisions?.value ? (id, end) => void change(`end:${id}`, {}, { [id]: end }) : undefined}
         />
       ) : data.kind === 'error' ? null : (
         <p role="status">결과를 여는 중…</p>

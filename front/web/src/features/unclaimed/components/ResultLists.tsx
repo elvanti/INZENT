@@ -1,5 +1,5 @@
-import type { ExcludeReason, UnclaimedCandidate, UnclaimedResult } from '@inzent/shared';
-import { Button, Notice, Panel } from '@inzent/ui';
+import type { ExcludeReason, UnclaimedCandidate, UnclaimedPolicy, UnclaimedResult } from '@inzent/shared';
+import { Button, DatePicker, Notice, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import type { UnclaimedSubmission } from '../model/customerFlow';
 import { EventGroup } from './CandidateCard';
@@ -21,6 +21,15 @@ const REASON: Record<ExcludeReason, string> = {
   silson_not_claimable: '실손 청구 가능 아님',
 };
 
+/** 해지·실효 계약 한 줄: 설계사가 보험사에서 확인한 해지·실효일을 넣는다 */
+export interface LapsedPolicy {
+  policy: UnclaimedPolicy;
+  /** 넣어 둔 해지·실효일 */
+  end: string | null;
+  /** 같은 보험사 실손 지급 기록으로 본 '최소 이날까지 유지'(참고) */
+  aliveUntil: string | null;
+}
+
 /** ② 결과: 실손 · 청구 가능 / 정액 · 확인 필요 두 목록 + 접힌 영역(해당 없음·판정하지 못한 특약·제외된 건) */
 export function ResultLists({
   result,
@@ -30,6 +39,9 @@ export function ResultLists({
   onClaim,
   onDismiss,
   onRestore,
+  policies = submission.insurance.policies,
+  lapsedPolicies = [],
+  onSetEnd,
 }: {
   result: UnclaimedResult;
   submission: UnclaimedSubmission;
@@ -38,9 +50,14 @@ export function ResultLists({
   onClaim: (c: UnclaimedCandidate) => void;
   onDismiss: (c: UnclaimedCandidate) => void;
   onRestore: (key: string) => void;
+  /** 판정에 쓴 계약(설계사가 넣은 해지·실효일을 얹은 것) */
+  policies?: readonly UnclaimedPolicy[];
+  lapsedPolicies?: readonly LapsedPolicy[];
+  /** 없으면 해지·실효일을 넣을 수 없다(결정 묶음을 못 풂) */
+  onSetEnd?: (policyId: string, end: string | null) => void;
 }) {
-  // 해지·실효 계약(또는 소멸 보장): 해지일을 몰라 살아 있던 때 사고인지 알 수 없다 → 따로 모아 확인을 묻는다
-  const policyOf = new Map(submission.insurance.policies.map((p) => [p.policyId, p]));
+  // 해지·실효 계약(또는 소멸 보장): 해지일을 넣기 전에는 살아 있던 때 사고인지 알 수 없다 → 접어 두고 해지일을 묻는다
+  const policyOf = new Map(policies.map((p) => [p.policyId, p]));
   const lapsedOf = (c: UnclaimedCandidate): string | undefined => {
     const p = policyOf.get(c.policyId);
     return p?.status ?? p?.riders.find((r) => r.riderId === c.riderId)?.status;
@@ -107,19 +124,40 @@ export function ResultLists({
           </h3>
           {list(needsCheck, '확인할 정액 건이 없습니다.')}
         </section>
-        {lapsed.length > 0 ? (
-          <section aria-labelledby="uc-lapsed">
-            <h3 id="uc-lapsed" className={styles.title}>
-              해지·실효 계약 · 해지 전 사고면 청구 가능{' '}
-              <span className={page.muted}>
-                진료 {groups(lapsed).length}건 · 특약 {lapsed.length}개
-              </span>
-            </h3>
-            <p className={page.muted}>
-              해지일을 알 수 없습니다. 사고일이 해지·실효 전이면 청구할 수 있으니 보험사에서 해지일을 확인해 주세요.
-            </p>
-            {list(lapsed, '')}
-          </section>
+        {lapsed.length > 0 || lapsedPolicies.length > 0 ? (
+          <details className={styles.fold} aria-label="해지·실효 계약">
+            <summary>
+              해지·실효 계약 {lapsedPolicies.length}개 · 해지일 확인 필요 진료 {groups(lapsed).length}건
+            </summary>
+            <div className={page.stack}>
+              <p className={page.muted}>
+                내보험다보여는 해지·실효일을 주지 않습니다. 보험사에서 확인한 날을 넣으면 그날 뒤 사고는 빠지고, 앞
+                사고는 위 목록으로 옮겨집니다.
+              </p>
+              <ul className={styles.list}>
+                {lapsedPolicies.map(({ policy: p, end, aliveUntil }) => (
+                  <li key={p.policyId} className={styles.row}>
+                    <span>
+                      {p.insurerName} {p.productName} <span className={page.muted}>{p.status ?? '해지·실효'}</span>
+                      {aliveUntil ? (
+                        <span className={page.muted}> · 실손 지급 기록상 최소 {aliveUntil}까지 유지</span>
+                      ) : null}
+                    </span>
+                    <DatePicker
+                      aria-label={`${p.insurerName} ${p.productName} 해지·실효일`}
+                      value={end}
+                      min={p.startDate}
+                      max={submission.fetchedAt.slice(0, 10)}
+                      placeholder="해지·실효일"
+                      disabled={!onSetEnd || busyKey !== null}
+                      onChange={(v) => onSetEnd?.(p.policyId, v)}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {list(lapsed, '해지일을 확인할 진료가 없습니다.')}
+            </div>
+          </details>
         ) : null}
 
         <details className={styles.fold}>

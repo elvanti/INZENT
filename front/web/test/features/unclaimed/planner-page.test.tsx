@@ -257,15 +257,29 @@ describe('/customers/:id/unclaimed', () => {
     expect(within(list).queryByText(/1-5종수술특약(2종)/)).toBeNull();
   });
 
-  it('해지·실효 계약 결과는 따로 모아 해지 전 사고인지 확인하게 한다', async () => {
-    await setup();
+  it('해지·실효 계약은 접어 두고 해지일을 묻는다: 사고 전 해지일이면 빠지고, 사고 뒤면 정액 목록으로 옮긴다', async () => {
+    const api = await setup();
     renderApp(`/customers/${C1}/unclaimed`);
-    const lapsed = (await screen.findByRole('heading', { name: /^해지·실효 계약/ })).parentElement!;
-    expect(within(lapsed).getByText(/해지일을 알 수 없습니다/)).toBeTruthy();
+    const lapsed = await screen.findByRole('group', { name: '해지·실효 계약' });
+    expect(lapsed.hasAttribute('open')).toBe(false);
+    expect(within(lapsed).getByText(/해지·실효 계약 1개 · 해지일 확인 필요 진료 1건/)).toBeTruthy();
     expect(within(lapsed).getByRole('listitem', { name: '마바생명 질병수술비' })).toBeTruthy();
-    expect(within(lapsed).getByText('해지')).toBeTruthy();
     const active = screen.getByRole('heading', { name: /^정액 · 확인 필요/ }).parentElement!;
     expect(within(active).queryByText(/마바생명/)).toBeNull();
+
+    // 사고(2025-03-10) 뒤에 해지 → 살아 있던 때 사고라 정액 목록으로
+    const input = within(lapsed).getByLabelText('마바생명 마바건강 해지·실효일');
+    fireEvent.change(input, { target: { value: '20251231' } });
+    await waitFor(() => expect(within(active).getByText(/마바생명/)).toBeTruthy());
+    expect(within(lapsed).queryByRole('listitem', { name: '마바생명 질병수술비' })).toBeNull();
+    expect(api.calls.filter((c) => c.key === `PUT /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(1);
+
+    // 사고 전에 해지 → 계약 기간 밖이라 어디에도 후보로 남지 않는다
+    fireEvent.change(within(lapsed).getByLabelText('마바생명 마바건강 해지·실효일'), { target: { value: '20250101' } });
+    await waitFor(() => expect(within(active).queryByText(/마바생명/)).toBeNull());
+    expect(within(lapsed).queryByRole('listitem', { name: '마바생명 질병수술비' })).toBeNull();
+    // 해지일을 넣은 계약은 고칠 수 있게 계속 보인다
+    expect((within(lapsed).getByLabelText('마바생명 마바건강 해지·실효일') as HTMLInputElement).value).toBe('2025-01-01');
   });
 
   it('[해당 없음]: 카드가 목록에서 빠지고 PUT 한 번, 되돌리기로 다시 나온다', async () => {

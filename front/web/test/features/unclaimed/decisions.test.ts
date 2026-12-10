@@ -6,6 +6,7 @@ import {
   emptyDecisions,
   parseDecisions,
 } from '../../../src/features/unclaimed/model/decisions';
+import { aliveAtLeastUntil, withPolicyEnds } from '../../../src/features/unclaimed/model/lapse';
 
 // 결정 묶음(spec §4.3): { version: 1, decisions: { [candidateKey]: { decision, decidedAt, claimId? } } }
 const AT = '2026-12-08T00:00:00.000Z';
@@ -44,5 +45,50 @@ describe('결정 묶음', () => {
     expect(Object.keys(p.decisions)).toEqual(['ok']);
     expect(parseDecisions({ version: 2, decisions: {} })).toEqual(emptyDecisions());
     expect(parseDecisions(null)).toEqual(emptyDecisions());
+  });
+});
+
+describe('해지·실효일(policyEnds)', () => {
+  it('결정 묶음에 같이 저장·복원되고 null 이면 지운다, 형식이 틀린 날짜는 버린다', () => {
+    const a = applyChanges(emptyDecisions(), {}, { p1: '2025-01-01', p2: '2024-06-30' });
+    expect(a.policyEnds).toEqual({ p1: '2025-01-01', p2: '2024-06-30' });
+    const b = applyChanges(a, {}, { p1: null });
+    expect(b.policyEnds).toEqual({ p2: '2024-06-30' });
+    expect(applyChanges(b, {}, { p2: null }).policyEnds).toBeUndefined();
+    expect(parseDecisions(JSON.parse(JSON.stringify(b))).policyEnds).toEqual({ p2: '2024-06-30' });
+    expect(parseDecisions({ version: 1, decisions: {}, policyEnds: { p: '20250101', q: 3 } }).policyEnds).toBeUndefined();
+  });
+});
+
+describe('withPolicyEnds · aliveAtLeastUntil', () => {
+  const pol = {
+    policyId: 'p1',
+    insurerName: '마바생명',
+    productName: '마바건강',
+    startDate: '2018-01-01',
+    endDate: '2040-01-01',
+    status: '실효',
+    silsonGeneration: null,
+    riders: [],
+  };
+  it('넣은 날을 종료일로 쓰고(만기보다 이를 때) 해지일 모름 상태를 뗀다', () => {
+    const [p] = withPolicyEnds([pol], { p1: '2025-01-01' });
+    expect(p).toMatchObject({ endDate: '2025-01-01' });
+    expect(p!.status).toBeUndefined();
+    expect(withPolicyEnds([pol], { p1: '2050-01-01' })[0]!.endDate).toBe('2040-01-01');
+    expect(withPolicyEnds([pol], undefined)[0]).toEqual(pol);
+  });
+  it('같은 보험사 실손 지급 기록의 가장 늦은 사고일', () => {
+    const paid = (insurerName: string, accidentDate: string | null) => ({
+      insurerName,
+      accidentDate,
+      paidDate: null,
+      amount: null,
+      description: '',
+    });
+    expect(
+      aliveAtLeastUntil(pol, [paid('마바생명', '2023-05-01'), paid('마바생명', '2024-02-01'), paid('가나', '2025-01-01')]),
+    ).toBe('2024-02-01');
+    expect(aliveAtLeastUntil(pol, null)).toBeNull();
   });
 });
