@@ -69,8 +69,13 @@ describe('ContractCards', () => {
     expect(screen.getByText('가진 보험 · 내보험다보여 2026-12-08 조회 · 정상 4건 · 월 보험료 합계 152,300원')).toBeTruthy();
   });
 
-  it('카드: 보장 기간·보험료·납입기간·특약 줄', () => {
+  it('만기일을 모르면(종신 표시 없음) 종신이 아니라 만기일 모름', () => {
     show(v3([contract({ endDate: null })]));
+    const card = screen.getByRole('listitem', { name: '가나생명 (무)가나건강보험' });
+    expect(within(card).getByText('2023-04-12 ~ 만기일 모름')).toBeTruthy();
+  });
+  it('카드: 보장 기간·보험료·납입기간·특약 줄', () => {
+    show(v3([contract({ endDate: null, lifetime: true })]));
     const card = screen.getByRole('listitem', { name: '가나생명 (무)가나건강보험' });
     expect(within(card).getByText('2023-04-12 ~ 종신')).toBeTruthy();
     expect(within(card).getByText('월 52,300원 · 월납 · 20년납')).toBeTruthy();

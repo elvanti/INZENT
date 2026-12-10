@@ -35,7 +35,7 @@ function ContractCard({ c }: { c: InsuranceContract }) {
       </div>
       <p className={styles.name}>{c.productName}</p>
       <p className={styles.meta}>
-        {c.startDate ?? '시작일 모름'} ~ {c.endDate ?? '종신'}
+        {c.startDate ?? '시작일 모름'} ~ {c.endDate ?? (c.lifetime ? '종신' : '만기일 모름')}
       </p>
       <p className={styles.meta}>{premiumText(c)}</p>
       {riders.length ? (

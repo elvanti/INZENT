@@ -181,7 +181,9 @@ describe('고객 상세', () => {
       [`GET /v1/customers/${C1}/sensitive`]: () => [200, { rrnEnc: null, medicalNoteEnc: null, wraps: [] }],
     });
     renderApp(`/customers/${C1}`);
-    fireEvent.click(await screen.findByRole('button', { name: '주민번호 13자리 입력' }));
+    const open = await screen.findByRole('button', { name: '주민번호 13자리 입력' });
+    await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(open);
     type('주민등록번호 앞 6자리', '900101');
     type('주민등록번호 뒤 7자리', '1234567');
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -194,6 +196,26 @@ describe('고객 상세', () => {
     const put = api.calls.find((c) => c.key.startsWith('PUT'))!;
     expect(put.body).toMatchObject({ version: 2 });
     expect(JSON.stringify(put.body)).not.toContain('1234567');
+  });
+});
+
+describe('진료 메모가 있는 고객의 주민번호 입력', () => {
+  it('처음 조회가 끝나기 전에는 주민번호 입력 버튼도 막는다(빈 메모로 덮지 않게)', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(fresh());
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail({ rrnStored: false })],
+      'GET /v1/me/features': () => [200, { features: { customer_rrn_storage: true } }],
+      [`GET /v1/customers/${C1}/sensitive`]: async () => (await gate, [200, { rrnEnc: null, medicalNoteEnc: null, wraps: [] }]),
+    });
+    renderApp(`/customers/${C1}`);
+    const open = (await screen.findByRole('button', { name: '주민번호 13자리 입력' })) as HTMLButtonElement;
+    expect(open.disabled).toBe(true);
+    release();
+    await waitFor(() => expect(open.disabled).toBe(false));
   });
 });
 

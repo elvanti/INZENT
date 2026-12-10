@@ -10,6 +10,8 @@ function questionLines(q: QuestionResult): string[] {
     lines.push(`  - [${MARK[f.verdict]}] ${f.kcd} ${f.diseaseName}`.trimEnd());
     for (const r of f.reasons) lines.push(`      · ${r}`);
   }
+  // 질문별 확인 안내(예: E2 '아니오'여도 그 전 5년 입원·수술은 고객에게 확인)도 화면처럼 붙인다
+  for (const n of q.notes) lines.push(`  ※ ${n}`);
   return lines;
 }
 

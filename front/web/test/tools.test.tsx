@@ -32,6 +32,14 @@ describe('단리 계산기', () => {
     fireEvent.change(rate, { target: { value: '200' } });
     expect(screen.getByText(/금액·이율\(0~100%\)·기간\(1~600개월\)을 확인해 주세요/)).toBeTruthy();
   });
+  it('금액에 쉼표·소수점이 붙어 와도 원 단위로(1,000,000.00 → 1000000)', () => {
+    render(<SimpleInterestPage />);
+    const amount = screen.getByLabelText('맡기는 금액(원)') as HTMLInputElement;
+    fireEvent.change(amount, { target: { value: '1,000,000.00' } });
+    expect(amount.value).toBe('1000000');
+    fireEvent.change(amount, { target: { value: '2500000' } });
+    expect(amount.value).toBe('2500000');
+  });
 });
 
 describe('질병코드·약 검색', () => {
@@ -48,6 +56,23 @@ describe('질병코드·약 검색', () => {
     expect(await screen.findByText('본태성(일차성) 고혈압')).toBeTruthy();
     expect(screen.getByText('I10')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '검색 결과 1건' })).toBeTruthy();
+  });
+  it('실패한 검색을 같은 검색어로 다시 찾으면 다시 부른다', async () => {
+    signedIn();
+    let n = 0;
+    const api = fakeApi({
+      [`GET /v1/tools/diseases?q=${enc('고혈압')}&page=1`]: () =>
+        ++n === 1
+          ? [502, { error: { code: 'internal_error', message: '서버 오류가 발생했습니다.' } }]
+          : [200, { items: [{ code: 'I10', name: '본태성(일차성) 고혈압' }], total: 1 }],
+    });
+    renderApp('/tools/disease');
+    fireEvent.change(await screen.findByLabelText('병명 또는 질병코드'), { target: { value: '고혈압' } });
+    fireEvent.click(screen.getByRole('button', { name: '찾기' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '찾기' }));
+    expect(await screen.findByText('본태성(일차성) 고혈압')).toBeTruthy();
+    expect(api.calls.filter((c) => c.key.includes('/tools/diseases')).length).toBe(2);
   });
   it('인증키 미설정(503)·연결 실패(502)는 알아볼 수 있는 문구', async () => {
     signedIn();

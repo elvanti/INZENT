@@ -22,11 +22,16 @@ export function DrugSearchPage() {
   const [q, setQ] = useState('');
   const [p, setP] = useState(1);
   const res = useSearchDrugsQuery(q ? { q, page: p } : skipToken);
+  // 같은 검색어·같은 쪽을 다시 찾으면 상태가 그대로라 새 요청이 없다(실패 뒤 다시 찾기) → 직접 다시 부른다
+  const search = (v: string) => {
+    if (v === q && p === 1) void res.refetch();
+    else (setQ(v), setP(1));
+  };
   return (
     <div className={page.stack}>
       <PageHeader title="약 검색" description="제품명으로 효능·사용법·주의사항을 찾습니다. 예: 타이레놀" />
       <Panel as="div">
-        <SearchForm id="drug-q" label="약 이름(제품명)" placeholder="타이레놀" onSearch={(v) => (setQ(v), setP(1))} />
+        <SearchForm id="drug-q" label="약 이름(제품명)" placeholder="타이레놀" onSearch={search} />
       </Panel>
       {!q ? null : res.isError ? (
         <Notice role="alert" tone="danger">

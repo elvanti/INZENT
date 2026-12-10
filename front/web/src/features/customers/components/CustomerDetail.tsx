@@ -234,7 +234,8 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
         <Notice tone="warning">
           주민번호 13자리가 저장돼 있지 않습니다. 보험사 원본 청구서에는 뒷자리까지 전부 필요합니다.{' '}
           {ready ? (
-            <Button variant="secondary" onClick={edit}>
+            // 처음 조회가 끝나기 전에 열면 메모 칸이 비어 저장 때 기존 메모를 빈 값으로 덮는다
+            <Button variant="secondary" onClick={edit} disabled={!values && !error}>
               주민번호 13자리 입력
             </Button>
           ) : null}

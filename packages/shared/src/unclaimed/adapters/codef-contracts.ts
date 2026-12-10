@@ -38,6 +38,8 @@ export interface InsuranceContract {
   startDate: string | null;
   /** 종신·모름은 null */
   endDate: string | null;
+  /** 종료일이 '종신'으로 왔다(모름과 가른다). 이 필드 전에 만든 제출본에는 없다 */
+  lifetime?: boolean;
   /** 1회 보험료(원). 실손·빈 칸은 null */
   premium: number | null;
   paymentCycle: string | null;
@@ -78,6 +80,7 @@ export interface CoverageStatistic {
 }
 
 const date = (s: string): string | null => (/^\d{8}$/.test(s) ? isoDate(s) : null);
+const isLifetime = (s: string): boolean => /종신/.test(s);
 const orNull = (s: string | undefined): string | null => (s && s.trim() ? s.trim() : null);
 /** 살아 있는 계약·특약: 정상·유지·계약부활, 보험료만 끝난 납입완료·납입면제. 빈 상태는 정상으로 본다 */
 export const isActiveStatus = (status: string) =>
@@ -125,6 +128,7 @@ export function fromCodefContracts(
       active: isActiveStatus(c.resContractStatus),
       startDate: date(c.commStartDate),
       endDate: date(c.commEndDate),
+      lifetime: isLifetime(c.commEndDate),
       premium,
       paymentCycle,
       paymentPeriod: orNull(c.resPaymentPeriod),
@@ -150,6 +154,10 @@ export function fromCodefContracts(
       startDate: starts.length ? starts.reduce((a, b) => (b < a ? b : a)) : null,
       // 종료일을 모르는 보장이 하나라도 있으면 계약 종료도 모른다(판정과 같은 규칙)
       endDate: ends.length && !ends.includes(null) ? ends.reduce((a, b) => (a! > b! ? a : b)) : null,
+      // 날짜 없는 보장이 모두 '종신'이면 종신, 하나라도 빈 값이면 모름
+      lifetime:
+        ends.includes(null) &&
+        c.resCoverageLists.every((v) => date(v.commEndDate) !== null || isLifetime(v.commEndDate)),
       premium: null,
       paymentCycle: null,
       paymentPeriod: null,

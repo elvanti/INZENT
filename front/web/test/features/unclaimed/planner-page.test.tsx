@@ -98,10 +98,13 @@ const SUB: UnclaimedSubmission = {
 /** 제출본 키를 받은 횟수(탭을 바꿔도 한 번만 여는지) */
 let inputKeyGets = 0;
 beforeEach(() => {
+  // 판정은 오늘 날짜로 시효를 센다. 기대값(2026-12-08)과 맞게 Date 만 고정한다(비동기 대기 타이머는 실제)
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T03:00:00Z') });
   signedIn(me());
   inputKeyGets = 0;
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

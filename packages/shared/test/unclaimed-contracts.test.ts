@@ -30,6 +30,12 @@ const one = (o: Record<string, unknown> = {}) =>
   fromCodefContracts({ resFlatRateContractList: [flat(o)] } as CodefCredit4uData, ME).contracts[0]!;
 
 describe('fromCodefContracts', () => {
+  it('종료일: 종신은 lifetime, 빈 값은 모름(둘 다 endDate null)', () => {
+    expect(one({ commEndDate: '종신' })).toMatchObject({ endDate: null, lifetime: true });
+    expect(one({ commEndDate: '' })).toMatchObject({ endDate: null, lifetime: false });
+    expect(one()).toMatchObject({ endDate: '2068-04-12', lifetime: false });
+  });
+
   it('정액 계약의 보험료·주기·기간·계약자를 담는다', () => {
     expect(one()).toMatchObject({
       kind: 'flat',
