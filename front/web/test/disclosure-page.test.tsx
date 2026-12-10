@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
-// 고지의무 판정 화면: 고객 링크 조회 결과(심평원 5년) 또는 직접 입력으로 판정한다. PDF 올리기는 없앴다(2026-12-09).
+// 고지의무 판정 화면: 심평원 PDF(고른 고객의 생년월일 8자리로만 자동으로 열고 비밀번호 입력 칸 없음, 열리면 바로 판정),
+// 고객 링크 조회 결과(심평원 5년), 직접 입력. pdf.js 는 흉내 내고 합성 페이지를 돌려준다(실제 의료 기록 아님).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { BASIC_COLUMNS, hiraPage } from './fixtures/hira-pages';
+import { PdfOpenError } from '../src/features/disclosure/pdf';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 import type { LinkHira } from '../src/features/unclaimed';
 
@@ -27,6 +30,27 @@ const LINK_OK: LinkHira = {
   },
 };
 
+const read = vi.hoisted(() => vi.fn());
+vi.mock('../src/features/disclosure/pdf', async (orig) => ({
+  ...(await orig<typeof import('../src/features/disclosure/pdf')>()),
+  readHiraPdf: read,
+}));
+
+// 출력일 2025-11-20, 3개월 안(2025-10-01) 충수염 입원 4일 — 지어낸 자료
+const BASIC = hiraPage({
+  title: '기본진료정보',
+  printed: '2025-11-20 5:06 PM',
+  columns: BASIC_COLUMNS,
+  rows: [
+    [['1'], ['2025-10-01'], ['셋병원'], ['외과'], ['입원'], ['AK358'], ['(양방)급성 충수염'], ['4'], ['1,200,000']],
+    [['2'], ['2024-03-02'], ['하나의원'], ['내과'], ['외래'], ['AJ00'], ['(양방)급성 비인두염'], ['1'], ['12,000']],
+  ],
+});
+// 1992-04-08 생 고객의 PDF 만 열린다(심평원 PDF 비밀번호 = 생년월일 8자리)
+const lockedFor19920408 = async (_b: Uint8Array, pw?: string) => {
+  if (pw !== '19920408') throw new PdfOpenError(pw ? 'WRONG_PASSWORD' : 'NEED_PASSWORD', '비밀번호');
+  return [BASIC];
+};
 const CUSTOMERS = {
   'GET /v1/customers?q=%EC%B5%9C&sort=name&limit=5&offset=0': (): [number, unknown] => [
     200,
@@ -40,22 +64,117 @@ const CUSTOMERS = {
 
 afterEach(() => {
   cleanup();
+  read.mockReset();
   linkHira.mockReset();
 });
+
+const upload = (name: string) =>
+  fireEvent.change(screen.getByLabelText('PDF 올리기'), {
+    target: { files: [new File([new Uint8Array([37, 80, 68, 70])], name, { type: 'application/pdf' })] },
+  });
 
 const pick = async (q: string, name: RegExp) => {
   fireEvent.change(screen.getByLabelText(/^고객/), { target: { value: q } });
   fireEvent.click(await screen.findByRole('button', { name }));
 };
 
-describe('고지의무 판정 — PDF 없음', () => {
-  it('심평원 PDF 올리기 칸이 없고, 고객 없이 직접 입력으로 판정한다', async () => {
+describe('고지의무 판정 — 심평원 PDF', () => {
+  it('비밀번호 입력 칸이 없다. 잠긴 PDF 는 고객을 고를 때까지 판정하지 않는다', async () => {
+    read.mockImplementation(lockedFor19920408);
     signedIn();
     fakeApi(CUSTOMERS);
     renderApp('/tools/disclosure');
-    await screen.findByRole('heading', { name: '고지의무 판정' });
-    expect(screen.queryByText(/PDF 올리기/)).toBeNull();
+    expect(screen.queryByLabelText(/비밀번호/)).toBeNull();
+    upload('기본진료정보.pdf');
+    const list = await screen.findByRole('list', { name: '올린 PDF' });
+    await within(list).findByText('고객 선택 필요');
+    expect(screen.queryByLabelText('판정 결과')).toBeNull();
+    // 아직 열린 PDF 가 없으니 직접 입력 칸이 보인다
     expect(screen.getByLabelText('상병코드 1')).toBeTruthy();
+  });
+
+  it('고객을 고르면 생년월일 8자리로 열고, 판정 버튼 없이 바로 결과(기준일을 비우면 출력일)', async () => {
+    read.mockImplementation(lockedFor19920408);
+    signedIn();
+    fakeApi(CUSTOMERS);
+    renderApp('/tools/disclosure');
+    upload('기본진료정보.pdf');
+    const list = await screen.findByRole('list', { name: '올린 PDF' });
+    await within(list).findByText('고객 선택 필요');
+    await pick('최', /최손해/);
+    await within(list).findByText('읽음');
+    expect(read).toHaveBeenLastCalledWith(expect.any(Uint8Array), '19920408');
+    expect(within(list).getByText('기본진료정보')).toBeTruthy();
+    expect(screen.queryByLabelText('상병코드 1')).toBeNull();
+    expect(screen.queryByRole('button', { name: '판정' })).toBeNull();
+    const result = await screen.findByLabelText('판정 결과');
+    expect(within(result).getByText('결과(기준일 2025-11-20)')).toBeTruthy();
+    const s1 = within(result).getByLabelText(/^S1 /);
+    expect(within(s1).getByText('예')).toBeTruthy();
+    expect(within(s1).getByText(/K35\.8/)).toBeTruthy();
+    // 고객을 고른 뒤 올린 파일은 바로 열린다
+    upload('처방.pdf');
+    await waitFor(() => expect(within(list).getAllByText('읽음')).toHaveLength(2));
+  });
+
+  it('생년월일이 다른 고객을 고르면 열지 않고(불일치), 이미 열린 파일도 다시 잠가 결과를 지운다', async () => {
+    read.mockImplementation(lockedFor19920408);
+    signedIn();
+    fakeApi(CUSTOMERS);
+    renderApp('/tools/disclosure');
+    await pick('최', /최손해/);
+    upload('기본진료정보.pdf');
+    const list = await screen.findByRole('list', { name: '올린 PDF' });
+    await within(list).findByText('읽음');
+    await screen.findByLabelText('판정 결과');
+    // 다른 고객(1985-01-01 생)으로 바꾸면 같은 파일이 열리지 않는다 — 다른 사람 결과가 섞이지 않게
+    await pick('박', /박다른/);
+    await within(list).findByText('생년월일 불일치');
+    expect(read).toHaveBeenLastCalledWith(expect.any(Uint8Array), '19850101');
+    expect(within(list).getByText(/이 고객의 PDF가 맞는지 확인/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByLabelText('판정 결과')).toBeNull());
+  });
+
+  it('고객 칸을 지우면 열린 파일을 잠가 결과를 지운다', async () => {
+    read.mockImplementation(lockedFor19920408);
+    signedIn();
+    fakeApi(CUSTOMERS);
+    renderApp('/tools/disclosure');
+    await pick('최', /최손해/);
+    upload('기본진료정보.pdf');
+    const list = await screen.findByRole('list', { name: '올린 PDF' });
+    await within(list).findByText('읽음');
+    fireEvent.change(screen.getByLabelText(/^고객/), { target: { value: '' } });
+    await within(list).findByText('고객 선택 필요');
+    expect(screen.queryByLabelText('판정 결과')).toBeNull();
+  });
+
+  it('PDF 가 아니면 읽기 실패로 표시하고 빼면 다시 직접 입력', async () => {
+    read.mockRejectedValue(new PdfOpenError('NOT_PDF', 'PDF 파일이 아니거나 깨진 파일입니다.'));
+    signedIn();
+    renderApp('/tools/disclosure');
+    upload('memo.pdf');
+    const list = await screen.findByRole('list', { name: '올린 PDF' });
+    await within(list).findByText('읽기 실패');
+    fireEvent.click(within(list).getByRole('button', { name: '빼기' }));
+    await waitFor(() => expect(screen.queryByRole('list', { name: '올린 PDF' })).toBeNull());
+    expect(screen.getByLabelText('상병코드 1')).toBeTruthy();
+  });
+
+  it('링크 결과가 있어도 PDF 를 올리면 PDF 기록으로 판정한다(기준일 = PDF 출력일)', async () => {
+    read.mockImplementation(lockedFor19920408);
+    linkHira.mockResolvedValue({ ...LINK_OK, range: { from: '2021-01-01', to: '2026-01-01' } });
+    signedIn();
+    fakeApi(CUSTOMERS);
+    renderApp('/tools/disclosure');
+    await pick('최', /최손해/);
+    fireEvent.click(screen.getByRole('button', { name: '고객 링크 조회 결과로 보기' }));
+    expect(within(await screen.findByLabelText('판정 결과')).getByText('결과(기준일 2026-01-01)')).toBeTruthy();
+    upload('기본진료정보.pdf');
+    await within(await screen.findByRole('list', { name: '올린 PDF' })).findByText('읽음');
+    await waitFor(() =>
+      expect(within(screen.getByLabelText('판정 결과')).getByText('결과(기준일 2025-11-20)')).toBeTruthy(),
+    );
   });
 });
 

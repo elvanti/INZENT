@@ -43,7 +43,7 @@ describe('고지의무 판정(UX-33)', () => {
     });
     renderApp('/tools/disclosure');
     manual();
-    fireEvent.change(screen.getByLabelText('고객'), { target: { value: '김' } });
+    fireEvent.change(screen.getByLabelText(/^고객/), { target: { value: '김' } });
     fireEvent.click(await screen.findByRole('button', { name: /^김고객/ }));
     fireEvent.click(screen.getByRole('button', { name: '고객 링크 조회 결과로 보기' }));
     expect(await screen.findByText(/링크로 제출한 조회 결과가 없습니다/)).toBeTruthy();
@@ -61,13 +61,13 @@ describe('고지의무 판정(UX-33)', () => {
       [`GET /v1/customers/${A}/unclaimed-links`]: () => [200, { items: [] }],
     });
     renderApp(`/tools/disclosure?customer=${A}`);
-    fireEvent.change(await screen.findByLabelText('고객'), { target: { value: '김' } });
+    fireEvent.change(await screen.findByLabelText(/^고객/), { target: { value: '김' } });
     fireEvent.click(await screen.findByRole('button', { name: /^김고객/ }));
-    expect((screen.getByLabelText('고객') as HTMLInputElement).value).toBe('김고객');
+    expect((screen.getByLabelText(/^고객/) as HTMLInputElement).value).toBe('김고객');
     release();
     await waitFor(() => expect(api.calls.some((c) => c.key === `GET /v1/customers/${A}`)).toBe(true));
     await new Promise((r) => setTimeout(r, 50));
-    expect((screen.getByLabelText('고객') as HTMLInputElement).value).toBe('김고객');
+    expect((screen.getByLabelText(/^고객/) as HTMLInputElement).value).toBe('김고객');
     expect(api.calls.some((c) => c.key === `GET /v1/customers/${A}/unclaimed-links`)).toBe(false);
   });
 });

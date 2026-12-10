@@ -10,6 +10,7 @@ import { useAppDispatch, useAppSelector } from '../state/store';
 const HREF: Record<string, string> = {
   org: '/organization',
   calc: '/tools/indemnity',
+  disclosure: '/tools/disclosure',
 };
 const NAV: NavItem[] = navItems.map((i) => (HREF[i.key] ? { ...i, href: HREF[i.key]! } : i));
 
