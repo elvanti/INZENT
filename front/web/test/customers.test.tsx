@@ -235,16 +235,22 @@ describe('진료 메모가 있는 고객의 주민번호 입력(기존 메모 �
       { fieldTypeId: ENC_FIELD_TYPE_IDS.medical_note, plaintext: NOTE },
     ]);
     const wraps = dataKey.wraps.map((w) => ({ dataKeyId: dataKey.id, alg: w.alg, enc: w.enc, wrappedDek: w.wrappedDek }));
+    let stored: { medicalNoteEnc: unknown; wraps: unknown[] } = { medicalNoteEnc: envelopes[0], wraps };
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
     const bare = detail({ rrnMasked: '', rrnStored: false });
     const api = fakeApi({
       [`GET /v1/customers/${C1}`]: () => [200, bare],
       'GET /v1/me/features': () => [200, { features: { customer_rrn_storage: true } }],
-      [`GET /v1/customers/${C1}/sensitive`]: async () => (await gate, [200, { rrnEnc: null, medicalNoteEnc: envelopes[0], wraps }]),
+      [`GET /v1/customers/${C1}/sensitive`]: async () => (await gate, [200, { rrnEnc: null, ...stored }]),
       [`PATCH /v1/customers/${C1}`]: () => [200, { ...bare, rrnMasked: '900101-1******', version: 2 }],
       [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: recipients }],
-      [`PUT /v1/customers/${C1}/sensitive`]: () => [200, { id: C1, version: 3, hasRrn: true, hasMedicalNote: true }],
+      [`PUT /v1/customers/${C1}/sensitive`]: (b) => {
+        // 보낸 봉투를 그대로 저장해 다시 열 때 돌려준다(보낸 메모가 기존 메모인지 복호화로 확인)
+        const x = b as { dataKey: { id: string; wraps: { enc: string; wrappedDek: string; alg: string }[] }; medicalNoteEnc: string };
+        stored = { medicalNoteEnc: x.medicalNoteEnc, wraps: x.dataKey.wraps.map((w) => ({ dataKeyId: x.dataKey.id, alg: w.alg, enc: w.enc, wrappedDek: w.wrappedDek })) };
+        return [200, { id: C1, version: 3, hasRrn: true, hasMedicalNote: true }];
+      },
     });
     renderApp(`/customers/${C1}`);
     const panel = (await screen.findByRole('heading', { name: '진료 메모' })).closest('section')!;
@@ -262,8 +268,12 @@ describe('진료 메모가 있는 고객의 주민번호 입력(기존 메모 �
     await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('PUT'))).toBe(true));
     // 기존 메모를 다시 암호화해 같이 보낸다(빈 메모로 덮지 않는다)
     const put = api.calls.find((c) => c.key.startsWith('PUT'))!.body as { medicalNoteEnc?: string | null };
-    expect(typeof put.medicalNoteEnc).toBe('string');
+    expect(put.medicalNoteEnc).not.toBe(envelopes[0]); // 새로 암호화한 봉투
     expect(JSON.stringify(put)).not.toContain('요추');
+    expect(await screen.findByText(NOTE, { selector: 'p' })).toBeTruthy();
+    // 다시 열면 보낸 봉투를 이 기기 키로 풀어 기존 메모가 그대로 나온다(빈 메모가 아니다)
+    cleanup();
+    renderApp(`/customers/${C1}`);
     expect(await screen.findByText(NOTE, { selector: 'p' })).toBeTruthy();
   });
 });
