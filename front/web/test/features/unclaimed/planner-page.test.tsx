@@ -118,6 +118,7 @@ async function setup(
     noSubmission?: boolean;
     /** 결정 파일이 있고, 그 키만 최근 2단계 인증을 요구한다(제출본은 이미 열림) */
     mfaDecisions?: boolean;
+    sub?: UnclaimedSubmission;
   } = {},
 ) {
   const { keyPair, publicKey } = await keystore.generate();
@@ -125,7 +126,7 @@ async function setup(
   const recipients = [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }];
   // 고객 브라우저가 한 것처럼 제출본을 설계사 기기 키로 암호화
   const enc = await encryptBytesForRecipients({ tenantId: T1, generation: 1, recipients }, [
-    { fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: new TextEncoder().encode(JSON.stringify(SUB)) },
+    { fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: new TextEncoder().encode(JSON.stringify(opts.sub ?? SUB)) },
   ]);
   const files: Record<string, { cipher: Uint8Array; key: object }> = {
     [INPUT]: {
@@ -259,6 +260,33 @@ describe('/customers/:id/unclaimed', () => {
     expect(screen.getAllByRole('button', { name: '청구' }).length).toBe(expected.candidates.length);
     expect(screen.getAllByRole('button', { name: '해당 없음' }).length).toBe(expected.candidates.length);
     expect(screen.getByText('본인이 피보험자가 아닌 계약 1개')).toBeTruthy();
+  });
+
+  it('실손 담보별 기간이 없는 예전 제출본이면 다시 조회를 안내한다(지금 제출본은 안내 없음)', async () => {
+    const [first, ...rest] = SUB.insurance.policies;
+    const legacy: UnclaimedSubmission = {
+      ...SUB,
+      insurance: {
+        ...SUB.insurance,
+        policies: [
+          {
+            ...first!,
+            riders: [...first!.riders, { riderId: 'r3', standardCode: 'SIL_01', riderName: '상해입원의료비', amount: 50000000 }],
+          },
+          ...rest,
+        ],
+      },
+    };
+    await setup({ sub: legacy });
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByText(/예전 조회 결과라 실손 담보별 보장 기간 없이/)).toBeTruthy();
+  });
+
+  it('지금 제출본(실손 담보 하나)에는 예전 조회 안내가 없다', async () => {
+    await setup();
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
+    expect(screen.queryByText(/예전 조회 결과라/)).toBeNull();
   });
 
   it('같은 진료의 정액 특약은 진료 하나로 묶고, 특약마다 보험사·금액·버튼을 둔다(겹친 줄·수술 아닌 CI 는 빠진다)', async () => {

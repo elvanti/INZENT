@@ -201,6 +201,7 @@ describe('공개 면', () => {
         'normalizeInsurerName',
         'ruleFor',
         'tidyPolicies',
+        'lacksSilsonPeriods',
       ].sort(),
     );
   });

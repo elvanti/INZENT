@@ -175,8 +175,8 @@ const dateOrNull = (s: string): string | null => (/^\d{8}$/.test(s) ? isoDate(s)
  * 계약 id. 증권번호가 가려져(12****) 같은 회사·같은 가입일의 다른 계약이 같은 id 가 될 수 있다.
  * 겹칠 때만 상품명을(그래도 겹치면 순번을) 붙인다. 안 겹치는 계약은 예전 id 그대로라 저장한 결정·해지일이 이어진다.
  */
-function contractIds(rows: readonly { base: string; product: string }[]): string[] {
-  const count = (k: (r: { base: string; product: string }) => string) => {
+function contractIds(rows: readonly { base: string; product: string; extra: string }[]): string[] {
+  const count = (k: (r: { base: string; product: string; extra: string }) => string) => {
     const m = new Map<string, number>();
     for (const r of rows) m.set(k(r), (m.get(k(r)) ?? 0) + 1);
     return m;
@@ -184,11 +184,16 @@ function contractIds(rows: readonly { base: string; product: string }[]): string
   const byBase = count((r) => r.base);
   const withProduct = (r: { base: string; product: string }) => `${r.base}|${r.product}`;
   const byProduct = count(withProduct);
+  // 상품명까지 같으면 만기·보험료 같은 계약 내용으로 가른다(응답 순서가 바뀌어도 같은 id)
+  const withExtra = (r: { base: string; product: string; extra: string }) => `${withProduct(r)}|${r.extra}`;
+  const byExtra = count(withExtra);
   const seen = new Map<string, number>();
   return rows.map((r) => {
     if (byBase.get(r.base) === 1) return r.base;
-    const id = withProduct(r);
-    if (byProduct.get(id) === 1) return id;
+    if (byProduct.get(withProduct(r)) === 1) return withProduct(r);
+    const id = withExtra(r);
+    if (byExtra.get(id) === 1) return id;
+    // 내용까지 모두 같아 가를 수 없을 때만 순번(어느 쪽이든 판정 결과가 같다)
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
     return `${id}|${n}`;
@@ -213,6 +218,7 @@ export function fromCodefCredit4u(
     flat.map((c) => ({
       base: `credit4u:${c.resCompanyNm}|${c.resPolicyNumber}|${dateOrNull(c.commStartDate)}`,
       product: c.resInsuranceName,
+      extra: `${c.commEndDate}|${c.resPremium ?? ''}`,
     })),
   );
   for (const [ci, c] of flat.entries()) {
@@ -262,6 +268,7 @@ export function fromCodefCredit4u(
         .filter((d): d is string => d !== null)
         .reduce<string | null>((a, b) => (a === null || b < a ? b : a), null)}`,
       product: c.resInsuranceName,
+      extra: c.resCoverageLists.map((v) => `${v.resCoverageName}:${v.commStartDate}-${v.commEndDate}`).join(','),
     })),
   );
   for (const [ci, c] of loss.entries()) {
@@ -321,20 +328,48 @@ export function fromCodefCredit4u(
  * - 한 계약 안에서 이름·금액이 같은 특약은 하나만 남긴다. 같은 보장이 분류만 달리 두 줄로 오는 일이 있다.
  * - 수술 분류(SRG)로 맞춰졌어도 이름에 '술'이 없으면 뺀다. CI·주계약·진단비·치료비가 계약 분류 때문에
  *   수술로 잡혀 진료마다 후보가 생겼다(수술비가 아닌 보장).
- * riderId 는 바꾸지 않는다(저장된 결정의 key 가 riderId 를 쓴다).
+ * riderId 는 바꾸지 않는다(저장된 결정의 key 가 riderId 를 쓴다). 단 계약 id 가 겹친 예전 제출본은 아래처럼 가른다.
  */
 export function tidyPolicies(policies: readonly UnclaimedPolicy[]): UnclaimedPolicy[] {
+  // 계약 id 를 가르기 전(2026-12-10)에 저장된 제출본은 가려진 증권번호가 같은 계약들이 id 를 같이 쓴다.
+  // 저장된 순서로 순번을 붙여 가른다(그 제출본 안에서는 순서가 고정이다). 예전 공용 key 로 저장한 결정·해지일은
+  // 어느 계약 것인지 알 수 없어 어느 쪽에도 붙이지 않는다.
+  const dup = new Map<string, number>();
+  for (const p of policies) dup.set(p.policyId, (dup.get(p.policyId) ?? 0) + 1);
+  const seq = new Map<string, number>();
   const out: UnclaimedPolicy[] = [];
   for (const p of policies) {
+    let policyId = p.policyId;
+    let renamed = (riderId: string) => riderId;
+    if ((dup.get(p.policyId) ?? 0) > 1) {
+      const n = (seq.get(p.policyId) ?? 0) + 1;
+      seq.set(p.policyId, n);
+      policyId = `${p.policyId}|${n}`;
+      renamed = (riderId) =>
+        riderId.startsWith(`${p.policyId}#`) ? `${policyId}${riderId.slice(p.policyId.length)}` : riderId;
+    }
     const seen = new Set<string>();
-    const riders = p.riders.filter((r) => {
-      if (r.standardCode.startsWith('SRG_') && !r.riderName.includes('술')) return false;
-      const k = `${r.riderName.trim()}|${r.amount}`;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-    if (riders.length > 0) out.push({ ...p, riders });
+    const riders = p.riders
+      .filter((r) => {
+        if (r.standardCode.startsWith('SRG_') && !r.riderName.includes('술')) return false;
+        const k = `${r.riderName.trim()}|${r.amount}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .map((r) => ({ ...r, riderId: renamed(r.riderId) }));
+    if (riders.length > 0) out.push({ ...p, policyId, riders });
   }
   return out;
+}
+
+/**
+ * 실손 담보별 보장 기간이 없는 예전 제출본인가(2026-12-10 전 저장). 실손 담보가 둘 이상인데 기간이 없으면
+ * 계약 전체 기간으로 판정하므로, 화면이 다시 조회를 권한다.
+ */
+export function lacksSilsonPeriods(policies: readonly UnclaimedPolicy[]): boolean {
+  return policies.some((p) => {
+    const sil = p.riders.filter((r) => r.standardCode.startsWith('SIL_'));
+    return sil.length > 1 && sil.some((r) => r.endDate === undefined);
+  });
 }

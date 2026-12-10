@@ -225,6 +225,49 @@ describe('진료 메모가 있는 고객의 주민번호 입력', () => {
   });
 });
 
+describe('진료 메모가 있는 고객의 주민번호 입력(기존 메모 보존)', () => {
+  it('기존 메모가 있으면 조회가 끝날 때까지 [수정]·[주민번호 13자리 입력]을 막고, 주민번호만 넣어 저장해도 메모를 지우지 않는다', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(fresh());
+    const recipients = [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm' as const, publicKey }];
+    const { dataKey, envelopes } = await encryptFieldsForRecipients({ tenantId: T1, generation: 1, recipients }, [
+      { fieldTypeId: ENC_FIELD_TYPE_IDS.medical_note, plaintext: NOTE },
+    ]);
+    const wraps = dataKey.wraps.map((w) => ({ dataKeyId: dataKey.id, alg: w.alg, enc: w.enc, wrappedDek: w.wrappedDek }));
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const bare = detail({ rrnMasked: '', rrnStored: false });
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, bare],
+      'GET /v1/me/features': () => [200, { features: { customer_rrn_storage: true } }],
+      [`GET /v1/customers/${C1}/sensitive`]: async () => (await gate, [200, { rrnEnc: null, medicalNoteEnc: envelopes[0], wraps }]),
+      [`PATCH /v1/customers/${C1}`]: () => [200, { ...bare, rrnMasked: '900101-1******', version: 2 }],
+      [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: recipients }],
+      [`PUT /v1/customers/${C1}/sensitive`]: () => [200, { id: C1, version: 3, hasRrn: true, hasMedicalNote: true }],
+    });
+    renderApp(`/customers/${C1}`);
+    const panel = (await screen.findByRole('heading', { name: '진료 메모' })).closest('section')!;
+    const rrnButton = (await screen.findByRole('button', { name: '주민번호 13자리 입력' })) as HTMLButtonElement;
+    const editButton = within(panel).getByRole('button', { name: '수정' }) as HTMLButtonElement;
+    expect(rrnButton.disabled).toBe(true);
+    expect(editButton.disabled).toBe(true);
+    release();
+    expect(await screen.findByText(NOTE, { selector: 'p' })).toBeTruthy();
+    await waitFor(() => expect(rrnButton.disabled).toBe(false));
+    fireEvent.click(rrnButton);
+    type('주민등록번호 앞 6자리', '900101');
+    type('주민등록번호 뒤 7자리', '1234567');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('PUT'))).toBe(true));
+    // 기존 메모를 다시 암호화해 같이 보낸다(빈 메모로 덮지 않는다)
+    const put = api.calls.find((c) => c.key.startsWith('PUT'))!.body as { medicalNoteEnc?: string | null };
+    expect(typeof put.medicalNoteEnc).toBe('string');
+    expect(JSON.stringify(put)).not.toContain('요추');
+    expect(await screen.findByText(NOTE, { selector: 'p' })).toBeTruthy();
+  });
+});
+
 describe('고객 부가 기록', () => {
   const C2 = '66666666-6666-4666-8666-666666666666';
   it('청구 이력·이 고객으로 청구 작성, 보험 계약 추가·삭제(보험료 숫자만), 관계 연결·해제', async () => {

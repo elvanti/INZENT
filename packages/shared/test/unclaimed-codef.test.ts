@@ -5,6 +5,7 @@ import {
   findUnclaimed,
   fromCodefCredit4u,
   tidyPolicies,
+  lacksSilsonPeriods,
   codefHiraHistory,
   fromCodefHira,
   normalizeInsurerName,
@@ -234,7 +235,15 @@ describe('fromCodefCredit4u', () => {
       'credit4u:가나손해보험|34****|2023-03-01',
     ]);
     expect(policies[0]!.riders[0]!.riderId).toBe('credit4u:가나손해보험|12****|2023-03-01|테스트건강#1');
-    // 상품명까지 같으면 순번
+    // 상품명까지 같으면 만기·보험료로 가르고, 응답 순서가 바뀌어도 같은 계약은 같은 id
+    const a = flat({ commEndDate: '20401231', resPremium: '30,000' });
+    const b = flat({ commEndDate: '20991231', resPremium: '50,000', resCoverageLists: [cover({ resCoverageName: '질병입원일당' })] });
+    const idOf = (list: ReturnType<typeof flat>[]) =>
+      new Map(run({ resFlatRateContractList: list }).policies.map((p) => [p.riders[0]!.riderName, p.policyId]));
+    const ab = idOf([a, b]);
+    expect(new Set(ab.values()).size).toBe(2);
+    expect(idOf([b, a])).toEqual(ab);
+    // 내용까지 모두 같으면 순번
     const same = run({ resFlatRateContractList: [flat(), flat()] }).policies.map((p) => p.policyId);
     expect(new Set(same).size).toBe(2);
   });
@@ -464,5 +473,28 @@ describe('tidyPolicies(내보험다보여 계약 정리)', () => {
 
   it('남는 특약이 없으면 계약을 뺀다', () => {
     expect(tidyPolicies([policy([rider('p1#1', '주계약', 'SRG_04')])])).toEqual([]);
+  });
+
+  it('계약 id 가 겹친 예전 제출본은 저장 순서로 가르고, 예전 공용 key 의 결정은 어느 쪽에도 붙지 않는다', () => {
+    const out = tidyPolicies([
+      policy([rider('p1#1', '질병수술비', 'SRG_04')]),
+      policy([rider('p1#1', '질병수술비', 'SRG_04')]),
+      { ...policy([rider('p2#1', '질병수술비', 'SRG_04')]), policyId: 'p2' },
+    ]);
+    expect(out.map((p) => [p.policyId, p.riders[0]!.riderId])).toEqual([
+      ['p1|1', 'p1|1#1'],
+      ['p1|2', 'p1|2#1'],
+      ['p2', 'p2#1'],
+    ]);
+  });
+
+  it('실손 담보가 둘 이상인데 담보별 기간이 없으면 예전 제출본으로 본다', () => {
+    const sil = (endDate?: string | null) => ({
+      ...rider('p1#1', '질병입원의료비', 'SIL_03'),
+      ...(endDate !== undefined ? { startDate: '2020-01-01', endDate } : {}),
+    });
+    expect(lacksSilsonPeriods([policy([sil(), { ...sil(), riderId: 'p1#2', standardCode: 'SIL_01' }])])).toBe(true);
+    expect(lacksSilsonPeriods([policy([sil(null), { ...sil(null), riderId: 'p1#2', standardCode: 'SIL_01' }])])).toBe(false);
+    expect(lacksSilsonPeriods([policy([sil()])])).toBe(false);
   });
 });

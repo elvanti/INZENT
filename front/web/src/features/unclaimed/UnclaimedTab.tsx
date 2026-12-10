@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { findUnclaimed, tidyPolicies, type UnclaimedCandidate } from '@inzent/shared';
+import { findUnclaimed, lacksSilsonPeriods, tidyPolicies, type UnclaimedCandidate } from '@inzent/shared';
 import { Notice, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../platform/api/errors';
@@ -111,7 +111,8 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
   const now = () => new Date().toISOString();
   const claim = async (c: UnclaimedCandidate) => {
     if (!(await change(c.key, { [c.key]: { decision: 'claim', decidedAt: now() } }))) return;
-    const insurer = submission?.insurance.policies.find((p) => p.policyId === c.policyId)?.insurerName ?? '';
+    // 후보의 policyId 는 정리한(tidied) 계약 기준이다(겹친 id 를 가른 예전 제출본)
+    const insurer = tidied.find((p) => p.policyId === c.policyId)?.insurerName ?? '';
     const q = new URLSearchParams({ customerId, ...(insurer ? { insurer } : {}), accidentDate: c.event.date });
     void navigate(`/claims/new?${q.toString()}`);
   };
@@ -129,18 +130,26 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
           <p className={page.muted}>고객이 조회 결과를 보내면 여기에 두 목록이 나옵니다.</p>
         </Panel>
       ) : submission && result ? (
-        <ResultLists
-          result={result}
-          submission={submission}
-          claimed={claimed}
-          busyKey={decisions?.value ? busyKey : 'decisions-unavailable'}
-          onClaim={(c) => void claim(c)}
-          onDismiss={(c) => void change(c.key, { [c.key]: { decision: 'not_applicable', decidedAt: now() } })}
-          onRestore={(key) => void change(key, { [key]: null })}
-          policies={policies}
-          lapsedPolicies={lapsedPolicies}
-          onSetEnd={decisions?.value ? (id, end) => void change(`end:${id}`, {}, { [id]: end }) : undefined}
-        />
+        <>
+          {lacksSilsonPeriods(tidied) ? (
+            <Notice>
+              예전 조회 결과라 실손 담보별 보장 기간 없이 계약 기간으로 판정했습니다. 고객에게 새 링크를 보내 다시
+              조회하면 담보 기간으로 판정합니다.
+            </Notice>
+          ) : null}
+          <ResultLists
+            result={result}
+            submission={submission}
+            claimed={claimed}
+            busyKey={decisions?.value ? busyKey : 'decisions-unavailable'}
+            onClaim={(c) => void claim(c)}
+            onDismiss={(c) => void change(c.key, { [c.key]: { decision: 'not_applicable', decidedAt: now() } })}
+            onRestore={(key) => void change(key, { [key]: null })}
+            policies={policies}
+            lapsedPolicies={lapsedPolicies}
+            onSetEnd={decisions?.value ? (id, end) => void change(`end:${id}`, {}, { [id]: end }) : undefined}
+          />
+        </>
       ) : data.kind === 'error' ? null : (
         <p role="status">결과를 여는 중…</p>
       )}
