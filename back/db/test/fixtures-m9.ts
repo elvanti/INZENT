@@ -18,6 +18,12 @@ insert into app.totp_reset_ticket (tenant_id, target_user_id, issued_by_user_id,
 insert into app.tenant_fax_setting (tenant_id, link_id, secret_sealed, corp_num, sender_number, updated_by_user_id) values
   ('${TA}', 'SEED_A', decode(repeat('33', 40), 'hex'), '1234567890', '0212345678', '${OA}'),
   ('${TB}', 'SEED_B', decode(repeat('44', 40), 'hex'), '1234567891', '0212345679', '${OB}');
+-- 0055 쿠폰 몫·원장 A·B 한 줄씩(아래 링크 발급에 1장씩 필요하다)
+insert into app.coupon_wallet (id, tenant_id, user_id, balance) values
+  ('00000000-0000-4000-8000-0000000c0a01', '${TA}', '${PA}', 5), ('00000000-0000-4000-8000-0000000c0b01', '${TB}', '${OB}', 5);
+insert into app.coupon_ledger (tenant_id, wallet_id, delta, kind, actor_user_id) values
+  ('${TA}', '00000000-0000-4000-8000-0000000c0a01', 5, 'distribute_in', '${OA}'),
+  ('${TB}', '00000000-0000-4000-8000-0000000c0b01', 5, 'distribute_in', '${OB}');
 -- 0049 미청구 조회 링크·결정 묶음 A·B 한 줄씩(결정 파일은 SEED_M3 파일을 빌린다 — 슈퍼유저라 용도 정책을 거치지 않는다)
 insert into app.unclaimed_request (tenant_id, customer_id, token_hash, expires_at, created_by) values
   ('${TA}', '${CA1}', decode(repeat('55', 32), 'hex'), now() + interval '3 days', '${PA}'),

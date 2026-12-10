@@ -1,0 +1,46 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { bearer, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
+
+// 쿠폰 잔량·나눠 주기(0055). 운영자 지급은 admin-api 테스트가 본다. 여기서는 공용분을 DB 에 바로 넣는다
+vi.setConfig({ testTimeout: 60_000 });
+let t: TestApp;
+let P: KeyedUser;
+let ownerToken: string;
+let tenantId: string;
+const call = (method: 'GET' | 'POST', url: string, tok: string, payload?: unknown) =>
+  t.app.inject({ method, url: `/v1${url}`, headers: bearer(tok), payload: payload as object | undefined });
+
+beforeAll(async () => {
+  t = await startTestApp();
+  ({ planner: P, ownerToken, tenantId } = await orgWithKeyedPlanner(t, 'cp'));
+  await t.pg.query(`insert into app.coupon_wallet (tenant_id, user_id, balance) values ($1, null, 10)`, [tenantId]);
+}, 180_000);
+afterAll(async () => {
+  await t?.close();
+});
+
+describe('쿠폰', () => {
+  it('대표는 공용분과 구성원 몫을 보고 나눠 준다. 설계사는 자기 몫만 본다', async () => {
+    const before = (await call('GET', '/coupons', ownerToken)).json();
+    expect(before).toMatchObject({ balance: 0, reserved: 0, pool: 10 });
+    expect(before.members.map((m: { role: string; balance: number }) => [m.role, m.balance]).sort()).toEqual([
+      ['owner', 0],
+      ['planner', 0],
+    ]);
+    const d = await call('POST', '/coupons/distribute', ownerToken, { userId: P.userId, quantity: 3 });
+    expect([d.statusCode, d.json()]).toEqual([200, { pool: 7 }]);
+    expect((await call('GET', '/coupons', P.fresh)).json()).toEqual({ balance: 3, reserved: 0, pool: null, members: null });
+    const after = (await call('GET', '/coupons', ownerToken)).json();
+    expect(after.members.find((m: { userId: string }) => m.userId === P.userId).balance).toBe(3);
+  });
+
+  it('모자라면 409, 남의 사람은 400, 설계사는 403', async () => {
+    const over = await call('POST', '/coupons/distribute', ownerToken, { userId: P.userId, quantity: 8 });
+    expect([over.statusCode, over.json().error.code]).toEqual([409, 'coupon_insufficient']);
+    const stranger = await call('POST', '/coupons/distribute', ownerToken, { userId: crypto.randomUUID(), quantity: 1 });
+    expect([stranger.statusCode, stranger.json().error.code]).toEqual([400, 'coupon_member_invalid']);
+    const byPlanner = await call('POST', '/coupons/distribute', P.fresh, { userId: P.userId, quantity: 1 });
+    expect(byPlanner.statusCode).toBe(403);
+    expect((await call('GET', '/coupons', ownerToken)).json().pool).toBe(7);
+  });
+});

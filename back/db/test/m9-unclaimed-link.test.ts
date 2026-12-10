@@ -18,6 +18,8 @@ beforeAll(async () => {
   t = await freshDb();
   for (const s of [SEED_M2, SEED_M3]) await t.pg.exec(s);
   await t.pg.query(`update app.customer set birth_date = '1990-01-01' where id in ($1, $2)`, [CA1, CA2]);
+  // 0055: 링크 1개에 쿠폰 1장(쿠폰 규칙 자체는 m9-unclaimed-coupon 이 본다)
+  await t.pg.query(`insert into app.coupon_wallet (tenant_id, user_id, balance) values ($1, $2, 100)`, [TA, PA]);
   // 0052: 중계·제출은 동의서 5종이 유효할 때만 받는다 — 수집·이용(DOC)은 fixture, 나머지 4종을 넣는다
   for (const [type, id] of Object.entries(MORE_DOCS))
     await t.pg.query(

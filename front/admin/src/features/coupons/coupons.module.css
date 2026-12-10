@@ -1,0 +1,22 @@
+.search,
+.grant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.error {
+  color: var(--color-text-danger);
+}

@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { Badge, Button, Dialog, Notice, QrCode, type BadgeTone } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
+import { CouponLine } from '../../coupons';
 import { useIssueUnclaimedLinkMutation, useListUnclaimedLinksQuery, useRevokeUnclaimedLinkMutation } from '../api';
 import styles from './LinkButton.module.css';
 
@@ -113,6 +114,7 @@ export function LinkButton({ customerId }: { customerId: string }) {
         description="고객이 본인 휴대폰에서 진료 내역과 보험 계약을 불러와 보냅니다. 카카오톡으로 보내거나, 대면이면 QR을 보여 주세요. 링크는 72시간 동안 쓸 수 있습니다."
       >
         <div className={page.stack}>
+          <CouponLine />
           {latest ? (
             <div className={page.row}>
               <Badge tone={STATUS[latest.status]?.tone ?? 'neutral'}>

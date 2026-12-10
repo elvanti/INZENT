@@ -144,6 +144,13 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 '이 고객에게 아직 열린 링크가 있습니다. 회수한 뒤 새로 보내 주세요.',
               );
             if (pgCause(e).code === '42501') throw new HttpError(403, 'forbidden', '권한이 없습니다.');
+            // 0055: 내 쿠폰 - 열린 내 링크 < 1
+            if (pgCause(e).code === 'IZC01')
+              throw new HttpError(
+                409,
+                'coupon_insufficient',
+                '쿠폰이 없습니다. 조직 대표·관리자에게 쿠폰을 받은 뒤 보내 주세요.',
+              );
             throw e;
           });
         return reply.status(201).send({

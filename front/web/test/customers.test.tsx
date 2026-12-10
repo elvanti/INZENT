@@ -290,6 +290,32 @@ describe('미청구 조회 링크', () => {
   });
 });
 
+describe('쿠폰', () => {
+  it('링크 창에 쿠폰 수를 보이고, 쿠폰이 없어 서버가 거절하면 그 안내를 보인다', async () => {
+    signedIn();
+    fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/unclaimed-links`]: () => [200, { items: [] }],
+      'GET /v1/coupons': () => [200, { balance: 2, reserved: 2, pool: null, members: null }],
+      [`POST /v1/customers/${C1}/unclaimed-links`]: () => [
+        409,
+        { error: { code: 'coupon_insufficient', message: '쿠폰이 없습니다. 조직 대표·관리자에게 쿠폰을 받은 뒤 보내 주세요.' } },
+      ],
+    });
+    renderApp(`/customers/${C1}`);
+    const header = (await screen.findByRole('heading', { level: 1, name: '홍길동' })).parentElement!.parentElement!;
+    const make = within(header).getByRole('button', { name: '링크 만들기' }) as HTMLButtonElement;
+    await waitFor(() => expect(make.disabled).toBe(false));
+    fireEvent.click(make);
+    const dialog = await screen.findByRole('dialog', { name: '조회 링크' });
+    expect((await within(dialog).findByLabelText('쿠폰')).textContent).toBe(
+      '쿠폰 2장 · 보낸 링크 2개에 잡힘 · 새로 보낼 수 있는 링크 0개',
+    );
+    expect(await within(dialog).findByText(/쿠폰이 없습니다/)).toBeTruthy();
+  });
+});
+
 describe('계좌', () => {
   it('평문 계좌는 기기 키 없이 바로 보이고, 추가는 계좌번호·예금주를 그대로 보낸다', async () => {
     signedIn();

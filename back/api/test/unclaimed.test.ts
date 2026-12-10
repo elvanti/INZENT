@@ -60,8 +60,13 @@ describe('미청구 조회 링크', () => {
     const nb = await call('POST', `/customers/${noBirth}/unclaimed-links`);
     expect([nb.statusCode, nb.json().error.code]).toEqual([400, 'customer_birth_date_required']);
 
+    // 0055: 쿠폰이 없으면 보낼 수 없다. 1장 받으면 열린 링크 1개
+    const nc = await call('POST', `/customers/${customerId}/unclaimed-links`);
+    expect([nc.statusCode, nc.json().error.code]).toEqual([409, 'coupon_insufficient']);
+    await t.pg.query(`insert into app.coupon_wallet (tenant_id, user_id, balance) values ($1, $2, 1)`, [tenantId, P.userId]);
     const r = await call('POST', `/customers/${customerId}/unclaimed-links`);
     expect(r.statusCode).toBe(201);
+    expect((await call('GET', '/coupons')).json()).toEqual({ balance: 1, reserved: 1, pool: null, members: null });
     expect(r.json().link.startsWith('https://app.example.com/unclaimed#t=')).toBe(true);
     expect(r.headers['cache-control']).toBe('no-store');
     token = tokenOf(r.json().link);
@@ -175,6 +180,9 @@ describe('미청구 조회 링크', () => {
     expect([bad.statusCode, bad.json().error.code]).toEqual([400, 'content_mismatch']);
     const s = await pub('submit', body);
     expect([s.statusCode, s.json()]).toEqual([200, { status: 'submitted' }]);
+    // 0055: 고객이 조회를 끝내 제출하면 쿠폰 1장을 쓴다. 뒤 테스트가 보낼 몫을 채운다
+    expect((await call('GET', '/coupons')).json()).toMatchObject({ balance: 0, reserved: 0 });
+    await t.pg.query(`update app.coupon_wallet set balance = 10 where tenant_id = $1 and user_id = $2`, [tenantId, P.userId]);
 
     const links = await call('GET', `/customers/${customerId}/unclaimed-links`);
     expect(links.headers['cache-control']).toBe('no-store');

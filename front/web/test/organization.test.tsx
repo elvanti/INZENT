@@ -53,6 +53,48 @@ describe('/organization', () => {
     await waitFor(() => expect(screen.queryByText('이보조 → 박설계')).toBeNull());
   });
 
+  it('쿠폰 나눠 주기: 공용분과 구성원 몫을 보이고, 고른 사람에게 장수만큼 보낸다', async () => {
+    as('owner');
+    let pool = 10;
+    let planner = 0;
+    const api = fakeApi({
+      'GET /v1/tenant/members': () => [200, { members }],
+      'GET /v1/tenant/assistant-assignments': () => [200, { items: [] }],
+      'GET /v1/coupons': () => [
+        200,
+        {
+          balance: 0,
+          reserved: 0,
+          pool,
+          members: [
+            { userId: ME_ID, name: '김소유', role: 'owner', balance: 0 },
+            { userId: U(5), name: '박설계', role: 'planner', balance: planner },
+          ],
+        },
+      ],
+      'POST /v1/coupons/distribute': (b) => {
+        const q = (b as { quantity: number }).quantity;
+        pool -= q;
+        planner += q;
+        return [200, { pool }];
+      },
+    });
+    renderApp('/organization');
+    expect(await screen.findByText('10장')).toBeTruthy();
+    const list = screen.getByRole('list', { name: '구성원 쿠폰' });
+    expect(list.textContent).toContain('박설계');
+    const give = screen.getByRole('button', { name: '나눠 주기' }) as HTMLButtonElement;
+    expect(give.disabled).toBe(true);
+    fireEvent.change(screen.getByRole('combobox', { name: '받을 사람' }), { target: { value: U(5) } });
+    fireEvent.change(screen.getByLabelText(/^장수/), { target: { value: '11' } });
+    expect(give.disabled).toBe(true); // 공용분보다 많으면 못 보낸다
+    fireEvent.change(screen.getByLabelText(/^장수/), { target: { value: '3' } });
+    fireEvent.click(give);
+    await waitFor(() => expect(api.calls.find((c) => c.key === 'POST /v1/coupons/distribute')?.body).toEqual({ userId: U(5), quantity: 3 }));
+    expect(await screen.findByText('7장')).toBeTruthy();
+    expect(screen.getByRole('list', { name: '구성원 쿠폰' }).textContent).toContain('3장');
+  });
+
   it('관리자는 관리자 역할을 주거나 초대할 수 없다(선택지에 없음)', async () => {
     as('admin');
     fakeApi({ 'GET /v1/tenant/members': () => [200, { members }], 'GET /v1/tenant/assistant-assignments': () => [200, { items: [] }] });
