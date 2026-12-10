@@ -273,11 +273,15 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             )[0];
             if (!c) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
             if (c.owner !== me) throw new HttpError(403, 'forbidden', '담당 설계사만 결정을 저장할 수 있습니다.');
-            const f = rowsOf(
-              await tx.execute(sql`select 1 from app.file_object where id = ${fileId} and deleted_at is null
+            const f = rowsOf<{ key: string | null }>(
+              await tx.execute(sql`select storage_key as key from app.file_object where id = ${fileId} and deleted_at is null
                                    and owner_user_id = ${me} and purpose::text = 'unclaimed_decisions'`),
             );
             if (!f.length) throw new HttpError(400, 'bad_file', '결정 묶음 파일이 아니거나 본인 파일이 아닙니다.');
+            // 등록만 하고 본문을 올리지 않은 파일로 참조를 바꾸면 이후 결정을 못 연다 → 기존 참조를 지킨다
+            const key = f[0]!.key;
+            if (!key || !(await deps.objectStore.exists(key)))
+              throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 파일입니다.');
             if (version === 0) {
               const r = rowsOf<{ version: number }>(
                 await tx.execute(sql`insert into app.unclaimed_decision_set (tenant_id, customer_id, file_id, updated_by)

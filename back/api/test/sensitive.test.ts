@@ -18,6 +18,7 @@ import { bearer, claimsOf, mailToken, PW, startTestApp, type TestApp } from './s
 vi.setConfig({ testTimeout: 60_000 });
 let t: TestApp;
 const RRN = '900101-1234567';
+const MEMO = '가짜 진료 메모: 고혈압 약 복용';
 const enc = new TextEncoder();
 const call = (method: 'GET' | 'POST' | 'PUT', url: string, token: string, payload?: unknown) =>
   t.app.inject({ method, url: `/v1${url}`, headers: bearer(token), payload: payload as object | undefined });
@@ -84,15 +85,16 @@ async function encryptForOwner(token: string, owner: string, plaintext: string, 
     wraps.push({ deviceKeyId: k.deviceKeyId, alg: w.alg, enc: b64(w.enc), wrappedDek: b64(w.wrappedDek) });
   }
   const env = await encryptField(dek, { tenantId, fieldTypeId }, enc.encode(plaintext));
-  return { dataKey: { id: dek.id, generation: rk.generation, wraps }, envelope: b64(env) };
+  return { dek, dataKey: { id: dek.id, generation: rk.generation, wraps }, envelope: b64(env) };
 }
 
 describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기기 복호화)', () => {
   it('쓰기: 새 DEK·래핑본·암호문을 한 번에, 서버·DB에는 평문이 없다', async () => {
     // 0036: 저장 전 rrnStored false(일반 고객 조회로 있음/없음만)
     expect((await call('GET', `/customers/${customerId}`, P.fresh)).json().rrnStored).toBe(false);
-    const { dataKey, envelope } = await encryptForOwner(P.fresh, P.userId, RRN);
-    const r = await call('PUT', `/customers/${customerId}/sensitive`, P.fresh, { version: 1, dataKey, rrnEnc: envelope });
+    const { dek, dataKey, envelope } = await encryptForOwner(P.fresh, P.userId, RRN);
+    const memo = b64(await encryptField(dek, { tenantId, fieldTypeId: 4 }, enc.encode(MEMO)));
+    const r = await call('PUT', `/customers/${customerId}/sensitive`, P.fresh, { version: 1, dataKey, rrnEnc: envelope, medicalNoteEnc: memo });
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ id: customerId, version: 2, hasRrn: true });
     expect((await call('GET', `/customers/${customerId}`, P.fresh)).json().rrnStored).toBe(true);
@@ -119,7 +121,11 @@ describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기
     const r = await call('GET', `/customers/${customerId}/sensitive`, stale);
     expect(r.statusCode).toBe(200);
     expect(r.json().rrnEnc).toBeNull();
-    expect(r.json().wraps).toEqual([]);
+    // 같은 응답에 진료 메모 암호문과 그 래핑본은 실린다(이 기기로 풀면 원문)
+    const w = r.json().wraps[0];
+    expect(r.json().wraps).toHaveLength(1);
+    const dek = await unwrapDek({ alg: w.alg, enc: unb64(w.enc), wrappedDek: unb64(w.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId, dataKeyId: w.dataKeyId });
+    expect(new TextDecoder().decode(await decryptField(dek, { tenantId, fieldTypeId: 4 }, unb64(r.json().medicalNoteEnc)))).toBe(MEMO);
     expect((await call('GET', `/customers/${customerId}/sensitive`, ownerToken)).json().error.code).toBe('device_required');
     t.clock.now += 30_000;
     P.fresh = (await call('POST', '/auth/totp/verify', stale, { code: totpAt(P.totp, totpStep(t.clock.now)) })).json().accessToken;

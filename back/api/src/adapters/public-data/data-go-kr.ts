@@ -122,6 +122,15 @@ export class DataGoKrClient implements PublicDataClient {
     return res;
   }
 
+  /** 본문 읽기 중 끊김·시간 초과도 업체 오류로(그대로 두면 500 이 된다) */
+  private async text(res: Response): Promise<string> {
+    try {
+      return await res.text();
+    } catch {
+      throw new PublicDataError('network');
+    }
+  }
+
   async searchDiseases(query: string, page: number): Promise<SearchPage<DiseaseHit>> {
     const byCode = looksLikeKcd(query);
     const q = byCode ? query.trim().toUpperCase().replace('.', '') : query.trim();
@@ -135,7 +144,7 @@ export class DataGoKrClient implements PublicDataClient {
       diseaseType: byCode ? 'SICK_CD' : 'SICK_NM',
       searchText: q,
     });
-    return parseDiseaseXml(await res.text());
+    return parseDiseaseXml(await this.text(res));
   }
 
   async searchDrugs(query: string, page: number): Promise<SearchPage<DrugHit>> {
@@ -146,7 +155,7 @@ export class DataGoKrClient implements PublicDataClient {
       itemName: query.trim(),
       type: 'json',
     });
-    const body = await res.text();
+    const body = await this.text(res);
     // 키 오류 등은 json 을 달라고 해도 XML 오류 본문으로 온다
     if (body.trimStart().startsWith('<')) {
       const code = tag(body, 'returnReasonCode') || tag(body, 'resultCode') || 'format';

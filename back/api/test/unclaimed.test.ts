@@ -221,12 +221,20 @@ describe('결정 묶음', () => {
     expect(g.json()).toEqual({ fileId: null, version: 0 });
     expect(g.headers['cache-control']).toBe('no-store');
     const plain = new TextEncoder().encode('{"version":1,"decisions":{}}');
-    const reg = async (purpose: string) => {
+    const reg = async (purpose: string, upload = true) => {
       const e = await encryptFor(t, P.fresh, tenantId, P.userId, plain, 7);
       const r = await call('POST', '/files', { purpose, mime: 'application/json', sizeBytes: plain.length, cipherBytes: e.envelope.length, sha256Cipher: hex(e.envelope), dataKey: e.dataKey });
       expect(r.statusCode).toBe(201);
-      return r.json().fileId as string;
+      const id = r.json().fileId as string;
+      if (upload) {
+        const put = await t.app.inject({ method: 'PUT', url: `/v1/files/${id}/content`, headers: { ...bearer(P.fresh), 'content-type': 'application/octet-stream' }, payload: Buffer.from(e.envelope) });
+        expect(put.statusCode).toBeLessThan(300);
+      }
+      return id;
     };
+    // 등록만 하고 본문을 올리지 않은 파일로는 참조를 만들지 않는다(이후 결정을 못 연다)
+    const notUploaded = await call('PUT', `/customers/${customerId}/unclaimed-decisions`, { fileId: await reg('unclaimed_decisions', false), version: 0 });
+    expect([notUploaded.statusCode, notUploaded.json().error.code]).toEqual([409, 'documents_not_uploaded']);
     const fileId = await reg('unclaimed_decisions');
     const p1 = await call('PUT', `/customers/${customerId}/unclaimed-decisions`, { fileId, version: 0 });
     expect([p1.statusCode, p1.json()]).toEqual([200, { version: 1 }]);

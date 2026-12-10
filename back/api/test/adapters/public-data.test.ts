@@ -85,4 +85,16 @@ describe('DataGoKrClient 요청', () => {
     await expect(new DataGoKrClient('K', xmlErr.f).searchDrugs('a', 1)).rejects.toMatchObject({ reason: 'drug_30' });
     await expect(new DataGoKrClient('K', capture('', 500).f).searchDrugs('a', 1)).rejects.toMatchObject({ reason: 'http_500' });
   });
+  it('본문 읽기 중 끊겨도(헤더 뒤 연결 종료) PublicDataError(network)', async () => {
+    const broken = (async () => {
+      const body = new ReadableStream({
+        start(c) {
+          c.error(new Error('socket hang up'));
+        },
+      });
+      return new Response(body, { status: 200 });
+    }) as unknown as typeof fetch;
+    await expect(new DataGoKrClient('K', broken).searchDiseases('고혈압', 1)).rejects.toMatchObject({ reason: 'network' });
+    await expect(new DataGoKrClient('K', broken).searchDrugs('a', 1)).rejects.toMatchObject({ reason: 'network' });
+  });
 });
