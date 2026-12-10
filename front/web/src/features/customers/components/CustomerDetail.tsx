@@ -1,17 +1,16 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import { DRIVING_TYPE_LABELS, maskPhone } from '@inzent/shared';
-import { Button, Dialog, Notice, PageHeader, Panel, SensitiveField, Textarea, useToast } from '@inzent/ui';
+import { Button, Dialog, Notice, PageHeader, Panel, Textarea, useToast } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { errorOf } from '../../../platform/api/errors';
-import { useDeleteCustomerMutation, useGetCustomerQuery, useGetFeaturesQuery, useUpdateCustomerMutation } from '../api';
-import { readSensitive, writeSensitive, type SensitiveValues } from '../flows';
+import { useDeleteCustomerMutation, useGetCustomerQuery, usePutCustomerMedicalNoteMutation } from '../api';
+import { migrateLegacyMedicalNote } from '../flows';
 import type { CustomerDetail as CustomerDetailData } from '../model/types';
 import { AccountsPanel } from './AccountsPanel';
-import { fieldsWithRrn } from './CustomerForm';
 import { ConsentState } from './ConsentState';
 import { CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
 import styles from './customers.module.css';
@@ -123,9 +122,9 @@ export function CustomerDetail({
               </dd>
             </div>
           </dl>
-          {/* key: 고객을 옮기면 열어 둔·입력 중인 평문을 버린다 */}
-          <SensitivePanel key={c.id} customer={c} />
-          <AccountsPanel key={`acc-${c.id}`} customerId={c.id} ownerUserId={c.ownerUserId} />
+          {/* key: 고객을 옮기면 입력 중인 값을 버린다 */}
+          <MedicalNotePanel key={c.id} customer={c} />
+          <AccountsPanel key={`acc-${c.id}`} customerId={c.id} />
         </Panel>
         {renderTabs ? (
           renderTabs(c.id, { policies, claims, relations })
@@ -161,65 +160,46 @@ export function CustomerDetail({
 }
 
 /**
- * 진료 메모(항상)·주민번호 전체(조직이 저장을 켠 경우, N1). 저장은 이 기기 키로 암호화하지만 화면에서는 일반 칸처럼
- * 바로 보이고 바로 고친다(2026-12-09 사용자 결정: 재인증 없이). 주민번호 전체 열람은 여전히 재인증이 필요해 여기서는 입력만 한다.
+ * 진료 메모(평문, 0054 — 2026-12-10 사용자 결정). 고객 정보와 같이 받아 바로 보이고 바로 고친다.
+ * 예전에 기기 키로 암호화해 둔 메모가 남아 있으면, 키가 있는 기기에서 이 화면을 열 때 이 기기에서 풀어 평문 칸으로 옮긴다.
  */
-function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
+function MedicalNotePanel({ customer }: { customer: CustomerDetailData }) {
   const dispatch = useAppDispatch();
   const sec = useAppSelector((s) => selectSession(s).me?.security);
-  const features = useGetFeaturesQuery();
-  const [updateCustomer] = useUpdateCustomerMutation();
-  const rrnEnabled = features.data?.features.customer_rrn_storage === true;
-  const [values, setValues] = useState<SensitiveValues | null>(null);
+  const [putNote] = usePutCustomerMedicalNoteMutation();
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState('');
-  const [rrn, setRrn] = useState('');
   const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
+  const [migrating, setMigrating] = useState(false);
+  const [migrateError, setMigrateError] = useState<ReactNode>(null);
+  /** 한 번 연 화면에서 옮기기는 한 번만 시도한다(실패하면 [다시 시도]) */
+  const tried = useRef(false);
   const ready = Boolean(sec?.sessionDeviceId);
+  const legacy = customer.medicalNoteLegacy;
 
-  useEffect(() => {
-    if (!ready) return;
-    let live = true;
-    dispatch(readSensitive(customer.id)).then(
-      (v) => live && setValues(v),
-      (e: unknown) => live && setError(operationError(e)),
+  const migrate = () => {
+    setMigrating(true);
+    setMigrateError(null);
+    dispatch(migrateLegacyMedicalNote(customer.id, customer.version)).then(
+      () => setMigrating(false),
+      (e: unknown) => (setMigrating(false), setMigrateError(operationError(e))),
     );
-    // 화면을 떠나면 평문을 버린다
-    return () => {
-      live = false;
-      setValues(null);
-    };
-  }, [ready, customer.id, dispatch]);
+  };
+  useEffect(() => {
+    if (!legacy || !ready || tried.current) return;
+    tried.current = true;
+    migrate();
+    // migrate 는 지금 고객(id·version)으로 한 번만 돈다
+  }, [legacy, ready]);
 
-  // 보낼 항목만 정한다. 입력도 없고 기존 메모도 없으면 메모는 보내지 않는다(빈 값이 기존 메모를 덮거나 재입력 표시를 닫지 않게)
-  const writeNote = Boolean(note || values?.medicalNote);
-  const writeRrn = rrnEnabled && rrn.length === 13;
-  const canSave = (writeNote || writeRrn) && !(rrnEnabled && rrn.length > 0 && !writeRrn);
-  const edit = () => (setNote(values?.medicalNote ?? ''), setEditing(true));
+  const edit = () => (setNote(customer.medicalNote ?? ''), setEditing(true));
   const save = async () => {
     setBusy(true);
     setError(null);
-    const rrnText = `${rrn.slice(0, 6)}-${rrn.slice(6)}`;
     try {
-      // 암호문만 보내면 서버는 앞 6자리·뒤 첫 숫자를 몰라 생년월일·성별이 비고 비대면 서명 링크를 못 만든다 — 수정 화면처럼 먼저 저장
-      const version = writeRrn
-        ? (
-            await updateCustomer({
-              id: customer.id,
-              body: { version: customer.version, fields: fieldsWithRrn(customer, rrn) },
-            }).unwrap()
-          ).version
-        : customer.version;
-      await dispatch(
-        writeSensitive(customer.id, customer.ownerUserId, version, {
-          ...(writeNote ? { medicalNote: note } : {}),
-          ...(writeRrn ? { rrn: rrnText } : {}),
-        }),
-      );
-      setValues((v) => ({ medicalNote: writeNote ? note : (v?.medicalNote ?? null), rrn: v?.rrn ?? null }));
+      await putNote({ id: customer.id, body: { version: customer.version, medicalNote: note || null } }).unwrap();
       setEditing(false);
-      setRrn('');
       setNote('');
     } catch (e) {
       setError(operationError(e));
@@ -230,47 +210,43 @@ function SensitivePanel({ customer }: { customer: CustomerDetailData }) {
   return (
     // [기본 정보] 안에 들어간다
     <Panel plain headingLevel={3} title="진료 메모">
-      {rrnEnabled && !customer.rrnStored && !editing ? (
+      {legacy && migrateError ? (
+        <Notice role="alert" tone="danger">
+          예전에 암호화해 둔 진료 메모를 옮기지 못했습니다. {migrateError}{' '}
+          <Button variant="secondary" onClick={migrate} loading={migrating}>
+            다시 시도
+          </Button>
+        </Notice>
+      ) : legacy && !ready ? (
         <Notice tone="warning">
-          주민번호 13자리가 저장돼 있지 않습니다. 보험사 원본 청구서에는 뒷자리까지 전부 필요합니다.{' '}
-          {ready ? (
-            // 처음 조회가 끝나기 전에 열면 메모 칸이 비어 저장 때 기존 메모를 빈 값으로 덮는다
-            <Button variant="secondary" onClick={edit} disabled={!values && !error}>
-              주민번호 13자리 입력
-            </Button>
-          ) : null}
+          예전에 이 기기 키로 암호화해 둔 진료 메모가 있습니다. 키를 등록한 기기에서 이 화면을 열면 일반 메모로 옮겨져
+          보입니다. <Link to="/security">보안 설정</Link>
         </Notice>
       ) : null}
-      {!ready ? (
-        <Notice tone="warning">
-          이 기기의 키를 등록하면 진료 메모가 보입니다. <Link to="/security">보안 설정</Link>
-        </Notice>
-      ) : editing ? (
+      {editing ? (
         <>
+          {legacy ? <Notice tone="warning">지금 저장하면 아직 옮기지 못한 예전 진료 메모는 지워집니다.</Notice> : null}
           <Textarea label="진료 메모" maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
-          {rrnEnabled ? (
-            <SensitiveField kind="rrn" label="주민등록번호 전체(선택)" value={rrn} onChange={setRrn} />
-          ) : null}
           <div className={page.pager}>
-            <Button variant="secondary" onClick={() => (setEditing(false), setRrn(''), setNote(''))}>
+            <Button variant="secondary" onClick={() => (setEditing(false), setNote(''))}>
               취소
             </Button>
-            <Button loading={busy} onClick={() => void save()} disabled={!canSave}>
+            <Button loading={busy} onClick={() => void save()}>
               저장
             </Button>
           </div>
         </>
       ) : (
         <>
-          {values ? (
-            <p className={styles.noteText}>{values.medicalNote || '—'}</p>
-          ) : error ? null : (
+          {legacy && migrating ? (
             <p role="status" className={page.muted}>
-              불러오는 중…
+              예전 진료 메모를 옮기는 중…
             </p>
+          ) : (
+            <p className={styles.noteText}>{customer.medicalNote || '—'}</p>
           )}
           <div className={page.pager}>
-            <Button variant="secondary" onClick={edit} disabled={!values && !error}>
+            <Button variant="secondary" onClick={edit} disabled={migrating}>
               수정
             </Button>
           </div>

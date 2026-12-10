@@ -91,8 +91,8 @@ beforeAll(async () => {
   P = o.planner;
   // 민감 필드 1개(DEK 1개, A 앞 래핑본)
   const cid = (await call('POST', '/customers', P.fresh, { fields: { name: '고객' } })).json().id as string;
-  const x = await encryptFor(t, P.fresh, tenantId, P.userId, new TextEncoder().encode('메모'), ENC_FIELD_TYPE_IDS.medical_note);
-  expect((await call('PUT', `/customers/${cid}/sensitive`, P.fresh, { version: 1, dataKey: x.dataKey, medicalNoteEnc: b64(x.envelope) })).statusCode).toBe(200);
+  const x = await encryptFor(t, P.fresh, tenantId, P.userId, new TextEncoder().encode('900101-1234567'), ENC_FIELD_TYPE_IDS.rrn);
+  expect((await call('PUT', `/customers/${cid}/sensitive`, P.fresh, { version: 1, dataKey: x.dataKey, rrnEnc: b64(x.envelope) })).statusCode).toBe(200);
   // S: A가 승인해 추가(정상 경로 — 재래핑에 c를 헤더로 다시 낸다)
   const k = await newKey();
   const e = (await call('POST', '/devices/enrollments', await login(), enrollBody(k.publicKey))).json();

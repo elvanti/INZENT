@@ -1,56 +1,55 @@
-// 고객 계좌(2026-11-28): 은행 이름·별칭만 평문 목록, 계좌번호·예금주는 이 기기에서 암호화·복호화.
-// 화면에서는 일반 칸처럼 바로 보인다(2026-12-09 사용자 결정: 재인증 없이 목록을 받자마자 이 기기에서 푼다).
-import { useEffect, useState, type ReactNode } from 'react';
+// 고객 계좌: 은행·계좌번호·예금주 모두 평문 칸(0054, 2026-12-10 사용자 결정). 목록을 받자마자 일반 칸처럼 보인다.
+// 예전에 기기 키로 암호화해 둔 계좌는 키가 있는 기기에서 이 화면을 열 때 이 기기에서 풀어 평문 칸으로 옮긴다.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button, Notice, Panel, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { operationError } from '../../../platform/api/operationError';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
-import { useDeleteCustomerAccountMutation, useGetFeaturesQuery, useListCustomerAccountsQuery } from '../api';
-import { addAccount, readAccount, type AccountPlain } from '../flows';
+import {
+  useAddCustomerAccountMutation,
+  useDeleteCustomerAccountMutation,
+  useGetFeaturesQuery,
+  useListCustomerAccountsQuery,
+} from '../api';
+import { migrateLegacyAccount } from '../flows';
 
 const EMPTY = { bankName: '', number: '', holderName: '', label: '' };
 
-export function AccountsPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
+export function AccountsPanel({ customerId }: { customerId: string }) {
   const dispatch = useAppDispatch();
   const sec = useAppSelector((s) => selectSession(s).me?.security);
   const features = useGetFeaturesQuery();
   const enabled = features.data?.features.customer_account_storage === true;
   const list = useListCustomerAccountsQuery({ id: customerId }, { skip: !enabled });
+  const [add] = useAddCustomerAccountMutation();
   const [remove] = useDeleteCustomerAccountMutation();
-  const [opened, setOpened] = useState<Record<string, AccountPlain>>({});
-  /** 계좌번호를 풀지 못한 계좌(id → 이유). [다시 시도]로 그 계좌만 다시 연다 */
+  /** 옮기지 못한 옛 암호화 계좌(id → 이유). [다시 시도]로 그 계좌만 다시 옮긴다 */
   const [failed, setFailed] = useState<Record<string, ReactNode>>({});
+  /** 이 화면에서 옮기기를 시작한 계좌(같은 계좌를 두 번 보내지 않는다) */
+  const tried = useRef(new Set<string>());
   const [f, setF] = useState<typeof EMPTY | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const ready = Boolean(sec?.sessionDeviceId);
   const items = list.data?.items;
-  const openOne = (id: string, live: () => boolean = () => true) =>
-    dispatch(readAccount(customerId, id)).then(
-      (plain) => {
-        if (!live()) return;
-        setOpened((o) => ({ ...o, [id]: plain }));
-        setFailed((x) => {
-          const next = { ...x };
-          delete next[id];
-          return next;
-        });
-      },
-      (e: unknown) => live() && setFailed((x) => ({ ...x, [id]: operationError(e) })),
+  const migrateOne = (id: string) => {
+    tried.current.add(id);
+    setFailed((x) => {
+      const next = { ...x };
+      delete next[id];
+      return next;
+    });
+    dispatch(migrateLegacyAccount(customerId, id)).catch((e: unknown) =>
+      setFailed((x) => ({ ...x, [id]: operationError(e) })),
     );
+  };
   useEffect(() => {
     if (!ready || !items) return;
-    let live = true;
-    for (const a of items) void openOne(a.id, () => live);
-    return () => {
-      live = false;
-    };
-    // openOne 은 customerId·dispatch 로만 정해진다
-  }, [ready, items, customerId, dispatch]);
-  // 화면을 떠나면 평문을 버린다
-  useEffect(() => () => setOpened({}), []);
+    for (const a of items) if (a.encrypted && !tried.current.has(a.id)) migrateOne(a.id);
+    // migrateOne 은 customerId·dispatch 로만 정해진다
+  }, [ready, items]);
   if (!enabled) return null;
 
   const run = async (fn: () => Promise<void>) => {
@@ -66,39 +65,44 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
   };
   const save = () =>
     run(async () => {
-      await dispatch(addAccount(customerId, ownerUserId, f!));
+      await add({
+        id: customerId,
+        body: { bankName: f!.bankName, number: f!.number, holderName: f!.holderName, label: f!.label || null },
+      }).unwrap();
       setF(null);
     });
-  const canSave = f && f.bankName.trim() && f.number.trim() && f.holderName.trim();
+  const canSave = f && f.bankName.trim() && /\d/.test(f.number) && f.holderName.trim();
+  const legacyWaiting = !ready && items?.some((a) => a.encrypted);
 
   return (
     // 고객 상세 [기본 정보] 안에 들어간다
     <Panel plain headingLevel={3} title="계좌">
-      {!ready ? (
+      {legacyWaiting ? (
         <Notice tone="warning">
-          이 기기의 키를 등록하면 계좌를 저장하고 볼 수 있습니다. <Link to="/security">보안 설정</Link>
+          예전에 이 기기 키로 암호화해 둔 계좌가 있습니다. 키를 등록한 기기에서 이 화면을 열면 일반 칸으로 옮겨져
+          보입니다. <Link to="/security">보안 설정</Link>
         </Notice>
       ) : null}
-      {list.data?.items.length ? (
+      {items?.length ? (
         <ul className={page.list}>
-          {list.data.items.map((a) => (
+          {items.map((a) => (
             <li key={a.id}>
               <strong>{a.bankName}</strong>
               {a.label ? ` (${a.label})` : ''}{' '}
-              {opened[a.id] ? (
-                `${opened[a.id]!.number} · ${opened[a.id]!.holderName}`
+              {!a.encrypted ? (
+                `${a.number ?? ''} · ${a.holderName ?? ''}`
               ) : failed[a.id] ? (
                 <>
                   <span role="alert" className={page.muted}>
-                    계좌번호를 불러오지 못했습니다.
+                    예전에 암호화해 둔 계좌번호를 옮기지 못했습니다.
                   </span>{' '}
-                  <Button variant="secondary" onClick={() => void openOne(a.id)}>
+                  <Button variant="secondary" onClick={() => migrateOne(a.id)}>
                     다시 시도
                   </Button>
                 </>
               ) : ready ? (
                 <span role="status" className={page.muted}>
-                  불러오는 중…
+                  예전 계좌번호를 옮기는 중…
                 </span>
               ) : null}{' '}
               <Button
@@ -152,13 +156,13 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
             </Button>
           </div>
         </>
-      ) : ready ? (
+      ) : (
         <div className={page.pager}>
           <Button variant="secondary" onClick={() => setF(EMPTY)}>
             계좌 추가
           </Button>
         </div>
-      ) : null}
+      )}
       {error ? (
         <Notice role="alert" tone="danger">
           {error}

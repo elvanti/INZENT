@@ -87,6 +87,9 @@ const injectedRtkApi = api.injectEndpoints({
     deleteCustomer: build.mutation<DeleteCustomerApiResponse, DeleteCustomerApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}`, method: 'DELETE' }),
     }),
+    putCustomerMedicalNote: build.mutation<PutCustomerMedicalNoteApiResponse, PutCustomerMedicalNoteApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/medical-note`, method: 'PUT', body: queryArg.body }),
+    }),
     listClaims: build.query<ListClaimsApiResponse, ListClaimsApiArg>({
       query: (queryArg) => ({
         url: `/v1/claims`,
@@ -263,6 +266,13 @@ const injectedRtkApi = api.injectEndpoints({
     }),
     addCustomerAccount: build.mutation<AddCustomerAccountApiResponse, AddCustomerAccountApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts`, method: 'POST', body: queryArg.body }),
+    }),
+    updateCustomerAccount: build.mutation<UpdateCustomerAccountApiResponse, UpdateCustomerAccountApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/customers/${queryArg.id}/accounts/${queryArg.accountId}`,
+        method: 'PUT',
+        body: queryArg.body,
+      }),
     }),
     deleteCustomerAccount: build.mutation<DeleteCustomerAccountApiResponse, DeleteCustomerAccountApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts/${queryArg.accountId}`, method: 'DELETE' }),
@@ -671,6 +681,8 @@ export type CreateCustomerApiResponse = /** status 201 Default Response */ {
   isDriver: boolean | null;
   drivingType: ('commercial' | 'private' | 'none') | null;
   memo: string | null;
+  medicalNote: string | null;
+  medicalNoteLegacy: boolean;
   createdVia: string;
   version: number;
   updatedAt: string;
@@ -706,6 +718,8 @@ export type GetCustomerApiResponse = /** status 200 Default Response */ {
   isDriver: boolean | null;
   drivingType: ('commercial' | 'private' | 'none') | null;
   memo: string | null;
+  medicalNote: string | null;
+  medicalNoteLegacy: boolean;
   createdVia: string;
   version: number;
   updatedAt: string;
@@ -734,6 +748,8 @@ export type UpdateCustomerApiResponse = /** status 200 Default Response */ {
   isDriver: boolean | null;
   drivingType: ('commercial' | 'private' | 'none') | null;
   memo: string | null;
+  medicalNote: string | null;
+  medicalNoteLegacy: boolean;
   createdVia: string;
   version: number;
   updatedAt: string;
@@ -750,6 +766,40 @@ export type UpdateCustomerApiArg = {
 export type DeleteCustomerApiResponse = unknown;
 export type DeleteCustomerApiArg = {
   id: string;
+};
+export type PutCustomerMedicalNoteApiResponse = /** status 200 Default Response */ {
+  id: string;
+  ownerUserId: string;
+  createdByUserId: string;
+  customerType: string;
+  name: string;
+  phone: string | null;
+  birthDate: string | null;
+  gender: ('M' | 'F') | null;
+  rrnMasked: string;
+  rrnStored: boolean;
+  jobCode: string | null;
+  jobText: string | null;
+  workplaceName: string | null;
+  homeAddress: string | null;
+  homeAddressDetail: string | null;
+  officeAddress: string | null;
+  officeAddressDetail: string | null;
+  isDriver: boolean | null;
+  drivingType: ('commercial' | 'private' | 'none') | null;
+  memo: string | null;
+  medicalNote: string | null;
+  medicalNoteLegacy: boolean;
+  createdVia: string;
+  version: number;
+  updatedAt: string;
+};
+export type PutCustomerMedicalNoteApiArg = {
+  id: string;
+  body: {
+    version: number;
+    medicalNote: string | null;
+  };
 };
 export type ListClaimsApiResponse = /** status 200 Default Response */ {
   items: {
@@ -1849,14 +1899,12 @@ export type PutCustomerSensitiveApiResponse = /** status 200 Default Response */
   id: string;
   version: number;
   hasRrn: boolean;
-  hasMedicalNote: boolean;
 };
 export type PutCustomerSensitiveApiArg = {
   id: string;
   body: {
     version: number;
     rrn?: string | null;
-    medicalNote?: string | null;
     dataKey?: {
       id: string;
       generation: number;
@@ -1868,7 +1916,6 @@ export type PutCustomerSensitiveApiArg = {
       }[];
     };
     rrnEnc?: string | null;
-    medicalNoteEnc?: string | null;
   };
 };
 export type GetCustomerSensitiveApiResponse = /** status 200 Default Response */ {
@@ -1889,6 +1936,9 @@ export type ListCustomerAccountsApiResponse = /** status 200 Default Response */
     id: string;
     bankName: string;
     label: string | null;
+    number: string | null;
+    holderName: string | null;
+    encrypted: boolean;
     createdAt: string;
   }[];
 };
@@ -1899,6 +1949,9 @@ export type AddCustomerAccountApiResponse = /** status 201 Default Response */ {
   id: string;
   bankName: string;
   label: string | null;
+  number: string | null;
+  holderName: string | null;
+  encrypted: boolean;
   createdAt: string;
 };
 export type AddCustomerAccountApiArg = {
@@ -1906,17 +1959,25 @@ export type AddCustomerAccountApiArg = {
   body: {
     bankName: string;
     label?: string | null;
-    dataKey: {
-      id: string;
-      generation: number;
-      wraps: {
-        deviceKeyId: string;
-        alg: string;
-        enc: string;
-        wrappedDek: string;
-      }[];
-    };
-    accountEnc: string;
+    number: unknown & unknown;
+    holderName: string;
+  };
+};
+export type UpdateCustomerAccountApiResponse = /** status 200 Default Response */ {
+  id: string;
+  bankName: string;
+  label: string | null;
+  number: string | null;
+  holderName: string | null;
+  encrypted: boolean;
+  createdAt: string;
+};
+export type UpdateCustomerAccountApiArg = {
+  id: string;
+  accountId: string;
+  body: {
+    number: unknown & unknown;
+    holderName: string;
   };
 };
 export type DeleteCustomerAccountApiResponse = unknown;
@@ -1940,7 +2001,6 @@ export type GetCustomerAccountSensitiveApiArg = {
 export type GetCustomerSensitiveViewApiResponse = /** status 200 Default Response */ {
   view: 'masked' | 'full';
   rrn: string | null;
-  medicalNote: string | null;
 };
 export type GetCustomerSensitiveViewApiArg = {
   view?: 'masked' | 'full';
