@@ -282,6 +282,20 @@ describe('/customers/:id/unclaimed', () => {
     expect(await screen.findByText(/예전 조회 결과라 실손 담보별 보장 기간 없이/)).toBeTruthy();
   });
 
+  it('예전 제출본의 실손 담보가 이름·금액이 같아 정리에서 하나로 합쳐져도 다시 조회를 안내한다', async () => {
+    const [first, ...rest] = SUB.insurance.policies;
+    const legacy: UnclaimedSubmission = {
+      ...SUB,
+      insurance: {
+        ...SUB.insurance,
+        policies: [{ ...first!, riders: [...first!.riders, { ...first!.riders[0]!, riderId: 'r3' }] }, ...rest],
+      },
+    };
+    await setup({ sub: legacy });
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByText(/예전 조회 결과라 실손 담보별 보장 기간 없이/)).toBeTruthy();
+  });
+
   it('지금 제출본(실손 담보 하나)에는 예전 조회 안내가 없다', async () => {
     await setup();
     renderApp(`/customers/${C1}/unclaimed`);

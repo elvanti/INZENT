@@ -218,7 +218,10 @@ export function fromCodefCredit4u(
     flat.map((c) => ({
       base: `credit4u:${c.resCompanyNm}|${c.resPolicyNumber}|${dateOrNull(c.commStartDate)}`,
       product: c.resInsuranceName,
-      extra: `${c.commEndDate}|${c.resPremium ?? ''}`,
+      // 판정에 쓰는 내용(만기·보험료·담보 이름·금액·상태)이 하나라도 다르면 순번 없이 가른다
+      extra: `${c.resContractStatus}|${c.commEndDate}|${c.resPremium ?? ''}|${c.resCoverageLists
+        .map((v) => `${v.resInsuredPerson}:${v.resCoverageName}:${v.resCoverageAmount}:${v.resCoverageStatus}`)
+        .join(',')}`,
     })),
   );
   for (const [ci, c] of flat.entries()) {
@@ -268,7 +271,12 @@ export function fromCodefCredit4u(
         .filter((d): d is string => d !== null)
         .reduce<string | null>((a, b) => (a === null || b < a ? b : a), null)}`,
       product: c.resInsuranceName,
-      extra: c.resCoverageLists.map((v) => `${v.resCoverageName}:${v.commStartDate}-${v.commEndDate}`).join(','),
+      extra: `${c.resContractStatus}|${c.resCoverageLists
+        .map(
+          (v) =>
+            `${v.resCoverageName}:${v.commStartDate}-${v.commEndDate}:${v.resCoverageAmount}:${v.resCoverageStatus}`,
+        )
+        .join(',')}`,
     })),
   );
   for (const [ci, c] of loss.entries()) {
@@ -352,7 +360,8 @@ export function tidyPolicies(policies: readonly UnclaimedPolicy[]): UnclaimedPol
     const riders = p.riders
       .filter((r) => {
         if (r.standardCode.startsWith('SRG_') && !r.riderName.includes('술')) return false;
-        const k = `${r.riderName.trim()}|${r.amount}`;
+        // 담보마다 기간이 따로 온 실손은 기간이 다르면 다른 담보다
+        const k = `${r.riderName.trim()}|${r.amount}|${r.startDate ?? ''}|${r.endDate ?? ''}`;
         if (seen.has(k)) return false;
         seen.add(k);
         return true;

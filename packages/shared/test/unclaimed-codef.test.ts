@@ -243,7 +243,16 @@ describe('fromCodefCredit4u', () => {
     const ab = idOf([a, b]);
     expect(new Set(ab.values()).size).toBe(2);
     expect(idOf([b, a])).toEqual(ab);
-    // 내용까지 모두 같으면 순번
+    // 만기·보험료가 같아도 담보 금액·상태가 다르면 순번 없이 가르고, 순서를 바꿔도 같은 id
+    const c1 = flat({ resCoverageLists: [cover({ resCoverageAmount: '1,000,000' })] });
+    const c2 = flat({ resCoverageLists: [cover({ resCoverageAmount: '3,000,000' })] });
+    const byAmount = (list: ReturnType<typeof flat>[]) =>
+      new Map(run({ resFlatRateContractList: list }).policies.map((p) => [p.riders[0]!.amount, p.policyId]));
+    const m12 = byAmount([c1, c2]);
+    expect(new Set(m12.values()).size).toBe(2);
+    expect([...m12.values()].some((id) => /\|\d+$/.test(id))).toBe(false);
+    expect(byAmount([c2, c1])).toEqual(m12);
+    // 내용까지 모두 같으면 순번(어느 쪽이든 판정이 같다)
     const same = run({ resFlatRateContractList: [flat(), flat()] }).policies.map((p) => p.policyId);
     expect(new Set(same).size).toBe(2);
   });
@@ -486,6 +495,12 @@ describe('tidyPolicies(내보험다보여 계약 정리)', () => {
       ['p1|2', 'p1|2#1'],
       ['p2', 'p2#1'],
     ]);
+  });
+
+  it('이름·금액이 같아도 담보 기간이 다르면(실손) 둘 다 남긴다', () => {
+    const sil = (riderId: string, startDate: string) => ({ ...rider(riderId, '질병입원의료비', 'SIL_03'), startDate, endDate: null });
+    const out = tidyPolicies([policy([sil('p1#1', '2020-01-01'), sil('p1#2', '2025-01-01'), sil('p1#3', '2025-01-01')])]);
+    expect(out[0]!.riders.map((r) => r.riderId)).toEqual(['p1#1', 'p1#2']);
   });
 
   it('실손 담보가 둘 이상인데 담보별 기간이 없으면 예전 제출본으로 본다', () => {

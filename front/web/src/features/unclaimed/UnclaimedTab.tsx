@@ -131,7 +131,8 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
         </Panel>
       ) : submission && result ? (
         <>
-          {lacksSilsonPeriods(tidied) ? (
+          {/* 정리 전 계약으로 본다(정리가 겹친 담보를 지우면 담보 수를 덜 셀 수 있다) */}
+          {lacksSilsonPeriods(submission.insurance.policies) ? (
             <Notice>
               예전 조회 결과라 실손 담보별 보장 기간 없이 계약 기간으로 판정했습니다. 고객에게 새 링크를 보내 다시
               조회하면 담보 기간으로 판정합니다.
