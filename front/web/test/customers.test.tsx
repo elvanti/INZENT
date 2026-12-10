@@ -201,7 +201,7 @@ describe('고객 상세', () => {
 
 describe('진료 메모가 있는 고객의 주민번호 입력', () => {
   it('처음 조회가 끝나기 전에는 주민번호 입력 버튼도 막는다(빈 메모로 덮지 않게)', async () => {
-    const { keyPair, publicKey } = await keystore.generate();
+    const { keyPair } = await keystore.generate();
     await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
     signedIn(fresh());
     let release: () => void = () => {};

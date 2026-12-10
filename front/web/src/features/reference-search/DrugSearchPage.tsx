@@ -25,7 +25,10 @@ export function DrugSearchPage() {
   // 같은 검색어·같은 쪽을 다시 찾으면 상태가 그대로라 새 요청이 없다(실패 뒤 다시 찾기) → 직접 다시 부른다
   const search = (v: string) => {
     if (v === q && p === 1) void res.refetch();
-    else (setQ(v), setP(1));
+    else {
+      setQ(v);
+      setP(1);
+    }
   };
   return (
     <div className={page.stack}>
