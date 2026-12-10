@@ -485,10 +485,11 @@ BEGIN
   UPDATE app.membership SET team_id = p_team, parent_user_id = p_parent WHERE id = v_m.id;
 END $$;
 
--- 팀장 임명·해제(대표만). 새 팀장은 그 팀 소속이 되고, 이전 팀장은 플래너로. 대표·관리자는 팀장이 될 수 없다(역할은 하나)
+-- 팀장 임명·해제(대표만). 새 팀장은 그 팀 소속이 되고, 이전 팀장은 플래너로. 대표·관리자는 팀장이 될 수 없다(역할은 하나).
+-- 임명하면 그 팀 팀원이 새 팀장 아래로 들어간다(2026-12-11 결정)
 CREATE FUNCTION app.appoint_team_lead(p_team uuid, p_user uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE a record; v_prev uuid; v_found boolean;
+DECLARE a record; v_prev uuid; v_found boolean; v_up uuid;
 BEGIN
   SELECT * INTO a FROM app.org_actor();
   IF a.v_role <> 'owner' THEN
@@ -510,10 +511,34 @@ BEGIN
     UPDATE app.membership SET role = 'planner'
      WHERE tenant_id = app.current_tenant() AND user_id = v_prev AND role = 'team_lead';
   END IF;
-  IF p_user IS NOT NULL THEN
-    UPDATE app.membership SET role = 'team_lead', team_id = p_team
-     WHERE tenant_id = app.current_tenant() AND user_id = p_user;
+  IF p_user IS NULL THEN
+    RETURN;
   END IF;
+  -- 새 팀장의 상위자는 팀 밖에서 가장 가까운 윗사람. 팀원 아래에 두면 아래 재배치에서 순환이 된다
+  SELECT m.parent_user_id INTO v_up FROM app.membership m WHERE m.tenant_id = app.current_tenant() AND m.user_id = p_user;
+  FOR i IN 1..1000 LOOP
+    EXIT WHEN v_up IS NULL OR NOT EXISTS (SELECT 1 FROM app.membership m WHERE m.tenant_id = app.current_tenant()
+                                            AND m.user_id = v_up AND m.team_id = p_team);
+    SELECT m.parent_user_id INTO v_up FROM app.membership m WHERE m.tenant_id = app.current_tenant() AND m.user_id = v_up;
+  END LOOP;
+  UPDATE app.membership SET role = 'team_lead', team_id = p_team, parent_user_id = v_up
+   WHERE tenant_id = app.current_tenant() AND user_id = p_user;
+  -- 그 팀의 플래너·보조 중 상위자가 없거나, 이전 팀장이거나, 팀 밖 사람인 사람은 새 팀장 아래로.
+  -- 팀 안에서 이미 다른 팀원 아래에 있는 사람(팀 안 하이어라키)은 그대로 둔다. 새 팀장의 윗사람은 순환이라 뺀다
+  UPDATE app.membership m SET parent_user_id = p_user
+   WHERE m.tenant_id = app.current_tenant() AND m.team_id = p_team AND m.user_id <> p_user
+     AND m.status = 'active' AND m.role IN ('planner','assistant')
+     AND (m.parent_user_id IS NULL OR m.parent_user_id = v_prev
+          OR NOT EXISTS (SELECT 1 FROM app.membership p WHERE p.tenant_id = m.tenant_id
+                           AND p.user_id = m.parent_user_id AND p.team_id = p_team))
+     AND m.user_id NOT IN (
+       WITH RECURSIVE up(uid, depth) AS (
+         SELECT v_up, 1 WHERE v_up IS NOT NULL
+         UNION ALL
+         SELECT x.parent_user_id, up.depth + 1 FROM app.membership x
+           JOIN up ON x.tenant_id = app.current_tenant() AND x.user_id = up.uid
+          WHERE x.parent_user_id IS NOT NULL AND up.depth < 1000)
+       SELECT uid FROM up);
 END $$;
 
 -- 직책 임명·해임(대표만): 'owner'·'admin' 또는 NULL(해임 → 플래너). 자기 자신은 바꾸지 못하고, 활성 대표는 늘 1명 이상(제약 트리거).

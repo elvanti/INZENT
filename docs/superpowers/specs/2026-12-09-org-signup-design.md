@@ -51,6 +51,7 @@
   - `app.team(id, tenant_id, name, description, leader_user_id, created_at, updated_at)`. 팀장은 같은 조직의 구성원이어야 한다(`(tenant_id, leader_user_id)` → membership). 한 사람은 한 팀만 이끈다. 다른 필드는 정해지는 대로 더한다.
   - `app.membership`에 `team_id`, `parent_user_id`(둘 다 같은 조직 안을 가리키는 복합 FK), `status`에 `pending` 추가.
   - 트리거: 상위자 순환 금지, 대표는 상위자 없음, 팀장 역할과 `team.leader_user_id` 일치, 팀장은 자기 팀 신청만 승인.
+  - 팀장 임명(`app.appoint_team_lead`, 2026-12-11 결정): 그 팀의 활성 플래너·보조 중 상위자가 없거나, 이전 팀장이거나, 팀 밖 사람인 사람을 새 팀장 아래로 옮긴다. 팀 안에서 다른 팀원 아래에 있는 사람은 그대로 둔다. 새 팀장의 상위자는 팀 밖에서 가장 가까운 윗사람으로 올린다(순환 방지).
 - `0054` 실적 통계(지표를 나중에 더할 수 있게, 칼럼이 아니라 행으로):
   - `ref.stat_metric(key, label, unit('count'|'ratio'|'krw'), scopes('tenant','team'), active, sort)`. 지표를 더할 때는 이 표에 한 행을 넣고 배치 계산만 추가한다(스키마 변경 없음).
   - `app.tenant_daily_stat(tenant_id, day, metric, value, base)` PK `(tenant_id, metric, day)`.

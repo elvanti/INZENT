@@ -89,7 +89,7 @@ function LeaderSelect({ chart, team }: { chart: Chart; team: ChartTeam }) {
         label={`${team.name} 팀장`}
         placeholder="팀장 없음"
         disabled={isLoading}
-        help="임명하면 그 사람의 역할이 팀장이 되고 이 팀으로 옮겨집니다. 이전 팀장은 설계사가 됩니다."
+        help="임명하면 그 사람의 역할이 팀장이 되고 이 팀으로 옮겨집니다. 이 팀 팀원은 새 팀장 아래로 들어가고(팀원 아래에 있는 사람은 그대로), 이전 팀장은 설계사가 됩니다."
         options={candidates.map((m) => ({ value: m.userId, label: `${m.name} (${ROLE_LABELS[m.role]})` }))}
         value={team.leaderUserId ?? ''}
         onValueChange={(v) => void change(v)}
