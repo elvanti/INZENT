@@ -2,7 +2,16 @@
 // base.css 는 빌드 때 정적 CSS 로 묶인다(실행 중 <style> 주입 없음 → CSP style-src 'self' 통과).
 import '@xyflow/react/dist/base.css';
 import { useMemo } from 'react';
-import { Controls, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react';
+import {
+  Controls,
+  Handle,
+  Position,
+  ReactFlow,
+  type AriaLabelConfig,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react';
 import { Badge, Button } from '@inzent/ui';
 import { ROLE_LABELS } from '../../auth';
 import { layoutGraph, NODE_H, NODE_W } from '../model/graphLayout';
@@ -53,6 +62,17 @@ function MemberCard({ data }: NodeProps<MemberNode>) {
 
 const nodeTypes = { member: MemberCard };
 
+// 라이브러리 기본 접근성 문구는 영어다. 끌기·선택을 끈 화면이라 노드·간선 안내는 조직도 설명으로 바꾼다
+const ARIA_LABELS: Partial<AriaLabelConfig> = {
+  'node.a11yDescription.default': '조직도의 사람 카드입니다. 카드 안 버튼으로 하위를 접거나 배치를 바꿉니다.',
+  'node.a11yDescription.keyboardDisabled': '조직도의 사람 카드입니다.',
+  'edge.a11yDescription.default': '상위자에서 하위 구성원으로 이어지는 선입니다.',
+  'controls.ariaLabel': '조직도 확대·축소',
+  'controls.zoomIn.ariaLabel': '확대',
+  'controls.zoomOut.ariaLabel': '축소',
+  'controls.fitView.ariaLabel': '화면에 맞추기',
+};
+
 export function OrgGraph({
   roots,
   collapsed,
@@ -97,14 +117,17 @@ export function OrgGraph({
         nodesConnectable={false}
         elementsSelectable={false}
         fitView
-        fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+        // 여백은 단위를 붙인다(숫자만 주면 이 버전에서는 여백이 생기지 않았다)
+        fitViewOptions={{ padding: '8%', maxZoom: 1 }}
         minZoom={0.1}
         maxZoom={1.5}
         // 바깥 사이트로 가는 링크를 두지 않는다(외부 URL 금지)
         proOptions={{ hideAttribution: true }}
+        ariaLabelConfig={ARIA_LABELS}
         aria-label="조직도 그래프"
       >
-        <Controls showInteractive={false} />
+        {/* 왼쪽 아래 기본 자리는 맨 아래 왼쪽 사람 카드와 겹친다 */}
+        <Controls position="top-right" showInteractive={false} />
       </ReactFlow>
     </div>
   );
