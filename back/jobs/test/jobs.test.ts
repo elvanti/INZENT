@@ -322,7 +322,7 @@ describe('약관류 문서 시드(FN-070, 0027)', () => {
   const legal = () => repoFiles().filter((f) => f.path.startsWith('legal/'));
   it('data/legal을 넣고 다시 돌리면 그대로, 본문 해시는 DB CHECK와 같다', async () => {
     const files = legal();
-    expect(files.length).toBe(12); // 설계사 약관 3종 v0·v1 + 고객 동의서 5종 v1 + 고유식별 v2
+    expect(files.length).toBe(13); // 설계사 약관 3종 v0·v1 + 고객 동의서 5종 v1 + 고유식별 v2 + 처리 위탁 v2
     await importSeed(pg, files);
     expect((await importSeed(pg, files)).legal).toEqual({ inserted: 0, unchanged: files.length });
     const rows = (
