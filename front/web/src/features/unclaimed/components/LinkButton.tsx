@@ -34,7 +34,18 @@ export function LinkButton({ customerId }: { customerId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
-  const latest = links.data?.items[0];
+  // 관계 탭 등에서 고객을 옮겨도 이 부품이 남는다: 이전 고객 목록(data)·만든 링크·창을 쓰지 않는다
+  const [forCustomer, setForCustomer] = useState(customerId);
+  if (forCustomer !== customerId) {
+    setForCustomer(customerId);
+    setMade(null);
+    setDialog(false);
+    setError(null);
+    setCopied(false);
+    setSent(null);
+  }
+  const listed = links.currentData !== undefined;
+  const latest = links.currentData?.items[0];
   const open = latest && (latest.status === 'pending' || latest.status === 'opened') ? latest : null;
 
   const start = async () => {
@@ -43,6 +54,8 @@ export function LinkButton({ customerId }: { customerId: string }) {
     setSent(null);
     setDialog(true);
     if (open) return;
+    // 이 고객 목록을 받기 전에는 만들지 않는다(쓰는 중인 링크가 있는지 모른다)
+    if (!listed) return setError(errorOf(links.error).message);
     try {
       const r = await issue({ id: customerId }).unwrap();
       setMade({ requestId: r.requestId, link: r.link });
@@ -89,7 +102,7 @@ export function LinkButton({ customerId }: { customerId: string }) {
 
   return (
     <>
-      <Button loading={issuing.isLoading} onClick={() => void start()}>
+      <Button loading={issuing.isLoading} disabled={!listed && !links.isError} onClick={() => void start()}>
         링크 만들기
       </Button>
       <Dialog

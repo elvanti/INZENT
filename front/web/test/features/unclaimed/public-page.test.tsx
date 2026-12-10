@@ -194,6 +194,19 @@ describe('/unclaimed', () => {
     await waitFor(() => expect(screen.queryByLabelText(/^비밀번호/)).toBeNull());
   });
 
+  it('확인하는 사이 링크가 만료되면 생년월일 오류가 아니라 만료 안내로 닫는다', async () => {
+    fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened()],
+      'POST /v1/public/unclaimed/verify': () => [200, { ok: false, status: 'expired', remainingAttempts: 0 }],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^생년월일/), { target: { value: '1990-01-01' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    expect(await screen.findByText(/링크 유효 기간이 지났습니다/)).toBeTruthy();
+    expect(screen.queryByText(/생년월일이 맞지 않습니다/)).toBeNull();
+    expect(screen.queryByLabelText(/^생년월일/)).toBeNull();
+  });
+
   it('생년월일 확인 뒤 동의 5종: 전체 동의 전에는 못 넘어가고, 본문을 펼쳐 볼 수 있고, 동의하면 본 문서 id 를 보내고 조회로', async () => {
     const api = fakeApi({
       'POST /v1/public/unclaimed/open': () => [200, opened()],

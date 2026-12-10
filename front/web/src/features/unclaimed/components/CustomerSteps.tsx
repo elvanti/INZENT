@@ -185,9 +185,13 @@ export function CustomerSteps() {
   const verify = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      const r = await unclaimedPublicApi.verify(token!, birth);
-      if (r.ok) await toConsent(token!);
-      else if (r.status === 'locked') close(CLOSED.locked!);
+      const mine = token!;
+      const r = await unclaimedPublicApi.verify(mine, birth);
+      // 그사이 다른 링크로 바뀌었으면 늦은 응답은 버린다(이전 링크의 잠김이 지금 화면을 닫지 않게)
+      if (current.current !== mine) return;
+      if (r.ok) await toConsent(mine);
+      // 화면을 연 뒤 만료·회수되면 생년월일이 맞아도 ok=false 로 온다
+      else if (CLOSED[r.status]) close(CLOSED[r.status]!);
       else setNotice(`생년월일이 맞지 않습니다. 남은 기회 ${r.remainingAttempts}번`);
     });
   };

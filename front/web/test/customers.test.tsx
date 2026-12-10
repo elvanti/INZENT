@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { ToastProvider } from '@inzent/ui';
+import { LinkButton } from '../src/features/unclaimed';
+import { baseApi } from '../src/platform/api/baseApi';
+import { store } from '../src/state/store';
 import { keystore } from '../src/platform/keystore';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
@@ -284,7 +289,10 @@ describe('미청구 조회 링크', () => {
     expect(within(header).getByRole('button', { name: '수정' })).toBeTruthy();
     // 탭 위에 따로 있던 [① 조회 링크] 구역은 없다
     expect(screen.queryByRole('heading', { name: '① 조회 링크' })).toBeNull();
-    fireEvent.click(within(header).getByRole('button', { name: '링크 만들기' }));
+    // 이 고객의 링크 목록을 받기 전에는 만들 수 없다(쓰는 중인 링크가 있는지 모른다)
+    const make = within(header).getByRole('button', { name: '링크 만들기' }) as HTMLButtonElement;
+    await waitFor(() => expect(make.disabled).toBe(false));
+    fireEvent.click(make);
     const dialog = await screen.findByRole('dialog', { name: '조회 링크' });
     expect(await within(dialog).findByText('https://example.test/u#tok')).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: '복사' })).toBeTruthy();
@@ -307,6 +315,38 @@ describe('미청구 조회 링크', () => {
     const again = await screen.findByRole('dialog', { name: '조회 링크' });
     expect(within(again).getByRole('button', { name: '회수' })).toBeTruthy();
     expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/unclaimed-links`)).toHaveLength(1);
+  });
+});
+
+describe('LinkButton 고객 바꾸기', () => {
+  it('다른 고객으로 옮기면 이전 고객 링크·창을 보이지 않고, 그 고객 목록을 받기 전에는 만들지 못한다', async () => {
+    signedIn();
+    const C2 = '66666666-6666-4666-8666-666666666666';
+    const pending = (id: string) => ({ id, status: 'pending', expiresAt: '2026-12-12T00:00:00.000Z', openedAt: null, submittedAt: null, inputFileId: null });
+    let releaseB: () => void = () => {};
+    const gateB = new Promise<void>((r) => (releaseB = r));
+    fakeApi({
+      [`GET /v1/customers/${C1}/unclaimed-links`]: () => [200, { items: [pending('la')] }],
+      [`GET /v1/customers/${C2}/unclaimed-links`]: async () => (await gateB, [200, { items: [] }]),
+    });
+    const wrap = (id: string) => (
+      <Provider store={store}>
+        <ToastProvider>
+          <LinkButton customerId={id} />
+        </ToastProvider>
+      </Provider>
+    );
+    store.dispatch(baseApi.util.resetApiState());
+    const { rerender } = render(wrap(C1));
+    const make = screen.getByRole('button', { name: '링크 만들기' }) as HTMLButtonElement;
+    await waitFor(() => expect(make.disabled).toBe(false));
+    fireEvent.click(make);
+    expect(await screen.findByRole('button', { name: '회수' })).toBeTruthy();
+    rerender(wrap(C2));
+    expect(screen.queryByRole('dialog', { name: '조회 링크' })).toBeNull();
+    expect((screen.getByRole('button', { name: '링크 만들기' }) as HTMLButtonElement).disabled).toBe(true);
+    releaseB();
+    await waitFor(() => expect((screen.getByRole('button', { name: '링크 만들기' }) as HTMLButtonElement).disabled).toBe(false));
   });
 });
 

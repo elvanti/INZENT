@@ -5,6 +5,7 @@ import { Notice, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../platform/api/errors';
 import { useAppDispatch } from '../../state/store';
+import { useStepUp } from '../security';
 import { ResultLists, type LapsedPolicy } from './components/ResultLists';
 import { loadDecisions, saveDecisions, type SavedDecisions } from './flows';
 import { lookbackRange, medicalOf } from './model/customerFlow';
@@ -19,6 +20,7 @@ const NO_DECISIONS =
 export function UnclaimedTab({ customerId, data }: { customerId: string; data: CustomerSubmission }) {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const ensureStepUp = useStepUp();
   const fileId = data.kind === 'ok' ? data.fileId : null;
   /** null = 결정 묶음을 이 기기에서 풀지 못함(결과는 보이되 결정은 바꾸지 않는다) */
   const [saved, setSaved] = useState<{ fileId: string; value: SavedDecisions | null } | null>(null);
@@ -28,8 +30,15 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
   useEffect(() => {
     if (!fileId) return;
     let alive = true;
-    // 결정 묶음을 못 풀어도 제출본 결과는 보인다(둘을 묶으면 결정 파일 하나 때문에 결과 전체가 안 보인다)
-    void dispatch(loadDecisions(customerId))
+    // 결정 묶음을 못 풀어도 제출본 결과는 보인다(둘을 묶으면 결정 파일 하나 때문에 결과 전체가 안 보인다).
+    // 키 요청이 최근 2단계 인증을 요구하면(mfa_required) 본인 확인 뒤 한 번 다시 연다. 그 밖의 실패는 읽기 전용
+    const open = () => dispatch(loadDecisions(customerId));
+    void open()
+      .catch(async (e: unknown) => {
+        if (!alive || errorOf(e).code !== 'mfa_required') throw e;
+        if (!(await ensureStepUp({ force: true })) || !alive) throw e;
+        return open();
+      })
       .catch(() => null)
       .then((value) => {
         if (!alive) return;
@@ -39,7 +48,7 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
     return () => {
       alive = false;
     };
-  }, [dispatch, customerId, fileId]);
+  }, [dispatch, ensureStepUp, customerId, fileId]);
 
   const decisions = saved && saved.fileId === fileId ? saved : null;
   const submission = data.kind === 'ok' ? data.submission : null;

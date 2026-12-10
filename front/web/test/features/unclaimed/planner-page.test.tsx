@@ -111,7 +111,14 @@ afterEach(() => {
 });
 
 async function setup(
-  opts: { conflictFirst?: boolean; brokenDecisions?: boolean; mfaFirst?: boolean; noSubmission?: boolean } = {},
+  opts: {
+    conflictFirst?: boolean;
+    brokenDecisions?: boolean;
+    mfaFirst?: boolean;
+    noSubmission?: boolean;
+    /** 결정 파일이 있고, 그 키만 최근 2단계 인증을 요구한다(제출본은 이미 열림) */
+    mfaDecisions?: boolean;
+  } = {},
 ) {
   const { keyPair, publicKey } = await keystore.generate();
   await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
@@ -126,9 +133,17 @@ async function setup(
       key: { dataKeyId: enc.dataKey.id, ...enc.dataKey.wraps[0]! },
     },
   };
+  const DEC = '88888888-8888-4888-8888-888888888888';
+  if (opts.mfaDecisions) {
+    const d = await encryptBytesForRecipients({ tenantId: T1, generation: 1, recipients }, [
+      { fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: new TextEncoder().encode(JSON.stringify({ version: 1, decisions: {} })) },
+    ]);
+    files[DEC] = { cipher: envelopeBytes(d.envelopes[0]!), key: { dataKeyId: d.dataKey.id, ...d.dataKey.wraps[0]! } };
+  }
+  let decMfa = opts.mfaDecisions ?? false;
   let n = 0;
   let pending: object = {};
-  let version = 0;
+  let version = opts.mfaDecisions ? 1 : 0;
   let conflict = opts.conflictFirst ?? false;
   let mfaStale = opts.mfaFirst ?? false;
   const api = fakeApi({
@@ -157,7 +172,7 @@ async function setup(
     [`GET /v1/customers/${C2}/unclaimed-links`]: () => new Promise<[number, unknown]>(() => {}),
     [`GET /v1/customers/${C1}/unclaimed-decisions`]: () => [
       200,
-      { fileId: opts.brokenDecisions ? '99999999-9999-4999-8999-999999999999' : null, version },
+      { fileId: opts.brokenDecisions ? '99999999-9999-4999-8999-999999999999' : opts.mfaDecisions ? DEC : null, version },
     ],
     [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: recipients }],
     'POST /v1/files': (b) => {
@@ -166,7 +181,7 @@ async function setup(
       pending = { id, key: { dataKeyId: k.id, ...k.wraps[0] } };
       return [201, { fileId: id, uploadPath: 'x' }];
     },
-    'POST /v1/auth/totp/verify': () => ((mfaStale = false), [200, { accessToken: 'f1', expiresIn: 900 }]),
+    'POST /v1/auth/totp/verify': () => ((mfaStale = false), (decMfa = false), [200, { accessToken: 'f1', expiresIn: 900 }]),
     'GET /v1/me': () => [200, { ...me(), security: { ...me().security, totpEnabled: true, mfaAt: Math.floor(Date.now() / 1000) } }],
     [`PUT /v1/customers/${C1}/unclaimed-decisions`]: (b) => {
       const body = b as { version: number };
@@ -193,7 +208,7 @@ async function setup(
     }
     if (m && method === 'GET') {
       if (m[1] === INPUT && m[2] === 'key') inputKeyGets += 1;
-      if (m[2] === 'key' && mfaStale)
+      if (m[2] === 'key' && (mfaStale || (decMfa && m[1] === DEC)))
         return new Response(JSON.stringify({ error: { code: 'mfa_required', message: '2단계 인증을 다시 확인해 주세요.' } }), {
           status: 403,
         });
@@ -316,6 +331,20 @@ describe('/customers/:id/unclaimed', () => {
       .filter((c) => c.key === `PUT /v1/customers/${C1}/unclaimed-decisions`)
       .map((c) => (c.body as { version: number }).version);
     expect(versions).toEqual([0, 3]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('결정 파일 키가 최근 2단계 인증을 요구하면 본인 확인 뒤 다시 열어 결정을 바꿀 수 있다', async () => {
+    signedIn({ ...me(), security: { ...me().security, totpEnabled: true, mfaAt: Math.floor(Date.now() / 1000) - 600 } });
+    await setup({ mfaDecisions: true });
+    renderApp(`/customers/${C1}/unclaimed`);
+    await screen.findByRole('dialog', { name: '본인 확인' });
+    fireEvent.change(screen.getByLabelText('인증 코드'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    const list = (await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).parentElement!;
+    await waitFor(() =>
+      expect((within(list).getAllByRole('button', { name: '해당 없음' })[0] as HTMLButtonElement).disabled).toBe(false),
+    );
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
