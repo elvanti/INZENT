@@ -165,6 +165,22 @@ describe('미청구 링크 동의(0051)', () => {
     expect((await docs(H('c3'))).find((x) => x.consent_type === 'sensitive')).toMatchObject({ version: 'v4', granted: false });
   });
 
+  // 0053
+  it('지금 문서보다 늦게 시행됐다가 은퇴한 재동의 개정은 세지 않는다(shared 와 같은 기준)', SLOW, async () => {
+    // third_party: 지금 문서는 v2(재동의 불요), 최신 동의는 v1 → 유효. 재동의 v5 가 시행 뒤 은퇴해도 그대로 유효
+    await t.pg.query(
+      `delete from app.consent_record where customer_id = $1 and consent_document_id in
+         (select id from ref.consent_document where consent_type = 'third_party' and version <> 'v1')`,
+      [CA2],
+    );
+    expect((await docs(H('c3'))).find((x) => x.consent_type === 'third_party')).toMatchObject({ version: 'v2', granted: true });
+    await t.pg.query(
+      `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, body_text, requires_reconsent, effective_at, retired_at) values
+         ('third_party', 'v5', sha256(convert_to('t5', 'UTF8')), 'seed:legal/third_party/v5', 't5', true, now() - interval '5 seconds', now() - interval '1 second')`,
+    );
+    expect((await docs(H('c3'))).find((x) => x.consent_type === 'third_party')).toMatchObject({ version: 'v2', granted: true });
+  });
+
   it('링크 근거 칼럼은 앱이 직접 못 쓰고, 다른 고객·확인 전 링크나 서명 아닌 방식으로는 기록되지 않는다', SLOW, async () => {
     const link = (await t.pg.query<{ id: string }>(`select id::text id from app.unclaimed_request where token_hash = $1`, [H('c3')])).rows[0]!.id;
     await expectPgError(
