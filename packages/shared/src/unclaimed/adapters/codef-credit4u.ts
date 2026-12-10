@@ -220,7 +220,10 @@ export function fromCodefCredit4u(
       product: c.resInsuranceName,
       // 판정에 쓰는 내용(만기·보험료·담보 이름·금액·상태)이 하나라도 다르면 순번 없이 가른다
       extra: `${c.resContractStatus}|${c.commEndDate}|${c.resPremium ?? ''}|${c.resCoverageLists
-        .map((v) => `${v.resInsuredPerson}:${v.resCoverageName}:${v.resCoverageAmount}:${v.resCoverageStatus}`)
+        .map(
+          (v) =>
+            `${v.resInsuredPerson}:${v.resAgreementType}:${v.resCoverageName}:${v.resCoverageAmount}:${v.resCoverageStatus}`,
+        )
         .join(',')}`,
     })),
   );
@@ -274,7 +277,7 @@ export function fromCodefCredit4u(
       extra: `${c.resContractStatus}|${c.resCoverageLists
         .map(
           (v) =>
-            `${v.resCoverageName}:${v.commStartDate}-${v.commEndDate}:${v.resCoverageAmount}:${v.resCoverageStatus}`,
+            `${v.resType}:${v.resCoverageName}:${v.commStartDate}-${v.commEndDate}:${v.resCoverageAmount}:${v.resCoverageStatus}`,
         )
         .join(',')}`,
     })),

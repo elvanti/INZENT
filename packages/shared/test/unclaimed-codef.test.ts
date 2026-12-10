@@ -252,6 +252,19 @@ describe('fromCodefCredit4u', () => {
     expect(new Set(m12.values()).size).toBe(2);
     expect([...m12.values()].some((id) => /\|\d+$/.test(id))).toBe(false);
     expect(byAmount([c2, c1])).toEqual(m12);
+    // 담보 구분(정액 resAgreementType, 실손 resType)만 달라도 순서와 무관하게 가른다
+    const idsOf = (r: ReturnType<typeof run>) => r.policies.map((p) => p.policyId);
+    const g1 = flat({ resCoverageLists: [cover({ resAgreementType: '특약' })] });
+    const g2 = flat({ resCoverageLists: [cover({ resAgreementType: '주계약' })] });
+    const f12 = idsOf(run({ resFlatRateContractList: [g1, g2] }));
+    expect(new Set(f12).size).toBe(2);
+    expect(idsOf(run({ resFlatRateContractList: [g2, g1] }))).toEqual([f12[1], f12[0]]);
+    const s1 = silson({ resPolicyNumber: '12****', resCoverageLists: [silsonCover({ resType: '급여' })] });
+    const s2 = silson({ resPolicyNumber: '12****', resCoverageLists: [silsonCover({ resType: '상해급여' })] });
+    const l12 = idsOf(run({ resActualLossContractList: [s1, s2] }));
+    expect(new Set(l12).size).toBe(2);
+    expect(l12.some((id) => /\|\d+$/.test(id))).toBe(false);
+    expect(idsOf(run({ resActualLossContractList: [s2, s1] }))).toEqual([l12[1], l12[0]]);
     // 내용까지 모두 같으면 순번(어느 쪽이든 판정이 같다)
     const same = run({ resFlatRateContractList: [flat(), flat()] }).policies.map((p) => p.policyId);
     expect(new Set(same).size).toBe(2);
