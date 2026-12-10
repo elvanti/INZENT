@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCoverageMatcher } from '../src/coverage-analysis/match.js';
 import { SAMPLE_COVERAGE_MASTER } from '../src/coverage-analysis/master-sample.js';
 import {
+  findUnclaimed,
   fromCodefCredit4u,
   tidyPolicies,
   codefHiraHistory,
@@ -9,6 +10,7 @@ import {
   normalizeInsurerName,
   type CodefCredit4uData,
   type CodefHiraData,
+  type MedicalVisit,
 } from '../src/unclaimed/index.js';
 
 const line = (o: Partial<NonNullable<CodefHiraData['resBasicTreatList']>[number]> = {}) => ({
@@ -218,6 +220,68 @@ describe('fromCodefCredit4u', () => {
       ],
     });
     expect(policies[0]).toMatchObject({ startDate: '2020-01-01', endDate: '2025-01-01' });
+  });
+
+  it('가려진 증권번호·같은 회사·같은 가입일 계약이 둘이면 상품명으로 가른다(안 겹치는 계약 id 는 그대로)', () => {
+    const { policies } = run({
+      resFlatRateContractList: [flat(), flat({ resInsuranceName: '테스트암' }), flat({ resPolicyNumber: '34****' })],
+    });
+    const ids = policies.map((p) => p.policyId);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids).toEqual([
+      'credit4u:가나손해보험|12****|2023-03-01|테스트건강',
+      'credit4u:가나손해보험|12****|2023-03-01|테스트암',
+      'credit4u:가나손해보험|34****|2023-03-01',
+    ]);
+    expect(policies[0]!.riders[0]!.riderId).toBe('credit4u:가나손해보험|12****|2023-03-01|테스트건강#1');
+    // 상품명까지 같으면 순번
+    const same = run({ resFlatRateContractList: [flat(), flat()] }).policies.map((p) => p.policyId);
+    expect(new Set(same).size).toBe(2);
+  });
+
+  it('실손 담보마다 보장 기간을 넘기고, 질병 담보 시작 전 질병 진료는 계약 기간 밖으로 뺀다', () => {
+    const { policies } = run({
+      resActualLossContractList: [
+        silson({
+          resCoverageLists: [
+            silsonCover({ resCoverageName: '상해입원의료비', commStartDate: '20200101', commEndDate: '종신' }),
+            silsonCover({ commStartDate: '20250101', commEndDate: '종신' }),
+          ],
+        }),
+      ],
+    });
+    expect(policies[0]!.riders.map((r) => [r.standardCode, r.startDate, r.endDate])).toEqual([
+      ['SIL_01', '2020-01-01', null],
+      ['SIL_03', '2025-01-01', null],
+    ]);
+    const v = (id: string, date: string): MedicalVisit => ({
+      id,
+      date,
+      provider: '가나의원',
+      providerGrade: 'clinic',
+      careType: 'outpatient',
+      days: 1,
+      kcd: 'J00',
+      diseaseName: '감기',
+      medicine: '양방',
+      totalCost: 50000,
+      coveredSelfPay: 30000,
+      nonCoveredSelfPay: null,
+      source: 'manual',
+    });
+    const r = findUnclaimed({
+      today: '2026-12-07',
+      visits: [v('a', '2024-06-01'), v('b', '2025-06-01')],
+      procedures: [],
+      policies,
+      payments: [],
+      priorClaims: [],
+      dismissedKeys: [],
+    });
+    const out = r.excluded.find((e) => e.eventDate === '2024-06-01');
+    expect(out).toMatchObject({ reason: 'outside_contract' });
+    expect(out!.detail).toContain('보장 기간');
+    expect(r.excluded.find((e) => e.eventDate === '2025-06-01')?.reason).not.toBe('outside_contract');
   });
 
   it('실손 피보험자가 다르면 계약을 센다', () => {

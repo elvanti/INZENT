@@ -89,9 +89,9 @@ export function surgeryClassOf(name: string, kcd: string | null): SurgeryClass |
   return pick(OPEN, n);
 }
 
-/** 종수술 특약 이름의 종. '1-5종'·'1~5종'처럼 범위만 있으면 null */
+/** 종수술 특약 이름의 종. '1-5종'·'1~3종'·'1종~5종'처럼 범위는 지우고, 따로 적힌 단일 종만 읽는다 */
 export function riderClassOf(riderName: string): number | null {
-  const n = riderName.replace(/\s+/g, '').replace(/1[-~∼～]5종/g, '');
+  const n = riderName.replace(/\s+/g, '').replace(/[1-5]종?[-~∼～][1-5]종/g, '');
   const m = /([1-5])종/.exec(n);
   return m ? Number(m[1]) : null;
 }

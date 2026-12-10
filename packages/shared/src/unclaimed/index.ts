@@ -10,6 +10,7 @@ export {
   ruleFor,
 } from './domain/rules.js';
 export { findUnclaimed } from './domain/find.js';
+export { decisionKeysOf } from './domain/evaluate.js';
 export { normalizeInsurerName } from './domain/match-paid.js';
 export type * from './application/ports.js';
 export { findUnclaimedForCustomer } from './application/find-unclaimed-for-customer.js';

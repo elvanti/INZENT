@@ -43,8 +43,19 @@ export interface UnclaimedPolicy {
   /** 정상이 아닌 계약 상태(해지·실효 등). 해지일을 몰라 endDate 로 막지 못한다 — 화면이 따로 모아 확인을 묻는다 */
   status?: string;
   silsonGeneration: SilsonGeneration | null; // null이면 계약일로 추정
-  /** status: 정상이 아닌 보장 상태(소멸 등) */
-  riders: { riderId: string; standardCode: string; riderName: string; amount: number; status?: string }[];
+  /**
+   * status: 정상이 아닌 보장 상태(소멸 등).
+   * startDate·endDate: 담보마다 보장 기간이 따로 올 때(내보험다보여 실손). 있으면 계약 기간과 함께 이 기간도 본다
+   */
+  riders: {
+    riderId: string;
+    standardCode: string;
+    riderName: string;
+    amount: number;
+    status?: string;
+    startDate?: string;
+    endDate?: string | null;
+  }[];
 }
 
 /** 2단계 응답 모양이 정해지면 어댑터가 맞춘다. */
@@ -83,7 +94,7 @@ export interface UnclaimedResult {
 export type UnclaimedTier = 'claimable' | 'needs_check';
 
 export interface UnclaimedCandidate {
-  key: string; // 안정 키: policyId|standardCode|사건일|기관(정액은 |riderId 추가). dismiss·저장에 쓴다
+  key: string; // 안정 키: policyId|standardCode|사건일|기관(공백 뺌)(정액은 |riderId, 실손 입원은 |inpatient 추가). dismiss·저장에 쓴다
   tier: UnclaimedTier;
   policyId: string;
   riderId: string;
@@ -157,4 +168,5 @@ export interface UnclaimedEvent {
   surgeryLevel: 'surgery' | 'check' | null;
   surgeryName: string | null;
   causeMixed: boolean; // 수술 날을 덮는 진료 상병이 질병·상해로 엇갈려 원인을 정하지 못함
+  splitBill: boolean; // 같은 날·같은 기관 입원 명세서가 여러 줄이라 합쳤는데 상병이나 입원일수가 엇갈림
 }

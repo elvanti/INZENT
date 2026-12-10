@@ -32,16 +32,35 @@ export type Evaluated = { candidate: DraftCandidate } | { excluded: ExcludedCand
 
 type Rider = UnclaimedPolicy['riders'][number];
 
-/** 실손은 계약당 한 후보라 riderId 를 넣지 않고, 정액은 같은 코드 특약이 둘일 수 있어 riderId 까지 넣는다. */
+/**
+ * 실손은 계약당 한 후보라 riderId 를 넣지 않고, 정액은 같은 코드 특약이 둘일 수 있어 riderId 까지 넣는다.
+ * 기관은 공백을 뺀다(PDF 마다 띄어쓰기가 달라도 같은 key). 실손 입원은 같은 날 외래와 갈리게 |inpatient 를 붙인다.
+ */
 export function candidateKey(
   policyId: string,
   code: string,
   date: string,
   provider: string,
   riderId: string | null,
+  careType: UnclaimedEvent['careType'],
 ): string {
-  const base = `${policyId}|${code}|${date}|${provider}`;
-  return riderId === null ? base : `${base}|${riderId}`;
+  const base = `${policyId}|${code}|${date}|${providerKey(provider)}`;
+  if (riderId !== null) return `${base}|${riderId}`;
+  return careType === 'inpatient' ? `${base}|inpatient` : base;
+}
+
+/**
+ * 결정(해당 없음·청구)을 찾을 key 들: 지금 key 와, 2026-12-10 전 key(기관 원문, 실손 입원 구분 없음).
+ * 이미 저장한 결정 파일을 고치지 않고 그대로 읽으려고 둔다.
+ */
+export function decisionKeysOf(
+  c: Pick<UnclaimedCandidate, 'key' | 'policyId' | 'riderId' | 'standardCode'> & {
+    event: Pick<UnclaimedCandidate['event'], 'date' | 'provider'>;
+  },
+): string[] {
+  const base = `${c.policyId}|${c.standardCode}|${c.event.date}|${c.event.provider}`;
+  const legacy = c.standardCode === 'SILSON' ? base : `${base}|${c.riderId}`;
+  return legacy === c.key ? [c.key] : [c.key, legacy];
 }
 
 /** 확인할 것이 하나라도 있으면 확인 필요, 없으면 청구 가능. */
@@ -91,7 +110,7 @@ const fixedTarget = (rider: Rider): Target => ({
 function excluded(ctx: Ctx, t: Target, e: UnclaimedEvent, reason: ExcludeReason, detail: string): Evaluated {
   return {
     excluded: {
-      key: candidateKey(ctx.policy.policyId, t.code, e.date, e.provider, t.riderId),
+      key: candidateKey(ctx.policy.policyId, t.code, e.date, e.provider, t.riderId, e.careType),
       policyId: ctx.policy.policyId,
       standardCode: t.code,
       label: t.label,
@@ -103,12 +122,15 @@ function excluded(ctx: Ctx, t: Target, e: UnclaimedEvent, reason: ExcludeReason,
   };
 }
 
-function outsideContract(policy: UnclaimedPolicy, date: string): boolean {
-  return date < policy.startDate || (policy.endDate !== null && date > policy.endDate);
+function outsideContract(policy: UnclaimedPolicy, date: string, rider?: Rider): boolean {
+  if (date < policy.startDate || (policy.endDate !== null && date > policy.endDate)) return true;
+  // 담보 기간이 따로 있으면(실손 상해·질병 담보 시작일이 다른 계약) 그 담보 기간도 본다
+  if (rider?.startDate !== undefined && date < rider.startDate) return true;
+  return rider?.endDate != null && date > rider.endDate;
 }
 
 /** 계약 기간·소멸시효를 보고, 통과하면 null 을 돌려 준다. 기한 계산에 쓴 기준값은 notes 에 남는다. */
-function commonExclusion(ctx: Ctx, t: Target, e: UnclaimedEvent, notes: Notes): Evaluated | null {
+function commonExclusion(ctx: Ctx, t: Target, e: UnclaimedEvent, notes: Notes, rider?: Rider): Evaluated | null {
   if (outsideContract(ctx.policy, e.date)) {
     return excluded(
       ctx,
@@ -116,6 +138,15 @@ function commonExclusion(ctx: Ctx, t: Target, e: UnclaimedEvent, notes: Notes): 
       e,
       'outside_contract',
       `계약 기간(${ctx.policy.startDate}~${ctx.policy.endDate ?? '유지'}) 밖`,
+    );
+  }
+  if (rider && outsideContract(ctx.policy, e.date, rider)) {
+    return excluded(
+      ctx,
+      t,
+      e,
+      'outside_contract',
+      `${rider.riderName} 보장 기간(${rider.startDate ?? ctx.policy.startDate}~${rider.endDate ?? '유지'}) 밖`,
     );
   }
   const deadline = deadlineOf(e, notes);
@@ -143,7 +174,7 @@ function build(
   const urgent = daysLeft <= notes.use(UNCLAIMED_COMMON.urgentDays);
   return {
     candidate: {
-      key: candidateKey(ctx.policy.policyId, t.code, e.date, e.provider, t.riderId),
+      key: candidateKey(ctx.policy.policyId, t.code, e.date, e.provider, t.riderId, e.careType),
       tier: tierOf(notes.checks),
       policyId: ctx.policy.policyId,
       riderId: rider.riderId,
@@ -173,19 +204,22 @@ function evaluateSilson(ctx: Ctx, rider: Rider, e: UnclaimedEvent): Evaluated | 
   const { policy } = ctx;
   const t = silsonTarget(e);
   const notes = new Notes();
-  const early = commonExclusion(ctx, t, e, notes);
+  const early = commonExclusion(ctx, t, e, notes, rider);
   if (early) return early;
 
   const where = e.careType === 'inpatient' ? `입원 ${e.date}~${e.endDate}` : `외래 ${e.visitCount}회`;
   notes.reasons.push(`${e.provider} ${where}`);
 
   const inferred = policy.silsonGeneration === null;
-  const generation: SilsonGeneration | null = policy.silsonGeneration ?? inferSilsonGeneration(policy.startDate);
+  // 세대는 이 담보의 시작일로 추정한다(같은 계약의 다른 담보가 먼저 시작했을 수 있다)
+  const generation: SilsonGeneration | null =
+    policy.silsonGeneration ?? inferSilsonGeneration(rider.startDate ?? policy.startDate);
   if (generation === null) {
     notes.check('1세대 등 계산 기준 없음');
     return build(ctx, rider, t, e, notes, { amount: null, formula: '계산 기준 없음' });
   }
   if (inferred) notes.reasons.push('세대 추정');
+  if (e.splitBill) notes.check('같은 날 입원 명세서가 여러 장(상병·일수 다름) — 한 입원인지 영수증 확인');
 
   const grade: SilsonGrade = e.providerGrade ?? 'clinic';
 

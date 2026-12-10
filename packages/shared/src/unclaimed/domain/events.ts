@@ -58,6 +58,7 @@ function baseEvent(kind: UnclaimedEvent['kind'], v: MedicalVisit): UnclaimedEven
     surgeryLevel: null,
     surgeryName: null,
     causeMixed: false,
+    splitBill: false,
   };
 }
 
@@ -68,7 +69,27 @@ export function buildSilsonEvents(visits: readonly MedicalVisit[], today: string
   const outByDay = new Map<string, UnclaimedEvent>();
   const pharmacyOnly = new Set<UnclaimedEvent>(); // 외래 없이 약국만 있는 사건. 기관명을 못 알아봐도 외래 묶음에 넣지 않는다.
 
-  for (const v of lines.filter((x) => x.careType === 'inpatient')) events.push(baseEvent('silson_visit', v));
+  // 같은 날·같은 기관 입원은 한 입원으로 합친다(명세서가 나뉘어 와도 실손은 입원 하나). 상병·일수가 엇갈리면 확인 표시
+  const inByDay = new Map<string, UnclaimedEvent>();
+  for (const v of lines.filter((x) => x.careType === 'inpatient')) {
+    const key = `${v.date}|${providerKey(v.provider)}`;
+    const cur = inByDay.get(key);
+    if (!cur) {
+      const e = baseEvent('silson_visit', v);
+      inByDay.set(key, e);
+      events.push(e);
+      continue;
+    }
+    if (cur.kcd !== v.kcd || cur.days !== v.days) cur.splitBill = true;
+    cur.visitIds.push(v.id);
+    cur.coveredSelfPay = sumOrNull([cur.coveredSelfPay, v.coveredSelfPay]);
+    cur.totalCost = sumOrNull([cur.totalCost, v.totalCost]);
+    if (v.days > cur.days) {
+      cur.days = v.days;
+      cur.endDate = addDays(v.date, Math.max(v.days, 1) - 1);
+      cur.deadlineFrom = cur.endDate;
+    }
+  }
 
   for (const v of lines.filter((x) => x.careType === 'outpatient' && !isPharmacyLine(x))) {
     const key = `${v.date}|${providerKey(v.provider)}`;
@@ -96,7 +117,8 @@ export function buildSilsonEvents(visits: readonly MedicalVisit[], today: string
       const e = baseEvent('silson_visit', v);
       e.careType = 'outpatient';
       e.pharmacySelfPay = v.coveredSelfPay;
-      e.coveredSelfPay = null;
+      // 약국 금액을 알면 외래 본인부담은 0원(같은 날 외래 없음), 약국 금액도 모르면 null
+      e.coveredSelfPay = v.coveredSelfPay === null ? null : 0;
       pharmacyOnly.add(e);
       events.push(e);
     }

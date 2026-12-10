@@ -1,5 +1,5 @@
 // 미청구 보험금 찾기 조립. 진료 자료 → 사건 → 계약별 판정 → 받은 건 대조 → 실손 중복 정리 → 정렬. 설계 §5.1·5.4.
-import { buildFixedEvents, buildSilsonEvents, dedupeVisits } from './events.js';
+import { buildFixedEvents, buildSilsonEvents, dedupeVisits, providerKey } from './events.js';
 import { evaluatePolicy, tierOf, type DraftCandidate } from './evaluate.js';
 import { applyPaidAndClaims } from './match-paid.js';
 import { ruleFor } from './rules.js';
@@ -15,8 +15,9 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const DUPLICATE_CHECK = '중복 가입: 비례 보상';
 
-/** 같은 사건(날짜·기관·종료일)의 실손 후보 묶음 키. */
-const silsonGroupKey = (c: DraftCandidate): string => `${c.event.date}|${c.event.provider}|${c.event.endDate}`;
+/** 같은 사건(날짜·기관·종료일·입원/외래)의 실손 후보 묶음 키. 같은 날 입원과 외래는 다른 사건이다 */
+const silsonGroupKey = (c: DraftCandidate): string =>
+  `${c.event.date}|${providerKey(c.event.provider)}|${c.event.endDate}|${c.event.careType}`;
 
 /**
  * 같은 사건에 실손 후보가 여러 계약이면 하나만 남긴다(금액을 아는 것 중 최소, 모두 모르면 가장 먼저 가입한 계약, 동률은 계약 id).
@@ -62,7 +63,8 @@ function mergeSilsonGroup(
     if ('excluded' in r) {
       out.push({
         ...r.excluded,
-        key: kept.key,
+        // '해당 없음'은 저장된 key 그대로(되돌리기가 그 결정을 지운다)
+        key: r.excluded.reason === 'dismissed' ? r.excluded.key : kept.key,
         policyId: kept.policyId,
         standardCode: kept.standardCode,
         label: kept.label,

@@ -171,6 +171,30 @@ const ended = (status: string): string | undefined =>
 /** 날짜 문자열 → ISO. 종신·빈 값·형식이 다른 값은 null. */
 const dateOrNull = (s: string): string | null => (/^\d{8}$/.test(s) ? isoDate(s) : null);
 
+/**
+ * 계약 id. 증권번호가 가려져(12****) 같은 회사·같은 가입일의 다른 계약이 같은 id 가 될 수 있다.
+ * 겹칠 때만 상품명을(그래도 겹치면 순번을) 붙인다. 안 겹치는 계약은 예전 id 그대로라 저장한 결정·해지일이 이어진다.
+ */
+function contractIds(rows: readonly { base: string; product: string }[]): string[] {
+  const count = (k: (r: { base: string; product: string }) => string) => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(k(r), (m.get(k(r)) ?? 0) + 1);
+    return m;
+  };
+  const byBase = count((r) => r.base);
+  const withProduct = (r: { base: string; product: string }) => `${r.base}|${r.product}`;
+  const byProduct = count(withProduct);
+  const seen = new Map<string, number>();
+  return rows.map((r) => {
+    if (byBase.get(r.base) === 1) return r.base;
+    const id = withProduct(r);
+    if (byProduct.get(id) === 1) return id;
+    const n = (seen.get(id) ?? 0) + 1;
+    seen.set(id, n);
+    return `${id}|${n}`;
+  });
+}
+
 export function fromCodefCredit4u(
   input: CodefCredit4uData | null | undefined,
   matcher: CoverageMatcher,
@@ -184,10 +208,17 @@ export function fromCodefCredit4u(
   const policies: UnclaimedPolicy[] = [];
   const skipped = { notInsured: 0, unmatchedRiders: 0 };
 
-  for (const c of data.resFlatRateContractList ?? []) {
+  const flat = data.resFlatRateContractList ?? [];
+  const flatIds = contractIds(
+    flat.map((c) => ({
+      base: `credit4u:${c.resCompanyNm}|${c.resPolicyNumber}|${dateOrNull(c.commStartDate)}`,
+      product: c.resInsuranceName,
+    })),
+  );
+  for (const [ci, c] of flat.entries()) {
     const startDate = dateOrNull(c.commStartDate);
     if (!startDate) continue;
-    const policyId = `credit4u:${c.resCompanyNm}|${c.resPolicyNumber}|${startDate}`;
+    const policyId = flatIds[ci]!;
     // 보장 목록이 아예 없으면 판단할 것이 없다(피보험자 아님으로 세지 않는다)
     if (c.resCoverageLists.length === 0) continue;
     const mine = c.resCoverageLists.filter((v) => isInsured(v.resInsuredPerson, insuredName));
@@ -223,7 +254,17 @@ export function fromCodefCredit4u(
     });
   }
 
-  for (const c of data.resActualLossContractList ?? []) {
+  const loss = data.resActualLossContractList ?? [];
+  const lossIds = contractIds(
+    loss.map((c) => ({
+      base: `credit4u:${c.resCompanyNm}|${c.resPolicyNumber}|${c.resCoverageLists
+        .map((v) => dateOrNull(v.commStartDate))
+        .filter((d): d is string => d !== null)
+        .reduce<string | null>((a, b) => (a === null || b < a ? b : a), null)}`,
+      product: c.resInsuranceName,
+    })),
+  );
+  for (const [ci, c] of loss.entries()) {
     if (!isInsured(c.resInsuredPerson, insuredName)) {
       skipped.notInsured += 1;
       continue;
@@ -234,13 +275,16 @@ export function fromCodefCredit4u(
     // 종신처럼 종료일을 알 수 없는 보장이 하나라도 있으면 계약은 끝나지 않은 것으로 본다.
     const ends = c.resCoverageLists.map((v) => dateOrNull(v.commEndDate));
     const endDate = ends.includes(null) ? null : ends.reduce((a, b) => (a! > b! ? a : b));
-    const policyId = `credit4u:${c.resCompanyNm}|${c.resPolicyNumber}|${startDate}`;
+    const policyId = lossIds[ci]!;
     const riders = c.resCoverageLists.map((v, i) => ({
       riderId: `${policyId}#${i + 1}`,
       standardCode: v.resType.includes('상해') || v.resCoverageName.includes('상해') ? 'SIL_01' : 'SIL_03',
       riderName: v.resCoverageName,
       amount: amount(v.resCoverageAmount) ?? 0,
       ...(ended(v.resCoverageStatus) ? { status: ended(v.resCoverageStatus) } : {}),
+      // 담보마다 보장 기간이 달라(상해 2020, 질병 2025 등) 담보 기간을 그대로 넘긴다. 계약 기간은 그 합
+      ...(dateOrNull(v.commStartDate) ? { startDate: dateOrNull(v.commStartDate)! } : {}),
+      endDate: dateOrNull(v.commEndDate),
     }));
     policies.push({
       policyId,

@@ -1,4 +1,4 @@
-import type { UnclaimedCandidate } from '@inzent/shared';
+import { decisionKeysOf, type UnclaimedCandidate } from '@inzent/shared';
 import { Badge, Button } from '@inzent/ui';
 import styles from './ResultLists.module.css';
 
@@ -74,7 +74,7 @@ export function EventGroup({
                 </span>
               </div>
               {statusOf(c) ? <Badge tone="warning">{statusOf(c)}</Badge> : null}
-              {claimed.has(c.key) ? <Badge tone="success">청구 작성함</Badge> : null}
+              {decisionKeysOf(c).some((k) => claimed.has(k)) ? <Badge tone="success">청구 작성함</Badge> : null}
               <div className={styles.actions}>
                 <Button disabled={busy} onClick={() => onClaim(c)}>
                   청구
