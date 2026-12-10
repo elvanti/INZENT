@@ -87,6 +87,10 @@ describe('미청구 조회 링크', () => {
     expect(codefCalls).toHaveLength(0);
     expect((await pub('verify', { token, birthDate: '1991-01-01' })).json()).toEqual({ ok: false, status: 'opened', remainingAttempts: 4 });
     expect((await pub('verify', { token, birthDate: '1990-01-01' })).json()).toMatchObject({ ok: true });
+    // 확인했어도 동의서 5종에 동의하기 전에는 중계하지 않는다(0052). 링크는 닫지 않는다
+    const noConsent = await pub('medical', { token, input: { identity: IDENTITY } });
+    expect([noConsent.statusCode, noConsent.json().error.code]).toEqual([409, 'consent_required']);
+    expect(codefCalls).toHaveLength(0);
   });
 
   it('동의: 확인한 링크에서 5종 본문을 받고, 본 묶음 그대로 동의하면 고객 동의가 유효해진다(다시 열면 consented)', async () => {

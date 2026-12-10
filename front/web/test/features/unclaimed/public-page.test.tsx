@@ -247,4 +247,23 @@ describe('/unclaimed', () => {
     await waitFor(() => expect(api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/consent-documents').length).toBe(2));
     expect(screen.getByRole('checkbox', { name: /^전체 동의/ }).getAttribute('aria-checked')).toBe('false');
   });
+
+  it('서버가 동의 필요(409 consent_required)로 조회를 거절하면 동의 화면으로 돌아가 안내한다', async () => {
+    let n = 0;
+    fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: n++ === 0, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': () => [
+        409,
+        { error: { code: 'consent_required', message: '개인정보 처리 동의가 필요합니다. 동의한 뒤 다시 시도해 주세요.' } },
+      ],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    expect(await screen.findByRole('checkbox', { name: /^전체 동의/ })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('동의가 필요합니다');
+  });
 });

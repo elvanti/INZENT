@@ -136,6 +136,35 @@ describe('미청구 링크 동의(0051)', () => {
     expect((await docs(H('c3'))).every((x) => x.granted)).toBe(true);
   });
 
+  // 0052
+  it('같은 링크에서 이미 동의했어도 재동의가 필요한 개정이 시행되면 새로 기록한다', SLOW, async () => {
+    await t.pg.query(
+      `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, body_text, requires_reconsent, effective_at) values
+         ('sensitive', 'v3', sha256(convert_to('s3', 'UTF8')), 'seed:legal/sensitive/v3', 's3', true, now() - interval '30 seconds')`,
+    );
+    const before = (await recordsOf(CA2)).length;
+    const d = await docs(H('c3'));
+    expect(d.find((x) => x.consent_type === 'sensitive')).toMatchObject({ version: 'v3', granted: false });
+    await consent(H('c3'), d.map((x) => x.id));
+    expect((await recordsOf(CA2)).length).toBe(before + 5);
+    expect((await docs(H('c3'))).every((x) => x.granted)).toBe(true);
+  });
+
+  it('재동의 기준은 받은 문서 뒤의 마지막 재동의 개정: 그 뒤 개정이 재동의를 요구하지 않아도 그 앞 동의는 무효', SLOW, async () => {
+    await t.pg.query(
+      `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, body_text, requires_reconsent, effective_at) values
+         ('sensitive', 'v4', sha256(convert_to('s4', 'UTF8')), 'seed:legal/sensitive/v4', 's4', false, now() - interval '10 seconds')`,
+    );
+    // v3 동의가 있으면 v4(재동의 불요)에서도 유효
+    expect((await docs(H('c3'))).find((x) => x.consent_type === 'sensitive')).toMatchObject({ version: 'v4', granted: true });
+    // v3 동의를 지워 최신이 v2 동의면: v2 뒤에 재동의를 요구한 v3 가 있으므로 무효
+    await t.pg.query(
+      `delete from app.consent_record where customer_id = $1 and consent_document_id = (select id from ref.consent_document where consent_type = 'sensitive' and version = 'v3')`,
+      [CA2],
+    );
+    expect((await docs(H('c3'))).find((x) => x.consent_type === 'sensitive')).toMatchObject({ version: 'v4', granted: false });
+  });
+
   it('링크 근거 칼럼은 앱이 직접 못 쓰고, 다른 고객·확인 전 링크나 서명 아닌 방식으로는 기록되지 않는다', SLOW, async () => {
     const link = (await t.pg.query<{ id: string }>(`select id::text id from app.unclaimed_request where token_hash = $1`, [H('c3')])).rows[0]!.id;
     await expectPgError(

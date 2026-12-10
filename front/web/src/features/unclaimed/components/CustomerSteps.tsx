@@ -168,6 +168,12 @@ export function CustomerSteps() {
       await work();
     } catch (e) {
       if (current.current !== mine) return;
+      // 동의가 유효하지 않으면(그사이 재동의가 필요한 개정 등) 서버가 조회·제출을 받지 않는다 → 동의 화면으로
+      if (apiErrorOf(e).code === 'consent_required' && mine) {
+        await toConsent(mine).catch(() => undefined);
+        setNotice(apiErrorOf(e).message);
+        return;
+      }
       const r = relayError(e);
       if (r.closed) close(r.message);
       else setNotice(r.message);

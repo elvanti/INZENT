@@ -309,14 +309,20 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       deps.db
         .anon((tx) => tx.execute(sql`select app.unclaimed_settle(${hashToken(token)}::bytea)`))
         .catch(() => app.log.warn({ unclaimedSettle: 'failed' }, 'unclaimed link settle failed'));
+    // 동의서 5종이 유효하지 않은 링크(0052): 링크는 쓸 수 있으니 닫지 않고 동의로 돌려보낸다
+    const CONSENT_REQUIRED = () =>
+      new HttpError(409, 'consent_required', '개인정보 처리 동의가 필요합니다. 동의한 뒤 다시 시도해 주세요.');
+    const rejected = async (e: unknown, token?: string): Promise<never> => {
+      const c = pgCause(e);
+      if (c.code === 'P0001') {
+        if (c.message?.includes('consent required')) throw CONSENT_REQUIRED();
+        if (token) await settle(token);
+        throw UNUSABLE();
+      }
+      throw e;
+    };
     const callDb = <T>(fn: Parameters<typeof deps.db.anon<T>>[0], token?: string) =>
-      deps.db.anon(fn).catch(async (e: unknown) => {
-        if (pgCause(e).code === 'P0001') {
-          if (token) await settle(token);
-          throw UNUSABLE();
-        }
-        throw e;
-      });
+      deps.db.anon(fn).catch((e: unknown) => rejected(e, token));
 
     app.post(
       '/public/unclaimed/open',
@@ -613,11 +619,7 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               .catch(() => req.log.warn({ orphanCleanup: 'failed' }, 'unclaimed input orphan delete failed'));
           else
             req.log.warn({ orphanCleanup: 'skipped_unknown_outcome' }, 'unclaimed submit outcome unknown; object kept');
-          if (pgCause(e).code === 'P0001') {
-            await settle(b.token);
-            throw UNUSABLE();
-          }
-          throw e;
+          return rejected(e, b.token);
         }
         return { status: 'submitted' as const };
       },

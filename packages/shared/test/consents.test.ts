@@ -134,6 +134,20 @@ describe('resolveConsentStatus', () => {
     expect(s.issues.map((i) => i.code)).toEqual(['outdated_version']);
     expect(resolveConsentStatus('c1', 'collect_use', [rec()], docs, NOW).state).toBe('valid');
   });
+  it('재동의 기준은 받은 문서 뒤의 마지막 재동의 개정: v2(재동의)·v3(불요)면 v1 동의는 무효, v2 동의는 유효', () => {
+    const docs: ConsentDocument[] = [
+      ...DOCS.filter((d) => d.consentType !== 'collect_use'),
+      { id: 'cu1', consentType: 'collect_use', version: '1', effectiveAt: '2026-01-01T00:00' },
+      { id: 'cu2', consentType: 'collect_use', version: '2', effectiveAt: '2026-03-01T00:00', requiresReconsent: true },
+      { id: 'cu3', consentType: 'collect_use', version: '3', effectiveAt: '2026-05-01T00:00' },
+    ];
+    const at = { grantedAt: '2026-02-01T00:00', createdAt: '2026-02-01T00:00' };
+    const v1 = resolveConsentStatus('c1', 'collect_use', [rec({ consentDocumentId: 'cu1', ...at })], docs, NOW);
+    expect(v1.state).toBe('invalid');
+    expect(v1.issues.map((i) => i.code)).toEqual(['outdated_version']);
+    const v2 = rec({ consentDocumentId: 'cu2', grantedAt: '2026-04-01T00:00', createdAt: '2026-04-01T00:00' });
+    expect(resolveConsentStatus('c1', 'collect_use', [v2], docs, NOW).state).toBe('valid');
+  });
   it('증빙 없는 기록은 invalid', () => {
     const s = st([rec({ signatureId: null })]);
     expect(s.state).toBe('invalid');
