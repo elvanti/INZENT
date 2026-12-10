@@ -86,13 +86,17 @@ export function DisclosurePage() {
   const patch = (i: number, p: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)));
   // 고객을 고르거나 지울 때마다 올린다. 늦게 끝난 링크 응답이 다른 고객 화면에 붙지 않게
   const customerGen = useRef(0);
+  /** ?customer= 로 미리 고르기를 끝냈거나 사용자가 직접 고객을 다뤘다 */
+  const presetDone = useRef(false);
   const pickCustomer = (c: { id: string; name: string }) => {
+    presetDone.current = true; // 사용자가 직접 골랐으면 늦게 온 ?customer= 응답을 적용하지 않는다
     setCustomer({ id: c.id, name: c.name });
     setLink(null);
     setCustomerQ('');
     customerGen.current += 1;
   };
   const clearCustomer = (q: string) => {
+    presetDone.current = true; // 검색을 시작했으면 미리 고른 고객으로 바꾸지 않는다
     setCustomerQ(q);
     if (!customer) return;
     setCustomer(null);
@@ -104,6 +108,8 @@ export function DisclosurePage() {
   const openLink = async (customerId: string) => {
     const gen = customerGen.current;
     setLink({ kind: 'loading' });
+    // 이전 직접 입력 판정이 링크 결과(없음·예전 형식·오류) 아래에 남지 않게 지운다. 입력 행은 그대로
+    setReport(null);
     try {
       // 제출본 키는 최근 2단계 인증을 요구한다(mfa_required) → 본인 확인 뒤 한 번만 다시 연다
       const r = await dispatch(loadLinkHira(customerId)).catch(async (e: unknown) => {
@@ -120,11 +126,9 @@ export function DisclosurePage() {
   const [params] = useSearchParams();
   const fromLink = params.get('customer');
   const preset = useGetCustomerQuery({ id: fromLink ?? '' }, { skip: !fromLink });
-  const presetDone = useRef(false);
   useEffect(() => {
     const c = preset.data;
     if (!c || presetDone.current) return;
-    presetDone.current = true;
     pickCustomer(c);
     void openLink(c.id);
   }, [preset.data]); // 처음 한 번만(presetDone)

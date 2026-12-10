@@ -73,13 +73,23 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
   const lapsedPolicies = useMemo((): LapsedPolicy[] => {
     if (!submission || !result) return [];
     const withCandidate = new Set(result.candidates.map((c) => c.policyId));
-    return tidied
+    const riderWithCandidate = new Set(result.candidates.map((c) => c.riderId));
+    const contracts = tidied
       .filter((p) => p.status && (withCandidate.has(p.policyId) || policyEnds?.[p.policyId]))
       .map((p) => ({
         policy: p,
         end: policyEnds?.[p.policyId] ?? null,
         aliveUntil: aliveAtLeastUntil(p, submission.insurance.payments),
       }));
+    // 계약은 정상인데 특약만 소멸: 그 특약 종료일을 따로 묻는다(계약이 해지·실효면 계약 날짜를 먼저 묻는다)
+    const riders = tidied
+      .filter((p) => !p.status || policyEnds?.[p.policyId])
+      .flatMap((p) =>
+        p.riders
+          .filter((r) => r.status && (riderWithCandidate.has(r.riderId) || policyEnds?.[r.riderId]))
+          .map((r) => ({ policy: p, rider: r, end: policyEnds?.[r.riderId] ?? null, aliveUntil: null })),
+      );
+    return [...contracts, ...riders];
   }, [submission, result, tidied, policyEnds]);
   const claimed = useMemo(() => new Set(decisions?.value ? claimedKeys(decisions.value.set) : []), [decisions]);
 

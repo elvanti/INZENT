@@ -20,22 +20,34 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
   const list = useListCustomerAccountsQuery({ id: customerId }, { skip: !enabled });
   const [remove] = useDeleteCustomerAccountMutation();
   const [opened, setOpened] = useState<Record<string, AccountPlain>>({});
+  /** 계좌번호를 풀지 못한 계좌(id → 이유). [다시 시도]로 그 계좌만 다시 연다 */
+  const [failed, setFailed] = useState<Record<string, ReactNode>>({});
   const [f, setF] = useState<typeof EMPTY | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const ready = Boolean(sec?.sessionDeviceId);
   const items = list.data?.items;
+  const openOne = (id: string, live: () => boolean = () => true) =>
+    dispatch(readAccount(customerId, id)).then(
+      (plain) => {
+        if (!live()) return;
+        setOpened((o) => ({ ...o, [id]: plain }));
+        setFailed((x) => {
+          const next = { ...x };
+          delete next[id];
+          return next;
+        });
+      },
+      (e: unknown) => live() && setFailed((x) => ({ ...x, [id]: operationError(e) })),
+    );
   useEffect(() => {
     if (!ready || !items) return;
     let live = true;
-    for (const a of items)
-      dispatch(readAccount(customerId, a.id)).then(
-        (plain) => live && setOpened((o) => ({ ...o, [a.id]: plain })),
-        (e: unknown) => live && setError(operationError(e)),
-      );
+    for (const a of items) void openOne(a.id, () => live);
     return () => {
       live = false;
     };
+    // openOne 은 customerId·dispatch 로만 정해진다
   }, [ready, items, customerId, dispatch]);
   // 화면을 떠나면 평문을 버린다
   useEffect(() => () => setOpened({}), []);
@@ -73,7 +85,22 @@ export function AccountsPanel({ customerId, ownerUserId }: { customerId: string;
             <li key={a.id}>
               <strong>{a.bankName}</strong>
               {a.label ? ` (${a.label})` : ''}{' '}
-              {opened[a.id] ? `${opened[a.id]!.number} · ${opened[a.id]!.holderName}` : null}{' '}
+              {opened[a.id] ? (
+                `${opened[a.id]!.number} · ${opened[a.id]!.holderName}`
+              ) : failed[a.id] ? (
+                <>
+                  <span role="alert" className={page.muted}>
+                    계좌번호를 불러오지 못했습니다.
+                  </span>{' '}
+                  <Button variant="secondary" onClick={() => void openOne(a.id)}>
+                    다시 시도
+                  </Button>
+                </>
+              ) : ready ? (
+                <span role="status" className={page.muted}>
+                  불러오는 중…
+                </span>
+              ) : null}{' '}
               <Button
                 variant="secondary"
                 onClick={() => void run(async () => void (await remove({ id: customerId, accountId: a.id }).unwrap()))}

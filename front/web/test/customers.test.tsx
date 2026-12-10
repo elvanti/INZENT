@@ -7,7 +7,8 @@ import { ToastProvider } from '@inzent/ui';
 import { LinkButton } from '../src/features/unclaimed';
 import { baseApi } from '../src/platform/api/baseApi';
 import { store } from '../src/state/store';
-import { keystore } from '../src/platform/keystore';
+import { encryptFieldsForRecipients, keystore } from '../src/platform/keystore';
+import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
 // TASK-042(웹): 고객 목록·검색·등록(중복 후보)·상세·삭제, 진료 메모는 이 기기에서 암호화 → 서버엔 봉투만 → 재인증 후 이 기기 키로 복호화
@@ -315,6 +316,40 @@ describe('미청구 조회 링크', () => {
     const again = await screen.findByRole('dialog', { name: '조회 링크' });
     expect(within(again).getByRole('button', { name: '회수' })).toBeTruthy();
     expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/unclaimed-links`)).toHaveLength(1);
+  });
+});
+
+describe('계좌', () => {
+  it('계좌번호를 푸는 동안 불러오는 중, 실패하면 그 계좌에 [다시 시도], 성공하면 오류를 지운다', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    signedIn(fresh());
+    const { dataKey, envelopes } = await encryptFieldsForRecipients(
+      { tenantId: T1, generation: 1, recipients: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] },
+      [{ fieldTypeId: ENC_FIELD_TYPE_IDS.bank_account, plaintext: JSON.stringify({ number: '110-000-000000', holderName: '홍길동' }) }],
+    );
+    const wraps = dataKey.wraps.map((w) => ({ dataKeyId: dataKey.id, alg: w.alg, enc: w.enc, wrappedDek: w.wrappedDek }));
+    let n = 0;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
+      [`GET /v1/customers/${C1}/sensitive`]: () => [200, { rrnEnc: null, medicalNoteEnc: null, wraps: [] }],
+      [`GET /v1/customers/${C1}/accounts`]: () => [200, { items: [{ id: 'a1', bankName: '가나은행', label: null }] }],
+      [`GET /v1/customers/${C1}/accounts/a1/sensitive`]: async () =>
+        ++n === 1
+          ? (await gate, [502, { error: { code: 'internal_error', message: '잠시 뒤 다시 시도해 주세요.' } }])
+          : [200, { accountEnc: envelopes[0], wraps }],
+    });
+    renderApp(`/customers/${C1}`);
+    const panel = (await screen.findByRole('heading', { name: '계좌' })).closest('section')!;
+    expect(await within(panel).findByText('불러오는 중…')).toBeTruthy();
+    release();
+    expect((await within(panel).findByRole('alert')).textContent).toContain('불러오지 못했습니다');
+    fireEvent.click(within(panel).getByRole('button', { name: '다시 시도' }));
+    expect(await within(panel).findByText(/110-000-000000 · 홍길동/)).toBeTruthy();
+    expect(within(panel).queryByRole('alert')).toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@ import {
   parseDecisions,
 } from '../../../src/features/unclaimed/model/decisions';
 import { aliveAtLeastUntil, withPolicyEnds } from '../../../src/features/unclaimed/model/lapse';
+import { findUnclaimed, type MedicalVisit } from '@inzent/shared';
 
 // 결정 묶음(spec §4.3): { version: 1, decisions: { [candidateKey]: { decision, decidedAt, claimId? } } }
 const AT = '2026-12-08T00:00:00.000Z';
@@ -77,6 +78,49 @@ describe('withPolicyEnds · aliveAtLeastUntil', () => {
     expect(p!.status).toBeUndefined();
     expect(withPolicyEnds([pol], { p1: '2050-01-01' })[0]!.endDate).toBe('2040-01-01');
     expect(withPolicyEnds([pol], undefined)[0]).toEqual(pol);
+  });
+  it('특약 id 로 넣은 날은 그 특약(소멸 보장)의 종료일로 쓰고 소멸 상태를 뗀다. 계약은 그대로', () => {
+    const live = {
+      ...pol,
+      status: undefined,
+      riders: [
+        { riderId: 'p1#1', standardCode: 'SRG_04', riderName: '질병수술비', amount: 500000, status: '소멸' },
+        { riderId: 'p1#2', standardCode: 'CAN_01', riderName: '암진단비', amount: 1000000 },
+      ],
+    };
+    const [p] = withPolicyEnds([live], { 'p1#1': '2024-06-30' });
+    expect(p!.endDate).toBe('2040-01-01');
+    expect(p!.riders[0]).toMatchObject({ endDate: '2024-06-30' });
+    expect(p!.riders[0]!.status).toBeUndefined();
+    expect(p!.riders[1]).toBe(live.riders[1]);
+    // 그 특약의 사고: 소멸일 뒤면 계약 기간 밖, 앞이면 후보
+    const visit = (date: string): MedicalVisit => ({
+      id: date,
+      date,
+      provider: '가나병원',
+      providerGrade: 'hospital',
+      careType: 'outpatient',
+      days: 1,
+      kcd: 'K35.8',
+      diseaseName: '충수염',
+      medicine: '',
+      totalCost: null,
+      coveredSelfPay: null,
+      nonCoveredSelfPay: null,
+      source: 'hira',
+    });
+    const run = (date: string) =>
+      findUnclaimed({
+        today: '2026-12-08',
+        visits: [visit(date)],
+        procedures: [{ date, provider: '가나병원', name: '충수절제술', level: 'surgery' }],
+        policies: [p!],
+        payments: [],
+        priorClaims: [],
+        dismissedKeys: [],
+      });
+    expect(run('2025-03-10').excluded.find((x) => x.standardCode === 'SRG_04')?.reason).toBe('outside_contract');
+    expect(run('2024-03-10').candidates.map((c) => c.standardCode)).toContain('SRG_04');
   });
   it('같은 보험사 실손 지급 기록의 가장 늦은 사고일', () => {
     const paid = (insurerName: string, accidentDate: string | null) => ({

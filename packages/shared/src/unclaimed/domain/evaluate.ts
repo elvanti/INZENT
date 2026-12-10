@@ -318,7 +318,7 @@ function evaluateDiagnosis(
       } else if (dataFrom === null || dataFrom > policy.startDate) notes.check('가입 전 진단 여부 모름');
     }
 
-    const early = commonExclusion(ctx, t, e, notes);
+    const early = commonExclusion(ctx, t, e, notes, rider);
     if (early) {
       out.push(early);
       continue;
@@ -449,7 +449,7 @@ function evaluateSurgery(
     const names = sorted.map((x) => x.surgeryName ?? '');
 
     const notes = new Notes();
-    const early = commonExclusion(ctx, t, e, notes);
+    const early = commonExclusion(ctx, t, e, notes, rider);
     if (early) {
       out.push(early);
       continue;
@@ -528,7 +528,7 @@ function evaluateInpatientDaily(
     e.deadlineFrom = e.endDate;
     const notes = new Notes();
     if (list.length > 1) notes.check(SAME_DAY_INPATIENT_CHECK);
-    const early = commonExclusion(ctx, t, e, notes);
+    const early = commonExclusion(ctx, t, e, notes, rider);
     if (early) {
       out.push(early);
       continue;

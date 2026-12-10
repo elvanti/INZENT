@@ -21,9 +21,11 @@ const REASON: Record<ExcludeReason, string> = {
   silson_not_claimable: '실손 청구 가능 아님',
 };
 
-/** 해지·실효 계약 한 줄: 설계사가 보험사에서 확인한 해지·실효일을 넣는다 */
+/** 해지·실효 계약(또는 정상 계약의 소멸 특약) 한 줄: 설계사가 보험사에서 확인한 해지·실효(소멸)일을 넣는다 */
 export interface LapsedPolicy {
   policy: UnclaimedPolicy;
+  /** 있으면 계약이 아니라 이 특약의 종료일을 묻는다(날짜는 riderId 로 저장) */
+  rider?: UnclaimedPolicy['riders'][number];
   /** 넣어 둔 해지·실효일 */
   end: string | null;
   /** 같은 보험사 실손 지급 기록으로 본 '최소 이날까지 유지'(참고) */
@@ -127,7 +129,7 @@ export function ResultLists({
         {lapsed.length > 0 || lapsedPolicies.length > 0 ? (
           <details className={styles.fold} aria-label="해지·실효 계약">
             <summary>
-              해지·실효 계약 {lapsedPolicies.length}개 · 해지일 확인 필요 진료 {groups(lapsed).length}건
+              해지·실효 계약·소멸 특약 {lapsedPolicies.length}개 · 해지일 확인 필요 진료 {groups(lapsed).length}건
             </summary>
             <div className={page.stack}>
               <p className={page.muted}>
@@ -135,22 +137,28 @@ export function ResultLists({
                 사고는 위 목록으로 옮겨집니다.
               </p>
               <ul className={styles.list}>
-                {lapsedPolicies.map(({ policy: p, end, aliveUntil }) => (
-                  <li key={p.policyId} className={styles.row}>
+                {lapsedPolicies.map(({ policy: p, rider, end, aliveUntil }) => (
+                  <li key={rider?.riderId ?? p.policyId} className={styles.row}>
                     <span>
-                      {p.insurerName} {p.productName} <span className={page.muted}>{p.status ?? '해지·실효'}</span>
+                      {p.insurerName} {p.productName}
+                      {rider ? ` · ${rider.riderName}` : ''}{' '}
+                      <span className={page.muted}>{(rider ? rider.status : p.status) ?? '해지·실효'}</span>
                       {aliveUntil ? (
                         <span className={page.muted}> · 실손 지급 기록상 최소 {aliveUntil}까지 유지</span>
                       ) : null}
                     </span>
                     <DatePicker
-                      aria-label={`${p.insurerName} ${p.productName} 해지·실효일`}
+                      aria-label={
+                        rider
+                          ? `${p.insurerName} ${p.productName} ${rider.riderName} 소멸일`
+                          : `${p.insurerName} ${p.productName} 해지·실효일`
+                      }
                       value={end}
-                      min={p.startDate}
+                      min={rider?.startDate ?? p.startDate}
                       max={submission.fetchedAt.slice(0, 10)}
-                      placeholder="해지·실효일"
+                      placeholder={rider ? '소멸일' : '해지·실효일'}
                       disabled={!onSetEnd || busyKey !== null}
-                      onChange={(v) => onSetEnd?.(p.policyId, v)}
+                      onChange={(v) => onSetEnd?.(rider?.riderId ?? p.policyId, v)}
                     />
                   </li>
                 ))}

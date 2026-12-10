@@ -142,6 +142,8 @@ describe('ContractCards', () => {
     cleanup();
     show({ kind: 'none' });
     expect(screen.getByText('고객 링크로 조회하면 가진 보험이 여기에 나옵니다.')).toBeTruthy();
+    // 메뉴에 보장분석이 없어 조회 결과가 없어도 붙여 넣기 분석으로 가는 길을 둔다
+    expect(screen.getByRole('link', { name: '증권 글을 붙여 넣어 보장분석 →' }).getAttribute('href')).toBe('/coverage');
   });
 
   it('보장분석 링크는 그 고객 조회 결과로 간다', () => {

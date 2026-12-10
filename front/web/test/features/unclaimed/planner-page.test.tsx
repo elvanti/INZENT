@@ -286,7 +286,7 @@ describe('/customers/:id/unclaimed', () => {
     renderApp(`/customers/${C1}/unclaimed`);
     const lapsed = await screen.findByRole('group', { name: '해지·실효 계약' });
     expect(lapsed.hasAttribute('open')).toBe(false);
-    expect(within(lapsed).getByText(/해지·실효 계약 1개 · 해지일 확인 필요 진료 1건/)).toBeTruthy();
+    expect(within(lapsed).getByText(/해지·실효 계약·소멸 특약 1개 · 해지일 확인 필요 진료 1건/)).toBeTruthy();
     expect(within(lapsed).getByRole('listitem', { name: '마바생명 질병수술비' })).toBeTruthy();
     const active = screen.getByRole('heading', { name: /^정액 · 확인 필요/ }).parentElement!;
     expect(within(active).queryByText(/마바생명/)).toBeNull();

@@ -66,11 +66,17 @@ export function ContractCards({ customerId, data }: { customerId: string; data: 
   const contracts = data.kind === 'ok' ? contractsOf(data.submission) : null;
   if (!contracts)
     return (
-      <p className={page.muted}>
-        {data.kind === 'none'
-          ? '고객 링크로 조회하면 가진 보험이 여기에 나옵니다.'
-          : '다시 조회하면 가진 보험이 보입니다.'}
-      </p>
+      <div className={page.stack}>
+        <p className={page.muted}>
+          {data.kind === 'none'
+            ? '고객 링크로 조회하면 가진 보험이 여기에 나옵니다.'
+            : '다시 조회하면 가진 보험이 보입니다.'}
+        </p>
+        {/* 메뉴에서 보장분석을 뺐다: 조회 결과가 없어도 증권 글을 붙여 넣어 분석할 수 있게 여기서 연다 */}
+        <p>
+          <Link to="/coverage">증권 글을 붙여 넣어 보장분석 →</Link>
+        </p>
+      </div>
     );
   const live = contracts.filter((c) => c.active);
   const ended = contracts.filter((c) => !c.active);
