@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 const planner = ctx(TA, PA, 'planner');
-const run = <T>(q: ReturnType<typeof sql>) => inTenant(t.db, planner, async (tx) => (await tx.execute<T>(q)).rows);
+const run = <T extends Record<string, unknown>>(q: ReturnType<typeof sql>) => inTenant(t.db, planner, async (tx) => (await tx.execute<T>(q)).rows);
 const accountOf = (customerId: string) =>
   t.pg.query<{ id: string; number: string | null; holder: string | null; encrypted: boolean }>(
     `select id, account_number as number, holder_name as holder, account_encrypted as encrypted
