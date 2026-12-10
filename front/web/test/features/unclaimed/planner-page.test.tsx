@@ -247,9 +247,15 @@ describe('/customers/:id/unclaimed', () => {
     await setup();
     renderApp(`/customers/${C1}/unclaimed`);
     const list = (await screen.findByRole('heading', { name: /^정액 · 확인 필요/ })).parentElement!;
-    const groups = within(list).getAllByRole('group');
+    // 진료 카드(li)마다 특약은 접힌 영역(details) 안에 있다
+    const groups = within(list)
+      .getAllByRole('group')
+      .filter((g) => g.tagName === 'LI');
     expect(groups).toHaveLength(1);
     expect(groups[0]!.getAttribute('aria-label')).toBe('2025-03-10 가나병원');
+    const fold = groups[0]!.querySelector('details')!;
+    expect(fold.hasAttribute('open')).toBe(false);
+    expect(within(fold.querySelector('summary')!).getByText(/특약 3개 · 예상 합계/)).toBeTruthy();
     const rows = within(groups[0]!).getAllByRole('listitem').filter((li) => within(li).queryByRole('button', { name: '청구' }));
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['다라생명 1-5종수술특약(3종)', '가나손해보험 질병수술비', '다라생명 질병수술비']);
     expect(within(list).queryByText(/CI보장특약/)).toBeNull();
