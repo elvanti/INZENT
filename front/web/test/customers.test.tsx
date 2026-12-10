@@ -267,6 +267,19 @@ describe('미청구 조회 링크', () => {
     expect(await within(dialog).findByText('https://example.test/u#tok')).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: '복사' })).toBeTruthy();
     expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/unclaimed-links`)).toHaveLength(1);
+    // [카카오톡으로 보내기]: 공유 기능이 없는 PC 브라우저면 안내문+링크를 복사해 카카오톡에 붙여 넣게 한다
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    fireEvent.click(within(dialog).getByRole('button', { name: '카카오톡으로 보내기' }));
+    expect(await within(dialog).findByText(/카카오톡에서 고객 채팅방을 열고 붙여 넣어/)).toBeTruthy();
+    expect(writeText.mock.calls[0]![0]).toMatch(/조회 링크입니다[\s\S]*\nhttps:\/\/example\.test\/u#tok$/);
+    // 휴대폰처럼 공유 기능이 있으면 공유 창으로 보낸다
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    fireEvent.click(within(dialog).getByRole('button', { name: '카카오톡으로 보내기' }));
+    expect(await within(dialog).findByText(/공유 창에서 카카오톡을 골라/)).toBeTruthy();
+    expect(share.mock.calls[0]![0].text).toContain('https://example.test/u#tok');
+    delete (navigator as { share?: unknown }).share;
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     fireEvent.click(within(header).getByRole('button', { name: '링크 만들기' }));
     const again = await screen.findByRole('dialog', { name: '조회 링크' });

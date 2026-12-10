@@ -15,6 +15,9 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   locked: { label: '잠김', tone: 'danger' },
 };
 const toDataUrl = (t: string) => QRCode.toDataURL(t, { margin: 1, width: 192 });
+/** 카카오톡 등으로 보낼 안내문. 고객 이름·주민번호 등은 넣지 않는다(메신저 서버에 남는다) */
+export const linkMessage = (link: string) =>
+  `[미청구 보험금 조회]\n담당 설계사가 보낸 조회 링크입니다. 링크를 눌러 본인 확인 뒤 진료 내역과 보험 계약을 불러와 주세요. 72시간 동안 쓸 수 있습니다.\n${link}`;
 const when = (iso: string) => new Date(iso).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
 
 /**
@@ -30,12 +33,14 @@ export function LinkButton({ customerId }: { customerId: string }) {
   const [made, setMade] = useState<{ requestId: string; link: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
   const latest = links.data?.items[0];
   const open = latest && (latest.status === 'pending' || latest.status === 'opened') ? latest : null;
 
   const start = async () => {
     setError(null);
     setCopied(false);
+    setSent(null);
     setDialog(true);
     if (open) return;
     try {
@@ -57,6 +62,31 @@ export function LinkButton({ customerId }: { customerId: string }) {
   };
   const shown = made && open && made.requestId === open.id ? made.link : null;
 
+  /**
+   * 휴대폰(공유 기능이 있는 브라우저)은 공유 창에서 카카오톡을 고른다. PC 는 안내문+링크를 복사해 카카오톡 채팅창에 붙여 넣는다.
+   * 카카오 SDK 는 외부 스크립트라 쓰지 않는다(CSP)
+   */
+  const toKakao = async (link: string) => {
+    setError(null);
+    const text = linkMessage(link);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: '미청구 보험금 조회', text });
+        setSent('공유 창에서 카카오톡을 골라 고객에게 보내 주세요.');
+        return;
+      } catch (e) {
+        // 사용자가 닫음: 아무것도 하지 않는다. 그 밖의 실패는 복사로 넘어간다
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setSent('안내문과 링크를 복사했습니다. 카카오톡에서 고객 채팅방을 열고 붙여 넣어 주세요.');
+    } catch {
+      setError('복사하지 못했습니다. 링크를 길게 눌러 복사해 주세요.');
+    }
+  };
+
   return (
     <>
       <Button loading={issuing.isLoading} onClick={() => void start()}>
@@ -67,7 +97,7 @@ export function LinkButton({ customerId }: { customerId: string }) {
         onOpenChange={setDialog}
         variant="center"
         title="조회 링크"
-        description="고객이 본인 휴대폰에서 진료 내역과 보험 계약을 불러와 보냅니다. 대면이면 QR을 보여 주세요. 링크는 72시간 동안 쓸 수 있습니다."
+        description="고객이 본인 휴대폰에서 진료 내역과 보험 계약을 불러와 보냅니다. 카카오톡으로 보내거나, 대면이면 QR을 보여 주세요. 링크는 72시간 동안 쓸 수 있습니다."
       >
         <div className={page.stack}>
           {latest ? (
@@ -99,6 +129,12 @@ export function LinkButton({ customerId }: { customerId: string }) {
               >
                 {copied ? '복사함' : '복사'}
               </Button>
+              <Button onClick={() => void toKakao(shown)}>카카오톡으로 보내기</Button>
+              {sent ? (
+                <p className={page.note} role="status">
+                  {sent}
+                </p>
+              ) : null}
               <QrCode text={shown} toDataUrl={toDataUrl} alt="고객 조회 링크 QR" />
             </div>
           ) : open ? (
