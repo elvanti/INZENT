@@ -51,7 +51,15 @@ export const navItems: NavItem[] = [
   { key: 'disclosure', label: '고지의무 판정', href: '/disclosure', icon: Scale, group: 'tools' },
   { key: 'caregiver', label: '간병인 찾기', href: '/tools/caregiver', icon: HeartHandshake, group: 'tools' },
   { key: 'insurers', label: '보험사 목록', href: '/insurers', icon: Landmark, group: 'tools' },
-  { key: 'org', label: '조직', href: '/org', icon: Building2, group: 'admin', roles: ['owner', 'admin'] },
+  // 조직도·팀·조직 코드는 구성원 모두가 본다(구성원 관리 탭은 화면에서 역할로 가린다)
+  {
+    key: 'org',
+    label: '조직',
+    href: '/org',
+    icon: Building2,
+    group: 'admin',
+    roles: ['owner', 'admin', 'team_lead', 'planner', 'assistant'],
+  },
   { key: 'billing', label: '결제', href: '/billing', icon: CreditCard, group: 'admin', roles: ['owner', 'admin'] },
   { key: 'security', label: '보안', href: '/security', icon: ShieldCheck, group: 'admin' },
 ];

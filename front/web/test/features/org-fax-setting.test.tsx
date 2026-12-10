@@ -56,9 +56,11 @@ describe('조직 팩스 설정', () => {
 
   it('설계사에게는 팩스 설정이 보이지 않는다', async () => {
     signedIn(ME(T1, [{ tenantId: T1, tenantName: '김설계 사무소', kind: 'personal', role: 'planner' }]));
-    fakeApi({});
+    fakeApi({ 'GET /v1/org/chart': () => [200, { teams: [], members: [] }] });
     renderApp('/organization');
-    expect(await screen.findByText(/대표자와 관리자만/)).toBeTruthy();
+    // 설계사는 구성원·초대 탭(팩스 설정이 있는 곳)이 없다
+    expect(await screen.findByRole('tab', { name: '조직도' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: '구성원·초대' })).toBeNull();
     expect(screen.queryByText('팩스(팝빌)')).toBeNull();
   });
 });

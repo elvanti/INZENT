@@ -1,0 +1,67 @@
+/* 조직도 그래프: 캔버스 높이와 사람 카드. 간선 색은 React Flow 변수로 토큰을 넘긴다 */
+.canvas {
+  block-size: calc(var(--size-content-max) * 0.6);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  --xy-edge-stroke: var(--color-border);
+  --xy-controls-button-background-color: var(--color-surface);
+  --xy-controls-button-color: var(--color-text-secondary);
+  --xy-controls-button-border-color: var(--color-border-subtle);
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+.card[data-role='owner'],
+.card[data-role='team_lead'] {
+  border-color: var(--color-border-control);
+}
+.head,
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
+}
+.toggle {
+  padding: 0 var(--space-2);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: var(--font-body-sm);
+  cursor: pointer;
+}
+.toggle:focus-visible {
+  outline: var(--border-width-thick) solid var(--color-border-control);
+}
+/* 간선 연결점은 보이지 않게(연결은 끔) */
+.handle {
+  opacity: 0;
+  pointer-events: none;
+}
