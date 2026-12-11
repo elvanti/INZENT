@@ -133,6 +133,20 @@ describe('가입·재설정·초대·로그아웃', () => {
     expect(api.calls.filter((c) => c.key === 'POST /v1/auth/signup')).toHaveLength(1);
   });
 
+  it('조직 선택의 새로 고침: access 가 만료됐으면 refresh 로 새로 받아 승인된 조직을 보여 준다', async () => {
+    const joined = [{ tenantId: T1, tenantName: '가나 지점', kind: 'org', role: 'planner' as const }];
+    signedIn(ME(null, []));
+    fakeApi({
+      'GET /v1/me/join-requests': () => [200, { requests: [] }], // 그 사이 승인돼 목록이 비어도 버튼은 남는다
+      'GET /v1/me': (_b, i) =>
+        new Headers(i.headers).get('authorization') === 'Bearer fresh' ? [200, ME(null, joined)] : err('token_expired', '만료', 401),
+      'POST /v1/auth/refresh': () => [200, { accessToken: 'fresh', expiresIn: 900 }],
+    });
+    renderApp('/select-tenant');
+    fireEvent.click(await screen.findByRole('button', { name: '승인 여부 새로 고침' }));
+    expect(await screen.findByRole('button', { name: '가나 지점 · 설계사' })).toBeTruthy();
+  });
+
   const fillAccount = (name = '박대표') => {
     type('이름 (필수)', name);
     type('이메일 (필수)', 'b@x.com');

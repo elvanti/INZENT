@@ -209,5 +209,8 @@ describe('두 조직에 속한 사람(PR #23 리뷰)', () => {
     ]);
     const chart = (await call('GET', '/org/chart', owner)).json() as { members: { userId: string; role: string }[] };
     expect(chart.members.filter((m) => m.userId === boss)).toEqual([expect.objectContaining({ role: 'owner' })]);
+    // 쿠폰 수령자 목록도 이 조직 행만(다라 지점의 플래너 행이 겹쳐 나오지 않게)
+    const coupons = (await call('GET', '/coupons', owner)).json() as { members: { userId: string; role: string }[] };
+    expect(coupons.members.filter((m) => m.userId === boss)).toEqual([expect.objectContaining({ role: 'owner' })]);
   });
 });

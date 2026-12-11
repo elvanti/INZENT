@@ -56,3 +56,16 @@ describe('인증 경로 속도 제한', () => {
     expect(r.json().error.code).toBe('rate_limited');
   });
 });
+
+describe('조직 코드 미리보기·상위자 후보 속도 제한', () => {
+  it('한 사무실(같은 IP) 기준으로 넓고, 두 경로는 예산이 따로다', async () => {
+    const get = (url: string) => t.app.inject({ method: 'GET', url });
+    const { max } = RATE_RULES.joinPreviewPerIp;
+    expect(max).toBeGreaterThanOrEqual(400 * 2); // 400명이 한 번씩 확인·재확인해도 걸리지 않게
+    for (let i = 0; i < max; i++) expect((await get('/v1/join/ZZZZ9999')).statusCode).toBe(404);
+    expect((await get('/v1/join/ZZZZ9999')).statusCode).toBe(429);
+    expect((await get('/v1/join/ZZZZ9999/members')).statusCode).not.toBe(429); // 미리보기를 다 써도 후보 조회는 된다
+    t.clock.now += RATE_RULES.joinPreviewPerIp.windowSec * 1000 + 1000;
+    expect((await get('/v1/join/ZZZZ9999')).statusCode).toBe(404);
+  });
+});

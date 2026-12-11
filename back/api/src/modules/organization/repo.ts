@@ -189,6 +189,8 @@ export async function updateTeam(tx: Tx, teamId: string, p: { name?: string; des
   )[0];
 }
 export async function deleteTeam(tx: Tx, teamId: string) {
+  // 팀을 지우면 트리거가 팀장·팀원 행을 고친다. 구성원 쓰기 잠금을 팀 잠금보다 먼저 잡는다(0057 app.org_lock)
+  await tx.execute(sql`select app.org_lock(app.current_tenant())`);
   return rowsOf(await tx.execute(sql`delete from app.team where id = ${teamId} returning 1`)).length;
 }
 export async function appointLeader(tx: Tx, teamId: string, userId: string | null) {

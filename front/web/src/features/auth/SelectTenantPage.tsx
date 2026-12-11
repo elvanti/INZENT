@@ -4,7 +4,7 @@ import { AuthCard, Button, Notice } from '@inzent/ui';
 import { ROLE_LABELS } from './model/roles';
 import { useListMyJoinRequestsQuery } from './api';
 import page from '@inzent/ui/styles/page.module.css';
-import { apiErrorOf, authApi } from '../../platform/api';
+import { ApiError, apiErrorOf, authApi, refreshAccessToken } from '../../platform/api';
 import { selectSession, sessionActions } from '../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../state/store';
 
@@ -44,8 +44,16 @@ export function SelectTenantPage() {
     setBusy('refresh');
     setError(null);
     try {
-      dispatch(sessionActions.setSession({ accessToken, me: await authApi.me(accessToken) }));
+      // 신청 목록을 먼저, /me 를 나중에: 그 사이 승인되면 /me 에 조직이 나온다(반대 순서면 두 목록 모두에서 빠진다)
       await joins.refetch();
+      let token = accessToken;
+      const me = await authApi.me(token).catch(async (e: unknown) => {
+        // 이 화면에서 오래 기다려 access 가 만료됐으면 refresh 쿠키로 새로 받아 한 번 더
+        if (!(e instanceof ApiError) || e.status !== 401) throw e;
+        token = (await refreshAccessToken()) ?? token;
+        return authApi.me(token);
+      });
+      dispatch(sessionActions.setSession({ accessToken: token, me }));
     } catch (e) {
       setError(apiErrorOf(e).message);
     } finally {
@@ -89,11 +97,9 @@ export function SelectTenantPage() {
         </div>
       ) : null}
       <Link to="/join">조직 코드로 참여 신청</Link>
-      {pending.length ? (
-        <Button variant="ghost" loading={busy === 'refresh'} disabled={busy !== null} onClick={() => void refresh()}>
-          승인 여부 새로 고침
-        </Button>
-      ) : null}
+      <Button variant="ghost" loading={busy === 'refresh'} disabled={busy !== null} onClick={() => void refresh()}>
+        승인 여부 새로 고침
+      </Button>
       {error ? (
         <Notice role="alert" tone="danger">
           {error}

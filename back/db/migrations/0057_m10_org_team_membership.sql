@@ -59,6 +59,14 @@ ALTER TABLE app.membership
   ADD CONSTRAINT membership_owner_root CHECK (role <> 'owner' OR parent_user_id IS NULL);
 CREATE INDEX membership_team ON app.membership(tenant_id, team_id) WHERE team_id IS NOT NULL;
 
+-- 조직 단위 쓰기 잠금. 구성원(역할·팀·상위자·상태)을 바꾸는 함수는 모두 다른 잠금보다 이것을 먼저 잡는다.
+-- 상위자 순환 검사가 이 잠금으로 직렬화되므로, 행·팀 잠금을 먼저 잡고 이것을 나중에 기다리면 교착이 난다(재신청 vs 승인,
+-- 일괄 승인 vs 팀장 임명). 구성원 쓰기는 조직마다 드물어 한 줄로 세워도 된다
+CREATE FUNCTION app.org_lock(p_tenant uuid) RETURNS void LANGUAGE sql
+  SET search_path = pg_catalog, pg_temp AS $$
+  SELECT pg_advisory_xact_lock(hashtextextended('membership_parent:' || p_tenant::text, 0))
+$$;
+
 -- 상위자 순환 금지. 호출자 컨텍스트(같은 조직) 안에서 위로 따라 올라간다. 깊이 상한은 이미 깨진 자료에서 멈추려는 것
 CREATE FUNCTION app.membership_parent_check() RETURNS trigger LANGUAGE plpgsql
   SET search_path = pg_catalog, pg_temp AS $$
@@ -69,7 +77,7 @@ BEGIN
   END IF;
   -- 동시 배치 두 건이 서로의 커밋 전 계층을 보고 함께 통과하면 순환이 남는다. 조직마다 상위자 쓰기를 한 줄로 세운다
   -- (잠금을 얻은 뒤의 아래 SELECT 는 새 스냅숏이라 먼저 커밋한 변경을 본다)
-  PERFORM pg_advisory_xact_lock(hashtextextended('membership_parent:' || NEW.tenant_id::text, 0));
+  PERFORM app.org_lock(NEW.tenant_id);
   WITH RECURSIVE up(uid, depth) AS (
     SELECT NEW.parent_user_id, 1
     UNION ALL
@@ -284,6 +292,7 @@ CREATE FUNCTION app.join_put_pending(p_tenant uuid, p_user uuid, p_team uuid, p_
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE v_mid uuid;
 BEGIN
+  PERFORM app.org_lock(p_tenant);
   IF p_parent IS NOT NULL AND NOT EXISTS (SELECT 1 FROM app.membership m WHERE m.tenant_id = p_tenant
                                             AND m.user_id = p_parent AND m.status = 'active') THEN
     RAISE EXCEPTION 'join request not acceptable';
@@ -438,6 +447,7 @@ CREATE FUNCTION app.approve_join(p_user uuid, p_role app.tenant_role, p_team uui
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE a record; v_m app.membership%ROWTYPE; v_parent uuid;
 BEGIN
+  PERFORM app.org_lock(app.current_tenant());
   -- 잠금 순서는 팀 → 구성원(appoint_team_lead 와 같다). 관련 팀(넘긴 팀, 신청한 팀, 내가 이끄는 팀)을 먼저 공유 잠금해
   -- 팀장 교체와 앞뒤를 정한다. 그래야 승인 권한과 기본 상위자(팀장)가 교체 전이든 후든 한쪽 상태로 맞는다
   PERFORM 1 FROM app.team t
@@ -482,6 +492,7 @@ CREATE FUNCTION app.reject_join(p_user uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE a record; v_m app.membership%ROWTYPE;
 BEGIN
+  PERFORM app.org_lock(app.current_tenant());
   SELECT * INTO a FROM app.org_actor();
   SELECT * INTO v_m FROM app.membership m WHERE m.tenant_id = app.current_tenant() AND m.user_id = p_user FOR UPDATE;
   IF v_m.id IS NULL OR v_m.status <> 'pending' THEN
@@ -500,6 +511,7 @@ CREATE FUNCTION app.place_member(p_user uuid, p_team uuid, p_parent uuid) RETURN
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE a record; v_m app.membership%ROWTYPE; v_leads uuid;
 BEGIN
+  PERFORM app.org_lock(app.current_tenant());
   SELECT * INTO a FROM app.org_actor();
   SELECT * INTO v_m FROM app.membership m WHERE m.tenant_id = app.current_tenant() AND m.user_id = p_user FOR UPDATE;
   IF v_m.id IS NULL OR v_m.status <> 'active' THEN
@@ -528,6 +540,7 @@ CREATE FUNCTION app.appoint_team_lead(p_team uuid, p_user uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE a record; v_prev uuid; v_found boolean; v_up uuid;
 BEGIN
+  PERFORM app.org_lock(app.current_tenant());
   SELECT * INTO a FROM app.org_actor();
   IF a.v_role <> 'owner' THEN
     RAISE EXCEPTION 'only an owner appoints team leads' USING ERRCODE = '42501';
@@ -587,6 +600,7 @@ CREATE FUNCTION app.set_officer(p_user uuid, p_office text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE a record; v_m app.membership%ROWTYPE;
 BEGIN
+  PERFORM app.org_lock(app.current_tenant());
   SELECT * INTO a FROM app.org_actor();
   IF a.v_role <> 'owner' THEN
     RAISE EXCEPTION 'only an owner appoints officers' USING ERRCODE = '42501';
@@ -653,6 +667,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM app.tenant t WHERE t.id = v_inv.tenant_id AND t.status = 'active') THEN
     RAISE EXCEPTION 'invitation not acceptable';
   END IF;
+  PERFORM app.org_lock(v_inv.tenant_id);
   SELECT m.id, m.status INTO v_mid, v_status FROM app.membership m
    WHERE m.tenant_id = v_inv.tenant_id AND m.user_id = v_user FOR UPDATE;
   IF v_mid IS NULL THEN
@@ -718,6 +733,8 @@ BEGIN
     EXECUTE format('ALTER ROUTINE %s OWNER TO bz_owner', o.sig);
   END LOOP;
 END $$;
+REVOKE EXECUTE ON FUNCTION app.org_lock(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.org_lock(uuid) TO bz_app;   -- 팀 삭제(API 의 DELETE)도 먼저 잡는다
 REVOKE EXECUTE ON FUNCTION app.membership_parent_check(), app.membership_keeps_owner(), app.membership_sync_officer(),
   app.team_demote_leader(), app.join_tenant_of(text), app.join_put_pending(uuid, uuid, uuid, uuid),
   app.signup_org(citext, text, text, text, text), app.join_preview(text), app.join_team_members(text, uuid),
