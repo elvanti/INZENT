@@ -73,6 +73,31 @@ describe('/unclaimed', () => {
     expect(screen.getByText(/보험 계약\(자동차보험 포함\)을 불러와.*보장분석, 미청구 보험금, 계약 전 알릴 의무/)).toBeTruthy();
   });
 
+  it('조회 응답을 기다리는 동안 최대 시간과 새로고침하지 않아도 된다는 안내를 보여 주고, 응답이 오면 거둔다', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': async () => {
+        await held;
+        return ok(HIRA);
+      },
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    expect(screen.queryByText(/최대 5분/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    const note = await screen.findByText(/최대 5분까지 걸릴 수 있어요/);
+    expect(note.textContent).toContain('새로고침하지 않아도');
+    expect(note.getAttribute('role')).toBe('status');
+    release();
+    expect(await screen.findByLabelText(/^내보험다보여 아이디/)).toBeTruthy();
+    expect(screen.queryByText(/최대 5분/)).toBeNull();
+  });
+
   it('CODEF 설정이 없으면(공개키 null) 조회할 수 없다고 안내한다', async () => {
     fakeApi({ 'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true, codefPublicKey: null })] });
     renderApp(`/unclaimed#t=${TOKEN}`);

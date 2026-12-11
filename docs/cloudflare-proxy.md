@@ -9,6 +9,8 @@
 Cloudflare 프록시는 원 서버 응답을 100초까지만 기다리고 넘으면 524를 돌려준다(Free·Pro·Business. Enterprise만 늘릴 수 있다).
 미청구 조회 CODEF 중계(`/v1/public/unclaimed/*`)는 고객 인증을 1차 요청과 2way 요청으로 이미 나눠 받지만, 한 번의 요청 안에서 CODEF가 보험다보여·심평원 자료를 모으는 동안 응답을 붙잡고 기다린다. 그 대기 한도가 300초다(CODEF 클라이언트 `timeoutMs`, nginx `proxy_read_timeout 310s`). 실제 수집이 100초를 넘는 일이 얼마나 되는지는 재 보지 않았다. 넘는 요청은 프록시를 켜면 524로 끊긴다(서버는 계속 돌아 CODEF 호출 횟수만 쓴다).
 
+고객 화면은 기다리는 동안 "최대 5분, 새로고침하지 않아도 된다"고 안내한다(`front/web/src/features/unclaimed/components/CustomerSteps.tsx`). 아래 어느 쪽을 고르든 이 문구의 시간도 같이 맞춘다.
+
 택1(전환 전에 정한다):
 
 - 중계를 비동기로 바꾼다: 요청은 바로 접수 번호를 돌려주고, 브라우저가 결과를 짧게 나눠 묻는다.

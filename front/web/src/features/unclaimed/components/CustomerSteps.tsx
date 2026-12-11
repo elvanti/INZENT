@@ -379,6 +379,13 @@ export function CustomerSteps() {
             </li>
             <li data-active={step.kind === 'ready' || undefined}>보내기</li>
           </ol>
+          {/* 보내기 전 단계의 진행 중 = 조회 기관 자료 수집 대기(서버 CODEF 대기 한도 300초). 응답이 늦어도 다시 누르거나 새로고침하지 않게 */}
+          {busy && step.kind !== 'ready' ? (
+            <p className={page.note} role="status">
+              조회 기관에서 자료를 모으고 있습니다. 최대 5분까지 걸릴 수 있어요. 새로고침하지 않아도 끝나면 다음 단계로
+              넘어가니 이 화면을 열어 둔 채 기다려 주세요.
+            </p>
+          ) : null}
 
           {step.kind === 'medical' ? (
             <form className={page.form} onSubmit={requestMedical} noValidate>
