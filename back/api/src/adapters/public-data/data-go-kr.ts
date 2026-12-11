@@ -1,6 +1,8 @@
 // 공공데이터포털(data.go.kr) 검색: 심평원 질병정보서비스(질병명칭/코드조회)·식약처 의약품개요정보(e약은요)·
-// 심평원 병원정보서비스(hospInfoService1/getHospBasisList1)·약국정보서비스(pharmacyInfoService/getParmacyBasisList, 'Parmacy'는 업체 철자).
+// 심평원 병원정보서비스(hospInfoServicev2/getHospBasisList)·약국정보서비스(pharmacyInfoService/getParmacyBasisList, 'Parmacy'는 업체 철자).
 // 병원·약국 명세는 사용자가 준 심평원 OpenAPI 활용가이드(병원 210616, 약국 v1.2 2026-09-10)를 따랐다. XML 만, 좌표 태그는 XPos·YPos.
+// 병원은 가이드의 옛 주소(hospInfoService1/getHospBasisList1)로 부르면 운영에서 실패해(약국은 성공, 2026-12-11)
+// 포털의 현재 버전 주소로 바꿨다. 요청·응답 항목은 같다.
 // 명세(2026-12-07 data.go.kr 15119055·15075057 확인): 질병은 XML 만, 필수 sickType·medTp·diseaseType·searchText.
 // 약은 type=json, 인증키 이름이 ServiceKey(대문자 S). 상세 기능 경로(getDissNameCodeList1·getDrbEasyDrugList)는 명세 화면에
 // 이름이 없어 포털 관례로 정했고, 2026-12-07 실제 키로 응답을 확인했다.
@@ -71,7 +73,7 @@ export class PublicDataError extends Error {
 
 const DISEASE_URL = 'https://apis.data.go.kr/B551182/diseaseInfoService1/getDissNameCodeList1';
 const DRUG_URL = 'https://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList';
-const HOSPITAL_URL = 'https://apis.data.go.kr/B551182/hospInfoService1/getHospBasisList1';
+const HOSPITAL_URL = 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList';
 const PHARMACY_URL = 'https://apis.data.go.kr/B551182/pharmacyInfoService/getParmacyBasisList';
 export const PAGE_SIZE = 20;
 

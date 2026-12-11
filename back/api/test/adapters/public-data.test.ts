@@ -140,7 +140,7 @@ describe('DataGoKrClient 요청', () => {
     const c = new DataGoKrClient('K', f);
     await c.searchHospitals({ name: ' 가짜의료원 ', sido: '110000', emdong: '가짜동', kind: '11', dept: '05', page: 2 });
     await c.searchHospitals({ emdong: '가짜동', page: 1 });
-    expect(urls[0]!.pathname).toBe('/B551182/hospInfoService1/getHospBasisList1');
+    expect(urls[0]!.pathname).toBe('/B551182/hospInfoServicev2/getHospBasisList');
     expect(Object.fromEntries(urls[0]!.searchParams)).toEqual({
       serviceKey: 'K',
       pageNo: '2',
