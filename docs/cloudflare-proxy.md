@@ -7,7 +7,7 @@
 ## 0. 먼저 풀어야 할 것: 응답 시간 100초 제한
 
 Cloudflare 프록시는 원 서버 응답을 100초까지만 기다리고 넘으면 524를 돌려준다(Free·Pro·Business. Enterprise만 늘릴 수 있다).
-미청구 조회 CODEF 중계(`/v1/public/unclaimed/*`)는 고객 인증을 기다리느라 최대 300초가 걸린다(nginx `proxy_read_timeout 310s`). 프록시를 켜면 이 경로가 깨진다.
+미청구 조회 CODEF 중계(`/v1/public/unclaimed/*`)는 고객 인증을 1차 요청과 2way 요청으로 이미 나눠 받지만, 한 번의 요청 안에서 CODEF가 보험다보여·심평원 자료를 모으는 동안 응답을 붙잡고 기다린다. 그 대기 한도가 300초다(CODEF 클라이언트 `timeoutMs`, nginx `proxy_read_timeout 310s`). 실제 수집이 100초를 넘는 일이 얼마나 되는지는 재 보지 않았다. 넘는 요청은 프록시를 켜면 524로 끊긴다(서버는 계속 돌아 CODEF 호출 횟수만 쓴다).
 
 택1(전환 전에 정한다):
 
