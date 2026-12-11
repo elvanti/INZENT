@@ -7,13 +7,19 @@ import { fileURLToPath } from 'node:url';
 import { source } from './tokens.mjs';
 
 const MIN_PX = 16;
-const fontSize = source.typography?.body?.md?.size?.$value;
-const px = /^\d+(\.\d+)?px$/.test(fontSize ?? '') ? Number.parseFloat(fontSize) : Number.NaN;
-if (!(px >= MIN_PX)) {
-  console.error(`typography.body.md.size(입력 글꼴)는 ${MIN_PX}px 이상이어야 함: ${JSON.stringify(fontSize)}`);
-  process.exit(1);
+// 입력류는 합성 토큰 body.md.regular(--typography-body-md-regular)를 쓴다. 크기 토큰만 보면 합성 쪽이 줄어도 놓친다
+const body = source.typography?.body?.md;
+for (const [at, fontSize] of [
+  ['typography.body.md.size', body?.size?.$value],
+  ['typography.body.md.regular.fontSize', body?.regular?.$value?.fontSize],
+]) {
+  const px = /^\d+(\.\d+)?px$/.test(fontSize ?? '') ? Number.parseFloat(fontSize) : Number.NaN;
+  if (!(px >= MIN_PX)) {
+    console.error(`${at}(입력 글꼴)는 ${MIN_PX}px 이상이어야 함: ${JSON.stringify(fontSize)}`);
+    process.exit(1);
+  }
+  console.log(`${at} ${fontSize} >= ${MIN_PX}px (입력 글꼴)  OK`);
 }
-console.log(`typography.body.md.size ${fontSize} >= ${MIN_PX}px (입력 글꼴)  OK`);
 
 // coarse 미디어쿼리 블록 안의 입력류 font-size 선언이 16px 미만이면 위반.
 // URL.pathname 은 Windows 에서 '/C:/...' 라 join 하면 'C:\C:\...' 가 된다 — fileURLToPath 로 OS 경로를 얻는다

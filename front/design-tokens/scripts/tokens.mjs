@@ -48,6 +48,18 @@ export function tokenName(path) {
   return segments.filter((s) => s !== 'DEFAULT').join('-');
 }
 
+/**
+ * elevation 값 검사. offsetY 는 부호 있는 px, blur 는 0 이상 px 만 받는다.
+ * unitless 는 ms 도 받으므로, 여기서 막지 않으면 '8ms' 가 그대로 CSS 에 실려 브라우저가 그림자를 버린다.
+ */
+export function assertElevation(value, at = 'elevation') {
+  for (const layer of ['core', 'cast']) {
+    const { offsetY, blur } = value?.[layer] ?? {};
+    if (!/^-?\d+(\.\d+)?px$/.test(offsetY ?? '')) throw new Error(`${at}.${layer}.offsetY 는 px 이어야 함: ${offsetY}`);
+    if (!/^\d+(\.\d+)?px$/.test(blur ?? '')) throw new Error(`${at}.${layer}.blur 는 0 이상 px 이어야 함: ${blur}`);
+  }
+}
+
 /** 같은 이름이 두 번 생성되면 throw. items: [{ name, path }] */
 export function assertUniqueNames(items) {
   const seen = new Map();

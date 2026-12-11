@@ -1,6 +1,15 @@
 // tokens.json -> tokens.css (CSS 변수) + tokens.ts (값이 풀린 TS 상수)
 import { writeFileSync } from 'node:fs';
-import { MODES, assertUniqueNames, pkgUrl, semanticColors, source, tokenName, walk } from './tokens.mjs';
+import {
+  MODES,
+  assertElevation,
+  assertUniqueNames,
+  pkgUrl,
+  semanticColors,
+  source,
+  tokenName,
+  walk,
+} from './tokens.mjs';
 
 const HEADER = '생성 파일: tokens.json 에서 `pnpm tokens:build` 로 생성. 직접 수정 금지.';
 
@@ -37,6 +46,7 @@ function cssValue({ value, type }) {
     case 'cubicBezier':
       return `cubic-bezier(${value.join(', ')})`;
     case 'elevation':
+      assertElevation(value);
       // Figma effect 스타일: 가장자리(core) + 드리운 그림자(cast) 두 겹. 색은 테마의 의미 색
       return `0 ${value.core.offsetY} ${value.core.blur} var(--color-effect-shadow-core), 0 ${value.cast.offsetY} ${value.cast.blur} var(--color-effect-shadow-cast)`;
     default:
