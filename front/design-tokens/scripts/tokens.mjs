@@ -38,12 +38,12 @@ export function resolve(value, seen = []) {
 }
 
 /**
- * 전체 경로 -> 변수 이름('--' 제외). tokens.json $description 의 규칙만 적용한다(예외 매핑 없음).
- * DEFAULT 생략, color.primitive.* 는 'color.primitive' 를 떼고, color.semantic.{mode}.* 는 'semantic.{mode}' 를 뗀다.
+ * 전체 경로 -> 변수 이름('--' 제외). Figma code syntax 와 같다(tokens.json $description).
+ * DEFAULT 생략, color.primitive.* 는 'primitive' 를, color.semantic.{mode}.* 는 'semantic.{mode}' 를 떼고 'color' 는 남긴다.
  */
 export function tokenName(path) {
   let segments = path;
-  if (path[0] === 'color' && path[1] === 'primitive') segments = path.slice(2);
+  if (path[0] === 'color' && path[1] === 'primitive') segments = ['color', ...path.slice(2)];
   else if (path[0] === 'color' && path[1] === 'semantic') segments = ['color', ...path.slice(3)];
   return segments.filter((s) => s !== 'DEFAULT').join('-');
 }

@@ -29,13 +29,16 @@ function cssValue({ value, type }) {
     case 'fontFamily':
       return value.map(quoteFamily).join(', ');
     case 'typography':
-      return `${value.fontWeight} ${value.fontSize}/${value.lineHeight} var(--font-family-sans)`;
+      return `${value.fontWeight} ${value.fontSize}/${value.lineHeight} var(--font-family-base)`;
     case 'shadow':
       return [value.offsetX, value.offsetY, value.blur, value.spread === '0px' ? null : value.spread, value.color]
         .filter(Boolean)
         .join(' ');
     case 'cubicBezier':
       return `cubic-bezier(${value.join(', ')})`;
+    case 'elevation':
+      // Figma effect 스타일: 가장자리(core) + 드리운 그림자(cast) 두 겹. 색은 테마의 의미 색
+      return `0 ${value.core.offsetY} ${value.core.blur} var(--color-effect-shadow-core), 0 ${value.cast.offsetY} ${value.cast.blur} var(--color-effect-shadow-cast)`;
     default:
       throw new Error(`지원하지 않는 $type: ${type}`);
   }
@@ -43,10 +46,13 @@ function cssValue({ value, type }) {
 
 const block = (selector, lines) => `${selector} {\n${lines.map((l) => `  ${l}`).join('\n')}\n}\n`;
 
+// 그림자는 테마 색(var)을 품는다. :root 에만 두면 다크 블록의 색으로 다시 풀리지 않으므로 테마 블록마다 선언한다
+const isElevation = (t) => t.type === 'elevation';
 const semanticBlock = (selector, mode) =>
   block(selector, [
     `color-scheme: ${mode};`,
     ...semantic[mode].map(({ name, ref }) => `--${name}: var(--${tokenName(ref)});`),
+    ...baseTokens.filter(isElevation).map((t) => `--${t.name}: ${cssValue(t)};`),
   ]);
 
 const css = [
@@ -54,7 +60,7 @@ const css = [
   '/* 원시 팔레트 + 기본 토큰. 컴포넌트 CSS 는 원시 색을 직접 쓰지 않는다. */',
   block(':root', [
     ...primitives.map(({ name, value }) => `--${name}: ${value};`),
-    ...baseTokens.map((t) => `--${t.name}: ${cssValue(t)};`),
+    ...baseTokens.filter((t) => !isElevation(t)).map((t) => `--${t.name}: ${cssValue(t)};`),
   ]),
   '/* 의미 토큰. MVP 는 라이트 고정이며 prefers-color-scheme 자동 적용은 생성하지 않는다. */',
   semanticBlock(":root, [data-theme='light']", 'light'),
@@ -85,6 +91,11 @@ function tsValue({ value, type }) {
         fontSize: unitless(value.fontSize),
         lineHeight: unitless(value.lineHeight),
         fontWeight: value.fontWeight,
+      };
+    case 'elevation':
+      return {
+        core: { offsetY: unitless(value.core.offsetY), blur: unitless(value.core.blur) },
+        cast: { offsetY: unitless(value.cast.offsetY), blur: unitless(value.cast.blur) },
       };
     case 'shadow':
       return {

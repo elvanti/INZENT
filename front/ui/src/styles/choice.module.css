@@ -1,9 +1,9 @@
 .row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--gap-12);
   min-height: var(--size-tap-min);
-  font: var(--font-body-md);
+  font: var(--typography-body-md-regular);
   color: var(--color-text-primary);
   cursor: pointer;
 }
@@ -17,7 +17,7 @@
   min-width: 0;
 }
 .help {
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   color: var(--color-text-secondary);
 }
 .box {
@@ -25,13 +25,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--space-6);
-  height: var(--space-6);
+  width: var(--unit-24);
+  height: var(--unit-24);
   padding: 0;
-  background: var(--color-surface);
-  border: var(--border-width-thick) solid var(--color-border-control);
-  border-radius: var(--radius-sm);
-  color: var(--color-on-primary);
+  background: var(--color-bg-primary);
+  border: var(--border-width-2) solid var(--color-border-primary);
+  border-radius: var(--radius-8);
+  color: var(--color-text-interactive-on-primary);
   cursor: inherit;
 }
 .box[data-shape='radio'] {
@@ -39,33 +39,33 @@
 }
 .box[data-state='checked'],
 .box[data-state='indeterminate'] {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--color-bg-interactive-primary);
+  border-color: var(--color-border-interactive-primary);
 }
 .box[data-invalid] {
-  border-color: var(--color-border-error);
+  border-color: var(--color-border-danger-bold);
 }
 .box[data-disabled] {
-  border-color: var(--color-text-disabled);
-  background: var(--color-surface-muted);
+  border-color: var(--color-border-disabled);
+  background: var(--color-bg-tertiary);
 }
 .box:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
   outline-offset: var(--focus-ring-offset);
 }
 .indicator {
   display: inline-flex;
 }
 .indicator svg {
-  width: var(--space-5);
-  height: var(--space-5);
+  width: var(--unit-24);
+  height: var(--unit-24);
 }
 .dot {
   display: block;
-  width: var(--space-2);
-  height: var(--space-2);
+  width: var(--unit-8);
+  height: var(--unit-8);
   border-radius: var(--radius-full);
-  background: var(--color-on-primary);
+  background: var(--color-text-interactive-on-primary);
 }
 .fieldset {
   margin: 0;
@@ -75,8 +75,8 @@
 }
 .legend {
   padding: 0;
-  margin-bottom: var(--space-1);
-  font: var(--font-label-md);
+  margin-bottom: var(--gap-4);
+  font: var(--typography-body-sm-semibold);
   color: var(--color-text-primary);
 }
 .fieldset[data-invalid] .legend {
@@ -85,5 +85,5 @@
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--gap-4);
 }

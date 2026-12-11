@@ -83,7 +83,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
         title="본인 확인"
         description="민감 정보를 열거나 저장하려면 인증 앱의 6자리 코드를 입력하세요."
       >
-        <form onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+        <form onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--gap-16)' }}>
           <TextField
             label="인증 코드"
             inputMode="numeric"

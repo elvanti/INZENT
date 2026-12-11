@@ -37,7 +37,11 @@ export default defineConfig({
     {
       name: 'theme-color-meta',
       transformIndexHtml: () => [
-        { tag: 'meta', attrs: { name: 'theme-color', content: tokens.color.light.primary }, injectTo: 'head' as const },
+        {
+          tag: 'meta',
+          attrs: { name: 'theme-color', content: tokens.color.light.bgInteractivePrimary },
+          injectTo: 'head' as const,
+        },
       ],
     },
     VitePWA({
@@ -50,8 +54,8 @@ export default defineConfig({
         lang: 'ko',
         display: 'standalone',
         start_url: '/',
-        theme_color: tokens.color.light.primary,
-        background_color: tokens.color.light.bgCanvas,
+        theme_color: tokens.color.light.bgInteractivePrimary,
+        background_color: tokens.color.light.bgSecondary,
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {

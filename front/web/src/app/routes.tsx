@@ -65,7 +65,7 @@ function useSessionBootstrap() {
 
 function Loading() {
   return (
-    <main role="status" aria-live="polite" style={{ padding: 'var(--space-6)' }}>
+    <main role="status" aria-live="polite" style={{ padding: 'var(--padding-24)' }}>
       불러오는 중…
     </main>
   );

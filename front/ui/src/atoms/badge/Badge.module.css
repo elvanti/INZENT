@@ -1,36 +1,36 @@
 .root {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
+  gap: var(--gap-4);
+  padding: var(--padding-4) var(--padding-8);
   border-radius: var(--radius-full);
-  font: var(--font-caption);
+  font: var(--typography-caption-md-medium);
   white-space: nowrap;
 }
 .root[data-tone='neutral'] {
-  background: var(--color-surface-muted);
+  background: var(--color-bg-tertiary);
   color: var(--color-text-secondary);
 }
 .root[data-tone='info'] {
-  background: var(--color-info-subtle);
-  color: var(--color-info-on-subtle);
+  background: var(--color-bg-info-subtle);
+  color: var(--color-text-info);
 }
 .root[data-tone='success'] {
-  background: var(--color-success-subtle);
-  color: var(--color-success-on-subtle);
+  background: var(--color-bg-success-subtle);
+  color: var(--color-text-success);
 }
 .root[data-tone='warning'] {
-  background: var(--color-warning-subtle);
-  color: var(--color-warning-on-subtle);
+  background: var(--color-bg-warning-subtle);
+  color: var(--color-text-warning);
 }
 .root[data-tone='danger'] {
-  background: var(--color-danger-subtle);
-  color: var(--color-danger-on-subtle);
+  background: var(--color-bg-danger-subtle);
+  color: var(--color-text-danger);
 }
 .icon {
   display: inline-flex;
 }
 .icon svg {
-  width: var(--space-4);
-  height: var(--space-4);
+  width: var(--unit-16);
+  height: var(--unit-16);
 }

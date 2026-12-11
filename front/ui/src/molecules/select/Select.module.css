@@ -4,7 +4,7 @@
 }
 .select {
   appearance: none;
-  padding-right: var(--space-10);
+  padding-right: var(--padding-40);
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
@@ -12,9 +12,9 @@
 .chevron {
   position: absolute;
   top: 50%;
-  right: var(--space-3);
-  width: var(--space-5);
-  height: var(--space-5);
+  right: var(--unit-12);
+  width: var(--unit-24);
+  height: var(--unit-24);
   transform: translateY(-50%);
   color: var(--color-text-secondary);
   pointer-events: none;

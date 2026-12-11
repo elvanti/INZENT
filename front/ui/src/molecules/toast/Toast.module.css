@@ -6,10 +6,10 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  width: min(100%, calc(var(--space-12) * 10));
+  gap: var(--gap-8);
+  width: min(100%, calc(var(--unit-48) * 10));
   margin: 0;
-  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-4) var(--space-2);
+  padding: calc(var(--padding-8) + env(safe-area-inset-top)) var(--padding-16) var(--padding-8);
   list-style: none;
   transform: translateX(-50%);
   outline: none;
@@ -17,42 +17,42 @@
 .root {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  background: var(--color-surface-overlay);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+  gap: var(--gap-8);
+  padding: var(--padding-8) var(--padding-8) var(--padding-8) var(--padding-12);
+  background: var(--color-bg-overlay);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-12);
+  box-shadow: var(--elevation-shadow-8);
   color: var(--color-text-primary);
 }
 .root[data-tone='info'] .icon {
-  color: var(--color-info-on-subtle);
+  color: var(--color-text-info);
 }
 .root[data-tone='success'] .icon {
-  color: var(--color-success-on-subtle);
+  color: var(--color-text-success);
 }
 .root[data-tone='warning'] .icon {
-  color: var(--color-warning-on-subtle);
+  color: var(--color-text-warning);
 }
 .root[data-tone='danger'] .icon {
-  color: var(--color-danger-on-subtle);
+  color: var(--color-text-danger);
 }
 .icon {
   flex: none;
-  width: var(--space-5);
-  height: var(--space-5);
-  margin-top: var(--space-3);
+  width: var(--unit-24);
+  height: var(--unit-24);
+  margin-top: var(--gap-12);
 }
 .text {
   flex: 1;
   min-width: 0;
-  padding: var(--space-2) 0;
+  padding: var(--padding-8) 0;
 }
 .title {
-  font: var(--font-label-md);
+  font: var(--typography-body-sm-semibold);
 }
 .description {
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   color: var(--color-text-secondary);
 }
 .root[data-state='open'] {

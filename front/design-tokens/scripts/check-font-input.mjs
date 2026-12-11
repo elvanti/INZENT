@@ -1,19 +1,19 @@
-// font.input 은 터치(pointer: coarse) 환경의 입력 글꼴이며 16px 미만이면 iOS 가 입력 시 화면을 확대한다.
+// 입력 글꼴(typography.body.md)은 터치(pointer: coarse) 환경에서 16px 미만이면 iOS 가 입력 시 화면을 확대한다.
 // 데스크톱(mouse) 입력은 14px 조밀형이 허용된다(DESIGN_SPEC_v2 §1-6, Master 승인 9-3).
-// 검사: (1) font.input 토큰(coarse 값) >= 16px. (2) CSS 에서 입력류 선택자의 16px 미만 font-size 는 `@media (pointer: coarse)` 밖에서만 허용.
+// 검사: (1) typography.body.md.size >= 16px. (2) CSS 에서 입력류 선택자의 16px 미만 font-size 는 `@media (pointer: coarse)` 밖에서만 허용.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { source } from './tokens.mjs';
 
 const MIN_PX = 16;
-const fontSize = source.font?.input?.$value?.fontSize;
+const fontSize = source.typography?.body?.md?.size?.$value;
 const px = /^\d+(\.\d+)?px$/.test(fontSize ?? '') ? Number.parseFloat(fontSize) : Number.NaN;
 if (!(px >= MIN_PX)) {
-  console.error(`font.input.fontSize(coarse 값)는 ${MIN_PX}px 이상이어야 함: ${JSON.stringify(fontSize)}`);
+  console.error(`typography.body.md.size(입력 글꼴)는 ${MIN_PX}px 이상이어야 함: ${JSON.stringify(fontSize)}`);
   process.exit(1);
 }
-console.log(`font.input.fontSize ${fontSize} >= ${MIN_PX}px (coarse 포인터 기준)  OK`);
+console.log(`typography.body.md.size ${fontSize} >= ${MIN_PX}px (입력 글꼴)  OK`);
 
 // coarse 미디어쿼리 블록 안의 입력류 font-size 선언이 16px 미만이면 위반.
 // URL.pathname 은 Windows 에서 '/C:/...' 라 join 하면 'C:\C:\...' 가 된다 — fileURLToPath 로 OS 경로를 얻는다

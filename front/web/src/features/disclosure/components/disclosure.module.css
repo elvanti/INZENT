@@ -1,12 +1,12 @@
 .caption {
   margin: 0;
-  font: var(--font-caption);
+  font: var(--typography-caption-md-medium);
   color: var(--color-text-secondary);
 }
 .plainList {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--gap-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -15,19 +15,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--gap-8);
 }
 .actions {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--gap-8);
 }
 .visit {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--gap-8);
   margin: 0;
-  padding: var(--space-3);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
+  padding: var(--padding-12);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-12);
 }
 /* breakpoint.md(768px). @media 조건에는 var()를 쓸 수 없다(tokens.json 설명) */
 @media (min-width: 48rem) {
@@ -36,29 +36,29 @@
   }
 }
 .legend {
-  padding: 0 var(--space-1);
-  font: var(--font-caption);
+  padding: 0 var(--padding-4);
+  font: var(--typography-caption-md-medium);
   color: var(--color-text-secondary);
 }
 .sectionTitle {
   margin: 0;
-  font: var(--font-label-lg);
+  font: var(--typography-body-md-semibold);
   color: var(--color-text-primary);
 }
 .question {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--gap-8);
 }
 .questionTitle {
   margin: 0;
-  font: var(--font-label-md);
+  font: var(--typography-body-sm-semibold);
   color: var(--color-text-primary);
 }
 .findings {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--gap-8);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -66,18 +66,18 @@
 .finding {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  font: var(--font-body-sm);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
+  gap: var(--gap-4);
+  padding: var(--padding-8);
+  font: var(--typography-body-sm-regular);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-12);
 }
 .findingName {
-  font: var(--font-label-md);
+  font: var(--typography-body-sm-semibold);
 }
 .reasons {
   margin: 0;
-  padding-left: var(--space-5);
+  padding-left: var(--padding-24);
   color: var(--color-text-secondary);
   list-style: disc;
 }
@@ -86,11 +86,11 @@
   margin: 0;
   max-height: 24rem;
   overflow: auto;
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-muted);
+  padding: var(--padding-12);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-tertiary);
   color: var(--color-text-primary);
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   white-space: pre-wrap;
   word-break: break-word;
   user-select: all;
@@ -98,10 +98,10 @@
 .pdfList {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--gap-4);
   margin: 0;
   padding: 0;
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   list-style: none;
 }
 .fileName {

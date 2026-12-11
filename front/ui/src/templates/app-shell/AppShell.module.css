@@ -5,11 +5,11 @@
   width: 100%;
   max-width: calc(var(--size-content-max) * 2);
   margin: 0 auto;
-  padding: var(--space-4) var(--space-4) calc(var(--size-control-lg) + var(--space-8));
+  padding: var(--padding-16) var(--padding-16) calc(var(--size-control-lg) + var(--padding-32));
 }
 @media (min-width: 48rem) {
   .content {
-    padding: var(--space-8) var(--space-12);
+    padding: var(--padding-32) var(--padding-48);
   }
 }
 
@@ -20,19 +20,19 @@
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: var(--space-1) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
-  background: var(--color-surface);
-  border-top: var(--border-width-thin) solid var(--color-border-subtle);
+  padding: var(--padding-4) var(--padding-8) calc(var(--padding-8) + env(safe-area-inset-bottom));
+  background: var(--color-bg-primary);
+  border-top: var(--border-width-1) solid var(--color-border-secondary);
 }
 .tab {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  gap: var(--gap-4);
   min-height: var(--size-control-lg);
   padding: 0;
-  font: var(--font-caption);
+  font: var(--typography-caption-md-medium);
   color: var(--color-text-secondary);
   text-decoration: none;
   background: none;
@@ -42,8 +42,8 @@
 /* 활성 탭: 위에 제이드 막대 + 굵은 글자 */
 .tab::before {
   content: '';
-  width: var(--space-5);
-  height: var(--space-1);
+  width: var(--unit-24);
+  height: var(--unit-4);
   border-radius: var(--radius-full);
   background: transparent;
 }
@@ -52,9 +52,9 @@
   color: var(--color-text-primary);
 }
 .tab[aria-current='page']::before {
-  background: var(--color-primary);
+  background: var(--color-bg-interactive-primary);
 }
 .tab:focus-visible {
-  outline: var(--border-width-thick) solid var(--color-focus-ring);
-  outline-offset: calc(var(--space-1) * -1);
+  outline: var(--border-width-2) solid var(--color-border-focus);
+  outline-offset: calc(var(--unit-4) * -1);
 }

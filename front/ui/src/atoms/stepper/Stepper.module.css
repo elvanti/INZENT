@@ -1,11 +1,11 @@
 .count {
-  margin: 0 0 var(--space-2);
-  font: var(--font-caption);
+  margin: 0 0 var(--gap-8);
+  font: var(--typography-caption-md-medium);
   color: var(--color-text-secondary);
 }
 .list {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--gap-8);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -15,45 +15,45 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--gap-4);
   min-width: 0;
-  padding-top: var(--space-1);
-  border-top: var(--border-width-thick) solid var(--color-border-subtle);
-  color: var(--color-text-muted);
+  padding-top: var(--padding-4);
+  border-top: var(--border-width-2) solid var(--color-border-secondary);
+  color: var(--color-text-tertiary);
 }
 .item[data-state='done'] {
-  border-top-color: var(--color-primary);
+  border-top-color: var(--color-border-interactive-primary);
   color: var(--color-text-secondary);
 }
 .item[data-state='current'] {
-  border-top-color: var(--color-primary);
+  border-top-color: var(--color-border-interactive-primary);
   color: var(--color-text-primary);
 }
 .dot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--space-6);
-  height: var(--space-6);
+  width: var(--unit-24);
+  height: var(--unit-24);
   border-radius: var(--radius-full);
-  border: var(--border-width-thin) solid var(--color-border-control);
-  background: var(--color-surface);
-  font: var(--font-caption);
+  border: var(--border-width-1) solid var(--color-border-primary);
+  background: var(--color-bg-primary);
+  font: var(--typography-caption-md-medium);
 }
 .item[data-state='done'] .dot {
-  border-color: var(--color-primary);
-  background: var(--color-primary-subtle);
-  color: var(--color-on-primary-subtle);
+  border-color: var(--color-border-interactive-primary);
+  background: var(--color-bg-selected);
+  color: var(--color-text-interactive-primary);
 }
 .item[data-state='current'] .dot {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  border-color: var(--color-border-interactive-primary);
+  background: var(--color-bg-interactive-primary);
+  color: var(--color-text-interactive-on-primary);
 }
 .name {
   max-width: 100%;
   overflow: hidden;
-  font: var(--font-caption);
+  font: var(--typography-caption-md-medium);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -63,8 +63,8 @@
 }
 .sr {
   position: absolute;
-  width: var(--border-width-thin);
-  height: var(--border-width-thin);
+  width: var(--border-width-1);
+  height: var(--border-width-1);
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;

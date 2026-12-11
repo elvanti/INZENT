@@ -3,13 +3,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: var(--gap-8);
 }
 .planName {
-  font: var(--font-label-lg);
+  font: var(--typography-body-md-semibold);
 }
 .price {
-  font: var(--font-body-md);
+  font: var(--typography-body-md-regular);
   color: var(--color-text-secondary);
 }
 .amount {
@@ -18,10 +18,10 @@
 }
 .total td,
 .total th {
-  font: var(--font-label-lg);
+  font: var(--typography-body-md-semibold);
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--gap-8);
 }

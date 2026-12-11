@@ -2,12 +2,12 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--gap-8);
   min-height: var(--size-tap-min);
-  padding: 0 var(--space-1);
+  padding: 0 var(--padding-4);
 }
 .brandName {
-  font: var(--font-title-sm);
+  font: var(--typography-heading-sm-semibold);
   letter-spacing: 0.14em;
   white-space: nowrap;
 }

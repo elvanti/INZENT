@@ -6,41 +6,41 @@
 .stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--gap-16);
 }
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--gap-16);
 }
 
 /* 라벨·값처럼 붙어 있는 작은 묶음 */
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--gap-4);
 }
 /* 한 줄 양 끝 정렬(왼쪽 내용 + 오른쪽 배지·버튼) */
 .spread {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--gap-8);
 }
 
 /* 글자 */
 .subtitle {
   margin: 0;
-  font: var(--font-title-sm);
+  font: var(--typography-heading-sm-semibold);
   color: var(--color-text-primary);
 }
 .muted {
-  margin: 0 0 var(--space-4);
-  font: var(--font-body-md);
+  margin: 0 0 var(--gap-16);
+  font: var(--typography-body-md-regular);
   color: var(--color-text-secondary);
 }
 .label {
-  font: var(--font-label-md);
+  font: var(--typography-body-sm-semibold);
   color: var(--color-text-primary);
 }
 .secret {
@@ -50,17 +50,17 @@
 /* 작은 보조 글자(상태·설명 한 줄) */
 .note {
   margin: 0;
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   color: var(--color-text-secondary);
 }
 /* 버튼 옆 짧은 안내(준비 중 등) */
 .hint {
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   color: var(--color-text-secondary);
 }
 .error {
   margin: 0;
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   color: var(--color-text-danger);
 }
 
@@ -68,22 +68,22 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
+  gap: var(--gap-8);
+  margin: var(--gap-12) 0;
   padding: 0;
   list-style: none;
 }
 .row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--gap-4);
   min-height: var(--size-tap-min);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--padding-12) var(--padding-16);
   color: var(--color-text-primary);
   text-decoration: none;
-  background: var(--color-surface);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-16);
 }
 .row .muted {
   margin: 0;
@@ -93,20 +93,20 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--gap-8);
 }
 
 /* 글머리표 목록 */
 .bullets {
   margin: 0;
-  padding-left: var(--space-4);
+  padding-left: var(--padding-16);
   list-style: disc;
 }
 /* 탭·쪽 넘김 */
 .tabs {
   display: flex;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  gap: var(--gap-8);
+  margin-bottom: var(--gap-12);
   overflow-x: auto;
 }
 .tabs > * {
@@ -117,44 +117,44 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-2);
+  gap: var(--gap-8);
 }
 
 /* 파일 고르기 */
 .fileLabel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--gap-8);
   min-width: 0;
   max-width: 100%;
-  font: var(--font-label-md);
+  font: var(--typography-body-sm-semibold);
   color: var(--color-text-primary);
 }
 .fileLabel input {
   min-width: 0;
   max-width: 100%;
   min-height: var(--size-tap-min);
-  font: var(--font-input);
+  font: var(--typography-body-md-regular);
 }
 
 /* 라벨-값 목록 */
 .dl {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--gap-8);
   margin: 0;
 }
 .dl div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--space-2);
+  gap: var(--gap-8);
 }
 .dl dt {
-  font: var(--font-label-md);
+  font: var(--typography-body-sm-semibold);
   color: var(--color-text-secondary);
 }
 .dl dd {
   margin: 0;
-  font: var(--font-body-md);
+  font: var(--typography-body-md-regular);
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
@@ -167,28 +167,28 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   color: var(--color-text-primary);
 }
 .table tr {
-  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+  border-bottom: var(--border-width-1) solid var(--color-border-secondary);
 }
 .table tbody tr:last-child {
   border-bottom: 0;
 }
 .table thead tr {
-  background: var(--color-bg-canvas);
+  background: var(--color-bg-secondary);
 }
 .table th {
   height: var(--size-control-sm);
-  padding: 0 var(--space-2);
-  font: var(--font-label-md);
+  padding: 0 var(--padding-8);
+  font: var(--typography-body-sm-semibold);
   color: var(--color-text-secondary);
   text-align: left;
   white-space: nowrap;
 }
 .table td {
-  padding: var(--space-3) var(--space-2);
+  padding: var(--padding-12) var(--padding-8);
   vertical-align: middle;
   white-space: nowrap;
 }

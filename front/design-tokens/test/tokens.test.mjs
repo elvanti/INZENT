@@ -3,14 +3,14 @@ import { assertUniqueNames, refPath, resolve, semanticColors, source, tokenName 
 
 describe('tokenName', () => {
   it.each([
-    [['color', 'primitive', 'blue', '700'], 'blue-700'],
-    [['color', 'primitive', 'white'], 'white'],
-    [['color', 'semantic', 'light', 'primary', 'DEFAULT'], 'color-primary'],
-    [['color', 'semantic', 'dark', 'on-primary', 'subtle'], 'color-on-primary-subtle'],
-    [['color', 'semantic', 'light', 'focus-ring'], 'color-focus-ring'],
-    [['space', '4'], 'space-4'],
-    [['font', 'family', 'sans'], 'font-family-sans'],
-    [['font', 'caption'], 'font-caption'],
+    [['color', 'primitive', 'blue', '700'], 'color-blue-700'],
+    [['color', 'primitive', 'base', 'white'], 'color-base-white'],
+    [['color', 'semantic', 'light', 'bg', 'primary'], 'color-bg-primary'],
+    [['color', 'semantic', 'dark', 'text', 'interactive', 'on-primary'], 'color-text-interactive-on-primary'],
+    [['color', 'semantic', 'light', 'border', 'focus', 'DEFAULT'], 'color-border-focus'],
+    [['gap', '8'], 'gap-8'],
+    [['font', 'family', 'base'], 'font-family-base'],
+    [['typography', 'body', 'md', 'regular'], 'typography-body-md-regular'],
     [['focus', 'ring-offset'], 'focus-ring-offset'],
     [['z-index', 'dialog'], 'z-index-dialog'],
   ])('%j -> %s', (path, name) => {
@@ -35,7 +35,7 @@ describe('참조 해소', () => {
   });
 
   it('참조를 원시 값으로 푼다', () => {
-    expect(resolve('{color.primitive.blue.700}')).toBe('#1D4ED8');
+    expect(resolve('{color.primitive.blue.700}')).toBe('#002FC1');
     expect(resolve('#123456')).toBe('#123456');
   });
 
@@ -54,8 +54,8 @@ describe('참조 해소', () => {
 
 describe('semanticColors', () => {
   it('이름·참조·풀린 값을 돌려준다', () => {
-    const primary = semanticColors('light').find((c) => c.name === 'color-primary');
-    expect(primary).toMatchObject({ ref: ['color', 'primitive', 'jade', '700'], value: '#0E7C66' });
+    const primary = semanticColors('light').find((c) => c.name === 'color-bg-interactive-primary');
+    expect(primary).toMatchObject({ ref: ['color', 'primitive', 'blue', '700'], value: '#002FC1' });
   });
 
   it('라이트와 다크의 토큰 이름 집합이 같다', () => {
@@ -67,9 +67,9 @@ describe('semanticColors', () => {
 describe('assertUniqueNames', () => {
   it('같은 이름이 두 번 나오면 throw', () => {
     const items = [
-      { name: 'color-primary', path: ['a'] },
-      { name: 'color-primary', path: ['b'] },
+      { name: 'color-bg-primary', path: ['a'] },
+      { name: 'color-bg-primary', path: ['b'] },
     ];
-    expect(() => assertUniqueNames(items)).toThrow('변수 이름 중복: --color-primary (a, b)');
+    expect(() => assertUniqueNames(items)).toThrow('변수 이름 중복: --color-bg-primary (a, b)');
   });
 });
