@@ -288,17 +288,26 @@ export function CustomerSteps() {
         now: new Date(),
       });
       const bytes = new TextEncoder().encode(JSON.stringify(sub));
-      const k = await unclaimedPublicApi.keys(token!);
-      const { dataKey, envelopes } = await encryptBytesForRecipients(
-        { tenantId: k.tenantId, generation: k.generation, recipients: k.keys },
-        [{ fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes }],
-      );
-      const cipher = envelopes[0]!;
-      await unclaimedPublicApi.submit(token!, dataKey, {
-        cipher,
-        sizeBytes: bytes.length,
-        sha256Cipher: await sha256Hex(envelopeBytes(cipher)),
-      });
+      const send = async () => {
+        const k = await unclaimedPublicApi.keys(token!);
+        const { dataKey, envelopes } = await encryptBytesForRecipients(
+          { tenantId: k.tenantId, generation: k.generation, recipients: k.keys },
+          [{ fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes }],
+        );
+        const cipher = envelopes[0]!;
+        await unclaimedPublicApi.submit(token!, dataKey, {
+          cipher,
+          sizeBytes: bytes.length,
+          sha256Cipher: await sha256Hex(envelopeBytes(cipher)),
+        });
+      };
+      try {
+        await send();
+      } catch (e) {
+        // 키를 받은 뒤 설계사 기기가 바뀌었다: 조회 결과는 버리지 않고 새 키로 한 번 더 암호화해 보낸다
+        if (apiErrorOf(e).code !== 'recipients_changed' || current.current !== mine) throw e;
+        await send();
+      }
       if (current.current !== mine) return;
       forget();
       setPhase('done');

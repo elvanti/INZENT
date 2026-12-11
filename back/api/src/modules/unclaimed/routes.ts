@@ -630,6 +630,10 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               .catch(() => req.log.warn({ orphanCleanup: 'failed' }, 'unclaimed input orphan delete failed'));
           else
             req.log.warn({ orphanCleanup: 'skipped_unknown_outcome' }, 'unclaimed submit outcome unknown; object kept');
+          // 키를 받은 뒤 설계사 기기가 바뀌었다(해제·추가·세대 교체). 링크는 그대로 쓸 수 있으니 닫지 않고 키를 다시 받게 한다
+          const c = pgCause(e);
+          if (c.code === 'P0001' && /wrap target|is not wrapped for/.test(c.message ?? ''))
+            throw new HttpError(409, 'recipients_changed', '담당 설계사의 기기가 바뀌었습니다. 다시 보내 주세요.');
           return rejected(e, b.token);
         }
         return { status: 'submitted' as const };

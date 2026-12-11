@@ -178,6 +178,10 @@ describe('미청구 조회 링크', () => {
     const body = { token, dataKey, file: { cipher: b64(env), sizeBytes: input.length, sha256Cipher: hex(env) } };
     const bad = await pub('submit', { ...body, file: { ...body.file, sha256Cipher: '0'.repeat(64) } });
     expect([bad.statusCode, bad.json().error.code]).toEqual([400, 'content_mismatch']);
+    // 키를 받은 뒤 설계사 기기가 바뀌면(해제된 기기 앞 래핑본) 409 recipients_changed, 링크는 닫히지 않는다
+    const gone = { ...dataKey, wraps: dataKey.wraps.map((w) => ({ ...w, deviceKeyId: crypto.randomUUID() })) };
+    const stale = await pub('submit', { ...body, dataKey: gone });
+    expect([stale.statusCode, stale.json().error.code]).toEqual([409, 'recipients_changed']);
     const s = await pub('submit', body);
     expect([s.statusCode, s.json()]).toEqual([200, { status: 'submitted' }]);
     // 0055: 고객이 조회를 끝내 제출하면 쿠폰 1장을 쓴다. 뒤 테스트가 보낼 몫을 채운다
