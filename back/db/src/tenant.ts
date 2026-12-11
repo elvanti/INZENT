@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 
-export type TenantRole = 'owner' | 'admin' | 'planner' | 'assistant';
+export type TenantRole = 'owner' | 'admin' | 'team_lead' | 'planner' | 'assistant';
 /** deviceId: 민감 경로(bz_crypto)에서 요청 기기 = access 토큰 dev 클레임. data_key_wrap 정책이 이 값만 본다. */
 export type TenantCtx = { tenantId: string; userId: string; role: TenantRole; deviceId?: string };
 
@@ -15,7 +15,7 @@ export class TenantContextError extends Error {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ROLES: ReadonlySet<string> = new Set<TenantRole>(['owner', 'admin', 'planner', 'assistant']);
+const ROLES: ReadonlySet<string> = new Set<TenantRole>(['owner', 'admin', 'team_lead', 'planner', 'assistant']);
 
 function rowsOf<T>(r: unknown): T[] {
   // node-postgres·PGlite 모두 { rows }. 드라이버가 배열을 직접 돌려주는 경우도 받는다.

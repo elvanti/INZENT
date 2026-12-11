@@ -8,6 +8,7 @@ import { SEED_M5 } from './fixtures-m5';
 import { SEED_M6 } from './fixtures-m6';
 import { SEED_M8 } from './fixtures-m8';
 import { SEED_M9 } from './fixtures-m9';
+import { SEED_M10 } from './fixtures-m10';
 
 // schema §4-2: 테넌트 격리 자동 테스트. tenant_id 보유 테이블을 카탈로그에서 모아 전부 검사한다(누락 방지).
 let t: TestDb;
@@ -24,6 +25,7 @@ beforeAll(async () => {
   await t.pg.exec(SEED_M6);
   await t.pg.exec(SEED_M8);
   await t.pg.exec(SEED_M9);
+  await t.pg.exec(SEED_M10);
   tables = (
     await t.pg.query<{ t: string }>(
       `select format('%I.%I', n.nspname, c.relname) t from pg_attribute a

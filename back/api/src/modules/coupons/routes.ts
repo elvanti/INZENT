@@ -60,7 +60,8 @@ export function couponRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             await tx.execute(sql`select m.user_id as "userId", u.name, m.role::text as role, coalesce(w.balance, 0)::int as balance
                                    from app.membership m join app.app_user u on u.id = m.user_id
                                    left join app.coupon_wallet w on w.user_id = m.user_id
-                                  where m.status = 'active' and m.role in ('owner','admin','planner') and u.status = 'active'
+                                  where m.tenant_id = app.current_tenant() and m.status = 'active'
+                                    and m.role in ('owner','admin','team_lead','planner') and u.status = 'active'
                                   order by u.name, m.user_id`),
           );
           return { ...mine, pool, members };

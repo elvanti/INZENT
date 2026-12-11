@@ -20,6 +20,17 @@ export const RATE_RULES = {
   resetConfirmPerIp: { max: 30, windowSec: 60 * 60 },
   /** 가입(요청마다 argon2 + 조직 생성). 한 지점 NAT 에서 여럿이 가입하는 경우를 감안해 넓게 */
   signupPerIp: { max: 20, windowSec: 60 * 60 },
+  /**
+   * 조직 참여 가입(조직 코드). 한 지점이 처음 들어올 때 한 사무실 NAT 에서 수백 명이 함께 가입한다(초기 400명 예상).
+   * 조직을 만들지 않고 승인 대기 행만 남으므로 넓게. 코드 대입은 미리보기 규칙이 막는다
+   */
+  joinSignupPerIp: { max: 500, windowSec: 60 * 60 },
+  /**
+   * 조직 코드 미리보기(로그인 전). 코드 대입(32^8) 속도를 늦춘다. 한 사무실 400명이 15분 안에 확인·재확인해도 걸리지 않게.
+   * 상위자 후보 조회는 확인마다 따라 불리므로 예산을 따로 둔다(joinMembersPerIp)
+   */
+  joinPreviewPerIp: { max: 1000, windowSec: 15 * 60 },
+  joinMembersPerIp: { max: 1000, windowSec: 15 * 60 },
   /** 기기 등록 요청(새 요청이 이전 등록을 취소하므로 남발 = 정상 등록 방해·pending 기기 행 증가) */
   enrollPerUser: { max: 10, windowSec: 60 * 60 },
   enrollPerIp: { max: 100, windowSec: 60 * 60 },

@@ -4,6 +4,7 @@ import {
   restoreSession,
   LoginPage,
   SignupPage,
+  JoinPage,
   ForgotPasswordPage,
   ResetPasswordPage,
   InvitePage,
@@ -106,6 +107,7 @@ export function AppRoutes() {
       <Route element={<PublicOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/join" element={<JoinPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/invite" element={<InvitePage />} />

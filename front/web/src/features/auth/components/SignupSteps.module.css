@@ -1,0 +1,83 @@
+/* 단계형 가입 화면에만 있는 모양 */
+.choiceTitle {
+  font: var(--font-label-md);
+  color: var(--color-text-primary);
+}
+.choiceHelp {
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
+}
+
+/* 입력 칸 + 옆 버튼(코드 확인) */
+.inline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.inline > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.inline > button {
+  margin-top: var(--space-6);
+}
+
+/* 확인 단계: 라벨 · 값 · 고치기 */
+.review {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-top: var(--border-width-thin) solid var(--color-border-subtle);
+}
+.reviewRow {
+  display: grid;
+  grid-template-columns: calc(var(--space-12) * 2) 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-tap-min);
+  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+}
+.reviewLabel {
+  font: var(--font-body-sm);
+  color: var(--color-text-secondary);
+}
+.reviewValue {
+  margin: 0;
+  min-width: 0;
+  font: var(--font-body-md);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* 완료: 코드·링크 + 복사 */
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+}
+.code {
+  font: var(--font-title-md);
+  font-family: var(--font-family-mono);
+  letter-spacing: 0.1em;
+  color: var(--color-text-primary);
+}
+
+/* 단계 아래 이전·다음 */
+.nav {
+  display: flex;
+  gap: var(--space-2);
+}
+.nav > :last-child {
+  flex: 1 1 auto;
+}
+.stepTitle {
+  margin: 0;
+  font: var(--font-title-sm);
+  color: var(--color-text-primary);
+}
+.stepTitle:focus {
+  outline: none;
+}

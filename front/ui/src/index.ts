@@ -5,6 +5,7 @@ export { TextField, Textarea, type TextFieldProps, type TextareaProps } from './
 export { Select, type SelectOption, type SelectProps } from './molecules/select';
 export { Checkbox, type CheckboxProps } from './atoms/checkbox';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './atoms/radio-group';
+export { Stepper, type StepperProps } from './atoms/stepper';
 export { Badge, type BadgeProps, type BadgeTone } from './atoms/badge';
 export { BrandMark, type BrandMarkProps } from './atoms/brand-mark';
 export { Notice, type NoticeProps } from './molecules/notice';

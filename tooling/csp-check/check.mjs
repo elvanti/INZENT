@@ -35,6 +35,16 @@ export const ALLOWED_URL_STRINGS = [
   },
 ];
 
+// React Flow(조직도 그래프, 지연 청크)의 저작자 표시 링크·오류 안내 문서 주소. 표시는 proOptions.hideAttribution 으로 끄고 요청하지 않는다.
+// 조직도 청크(assets/OrgGraph-*)에서만 허용한다.
+ALLOWED_URL_STRINGS.push(
+  ...['https://reactflow.dev', 'https://reactflow.dev?utm_source=attribution'].map((exact) => ({
+    exact,
+    file: /^assets\/OrgGraph-[\w-]+\.js$/,
+    why: 'React Flow 저작자 표시·오류 안내 문자열(표시 끔, 요청 안 함)',
+  })),
+);
+
 // pdf.js(심평원 PDF 자동 해제, 지연 청크)의 문자열 URL. 전부 XML 네임스페이스 식별자·라이선스 주석·URL 해석용 기준값이며 요청하지 않는다.
 // 와일드카드 없이 실제 산출물에서 나온 정확한 문자열만, pdf 청크·worker 파일(assets/pdf*)에서만 허용한다. 다른 파일이나 목록 밖 경로는 계속 실패.
 const PDF_FILE = /^assets\/pdf(?:\.worker\.min)?-[\w-]+\.m?js$/;

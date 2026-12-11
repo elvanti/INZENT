@@ -59,6 +59,14 @@ describe('빌드 산출물', () => {
   it('pdf.worker의 정확한 XML 네임스페이스는 통과', () =>
     expect(checkDist(dist({ 'assets/pdf.worker.min-AbC1.mjs': 'x("http://ns.adobe.com/xdp/")' }))).toEqual([]));
   it('정상 산출물은 통과(허용 목록 문자열 포함)', () => expect(checkDist(dist({}))).toEqual([]));
+  it('React Flow 주소 문자열은 조직도 청크에서만, 정확한 문자열만 허용', () => {
+    const rf = 'x("https://reactflow.dev");y("https://reactflow.dev?utm_source=attribution")';
+    expect(checkDist(dist({ 'assets/OrgGraph-AbC1.js': rf }))).toEqual([]);
+    expect(checkDist(dist({ 'assets/other-AbC1.js': 'x("https://reactflow.dev")' })).join()).toMatch(/reactflow\.dev/);
+    expect(checkDist(dist({ 'assets/OrgGraph-AbC1.js': 'x("https://reactflow.dev/pro")' })).join()).toMatch(
+      /reactflow\.dev\/pro/,
+    );
+  });
   it('정규식 리터럴 속 // 는 주소가 아니다', () =>
     expect(checkDist(dist({ 'assets/a.js': 'return/^https?:\\/\\//i.test(e)' }))).toEqual([]));
   it.each([
