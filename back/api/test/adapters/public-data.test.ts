@@ -58,7 +58,7 @@ const HOSPITAL_XML = `<?xml version="1.0" encoding="UTF-8"?><response><header><r
 <estbDd>20110309</estbDd><hospUrl>http://hospital.example</hospUrl><postNo>02053</postNo><sgguCdNm>가짜구</sgguCdNm><sidoCdNm>서울</sidoCdNm>
 <telno>02-0000-0000</telno><XPos>127.09</XPos><YPos>37.61</YPos><yadmNm>가짜의료원 &amp; 센터</yadmNm><ykiho>JDQ4MTg4MSM1MSMk</ykiho></item>
 <item><yadmNm>열쇠 없음</yadmNm></item></items><numOfRows>20</numOfRows><pageNo>1</pageNo><totalCount>31</totalCount></body></response>`;
-const PHARMACY_XML = `<response><header><resultCode>00</resultCode></header><body><items><item><addr>서울특별시 가짜구 1층</addr><clCdNm>약국</clCdNm>
+const PHARMACY_XML = `<response><header><resultCode>00</resultCode></header><body><items><item><addr>서울특별시 가짜구 1층</addr><clCdNm>약국</clCdNm><distance>.5478450769582605437588497466708942455</distance>
 <telno>02-1111-1111</telno><yadmNm>가짜건강약국</yadmNm><ykiho>PHARM1</ykiho></item></items><totalCount>1</totalCount></body></response>`;
 
 describe('병원·약국 응답 해석', () => {
@@ -75,13 +75,20 @@ describe('병원·약국 응답 해석', () => {
           postNo: '02053',
           openedOn: '20110309',
           doctors: 227,
+          distance: null,
         },
       ],
       total: 31,
     });
   });
   it('약국 XML: 의사 수·홈페이지가 없으면 null·빈 칸', () => {
-    expect(parseFacilityXml(PHARMACY_XML, 'pharmacy').items[0]).toMatchObject({ name: '가짜건강약국', kind: '약국', homepage: '', doctors: null });
+    expect(parseFacilityXml(PHARMACY_XML, 'pharmacy').items[0]).toMatchObject({
+      name: '가짜건강약국',
+      kind: '약국',
+      homepage: '',
+      doctors: null,
+      distance: 1, // 업체 예시의 '.5478…'(m)를 반올림
+    });
   });
   it('결과 코드 오류·게이트웨이 오류(returnReasonCode)·형식 오류', () => {
     expect(() => parseFacilityXml('<response><header><resultCode>22</resultCode></header></response>', 'hospital')).toThrow(
@@ -152,6 +159,11 @@ describe('DataGoKrClient 요청', () => {
     expect(urls[0]!.pathname).toBe('/B551182/pharmacyInfoService/getParmacyBasisList');
     expect(Object.fromEntries(urls[0]!.searchParams)).toEqual({ serviceKey: 'K', pageNo: '1', numOfRows: '20', yadmNm: '가짜' });
     expect(r.total).toBe(1);
+  });
+  it('내 주변: xPos = 경도, yPos = 위도(소수 6자리), 반경(m)', async () => {
+    const { urls, f } = capture(PHARMACY_XML);
+    await new DataGoKrClient('K', f).searchPharmacies({ near: { lat: 37.60765568913871, lng: 127.0965441345503, radius: 500 }, page: 1 });
+    expect(Object.fromEntries(urls[0]!.searchParams)).toMatchObject({ xPos: '127.096544', yPos: '37.607656', radius: '500' });
   });
   it('본문 읽기 중 끊겨도(헤더 뒤 연결 종료) PublicDataError(network)', async () => {
     const broken = (async () => {

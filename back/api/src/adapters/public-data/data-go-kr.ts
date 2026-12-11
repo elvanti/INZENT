@@ -38,14 +38,20 @@ export interface FacilityHit {
   postNo: string;
   openedOn: string;
   doctors: number | null;
+  /** 좌표로 찾았을 때 그 점에서 떨어진 거리(m). 업체 응답 예시(약국 v1.2)로 단위가 미터임을 확인했다 */
+  distance: number | null;
 }
-/** 병원·약국 검색 조건. 지역은 시도 코드(심평원 6자리)·읍면동 이름, 병원만 종별·진료과목 */
+/**
+ * 병원·약국 검색 조건. 지역은 시도 코드(심평원 6자리)·읍면동 이름, 병원만 종별·진료과목.
+ * near 는 설계사 브라우저가 준 위치(위도·경도·반경 m). 업체로만 넘기고 저장·로그하지 않는다.
+ */
 export interface FacilityQuery {
   name?: string;
   sido?: string;
   emdong?: string;
   kind?: string;
   dept?: string;
+  near?: { lat: number; lng: number; radius: number };
   page: number;
 }
 
@@ -102,6 +108,7 @@ export function parseFacilityXml(xml: string, what: string): SearchPage<Facility
     .map((m) => {
       const it = m[1]!;
       const doctors = tag(it, 'drTotCnt');
+      const distance = tag(it, 'distance');
       return {
         id: tag(it, 'ykiho'),
         name: tag(it, 'yadmNm'),
@@ -112,6 +119,7 @@ export function parseFacilityXml(xml: string, what: string): SearchPage<Facility
         postNo: tag(it, 'postNo'),
         openedOn: tag(it, 'estbDd'),
         doctors: doctors && Number.isFinite(Number(doctors)) ? Number(doctors) : null,
+        distance: distance && Number.isFinite(Number(distance)) ? Math.round(Number(distance)) : null,
       };
     })
     .filter((f) => f.id && f.name);
@@ -234,6 +242,12 @@ export class DataGoKrClient implements PublicDataClient {
     if (q.emdong) params.emdongNm = q.emdong.trim();
     if (q.kind) params.clCd = q.kind;
     if (q.dept) params.dgsbjtCd = q.dept;
+    // 업체 좌표: xPos = 경도, yPos = 위도
+    if (q.near) {
+      params.xPos = q.near.lng.toFixed(6);
+      params.yPos = q.near.lat.toFixed(6);
+      params.radius = String(q.near.radius);
+    }
     return parseFacilityXml(await this.text(await this.get(url, params)), what);
   }
 

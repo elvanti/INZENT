@@ -4,10 +4,15 @@ import { HIRA_DEPARTMENTS, HIRA_HOSPITAL_KINDS, HIRA_SIDO, type CodeOption } fro
 import { Badge, Button, Notice, Panel, Select, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { useSearchHospitalsQuery, useSearchPharmaciesQuery } from '../api';
+import { currentPosition, type LocateFailure } from '../browser';
 import {
+  DEFAULT_RADIUS,
+  distanceText,
   EMPTY_FILTER,
   homepageHref,
   isNarrowed,
+  locateErrorText,
+  NEAR_RADII,
   openedText,
   telHref,
   toArgs,
@@ -21,6 +26,7 @@ const opts = (list: readonly CodeOption[]) => list.map((o) => ({ value: o.code, 
 const SIDO = opts(HIRA_SIDO);
 const KINDS = opts(HIRA_HOSPITAL_KINDS);
 const DEPTS = opts(HIRA_DEPARTMENTS);
+const RADII = NEAR_RADII.map((r) => ({ value: String(r), label: r < 1000 ? `${r}m` : `${r / 1000}km` }));
 
 type What = 'hospital' | 'pharmacy';
 const NOUN: Record<What, string> = { hospital: '병원', pharmacy: '약국' };
@@ -36,11 +42,12 @@ export function FacilitySearch({ what }: { what: What }) {
   const res = what === 'hospital' ? hospitals : pharmacies;
   const noun = NOUN[what];
 
+  const [radius, setRadius] = useState(DEFAULT_RADIUS);
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState<string | null>(null);
+
   const set = (k: keyof FacilityFilter) => (v: string) => setDraft((d) => ({ ...d, [k]: v }));
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!isNarrowed(draft)) return;
-    const next = { ...draft };
+  const run = (next: FacilityFilter) => {
     // 같은 조건·같은 쪽을 다시 찾으면 상태가 그대로라 새 요청이 없다(실패 뒤 다시 찾기) → 직접 다시 부른다
     if (filter && p === 1 && JSON.stringify(next) === JSON.stringify(filter)) void res.refetch();
     else {
@@ -48,6 +55,25 @@ export function FacilitySearch({ what }: { what: What }) {
       setP(1);
     }
   };
+  // [찾기]는 지역·이름 조건으로(내 위치는 뺀다)
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (isNarrowed(draft)) run({ ...draft });
+  };
+  // [내 주변 찾기]는 지금 적어 둔 이름·종별·진료과목에 내 위치를 더한다(시도·읍면동은 위치와 겹쳐 뺀다)
+  const searchNear = async () => {
+    setLocateError(null);
+    setLocating(true);
+    try {
+      const at = await currentPosition();
+      run({ ...draft, sido: '', emdong: '', near: { ...at, radius } });
+    } catch (f) {
+      setLocateError(locateErrorText(f as LocateFailure));
+    } finally {
+      setLocating(false);
+    }
+  };
+  const near = filter?.near;
 
   return (
     <>
@@ -85,6 +111,27 @@ export function FacilitySearch({ what }: { what: What }) {
           </Button>
         </form>
         <p className={page.note}>이름·시도·읍면동 중 하나는 넣어 주세요.</p>
+        <div className={styles.nearRow}>
+          <Select
+            label="내 주변 반경"
+            placeholder="반경"
+            options={RADII}
+            value={String(radius)}
+            onValueChange={(v) => v && setRadius(Number(v))}
+          />
+          <Button variant="secondary" loading={locating} onClick={() => void searchNear()}>
+            내 주변 찾기
+          </Button>
+        </div>
+        <p className={page.note}>
+          내 주변 찾기는 브라우저 위치를 씁니다. 위치는 이번 검색에만 쓰고 저장하지 않습니다
+          {what === 'hospital' ? '(이름·종별·진료과목은 함께 적용)' : '(이름은 함께 적용)'}.
+        </p>
+        {locateError ? (
+          <Notice role="alert" tone="warning">
+            {locateError}
+          </Notice>
+        ) : null}
       </Panel>
       {!filter ? null : res.isError ? (
         <Notice role="alert" tone="danger">
@@ -95,9 +142,16 @@ export function FacilitySearch({ what }: { what: What }) {
           찾는 중…
         </p>
       ) : res.currentData.items.length === 0 ? (
-        <Notice>조건에 맞는 {noun}이 없습니다. 이름을 줄이거나 지역을 넓혀 보세요.</Notice>
+        <Notice>
+          {near
+            ? `내 위치 ${distanceText(near.radius)} 안에 조건에 맞는 ${noun}이 없습니다. 반경을 넓혀 보세요.`
+            : `조건에 맞는 ${noun}이 없습니다. 이름을 줄이거나 지역을 넓혀 보세요.`}
+        </Notice>
       ) : (
-        <Panel title={`검색 결과 ${res.currentData.total.toLocaleString('ko-KR')}곳`} aria-label="검색 결과">
+        <Panel
+          title={`${near ? `내 위치 ${distanceText(near.radius)} 안 ` : '검색 결과 '}${res.currentData.total.toLocaleString('ko-KR')}곳`}
+          aria-label="검색 결과"
+        >
           <ul className={page.list}>
             {res.currentData.items.map((f) => {
               const tel = telHref(f.phone);
@@ -108,6 +162,9 @@ export function FacilitySearch({ what }: { what: What }) {
                   <div className={styles.facilityHead}>
                     <span className={styles.drugName}>{f.name}</span>
                     {f.kind ? <Badge>{f.kind}</Badge> : null}
+                    {near && f.distance !== null ? (
+                      <span className={styles.drugCompany}>{distanceText(f.distance)}</span>
+                    ) : null}
                   </div>
                   <dl className={styles.facilityBody}>
                     {f.address ? (

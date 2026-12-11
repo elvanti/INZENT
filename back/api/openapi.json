@@ -14170,6 +14170,36 @@
           },
           {
             "schema": {
+              "type": "number",
+              "minimum": 33,
+              "maximum": 39
+            },
+            "in": "query",
+            "name": "lat",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "number",
+              "minimum": 124,
+              "maximum": 132
+            },
+            "in": "query",
+            "name": "lng",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "radius",
+            "required": false
+          },
+          {
+            "schema": {
               "default": 1,
               "type": "integer",
               "minimum": 1,
@@ -14294,6 +14324,18 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "distance": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -14305,7 +14347,8 @@
                           "homepage",
                           "postNo",
                           "openedOn",
-                          "doctors"
+                          "doctors",
+                          "distance"
                         ],
                         "additionalProperties": false
                       }
@@ -14379,6 +14422,36 @@
           },
           {
             "schema": {
+              "type": "number",
+              "minimum": 33,
+              "maximum": 39
+            },
+            "in": "query",
+            "name": "lat",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "number",
+              "minimum": 124,
+              "maximum": 132
+            },
+            "in": "query",
+            "name": "lng",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "radius",
+            "required": false
+          },
+          {
+            "schema": {
               "default": 1,
               "type": "integer",
               "minimum": 1,
@@ -14437,6 +14510,18 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "distance": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -14448,7 +14533,8 @@
                           "homepage",
                           "postNo",
                           "openedOn",
-                          "doctors"
+                          "doctors",
+                          "distance"
                         ],
                         "additionalProperties": false
                       }

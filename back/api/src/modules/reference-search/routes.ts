@@ -1,5 +1,6 @@
 // 도구 검색(질병코드·약·병원·약국). 공공데이터포털을 서버에서 대신 부른다(웹 CSP 가 외부 주소를 막고, 인증키를 브라우저에 두지 않으려고).
-// 검색어는 병명·약 이름·기관 이름·지역뿐이라(고객 정보 아님) 저장·감사하지 않는다. 인증키를 아끼려고 사용자당 분당 요청을 제한한다.
+// 검색어는 병명·약 이름·기관 이름·지역뿐이라(고객 정보 아님) 저장·감사하지 않는다.
+// 내 주변 찾기의 좌표(설계사 브라우저 위치)도 업체로 넘기기만 하고 저장·로그하지 않는다. 인증키를 아끼려고 사용자당 분당 요청을 제한한다.
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
@@ -28,10 +29,19 @@ const Drug = z.object({
   sideEffect: z.string(),
   storage: z.string(),
 });
+const NEAR_RADII = [500, 1000, 3000, 5000];
 const PharmacyQuery = z.object({
   name: z.string().trim().min(1).max(50).optional(),
   sido: z.enum(codesOf(HIRA_SIDO)).optional(),
   emdong: z.string().trim().min(1).max(30).optional(),
+  // 내 주변: 위도·경도는 둘 다 있어야 하고 대한민국 범위 안. 반경은 정해진 값만(넓은 반경은 결과가 많아 쓸모없다)
+  lat: z.coerce.number().min(33).max(39).optional(),
+  lng: z.coerce.number().min(124).max(132).optional(),
+  radius: z.coerce
+    .number()
+    .int()
+    .refine((r) => NEAR_RADII.includes(r), '반경은 500·1000·3000·5000m 중 하나입니다.')
+    .optional(),
   page: z.coerce.number().int().min(1).max(100).default(1),
 });
 const HospitalQuery = PharmacyQuery.extend({
@@ -48,11 +58,21 @@ const Facility = z.object({
   postNo: z.string(),
   openedOn: z.string(),
   doctors: z.number().int().nullable(),
+  distance: z.number().int().nullable(),
 });
-/** 이름·시도·읍면동 중 하나는 있어야 한다(조건 없이 전국 목록을 넘기면 쓸모없이 키만 쓴다) */
-const narrowed = (q: FacilityQuery) => {
-  if (!q.name && !q.sido && !q.emdong)
-    throw new HttpError(400, 'search_too_broad', '이름이나 지역(시도·읍면동) 중 하나는 넣어 주세요.');
+type RawQuery = Omit<FacilityQuery, 'near'> & { lat?: number; lng?: number; radius?: number };
+/** 이름·시도·읍면동·내 위치 중 하나는 있어야 한다(조건 없이 전국 목록을 넘기면 쓸모없이 키만 쓴다) */
+const narrowed = ({ lat, lng, radius, ...rest }: RawQuery): FacilityQuery => {
+  if ((lat === undefined) !== (lng === undefined))
+    throw new HttpError(400, 'bad_location', '위치는 위도와 경도를 같이 보내야 합니다.');
+  const q: FacilityQuery =
+    lat !== undefined && lng !== undefined ? { ...rest, near: { lat, lng, radius: radius ?? 1000 } } : rest;
+  if (!q.name && !q.sido && !q.emdong && !q.near)
+    throw new HttpError(
+      400,
+      'search_too_broad',
+      '이름이나 지역(시도·읍면동) 중 하나를 넣거나 내 주변으로 찾아 주세요.',
+    );
   return q;
 };
 const SEARCH_RULE = { max: 60, windowSec: 60 };

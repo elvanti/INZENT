@@ -532,6 +532,9 @@ const injectedRtkApi = api.injectEndpoints({
           name: queryArg.name,
           sido: queryArg.sido,
           emdong: queryArg.emdong,
+          lat: queryArg.lat,
+          lng: queryArg.lng,
+          radius: queryArg.radius,
           page: queryArg.page,
           kind: queryArg.kind,
           dept: queryArg.dept,
@@ -545,6 +548,9 @@ const injectedRtkApi = api.injectEndpoints({
           name: queryArg.name,
           sido: queryArg.sido,
           emdong: queryArg.emdong,
+          lat: queryArg.lat,
+          lng: queryArg.lng,
+          radius: queryArg.radius,
           page: queryArg.page,
         },
       }),
@@ -3150,6 +3156,7 @@ export type SearchHospitalsApiResponse = /** status 200 Default Response */ {
     postNo: string;
     openedOn: string;
     doctors: number | null;
+    distance: number | null;
   }[];
   total: number;
 };
@@ -3174,6 +3181,9 @@ export type SearchHospitalsApiArg = {
     | '390000'
     | '410000';
   emdong?: string;
+  lat?: number;
+  lng?: number;
+  radius?: number;
   page?: number;
   kind?: '11' | '21' | '28' | '29' | '31' | '41' | '51' | '61' | '71' | '72' | '73' | '75' | '92' | '93' | '01';
   dept?:
@@ -3236,6 +3246,7 @@ export type SearchPharmaciesApiResponse = /** status 200 Default Response */ {
     postNo: string;
     openedOn: string;
     doctors: number | null;
+    distance: number | null;
   }[];
   total: number;
 };
@@ -3260,6 +3271,9 @@ export type SearchPharmaciesApiArg = {
     | '390000'
     | '410000';
   emdong?: string;
+  lat?: number;
+  lng?: number;
+  radius?: number;
   page?: number;
 };
 export type ListLegalDocumentsApiResponse = /** status 200 Default Response */ {

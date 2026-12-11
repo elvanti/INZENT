@@ -35,7 +35,7 @@ const fake: PublicDataClient = {
     calls.push(`h:${JSON.stringify(q)}`);
     return {
       items: [
-        { id: 'H1', name: '가짜병원', kind: '병원', address: '서울 가짜구', phone: '02-0', homepage: '', postNo: '', openedOn: '', doctors: 3 },
+        { id: 'H1', name: '가짜병원', kind: '병원', address: '서울 가짜구', phone: '02-0', homepage: '', postNo: '', openedOn: '', doctors: 3, distance: null },
       ],
       total: 1,
     };
@@ -105,6 +105,22 @@ describe('GET /v1/tools/hospitals·pharmacies', () => {
     expect((await get('/v1/tools/pharmacies')).statusCode).toBe(400);
     expect((await get('/v1/tools/hospitals?sido=999999')).statusCode).toBe(400);
     expect((await get('/v1/tools/hospitals?sido=110000&dept=99')).statusCode).toBe(400);
+    expect(calls).toEqual([]);
+  });
+  it('내 주변: 위도·경도·반경을 near 로 묶어 넘기고(반경 없으면 1km), 위치만으로도 찾는다', async () => {
+    calls.length = 0;
+    expect((await get('/v1/tools/pharmacies?lat=37.5&lng=127.03&radius=500')).statusCode).toBe(200);
+    expect((await get('/v1/tools/hospitals?lat=37.5&lng=127.03&dept=05')).statusCode).toBe(200);
+    expect(calls).toEqual([
+      'p:{"page":1,"near":{"lat":37.5,"lng":127.03,"radius":500}}',
+      'h:{"page":1,"dept":"05","near":{"lat":37.5,"lng":127.03,"radius":1000}}',
+    ]);
+  });
+  it('내 주변: 위도·경도 하나만, 국내 범위 밖, 정해지지 않은 반경은 400', async () => {
+    calls.length = 0;
+    expect((await get('/v1/tools/pharmacies?lat=37.5')).json().error.code).toBe('bad_location');
+    expect((await get('/v1/tools/pharmacies?lat=51.5&lng=-0.1')).statusCode).toBe(400);
+    expect((await get('/v1/tools/pharmacies?lat=37.5&lng=127&radius=20000')).statusCode).toBe(400);
     expect(calls).toEqual([]);
   });
   it('로그인 없음 401, 인증키 없으면 503', async () => {

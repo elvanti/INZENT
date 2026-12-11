@@ -99,3 +99,10 @@
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
+/* 내 주변: 반경 선택 + 버튼 */
+.nearRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gap-8);
+}

@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 // 도구: 단리 계산기·질병코드 검색·약 검색·병원 찾기·약국 찾기·간병인 찾기(자리)
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { fakeApi, renderApp, signedIn } from './app-harness';
 import { SimpleInterestPage } from '../src/features/simple-interest';
-import { homepageHref, openedText, telHref, toArgs, EMPTY_FILTER } from '../src/features/reference-search/model/facility';
+import { distanceText, homepageHref, openedText, telHref, toArgs, EMPTY_FILTER } from '../src/features/reference-search/model/facility';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 const enc = encodeURIComponent;
 
 describe('단리 계산기', () => {
@@ -165,6 +168,45 @@ describe('병원·약국 찾기', () => {
     fireEvent.click(screen.getByRole('button', { name: '찾기' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/공공데이터포털 인증키 등록/);
   });
+  /** navigator.geolocation 흉내: ok 면 그 좌표, 아니면 그 오류 코드(1 = 권한 거부) */
+  const geo = (r: { lat: number; lng: number } | { code: number }) => {
+    const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>((ok, fail) =>
+      'code' in r
+        ? fail!({ code: r.code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: '' } as GeolocationPositionError)
+        : ok({ coords: { latitude: r.lat, longitude: r.lng } } as GeolocationPosition),
+    );
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { geolocation: { getCurrentPosition } }));
+    return getCurrentPosition;
+  };
+  it('내 주변: 위치(소수 넷째 자리로 줄임)·반경과 적어 둔 진료과목으로 찾고, 거리를 보인다. 시도·읍면동은 빼고 보낸다', async () => {
+    signedIn();
+    const pos = geo({ lat: 37.123456, lng: 127.987654 });
+    const api = fakeApi({
+      [`GET /v1/tools/hospitals?lat=37.1235&lng=127.9877&radius=3000&page=1&dept=05`]: () => [
+        200,
+        { items: [{ ...hospital, distance: 1234 }, { ...hospital, id: 'H2', name: '가까운의원', distance: 350 }], total: 2 },
+      ],
+    });
+    renderApp('/tools/hospital');
+    fireEvent.change(await screen.findByLabelText('읍면동'), { target: { value: '가짜동' } });
+    fireEvent.change(screen.getByLabelText('진료과목'), { target: { value: '05' } });
+    fireEvent.change(screen.getByLabelText('내 주변 반경'), { target: { value: '3000' } });
+    fireEvent.click(screen.getByRole('button', { name: '내 주변 찾기' }));
+    expect(await screen.findByText('내 위치 3km 안 2곳')).toBeTruthy();
+    expect(screen.getByText('1.2km')).toBeTruthy();
+    expect(screen.getByText('350m')).toBeTruthy();
+    expect(pos.mock.calls[0]![2]).toMatchObject({ enableHighAccuracy: false });
+    expect(api.calls.filter((c) => c.key.includes('/tools/hospitals'))).toHaveLength(1); // 읍면동(가짜동)은 보내지 않았다
+  });
+  it('내 주변: 위치 권한을 거부하면 지역으로 찾으라는 안내, 검색은 하지 않는다', async () => {
+    signedIn();
+    geo({ code: 1 });
+    const api = fakeApi({});
+    renderApp('/tools/pharmacy');
+    fireEvent.click(await screen.findByRole('button', { name: '내 주변 찾기' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/위치 사용이 허용되지 않았습니다/);
+    expect(api.calls.filter((c) => c.key.includes('/tools/pharmacies'))).toEqual([]);
+  });
   it('표시 손질: 홈페이지는 http(s)·www 만, 개설일·전화 링크, 빈 조건은 빼고 넘긴다', () => {
     expect(homepageHref('https://a.example/x')).toBe('https://a.example/x');
     expect(homepageHref('www.a.example')).toBe('http://www.a.example');
@@ -174,6 +216,8 @@ describe('병원·약국 찾기', () => {
     expect(telHref('02) 123-4567')).toBe('tel:021234567');
     expect(telHref('-')).toBeNull();
     expect(toArgs({ ...EMPTY_FILTER, name: ' 가 ', kind: '11' }, 2)).toEqual({ page: 2, name: '가', kind: '11' });
+    expect(toArgs({ ...EMPTY_FILTER, near: { lat: 37.5, lng: 127, radius: 500 } }, 1)).toEqual({ page: 1, lat: 37.5, lng: 127, radius: 500 });
+    expect([0, 999, 1000, 1234, 12_345].map(distanceText)).toEqual(['0m', '999m', '1km', '1.2km', '12km']);
   });
 });
 

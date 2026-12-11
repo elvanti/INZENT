@@ -6,7 +6,7 @@ import { FacilitySearch } from './components/FacilitySearch';
 export function PharmacySearchPage() {
   return (
     <div className={page.stack}>
-      <PageHeader title="약국 찾기" description="이름이나 지역(시도·읍면동)으로 약국을 찾습니다." />
+      <PageHeader title="약국 찾기" description="이름·지역(시도·읍면동)이나 내 주변으로 약국을 찾습니다." />
       <FacilitySearch what="pharmacy" />
     </div>
   );
