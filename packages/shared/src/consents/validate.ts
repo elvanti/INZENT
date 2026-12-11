@@ -61,6 +61,8 @@ export function validateConsentRecord(record: ConsentRecord, documents: ConsentD
   if (record.method === 'paper_upload') {
     if (!record.evidenceFileId)
       issues.push({ code: 'missing_evidence', message: '종이 동의서는 스캔 파일이 있어야 합니다.' });
+  } else if (record.method === 'untact_link' && record.unclaimedRequestId) {
+    // 미청구 조회 링크에서 받은 동의: 근거는 확인 통과한 링크(DB 트리거가 같은 고객·발급자인지 본다)
   } else if (!record.signatureId) {
     issues.push({ code: 'missing_signature', message: '서명으로 받은 동의는 서명 기록이 있어야 합니다.' });
   }

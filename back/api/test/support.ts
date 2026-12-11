@@ -110,8 +110,12 @@ export async function startTestApp(
     bodies?: unknown[];
     /** 보험사 원본 양식 PDF 찾기(form-pdfs) */
     formPdf?: AuthDeps['formPdf'];
+    /** 공공데이터포털 검색(질병코드·약) 가짜 */
+    publicData?: AuthDeps['publicData'];
     /** 팩스 업체(가짜 팝빌). 주면 조직 설정 키와 상관없이 모든 조직이 이 업체를 쓴다(설정 저장은 따로 해야 한다) */
     faxVendor?: FaxVendor;
+    /** CODEF 조회 가짜. 없으면 미청구 중계 경로가 503 */
+    codef?: AuthDeps['codef'];
   } = {},
 ): Promise<TestApp> {
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
@@ -138,6 +142,8 @@ export async function startTestApp(
     mailer: opts.mailer ?? { send: async (m) => (mails.push(m), { messageId: String(mails.length) }) },
     objectStore: new FakeObjectStore(),
     ...(opts.formPdf && { formPdf: opts.formPdf }),
+    ...(opts.publicData && { publicData: opts.publicData }),
+    ...(opts.codef && { codef: opts.codef }),
     ...(opts.faxVendor && {
       faxVendors: new TenantFaxVendors(new LocalKeyProvider(randomBytes(32)), () => opts.faxVendor!),
     }),
@@ -259,6 +265,16 @@ export async function orgWithKeyedPlanner(t: TestApp, tag: string): Promise<{ te
 /** 소유자 기기 전부에 래핑한 새 DEK + 봉투 */
 export async function encryptFor(t: TestApp, token: string, tenantId: string, ownerUserId: string, plaintext: Uint8Array, fieldTypeId: number) {
   const rk = (await t.app.inject({ method: 'GET', url: `/v1/recipient-keys?ownerUserId=${ownerUserId}`, headers: bearer(token) })).json();
+  return sealForKeys(rk, tenantId, plaintext, fieldTypeId);
+}
+
+/** 받은 수신자 키(recipient-keys·공개 링크 keys 응답 모양) 전부에 래핑한 새 DEK + 봉투 */
+export async function sealForKeys(
+  rk: { generation: number; keys: { deviceKeyId: string; alg: string; publicKey: string }[] },
+  tenantId: string,
+  plaintext: Uint8Array,
+  fieldTypeId: number,
+) {
   const dek = await createDataKey(uuidV7());
   const wraps = [];
   for (const k of rk.keys) {
@@ -266,5 +282,5 @@ export async function encryptFor(t: TestApp, token: string, tenantId: string, ow
     wraps.push({ deviceKeyId: k.deviceKeyId, alg: w.alg, enc: b64(w.enc), wrappedDek: b64(w.wrappedDek) });
   }
   const envelope = await encryptField(dek, { tenantId, fieldTypeId }, plaintext);
-  return { dek, dataKey: { id: dek.id, generation: rk.generation as number, wraps }, envelope };
+  return { dek, dataKey: { id: dek.id, generation: rk.generation, wraps }, envelope };
 }

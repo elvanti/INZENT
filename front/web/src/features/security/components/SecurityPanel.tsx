@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, MaskedText, Notice, Panel, TextField } from '@inzent/ui';
+import QRCode from 'qrcode';
+import { Badge, Button, MaskedText, Notice, Panel, QrCode, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { apiErrorOf, authApi } from '../../../platform/api';
 import { keystore } from '../../../platform/keystore';
@@ -9,6 +10,9 @@ import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { deviceState, registerThisDeviceFirst, type DeviceState } from '../flows';
 import { useStepUp } from './StepUp';
 import styles from './security.module.css';
+
+// QrCode 의 effect 의존성이라 모듈에서 한 번만 만든다
+const toDataUrl = (t: string) => QRCode.toDataURL(t, { margin: 1, width: 192 });
 
 /** 보안 설정: 2단계 인증(TOTP) 등록·복구 코드, 이 기기의 암호 키 등록. 둘 다 있어야 고객 민감 정보를 다룰 수 있다 */
 export function SecurityPanel() {
@@ -81,11 +85,11 @@ function TotpSection() {
       ) : setup ? (
         <form className={page.stack} onSubmit={confirm} noValidate>
           <p className={page.muted}>
-            인증 앱(Google Authenticator 등)에서 &lsquo;설정 키 입력&rsquo;을 고르고 아래 키를 넣은 뒤, 앱에 뜬 6자리
-            코드를 입력하세요.
+            인증 앱(Google Authenticator 등)으로 아래 QR 코드를 찍은 뒤, 앱에 뜬 6자리 코드를 입력하세요.
           </p>
+          <QrCode text={setup.otpauthUri} toDataUrl={toDataUrl} alt="인증 앱 등록용 QR 코드" />
           <span id="totp-key-label" className={page.label}>
-            설정 키
+            QR을 찍을 수 없으면 앱에서 &lsquo;설정 키 입력&rsquo;을 고르고 이 키를 넣으세요
           </span>
           <MaskedText labelledBy="totp-key-label" className={page.secret}>
             {setup.secret.replace(/(.{4})/g, '$1 ').trim()}

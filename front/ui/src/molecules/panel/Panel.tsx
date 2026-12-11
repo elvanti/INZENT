@@ -10,6 +10,8 @@ export type PanelProps = Omit<HTMLAttributes<HTMLElement>, 'title'> &
     actions?: ReactNode;
     /** 제목 수준. 화면 제목(h1) 아래 구역은 2, 패널 안 패널은 3 */
     headingLevel?: 2 | 3;
+    /** 다른 패널 안에 넣을 때: 테두리·바탕·안쪽 여백 없이 제목과 내용만 */
+    plain?: boolean;
     /** form 이면 패널 전체가 폼이다(onSubmit·noValidate 를 그대로 넘긴다) */
     as?: 'section' | 'div' | 'nav' | 'article' | 'form';
   };
@@ -19,6 +21,7 @@ export function Panel({
   title,
   actions,
   headingLevel = 2,
+  plain = false,
   as: Tag = 'section',
   className,
   children,
@@ -31,6 +34,7 @@ export function Panel({
   return (
     <Tag
       className={[styles.panel, className].filter(Boolean).join(' ')}
+      data-plain={plain || undefined}
       aria-labelledby={title && (Tag === 'section' || Tag === 'form') && !named ? headingId : undefined}
       {...rest}
     >

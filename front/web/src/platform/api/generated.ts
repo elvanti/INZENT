@@ -7,6 +7,12 @@ const injectedRtkApi = api.injectEndpoints({
     signup: build.mutation<SignupApiResponse, SignupApiArg>({
       query: (queryArg) => ({ url: `/v1/auth/signup`, method: 'POST', body: queryArg.body }),
     }),
+    signupOrg: build.mutation<SignupOrgApiResponse, SignupOrgApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/signup/org`, method: 'POST', body: queryArg.body }),
+    }),
+    signupJoin: build.mutation<SignupJoinApiResponse, SignupJoinApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/signup/join`, method: 'POST', body: queryArg.body }),
+    }),
     login: build.mutation<LoginApiResponse, LoginApiArg>({
       query: (queryArg) => ({ url: `/v1/auth/login`, method: 'POST', body: queryArg.body }),
     }),
@@ -86,6 +92,9 @@ const injectedRtkApi = api.injectEndpoints({
     }),
     deleteCustomer: build.mutation<DeleteCustomerApiResponse, DeleteCustomerApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}`, method: 'DELETE' }),
+    }),
+    putCustomerMedicalNote: build.mutation<PutCustomerMedicalNoteApiResponse, PutCustomerMedicalNoteApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/medical-note`, method: 'PUT', body: queryArg.body }),
     }),
     listClaims: build.query<ListClaimsApiResponse, ListClaimsApiArg>({
       query: (queryArg) => ({
@@ -264,6 +273,13 @@ const injectedRtkApi = api.injectEndpoints({
     addCustomerAccount: build.mutation<AddCustomerAccountApiResponse, AddCustomerAccountApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts`, method: 'POST', body: queryArg.body }),
     }),
+    updateCustomerAccount: build.mutation<UpdateCustomerAccountApiResponse, UpdateCustomerAccountApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/customers/${queryArg.id}/accounts/${queryArg.accountId}`,
+        method: 'PUT',
+        body: queryArg.body,
+      }),
+    }),
     deleteCustomerAccount: build.mutation<DeleteCustomerAccountApiResponse, DeleteCustomerAccountApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/accounts/${queryArg.accountId}`, method: 'DELETE' }),
     }),
@@ -363,6 +379,31 @@ const injectedRtkApi = api.injectEndpoints({
     revokeSigningLink: build.mutation<RevokeSigningLinkApiResponse, RevokeSigningLinkApiArg>({
       query: (queryArg) => ({ url: `/v1/signing-links/${queryArg.id}/revoke`, method: 'POST' }),
     }),
+    issueUnclaimedLink: build.mutation<IssueUnclaimedLinkApiResponse, IssueUnclaimedLinkApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/unclaimed-links`, method: 'POST' }),
+    }),
+    listUnclaimedLinks: build.query<ListUnclaimedLinksApiResponse, ListUnclaimedLinksApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/unclaimed-links` }),
+    }),
+    revokeUnclaimedLink: build.mutation<RevokeUnclaimedLinkApiResponse, RevokeUnclaimedLinkApiArg>({
+      query: (queryArg) => ({ url: `/v1/unclaimed-links/${queryArg.id}/revoke`, method: 'POST' }),
+    }),
+    getUnclaimedDecisions: build.query<GetUnclaimedDecisionsApiResponse, GetUnclaimedDecisionsApiArg>({
+      query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/unclaimed-decisions` }),
+    }),
+    putUnclaimedDecisions: build.mutation<PutUnclaimedDecisionsApiResponse, PutUnclaimedDecisionsApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/customers/${queryArg.id}/unclaimed-decisions`,
+        method: 'PUT',
+        body: queryArg.body,
+      }),
+    }),
+    getCoupons: build.query<GetCouponsApiResponse, GetCouponsApiArg>({
+      query: () => ({ url: `/v1/coupons` }),
+    }),
+    distributeCoupons: build.mutation<DistributeCouponsApiResponse, DistributeCouponsApiArg>({
+      query: (queryArg) => ({ url: `/v1/coupons/distribute`, method: 'POST', body: queryArg.body }),
+    }),
     listAssistantAssignments: build.query<ListAssistantAssignmentsApiResponse, ListAssistantAssignmentsApiArg>({
       query: () => ({ url: `/v1/tenant/assistant-assignments` }),
     }),
@@ -381,6 +422,77 @@ const injectedRtkApi = api.injectEndpoints({
     revokeSupportAccess: build.mutation<RevokeSupportAccessApiResponse, RevokeSupportAccessApiArg>({
       query: (queryArg) => ({ url: `/v1/tenant/support-access/${queryArg.id}/revoke`, method: 'POST' }),
     }),
+    previewJoinCode: build.query<PreviewJoinCodeApiResponse, PreviewJoinCodeApiArg>({
+      query: (queryArg) => ({ url: `/v1/join/${queryArg.code}` }),
+    }),
+    listJoinParentCandidates: build.query<ListJoinParentCandidatesApiResponse, ListJoinParentCandidatesApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/join/${queryArg.code}/members`,
+        params: {
+          teamId: queryArg.teamId,
+        },
+      }),
+    }),
+    listMyJoinRequests: build.query<ListMyJoinRequestsApiResponse, ListMyJoinRequestsApiArg>({
+      query: () => ({ url: `/v1/me/join-requests` }),
+    }),
+    requestJoin: build.mutation<RequestJoinApiResponse, RequestJoinApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/join-requests`, method: 'POST', body: queryArg.body }),
+    }),
+    getOrganization: build.query<GetOrganizationApiResponse, GetOrganizationApiArg>({
+      query: () => ({ url: `/v1/org` }),
+    }),
+    updateOrganization: build.mutation<UpdateOrganizationApiResponse, UpdateOrganizationApiArg>({
+      query: (queryArg) => ({ url: `/v1/org`, method: 'PATCH', body: queryArg.body }),
+    }),
+    rotateJoinCode: build.mutation<RotateJoinCodeApiResponse, RotateJoinCodeApiArg>({
+      query: () => ({ url: `/v1/org/join-code/rotate`, method: 'POST' }),
+    }),
+    getOrgChart: build.query<GetOrgChartApiResponse, GetOrgChartApiArg>({
+      query: () => ({ url: `/v1/org/chart` }),
+    }),
+    listJoinRequests: build.query<ListJoinRequestsApiResponse, ListJoinRequestsApiArg>({
+      query: () => ({ url: `/v1/org/join-requests` }),
+    }),
+    approveJoinRequests: build.mutation<ApproveJoinRequestsApiResponse, ApproveJoinRequestsApiArg>({
+      query: (queryArg) => ({ url: `/v1/org/join-requests/approve`, method: 'POST', body: queryArg.body }),
+    }),
+    rejectJoinRequests: build.mutation<RejectJoinRequestsApiResponse, RejectJoinRequestsApiArg>({
+      query: (queryArg) => ({ url: `/v1/org/join-requests/reject`, method: 'POST', body: queryArg.body }),
+    }),
+    placeMember: build.mutation<PlaceMemberApiResponse, PlaceMemberApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/org/members/${queryArg.userId}/placement`,
+        method: 'PUT',
+        body: queryArg.body,
+      }),
+    }),
+    setMemberOffice: build.mutation<SetMemberOfficeApiResponse, SetMemberOfficeApiArg>({
+      query: (queryArg) => ({ url: `/v1/org/members/${queryArg.userId}/office`, method: 'PUT', body: queryArg.body }),
+    }),
+    createTeam: build.mutation<CreateTeamApiResponse, CreateTeamApiArg>({
+      query: (queryArg) => ({ url: `/v1/org/teams`, method: 'POST', body: queryArg.body }),
+    }),
+    updateTeam: build.mutation<UpdateTeamApiResponse, UpdateTeamApiArg>({
+      query: (queryArg) => ({ url: `/v1/org/teams/${queryArg.teamId}`, method: 'PATCH', body: queryArg.body }),
+    }),
+    deleteTeam: build.mutation<DeleteTeamApiResponse, DeleteTeamApiArg>({
+      query: (queryArg) => ({ url: `/v1/org/teams/${queryArg.teamId}`, method: 'DELETE' }),
+    }),
+    appointTeamLeader: build.mutation<AppointTeamLeaderApiResponse, AppointTeamLeaderApiArg>({
+      query: (queryArg) => ({ url: `/v1/org/teams/${queryArg.teamId}/leader`, method: 'PUT', body: queryArg.body }),
+    }),
+    getOrgStats: build.query<GetOrgStatsApiResponse, GetOrgStatsApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/org/stats`,
+        params: {
+          metric: queryArg.metric,
+          from: queryArg['from'],
+          to: queryArg.to,
+          teamId: queryArg.teamId,
+        },
+      }),
+    }),
     listInsurers: build.query<ListInsurersApiResponse, ListInsurersApiArg>({
       query: (queryArg) => ({
         url: `/v1/insurers`,
@@ -394,6 +506,24 @@ const injectedRtkApi = api.injectEndpoints({
     }),
     getClaimFormLayoutPdf: build.query<GetClaimFormLayoutPdfApiResponse, GetClaimFormLayoutPdfApiArg>({
       query: (queryArg) => ({ url: `/v1/claim-form-layouts/${queryArg.id}/pdf` }),
+    }),
+    searchDiseases: build.query<SearchDiseasesApiResponse, SearchDiseasesApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/tools/diseases`,
+        params: {
+          q: queryArg.q,
+          page: queryArg.page,
+        },
+      }),
+    }),
+    searchDrugs: build.query<SearchDrugsApiResponse, SearchDrugsApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/tools/drugs`,
+        params: {
+          q: queryArg.q,
+          page: queryArg.page,
+        },
+      }),
     }),
     listLegalDocuments: build.query<ListLegalDocumentsApiResponse, ListLegalDocumentsApiArg>({
       query: () => ({ url: `/v1/legal/documents` }),
@@ -425,6 +555,33 @@ export type SignupApiArg = {
     email: string;
     password: string;
     name: string;
+  };
+};
+export type SignupOrgApiResponse = /** status 201 Default Response */ {
+  userId: string;
+  tenantId: string;
+  joinCode: string;
+};
+export type SignupOrgApiArg = {
+  body: {
+    email: string;
+    password: string;
+    name: string;
+    orgName: string;
+  };
+};
+export type SignupJoinApiResponse = /** status 201 Default Response */ {
+  userId: string;
+  tenantId: string;
+};
+export type SignupJoinApiArg = {
+  body: {
+    email: string;
+    password: string;
+    name: string;
+    code: string;
+    teamId?: string | null;
+    parentUserId?: string | null;
   };
 };
 export type LoginApiResponse =
@@ -510,7 +667,7 @@ export type GetMeApiResponse = /** status 200 Default Response */ {
     tenantId: string;
     tenantName: string;
     kind: string;
-    role: 'owner' | 'admin' | 'planner' | 'assistant';
+    role: 'owner' | 'admin' | 'team_lead' | 'planner' | 'assistant';
   }[];
   security: {
     totpEnabled: boolean;
@@ -549,19 +706,19 @@ export type ListMembersApiResponse = /** status 200 Default Response */ {
     userId: string;
     name: string;
     email: string;
-    role: 'owner' | 'admin' | 'planner' | 'assistant';
+    role: 'owner' | 'admin' | 'team_lead' | 'planner' | 'assistant';
     status: string;
   }[];
 };
 export type ListMembersApiArg = void;
 export type ChangeMemberRoleApiResponse = /** status 200 Default Response */ {
   userId: string;
-  role: 'owner' | 'admin' | 'planner' | 'assistant';
+  role: 'owner' | 'admin' | 'team_lead' | 'planner' | 'assistant';
 };
 export type ChangeMemberRoleApiArg = {
   userId: string;
   body: {
-    role: 'owner' | 'admin' | 'planner' | 'assistant';
+    role: 'owner' | 'admin' | 'team_lead' | 'planner' | 'assistant';
   };
 };
 export type CreateInvitationApiResponse = /** status 201 Default Response */ {
@@ -634,6 +791,8 @@ export type CreateCustomerApiResponse = /** status 201 Default Response */ {
   isDriver: boolean | null;
   drivingType: ('commercial' | 'private' | 'none') | null;
   memo: string | null;
+  medicalNote: string | null;
+  medicalNoteLegacy: boolean;
   createdVia: string;
   version: number;
   updatedAt: string;
@@ -669,6 +828,8 @@ export type GetCustomerApiResponse = /** status 200 Default Response */ {
   isDriver: boolean | null;
   drivingType: ('commercial' | 'private' | 'none') | null;
   memo: string | null;
+  medicalNote: string | null;
+  medicalNoteLegacy: boolean;
   createdVia: string;
   version: number;
   updatedAt: string;
@@ -697,6 +858,8 @@ export type UpdateCustomerApiResponse = /** status 200 Default Response */ {
   isDriver: boolean | null;
   drivingType: ('commercial' | 'private' | 'none') | null;
   memo: string | null;
+  medicalNote: string | null;
+  medicalNoteLegacy: boolean;
   createdVia: string;
   version: number;
   updatedAt: string;
@@ -713,6 +876,40 @@ export type UpdateCustomerApiArg = {
 export type DeleteCustomerApiResponse = unknown;
 export type DeleteCustomerApiArg = {
   id: string;
+};
+export type PutCustomerMedicalNoteApiResponse = /** status 200 Default Response */ {
+  id: string;
+  ownerUserId: string;
+  createdByUserId: string;
+  customerType: string;
+  name: string;
+  phone: string | null;
+  birthDate: string | null;
+  gender: ('M' | 'F') | null;
+  rrnMasked: string;
+  rrnStored: boolean;
+  jobCode: string | null;
+  jobText: string | null;
+  workplaceName: string | null;
+  homeAddress: string | null;
+  homeAddressDetail: string | null;
+  officeAddress: string | null;
+  officeAddressDetail: string | null;
+  isDriver: boolean | null;
+  drivingType: ('commercial' | 'private' | 'none') | null;
+  memo: string | null;
+  medicalNote: string | null;
+  medicalNoteLegacy: boolean;
+  createdVia: string;
+  version: number;
+  updatedAt: string;
+};
+export type PutCustomerMedicalNoteApiArg = {
+  id: string;
+  body: {
+    version: number;
+    medicalNote: string | null;
+  };
 };
 export type ListClaimsApiResponse = /** status 200 Default Response */ {
   items: {
@@ -1461,6 +1658,14 @@ export type ListPoliciesApiResponse = /** status 200 Default Response */ {
       mime: string;
     } | null;
     contractStatus: 'existing' | 'planned';
+    insurerName: string | null;
+    riders:
+      | {
+          name: string;
+          category: string | null;
+          amountKrw: number | null;
+        }[]
+      | null;
     version: number;
     status: string;
     maturityDate: string | null;
@@ -1494,6 +1699,14 @@ export type CreatePolicyApiResponse = /** status 201 Default Response */ {
     mime: string;
   } | null;
   contractStatus: 'existing' | 'planned';
+  insurerName: string | null;
+  riders:
+    | {
+        name: string;
+        category: string | null;
+        amountKrw: number | null;
+      }[]
+    | null;
   version: number;
 };
 export type CreatePolicyApiArg = {
@@ -1514,6 +1727,14 @@ export type CreatePolicyApiArg = {
     paymentTermCode?: string | null;
     paymentTermText?: string | null;
     contractStatus?: 'existing' | 'planned';
+    insurerName?: string | null;
+    riders?:
+      | {
+          name: string;
+          category: string | null;
+          amountKrw: number | null;
+        }[]
+      | null;
   };
 };
 export type UpdatePolicyApiResponse = /** status 200 Default Response */ {
@@ -1538,6 +1759,14 @@ export type UpdatePolicyApiResponse = /** status 200 Default Response */ {
     mime: string;
   } | null;
   contractStatus: 'existing' | 'planned';
+  insurerName: string | null;
+  riders:
+    | {
+        name: string;
+        category: string | null;
+        amountKrw: number | null;
+      }[]
+    | null;
   version: number;
 };
 export type UpdatePolicyApiArg = {
@@ -1558,6 +1787,14 @@ export type UpdatePolicyApiArg = {
     paymentTermCode?: string | null;
     paymentTermText?: string | null;
     contractStatus?: 'existing' | 'planned';
+    insurerName?: string | null;
+    riders?:
+      | {
+          name: string;
+          category: string | null;
+          amountKrw: number | null;
+        }[]
+      | null;
     version: number;
   };
 };
@@ -1587,6 +1824,14 @@ export type SetPolicyCertificateApiResponse = /** status 200 Default Response */
     mime: string;
   } | null;
   contractStatus: 'existing' | 'planned';
+  insurerName: string | null;
+  riders:
+    | {
+        name: string;
+        category: string | null;
+        amountKrw: number | null;
+      }[]
+    | null;
   version: number;
 };
 export type SetPolicyCertificateApiArg = {
@@ -1812,14 +2057,12 @@ export type PutCustomerSensitiveApiResponse = /** status 200 Default Response */
   id: string;
   version: number;
   hasRrn: boolean;
-  hasMedicalNote: boolean;
 };
 export type PutCustomerSensitiveApiArg = {
   id: string;
   body: {
     version: number;
     rrn?: string | null;
-    medicalNote?: string | null;
     dataKey?: {
       id: string;
       generation: number;
@@ -1831,7 +2074,6 @@ export type PutCustomerSensitiveApiArg = {
       }[];
     };
     rrnEnc?: string | null;
-    medicalNoteEnc?: string | null;
   };
 };
 export type GetCustomerSensitiveApiResponse = /** status 200 Default Response */ {
@@ -1852,6 +2094,9 @@ export type ListCustomerAccountsApiResponse = /** status 200 Default Response */
     id: string;
     bankName: string;
     label: string | null;
+    number: string | null;
+    holderName: string | null;
+    encrypted: boolean;
     createdAt: string;
   }[];
 };
@@ -1862,6 +2107,9 @@ export type AddCustomerAccountApiResponse = /** status 201 Default Response */ {
   id: string;
   bankName: string;
   label: string | null;
+  number: string | null;
+  holderName: string | null;
+  encrypted: boolean;
   createdAt: string;
 };
 export type AddCustomerAccountApiArg = {
@@ -1869,17 +2117,25 @@ export type AddCustomerAccountApiArg = {
   body: {
     bankName: string;
     label?: string | null;
-    dataKey: {
-      id: string;
-      generation: number;
-      wraps: {
-        deviceKeyId: string;
-        alg: string;
-        enc: string;
-        wrappedDek: string;
-      }[];
-    };
-    accountEnc: string;
+    number: unknown & unknown;
+    holderName: string;
+  };
+};
+export type UpdateCustomerAccountApiResponse = /** status 200 Default Response */ {
+  id: string;
+  bankName: string;
+  label: string | null;
+  number: string | null;
+  holderName: string | null;
+  encrypted: boolean;
+  createdAt: string;
+};
+export type UpdateCustomerAccountApiArg = {
+  id: string;
+  accountId: string;
+  body: {
+    number: unknown & unknown;
+    holderName: string;
   };
 };
 export type DeleteCustomerAccountApiResponse = unknown;
@@ -1903,7 +2159,6 @@ export type GetCustomerAccountSensitiveApiArg = {
 export type GetCustomerSensitiveViewApiResponse = /** status 200 Default Response */ {
   view: 'masked' | 'full';
   rrn: string | null;
-  medicalNote: string | null;
 };
 export type GetCustomerSensitiveViewApiArg = {
   view?: 'masked' | 'full';
@@ -2012,7 +2267,8 @@ export type RegisterFileApiArg = {
       | 'id_card'
       | 'signature_image'
       | 'excel_import'
-      | 'thumbnail';
+      | 'thumbnail'
+      | 'unclaimed_decisions';
     mime: string;
     sizeBytes: number;
     cipherBytes: number;
@@ -2480,6 +2736,71 @@ export type RevokeSigningLinkApiResponse = unknown;
 export type RevokeSigningLinkApiArg = {
   id: string;
 };
+export type IssueUnclaimedLinkApiResponse = /** status 201 Default Response */ {
+  requestId: string;
+  link: string;
+  expiresAt: string;
+};
+export type IssueUnclaimedLinkApiArg = {
+  id: string;
+};
+export type ListUnclaimedLinksApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    status: string;
+    expiresAt: string;
+    openedAt: string | null;
+    submittedAt: string | null;
+    inputFileId: string | null;
+  }[];
+};
+export type ListUnclaimedLinksApiArg = {
+  id: string;
+};
+export type RevokeUnclaimedLinkApiResponse = unknown;
+export type RevokeUnclaimedLinkApiArg = {
+  id: string;
+};
+export type GetUnclaimedDecisionsApiResponse = /** status 200 Default Response */ {
+  fileId: string | null;
+  version: number;
+};
+export type GetUnclaimedDecisionsApiArg = {
+  id: string;
+};
+export type PutUnclaimedDecisionsApiResponse = /** status 200 Default Response */ {
+  version: number;
+};
+export type PutUnclaimedDecisionsApiArg = {
+  id: string;
+  body: {
+    fileId: string;
+    version: number;
+  };
+};
+export type GetCouponsApiResponse = /** status 200 Default Response */ {
+  balance: number;
+  reserved: number;
+  pool: number | null;
+  members:
+    | {
+        userId: string;
+        name: string;
+        role: string;
+        balance: number;
+      }[]
+    | null;
+};
+export type GetCouponsApiArg = void;
+export type DistributeCouponsApiResponse = /** status 200 Default Response */ {
+  pool: number;
+};
+export type DistributeCouponsApiArg = {
+  body: {
+    userId: string;
+    quantity: number;
+  };
+};
 export type ListAssistantAssignmentsApiResponse = /** status 200 Default Response */ {
   items: {
     assistantUserId: string;
@@ -2534,6 +2855,207 @@ export type RevokeSupportAccessApiResponse = unknown;
 export type RevokeSupportAccessApiArg = {
   id: string;
 };
+export type PreviewJoinCodeApiResponse = /** status 200 Default Response */ {
+  tenantName: string;
+  teams: {
+    id: string;
+    name: string;
+  }[];
+};
+export type PreviewJoinCodeApiArg = {
+  code: string;
+};
+export type ListJoinParentCandidatesApiResponse = /** status 200 Default Response */ {
+  members: {
+    userId: string;
+    name: string;
+  }[];
+};
+export type ListJoinParentCandidatesApiArg = {
+  teamId?: string;
+  code: string;
+};
+export type ListMyJoinRequestsApiResponse = /** status 200 Default Response */ {
+  requests: {
+    tenantId: string;
+    tenantName: string;
+    teamName: string | null;
+    requestedAt: string;
+  }[];
+};
+export type ListMyJoinRequestsApiArg = void;
+export type RequestJoinApiResponse = /** status 201 Default Response */ {
+  tenantId: string;
+};
+export type RequestJoinApiArg = {
+  body: {
+    code: string;
+    teamId?: string | null;
+    parentUserId?: string | null;
+  };
+};
+export type GetOrganizationApiResponse = /** status 200 Default Response */ {
+  tenantId: string;
+  kind: 'solo' | 'org';
+  name: string;
+  phone: string | null;
+  intro: string | null;
+  joinCode: string | null;
+  officers: {
+    userId: string;
+    name: string;
+    office: 'owner' | 'admin';
+  }[];
+};
+export type GetOrganizationApiArg = void;
+export type UpdateOrganizationApiResponse = /** status 200 Default Response */ {
+  tenantId: string;
+  kind: 'solo' | 'org';
+  name: string;
+  phone: string | null;
+  intro: string | null;
+  joinCode: string | null;
+  officers: {
+    userId: string;
+    name: string;
+    office: 'owner' | 'admin';
+  }[];
+};
+export type UpdateOrganizationApiArg = {
+  body: {
+    name?: string;
+    phone?: string;
+    intro?: string;
+  };
+};
+export type RotateJoinCodeApiResponse = /** status 200 Default Response */ {
+  joinCode: string;
+};
+export type RotateJoinCodeApiArg = void;
+export type GetOrgChartApiResponse = /** status 200 Default Response */ {
+  teams: {
+    id: string;
+    name: string;
+    description: string | null;
+    leaderUserId: string | null;
+  }[];
+  members: {
+    userId: string;
+    name: string;
+    role: 'owner' | 'admin' | 'team_lead' | 'planner' | 'assistant';
+    teamId: string | null;
+    parentUserId: string | null;
+  }[];
+};
+export type GetOrgChartApiArg = void;
+export type ListJoinRequestsApiResponse = /** status 200 Default Response */ {
+  requests: {
+    userId: string;
+    name: string;
+    email: string;
+    teamId: string | null;
+    parentUserId: string | null;
+    requestedAt: string;
+  }[];
+};
+export type ListJoinRequestsApiArg = void;
+export type ApproveJoinRequestsApiResponse = /** status 200 Default Response */ {
+  results: {
+    userId: string;
+    ok: boolean;
+    code?: string;
+    message?: string;
+  }[];
+};
+export type ApproveJoinRequestsApiArg = {
+  body: {
+    items: {
+      userId: string;
+      role: 'admin' | 'planner' | 'assistant';
+      teamId: string | null;
+      parentUserId?: string | null;
+    }[];
+  };
+};
+export type RejectJoinRequestsApiResponse = /** status 200 Default Response */ {
+  results: {
+    userId: string;
+    ok: boolean;
+    code?: string;
+    message?: string;
+  }[];
+};
+export type RejectJoinRequestsApiArg = {
+  body: {
+    userIds: string[];
+  };
+};
+export type PlaceMemberApiResponse = unknown;
+export type PlaceMemberApiArg = {
+  userId: string;
+  body: {
+    teamId: string | null;
+    parentUserId: string | null;
+  };
+};
+export type SetMemberOfficeApiResponse = unknown;
+export type SetMemberOfficeApiArg = {
+  userId: string;
+  body: {
+    office: ('owner' | 'admin') | null;
+  };
+};
+export type CreateTeamApiResponse = /** status 201 Default Response */ {
+  id: string;
+  name: string;
+  description: string | null;
+  leaderUserId: string | null;
+};
+export type CreateTeamApiArg = {
+  body: {
+    name: string;
+    description?: string | null;
+  };
+};
+export type UpdateTeamApiResponse = /** status 200 Default Response */ {
+  id: string;
+  name: string;
+  description: string | null;
+  leaderUserId: string | null;
+};
+export type UpdateTeamApiArg = {
+  teamId: string;
+  body: {
+    name?: string;
+    description?: string | null;
+  };
+};
+export type DeleteTeamApiResponse = unknown;
+export type DeleteTeamApiArg = {
+  teamId: string;
+};
+export type AppointTeamLeaderApiResponse = unknown;
+export type AppointTeamLeaderApiArg = {
+  teamId: string;
+  body: {
+    userId: string | null;
+  };
+};
+export type GetOrgStatsApiResponse = /** status 200 Default Response */ {
+  metric: string;
+  unit: 'count' | 'ratio' | 'krw';
+  points: {
+    day: string;
+    value: number;
+    base: number | null;
+  }[];
+};
+export type GetOrgStatsApiArg = {
+  metric: string;
+  from: string;
+  to: string;
+  teamId?: string;
+};
 export type ListInsurersApiResponse = /** status 200 Default Response */ {
   items: {
     id: number;
@@ -2562,6 +3084,36 @@ export type GetClaimFormLayoutApiArg = {
 export type GetClaimFormLayoutPdfApiResponse = /** status 200 Default Response */ unknown;
 export type GetClaimFormLayoutPdfApiArg = {
   id: string;
+};
+export type SearchDiseasesApiResponse = /** status 200 Default Response */ {
+  items: {
+    code: string;
+    name: string;
+  }[];
+  total: number;
+};
+export type SearchDiseasesApiArg = {
+  q: string;
+  page?: number;
+};
+export type SearchDrugsApiResponse = /** status 200 Default Response */ {
+  items: {
+    itemSeq: string;
+    name: string;
+    company: string;
+    efficacy: string;
+    usage: string;
+    warning: string;
+    caution: string;
+    interaction: string;
+    sideEffect: string;
+    storage: string;
+  }[];
+  total: number;
+};
+export type SearchDrugsApiArg = {
+  q: string;
+  page?: number;
 };
 export type ListLegalDocumentsApiResponse = /** status 200 Default Response */ {
   items: {

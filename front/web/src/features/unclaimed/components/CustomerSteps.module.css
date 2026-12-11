@@ -1,0 +1,39 @@
+.progress {
+  display: flex;
+  gap: var(--gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.progress li {
+  flex: 1;
+  padding: var(--padding-8);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-tertiary);
+  text-align: center;
+  counter-increment: step;
+}
+.progress li::before {
+  content: counter(step) '. ';
+}
+.progress li[data-active] {
+  background: var(--color-bg-selected);
+  color: var(--color-text-interactive-primary);
+}
+.captcha {
+  display: block;
+  max-width: 100%;
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-primary);
+}
+.consented {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--typography-body-sm-regular);
+}
+.consented::before {
+  content: '✓ ';
+}

@@ -7,7 +7,7 @@ export const SENSITIVE_ENDPOINTS = [
   'listCustomers',
   'getCustomer',
   'getCustomerSensitive',
-  // 고객 계좌(2026-11-28): 은행·별칭 목록, 계좌 봉투
+  // 고객 계좌: 목록(계좌번호·예금주 평문, 0054), 옛 계좌 봉투
   'listCustomerAccounts',
   'getCustomerAccountSensitive',
   // 서버 암호화 경로(SE-06): 마스킹·전체값 보기
@@ -24,6 +24,9 @@ export const SENSITIVE_ENDPOINTS = [
   'listAttachments',
   'listSignatures',
   'listSigningLinks',
+  // 미청구 조회 링크 상태·제출 파일 id, 결정 묶음 파일 참조(고객 단위)
+  'listUnclaimedLinks',
+  'getUnclaimedDecisions',
   'listClaimParties',
   'prefillClaimParties',
   'getFileKey',

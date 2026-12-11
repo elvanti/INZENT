@@ -8,10 +8,10 @@
 }
 body {
   margin: 0;
-  background: var(--color-bg-canvas);
+  background: var(--color-bg-secondary);
   color: var(--color-text-primary);
-  font: var(--font-body-md);
-  font-family: var(--font-family-sans);
+  font: var(--typography-body-md-regular);
+  font-family: var(--font-family-base);
 }
 h1,
 h2,

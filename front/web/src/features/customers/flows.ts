@@ -1,21 +1,16 @@
 // 고객의 여러 단계 흐름. redux-thunk로 store의 dispatch·getState를 쓴다(UI 비의존).
-// - 진료 메모·주민번호 전체: 이 기기에서 암호화해 봉투만 보내고, 받은 봉투는 이 기기 키로 푼다(D-024).
-//   평문은 화면 상태(메모리)에만 있고 store·캐시·로그·토스트에 넣지 않는다(getCustomerSensitive는 봉투만 담고 keepUnusedDataFor: 0).
-// - 종이 동의서: 서명된 사진·PDF를 이 기기에서 암호화해 근거로 첨부하고 동의를 기록한다. 파일 이름은 보내지 않는다.
+// - 주민번호 전체: 이 기기에서 암호화해 봉투만 보낸다(D-024).
+// - 진료 메모·계좌번호는 평문 칸이다(0054, 2026-12-10 사용자 결정). 옛 기기 키 암호문이 남은 값은 키가 있는 기기에서
+//   고객 화면을 열 때 이 기기에서 풀어 평문 칸으로 옮긴다(서버가 같은 UPDATE 로 암호문을 비운다).
 import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { decryptEnvelopes, encryptFieldsForRecipients, type WrapForDevice } from '../../platform/keystore';
-import type { PutCustomerSensitiveApiArg } from '../../platform/api/generated';
 import { selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi, uploadEncryptedFile } from '../claims';
 import { customersApi } from './api';
 
-export interface SensitiveValues {
-  rrn: string | null;
-  medicalNote: string | null;
-}
-
-export function readSensitive(customerId: string): Flow<SensitiveValues> {
+/** 옛 진료 메모 암호문을 이 기기 키로 풀어 평문 칸으로 옮긴다. 옮길 것이 없으면(다른 기기가 먼저 옮겼다) 아무것도 하지 않는다 */
+export function migrateLegacyMedicalNote(customerId: string, version: number): Flow<void> {
   return async (dispatch, getState) => {
     const s = selectSession(getState());
     const r = await dispatch(
@@ -24,51 +19,21 @@ export function readSensitive(customerId: string): Flow<SensitiveValues> {
         { subscribe: false, forceRefetch: true },
       ),
     ).unwrap();
-    const items = [
-      ...(r.rrnEnc ? [{ fieldTypeId: ENC_FIELD_TYPE_IDS.rrn, envelope: r.rrnEnc }] : []),
-      ...(r.medicalNoteEnc ? [{ fieldTypeId: ENC_FIELD_TYPE_IDS.medical_note, envelope: r.medicalNoteEnc }] : []),
-    ];
-    const plain = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], items);
-    const rrn = r.rrnEnc ? plain[0]! : null;
-    const medicalNote = r.medicalNoteEnc ? plain[r.rrnEnc ? 1 : 0]! : null;
-    return { rrn, medicalNote };
-  };
-}
-
-/** 고객 계좌 평문(봉투 안 JSON). 은행 이름은 평문 열 */
-export interface AccountPlain {
-  number: string;
-  holderName: string;
-}
-
-/** 계좌 추가: 계좌번호·예금주를 새 DEK로 암호화해 담당 설계사 기기 전부에 래핑(2026-11-28) */
-export function addAccount(
-  customerId: string,
-  ownerUserId: string,
-  v: { bankName: string; number: string; holderName: string; label?: string },
-): Flow<void> {
-  return async (dispatch, getState) => {
-    const s = selectSession(getState());
-    const rk = await dispatch(
-      claimsApi.endpoints.recipientKeys.initiate({ ownerUserId }, { subscribe: false, forceRefetch: true }),
-    ).unwrap();
-    if (!rk.generation || rk.keys.length === 0) throw new Error('담당 설계사의 기기 키가 없어 저장할 수 없습니다.');
-    const plain: AccountPlain = { number: v.number, holderName: v.holderName };
-    const { dataKey, envelopes } = await encryptFieldsForRecipients(
-      { tenantId: s.me!.activeTenantId!, generation: rk.generation, recipients: rk.keys },
-      [{ fieldTypeId: ENC_FIELD_TYPE_IDS.bank_account, plaintext: JSON.stringify(plain) }],
-    );
+    if (!r.medicalNoteEnc) return;
+    const [note] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
+      { fieldTypeId: ENC_FIELD_TYPE_IDS.medical_note, envelope: r.medicalNoteEnc },
+    ]);
     await dispatch(
-      customersApi.endpoints.addCustomerAccount.initiate(
-        { id: customerId, body: { bankName: v.bankName, label: v.label || null, dataKey, accountEnc: envelopes[0]! } },
+      customersApi.endpoints.putCustomerMedicalNote.initiate(
+        { id: customerId, body: { version, medicalNote: note || null } },
         { track: false },
       ),
     ).unwrap();
   };
 }
 
-/** 계좌 한 건 복호화(이 기기 키, 2단계 인증 필요) */
-export function readAccount(customerId: string, accountId: string): Flow<AccountPlain> {
+/** 옛 계좌 암호문 한 건을 이 기기 키로 풀어 평문 칸으로 옮긴다 */
+export function migrateLegacyAccount(customerId: string, accountId: string): Flow<void> {
   return async (dispatch, getState) => {
     const s = selectSession(getState());
     const r = await dispatch(
@@ -80,16 +45,22 @@ export function readAccount(customerId: string, accountId: string): Flow<Account
     const [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
       { fieldTypeId: ENC_FIELD_TYPE_IDS.bank_account, envelope: r.accountEnc },
     ]);
-    return JSON.parse(plain!) as AccountPlain;
+    const { number, holderName } = JSON.parse(plain!) as { number: string; holderName: string };
+    await dispatch(
+      customersApi.endpoints.updateCustomerAccount.initiate(
+        { id: customerId, accountId, body: { number, holderName } },
+        { track: false },
+      ),
+    ).unwrap();
   };
 }
 
-/** 쓸 필드만 새 DEK로 암호화해 담당 설계사(소유자)의 active 기기 전부에 래핑 */
-export function writeSensitive(
+/** 주민번호 13자리를 새 DEK로 암호화해 담당 설계사(소유자)의 active 기기 전부에 래핑 */
+export function writeRrn(
   customerId: string,
   ownerUserId: string,
   version: number,
-  v: { rrn?: string; medicalNote?: string },
+  rrn: string,
 ): Flow<{ version: number }> {
   return async (dispatch, getState) => {
     const s = selectSession(getState());
@@ -97,72 +68,16 @@ export function writeSensitive(
       claimsApi.endpoints.recipientKeys.initiate({ ownerUserId }, { subscribe: false, forceRefetch: true }),
     ).unwrap();
     if (!rk.generation || rk.keys.length === 0) throw new Error('담당 설계사의 기기 키가 없어 저장할 수 없습니다.');
-    const fields = [
-      ...(v.rrn !== undefined ? [{ key: 'rrnEnc', fieldTypeId: ENC_FIELD_TYPE_IDS.rrn, plaintext: v.rrn }] : []),
-      ...(v.medicalNote !== undefined
-        ? [{ key: 'medicalNoteEnc', fieldTypeId: ENC_FIELD_TYPE_IDS.medical_note, plaintext: v.medicalNote }]
-        : []),
-    ];
     const { dataKey, envelopes } = await encryptFieldsForRecipients(
       { tenantId: s.me!.activeTenantId!, generation: rk.generation, recipients: rk.keys },
-      fields,
+      [{ fieldTypeId: ENC_FIELD_TYPE_IDS.rrn, plaintext: rrn }],
     );
-    const body: PutCustomerSensitiveApiArg['body'] = {
-      version,
-      dataKey,
-      ...(v.rrn !== undefined ? { rrnEnc: envelopes[fields.findIndex((f) => f.key === 'rrnEnc')]! } : {}),
-      ...(v.medicalNote !== undefined
-        ? { medicalNoteEnc: envelopes[fields.findIndex((f) => f.key === 'medicalNoteEnc')]! }
-        : {}),
-    };
     return dispatch(
       customersApi.endpoints.putCustomerSensitive.initiate(
-        {
-          id: customerId,
-          body,
-        },
+        { id: customerId, body: { version, dataKey, rrnEnc: envelopes[0]! } },
         { track: false },
       ),
     ).unwrap();
-  };
-}
-
-/** 종이 동의서 근거 파일(consent_evidence) 암호화 업로드 → 동의 기록(paper_upload) */
-export function recordPaperConsent(
-  customerId: string,
-  ownerUserId: string,
-  documentIds: string[],
-  file: File,
-  /** 문서 하나를 기록할 때마다(부분 실패 뒤 재시도가 이미 기록한 문서를 다시 기록하지 않게 화면이 선택에서 뺀다) */
-  onRecorded?: (consentDocumentId: string) => void,
-): Flow<void> {
-  return async (dispatch) => {
-    if (!['image/jpeg', 'image/png', 'application/pdf'].includes(file.type))
-      throw new Error('JPG·PNG 사진 또는 PDF만 올릴 수 있습니다.');
-    // 읽기·암호화 전에 크기부터(큰 파일을 통째로 메모리에 올린 뒤에야 실패하지 않게)
-    if (file.size > ATTACHMENT_MAX_BYTES) throw new Error('파일은 20MB 이하만 올릴 수 있습니다.');
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const evidenceFileId = await dispatch(
-      uploadEncryptedFile(
-        ownerUserId,
-        'consent_evidence',
-        file.type,
-        bytes,
-        '담당 설계사의 기기 키가 없어 올릴 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
-      ),
-    );
-    for (const consentDocumentId of documentIds) {
-      await dispatch(
-        customersApi.endpoints.recordConsent.initiate(
-          {
-            id: customerId,
-            body: { consentDocumentId, granted: true, method: 'paper_upload', evidenceFileId },
-          },
-          { track: false },
-        ),
-      ).unwrap();
-      onRecorded?.(consentDocumentId);
-    }
   };
 }
 

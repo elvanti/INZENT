@@ -3,37 +3,37 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
+  gap: var(--gap-16);
+  padding: var(--padding-16);
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-16);
 }
 .help {
   margin: 0;
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   color: var(--color-text-secondary);
 }
 .group,
 .choices {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--gap-4);
 }
 
 /* 반복 행 한 줄(rows) */
 .row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--gap-12);
   margin: 0;
-  padding: var(--space-3);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
+  padding: var(--padding-12);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-12);
 }
 
 /* 선택지가 많은 다중 선택(치아번호 등) */
 .choicesGrid {
   display: grid;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--gap-4) var(--gap-8);
 }

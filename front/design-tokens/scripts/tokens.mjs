@@ -38,14 +38,26 @@ export function resolve(value, seen = []) {
 }
 
 /**
- * 전체 경로 -> 변수 이름('--' 제외). tokens.json $description 의 규칙만 적용한다(예외 매핑 없음).
- * DEFAULT 생략, color.primitive.* 는 'color.primitive' 를 떼고, color.semantic.{mode}.* 는 'semantic.{mode}' 를 뗀다.
+ * 전체 경로 -> 변수 이름('--' 제외). Figma code syntax 와 같다(tokens.json $description).
+ * DEFAULT 생략, color.primitive.* 는 'primitive' 를, color.semantic.{mode}.* 는 'semantic.{mode}' 를 떼고 'color' 는 남긴다.
  */
 export function tokenName(path) {
   let segments = path;
-  if (path[0] === 'color' && path[1] === 'primitive') segments = path.slice(2);
+  if (path[0] === 'color' && path[1] === 'primitive') segments = ['color', ...path.slice(2)];
   else if (path[0] === 'color' && path[1] === 'semantic') segments = ['color', ...path.slice(3)];
   return segments.filter((s) => s !== 'DEFAULT').join('-');
+}
+
+/**
+ * elevation 값 검사. offsetY 는 부호 있는 px, blur 는 0 이상 px 만 받는다.
+ * unitless 는 ms 도 받으므로, 여기서 막지 않으면 '8ms' 가 그대로 CSS 에 실려 브라우저가 그림자를 버린다.
+ */
+export function assertElevation(value, at = 'elevation') {
+  for (const layer of ['core', 'cast']) {
+    const { offsetY, blur } = value?.[layer] ?? {};
+    if (!/^-?\d+(\.\d+)?px$/.test(offsetY ?? '')) throw new Error(`${at}.${layer}.offsetY 는 px 이어야 함: ${offsetY}`);
+    if (!/^\d+(\.\d+)?px$/.test(blur ?? '')) throw new Error(`${at}.${layer}.blur 는 0 이상 px 이어야 함: ${blur}`);
+  }
 }
 
 /** 같은 이름이 두 번 생성되면 throw. items: [{ name, path }] */

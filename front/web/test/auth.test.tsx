@@ -79,7 +79,7 @@ describe('로그인', () => {
 });
 
 describe('가입·재설정·초대·로그아웃', () => {
-  it('가입: 12자 미만·확인 불일치면 버튼 비활성 → 가입 후 바로 로그인해 내 조직으로', async () => {
+  it('개인 가입(단계): 방법 → 계정(12자 미만·불일치면 다음 비활성) → 확인 → 가입 후 바로 내 조직으로', async () => {
     const api = fakeApi({
       'POST /v1/auth/signup': () => [201, { userId: 'u', tenantId: T1 }],
       'POST /v1/auth/login': () => [200, { accessToken: 'a0', expiresIn: 900 }],
@@ -87,18 +87,161 @@ describe('가입·재설정·초대·로그아웃', () => {
       'POST /v1/me/active-tenant': () => [200, { accessToken: 'a1', expiresIn: 900 }],
     });
     renderApp('/signup');
+    expect(screen.getByText('1/3 단계')).toBeTruthy();
+    const next = () => screen.getByRole('button', { name: '다음' }) as HTMLButtonElement;
+    expect(next().disabled).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: /개인으로 시작/ }));
+    fireEvent.click(next());
+    expect(await screen.findByRole('heading', { name: '계정' })).toBeTruthy();
     type('이름 (필수)', '김설계');
     type('이메일 (필수)', 'p@x.com');
     type(/^비밀번호 \(필수\)/, 'short');
     expect(screen.getByText('12자 이상으로 정해 주세요.')).toBeTruthy();
-    const btn = screen.getByRole('button', { name: '가입하기' }) as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
+    expect(next().disabled).toBe(true);
     type(/^비밀번호 \(필수\)/, 'correct horse battery');
     type('비밀번호 확인 (필수)', 'correct horse battery');
-    expect(btn.disabled).toBe(false);
-    fireEvent.click(btn);
+    fireEvent.click(next());
+    expect(await screen.findByText('p@x.com')).toBeTruthy(); // 확인 단계에 모은 값
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
     expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
     expect(api.calls[0]!.body).toEqual({ name: '김설계', email: 'p@x.com', password: 'correct horse battery' });
+  });
+
+  it('가입은 됐는데 로그인이 실패하면 다시 누를 때 로그인만 하고, 그동안 입력은 고칠 수 없다', async () => {
+    let logins = 0;
+    const api = fakeApi({
+      'POST /v1/auth/signup': () => [201, { userId: 'u', tenantId: T1 }],
+      'POST /v1/auth/login': () =>
+        ++logins === 1 ? err('unavailable', '잠시 후 다시 시도해 주세요.', 503) : [200, { accessToken: 'a0', expiresIn: 900 }],
+      'GET /v1/me': (_b, i) => [200, new Headers(i.headers).get('authorization') === 'Bearer a1' ? ME(T1) : ME(null)],
+      'POST /v1/me/active-tenant': () => [200, { accessToken: 'a1', expiresIn: 900 }],
+    });
+    renderApp('/signup', { from: '/' }); // 보호된 화면에서 밀려온 것(from='/')은 초대 가입이 아니다
+    fireEvent.click(screen.getByRole('radio', { name: /개인으로 시작/ }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    type('이름 (필수)', '김설계');
+    type('이메일 (필수)', 'p@x.com');
+    type(/^비밀번호 \(필수\)/, 'correct horse battery');
+    type('비밀번호 확인 (필수)', 'correct horse battery');
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByRole('button', { name: '가입하기' }));
+    expect(await screen.findByText('잠시 후 다시 시도해 주세요.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '이메일 고치기' }));
+    expect(screen.queryByRole('heading', { name: '계정' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
+    expect(api.calls.filter((c) => c.key === 'POST /v1/auth/signup')).toHaveLength(1);
+  });
+
+  it('조직 선택의 새로 고침: access 가 만료됐으면 refresh 로 새로 받아 승인된 조직을 보여 준다', async () => {
+    const joined = [{ tenantId: T1, tenantName: '가나 지점', kind: 'org', role: 'planner' as const }];
+    signedIn(ME(null, []));
+    fakeApi({
+      'GET /v1/me/join-requests': () => [200, { requests: [] }], // 그 사이 승인돼 목록이 비어도 버튼은 남는다
+      'GET /v1/me': (_b, i) =>
+        new Headers(i.headers).get('authorization') === 'Bearer fresh' ? [200, ME(null, joined)] : err('token_expired', '만료', 401),
+      'POST /v1/auth/refresh': () => [200, { accessToken: 'fresh', expiresIn: 900 }],
+    });
+    renderApp('/select-tenant');
+    fireEvent.click(await screen.findByRole('button', { name: '승인 여부 새로 고침' }));
+    expect(await screen.findByRole('button', { name: '가나 지점 · 설계사' })).toBeTruthy();
+  });
+
+  const fillAccount = (name = '박대표') => {
+    type('이름 (필수)', name);
+    type('이메일 (필수)', 'b@x.com');
+    type(/^비밀번호 \(필수\)/, 'correct horse battery');
+    type('비밀번호 확인 (필수)', 'correct horse battery');
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+  };
+
+  it('조직 만들기: 조직 이름 → 계정 → 확인(고치기로 돌아가도 입력 유지) → 완료 화면에 코드·링크 → 시작하기', async () => {
+    const api = fakeApi({
+      'POST /v1/auth/signup/org': () => [201, { userId: 'u', tenantId: T1, joinCode: 'ABCD2345' }],
+      'POST /v1/auth/login': () => [200, { accessToken: 'a0', expiresIn: 900 }],
+      'GET /v1/me': (_b, i) => [200, new Headers(i.headers).get('authorization') === 'Bearer a1' ? ME(T1) : ME(null)],
+      'POST /v1/me/active-tenant': () => [200, { accessToken: 'a1', expiresIn: 900 }],
+    });
+    renderApp('/signup');
+    fireEvent.click(screen.getByRole('radio', { name: /조직 만들기/ }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByText('2/5 단계')).toBeTruthy();
+    type('조직 이름 (필수)', '가나 지점');
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fillAccount();
+    expect(await screen.findByText('가나 지점')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '조직 이름 고치기' }));
+    expect((screen.getByLabelText('조직 이름 (필수)') as HTMLInputElement).value).toBe('가나 지점');
+    type('조직 이름 (필수)', '가나다 지점');
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' })); // 계정은 그대로 채워져 있다
+    fireEvent.click(await screen.findByRole('button', { name: '가입하기' }));
+    expect(await screen.findByText('ABCD-2345')).toBeTruthy();
+    expect(screen.getByText(/\/join\?code=ABCD-2345$/)).toBeTruthy();
+    expect(api.calls.find((c) => c.key === 'POST /v1/auth/signup/org')!.body).toEqual({
+      name: '박대표',
+      email: 'b@x.com',
+      password: 'correct horse battery',
+      orgName: '가나다 지점',
+    });
+    fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
+  });
+
+  it('가입 링크로 참여: 코드·팀이 채워져 확인되고, 이미 쓰는 이메일이면 계정 단계로 돌아간다 → 승인 대기 안내', async () => {
+    const TEAM = '44444444-4444-4444-8444-444444444444';
+    let n = 0;
+    const api = fakeApi({
+      'GET /v1/join/ABCD2345': () => [200, { tenantName: '가나 지점', teams: [{ id: TEAM, name: '1팀' }] }],
+      [`GET /v1/join/ABCD2345/members?teamId=${TEAM}`]: () => [200, { members: [{ userId: 'u1', name: '이팀장' }] }],
+      'POST /v1/auth/signup/join': () =>
+        n++ === 0 ? err('email_taken', '이미 가입된 이메일입니다.', 409) : [201, { userId: 'u', tenantId: T1 }],
+      'POST /v1/auth/login': () => [200, { accessToken: 'a0', expiresIn: 900 }],
+      'GET /v1/me': () => [200, ME(null, [])],
+      'GET /v1/me/join-requests': () => [200, { requests: [{ tenantId: T1, tenantName: '가나 지점', teamName: '1팀', requestedAt: '2026-12-09' }] }],
+    });
+    renderApp(`/join?code=abcd-2345&team=${TEAM}`);
+    expect(screen.getByText('1/4 단계')).toBeTruthy();
+    expect(await screen.findByText(/에 참여를 신청합니다/)).toBeTruthy();
+    expect((screen.getByLabelText('팀') as HTMLSelectElement).value).toBe(TEAM);
+    await screen.findByRole('option', { name: '이팀장' }); // 상위자 후보(그 팀 구성원 이름만)
+    fireEvent.change(screen.getByLabelText('상위자(선택)'), { target: { value: 'u1' } });
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fillAccount('최설계');
+    fireEvent.click(await screen.findByRole('button', { name: '가입하기' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('이미 가입된 이메일입니다.');
+    expect(screen.getByRole('heading', { name: '계정' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByRole('button', { name: '가입하기' }));
+    expect((await screen.findByRole('status')).textContent).toContain('승인하면');
+    expect(api.calls.filter((c) => c.key === 'POST /v1/auth/signup/join').at(-1)!.body).toEqual({
+      name: '최설계',
+      email: 'b@x.com',
+      password: 'correct horse battery',
+      code: 'ABCD2345',
+      teamId: TEAM,
+      parentUserId: 'u1',
+    });
+    fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
+    expect(await screen.findByText(/가나 지점 · 1팀 — 대표자·팀장의 승인을 기다리고 있습니다/)).toBeTruthy();
+  });
+
+  it('이미 로그인한 사람이 가입 링크를 열면 코드 확인 → 참여 신청만', async () => {
+    signedIn(ME(null, []));
+    const api = fakeApi({
+      'GET /v1/join/ABCD2345': () => [200, { tenantName: '가나 지점', teams: [] }],
+      'GET /v1/join/ABCD2345/members': () => [200, { members: [] }],
+      'POST /v1/me/join-requests': () => [201, { tenantId: T1 }],
+    });
+    renderApp('/join?code=ABCD-2345');
+    expect(await screen.findByText(/에 참여를 신청합니다/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '참여 신청' }));
+    expect((await screen.findByRole('status')).textContent).toContain('가나 지점에 참여를 신청했습니다');
+    expect(api.calls.find((c) => c.key === 'POST /v1/me/join-requests')!.body).toEqual({
+      code: 'ABCD2345',
+      teamId: null,
+      parentUserId: null,
+    });
   });
 
   it('재설정 요청은 가입 여부와 무관한 안내, 링크 토큰은 #fragment에서', async () => {
@@ -158,7 +301,8 @@ describe('가입·재설정·초대·로그아웃', () => {
     type('이메일 (필수)', 'p@x.com');
     type(/^비밀번호 \(필수\)/, 'correct horse battery');
     type('비밀번호 확인 (필수)', 'correct horse battery');
-    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' })); // 초대에서 왔으면 계정 → 확인 두 단계
+    fireEvent.click(await screen.findByRole('button', { name: '가입하기' }));
     expect(await screen.findByText('B 지점 · 설계사')).toBeTruthy();
     expect(api.calls.find((c) => c.key === 'POST /v1/auth/invitations/accept')!.body).toEqual({ token: tok });
   });

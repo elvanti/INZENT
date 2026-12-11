@@ -26,7 +26,7 @@ describe('라우트 가드', () => {
     signedIn();
     renderApp('/nope');
     expect(screen.getByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeTruthy();
-    expect(screen.getByText('김설계 사무소 · 소유자')).toBeTruthy();
+    expect(screen.getByText('김설계 사무소 · 대표자')).toBeTruthy();
   });
 
   it('인증 상태에서 /login 은 홈으로 보낸다', () => {
@@ -79,18 +79,21 @@ describe('라우트 가드', () => {
 });
 
 describe('앱 셸', () => {
-  it('메뉴 9개, 조직 메뉴는 owner·admin에게만', () => {
+  it('메뉴(보장분석·고지의무 판정·증권 바인더 없음), 조직 메뉴는 구성원 모두(조직도·팀·조직 코드)', () => {
     signedIn();
     renderApp('/security');
     const nav = (n: string) => screen.queryByRole('link', { name: n });
-    expect(['홈', '고객', '청구', '보장분석', '실손 계산기', '고지의무 판정', '보험사 목록', '보안', '조직'].map((n) => !!nav(n))).toEqual(Array(9).fill(true));
+    expect(['홈', '고객', '청구', '실손 계산기', '보험사 목록', '보안', '조직'].map((n) => !!nav(n))).toEqual(Array(7).fill(true));
+    // 고객 상세 탭에서 한다(2026-12-11)
+    expect(nav('보장분석')).toBeNull();
+    expect(nav('고지의무 판정')).toBeNull();
+    expect(nav('증권 바인더')).toBeNull();
     expect(nav('실손 계산기')!.getAttribute('href')).toBe('/tools/indemnity');
-    expect(nav('고지의무 판정')!.getAttribute('href')).toBe('/tools/disclosure');
     expect(nav('조직')!.getAttribute('href')).toBe('/organization');
     cleanup();
     signedIn(ME(T1, [{ tenantId: T1, tenantName: '김설계 사무소', kind: 'personal', role: 'planner' }]));
     renderApp('/security');
-    expect(nav('조직')).toBeNull();
+    expect(nav('조직')!.getAttribute('href')).toBe('/organization');
   });
 
   it('로그아웃 버튼은 로그인 화면으로 보낸다', async () => {

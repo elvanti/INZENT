@@ -1,0 +1,54 @@
+/* 조직도: 세로 들여쓰기 트리. 가로 조직도는 수백 명이면 화면을 넘으므로 쓰지 않는다 */
+.tree,
+.children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.children {
+  margin-left: var(--gap-16);
+  padding-left: var(--padding-16);
+  border-left: var(--border-width-1) solid var(--color-border-secondary);
+}
+.children > li {
+  position: relative;
+}
+/* 세로선에서 각 사람으로 가는 가로선 */
+.children > li::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--size-tap-min) / 2);
+  left: calc(var(--unit-16) * -1);
+  width: var(--unit-12);
+  border-top: var(--border-width-1) solid var(--color-border-secondary);
+}
+.node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+  min-height: var(--size-tap-min);
+}
+.toggle,
+.leaf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
+  flex: none;
+}
+.toggle {
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-8);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.toggle:focus-visible {
+  outline: var(--border-width-2) solid var(--color-border-primary);
+  outline-offset: var(--border-width-1);
+}
+.action {
+  margin-left: auto;
+}

@@ -177,6 +177,20 @@ const Env = z
     BZ_FAX_CRED_KEY: b64Key(32)
       .refine((b) => b.length === 32, '정확히 32바이트')
       .optional(),
+    /**
+     * 공공데이터포털(data.go.kr) 인증키(일반 인증키 Decoding 값). 질병코드(심평원 질병정보서비스)·약(식약처 e약은요) 검색에 쓴다.
+     * 없으면 두 검색이 503 search_unavailable
+     */
+    BZ_DATA_GO_KR_KEY: z.string().min(1).optional(),
+    /**
+     * 코드에프(CODEF) 미청구 조회. 클라이언트 ID·비밀이 둘 다 있어야 켜진다. 없으면 조회 기능이 꺼진다.
+     * RSA 공개키(base64 DER)는 선택: 없거나 읽히지 않으면 저장소의 계정 공개키(adapters/codef CODEF_PUBLIC_KEY)를 쓴다.
+     * BZ_CODEF_ENV: demo(개발 서버, 기본)·prod
+     */
+    BZ_CODEF_CLIENT_ID: z.string().min(1).optional(),
+    BZ_CODEF_CLIENT_SECRET: z.string().min(1).optional(),
+    BZ_CODEF_PUBLIC_KEY: z.string().min(1).optional(),
+    BZ_CODEF_ENV: z.enum(['demo', 'prod']).default('demo'),
     /** 메일 어댑터(D-048). log: 개발 전용(본문·링크 토큰을 콘솔에 찍으므로 운영 금지), smtp: 운영(SES SMTP)·로컬 mailpit */
     BZ_MAILER: z.enum(['log', 'smtp']).optional(),
     BZ_SMTP_HOST: z.string().min(1).optional(),
@@ -319,6 +333,14 @@ const Env = z
         path: ['BZ_KMS_ACCESS_KEY_ID'],
         message: 'BZ_KMS_ACCESS_KEY_ID·BZ_KMS_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다',
       });
+    // 공개키는 저장소에 기본값이 있어 선택(덮어쓰기용). ID·비밀은 둘 다 있어야 켜진다
+    if (!e.BZ_CODEF_CLIENT_ID !== !e.BZ_CODEF_CLIENT_SECRET || (e.BZ_CODEF_PUBLIC_KEY && !e.BZ_CODEF_CLIENT_ID))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BZ_CODEF_CLIENT_ID'],
+        message:
+          'BZ_CODEF_CLIENT_ID·BZ_CODEF_CLIENT_SECRET 는 둘 다 주거나 둘 다 비운다(BZ_CODEF_PUBLIC_KEY 는 그 둘과 함께만)',
+      });
     if (e.BZ_DEV_SEED === '1' && e.BZ_DEV_PGLITE !== '1')
       ctx.addIssue({
         code: 'custom',
@@ -350,6 +372,9 @@ const SECRET_KEYS = [
   'BZ_KMS_ACCESS_KEY_ID',
   'BZ_KMS_SECRET_ACCESS_KEY',
   'BZ_FAX_CRED_KEY',
+  'BZ_DATA_GO_KR_KEY',
+  'BZ_CODEF_CLIENT_ID',
+  'BZ_CODEF_CLIENT_SECRET',
 ] as const;
 
 /** api 가 읽는 env 이름 전부(스키마 + 비밀 `_FILE` + 거부용 마이그레이터). tooling/compose 검사가 compose env 키와 대조한다 */

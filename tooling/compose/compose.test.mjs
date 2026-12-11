@@ -206,6 +206,18 @@ describe('compose(R52)', () => {
     expect(unknown).toEqual([]);
   });
 
+  // .env.example 에 적은 api 설정이 compose 에서 빠지면 서버 env 파일에 넣어도 컨테이너에 닿지 않는다(CODEF 키가 그랬다)
+  it('.env.example 의 api 설정은 compose api environment 로 넘긴다', () => {
+    const keys = readFileSync(`${root}infra/compose/.env.example`, 'utf8')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#'))
+      .map((l) => l.split('=')[0]);
+    const env = Object.keys(merged.api.environment ?? {});
+    const missing = keys.filter((k) => API_ENV_KEYS.includes(k) && !env.includes(k) && !env.includes(`${k}_FILE`));
+    expect(missing).toEqual([]);
+  });
+
   it('바깥 이미지는 태그와 digest 를 함께 고정한다', () => {
     for (const s of Object.values(merged).filter((s) => !String(s.image).startsWith('${')))
       expect(s.image).toMatch(/^[a-z0-9./-]+:[\w.-]+@sha256:[0-9a-f]{64}$/);

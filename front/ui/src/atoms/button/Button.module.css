@@ -2,41 +2,41 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--gap-8);
   min-height: var(--size-control-md);
   min-width: 0;
-  padding: 0 var(--space-4);
+  padding: 0 var(--padding-16);
   border: 0;
-  border-radius: var(--radius-md);
-  font: var(--font-label-lg);
+  border-radius: var(--radius-12);
+  font: var(--typography-body-md-semibold);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--easing-standard);
 }
 .root[data-variant='primary'] {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-bg-interactive-primary);
+  color: var(--color-text-interactive-on-primary);
 }
 .root[data-variant='primary']:active {
-  background: var(--color-primary-active);
+  background: var(--color-bg-interactive-primary-pressed);
 }
 .root[data-variant='secondary'] {
-  background: var(--color-primary-subtle);
-  color: var(--color-on-primary-subtle);
+  background: var(--color-bg-selected);
+  color: var(--color-text-interactive-primary);
 }
 .root[data-variant='ghost'] {
   background: transparent;
-  color: var(--color-text-link);
+  color: var(--color-text-interactive-primary);
 }
 .root[data-variant='danger'] {
-  background: var(--color-danger-solid);
-  color: var(--color-danger-on-solid);
+  background: var(--color-bg-danger-bold);
+  color: var(--color-text-interactive-on-primary);
 }
 @media (hover: hover) {
   .root[data-variant='primary']:hover {
-    background: var(--color-primary-hover);
+    background: var(--color-bg-interactive-primary-hover);
   }
   .root[data-variant='ghost']:hover {
-    background: var(--color-surface-muted);
+    background: var(--color-bg-tertiary);
   }
 }
 .root[data-size='lg'] {
@@ -52,7 +52,7 @@
 }
 .root[data-disabled] {
   color: var(--color-text-disabled);
-  background: var(--color-surface-muted);
+  background: var(--color-bg-tertiary);
   cursor: not-allowed;
 }
 .root[data-loading] {
@@ -63,11 +63,11 @@
 }
 .icon svg,
 .spinner {
-  width: var(--space-5);
-  height: var(--space-5);
+  width: var(--unit-24);
+  height: var(--unit-24);
 }
 .spinner {
-  border: var(--border-width-thick) solid currentColor;
+  border: var(--border-width-2) solid currentColor;
   border-right-color: transparent;
   border-radius: var(--radius-full);
   animation: spin var(--duration-slow) linear infinite;

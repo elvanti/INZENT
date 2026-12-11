@@ -8,6 +8,7 @@ import type { ListMembersApiResponse } from '../../../platform/api/generated';
 import { selectActiveMembership, selectSession } from '../../../state/sessionSlice';
 import { useAppSelector } from '../../../state/store';
 import { ROLE_LABELS } from '../../auth';
+import { CouponDistributeSection } from '../../coupons';
 import {
   useAssignAssistantMutation,
   useChangeMemberRoleMutation,
@@ -20,14 +21,15 @@ import { FaxSettingSection } from './FaxSettingSection';
 
 type Member = ListMembersApiResponse['members'][number];
 
-/** 조직 관리(소유자·관리자): 구성원 역할, 초대, 보조자 배정, 팩스(팝빌) 설정 */
+/** 조직 관리(대표자·관리자): 구성원 역할, 쿠폰 나눠 주기, 초대, 보조자 배정, 팩스(팝빌) 설정 */
 export function OrganizationPanel() {
   const active = useAppSelector(selectActiveMembership);
   if (!active || !roleCan(active.role, 'member.manage'))
-    return <Notice>조직 관리는 소유자와 관리자만 할 수 있습니다.</Notice>;
+    return <Notice>조직 관리는 대표자와 관리자만 할 수 있습니다.</Notice>;
   return (
     <div className={page.stack}>
       <MembersSection myRole={active.role} />
+      <CouponDistributeSection />
       <InviteSection myRole={active.role} />
       <AssignSection />
       {roleCan(active.role, 'tenant.settings') ? <FaxSettingSection personal={active.kind !== 'org'} /> : null}
@@ -35,12 +37,15 @@ export function OrganizationPanel() {
   );
 }
 
+/** 초대로 줄 수 있는 역할. 대표는 임명으로, 팀장은 팀장 임명으로만 준다 */
+type InviteRole = 'admin' | 'planner' | 'assistant';
+
 function MembersSection({ myRole }: { myRole: TenantRole }) {
   const toast = useToast();
   const me = useAppSelector(selectSession).me?.user.id;
   const members = useListMembersQuery();
   const [changeRole] = useChangeMemberRoleMutation();
-  // D-030: shared canChangeMemberRole이 허용하는 역할만 보인다(소유자 역할은 소유권 이전 전용, 관리자는 설계사↔보조자만)
+  // D-030: shared canChangeMemberRole이 허용하는 역할만 보인다(대표자 역할은 대표자 임명·해임 전용, 관리자는 설계사↔보조자만)
   const ROLES: TenantRole[] = ['admin', 'planner', 'assistant'];
   const choicesFor = (m: Member) =>
     ROLES.filter(
@@ -98,10 +103,9 @@ function MembersSection({ myRole }: { myRole: TenantRole }) {
 }
 
 function InviteSection({ myRole }: { myRole: TenantRole }) {
-  const roles: Exclude<TenantRole, 'owner'>[] =
-    myRole === 'owner' ? ['admin', 'planner', 'assistant'] : ['planner', 'assistant'];
+  const roles: InviteRole[] = myRole === 'owner' ? ['admin', 'planner', 'assistant'] : ['planner', 'assistant'];
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<Exclude<TenantRole, 'owner'>>('planner');
+  const [role, setRole] = useState<InviteRole>('planner');
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [invite, { isLoading: busy }] = useCreateInvitationMutation();
@@ -138,7 +142,7 @@ function InviteSection({ myRole }: { myRole: TenantRole }) {
           required
           options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
           value={role}
-          onValueChange={(v) => v && setRole(v as Exclude<TenantRole, 'owner'>)}
+          onValueChange={(v) => v && setRole(v as InviteRole)}
         />
         {done ? (
           <Notice role="status" tone="success">

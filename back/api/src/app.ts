@@ -19,17 +19,21 @@ import { claimPartyRoutes } from './modules/claim-parties/index.js';
 import { claimRoutes } from './modules/claims/routes.js';
 import { consentRoutes } from './modules/consents/routes.js';
 import { customerRecordRoutes } from './modules/customer-records/routes.js';
+import { couponRoutes } from './modules/coupons/index.js';
 import { customerRoutes } from './modules/customers/routes.js';
 import { deviceEnrollmentRoutes } from './modules/devices/enrollment.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { fileRoutes } from './modules/files/routes.js';
 import { sensitiveRoutes } from './modules/sensitive';
 import { insurerRoutes } from './modules/insurers/routes.js';
+import { referenceSearchRoutes } from './modules/reference-search/routes.js';
 import { deliveryRoutes } from './modules/delivery/index.js';
 import { legalRoutes } from './modules/legal/index.js';
 import { memberRoutes } from './modules/members/routes.js';
+import { organizationRoutes } from './modules/organization/index.js';
 import { signingRoutes } from './modules/signing/routes.js';
 import { tenantRoutes } from './modules/tenants/routes.js';
+import { unclaimedRoutes } from './modules/unclaimed/index.js';
 import { healthRoutes } from './routes/health.js';
 import { API_VERSION } from './version.js';
 
@@ -115,8 +119,12 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(claimPartyRoutes(opts.auth));
         await v1.register(consentRoutes(opts.auth));
         await v1.register(signingRoutes(opts.auth));
+        await v1.register(unclaimedRoutes(opts.auth));
+        await v1.register(couponRoutes(opts.auth));
         await v1.register(memberRoutes(opts.auth));
+        await v1.register(organizationRoutes(opts.auth));
         await v1.register(insurerRoutes(opts.auth));
+        await v1.register(referenceSearchRoutes(opts.auth));
         await v1.register(legalRoutes(opts.auth));
       }
       // 플러그인 자리(TASK-016~017·033): tenant(withTenant 주입), audit(아웃박스), mfa_at 문지기

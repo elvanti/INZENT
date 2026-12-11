@@ -1,105 +1,186 @@
-import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation } from 'react-router';
-import { AuthCard, Button, Notice, TextField } from '@inzent/ui';
-import { PASSWORD_MIN } from './model/roles';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
+import { AuthCard, Button, Notice, Stepper } from '@inzent/ui';
+import { normalizeJoinCode } from '@inzent/shared';
 import page from '@inzent/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
+import { AccountStep, CodeStep, DoneStep, KindStep, OrgStep, ReviewStep } from './components/SignupSteps';
+import styles from './components/SignupSteps.module.css';
+import {
+  canProceed,
+  emptyDraft,
+  moveStep,
+  STEP_LABELS,
+  stepErrors,
+  stepForError,
+  stepsFor,
+  type SignupDraft,
+  type StepId,
+} from './model/signupWizard';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectIsAuthenticated } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';
 
+/**
+ * 단계형 가입(절차적 UX): 가입 방법 → (조직 이름 | 조직 코드) → 계정 → 확인 → 완료.
+ * 한 화면에 한 가지만 묻고, 단계를 옮겨도 입력은 남는다. 확인 단계에서 한 번에 보내고, 서버가 거절하면 고칠 단계로 돌아간다.
+ * 가입 링크(/join?code=…&team=…)로 오면 '조직에 참여'로 시작하고, 초대 링크에서 왔으면 개인 가입(계정 → 확인)만 한다.
+ */
 export function SignupPage() {
   const authed = useAppSelector(selectIsAuthenticated);
   // 초대 링크 등에서 넘어왔으면 가입 후 그곳으로(초대 수락 화면이 그 조직으로 전환)
-  const from = (useLocation().state as { from?: string } | null)?.from;
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
+  const [params] = useSearchParams();
+  const linkCode = normalizeJoinCode(params.get('code') ?? '') ? params.get('code') : null;
+  const fromLink = Boolean(linkCode);
+  // 보호된 화면에서 로그인으로 밀려온 경우(from='/' 등)는 초대가 아니다. 초대 수락 화면에서 온 것만 초대 가입
+  const fromInvite = Boolean(from?.startsWith('/invite')) && !fromLink;
 
   const finish = useFinishLogin();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const [draft, setDraft] = useState<SignupDraft>(() => ({
+    ...emptyDraft({ code: linkCode, teamId: linkCode ? params.get('team') : null }),
+    ...(fromInvite ? { kind: 'solo' as const } : {}),
+  }));
+  const steps: StepId[] = fromInvite ? ['account', 'review'] : stepsFor(draft.kind, fromLink);
+  const [step, setStep] = useState<StepId>(steps[0]!);
+  const [orgLabel, setOrgLabel] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState<string | null>(null);
+  const [signedUp, setSignedUp] = useState<{ token: string; tenantId?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (authed) return <Navigate to={from ?? '/'} replace />;
+  // 가입은 됐는데 로그인에서 실패했으면 다시 누를 때 로그인만 한다(같은 이메일로 다시 가입하면 email_taken)
+  const [created, setCreated] = useState<{ tenantId?: string } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  const pwError = password && password.length < PASSWORD_MIN ? `${PASSWORD_MIN}자 이상으로 정해 주세요.` : undefined;
-  const confirmError = confirm && confirm !== password ? '비밀번호가 서로 다릅니다.' : undefined;
-  const ok = name.trim() && email.trim() && password.length >= PASSWORD_MIN && confirm === password;
+  // 단계가 바뀌면 그 단계 제목으로 초점을 옮긴다(화면 읽기 프로그램이 새 단계를 읽는다). 첫 화면은 그대로
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else heading.current?.focus();
+  }, [step]);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!ok) return;
+  if (authed && !signedUp) return <Navigate to={from ?? '/'} replace />;
+
+  const patch = (p: Partial<SignupDraft>) => setDraft((d) => ({ ...d, ...p }));
+  const errors = stepErrors(step, draft);
+  const go = (s: StepId) => {
+    if (busy || created) return; // 보내는 중이거나 이미 가입됐으면 입력을 바꾸지 못한다
+    setError(null);
+    setStep(s);
+  };
+  const isFirst = steps.indexOf(step) === 0;
+
+  const submit = async () => {
     setBusy(true);
     setError(null);
+    const cred = { name: draft.name.trim(), email: draft.email.trim(), password: draft.password };
     try {
-      const s = await authApi.signup({ name: name.trim(), email: email.trim(), password });
-      const l = await authApi.login({ email: email.trim(), password });
+      let tenantId = created?.tenantId;
+      if (created) {
+        // 로그인만 다시
+      } else if (draft.kind === 'create') {
+        const r = await authApi.signupOrg({ ...cred, orgName: draft.orgName.trim() });
+        setJoinCode(r.joinCode);
+        tenantId = r.tenantId;
+      } else if (draft.kind === 'join') {
+        await authApi.signupJoin({
+          ...cred,
+          code: draft.verifiedCode!,
+          teamId: draft.teamId,
+          parentUserId: draft.parentUserId,
+        });
+      } else {
+        tenantId = (await authApi.signup(cred)).tenantId;
+      }
+      if (!created) setCreated({ tenantId });
+      const l = await authApi.login({ email: cred.email, password: cred.password });
       if ('mfaRequired' in l) throw new Error('unexpected_mfa'); // 새 계정은 TOTP가 없다
-      await finish(l.accessToken, { preferredTenantId: s.tenantId, from });
+      if (!steps.includes('done')) return await finish(l.accessToken, { preferredTenantId: tenantId, from });
+      // 완료 화면(코드·승인 대기 안내)을 보여 준 뒤 [시작하기]로 들어간다. 비밀번호는 더 들고 있지 않는다
+      setSignedUp({ token: l.accessToken, tenantId });
+      patch({ password: '', confirm: '' });
+      setStep('done');
     } catch (err) {
-      setError(apiErrorOf(err).message);
+      const e = apiErrorOf(err);
+      const back = stepForError(e.code);
+      setError(e.message);
+      if (back && steps.includes(back) && !created) setStep(back);
     } finally {
       setBusy(false);
     }
+  };
+
+  const onForm = (e: FormEvent) => {
+    e.preventDefault();
+    if (step === 'review') void submit();
+    else if (canProceed(step, draft)) go(moveStep(steps, step, 1));
   };
 
   return (
     <AuthCard
       title="회원가입"
       footer={
-        <Link to="/login" state={{ from }}>
-          이미 계정이 있어요
-        </Link>
+        step === 'done' ? undefined : (
+          // 가입 링크에서 로그인으로 가면 로그인 뒤 같은 링크(코드·팀)로 돌아와 참여 신청을 잇는다
+          <Link to="/login" state={{ from: from ?? (fromLink ? `${location.pathname}${location.search}` : undefined) }}>
+            이미 계정이 있어요
+          </Link>
+        )
       }
     >
-      <form className={page.form} onSubmit={submit} noValidate>
-        <TextField
-          label="이름"
-          required
-          autoComplete="name"
-          maxLength={50}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <TextField
-          label="이메일"
-          type="email"
-          required
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <TextField
-          label="비밀번호"
-          type="password"
-          required
-          autoComplete="new-password"
-          help={`${PASSWORD_MIN}자 이상. 긴 문장형 비밀번호를 권합니다.`}
-          error={pwError}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <TextField
-          label="비밀번호 확인"
-          type="password"
-          required
-          autoComplete="new-password"
-          error={confirmError}
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-        />
+      <Stepper steps={steps.map((s) => STEP_LABELS[s])} current={steps.indexOf(step)} label="가입 단계" />
+      <h2 ref={heading} tabIndex={-1} className={styles.stepTitle}>
+        {STEP_LABELS[step]}
+      </h2>
+      <form className={page.form} onSubmit={onForm} noValidate>
+        {step === 'kind' ? <KindStep value={draft.kind} onChange={(kind) => patch({ kind })} /> : null}
+        {step === 'org' ? <OrgStep draft={draft} patch={patch} errors={errors} /> : null}
+        {step === 'code' ? <CodeStep draft={draft} patch={patch} errors={errors} onVerified={setOrgLabel} /> : null}
+        {step === 'account' ? <AccountStep draft={draft} patch={patch} errors={errors} /> : null}
+        {step === 'review' ? (
+          <ReviewStep draft={draft} orgLabel={orgLabel} fromLink={fromLink || fromInvite} onEdit={go} />
+        ) : null}
+        {step === 'done' ? <DoneStep kind={draft.kind ?? 'solo'} joinCode={joinCode} orgLabel={orgLabel} /> : null}
         {error ? (
           <Notice role="alert" tone="danger">
             {error}
           </Notice>
         ) : null}
-        <p className={page.note}>
-          가입 직후 <Link to="/legal">서비스 이용약관·개인정보 처리방침·처리 위탁</Link>에 동의해야 서비스를 쓸 수
-          있습니다.
-        </p>
-        <Button type="submit" block size="lg" loading={busy} disabled={!ok}>
-          가입하기
-        </Button>
+        {step === 'done' ? (
+          <Button
+            block
+            size="lg"
+            loading={busy}
+            onClick={() => {
+              setBusy(true);
+              const opts = { preferredTenantId: signedUp!.tenantId, from };
+              // 완료 화면에 오래 머물러 access 토큰이 만료됐으면 refresh 쿠키로 새로 받아 한 번 더
+              void finish(signedUp!.token, opts)
+                .catch(async (e) => {
+                  if ((e as { status?: unknown }).status !== 401) throw e;
+                  return finish((await authApi.refresh()).accessToken, opts);
+                })
+                .catch((e) => {
+                  setError(apiErrorOf(e).message);
+                  setBusy(false);
+                });
+            }}
+          >
+            시작하기
+          </Button>
+        ) : (
+          <div className={styles.nav}>
+            {isFirst ? null : (
+              <Button variant="secondary" size="lg" disabled={busy} onClick={() => go(moveStep(steps, step, -1))}>
+                이전
+              </Button>
+            )}
+            <Button type="submit" size="lg" loading={busy} disabled={step !== 'review' && !canProceed(step, draft)}>
+              {step === 'review' ? '가입하기' : '다음'}
+            </Button>
+          </div>
+        )}
       </form>
     </AuthCard>
   );

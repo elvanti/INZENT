@@ -57,6 +57,8 @@ export interface ConsentDocument {
   version: string;
   effectiveAt: string;
   retiredAt?: string | null;
+  /** 이전 버전 동의로 충족되지 않는 개정(다시 동의받아야 함) */
+  requiresReconsent?: boolean;
 }
 
 /** app.consent_record 한 행. */
@@ -68,6 +70,8 @@ export interface ConsentRecord {
   method: ConsentMethod;
   signatureId?: string | null;
   evidenceFileId?: string | null;
+  /** 비대면 링크 동의의 근거: 고객이 확인을 통과한 미청구 조회 링크(0051) */
+  unclaimedRequestId?: string | null;
   collectedByUserId: string;
   grantedAt: string;
   expiresAt?: string | null;

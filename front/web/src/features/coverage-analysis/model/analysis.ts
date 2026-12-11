@@ -1,8 +1,10 @@
 import {
   SAMPLE_COVERAGE_MASTER,
   analyzeCoverage,
+  contractsToCoveragePolicies,
   parseAndNormalizePolicy,
   type CoverageAnalysisRow,
+  type InsuranceContract,
   type InsurancePolicy,
 } from '@inzent/shared';
 
@@ -28,7 +30,8 @@ export const SAMPLE_POLICY_TEXT = `KB손해보험
 배상책임 | 가족일상생활배상책임Ⅱ | 1억원 | 유지`;
 
 export interface CoverageResult {
-  policy: InsurancePolicy;
+  /** 붙여 넣기는 한 건, 고객 조회 결과는 정상 계약 전부 */
+  policies: InsurancePolicy[];
   warnings: string[];
   rows: CoverageAnalysisRow[];
 }
@@ -39,5 +42,70 @@ export function runAnalysis(text: string, today: Date = new Date()): CoverageRes
     master: SAMPLE_COVERAGE_MASTER,
     today,
   });
-  return { policy, warnings, rows: analyzeCoverage([policy], SAMPLE_COVERAGE_MASTER) };
+  return { policies: [policy], warnings, rows: analyzeCoverage([policy], SAMPLE_COVERAGE_MASTER) };
+}
+
+/** 고객 링크 조회(내보험다보여) 계약으로 분석. 살아 있고 본인이 피보험자인 계약·특약만 합산한다 */
+export function runAnalysisFromContracts(
+  contracts: readonly InsuranceContract[],
+  customerId: string,
+  today: Date = new Date(),
+): CoverageResult {
+  const policies = contractsToCoveragePolicies(contracts, { customerId, master: SAMPLE_COVERAGE_MASTER, today });
+  return { policies, warnings: [], rows: analyzeCoverage(policies, SAMPLE_COVERAGE_MASTER) };
+}
+
+/** 고객 상세 [가입내역]에 저장한 증권(app.policy)에서 보장분석에 쓰는 칸만 */
+export interface SavedPolicyLike {
+  insurerName?: string | null;
+  productName: string;
+  policyNumber?: string | null;
+  premiumKrw: number | null;
+  contractDate: string | null;
+  paymentTermText?: string | null;
+  contractStatus: 'existing' | 'planned';
+  riders?: { name: string; category: string | null; amountKrw: number | null }[] | null;
+}
+
+const sameName = (a: string) => a.replace(/\s+/g, '').replace(/^\(무\)|무배당/g, '');
+
+/**
+ * [가입내역] 보장분석(2026-12-11 사용자 요청: 보장분석 탭을 없애고 가입내역 안에서): 고객 링크 조회 계약 + 저장한 증권 카드.
+ * 저장한 카드는 특약이 있는 기존 보험만 넣는다(계약 예정·특약 없는 손 입력은 뺀다).
+ * 같은 상품이 링크 조회에도 있으면 저장 카드는 빼서 두 번 더하지 않는다.
+ */
+export function coverageContracts(
+  linked: readonly InsuranceContract[] | null,
+  saved: readonly SavedPolicyLike[],
+  today: string,
+): InsuranceContract[] {
+  const linkedNames = new Set((linked ?? []).filter((c) => c.active).map((c) => sameName(c.productName)));
+  const fromSaved = saved
+    .filter((p) => p.contractStatus === 'existing' && p.riders?.length && !linkedNames.has(sameName(p.productName)))
+    .map((p): InsuranceContract => ({
+      kind: 'flat',
+      insurerName: p.insurerName ?? '',
+      productName: p.productName,
+      policyNumber: p.policyNumber ?? '',
+      contractor: null,
+      status: '유지',
+      active: true,
+      startDate: p.contractDate ?? today,
+      endDate: null,
+      premium: p.premiumKrw,
+      paymentCycle: p.premiumKrw === null ? null : '월납',
+      paymentPeriod: p.paymentTermText ?? null,
+      monthlyPremium: p.premiumKrw,
+      renewal: false,
+      insuredIsSelf: true,
+      riders: p.riders!.map((r) => ({
+        name: r.name,
+        amount: r.amountKrw ?? 0,
+        type: r.category ?? '',
+        status: '유지',
+        insured: '',
+        isSelf: true,
+      })),
+    }));
+  return [...(linked ?? []), ...fromSaved];
 }

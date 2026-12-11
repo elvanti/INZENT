@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react';
 import {
-  BarChart3,
   Building2,
   Calculator,
-  BookOpen,
   CreditCard,
   FileText,
+  HeartHandshake,
   Home,
   Landmark,
-  Scale,
+  Percent,
+  Pill,
   ShieldCheck,
+  Stethoscope,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -41,12 +42,22 @@ export const navItems: NavItem[] = [
   { key: 'home', label: '홈', href: '/', icon: Home, group: 'work' },
   { key: 'customers', label: '고객', href: '/customers', icon: Users, group: 'work' },
   { key: 'claims', label: '청구', href: '/claims', icon: FileText, group: 'work' },
-  { key: 'coverage', label: '보장분석', href: '/coverage', icon: BarChart3, group: 'work' },
-  { key: 'binder', label: '증권 바인더', href: '/binder', icon: BookOpen, group: 'work' },
+  // 보장분석·고지의무 판정·증권 바인더는 메뉴에 두지 않는다(2026-12-11 사용자 결정). 고객 상세 탭에서 한다
   { key: 'calc', label: '실손 계산기', href: '/calculator', icon: Calculator, group: 'tools' },
-  { key: 'disclosure', label: '고지의무 판정', href: '/disclosure', icon: Scale, group: 'tools' },
+  { key: 'interest', label: '단리 계산기', href: '/tools/interest', icon: Percent, group: 'tools' },
+  { key: 'disease', label: '질병코드 검색', href: '/tools/disease', icon: Stethoscope, group: 'tools' },
+  { key: 'drug', label: '약 검색', href: '/tools/drug', icon: Pill, group: 'tools' },
+  { key: 'caregiver', label: '간병인 찾기', href: '/tools/caregiver', icon: HeartHandshake, group: 'tools' },
   { key: 'insurers', label: '보험사 목록', href: '/insurers', icon: Landmark, group: 'tools' },
-  { key: 'org', label: '조직', href: '/org', icon: Building2, group: 'admin', roles: ['owner', 'admin'] },
+  // 조직도·팀·조직 코드는 구성원 모두가 본다(구성원 관리 탭은 화면에서 역할로 가린다)
+  {
+    key: 'org',
+    label: '조직',
+    href: '/org',
+    icon: Building2,
+    group: 'admin',
+    roles: ['owner', 'admin', 'team_lead', 'planner', 'assistant'],
+  },
   { key: 'billing', label: '결제', href: '/billing', icon: CreditCard, group: 'admin', roles: ['owner', 'admin'] },
   { key: 'security', label: '보안', href: '/security', icon: ShieldCheck, group: 'admin' },
 ];

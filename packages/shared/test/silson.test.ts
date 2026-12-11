@@ -172,7 +172,7 @@ describe('2세대(참조 시안)', () => {
   });
 });
 
-describe('5세대(참조 시안, 도입 추진안 가정치)', () => {
+describe('5세대(2026.5 출시)', () => {
   const D = {
     coveredSelfPay: 45_000,
     nonCovered: [
@@ -185,18 +185,67 @@ describe('5세대(참조 시안, 도입 추진안 가정치)', () => {
     const r = pay({ generation: 'gen5', ...p });
     return [r.totalPayout, r.totalDeductible];
   };
-  it('입원: 급여 30%(중증 20%)·비급여 40%·특약 50%', () => {
-    expect(t({ careType: 'inpatient', ...D })).toEqual([165_500, 129_500]);
-    expect(t({ careType: 'inpatient', ...D, gen5Severe: true })).toEqual([170_000, 125_000]);
+  it('기준표: 급여 20%, 비중증 50%·연 1천만, 중증 30%·연 5천만, 외래 본인부담률 연동은 확인된 값', () => {
+    const g = SILSON_RULES.gen5;
+    expect([g.coveredRates.value, g.nonCoveredRate.value, g.riderRate.value]).toEqual([[20], 50, 30]);
+    expect([g.inpatientAnnualLimit.value, g.nonSevereAnnualLimit?.value]).toEqual([50_000_000, 10_000_000]);
+    expect(g.nhisOutpatientRates?.value).toEqual({ clinic: 30, hospital: 40, general: 50, tertiary: 60 });
+    expect([g.coveredRates.verified, g.nonCoveredRate.verified, g.riderRate.verified]).toEqual([true, true, true]);
   });
-  it('통원 의원: 급여 최소 1.5만, 비급여 최소 4만, 특약 max(5만, 50%)', () => {
-    expect(t({ ...D })).toEqual([172_000, 138_000]);
+  it('입원 비중증: 급여 20%, 비급여 50%, 도수는 보장 제외', () => {
+    expect(t({ careType: 'inpatient', ...D })).toEqual([81_000, 214_000]);
+    expect(pay({ generation: 'gen5', careType: 'inpatient', ...D }).warnings).toContain('gen5_excluded');
   });
-  it('통원: 급여 한도 15만 경계 초과', () => {
-    expect(t({ grade: 'general', coveredSelfPay: 300_000 })).toEqual([150_000, 150_000]);
+  it('입원 중증: 도수 포함 모든 비급여 30%', () => {
+    expect(t({ careType: 'inpatient', ...D, gen5Severe: true })).toEqual([211_000, 84_000]);
   });
-  it('통원: 중증이라도 종합·상급 최소 2.5만, 비급여 4만 최소공제 경계', () => {
-    expect(t({ grade: 'tertiary', coveredSelfPay: 100_000, gen5Severe: true })).toEqual([75_000, 25_000]);
-    expect(t({ nonCovered: [{ kind: 'general', amount: 100_000 }] })).toEqual([60_000, 40_000]);
+  it('통원 의원 비중증: 급여 30%(건강보험 연동), 비급여 max(5만, 50%)', () => {
+    expect(t({ ...D })).toEqual([82_000, 228_000]);
+  });
+  it('통원 상급종합: 비중증 급여 60%, 중증은 20%(최소 2만)', () => {
+    expect(t({ grade: 'tertiary', coveredSelfPay: 100_000 })).toEqual([40_000, 60_000]);
+    expect(t({ grade: 'tertiary', coveredSelfPay: 100_000, gen5Severe: true })).toEqual([80_000, 20_000]);
+  });
+  it('통원 회당 한도 20만, 비중증 비급여 최소 5만 경계(4만이면 0원)', () => {
+    expect(t({ grade: 'general', coveredSelfPay: 600_000 })).toEqual([200_000, 400_000]);
+    expect(t({ nonCovered: [{ kind: 'general', amount: 40_000 }] })).toEqual([0, 40_000]);
+    expect(t({ nonCovered: [{ kind: 'general', amount: 120_000 }] })).toEqual([60_000, 60_000]);
+  });
+  it('입원 연간: 비중증 1천만 한도, 중증 상급·종합 자기부담 500만 상한', () => {
+    expect(
+      t({ careType: 'inpatient', grade: 'general', nonCovered: [{ kind: 'general', amount: 30_000_000 }] }),
+    ).toEqual([10_000_000, 20_000_000]);
+    expect(
+      t({ careType: 'inpatient', grade: 'tertiary', gen5Severe: true, nonCovered: [{ kind: 'general', amount: 20_000_000 }] }),
+    ).toEqual([15_000_000, 5_000_000]);
+  });
+  it('비중증 병·의원 입원은 회당 300만 한도, 종합·상급과 중증에는 없다', () => {
+    const big = [{ kind: 'general', amount: 10_000_000 }] as const;
+    expect(t({ careType: 'inpatient', grade: 'clinic', nonCovered: big })).toEqual([3_000_000, 7_000_000]);
+    expect(t({ careType: 'inpatient', grade: 'hospital', nonCovered: big })).toEqual([3_000_000, 7_000_000]);
+    expect(pay({ generation: 'gen5', careType: 'inpatient', grade: 'clinic', nonCovered: big }).warnings).toContain(
+      'per_stay_limit',
+    );
+    expect(t({ careType: 'inpatient', grade: 'general', nonCovered: big })).toEqual([5_000_000, 5_000_000]);
+    expect(t({ careType: 'inpatient', grade: 'clinic', gen5Severe: true, nonCovered: big })).toEqual([7_000_000, 3_000_000]);
+  });
+  it('외래+약국 급여 총액을 주면 실제 부담률(가중평균)로, 없으면 종별 추정률', () => {
+    // 병원 외래 총액 30만·본인 12만, 약국 총액 10만·본인 3만 → 15만 ÷ 40만 = 37.5%
+    const r = pay({ generation: 'gen5', grade: 'hospital', coveredSelfPay: 120_000, pharmacySelfPay: 30_000, coveredTotal: 400_000, nonCovered: [] });
+    expect(r.totalPayout).toBe(93_750);
+    expect(r.lines[0]!.formula).toContain('실제 부담률 37.5%');
+    const est = pay({ generation: 'gen5', grade: 'hospital', coveredSelfPay: 120_000, pharmacySelfPay: 30_000, nonCovered: [] });
+    expect(est.totalPayout).toBe(90_000);
+    expect(est.lines[0]!.formula).toContain('종별 추정');
+  });
+  it('한도로 깎인 줄도 대상 = 공제 + 지급, 줄 합계 = 총계', () => {
+    const r = pay({ generation: 'gen5', gen5Severe: true, nonCovered: [{ kind: 'manual', amount: 1_000_000 }] });
+    expect(r.totalPayout).toBe(200_000);
+    for (const l of r.lines) expect(l.deductible + l.payout).toBe(l.amount);
+    expect(r.lines.reduce((s, l) => s + l.deductible, 0)).toBe(r.totalDeductible);
+  });
+  it('비급여 특약이 없으면 비급여 0원', () => {
+    const r = pay({ generation: 'gen5', hasNonCoveredRider: false, nonCovered: [{ kind: 'general', amount: 90_000 }] });
+    expect([r.totalPayout, r.warnings.includes('no_rider')]).toEqual([0, true]);
   });
 });

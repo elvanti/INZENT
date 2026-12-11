@@ -53,6 +53,16 @@ describe('설정: 파일 저장소(D-047)', () => {
     expect(e).toMatch(/BZ_FORMS_S3_ACCESS_KEY_ID/);
     expect(e).not.toContain(secret);
   });
+  it('CODEF: ID·비밀은 같이 주거나 같이 비우고 공개키는 선택(값은 오류에 안 나옴), 환경 기본은 demo', () => {
+    const all = { BZ_CODEF_CLIENT_ID: 'cid', BZ_CODEF_CLIENT_SECRET: 'csec-value', BZ_CODEF_PUBLIC_KEY: 'pk' };
+    expect(loadConfig(dev).BZ_CODEF_CLIENT_ID).toBeUndefined();
+    expect(loadConfig({ ...dev, ...all })).toMatchObject({ BZ_CODEF_ENV: 'demo' });
+    expect(loadConfig({ ...dev, BZ_CODEF_CLIENT_ID: 'cid', BZ_CODEF_CLIENT_SECRET: 'csec-value' }).BZ_CODEF_CLIENT_ID).toBe('cid');
+    const e = errorOf({ ...dev, BZ_CODEF_CLIENT_SECRET: 'csec-value' });
+    expect(e).toMatch(/BZ_CODEF_CLIENT_ID/);
+    expect(e).not.toContain('csec-value');
+    expect(errorOf({ ...dev, BZ_CODEF_PUBLIC_KEY: 'pk' })).toMatch(/BZ_CODEF_CLIENT_ID/);
+  });
   it('운영에서 fs 는 시작 실패(명시해도, 기본값이어도)', () => {
     expect(errorOf({ ...prod, BZ_OBJECT_STORE: 'fs' })).toMatch(/BZ_OBJECT_STORE: 운영에서 fs 파일 저장소 금지/);
     expect(errorOf(prod)).toMatch(/BZ_OBJECT_STORE: 운영에서 fs/);

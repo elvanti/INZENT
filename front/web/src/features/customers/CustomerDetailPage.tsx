@@ -1,7 +1,20 @@
 import { useParams } from 'react-router';
-import { CustomerDetail } from './components/CustomerDetail';
+import {
+  CustomerDetail,
+  TO_TABS,
+  type CustomerActionsRender,
+  type CustomerTabsRender,
+} from './components/CustomerDetail';
 
-export function CustomerDetailPage() {
+export { TO_TABS, type CustomerActionsRender, type CustomerTabsRender };
+
+export function CustomerDetailPage({
+  renderTabs,
+  renderActions,
+}: {
+  renderTabs?: CustomerTabsRender;
+  renderActions?: CustomerActionsRender;
+}) {
   const { id } = useParams();
-  return <CustomerDetail id={id!} />;
+  return <CustomerDetail id={id!} renderTabs={renderTabs} renderActions={renderActions} />;
 }

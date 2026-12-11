@@ -1,0 +1,60 @@
+/* 검색창: 입력칸 + 버튼(버튼은 입력칸 아래 줄에 맞춘다) */
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--gap-8);
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-8);
+}
+.pageText {
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-secondary);
+}
+.code {
+  font-weight: 700;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+/* 약 한 건: 이름·업체 머리 + 펼치는 상세 */
+.drug {
+  padding: var(--padding-16);
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-16);
+}
+.drug summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gap-4) var(--gap-12);
+  min-height: var(--size-tap-min);
+  cursor: pointer;
+}
+.drugName {
+  font: var(--typography-heading-sm-semibold);
+  color: var(--color-text-primary);
+}
+.drugCompany {
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-secondary);
+}
+.drugBody {
+  display: grid;
+  gap: var(--gap-12);
+  margin: var(--gap-12) 0 0;
+}
+.drugBody dt {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-secondary);
+}
+.drugBody dd {
+  margin: var(--gap-4) 0 0;
+  font: var(--typography-body-md-regular);
+  color: var(--color-text-primary);
+  white-space: pre-line;
+}

@@ -2,22 +2,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-3) var(--space-6);
-  background: var(--color-surface);
-  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+  padding: var(--padding-12) var(--padding-24);
+  background: var(--color-bg-primary);
+  border-bottom: var(--border-width-1) solid var(--color-border-secondary);
 }
 .brand {
-  font: var(--font-title-sm);
+  font: var(--typography-heading-sm-semibold);
 }
 .nav {
   display: flex;
-  gap: var(--space-4);
+  gap: var(--gap-16);
   margin-right: auto;
-  margin-left: var(--space-6);
+  margin-left: var(--gap-24);
 }
 .nav a {
   color: var(--color-text-secondary);
-  font: var(--font-body-sm);
+  font: var(--typography-body-sm-regular);
   text-decoration: none;
 }
 .nav a[data-on] {
@@ -27,12 +27,12 @@
 .who {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-muted);
-  font: var(--font-body-sm);
+  gap: var(--gap-12);
+  color: var(--color-text-tertiary);
+  font: var(--typography-body-sm-regular);
 }
 .main {
-  padding: var(--space-6);
+  padding: var(--padding-24);
   max-width: 120rem;
   margin: 0 auto;
 }

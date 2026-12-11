@@ -1,31 +1,31 @@
 .root {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  font: var(--font-body-sm);
+  gap: var(--gap-8);
+  padding: var(--padding-12) var(--padding-16);
+  border-radius: var(--radius-12);
+  font: var(--typography-body-sm-regular);
 }
 .root[data-tone='info'] {
-  background: var(--color-info-subtle);
-  color: var(--color-info-on-subtle);
+  background: var(--color-bg-info-subtle);
+  color: var(--color-text-info);
 }
 .root[data-tone='success'] {
-  background: var(--color-success-subtle);
-  color: var(--color-success-on-subtle);
+  background: var(--color-bg-success-subtle);
+  color: var(--color-text-success);
 }
 .root[data-tone='warning'] {
-  background: var(--color-warning-subtle);
-  color: var(--color-warning-on-subtle);
+  background: var(--color-bg-warning-subtle);
+  color: var(--color-text-warning);
 }
 .root[data-tone='danger'] {
-  background: var(--color-danger-subtle);
-  color: var(--color-danger-on-subtle);
+  background: var(--color-bg-danger-subtle);
+  color: var(--color-text-danger);
 }
 .icon {
   flex: none;
-  width: var(--space-5);
-  height: var(--space-5);
+  width: var(--unit-24);
+  height: var(--unit-24);
 }
 .body {
   min-width: 0;

@@ -1,0 +1,15 @@
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-12);
+}
+.link {
+  flex: 1 1 100%;
+  padding: var(--padding-8) var(--padding-12);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-tertiary);
+  font: var(--typography-body-sm-regular);
+  font-family: var(--font-family-mono);
+  overflow-wrap: anywhere;
+}

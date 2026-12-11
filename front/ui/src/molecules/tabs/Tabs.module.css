@@ -1,0 +1,38 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+}
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-4);
+  border-bottom: var(--border-width-1) solid var(--color-border-secondary);
+}
+.trigger {
+  min-height: var(--size-tap-min);
+  padding: var(--padding-8) var(--padding-16);
+  border: 0;
+  border-bottom: var(--border-width-2) solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--typography-body-sm-semibold);
+  cursor: pointer;
+}
+.trigger[data-state='active'] {
+  border-bottom-color: var(--color-border-interactive-primary);
+  color: var(--color-text-primary);
+}
+.trigger:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+/* 탭 내용은 Tab 키로 들어오는 자리(tabIndex 0)라 들어온 것이 보여야 한다 */
+.content:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-8);
+}
+.content[hidden] {
+  display: none;
+}

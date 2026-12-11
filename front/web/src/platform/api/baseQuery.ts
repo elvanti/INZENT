@@ -24,6 +24,8 @@ type State = { session: SessionData };
 export const NO_REAUTH: ReadonlySet<string> = new Set([
   // /v1/auth/*
   'signup',
+  'signupOrg',
+  'signupJoin',
   'login',
   'loginMfa',
   'logout',

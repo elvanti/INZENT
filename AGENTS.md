@@ -53,6 +53,7 @@ ESLint(`tooling/eslint`)가 막는 경계:
 - `bz_app` 권한은 칼럼 단위다. 새 칼럼을 앱이 읽거나 쓰면 칼럼 `GRANT`를 같이 넣는다. 래핑본(`data_key_wrap`)처럼 `bz_app`이 일부러 못 읽는 것도 있다.
 - 최종 규칙(상태 전이·불변 기록·소유 검사)은 트리거에 둔다. API 검사는 빨리 거절하려는 것이다.
 - 잠금 순서는 **청구 → 자식 행(대상·문서·서명 요청)** 이다. 반대 순서로 잡으면 교착이 난다. 나중에 그 행을 `UPDATE`할 트랜잭션은 처음부터 `FOR NO KEY UPDATE`로 잡는다(`FOR SHARE` 둘이 서로를 기다리는 교착 방지).
+- 고객 인증 링크 쿠폰(0055): 몫(`coupon_wallet`)은 DEFINER 함수(`coupon_grant`·`coupon_distribute`·`unclaimed_submit`)로만 바뀌고 원장(`coupon_ledger`)은 추가만 된다. 링크 발급 검사(내 몫 ≥ 열린 내 링크)는 `unclaimed_request` AFTER INSERT 트리거에 있다. 사용은 고객 제출 때 1장이다.
 - 청구 상태 전이 표는 DB `ref.claim_status_transition`과 `packages/shared/src/claims/status.ts`가 같아야 한다(테스트가 대조).
 - 배포는 마이그레이션 먼저, 새 API 나중이다. 새 API가 새 칼럼·함수를 쓰면 PR 본문에 적는다.
 - **양식·템플릿·배치의 정본은 DB다**(`docs/form-editor-plan.md` §6-1). 배포의 `seed:import`는 DB에 없는 것만 넣고 이미 있는 행은 건드리지 않는다. 그래서 `data/`의 게시된 파일(`v1.json` 등)을 그 자리에서 고쳐도 DB에는 들어가지 않는다.
@@ -63,10 +64,13 @@ ESLint(`tooling/eslint`)가 막는 경계:
 
 ## 5. 보안·개인정보
 
-- 평문 민감값(주민번호·계좌·청구 민감 입력)을 만드는 서버 코드는 `back/api/src/modules/sensitive/service.ts` 하나다. 평문은 권한·재인증을 통과하고 감사가 남는 전체값 열람 응답(`sensitive-view?view=full` 등)에만 싣는다. 기기 공개키로 감싼 DEK(`GET /v1/files/:id/key`의 `wrappedDek`·`enc`)와 암호문은 응답에 실어도 된다. 감싸지 않은 키, 서버 봉투, 평문은 로그·오류·그 밖의 응답에 싣지 않는다.
+- 평문 민감값(주민번호·청구 민감 입력)을 만드는 서버 코드는 `back/api/src/modules/sensitive/service.ts` 하나다. 평문은 권한·재인증을 통과하고 감사가 남는 전체값 열람 응답(`sensitive-view?view=full` 등)에만 싣는다. 기기 공개키로 감싼 DEK(`GET /v1/files/:id/key`의 `wrappedDek`·`enc`)와 암호문은 응답에 실어도 된다. 감싸지 않은 키, 서버 봉투, 평문은 로그·오류·그 밖의 응답에 싣지 않는다.
 - 민감 응답에는 `Cache-Control: no-store`. 전체값 열람은 담당자 본인 + 등록 기기 + 최근 5분 재인증.
+  - 고객 링크 제출본·미청구 판정 파일 키(`GET /v1/files/:id/key`, purpose `unclaimed_input`·`unclaimed_decisions`)는 로그인 때 한 2단계 인증(세션 `mfa_at`)이면 된다(2026-12-11 사용자 결정: 고객 상세를 열 때마다 묻지 않는다). 다른 파일 키는 그대로 최근 5분.
+  - 예외: 고객 진료 메모·계좌번호·예금주는 **평문 칸**이다(2026-12-10 사용자 결정, 0054: `customer.medical_note`, `customer_bank_account.account_number`·`holder_name`). 고객 상세에서 일반 칸처럼 바로 보이고 고친다(`PUT /v1/customers/:id/medical-note`, `PUT .../accounts/:id`). 예전 기기 키 암호문(`medical_note_enc`, `account_enc`)은 키가 있는 기기가 고객 화면을 열 때 브라우저가 풀어 평문 칸으로 옮기고, 같은 UPDATE로 암호문을 비운다. 그 옮기기용 읽기(`GET /v1/customers/:id/sensitive`, `.../accounts/:id/sensitive`)는 재인증 없이(역할·등록 기기·감사는 그대로) 되고, 같은 읽기에서 주민번호(`rrnEnc`)는 최근 재인증이 있을 때만 싣는다. 새 진료 메모·계좌 암호문을 만드는 경로는 두지 않는다. 주민번호는 그대로 암호문이다. 고객 상세에는 주민번호 입력 칸을 두지 않는다(고객 수정 화면에서 넣는다).
 - 파일(첨부·서명·PDF·증권)은 브라우저에서 암호화한다. 서버로 평문 파일을 보내는 경로를 만들지 않는다.
   - 예외 하나: 팩스 자동 전송(`POST /v1/claim-targets/:id/fax`, 2026-12-04 결정). 브라우저가 복호화한 청구서 PDF를 서버가 받아 **저장하지 않고** 팩스 업체(팝빌)로만 넘긴다. 평문은 메모리에만 두고 디스크·로그·오류·감사에 싣지 않는다. 서버는 PDF 해시가 생성한 `fax_bundle`의 `pdf_sha256`과 같을 때만 보낸다. 이 경로를 다른 파일·용도로 넓히지 않는다.
+  - 예외 둘: 미청구 조회 CODEF 중계(`/v1/public/unclaimed/{medical,insurance,register}`와 각 `/2way`, 2026-12-08 결정). 고객이 링크로 입력한 값을 CODEF로 넘기고 응답을 돌려줄 뿐 **저장하지 않는다**. 비밀번호·주민번호 뒷자리는 고객 브라우저가 CODEF 공개키로 RSA 암호화한다. 단 심평원 `identity`(주민번호 13자리)는 평문으로 서버 메모리를 지난다. 요청·응답·입력값을 디스크·로그·오류·감사에 싣지 않는다. 저장하는 것은 고객 브라우저가 설계사 기기 키로 암호화한 제출본(`unclaimed_input`: 엔진 입력과 고객이 가진 보험 계약 내용(같은 내보험다보여 조회의 자동차보험 계약 포함)·보장별 연령대 통계, 2026-12-09)뿐이다. 같은 링크에서 확인을 통과한 고객에게 동의서 5종(수집·이용, 고유식별, 민감, 제3자 제공, 청구 위임)을 받아 `consent_record`(근거 = 링크, `method = untact_link`)로 남긴다(2026-12-09 결정, 0051). 이미 유효한 동의가 있으면 다시 묻지 않는다. 동의서 원문은 `data/legal/<유형>/v<N>.json`이고 개정은 새 버전 파일로 한다. 고객 주민번호(`rrn_enc`)는 계속 저장한다(2026-12-09 결정): 고유식별 동의서(v2)와 설계사 약관에 "고객의 보험 업무(청구서 작성·보험회사 제출, 계약 확인·관리)에만 쓰고 다른 데 쓰지 않는다"고 적었다. 이 경로를 다른 용도로 넓히지 않는다.
 - 웹에 외부 스크립트·글꼴·분석 도구·외부 URL을 넣지 않는다(CSP 검사가 빌드를 막는다). 인라인 스크립트·`eval` 금지.
 - access 토큰은 메모리에만 둔다(localStorage 등 영속 저장 금지).
 - 테스트·예시 데이터는 가짜 값만 쓴다. 브라우저로 실제 흐름을 점검할 때 주민번호 입력은 사람에게 넘긴다.
@@ -79,7 +83,7 @@ ESLint(`tooling/eslint`)가 막는 경계:
 
 ## 7. git
 
-- `main`에 직접 커밋하지 않는다. `fix/<주제>`·`feat/<주제>` 브랜치 → PR(base `main`) → CI 통과·리뷰 반영 → 병합 커밋으로 합친다.
+- `main`에 바로 커밋·push 해도 된다(2026-12-07 결정, PR 필수 아님). 리뷰가 필요한 큰 작업만 `fix/<주제>`·`feat/<주제>` 브랜치 → PR(base `main`)로 합친다.
 - 커밋 메시지: `type(scope): 한국어 요약`(예: `fix(db): 문서 등록은 signed 에서만(0042)`), 본문에 이유.
 - `.githooks/pre-push`가 `pnpm verify`(6~9분, 프론트 변경 시 웹 빌드·CSP 검사 포함)를 돌린다. `--no-verify`, hooksPath 바꾸기 등으로 건너뛰지 않는다.
 - 강제 push, 이미 push한 커밋의 amend·rebase는 하지 않는다. 되돌릴 때는 `git revert`.

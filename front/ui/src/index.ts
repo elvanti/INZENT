@@ -5,6 +5,7 @@ export { TextField, Textarea, type TextFieldProps, type TextareaProps } from './
 export { Select, type SelectOption, type SelectProps } from './molecules/select';
 export { Checkbox, type CheckboxProps } from './atoms/checkbox';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './atoms/radio-group';
+export { Stepper, type StepperProps } from './atoms/stepper';
 export { Badge, type BadgeProps, type BadgeTone } from './atoms/badge';
 export { BrandMark, type BrandMarkProps } from './atoms/brand-mark';
 export { Notice, type NoticeProps } from './molecules/notice';
@@ -20,6 +21,7 @@ export { Panel, type PanelProps } from './molecules/panel';
 export { DatePicker, maskDate, formatIsoDate, parseIsoDate, type DatePickerProps } from './molecules/date-picker';
 export { StatusBadge, type StatusTone } from './atoms/status-badge';
 export { ToggleBadgeGroup, type ToggleBadgeOption } from './molecules/toggle-badge-group';
+export { Tabs, type TabItem } from './molecules/tabs';
 export { InlineNotice, type InlineNoticeTone } from './molecules/inline-notice';
 export { EmptyState } from './molecules/empty-state';
 export { DescriptionList, type DescriptionItem } from './molecules/description-list';

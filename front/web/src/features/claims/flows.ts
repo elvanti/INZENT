@@ -27,7 +27,8 @@ import type { AttachmentKind, ClaimContent, ClaimDetail } from './model/types';
 
 type PartyRole = AddInPersonSignatureApiArg['body']['partyRole'];
 
-type FilePurpose = 'policy_certificate' | 'claim_attachment' | 'consent_evidence' | 'signature_image';
+type FilePurpose =
+  'policy_certificate' | 'claim_attachment' | 'consent_evidence' | 'signature_image' | 'unclaimed_decisions';
 
 /** bytes를 담당 설계사 기기 키로 암호화해 파일로 등록하고 암호문을 올린다. 파일 id를 돌려준다 */
 export function uploadEncryptedFile(

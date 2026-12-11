@@ -1,10 +1,11 @@
 // 민감 경로(D-060 ③, schema §11, 경계 R9). 평문을 만드는 코드는 이 모듈(service.ts) 하나다.
-// 서버 경로(SE-06): 고객 주민번호·진료 메모, 청구 민감 템플릿 값은 평문으로 받아 api 가 테넌트 DEK 로 암호화해 저장하고,
+// 진료 메모·고객 계좌번호는 평문 칸이다(0054, 2026-12-10 사용자 결정). 옛 암호문은 브라우저가 풀어 옮길 때까지 읽기만 남긴다.
+// 서버 경로(SE-06): 고객 주민번호, 청구 민감 템플릿 값은 평문으로 받아 api 가 테넌트 DEK 로 암호화해 저장하고,
 //   응답은 기본 마스킹(GET …/sensitive-view). 전체값(view=full)은 K7 게이트(service.assertFullView) 뒤에만, 매번 sensitive_full_view 감사.
 // 옛 브라우저 경로(D-024, 전환기 — SE-17 front 전환·SE-20 제거 전까지): 브라우저가 기기 래핑 DEK 로 만든 봉투 + 래핑본을 받는 쓰기와
 //   요청 기기 앞 래핑본을 돌려주는 읽기. 서버는 봉투 헤더만 검사한다. 한 요청에 두 경로를 섞을 수 없다.
 import { readEnvelopeHeader } from '@inzent/crypto-core';
-import { deriveFromRrn, ENC_FIELD_TYPE_IDS, maskRrn, type PARTY_ROLES } from '@inzent/shared';
+import { deriveFromRrn, ENC_FIELD_TYPE_IDS, maskRrn, roleCan, type PARTY_ROLES } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
@@ -69,10 +70,16 @@ export function claimValuesEncWrite(b64: string | null | undefined, dekId: strin
 }
 
 /** 고객 수정 SQL 에 끼우는 '저장된 주민번호 13자리 지우기' 조각(앞6·뒤1이 바뀌었을 때). 암호문 열 이름은 이 모듈에만 둔다(R9) */
+/** 세션 MFA(로그인 때 한 2단계 인증)로 키를 내주는 파일: 고객 링크 제출본·미청구 판정 */
+const UNCLAIMED_FILE_PURPOSES: ReadonlySet<string> = new Set(['unclaimed_input', 'unclaimed_decisions']);
+
 const dataKeyConflict = () =>
   new HttpError(409, 'data_key_conflict', '이미 다른 내용으로 등록된 키입니다. 다시 시도해 주세요.');
 
 export const clearStoredRrn = () => sql`, rrn_enc = null`;
+
+/** 진료 메모 평문 쓰기(0054)에 끼우는 '옛 메모 암호문 비우기' 조각. 암호문 열 이름은 이 모듈에만 둔다(R9) */
+export const clearLegacyMedicalNote = () => sql`, medical_note_enc = null`;
 
 /**
  * 청구 민감 템플릿 값 서버 암호화 쓰기 조각(SE-06). sensitive = 민감 필드만 모은 값(undefined = 바꾸지 않음, 빈 객체 = 지움).
@@ -177,6 +184,11 @@ async function assertClaimVersion(tx: Tx, claimId: string, expected: number): Pr
   if (c.version !== expected) throw new HttpError(409, 'version_conflict', VERSION_CONFLICT);
 }
 
+/** 계좌·진료 메모 읽기(2026-12-09): 민감 열람 역할은 그대로 요구하되 최근 MFA는 보지 않는다. 주민번호·청구 민감값은 permit 그대로 */
+function permitWithoutMfa(req: FastifyRequest): void {
+  if (!roleCan(req.tenant!.role, 'customer.sensitive.read')) throw new HttpError(403, 'forbidden', '권한이 없습니다.');
+}
+
 export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
   const ctxOf = (req: FastifyRequest) => ({
@@ -189,8 +201,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
     app.addHook('onClose', async () => closeSensitive(deps));
 
-    // 고객 민감 필드 쓰기(주민번호 13자리·진료 메모). null이면 지움, 생략하면 그대로.
-    // 서버 경로: rrn·medicalNote 평문 → api 가 암호화(주민번호는 앞6·뒤1도 함께 맞춘다). 옛 경로: rrnEnc·medicalNoteEnc 봉투 + dataKey.
+    // 고객 민감 필드 쓰기(주민번호 13자리). null이면 지움, 생략하면 그대로. 진료 메모는 평문 칸(0054, 고객 모듈 PUT …/medical-note)이다.
+    // 서버 경로: rrn 평문 → api 가 암호화(앞6·뒤1도 함께 맞춘다). 옛 경로: rrnEnc 봉투 + dataKey.
     app.put(
       '/customers/:id/sensitive',
       {
@@ -207,21 +219,16 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               .regex(/^\d{6}-?\d{7}$/)
               .nullable()
               .optional(),
-            /** 진료 메모 평문(서버가 암호화) */
-            medicalNote: z.string().max(4000).nullable().optional(),
             /** @deprecated 옛 브라우저 암호화 경로(SE-17 전환 뒤 제거) */
             dataKey: DataKeyBundle.optional(),
             /** @deprecated 옛 브라우저 암호화 경로 */
             rrnEnc: B64.nullable().optional(),
-            /** @deprecated 옛 브라우저 암호화 경로 */
-            medicalNoteEnc: B64.nullable().optional(),
           }),
           response: {
             200: z.object({
               id: z.uuid(),
               version: z.number().int(),
               hasRrn: z.boolean(),
-              hasMedicalNote: z.boolean(),
             }),
           },
         },
@@ -229,11 +236,10 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'customer.write', now());
         const b = req.body;
-        const server = b.rrn !== undefined || b.medicalNote !== undefined;
-        if (server && (b.rrnEnc !== undefined || b.medicalNoteEnc !== undefined || b.dataKey))
+        const server = b.rrn !== undefined;
+        if (server && (b.rrnEnc !== undefined || b.dataKey))
           throw new HttpError(400, 'mixed_encryption', '평문 항목과 암호문 항목을 함께 보낼 수 없습니다.');
         let rrn: Buffer | null | undefined;
-        let med: Buffer | null | undefined;
         let rrnParts: { front6: string; back1: string } | undefined;
         const dekId = b.dataKey?.id ?? null;
         if (server) {
@@ -248,19 +254,11 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               );
             rrnParts = { front6: d.slice(0, 6), back1: d.slice(6, 7) };
             rrn = await sealField(deps, tenantId, 'rrn', d);
-          } else rrn = b.rrn === undefined ? undefined : null;
-          // 빈 문자열은 지움(null)과 같다
-          med = b.medicalNote
-            ? await sealField(deps, tenantId, 'medical_note', b.medicalNote)
-            : b.medicalNote === undefined
-              ? undefined
-              : null;
+          } else rrn = null;
         } else {
           rrn = b.rrnEnc == null ? b.rrnEnc : checkEnvelope(b.rrnEnc, 'rrn', dekId);
-          med = b.medicalNoteEnc == null ? b.medicalNoteEnc : checkEnvelope(b.medicalNoteEnc, 'medical_note', dekId);
         }
-        if (rrn === undefined && med === undefined)
-          throw new HttpError(400, 'nothing_to_write', '바꿀 민감 항목이 없습니다.');
+        if (rrn === undefined) throw new HttpError(400, 'nothing_to_write', '바꿀 민감 항목이 없습니다.');
         return deps.db
           .tenant(ctxOf(req), async (tx) => {
             const cur = rowsOf<{ owner: string; version: number }>(
@@ -270,18 +268,17 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             )[0];
             if (!cur) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
             if (b.dataKey) await insertDataKey(tx, req, cur.owner, b.dataKey);
-            const r = rowsOf<{ id: string; version: number; hasRrn: boolean; hasMedicalNote: boolean }>(
+            const r = rowsOf<{ id: string; version: number; hasRrn: boolean }>(
               // updated_at·version은 트리거가 올린다(bz_app UPDATE 권한 밖)
               await tx.execute(sql`update app.customer set ${sql.join(
                 [
-                  ...(rrn !== undefined ? [sql`rrn_enc = ${rrn}::bytea`] : []),
+                  sql`rrn_enc = ${rrn}::bytea`,
                   ...(rrnParts ? [sql`rrn_front6 = ${rrnParts.front6}, rrn_back1 = ${rrnParts.back1}`] : []),
-                  ...(med !== undefined ? [sql`medical_note_enc = ${med}::bytea`] : []),
                 ],
                 sql`, `,
               )}
                 where id = ${req.params.id} and version = ${b.version} and deleted_at is null
-                returning id, version, rrn_stored as "hasRrn", medical_note_stored as "hasMedicalNote"`),
+                returning id, version, rrn_stored as "hasRrn"`),
             )[0];
             if (!r) {
               // 지금 version 으로 가린다(읽은 뒤 다른 수정이 커밋됐으면 409)
@@ -297,20 +294,34 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 '수정할 수 없습니다.',
               );
             }
-            // 보내지 않은 항목도 실제 저장 여부(계산 열)로 답한다
-            return { id: r.id, version: r.version, hasRrn: r.hasRrn, hasMedicalNote: r.hasMedicalNote };
+            return { id: r.id, version: r.version, hasRrn: r.hasRrn };
           })
           .catch(mapDbError);
       },
     );
 
-    // ── 고객 계좌(app.customer_bank_account): 은행 이름만 평문, 계좌번호·예금주는 봉투(bank_account) ──
+    // ── 고객 계좌(app.customer_bank_account): 계좌번호·예금주도 평문(0054, 2026-12-10 사용자 결정) ──
+    // 옛 행은 봉투(account_enc)만 있다(encrypted = true, number·holderName null). 키가 있는 기기가 풀어 PUT 으로 평문을 쓰면 봉투를 비운다
     const AccountOut = z.object({
       id: z.uuid(),
       bankName: z.string(),
       label: z.string().nullable(),
+      /** 계좌번호(숫자·하이픈). 옛 암호문만 있는 계좌는 null */
+      number: z.string().nullable(),
+      holderName: z.string().nullable(),
+      /** 아직 옛 기기 키 암호문으로만 저장된 계좌 */
+      encrypted: z.boolean(),
       createdAt: z.string(),
     });
+    const ACCOUNT_COLUMNS =
+      sql.raw(`id, bank_code as "bankName", label, account_number as "number", holder_name as "holderName",
+      account_encrypted as "encrypted", created_at::text as "createdAt"`);
+    const AccountNumber = z
+      .string()
+      .trim()
+      .regex(/^[\d-]{1,30}$/)
+      .regex(/\d/);
+    const HolderName = z.string().trim().min(1).max(30);
     app.get(
       '/customers/:id/accounts',
       {
@@ -326,7 +337,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'customer.read', now());
         const items = await deps.db.tenant(ctxOf(req), async (tx) =>
           rowsOf<z.infer<typeof AccountOut>>(
-            await tx.execute(sql`select id, bank_code as "bankName", label, created_at::text as "createdAt"
+            await tx.execute(sql`select ${ACCOUNT_COLUMNS}
                                    from app.customer_bank_account where customer_id = ${req.params.id} and deleted_at is null
                                   order by created_at`),
           ),
@@ -345,8 +356,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           body: z.object({
             bankName: z.string().trim().min(1).max(20),
             label: z.string().trim().max(30).nullable().default(null),
-            dataKey: DataKeyBundle,
-            accountEnc: B64,
+            number: AccountNumber,
+            holderName: HolderName,
           }),
           response: { 201: AccountOut },
         },
@@ -354,26 +365,53 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         permit(req, 'customer.write', now());
         const b = req.body;
-        const enc = checkEnvelope(b.accountEnc, 'bank_account', b.dataKey.id);
         const row = await deps.db
           .tenant(ctxOf(req), async (tx) => {
-            const cur = rowsOf<{ owner: string }>(
-              await tx.execute(
-                sql`select owner_user_id as owner from app.customer where id = ${req.params.id} and deleted_at is null`,
-              ),
+            const cur = rowsOf<{ id: string }>(
+              await tx.execute(sql`select id from app.customer where id = ${req.params.id} and deleted_at is null`),
             )[0];
             if (!cur) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
-            await insertDataKey(tx, req, cur.owner, b.dataKey);
             const id = randomUUID();
-            await tx.execute(sql`insert into app.customer_bank_account (id, tenant_id, customer_id, bank_code, account_enc, label)
-                                  values (${id}, ${req.tenant!.tenantId}, ${req.params.id}, ${b.bankName}, ${enc}::bytea, ${b.label})`);
+            await tx.execute(sql`insert into app.customer_bank_account (id, tenant_id, customer_id, bank_code, account_number, holder_name, label)
+                                  values (${id}, ${req.tenant!.tenantId}, ${req.params.id}, ${b.bankName}, ${b.number}, ${b.holderName}, ${b.label})`);
             return rowsOf<z.infer<typeof AccountOut>>(
-              await tx.execute(sql`select id, bank_code as "bankName", label, created_at::text as "createdAt"
-                                     from app.customer_bank_account where id = ${id}`),
+              await tx.execute(sql`select ${ACCOUNT_COLUMNS} from app.customer_bank_account where id = ${id}`),
             )[0]!;
           })
           .catch(mapDbError);
         return reply.code(201).send(row);
+      },
+    );
+    // 계좌번호·예금주 평문 쓰기. 옛 암호문은 같은 UPDATE 로 비운다(브라우저가 풀어 옮길 때도 이 경로)
+    app.put(
+      '/customers/:id/accounts/:accountId',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'updateCustomerAccount',
+          tags: ['sensitive'],
+          params: z.object({ id: z.uuid(), accountId: z.uuid() }),
+          body: z.object({ number: AccountNumber, holderName: HolderName }),
+          response: { 200: AccountOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'customer.write', now());
+        const row = await deps.db
+          .tenant(ctxOf(req), async (tx) => {
+            const ids = rowsOf<{ id: string }>(
+              await tx.execute(sql`update app.customer_bank_account
+                                      set account_number = ${req.body.number}, holder_name = ${req.body.holderName}, account_enc = null
+                                    where id = ${req.params.accountId} and customer_id = ${req.params.id} and deleted_at is null
+                                returning id`),
+            );
+            if (!ids[0]) throw new HttpError(404, 'not_found', '계좌를 찾을 수 없습니다.');
+            return rowsOf<z.infer<typeof AccountOut>>(
+              await tx.execute(sql`select ${ACCOUNT_COLUMNS} from app.customer_bank_account where id = ${ids[0].id}`),
+            )[0]!;
+          })
+          .catch(mapDbError);
+        return row;
       },
     );
     app.delete(
@@ -401,7 +439,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         return reply.code(204).send(null);
       },
     );
-    // 계좌 암호문 읽기: 고객 민감 필드 읽기와 같은 문지기(이 세션 기기·최근 MFA), 이 기기 앞 래핑본만
+    // (옛 경로) 계좌 암호문 읽기: 평문으로 옮기기 전 계좌만. 이 세션 기기 앞 래핑본과 함께 준다
     app.get(
       '/customers/:id/accounts/:accountId/sensitive',
       {
@@ -423,14 +461,15 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
-        permit(req, 'customer.sensitive.read', now());
-        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        // 계좌는 재인증 없이(2026-12-09 사용자 결정: 고객 상세에서 일반 칸처럼). 역할·이 세션 기기·감사는 그대로
+        permitWithoutMfa(req);
         const out = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
           const r = rowsOf<{ enc: Uint8Array }>(
             await tx.execute(sql`select account_enc as enc from app.customer_bank_account
-                                   where id = ${req.params.accountId} and customer_id = ${req.params.id} and deleted_at is null`),
+                                   where id = ${req.params.accountId} and customer_id = ${req.params.id} and deleted_at is null
+                                     and account_enc is not null`),
           )[0];
-          if (!r) throw new HttpError(404, 'not_found', '계좌를 찾을 수 없습니다.');
+          if (!r) throw new HttpError(404, 'not_found', '암호화된 계좌를 찾을 수 없습니다.');
           const wraps = rowsOf<{ dataKeyId: string; alg: string; enc: Uint8Array; wrappedDek: Uint8Array }>(
             await tx.execute(sql`select data_key_id as "dataKeyId", alg, enc, wrapped_dek as "wrappedDek" from app.data_key_wrap
                                    where data_key_id = ${readEnvelopeHeader(r.enc).dekId}`),
@@ -457,7 +496,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
     );
 
-    // 고객 민감 필드 보기(서버 경로): 기본 마스킹(주민번호 앞6-뒤1******, 진료 메모 없음). view=full 은 K7 게이트 + 감사 뒤 전체값
+    // 고객 주민번호 보기(서버 경로): 기본 마스킹(앞6-뒤1******). view=full 은 K7 게이트 + 감사 뒤 전체값. 진료 메모는 평문 칸(0054)이라 여기 없다
     app.get(
       '/customers/:id/sensitive-view',
       {
@@ -471,7 +510,6 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             200: z.object({
               view: z.enum(['masked', 'full']),
               rrn: z.string().nullable(),
-              medicalNote: z.string().nullable(),
             }),
           },
         },
@@ -490,25 +528,23 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           return {
             view: 'masked' as const,
             rrn: c[0].front6 ? maskRrn(c[0].front6, c[0].back1) : null,
-            medicalNote: null,
           };
         await assertFullView(deps, req, c[0].owner);
         const a = req.auth!;
         const enc = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev! }, async (tx) => {
-          const r = rowsOf<{ rrn: Uint8Array | null; med: Uint8Array | null }>(
+          const r = rowsOf<{ rrn: Uint8Array | null }>(
             await tx.execute(
-              sql`select rrn_enc as rrn, medical_note_enc as med from app.customer where id = ${req.params.id} and deleted_at is null`,
+              sql`select rrn_enc as rrn from app.customer where id = ${req.params.id} and deleted_at is null`,
             ),
           )[0];
           if (!r) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
-          await auditFullView(tx, req, 'customer', req.params.id, ['rrn', 'medical_note']);
+          await auditFullView(tx, req, 'customer', req.params.id, ['rrn']);
           return r;
         });
         const tenantId = req.tenant!.tenantId;
         return {
           view: 'full' as const,
           rrn: enc.rrn ? await openField(deps, tenantId, 'rrn', enc.rrn) : null,
-          medicalNote: enc.med ? await openField(deps, tenantId, 'medical_note', enc.med) : null,
         };
       },
     );
@@ -573,6 +609,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     );
 
     // (옛 경로) 고객 민감 필드 읽기: 이 세션 기기 앞 래핑본과 암호문. 브라우저가 기기 개인키로 풀어 복호화한다.
+    // medicalNoteEnc 는 평문 칸(0054)으로 옮기기 전 옛 진료 메모다. 브라우저가 풀어 PUT …/medical-note 로 옮긴다
     app.get(
       '/customers/:id/sensitive',
       {
@@ -595,14 +632,17 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
-        permit(req, 'customer.sensitive.read', now()); // 민감 권한: 최근 MFA 필요(mfa_required)
-        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        // 진료 메모는 재인증 없이(2026-12-09 사용자 결정), 주민번호는 최근 MFA가 있을 때만 싣는다(없으면 rrnEnc null)
+        const withRrn = isMfaFresh(a.mfa_at, now());
+        if (withRrn) permit(req, 'customer.sensitive.read', now());
+        else permitWithoutMfa(req);
         const out = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
-          const c = rowsOf<{ rrn: Uint8Array | null; med: Uint8Array | null }>(
+          const row = rowsOf<{ rrn: Uint8Array | null; med: Uint8Array | null }>(
             await tx.execute(
               sql`select rrn_enc as rrn, medical_note_enc as med from app.customer where id = ${req.params.id} and deleted_at is null`,
             ),
           )[0];
+          const c = row && { rrn: withRrn ? row.rrn : null, med: row.med };
           if (!c) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
           const dekIds = [c.rrn, c.med].filter((x): x is Uint8Array => !!x).map((x) => readEnvelopeHeader(x).dekId);
           const wraps = dekIds.length
@@ -724,13 +764,23 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
-        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         const w = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
-          const r = rowsOf<{ dataKeyId: string; alg: string; enc: Uint8Array; wrappedDek: Uint8Array }>(
-            await tx.execute(sql`select w.data_key_id as "dataKeyId", w.alg, w.enc, w.wrapped_dek as "wrappedDek"
+          const r = rowsOf<{
+            dataKeyId: string;
+            alg: string;
+            enc: Uint8Array;
+            wrappedDek: Uint8Array;
+            purpose: string;
+          }>(
+            await tx.execute(sql`select w.data_key_id as "dataKeyId", w.alg, w.enc, w.wrapped_dek as "wrappedDek", f.purpose::text as purpose
                                    from app.file_object f join app.data_key_wrap w on w.data_key_id = f.data_key_id
                                   where f.id = ${req.params.id} and f.deleted_at is null`),
           )[0];
+          // 고객 링크 제출본·판정(고객 상세 탭이 열 때마다 읽는다)은 로그인 때 2단계 인증을 했으면 된다(2026-12-11 사용자 결정).
+          // 그 밖의 파일(증권·청구 첨부·청구서)은 그대로 최근 5분 MFA
+          const sessionMfa = r && UNCLAIMED_FILE_PURPOSES.has(r.purpose) && a.mfa_at != null;
+          if (!sessionMfa && !isMfaFresh(a.mfa_at, now()))
+            throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
           if (r)
             await audit(tx, req, {
               action: 'sensitive_fetch',

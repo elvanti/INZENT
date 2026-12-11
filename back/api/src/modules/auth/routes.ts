@@ -29,6 +29,7 @@ import {
 import { signJwt, verifyJwt, type AccessClaims } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
 import { enforce, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';
+import { OrganizationService, SignupJoinIn, SignupOrgIn } from '../organization/index.js';
 import { pgCause, rowsOf, type Tx } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { HttpError } from '../../http-error.js';
@@ -86,6 +87,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
   const nowSec = () => Math.floor(now() / 1000);
   const limiter = new RateLimiter(now);
+  const org = new OrganizationService(deps.db);
   const rules = { ...RATE_RULES, ...deps.rateRules };
   const DUMMY = argonHash(b64url(randomBytes(16)), ARGON); // 없는 계정도 같은 검증 시간
 
@@ -213,6 +215,49 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             throw new HttpError(409, 'email_taken', '이미 가입된 이메일입니다.');
           throw e;
         }
+      },
+    );
+
+    // 조직 만들기 가입: 가입자가 대표가 되고 조직 코드가 생긴다(개인 조직은 만들지 않는다)
+    app.post(
+      '/signup/org',
+      {
+        schema: {
+          operationId: 'signupOrg',
+          tags: ['auth'],
+          body: z
+            .object({ email: Email, password: Password, name: z.string().trim().min(1).max(50) })
+            .extend(SignupOrgIn.shape),
+          response: { 201: z.object({ userId: z.uuid(), tenantId: z.uuid(), joinCode: z.string() }) },
+        },
+      },
+      async (req, reply) => {
+        enforce(limiter, reply, [{ key: `signup:ip:${ipOf(req)}`, rule: rules.signupPerIp }]);
+        const pw = await argonHash(req.body.password, ARGON);
+        const b = req.body;
+        return reply.status(201).send(await org.signupOrg(b.email, pw, b.name, b.orgName));
+      },
+    );
+
+    // 조직 참여 가입(조직 코드·가입 링크): 승인 대기 구성원으로만 들어간다(대표·관리자·그 팀 팀장이 승인)
+    app.post(
+      '/signup/join',
+      {
+        schema: {
+          operationId: 'signupJoin',
+          tags: ['auth'],
+          body: z
+            .object({ email: Email, password: Password, name: z.string().trim().min(1).max(50) })
+            .extend(SignupJoinIn.shape),
+          response: { 201: z.object({ userId: z.uuid(), tenantId: z.uuid() }) },
+        },
+      },
+      async (req, reply) => {
+        enforce(limiter, reply, [{ key: `join-signup:ip:${ipOf(req)}`, rule: rules.joinSignupPerIp }]);
+        const pw = await argonHash(req.body.password, ARGON);
+        const b = req.body;
+        const out = await org.signupJoin(req, b.email, pw, b.name, b.code, b.teamId ?? null, b.parentUserId ?? null);
+        return reply.status(201).send(out);
       },
     );
 

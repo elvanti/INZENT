@@ -5,12 +5,11 @@ import {
   CLAIM_LINE_LABELS,
   CLAIM_STATUS_LABELS,
   SELECTABLE_LINES,
-  CONSENT_TYPE_LABELS,
+  formatKoreanWon,
   type InsuranceLine,
 } from '@inzent/shared';
-import { Badge, Button, Checkbox, Dialog, Notice, Panel, RadioGroup, Select, TextField } from '@inzent/ui';
+import { Badge, Button, Dialog, Notice, Panel, RadioGroup, Select, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
-import type { ConsentType } from '@inzent/shared';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { openEncryptedFile, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
 import { useStepUp } from '../../security';
@@ -18,9 +17,7 @@ import { selectActiveMembership, selectSession } from '../../../state/sessionSli
 import {
   useAddRelationMutation,
   useCreatePolicyMutation,
-  useCustomerConsentsQuery,
   useDeletePolicyMutation,
-  useListConsentDocumentsQuery,
   useListCustomersQuery,
   useListPoliciesQuery,
   useListRelationsQuery,
@@ -28,10 +25,12 @@ import {
   useSetPolicyCertificateMutation,
 } from '../api';
 import { downloadFile } from '../browser';
-import { attachCertificate, recordPaperConsent } from '../flows';
+import { attachCertificate } from '../flows';
+import type { PastedPolicy } from '../model/pastePolicy';
 import { RELATION_CODES } from '../model/records';
 import type { RelationCode } from '../model/types';
 import styles from './customers.module.css';
+import { PastePolicyForm } from './PastePolicyForm';
 
 const LINES = SELECTABLE_LINES;
 const won = (n: number | null) => (n === null ? null : `${n.toLocaleString('ko-KR')}원`);
@@ -68,7 +67,16 @@ const CONTRACT_GROUPS: readonly [ContractStatus, string][] = [
   ['planned', '계약 예정인 보험'],
 ];
 
-export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
+export function PoliciesPanel({
+  customerId,
+  ownerUserId,
+  bare = false,
+}: {
+  customerId: string;
+  ownerUserId: string;
+  /** 다른 구역([보험 내역]) 안에 넣을 때: 자체 테두리·제목·빈 목록 문구 없이 */
+  bare?: boolean;
+}) {
   const dispatch = useAppDispatch();
   const ensureStepUp = useStepUp();
   // 파일은 담당 설계사의 기기 키로만 풀린다
@@ -82,6 +90,7 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
   const [createPolicy] = useCreatePolicyMutation();
   const [deletePolicy] = useDeletePolicyMutation();
   const [adding, setAdding] = useState(false);
+  const [pasting, setPasting] = useState(false);
   const [line, setLine] = useState<InsuranceLine | ''>('');
   const insurers = useListInsurersQuery({ line: line as InsuranceLine }, { skip: !line });
   const [f, setF] = useState({
@@ -124,8 +133,34 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
       });
     }
   };
+  // 붙여 넣은 증권을 카드로(0059: 보험사 이름·특약). 계약자·피보험자는 이 고객
+  const savePasted = async (r: PastedPolicy) => {
+    const years = r.paymentTermText ? Number(/^(\d+)년$/.exec(r.paymentTermText)?.[1]) : NaN;
+    const ok = await run(() =>
+      createPolicy({
+        id: customerId,
+        body: {
+          contractorCustomerId: customerId,
+          insuredCustomerId: customerId,
+          productName: r.productName,
+          insurerName: r.insurerName,
+          premium: r.premium,
+          contractDate: r.contractDate,
+          endTermCode: r.endTermText ? 'custom' : null,
+          endTermText: r.endTermText,
+          paymentTermCode: years >= 1 && years <= 30 ? `y${years}` : r.paymentTermText ? 'custom' : null,
+          paymentTermText: r.paymentTermText,
+          contractStatus: 'existing',
+          riders: r.riders,
+        },
+      }).unwrap(),
+    );
+    if (ok) setPasting(false);
+    return ok;
+  };
+  const Box = bare ? BareBox : TitledBox;
   return (
-    <Panel title="가입 보험(증권)">
+    <Box>
       {list.data?.items.length ? (
         CONTRACT_GROUPS.map(([status, title]) => {
           const items = list.data!.items.filter((p) => p.contractStatus === status);
@@ -137,7 +172,8 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
               <ul className={styles.cards} aria-label={`${title} 목록`}>
                 {items.map((p) => (
                   <li key={p.id} className={styles.policyCard} aria-label={`${p.productName} 증권`}>
-                    <span>
+                    <span className={styles.policyInfo}>
+                      {p.insurerName ? <span className={page.muted}>{p.insurerName} </span> : null}
                       <strong>{p.productName}</strong>
                       <span className={page.muted}>
                         {' '}
@@ -145,6 +181,19 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
                           .filter(Boolean)
                           .join(' · ')}
                       </span>
+                      {p.riders?.length ? (
+                        <details className={styles.riders}>
+                          <summary>특약 {p.riders.length}개</summary>
+                          <ul className={page.bullets} aria-label={`${p.productName} 특약`}>
+                            {p.riders.map((r, i) => (
+                              <li key={i}>
+                                {r.name} · {r.category ?? '미분류'} ·{' '}
+                                {r.amountKrw === null ? '금액 모름' : formatKoreanWon(r.amountKrw)}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : null}
                     </span>
                     <span className={page.pager}>
                       {p.certificate ? (
@@ -212,7 +261,7 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
             </div>
           ) : null;
         })
-      ) : list.isSuccess ? (
+      ) : list.isSuccess && !bare ? (
         <p className={page.muted}>등록한 계약이 없습니다.</p>
       ) : null}
       <Dialog
@@ -298,17 +347,29 @@ export function PoliciesPanel({ customerId, ownerUserId }: { customerId: string;
             </Button>
           </div>
         </form>
+      ) : pasting ? (
+        <>
+          <PastePolicyForm busy={busy} onSave={savePasted} onCancel={() => setPasting(false)} />
+          {errorNode}
+        </>
       ) : (
         <>
           {errorNode}
-          <Button variant="secondary" onClick={() => setAdding(true)}>
-            계약 추가
-          </Button>
+          <div className={page.pager}>
+            <Button variant="secondary" onClick={() => setAdding(true)}>
+              증권 추가
+            </Button>
+            <Button variant="secondary" onClick={() => setPasting(true)}>
+              증권 글 붙여 넣기
+            </Button>
+          </div>
         </>
       )}
-    </Panel>
+    </Box>
   );
 }
+const TitledBox = ({ children }: { children: ReactNode }) => <Panel title="가입 보험(증권)">{children}</Panel>;
+const BareBox = ({ children }: { children: ReactNode }) => <div className={page.stack}>{children}</div>;
 
 /** 관계(F03): 다른 고객과 연결 */
 export function RelationsPanel({ customerId }: { customerId: string }) {
@@ -409,87 +470,6 @@ export function CustomerClaimsPanel({ customerId }: { customerId: string }) {
       <Button variant="secondary" onClick={() => navigate(`/claims/new?customerId=${customerId}`)}>
         이 고객으로 청구 작성
       </Button>
-    </Panel>
-  );
-}
-
-const CONSENT_STATE: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }> = {
-  valid: { label: '동의함', tone: 'success' },
-  missing: { label: '없음', tone: 'warning' },
-  expired: { label: '만료', tone: 'warning' },
-  revoked: { label: '철회', tone: 'danger' },
-  refused: { label: '거부', tone: 'danger' },
-  invalid: { label: '확인 필요', tone: 'danger' },
-};
-
-/** 동의(F06): 유형별 상태, 서명된 종이 동의서를 사진으로 올려 기록(이 기기에서 암호화) */
-export function ConsentsPanel({ customerId, ownerUserId }: { customerId: string; ownerUserId: string }) {
-  const dispatch = useAppDispatch();
-  const st = useCustomerConsentsQuery({ id: customerId });
-  const docs = useListConsentDocumentsQuery();
-  const [picked, setPicked] = useState<string[]>([]);
-  const { run, busy, errorNode } = useRun();
-  const needs = (st.data?.statuses ?? [])
-    .filter((x) => x.state !== 'valid' || x.outdated)
-    .map((x) => x.consentType as string);
-  const available = (docs.data?.items ?? []).filter((d) => needs.includes(d.consentType));
-  return (
-    <Panel
-      title="동의"
-      actions={
-        st.data ? (
-          <Badge tone={st.data.ready ? 'success' : 'warning'}>{st.data.ready ? '청구 가능' : '동의 필요'}</Badge>
-        ) : null
-      }
-    >
-      {st.data?.statuses.length ? (
-        <ul className={page.list} aria-label="동의 상태">
-          {st.data.statuses.map((x) => (
-            <li key={x.consentType} className={page.spread}>
-              <span>{CONSENT_TYPE_LABELS[x.consentType]}</span>
-              <Badge tone={x.outdated ? 'warning' : (CONSENT_STATE[x.state]?.tone ?? 'neutral')}>
-                {x.outdated ? '재동의 필요' : (CONSENT_STATE[x.state]?.label ?? x.state)}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {available.length ? (
-        <>
-          <p className={page.muted}>고객이 서명한 종이 동의서를 찍어 올리면, 고른 항목의 동의를 기록합니다.</p>
-          {available.map((d) => (
-            <Checkbox
-              key={d.id}
-              label={`${CONSENT_TYPE_LABELS[d.consentType as ConsentType]} (${d.version})`}
-              checked={picked.includes(d.id)}
-              onCheckedChange={(on) => setPicked((p) => (on ? [...p, d.id] : p.filter((x) => x !== d.id)))}
-            />
-          ))}
-          <label className={page.fileLabel}>
-            <span>서명된 동의서 사진·PDF 올리기(이 기기에서 암호화)</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,application/pdf"
-              disabled={busy || picked.length === 0}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = '';
-                if (f)
-                  void run(async () => {
-                    await dispatch(
-                      recordPaperConsent(customerId, ownerUserId, picked, f, (done) =>
-                        setPicked((p) => p.filter((x) => x !== done)),
-                      ),
-                    );
-                    setPicked([]);
-                  });
-              }}
-            />
-          </label>
-          {busy ? <p role="status">암호화해 올리는 중…</p> : null}
-        </>
-      ) : null}
-      {errorNode}
     </Panel>
   );
 }

@@ -48,7 +48,7 @@ export function PlansPage() {
           />
           <p className={page.note}>기관 요금제는 카드 결제가 아니라 별도 계약으로 진행합니다.</p>
         </Panel>
-        {canPay ? null : <Notice>요금제 변경과 결제는 조직 소유자만 할 수 있습니다.</Notice>}
+        {canPay ? null : <Notice>요금제 변경과 결제는 조직 대표자만 할 수 있습니다.</Notice>}
         <div className={styles.actions}>
           <Button disabled={!canPay} onClick={() => navigate(`/billing/invoice?plan=${planId}`)}>
             다음

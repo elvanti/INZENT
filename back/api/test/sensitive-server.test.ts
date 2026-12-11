@@ -75,9 +75,9 @@ async function fresh() {
 }
 async function customerWithSecrets() {
   const id = (await call('POST', '/customers', P.token, { fields: { name: '홍길동' } })).json().id as string;
-  const r = await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 1, rrn: '900101-1234567', medicalNote: NOTE });
+  const r = await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 1, rrn: '900101-1234567' });
   expect(r.statusCode, r.body).toBe(200);
-  expect(r.json()).toMatchObject({ hasRrn: true, hasMedicalNote: true });
+  expect(r.json()).toEqual({ id, version: 2, hasRrn: true });
   return id;
 }
 
@@ -97,19 +97,20 @@ describe('고객: 평문 입력 → 서버 암호화', () => {
     expect(changed.json()).toMatchObject({ rrnStored: false });
   });
 
-  it('보내지 않은 항목의 있음/없음은 실제 저장 여부로 답한다(주민번호 없이 메모만 쓰면 hasRrn false)', async () => {
+  it('진료 메모는 민감 PUT 으로 받지 않는다(평문 칸, 0054) — 메모만 보내면 400 nothing_to_write, 암호문도 생기지 않는다', async () => {
     const id = (await call('POST', '/customers', P.token, { fields: { name: '메모만' } })).json().id as string;
     const r = await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 1, medicalNote: NOTE });
-    expect(r.json()).toMatchObject({ hasRrn: false, hasMedicalNote: true });
-    const r2 = await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 2, medicalNote: null });
-    expect(r2.json()).toMatchObject({ hasRrn: false, hasMedicalNote: false });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.code).toBe('nothing_to_write');
+    const row = (await t.pg.query(`select medical_note_enc is null as none from app.customer where id = $1`, [id])).rows[0];
+    expect(row).toEqual({ none: true });
   });
 
   it('DB 에는 암호문 열만(테넌트 DEK 봉투), 앞6·뒤1은 파생해 저장, 응답·감사에 평문 없음', async () => {
     const id = await customerWithSecrets();
     const row = (
-      await t.pg.query<{ rrn_enc: Uint8Array; medical_note_enc: Uint8Array; rrn_front6: string; rrn_back1: string; dump: string }>(
-        `select rrn_enc, medical_note_enc, rrn_front6, rrn_back1, c::text as dump from app.customer c where id = $1`,
+      await t.pg.query<{ rrn_enc: Uint8Array; rrn_front6: string; rrn_back1: string; dump: string }>(
+        `select rrn_enc, rrn_front6, rrn_back1, c::text as dump from app.customer c where id = $1`,
         [id],
       )
     ).rows[0]!;
@@ -117,18 +118,17 @@ describe('고객: 평문 입력 → 서버 암호화', () => {
     noPlain(row.dump);
     const h = readEnvelopeHeader(row.rrn_enc);
     expect(h.fieldTypeId).toBe(ENC_FIELD_TYPE_IDS.rrn);
-    expect(readEnvelopeHeader(row.medical_note_enc).fieldTypeId).toBe(ENC_FIELD_TYPE_IDS.medical_note);
     const k = (await t.pg.query(`select scope, purpose, tenant_id from app.data_key where id = $1`, [h.dekId])).rows[0];
     expect(k).toEqual({ scope: 'tenant', purpose: 'field', tenant_id: tenantId });
     noPlain((await t.pg.query<{ x: string }>(`select coalesce(string_agg(e::text, ''), '') x from audit.audit_log e`)).rows[0]!.x);
   });
 
-  it('응답 기본 마스킹: planner·assistant·admin 모두 앞6-뒤1******, 진료 메모 없음', async () => {
+  it('응답 기본 마스킹: planner·assistant·admin 모두 앞6-뒤1******', async () => {
     const id = await customerWithSecrets();
     for (const tok of [P.token, assistant, admin]) {
       const r = await call('GET', `/customers/${id}/sensitive-view`, tok);
       expect(r.statusCode, r.body).toBe(200);
-      expect(r.json()).toEqual({ view: 'masked', rrn: '900101-1******', medicalNote: null });
+      expect(r.json()).toEqual({ view: 'masked', rrn: '900101-1******' });
       expect(r.headers['cache-control']).toBe('no-store');
     }
   });
@@ -138,14 +138,14 @@ describe('고객: 평문 입력 → 서버 암호화', () => {
     const tok = await fresh();
     const r = await call('GET', `/customers/${id}/sensitive-view?view=full`, tok);
     expect(r.statusCode, r.body).toBe(200);
-    expect(r.json()).toEqual({ view: 'full', rrn: RRN, medicalNote: NOTE });
+    expect(r.json()).toEqual({ view: 'full', rrn: RRN });
     const ev = (
       await t.pg.query<{ meta: { fields: string }; actor_id: string }>(
         `select meta, actor_id from audit.audit_log where action = 'sensitive_full_view' and entity_id = $1`,
         [id],
       )
     ).rows;
-    expect(ev).toEqual([{ meta: { fields: 'rrn,medical_note' }, actor_id: P.userId }]);
+    expect(ev).toEqual([{ meta: { fields: 'rrn' }, actor_id: P.userId }]);
     t.clock.now += 5 * 60_000 + 1_000;
     const stale = await call('GET', `/customers/${id}/sensitive-view?view=full`, tok);
     expect(stale.statusCode).toBe(403);
@@ -167,15 +167,15 @@ describe('고객: 평문 입력 → 서버 암호화', () => {
 
   it('세션에 기기가 없으면 전체값 403 device_required(K7 세션 조건)', async () => {
     const id = (await call('POST', '/customers', ownerToken, { fields: { name: '김' } })).json().id as string;
-    await call('PUT', `/customers/${id}/sensitive`, ownerToken, { version: 1, medicalNote: NOTE });
+    await call('PUT', `/customers/${id}/sensitive`, ownerToken, { version: 1, rrn: '900101-1234567' });
     const r = await call('GET', `/customers/${id}/sensitive-view?view=full`, ownerToken);
     expect(r.json().error.code).toBe('device_required');
   });
 
   it('옛 브라우저 봉투(기기 래핑 DEK)는 서버가 열지 않고 409 legacy_ciphertext(재입력)', async () => {
     const id = (await call('POST', '/customers', P.token, { fields: { name: '옛' } })).json().id as string;
-    const x = await encryptFor(t, P.token, tenantId, P.userId, new TextEncoder().encode(NOTE), ENC_FIELD_TYPE_IDS.medical_note);
-    expect((await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 1, dataKey: x.dataKey, medicalNoteEnc: b64(x.envelope) })).statusCode).toBe(200);
+    const x = await encryptFor(t, P.token, tenantId, P.userId, new TextEncoder().encode(RRN), ENC_FIELD_TYPE_IDS.rrn);
+    expect((await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 1, dataKey: x.dataKey, rrnEnc: b64(x.envelope) })).statusCode).toBe(200);
     const r = await call('GET', `/customers/${id}/sensitive-view?view=full`, await fresh());
     expect(r.statusCode).toBe(409);
     expect(r.json().error.code).toBe('legacy_ciphertext');
@@ -183,7 +183,7 @@ describe('고객: 평문 입력 → 서버 암호화', () => {
 
   it('평문과 옛 봉투를 섞으면 400 mixed_encryption', async () => {
     const id = (await call('POST', '/customers', P.token, { fields: { name: '혼' } })).json().id as string;
-    const r = await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 1, medicalNote: NOTE, rrnEnc: 'QlpA' });
+    const r = await call('PUT', `/customers/${id}/sensitive`, P.token, { version: 1, rrn: '900101-1234567', rrnEnc: 'QlpA' });
     expect(r.json().error.code).toBe('mixed_encryption');
   });
 });

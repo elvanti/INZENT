@@ -1,29 +1,17 @@
 import { useId, useState } from 'react';
-import { formatKoreanWon } from '@inzent/shared';
-import {
-  Button,
-  Checkbox,
-  Dialog,
-  InlineNotice,
-  MaskedText,
-  Panel,
-  StatusBadge,
-  Textarea,
-  type StatusTone,
-} from '@inzent/ui';
+import { Button, Dialog, InlineNotice, MaskedText, Panel, Textarea } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
-import { SAMPLE_POLICY_TEXT, maskRrn, maskRrnFull, runAnalysis, type CoverageResult } from '../model/analysis';
+import { SAMPLE_POLICY_TEXT, maskRrnFull, runAnalysis, type CoverageResult } from '../model/analysis';
 import styles from './coverage.module.css';
+import { CoverageResultView } from './CoverageResultView';
 
-const DIAGNOSIS_TONE: Record<string, StatusTone> = { 충분: 'success', 부족: 'warning', 미가입: 'neutral' };
-
-export function CoveragePanel() {
+/** initial: 고객 조회 결과로 미리 낸 분석(있으면 입력을 접고 결과부터 보인다) */
+export function CoveragePanel({ initial = null }: { initial?: CoverageResult | null }) {
   const [text, setText] = useState('');
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!initial);
   const [editing, setEditing] = useState(true);
-  const [result, setResult] = useState<CoverageResult | null>(null);
+  const [result, setResult] = useState<CoverageResult | null>(initial);
   const [error, setError] = useState<string | null>(null);
-  const [onlyMatched, setOnlyMatched] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const inputId = useId();
   const saveHintId = useId();
@@ -39,9 +27,6 @@ export function CoveragePanel() {
       setError(e instanceof Error ? e.message : '분석하지 못했습니다.');
     }
   };
-
-  const rows = result ? result.rows.filter((r) => !onlyMatched || r.matchedRiderCount > 0) : [];
-  const subscribed = result ? result.rows.filter((r) => r.matchedRiderCount > 0).length : 0;
 
   return (
     <div className={page.stack}>
@@ -123,86 +108,7 @@ export function CoveragePanel() {
               </span>
             </span>
           </div>
-          <section aria-label="분석 결과 요약" className={styles.summary}>
-            <Panel as="div">
-              <p className={page.note}>증권</p>
-              <p className={styles.statValue}>{maskRrn(result.policy.productName)}</p>
-              <p className={page.note}>
-                월 {result.policy.monthlyPremium.toLocaleString('ko-KR')}원 · {result.policy.status}
-              </p>
-            </Panel>
-            <Panel as="div">
-              <p className={page.note}>가입 특약</p>
-              <p className={styles.statValue}>{result.policy.riders.length}건</p>
-            </Panel>
-            <Panel as="div">
-              <p className={page.note}>미가입 항목</p>
-              <p className={styles.statValue}>{result.rows.length - subscribed}건</p>
-            </Panel>
-          </section>
-          {result.warnings.length > 0 && (
-            <InlineNotice tone="warning">
-              <ul className={page.bullets}>
-                {result.warnings.map((w) => (
-                  <li key={w}>{maskRrn(w)}</li>
-                ))}
-              </ul>
-            </InlineNotice>
-          )}
-          <Panel title="가입 특약" headingLevel={3}>
-            <div className={page.tableWrap}>
-              <table className={page.table}>
-                <thead>
-                  <tr>
-                    <th>원문</th>
-                    <th>분류</th>
-                    <th>보장금액</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.policy.riders.map((r) => (
-                    <tr key={r.riderId}>
-                      <td className={page.cellWrap}>{maskRrn(r.originalRawName)}</td>
-                      <td>{r.isMatched ? r.riderName : '미분류'}</td>
-                      <td>{formatKoreanWon(r.coverageAmount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
-          <Panel
-            title="보장별 분석"
-            headingLevel={3}
-            actions={<Checkbox checked={onlyMatched} onCheckedChange={setOnlyMatched} label="가입된 항목만 보기" />}
-          >
-            <div className={page.tableWrap}>
-              <table className={page.table}>
-                <thead>
-                  <tr>
-                    <th>보장</th>
-                    <th>현재</th>
-                    <th>권장</th>
-                    <th>부족</th>
-                    <th>진단</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.standardCode}>
-                      <td>{r.standardName}</td>
-                      <td>{formatKoreanWon(r.currentAmount)}</td>
-                      <td>{formatKoreanWon(r.recommendedAmount)}</td>
-                      <td>{formatKoreanWon(r.shortageAmount)}</td>
-                      <td>
-                        <StatusBadge tone={DIAGNOSIS_TONE[r.diagnosis] ?? 'neutral'}>{r.diagnosis}</StatusBadge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
+          <CoverageResultView result={result} showPolicies />
         </>
       )}
     </div>

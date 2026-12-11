@@ -33,7 +33,8 @@ function mapDbError(e: unknown): never {
 
 async function documents(tx: Tx): Promise<ConsentDocument[]> {
   return rowsOf<ConsentDocument>(
-    await tx.execute(sql`select id, consent_type as "consentType", version, effective_at::text as "effectiveAt", retired_at::text as "retiredAt"
+    await tx.execute(sql`select id, consent_type as "consentType", version, effective_at::text as "effectiveAt", retired_at::text as "retiredAt",
+                                requires_reconsent as "requiresReconsent"
                            from ref.consent_document`),
   ).map((d) => ({
     ...d,
@@ -44,7 +45,7 @@ async function documents(tx: Tx): Promise<ConsentDocument[]> {
 async function records(tx: Tx, customerId: string): Promise<ConsentRecord[]> {
   return rowsOf<ConsentRecord>(
     await tx.execute(sql`select id, customer_id as "customerId", consent_document_id as "consentDocumentId", granted, method, signature_id as "signatureId",
-                                evidence_file_id as "evidenceFileId", collected_by_user_id as "collectedByUserId", granted_at::text as "grantedAt",
+                                evidence_file_id as "evidenceFileId", unclaimed_request_id as "unclaimedRequestId", collected_by_user_id as "collectedByUserId", granted_at::text as "grantedAt",
                                 expires_at::text as "expiresAt", revoked_at::text as "revokedAt", created_at::text as "createdAt"
                            from app.consent_record where customer_id = ${customerId}`),
   ).map((r) => ({

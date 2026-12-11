@@ -558,15 +558,15 @@
 }
 
 .sheet :global(.rounded-lg) {
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-16);
 }
 
 .sheet :global(.rounded-sm) {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-8);
 }
 
 .sheet :global(.rounded-xl) {
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-16);
 }
 
 .sheet :global(.border) {
@@ -754,7 +754,7 @@
 }
 
 .sheet :global(.bg-white) {
-  background-color: var(--color-white);
+  background-color: var(--color-base-white);
 }
 
 .sheet :global(.bg-white\/20) {
@@ -763,7 +763,7 @@
 
 @supports (color: color-mix(in lab, red, red)) {
   .sheet :global(.bg-white\/20) {
-    background-color: color-mix(in oklab, var(--color-white) 20%, transparent);
+    background-color: color-mix(in oklab, var(--color-base-white) 20%, transparent);
   }
 }
 
@@ -773,7 +773,7 @@
 
 @supports (color: color-mix(in lab, red, red)) {
   .sheet :global(.bg-white\/80) {
-    background-color: color-mix(in oklab, var(--color-white) 80%, transparent);
+    background-color: color-mix(in oklab, var(--color-base-white) 80%, transparent);
   }
 }
 
@@ -1237,7 +1237,7 @@
 }
 
 .sheet :global(.text-white) {
-  color: var(--color-white);
+  color: var(--color-base-white);
 }
 
 .sheet :global(.opacity-95) {

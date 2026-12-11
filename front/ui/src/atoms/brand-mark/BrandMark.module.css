@@ -3,21 +3,21 @@
   display: block;
 }
 .tile {
-  fill: var(--color-inverse-surface);
+  fill: var(--color-icon-primary);
 }
 .shield {
-  fill: var(--color-inverse-text);
+  fill: var(--color-text-inverse);
   transform: scale(0.82);
   transform-origin: center;
 }
 .person {
-  fill: var(--color-primary);
+  fill: var(--color-icon-interactive-primary);
   transform: scale(0.82);
   transform-origin: center;
 }
 .arc {
   fill: none;
-  stroke: var(--color-primary);
+  stroke: var(--color-icon-interactive-primary);
   stroke-width: 1.9;
   stroke-linecap: round;
   transform: scale(0.82);

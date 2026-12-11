@@ -2,7 +2,7 @@
 // 로그인·refresh 같은 토큰 발급 호출은 401 재시도 래퍼(api)를 거치지 않는다.
 import { ApiError } from './client';
 
-export type TenantRole = 'owner' | 'admin' | 'planner' | 'assistant';
+export type TenantRole = 'owner' | 'admin' | 'team_lead' | 'planner' | 'assistant';
 export interface Membership {
   tenantId: string;
   tenantName: string;
@@ -74,6 +74,18 @@ export function createAuthApi(t: AuthTransport) {
   return {
     signup: (b: { email: string; password: string; name: string }) =>
       call<{ userId: string; tenantId: string }>('/auth/signup', { body: b }),
+    /** 조직 만들기 가입: 가입자 = 대표자, 조직 코드가 생긴다 */
+    signupOrg: (b: { email: string; password: string; name: string; orgName: string }) =>
+      call<{ userId: string; tenantId: string; joinCode: string }>('/auth/signup/org', { body: b }),
+    /** 조직 참여 가입: 승인 대기로만 들어간다 */
+    signupJoin: (b: {
+      email: string;
+      password: string;
+      name: string;
+      code: string;
+      teamId?: string | null;
+      parentUserId?: string | null;
+    }) => call<{ userId: string; tenantId: string }>('/auth/signup/join', { body: b }),
     login: (b: { email: string; password: string }) => call<LoginResponse>('/auth/login', { body: b }),
     loginMfa: (b: { mfaToken: string; code?: string; recoveryCode?: string }) =>
       call<TokenResponse>('/auth/login/mfa', { body: b }),

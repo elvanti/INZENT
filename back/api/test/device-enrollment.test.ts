@@ -17,7 +17,7 @@ import { b64, bearer, claimsOf, encryptFor, orgWithKeyedPlanner, PW, startTestAp
 // 브라우저 역할은 crypto-core 실키. 서버는 공개키·래핑본만 다루고 6자리 코드는 HMAC만 저장한다.
 vi.setConfig({ testTimeout: 60_000 });
 let t: TestApp;
-const MED = '고혈압 약 복용 중';
+const RRN_PLAIN = '900101-1234567';
 const call = (method: 'GET' | 'POST' | 'PUT', url: string, token: string, payload?: unknown) =>
   t.app.inject({ method, url: `/v1${url}`, headers: bearer(token), payload: payload as object | undefined });
 /** confirm 뒤 단계(재래핑 조회·제출·활성화): 승인 기기 소지 증명 c를 헤더로 다시 낸다(T1-4 M2) */
@@ -120,8 +120,8 @@ beforeAll(async () => {
     const tok = (await call('POST', '/me/active-tenant', P.fresh, { tenantId: tid })).json().accessToken as string;
     for (let i = 0; i < n; i++) {
       const id = (await call('POST', '/customers', tok, { fields: { name: `고객${i}` } })).json().id as string;
-      const x = await encryptFor(t, tok, tid, P.userId, new TextEncoder().encode(MED), ENC_FIELD_TYPE_IDS.medical_note);
-      const r = await call('PUT', `/customers/${id}/sensitive`, tok, { version: 1, dataKey: x.dataKey, medicalNoteEnc: b64(x.envelope) });
+      const x = await encryptFor(t, tok, tid, P.userId, new TextEncoder().encode(RRN_PLAIN), ENC_FIELD_TYPE_IDS.rrn);
+      const r = await call('PUT', `/customers/${id}/sensitive`, tok, { version: 1, dataKey: x.dataKey, rrnEnc: b64(x.envelope) });
       expect(r.statusCode).toBe(200);
       customers.push({ tenantId: tid, id });
     }
@@ -264,8 +264,8 @@ describe('기기 등록·승인·재래핑 끝-끝(실키)', () => {
         { deviceKeyId: enr.deviceId, keyPair: B.kp },
         { tenantId: c.tenantId, dataKeyId: w.dataKeyId },
       );
-      const plain = await decryptField(dek, { tenantId: c.tenantId, fieldTypeId: ENC_FIELD_TYPE_IDS.medical_note }, unb64(body.medicalNoteEnc));
-      expect(new TextDecoder().decode(plain)).toBe(MED);
+      const plain = await decryptField(dek, { tenantId: c.tenantId, fieldTypeId: ENC_FIELD_TYPE_IDS.rrn }, unb64(body.rrnEnc));
+      expect(new TextDecoder().decode(plain)).toBe(RRN_PLAIN);
     }
     bToken = tok;
   });
@@ -397,8 +397,8 @@ describe('남의 기기·등록, 마지막 기기, 요청 빈도', () => {
     const o = await orgWithKeyedPlanner(t, 'n1');
     const A = o.planner;
     const cid = (await call('POST', '/customers', A.fresh, { fields: { name: '고객' } })).json().id as string;
-    const x = await encryptFor(t, A.fresh, o.tenantId, A.userId, new TextEncoder().encode(MED), ENC_FIELD_TYPE_IDS.medical_note);
-    expect((await call('PUT', `/customers/${cid}/sensitive`, A.fresh, { version: 1, dataKey: x.dataKey, medicalNoteEnc: b64(x.envelope) })).statusCode).toBe(200);
+    const x = await encryptFor(t, A.fresh, o.tenantId, A.userId, new TextEncoder().encode(RRN_PLAIN), ENC_FIELD_TYPE_IDS.rrn);
+    expect((await call('PUT', `/customers/${cid}/sensitive`, A.fresh, { version: 1, dataKey: x.dataKey, rrnEnc: b64(x.envelope) })).statusCode).toBe(200);
     await t.pg.query(`delete from app.data_key_wrap where data_key_id = $1 and device_key_id = $2`, [x.dataKey.id, A.deviceId]); // 깨진·빠진 래핑본 흉내(슈퍼유저)
     const C = await newDevice();
     const e = (await call('POST', '/devices/enrollments', A.fresh, enrollBody(C.publicKey))).json();

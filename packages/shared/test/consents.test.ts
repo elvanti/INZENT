@@ -43,6 +43,13 @@ describe('validateConsentRecord', () => {
     expect(codes(rec({ signatureId: null }))).toContain('missing_signature');
     expect(codes(rec({ method: 'untact_link', signatureId: undefined }))).toContain('missing_signature');
   });
+
+  it('미청구 조회 링크에서 받은 동의는 링크가 근거라 서명이 없어도 된다(링크 방식일 때만)', () => {
+    expect(codes(rec({ method: 'untact_link', signatureId: null, unclaimedRequestId: 'l1' }))).toEqual([]);
+    expect(codes(rec({ method: 'in_person_signature', signatureId: null, unclaimedRequestId: 'l1' }))).toContain(
+      'missing_signature',
+    );
+  });
   it('종이 업로드인데 증빙 파일이 없으면 missing_evidence', () => {
     expect(codes(rec({ method: 'paper_upload', signatureId: null }))).toEqual(['missing_evidence']);
     expect(codes(rec({ method: 'paper_upload', signatureId: null, evidenceFileId: 'f1' }))).toEqual([]);
@@ -118,6 +125,28 @@ describe('resolveConsentStatus', () => {
     const strict = st([old], 'collect_use', { requireCurrentVersion: true });
     expect(strict.state).toBe('invalid');
     expect(strict.issues.map((i) => i.code)).toContain('outdated_version');
+  });
+  it('지금 버전이 재동의를 요구하는 개정이면 구버전 동의는 invalid(outdated_version), 지금 버전 동의는 valid', () => {
+    const docs = DOCS.map((d) => (d.id === 'd-cu-2' ? { ...d, requiresReconsent: true } : d));
+    const old = rec({ consentDocumentId: 'd-cu-1', grantedAt: '2026-03-01T00:00', createdAt: '2026-03-01T00:00' });
+    const s = resolveConsentStatus('c1', 'collect_use', [old], docs, NOW);
+    expect(s.state).toBe('invalid');
+    expect(s.issues.map((i) => i.code)).toEqual(['outdated_version']);
+    expect(resolveConsentStatus('c1', 'collect_use', [rec()], docs, NOW).state).toBe('valid');
+  });
+  it('재동의 기준은 받은 문서 뒤의 마지막 재동의 개정: v2(재동의)·v3(불요)면 v1 동의는 무효, v2 동의는 유효', () => {
+    const docs: ConsentDocument[] = [
+      ...DOCS.filter((d) => d.consentType !== 'collect_use'),
+      { id: 'cu1', consentType: 'collect_use', version: '1', effectiveAt: '2026-01-01T00:00' },
+      { id: 'cu2', consentType: 'collect_use', version: '2', effectiveAt: '2026-03-01T00:00', requiresReconsent: true },
+      { id: 'cu3', consentType: 'collect_use', version: '3', effectiveAt: '2026-05-01T00:00' },
+    ];
+    const at = { grantedAt: '2026-02-01T00:00', createdAt: '2026-02-01T00:00' };
+    const v1 = resolveConsentStatus('c1', 'collect_use', [rec({ consentDocumentId: 'cu1', ...at })], docs, NOW);
+    expect(v1.state).toBe('invalid');
+    expect(v1.issues.map((i) => i.code)).toEqual(['outdated_version']);
+    const v2 = rec({ consentDocumentId: 'cu2', grantedAt: '2026-04-01T00:00', createdAt: '2026-04-01T00:00' });
+    expect(resolveConsentStatus('c1', 'collect_use', [v2], docs, NOW).state).toBe('valid');
   });
   it('증빙 없는 기록은 invalid', () => {
     const s = st([rec({ signatureId: null })]);

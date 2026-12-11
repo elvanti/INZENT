@@ -102,6 +102,23 @@ describe('보험내역', () => {
     expect((await call('DELETE', `/policies/${r.json().id}`, planner.token)).statusCode).toBe(204);
   });
 
+  it('증권 붙여 넣기 카드(0059): 보험사 이름·특약을 저장하고, 수정 때 안 보내면 그대로', async () => {
+    const riders = [
+      { name: '(무)암진단특약', category: '일반암진단비', amountKrw: 30000000 },
+      { name: '알수없는특약', category: null, amountKrw: null },
+    ];
+    const r = await call('POST', `/customers/${A}/policies`, planner.token, { ...policy, policyNumber: 'P-RIDER', insuredCustomerId: A, insurerName: '가나생명', riders });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ insurerName: '가나생명', riders });
+    const u = await call('PATCH', `/policies/${r.json().id}`, planner.token, { ...policy, policyNumber: 'P-RIDER', insuredCustomerId: A, version: 1 });
+    expect(u.json()).toMatchObject({ insurerName: '가나생명', riders });
+    const listed = (await call('GET', `/customers/${A}/policies`, planner.token)).json().items.find((p: { id: string }) => p.id === r.json().id);
+    expect(listed).toMatchObject({ insurerName: '가나생명', riders });
+    const bad = await call('POST', `/customers/${A}/policies`, planner.token, { ...policy, policyNumber: 'P-BAD', insuredCustomerId: A, riders: [{ name: '', category: null, amountKrw: -1 }] });
+    expect(bad.statusCode).toBe(400);
+    expect((await call('DELETE', `/policies/${r.json().id}`, planner.token)).statusCode).toBe(204);
+  });
+
   it('검증: 납입 > 만기, 같은 고객·보험사·증권번호 중복, 비활성 보험사, 피보험자 누락은 400', async () => {
     const bad = (over: Record<string, unknown>) => call('POST', `/customers/${A}/policies`, planner.token, { ...policy, insuredCustomerId: A, ...over });
     expect((await bad({ policyNumber: 'P-9', endTermCode: 'y10', paymentTermCode: 'y20' })).json().error.message).toContain('납입 기간');

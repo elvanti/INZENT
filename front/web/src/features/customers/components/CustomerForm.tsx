@@ -19,7 +19,7 @@ import {
   useGetFeaturesQuery,
   useUpdateCustomerMutation,
 } from '../api';
-import { writeSensitive } from '../flows';
+import { writeRrn } from '../flows';
 import { formatPhoneInput } from '../model/phone';
 import type { CustomerDetail, CustomerFields } from '../model/types';
 import styles from './customers.module.css';
@@ -92,10 +92,6 @@ const toFields = (f: Form): CustomerFields => ({
   drivingType: f.drivingType || null,
   memo: f.memo || null,
 });
-/** 저장된 고객 값에 주민번호 13자리의 평문 부분(앞 6자리·뒤 첫 숫자)만 바꿔 넣은 수정 본문 — 생년월일·성별은 서버가 여기서 정한다 */
-export const fieldsWithRrn = (c: CustomerDetail, rrn13: string): CustomerFields =>
-  toFields({ ...fromDetail(c), rrnFront6: rrn13.slice(0, 6), rrnBack: rrn13.slice(6) });
-
 /** 고객 등록(/customers/new)·수정(/customers/:id/edit). 검증은 서버와 같은 @inzent/shared 규칙으로 먼저 */
 export function CustomerForm({ id }: { id?: string }) {
   const navigate = useNavigate();
@@ -140,13 +136,11 @@ export function CustomerForm({ id }: { id?: string }) {
         : await createCustomer({ body: { id: createId, fields: toFields(f), allowDuplicate } }).unwrap();
       if (rrnEnabled && f.rrnFront6.length === 6 && f.rrnBack.length === 7) {
         try {
-          await dispatch(
-            writeSensitive(saved.id, saved.ownerUserId, saved.version, { rrn: `${f.rrnFront6}-${f.rrnBack}` }),
-          );
+          await dispatch(writeRrn(saved.id, saved.ownerUserId, saved.version, `${f.rrnFront6}-${f.rrnBack}`));
         } catch {
-          // 고객은 저장됐다. 전체 주민번호만 못 넣었으니 상세 화면의 암호화 칸에서 다시 넣게 한다
+          // 고객은 저장됐다. 전체 주민번호만 못 넣었으니 수정 화면에서 다시 넣게 한다
           setError(
-            '고객은 저장했지만 주민번호 전체는 이 기기 키로 저장하지 못했습니다. 상세 화면에서 다시 입력해 주세요.',
+            '고객은 저장했지만 주민번호 전체는 이 기기 키로 저장하지 못했습니다. 고객 수정에서 다시 입력해 주세요.',
           );
           return;
         }

@@ -1,10 +1,13 @@
 // API 서버 진입점. 개발: `pnpm --filter @inzent/api dev`(BZ_DEV_PGLITE=1이면 로컬 PostgreSQL 없이 인메모리 DB).
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
+import { CODEF_PUBLIC_KEY, codefPublicKeySpki, HttpCodefClient } from './adapters/codef/client.js';
+import { DataGoKrClient } from './adapters/public-data/data-go-kr.js';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
-import type { Mailer } from '@inzent/shared';
+import { CUSTOMER_CONSENT_TYPES, legalBodyText, type Mailer, type SeedLegalDocument } from '@inzent/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import {
@@ -88,12 +91,28 @@ async function devSeed(p: { query: (q: string, v?: unknown[]) => Promise<unknown
     [9002, 'dev-da', '(개발용) 다라생명', '(개발)다라'],
     [9003, 'dev-ma', '(개발용) 마바화재', '(개발)마바'],
   ] as const;
-  // 고객 동의서(개발용 버전, 본문 해시는 0 — 실제 동의서 원문·버전은 법률 검토 후 data/로, N41)
-  for (const t of ['collect_use', 'unique_id', 'sensitive', 'third_party', 'claim_delegation'])
-    await p.query(
-      `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, effective_at) values ($1, 'dev-1', decode(repeat('00', 32), 'hex'), $2, now() - interval '1 day')`,
-      [t, `dev/consent/${t}`],
-    );
+  // 고객 동의서: data/legal 의 실제 본문(운영은 seed:import 가 같은 파일을 넣는다)
+  for (const t of CUSTOMER_CONSENT_TYPES) {
+    const tdir = join(dataDir, 'legal', t);
+    if (!existsSync(tdir)) continue;
+    for (const f of readdirSync(tdir).filter((x) => /^v\d+\.json$/.test(x))) {
+      const d = JSON.parse(readFileSync(join(tdir, f), 'utf8')) as SeedLegalDocument;
+      const body = legalBodyText(d);
+      await p.query(
+        `insert into ref.consent_document (consent_type, version, body_sha256, body_object_key, body_text, requires_reconsent, effective_at)
+         values ($1, $2, decode($3, 'hex'), $4, $5, $6, least($7::timestamptz, now()))`,
+        [
+          t,
+          d.version,
+          createHash('sha256').update(body, 'utf8').digest('hex'),
+          `seed:legal/${t}/${d.version}`,
+          body,
+          d.requiresReconsent,
+          d.effectiveAt,
+        ],
+      );
+    }
+  }
   for (const [id, code, name, short] of insurers) {
     await p.query(`insert into ref.insurer (id, code, name, short_name) values ($1, $2, $3, $4)`, [
       id,
@@ -201,6 +220,8 @@ export async function startServer(c: Config): Promise<Server> {
         }),
       )
     : formPdfDir(c.BZ_FORMS_DIR);
+  const envPk = c.BZ_CODEF_PUBLIC_KEY ? codefPublicKeySpki(c.BZ_CODEF_PUBLIC_KEY) : null;
+  const codefPk = envPk ?? CODEF_PUBLIC_KEY;
   const app = await buildApp({
     logger: loggerOptions({ level: c.BZ_LOG_LEVEL }),
     trustProxyCidrs: c.BZ_TRUST_PROXY_CIDRS,
@@ -216,11 +237,27 @@ export async function startServer(c: Config): Promise<Server> {
       objectStore,
       formPdf,
       // 조직마다 자기 팝빌 키(설정 화면). 서버 키가 없으면 팩스 자동 전송·설정이 꺼진다
+      publicData: c.BZ_DATA_GO_KR_KEY ? new DataGoKrClient(c.BZ_DATA_GO_KR_KEY) : undefined,
+      codef:
+        c.BZ_CODEF_CLIENT_ID && c.BZ_CODEF_CLIENT_SECRET
+          ? new HttpCodefClient({
+              clientId: c.BZ_CODEF_CLIENT_ID,
+              clientSecret: c.BZ_CODEF_CLIENT_SECRET,
+              publicKey: codefPk,
+              env: c.BZ_CODEF_ENV,
+            })
+          : undefined,
       faxVendors: c.BZ_FAX_CRED_KEY ? new TenantFaxVendors(new LocalKeyProvider(c.BZ_FAX_CRED_KEY)) : undefined,
       webBaseUrl: c.BZ_WEB_BASE_URL,
       allowedOrigins: c.BZ_ALLOWED_ORIGINS,
     },
   });
+  // env 공개키가 RSA 공개키가 아니면 저장소의 공개키로 대신한다. 잘못 넣은 값이 비밀일 수 있어 길이만 남긴다
+  if (c.BZ_CODEF_PUBLIC_KEY && !envPk)
+    app.log.warn(
+      { codefPublicKey: { length: c.BZ_CODEF_PUBLIC_KEY.length } },
+      'CODEF 공개키(BZ_CODEF_PUBLIC_KEY)가 RSA 공개키가 아니어서 저장소의 공개키를 쓴다',
+    );
   await app.ready();
   return {
     app,

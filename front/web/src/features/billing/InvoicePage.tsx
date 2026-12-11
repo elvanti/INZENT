@@ -87,7 +87,7 @@ export function InvoicePage() {
           </div>
           <p className={page.note}>포함량을 넘긴 사용분은 다음 달 청구서에 더해집니다.</p>
         </Panel>
-        {canPay ? null : <Notice>요금제 변경과 결제는 조직 소유자만 할 수 있습니다.</Notice>}
+        {canPay ? null : <Notice>요금제 변경과 결제는 조직 대표자만 할 수 있습니다.</Notice>}
         <div className={styles.actions}>
           <Button variant="secondary" onClick={() => navigate(`/billing?plan=${plan.id}`)}>
             요금제 다시 고르기

@@ -18,6 +18,7 @@ import { bearer, claimsOf, mailToken, PW, startTestApp, type TestApp } from './s
 vi.setConfig({ testTimeout: 60_000 });
 let t: TestApp;
 const RRN = '900101-1234567';
+const MEMO = '가짜 진료 메모: 고혈압 약 복용';
 const enc = new TextEncoder();
 const call = (method: 'GET' | 'POST' | 'PUT', url: string, token: string, payload?: unknown) =>
   t.app.inject({ method, url: `/v1${url}`, headers: bearer(token), payload: payload as object | undefined });
@@ -43,6 +44,8 @@ let tenantId: string;
 let ownerToken: string;
 let P: { userId: string; token: string; fresh: string; kp: DeviceKeyPair; deviceId: string; totp: Buffer };
 let customerId: string;
+/** 첫 쓰기의 DEK. 옛 브라우저가 만든 진료 메모·계좌 암호문(0054 전)을 흉내 낼 때 쓴다 */
+let legacyDek: Awaited<ReturnType<typeof encryptForOwner>>['dek'];
 
 beforeAll(async () => {
   t = await startTestApp();
@@ -84,17 +87,22 @@ async function encryptForOwner(token: string, owner: string, plaintext: string, 
     wraps.push({ deviceKeyId: k.deviceKeyId, alg: w.alg, enc: b64(w.enc), wrappedDek: b64(w.wrappedDek) });
   }
   const env = await encryptField(dek, { tenantId, fieldTypeId }, enc.encode(plaintext));
-  return { dataKey: { id: dek.id, generation: rk.generation, wraps }, envelope: b64(env) };
+  return { dek, dataKey: { id: dek.id, generation: rk.generation, wraps }, envelope: b64(env) };
 }
 
 describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기기 복호화)', () => {
   it('쓰기: 새 DEK·래핑본·암호문을 한 번에, 서버·DB에는 평문이 없다', async () => {
     // 0036: 저장 전 rrnStored false(일반 고객 조회로 있음/없음만)
     expect((await call('GET', `/customers/${customerId}`, P.fresh)).json().rrnStored).toBe(false);
-    const { dataKey, envelope } = await encryptForOwner(P.fresh, P.userId, RRN);
+    const { dek, dataKey, envelope } = await encryptForOwner(P.fresh, P.userId, RRN);
+    legacyDek = dek;
     const r = await call('PUT', `/customers/${customerId}/sensitive`, P.fresh, { version: 1, dataKey, rrnEnc: envelope });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toMatchObject({ id: customerId, version: 2, hasRrn: true });
+    expect(r.json()).toEqual({ id: customerId, version: 2, hasRrn: true });
+    // 0054 전에 옛 브라우저가 같은 DEK 로 저장한 진료 메모 암호문(지금 API 는 메모 암호문을 받지 않는다). 트리거가 version 을 3 으로 올린다
+    const memo = await encryptField(dek, { tenantId, fieldTypeId: 4 }, enc.encode(MEMO));
+    await t.pg.query(`update app.customer set medical_note_enc = $2::bytea where id = $1`, [customerId, Buffer.from(memo)]);
+    expect((await call('GET', `/customers/${customerId}`, P.fresh)).json()).toMatchObject({ medicalNote: null, medicalNoteLegacy: true });
     expect((await call('GET', `/customers/${customerId}`, P.fresh)).json().rrnStored).toBe(true);
     const dump = await t.pg.query<{ x: string }>(`select string_agg(c::text, '') x from app.customer c`);
     expect(dump.rows[0]!.x).not.toContain('1234567');
@@ -112,10 +120,18 @@ describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기
     expect((await t.pg.query(`select 1 from audit.audit_log where action = 'sensitive_fetch' and entity_id = $1`, [customerId])).rows).toHaveLength(1);
   });
 
-  it('문지기: MFA가 오래되면 403 mfa_required, 기기 없는 세션은 403 device_required', async () => {
+  it('문지기: MFA가 오래되면 주민번호는 빼고(rrnEnc null) 진료 메모만, 기기 없는 세션은 403 device_required', async () => {
     t.clock.now += 6 * 60_000;
     const stale = (await call('POST', `/devices/${P.deviceId}/use`, P.fresh)).json().accessToken; // 같은 mfa_at, 시간만 지남
-    expect((await call('GET', `/customers/${customerId}/sensitive`, stale)).json().error.code).toBe('mfa_required');
+    // 2026-12-09 사용자 결정: 진료 메모·계좌는 재인증 없이, 주민번호는 최근 MFA가 있을 때만
+    const r = await call('GET', `/customers/${customerId}/sensitive`, stale);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().rrnEnc).toBeNull();
+    // 같은 응답에 진료 메모 암호문과 그 래핑본은 실린다(이 기기로 풀면 원문)
+    const w = r.json().wraps[0];
+    expect(r.json().wraps).toHaveLength(1);
+    const dek = await unwrapDek({ alg: w.alg, enc: unb64(w.enc), wrappedDek: unb64(w.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId, dataKeyId: w.dataKeyId });
+    expect(new TextDecoder().decode(await decryptField(dek, { tenantId, fieldTypeId: 4 }, unb64(r.json().medicalNoteEnc)))).toBe(MEMO);
     expect((await call('GET', `/customers/${customerId}/sensitive`, ownerToken)).json().error.code).toBe('device_required');
     t.clock.now += 30_000;
     P.fresh = (await call('POST', '/auth/totp/verify', stale, { code: totpAt(P.totp, totpStep(t.clock.now)) })).json().accessToken;
@@ -134,13 +150,13 @@ describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기
   it('DB 규칙: 주민번호 저장 플래그(N1)가 꺼지면 400, 남의 기기로 래핑하면 409', async () => {
     await t.pg.query(`update app.tenant_feature_flag set enabled = false where tenant_id = $1 and key = 'customer_rrn_storage'`, [tenantId]);
     const x = await encryptForOwner(P.fresh, P.userId, RRN);
-    expect((await call('PUT', `/customers/${customerId}/sensitive`, P.fresh, { version: 2, dataKey: x.dataKey, rrnEnc: x.envelope })).json().error.code).toBe('rrn_storage_disabled');
+    expect((await call('PUT', `/customers/${customerId}/sensitive`, P.fresh, { version: 3, dataKey: x.dataKey, rrnEnc: x.envelope })).json().error.code).toBe('rrn_storage_disabled');
     await t.pg.query(`update app.tenant_feature_flag set enabled = true where tenant_id = $1 and key = 'customer_rrn_storage'`, [tenantId]);
     // owner의 기기를 만들어 그 기기로 래핑한 DEK를 planner 고객에 쓰려 하면 거부(DEK 소유자 = 고객 담당 planner)
     const okp = await generateDeviceKeyPair();
     const ot = (await call('POST', '/devices/first', ownerToken, { publicKey: b64(await exportDevicePublicKey(okp)), alg: 'hpke-p256-sha256-aes256gcm', platform: 'browser' })).json().accessToken;
     const foreign = await encryptForOwner(ot, (claimsOf(ot).sub as string), RRN);
-    expect((await call('PUT', `/customers/${customerId}/sensitive`, P.fresh, { version: 2, dataKey: foreign.dataKey, rrnEnc: foreign.envelope })).statusCode).toBe(409);
+    expect((await call('PUT', `/customers/${customerId}/sensitive`, P.fresh, { version: 3, dataKey: foreign.dataKey, rrnEnc: foreign.envelope })).statusCode).toBe(409);
   });
 
   it('owner는 기기·최근 MFA가 있어도 담당이 아닌 고객 암호문을 받지 못한다(bz_crypto 소유자 전용 → 404)', async () => {
@@ -156,32 +172,68 @@ describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기
     expect(claimsOf(fresh)).toMatchObject({ dev });
     expect((await call('GET', `/customers/${customerId}/sensitive`, fresh)).statusCode).toBe(404);
   });
+
+  it('진료 메모 평문 저장(0054): 옛 암호문은 같은 UPDATE 로 비우고, 빈 값은 지움', async () => {
+    const cur = (await call('GET', `/customers/${customerId}`, P.fresh)).json();
+    expect(cur.medicalNoteLegacy).toBe(true);
+    // assistant·owner 열람 전용 역할이 아니라 담당 설계사가 쓴다. 옛 버전으로 쓰면 409
+    expect((await call('PUT', `/customers/${customerId}/medical-note`, P.fresh, { version: cur.version - 1, medicalNote: MEMO })).statusCode).toBe(409);
+    const r = await call('PUT', `/customers/${customerId}/medical-note`, P.fresh, { version: cur.version, medicalNote: MEMO });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject({ medicalNote: MEMO, medicalNoteLegacy: false, version: cur.version + 1 });
+    const row = (await t.pg.query(`select medical_note, medical_note_enc is null as gone from app.customer where id = $1`, [customerId])).rows[0];
+    expect(row).toEqual({ medical_note: MEMO, gone: true });
+    expect((await call('GET', `/customers/${customerId}/sensitive`, P.fresh)).json().medicalNoteEnc).toBeNull();
+    const cleared = await call('PUT', `/customers/${customerId}/medical-note`, P.fresh, { version: cur.version + 1, medicalNote: '  ' });
+    expect(cleared.json()).toMatchObject({ medicalNote: null, medicalNoteLegacy: false });
+  });
 });
 
-// 고객 계좌(2026-11-28): 은행 이름만 평문, 계좌번호·예금주는 봉투(bank_account = 2). 0037 로 플래그 기본 켜짐
+// 고객 계좌: 계좌번호·예금주도 평문(0054, 2026-12-10). 옛 행은 봉투(bank_account = 2)만 있고, 브라우저가 풀어 PUT 으로 옮긴다
 describe('고객 계좌 저장·읽기·삭제', () => {
-  const ACC = JSON.stringify({ number: '110-123-456789', holderName: '홍길동' });
-  let accountId: string;
-  it('추가 → 목록(평문 없음) → 기기 복호화 → 삭제', async () => {
-    const x = await encryptForOwner(P.fresh, P.userId, ACC, 2);
-    const r = await call('POST', `/customers/${customerId}/accounts`, P.fresh, { bankName: '신한', label: '급여', dataKey: x.dataKey, accountEnc: x.envelope });
-    expect(r.statusCode).toBe(201);
-    accountId = r.json().id;
+  const ACC = { number: '110-123-456789', holderName: '홍길동' };
+  it('추가(평문) → 목록에 그대로 → 수정 → 삭제', async () => {
+    const r = await call('POST', `/customers/${customerId}/accounts`, P.fresh, { bankName: '신한', label: '급여', ...ACC });
+    expect(r.statusCode, r.body).toBe(201);
+    const accountId = r.json().id as string;
     const list = (await call('GET', `/customers/${customerId}/accounts`, P.fresh)).json();
-    expect(list.items).toEqual([expect.objectContaining({ id: accountId, bankName: '신한', label: '급여' })]);
-    expect(JSON.stringify(list)).not.toContain('456789');
-    const s = (await call('GET', `/customers/${customerId}/accounts/${accountId}/sensitive`, P.fresh)).json();
-    const w = s.wraps[0];
-    const dek = await unwrapDek({ alg: w.alg, enc: unb64(w.enc), wrappedDek: unb64(w.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId, dataKeyId: w.dataKeyId });
-    expect(new TextDecoder().decode(await decryptField(dek, { tenantId, fieldTypeId: 2 }, unb64(s.accountEnc)))).toBe(ACC);
+    expect(list.items).toEqual([expect.objectContaining({ id: accountId, bankName: '신한', label: '급여', ...ACC, encrypted: false })]);
+    // 재인증·기기 없이도 보인다(owner 토큰은 이 고객을 읽을 수 있는 열람 역할)
+    const put = await call('PUT', `/customers/${customerId}/accounts/${accountId}`, P.fresh, { number: '220-11-2222', holderName: '김철수' });
+    expect(put.statusCode, put.body).toBe(200);
+    expect(put.json()).toMatchObject({ number: '220-11-2222', holderName: '김철수', encrypted: false });
+    expect((await call('PUT', `/customers/${customerId}/accounts/${accountId}`, P.fresh, { number: '--', holderName: '김' })).statusCode).toBe(400);
     expect((await t.app.inject({ method: 'DELETE', url: `/v1/customers/${customerId}/accounts/${accountId}`, headers: bearer(P.fresh) })).statusCode).toBe(204);
     expect((await call('GET', `/customers/${customerId}/accounts`, P.fresh)).json().items).toEqual([]);
   });
-  it('항목 종류가 다른 봉투는 400, 플래그를 끈 조직은 400 account_storage_disabled', async () => {
-    const wrong = await encryptForOwner(P.fresh, P.userId, ACC, 1);
-    expect((await call('POST', `/customers/${customerId}/accounts`, P.fresh, { bankName: '신한', dataKey: wrong.dataKey, accountEnc: wrong.envelope })).json().error.code).toBe('bad_envelope');
+
+  it('옛 암호문 계좌: 목록은 encrypted(번호 없음) → 기기로 풀어 PUT 하면 평문으로 옮기고 암호문을 비운다', async () => {
+    const env = await encryptField(legacyDek, { tenantId, fieldTypeId: 2 }, enc.encode(JSON.stringify(ACC)));
+    const id = (
+      await t.pg.query<{ id: string }>(
+        `insert into app.customer_bank_account (tenant_id, customer_id, bank_code, account_enc) values ($1, $2, '국민', $3::bytea) returning id`,
+        [tenantId, customerId, Buffer.from(env)],
+      )
+    ).rows[0]!.id;
+    const list = (await call('GET', `/customers/${customerId}/accounts`, P.fresh)).json();
+    expect(list.items).toEqual([expect.objectContaining({ id, bankName: '국민', number: null, holderName: null, encrypted: true })]);
+    const s = (await call('GET', `/customers/${customerId}/accounts/${id}/sensitive`, P.fresh)).json();
+    const w = s.wraps[0];
+    const dek = await unwrapDek({ alg: w.alg, enc: unb64(w.enc), wrappedDek: unb64(w.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId, dataKeyId: w.dataKeyId });
+    const plain = JSON.parse(new TextDecoder().decode(await decryptField(dek, { tenantId, fieldTypeId: 2 }, unb64(s.accountEnc))));
+    expect(plain).toEqual(ACC);
+    const put = await call('PUT', `/customers/${customerId}/accounts/${id}`, P.fresh, plain);
+    expect(put.statusCode, put.body).toBe(200);
+    expect(put.json()).toMatchObject({ ...ACC, encrypted: false });
+    const row = (await t.pg.query(`select account_enc is null as gone, account_number from app.customer_bank_account where id = $1`, [id])).rows[0];
+    expect(row).toEqual({ gone: true, account_number: ACC.number });
+    expect((await call('GET', `/customers/${customerId}/accounts/${id}/sensitive`, P.fresh)).statusCode).toBe(404);
+    await t.app.inject({ method: 'DELETE', url: `/v1/customers/${customerId}/accounts/${id}`, headers: bearer(P.fresh) });
+  });
+
+  it('계좌번호 형식이 틀리면 400, 플래그를 끈 조직은 400 account_storage_disabled', async () => {
+    expect((await call('POST', `/customers/${customerId}/accounts`, P.fresh, { bankName: '신한', number: 'abc', holderName: '홍' })).statusCode).toBe(400);
     await t.pg.query(`insert into app.tenant_feature_flag (tenant_id, key, enabled) values ($1, 'customer_account_storage', false)`, [tenantId]);
-    const x = await encryptForOwner(P.fresh, P.userId, ACC, 2);
-    expect((await call('POST', `/customers/${customerId}/accounts`, P.fresh, { bankName: '신한', dataKey: x.dataKey, accountEnc: x.envelope })).json().error.code).toBe('account_storage_disabled');
+    expect((await call('POST', `/customers/${customerId}/accounts`, P.fresh, { bankName: '신한', ...ACC })).json().error.code).toBe('account_storage_disabled');
   });
 });

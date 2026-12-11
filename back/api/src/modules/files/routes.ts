@@ -29,6 +29,7 @@ const PURPOSES = [
   'signature_image',
   'excel_import',
   'thumbnail',
+  'unclaimed_decisions',
 ] as const;
 
 export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {

@@ -1,11 +1,31 @@
-import { PageHeader } from '@inzent/ui';
+import { useSearchParams } from 'react-router';
+import { InlineNotice, PageHeader } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
+import { useGetCustomerQuery } from '../customers';
+import { useCustomerSubmission } from '../unclaimed';
+import { CoverageTab } from './CoverageTab';
 import { CoveragePanel } from './components/CoveragePanel';
 
+/** 보장분석. ?customer=<id> 면 그 고객의 링크 조회 결과(가진 보험)로 붙여 넣기 없이 분석한다 */
 export function CoveragePage() {
+  const [params] = useSearchParams();
+  const customerId = params.get('customer') ?? '';
+  const customer = useGetCustomerQuery({ id: customerId }, { skip: !customerId });
+  const data = useCustomerSubmission(customerId);
+  const waiting = customerId && (data.kind === 'loading' || customer.isLoading);
   return (
     <>
       <PageHeader title="보장분석" />
-      <CoveragePanel />
+      {!customerId ? (
+        <CoveragePanel />
+      ) : waiting ? (
+        <p role="status">고객 조회 결과를 여는 중…</p>
+      ) : (
+        <div className={page.stack}>
+          {data.kind === 'error' ? <InlineNotice tone="danger">{data.message}</InlineNotice> : null}
+          <CoverageTab customerId={customerId} data={data} name={customer.data?.name} />
+        </div>
+      )}
     </>
   );
 }

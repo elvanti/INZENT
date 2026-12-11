@@ -4,6 +4,7 @@ import {
   restoreSession,
   LoginPage,
   SignupPage,
+  JoinPage,
   ForgotPasswordPage,
   ResetPasswordPage,
   InvitePage,
@@ -18,11 +19,16 @@ import { DevicesPage, DeviceAddPage, DeviceApprovePage } from '../features/devic
 import { DisclosurePage } from '../features/disclosure';
 import { HomePage } from '../features/home';
 import { IndemnityCalcPage } from '../features/indemnity-calc';
+import { SimpleInterestPage } from '../features/simple-interest';
+import { DiseaseSearchPage, DrugSearchPage } from '../features/reference-search';
+import { CaregiverPage } from '../features/caregiver';
 import { InsurersPage } from '../features/insurers';
 import { LegalConsentGate, LegalPage } from '../features/legal';
 import { OrganizationPage } from '../features/org';
 import { localDeviceId, SecurityPage } from '../features/security';
 import { SignPage } from '../features/sign';
+import { UnclaimedPublicPage } from '../features/unclaimed';
+import { UnclaimedRedirect, renderCustomerActions, renderCustomerTabs } from './CustomerTabs';
 import { NotFoundPage } from './NotFoundPage';
 import { authApi } from '../platform/api';
 import { sessionActions } from '../state/sessionSlice';
@@ -59,7 +65,7 @@ function useSessionBootstrap() {
 
 function Loading() {
   return (
-    <main role="status" aria-live="polite" style={{ padding: 'var(--space-6)' }}>
+    <main role="status" aria-live="polite" style={{ padding: 'var(--padding-24)' }}>
       불러오는 중…
     </main>
   );
@@ -94,12 +100,14 @@ export function AppRoutes() {
     <Routes>
       {/* 고객용(로그인 없음, 세션 복원과 무관) */}
       <Route path="/sign" element={<SignPage />} />
+      <Route path="/unclaimed" element={<UnclaimedPublicPage />} />
       {/* 약관·처리방침·위탁(공개, FN-070) */}
       <Route path="/legal" element={<Navigate to="/legal/planner_terms" replace />} />
       <Route path="/legal/:type" element={<LegalPage />} />
       <Route element={<PublicOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/join" element={<JoinPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/invite" element={<InvitePage />} />
@@ -110,8 +118,12 @@ export function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="customers/new" element={<CustomerFormPage />} />
-          <Route path="customers/:id" element={<CustomerDetailPage />} />
+          <Route
+            path="customers/:id"
+            element={<CustomerDetailPage renderTabs={renderCustomerTabs} renderActions={renderCustomerActions} />}
+          />
           <Route path="customers/:id/edit" element={<CustomerFormPage />} />
+          <Route path="customers/:id/unclaimed" element={<UnclaimedRedirect />} />
           <Route path="claims" element={<ClaimsPage />} />
           <Route path="claims/new" element={<ClaimEditPage />} />
           <Route path="claims/:id" element={<ClaimDetailPage />} />
@@ -119,6 +131,10 @@ export function AppRoutes() {
           <Route path="coverage" element={<CoveragePage />} />
           <Route path="tools/indemnity" element={<IndemnityCalcPage />} />
           <Route path="tools/disclosure" element={<DisclosurePage />} />
+          <Route path="tools/interest" element={<SimpleInterestPage />} />
+          <Route path="tools/disease" element={<DiseaseSearchPage />} />
+          <Route path="tools/drug" element={<DrugSearchPage />} />
+          <Route path="tools/caregiver" element={<CaregiverPage />} />
           <Route path="insurers" element={<InsurersPage />} />
           <Route path="security" element={<SecurityPage />} />
           <Route path="security/devices" element={<DevicesPage />} />

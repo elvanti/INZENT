@@ -1,0 +1,112 @@
+.title {
+  margin: 0 0 var(--gap-8);
+  font: var(--typography-heading-sm-semibold);
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  padding: var(--padding-12) var(--padding-16);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-primary);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+}
+.meta {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--typography-body-sm-regular);
+}
+.notes {
+  margin: 0;
+  padding-left: var(--padding-24);
+  font: var(--typography-body-sm-regular);
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gap-8);
+}
+.fold summary {
+  cursor: pointer;
+  font: var(--typography-body-sm-semibold);
+}
+.fold[open] summary {
+  margin-bottom: var(--gap-8);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-8);
+  font: var(--typography-body-sm-regular);
+}
+.riders {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-width-1) solid var(--color-border-secondary);
+}
+.rider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+  padding: var(--padding-8) 0;
+  border-bottom: var(--border-width-1) solid var(--color-border-secondary);
+}
+.rider:last-child {
+  border-bottom: 0;
+}
+.riderText {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  min-width: 0;
+  font: var(--typography-body-md-regular);
+}
+.insurer {
+  color: var(--color-text-tertiary);
+}
+/* 진료 한 건 접기: 요약(날짜·기관·특약 수·합계)만 보이고 눌러서 근거·특약을 편다 */
+.eventFold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+}
+.eventSummary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+  cursor: pointer;
+  list-style: none;
+}
+.eventSummary::-webkit-details-marker {
+  display: none;
+}
+.eventSummary .head::before {
+  content: '▸';
+  color: var(--color-text-tertiary);
+}
+.eventFold[open] > .eventSummary {
+  margin-bottom: var(--gap-8);
+}
+.eventFold[open] > .eventSummary .head::before {
+  content: '▾';
+}

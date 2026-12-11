@@ -2,15 +2,15 @@
 .root {
   position: fixed;
   right: 0;
-  bottom: var(--space-4);
+  bottom: var(--unit-16);
   left: 0;
   z-index: var(--z-index-toast);
-  width: min(32rem, calc(100% - var(--space-8)));
+  width: min(32rem, calc(100% - var(--unit-32)));
   margin: 0 auto;
 }
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--gap-12);
 }

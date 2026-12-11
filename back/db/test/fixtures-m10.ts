@@ -1,0 +1,17 @@
+import { TA, TB } from './fixtures-m2';
+
+// M10(0057·0058) 시드: SEED_M2 위에 실행. 직책(tenant_officer)은 SEED_M2 의 membership 이 트리거로 채운다.
+const u = (n: string) => `00000000-0000-4000-8000-0000000001${n}`;
+export const TEAM_A = u('0a');
+export const TEAM_B = u('0b');
+export const CODE_A = 'AAAA2222';
+export const CODE_B = 'BBBB3333';
+
+export const SEED_M10 = `
+insert into app.tenant_join_code (tenant_id, code) values ('${TA}', '${CODE_A}'), ('${TB}', '${CODE_B}');
+insert into app.team (id, tenant_id, name) values ('${TEAM_A}', '${TA}', 'A1팀'), ('${TEAM_B}', '${TB}', 'B1팀');
+insert into app.tenant_daily_stat (tenant_id, day, metric, value) values
+  ('${TA}', '2026-12-01', 'customer_count', 3), ('${TB}', '2026-12-01', 'customer_count', 1);
+insert into app.team_daily_stat (tenant_id, team_id, day, metric, value) values
+  ('${TA}', '${TEAM_A}', '2026-12-01', 'customer_count', 2), ('${TB}', '${TEAM_B}', '2026-12-01', 'customer_count', 1);
+`;
