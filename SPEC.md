@@ -94,7 +94,7 @@ draft·awaiting_signature·signed ──▶ canceled
 
 | 기능 | 상태 | 내용 |
 |---|---|---|
-| 보장분석 | 제공 | 고객 링크 조회(내보험다보여) 결과의 정상·본인 계약으로 바로 분석하거나(`/coverage?customer=<id>`), 증권 텍스트를 붙여 넣어 특약을 표준 보장 항목에 맞춰 합산한다(`/coverage`). 메뉴에는 없고 고객 상세 [보장분석] 탭에서 한다(2026-12-11) |
+| 보장분석 | 제공 | 고객 링크 조회(내보험다보여) 결과의 정상·본인 계약으로 바로 분석하거나(`/coverage?customer=<id>`), 증권 텍스트를 붙여 넣어 특약을 표준 보장 항목에 맞춰 합산한다(`/coverage`). 메뉴·탭에는 없고 고객 상세 [가입내역] 아래에서 한다(링크 조회 계약 + 붙여 넣어 저장한 증권 카드, 2026-12-11) |
 | 고지의무 판정 | 제공 | 고객 링크 조회의 심평원 진료정보(5년)로 가입 질문별 고지 여부를 판정한다(고객 상세 [고지의무] 탭, `/tools/disclosure`). 진료 내역 직접 입력도 된다. 심평원 PDF를 올리면 고객 생년월일 8자리로 자동으로 열어 그 기록으로 판정한다(우선순위 PDF → 링크 → 직접 입력, 2026-12-10 되살림). 메뉴에는 없고 고객 상세 [고지의무] 탭에서 한다. 링크 결과가 있어도 [PDF·직접 입력으로 판정]으로 바꿀 수 있다(2026-12-11) |
 | 실손 예상 보험금 | 제공 | 세대별 실손 규칙으로 예상 지급액 계산(`/tools/indemnity`) |
 | 보험사 포털 | 제공 | 보험사·공제 연락처, 팩스 접수 방식, 온라인 청구 링크(`/insurers`, `data/insurers`) |
@@ -121,7 +121,7 @@ draft·awaiting_signature·signed ──▶ canceled
 |---|---|
 | `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/invite`, `/select-tenant` | 계정 |
 | `/` | 홈(할 일 요약) |
-| `/customers`, `/customers/new`, `/customers/:id`, `/customers/:id/edit` | 고객. 상세 화면 아래 탭(`?tab=` policies·unclaimed·disclosure·car): 가입내역(고객 링크 조회로 받은 가진 보험 카드 + 손 입력 증권 + 증권 글 붙여 넣기: 보장분석과 같은 파서로 읽어 보험사·특약이 든 증권 카드로 저장, 원문은 저장하지 않음, 0059), 미청구 보험금, 고지의무, 자동차보험(가입내역과 같은 내보험다보여 조회로 받은 자동차보험 계약 카드, 만기 60일 안이면 남은 날 표시. 보험다모아 상세·보험료 비교는 아직 없음). 옛 `/customers/:id/unclaimed`는 미청구 탭으로 보낸다 |
+| `/customers`, `/customers/new`, `/customers/:id`, `/customers/:id/edit` | 고객. 상세 화면 아래 탭(`?tab=` policies·unclaimed·disclosure·car): 가입내역(고객 링크 조회로 받은 가진 보험 카드 + 손 입력 증권 + 증권 글 붙여 넣기: 보장분석과 같은 파서로 읽어 보험사·특약이 든 증권 카드로 저장, 원문은 저장하지 않음, 0059. 그 아래 보장분석: 링크 조회 계약 + 특약이 있는 기존 증권 카드로 분석, 같은 상품은 한 번만. 보장분석 탭은 없다), 미청구 보험금, 고지의무, 자동차보험(가입내역과 같은 내보험다보여 조회로 받은 자동차보험 계약 카드, 만기 60일 안이면 남은 날 표시. 보험다모아 상세·보험료 비교는 아직 없음). 옛 `/customers/:id/unclaimed`는 미청구 탭으로 보낸다 |
 | `/claims`, `/claims/new`, `/claims/:id`, `/claims/:id/edit` | 청구(상세 화면에 당사자·첨부·서명·PDF·발송 패널) |
 | `/coverage`, `/tools/disclosure`, `/tools/indemnity`, `/insurers` | 영업 도구 |
 | `/security`, `/security/devices`, `/security/devices/add`, `/security/devices/approve` | 2단계 인증·기기 |

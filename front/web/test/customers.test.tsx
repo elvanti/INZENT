@@ -270,6 +270,10 @@ describe('고객 부가 기록', () => {
     const card = await screen.findByRole('listitem', { name: '(무) 가나 튼튼 건강보험 증권' });
     expect(within(card).getByText('가나손해보험')).toBeTruthy();
     expect(within(card).getByText('특약 2개')).toBeTruthy();
+    // 저장한 카드로 같은 탭 아래 보장분석이 나온다(보장분석 탭은 없다)
+    expect(screen.queryByRole('tab', { name: '보장분석' })).toBeNull();
+    const coverage = screen.getByRole('region', { name: '보장분석' });
+    expect(within(coverage).getByRole('region', { name: '보장별 분석' }).textContent).toContain('3,000만원');
     const body = api.calls.find((c) => c.key === `POST /v1/customers/${C1}/policies`)!.body as Record<string, unknown>;
     expect(body).toMatchObject({
       productName: '(무) 가나 튼튼 건강보험',

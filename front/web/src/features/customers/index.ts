@@ -4,3 +4,4 @@ export { CustomerDetailPage, TO_TABS, type CustomerActionsRender, type CustomerT
 export { CustomerFormPage } from './CustomerFormPage';
 export type { CustomerDetail as CustomerDetailData, CustomerFields } from './model/types';
 export { useGetCustomerQuery, useListCustomersQuery } from './api';
+export { useListPoliciesQuery } from './api';

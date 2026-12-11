@@ -42,7 +42,7 @@ const v3 = (contracts: InsuranceContract[]): CustomerSubmission => ({
 const show = (data: CustomerSubmission) =>
   render(
     <MemoryRouter>
-      <ContractCards customerId="c1" data={data} />
+      <ContractCards data={data} />
     </MemoryRouter>,
   );
 
@@ -142,12 +142,7 @@ describe('ContractCards', () => {
     cleanup();
     show({ kind: 'none' });
     expect(screen.getByText('고객 링크로 조회하면 가진 보험이 여기에 나옵니다.')).toBeTruthy();
-    // 메뉴에 보장분석이 없어 조회 결과가 없어도 붙여 넣기 분석으로 가는 길을 둔다
-    expect(screen.getByRole('link', { name: '증권 글을 붙여 넣어 보장분석 →' }).getAttribute('href')).toBe('/coverage');
-  });
-
-  it('보장분석 링크는 그 고객 조회 결과로 간다', () => {
-    show(v3([contract()]));
-    expect(screen.getByRole('link', { name: '이 조회 결과로 보장분석 →' }).getAttribute('href')).toBe('/coverage?customer=c1');
+    // 보장분석은 같은 [가입내역] 탭 아래에서 한다(따로 가는 링크 없음)
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

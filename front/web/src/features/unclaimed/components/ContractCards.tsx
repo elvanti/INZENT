@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { formatExactWon, isActiveStatus, type InsuranceContract } from '@inzent/shared';
 import { Badge, Button } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
@@ -60,23 +59,17 @@ function ContractCard({ c }: { c: InsuranceContract }) {
 }
 
 /** [가입내역] 탭 [보험 내역] 안: 고객 링크 조회(내보험다보여)로 받은 가진 보험 카드(구역 테두리·제목은 탭이 둔다) */
-export function ContractCards({ customerId, data }: { customerId: string; data: CustomerSubmission }) {
+export function ContractCards({ data }: { data: CustomerSubmission }) {
   if (data.kind === 'loading') return <p role="status">가진 보험을 여는 중…</p>;
   if (data.kind === 'error') return null; // 오류는 탭 묶음이 한 번만 알린다
   const contracts = data.kind === 'ok' ? contractsOf(data.submission) : null;
   if (!contracts)
     return (
-      <div className={page.stack}>
-        <p className={page.muted}>
-          {data.kind === 'none'
-            ? '고객 링크로 조회하면 가진 보험이 여기에 나옵니다.'
-            : '다시 조회하면 가진 보험이 보입니다.'}
-        </p>
-        {/* 메뉴에서 보장분석을 뺐다: 조회 결과가 없어도 증권 글을 붙여 넣어 분석할 수 있게 여기서 연다 */}
-        <p>
-          <Link to="/coverage">증권 글을 붙여 넣어 보장분석 →</Link>
-        </p>
-      </div>
+      <p className={page.muted}>
+        {data.kind === 'none'
+          ? '고객 링크로 조회하면 가진 보험이 여기에 나옵니다.'
+          : '다시 조회하면 가진 보험이 보입니다.'}
+      </p>
     );
   const live = contracts.filter((c) => c.active);
   const ended = contracts.filter((c) => !c.active);
@@ -102,9 +95,6 @@ export function ContractCards({ customerId, data }: { customerId: string; data: 
           </ul>
         </details>
       ) : null}
-      <p>
-        <Link to={`/coverage?customer=${customerId}`}>이 조회 결과로 보장분석 →</Link>
-      </p>
     </div>
   );
 }
