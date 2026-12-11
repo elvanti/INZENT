@@ -51,6 +51,36 @@ const DOCS = TYPES.map((consentType, i) => ({
 }));
 const CREDIT4U = { resFlatRateContractList: [], resActualLossContractList: [], resActualLossPaymentList: [] };
 
+type Route = (body: unknown, init: RequestInit) => [number, unknown] | Promise<[number, unknown]>;
+const RELAY = /^POST \/v1\/public\/unclaimed\/(medical|insurance|register)(\/2way)?$/;
+/**
+ * 서버 CODEF 중계는 접수(202) → relay-result 로 결과를 받는다(0060). 테스트 경로는 지금처럼 조회 결과를 돌려주게 쓰고,
+ * 여기서 접수·결과 두 단계로 바꾼다
+ */
+const fakeRelayApi = (routes: Record<string, Route>) => {
+  const held = new Map<string, [number, unknown]>();
+  const out: Record<string, Route> = {};
+  for (const [key, h] of Object.entries(routes)) {
+    if (!RELAY.test(key)) {
+      out[key] = h;
+      continue;
+    }
+    out[key] = async (body, init) => {
+      const { requestId } = body as { requestId: string };
+      const r = await h(body, init);
+      if (r[0] >= 400 && r[0] < 500) return r; // 접수 거부(링크·동의 등)
+      held.set(requestId, r);
+      return [202, { requestId, status: 'running' }];
+    };
+  }
+  out['POST /v1/public/unclaimed/relay-result'] = (body) => {
+    const r = held.get((body as { requestId: string }).requestId);
+    if (!r) return [404, { error: { code: 'relay_not_found', message: '없음' } }];
+    return r[0] === 200 ? [200, { status: 'done', result: r[1] }] : r;
+  };
+  return fakeApi(out);
+};
+
 beforeEach(() => signedOut());
 afterEach(() => {
   cleanup();
@@ -65,7 +95,7 @@ describe('/unclaimed', () => {
   });
 
   it('확인 전이면 생년월일을 묻고, 토큰은 본문으로만 보낸다', async () => {
-    const api = fakeApi({ 'POST /v1/public/unclaimed/open': () => [200, opened()] });
+    const api = fakeRelayApi({ 'POST /v1/public/unclaimed/open': () => [200, opened()] });
     renderApp(`/unclaimed#t=${TOKEN}`);
     expect(await screen.findByLabelText(/^생년월일/)).toBeTruthy();
     expect(api.calls[0]!.body).toEqual({ token: TOKEN });
@@ -76,7 +106,7 @@ describe('/unclaimed', () => {
   it('조회 응답을 기다리는 동안 최대 시간과 새로고침하지 않아도 된다는 안내를 보여 주고, 응답이 오면 거둔다', async () => {
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
-    fakeApi({
+    fakeRelayApi({
       'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
       'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
       'POST /v1/public/unclaimed/medical': async () => {
@@ -98,14 +128,40 @@ describe('/unclaimed', () => {
     expect(screen.queryByText(/최대 5분/)).toBeNull();
   });
 
+  it('접수가 네트워크 오류로 끊기면 같은 요청 번호로 다시 보낸다(서버가 CODEF 를 두 번 부르지 않게)', async () => {
+    let first = true;
+    const api = fakeRelayApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': () => {
+        if (first) {
+          first = false;
+          throw new TypeError('Failed to fetch');
+        }
+        return ok(HIRA);
+      },
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    expect(await screen.findByLabelText(/^내보험다보여 아이디/, {}, { timeout: 5000 })).toBeTruthy();
+    const ids = api.calls
+      .filter((c) => c.key === 'POST /v1/public/unclaimed/medical')
+      .map((c) => (c.body as { requestId: string }).requestId);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
   it('CODEF 설정이 없으면(공개키 null) 조회할 수 없다고 안내한다', async () => {
-    fakeApi({ 'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true, codefPublicKey: null })] });
+    fakeRelayApi({ 'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true, codefPublicKey: null })] });
     renderApp(`/unclaimed#t=${TOKEN}`);
     expect((await screen.findByRole('alert')).textContent).toContain('지금은 조회할 수 없습니다');
   });
 
   it('CODEF 공개키가 깨져 비밀번호를 암호화하지 못하면 네트워크 오류가 아니라 조회할 수 없다고 안내하고 보내지 않는다', async () => {
-    const api = fakeApi({
+    const api = fakeRelayApi({
       'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true, codefPublicKey: '-----BEGIN PUBLIC KEY-----' })],
       'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
       'POST /v1/public/unclaimed/medical': () => ok(HIRA),
@@ -124,7 +180,7 @@ describe('/unclaimed', () => {
   });
 
   it('내보험다보여 가입은 비밀번호 확인이 비밀번호와 같아야 보낸다', async () => {
-    const api = fakeApi({
+    const api = fakeRelayApi({
       'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
       'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
       'POST /v1/public/unclaimed/medical': () => ok(HIRA),
@@ -152,7 +208,7 @@ describe('/unclaimed', () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
     let insuranceN = 0;
-    const api = fakeApi({
+    const api = fakeRelayApi({
       'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
       'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
       'POST /v1/public/unclaimed/medical': () => ok(HIRA),
@@ -223,7 +279,7 @@ describe('/unclaimed', () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
     let submitN = 0;
-    const api = fakeApi({
+    const api = fakeRelayApi({
       'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
       'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
       'POST /v1/public/unclaimed/medical': () => ok(HIRA),
@@ -254,7 +310,7 @@ describe('/unclaimed', () => {
   });
 
   it('확인하는 사이 링크가 만료되면 생년월일 오류가 아니라 만료 안내로 닫는다', async () => {
-    fakeApi({
+    fakeRelayApi({
       'POST /v1/public/unclaimed/open': () => [200, opened()],
       'POST /v1/public/unclaimed/verify': () => [200, { ok: false, status: 'expired', remainingAttempts: 0 }],
     });
@@ -267,7 +323,7 @@ describe('/unclaimed', () => {
   });
 
   it('생년월일 확인 뒤 동의 5종: 전체 동의 전에는 못 넘어가고, 본문을 펼쳐 볼 수 있고, 동의하면 본 문서 id 를 보내고 조회로', async () => {
-    const api = fakeApi({
+    const api = fakeRelayApi({
       'POST /v1/public/unclaimed/open': () => [200, opened()],
       'POST /v1/public/unclaimed/verify': () => [200, { ok: true, status: 'opened', remainingAttempts: 5 }],
       'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: false, documents: DOCS }],
@@ -304,7 +360,7 @@ describe('/unclaimed', () => {
 
   it('그사이 동의서가 바뀌면(409) 안내하고 새 본문을 다시 받아 처음부터 체크하게 한다', async () => {
     let n = 0;
-    const api = fakeApi({
+    const api = fakeRelayApi({
       'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
       'POST /v1/public/unclaimed/consent-documents': () => [
         200,
@@ -322,7 +378,7 @@ describe('/unclaimed', () => {
 
   it('서버가 동의 필요(409 consent_required)로 조회를 거절하면 동의 화면으로 돌아가 안내한다', async () => {
     let n = 0;
-    fakeApi({
+    fakeRelayApi({
       'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
       'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: n++ === 0, documents: DOCS }],
       'POST /v1/public/unclaimed/medical': () => [

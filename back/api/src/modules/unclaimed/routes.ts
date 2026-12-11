@@ -402,7 +402,27 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
     );
 
-    // CODEF 중계: 속도 제한 → 링크 호출 횟수(확인된 열린 링크만, 상한 초과면 거부) → CODEF. 기관 코드는 서버가 고정한다
+    // CODEF 중계(0060, 사용자 결정 B): 접수만 하고 바로 돌아가고(Cloudflare 응답 100초 제한) 결과는 브라우저가 relay-result 로 받아 간다.
+    // 브라우저가 만든 요청 번호가 같으면 CODEF 를 다시 부르지 않는다(멱등). DB 에는 상태만, 결과는 이 프로세스 메모리에서 한 번만 넘긴다
+    // (디스크·로그·DB 에 싣지 않는다. 받아 가면 바로, 안 받아 가도 RESULT_TTL_MS 뒤 지운다). 서버가 재시작되면 결과는 사라지고 다시 조회해야 한다.
+    // 여러 API 인스턴스로 늘리면 결과 조회가 같은 인스턴스로 가야 한다(sticky) — 지금은 단일 인스턴스.
+    const RESULT_TTL_MS = 5 * 60_000;
+    const MAX_RESULTS = 500;
+    type Held = { at: number } & ({ ok: true; out: z.infer<typeof CodefOut> } | { ok: false; reason: string });
+    const results = new Map<string, Held>();
+    const hold = (id: string, h: Held) => {
+      const t = now();
+      for (const [k, v] of results) if (t - v.at > RESULT_TTL_MS) results.delete(k);
+      while (results.size >= MAX_RESULTS) results.delete(results.keys().next().value!);
+      results.set(id, h);
+    };
+    const pollLimit = (req: FastifyRequest, reply: Parameters<typeof enforce>[1]) =>
+      // 조회 하나에 최대 300초 동안 몇 초마다 묻는다. 접수(publicLimit)와 예산을 따로 둔다
+      enforce(limiter, reply, [{ key: `unclaimed:poll:ip:${ipOf(req)}`, rule: { max: 900, windowSec: 15 * 60 } }]);
+    const CODEF_FAILED = (reason?: string) =>
+      new HttpError(502, 'codef_failed', `조회 업체 응답을 받지 못했습니다${reason ? `(${reason})` : ''}.`);
+    const RelayStatus = z.enum(['running', 'done', 'failed']);
+
     const relay = (api: CodefApi, twoWay: boolean) =>
       app.post(
         `/public/unclaimed/${api}${twoWay ? '/2way' : ''}`,
@@ -410,39 +430,98 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           schema: {
             operationId: `publicUnclaimed${api[0]!.toUpperCase()}${api.slice(1)}${twoWay ? 'TwoWay' : ''}`,
             tags: ['public-unclaimed'],
-            body: z.object({ token: Token, input: z.record(z.string(), z.unknown()) }),
-            response: { 200: CodefOut },
+            body: z.object({ token: Token, requestId: z.uuid(), input: z.record(z.string(), z.unknown()) }),
+            response: { 202: z.object({ requestId: z.uuid(), status: RelayStatus }) },
           },
         },
         async (req, reply) => {
           publicLimit(req, reply);
           const codef = deps.codef;
           if (!codef) throw new HttpError(503, 'codef_unconfigured', '지금은 조회를 할 수 없습니다.');
-          await callDb(async (tx) => {
-            await tx.execute(
-              sql`select app.unclaimed_count_call(${hashToken(req.body.token)}::bytea, ${api}, ${twoWay})`,
-            );
-          }, req.body.token);
-          // 조회 기간은 서버가 정한다. 2way 도 1차 파라미터를 다시 보내야 해서 같이 덮어쓴다(고객 값은 무시)
-          // 심평원은 민감상병 포함(type 1, 기본은 미포함): 미청구·고지의무에 정신과 등 민감 진료도 봐야 한다(2026-12-09 사용자 결정, 민감정보 동의 범위)
-          const body = {
-            ...req.body.input,
-            organization: ORGANIZATION[api],
-            ...(api === 'medical' && { ...medicalRange(now()), type: '1' }),
-          };
-          try {
-            return await codef.call(api, body);
-          } catch (e) {
-            if (e instanceof CodefError)
-              throw new HttpError(502, 'codef_failed', `조회 업체 응답을 받지 못했습니다(${e.reason}).`);
-            throw e;
+          const { token, requestId } = req.body;
+          const r = await callDb(
+            async (tx) =>
+              rowsOf<{ status: z.infer<typeof RelayStatus>; started: boolean }>(
+                await tx.execute(
+                  sql`select * from app.unclaimed_relay_start(${hashToken(token)}::bytea, ${requestId}::uuid, ${api}, ${twoWay})`,
+                ),
+              )[0]!,
+            token,
+          );
+          if (r.started) {
+            // 조회 기간은 서버가 정한다. 2way 도 1차 파라미터를 다시 보내야 해서 같이 덮어쓴다(고객 값은 무시)
+            // 심평원은 민감상병 포함(type 1, 기본은 미포함): 미청구·고지의무에 정신과 등 민감 진료도 봐야 한다(2026-12-09 사용자 결정, 민감정보 동의 범위)
+            const body = {
+              ...req.body.input,
+              organization: ORGANIZATION[api],
+              ...(api === 'medical' && { ...medicalRange(now()), type: '1' }),
+            };
+            const log = req.log;
+            void codef
+              .call(api, body)
+              .then(
+                (out) => hold(requestId, { at: now(), ok: true, out }),
+                (e: unknown) => {
+                  hold(requestId, { at: now(), ok: false, reason: e instanceof CodefError ? e.reason : 'internal' });
+                  // 입력·응답은 싣지 않는다(오류 종류만)
+                  if (!(e instanceof CodefError))
+                    log.error({ unclaimedRelay: 'unexpected_error' }, 'codef relay failed');
+                },
+              )
+              .then(() =>
+                deps.db
+                  .anon((tx) =>
+                    tx.execute(
+                      sql`select app.unclaimed_relay_finish(${hashToken(token)}::bytea, ${requestId}::uuid, ${results.get(requestId)?.ok ?? false})`,
+                    ),
+                  )
+                  .catch(() => log.warn({ unclaimedRelay: 'finish_failed' }, 'unclaimed relay finish failed')),
+              );
           }
+          return reply.status(202).send({ requestId, status: r.status });
         },
       );
     for (const api of ['medical', 'insurance', 'register'] as const) {
       relay(api, false);
       relay(api, true);
     }
+
+    app.post(
+      '/public/unclaimed/relay-result',
+      {
+        schema: {
+          operationId: 'publicUnclaimedRelayResult',
+          tags: ['public-unclaimed'],
+          body: z.object({ token: Token, requestId: z.uuid() }),
+          response: {
+            200: z.discriminatedUnion('status', [
+              z.object({ status: z.literal('running') }),
+              z.object({ status: z.literal('done'), result: CodefOut }),
+            ]),
+          },
+        },
+      },
+      async (req, reply) => {
+        pollLimit(req, reply);
+        const { token, requestId } = req.body;
+        const status = await callDb(
+          async (tx) =>
+            rowsOf<{ s: z.infer<typeof RelayStatus> | null }>(
+              await tx.execute(
+                sql`select app.unclaimed_relay_status(${hashToken(token)}::bytea, ${requestId}::uuid) s`,
+              ),
+            )[0]!.s,
+        );
+        if (!status) throw new HttpError(404, 'relay_not_found', '조회 요청을 찾을 수 없습니다. 다시 조회해 주세요.');
+        if (status === 'running') return { status };
+        const held = results.get(requestId);
+        results.delete(requestId);
+        if (status === 'failed') throw CODEF_FAILED(held && !held.ok ? held.reason : undefined);
+        if (!held || !held.ok || now() - held.at > RESULT_TTL_MS)
+          throw new HttpError(410, 'relay_result_gone', '조회 결과가 만료됐습니다. 다시 조회해 주세요.');
+        return { status, result: held.out };
+      },
+    );
 
     app.post(
       '/public/unclaimed/keys',

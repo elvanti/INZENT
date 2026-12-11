@@ -11602,6 +11602,11 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
                   },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "input": {
                     "type": "object",
                     "propertyNames": {
@@ -11610,31 +11615,30 @@
                     "additionalProperties": {}
                   }
                 },
-                "required": ["token", "input"]
+                "required": ["token", "requestId", "input"]
               }
             }
           }
         },
         "responses": {
-          "200": {
+          "202": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "code": {
-                      "type": "string"
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "extraMessage": {
-                      "type": "string"
-                    },
-                    "data": {}
+                    "status": {
+                      "type": "string",
+                      "enum": ["running", "done", "failed"]
+                    }
                   },
-                  "required": ["code", "message", "extraMessage", "data"],
+                  "required": ["requestId", "status"],
                   "additionalProperties": false
                 }
               }
@@ -11658,6 +11662,11 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
                   },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "input": {
                     "type": "object",
                     "propertyNames": {
@@ -11666,31 +11675,30 @@
                     "additionalProperties": {}
                   }
                 },
-                "required": ["token", "input"]
+                "required": ["token", "requestId", "input"]
               }
             }
           }
         },
         "responses": {
-          "200": {
+          "202": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "code": {
-                      "type": "string"
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "extraMessage": {
-                      "type": "string"
-                    },
-                    "data": {}
+                    "status": {
+                      "type": "string",
+                      "enum": ["running", "done", "failed"]
+                    }
                   },
-                  "required": ["code", "message", "extraMessage", "data"],
+                  "required": ["requestId", "status"],
                   "additionalProperties": false
                 }
               }
@@ -11714,6 +11722,11 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
                   },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "input": {
                     "type": "object",
                     "propertyNames": {
@@ -11722,31 +11735,30 @@
                     "additionalProperties": {}
                   }
                 },
-                "required": ["token", "input"]
+                "required": ["token", "requestId", "input"]
               }
             }
           }
         },
         "responses": {
-          "200": {
+          "202": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "code": {
-                      "type": "string"
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "extraMessage": {
-                      "type": "string"
-                    },
-                    "data": {}
+                    "status": {
+                      "type": "string",
+                      "enum": ["running", "done", "failed"]
+                    }
                   },
-                  "required": ["code", "message", "extraMessage", "data"],
+                  "required": ["requestId", "status"],
                   "additionalProperties": false
                 }
               }
@@ -11770,6 +11782,11 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
                   },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "input": {
                     "type": "object",
                     "propertyNames": {
@@ -11778,31 +11795,30 @@
                     "additionalProperties": {}
                   }
                 },
-                "required": ["token", "input"]
+                "required": ["token", "requestId", "input"]
               }
             }
           }
         },
         "responses": {
-          "200": {
+          "202": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "code": {
-                      "type": "string"
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "extraMessage": {
-                      "type": "string"
-                    },
-                    "data": {}
+                    "status": {
+                      "type": "string",
+                      "enum": ["running", "done", "failed"]
+                    }
                   },
-                  "required": ["code", "message", "extraMessage", "data"],
+                  "required": ["requestId", "status"],
                   "additionalProperties": false
                 }
               }
@@ -11826,6 +11842,11 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
                   },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "input": {
                     "type": "object",
                     "propertyNames": {
@@ -11834,31 +11855,30 @@
                     "additionalProperties": {}
                   }
                 },
-                "required": ["token", "input"]
+                "required": ["token", "requestId", "input"]
               }
             }
           }
         },
         "responses": {
-          "200": {
+          "202": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "code": {
-                      "type": "string"
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "extraMessage": {
-                      "type": "string"
-                    },
-                    "data": {}
+                    "status": {
+                      "type": "string",
+                      "enum": ["running", "done", "failed"]
+                    }
                   },
-                  "required": ["code", "message", "extraMessage", "data"],
+                  "required": ["requestId", "status"],
                   "additionalProperties": false
                 }
               }
@@ -11882,6 +11902,11 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
                   },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "input": {
                     "type": "object",
                     "propertyNames": {
@@ -11890,7 +11915,60 @@
                     "additionalProperties": {}
                   }
                 },
-                "required": ["token", "input"]
+                "required": ["token", "requestId", "input"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["running", "done", "failed"]
+                    }
+                  },
+                  "required": ["requestId", "status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/unclaimed/relay-result": {
+      "post": {
+        "operationId": "publicUnclaimedRelayResult",
+        "tags": ["public-unclaimed"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": ["token", "requestId"]
               }
             }
           }
@@ -11901,21 +11979,47 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string"
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": ["running"]
+                        }
+                      },
+                      "required": ["status"],
+                      "additionalProperties": false
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "extraMessage": {
-                      "type": "string"
-                    },
-                    "data": {}
-                  },
-                  "required": ["code", "message", "extraMessage", "data"],
-                  "additionalProperties": false
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": ["done"]
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "extraMessage": {
+                              "type": "string"
+                            },
+                            "data": {}
+                          },
+                          "required": ["code", "message", "extraMessage", "data"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["status", "result"],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               }
             }
