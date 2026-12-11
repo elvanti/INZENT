@@ -1,6 +1,7 @@
 // 요청 속도 제한(TASK-015 남은 것): 로그인·MFA 로그인·재설정 요청의 대입·폭주를 막는다.
 // 고정 창(window) 카운터, 키는 'IP'와 '대상 email' 두 축(한 IP의 여러 계정 시도와 한 계정을 여러 IP로 노리는 시도를 각각 막음).
 // 메모리 보관: 단일 API 인스턴스 배포(stack S2 [제안]) 기준. 인스턴스가 늘면 공유 저장소(PG·Redis) 어댑터로 바꾼다.
+import { isIPv4, isIPv6 } from 'node:net';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { RateLimiter, type RateRule } from '@inzent/server-core';
 import { HttpError } from './http-error.js';
@@ -14,6 +15,11 @@ export { RateLimiter, type RateRule };
 export const RATE_RULES = {
   loginPerIp: { max: 100, windowSec: 15 * 60 },
   loginPerEmail: { max: 10, windowSec: 15 * 60 },
+  /**
+   * 같은 대역(IPv4 /24, IPv6 /64)에서 IP 를 바꿔 가며 들어오는 대입을 묶는다. 한 사무실 NAT 는 IP 하나라 IP 축(100)에 먼저 걸리므로,
+   * 대역 축은 같은 망의 이웃 사무실·공유기 몇 곳이 함께 로그인해도 걸리지 않게 IP 축의 몇 배로 둔다
+   */
+  loginPerIpBlock: { max: 300, windowSec: 15 * 60 },
   resetPerIp: { max: 20, windowSec: 60 * 60 },
   resetPerEmail: { max: 3, windowSec: 60 * 60 },
   /** 재설정 확인(argon2 해시를 먼저 계산하므로 CPU 소모 방지) */
@@ -48,3 +54,21 @@ export function enforce(limiter: RateLimiter, reply: FastifyReply, checks: { key
 }
 
 export const ipOf = (req: FastifyRequest) => req.ip;
+
+/**
+ * IP 가 속한 대역 키. IPv4 는 /24, IPv6 는 /64(가정·사무실 한 곳에 보통 /64 하나가 나간다).
+ * IPv4 매핑 IPv6(::ffff:a.b.c.d)는 IPv4 로 본다. 알아볼 수 없는 값은 그대로 돌려줘 IP 축과 같은 키가 된다
+ */
+export function ipBlockOf(ip: string): string {
+  const v4 = ip.toLowerCase().startsWith('::ffff:') && isIPv4(ip.slice(7)) ? ip.slice(7) : ip;
+  if (isIPv4(v4)) return `${v4.split('.').slice(0, 3).join('.')}.0/24`;
+  if (!isIPv6(ip)) return ip;
+  const [head = '', tail = ''] = ip.toLowerCase().split('%')[0]!.split('::');
+  const h = head ? head.split(':') : [];
+  const t = ip.includes('::') ? (tail ? tail.split(':') : []) : [];
+  const groups = ip.includes('::') ? [...h, ...Array<string>(8 - h.length - t.length).fill('0'), ...t] : h;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
+}

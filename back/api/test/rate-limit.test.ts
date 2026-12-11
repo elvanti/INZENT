@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { RateLimiter, RATE_RULES } from '../src/rate-limit';
+import { ipBlockOf, RateLimiter, RATE_RULES } from '../src/rate-limit';
 import { PW, startTestApp, type TestApp } from './support';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -15,6 +15,46 @@ describe('RateLimiter', () => {
     expect(l.take('other', rule)).toBeNull();
     now = 60_000;
     expect(l.take('k', rule)).toBeNull();
+  });
+});
+
+describe('ipBlockOf', () => {
+  it('IPv4 는 /24, IPv6 는 /64, IPv4 매핑은 IPv4 로', () => {
+    expect(ipBlockOf('203.0.113.7')).toBe('203.0.113.0/24');
+    expect(ipBlockOf('::ffff:203.0.113.200')).toBe('203.0.113.0/24');
+    expect(ipBlockOf('2001:db8:0:5::1')).toBe('2001:db8:0:5::/64');
+    expect(ipBlockOf('2001:0db8:0000:0005:abcd::9')).toBe('2001:db8:0:5::/64');
+    expect(ipBlockOf('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(ipBlockOf('::1')).toBe('0:0:0:0::/64');
+    expect(ipBlockOf('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64');
+    expect(ipBlockOf('not-an-ip')).toBe('not-an-ip');
+  });
+});
+
+describe('로그인 대역 한도', () => {
+  let u: TestApp;
+  beforeAll(async () => {
+    // IP 축은 넉넉히, 대역 축만 3 으로 좁혀 IP 를 바꿔 가며 오는 시도를 본다
+    u = await startTestApp({ rateRules: { loginPerIp: { max: 100, windowSec: 900 }, loginPerIpBlock: { max: 3, windowSec: 900 } } });
+  }, 120_000);
+  afterAll(async () => {
+    await u?.close();
+  });
+  const login = (remoteAddress: string, n: number) =>
+    u.app.inject({ method: 'POST', url: '/v1/auth/login', remoteAddress, payload: { email: `blk${n}@x.com`, password: 'wrong password!!' } });
+
+  it('같은 /24 에서 IP·계정을 바꿔도 대역 한도에 걸리고, 다른 대역은 따로 센다', async () => {
+    for (let i = 1; i <= 3; i++) expect((await login(`198.51.100.${i}`, i)).statusCode).toBe(401);
+    const r = await login('198.51.100.99', 99);
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await login('198.51.101.1', 100)).statusCode).toBe(401);
+  });
+
+  it('IPv6 는 같은 /64 를 한 대역으로 센다', async () => {
+    for (let i = 1; i <= 3; i++) expect((await login(`2001:db8:0:7::${i}`, 200 + i)).statusCode).toBe(401);
+    expect((await login('2001:db8:0:7:ffff::1', 299)).statusCode).toBe(429);
+    expect((await login('2001:db8:0:8::1', 300)).statusCode).toBe(401);
   });
 });
 

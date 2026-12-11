@@ -28,7 +28,7 @@ import {
 } from '@inzent/server-core';
 import { signJwt, verifyJwt, type AccessClaims } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
-import { enforce, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';
+import { enforce, ipBlockOf, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';
 import { OrganizationService, SignupJoinIn, SignupOrgIn } from '../organization/index.js';
 import { pgCause, rowsOf, type Tx } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
@@ -274,6 +274,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         enforce(limiter, reply, [
           { key: `login:ip:${ipOf(req)}`, rule: rules.loginPerIp },
+          { key: `login:ipblock:${ipBlockOf(ipOf(req))}`, rule: rules.loginPerIpBlock },
           { key: `login:email:${req.body.email}`, rule: rules.loginPerEmail },
         ]);
         const rows = await deps.db.anon(async (tx) =>
@@ -326,6 +327,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         // TOTP 실패 잠금(DB 5회)과 별개로, 백업 코드 대입을 계정 단위로 묶는다
         enforce(limiter, reply, [
           { key: `login:ip:${ipOf(req)}`, rule: rules.loginPerIp },
+          { key: `login:ipblock:${ipBlockOf(ipOf(req))}`, rule: rules.loginPerIpBlock },
           { key: `mfa:user:${p.sub}`, rule: rules.loginPerEmail },
         ]);
         const method = req.body.code ? ('totp' as const) : ('recovery_code' as const);
