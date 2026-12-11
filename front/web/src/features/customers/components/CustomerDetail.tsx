@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import { DRIVING_TYPE_LABELS, maskPhone } from '@inzent/shared';
@@ -10,7 +10,7 @@ import { errorOf } from '../../../platform/api/errors';
 import { useDeleteCustomerMutation, useGetCustomerQuery, usePutCustomerMedicalNoteMutation } from '../api';
 import { migrateLegacyMedicalNote } from '../flows';
 import type { CustomerDetail as CustomerDetailData } from '../model/types';
-import { AccountsPanel } from './AccountsPanel';
+import { useCustomerAccounts } from './AccountsPanel';
 import { ConsentState } from './ConsentState';
 import { CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
 import styles from './customers.module.css';
@@ -44,6 +44,7 @@ export function CustomerDetail({
   const navigate = useNavigate();
   const toast = useToast();
   const detail = useGetCustomerQuery({ id });
+  const accounts = useCustomerAccounts(id);
   const [deleteCustomer] = useDeleteCustomerMutation();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -110,10 +111,14 @@ export function CustomerDetail({
         <Panel aria-label="기본 정보">
           <dl className={page.dl}>
             {rows.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v ?? '—'}</dd>
-              </div>
+              <Fragment key={k}>
+                <div>
+                  <dt>{k}</dt>
+                  <dd>{v ?? '—'}</dd>
+                </div>
+                {/* 계좌는 주소 바로 아래(평문, 바로 복사·수정) */}
+                {k === '주소' ? accounts.row : null}
+              </Fragment>
             ))}
             <div>
               <dt>개인정보 동의</dt>
@@ -123,8 +128,8 @@ export function CustomerDetail({
             </div>
           </dl>
           {/* key: 고객을 옮기면 입력 중인 값을 버린다 */}
+          {accounts.form}
           <MedicalNotePanel key={c.id} customer={c} />
-          <AccountsPanel key={`acc-${c.id}`} customerId={c.id} />
         </Panel>
         {renderTabs ? (
           renderTabs(c.id, { policies, claims, relations })

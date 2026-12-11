@@ -517,7 +517,10 @@ describe('/customers/:id 탭', () => {
     const header = screen.getByRole('heading', { level: 1, name: '홍길동' }).parentElement!.parentElement!;
     expect(within(header).getAllByRole('button').map((b) => b.textContent)).toEqual(['수정', '링크 만들기']);
     fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '바인더 속지' }), { button: 0 });
-    await waitFor(() => expect((screen.getByLabelText('고객 이름') as HTMLInputElement).value).toBe('홍길동'));
+    await waitFor(() => {
+      const dl = document.querySelector('dl[aria-label="속지에 들어가는 내용"]')!;
+      expect(within(dl as HTMLElement).getByText('고객', { selector: 'dt' }).nextElementSibling!.textContent).toBe('홍길동');
+    });
     expect(screen.getByRole('button', { name: '인쇄' })).toBeTruthy();
   });
 
@@ -527,7 +530,8 @@ describe('/customers/:id 탭', () => {
     const info = await screen.findByRole('region', { name: '기본 정보' });
     // 기본 정보 구역이 먼저 그려지고 안의 구역은 늦게 나올 수 있어 기다린다(CI에서 간헐 실패).
     expect(await within(info).findByRole('heading', { name: '진료 메모' })).toBeTruthy();
-    expect(await within(info).findByRole('heading', { name: '계좌' })).toBeTruthy();
+    // 계좌는 따로 된 칸이 아니라 기본 정보 목록의 한 줄이다
+    expect(await within(info).findByText('계좌', { selector: 'dt' })).toBeTruthy();
   });
 });
 

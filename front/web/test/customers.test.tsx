@@ -242,6 +242,33 @@ describe('고객 부가 기록', () => {
     expect(await screen.findByRole('heading', { name: '청구 작성' })).toBeTruthy();
   });
 
+  it('보험료가 없는 증권에 월 보험료를 넣어 저장하면 카드와 합계에 바로 들어간다', async () => {
+    signedIn();
+    const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '가나 종신보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, certificate: null, contractStatus: 'existing', insurerName: null, riders: null, status: 'unknown', maturityDate: null, maturingSoon: false };
+    let policy: Record<string, unknown> = { ...base, premiumKrw: null, version: 1 };
+    const other = { ...base, id: 'p2', productName: '다라 건강보험', premiumKrw: 30000, version: 1 };
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: [policy, other], monthlyPremiumKrw: 0, unknownCount: 2 }],
+      'PATCH /v1/policies/p1': (b) => ((policy = { ...policy, premiumKrw: (b as { premium: number }).premium, version: 2 }), [200, policy]),
+    });
+    renderApp(`/customers/${C1}`);
+    const card = await screen.findByRole('listitem', { name: '가나 종신보험 증권' });
+    expect(within(card).getByText(/보험료 없음/)).toBeTruthy();
+    expect(screen.getByText('· 월 보험료 합계 30,000원')).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: '가나 종신보험 보험료 입력' }));
+    const input = within(card).getByLabelText(/가나 종신보험 월 보험료/) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '52300' } });
+    expect(input.value).toBe('52,300');
+    fireEvent.click(within(card).getByRole('button', { name: '저장' }));
+    expect(await within(card).findByText(/월 52,300원/)).toBeTruthy();
+    expect(screen.getByText('· 월 보험료 합계 82,300원')).toBeTruthy();
+    // 다른 칸은 그대로 보내고 보험료만 바꾼다
+    expect(api.calls.find((c) => c.key === 'PATCH /v1/policies/p1')!.body).toMatchObject({ version: 1, premium: 52300, productName: '가나 종신보험', contractorCustomerId: C1, insuredCustomerId: C1, contractStatus: 'existing' });
+    expect(within(card).getByRole('button', { name: '가나 종신보험 보험료 수정' })).toBeTruthy();
+  });
+
   it('가입내역에서 증권 글을 붙여 넣어 분석하면 보험사·특약이 든 카드로 저장한다(원문은 보내지 않는다)', async () => {
     signedIn();
     let policies: object[] = [];
@@ -382,7 +409,7 @@ describe('계좌', () => {
       },
     });
     renderApp(`/customers/${C1}`);
-    const panel = (await screen.findByRole('heading', { name: '계좌' })).closest('section')!;
+    const panel = await screen.findByRole('region', { name: '기본 정보' });
     expect(await within(panel).findByText(/110-000-000000 · 홍길동/)).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: '계좌 추가' }));
     type(/^은행/, '다라은행');
@@ -396,6 +423,33 @@ describe('계좌', () => {
       holderName: '김철수',
       label: null,
     });
+  });
+
+  it('계좌는 기본 정보 목록의 주소 아래 줄에 가림 없이 보이고, 바로 복사·수정한다', async () => {
+    signedIn();
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    let account: Record<string, unknown> = { id: 'a1', bankName: '가나은행', label: null, number: '110-000-000000', holderName: '홍길동', encrypted: false, createdAt: 'x' };
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail({ homeAddress: '서울시 가나구' })],
+      'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
+      [`GET /v1/customers/${C1}/accounts`]: () => [200, { items: [account] }],
+      [`PUT /v1/customers/${C1}/accounts/a1`]: (b) => ((account = { ...account, ...(b as object) }), [200, account]),
+    });
+    renderApp(`/customers/${C1}`);
+    const panel = await screen.findByRole('region', { name: '기본 정보' });
+    await within(panel).findByText(/110-000-000000 · 홍길동/);
+    // 주소 줄 바로 다음이 계좌 줄
+    const terms = Array.from(panel.querySelectorAll('dt')).map((d) => d.textContent);
+    expect(terms[terms.indexOf('주소') + 1]).toBe('계좌');
+    fireEvent.click(within(panel).getByRole('button', { name: '가나은행 계좌번호 복사' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('110-000-000000'));
+    fireEvent.click(within(panel).getByRole('button', { name: '가나은행 계좌 수정' }));
+    const form = within(panel).getByRole('region', { name: '가나은행 계좌 수정' });
+    fireEvent.change(within(form).getByLabelText(/^계좌번호/), { target: { value: '110-999-999999' } });
+    fireEvent.click(within(form).getByRole('button', { name: '저장' }));
+    expect(await within(panel).findByText(/110-999-999999 · 홍길동/)).toBeTruthy();
+    expect(api.calls.find((x) => x.key.startsWith('PUT'))!.body).toEqual({ number: '110-999-999999', holderName: '홍길동' });
   });
 
   it('예전에 암호화해 둔 계좌: 키가 있는 기기에서 풀어 평문으로 옮긴다. 실패하면 그 계좌에 [다시 시도]', async () => {
@@ -425,7 +479,7 @@ describe('계좌', () => {
       },
     });
     renderApp(`/customers/${C1}`);
-    const panel = (await screen.findByRole('heading', { name: '계좌' })).closest('section')!;
+    const panel = await screen.findByRole('region', { name: '기본 정보' });
     expect(await within(panel).findByText('예전 계좌번호를 옮기는 중…')).toBeTruthy();
     release();
     expect((await within(panel).findByRole('alert')).textContent).toContain('옮기지 못했습니다');

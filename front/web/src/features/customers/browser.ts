@@ -18,3 +18,14 @@ export function downloadFile(bytes: Uint8Array, mime: string, name: string): voi
     setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
   }
 }
+
+/** 글자를 클립보드에 복사한다. 클립보드를 못 쓰는 브라우저면 false */
+export async function copyText(text: string): Promise<boolean> {
+  if (!navigator.clipboard) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
