@@ -194,6 +194,40 @@ describe('/unclaimed', () => {
     await waitFor(() => expect(screen.queryByLabelText(/^비밀번호/)).toBeNull());
   });
 
+  it('키를 받은 뒤 설계사 기기가 바뀌면(409 recipients_changed) 키를 다시 받아 새로 암호화해 한 번 더 보낸다', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    let submitN = 0;
+    const api = fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': () => ok(HIRA),
+      'POST /v1/public/unclaimed/insurance': () => ok(CREDIT4U),
+      'POST /v1/public/unclaimed/keys': () => [
+        200,
+        { tenantId: TENANT, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] },
+      ],
+      'POST /v1/public/unclaimed/submit': () =>
+        submitN++ === 0
+          ? [409, { error: { code: 'recipients_changed', message: '담당 설계사의 기기가 바뀌었습니다. 다시 보내 주세요.' } }]
+          : [200, { status: 'submitted' }],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    fireEvent.change(await screen.findByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호/), { target: { value: 'Test!pass_123' } });
+    fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
+    expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.')).toBeTruthy();
+    expect(api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/keys').length).toBe(2);
+    const subs = api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/submit').map((c) => c.body as { dataKey: { id: string } });
+    expect(subs.length).toBe(2);
+    // 다시 보낼 때는 새 데이터 키로 다시 암호화한다
+    expect(subs[1]!.dataKey.id).not.toBe(subs[0]!.dataKey.id);
+  });
+
   it('확인하는 사이 링크가 만료되면 생년월일 오류가 아니라 만료 안내로 닫는다', async () => {
     fakeApi({
       'POST /v1/public/unclaimed/open': () => [200, opened()],

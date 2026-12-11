@@ -88,7 +88,18 @@ describe('DisclosureTab', () => {
     const result = screen.getByLabelText('판정 결과');
     expect(within(result).getByText('결과(기준일 2025-11-20)')).toBeTruthy();
     expect(within(within(result).getByLabelText(/^S1 /)).getByText('예')).toBeTruthy();
-    expect(screen.queryByText(/PDF/)).toBeNull();
+    expect(screen.queryByLabelText('PDF 올리기')).toBeNull();
+  });
+
+  it('링크 결과가 있어도 [PDF·직접 입력으로 판정]으로 바꿔 PDF 를 올릴 수 있고, 다시 링크 결과로 돌아온다', async () => {
+    fakeApi(C1);
+    renderTab(V3);
+    fireEvent.click(screen.getByRole('button', { name: 'PDF·직접 입력으로 판정' }));
+    expect(await screen.findByLabelText('PDF 올리기')).toBeTruthy();
+    expect(screen.getByLabelText('상병코드 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '링크 조회 결과로 판정' }));
+    expect(within(screen.getByLabelText('판정 결과')).getByText('결과(기준일 2025-11-20)')).toBeTruthy();
+    expect(screen.queryByLabelText('PDF 올리기')).toBeNull();
   });
 
   it('맨 위 요약 칸: 표준체·간편체 답과 고지 질병·이유를 한 글로 모으고 [전체 복사]로 그대로 복사한다', async () => {
