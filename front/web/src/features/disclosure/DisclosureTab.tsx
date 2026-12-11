@@ -4,9 +4,13 @@ import { DatePicker, Field, InlineNotice, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { hiraHistoryOf, type CustomerSubmission } from '../unclaimed';
 import { DisclosureReportView } from './components/DisclosureReportView';
+import { DisclosurePage } from './DisclosurePage';
 
-/** 고객 상세 [고지의무] 탭: 고객 링크로 받은 심평원 5년 자료로 바로 판정한다 */
-export function DisclosureTab({ data }: { data: CustomerSubmission }) {
+/**
+ * 고객 상세 [고지의무] 탭: 고객 링크로 받은 심평원 5년 자료로 바로 판정한다.
+ * 링크 자료가 없거나 쓸 수 없으면 이 고객으로 PDF를 올리거나 직접 입력해 판정한다(2026-12-11 사용자 요청).
+ */
+export function DisclosureTab({ customerId, data }: { customerId: string; data: CustomerSubmission }) {
   const [referenceDate, setReferenceDate] = useState<string | null>(null);
   const sub = data.kind === 'ok' ? data.submission : null;
   const history = useMemo(() => (sub ? hiraHistoryOf(sub) : null), [sub]);
@@ -21,16 +25,19 @@ export function DisclosureTab({ data }: { data: CustomerSubmission }) {
   }, [sub, history, referenceDate]);
 
   if (data.kind === 'loading') return <p role="status">고지의무 자료를 여는 중…</p>;
-  if (data.kind === 'error') return null; // 오류는 탭 묶음이 한 번만 알린다
   if (!result)
     return (
-      <Panel title="고지의무">
-        <p className={page.muted}>
-          {data.kind === 'none'
-            ? '고객 링크로 조회해 주세요. 조회 결과(심평원 5년)로 고지의무를 판정합니다.'
-            : '예전 형식(3년, 처방 없음) 조회 결과라 고지의무에 쓸 수 없습니다. 고객 링크로 다시 조회해 주세요.'}
-        </p>
-      </Panel>
+      <div className={page.stack}>
+        {/* 링크 오류는 탭 묶음이 한 번만 알린다 */}
+        {data.kind === 'error' ? null : (
+          <p className={page.muted}>
+            {data.kind === 'none'
+              ? '고객 링크로 조회하면 그 결과(심평원 5년)로 바로 판정합니다. 지금은 아래에서 PDF를 올리거나 직접 입력해 판정할 수 있습니다.'
+              : '예전 형식(3년, 처방 없음) 조회 결과라 고지의무에 쓸 수 없습니다. 고객 링크로 다시 조회하거나 아래에서 PDF를 올리거나 직접 입력해 판정할 수 있습니다.'}
+          </p>
+        )}
+        <DisclosurePage customerId={customerId} />
+      </div>
     );
   return (
     <div className={page.stack}>

@@ -119,8 +119,12 @@ const LINK_NOTE: Partial<Record<NonNullable<LinkState>['kind'], string>> = {
  * 고지의무 판정 화면(UX-33). 심평원 '내 진료정보 열람' PDF, 고객 링크 조회 결과(심평원 5년), 직접 입력 중 하나로 판정한다.
  * 우선순위는 PDF → 링크 → 직접 입력. PDF 올리기는 2026-12-10 사용자 요청으로 되살렸다.
  * PDF·직접 입력은 이 브라우저 메모리에서만 다루고 저장·전송하지 않는다.
+ *
+ * customerId: 고객 상세 [고지의무] 탭에 넣을 때(링크 자료가 없는 고객도 거기서 바로 작성, 2026-12-11 사용자 요청).
+ * 그 고객으로 고정하고 화면 제목·고객 검색·링크 버튼은 두지 않는다(링크 자료는 탭이 이미 열어 본다).
  */
-export function DisclosurePage() {
+export function DisclosurePage({ customerId }: { customerId?: string } = {}) {
+  const embedded = Boolean(customerId);
   const [referenceDate, setReferenceDate] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [customerQ, setCustomerQ] = useState('');
@@ -237,15 +241,16 @@ export function DisclosurePage() {
     }
   };
 
-  // 미청구 화면의 [고지의무 보기](?customer=<id>)로 왔으면 그 고객을 고르고 링크 결과를 바로 연다(한 번만)
+  // 미청구 화면의 [고지의무 보기](?customer=<id>)로 왔으면 그 고객을 고르고 링크 결과를 바로 연다(한 번만).
+  // 고객 상세 탭에서는 그 고객만 고른다
   const [params] = useSearchParams();
-  const fromLink = params.get('customer');
+  const fromLink = customerId ?? params.get('customer');
   const preset = useGetCustomerQuery({ id: fromLink ?? '' }, { skip: !fromLink });
   useEffect(() => {
     const c = preset.data;
     if (!c || presetDone.current) return;
     pickCustomer(c);
-    void openLink(c.id);
+    if (!embedded) void openLink(c.id);
   }, [preset.data]); // 처음 한 번만(presetDone)
 
   const run = () => {
@@ -276,25 +281,36 @@ export function DisclosurePage() {
 
   return (
     <div className={page.stack}>
-      <PageHeader title="고지의무 판정" description="진료 내역으로 표준체·간편체 알릴의무 항목을 판정합니다." />
+      {embedded ? null : (
+        <PageHeader title="고지의무 판정" description="진료 내역으로 표준체·간편체 알릴의무 항목을 판정합니다." />
+      )}
       <InlineNotice tone="warning">
         참고용 판정이며 실제 고지 여부는 보험사 청약서 질문과 심사로 정해집니다. 올린 PDF와 입력한 진료 정보는 이
         기기에서만 읽고 저장·전송하지 않습니다.
       </InlineNotice>
       <Panel as="div" title="심평원 진료정보">
-        <p className={page.note}>
-          심평원 &lsquo;내 진료정보 열람&rsquo;에서 받은 PDF(기본진료·세부진료·처방조제·진료정보요약)를 올리거나, 고객이
-          링크로 인증해 보낸 조회 결과(5년)로 판정합니다. 고객 없이 아래에 직접 입력할 수도 있습니다.
-        </p>
+        {embedded ? (
+          <p className={page.note}>
+            심평원 &lsquo;내 진료정보 열람&rsquo;에서 받은 PDF(기본진료·세부진료·처방조제·진료정보요약)를 올리거나
+            아래에 진료 내역을 직접 입력해 판정합니다. 잠긴 PDF는 이 고객의 생년월일로 자동으로 엽니다.
+          </p>
+        ) : (
+          <p className={page.note}>
+            심평원 &lsquo;내 진료정보 열람&rsquo;에서 받은 PDF(기본진료·세부진료·처방조제·진료정보요약)를 올리거나,
+            고객이 링크로 인증해 보낸 조회 결과(5년)로 판정합니다. 고객 없이 아래에 직접 입력할 수도 있습니다.
+          </p>
+        )}
         <div className={page.group}>
-          <TextField
-            id="disc-cust"
-            label="고객(잠긴 PDF는 이 고객의 생년월일로 자동으로 엽니다)"
-            autoComplete="off"
-            placeholder="고객 이름"
-            value={customerQ || customer?.name || ''}
-            onChange={(e) => clearCustomer(e.target.value)}
-          />
+          {embedded ? null : (
+            <TextField
+              id="disc-cust"
+              label="고객(잠긴 PDF는 이 고객의 생년월일로 자동으로 엽니다)"
+              autoComplete="off"
+              placeholder="고객 이름"
+              value={customerQ || customer?.name || ''}
+              onChange={(e) => clearCustomer(e.target.value)}
+            />
+          )}
           {found.data && customerQ ? (
             <ul className={styles.plainList} aria-label="고객 검색 결과">
               {found.data.items.map((c) => (
@@ -309,10 +325,12 @@ export function DisclosurePage() {
           ) : null}
           {customer && !customer.birth8 ? (
             <p className={page.note}>
-              이 고객은 주민번호가 없어 잠긴 PDF를 열 수 없습니다. 고객 정보에 주민번호를 넣은 뒤 다시 골라 주세요.
+              {embedded
+                ? '이 고객은 주민번호가 없어 잠긴 PDF를 열 수 없습니다. 고객 수정에서 주민번호를 넣은 뒤 다시 열어 주세요.'
+                : '이 고객은 주민번호가 없어 잠긴 PDF를 열 수 없습니다. 고객 정보에 주민번호를 넣은 뒤 다시 골라 주세요.'}
             </p>
           ) : null}
-          {customer && link?.kind !== 'ok' ? (
+          {customer && !embedded && link?.kind !== 'ok' ? (
             <div className={styles.actions}>
               <Button
                 variant="secondary"

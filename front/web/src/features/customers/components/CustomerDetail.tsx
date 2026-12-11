@@ -16,7 +16,7 @@ import { CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPane
 import styles from './customers.module.css';
 
 /**
- * 고객 상세 아래 탭 묶음을 그리는 함수. 탭 내용(가입내역·미청구·고지의무)은 다른 feature 라
+ * 고객 상세 아래 탭 묶음을 그리는 함수. 탭 내용(가입내역·미청구·고지의무·보장분석)은 다른 feature 라
  * app 이 조합해 넘긴다(그 feature 들이 customers 를 가져다 써서, 여기서 가져오면 순환이 된다).
  * policies: 이 feature 의 손 입력 증권 목록(테두리 없이) — [가입내역] 탭의 [보험 내역] 구역 안에 둔다.
  * claims·relations: [청구 이력]·[관계] 탭 내용.

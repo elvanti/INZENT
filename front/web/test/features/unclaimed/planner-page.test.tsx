@@ -421,6 +421,7 @@ describe('/customers/:id 탭', () => {
       '가입내역',
       '미청구 보험금',
       '고지의무',
+      '보장분석',
       '자동차보험',
       '청구 이력',
       '관계',
@@ -449,6 +450,17 @@ describe('/customers/:id 탭', () => {
     fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '자동차보험' }), { button: 0 });
     expect(await screen.findByText('다시 조회하면 자동차보험이 보입니다.')).toBeTruthy();
     expect(selected()).toBe('자동차보험');
+  });
+
+  it('?tab=coverage 면 보장분석 탭: 조회한 보험이 없으면 안내하고 증권 텍스트를 붙여 넣어 분석한다', async () => {
+    await setup();
+    renderApp(`/customers/${C1}?tab=coverage`);
+    await screen.findByRole('tablist', { name: '고객 조회 결과' });
+    expect(selected()).toBe('보장분석');
+    expect(await screen.findByText('고객 링크로 조회하면 붙여 넣기 없이 분석합니다.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '샘플 넣기' }));
+    fireEvent.click(screen.getByRole('button', { name: '분석' }));
+    expect(screen.getByRole('heading', { name: '분석 결과' })).toBeTruthy();
   });
 
   it('옛 미청구 주소는 미청구 탭으로 가고, 탭을 바꿔도 제출본은 한 번만 연다', async () => {
