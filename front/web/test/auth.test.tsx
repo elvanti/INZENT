@@ -107,6 +107,32 @@ describe('가입·재설정·초대·로그아웃', () => {
     expect(api.calls[0]!.body).toEqual({ name: '김설계', email: 'p@x.com', password: 'correct horse battery' });
   });
 
+  it('가입은 됐는데 로그인이 실패하면 다시 누를 때 로그인만 하고, 그동안 입력은 고칠 수 없다', async () => {
+    let logins = 0;
+    const api = fakeApi({
+      'POST /v1/auth/signup': () => [201, { userId: 'u', tenantId: T1 }],
+      'POST /v1/auth/login': () =>
+        ++logins === 1 ? err('unavailable', '잠시 후 다시 시도해 주세요.', 503) : [200, { accessToken: 'a0', expiresIn: 900 }],
+      'GET /v1/me': (_b, i) => [200, new Headers(i.headers).get('authorization') === 'Bearer a1' ? ME(T1) : ME(null)],
+      'POST /v1/me/active-tenant': () => [200, { accessToken: 'a1', expiresIn: 900 }],
+    });
+    renderApp('/signup', { from: '/' }); // 보호된 화면에서 밀려온 것(from='/')은 초대 가입이 아니다
+    fireEvent.click(screen.getByRole('radio', { name: /개인으로 시작/ }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    type('이름 (필수)', '김설계');
+    type('이메일 (필수)', 'p@x.com');
+    type(/^비밀번호 \(필수\)/, 'correct horse battery');
+    type('비밀번호 확인 (필수)', 'correct horse battery');
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByRole('button', { name: '가입하기' }));
+    expect(await screen.findByText('잠시 후 다시 시도해 주세요.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '이메일 고치기' }));
+    expect(screen.queryByRole('heading', { name: '계정' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
+    expect(api.calls.filter((c) => c.key === 'POST /v1/auth/signup')).toHaveLength(1);
+  });
+
   const fillAccount = (name = '박대표') => {
     type('이름 (필수)', name);
     type('이메일 (필수)', 'b@x.com');

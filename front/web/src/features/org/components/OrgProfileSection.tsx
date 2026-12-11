@@ -5,6 +5,7 @@ import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import type { GetOrganizationApiResponse } from '../../../platform/api/generated';
 import { copyText, joinLinkUrl, ROLE_LABELS } from '../../auth';
+import { useStepUp } from '../../security';
 import {
   useGetOrganizationQuery,
   useGetOrgChartQuery,
@@ -43,10 +44,15 @@ function JoinCodePanel({ org, canRotate }: { org: Org; canRotate: boolean }) {
   const chart = useGetOrgChartQuery();
   const [team, setTeam] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
+  const [failedText, setFailedText] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [rotate, { isLoading }] = useRotateJoinCodeMutation();
   const [error, setError] = useState<string | null>(null);
-  const copy = async (what: string, text: string) => setCopied((await copyText(text)) ? what : 'fail');
+  const copy = async (what: string, text: string) => {
+    const ok = await copyText(text);
+    setFailedText(ok ? '' : text);
+    setCopied(ok ? what : 'fail');
+  };
   const doRotate = async () => {
     setError(null);
     try {
@@ -92,11 +98,17 @@ function JoinCodePanel({ org, canRotate }: { org: Org; canRotate: boolean }) {
           </div>
           {copied ? (
             <Notice role="status" tone={copied === 'fail' ? 'warning' : 'success'}>
-              {copied === 'fail'
-                ? '복사하지 못했습니다. 직접 선택해 복사해 주세요.'
-                : copied === 'code'
-                  ? '조직 코드를 복사했습니다.'
-                  : '가입 링크를 복사했습니다.'}
+              {copied === 'fail' ? (
+                <>
+                  복사하지 못했습니다. 아래 내용을 직접 선택해 복사해 주세요.
+                  <br />
+                  <code>{failedText}</code>
+                </>
+              ) : copied === 'code' ? (
+                '조직 코드를 복사했습니다.'
+              ) : (
+                '가입 링크를 복사했습니다.'
+              )}
             </Notice>
           ) : null}
         </>
@@ -195,10 +207,18 @@ function OfficersPanel({ org, canManage, me }: { org: Org; canManage: boolean; m
   const [who, setWho] = useState('');
   const [office, setOfficeValue] = useState<'owner' | 'admin'>('admin');
   const [error, setError] = useState<string | null>(null);
+  const ensureStepUp = useStepUp();
+  // 직책 변경은 최근 2단계 인증이 필요하다. 서버가 mfa_required 로 거절하면 본인 확인 뒤 한 번만 다시 보낸다
   const run = async (userId: string, next: 'owner' | 'admin' | null) => {
     setError(null);
+    const send = () => setOffice({ userId, body: { office: next } }).unwrap();
     try {
-      await setOffice({ userId, body: { office: next } }).unwrap();
+      try {
+        await send();
+      } catch (e) {
+        if (errorOf(e).code !== 'mfa_required' || !(await ensureStepUp({ force: true }))) throw e;
+        await send();
+      }
       setWho('');
     } catch (e) {
       setError(errorOf(e).message);

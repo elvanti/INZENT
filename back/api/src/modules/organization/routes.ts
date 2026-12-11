@@ -80,7 +80,7 @@ export function organizationRoutes(deps: AuthDeps, svc = new OrganizationService
         },
       },
       async (req, reply) => {
-        enforce(limiter, reply, [{ key: `join-preview:ip:${ipOf(req)}`, rule: rules.joinPreviewPerIp }]);
+        enforce(limiter, reply, [{ key: `join-members:ip:${ipOf(req)}`, rule: rules.joinMembersPerIp }]);
         return svc.joinMembers(req.params.code, req.query.teamId ?? null);
       },
     );

@@ -174,7 +174,7 @@ function PlaceDialog({ chart, member, onClose }: { chart: Chart; member: ChartMe
       variant="center"
       onOpenChange={(o) => !o && onClose()}
       title={`${member.name} 배치`}
-      description="팀과 상위자는 조직도 표시에만 쓰입니다. 권한은 역할로 정해집니다."
+      description="상위자는 조직도 관계를 정합니다. 팀은 승인·배치 범위도 정해서, 팀장은 자기 팀 구성원만 배치할 수 있습니다."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>

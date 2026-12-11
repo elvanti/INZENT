@@ -15,7 +15,12 @@ export function SelectTenantPage() {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const pending = useListMyJoinRequestsQuery(undefined, { skip: status !== 'authenticated' }).data?.requests ?? [];
+  // 승인은 다른 사람이 하므로 들어올 때마다 다시 묻고, [새로 고침]으로 소속 목록(/me)과 함께 갱신한다
+  const joins = useListMyJoinRequestsQuery(undefined, {
+    skip: status !== 'authenticated',
+    refetchOnMountOrArgChange: true,
+  });
+  const pending = joins.data?.requests ?? [];
   if (status !== 'authenticated' || !me || !accessToken) return <Navigate to="/login" replace />;
 
   const choose = async (tenantId: string) => {
@@ -27,6 +32,20 @@ export function SelectTenantPage() {
       const t = (await authApi.switchTenant(accessToken, tenantId)).accessToken;
       dispatch(sessionActions.setSession({ accessToken: t, me: await authApi.me(t) }));
       navigate(from, { replace: true });
+    } catch (e) {
+      setError(apiErrorOf(e).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const refresh = async () => {
+    if (busy) return;
+    setBusy('refresh');
+    setError(null);
+    try {
+      dispatch(sessionActions.setSession({ accessToken, me: await authApi.me(accessToken) }));
+      await joins.refetch();
     } catch (e) {
       setError(apiErrorOf(e).message);
     } finally {
@@ -70,6 +89,11 @@ export function SelectTenantPage() {
         </div>
       ) : null}
       <Link to="/join">조직 코드로 참여 신청</Link>
+      {pending.length ? (
+        <Button variant="ghost" loading={busy === 'refresh'} disabled={busy !== null} onClick={() => void refresh()}>
+          승인 여부 새로 고침
+        </Button>
+      ) : null}
       {error ? (
         <Notice role="alert" tone="danger">
           {error}

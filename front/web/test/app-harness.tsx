@@ -52,13 +52,14 @@ export function signedOut() {
   store.dispatch(sessionActions.clear());
 }
 
-export function renderApp(path: string) {
+/** state: 라우터 위치 상태(예: { from } — 다른 화면에서 밀려온 경우) */
+export function renderApp(path: string, state?: unknown) {
   store.dispatch(baseApi.util.resetApiState());
   return render(
     <Provider store={store}>
       <ToastProvider>
         <StepUpProvider>
-          <MemoryRouter initialEntries={[path]}>
+          <MemoryRouter initialEntries={[state === undefined ? path : { pathname: path, state }]}>
             <AppRoutes />
           </MemoryRouter>
         </StepUpProvider>

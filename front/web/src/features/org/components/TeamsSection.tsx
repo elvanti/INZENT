@@ -70,11 +70,13 @@ export function TeamsSection() {
   );
 }
 
-/** 팀장 후보: 설계사·보조자와 팀장(다른 팀 팀장을 데려오면 그 팀은 팀장이 비고 역할은 그대로 팀장) */
+/** 팀장 후보: 설계사·보조자와 이 팀의 지금 팀장. 다른 팀 팀장은 그 팀에서 먼저 내려야 한다(DB 가 한 사람 한 팀만 허용) */
 function LeaderSelect({ chart, team }: { chart: Chart; team: ChartTeam }) {
   const [appoint, { isLoading }] = useAppointTeamLeaderMutation();
   const [error, setError] = useState<string | null>(null);
-  const candidates = chart.members.filter((m) => ['planner', 'assistant', 'team_lead'].includes(m.role));
+  const candidates = chart.members.filter(
+    (m) => m.role === 'planner' || m.role === 'assistant' || m.userId === team.leaderUserId,
+  );
   const change = async (userId: string) => {
     setError(null);
     try {

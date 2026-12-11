@@ -1,5 +1,5 @@
 // 조직 관리 화면의 순수 로직: 조직도 트리, 상위자 후보, 승인으로 줄 수 있는 역할, 일괄 처리 묶음.
-import { buildOrgChart, canApprove, wouldCreateCycle, type Actor, type OrgNode } from '@inzent/shared';
+import { buildOrgChart, canApprove, parentIndex, wouldCreateCycle, type Actor, type OrgNode } from '@inzent/shared';
 import type { TenantRole } from '../../../platform/api/auth';
 import type { GetOrgChartApiResponse } from '../../../platform/api/generated';
 
@@ -39,8 +39,9 @@ export function chartTree(chart: Chart): ChartNode[] {
 
 /** userId 의 상위자로 고를 수 있는 사람: 본인과 본인 아래(순환)를 뺀 구성원 */
 export function parentCandidates(chart: Chart, userId: string): ChartMember[] {
+  const parents = parentIndex(chart.members);
   return [...chart.members]
-    .filter((m) => m.userId !== userId && !wouldCreateCycle(chart.members, userId, m.userId))
+    .filter((m) => m.userId !== userId && !wouldCreateCycle(parents, userId, m.userId))
     .sort(byRoleThenName);
 }
 

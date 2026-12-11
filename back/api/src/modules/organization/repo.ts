@@ -117,11 +117,14 @@ export async function activeMembers(tx: Tx) {
     await tx.execute(sql`select m.user_id as "userId", u.name, m.role::text as role, m.team_id as "teamId",
                                 m.parent_user_id as "parentUserId"
                            from app.membership m join app.app_user u on u.id = m.user_id
-                          where m.status = 'active' order by u.name`),
+                          where m.tenant_id = app.current_tenant() and m.status = 'active' order by u.name`),
   );
 }
 
-/** 승인 대기. ledTeamId 가 있으면 그 팀 신청만(팀장). 정책 join_applicant_read 가 이름·이메일 가시성을 최종 판정 */
+/**
+ * 승인 대기. ledTeamId 가 있으면 그 팀 신청만(팀장). 정책 join_applicant_read 가 이름·이메일 가시성을 최종 판정.
+ * 현재 조직 조건은 따로 건다: self_read 정책이 다른 조직의 본인 행도 보여 준다
+ */
 export async function pendingRequests(tx: Tx, ledTeamId: string | null) {
   return rowsOf<{
     userId: string;
@@ -132,10 +135,12 @@ export async function pendingRequests(tx: Tx, ledTeamId: string | null) {
     requestedAt: string;
   }>(
     await tx.execute(sql`select m.user_id as "userId", u.name, u.email::text as email, m.team_id as "teamId",
-                                m.parent_user_id as "parentUserId", m.created_at::text as "requestedAt"
+                                m.parent_user_id as "parentUserId",
+                                coalesce(m.requested_at, m.created_at)::text as "requestedAt"
                            from app.membership m join app.app_user u on u.id = m.user_id
-                          where m.status = 'pending' and (${ledTeamId}::uuid is null or m.team_id = ${ledTeamId}::uuid)
-                          order by m.created_at, m.user_id`),
+                          where m.tenant_id = app.current_tenant() and m.status = 'pending'
+                            and (${ledTeamId}::uuid is null or m.team_id = ${ledTeamId}::uuid)
+                          order by coalesce(m.requested_at, m.created_at), m.user_id`),
   );
 }
 

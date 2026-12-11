@@ -9,6 +9,6 @@ export {
   normalizeJoinCode,
 } from './domain/join-code.js';
 export type { OrgMember, OrgNode, OrgTeam } from './domain/hierarchy.js';
-export { buildOrgChart, defaultParent, wouldCreateCycle } from './domain/hierarchy.js';
+export { buildOrgChart, defaultParent, parentIndex, wouldCreateCycle, type ParentIndex } from './domain/hierarchy.js';
 export type { Actor, ApprovalDecision, JoinRequest, Placement } from './domain/approval.js';
 export { APPROVAL_DENIED_MESSAGES, canApprove, canPlace } from './domain/approval.js';

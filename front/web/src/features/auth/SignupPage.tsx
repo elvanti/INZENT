@@ -29,11 +29,13 @@ import { useAppSelector } from '../../state/store';
 export function SignupPage() {
   const authed = useAppSelector(selectIsAuthenticated);
   // 초대 링크 등에서 넘어왔으면 가입 후 그곳으로(초대 수락 화면이 그 조직으로 전환)
-  const from = (useLocation().state as { from?: string } | null)?.from;
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
   const [params] = useSearchParams();
   const linkCode = normalizeJoinCode(params.get('code') ?? '') ? params.get('code') : null;
   const fromLink = Boolean(linkCode);
-  const fromInvite = Boolean(from) && !fromLink;
+  // 보호된 화면에서 로그인으로 밀려온 경우(from='/' 등)는 초대가 아니다. 초대 수락 화면에서 온 것만 초대 가입
+  const fromInvite = Boolean(from?.startsWith('/invite')) && !fromLink;
 
   const finish = useFinishLogin();
   const [draft, setDraft] = useState<SignupDraft>(() => ({
@@ -47,6 +49,8 @@ export function SignupPage() {
   const [signedUp, setSignedUp] = useState<{ token: string; tenantId?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 가입은 됐는데 로그인에서 실패했으면 다시 누를 때 로그인만 한다(같은 이메일로 다시 가입하면 email_taken)
+  const [created, setCreated] = useState<{ tenantId?: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // 단계가 바뀌면 그 단계 제목으로 초점을 옮긴다(화면 읽기 프로그램이 새 단계를 읽는다). 첫 화면은 그대로
@@ -61,6 +65,7 @@ export function SignupPage() {
   const patch = (p: Partial<SignupDraft>) => setDraft((d) => ({ ...d, ...p }));
   const errors = stepErrors(step, draft);
   const go = (s: StepId) => {
+    if (busy || created) return; // 보내는 중이거나 이미 가입됐으면 입력을 바꾸지 못한다
     setError(null);
     setStep(s);
   };
@@ -71,8 +76,10 @@ export function SignupPage() {
     setError(null);
     const cred = { name: draft.name.trim(), email: draft.email.trim(), password: draft.password };
     try {
-      let tenantId: string | undefined;
-      if (draft.kind === 'create') {
+      let tenantId = created?.tenantId;
+      if (created) {
+        // 로그인만 다시
+      } else if (draft.kind === 'create') {
         const r = await authApi.signupOrg({ ...cred, orgName: draft.orgName.trim() });
         setJoinCode(r.joinCode);
         tenantId = r.tenantId;
@@ -86,6 +93,7 @@ export function SignupPage() {
       } else {
         tenantId = (await authApi.signup(cred)).tenantId;
       }
+      if (!created) setCreated({ tenantId });
       const l = await authApi.login({ email: cred.email, password: cred.password });
       if ('mfaRequired' in l) throw new Error('unexpected_mfa'); // 새 계정은 TOTP가 없다
       if (!steps.includes('done')) return await finish(l.accessToken, { preferredTenantId: tenantId, from });
@@ -97,7 +105,7 @@ export function SignupPage() {
       const e = apiErrorOf(err);
       const back = stepForError(e.code);
       setError(e.message);
-      if (back && steps.includes(back)) setStep(back);
+      if (back && steps.includes(back) && !created) setStep(back);
     } finally {
       setBusy(false);
     }
@@ -114,7 +122,8 @@ export function SignupPage() {
       title="회원가입"
       footer={
         step === 'done' ? undefined : (
-          <Link to="/login" state={{ from }}>
+          // 가입 링크에서 로그인으로 가면 로그인 뒤 같은 링크(코드·팀)로 돌아와 참여 신청을 잇는다
+          <Link to="/login" state={{ from: from ?? (fromLink ? `${location.pathname}${location.search}` : undefined) }}>
             이미 계정이 있어요
           </Link>
         )
@@ -129,7 +138,9 @@ export function SignupPage() {
         {step === 'org' ? <OrgStep draft={draft} patch={patch} errors={errors} /> : null}
         {step === 'code' ? <CodeStep draft={draft} patch={patch} errors={errors} onVerified={setOrgLabel} /> : null}
         {step === 'account' ? <AccountStep draft={draft} patch={patch} errors={errors} /> : null}
-        {step === 'review' ? <ReviewStep draft={draft} orgLabel={orgLabel} fromLink={fromLink} onEdit={go} /> : null}
+        {step === 'review' ? (
+          <ReviewStep draft={draft} orgLabel={orgLabel} fromLink={fromLink || fromInvite} onEdit={go} />
+        ) : null}
         {step === 'done' ? <DoneStep kind={draft.kind ?? 'solo'} joinCode={joinCode} orgLabel={orgLabel} /> : null}
         {error ? (
           <Notice role="alert" tone="danger">
@@ -143,10 +154,17 @@ export function SignupPage() {
             loading={busy}
             onClick={() => {
               setBusy(true);
-              void finish(signedUp!.token, { preferredTenantId: signedUp!.tenantId, from }).catch((e) => {
-                setError(apiErrorOf(e).message);
-                setBusy(false);
-              });
+              const opts = { preferredTenantId: signedUp!.tenantId, from };
+              // 완료 화면에 오래 머물러 access 토큰이 만료됐으면 refresh 쿠키로 새로 받아 한 번 더
+              void finish(signedUp!.token, opts)
+                .catch(async (e) => {
+                  if ((e as { status?: unknown }).status !== 401) throw e;
+                  return finish((await authApi.refresh()).accessToken, opts);
+                })
+                .catch((e) => {
+                  setError(apiErrorOf(e).message);
+                  setBusy(false);
+                });
             }}
           >
             시작하기

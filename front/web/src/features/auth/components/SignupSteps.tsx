@@ -1,9 +1,9 @@
 // 단계형 가입의 단계별 화면 조각. 상태는 SignupPage 가 가지고, 각 단계는 받은 값만 그린다(한 화면 한 가지 일).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Notice, RadioGroup, Select, TextField } from '@inzent/ui';
 import { formatJoinCode, normalizeJoinCode } from '@inzent/shared';
 import page from '@inzent/ui/styles/page.module.css';
-import { apiErrorOf } from '../../../platform/api';
+import { errorOf } from '../../../platform/api/errors';
 import { useLazyPreviewJoinCodeQuery, useListJoinParentCandidatesQuery } from '../api';
 import { copyText, joinLinkUrl } from '../browser';
 import { PASSWORD_MIN } from '../model/roles';
@@ -86,17 +86,24 @@ export function CodeStep({
     { skip: !org },
   );
 
+  // 확인 응답이 오는 사이 코드·팀을 바꿀 수 있다. 늦게 온 응답은 버리고, 팀은 응답이 온 때의 선택을 본다
+  const seq = useRef(0);
+  const latest = useRef(draft);
+  latest.current = draft;
   const check = async (code = normalized) => {
     setCheckError(null);
     if (!code) return;
+    const mine = ++seq.current;
     try {
       const r = await preview({ code }).unwrap();
-      const teamOk = !draft.teamId || r.teams.some((t) => t.id === draft.teamId);
-      patch({ verifiedCode: code, teamId: teamOk ? draft.teamId : null });
+      if (mine !== seq.current || normalizeJoinCode(latest.current.code) !== code) return;
+      const teamId = latest.current.teamId;
+      patch({ verifiedCode: code, teamId: !teamId || r.teams.some((t) => t.id === teamId) ? teamId : null });
       onVerified?.(r.tenantName);
     } catch (e) {
+      if (mine !== seq.current) return;
       patch({ verifiedCode: null });
-      const err = apiErrorOf(e);
+      const err = errorOf(e);
       setCheckError(
         err.code === 'not_found' ? '맞는 조직 코드가 없습니다. 받은 코드를 다시 확인해 주세요.' : err.message,
       );

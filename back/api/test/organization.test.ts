@@ -192,3 +192,22 @@ describe('통계', () => {
     expect((await q('metric=customer_count&from=2025-01-01&to=2026-12-01')).json().error.code).toBe('invalid_range');
   });
 });
+
+describe('두 조직에 속한 사람(PR #23 리뷰)', () => {
+  it('다른 조직의 내 신청·소속은 이 조직의 승인 대기·조직도에 섞이지 않는다', async () => {
+    const r = await call('POST', '/auth/signup/org', undefined, { email: 'boss2@x.com', password: PW, name: '박대표', orgName: '다라 지점' });
+    const other = r.json() as { tenantId: string; joinCode: string };
+    const bossUser = await login('boss@x.com');
+    expect((await call('POST', '/me/join-requests', bossUser, { code: other.joinCode })).statusCode).toBeLessThan(300);
+    const pending = (await call('GET', '/org/join-requests', owner)).json().requests as { name: string }[];
+    expect(pending.map((x) => x.name)).not.toContain('김대표');
+
+    const owner2 = await switchTo(await login('boss2@x.com'), other.tenantId);
+    const boss = (await call('GET', '/org/join-requests', owner2)).json().requests[0].userId as string;
+    expect((await call('POST', '/org/join-requests/approve', owner2, { items: [{ userId: boss, role: 'planner', teamId: null }] })).json().results).toEqual([
+      { userId: boss, ok: true },
+    ]);
+    const chart = (await call('GET', '/org/chart', owner)).json() as { members: { userId: string; role: string }[] };
+    expect(chart.members.filter((m) => m.userId === boss)).toEqual([expect.objectContaining({ role: 'owner' })]);
+  });
+});

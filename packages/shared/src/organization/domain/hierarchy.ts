@@ -18,14 +18,21 @@ export interface OrgNode {
   children: OrgNode[];
 }
 
+export type ParentIndex = ReadonlyMap<string, string | null>;
+
+/** userId → 상위자. 여러 구성원을 한 번에 검사할 때는 한 번 만들어 wouldCreateCycle 에 넘긴다(구성원마다 만들면 O(N²)). */
+export function parentIndex(members: readonly Pick<OrgMember, 'userId' | 'parentUserId'>[]): ParentIndex {
+  return new Map(members.map((m) => [m.userId, m.parentUserId]));
+}
+
 /** userId 의 상위자를 newParent 로 바꾸면 순환이 생기는지(자기 자신 포함). */
 export function wouldCreateCycle(
-  members: readonly Pick<OrgMember, 'userId' | 'parentUserId'>[],
+  members: readonly Pick<OrgMember, 'userId' | 'parentUserId'>[] | ParentIndex,
   userId: string,
   newParent: string | null,
 ): boolean {
   if (newParent === null) return false;
-  const parentOf = new Map(members.map((m) => [m.userId, m.parentUserId]));
+  const parentOf = members instanceof Map ? members : parentIndex(members as readonly OrgMember[]);
   const seen = new Set<string>();
   for (let cur: string | null | undefined = newParent; cur; cur = parentOf.get(cur)) {
     if (cur === userId) return true;
@@ -36,12 +43,20 @@ export function wouldCreateCycle(
 }
 
 /**
- * 상위자를 정하지 않았을 때: 그 팀의 팀장(본인이 아니면), 아니면 없음(조직 바로 아래).
- * 대표가 여러 명일 수 있어 대표를 기본값으로 두지 않는다. DB app.approve_join 과 같다.
+ * 상위자를 정하지 않았을 때: 그 팀의 팀장(본인이 아니면). 팀이 없으면 활성 대표가 1명일 때 그 대표,
+ * 여럿이면 누구 아래인지 정할 수 없어 없음(조직 바로 아래). DB app.approve_join 과 같다.
  */
-export function defaultParent(member: Pick<OrgMember, 'userId' | 'teamId'>, teams: readonly OrgTeam[]): string | null {
-  const leader = member.teamId ? teams.find((t) => t.id === member.teamId)?.leaderUserId : null;
-  return leader && leader !== member.userId ? leader : null;
+export function defaultParent(
+  member: Pick<OrgMember, 'userId' | 'teamId'>,
+  teams: readonly OrgTeam[],
+  ownerIds: readonly string[] = [],
+): string | null {
+  const pick = member.teamId
+    ? teams.find((t) => t.id === member.teamId)?.leaderUserId
+    : ownerIds.length === 1
+      ? ownerIds[0]
+      : null;
+  return pick && pick !== member.userId ? pick : null;
 }
 
 /**
@@ -51,10 +66,11 @@ export function defaultParent(member: Pick<OrgMember, 'userId' | 'teamId'>, team
 export function buildOrgChart(members: readonly Pick<OrgMember, 'userId' | 'parentUserId'>[]): OrgNode[] {
   const nodes = new Map<string, OrgNode>(members.map((m) => [m.userId, { userId: m.userId, children: [] }]));
   const roots: OrgNode[] = [];
+  const parents = parentIndex(members);
   for (const m of members) {
     const node = nodes.get(m.userId)!;
     const parent = m.parentUserId ? nodes.get(m.parentUserId) : undefined;
-    if (parent && !wouldCreateCycle(members, m.userId, m.parentUserId)) parent.children.push(node);
+    if (parent && !wouldCreateCycle(parents, m.userId, m.parentUserId)) parent.children.push(node);
     else roots.push(node);
   }
   return roots;

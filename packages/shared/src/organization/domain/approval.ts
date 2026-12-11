@@ -21,7 +21,11 @@ export interface Placement {
 }
 
 export type ApprovalDecision =
-  { allowed: true } | { allowed: false; reason: 'not_permitted' | 'other_team' | 'role_not_grantable' | 'self' };
+  | { allowed: true }
+  | {
+      allowed: false;
+      reason: 'not_permitted' | 'other_team' | 'role_not_grantable' | 'self' | 'lead_moves_by_appointment';
+    };
 
 /** 승인 때 줄 수 있는 역할. 대표는 이전으로만, 팀장은 임명(team.lead.appoint)으로만 준다. */
 const GRANTABLE: Readonly<Partial<Record<OrgRole, readonly OrgRole[]>>> = {
@@ -50,6 +54,9 @@ export function canPlace(
   target: { userId: string; role: OrgRole; teamId: string | null },
   nextTeamId: string | null,
 ): ApprovalDecision {
+  // 팀장의 팀은 팀장 임명으로만 바뀐다(DB app.place_member 와 같다). 같은 팀 안에서 상위자만 바꾸는 것은 된다
+  if (target.role === 'team_lead' && nextTeamId !== target.teamId)
+    return { allowed: false, reason: 'lead_moves_by_appointment' };
   if (actor.role === 'owner' || actor.role === 'admin') {
     // 관리자는 대표를 옮기지 못한다
     if (actor.role === 'admin' && target.role === 'owner') return { allowed: false, reason: 'not_permitted' };
@@ -69,4 +76,5 @@ export const APPROVAL_DENIED_MESSAGES: Record<Exclude<ApprovalDecision, { allowe
   other_team: '자기 팀 구성원만 승인하거나 옮길 수 있습니다.',
   role_not_grantable: '그 역할은 줄 수 없습니다.',
   self: '자기 자신은 승인하거나 옮길 수 없습니다.',
+  lead_moves_by_appointment: '팀장의 팀은 팀 탭의 팀장 임명으로 바꿉니다.',
 };

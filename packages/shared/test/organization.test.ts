@@ -5,6 +5,7 @@ import {
   canApprove,
   canPlace,
   defaultParent,
+  parentIndex,
   formatJoinCode,
   generateJoinCode,
   joinLinkPath,
@@ -71,10 +72,13 @@ describe('조직도', () => {
     expect(tree.map((n) => n.userId).sort()).toEqual(['a', 'b']);
   });
 
-  it('기본 상위자: 팀장, 팀장 본인·팀 없음은 없음(대표가 여러 명일 수 있다)', () => {
+  it('기본 상위자: 팀장. 팀이 없으면 대표가 1명일 때만 그 대표, 여럿이면 없음', () => {
     const teams = [{ id: 't1', leaderUserId: 'lead' }];
     expect(defaultParent({ userId: 'p1', teamId: 't1' }, teams)).toBe('lead');
     expect(defaultParent({ userId: 'p1', teamId: null }, teams)).toBeNull();
+    expect(defaultParent({ userId: 'p1', teamId: null }, teams, ['own'])).toBe('own');
+    expect(defaultParent({ userId: 'p1', teamId: null }, teams, ['own', 'own2'])).toBeNull();
+    expect(wouldCreateCycle(parentIndex(members), 'lead', 'p2')).toBe(true); // 색인을 미리 만들어 넘겨도 같다
     expect(defaultParent({ userId: 'lead', teamId: 't1' }, teams)).toBeNull();
     expect(defaultParent({ userId: 'p1', teamId: 't9' }, teams)).toBeNull();
   });
@@ -131,5 +135,12 @@ describe('참여 승인·배치', () => {
       reason: 'self',
     });
     expect(canPlace(planner, p, 't1')).toMatchObject({ reason: 'not_permitted' });
+  });
+
+  it('배치: 팀장의 팀은 임명으로만 바뀐다(같은 팀 안 상위자 변경은 된다)', () => {
+    const l = { userId: 'lead', role: 'team_lead' as const, teamId: 't1' };
+    expect(canPlace(owner, l, 't2')).toMatchObject({ reason: 'lead_moves_by_appointment' });
+    expect(canPlace(owner, l, null)).toMatchObject({ reason: 'lead_moves_by_appointment' });
+    expect(canPlace(owner, l, 't1')).toEqual({ allowed: true });
   });
 });

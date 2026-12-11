@@ -8,7 +8,7 @@ export const orgApi = generatedApi.enhanceEndpoints({
   addTagTypes: ['Member', 'Assignment', 'FaxSetting', 'Delivery', 'Org', 'OrgChart', 'JoinRequest'],
   endpoints: {
     listMembers: { providesTags: [{ type: 'Member', id: 'LIST' }] },
-    changeMemberRole: { invalidatesTags: [{ type: 'Member', id: 'LIST' }] },
+    changeMemberRole: { invalidatesTags: ['Org', 'OrgChart', { type: 'Member', id: 'LIST' }] },
     listAssistantAssignments: { providesTags: [{ type: 'Assignment', id: 'LIST' }] },
     assignAssistant: { invalidatesTags: [{ type: 'Assignment', id: 'LIST' }] },
     revokeAssistantAssignment: { invalidatesTags: [{ type: 'Assignment', id: 'LIST' }] },
@@ -26,7 +26,7 @@ export const orgApi = generatedApi.enhanceEndpoints({
     setMemberOffice: { invalidatesTags: ['Org', 'OrgChart', { type: 'Member', id: 'LIST' }] },
     createTeam: { invalidatesTags: ['OrgChart'] },
     updateTeam: { invalidatesTags: ['OrgChart'] },
-    deleteTeam: { invalidatesTags: ['OrgChart'] },
+    deleteTeam: { invalidatesTags: ['OrgChart', { type: 'Member', id: 'LIST' }] }, // 이전 팀장이 플래너가 된다
     appointTeamLeader: { invalidatesTags: ['OrgChart', { type: 'Member', id: 'LIST' }] },
   },
 });

@@ -49,6 +49,7 @@ ALTER TABLE app.membership
   ADD CONSTRAINT membership_status_check CHECK (status IN ('pending','invited','active','suspended','left')),
   ADD COLUMN team_id uuid,
   ADD COLUMN parent_user_id uuid,
+  ADD COLUMN requested_at timestamptz,   -- 참여 신청(다시 신청 포함) 시각. 승인 대기 목록 정렬에 쓴다
   -- 팀을 지우면 소속만 비운다(tenant_id 는 그대로 — 열 목록 SET NULL, PG15+)
   ADD CONSTRAINT membership_team_fk FOREIGN KEY (tenant_id, team_id)
     REFERENCES app.team(tenant_id, id) ON DELETE SET NULL (team_id),
@@ -61,15 +62,22 @@ CREATE INDEX membership_team ON app.membership(tenant_id, team_id) WHERE team_id
 -- 상위자 순환 금지. 호출자 컨텍스트(같은 조직) 안에서 위로 따라 올라간다. 깊이 상한은 이미 깨진 자료에서 멈추려는 것
 CREATE FUNCTION app.membership_parent_check() RETURNS trigger LANGUAGE plpgsql
   SET search_path = pg_catalog, pg_temp AS $$
+DECLARE v_hit boolean; v_depth int;
 BEGIN
-  IF NEW.parent_user_id IS NOT NULL AND EXISTS (
-       WITH RECURSIVE up(uid, depth) AS (
-         SELECT NEW.parent_user_id, 1
-         UNION ALL
-         SELECT m.parent_user_id, up.depth + 1 FROM app.membership m
-           JOIN up ON m.tenant_id = NEW.tenant_id AND m.user_id = up.uid
-          WHERE m.parent_user_id IS NOT NULL AND up.depth < 1000)
-       SELECT 1 FROM up WHERE up.uid = NEW.user_id) THEN
+  IF NEW.parent_user_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+  -- 동시 배치 두 건이 서로의 커밋 전 계층을 보고 함께 통과하면 순환이 남는다. 조직마다 상위자 쓰기를 한 줄로 세운다
+  -- (잠금을 얻은 뒤의 아래 SELECT 는 새 스냅숏이라 먼저 커밋한 변경을 본다)
+  PERFORM pg_advisory_xact_lock(hashtextextended('membership_parent:' || NEW.tenant_id::text, 0));
+  WITH RECURSIVE up(uid, depth) AS (
+    SELECT NEW.parent_user_id, 1
+    UNION ALL
+    SELECT m.parent_user_id, up.depth + 1 FROM app.membership m
+      JOIN up ON m.tenant_id = NEW.tenant_id AND m.user_id = up.uid
+     WHERE m.parent_user_id IS NOT NULL AND up.uid <> NEW.user_id AND up.depth < 1000)
+  SELECT bool_or(uid = NEW.user_id), max(depth) INTO v_hit, v_depth FROM up;
+  IF v_hit OR v_depth >= 1000 THEN   -- 상한에 닿으면 끝을 못 본 것이므로 받아들이지 않는다
     RAISE EXCEPTION 'membership parent would create a cycle' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
@@ -82,8 +90,12 @@ CREATE FUNCTION app.membership_keeps_owner() RETURNS trigger LANGUAGE plpgsql SE
   SET search_path = pg_catalog, pg_temp AS $$
 DECLARE v_prev text := current_setting('app.tenant_id', true); v_ok boolean;
 BEGIN
+  -- 대표 둘을 동시에 내리는 두 트랜잭션이 서로의 옛 행을 보고 함께 커밋하지 않게 조직마다 한 줄로 세운다
+  PERFORM pg_advisory_xact_lock(hashtextextended('membership_owner:' || OLD.tenant_id::text, 0));
   PERFORM set_config('app.tenant_id', OLD.tenant_id::text, true);
-  SELECT EXISTS (SELECT 1 FROM app.membership m WHERE m.tenant_id = OLD.tenant_id
+  -- 조직 자체를 지우는 중(구성원이 함께 지워짐)이면 검사할 조직이 없다
+  SELECT NOT EXISTS (SELECT 1 FROM app.tenant t WHERE t.id = OLD.tenant_id)
+      OR EXISTS (SELECT 1 FROM app.membership m WHERE m.tenant_id = OLD.tenant_id
                    AND m.role = 'owner' AND m.status = 'active') INTO v_ok;
   PERFORM set_config('app.tenant_id', COALESCE(v_prev, ''), true);
   IF NOT v_ok THEN
@@ -91,7 +103,7 @@ BEGIN
   END IF;
   RETURN NULL;
 END $$;
-CREATE CONSTRAINT TRIGGER membership_keeps_owner AFTER UPDATE OF role, status ON app.membership
+CREATE CONSTRAINT TRIGGER membership_keeps_owner AFTER UPDATE OF role, status OR DELETE ON app.membership
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
   WHEN (OLD.role = 'owner' AND OLD.status = 'active')
   EXECUTE FUNCTION app.membership_keeps_owner();
@@ -270,21 +282,23 @@ END $$;
 -- 참여 신청 행 넣기(내부용). 처음이면 새로, 거절·이탈(left)했던 사람은 다시 승인 대기로, 이미 대기면 고른 팀·상위자만 바꾼다
 CREATE FUNCTION app.join_put_pending(p_tenant uuid, p_user uuid, p_team uuid, p_parent uuid) RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE v_mid uuid; v_status text;
+DECLARE v_mid uuid;
 BEGIN
   IF p_parent IS NOT NULL AND NOT EXISTS (SELECT 1 FROM app.membership m WHERE m.tenant_id = p_tenant
                                             AND m.user_id = p_parent AND m.status = 'active') THEN
     RAISE EXCEPTION 'join request not acceptable';
   END IF;
-  SELECT m.id, m.status INTO v_mid, v_status FROM app.membership m
-   WHERE m.tenant_id = p_tenant AND m.user_id = p_user FOR UPDATE;
+  -- 같은 사람의 첫 신청 두 건이 동시에 와도 두 번째는 순차 재신청처럼 처리한다(ON CONFLICT 가 기존 행을 잠근다)
+  INSERT INTO app.membership AS m (tenant_id, user_id, role, status, team_id, parent_user_id, requested_at)
+  VALUES (p_tenant, p_user, 'planner', 'pending', p_team, p_parent, now())
+  ON CONFLICT (tenant_id, user_id) DO UPDATE
+     SET role = 'planner', status = 'pending', left_at = NULL, team_id = EXCLUDED.team_id,
+         parent_user_id = EXCLUDED.parent_user_id,
+         -- 거절·이탈 뒤 다시 신청하면 새 신청 시각, 대기 중에 팀만 바꾸면 순서는 그대로
+         requested_at = CASE WHEN m.status = 'left' THEN now() ELSE m.requested_at END
+   WHERE m.status IN ('left','pending')
+  RETURNING m.id INTO v_mid;
   IF v_mid IS NULL THEN
-    INSERT INTO app.membership (tenant_id, user_id, role, status, team_id, parent_user_id)
-    VALUES (p_tenant, p_user, 'planner', 'pending', p_team, p_parent);
-  ELSIF v_status IN ('left','pending') THEN
-    UPDATE app.membership SET role = 'planner', status = 'pending', left_at = NULL, team_id = p_team, parent_user_id = p_parent
-     WHERE id = v_mid;
-  ELSE
     RAISE EXCEPTION 'join request not acceptable';   -- 이미 구성원·초대됨·정지
   END IF;
 END $$;
@@ -418,12 +432,20 @@ BEGIN
 END $$;
 
 -- 승인: 대표는 관리자까지, 관리자·팀장은 플래너·보조. 팀장은 자기 팀으로 신청한 사람만 자기 팀으로(도메인 approval.ts 와 같다).
--- 상위자를 안 주면 그 팀의 팀장(팀장 본인이면 비움)
+-- 상위자: 넘겨준 값 > (신청한 팀 그대로면) 가입자가 고른 상위자 > 그 팀 팀장 > (팀이 없고 활성 대표가 1명이면) 대표.
+-- 대표가 여럿이면 누구 아래인지 정할 수 없어 최상위로 둔다. 비활성이 된 상위자는 쓰지 않는다(넘겨준 값이면 23514)
 CREATE FUNCTION app.approve_join(p_user uuid, p_role app.tenant_role, p_team uuid, p_parent uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE a record; v_m app.membership%ROWTYPE; v_leader uuid;
+DECLARE a record; v_m app.membership%ROWTYPE; v_parent uuid;
 BEGIN
-  SELECT * INTO a FROM app.org_actor();
+  -- 잠금 순서는 팀 → 구성원(appoint_team_lead 와 같다). 관련 팀(넘긴 팀, 신청한 팀, 내가 이끄는 팀)을 먼저 공유 잠금해
+  -- 팀장 교체와 앞뒤를 정한다. 그래야 승인 권한과 기본 상위자(팀장)가 교체 전이든 후든 한쪽 상태로 맞는다
+  PERFORM 1 FROM app.team t
+   WHERE t.tenant_id = app.current_tenant()
+     AND (t.id = p_team OR t.leader_user_id = app.current_user_id()
+          OR t.id = (SELECT m.team_id FROM app.membership m WHERE m.tenant_id = app.current_tenant() AND m.user_id = p_user))
+   ORDER BY t.id FOR SHARE;
+  SELECT * INTO a FROM app.org_actor();   -- 잠근 뒤에 읽는다(교체가 먼저 커밋됐으면 새 상태)
   SELECT * INTO v_m FROM app.membership m WHERE m.tenant_id = app.current_tenant() AND m.user_id = p_user FOR UPDATE;
   IF v_m.id IS NULL OR v_m.status <> 'pending' THEN
     RAISE EXCEPTION 'join request not found';
@@ -434,10 +456,25 @@ BEGIN
      OR (a.v_role = 'team_lead' AND (a.v_led IS NULL OR v_m.team_id IS DISTINCT FROM a.v_led OR p_team IS DISTINCT FROM a.v_led)) THEN
     RAISE EXCEPTION 'not permitted to approve this request' USING ERRCODE = '42501';
   END IF;
-  SELECT t.leader_user_id INTO v_leader FROM app.team t WHERE t.tenant_id = app.current_tenant() AND t.id = p_team;
+  IF p_parent IS NOT NULL AND NOT EXISTS (SELECT 1 FROM app.membership m WHERE m.tenant_id = app.current_tenant()
+                                            AND m.user_id = p_parent AND m.status = 'active') THEN
+    RAISE EXCEPTION 'parent must be an active member' USING ERRCODE = '23514';
+  END IF;
+  v_parent := p_parent;
+  IF v_parent IS NULL AND p_team IS NOT DISTINCT FROM v_m.team_id THEN
+    SELECT m.user_id INTO v_parent FROM app.membership m WHERE m.tenant_id = app.current_tenant()
+       AND m.user_id = v_m.parent_user_id AND m.status = 'active';
+  END IF;
+  IF v_parent IS NULL AND p_team IS NOT NULL THEN
+    SELECT t.leader_user_id INTO v_parent FROM app.team t WHERE t.tenant_id = app.current_tenant() AND t.id = p_team;
+  END IF;
+  IF v_parent IS NULL AND p_team IS NULL THEN
+    SELECT CASE WHEN count(*) = 1 THEN (array_agg(m.user_id))[1] END INTO v_parent FROM app.membership m
+     WHERE m.tenant_id = app.current_tenant() AND m.role = 'owner' AND m.status = 'active';
+  END IF;
   UPDATE app.membership
      SET role = p_role, status = 'active', joined_at = now(), left_at = NULL, team_id = p_team,
-         parent_user_id = COALESCE(p_parent, NULLIF(v_leader, p_user))
+         parent_user_id = NULLIF(v_parent, p_user)
    WHERE id = v_m.id;
 END $$;
 
@@ -451,7 +488,7 @@ BEGIN
     RAISE EXCEPTION 'join request not found';
   END IF;
   IF NOT (a.v_role IN ('owner','admin')
-          OR (a.v_role = 'team_lead' AND a.v_led IS NOT NULL AND v_m.team_id = a.v_led)) THEN
+          OR (a.v_role = 'team_lead' AND a.v_led IS NOT NULL AND v_m.team_id IS NOT DISTINCT FROM a.v_led)) THEN
     RAISE EXCEPTION 'not permitted to reject this request' USING ERRCODE = '42501';
   END IF;
   UPDATE app.membership SET status = 'left', left_at = now() WHERE id = v_m.id;
@@ -471,7 +508,7 @@ BEGIN
   IF NOT ((a.v_role = 'owner')
           OR (a.v_role = 'admin' AND v_m.role <> 'owner')
           OR (a.v_role = 'team_lead' AND p_user <> app.current_user_id() AND a.v_led IS NOT NULL
-              AND v_m.team_id = a.v_led AND p_team = a.v_led)) THEN
+              AND v_m.team_id IS NOT DISTINCT FROM a.v_led AND p_team IS NOT DISTINCT FROM a.v_led)) THEN
     RAISE EXCEPTION 'not permitted to place this member' USING ERRCODE = '42501';
   END IF;
   SELECT t.id INTO v_leads FROM app.team t WHERE t.tenant_id = app.current_tenant() AND t.leader_user_id = p_user;
@@ -500,6 +537,9 @@ BEGIN
   IF v_found IS NULL THEN
     RAISE EXCEPTION 'team not found';
   END IF;
+  -- 잠금 순서: 팀 → 구성원(사람 id 순). 직책 변경(set_officer)도 팀을 먼저 잠근다. 후보 자격은 잠근 뒤에 본다
+  PERFORM 1 FROM app.membership m WHERE m.tenant_id = app.current_tenant() AND m.user_id IN (v_prev, p_user)
+    ORDER BY m.user_id FOR UPDATE;
   IF p_user IS NOT NULL AND NOT EXISTS (
        SELECT 1 FROM app.membership m WHERE m.tenant_id = app.current_tenant() AND m.user_id = p_user
           AND m.status = 'active' AND m.role IN ('planner','assistant','team_lead')) THEN
@@ -557,6 +597,8 @@ BEGIN
   IF p_user = app.current_user_id() THEN
     RAISE EXCEPTION 'cannot change own office' USING ERRCODE = '42501';
   END IF;
+  -- 팀장 임명과 같은 잠금 순서(팀 → 구성원). 반대로 잡으면 이전 팀장 교체와 승진이 서로를 기다린다
+  PERFORM 1 FROM app.team t WHERE t.tenant_id = app.current_tenant() AND t.leader_user_id = p_user FOR UPDATE;
   SELECT * INTO v_m FROM app.membership m WHERE m.tenant_id = app.current_tenant() AND m.user_id = p_user FOR UPDATE;
   IF v_m.id IS NULL OR v_m.status <> 'active' THEN
     RAISE EXCEPTION 'member not found';
@@ -579,14 +621,67 @@ BEGIN
   IF app.current_user_id() IS NULL OR app.current_tenant() IS NOT NULL THEN
     RAISE EXCEPTION 'my_join_requests requires user context only';
   END IF;
-  FOR r IN SELECT m.tenant_id, m.team_id, m.created_at FROM app.membership m
-            WHERE m.user_id = app.current_user_id() AND m.status = 'pending' ORDER BY m.created_at LOOP
+  FOR r IN SELECT m.tenant_id, m.team_id, COALESCE(m.requested_at, m.created_at) AS at FROM app.membership m
+            WHERE m.user_id = app.current_user_id() AND m.status = 'pending' ORDER BY 3 LOOP
     PERFORM set_config('app.tenant_id', r.tenant_id::text, true);
-    RETURN QUERY SELECT t.id, t.name, (SELECT tm.name FROM app.team tm WHERE tm.id = r.team_id), r.created_at
+    RETURN QUERY SELECT t.id, t.name, (SELECT tm.name FROM app.team tm WHERE tm.id = r.team_id), r.at
                    FROM app.tenant t WHERE t.id = r.tenant_id;
   END LOOP;
   PERFORM set_config('app.tenant_id', '', true);
 END $$;
+
+-- 0002 초대 수락 + 승인 대기(pending) 행. 이메일·토큰·만료·한 번만 쓰기 검사는 그대로
+CREATE OR REPLACE FUNCTION app.accept_invitation(p_token_hash bytea)
+RETURNS TABLE (tenant_id uuid, membership_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE v_user uuid := app.current_user_id(); v_inv app.invitation%ROWTYPE; v_email app.app_user.email%TYPE;
+        v_mid uuid; v_status text;
+BEGIN
+  IF v_user IS NULL OR app.current_tenant() IS NOT NULL THEN
+    RAISE EXCEPTION 'accept_invitation requires user context only';
+  END IF;
+  PERFORM set_config('app.invite_token_hash', encode(p_token_hash, 'hex'), true);
+  SELECT * INTO v_inv FROM app.invitation i WHERE i.token_hash = p_token_hash;   -- 잠금은 아래 조건부 UPDATE가 맡는다
+  PERFORM set_config('app.invite_token_hash', '', true);
+  SELECT u.email INTO v_email FROM app.app_user u WHERE u.id = v_user AND u.status = 'active';
+  IF v_inv.id IS NULL OR v_inv.accepted_at IS NOT NULL OR v_inv.expires_at <= now()
+     OR v_email IS NULL OR lower(v_inv.email::text) <> lower(v_email::text) THEN  -- citext 연산자는 search_path 밖(public)이라 명시
+    RAISE EXCEPTION 'invitation not acceptable';
+  END IF;
+  -- 이 테넌트 행에만 쓰도록 컨텍스트를 건다(FORCE RLS가 bz_owner에도 걸림). role은 비워 둔다.
+  PERFORM set_config('app.tenant_id', v_inv.tenant_id::text, true), set_config('app.role', '', true);
+  IF NOT EXISTS (SELECT 1 FROM app.tenant t WHERE t.id = v_inv.tenant_id AND t.status = 'active') THEN
+    RAISE EXCEPTION 'invitation not acceptable';
+  END IF;
+  SELECT m.id, m.status INTO v_mid, v_status FROM app.membership m
+   WHERE m.tenant_id = v_inv.tenant_id AND m.user_id = v_user FOR UPDATE;
+  IF v_mid IS NULL THEN
+    INSERT INTO app.membership (tenant_id, user_id, role, status, invited_by, joined_at)
+    VALUES (v_inv.tenant_id, v_user, v_inv.role, 'active', v_inv.created_by, now()) RETURNING id INTO v_mid;
+  ELSIF v_status IN ('invited','left','pending') THEN
+    -- 코드로 먼저 신청(pending)한 사람도 유효한 초대로 바로 들어온다. 역할은 초대의 것, 신청 때 고른 팀·상위자는 그대로 둔다
+    UPDATE app.membership SET role = v_inv.role, status = 'active', joined_at = now(), left_at = NULL,
+                              invited_by = v_inv.created_by
+     WHERE id = v_mid;
+  ELSE
+    RAISE EXCEPTION 'invitation not acceptable';   -- 이미 active·suspended
+  END IF;
+  -- 동시 수락 경합: 먼저 커밋한 쪽만 accepted_at을 채운다. 0행이면 전체 롤백.
+  UPDATE app.invitation SET accepted_at = now() WHERE id = v_inv.id AND accepted_at IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'invitation not acceptable';
+  END IF;
+  PERFORM set_config('app.tenant_id', '', true);
+  RETURN QUERY SELECT v_inv.tenant_id, v_mid;
+END $$;
+
+-- 0055 쿠폰 수령 자격 + 팀장(팀장은 플래너 업무를 그대로 한다)
+CREATE OR REPLACE FUNCTION app.coupon_member_ok(p_tenant uuid, p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM app.membership m JOIN app.app_user u ON u.id = m.user_id
+                  WHERE m.tenant_id = p_tenant AND m.user_id = p_user AND m.status = 'active'
+                    AND m.role IN ('owner', 'admin', 'team_lead', 'planner') AND u.status = 'active')
+$$;
 
 -- ───────── ⑥ 권한 이름·팀장 시드 ─────────
 INSERT INTO ref.permission (name, sensitive, mfa) VALUES

@@ -7,7 +7,7 @@ import { useRequestJoinMutation } from './api';
 import { CodeStep } from './components/SignupSteps';
 import { SignupPage } from './SignupPage';
 import { canProceed, emptyDraft, stepErrors, type SignupDraft } from './model/signupWizard';
-import { apiErrorOf } from '../../platform/api';
+import { errorOf } from '../../platform/api/errors';
 import { selectIsAuthenticated } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';
 
@@ -37,7 +37,7 @@ function JoinRequestCard() {
         body: { code: draft.verifiedCode!, teamId: draft.teamId, parentUserId: draft.parentUserId },
       }).unwrap();
     } catch (err) {
-      setError(apiErrorOf(err).message);
+      setError(errorOf(err).message);
     }
   };
 
