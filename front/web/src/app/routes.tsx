@@ -20,7 +20,12 @@ import { DisclosurePage } from '../features/disclosure';
 import { HomePage } from '../features/home';
 import { IndemnityCalcPage } from '../features/indemnity-calc';
 import { SimpleInterestPage } from '../features/simple-interest';
-import { DiseaseSearchPage, DrugSearchPage } from '../features/reference-search';
+import {
+  DiseaseSearchPage,
+  DrugSearchPage,
+  HospitalSearchPage,
+  PharmacySearchPage,
+} from '../features/reference-search';
 import { CaregiverPage } from '../features/caregiver';
 import { InsurersPage } from '../features/insurers';
 import { LegalConsentGate, LegalPage } from '../features/legal';
@@ -134,6 +139,8 @@ export function AppRoutes() {
           <Route path="tools/interest" element={<SimpleInterestPage />} />
           <Route path="tools/disease" element={<DiseaseSearchPage />} />
           <Route path="tools/drug" element={<DrugSearchPage />} />
+          <Route path="tools/hospital" element={<HospitalSearchPage />} />
+          <Route path="tools/pharmacy" element={<PharmacySearchPage />} />
           <Route path="tools/caregiver" element={<CaregiverPage />} />
           <Route path="insurers" element={<InsurersPage />} />
           <Route path="security" element={<SecurityPage />} />

@@ -5,6 +5,7 @@ import {
   looksLikeKcd,
   parseDiseaseXml,
   parseDrugJson,
+  parseFacilityXml,
 } from '../../src/adapters/public-data/data-go-kr.js';
 
 const DISEASE_XML = `<?xml version="1.0" encoding="UTF-8"?><response><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header>
@@ -51,6 +52,48 @@ describe('공공데이터포털 응답 해석', () => {
   });
 });
 
+// 심평원 병원정보서비스 활용가이드(210616)의 응답 예시를 줄인 것(값은 가짜)
+const HOSPITAL_XML = `<?xml version="1.0" encoding="UTF-8"?><response><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header>
+<body><items><item><addr>서울특별시 가짜구 가짜로 1 (가짜동)</addr><clCd>11</clCd><clCdNm>종합병원</clCdNm><drTotCnt>227</drTotCnt>
+<estbDd>20110309</estbDd><hospUrl>http://hospital.example</hospUrl><postNo>02053</postNo><sgguCdNm>가짜구</sgguCdNm><sidoCdNm>서울</sidoCdNm>
+<telno>02-0000-0000</telno><XPos>127.09</XPos><YPos>37.61</YPos><yadmNm>가짜의료원 &amp; 센터</yadmNm><ykiho>JDQ4MTg4MSM1MSMk</ykiho></item>
+<item><yadmNm>열쇠 없음</yadmNm></item></items><numOfRows>20</numOfRows><pageNo>1</pageNo><totalCount>31</totalCount></body></response>`;
+const PHARMACY_XML = `<response><header><resultCode>00</resultCode></header><body><items><item><addr>서울특별시 가짜구 1층</addr><clCdNm>약국</clCdNm>
+<telno>02-1111-1111</telno><yadmNm>가짜건강약국</yadmNm><ykiho>PHARM1</ykiho></item></items><totalCount>1</totalCount></body></response>`;
+
+describe('병원·약국 응답 해석', () => {
+  it('병원 XML: 이름·종별·주소·전화·홈페이지·의사 수, 요양기호 없는 항목은 뺀다', () => {
+    expect(parseFacilityXml(HOSPITAL_XML, 'hospital')).toEqual({
+      items: [
+        {
+          id: 'JDQ4MTg4MSM1MSMk',
+          name: '가짜의료원 & 센터',
+          kind: '종합병원',
+          address: '서울특별시 가짜구 가짜로 1 (가짜동)',
+          phone: '02-0000-0000',
+          homepage: 'http://hospital.example',
+          postNo: '02053',
+          openedOn: '20110309',
+          doctors: 227,
+        },
+      ],
+      total: 31,
+    });
+  });
+  it('약국 XML: 의사 수·홈페이지가 없으면 null·빈 칸', () => {
+    expect(parseFacilityXml(PHARMACY_XML, 'pharmacy').items[0]).toMatchObject({ name: '가짜건강약국', kind: '약국', homepage: '', doctors: null });
+  });
+  it('결과 코드 오류·게이트웨이 오류(returnReasonCode)·형식 오류', () => {
+    expect(() => parseFacilityXml('<response><header><resultCode>22</resultCode></header></response>', 'hospital')).toThrow(
+      expect.objectContaining({ reason: 'hospital_22' }),
+    );
+    expect(() =>
+      parseFacilityXml('<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>', 'pharmacy'),
+    ).toThrow(expect.objectContaining({ reason: 'pharmacy_30' }));
+    expect(() => parseFacilityXml('<html>gateway</html>', 'pharmacy')).toThrow(expect.objectContaining({ reason: 'pharmacy_format' }));
+  });
+});
+
 describe('DataGoKrClient 요청', () => {
   const capture = (body: string, status = 200) => {
     const urls: URL[] = [];
@@ -84,6 +127,31 @@ describe('DataGoKrClient 요청', () => {
     const xmlErr = capture('<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>');
     await expect(new DataGoKrClient('K', xmlErr.f).searchDrugs('a', 1)).rejects.toMatchObject({ reason: 'drug_30' });
     await expect(new DataGoKrClient('K', capture('', 500).f).searchDrugs('a', 1)).rejects.toMatchObject({ reason: 'http_500' });
+  });
+  it('병원: 이름·시도·읍면동·종별·진료과목을 심평원 이름으로, 빈 조건은 보내지 않는다', async () => {
+    const { urls, f } = capture(HOSPITAL_XML);
+    const c = new DataGoKrClient('K', f);
+    await c.searchHospitals({ name: ' 가짜의료원 ', sido: '110000', emdong: '가짜동', kind: '11', dept: '05', page: 2 });
+    await c.searchHospitals({ emdong: '가짜동', page: 1 });
+    expect(urls[0]!.pathname).toBe('/B551182/hospInfoService1/getHospBasisList1');
+    expect(Object.fromEntries(urls[0]!.searchParams)).toEqual({
+      serviceKey: 'K',
+      pageNo: '2',
+      numOfRows: '20',
+      yadmNm: '가짜의료원',
+      sidoCd: '110000',
+      emdongNm: '가짜동',
+      clCd: '11',
+      dgsbjtCd: '05',
+    });
+    expect(Object.fromEntries(urls[1]!.searchParams)).toEqual({ serviceKey: 'K', pageNo: '1', numOfRows: '20', emdongNm: '가짜동' });
+  });
+  it('약국: getParmacyBasisList(업체 철자), 종별·진료과목은 넘기지 않는다', async () => {
+    const { urls, f } = capture(PHARMACY_XML);
+    const r = await new DataGoKrClient('K', f).searchPharmacies({ name: '가짜', kind: '11', dept: '01', page: 1 });
+    expect(urls[0]!.pathname).toBe('/B551182/pharmacyInfoService/getParmacyBasisList');
+    expect(Object.fromEntries(urls[0]!.searchParams)).toEqual({ serviceKey: 'K', pageNo: '1', numOfRows: '20', yadmNm: '가짜' });
+    expect(r.total).toBe(1);
   });
   it('본문 읽기 중 끊겨도(헤더 뒤 연결 종료) PublicDataError(network)', async () => {
     const broken = (async () => {
