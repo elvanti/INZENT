@@ -153,6 +153,7 @@ export async function startTestApp(
     ...(!opts.realRateLimits && {
       rateRules: {
         loginPerIp: { max: 100_000, windowSec: 900 },
+        loginPerIpBlock: { max: 100_000, windowSec: 900 },
         resetPerIp: { max: 100_000, windowSec: 3600 },
         resetConfirmPerIp: { max: 100_000, windowSec: 3600 },
         signupPerIp: { max: 100_000, windowSec: 3600 },
