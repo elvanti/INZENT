@@ -1658,6 +1658,14 @@ export type ListPoliciesApiResponse = /** status 200 Default Response */ {
       mime: string;
     } | null;
     contractStatus: 'existing' | 'planned';
+    insurerName: string | null;
+    riders:
+      | {
+          name: string;
+          category: string | null;
+          amountKrw: number | null;
+        }[]
+      | null;
     version: number;
     status: string;
     maturityDate: string | null;
@@ -1691,6 +1699,14 @@ export type CreatePolicyApiResponse = /** status 201 Default Response */ {
     mime: string;
   } | null;
   contractStatus: 'existing' | 'planned';
+  insurerName: string | null;
+  riders:
+    | {
+        name: string;
+        category: string | null;
+        amountKrw: number | null;
+      }[]
+    | null;
   version: number;
 };
 export type CreatePolicyApiArg = {
@@ -1711,6 +1727,14 @@ export type CreatePolicyApiArg = {
     paymentTermCode?: string | null;
     paymentTermText?: string | null;
     contractStatus?: 'existing' | 'planned';
+    insurerName?: string | null;
+    riders?:
+      | {
+          name: string;
+          category: string | null;
+          amountKrw: number | null;
+        }[]
+      | null;
   };
 };
 export type UpdatePolicyApiResponse = /** status 200 Default Response */ {
@@ -1735,6 +1759,14 @@ export type UpdatePolicyApiResponse = /** status 200 Default Response */ {
     mime: string;
   } | null;
   contractStatus: 'existing' | 'planned';
+  insurerName: string | null;
+  riders:
+    | {
+        name: string;
+        category: string | null;
+        amountKrw: number | null;
+      }[]
+    | null;
   version: number;
 };
 export type UpdatePolicyApiArg = {
@@ -1755,6 +1787,14 @@ export type UpdatePolicyApiArg = {
     paymentTermCode?: string | null;
     paymentTermText?: string | null;
     contractStatus?: 'existing' | 'planned';
+    insurerName?: string | null;
+    riders?:
+      | {
+          name: string;
+          category: string | null;
+          amountKrw: number | null;
+        }[]
+      | null;
     version: number;
   };
 };
@@ -1784,6 +1824,14 @@ export type SetPolicyCertificateApiResponse = /** status 200 Default Response */
     mime: string;
   } | null;
   contractStatus: 'existing' | 'planned';
+  insurerName: string | null;
+  riders:
+    | {
+        name: string;
+        category: string | null;
+        amountKrw: number | null;
+      }[]
+    | null;
   version: number;
 };
 export type SetPolicyCertificateApiArg = {

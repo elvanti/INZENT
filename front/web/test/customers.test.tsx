@@ -241,6 +241,51 @@ describe('고객 부가 기록', () => {
     fireEvent.click(await screen.findByRole('button', { name: '이 고객으로 청구 작성' }));
     expect(await screen.findByRole('heading', { name: '청구 작성' })).toBeTruthy();
   });
+
+  it('가입내역에서 증권 글을 붙여 넣어 분석하면 보험사·특약이 든 카드로 저장한다(원문은 보내지 않는다)', async () => {
+    signedIn();
+    let policies: object[] = [];
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: policies }],
+      [`POST /v1/customers/${C1}/policies`]: (b) => ((policies = [{ id: 'p9', customerId: C1, version: 1, maturingSoon: false, premiumKrw: (b as { premium: number }).premium, certificate: null, line: null, ...(b as object) }]), [201, policies[0]]),
+    });
+    renderApp(`/customers/${C1}`);
+    fireEvent.click(await screen.findByRole('button', { name: '증권 글 붙여 넣기' }));
+    const text = `가나손해보험
+(무) 가나 튼튼 건강보험
+증권번호 2023-0000001 피보험자 900101-1234567
+정상 2023.04.12 ~ 2068.04.12
+(매월납, 20년)
+89,400원
+
+암 진단비 | 무배당 일반암진단금(유사암제외) | 3,000만원 | 유지
+질병수술비 | 무배당 질병수술비 | 50만원 | 유지`;
+    type('증권 텍스트', text);
+    fireEvent.click(screen.getByRole('button', { name: '분석' }));
+    const read = screen.getByRole('region', { name: '읽은 증권' });
+    expect(within(read).getByText('(무) 가나 튼튼 건강보험')).toBeTruthy();
+    fireEvent.click(within(read).getByRole('button', { name: '카드로 저장' }));
+    const card = await screen.findByRole('listitem', { name: '(무) 가나 튼튼 건강보험 증권' });
+    expect(within(card).getByText('가나손해보험')).toBeTruthy();
+    expect(within(card).getByText('특약 2개')).toBeTruthy();
+    const body = api.calls.find((c) => c.key === `POST /v1/customers/${C1}/policies`)!.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      productName: '(무) 가나 튼튼 건강보험',
+      insurerName: '가나손해보험',
+      premium: 89400,
+      contractDate: '2023-04-12',
+      endTermCode: 'custom',
+      endTermText: '2068-04-12',
+      paymentTermCode: 'y20',
+      paymentTermText: '20년',
+      contractStatus: 'existing',
+    });
+    expect((body.riders as { name: string; amountKrw: number }[]).map((r) => r.amountKrw)).toEqual([30000000, 500000]);
+    // 붙여 넣은 원문(주민번호 포함)은 어느 요청에도 실리지 않는다
+    expect(JSON.stringify(api.calls)).not.toContain('1234567');
+  });
 });
 
 describe('미청구 조회 링크', () => {

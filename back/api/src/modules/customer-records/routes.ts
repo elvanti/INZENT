@@ -53,6 +53,12 @@ const RelationOut = z.object({
   relatedName: z.string(),
   relationCode: z.enum(RELATION_CODES),
 });
+/** 0059: 특약 한 줄(증권 붙여 넣기로 만든 카드). category = 표준 보장 이름(못 맞추면 null) */
+const PolicyRider = z.object({
+  name: z.string().trim().min(1).max(200),
+  category: z.string().trim().min(1).max(100).nullable(),
+  amountKrw: z.number().int().min(0).max(1_000_000_000_000).nullable(),
+});
 const PolicyFields = z.object({
   insurerId: z.number().int().positive().nullable().default(null),
   line: z.string().nullable().default(null),
@@ -70,6 +76,9 @@ const PolicyFields = z.object({
   paymentTermText: z.string().nullable().default(null),
   /** 0032: existing 기존 보험 · planned 계약 예정 보험 */
   contractStatus: z.enum(['existing', 'planned']).default('existing'),
+  /** 0059: 증권 글에서 읽은 보험사 이름·특약. 수정 때 안 보내면 지금 값을 둔다 */
+  insurerName: z.string().trim().min(1).max(100).nullable().optional(),
+  riders: z.array(PolicyRider).max(300).nullable().optional(),
 });
 const PolicyOut = z.object({
   id: z.uuid(),
@@ -92,6 +101,8 @@ const PolicyOut = z.object({
   /** 증권 파일(암호문, FN-061). 없거나 삭제(키 파기 포함)됐으면 null. 본문은 GET /files/:id/content, 키는 /files/:id/key */
   certificate: z.object({ fileId: z.uuid(), mime: z.string() }).nullable(),
   contractStatus: z.enum(['existing', 'planned']),
+  insurerName: z.string().nullable(),
+  riders: z.array(PolicyRider).nullable(),
   version: z.number().int(),
 });
 type PolicyRowOut = z.infer<typeof PolicyOut> & { deletedAt: string | null; insuredBirthDate: string | null };
@@ -100,10 +111,12 @@ const POLICY_COLS =
   p.policy_number as "policyNumber", p.contractor_customer_id as "contractorCustomerId", p.contractor_name as "contractorName",
   p.insured_customer_id as "insuredCustomerId", p.insured_name as "insuredName", p.premium_krw::int as "premiumKrw",
   p.contract_date::text as "contractDate", p.end_term_code as "endTermCode", p.end_term_text as "endTermText",
-  p.payment_term_code as "paymentTermCode", p.payment_term_text as "paymentTermText", p.contract_status as "contractStatus", p.version, p.deleted_at::text as "deletedAt",
+  p.payment_term_code as "paymentTermCode", p.payment_term_text as "paymentTermText", p.contract_status as "contractStatus",
+  p.insurer_name as "insurerName", p.riders, p.version, p.deleted_at::text as "deletedAt",
   (select json_build_object('fileId', f.id, 'mime', f.mime) from app.file_object f
     where f.id = p.certificate_file_id and f.deleted_at is null) as certificate,
   (select birth_date::text from app.customer ic where ic.id = coalesce(p.insured_customer_id, p.customer_id)) as "insuredBirthDate"`);
+const ridersJson = (r: z.infer<typeof PolicyRider>[] | null | undefined) => (r ? JSON.stringify(r) : null);
 const policyOut = (r: PolicyRowOut) => {
   const { deletedAt: _x, insuredBirthDate: _y, ...rest } = r;
   void _x;
@@ -326,10 +339,11 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           return rowsOf<PolicyRowOut>(
             await tx.execute(sql`with ins as (
                 insert into app.policy (tenant_id, customer_id, insurer_id, line, product_name, policy_number, contractor_customer_id, contractor_name,
-                  insured_customer_id, insured_name, premium_krw, contract_date, end_term_code, end_term_text, payment_term_code, payment_term_text, contract_status)
+                  insured_customer_id, insured_name, premium_krw, contract_date, end_term_code, end_term_text, payment_term_code, payment_term_text, contract_status, insurer_name, riders)
                 values (${req.tenant!.tenantId}, ${req.params.id}, ${v.insurerId}, ${v.line}::app.insurance_line, ${v.productName.trim()}, ${v.policyNumber},
                   ${v.contractorCustomerId}, ${v.contractorName}, ${v.insuredCustomerId}, ${v.insuredName}, ${v.premiumKrw}, ${v.contractDate}::date,
-                  ${v.endTermCode}, ${v.endTermText}, ${v.paymentTermCode}, ${v.paymentTermText}, ${req.body.contractStatus})
+                  ${v.endTermCode}, ${v.endTermText}, ${v.paymentTermCode}, ${v.paymentTermText}, ${req.body.contractStatus},
+                  ${req.body.insurerName ?? null}, ${ridersJson(req.body.riders)}::jsonb)
                 returning *) select ${POLICY_COLS} from ins p`),
           )[0]!;
         });
@@ -370,7 +384,9 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                   insured_customer_id = ${v.insuredCustomerId}, insured_name = ${v.insuredName}, premium_krw = ${v.premiumKrw},
                   contract_date = ${v.contractDate}::date, end_term_code = ${v.endTermCode}, end_term_text = ${v.endTermText},
                   payment_term_code = ${v.paymentTermCode}, payment_term_text = ${v.paymentTermText},
-                  contract_status = coalesce(${req.body.contractStatus ?? null}, contract_status)
+                  contract_status = coalesce(${req.body.contractStatus ?? null}, contract_status),
+                  insurer_name = ${req.body.insurerName === undefined ? sql`insurer_name` : sql`${req.body.insurerName}`},
+                  riders = ${req.body.riders === undefined ? sql`riders` : sql`${ridersJson(req.body.riders)}::jsonb`}
                 where id = ${req.params.id} and version = ${req.body.version} and deleted_at is null returning *) select ${POLICY_COLS} from up p`),
           )[0];
           if (!r) {

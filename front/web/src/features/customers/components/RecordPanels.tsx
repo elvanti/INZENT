@@ -1,7 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
-import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS, SELECTABLE_LINES, type InsuranceLine } from '@inzent/shared';
+import {
+  CLAIM_LINE_LABELS,
+  CLAIM_STATUS_LABELS,
+  SELECTABLE_LINES,
+  formatKoreanWon,
+  type InsuranceLine,
+} from '@inzent/shared';
 import { Badge, Button, Dialog, Notice, Panel, RadioGroup, Select, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
@@ -20,9 +26,11 @@ import {
 } from '../api';
 import { downloadFile } from '../browser';
 import { attachCertificate } from '../flows';
+import type { PastedPolicy } from '../model/pastePolicy';
 import { RELATION_CODES } from '../model/records';
 import type { RelationCode } from '../model/types';
 import styles from './customers.module.css';
+import { PastePolicyForm } from './PastePolicyForm';
 
 const LINES = SELECTABLE_LINES;
 const won = (n: number | null) => (n === null ? null : `${n.toLocaleString('ko-KR')}원`);
@@ -82,6 +90,7 @@ export function PoliciesPanel({
   const [createPolicy] = useCreatePolicyMutation();
   const [deletePolicy] = useDeletePolicyMutation();
   const [adding, setAdding] = useState(false);
+  const [pasting, setPasting] = useState(false);
   const [line, setLine] = useState<InsuranceLine | ''>('');
   const insurers = useListInsurersQuery({ line: line as InsuranceLine }, { skip: !line });
   const [f, setF] = useState({
@@ -124,6 +133,31 @@ export function PoliciesPanel({
       });
     }
   };
+  // 붙여 넣은 증권을 카드로(0059: 보험사 이름·특약). 계약자·피보험자는 이 고객
+  const savePasted = async (r: PastedPolicy) => {
+    const years = r.paymentTermText ? Number(/^(\d+)년$/.exec(r.paymentTermText)?.[1]) : NaN;
+    const ok = await run(() =>
+      createPolicy({
+        id: customerId,
+        body: {
+          contractorCustomerId: customerId,
+          insuredCustomerId: customerId,
+          productName: r.productName,
+          insurerName: r.insurerName,
+          premium: r.premium,
+          contractDate: r.contractDate,
+          endTermCode: r.endTermText ? 'custom' : null,
+          endTermText: r.endTermText,
+          paymentTermCode: years >= 1 && years <= 30 ? `y${years}` : r.paymentTermText ? 'custom' : null,
+          paymentTermText: r.paymentTermText,
+          contractStatus: 'existing',
+          riders: r.riders,
+        },
+      }).unwrap(),
+    );
+    if (ok) setPasting(false);
+    return ok;
+  };
   const Box = bare ? BareBox : TitledBox;
   return (
     <Box>
@@ -138,7 +172,8 @@ export function PoliciesPanel({
               <ul className={styles.cards} aria-label={`${title} 목록`}>
                 {items.map((p) => (
                   <li key={p.id} className={styles.policyCard} aria-label={`${p.productName} 증권`}>
-                    <span>
+                    <span className={styles.policyInfo}>
+                      {p.insurerName ? <span className={page.muted}>{p.insurerName} </span> : null}
                       <strong>{p.productName}</strong>
                       <span className={page.muted}>
                         {' '}
@@ -146,6 +181,19 @@ export function PoliciesPanel({
                           .filter(Boolean)
                           .join(' · ')}
                       </span>
+                      {p.riders?.length ? (
+                        <details className={styles.riders}>
+                          <summary>특약 {p.riders.length}개</summary>
+                          <ul className={page.bullets} aria-label={`${p.productName} 특약`}>
+                            {p.riders.map((r, i) => (
+                              <li key={i}>
+                                {r.name} · {r.category ?? '미분류'} ·{' '}
+                                {r.amountKrw === null ? '금액 모름' : formatKoreanWon(r.amountKrw)}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : null}
                     </span>
                     <span className={page.pager}>
                       {p.certificate ? (
@@ -299,12 +347,22 @@ export function PoliciesPanel({
             </Button>
           </div>
         </form>
+      ) : pasting ? (
+        <>
+          <PastePolicyForm busy={busy} onSave={savePasted} onCancel={() => setPasting(false)} />
+          {errorNode}
+        </>
       ) : (
         <>
           {errorNode}
-          <Button variant="secondary" onClick={() => setAdding(true)}>
-            증권 추가
-          </Button>
+          <div className={page.pager}>
+            <Button variant="secondary" onClick={() => setAdding(true)}>
+              증권 추가
+            </Button>
+            <Button variant="secondary" onClick={() => setPasting(true)}>
+              증권 글 붙여 넣기
+            </Button>
+          </div>
         </>
       )}
     </Box>

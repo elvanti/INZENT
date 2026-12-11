@@ -121,7 +121,7 @@ draft·awaiting_signature·signed ──▶ canceled
 |---|---|
 | `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/invite`, `/select-tenant` | 계정 |
 | `/` | 홈(할 일 요약) |
-| `/customers`, `/customers/new`, `/customers/:id`, `/customers/:id/edit` | 고객. 상세 화면 아래 탭(`?tab=` policies·unclaimed·disclosure·car): 가입내역(고객 링크 조회로 받은 가진 보험 카드 + 손 입력 증권), 미청구 보험금, 고지의무, 자동차보험(가입내역과 같은 내보험다보여 조회로 받은 자동차보험 계약 카드, 만기 60일 안이면 남은 날 표시. 보험다모아 상세·보험료 비교는 아직 없음). 옛 `/customers/:id/unclaimed`는 미청구 탭으로 보낸다 |
+| `/customers`, `/customers/new`, `/customers/:id`, `/customers/:id/edit` | 고객. 상세 화면 아래 탭(`?tab=` policies·unclaimed·disclosure·car): 가입내역(고객 링크 조회로 받은 가진 보험 카드 + 손 입력 증권 + 증권 글 붙여 넣기: 보장분석과 같은 파서로 읽어 보험사·특약이 든 증권 카드로 저장, 원문은 저장하지 않음, 0059), 미청구 보험금, 고지의무, 자동차보험(가입내역과 같은 내보험다보여 조회로 받은 자동차보험 계약 카드, 만기 60일 안이면 남은 날 표시. 보험다모아 상세·보험료 비교는 아직 없음). 옛 `/customers/:id/unclaimed`는 미청구 탭으로 보낸다 |
 | `/claims`, `/claims/new`, `/claims/:id`, `/claims/:id/edit` | 청구(상세 화면에 당사자·첨부·서명·PDF·발송 패널) |
 | `/coverage`, `/tools/disclosure`, `/tools/indemnity`, `/insurers` | 영업 도구 |
 | `/security`, `/security/devices`, `/security/devices/add`, `/security/devices/approve` | 2단계 인증·기기 |
