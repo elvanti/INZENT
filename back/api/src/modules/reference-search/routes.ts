@@ -89,14 +89,30 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       );
     return deps.publicData;
   };
-  // 업체 오류는 원인 코드만 로그에 남긴다. 5xx 응답은 errors.ts 가 internal_error 로 가리므로 웹은 상태(502·503)로 구분한다
-  const call = async <T>(req: { log: { warn: (o: object, m: string) => void } }, run: () => Promise<T>) => {
+  // 업체 오류: 원인 코드(업체 결과 번호·HTTP 상태, 예 hospital_30·http_404)를 로그와 응답에 싣는다.
+  // 5xx 는 errors.ts 가 internal_error 로 가리지만, 운영 서버 로그를 못 보는 사람이 화면에서 원인을 알 수 있게
+  // 여기서는 직접 보낸다(2026-12-11). 원인 코드는 우리가 만든 짧은 이름뿐이라 인증키·검색어가 들어가지 않는다.
+  const call = async <T>(
+    req: { id: string; log: { warn: (o: object, m: string) => void } },
+    // FastifyReply 는 경로마다 응답 스키마 제네릭이 달라 code·send 만 쓰려고 좁혀 받는다
+    reply: unknown,
+    run: () => Promise<T>,
+  ): Promise<T> => {
     try {
       return await run();
     } catch (e) {
       if (!(e instanceof PublicDataError)) throw e;
-      req.log.warn({ publicData: e.reason }, 'public data search failed');
-      throw new HttpError(502, 'search_failed', '검색 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      const reason = /^[a-z0-9_]{1,40}$/i.test(e.reason) ? e.reason : 'unknown';
+      req.log.warn({ publicData: reason }, 'public data search failed');
+      (reply as { code: (n: number) => { send: (b: unknown) => unknown } }).code(502).send({
+        error: {
+          code: 'search_failed',
+          message: '검색 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+          requestId: req.id,
+          reason,
+        },
+      });
+      return undefined as T; // 응답은 이미 보냈다
     }
   };
 
@@ -116,7 +132,7 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const c = client();
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
-        return call(req, () => c.searchDiseases(req.query.q, req.query.page));
+        return call(req, reply, () => c.searchDiseases(req.query.q, req.query.page));
       },
     );
     app.get(
@@ -133,7 +149,7 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const c = client();
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
-        return call(req, () => c.searchDrugs(req.query.q, req.query.page));
+        return call(req, reply, () => c.searchDrugs(req.query.q, req.query.page));
       },
     );
     app.get(
@@ -151,7 +167,7 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const q = narrowed(req.query);
         const c = client();
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
-        return call(req, () => c.searchHospitals(q));
+        return call(req, reply, () => c.searchHospitals(q));
       },
     );
     app.get(
@@ -169,7 +185,7 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const q = narrowed(req.query);
         const c = client();
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
-        return call(req, () => c.searchPharmacies(q));
+        return call(req, reply, () => c.searchPharmacies(q));
       },
     );
   };

@@ -72,10 +72,11 @@ describe('GET /v1/tools/diseases·drugs', () => {
     expect((await t.app.inject({ method: 'GET', url: '/v1/tools/diseases?q=', headers: bearer(P.fresh) })).statusCode).toBe(400);
     expect((await t.app.inject({ method: 'GET', url: '/v1/tools/drugs?q=a' })).statusCode).toBe(401);
   });
-  it('업체 오류는 502(원인 코드는 응답에 없음)', async () => {
+  it('업체 오류는 502, 운영 로그 없이도 알 수 있게 원인 코드(업체 결과 번호)를 응답에 싣는다', async () => {
     const r = await t.app.inject({ method: 'GET', url: '/v1/tools/diseases?q=%EA%B3%A0%EC%9E%A5', headers: bearer(P.fresh) });
-    expect(r.statusCode).toBe(502); // 5xx 는 errors.ts 가 internal_error 로 가린다. 웹은 상태 번호로 구분
-    expect(r.body).not.toContain('disease_30');
+    expect(r.statusCode).toBe(502);
+    expect(r.json().error).toMatchObject({ code: 'search_failed', reason: 'disease_30' });
+    expect(r.json().error.requestId).toBeTruthy();
   });
   it('인증키가 없으면 503', async () => {
     const r = await off.app.inject({ method: 'GET', url: '/v1/tools/drugs?q=a', headers: bearer(Q.fresh) });

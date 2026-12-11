@@ -82,7 +82,10 @@ describe('질병코드·약 검색', () => {
     signedIn();
     fakeApi({
       [`GET /v1/tools/drugs?q=${enc('타이레놀')}&page=1`]: () => [503, { error: { code: 'internal_error', message: '서버 오류가 발생했습니다.' } }],
-      [`GET /v1/tools/drugs?q=${enc('게보린')}&page=1`]: () => [502, { error: { code: 'internal_error', message: '서버 오류가 발생했습니다.' } }],
+      [`GET /v1/tools/drugs?q=${enc('게보린')}&page=1`]: () => [
+        502,
+        { error: { code: 'search_failed', message: '검색 서비스에 연결하지 못했습니다.', reason: 'drug_30' } },
+      ],
     });
     renderApp('/tools/drug');
     const box = await screen.findByLabelText('약 이름(제품명)');
@@ -91,7 +94,7 @@ describe('질병코드·약 검색', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/공공데이터포털 인증키 등록/);
     fireEvent.change(box, { target: { value: '게보린' } });
     fireEvent.click(screen.getByRole('button', { name: '찾기' }));
-    expect(await screen.findByText(/검색 서비스에 연결하지 못했습니다/)).toBeTruthy();
+    expect(await screen.findByText(/검색 서비스에 연결하지 못했습니다.*\(원인 코드: drug_30\)/)).toBeTruthy();
   });
   it('약은 이름·업체를 보이고 펼치면 효능·주의사항, 빈 항목은 숨긴다', async () => {
     signedIn();
