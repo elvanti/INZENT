@@ -1,4 +1,6 @@
-// 공공데이터포털(data.go.kr) 검색: 심평원 질병정보서비스(질병명칭/코드조회)·식약처 의약품개요정보(e약은요).
+// 공공데이터포털(data.go.kr) 검색: 심평원 질병정보서비스(질병명칭/코드조회)·식약처 의약품개요정보(e약은요)·
+// 심평원 병원정보서비스(hospInfoService1/getHospBasisList1)·약국정보서비스(pharmacyInfoService/getParmacyBasisList, 'Parmacy'는 업체 철자).
+// 병원·약국 명세는 사용자가 준 심평원 OpenAPI 활용가이드(병원 210616, 약국 v1.2 2026-09-10)를 따랐다. XML 만, 좌표 태그는 XPos·YPos.
 // 명세(2026-12-07 data.go.kr 15119055·15075057 확인): 질병은 XML 만, 필수 sickType·medTp·diseaseType·searchText.
 // 약은 type=json, 인증키 이름이 ServiceKey(대문자 S). 상세 기능 경로(getDissNameCodeList1·getDrbEasyDrugList)는 명세 화면에
 // 이름이 없어 포털 관례로 정했고, 2026-12-07 실제 키로 응답을 확인했다.
@@ -25,9 +27,39 @@ export interface SearchPage<T> {
   total: number;
 }
 
+/** 병원·약국 한 곳(심평원 기본목록). 요양기호(ykiho)는 업체가 암호화한 값이라 목록 열쇠로만 쓴다 */
+export interface FacilityHit {
+  id: string;
+  name: string;
+  kind: string;
+  address: string;
+  phone: string;
+  homepage: string;
+  postNo: string;
+  openedOn: string;
+  doctors: number | null;
+  /** 좌표로 찾았을 때 그 점에서 떨어진 거리(m). 업체 응답 예시(약국 v1.2)로 단위가 미터임을 확인했다 */
+  distance: number | null;
+}
+/**
+ * 병원·약국 검색 조건. 지역은 시도 코드(심평원 6자리)·읍면동 이름, 병원만 종별·진료과목.
+ * near 는 설계사 브라우저가 준 위치(위도·경도·반경 m). 업체로만 넘기고 저장·로그하지 않는다.
+ */
+export interface FacilityQuery {
+  name?: string;
+  sido?: string;
+  emdong?: string;
+  kind?: string;
+  dept?: string;
+  near?: { lat: number; lng: number; radius: number };
+  page: number;
+}
+
 export interface PublicDataClient {
   searchDiseases(query: string, page: number): Promise<SearchPage<DiseaseHit>>;
   searchDrugs(query: string, page: number): Promise<SearchPage<DrugHit>>;
+  searchHospitals(query: FacilityQuery): Promise<SearchPage<FacilityHit>>;
+  searchPharmacies(query: FacilityQuery): Promise<SearchPage<FacilityHit>>;
 }
 
 /** 업체 응답 실패(키 오류·한도 초과·형식 이상). 원인 문구는 업체 결과 코드만 */
@@ -39,6 +71,8 @@ export class PublicDataError extends Error {
 
 const DISEASE_URL = 'https://apis.data.go.kr/B551182/diseaseInfoService1/getDissNameCodeList1';
 const DRUG_URL = 'https://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList';
+const HOSPITAL_URL = 'https://apis.data.go.kr/B551182/hospInfoService1/getHospBasisList1';
+const PHARMACY_URL = 'https://apis.data.go.kr/B551182/pharmacyInfoService/getParmacyBasisList';
 export const PAGE_SIZE = 20;
 
 const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -61,6 +95,34 @@ export function parseDiseaseXml(xml: string): SearchPage<DiseaseHit> {
   const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)]
     .map((m) => ({ code: tag(m[1]!, 'sickCd'), name: tag(m[1]!, 'sickNm') }))
     .filter((i) => i.code && i.name);
+  return { items, total: Number(tag(xml, 'totalCount')) || items.length };
+}
+
+/** 병원·약국 응답(XML) → 결과. what 은 오류 원인 코드 앞머리(hospital·pharmacy) */
+export function parseFacilityXml(xml: string, what: string): SearchPage<FacilityHit> {
+  // 키 오류 등 게이트웨이 오류는 OpenAPI_ServiceResponse 의 returnReasonCode 로 온다
+  const code = tag(xml, 'resultCode') || tag(xml, 'returnReasonCode');
+  if (code && code !== '00') throw new PublicDataError(`${what}_${code}`);
+  if (!/<response[\s>]/.test(xml)) throw new PublicDataError(`${what}_format`);
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)]
+    .map((m) => {
+      const it = m[1]!;
+      const doctors = tag(it, 'drTotCnt');
+      const distance = tag(it, 'distance');
+      return {
+        id: tag(it, 'ykiho'),
+        name: tag(it, 'yadmNm'),
+        kind: tag(it, 'clCdNm'),
+        address: tag(it, 'addr'),
+        phone: tag(it, 'telno'),
+        homepage: tag(it, 'hospUrl'),
+        postNo: tag(it, 'postNo'),
+        openedOn: tag(it, 'estbDd'),
+        doctors: doctors && Number.isFinite(Number(doctors)) ? Number(doctors) : null,
+        distance: distance && Number.isFinite(Number(distance)) ? Math.round(Number(distance)) : null,
+      };
+    })
+    .filter((f) => f.id && f.name);
   return { items, total: Number(tag(xml, 'totalCount')) || items.length };
 }
 
@@ -167,5 +229,34 @@ export class DataGoKrClient implements PublicDataClient {
       if (e instanceof PublicDataError) throw e;
       throw new PublicDataError('drug_format');
     }
+  }
+
+  private async facilities(url: string, what: string, q: FacilityQuery): Promise<SearchPage<FacilityHit>> {
+    const params: Record<string, string> = {
+      serviceKey: this.serviceKey,
+      pageNo: String(q.page),
+      numOfRows: String(PAGE_SIZE),
+    };
+    if (q.name) params.yadmNm = q.name.trim();
+    if (q.sido) params.sidoCd = q.sido;
+    if (q.emdong) params.emdongNm = q.emdong.trim();
+    if (q.kind) params.clCd = q.kind;
+    if (q.dept) params.dgsbjtCd = q.dept;
+    // 업체 좌표: xPos = 경도, yPos = 위도
+    if (q.near) {
+      params.xPos = q.near.lng.toFixed(6);
+      params.yPos = q.near.lat.toFixed(6);
+      params.radius = String(q.near.radius);
+    }
+    return parseFacilityXml(await this.text(await this.get(url, params)), what);
+  }
+
+  searchHospitals(q: FacilityQuery): Promise<SearchPage<FacilityHit>> {
+    return this.facilities(HOSPITAL_URL, 'hospital', q);
+  }
+
+  searchPharmacies(q: FacilityQuery): Promise<SearchPage<FacilityHit>> {
+    // 약국 목록은 종별·진료과목을 받지 않는다
+    return this.facilities(PHARMACY_URL, 'pharmacy', { ...q, kind: undefined, dept: undefined });
   }
 }

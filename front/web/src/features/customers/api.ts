@@ -42,6 +42,9 @@ const api = generatedApi.enhanceEndpoints({
     deletePolicy: {
       invalidatesTags: [{ type: 'Policy', id: 'LIST' }],
     },
+    updatePolicy: {
+      invalidatesTags: [{ type: 'Policy', id: 'LIST' }],
+    },
     listCustomerAccounts: { providesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
     addCustomerAccount: { invalidatesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
     updateCustomerAccount: { invalidatesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
@@ -108,6 +111,7 @@ export const {
   useListPoliciesQuery,
   useCreatePolicyMutation,
   useDeletePolicyMutation,
+  useUpdatePolicyMutation,
   useSetPolicyCertificateMutation,
   useListRelationsQuery,
   useAddRelationMutation,
@@ -117,6 +121,7 @@ export const {
   useRevokeConsentMutation,
   useListCustomerAccountsQuery,
   useAddCustomerAccountMutation,
+  useUpdateCustomerAccountMutation,
   useDeleteCustomerAccountMutation,
   usePutCustomerMedicalNoteMutation,
 } = customersApi;

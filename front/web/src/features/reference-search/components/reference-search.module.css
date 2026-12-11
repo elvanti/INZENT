@@ -58,3 +58,51 @@
   color: var(--color-text-primary);
   white-space: pre-line;
 }
+/* 병원·약국 찾기: 조건 칸 격자, 기관 한 곳 카드 */
+.facilityForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  align-items: end;
+  gap: var(--gap-8) var(--gap-12);
+}
+.facility {
+  display: grid;
+  gap: var(--gap-8);
+  padding: var(--padding-16);
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-16);
+}
+.facilityHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+}
+.facilityBody {
+  display: grid;
+  gap: var(--gap-4);
+  margin: 0;
+}
+.facilityBody div {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: var(--gap-8);
+}
+.facilityBody dt {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-secondary);
+}
+.facilityBody dd {
+  margin: 0;
+  font: var(--typography-body-md-regular);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+/* 내 주변: 반경 선택 + 버튼 */
+.nearRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gap-8);
+}

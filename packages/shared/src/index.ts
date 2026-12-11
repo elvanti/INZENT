@@ -32,3 +32,4 @@ export * from './organization/index.js';
 export * from './hira-disclosure/index.js';
 export * from './seed/index.js';
 export * from './unclaimed/index.js';
+export * from './facility-search/index.js';

@@ -1,13 +1,8 @@
-/* 증권 바인더 화면에만 있는 모양: 입력 칸 격자, A4 미리보기 영역, 인쇄 때 속지만 남기기 */
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--gap-12);
-}
+/* 증권 바인더 화면에만 있는 모양: A4 미리보기 영역, 인쇄 때 속지만 남기기 */
 .actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--gap-8);
 }
 .preview {

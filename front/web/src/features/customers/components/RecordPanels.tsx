@@ -18,6 +18,7 @@ import {
   useAddRelationMutation,
   useCreatePolicyMutation,
   useDeletePolicyMutation,
+  useUpdatePolicyMutation,
   useListCustomersQuery,
   useListPoliciesQuery,
   useListRelationsQuery,
@@ -31,6 +32,7 @@ import { RELATION_CODES } from '../model/records';
 import type { RelationCode } from '../model/types';
 import styles from './customers.module.css';
 import { PastePolicyForm } from './PastePolicyForm';
+import { PremiumEditor } from './PremiumEditor';
 
 const LINES = SELECTABLE_LINES;
 const won = (n: number | null) => (n === null ? null : `${n.toLocaleString('ko-KR')}원`);
@@ -89,6 +91,7 @@ export function PoliciesPanel({
   const list = useListPoliciesQuery({ id: customerId });
   const [createPolicy] = useCreatePolicyMutation();
   const [deletePolicy] = useDeletePolicyMutation();
+  const [updatePolicy] = useUpdatePolicyMutation();
   const [adding, setAdding] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [line, setLine] = useState<InsuranceLine | ''>('');
@@ -158,6 +161,32 @@ export function PoliciesPanel({
     if (ok) setPasting(false);
     return ok;
   };
+  type Item = NonNullable<typeof list.data>['items'][number];
+  // 월 보험료만 바꾼다. 다른 칸은 지금 값을 그대로 보낸다(보험사 이름·특약은 안 보내면 서버가 둔다)
+  const savePremium = (p: Item, premium: number | null) =>
+    run(() =>
+      updatePolicy({
+        id: p.id,
+        body: {
+          version: p.version,
+          insurerId: p.insurerId,
+          line: p.line,
+          productName: p.productName,
+          policyNumber: p.policyNumber,
+          contractorCustomerId: p.contractorCustomerId,
+          contractorName: p.contractorName,
+          insuredCustomerId: p.insuredCustomerId,
+          insuredName: p.insuredName,
+          premium,
+          contractDate: p.contractDate,
+          endTermCode: p.endTermCode,
+          endTermText: p.endTermText,
+          paymentTermCode: p.paymentTermCode,
+          paymentTermText: p.paymentTermText,
+          contractStatus: p.contractStatus,
+        },
+      }).unwrap(),
+    );
   const Box = bare ? BareBox : TitledBox;
   return (
     <Box>
@@ -167,7 +196,10 @@ export function PoliciesPanel({
           return items.length ? (
             <div key={status} className={page.stack}>
               <h3 className={styles.groupTitle}>
-                {title} <span className={page.muted}>{items.length}건</span>
+                {title} <span className={page.muted}>{items.length}건</span>{' '}
+                <span className={page.muted}>
+                  · 월 보험료 합계 {won(items.reduce((n, p) => n + (p.premiumKrw ?? 0), 0))}
+                </span>
               </h3>
               <ul className={styles.cards} aria-label={`${title} 목록`}>
                 {items.map((p) => (
@@ -177,7 +209,11 @@ export function PoliciesPanel({
                       <strong>{p.productName}</strong>
                       <span className={page.muted}>
                         {' '}
-                        {[p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null, won(p.premiumKrw), p.contractDate]
+                        {[
+                          p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null,
+                          p.premiumKrw ? `월 ${won(p.premiumKrw)}` : '보험료 없음',
+                          p.contractDate,
+                        ]
                           .filter(Boolean)
                           .join(' · ')}
                       </span>
@@ -246,6 +282,14 @@ export function PoliciesPanel({
                         </label>
                       ) : null}
                       {p.maturingSoon ? <Badge tone="warning">만기 임박</Badge> : null}
+                      {canWrite ? (
+                        <PremiumEditor
+                          productName={p.productName}
+                          premiumKrw={p.premiumKrw}
+                          busy={busy}
+                          onSave={(premium) => savePremium(p, premium)}
+                        />
+                      ) : null}
                       <Button
                         variant="ghost"
                         aria-label={`${p.productName} 삭제`}

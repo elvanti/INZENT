@@ -26,24 +26,44 @@ export function companyOf(membership: { tenantName: string; kind: string } | nul
     : BINDER_COMPANY;
 }
 
-/** 자동으로 채울 값(고객·로그인한 설계사·조직) */
-export function autoFields(
-  customerName: string | null,
-  me: { name: string; email: string; phone?: string | null } | null,
+/**
+ * 속지에 묶는 설계사 프로필. 지금은 로그인 정보(/me)와 활성 조직에서 만든다.
+ * 프로필 화면이 생기면 이 모양으로만 넘겨 주면 된다(직책은 아직 서버에 칸이 없어 비어 있다).
+ */
+export type PlannerProfile = {
+  name: string;
+  title: string;
+  company: string;
+  phone: string;
+  email: string;
+};
+
+export function plannerProfile(
+  me: { name: string; email: string; phone?: string | null; title?: string | null } | null,
   membership: { tenantName: string; kind: string } | null,
-): BinderFields {
+): PlannerProfile {
   return {
-    customerName: customerName ?? '',
-    plannerName: me?.name ?? '',
-    phone: me?.phone ?? '',
-    faxOrEmail: me?.email ?? '',
-    companyName: companyOf(membership),
+    name: me?.name?.trim() ?? '',
+    title: me?.title?.trim() ?? '',
+    company: companyOf(membership),
+    phone: me?.phone?.trim() ?? '',
+    email: me?.email?.trim() ?? '',
   };
 }
 
-/** 손댄 칸 하나를 되돌린다(다시 자동 값을 따른다) */
-export function untype(typed: Partial<BinderFields>, field: BinderField): Partial<BinderFields> {
-  const next = { ...typed };
-  delete next[field];
-  return next;
+/** 프로필에서 비어 있어 속지에 빠지는 항목(안내용) */
+export type ProfileGap = 'name' | 'phone' | 'email';
+export function profileGaps(p: PlannerProfile): ProfileGap[] {
+  return (['name', 'phone', 'email'] as const).filter((k) => !p[k]);
+}
+
+/** 템플릿 칸에 프로필을 묶는다. 직책이 있으면 이름 뒤에 붙인다 */
+export function bindProfile(customerName: string | null, p: PlannerProfile): BinderFields {
+  return {
+    customerName: customerName?.trim() ?? '',
+    plannerName: [p.name, p.title].filter(Boolean).join(' '),
+    phone: p.phone,
+    faxOrEmail: p.email,
+    companyName: p.company,
+  };
 }
