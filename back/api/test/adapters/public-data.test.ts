@@ -6,6 +6,7 @@ import {
   parseDiseaseXml,
   parseDrugJson,
   parseFacilityXml,
+  networkReason,
 } from '../../src/adapters/public-data/data-go-kr.js';
 
 const DISEASE_XML = `<?xml version="1.0" encoding="UTF-8"?><response><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header>
@@ -164,6 +165,16 @@ describe('DataGoKrClient 요청', () => {
     const { urls, f } = capture(PHARMACY_XML);
     await new DataGoKrClient('K', f).searchPharmacies({ near: { lat: 37.60765568913871, lng: 127.0965441345503, radius: 500 }, page: 1 });
     expect(Object.fromEntries(urls[0]!.searchParams)).toMatchObject({ xPos: '127.096544', yPos: '37.607656', radius: '500' });
+  });
+  it('연결 실패 원인: 시간 초과는 timeout, 시스템 오류는 network_<코드>, 모르면 network', async () => {
+    expect(networkReason(Object.assign(new Error('x'), { name: 'TimeoutError' }))).toBe('timeout');
+    expect(networkReason(new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }))).toBe('network_ECONNRESET');
+    expect(networkReason(new TypeError('fetch failed', { cause: { code: 'https://key=SECRET' } }))).toBe('network');
+    expect(networkReason('x')).toBe('network');
+    const timeout = (async () => {
+      throw Object.assign(new Error('aborted'), { name: 'TimeoutError' });
+    }) as unknown as typeof fetch;
+    await expect(new DataGoKrClient('K', timeout).searchHospitals({ name: 'a', page: 1 })).rejects.toMatchObject({ reason: 'timeout' });
   });
   it('본문 읽기 중 끊겨도(헤더 뒤 연결 종료) PublicDataError(network)', async () => {
     const broken = (async () => {
