@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// 증권 바인더 속지(/binder): 고객·설계사 정보 자동 입력, 칸 고치기, 인쇄 제외, 연락처 저장, CSP(인라인 style 없음)·스타일 누락 검사
+// 증권 바인더 속지(/binder): 템플릿만 고르고 고객·설계사 프로필이 자동으로 들어간다, 손으로 적는 칸 없음, 인쇄 제외, 빈 프로필 안내·연락처 넣기, CSP(인라인 style 없음)·스타일 누락 검사
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { BINDER_TEMPLATE_KEYS, createBinderState, renderBinder } from '@inzent/shared';
-import { companyOf } from '../src/features/binder/model';
+import { bindProfile, companyOf, plannerProfile, profileGaps } from '../src/features/binder/model';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
 const CU = '44444444-4444-4444-8444-444444444444';
@@ -34,17 +34,26 @@ function server(phone: string | null = null) {
 }
 const sheet = () => document.querySelector('[class*="sheet"]') as HTMLElement;
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+/** 속지에 들어가는 내용(dt → dd 글자) */
+const bound = (label: string) => {
+  const dl = document.querySelector('dl[aria-label="속지에 들어가는 내용"]') as HTMLElement;
+  const dt = within(dl).getByText(label, { selector: 'dt' });
+  return dt.nextElementSibling!.textContent;
+};
 
 describe('증권 바인더 속지', () => {
   it('고객 상세에서 열면 고객·설계사·소속(INZENT / 조직)이 들어가고, 인라인 style 없이 CSSOM 으로 색을 입힌다', async () => {
     signedIn(me);
     server('010-1234-5678');
     renderApp(`/binder?customer=${CU}`);
-    await waitFor(() => expect(field('고객 이름').value).toBe('홍길동'));
-    await waitFor(() => expect(field('설계사 연락처').value).toBe('010-1234-5678'));
-    expect(field('담당 설계사').value).toBe('김설계');
-    expect(field('팩스 또는 이메일').value).toBe('p@x.com');
-    expect(field('소속').value).toBe('INZENT / 강남지점');
+    await waitFor(() => expect(bound('고객')).toBe('홍길동'));
+    await waitFor(() => expect(bound('연락처')).toBe('010-1234-5678'));
+    expect(bound('담당 설계사')).toBe('김설계');
+    expect(bound('이메일')).toBe('p@x.com');
+    expect(bound('소속')).toBe('INZENT / 강남지점');
+    // 손으로 적는 칸이 없다(템플릿 고르기만)
+    expect(document.querySelectorAll('input[type="text"], input:not([type]), textarea')).toHaveLength(0);
+    expect(screen.queryByRole('note')).toBeNull(); // 프로필이 다 있으면 안내 없음
     const s = sheet();
     expect(s.querySelectorAll('section.a4-page')).toHaveLength(9);
     expect(s.innerHTML).toContain('홍길동');
@@ -55,16 +64,22 @@ describe('증권 바인더 속지', () => {
     expect(s.style.getPropertyValue('--theme-outer')).not.toBe('');
   });
 
-  it('칸을 고치면 속지에 반영, 검색으로 고객을 고르면 고객 이름이 바뀐다, 페이지를 인쇄에서 뺄 수 있다', async () => {
+  it('검색으로 고객을 고르면 고객 이름이 들어가고, 템플릿을 바꿔도 프로필 값이 그대로 들어간다, 페이지를 인쇄에서 뺄 수 있다', async () => {
     signedIn(me);
     server();
     renderApp('/binder');
-    await waitFor(() => expect(field('담당 설계사').value).toBe('김설계'));
-    fireEvent.change(field('담당 설계사'), { target: { value: '김설계 팀장' } });
-    await waitFor(() => expect(sheet().innerHTML).toContain('김설계 팀장'));
+    await waitFor(() => expect(bound('담당 설계사')).toBe('김설계'));
+    expect(bound('고객')).toBe('고객을 고르면 들어갑니다');
     fireEvent.change(field('고객 찾기'), { target: { value: '홍' } });
     fireEvent.click(await screen.findByRole('button', { name: '홍길동' }));
-    await waitFor(() => expect(field('고객 이름').value).toBe('홍길동'));
+    await waitFor(() => expect(bound('고객')).toBe('홍길동'));
+    await waitFor(() => expect(sheet().innerHTML).toContain('홍길동'));
+    fireEvent.change(screen.getByLabelText('템플릿'), { target: { value: 'pet' } });
+    await waitFor(() => expect(sheet().querySelector('[data-pet-field]')).not.toBeNull());
+    expect(sheet().innerHTML).toContain('김설계');
+    expect(sheet().innerHTML).toContain('홍길동');
+    fireEvent.change(screen.getByLabelText('템플릿'), { target: { value: 'family' } });
+    await waitFor(() => expect(sheet().querySelector('[data-pet-field]')).toBeNull());
     const first = within(sheet()).getAllByRole('button', { name: '인쇄 포함' })[0]!;
     fireEvent.click(first);
     await waitFor(() => expect(sheet().querySelectorAll('section.page-excluded')).toHaveLength(1));
@@ -73,17 +88,22 @@ describe('증권 바인더 속지', () => {
     expect(copies).toHaveLength(8);
   });
 
-  it('연락처를 내 정보로 저장하면 PATCH /me/profile, 저장한 값과 같으면 저장 단추가 사라진다', async () => {
+  it('프로필에 연락처가 없으면 안내하고, 내 연락처를 넣으면 PATCH /me/profile 뒤 속지에 바로 들어간다', async () => {
     signedIn(me);
     const { s } = server();
     renderApp('/binder');
-    await waitFor(() => expect(field('담당 설계사').value).toBe('김설계'));
-    expect(screen.queryByRole('button', { name: '연락처를 내 정보로 저장' })).toBeNull();
-    fireEvent.change(field('설계사 연락처'), { target: { value: '010-9999-0000' } });
-    fireEvent.click(await screen.findByRole('button', { name: '연락처를 내 정보로 저장' }));
+    await waitFor(() => expect(bound('담당 설계사')).toBe('김설계'));
+    expect(bound('연락처')).toBe('비어 있음');
+    expect((await screen.findByRole('note')).textContent).toContain('내 정보에 비어 있는 항목(연락처)');
+    fireEvent.click(screen.getByRole('button', { name: '내 연락처 넣기' }));
+    fireEvent.change(field('내 연락처'), { target: { value: '010-9999-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(s.patches).toEqual([{ phone: '010-9999-0000' }]));
-    await waitFor(() => expect(screen.queryByRole('button', { name: '연락처를 내 정보로 저장' })).toBeNull());
-    expect(field('설계사 연락처').value).toBe('010-9999-0000');
+    await waitFor(() => expect(bound('연락처')).toBe('010-9999-0000'));
+    expect(sheet().innerHTML).toContain('010-9999-0000');
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.queryByLabelText('내 연락처')).toBeNull();
+    expect(screen.getByRole('button', { name: '내 연락처 바꾸기' })).toBeTruthy();
   });
 
   it('펫 템플릿: 정보 칸을 속지에서 바로 적으면 인쇄본에 들어가고(커서를 잃지 않게 미리보기는 다시 그리지 않는다), 사진을 넣는다', async () => {
@@ -126,5 +146,29 @@ describe('속지 스타일시트', () => {
     expect(companyOf({ tenantName: '강남지점', kind: 'org' })).toBe('INZENT / 강남지점');
     expect(companyOf({ tenantName: '김설계', kind: 'solo' })).toBe('INZENT');
     expect(companyOf(null)).toBe('INZENT');
+  });
+
+  it('프로필 바인딩: 직책이 있으면 이름 뒤에 붙고, 빈 값은 빈 칸과 안내 항목이 된다', () => {
+    const full = plannerProfile(
+      { name: ' 김설계 ', title: '팀장', email: 'p@x.com', phone: '010-1' },
+      { tenantName: '강남지점', kind: 'org' },
+    );
+    expect(bindProfile('홍길동', full)).toEqual({
+      customerName: '홍길동',
+      plannerName: '김설계 팀장',
+      phone: '010-1',
+      faxOrEmail: 'p@x.com',
+      companyName: 'INZENT / 강남지점',
+    });
+    expect(profileGaps(full)).toEqual([]);
+    const empty = plannerProfile(null, null);
+    expect(bindProfile(null, empty)).toEqual({
+      customerName: '',
+      plannerName: '',
+      phone: '',
+      faxOrEmail: '',
+      companyName: 'INZENT',
+    });
+    expect(profileGaps(empty)).toEqual(['name', 'phone', 'email']);
   });
 });
