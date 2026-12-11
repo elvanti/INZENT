@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertUniqueNames, refPath, resolve, semanticColors, source, tokenName } from '../scripts/tokens.mjs';
+import { assertUniqueNames, checkElevation, refPath, resolve, semanticColors, source, tokenName } from '../scripts/tokens.mjs';
 
 describe('tokenName', () => {
   it.each([
@@ -72,4 +72,13 @@ describe('assertUniqueNames', () => {
     ];
     expect(() => assertUniqueNames(items)).toThrow('변수 이름 중복: --color-bg-primary (a, b)');
   });
+});
+
+describe('checkElevation', () => {
+  const ok = { core: { offsetY: '1px', blur: '2px' }, cast: { offsetY: '8px', blur: '16px' } };
+  it('px 값은 통과', () => expect(checkElevation(ok)).toBe(ok));
+  it('음수 offset 은 통과', () => expect(() => checkElevation({ ...ok, core: { offsetY: '-1px', blur: '2px' } })).not.toThrow());
+  it('ms 같은 다른 단위는 거부', () =>
+    expect(() => checkElevation({ ...ok, cast: { offsetY: '8ms', blur: '16px' } })).toThrow(/cast\.offsetY/));
+  it('음수 blur 는 거부', () => expect(() => checkElevation({ ...ok, core: { offsetY: '1px', blur: '-2px' } })).toThrow(/core\.blur/));
 });

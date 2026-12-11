@@ -1,6 +1,15 @@
 // tokens.json -> tokens.css (CSS 변수) + tokens.ts (값이 풀린 TS 상수)
 import { writeFileSync } from 'node:fs';
-import { MODES, assertUniqueNames, pkgUrl, semanticColors, source, tokenName, walk } from './tokens.mjs';
+import {
+  MODES,
+  assertUniqueNames,
+  checkElevation,
+  pkgUrl,
+  semanticColors,
+  source,
+  tokenName,
+  walk,
+} from './tokens.mjs';
 
 const HEADER = '생성 파일: tokens.json 에서 `pnpm tokens:build` 로 생성. 직접 수정 금지.';
 
@@ -10,6 +19,7 @@ const named = (tokens, prefix = []) =>
 
 const primitives = named([...walk(color.primitive)], ['color', 'primitive']);
 const baseTokens = named([...walk(baseGroups)]);
+for (const t of baseTokens) if (t.type === 'elevation') checkElevation(t.value, t.path.join('.'));
 const semantic = Object.fromEntries(MODES.map((mode) => [mode, semanticColors(mode)]));
 
 // 한 요소에 함께 선언되는 변수(:root 의 원시·기본 + 각 테마의 의미 토큰)끼리 이름이 겹치면 안 된다.

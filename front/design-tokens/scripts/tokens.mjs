@@ -48,6 +48,21 @@ export function tokenName(path) {
   return segments.filter((s) => s !== 'DEFAULT').join('-');
 }
 
+/**
+ * elevation 값 검사: offsetY 는 부호 있는 px, blur 는 0 이상 px. 'ms' 같은 단위가 들어오면 CSS 그림자가 통째로 버려지므로 빌드에서 막는다.
+ * 통과하면 값을 그대로 돌려준다.
+ */
+export function checkElevation(value, at = 'elevation') {
+  for (const layer of ['core', 'cast']) {
+    const { offsetY, blur } = value?.[layer] ?? {};
+    if (!/^-?\d+(\.\d+)?px$/.test(offsetY ?? ''))
+      throw new Error(`${at}.${layer}.offsetY 는 px 이어야 함: ${JSON.stringify(offsetY)}`);
+    if (!/^\d+(\.\d+)?px$/.test(blur ?? ''))
+      throw new Error(`${at}.${layer}.blur 는 0 이상 px 이어야 함: ${JSON.stringify(blur)}`);
+  }
+  return value;
+}
+
 /** 같은 이름이 두 번 생성되면 throw. items: [{ name, path }] */
 export function assertUniqueNames(items) {
   const seen = new Map();

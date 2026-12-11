@@ -10,11 +10,19 @@ const files = (readdirSync(SRC, { recursive: true }) as string[])
   .map((f) => f.split('\\').join('/'))
   .filter((f) => f.endsWith('.module.css'))
   .map((f) => ({ f, css: readFileSync(SRC + f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
-const RAW = /--(white|scrim|slate|night|blue|green|red|amber|orange|yellow|sky|teal|gray|neutral|ink|paper|jade|honey|brick|denim)-?/;
+// 원시 색(--color-{팔레트}-…)은 tokens.json 의 color.primitive 키에서 뽑는다. 컴포넌트 CSS 는 의미 색만 쓴다
+const SOURCE = JSON.parse(readFileSync(fileURLToPath(new URL('../../design-tokens/tokens.json', import.meta.url)), 'utf8'));
+const PALETTES = Object.keys(SOURCE.color.primitive).filter((k) => !k.startsWith('$'));
+const RAW = new RegExp(`^--color-(${PALETTES.join('|')})(-|$)`);
 const semantic = new Set([...TOKENS.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]!).filter((n) => !RAW.test(n)));
 
 describe('front/ui CSS 규칙', () => {
   it('파일이 있다', () => expect(files.length).toBeGreaterThanOrEqual(10));
+  it('원시 색은 의미 토큰 목록에 없다', () => {
+    expect(semantic.has('--color-blue-700')).toBe(false);
+    expect(semantic.has('--color-base-white')).toBe(false);
+    expect(semantic.has('--color-bg-primary')).toBe(true);
+  });
   it.each(files)('$f: 하드코딩 색·px 리터럴 없음', ({ css }) => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
     expect(css).not.toMatch(/\b\d+(\.\d+)?px\b/);
