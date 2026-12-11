@@ -14,7 +14,7 @@ import { SEED_M10 } from './fixtures-m10';
 let t: TestDb;
 let tables: string[];
 /** bz_app이 tenant_id 열을 아예 읽을 수 없는(SELECT GRANT 없음) 테이블 = 행이 새지 않는다. 명시 목록과 같아야 한다. */
-const NO_APP_SELECT = ['app.outbox_event', 'app.tenant_counter', 'app.totp_reset_ticket'];
+const NO_APP_SELECT = ['app.outbox_event', 'app.tenant_counter', 'app.totp_reset_ticket', 'app.unclaimed_relay'];
 let unreadable: string[];
 beforeAll(async () => {
   t = await freshDb();
