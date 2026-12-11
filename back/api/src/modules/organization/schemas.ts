@@ -1,4 +1,4 @@
-// zod 요청·응답 스키마(OpenAPI 원천). 조직·팀·구성원 배치·참여 승인(0053), 1일 통계(0054).
+// zod 요청·응답 스키마(OpenAPI 원천). 조직·팀·구성원 배치·참여 승인(0057), 1일 통계(0058).
 import { JOIN_CODE_LENGTH, normalizeJoinCode, TENANT_ROLES } from '@inzent/shared';
 import { z } from 'zod';
 

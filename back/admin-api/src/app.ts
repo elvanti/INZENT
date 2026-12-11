@@ -19,6 +19,7 @@ import {
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db, Sql } from './db.js';
+import { registerCouponRoutes } from './coupons.js';
 import { registerEditRoutes } from './edit.js';
 
 export interface AppDeps {
@@ -407,6 +408,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     event: (q, req, operatorId, action, detail) => event(q, req, operatorId, action, detail),
     confirmCode,
     error: (status, code, message, issues) => new HttpError(status, code, message, issues),
+  });
+
+  registerCouponRoutes(app, {
+    read,
+    write: (req, fn) =>
+      deps.db.tx(async (q) => {
+        const op = await authed(req, q);
+        limit(undefined, `edit:${op.id}`, RATE.editPerOperator);
+        return fn(q, op);
+      }),
+    event: (q, req, operatorId, action, detail) => event(q, req, operatorId, action, detail),
+    error: (status, code, message) => new HttpError(status, code, message),
   });
 
   return app;

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  BarChart3,
   Building2,
   Calculator,
   CreditCard,
@@ -43,7 +44,8 @@ export const navItems: NavItem[] = [
   { key: 'home', label: '홈', href: '/', icon: Home, group: 'work' },
   { key: 'customers', label: '고객', href: '/customers', icon: Users, group: 'work' },
   { key: 'claims', label: '청구', href: '/claims', icon: FileText, group: 'work' },
-  // 보장분석·증권 바인더는 메뉴에서 뺐다(2026-12-09 사용자 결정). 화면은 고객 상세 탭·링크로 연다
+  { key: 'coverage', label: '보장분석', href: '/coverage', icon: BarChart3, group: 'work' },
+  // 증권 바인더는 메뉴에서 뺐다(2026-12-09 사용자 결정). 고객 상세 탭으로 연다
   { key: 'calc', label: '실손 계산기', href: '/calculator', icon: Calculator, group: 'tools' },
   { key: 'interest', label: '단리 계산기', href: '/tools/interest', icon: Percent, group: 'tools' },
   { key: 'disease', label: '질병코드 검색', href: '/tools/disease', icon: Stethoscope, group: 'tools' },

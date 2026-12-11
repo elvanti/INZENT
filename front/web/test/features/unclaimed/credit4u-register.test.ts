@@ -59,6 +59,17 @@ describe('내보험다보여 가입', () => {
     expect(afterCodef('register', reg, { code: 'CF-13343', message: '', extraMessage: '', data: {} }).notice).toContain('이메일');
   });
 
+  it('이미 가입된 주민번호(CF-12069)면 가입 대신 로그인 입력으로 보내고 그렇게 안내한다', () => {
+    const t = afterCodef('register', reg, {
+      code: 'CF-12069',
+      message: '',
+      extraMessage: '이미 가입된 주민등록번호입니다.',
+      data: {},
+    });
+    expect(t.step).toEqual({ kind: 'insurance', mode: 'login', needIdentity: false });
+    expect(t.notice).toContain('로그인해 주세요');
+  });
+
   it('이메일은 내보험다보여가 받는 도메인만', () => {
     expect(checkCredit4uEmail('a@naver.com')).toBeNull();
     expect(checkCredit4uEmail('a@kakao.com')).toBeNull();

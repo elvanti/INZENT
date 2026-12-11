@@ -4,7 +4,7 @@ import { affected, asRole, expectPgError, freshDb, type TestDb } from './harness
 import { AA, asUser, ctx, inTenant, OA, OB, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
 import { CODE_A, CODE_B, SEED_M10, TEAM_A } from './fixtures-m10';
 
-// 0053 조직·팀·구성원, 0054 1일 통계(설계 docs/superpowers/specs/2026-12-09-org-signup-design.md)
+// 0057 조직·팀·구성원, 0058 1일 통계(설계 docs/superpowers/specs/2026-12-09-org-signup-design.md)
 let t: TestDb;
 beforeAll(async () => {
   t = await freshDb();
@@ -253,7 +253,7 @@ describe('대표·관리자 여러 명(set_officer)', () => {
   });
 });
 
-describe('1일 통계(0054)', () => {
+describe('1일 통계(0058)', () => {
   it('구성원은 자기 조직만 읽고 쓰지 못한다. 배치는 같은 날을 덮어쓴다', async () => {
     expect(
       await inTenant(t.db, assistant, async (tx) => (await tx.execute(sql`select tenant_id from app.tenant_daily_stat`)).rows),

@@ -144,6 +144,13 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 '이 고객에게 아직 열린 링크가 있습니다. 회수한 뒤 새로 보내 주세요.',
               );
             if (pgCause(e).code === '42501') throw new HttpError(403, 'forbidden', '권한이 없습니다.');
+            // 0055: 내 쿠폰 - 열린 내 링크 < 1
+            if (pgCause(e).code === 'IZC01')
+              throw new HttpError(
+                409,
+                'coupon_insufficient',
+                '쿠폰이 없습니다. 조직 대표·관리자에게 쿠폰을 받은 뒤 보내 주세요.',
+              );
             throw e;
           });
         return reply.status(201).send({
@@ -273,11 +280,15 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             )[0];
             if (!c) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
             if (c.owner !== me) throw new HttpError(403, 'forbidden', '담당 설계사만 결정을 저장할 수 있습니다.');
-            const f = rowsOf(
-              await tx.execute(sql`select 1 from app.file_object where id = ${fileId} and deleted_at is null
+            const f = rowsOf<{ key: string | null }>(
+              await tx.execute(sql`select storage_key as key from app.file_object where id = ${fileId} and deleted_at is null
                                    and owner_user_id = ${me} and purpose::text = 'unclaimed_decisions'`),
             );
             if (!f.length) throw new HttpError(400, 'bad_file', '결정 묶음 파일이 아니거나 본인 파일이 아닙니다.');
+            // 등록만 하고 본문을 올리지 않은 파일로 참조를 바꾸면 이후 결정을 못 연다 → 기존 참조를 지킨다
+            const key = f[0]!.key;
+            if (!key || !(await deps.objectStore.exists(key)))
+              throw new HttpError(409, 'documents_not_uploaded', '아직 올리지 않은 파일입니다.');
             if (version === 0) {
               const r = rowsOf<{ version: number }>(
                 await tx.execute(sql`insert into app.unclaimed_decision_set (tenant_id, customer_id, file_id, updated_by)
@@ -309,14 +320,20 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       deps.db
         .anon((tx) => tx.execute(sql`select app.unclaimed_settle(${hashToken(token)}::bytea)`))
         .catch(() => app.log.warn({ unclaimedSettle: 'failed' }, 'unclaimed link settle failed'));
+    // 동의서 5종이 유효하지 않은 링크(0052): 링크는 쓸 수 있으니 닫지 않고 동의로 돌려보낸다
+    const CONSENT_REQUIRED = () =>
+      new HttpError(409, 'consent_required', '개인정보 처리 동의가 필요합니다. 동의한 뒤 다시 시도해 주세요.');
+    const rejected = async (e: unknown, token?: string): Promise<never> => {
+      const c = pgCause(e);
+      if (c.code === 'P0001') {
+        if (c.message?.includes('consent required')) throw CONSENT_REQUIRED();
+        if (token) await settle(token);
+        throw UNUSABLE();
+      }
+      throw e;
+    };
     const callDb = <T>(fn: Parameters<typeof deps.db.anon<T>>[0], token?: string) =>
-      deps.db.anon(fn).catch(async (e: unknown) => {
-        if (pgCause(e).code === 'P0001') {
-          if (token) await settle(token);
-          throw UNUSABLE();
-        }
-        throw e;
-      });
+      deps.db.anon(fn).catch((e: unknown) => rejected(e, token));
 
     app.post(
       '/public/unclaimed/open',
@@ -407,10 +424,11 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             );
           }, req.body.token);
           // 조회 기간은 서버가 정한다. 2way 도 1차 파라미터를 다시 보내야 해서 같이 덮어쓴다(고객 값은 무시)
+          // 심평원은 민감상병 포함(type 1, 기본은 미포함): 미청구·고지의무에 정신과 등 민감 진료도 봐야 한다(2026-12-09 사용자 결정, 민감정보 동의 범위)
           const body = {
             ...req.body.input,
             organization: ORGANIZATION[api],
-            ...(api === 'medical' && medicalRange(now())),
+            ...(api === 'medical' && { ...medicalRange(now()), type: '1' }),
           };
           try {
             return await codef.call(api, body);
@@ -612,11 +630,7 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               .catch(() => req.log.warn({ orphanCleanup: 'failed' }, 'unclaimed input orphan delete failed'));
           else
             req.log.warn({ orphanCleanup: 'skipped_unknown_outcome' }, 'unclaimed submit outcome unknown; object kept');
-          if (pgCause(e).code === 'P0001') {
-            await settle(b.token);
-            throw UNUSABLE();
-          }
-          throw e;
+          return rejected(e, b.token);
         }
         return { status: 'submitted' as const };
       },

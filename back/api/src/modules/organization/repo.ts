@@ -1,4 +1,4 @@
-// SQL만(0053 조직·팀·구성원, 0054 통계). tx를 첫 인자로 받고 PG 오류는 매핑하지 않는다(매핑은 service의 트랜잭션 경계).
+// SQL만(0057 조직·팀·구성원, 0058 통계). tx를 첫 인자로 받고 PG 오류는 매핑하지 않는다(매핑은 service의 트랜잭션 경계).
 // 권한·범위(팀장은 자기 팀)·순환·대표 유지의 최종 강제는 DB 함수·정책·트리거다.
 import { sql } from 'drizzle-orm';
 import { rowsOf, type Tx } from '../../db.js';
@@ -98,7 +98,7 @@ export async function updateOrg(tx: Tx, tenantId: string, p: { name?: string; ph
 }
 
 export async function rotateJoinCode(tx: Tx, tenantId: string, userId: string, code: string) {
-  // 코드 행이 없던 조직(0053 이전 개인 조직 등)은 새로 넣는다
+  // 코드 행이 없던 조직(0057 이전 개인 조직 등)은 새로 넣는다
   const r =
     await tx.execute(sql`insert into app.tenant_join_code (tenant_id, code, rotated_by) values (${tenantId}, ${code}, ${userId})
       on conflict (tenant_id) do update set code = excluded.code, rotated_by = excluded.rotated_by, rotated_at = now()

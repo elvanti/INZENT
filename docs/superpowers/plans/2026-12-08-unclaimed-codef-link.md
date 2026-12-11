@@ -327,7 +327,7 @@ export interface UnclaimedSubmission {
 - [ ] **Step 3: 구현**
   - 보안문자 이미지는 `data:image/png;base64,…`로 보여 준다(CSP `img-src data:` 허용 확인함).
   - 휴대폰 화면 폭을 기준으로 한다.
-- [ ] **Step 4: 통과 확인.** `pnpm exec vitest run front/web/test/unclaimed-*`, `pnpm --filter @inzent/web typecheck`
+- [ ] **Step 4: 통과 확인.** `pnpm exec vitest run front/web/test/features/unclaimed/`, `pnpm --filter @inzent/web typecheck`
 - [ ] **Step 5: 커밋** `feat(web): 미청구 조회 고객 링크 화면`
 
 ### Task 9: 설계사 화면 `/customers/:id/unclaimed`
@@ -363,7 +363,7 @@ export interface UnclaimedSubmission {
   - [청구]는 위 URL로 이동한다.
   - ClaimEdit 프리필: `?insurer=가나손해보험&accidentDate=2024-05-15`가 사고일·보험사 칸에 들어간다.
 - [ ] **Step 3: 구현**
-- [ ] **Step 4: 통과 확인.** `pnpm exec vitest run front/web/test/unclaimed-*`, 청구 편집 테스트, `pnpm --filter @inzent/web typecheck`, `pnpm exec eslint front/web/src/features/unclaimed`
+- [ ] **Step 4: 통과 확인.** `pnpm exec vitest run front/web/test/features/unclaimed/`, 청구 편집 테스트, `pnpm --filter @inzent/web typecheck`, `pnpm exec eslint front/web/src/features/unclaimed`
 - [ ] **Step 5: 커밋** `feat(web): 미청구 보험금 찾기 설계사 화면(링크·두 목록·청구/해당 없음)`
 
 ### Task 10: 전체 검증

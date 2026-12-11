@@ -233,7 +233,7 @@ describe('역할 변경 규칙 canChangeMemberRole(R03a, #19 B1·D-030 2)', () =
       reason: 'owner_transfer_only',
     });
   });
-  it('팀장 역할은 이 경로로 주거나 뺄 수 없다(팀장 임명으로만, 0053)', () => {
+  it('팀장 역할은 이 경로로 주거나 뺄 수 없다(팀장 임명으로만, 0057)', () => {
     expect(check('owner', 'planner', 'team_lead')).toEqual({ allowed: false, reason: 'team_lead_appoint_only' });
     expect(check('owner', 'team_lead', 'planner')).toEqual({ allowed: false, reason: 'team_lead_appoint_only' });
     expect(check('admin', 'team_lead', 'assistant')).toEqual({ allowed: false, reason: 'team_lead_appoint_only' });

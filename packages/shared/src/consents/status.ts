@@ -105,8 +105,19 @@ export function resolveConsentStatus(
   if (!record.granted) return { ...base, state: 'refused', issues: [] };
   if (record.revokedAt && t(record.revokedAt) <= n) return { ...base, state: 'revoked', issues: [] };
   if (record.expiresAt && t(record.expiresAt) <= n) return { ...base, state: 'expired', issues: [] };
-  // 지금 버전이 재동의를 요구하는 개정이면 이전 버전 동의로는 유효하지 않다
-  if (outdated && (options.requireCurrentVersion || current?.requiresReconsent)) {
+  // 받은 문서 뒤에 시행된 재동의 요구 개정이 하나라도 있으면 이전 버전 동의로는 유효하지 않다
+  // (그 뒤 개정이 재동의를 요구하지 않아도 기준은 마지막 재동의 개정이다. legal.ts·DB 0052 와 같은 규칙)
+  const upto = current ? t(current.effectiveAt) : n;
+  const reconsentAfter =
+    document !== undefined &&
+    documents.some(
+      (d) =>
+        d.consentType === consentType &&
+        d.requiresReconsent &&
+        t(d.effectiveAt) > t(document.effectiveAt) &&
+        t(d.effectiveAt) <= upto,
+    );
+  if (outdated && (options.requireCurrentVersion || reconsentAfter)) {
     return {
       ...base,
       state: 'invalid',

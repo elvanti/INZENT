@@ -12,6 +12,7 @@ import {
   parseDecisions,
   type DecisionChanges,
   type DecisionSet,
+  type PolicyEndChanges,
 } from './model/decisions';
 
 const NO_KEY = '이 기기의 암호 키가 없어 결정을 저장할 수 없습니다. 보안 설정에서 기기를 등록해 주세요.';
@@ -66,6 +67,7 @@ export function saveDecisions(
   customerId: string,
   base: SavedDecisions,
   changes: DecisionChanges,
+  ends: PolicyEndChanges = {},
 ): Flow<SavedDecisions> {
   return async (dispatch, getState) => {
     const me = selectSession(getState()).me!;
@@ -83,11 +85,11 @@ export function saveDecisions(
       return { set, version: r.version };
     };
     try {
-      return await write(applyChanges(base.set, changes), base.version);
+      return await write(applyChanges(base.set, changes, ends), base.version);
     } catch (e) {
       if (errorOf(e).status !== 409) throw e;
       const fresh = await dispatch(loadDecisions(customerId));
-      return write(applyChanges(fresh.set, changes), fresh.version);
+      return write(applyChanges(fresh.set, changes, ends), fresh.version);
     }
   };
 }

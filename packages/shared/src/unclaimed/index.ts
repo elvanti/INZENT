@@ -10,13 +10,14 @@ export {
   ruleFor,
 } from './domain/rules.js';
 export { findUnclaimed } from './domain/find.js';
+export { decisionKeysOf } from './domain/evaluate.js';
 export { normalizeInsurerName } from './domain/match-paid.js';
 export type * from './application/ports.js';
 export { findUnclaimedForCustomer } from './application/find-unclaimed-for-customer.js';
 export { fromHira, hiraPdfSource } from './adapters/hira-pdf.js';
 export { codefHiraHistory, fromCodefHira } from './adapters/codef-hira.js';
 export type { CodefHiraData } from './adapters/codef-hira.js';
-export { fromCodefCredit4u, tidyPolicies } from './adapters/codef-credit4u.js';
+export { fromCodefCredit4u, lacksSilsonPeriods, tidyPolicies } from './adapters/codef-credit4u.js';
 export type { CodefCredit4uData } from './adapters/codef-credit4u.js';
 export { contractsToCoveragePolicies, fromCodefContracts, isActiveStatus } from './adapters/codef-contracts.js';
 export type {

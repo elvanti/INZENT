@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bearer, PW, startTestApp, type TestApp } from './support';
 
-// 조직 가입(만들기·참여)·코드 미리보기·승인 대기·일괄 승인·팀·팀장·배치·직책·통계(0053·0054, modules/organization).
+// 조직 가입(만들기·참여)·코드 미리보기·승인 대기·일괄 승인·팀·팀장·배치·직책·통계(0057·0058, modules/organization).
 vi.setConfig({ testTimeout: 60_000 });
 let t: TestApp;
 beforeAll(async () => {

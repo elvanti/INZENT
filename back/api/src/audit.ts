@@ -35,7 +35,7 @@ export type AuditAction =
   | 'delivery_record'
   | 'fax_setting'
   | 'support_access'
-  // 조직·팀(0053)
+  // 조직·팀(0057)
   | 'join_request'
   | 'join_approve'
   | 'join_reject'

@@ -43,7 +43,7 @@ export const RBAC_PERMISSIONS = Object.freeze({
   'audit.read': p('감사 로그 전체 열람', 'tenant'),
   'audit.read_self': p('내 감사 로그 열람', 'tenant'),
   'usage.read': p('사용량 조회', 'tenant'),
-  // 조직·팀(0053, 설계 docs/superpowers/specs/2026-12-09-org-signup-design.md §2). "자기 팀" 범위는 DB 함수·정책이 본다
+  // 조직·팀(0057, 설계 docs/superpowers/specs/2026-12-09-org-signup-design.md §2). "자기 팀" 범위는 DB 함수·정책이 본다
   'join_code.read': p('조직 코드·가입 링크 보기', 'tenant'),
   'join_code.rotate': p('조직 코드 다시 발급', 'tenant'),
   'team.manage': p('팀 만들기·지우기', 'tenant'),

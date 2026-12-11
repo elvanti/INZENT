@@ -1,4 +1,4 @@
-import type { UnclaimedCandidate } from '@inzent/shared';
+import { decisionKeysOf, type UnclaimedCandidate } from '@inzent/shared';
 import { Badge, Button } from '@inzent/ui';
 import styles from './ResultLists.module.css';
 
@@ -37,51 +37,56 @@ export function EventGroup({
   const reasons = [...new Set(items.flatMap((c) => c.reasons))];
   return (
     <li className={styles.card} role="group" aria-label={`${e.date} ${e.provider}`}>
-      <div className={styles.head}>
-        <strong>
-          {e.date} {e.provider} {care}
-          {e.careType === 'inpatient' && e.days > 0 ? ` ${e.days}일` : null}
-        </strong>
-        {items.some((c) => c.urgent) ? <Badge tone="warning">기한 임박</Badge> : null}
-      </div>
-      <p className={styles.meta}>
-        특약 {items.length}개{known.length > 0 ? ` · 예상 합계 ${won(known.reduce((a, b) => a + b, 0))}` : null} · 기한{' '}
-        {deadline}
-        {e.diseaseName ? ` · ${e.diseaseName}` : null}
-      </p>
-      {reasons.length > 0 ? (
-        <ul className={styles.notes} aria-label="근거">
-          {reasons.map((r) => (
-            <li key={r}>{r}</li>
+      {/* 진료가 많으면 펼친 특약이 화면을 덮는다: 진료 한 줄만 보이고 눌러서 근거·특약을 연다 */}
+      <details className={styles.eventFold}>
+        <summary className={styles.eventSummary}>
+          <div className={styles.head}>
+            <strong>
+              {e.date} {e.provider} {care}
+              {e.careType === 'inpatient' && e.days > 0 ? ` ${e.days}일` : null}
+            </strong>
+            {items.some((c) => c.urgent) ? <Badge tone="warning">기한 임박</Badge> : null}
+          </div>
+          <p className={styles.meta}>
+            특약 {items.length}개{known.length > 0 ? ` · 예상 합계 ${won(known.reduce((a, b) => a + b, 0))}` : null} ·
+            기한 {deadline}
+            {e.diseaseName ? ` · ${e.diseaseName}` : null}
+          </p>
+        </summary>
+        {reasons.length > 0 ? (
+          <ul className={styles.notes} aria-label="근거">
+            {reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        ) : null}
+        <ul className={styles.riders}>
+          {items.map((c) => (
+            <li key={c.key} className={styles.rider} aria-label={`${insurerOf(c.policyId)} ${c.label}`}>
+              <div className={styles.riderText}>
+                <span>
+                  <span className={styles.insurer}>{insurerOf(c.policyId)}</span> {c.label}
+                </span>
+                <span className={styles.meta}>
+                  {classOf(c) ? `${classOf(c)}종 수술비 · ` : null}
+                  {c.estimate.amount !== null ? `예상 ${won(c.estimate.amount)}` : '금액 확인 필요'}
+                  {c.checks.length > 0 ? ` · 확인할 것: ${c.checks.join(', ')}` : null}
+                </span>
+              </div>
+              {statusOf(c) ? <Badge tone="warning">{statusOf(c)}</Badge> : null}
+              {decisionKeysOf(c).some((k) => claimed.has(k)) ? <Badge tone="success">청구 작성함</Badge> : null}
+              <div className={styles.actions}>
+                <Button disabled={busy} onClick={() => onClaim(c)}>
+                  청구
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={() => onDismiss(c)}>
+                  해당 없음
+                </Button>
+              </div>
+            </li>
           ))}
         </ul>
-      ) : null}
-      <ul className={styles.riders}>
-        {items.map((c) => (
-          <li key={c.key} className={styles.rider} aria-label={`${insurerOf(c.policyId)} ${c.label}`}>
-            <div className={styles.riderText}>
-              <span>
-                <span className={styles.insurer}>{insurerOf(c.policyId)}</span> {c.label}
-              </span>
-              <span className={styles.meta}>
-                {classOf(c) ? `${classOf(c)}종 수술비 · ` : null}
-                {c.estimate.amount !== null ? `예상 ${won(c.estimate.amount)}` : '금액 확인 필요'}
-                {c.checks.length > 0 ? ` · 확인할 것: ${c.checks.join(', ')}` : null}
-              </span>
-            </div>
-            {statusOf(c) ? <Badge tone="warning">{statusOf(c)}</Badge> : null}
-            {claimed.has(c.key) ? <Badge tone="success">청구 작성함</Badge> : null}
-            <div className={styles.actions}>
-              <Button disabled={busy} onClick={() => onClaim(c)}>
-                청구
-              </Button>
-              <Button variant="secondary" disabled={busy} onClick={() => onDismiss(c)}>
-                해당 없음
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      </details>
     </li>
   );
 }

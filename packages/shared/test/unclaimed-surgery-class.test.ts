@@ -54,6 +54,9 @@ describe('riderClassOf', () => {
     ['1~5종수술비', null],
     ['3종질병수술', 3],
     ['질병수술비', null],
+    ['질병1종~5종수술비', null],
+    ['질병1~3종수술비', null],
+    ['1~5종수술특약(3종)', 3],
   ] as const)('%s → %s', (name, cls) => {
     expect(riderClassOf(name)).toBe(cls);
   });

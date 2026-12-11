@@ -19,6 +19,7 @@ import { claimPartyRoutes } from './modules/claim-parties/index.js';
 import { claimRoutes } from './modules/claims/routes.js';
 import { consentRoutes } from './modules/consents/routes.js';
 import { customerRecordRoutes } from './modules/customer-records/routes.js';
+import { couponRoutes } from './modules/coupons/index.js';
 import { customerRoutes } from './modules/customers/routes.js';
 import { deviceEnrollmentRoutes } from './modules/devices/enrollment.js';
 import { deviceRoutes } from './modules/devices/routes.js';
@@ -119,6 +120,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(consentRoutes(opts.auth));
         await v1.register(signingRoutes(opts.auth));
         await v1.register(unclaimedRoutes(opts.auth));
+        await v1.register(couponRoutes(opts.auth));
         await v1.register(memberRoutes(opts.auth));
         await v1.register(organizationRoutes(opts.auth));
         await v1.register(insurerRoutes(opts.auth));

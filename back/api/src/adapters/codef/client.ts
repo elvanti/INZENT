@@ -1,5 +1,34 @@
 // 코드에프(CODEF) 호출 어댑터. 요청 본문에는 주민번호·인증 정보가 실리므로 본문·토큰·클라이언트 비밀·응답 본문은
 // 로그와 오류 문구에 싣지 않는다(오류는 이유 하나만).
+import { createPublicKey } from 'node:crypto';
+
+/**
+ * 이 서비스 CODEF 계정의 RSA 공개키(마이페이지 키 관리의 public_key, 데모·정식 공용). 비밀이 아니라 저장소에 둔다.
+ * BZ_CODEF_PUBLIC_KEY 가 없거나 RSA 공개키로 읽히지 않으면 이 값을 쓴다(2026-12-09: 스테이징 env 값이 잘려 조회가 꺼졌다)
+ */
+export const CODEF_PUBLIC_KEY =
+  'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvAU1m/KvUEaVsQXF12/XxGVqcopx4cGPPNRm5Y/5+q5BePdO05fXkjoYRl97w3eI4I5ycnz0oBwAwuCq1MiR+4/5UettbYkRVbXwIgJs5g/53fJWwcueZDv+osEd8D5NVRkEdvBtE6yDv58U+vd0mKZt8DMWu/0vAmbQEqzK91BaGsiP2MaQvqMxLw1Pp5Ih1xpUSXeWVLtLcQwc+z+0kxSFlnBkg37rwFSo8Vm4KjoLkiYxIxlNUY/xyGemWwg3/MvbWvaN4yrQOodLZnBiUHPjDJ/GD8o9z+j2ymnudMpgTHZ4KLt07MnWzM1zVDtyBilojteqpKo156jpntLhDwIDAQAB';
+
+/**
+ * 서버 env 의 CODEF 공개키를 브라우저가 읽는 SPKI base64 로 바꾼다. 붙여 넣을 때 섞이는 PEM 머리줄·줄바꿈(글자 그대로의 \\n 포함)·
+ * 따옴표를 걷고, PKCS#1(RSAPublicKey)도 받는다. RSA 공개키가 아니면 null(미청구 조회를 끈다)
+ */
+export function codefPublicKeySpki(raw: string): string | null {
+  const b64 = raw
+    .replace(/-----(BEGIN|END) [A-Z ]+-----/g, '')
+    .replace(/\\[nr]/g, '')
+    .replace(/["'\s]/g, '');
+  const der = Buffer.from(b64, 'base64');
+  for (const type of ['spki', 'pkcs1'] as const) {
+    try {
+      const k = createPublicKey({ key: der, format: 'der', type });
+      if (k.asymmetricKeyType === 'rsa') return k.export({ format: 'der', type: 'spki' }).toString('base64');
+    } catch {
+      // 다음 형식으로
+    }
+  }
+  return null;
+}
 
 export type CodefApi = 'medical' | 'insurance' | 'register';
 export interface CodefResult {

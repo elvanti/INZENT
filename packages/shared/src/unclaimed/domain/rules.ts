@@ -181,12 +181,12 @@ const fractureRule = (group: DiagnosisGroupId): RiderRule => ({
   waitingDays: null,
   reduction: null,
 });
-const classSurgery: RiderRule = {
+const classSurgery = (cause: 'disease' | 'injury'): RiderRule => ({
   kind: 'surgery',
-  cause: 'disease',
+  cause,
   excludeNames: [],
   alwaysCheck: SURGERY_CLASS_CHECK,
-};
+});
 
 /** 설계 §5.4 표의 코드만 둔다. 없는 코드는 판정하지 않는다. */
 export const RIDER_RULES: Readonly<Record<string, RiderRule>> = {
@@ -207,22 +207,11 @@ export const RIDER_RULES: Readonly<Record<string, RiderRule>> = {
   SRG_12: { kind: 'surgery', cause: 'injury', excludeNames: [], alwaysCheck: null },
   SRG_01: { kind: 'surgery', cause: 'disease', excludeNames: ['백내장', '대장용종', '용종절제'], alwaysCheck: null },
   ...Object.fromEntries(
-    [
-      'SRG_02',
-      'SRG_03',
-      'SRG_05',
-      'SRG_06',
-      'SRG_07',
-      'SRG_08',
-      'SRG_09',
-      'SRG_10',
-      'SRG_11',
-      'SRG_13',
-      'SRG_14',
-      'SRG_15',
-      'SRG_16',
-      'SRG_17',
-    ].map((c) => [c, classSurgery]),
+    ['SRG_02', 'SRG_03', 'SRG_05', 'SRG_06', 'SRG_07', 'SRG_08', 'SRG_09'].map((c) => [c, classSurgery('disease')]),
+  ),
+  // 상해 수술비(병원 등급별)·상해 종수술비
+  ...Object.fromEntries(
+    ['SRG_10', 'SRG_11', 'SRG_13', 'SRG_14', 'SRG_15', 'SRG_16', 'SRG_17'].map((c) => [c, classSurgery('injury')]),
   ),
   HSP_03: { kind: 'inpatient_daily', cause: 'injury' },
   HSP_05: { kind: 'inpatient_daily', cause: 'disease' },

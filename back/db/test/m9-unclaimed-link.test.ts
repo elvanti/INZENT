@@ -2,10 +2,15 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { affected, asRole, expectPgError, freshDb, SLOW, type TestDb } from './harness';
 import { AA, asUser, ctx, DA1, DA2, inTenant, KA, OB, P256, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
-import { CA1, CA2, SEED_M3 } from './fixtures-m3';
+import { CA1, CA2, DOC, SEED_M3 } from './fixtures-m3';
 
 // 0049: 미청구 조회 링크(고객 공개 경로, 토큰만)와 고객별 결정 묶음.
 let t: TestDb;
+const u = (x: string) => `00000000-0000-4000-8000-0000000000${x}`;
+const MORE_DOCS = { unique_id: u('e2'), sensitive: u('e3'), third_party: u('e4'), claim_delegation: u('e5') };
+const ALL_DOCS = [DOC, ...Object.values(MORE_DOCS)];
+const consent = (h: Buffer) =>
+  app((tx) => tx.execute(sql`select app.unclaimed_consent(${h}::bytea, ${`{${ALL_DOCS.join(',')}}`}::uuid[])`));
 const H = (b: string) => Buffer.from(b.repeat(32), 'hex');
 const app = <T>(fn: Parameters<typeof asRole<T>>[2]) => asRole<T>(t.db, 'bz_app', fn);
 const planner = <T>(fn: Parameters<typeof inTenant<T>>[2]) => inTenant<T>(t.db, ctx(TA, PA, 'planner'), fn);
@@ -13,6 +18,15 @@ beforeAll(async () => {
   t = await freshDb();
   for (const s of [SEED_M2, SEED_M3]) await t.pg.exec(s);
   await t.pg.query(`update app.customer set birth_date = '1990-01-01' where id in ($1, $2)`, [CA1, CA2]);
+  // 0055: 링크 1개에 쿠폰 1장(쿠폰 규칙 자체는 m9-unclaimed-coupon 이 본다)
+  await t.pg.query(`insert into app.coupon_wallet (tenant_id, user_id, balance) values ($1, $2, 100)`, [TA, PA]);
+  // 0052: 중계·제출은 동의서 5종이 유효할 때만 받는다 — 수집·이용(DOC)은 fixture, 나머지 4종을 넣는다
+  for (const [type, id] of Object.entries(MORE_DOCS))
+    await t.pg.query(
+      `insert into ref.consent_document (id, consent_type, version, body_sha256, body_object_key, body_text, effective_at)
+       values ($1, $2, 'v1', sha256(convert_to($3, 'UTF8')), $4, $3, '2026-01-01')`,
+      [id, type, `${type} 본문`, `seed:legal/${type}/v1`],
+    );
 }, 60_000);
 afterAll(async () => {
   await t.pg.close();
@@ -56,6 +70,10 @@ describe('미청구 조회 링크 공개 경로(0049)', () => {
     // 확인된 링크는 틀린 날짜로도 시도가 줄거나 잠기지 않는다(감사도 더 남기지 않는다 — 제출 테스트의 감사 순서가 확인한다)
     for (let i = 0; i < 2; i++) expect(await verify(tok, '1991-01-01')).toEqual({ ok: true, status: 'opened', remaining_attempts: 1 });
     expect(await statusOf(tok)).toBe('opened');
+    // 0052: 확인했어도 동의서 5종이 유효하지 않으면 중계·제출 불가(화면을 건너뛴 직접 호출)
+    await expectPgError(countCall(tok, 'medical'), 'P0001');
+    await expectPgError(submit(tok), 'P0001');
+    await consent(tok);
   });
 
   // 0050: 1차 6회(본인인증 필요 시 화면이 바로 다시 불러 한 번 로그인에 2회를 쓴다)
@@ -83,7 +101,7 @@ describe('미청구 조회 링크 공개 경로(0049)', () => {
     await expectPgError(countCall(tok, 'insurance'), 'P0001');
     await expectPgError(submit(tok), 'P0001');
     const audit = await t.pg.query<{ a: string }>(`select action a from audit.audit_log where entity_type = 'unclaimed_request' order by id`);
-    expect(audit.rows.map((x) => x.a)).toEqual(['unclaimed_open', ...Array(5).fill('unclaimed_verify'), 'unclaimed_submit']);
+    expect(audit.rows.map((x) => x.a)).toEqual(['unclaimed_open', ...Array(5).fill('unclaimed_verify'), 'unclaimed_consent', 'unclaimed_submit']);
     // 설계사는 제출 파일 id 를 읽는다(토큰 해시는 못 읽는다)
     const seen = await planner(async (tx) => (await tx.execute<{ f: string }>(sql`select input_file_id::text f from app.unclaimed_request where customer_id = ${CA1}`)).rows);
     expect(seen.length).toBe(1);

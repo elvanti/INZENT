@@ -36,7 +36,7 @@
 
 | 무엇 | CODEF API | 로그인 | 엔진 입력 |
 |---|---|---|---|
-| 진료 내역 | 심평원 내진료정보열람 `POST /v1/kr/public/hw/hira-list/my-medical-information`(기관 0020) | 간편인증(`loginType "5"`). 이름·주민번호·휴대폰을 넣고 고객이 앱에서 승인한다 | 기본진료 → `MedicalVisit`(본인부담 `resDeductibleAmt`). 세부진료 → `MedicalProcedure`(`classifySurgery`) |
+| 진료 내역 | 심평원 내진료정보열람 `POST /v1/kr/public/hw/hira-list/my-medical-information`(기관 0020) | 휴대폰 문자(`loginType "2"`·`loginTypeLevel "1"`·`authMethod "0"`, 기본, 보안문자 자동인식 `secureNoYN "1"`) 또는 간편인증(`loginType "5"`, 통신사 PASS 는 telecom 0~2). 민감상병 포함(`type "1"`, 서버가 덮어씀, 2026-12-09) | 기본진료 → `MedicalVisit`(본인부담 `resDeductibleAmt`). 세부진료 → `MedicalProcedure`(`classifySurgery`) |
 | 계약·특약 + 실손 지급 | 내보험다보여 계약정보 `POST /v1/kr/insurance/0001/credit4u/contract-info`, `type "0"` | **아이디 로그인만** 된다(간편인증 로그인 없음). 이어서 보안문자, 필요하면 SMS/PASS 본인인증(최초·1년마다) | 정액형·실손형 계약 → `UnclaimedPolicy`. 실손형 지급내역(`resActualLossPaymentList`) → `PaidRecord` |
 | 내보험다보여 가입 | `POST /v1/kr/insurance/0001/credit4u/register` | 휴대폰 본인인증(SMS/PASS) + 새 아이디·비밀번호·이메일 | — (가입 뒤 계약정보 조회로 이어짐) |
 

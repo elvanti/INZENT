@@ -30,7 +30,7 @@ const RIDER: { value: 'yes' | 'no'; label: string }[] = [
   { value: 'yes', label: '가입' },
   { value: 'no', label: '미가입' },
 ];
-type Amounts = Record<'covered' | 'pharmacy' | SilsonNonCoveredKind, string>;
+type Amounts = Record<'covered' | 'pharmacy' | 'coveredTotal' | SilsonNonCoveredKind, string>;
 const toWon = (s: string) => (s.trim() === '' ? 0 : Number(s));
 
 /** 실손 예상 보험금 계산기(UX-31). 입력은 브라우저 안에서만 계산하고 저장·전송하지 않는다. */
@@ -43,6 +43,7 @@ export function IndemnityCalcPage() {
   const [amounts, setAmounts] = useState<Amounts>({
     covered: '',
     pharmacy: '',
+    coveredTotal: '',
     general: '',
     manual: '',
     injection: '',
@@ -60,6 +61,8 @@ export function IndemnityCalcPage() {
         pharmacySelfPay: careType === 'outpatient' ? toWon(amounts.pharmacy) : 0,
         hasNonCoveredRider: rider === 'yes',
         gen5Severe: generation === 'gen5' && severity === 'severe',
+        // 5세대 통원: 급여 총액을 넣으면 실제 건강보험 부담률로, 비우면 종별 추정률로 계산
+        coveredTotal: generation === 'gen5' && careType === 'outpatient' ? toWon(amounts.coveredTotal) : undefined,
         nonCovered: SILSON_NONCOVERED_KINDS.map((kind) => ({ kind, amount: toWon(amounts[kind]) })).filter(
           (n) => n.amount !== 0,
         ),
@@ -125,6 +128,9 @@ export function IndemnityCalcPage() {
           <div className={styles.amounts}>
             {field('covered', '급여 본인부담금(원)')}
             {careType === 'outpatient' ? field('pharmacy', '처방조제(약국) 본인부담금(원)') : null}
+            {generation === 'gen5' && careType === 'outpatient'
+              ? field('coveredTotal', '외래+처방 급여 총액(공단부담+본인부담, 원, 모르면 비움)')
+              : null}
             {SILSON_NONCOVERED_KINDS.map((k) => field(k, `${SILSON_NONCOVERED_LABELS[k]}(원)`))}
           </div>
         </div>

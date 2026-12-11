@@ -79,6 +79,50 @@ describe('/unclaimed', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('지금은 조회할 수 없습니다');
   });
 
+  it('CODEF 공개키가 깨져 비밀번호를 암호화하지 못하면 네트워크 오류가 아니라 조회할 수 없다고 안내하고 보내지 않는다', async () => {
+    const api = fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true, codefPublicKey: '-----BEGIN PUBLIC KEY-----' })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': () => ok(HIRA),
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    fireEvent.change(await screen.findByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호/), { target: { value: 'Test!pass_123' } });
+    fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
+    expect(await screen.findByText('지금은 조회할 수 없습니다. 담당 설계사에게 알려 주세요.')).toBeTruthy();
+    expect(screen.queryByText(/네트워크를 확인해 주세요/)).toBeNull();
+    expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/insurance')).toBe(false);
+  });
+
+  it('내보험다보여 가입은 비밀번호 확인이 비밀번호와 같아야 보낸다', async () => {
+    const api = fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': () => ok(HIRA),
+      'POST /v1/public/unclaimed/register': () => [200, { code: 'CF-03002', message: '', extraMessage: '', data: { continue2Way: true, jobIndex: 0, threadIndex: 0, jti: 'j', twoWayTimestamp: 1, extraInfo: { reqSMSAuthNo: 'true' } } }],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '계정이 없어요' }));
+    fireEvent.change(screen.getByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호 \(/), { target: { value: 'Qz7!Wm4#Rp' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호 확인/), { target: { value: 'Qz7!Wm4#Rq' } });
+    fireEvent.change(screen.getByLabelText(/^이메일/), { target: { value: 'hong@naver.com' } });
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByText('비밀번호 확인이 비밀번호와 다릅니다.')).toBeTruthy();
+    expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/register')).toBe(false);
+    fireEvent.change(screen.getByLabelText(/^비밀번호 확인/), { target: { value: 'Qz7!Wm4#Rp' } });
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/public/unclaimed/register')).toBe(true));
+  });
+
   it('진료 내역·보험 계약 조회 → 설계사 기기 키로 암호화 제출 → 완료 문구, 비밀번호·주민번호 뒷자리는 CODEF 공개키 암호문', async () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
@@ -122,7 +166,8 @@ describe('/unclaimed', () => {
     const med = api.calls.find((c) => c.key === 'POST /v1/public/unclaimed/medical')!.body as {
       input: Record<string, unknown>;
     };
-    expect(med.input).toMatchObject({ loginType: '5', userName: '홍길동', identity: '9001011234567', phoneNo: '01000000000' });
+    // 기본 인증 방법은 휴대폰 문자(loginType 2·loginTypeLevel 1·authMethod 0)
+    expect(med.input).toMatchObject({ loginType: '2', loginTypeLevel: '1', authMethod: '0', userName: '홍길동', identity: '9001011234567', phoneNo: '01000000000' });
     const ins = api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/insurance').map((c) => (c.body as { input: Record<string, string> }).input);
     expect(ins[0]!.identity).toBeUndefined();
     expect(rsaOpen(ins[0]!.password!)).toBe('Test!pass_123');
@@ -147,6 +192,19 @@ describe('/unclaimed', () => {
     expect(body.medical.range.to.slice(0, 4) - body.medical.range.from.slice(0, 4)).toBe(5);
     expect(body.insurance.payments).toEqual([]);
     await waitFor(() => expect(screen.queryByLabelText(/^비밀번호/)).toBeNull());
+  });
+
+  it('확인하는 사이 링크가 만료되면 생년월일 오류가 아니라 만료 안내로 닫는다', async () => {
+    fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened()],
+      'POST /v1/public/unclaimed/verify': () => [200, { ok: false, status: 'expired', remainingAttempts: 0 }],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^생년월일/), { target: { value: '1990-01-01' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    expect(await screen.findByText(/링크 유효 기간이 지났습니다/)).toBeTruthy();
+    expect(screen.queryByText(/생년월일이 맞지 않습니다/)).toBeNull();
+    expect(screen.queryByLabelText(/^생년월일/)).toBeNull();
   });
 
   it('생년월일 확인 뒤 동의 5종: 전체 동의 전에는 못 넘어가고, 본문을 펼쳐 볼 수 있고, 동의하면 본 문서 id 를 보내고 조회로', async () => {
@@ -201,5 +259,24 @@ describe('/unclaimed', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('동의서가 바뀌었습니다');
     await waitFor(() => expect(api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/consent-documents').length).toBe(2));
     expect(screen.getByRole('checkbox', { name: /^전체 동의/ }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('서버가 동의 필요(409 consent_required)로 조회를 거절하면 동의 화면으로 돌아가 안내한다', async () => {
+    let n = 0;
+    fakeApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: n++ === 0, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': () => [
+        409,
+        { error: { code: 'consent_required', message: '개인정보 처리 동의가 필요합니다. 동의한 뒤 다시 시도해 주세요.' } },
+      ],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    expect(await screen.findByRole('checkbox', { name: /^전체 동의/ })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('동의가 필요합니다');
   });
 });

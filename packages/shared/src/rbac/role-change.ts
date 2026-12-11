@@ -36,7 +36,7 @@ export function canChangeMemberRole(input: {
   if (!isTenantRole(targetCurrentRole) || !isTenantRole(nextRole)) return { allowed: false, reason: 'unknown_role' };
   if (actorUserId === targetUserId) return { allowed: false, reason: 'self_change' };
   if (targetCurrentRole === 'owner' || nextRole === 'owner') return { allowed: false, reason: 'owner_transfer_only' };
-  // 팀장은 팀 임명(app.appoint_team_lead)으로만 주고 뺀다(0053 membership_guard 와 같다)
+  // 팀장은 팀 임명(app.appoint_team_lead)으로만 주고 뺀다(0057 membership_guard 와 같다)
   if (targetCurrentRole === 'team_lead' || nextRole === 'team_lead')
     return { allowed: false, reason: 'team_lead_appoint_only' };
   if (actorRole === 'admin' && !(ADMIN_MANAGED.includes(targetCurrentRole) && ADMIN_MANAGED.includes(nextRole)))

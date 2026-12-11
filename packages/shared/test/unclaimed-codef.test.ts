@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { createCoverageMatcher } from '../src/coverage-analysis/match.js';
 import { SAMPLE_COVERAGE_MASTER } from '../src/coverage-analysis/master-sample.js';
 import {
+  findUnclaimed,
   fromCodefCredit4u,
   tidyPolicies,
+  lacksSilsonPeriods,
   codefHiraHistory,
   fromCodefHira,
   normalizeInsurerName,
   type CodefCredit4uData,
   type CodefHiraData,
+  type MedicalVisit,
 } from '../src/unclaimed/index.js';
 
 const line = (o: Partial<NonNullable<CodefHiraData['resBasicTreatList']>[number]> = {}) => ({
@@ -220,6 +223,98 @@ describe('fromCodefCredit4u', () => {
     expect(policies[0]).toMatchObject({ startDate: '2020-01-01', endDate: '2025-01-01' });
   });
 
+  it('가려진 증권번호·같은 회사·같은 가입일 계약이 둘이면 상품명으로 가른다(안 겹치는 계약 id 는 그대로)', () => {
+    const { policies } = run({
+      resFlatRateContractList: [flat(), flat({ resInsuranceName: '테스트암' }), flat({ resPolicyNumber: '34****' })],
+    });
+    const ids = policies.map((p) => p.policyId);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids).toEqual([
+      'credit4u:가나손해보험|12****|2023-03-01|테스트건강',
+      'credit4u:가나손해보험|12****|2023-03-01|테스트암',
+      'credit4u:가나손해보험|34****|2023-03-01',
+    ]);
+    expect(policies[0]!.riders[0]!.riderId).toBe('credit4u:가나손해보험|12****|2023-03-01|테스트건강#1');
+    // 상품명까지 같으면 만기·보험료로 가르고, 응답 순서가 바뀌어도 같은 계약은 같은 id
+    const a = flat({ commEndDate: '20401231', resPremium: '30,000' });
+    const b = flat({ commEndDate: '20991231', resPremium: '50,000', resCoverageLists: [cover({ resCoverageName: '질병입원일당' })] });
+    const idOf = (list: ReturnType<typeof flat>[]) =>
+      new Map(run({ resFlatRateContractList: list }).policies.map((p) => [p.riders[0]!.riderName, p.policyId]));
+    const ab = idOf([a, b]);
+    expect(new Set(ab.values()).size).toBe(2);
+    expect(idOf([b, a])).toEqual(ab);
+    // 만기·보험료가 같아도 담보 금액·상태가 다르면 순번 없이 가르고, 순서를 바꿔도 같은 id
+    const c1 = flat({ resCoverageLists: [cover({ resCoverageAmount: '1,000,000' })] });
+    const c2 = flat({ resCoverageLists: [cover({ resCoverageAmount: '3,000,000' })] });
+    const byAmount = (list: ReturnType<typeof flat>[]) =>
+      new Map(run({ resFlatRateContractList: list }).policies.map((p) => [p.riders[0]!.amount, p.policyId]));
+    const m12 = byAmount([c1, c2]);
+    expect(new Set(m12.values()).size).toBe(2);
+    expect([...m12.values()].some((id) => /\|\d+$/.test(id))).toBe(false);
+    expect(byAmount([c2, c1])).toEqual(m12);
+    // 담보 구분(정액 resAgreementType, 실손 resType)만 달라도 순서와 무관하게 가른다
+    const idsOf = (r: ReturnType<typeof run>) => r.policies.map((p) => p.policyId);
+    const g1 = flat({ resCoverageLists: [cover({ resAgreementType: '특약' })] });
+    const g2 = flat({ resCoverageLists: [cover({ resAgreementType: '주계약' })] });
+    const f12 = idsOf(run({ resFlatRateContractList: [g1, g2] }));
+    expect(new Set(f12).size).toBe(2);
+    expect(idsOf(run({ resFlatRateContractList: [g2, g1] }))).toEqual([f12[1], f12[0]]);
+    const s1 = silson({ resPolicyNumber: '12****', resCoverageLists: [silsonCover({ resType: '급여' })] });
+    const s2 = silson({ resPolicyNumber: '12****', resCoverageLists: [silsonCover({ resType: '상해급여' })] });
+    const l12 = idsOf(run({ resActualLossContractList: [s1, s2] }));
+    expect(new Set(l12).size).toBe(2);
+    expect(l12.some((id) => /\|\d+$/.test(id))).toBe(false);
+    expect(idsOf(run({ resActualLossContractList: [s2, s1] }))).toEqual([l12[1], l12[0]]);
+    // 내용까지 모두 같으면 순번(어느 쪽이든 판정이 같다)
+    const same = run({ resFlatRateContractList: [flat(), flat()] }).policies.map((p) => p.policyId);
+    expect(new Set(same).size).toBe(2);
+  });
+
+  it('실손 담보마다 보장 기간을 넘기고, 질병 담보 시작 전 질병 진료는 계약 기간 밖으로 뺀다', () => {
+    const { policies } = run({
+      resActualLossContractList: [
+        silson({
+          resCoverageLists: [
+            silsonCover({ resCoverageName: '상해입원의료비', commStartDate: '20200101', commEndDate: '종신' }),
+            silsonCover({ commStartDate: '20250101', commEndDate: '종신' }),
+          ],
+        }),
+      ],
+    });
+    expect(policies[0]!.riders.map((r) => [r.standardCode, r.startDate, r.endDate])).toEqual([
+      ['SIL_01', '2020-01-01', null],
+      ['SIL_03', '2025-01-01', null],
+    ]);
+    const v = (id: string, date: string): MedicalVisit => ({
+      id,
+      date,
+      provider: '가나의원',
+      providerGrade: 'clinic',
+      careType: 'outpatient',
+      days: 1,
+      kcd: 'J00',
+      diseaseName: '감기',
+      medicine: '양방',
+      totalCost: 50000,
+      coveredSelfPay: 30000,
+      nonCoveredSelfPay: null,
+      source: 'manual',
+    });
+    const r = findUnclaimed({
+      today: '2026-12-07',
+      visits: [v('a', '2024-06-01'), v('b', '2025-06-01')],
+      procedures: [],
+      policies,
+      payments: [],
+      priorClaims: [],
+      dismissedKeys: [],
+    });
+    const out = r.excluded.find((e) => e.eventDate === '2024-06-01');
+    expect(out).toMatchObject({ reason: 'outside_contract' });
+    expect(out!.detail).toContain('보장 기간');
+    expect(r.excluded.find((e) => e.eventDate === '2025-06-01')?.reason).not.toBe('outside_contract');
+  });
+
   it('실손 피보험자가 다르면 계약을 센다', () => {
     const { policies, skipped } = run({ resActualLossContractList: [silson({ resInsuredPerson: '김*수' })] });
     expect(policies).toEqual([]);
@@ -400,5 +495,34 @@ describe('tidyPolicies(내보험다보여 계약 정리)', () => {
 
   it('남는 특약이 없으면 계약을 뺀다', () => {
     expect(tidyPolicies([policy([rider('p1#1', '주계약', 'SRG_04')])])).toEqual([]);
+  });
+
+  it('계약 id 가 겹친 예전 제출본은 저장 순서로 가르고, 예전 공용 key 의 결정은 어느 쪽에도 붙지 않는다', () => {
+    const out = tidyPolicies([
+      policy([rider('p1#1', '질병수술비', 'SRG_04')]),
+      policy([rider('p1#1', '질병수술비', 'SRG_04')]),
+      { ...policy([rider('p2#1', '질병수술비', 'SRG_04')]), policyId: 'p2' },
+    ]);
+    expect(out.map((p) => [p.policyId, p.riders[0]!.riderId])).toEqual([
+      ['p1|1', 'p1|1#1'],
+      ['p1|2', 'p1|2#1'],
+      ['p2', 'p2#1'],
+    ]);
+  });
+
+  it('이름·금액이 같아도 담보 기간이 다르면(실손) 둘 다 남긴다', () => {
+    const sil = (riderId: string, startDate: string) => ({ ...rider(riderId, '질병입원의료비', 'SIL_03'), startDate, endDate: null });
+    const out = tidyPolicies([policy([sil('p1#1', '2020-01-01'), sil('p1#2', '2025-01-01'), sil('p1#3', '2025-01-01')])]);
+    expect(out[0]!.riders.map((r) => r.riderId)).toEqual(['p1#1', 'p1#2']);
+  });
+
+  it('실손 담보가 둘 이상인데 담보별 기간이 없으면 예전 제출본으로 본다', () => {
+    const sil = (endDate?: string | null) => ({
+      ...rider('p1#1', '질병입원의료비', 'SIL_03'),
+      ...(endDate !== undefined ? { startDate: '2020-01-01', endDate } : {}),
+    });
+    expect(lacksSilsonPeriods([policy([sil(), { ...sil(), riderId: 'p1#2', standardCode: 'SIL_01' }])])).toBe(true);
+    expect(lacksSilsonPeriods([policy([sil(null), { ...sil(null), riderId: 'p1#2', standardCode: 'SIL_01' }])])).toBe(false);
+    expect(lacksSilsonPeriods([policy([sil()])])).toBe(false);
   });
 });

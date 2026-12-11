@@ -10,20 +10,32 @@ export interface DecisionEntry {
 export interface DecisionSet {
   version: 1;
   decisions: Record<string, DecisionEntry>;
+  /**
+   * 설계사가 확인해 넣은 해지·실효일(policyId → YYYY-MM-DD). 내보험다보여는 해지일을 주지 않는다.
+   * 그날 뒤 사고는 계약 기간 밖으로 빠진다
+   */
+  policyEnds?: Record<string, string>;
 }
 /** key → 새 결정, null 이면 결정 지우기(되돌리기) */
 export type DecisionChanges = Record<string, DecisionEntry | null>;
+/** policyId → 새 해지·실효일, null 이면 지우기 */
+export type PolicyEndChanges = Record<string, string | null>;
 
 export const emptyDecisions = (): DecisionSet => ({ version: 1, decisions: {} });
 
 /** 변경을 얹은 새 묶음. 409 뒤 서버 묶음에 내 변경을 다시 얹을 때도 쓴다(같은 key 는 내 변경 우선) */
-export function applyChanges(set: DecisionSet, changes: DecisionChanges): DecisionSet {
+export function applyChanges(set: DecisionSet, changes: DecisionChanges, ends: PolicyEndChanges = {}): DecisionSet {
   const decisions = { ...set.decisions };
   for (const [k, v] of Object.entries(changes)) {
     if (v) decisions[k] = v;
     else delete decisions[k];
   }
-  return { version: 1, decisions };
+  const policyEnds = { ...set.policyEnds };
+  for (const [k, v] of Object.entries(ends)) {
+    if (v) policyEnds[k] = v;
+    else delete policyEnds[k];
+  }
+  return { version: 1, decisions, ...(Object.keys(policyEnds).length ? { policyEnds } : {}) };
 }
 
 const keysOf = (set: DecisionSet, d: Decision): string[] =>
@@ -48,5 +60,10 @@ export function parseDecisions(json: unknown): DecisionSet {
       ...(typeof e.claimId === 'string' ? { claimId: e.claimId } : {}),
     };
   }
-  return { version: 1, decisions: out };
+  const ends: Record<string, string> = {};
+  const rawEnds = (o as { policyEnds?: unknown }).policyEnds;
+  if (rawEnds && typeof rawEnds === 'object')
+    for (const [k, v] of Object.entries(rawEnds as Record<string, unknown>))
+      if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ends[k] = v;
+  return { version: 1, decisions: out, ...(Object.keys(ends).length ? { policyEnds: ends } : {}) };
 }

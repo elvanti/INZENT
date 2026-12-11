@@ -98,24 +98,35 @@ const SUB: UnclaimedSubmission = {
 /** 제출본 키를 받은 횟수(탭을 바꿔도 한 번만 여는지) */
 let inputKeyGets = 0;
 beforeEach(() => {
+  // 판정은 오늘 날짜로 시효를 센다. 기대값(2026-12-08)과 맞게 Date 만 고정한다(비동기 대기 타이머는 실제)
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T03:00:00Z') });
   signedIn(me());
   inputKeyGets = 0;
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 async function setup(
-  opts: { conflictFirst?: boolean; brokenDecisions?: boolean; mfaFirst?: boolean; noSubmission?: boolean } = {},
+  opts: {
+    conflictFirst?: boolean;
+    brokenDecisions?: boolean;
+    mfaFirst?: boolean;
+    noSubmission?: boolean;
+    /** 결정 파일이 있고, 그 키만 최근 2단계 인증을 요구한다(제출본은 이미 열림) */
+    mfaDecisions?: boolean;
+    sub?: UnclaimedSubmission;
+  } = {},
 ) {
   const { keyPair, publicKey } = await keystore.generate();
   await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
   const recipients = [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }];
   // 고객 브라우저가 한 것처럼 제출본을 설계사 기기 키로 암호화
   const enc = await encryptBytesForRecipients({ tenantId: T1, generation: 1, recipients }, [
-    { fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: new TextEncoder().encode(JSON.stringify(SUB)) },
+    { fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: new TextEncoder().encode(JSON.stringify(opts.sub ?? SUB)) },
   ]);
   const files: Record<string, { cipher: Uint8Array; key: object }> = {
     [INPUT]: {
@@ -123,9 +134,17 @@ async function setup(
       key: { dataKeyId: enc.dataKey.id, ...enc.dataKey.wraps[0]! },
     },
   };
+  const DEC = '88888888-8888-4888-8888-888888888888';
+  if (opts.mfaDecisions) {
+    const d = await encryptBytesForRecipients({ tenantId: T1, generation: 1, recipients }, [
+      { fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes: new TextEncoder().encode(JSON.stringify({ version: 1, decisions: {} })) },
+    ]);
+    files[DEC] = { cipher: envelopeBytes(d.envelopes[0]!), key: { dataKeyId: d.dataKey.id, ...d.dataKey.wraps[0]! } };
+  }
+  let decMfa = opts.mfaDecisions ?? false;
   let n = 0;
   let pending: object = {};
-  let version = 0;
+  let version = opts.mfaDecisions ? 1 : 0;
   let conflict = opts.conflictFirst ?? false;
   let mfaStale = opts.mfaFirst ?? false;
   const api = fakeApi({
@@ -154,7 +173,7 @@ async function setup(
     [`GET /v1/customers/${C2}/unclaimed-links`]: () => new Promise<[number, unknown]>(() => {}),
     [`GET /v1/customers/${C1}/unclaimed-decisions`]: () => [
       200,
-      { fileId: opts.brokenDecisions ? '99999999-9999-4999-8999-999999999999' : null, version },
+      { fileId: opts.brokenDecisions ? '99999999-9999-4999-8999-999999999999' : opts.mfaDecisions ? DEC : null, version },
     ],
     [`GET /v1/recipient-keys?ownerUserId=${USER}`]: () => [200, { ownerUserId: USER, generation: 1, keys: recipients }],
     'POST /v1/files': (b) => {
@@ -163,7 +182,7 @@ async function setup(
       pending = { id, key: { dataKeyId: k.id, ...k.wraps[0] } };
       return [201, { fileId: id, uploadPath: 'x' }];
     },
-    'POST /v1/auth/totp/verify': () => ((mfaStale = false), [200, { accessToken: 'f1', expiresIn: 900 }]),
+    'POST /v1/auth/totp/verify': () => ((mfaStale = false), (decMfa = false), [200, { accessToken: 'f1', expiresIn: 900 }]),
     'GET /v1/me': () => [200, { ...me(), security: { ...me().security, totpEnabled: true, mfaAt: Math.floor(Date.now() / 1000) } }],
     [`PUT /v1/customers/${C1}/unclaimed-decisions`]: (b) => {
       const body = b as { version: number };
@@ -190,7 +209,7 @@ async function setup(
     }
     if (m && method === 'GET') {
       if (m[1] === INPUT && m[2] === 'key') inputKeyGets += 1;
-      if (m[2] === 'key' && mfaStale)
+      if (m[2] === 'key' && (mfaStale || (decMfa && m[1] === DEC)))
         return new Response(JSON.stringify({ error: { code: 'mfa_required', message: '2단계 인증을 다시 확인해 주세요.' } }), {
           status: 403,
         });
@@ -243,13 +262,60 @@ describe('/customers/:id/unclaimed', () => {
     expect(screen.getByText('본인이 피보험자가 아닌 계약 1개')).toBeTruthy();
   });
 
+  it('실손 담보별 기간이 없는 예전 제출본이면 다시 조회를 안내한다(지금 제출본은 안내 없음)', async () => {
+    const [first, ...rest] = SUB.insurance.policies;
+    const legacy: UnclaimedSubmission = {
+      ...SUB,
+      insurance: {
+        ...SUB.insurance,
+        policies: [
+          {
+            ...first!,
+            riders: [...first!.riders, { riderId: 'r3', standardCode: 'SIL_01', riderName: '상해입원의료비', amount: 50000000 }],
+          },
+          ...rest,
+        ],
+      },
+    };
+    await setup({ sub: legacy });
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByText(/예전 조회 결과라 실손 담보별 보장 기간 없이/)).toBeTruthy();
+  });
+
+  it('예전 제출본의 실손 담보가 이름·금액이 같아 정리에서 하나로 합쳐져도 다시 조회를 안내한다', async () => {
+    const [first, ...rest] = SUB.insurance.policies;
+    const legacy: UnclaimedSubmission = {
+      ...SUB,
+      insurance: {
+        ...SUB.insurance,
+        policies: [{ ...first!, riders: [...first!.riders, { ...first!.riders[0]!, riderId: 'r3' }] }, ...rest],
+      },
+    };
+    await setup({ sub: legacy });
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByText(/예전 조회 결과라 실손 담보별 보장 기간 없이/)).toBeTruthy();
+  });
+
+  it('지금 제출본(실손 담보 하나)에는 예전 조회 안내가 없다', async () => {
+    await setup();
+    renderApp(`/customers/${C1}/unclaimed`);
+    expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
+    expect(screen.queryByText(/예전 조회 결과라/)).toBeNull();
+  });
+
   it('같은 진료의 정액 특약은 진료 하나로 묶고, 특약마다 보험사·금액·버튼을 둔다(겹친 줄·수술 아닌 CI 는 빠진다)', async () => {
     await setup();
     renderApp(`/customers/${C1}/unclaimed`);
     const list = (await screen.findByRole('heading', { name: /^정액 · 확인 필요/ })).parentElement!;
-    const groups = within(list).getAllByRole('group');
+    // 진료 카드(li)마다 특약은 접힌 영역(details) 안에 있다
+    const groups = within(list)
+      .getAllByRole('group')
+      .filter((g) => g.tagName === 'LI');
     expect(groups).toHaveLength(1);
     expect(groups[0]!.getAttribute('aria-label')).toBe('2025-03-10 가나병원');
+    const fold = groups[0]!.querySelector('details')!;
+    expect(fold.hasAttribute('open')).toBe(false);
+    expect(within(fold.querySelector('summary')!).getByText(/특약 3개 · 예상 합계/)).toBeTruthy();
     const rows = within(groups[0]!).getAllByRole('listitem').filter((li) => within(li).queryByRole('button', { name: '청구' }));
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['다라생명 1-5종수술특약(3종)', '가나손해보험 질병수술비', '다라생명 질병수술비']);
     expect(within(list).queryByText(/CI보장특약/)).toBeNull();
@@ -257,15 +323,29 @@ describe('/customers/:id/unclaimed', () => {
     expect(within(list).queryByText(/1-5종수술특약(2종)/)).toBeNull();
   });
 
-  it('해지·실효 계약 결과는 따로 모아 해지 전 사고인지 확인하게 한다', async () => {
-    await setup();
+  it('해지·실효 계약은 접어 두고 해지일을 묻는다: 사고 전 해지일이면 빠지고, 사고 뒤면 정액 목록으로 옮긴다', async () => {
+    const api = await setup();
     renderApp(`/customers/${C1}/unclaimed`);
-    const lapsed = (await screen.findByRole('heading', { name: /^해지·실효 계약/ })).parentElement!;
-    expect(within(lapsed).getByText(/해지일을 알 수 없습니다/)).toBeTruthy();
+    const lapsed = await screen.findByRole('group', { name: '해지·실효 계약' });
+    expect(lapsed.hasAttribute('open')).toBe(false);
+    expect(within(lapsed).getByText(/해지·실효 계약·소멸 특약 1개 · 해지일 확인 필요 진료 1건/)).toBeTruthy();
     expect(within(lapsed).getByRole('listitem', { name: '마바생명 질병수술비' })).toBeTruthy();
-    expect(within(lapsed).getByText('해지')).toBeTruthy();
     const active = screen.getByRole('heading', { name: /^정액 · 확인 필요/ }).parentElement!;
     expect(within(active).queryByText(/마바생명/)).toBeNull();
+
+    // 사고(2025-03-10) 뒤에 해지 → 살아 있던 때 사고라 정액 목록으로
+    const input = within(lapsed).getByLabelText('마바생명 마바건강 해지·실효일');
+    fireEvent.change(input, { target: { value: '20251231' } });
+    await waitFor(() => expect(within(active).getByText(/마바생명/)).toBeTruthy());
+    expect(within(lapsed).queryByRole('listitem', { name: '마바생명 질병수술비' })).toBeNull();
+    expect(api.calls.filter((c) => c.key === `PUT /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(1);
+
+    // 사고 전에 해지 → 계약 기간 밖이라 어디에도 후보로 남지 않는다
+    fireEvent.change(within(lapsed).getByLabelText('마바생명 마바건강 해지·실효일'), { target: { value: '20250101' } });
+    await waitFor(() => expect(within(active).queryByText(/마바생명/)).toBeNull());
+    expect(within(lapsed).queryByRole('listitem', { name: '마바생명 질병수술비' })).toBeNull();
+    // 해지일을 넣은 계약은 고칠 수 있게 계속 보인다
+    expect((within(lapsed).getByLabelText('마바생명 마바건강 해지·실효일') as HTMLInputElement).value).toBe('2025-01-01');
   });
 
   it('[해당 없음]: 카드가 목록에서 빠지고 PUT 한 번, 되돌리기로 다시 나온다', async () => {
@@ -293,6 +373,20 @@ describe('/customers/:id/unclaimed', () => {
       .filter((c) => c.key === `PUT /v1/customers/${C1}/unclaimed-decisions`)
       .map((c) => (c.body as { version: number }).version);
     expect(versions).toEqual([0, 3]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('결정 파일 키가 최근 2단계 인증을 요구하면 본인 확인 뒤 다시 열어 결정을 바꿀 수 있다', async () => {
+    signedIn({ ...me(), security: { ...me().security, totpEnabled: true, mfaAt: Math.floor(Date.now() / 1000) - 600 } });
+    await setup({ mfaDecisions: true });
+    renderApp(`/customers/${C1}/unclaimed`);
+    await screen.findByRole('dialog', { name: '본인 확인' });
+    fireEvent.change(screen.getByLabelText('인증 코드'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    const list = (await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).parentElement!;
+    await waitFor(() =>
+      expect((within(list).getAllByRole('button', { name: '해당 없음' })[0] as HTMLButtonElement).disabled).toBe(false),
+    );
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -327,6 +421,7 @@ describe('/customers/:id 탭', () => {
       '가입내역',
       '미청구 보험금',
       '고지의무',
+      '보장분석',
       '자동차보험',
       '청구 이력',
       '관계',
@@ -355,6 +450,17 @@ describe('/customers/:id 탭', () => {
     fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '자동차보험' }), { button: 0 });
     expect(await screen.findByText('다시 조회하면 자동차보험이 보입니다.')).toBeTruthy();
     expect(selected()).toBe('자동차보험');
+  });
+
+  it('?tab=coverage 면 보장분석 탭: 조회한 보험이 없으면 안내하고 증권 텍스트를 붙여 넣어 분석한다', async () => {
+    await setup();
+    renderApp(`/customers/${C1}?tab=coverage`);
+    await screen.findByRole('tablist', { name: '고객 조회 결과' });
+    expect(selected()).toBe('보장분석');
+    expect(await screen.findByText('고객 링크로 조회하면 붙여 넣기 없이 분석합니다.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '샘플 넣기' }));
+    fireEvent.click(screen.getByRole('button', { name: '분석' }));
+    expect(screen.getByRole('heading', { name: '분석 결과' })).toBeTruthy();
   });
 
   it('옛 미청구 주소는 미청구 탭으로 가고, 탭을 바꿔도 제출본은 한 번만 연다', async () => {

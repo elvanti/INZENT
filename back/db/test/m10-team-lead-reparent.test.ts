@@ -4,7 +4,7 @@ import { asRole, freshDb, type TestDb } from './harness';
 import { ctx, inTenant, OA, PA, SA, SEED_M2, TA } from './fixtures-m2';
 import { CODE_A, SEED_M10, TEAM_A } from './fixtures-m10';
 
-// 팀장을 임명하면 그 팀 팀원이 새 팀장 아래로 들어간다(0053 app.appoint_team_lead, 2026-12-11 결정)
+// 팀장을 임명하면 그 팀 팀원이 새 팀장 아래로 들어간다(0057 app.appoint_team_lead, 2026-12-11 결정)
 let t: TestDb;
 let X: string; // 팀 안에서 SA 아래에 있는 플래너
 let Y: string; // 팀장 없을 때 승인돼 상위자가 빈 플래너

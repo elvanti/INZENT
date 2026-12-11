@@ -1,5 +1,5 @@
 // 고객 API(RTK Query). 생성물(platform/api/generated.ts)에 tags·keepUnusedDataFor를 덧붙이고(enhanceEndpoints) 훅을 export한다.
-// 고객 정보·계약·가족 관계·동의·진료 메모(봉투) 응답은 민감하다 → keepUnusedDataFor: 0(D-015, platform/api/sensitive.ts 한 곳에서 설정). 민감 값 자체는 이 파일을 거치지 않는다
+// 고객 정보(진료 메모 포함)·계약·가족 관계·동의·계좌 응답은 민감하다 → keepUnusedDataFor: 0(D-015, platform/api/sensitive.ts 한 곳에서 설정). 주민번호 전체는 이 파일을 거치지 않는다
 // (flows.ts가 이 기기에서 암호화한 봉투만 보낸다).
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 import { uuidV7 } from '@inzent/crypto-core';
@@ -44,6 +44,7 @@ const api = generatedApi.enhanceEndpoints({
     },
     listCustomerAccounts: { providesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
     addCustomerAccount: { invalidatesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
+    updateCustomerAccount: { invalidatesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
     deleteCustomerAccount: { invalidatesTags: (_r, _e, a) => [{ type: 'Account', id: a.id }] },
     listRelations: { providesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
     addRelation: { invalidatesTags: (_r, _e, a) => [{ type: 'Relation', id: a.id }] },
@@ -81,6 +82,17 @@ api.enhanceEndpoints({
         }
       },
     },
+    // 진료 메모 저장 응답도 최신 고객이다(버전·메모)
+    putCustomerMedicalNote: {
+      onQueryStarted: async (a, { dispatch, queryFulfilled }: Started<CustomerDetail>) => {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(api.util.updateQueryData('getCustomer', { id: a.id }, () => data));
+        } catch {
+          /* 호출한 쪽의 unwrap이 오류를 받는다 */
+        }
+      },
+    },
   },
 });
 
@@ -104,5 +116,7 @@ export const {
   useListConsentDocumentsQuery,
   useRevokeConsentMutation,
   useListCustomerAccountsQuery,
+  useAddCustomerAccountMutation,
   useDeleteCustomerAccountMutation,
+  usePutCustomerMedicalNoteMutation,
 } = customersApi;

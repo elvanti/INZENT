@@ -14,6 +14,8 @@ import styles from './components/simple-interest.module.css';
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 const digits = (s: string) => s.replace(/[^\d]/g, '');
+/** 금액: 쉼표 등 구분자만 빼고 소수점 아래는 버린다(1,000,000.00 → 1000000. 숫자만 남기면 100배가 된다) */
+const wonDigits = (s: string) => digits(s.split('.')[0] ?? '');
 /** 이율은 숫자와 점 하나만, 소수 둘째 자리까지 */
 const rateText = (s: string) => {
   const [int = '', ...rest] = s.replace(/[^\d.]/g, '').split('.');
@@ -72,7 +74,7 @@ export function SimpleInterestPage() {
               inputMode="numeric"
               placeholder="0"
               value={amount}
-              onChange={(e) => setAmount(digits(e.target.value))}
+              onChange={(e) => setAmount(wonDigits(e.target.value))}
             />
             <TextField
               id="interest-rate"

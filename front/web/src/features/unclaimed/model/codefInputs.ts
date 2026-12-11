@@ -10,10 +10,11 @@ export interface Person {
   phone: string;
   /** 0 SKT · 1 KT · 2 LG U+ · 3~5 알뜰폰(SKT·KT·LG U+망) */
   telecom: string;
-  /** 간편인증 앱(loginTypeLevel) */
+  /** 간편인증 앱(loginTypeLevel). 'sms' 는 휴대폰 문자 인증(loginType 2) */
   authApp: string;
 }
 export const AUTH_APPS = [
+  { value: 'sms', label: '휴대폰 문자' },
   { value: '1', label: '카카오톡' },
   { value: '6', label: '네이버' },
   { value: '8', label: '토스' },
@@ -32,15 +33,12 @@ export const TELECOMS = [
 export type Encrypt = (plain: string) => Promise<string>;
 
 export function medicalInput(p: Person, requestId: string): Record<string, unknown> {
-  return {
-    loginType: '5',
-    loginTypeLevel: p.authApp,
-    userName: p.name,
-    identity: p.rrn,
-    phoneNo: p.phone,
-    telecom: p.telecom,
-    id: requestId,
-  };
+  const base = { userName: p.name, identity: p.rrn, phoneNo: p.phone, id: requestId };
+  // 휴대폰 문자: loginType 2 + loginTypeLevel 1 + authMethod 0. 보안문자는 CODEF 자동인식(secureNoYN 1), 두 번 틀리면 고객이 입력
+  if (p.authApp === 'sms')
+    return { ...base, loginType: '2', loginTypeLevel: '1', authMethod: '0', telecom: p.telecom, secureNoYN: '1' };
+  // 간편인증 통신사(PASS)는 telecom 0~2 만 받는다(알뜰폰은 같은 망 통신사로, CODEF 심평원 문서)
+  return { ...base, loginType: '5', loginTypeLevel: p.authApp, telecom: String(Number(p.telecom) % 3) };
 }
 
 /** 휴대폰 번호를 010-0000-0000 모양으로(숫자 11자리까지, 10자리면 010-000-0000) */

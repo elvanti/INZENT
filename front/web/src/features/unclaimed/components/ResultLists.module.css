@@ -84,3 +84,29 @@
 .insurer {
   color: var(--color-text-muted);
 }
+/* 진료 한 건 접기: 요약(날짜·기관·특약 수·합계)만 보이고 눌러서 근거·특약을 편다 */
+.eventFold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.eventSummary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  cursor: pointer;
+  list-style: none;
+}
+.eventSummary::-webkit-details-marker {
+  display: none;
+}
+.eventSummary .head::before {
+  content: '▸';
+  color: var(--color-text-muted);
+}
+.eventFold[open] > .eventSummary {
+  margin-bottom: var(--space-2);
+}
+.eventFold[open] > .eventSummary .head::before {
+  content: '▾';
+}

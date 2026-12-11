@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DataGoKrClient,
   PublicDataError,
@@ -69,6 +69,14 @@ describe('DataGoKrClient 요청', () => {
     expect(p[0]).toMatchObject({ serviceKey: 'KEY+/=', diseaseType: 'SICK_CD', sickType: '1', searchText: 'I10', medTp: '1' });
     expect(p[1]).toMatchObject({ diseaseType: 'SICK_NM', sickType: '2', searchText: '고혈압', pageNo: '2' });
   });
+  it('제한 시간: 느린 질병명 검색(실측 23초)은 기다리고 nginx(60초)보다는 먼저 끊는다', async () => {
+    const spy = vi.spyOn(AbortSignal, 'timeout');
+    await new DataGoKrClient('K', capture(DISEASE_XML).f).searchDiseases('고혈압', 1);
+    const ms = spy.mock.calls[0]![0];
+    spy.mockRestore();
+    expect(ms).toBeGreaterThanOrEqual(30_000);
+    expect(ms).toBeLessThan(60_000);
+  });
   it('약: ServiceKey(대문자)·type=json, XML 오류 본문·HTTP 오류는 PublicDataError', async () => {
     const ok = capture(JSON.stringify(DRUG));
     await new DataGoKrClient('K', ok.f).searchDrugs(' 가짜 ', 1);
@@ -76,5 +84,17 @@ describe('DataGoKrClient 요청', () => {
     const xmlErr = capture('<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>');
     await expect(new DataGoKrClient('K', xmlErr.f).searchDrugs('a', 1)).rejects.toMatchObject({ reason: 'drug_30' });
     await expect(new DataGoKrClient('K', capture('', 500).f).searchDrugs('a', 1)).rejects.toMatchObject({ reason: 'http_500' });
+  });
+  it('본문 읽기 중 끊겨도(헤더 뒤 연결 종료) PublicDataError(network)', async () => {
+    const broken = (async () => {
+      const body = new ReadableStream({
+        start(c) {
+          c.error(new Error('socket hang up'));
+        },
+      });
+      return new Response(body, { status: 200 });
+    }) as unknown as typeof fetch;
+    await expect(new DataGoKrClient('K', broken).searchDiseases('고혈압', 1)).rejects.toMatchObject({ reason: 'network' });
+    await expect(new DataGoKrClient('K', broken).searchDrugs('a', 1)).rejects.toMatchObject({ reason: 'network' });
   });
 });

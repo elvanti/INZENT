@@ -1,6 +1,6 @@
 import { TA, TB } from './fixtures-m2';
 
-// M10(0053·0054) 시드: SEED_M2 위에 실행. 직책(tenant_officer)은 SEED_M2 의 membership 이 트리거로 채운다.
+// M10(0057·0058) 시드: SEED_M2 위에 실행. 직책(tenant_officer)은 SEED_M2 의 membership 이 트리거로 채운다.
 const u = (n: string) => `00000000-0000-4000-8000-0000000001${n}`;
 export const TEAM_A = u('0a');
 export const TEAM_B = u('0b');

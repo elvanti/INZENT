@@ -183,7 +183,8 @@ const Env = z
      */
     BZ_DATA_GO_KR_KEY: z.string().min(1).optional(),
     /**
-     * 코드에프(CODEF) 미청구 조회. 클라이언트 ID·비밀·RSA 공개키(base64 DER)는 셋이 같이 있어야 켜진다. 없으면 조회 기능이 꺼진다.
+     * 코드에프(CODEF) 미청구 조회. 클라이언트 ID·비밀이 둘 다 있어야 켜진다. 없으면 조회 기능이 꺼진다.
+     * RSA 공개키(base64 DER)는 선택: 없거나 읽히지 않으면 저장소의 계정 공개키(adapters/codef CODEF_PUBLIC_KEY)를 쓴다.
      * BZ_CODEF_ENV: demo(개발 서버, 기본)·prod
      */
     BZ_CODEF_CLIENT_ID: z.string().min(1).optional(),
@@ -332,12 +333,13 @@ const Env = z
         path: ['BZ_KMS_ACCESS_KEY_ID'],
         message: 'BZ_KMS_ACCESS_KEY_ID·BZ_KMS_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다',
       });
-    const codef = [e.BZ_CODEF_CLIENT_ID, e.BZ_CODEF_CLIENT_SECRET, e.BZ_CODEF_PUBLIC_KEY].filter(Boolean).length;
-    if (codef !== 0 && codef !== 3)
+    // 공개키는 저장소에 기본값이 있어 선택(덮어쓰기용). ID·비밀은 둘 다 있어야 켜진다
+    if (!e.BZ_CODEF_CLIENT_ID !== !e.BZ_CODEF_CLIENT_SECRET || (e.BZ_CODEF_PUBLIC_KEY && !e.BZ_CODEF_CLIENT_ID))
       ctx.addIssue({
         code: 'custom',
         path: ['BZ_CODEF_CLIENT_ID'],
-        message: 'BZ_CODEF_CLIENT_ID·BZ_CODEF_CLIENT_SECRET·BZ_CODEF_PUBLIC_KEY 는 셋 다 주거나 셋 다 비운다',
+        message:
+          'BZ_CODEF_CLIENT_ID·BZ_CODEF_CLIENT_SECRET 는 둘 다 주거나 둘 다 비운다(BZ_CODEF_PUBLIC_KEY 는 그 둘과 함께만)',
       });
     if (e.BZ_DEV_SEED === '1' && e.BZ_DEV_PGLITE !== '1')
       ctx.addIssue({

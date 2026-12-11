@@ -29,7 +29,9 @@ export function useCustomerSubmission(customerId: string): CustomerSubmission {
     const open = () => dispatch(loadSubmission(inputFileId));
     open()
       .catch(async (e: unknown) => {
-        if (errorOf(e).code !== 'mfa_required' || !(await ensureStepUp({ force: true }))) throw e;
+        // 버린 요청(고객을 바꿈)은 본인 확인을 띄우지 않는다. 띄우면 지금 고객의 확인 창 응답자를 덮는다
+        if (!alive || errorOf(e).code !== 'mfa_required') throw e;
+        if (!(await ensureStepUp({ force: true })) || !alive) throw e;
         return open();
       })
       .then(

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   afterCodef,
   checkCredit4uId,
+  checkCredit4uNewAccount,
   buildSubmission,
   checkCredit4uPassword,
   carsOf, contractsOf,
@@ -12,6 +13,7 @@ import {
   type Step,
 } from '../../../src/features/unclaimed/model/customerFlow';
 import { codefMessage } from '../../../src/features/unclaimed/model/codefMessages';
+import { medicalInput } from '../../../src/features/unclaimed/model/codefInputs';
 
 // 고객 링크 단계 상태 기계(spec §5 고객 화면, §6 오류): CODEF 응답의 code·continue2Way·extraInfo로 다음 단계를 고른다
 const tw = { jobIndex: 0, threadIndex: 0, jti: 'jti-1', twoWayTimestamp: 1733600000000 };
@@ -26,6 +28,24 @@ const medical: Step = { kind: 'medical' };
 const login: Step = { kind: 'insurance', mode: 'login', needIdentity: false };
 
 describe('afterCodef', () => {
+  it('심평원 휴대폰 문자 인증: 보안문자(자동인식 실패 시) → SMS 인증번호 → 성공이면 보험 계약 단계로', () => {
+    const a = afterCodef('medical', medical, need2({ reqSecureNo: 'iVBORw0KGgo=' }));
+    expect(a.step).toEqual({ kind: 'secure', api: 'medical', twoWay: tw, image: 'iVBORw0KGgo=', needIdentity: false });
+    const b = afterCodef('medical', a.step, need2({ reqSMSAuthNo: '' }));
+    expect(b.step).toEqual({ kind: 'sms', api: 'medical', twoWay: tw, needIdentity: false });
+    expect(twoWayExtra(b.step, '654321')).toEqual({ smsAuthNo: '654321', is2Way: true, twoWayInfo: tw });
+    const c = afterCodef('medical', b.step, ok({ resList: [] }));
+    expect(c.step).toEqual(login);
+    expect(c.done?.api).toBe('medical');
+  });
+
+  it('심평원 SMS 인증번호가 틀리면(오류 코드) 진료 내역 입력으로 돌아간다', () => {
+    const t = afterCodef('medical', { kind: 'sms', api: 'medical', twoWay: tw, needIdentity: false }, {
+      code: 'CF-12100', message: '인증번호 오류', extraMessage: '', data: {},
+    });
+    expect(t.step).toEqual(medical);
+  });
+
   it('심평원 1차 CF-03002 + commSimpleAuth → 승인 대기, [승인했어요]의 2way 는 simpleAuth + twoWayInfo', () => {
     const t = afterCodef('medical', medical, need2({ commSimpleAuth: 'true' }));
     expect(t.step).toEqual({ kind: 'medicalWait', twoWay: tw });
@@ -128,6 +148,12 @@ describe('codefMessage', () => {
     // 원인을 찾을 수 있게 코드는 붙인다(코드는 개인정보가 아니다)
     expect(codefMessage('CF-77777', '')).toContain('(CF-77777)');
   });
+  it('모르는 코드라도 CODEF 문구가 있으면 긴 숫자를 가려 코드와 함께 보여 준다', () => {
+    const m = codefMessage('CF-19999', '요청 처리 실패', 'SMS 인증번호가 만료되었습니다 01012345678');
+    expect(m).toContain('SMS 인증번호가 만료되었습니다');
+    expect(m).toContain('(CF-19999)');
+    expect(m).not.toContain('01012345678');
+  });
 });
 
 describe('제출본 v3 읽기(spec §10)', () => {
@@ -175,5 +201,49 @@ describe('제출본 v3 읽기(spec §10)', () => {
     const v1 = { version: 1 as const, fetchedAt: '', medical: { visits: [], procedures: [], dataRange: { from: '', to: '' } }, insurance: sub.insurance };
     expect(medicalOf(v1).visits).toEqual([]);
     expect(hiraHistoryOf(v1)).toBeNull();
+  });
+});
+
+describe('medicalInput(심평원 1차 입력)', () => {
+  const p = { name: '홍길동', rrn: '9001011234567', phone: '01000000000', telecom: '4', authApp: 'sms' };
+  it('휴대폰 문자: loginType 2·loginTypeLevel 1·authMethod 0, 보안문자 자동인식', () => {
+    expect(medicalInput(p, 'r1')).toMatchObject({
+      loginType: '2', loginTypeLevel: '1', authMethod: '0', secureNoYN: '1', telecom: '4', phoneNo: '01000000000', id: 'r1',
+    });
+  });
+  it('간편인증 통신사 PASS 는 telecom 0~2 만 받으므로 알뜰폰(3~5)은 같은 망 통신사로 보낸다', () => {
+    expect(medicalInput({ ...p, authApp: '5' }, 'r1')).toMatchObject({ loginType: '5', loginTypeLevel: '5', telecom: '1' });
+    expect(medicalInput({ ...p, authApp: '5', telecom: '5' }, 'r1').telecom).toBe('2');
+    expect(medicalInput({ ...p, authApp: '5', telecom: '0' }, 'r1').telecom).toBe('0');
+  });
+});
+
+describe('내보험다보여 가입 생성 규칙(회원가입신청 문서)', () => {
+  const who = { rrn: '9001011234567', phone: '01012345678' };
+  const chk = (id: string, password: string) => checkCredit4uNewAccount({ id, password }, who);
+  it('아이디는 영문으로 시작하는 영문·숫자 6~12자', () => {
+    expect(chk('1hong01', 'Qz7!Wm4#Rp')).toContain('영문으로 시작');
+    expect(chk('hong_01', 'Qz7!Wm4#Rp')).toContain('영문으로 시작');
+    expect(chk('hong01', 'Qz7!Wm4#Rp')).toBeNull();
+  });
+  it('같은 문자 3번·연속 3자·아이디·생년월일·휴대폰 번호가 든 비밀번호는 막는다', () => {
+    expect(chk('hong01', 'Qz7!Wm4#Rppp')).toContain('연속');
+    expect(chk('hong01', 'Qz7!abc#Rp')).toContain('연속');
+    expect(chk('hong01', 'Qz7!321#Rp')).toContain('연속');
+    expect(chk('hong01', 'Qz!hong01#')).toContain('아이디');
+    expect(chk('hong01', 'Qz!900101#')).toContain('생년월일');
+    expect(chk('hong01', 'Q!12345678z')).toBeTruthy();
+  });
+  it('로그인 검사(checkCredit4uPassword)는 생성 규칙을 쓰지 않는다: 예전 계정을 막지 않는다', () => {
+    expect(checkCredit4uPassword('abcd1234!')).toBeNull();
+  });
+});
+
+describe('추가 인증 재요청 사유', () => {
+  it('extraInfo.errorMessage 가 있으면 같은 단계로 다시 받으며 사유를 보여 준다(긴 숫자는 가림)', () => {
+    const t = afterCodef('medical', medical, need2({ reqSMSAuthNo: '', errorMessage: '인증번호가 틀렸습니다 01012345678' }));
+    expect(t.step.kind).toBe('sms');
+    expect(t.notice).toContain('인증번호가 틀렸습니다');
+    expect(t.notice).not.toContain('01012345678');
   });
 });

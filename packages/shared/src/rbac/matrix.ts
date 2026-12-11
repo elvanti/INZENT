@@ -37,7 +37,7 @@ const PLANNER: readonly RbacPermission[] = [
   'join_code.read',
 ];
 
-/** 팀장 = 플래너 + 자기 팀 관리(0053). 범위(자기 팀)는 DB 함수·정책이 본다. */
+/** 팀장 = 플래너 + 자기 팀 관리(0057). 범위(자기 팀)는 DB 함수·정책이 본다. */
 const TEAM_LEAD: readonly RbacPermission[] = [...PLANNER, 'team.update', 'member.approve', 'member.place'];
 
 /** 작성 보조: 복호화·전송·삭제·평문 반출·링크 발송 없음(S02 "복호화 불가"). */

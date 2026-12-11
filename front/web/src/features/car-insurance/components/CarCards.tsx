@@ -1,9 +1,8 @@
 import { formatExactWon, type CarContract } from '@inzent/shared';
 import { Badge, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
-import { carsOf } from '../model/customerFlow';
-import type { CustomerSubmission } from '../useCustomerSubmission';
-import styles from './ContractCards.module.css';
+import { carsOf, type CustomerSubmission } from '../../unclaimed';
+import styles from './CarCards.module.css';
 
 /** 만기가 이 날수 안이면 갱신 안내로 남은 날을 보인다 */
 const RENEWAL_DAYS = 60;

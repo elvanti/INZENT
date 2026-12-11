@@ -15,7 +15,7 @@
 | 이메일 초대 | 지금처럼 둔다(역할을 정해 보내고 수락하면 바로 구성원) |
 | 상위자 지정 | 가입자가 고르거나(코드 확인 뒤, 같은 팀 이름만 보임) 링크의 팀으로 정해지고, 대표·관리자·팀장이 바꿀 수 있다. 정하지 않으면 팀장, 팀도 없으면 대표 |
 | 대표·관리자 | 여러 명. 관계 테이블 `tenant_officer`(§3) |
-| 실적 통계 | 조직·팀별 1일 단위 기록 테이블(§3 `0054`). 지표는 행으로 두어 나중에 더한다 |
+| 실적 통계 | 조직·팀별 1일 단위 기록 테이블(§3 `0058`). 지표는 행으로 두어 나중에 더한다 |
 | 개인 조직 | 조직을 만들거나 참여하는 가입자에게는 만들지 않는다. 이미 개인으로 가입한 사람은 설정에서 코드를 넣어 참여 신청한다 |
 
 ## 2. 권한(시트 → 권한 이름)
@@ -38,10 +38,10 @@
 - "자기 팀" 범위는 권한표가 아니라 유스케이스(도메인 `organization`)와 DB 트리거가 본다.
 - 시트의 "조직 등록정보 수정 = 대표만"은 관리자 열이 정해지면 다시 맞춘다. 지금 관리자에게 `tenant.settings`(팩스 설정)가 있기 때문이다.
 
-## 3. 데이터(0052~)
+## 3. 데이터(0056~)
 
-- `0052`: `app.tenant_role`에 `team_lead` 추가. 열거형 값은 같은 트랜잭션에서 쓸 수 없어 따로 둔다.
-- `0053`:
+- `0056`: `app.tenant_role`에 `team_lead` 추가. 열거형 값은 같은 트랜잭션에서 쓸 수 없어 따로 둔다.
+- `0057`:
   - `app.tenant`에 `join_code`(UNIQUE, NULL 허용: 개인 조직은 없음), `phone`, `intro`. 팩스 API 키는 기존 `app.tenant_fax_setting`(0048, 1:1, 비밀 키는 서버 키로 감쌈)을 그대로 쓴다.
   - **대표·관리자는 여러 명**(2026-12-09 결정). 관계 테이블 `app.tenant_officer(tenant_id, user_id, office('owner'|'admin'), appointed_by, appointed_at)`, PK `(tenant_id, user_id)`, `(tenant_id, user_id)` → membership.
     - 직책의 정본은 이 테이블이고, `membership.role`은 트리거가 맞춘다(인가는 지금처럼 `membership.role`을 읽는다). 해임하면 역할은 플래너로 돌아간다.
@@ -52,7 +52,7 @@
   - `app.membership`에 `team_id`, `parent_user_id`(둘 다 같은 조직 안을 가리키는 복합 FK), `status`에 `pending` 추가.
   - 트리거: 상위자 순환 금지, 대표는 상위자 없음, 팀장 역할과 `team.leader_user_id` 일치, 팀장은 자기 팀 신청만 승인.
   - 팀장 임명(`app.appoint_team_lead`, 2026-12-11 결정): 그 팀의 활성 플래너·보조 중 상위자가 없거나, 이전 팀장이거나, 팀 밖 사람인 사람을 새 팀장 아래로 옮긴다. 팀 안에서 다른 팀원 아래에 있는 사람은 그대로 둔다. 새 팀장의 상위자는 팀 밖에서 가장 가까운 윗사람으로 올린다(순환 방지).
-- `0054` 실적 통계(지표를 나중에 더할 수 있게, 칼럼이 아니라 행으로):
+- `0058` 실적 통계(지표를 나중에 더할 수 있게, 칼럼이 아니라 행으로):
   - `ref.stat_metric(key, label, unit('count'|'ratio'|'krw'), scopes('tenant','team'), active, sort)`. 지표를 더할 때는 이 표에 한 행을 넣고 배치 계산만 추가한다(스키마 변경 없음).
   - `app.tenant_daily_stat(tenant_id, day, metric, value, base)` PK `(tenant_id, metric, day)`.
   - `app.team_daily_stat(tenant_id, team_id, day, metric, value, base)` PK `(team_id, metric, day)`.

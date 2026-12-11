@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
-import { encryptRsaPkcs1, uuidV7 } from '@inzent/crypto-core';
+import { CryptoCoreError, encryptRsaPkcs1, uuidV7 } from '@inzent/crypto-core';
 import { createCoverageMatcher, ENC_FIELD_TYPE_IDS, SAMPLE_COVERAGE_MASTER } from '@inzent/shared';
 import { Button, Notice, Select, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
@@ -21,6 +21,7 @@ import {
   buildSubmission,
   checkCredit4uEmail,
   checkCredit4uId,
+  checkCredit4uNewAccount,
   checkCredit4uPassword,
   HIRA_YEARS,
   lookbackRange,
@@ -48,6 +49,9 @@ const rrnView = (s: string) => {
 
 /** 중계 오류 → 안내. 5xx 본문 code 는 서버가 가리므로 상태 번호로 나눈다 */
 function relayError(e: unknown): { closed: boolean; message: string } {
+  // 비밀번호 암호화 실패(서버의 CODEF 공개키 설정 문제). 네트워크 문제로 보이지 않게 따로 안내한다
+  if (e instanceof CryptoCoreError)
+    return { closed: false, message: '지금은 조회할 수 없습니다. 담당 설계사에게 알려 주세요.' };
   if (e instanceof ApiError && e.status === 503)
     return { closed: false, message: '지금은 조회할 수 없습니다. 담당 설계사에게 알려 주세요.' };
   if (e instanceof ApiError && e.status === 502)
@@ -72,8 +76,9 @@ export function CustomerSteps() {
   const [busy, setBusy] = useState(false);
   const [birth, setBirth] = useState('');
   const [consents, setConsents] = useState<ConsentDocumentsResult | null>(null);
-  const [person, setPerson] = useState<Person>({ name: '', rrn: '', phone: '', telecom: '0', authApp: '1' });
+  const [person, setPerson] = useState<Person>({ name: '', rrn: '', phone: '', telecom: '0', authApp: 'sms' });
   const [acc, setAcc] = useState({ id: '', password: '', email: '' });
+  const [passwordAgain, setPasswordAgain] = useState('');
   const [answer, setAnswer] = useState('');
   // 2way 는 1차 입력을 그대로 다시 보내고 그 위에 추가 인증 값을 더한다(입력값은 이 화면 메모리에만)
   const firstInput = useRef<Partial<Record<CodefApi, Record<string, unknown>>>>({});
@@ -97,8 +102,9 @@ export function CustomerSteps() {
     firstInput.current = {};
     twoWayAcc.current = {};
     results.current = {};
-    setPerson({ name: '', rrn: '', phone: '', telecom: '0', authApp: '1' });
+    setPerson({ name: '', rrn: '', phone: '', telecom: '0', authApp: 'sms' });
     setAcc({ id: '', password: '', email: '' });
+    setPasswordAgain('');
     setAnswer('');
   };
 
@@ -162,6 +168,12 @@ export function CustomerSteps() {
       await work();
     } catch (e) {
       if (current.current !== mine) return;
+      // 동의가 유효하지 않으면(그사이 재동의가 필요한 개정 등) 서버가 조회·제출을 받지 않는다 → 동의 화면으로
+      if (apiErrorOf(e).code === 'consent_required' && mine) {
+        await toConsent(mine).catch(() => undefined);
+        setNotice(apiErrorOf(e).message);
+        return;
+      }
       const r = relayError(e);
       if (r.closed) close(r.message);
       else setNotice(r.message);
@@ -173,9 +185,13 @@ export function CustomerSteps() {
   const verify = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      const r = await unclaimedPublicApi.verify(token!, birth);
-      if (r.ok) await toConsent(token!);
-      else if (r.status === 'locked') close(CLOSED.locked!);
+      const mine = token!;
+      const r = await unclaimedPublicApi.verify(mine, birth);
+      // 그사이 다른 링크로 바뀌었으면 늦은 응답은 버린다(이전 링크의 잠김이 지금 화면을 닫지 않게)
+      if (current.current !== mine) return;
+      if (r.ok) await toConsent(mine);
+      // 화면을 연 뒤 만료·회수되면 생년월일이 맞아도 ok=false 로 온다
+      else if (CLOSED[r.status]) close(CLOSED[r.status]!);
       else setNotice(`생년월일이 맞지 않습니다. 남은 기회 ${r.remainingAttempts}번`);
     });
   };
@@ -241,6 +257,9 @@ export function CustomerSteps() {
     const bad = checkCredit4uId(acc.id) ?? checkCredit4uPassword(acc.password);
     if (bad) return setNotice(bad);
     if (step.mode === 'register') {
+      const badNew = checkCredit4uNewAccount(acc, cleanPerson());
+      if (badNew) return setNotice(badNew);
+      if (passwordAgain !== acc.password) return setNotice('비밀번호 확인이 비밀번호와 다릅니다.');
       const badEmail = checkCredit4uEmail(acc.email);
       if (badEmail) return setNotice(badEmail);
       void run(async () => call('register', await registerInput(acc, cleanPerson(), enc), false));
@@ -250,6 +269,8 @@ export function CustomerSteps() {
       call('insurance', await insuranceInput(acc, step.needIdentity ? cleanPerson() : null, enc), false),
     );
   };
+
+  const onMedical = step.kind === 'medical' || step.kind === 'medicalWait' || ('api' in step && step.api === 'medical');
 
   const continue2Way = (refresh = false) => {
     const api: CodefApi = step.kind === 'medicalWait' ? 'medical' : 'api' in step ? step.api : 'insurance';
@@ -339,8 +360,12 @@ export function CustomerSteps() {
             </p>
           ) : null}
           <ol className={styles.progress} aria-label="진행 단계">
-            <li data-active={step.kind === 'medical' || step.kind === 'medicalWait' || undefined}>진료 내역</li>
-            <li data-active={['insurance', 'secure', 'sms', 'pass', 'email'].includes(step.kind) || undefined}>
+            <li data-active={onMedical || undefined}>진료 내역</li>
+            <li
+              data-active={
+                (!onMedical && ['insurance', 'secure', 'sms', 'pass', 'email'].includes(step.kind)) || undefined
+              }
+            >
               보험 계약
             </li>
             <li data-active={step.kind === 'ready' || undefined}>보내기</li>
@@ -349,8 +374,8 @@ export function CustomerSteps() {
           {step.kind === 'medical' ? (
             <form className={page.form} onSubmit={requestMedical} noValidate>
               <p className={page.note}>
-                건강보험심사평가원 진료 내역(최근 5년)을 간편인증으로 불러옵니다. 요청하면 선택한 앱으로 인증 알림이
-                갑니다.
+                건강보험심사평가원 진료 내역(최근 5년)을 불러옵니다. 휴대폰 문자를 고르면 인증번호 문자가, 인증 앱을
+                고르면 그 앱으로 인증 알림이 갑니다.
               </p>
               <TextField
                 label="이름"
@@ -388,7 +413,7 @@ export function CustomerSteps() {
                 onValueChange={(v) => setPerson((p) => ({ ...p, telecom: v }))}
               />
               <Select
-                label="인증 앱"
+                label="인증 방법"
                 options={AUTH_APPS}
                 value={person.authApp}
                 onValueChange={(v) => setPerson((p) => ({ ...p, authApp: v }))}
@@ -453,6 +478,17 @@ export function CustomerSteps() {
                 value={acc.password}
                 onChange={(e) => setAcc((a) => ({ ...a, password: e.target.value }))}
               />
+              {step.mode === 'register' ? (
+                <TextField
+                  label="비밀번호 확인"
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  maxLength={20}
+                  value={passwordAgain}
+                  onChange={(e) => setPasswordAgain(e.target.value)}
+                />
+              ) : null}
               {step.mode === 'register' ? (
                 <TextField
                   label="이메일"

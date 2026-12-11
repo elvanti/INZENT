@@ -1,5 +1,5 @@
-// 고객 CRUD·검색(TASK-041). 비민감 필드만 다룬다 — 주민번호 13자리·병력 메모 같은 암호문 열은
-// 브라우저가 암호화해 DEK·래핑본과 한 트랜잭션으로 내는 경로(TASK-046)에서 다룬다. 이 모듈은 그 열을 읽지도 쓰지도 않는다.
+// 고객 CRUD·검색(TASK-041). 주민번호 13자리 같은 암호문 열은 민감 경로(sensitive 모듈)에서 다룬다. 이 모듈은 그 열을 읽지도 쓰지도 않는다.
+// 진료 메모는 평문 칸(0054, 2026-12-10 사용자 결정)이라 여기서 읽고 쓴다. 옛 메모 암호문 비우기만 sensitive 조각을 쓴다.
 // 가시성·쓰기 범위(소유 planner / owner·admin 열람 / 배정 assistant)는 DB 정책(0005)이 강제하고, 권한 이름은 shared rbac로 먼저 본다.
 import {
   findDuplicatesOf,
@@ -20,7 +20,7 @@ import type { AuthDeps } from '../../auth/config.js';
 import { audit } from '../../audit.js';
 import { rowsOf, type Tx } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
-import { clearStoredRrn } from '../sensitive';
+import { clearLegacyMedicalNote, clearStoredRrn } from '../sensitive';
 import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
@@ -30,10 +30,15 @@ const COLUMNS =
   customer_type as "customerType", name, phone, birth_date::text as "birthDate", gender, rrn_front6 as "rrnFront6",
   rrn_back1 as "rrnBack1", job_code as "jobCode", job_text as "jobText", workplace_name as "workplaceName",
   home_address as "homeAddress", home_address_detail as "homeAddressDetail", office_address as "officeAddress",
-  office_address_detail as "officeAddressDetail", is_driver as "isDriver", driving_type as "drivingType", rrn_stored as "rrnStored", memo, created_via as "createdVia", version,
+  office_address_detail as "officeAddressDetail", is_driver as "isDriver", driving_type as "drivingType", rrn_stored as "rrnStored", memo, medical_note as "medicalNote",
+  medical_note_stored as "medicalNoteLegacy", created_via as "createdVia", version,
   created_at::text as "createdAt", updated_at::text as "updatedAt", deleted_at::text as "deletedAt"`);
 
-type Row = Omit<Customer, 'rrnEnc' | 'medicalNoteEnc'> & { rrnStored?: boolean };
+type Row = Omit<Customer, 'rrnEnc' | 'medicalNoteEnc'> & {
+  rrnStored?: boolean;
+  medicalNote?: string | null;
+  medicalNoteLegacy?: boolean;
+};
 
 const CustomerOut = z.object({
   id: z.uuid(),
@@ -59,6 +64,10 @@ const CustomerOut = z.object({
   /** 운전 구분(0032): commercial 영업용 · private 자가용 · none 비운전. null = 모름 */
   drivingType: z.enum(DRIVING_TYPES).nullable(),
   memo: z.string().nullable(),
+  /** 진료 메모(평문, 0054) */
+  medicalNote: z.string().nullable(),
+  /** 평문으로 옮기기 전 옛 기기 키 암호문 진료 메모가 남아 있다(키가 있는 기기에서 열면 옮긴다) */
+  medicalNoteLegacy: z.boolean(),
   createdVia: z.string(),
   version: z.number().int(),
   updatedAt: z.string(),
@@ -95,6 +104,8 @@ const out = (r: Row) => ({
   isDriver: r.isDriver,
   drivingType: r.drivingType,
   memo: r.memo,
+  medicalNote: r.medicalNote ?? null,
+  medicalNoteLegacy: r.medicalNoteLegacy === true,
   createdVia: r.createdVia,
   version: r.version,
   updatedAt: new Date(r.updatedAt).toISOString(),
@@ -126,6 +137,20 @@ async function duplicatesOf(tx: Tx, ownerUserId: string, f: CustomerFields, excl
 }
 
 const FieldsIn = z.record(z.string(), z.unknown());
+
+/**
+ * version 조건 UPDATE 가 0행일 때: 다른 사람이 먼저 고쳤거나(버전 불일치) 볼 수는 있어도 고칠 수 없다(admin·owner 열람 전용).
+ * 처음 읽은 version 이 아니라 지금 version 과 비교한다(읽은 뒤 다른 수정이 커밋되면 403 이 아니라 409 로 새로고침을 안내)
+ */
+async function notUpdated(tx: Tx, id: string, version: number): Promise<never> {
+  const live = rowsOf<{ version: number }>(
+    await tx.execute(sql`select version from app.customer where id = ${id} and deleted_at is null`),
+  )[0];
+  if (!live) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
+  if (live.version !== version)
+    throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.');
+  throw new HttpError(403, 'forbidden', '이 고객을 수정할 권한이 없습니다.');
+}
 
 export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
@@ -372,24 +397,35 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               where id = ${req.params.id} and version = ${req.body.version} and deleted_at is null
               returning ${COLUMNS}`),
           );
-          // 0행: 다른 사람이 먼저 고쳤거나(버전 불일치) 볼 수는 있어도 고칠 수 없다(admin·owner 열람 전용)
-          // 처음 읽은 version 이 아니라 지금 version 과 비교한다(읽은 뒤 다른 수정이 커밋되면 403 이 아니라 409 로 새로고침을 안내)
-          if (!upd[0]) {
-            const live = rowsOf<{ version: number }>(
-              await tx.execute(
-                sql`select version from app.customer where id = ${req.params.id} and deleted_at is null`,
-              ),
-            )[0];
-            if (!live) throw new HttpError(404, 'not_found', '고객을 찾을 수 없습니다.');
-            if (live.version !== req.body.version)
-              throw new HttpError(
-                409,
-                'version_conflict',
-                '다른 곳에서 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.',
-              );
-            throw new HttpError(403, 'forbidden', '이 고객을 수정할 권한이 없습니다.');
-          }
-          return upd[0];
+          return upd[0] ?? (await notUpdated(tx, req.params.id, req.body.version));
+        });
+        return out(r);
+      },
+    );
+
+    // 진료 메모(평문, 0054). null·빈 값이면 지운다. 옛 기기 키 암호문은 같은 UPDATE 로 비운다(브라우저가 풀어 옮길 때도 이 경로)
+    app.put(
+      '/customers/:id/medical-note',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'putCustomerMedicalNote',
+          tags: ['customers'],
+          params: z.object({ id: z.uuid() }),
+          body: z.object({ version: z.number().int().positive(), medicalNote: z.string().max(4000).nullable() }),
+          response: { 200: CustomerOut },
+        },
+      },
+      async (req) => {
+        permit(req, 'customer.write', now());
+        const note = req.body.medicalNote?.trim() ? req.body.medicalNote : null;
+        const r = await deps.db.tenant(ctxOf(req), async (tx) => {
+          const upd = rowsOf<Row>(
+            await tx.execute(sql`update app.customer set medical_note = ${note} ${clearLegacyMedicalNote()}
+              where id = ${req.params.id} and version = ${req.body.version} and deleted_at is null
+              returning ${COLUMNS}`),
+          );
+          return upd[0] ?? (await notUpdated(tx, req.params.id, req.body.version));
         });
         return out(r);
       },

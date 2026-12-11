@@ -60,8 +60,13 @@ describe('미청구 조회 링크', () => {
     const nb = await call('POST', `/customers/${noBirth}/unclaimed-links`);
     expect([nb.statusCode, nb.json().error.code]).toEqual([400, 'customer_birth_date_required']);
 
+    // 0055: 쿠폰이 없으면 보낼 수 없다. 1장 받으면 열린 링크 1개
+    const nc = await call('POST', `/customers/${customerId}/unclaimed-links`);
+    expect([nc.statusCode, nc.json().error.code]).toEqual([409, 'coupon_insufficient']);
+    await t.pg.query(`insert into app.coupon_wallet (tenant_id, user_id, balance) values ($1, $2, 1)`, [tenantId, P.userId]);
     const r = await call('POST', `/customers/${customerId}/unclaimed-links`);
     expect(r.statusCode).toBe(201);
+    expect((await call('GET', '/coupons')).json()).toEqual({ balance: 1, reserved: 1, pool: null, members: null });
     expect(r.json().link.startsWith('https://app.example.com/unclaimed#t=')).toBe(true);
     expect(r.headers['cache-control']).toBe('no-store');
     token = tokenOf(r.json().link);
@@ -87,6 +92,10 @@ describe('미청구 조회 링크', () => {
     expect(codefCalls).toHaveLength(0);
     expect((await pub('verify', { token, birthDate: '1991-01-01' })).json()).toEqual({ ok: false, status: 'opened', remainingAttempts: 4 });
     expect((await pub('verify', { token, birthDate: '1990-01-01' })).json()).toMatchObject({ ok: true });
+    // 확인했어도 동의서 5종에 동의하기 전에는 중계하지 않는다(0052). 링크는 닫지 않는다
+    const noConsent = await pub('medical', { token, input: { identity: IDENTITY } });
+    expect([noConsent.statusCode, noConsent.json().error.code]).toEqual([409, 'consent_required']);
+    expect(codefCalls).toHaveLength(0);
   });
 
   it('동의: 확인한 링크에서 5종 본문을 받고, 본 묶음 그대로 동의하면 고객 동의가 유효해진다(다시 열면 consented)', async () => {
@@ -118,18 +127,18 @@ describe('미청구 조회 링크', () => {
     expect([bad.statusCode, bad.json().error.code]).toEqual([400, 'link_unusable']);
   });
 
-  it('중계: 기관 코드·조회 기간(1차·2way 모두)은 서버가 정하고 응답은 그대로, 1차 7회째는 거부', async () => {
-    const r = await pub('medical', { token, input: { identity: IDENTITY, organization: '9999', startDate: '19000101', userName: '홍길동' } });
+  it('중계: 기관 코드·조회 기간·민감상병 포함(1차·2way 모두)은 서버가 정하고 응답은 그대로, 1차 7회째는 거부', async () => {
+    const r = await pub('medical', { token, input: { identity: IDENTITY, organization: '9999', startDate: '19000101', type: '0', userName: '홍길동' } });
     expect(r.statusCode).toBe(200);
     expect(r.headers['cache-control']).toBe('no-store');
     expect(r.json()).toEqual({ code: 'CF-00000', message: '성공', extraMessage: '', data: { api: 'medical', rows: [1, 2] } });
     // 시계 2026-11-18T10:00Z = 서울 2026-11-18
-    expect(codefCalls.at(-1)).toEqual({ api: 'medical', body: { identity: IDENTITY, organization: '0020', startDate: '20211118', endDate: '20261118', userName: '홍길동' } });
+    expect(codefCalls.at(-1)).toEqual({ api: 'medical', body: { identity: IDENTITY, organization: '0020', startDate: '20211118', endDate: '20261118', type: '1', userName: '홍길동' } });
 
     const two = await pub('medical/2way', { token, input: { is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: 'x', startDate: '20200101' } });
     expect(two.statusCode).toBe(200);
     // 2way 도 1차 파라미터를 다시 보내야 해서 기간을 서버가 다시 정한다(고객이 보낸 기간은 무시)
-    expect(codefCalls.at(-1)!.body).toEqual({ is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: '0020', startDate: '20211118', endDate: '20261118' });
+    expect(codefCalls.at(-1)!.body).toEqual({ is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: '0020', startDate: '20211118', endDate: '20261118', type: '1' });
 
     await pub('insurance', { token, input: { password: PASSWORD } });
     expect(codefCalls.at(-1)).toEqual({ api: 'insurance', body: { password: PASSWORD, organization: '0001' } });
@@ -171,6 +180,9 @@ describe('미청구 조회 링크', () => {
     expect([bad.statusCode, bad.json().error.code]).toEqual([400, 'content_mismatch']);
     const s = await pub('submit', body);
     expect([s.statusCode, s.json()]).toEqual([200, { status: 'submitted' }]);
+    // 0055: 고객이 조회를 끝내 제출하면 쿠폰 1장을 쓴다. 뒤 테스트가 보낼 몫을 채운다
+    expect((await call('GET', '/coupons')).json()).toMatchObject({ balance: 0, reserved: 0 });
+    await t.pg.query(`update app.coupon_wallet set balance = 10 where tenant_id = $1 and user_id = $2`, [tenantId, P.userId]);
 
     const links = await call('GET', `/customers/${customerId}/unclaimed-links`);
     expect(links.headers['cache-control']).toBe('no-store');
@@ -217,12 +229,20 @@ describe('결정 묶음', () => {
     expect(g.json()).toEqual({ fileId: null, version: 0 });
     expect(g.headers['cache-control']).toBe('no-store');
     const plain = new TextEncoder().encode('{"version":1,"decisions":{}}');
-    const reg = async (purpose: string) => {
+    const reg = async (purpose: string, upload = true) => {
       const e = await encryptFor(t, P.fresh, tenantId, P.userId, plain, 7);
       const r = await call('POST', '/files', { purpose, mime: 'application/json', sizeBytes: plain.length, cipherBytes: e.envelope.length, sha256Cipher: hex(e.envelope), dataKey: e.dataKey });
       expect(r.statusCode).toBe(201);
-      return r.json().fileId as string;
+      const id = r.json().fileId as string;
+      if (upload) {
+        const put = await t.app.inject({ method: 'PUT', url: `/v1/files/${id}/content`, headers: { ...bearer(P.fresh), 'content-type': 'application/octet-stream' }, payload: Buffer.from(e.envelope) });
+        expect(put.statusCode).toBeLessThan(300);
+      }
+      return id;
     };
+    // 등록만 하고 본문을 올리지 않은 파일로는 참조를 만들지 않는다(이후 결정을 못 연다)
+    const notUploaded = await call('PUT', `/customers/${customerId}/unclaimed-decisions`, { fileId: await reg('unclaimed_decisions', false), version: 0 });
+    expect([notUploaded.statusCode, notUploaded.json().error.code]).toEqual([409, 'documents_not_uploaded']);
     const fileId = await reg('unclaimed_decisions');
     const p1 = await call('PUT', `/customers/${customerId}/unclaimed-decisions`, { fileId, version: 0 });
     expect([p1.statusCode, p1.json()]).toEqual([200, { version: 1 }]);

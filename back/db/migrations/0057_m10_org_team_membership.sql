@@ -6,7 +6,7 @@
 --     참여 신청·승인·거절·배치는 DEFINER 함수만 한다(bz_app 은 team_id·parent_user_id 를 직접 쓰지 못한다).
 --  ⑤ 직책(tenant_officer): 대표·관리자 관계 테이블. membership.role 이 owner·admin 이면 트리거가 같은 줄을 둔다(읽기 전용 거울 + 임명 기록).
 --  ⑥ 권한 이름·팀장 역할 시드(packages/shared/src/rbac 와 같다, back/api/test/rbac-seed.test.ts 가 대조).
--- 0000–0052 는 고치지 않는다.
+-- 0000–0056 는 고치지 않는다.
 
 -- 앱 경로(구성원 → 배정, 청구 → 자식 행)와 같은 순서로 처음에 잡는다. 도중에 잠금을 올리면 배포 중 요청과 교착이 날 수 있다
 LOCK TABLE app.tenant, app.membership IN ACCESS EXCLUSIVE MODE;

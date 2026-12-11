@@ -1,7 +1,7 @@
 // 후보를 이미 받은 보험금·이전 청구·'대상 아님' 표시와 대어 본다. 설계 §5.6.
 import { addDays, overlaps } from '../../hira-disclosure/dates.js';
 import { UNCLAIMED_COMMON } from './rules.js';
-import { tierOf, won, type DraftCandidate } from './evaluate.js';
+import { decisionKeysOf, tierOf, won, type DraftCandidate } from './evaluate.js';
 import type { ExcludedCandidate, UnclaimedInput, UnclaimedPolicy } from './types.js';
 
 /** 보험사 이름 표기를 통일한다(공백·(주)·주식회사·'보험' 접미 제거, 화재해상/해상화재 정리). */
@@ -14,10 +14,15 @@ export function normalizeInsurerName(name: string): string {
     .replace(/보험$/, '');
 }
 
-function drop(c: DraftCandidate, reason: ExcludedCandidate['reason'], detail: string): { excluded: ExcludedCandidate } {
+function drop(
+  c: DraftCandidate,
+  reason: ExcludedCandidate['reason'],
+  detail: string,
+  key: string = c.key,
+): { excluded: ExcludedCandidate } {
   return {
     excluded: {
-      key: c.key,
+      key,
       policyId: c.policyId,
       standardCode: c.standardCode,
       label: c.label,
@@ -38,7 +43,9 @@ export function applyPaidAndClaims(
   policy: UnclaimedPolicy,
   input: Pick<UnclaimedInput, 'payments' | 'priorClaims' | 'dismissedKeys'>,
 ): { candidate: DraftCandidate } | { excluded: ExcludedCandidate } {
-  if (input.dismissedKeys.includes(c.key)) return drop(c, 'dismissed', '대상 아님으로 뺀 항목');
+  // 저장된 key(옛 형식일 수 있음)로 내야 되돌리기가 그 결정을 지운다
+  const dismissed = decisionKeysOf(c).find((k) => input.dismissedKeys.includes(k));
+  if (dismissed !== undefined) return drop(c, 'dismissed', '대상 아님으로 뺀 항목', dismissed);
 
   const insurer = normalizeInsurerName(policy.insurerName);
   const start = c.event.date;

@@ -87,7 +87,7 @@ export function memberRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                                     for share`),
             );
             const roleOf = (id: string) => roles.find((r) => r.user_id === id)?.role;
-            // 팀장도 설계사 업무를 한다(0053: 팀장 = 플래너 권한 + 자기 팀 관리)
+            // 팀장도 설계사 업무를 한다(0057: 팀장 = 플래너 권한 + 자기 팀 관리)
             if (roleOf(a) !== 'assistant' || !['planner', 'team_lead'].includes(roleOf(p) ?? ''))
               throw new HttpError(400, 'bad_roles', '보조자(assistant)와 설계사(planner) 구성원을 골라 주세요.');
             // 회수했던 배정은 되살리고, 없으면 새로 만든다(PK = 테넌트·보조자·설계사)

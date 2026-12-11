@@ -41,6 +41,11 @@ export interface SilsonInput {
   gen2Sub?: SilsonGen2Sub | undefined;
   /** 5세대 중증(암·뇌·심장·희귀난치 등, 산정특례) 여부: 중증 비급여(30%)로 보고 급여는 건강보험 연동 없이 20%. 기본 false. */
   gen5Severe?: boolean | undefined;
+  /**
+   * 5세대 통원: 외래+처방 급여 총액(공단부담금+본인부담금). 주면 실제 건강보험 부담률(본인부담 합 ÷ 급여 총액,
+   * 외래·약국 가중평균)로 계산하고, 없으면 종별 외래 본인부담률로 추정한다.
+   */
+  coveredTotal?: number | undefined;
 }
 
 export type SilsonLineKey = 'covered' | 'noncovered' | 'pharmacy' | 'rider_manual' | 'rider_injection' | 'rider_mri';
@@ -66,7 +71,8 @@ export type SilsonWarning =
   | 'inpatient_annual_limit'
   | 'pharmacy_inpatient'
   | 'rate_not_allowed'
-  | 'gen5_excluded';
+  | 'gen5_excluded'
+  | 'per_stay_limit';
 
 export const SILSON_WARNING_LABELS: Record<SilsonWarning, string> = {
   invalid_amount: '금액은 0 이상의 정수(원)여야 합니다',
@@ -77,6 +83,7 @@ export const SILSON_WARNING_LABELS: Record<SilsonWarning, string> = {
   pharmacy_inpatient: '입원에는 처방조제를 따로 넣지 않습니다(무시함)',
   rate_not_allowed: '이 세대에서 고를 수 없는 급여 자기부담률입니다(기본값 사용)',
   gen5_excluded: '5세대 비중증 비급여에서 도수·체외충격파·증식치료와 비급여 주사는 보장하지 않습니다',
+  per_stay_limit: '입원 회당 한도로 줄었습니다',
 };
 
 export interface SilsonResult {
@@ -113,7 +120,12 @@ export function calculateSilson(input: SilsonInput): SilsonResult {
     if (!val.verified) unverified.add(val.note ?? '기준값');
     return val.value;
   };
-  const amounts = [input.coveredSelfPay, input.pharmacySelfPay ?? 0, ...input.nonCovered.map((n) => n.amount)];
+  const amounts = [
+    input.coveredSelfPay,
+    input.pharmacySelfPay ?? 0,
+    input.coveredTotal ?? 0,
+    ...input.nonCovered.map((n) => n.amount),
+  ];
   if (!amounts.every(okAmount)) {
     return {
       lines: [],
@@ -183,6 +195,11 @@ export function calculateSilson(input: SilsonInput): SilsonResult {
       applyLimit(['noncovered'], rules.inpatientAnnualLimit, annual);
     } else if (input.generation === 'gen5') {
       applyLimit(['covered'], rules.inpatientAnnualLimit, annual);
+      if (!input.gen5Severe && (input.grade === 'clinic' || input.grade === 'hospital'))
+        applyLimit(['noncovered'], rules.nonSevereInpatientPerStayLimit!, {
+          warning: 'per_stay_limit',
+          label: '입원 회당 한도',
+        });
       applyLimit(['noncovered'], input.gen5Severe ? rules.inpatientAnnualLimit : rules.nonSevereAnnualLimit!, annual);
     } else applyLimit(['covered', 'noncovered'], rules.inpatientAnnualLimit, annual);
   } else if (input.generation === 'gen2') {
@@ -229,16 +246,23 @@ export function calculateSilson(input: SilsonInput): SilsonResult {
   } else if (input.generation === 'gen5') {
     const minDed = use(rules.outpatientMinDeductible)[input.grade];
     const covered = input.coveredSelfPay + (input.pharmacySelfPay ?? 0);
+    const total = input.coveredTotal ?? 0;
+    // 실제 부담률 = 본인부담 합 ÷ 급여 총액(외래·약국을 금액으로 가중). 총액을 모르면 종별 외래 본인부담률로 추정
+    const actual = !input.gen5Severe && total > 0 && covered <= total ? (covered * 100) / total : null;
     const rate = input.gen5Severe
       ? use(rules.severeCoveredRate!)
-      : Math.max(coveredRate, use(rules.nhisOutpatientRates!)[input.grade]);
-    const why = input.gen5Severe ? '중증' : '건강보험 본인부담률 연동';
+      : Math.max(coveredRate, actual ?? use(rules.nhisOutpatientRates!)[input.grade]);
+    const why = input.gen5Severe
+      ? '중증'
+      : actual !== null
+        ? `건강보험 실제 부담률 ${Math.round(actual * 10) / 10}%(본인부담 ${won(covered)} ÷ 급여 총액 ${won(total)})`
+        : '건강보험 본인부담률 연동(종별 추정)';
     line(
       'covered',
       '급여(외래+처방)',
       covered,
       Math.max(minDed, pct(covered, rate)),
-      `max(${won(minDed)}, 급여×${rate}%) · ${why}`,
+      `max(${won(minDed)}, 급여×${Math.round(rate * 10) / 10}%) · ${why}`,
     );
     gen5NonCovered(false);
     applyLimit(['covered'], rules.outpatientPerVisitLimit);
@@ -341,6 +365,8 @@ export function calculateSilson(input: SilsonInput): SilsonResult {
     for (const l of [...target].reverse()) {
       const cut = Math.min(l.payout, over);
       l.payout -= cut;
+      // 한도 초과분은 그 줄의 공제에 넣어 대상 = 공제 + 지급이 줄과 합계 모두 맞게 한다
+      l.deductible += cut;
       over -= cut;
       if (cut > 0) l.formula += ` · ${kind.label} ${won(limit)}`;
     }

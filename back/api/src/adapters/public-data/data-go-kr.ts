@@ -1,7 +1,7 @@
 // 공공데이터포털(data.go.kr) 검색: 심평원 질병정보서비스(질병명칭/코드조회)·식약처 의약품개요정보(e약은요).
 // 명세(2026-12-07 data.go.kr 15119055·15075057 확인): 질병은 XML 만, 필수 sickType·medTp·diseaseType·searchText.
 // 약은 type=json, 인증키 이름이 ServiceKey(대문자 S). 상세 기능 경로(getDissNameCodeList1·getDrbEasyDrugList)는 명세 화면에
-// 이름이 없어 포털 관례로 정했다 — 실제 키로 첫 호출 때 확인한다.
+// 이름이 없어 포털 관례로 정했고, 2026-12-07 실제 키로 응답을 확인했다.
 // 검색어는 질병명·약 이름뿐이라 개인정보가 아니다. 인증키는 로그·오류 문구에 싣지 않는다.
 
 export interface DiseaseHit {
@@ -105,7 +105,8 @@ export class DataGoKrClient implements PublicDataClient {
   constructor(
     private readonly serviceKey: string,
     private readonly fetchImpl: typeof fetch = fetch,
-    private readonly timeoutMs = 8_000,
+    // 질병명 검색은 처음 묻는 말이면 20초를 넘기도 한다(실측 23초). nginx proxy_read_timeout(60초)보다는 짧게
+    private readonly timeoutMs = 30_000,
   ) {}
 
   private async get(url: string, params: Record<string, string>): Promise<Response> {
@@ -121,6 +122,15 @@ export class DataGoKrClient implements PublicDataClient {
     return res;
   }
 
+  /** 본문 읽기 중 끊김·시간 초과도 업체 오류로(그대로 두면 500 이 된다) */
+  private async text(res: Response): Promise<string> {
+    try {
+      return await res.text();
+    } catch {
+      throw new PublicDataError('network');
+    }
+  }
+
   async searchDiseases(query: string, page: number): Promise<SearchPage<DiseaseHit>> {
     const byCode = looksLikeKcd(query);
     const q = byCode ? query.trim().toUpperCase().replace('.', '') : query.trim();
@@ -134,7 +144,7 @@ export class DataGoKrClient implements PublicDataClient {
       diseaseType: byCode ? 'SICK_CD' : 'SICK_NM',
       searchText: q,
     });
-    return parseDiseaseXml(await res.text());
+    return parseDiseaseXml(await this.text(res));
   }
 
   async searchDrugs(query: string, page: number): Promise<SearchPage<DrugHit>> {
@@ -145,7 +155,7 @@ export class DataGoKrClient implements PublicDataClient {
       itemName: query.trim(),
       type: 'json',
     });
-    const body = await res.text();
+    const body = await this.text(res);
     // 키 오류 등은 json 을 달라고 해도 XML 오류 본문으로 온다
     if (body.trimStart().startsWith('<')) {
       const code = tag(body, 'returnReasonCode') || tag(body, 'resultCode') || 'format';

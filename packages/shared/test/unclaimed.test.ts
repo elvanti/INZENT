@@ -40,6 +40,10 @@ describe('unclaimed 기준표', () => {
     expect(ruleFor('CAN_01')).toMatchObject({ kind: 'diagnosis', group: 'cancer' });
     expect(ruleFor('CAN_02')).toMatchObject({ kind: 'diagnosis', group: 'minor_cancer', waitingDays: null, reduction: null });
     expect(ruleFor('HSP_03')).toMatchObject({ kind: 'inpatient_daily', cause: 'injury' });
+    // 상해 수술비(등급별)·상해 종수술비는 상해 규칙
+    for (const c of ['SRG_10', 'SRG_11', 'SRG_13', 'SRG_14', 'SRG_15', 'SRG_16', 'SRG_17'])
+      expect(ruleFor(c)).toMatchObject({ kind: 'surgery', cause: 'injury' });
+    for (const c of ['SRG_02', 'SRG_03', 'SRG_05', 'SRG_09']) expect(ruleFor(c)).toMatchObject({ kind: 'surgery', cause: 'disease' });
   });
 
   it('암 면책·감액은 미확인 값', () => {
@@ -473,6 +477,15 @@ describe('평가', () => {
     expect(cands(run(policy({ riders: [rider('SRG_12', 500_000)] }), vs, procs))).toHaveLength(0);
   });
 
+  it('상해 종수술비: 상해 상병의 수술은 상해 특약 후보, 질병 수술은 상해 특약에 넣지 않는다', () => {
+    const procs: MedicalProcedure[] = [{ date: '2025-04-01', provider: '가나정형외과', name: '경골 관혈적 정복술', level: 'surgery' }];
+    const inj = [visit({ id: 'i', date: '2025-04-01', kcd: 'S82.1', provider: '가나정형외과' })];
+    const p = policy({ riders: [rider('SRG_14', 500_000, '상해2종수술비')] });
+    expect(cands(run(p, inj, procs)).map((c) => c.standardCode)).toEqual(['SRG_14']);
+    const dis = [visit({ id: 'd', date: '2025-04-01', kcd: 'M17.1', provider: '가나정형외과' })];
+    expect(cands(run(p, dis, procs))).toEqual([]);
+  });
+
   it('수술: check 수준·제외 이름·종수술 규칙', () => {
     const vs = [visit({ id: 's', date: '2025-04-01', kcd: 'H25.9' })];
     const proc = (name: string, level: 'surgery' | 'check'): MedicalProcedure[] => [
@@ -758,6 +771,73 @@ describe('findUnclaimed', () => {
     // 금액을 몰라 청구 가능이 아니므로 남긴 1건은 제외 목록에 있다.
     const sil = r.excluded.filter((e) => e.reason === 'silson_not_claimable');
     expect(sil.map((e) => e.policyId)).toEqual(['pA']);
+  });
+
+  describe('후보 key 와 사건 단위(CodeRabbit 2026-12-10)', () => {
+    const sil = [policy({ riders: [rider('SIL_03', 0)] })];
+    const all = (r: ReturnType<typeof findUnclaimed>) => [
+      ...r.candidates.map((c) => ({ key: c.key, careType: c.event.careType, amount: c.estimate.amount })),
+      ...r.excluded.filter((e) => e.reason !== 'dismissed').map((e) => ({ key: e.key, careType: null, amount: null })),
+    ];
+
+    it('기관 띄어쓰기가 달라도 key 가 같고, 옛 key(기관 원문)로 뺀 결정도 그대로 먹고 되돌리기용 key 는 저장된 것', () => {
+      const a = findUnclaimed(input({ visits: [visit({ id: 'a', date: '2025-03-10', provider: '다라 병원' })], policies: sil }));
+      const b = findUnclaimed(input({ visits: [visit({ id: 'a', date: '2025-03-10', provider: '다라병원' })], policies: sil }));
+      expect(all(a).map((x) => x.key)).toEqual(['p1|SILSON|2025-03-10|다라병원']);
+      expect(all(b).map((x) => x.key)).toEqual(all(a).map((x) => x.key));
+      const old = findUnclaimed(
+        input({
+          visits: [visit({ id: 'a', date: '2025-03-10', provider: '다라 병원' })],
+          policies: sil,
+          dismissedKeys: ['p1|SILSON|2025-03-10|다라 병원'],
+        }),
+      );
+      expect(old.candidates).toEqual([]);
+      expect(old.excluded.find((e) => e.reason === 'dismissed')?.key).toBe('p1|SILSON|2025-03-10|다라 병원');
+    });
+
+    it('같은 날·같은 병원 1일 입원과 외래는 서로 다른 실손 사건(중복 가입으로 합치지 않는다)', () => {
+      const visits = [
+        visit({ id: 'i', date: '2025-03-10', careType: 'inpatient', days: 1 }),
+        visit({ id: 'o', date: '2025-03-10' }),
+      ];
+      const r = findUnclaimed(input({ visits, policies: sil }));
+      expect(r.excluded.filter((e) => e.reason === 'duplicate_silson')).toEqual([]);
+      const keys = all(r).map((x) => x.key);
+      expect(keys).toContain('p1|SILSON|2025-03-10|가나의원|inpatient');
+      expect(keys).toContain('p1|SILSON|2025-03-10|가나의원');
+      expect(r.candidates.map((c) => c.checks.join()).join()).not.toContain('중복 가입');
+      // 옛 key(입원 구분 없음)로 뺀 입원 결정도 먹는다
+      const old = findUnclaimed(
+        input({ visits: [visits[0]!], policies: sil, dismissedKeys: ['p1|SILSON|2025-03-10|가나의원'] }),
+      );
+      expect(old.candidates).toEqual([]);
+    });
+
+    it('같은 날·같은 병원 입원 두 줄은 한 입원으로 합치고, 일수·상병이 같으면 확인 없이, 다르면 영수증 확인', () => {
+      const line = (id: string, o: Partial<MedicalVisit> = {}) =>
+        visit({ id, date: '2025-03-10', careType: 'inpatient', days: 3, coveredSelfPay: 100000, totalCost: 200000, ...o });
+      const same = findUnclaimed(input({ visits: [line('a'), line('b')], policies: sil }));
+      expect(same.excluded.filter((e) => e.reason === 'duplicate_silson')).toEqual([]);
+      const s = [...same.candidates, ...same.excluded].filter((x) => x.key.endsWith('|inpatient'));
+      expect(s).toHaveLength(1);
+      const diff = findUnclaimed(input({ visits: [line('a'), line('b', { days: 5, kcd: 'K35.8' })], policies: sil }));
+      const evs = buildSilsonEvents([line('a'), line('b', { days: 5, kcd: 'K35.8' })], TODAY);
+      expect(evs).toHaveLength(1);
+      expect(evs[0]).toMatchObject({ visitIds: ['a', 'b'], days: 5, endDate: '2025-03-14', coveredSelfPay: 200000, splitBill: true });
+      expect(diff.candidates.filter((c) => c.key.endsWith('|inpatient'))).toEqual([]); // 확인 필요라 목록 밖(실손은 청구 가능만)
+      const ev = evaluatePolicy(sil[0]!, evs, [], [], null, TODAY)[0]!;
+      expect('candidate' in ev && ev.candidate.checks.some((t) => t.includes('명세서가 여러 장'))).toBe(true);
+    });
+
+    it('같은 날 외래 없이 약국만 있고 약국 금액을 알면 계산해 후보로 낸다(외래 0원), 금액 모르면 계산 안 함', () => {
+      const ph = (pay: number | null) =>
+        visit({ id: 'ph', date: '2025-03-10', provider: '다라약국', careType: 'pharmacy', coveredSelfPay: pay, totalCost: pay });
+      const r = findUnclaimed(input({ visits: [ph(50000)], policies: sil }));
+      expect(r.candidates).toHaveLength(1);
+      expect(r.candidates[0]!.estimate.amount).toBeGreaterThan(0);
+      expect(buildSilsonEvents([ph(null)], TODAY)[0]).toMatchObject({ coveredSelfPay: null, pharmacySelfPay: null });
+    });
   });
 
   describe('실손 중복 가입 묶음 대조', () => {

@@ -8,6 +8,7 @@ import type { ListMembersApiResponse } from '../../../platform/api/generated';
 import { selectActiveMembership, selectSession } from '../../../state/sessionSlice';
 import { useAppSelector } from '../../../state/store';
 import { ROLE_LABELS } from '../../auth';
+import { CouponDistributeSection } from '../../coupons';
 import {
   useAssignAssistantMutation,
   useChangeMemberRoleMutation,
@@ -20,7 +21,7 @@ import { FaxSettingSection } from './FaxSettingSection';
 
 type Member = ListMembersApiResponse['members'][number];
 
-/** 조직 관리(대표자·관리자): 구성원 역할, 초대, 보조자 배정, 팩스(팝빌) 설정 */
+/** 조직 관리(대표자·관리자): 구성원 역할, 쿠폰 나눠 주기, 초대, 보조자 배정, 팩스(팝빌) 설정 */
 export function OrganizationPanel() {
   const active = useAppSelector(selectActiveMembership);
   if (!active || !roleCan(active.role, 'member.manage'))
@@ -28,6 +29,7 @@ export function OrganizationPanel() {
   return (
     <div className={page.stack}>
       <MembersSection myRole={active.role} />
+      <CouponDistributeSection />
       <InviteSection myRole={active.role} />
       <AssignSection />
       {roleCan(active.role, 'tenant.settings') ? <FaxSettingSection personal={active.kind !== 'org'} /> : null}

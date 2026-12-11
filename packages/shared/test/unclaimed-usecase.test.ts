@@ -185,6 +185,7 @@ describe('공개 면', () => {
         'DIAGNOSIS_GROUPS',
         'UNCLAIMED_COMMON',
         'findUnclaimed',
+        'decisionKeysOf',
         'codefHiraHistory',
         'findUnclaimedForCustomer',
         'fromCodefCredit4u',
@@ -200,6 +201,7 @@ describe('공개 면', () => {
         'normalizeInsurerName',
         'ruleFor',
         'tidyPolicies',
+        'lacksSilsonPeriods',
       ].sort(),
     );
   });

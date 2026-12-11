@@ -1,6 +1,7 @@
 import type { DisclosureReport, Finding, QuestionResult, Verdict } from '@inzent/shared';
 import { InlineNotice, Panel, StatusBadge, type StatusTone } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
+import { DisclosureSummary } from './DisclosureSummary';
 import styles from './disclosure.module.css';
 
 const VERDICT: Record<Verdict, { label: string; tone: StatusTone }> = {
@@ -64,34 +65,37 @@ function Question({ q }: { q: QuestionResult }) {
 /** 고지의무 판정 결과(표준체·간편체). 도구 화면과 고객 상세 탭이 같이 쓴다 */
 export function DisclosureReportView({ report }: { report: DisclosureReport }) {
   return (
-    <Panel title={`결과(기준일 ${report.referenceDate})`} aria-label="판정 결과">
-      {report.dataFrom ? (
-        <p className={styles.caption}>
-          자료 {report.dataFrom} ~ {report.dataTo}
-        </p>
-      ) : null}
-      <div className={page.stack}>
-        <div className={styles.actions}>
-          {(['disclose', 'check', 'skip'] as const).map((v) => (
-            <StatusBadge key={v} tone={VERDICT[v].tone}>
-              {VERDICT[v].label}
-            </StatusBadge>
+    <>
+      <DisclosureSummary report={report} />
+      <Panel title={`결과(기준일 ${report.referenceDate})`} aria-label="판정 결과">
+        {report.dataFrom ? (
+          <p className={styles.caption}>
+            자료 {report.dataFrom} ~ {report.dataTo}
+          </p>
+        ) : null}
+        <div className={page.stack}>
+          <div className={styles.actions}>
+            {(['disclose', 'check', 'skip'] as const).map((v) => (
+              <StatusBadge key={v} tone={VERDICT[v].tone}>
+                {VERDICT[v].label}
+              </StatusBadge>
+            ))}
+          </div>
+          <h3 className={styles.sectionTitle}>표준체</h3>
+          {report.standard.map((q) => (
+            <Question key={q.id} q={q} />
+          ))}
+          <h3 className={styles.sectionTitle}>간편체</h3>
+          {report.simplified.map((q) => (
+            <Question key={q.id} q={q} />
+          ))}
+          {report.warnings.map((w) => (
+            <InlineNotice key={w} tone="warning">
+              {w}
+            </InlineNotice>
           ))}
         </div>
-        <h3 className={styles.sectionTitle}>표준체</h3>
-        {report.standard.map((q) => (
-          <Question key={q.id} q={q} />
-        ))}
-        <h3 className={styles.sectionTitle}>간편체</h3>
-        {report.simplified.map((q) => (
-          <Question key={q.id} q={q} />
-        ))}
-        {report.warnings.map((w) => (
-          <InlineNotice key={w} tone="warning">
-            {w}
-          </InlineNotice>
-        ))}
-      </div>
-    </Panel>
+      </Panel>
+    </>
   );
 }

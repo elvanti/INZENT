@@ -1435,6 +1435,12 @@
                     "memo": {
                       "type": ["string", "null"]
                     },
+                    "medicalNote": {
+                      "type": ["string", "null"]
+                    },
+                    "medicalNoteLegacy": {
+                      "type": "boolean"
+                    },
                     "createdVia": {
                       "type": "string"
                     },
@@ -1468,6 +1474,8 @@
                     "isDriver",
                     "drivingType",
                     "memo",
+                    "medicalNote",
+                    "medicalNoteLegacy",
                     "createdVia",
                     "version",
                     "updatedAt"
@@ -1653,6 +1661,12 @@
                     "memo": {
                       "type": ["string", "null"]
                     },
+                    "medicalNote": {
+                      "type": ["string", "null"]
+                    },
+                    "medicalNoteLegacy": {
+                      "type": "boolean"
+                    },
                     "createdVia": {
                       "type": "string"
                     },
@@ -1686,6 +1700,8 @@
                     "isDriver",
                     "drivingType",
                     "memo",
+                    "medicalNote",
+                    "medicalNoteLegacy",
                     "createdVia",
                     "version",
                     "updatedAt"
@@ -1827,6 +1843,12 @@
                     "memo": {
                       "type": ["string", "null"]
                     },
+                    "medicalNote": {
+                      "type": ["string", "null"]
+                    },
+                    "medicalNoteLegacy": {
+                      "type": "boolean"
+                    },
                     "createdVia": {
                       "type": "string"
                     },
@@ -1860,6 +1882,8 @@
                     "isDriver",
                     "drivingType",
                     "memo",
+                    "medicalNote",
+                    "medicalNoteLegacy",
                     "createdVia",
                     "version",
                     "updatedAt"
@@ -1889,6 +1913,194 @@
         "responses": {
           "204": {
             "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/customers/{id}/medical-note": {
+      "put": {
+        "operationId": "putCustomerMedicalNote",
+        "tags": ["customers"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "medicalNote": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["version", "medicalNote"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "ownerUserId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "createdByUserId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "customerType": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": ["string", "null"]
+                    },
+                    "birthDate": {
+                      "type": ["string", "null"]
+                    },
+                    "gender": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["M", "F"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rrnMasked": {
+                      "type": "string"
+                    },
+                    "rrnStored": {
+                      "type": "boolean"
+                    },
+                    "jobCode": {
+                      "type": ["string", "null"]
+                    },
+                    "jobText": {
+                      "type": ["string", "null"]
+                    },
+                    "workplaceName": {
+                      "type": ["string", "null"]
+                    },
+                    "homeAddress": {
+                      "type": ["string", "null"]
+                    },
+                    "homeAddressDetail": {
+                      "type": ["string", "null"]
+                    },
+                    "officeAddress": {
+                      "type": ["string", "null"]
+                    },
+                    "officeAddressDetail": {
+                      "type": ["string", "null"]
+                    },
+                    "isDriver": {
+                      "type": ["boolean", "null"]
+                    },
+                    "drivingType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["commercial", "private", "none"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "memo": {
+                      "type": ["string", "null"]
+                    },
+                    "medicalNote": {
+                      "type": ["string", "null"]
+                    },
+                    "medicalNoteLegacy": {
+                      "type": "boolean"
+                    },
+                    "createdVia": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "ownerUserId",
+                    "createdByUserId",
+                    "customerType",
+                    "name",
+                    "phone",
+                    "birthDate",
+                    "gender",
+                    "rrnMasked",
+                    "rrnStored",
+                    "jobCode",
+                    "jobText",
+                    "workplaceName",
+                    "homeAddress",
+                    "homeAddressDetail",
+                    "officeAddress",
+                    "officeAddressDetail",
+                    "isDriver",
+                    "drivingType",
+                    "memo",
+                    "medicalNote",
+                    "medicalNoteLegacy",
+                    "createdVia",
+                    "version",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -7419,17 +7631,6 @@
                       }
                     ]
                   },
-                  "medicalNote": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 4000
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "dataKey": {
                     "type": "object",
                     "properties": {
@@ -7486,18 +7687,6 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "medicalNoteEnc": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 200000,
-                        "pattern": "^[A-Za-z0-9_-]+$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
                   }
                 },
                 "required": ["version"]
@@ -7537,12 +7726,9 @@
                     },
                     "hasRrn": {
                       "type": "boolean"
-                    },
-                    "hasMedicalNote": {
-                      "type": "boolean"
                     }
                   },
-                  "required": ["id", "version", "hasRrn", "hasMedicalNote"],
+                  "required": ["id", "version", "hasRrn"],
                   "additionalProperties": false
                 }
               }
@@ -7653,11 +7839,20 @@
                           "label": {
                             "type": ["string", "null"]
                           },
+                          "number": {
+                            "type": ["string", "null"]
+                          },
+                          "holderName": {
+                            "type": ["string", "null"]
+                          },
+                          "encrypted": {
+                            "type": "boolean"
+                          },
                           "createdAt": {
                             "type": "string"
                           }
                         },
-                        "required": ["id", "bankName", "label", "createdAt"],
+                        "required": ["id", "bankName", "label", "number", "holderName", "encrypted", "createdAt"],
                         "additionalProperties": false
                       }
                     }
@@ -7697,58 +7892,24 @@
                       }
                     ]
                   },
-                  "dataKey": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      },
-                      "generation": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "wraps": {
-                        "minItems": 1,
-                        "maxItems": 10,
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "deviceKeyId": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "alg": {
-                              "type": "string"
-                            },
-                            "enc": {
-                              "type": "string",
-                              "maxLength": 200000,
-                              "pattern": "^[A-Za-z0-9_-]+$"
-                            },
-                            "wrappedDek": {
-                              "type": "string",
-                              "maxLength": 200000,
-                              "pattern": "^[A-Za-z0-9_-]+$"
-                            }
-                          },
-                          "required": ["deviceKeyId", "alg", "enc", "wrappedDek"]
-                        }
-                      }
-                    },
-                    "required": ["id", "generation", "wraps"]
-                  },
-                  "accountEnc": {
+                  "number": {
                     "type": "string",
-                    "maxLength": 200000,
-                    "pattern": "^[A-Za-z0-9_-]+$"
+                    "allOf": [
+                      {
+                        "pattern": "^[\\d-]{1,30}$"
+                      },
+                      {
+                        "pattern": "\\d"
+                      }
+                    ]
+                  },
+                  "holderName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
                   }
                 },
-                "required": ["bankName", "dataKey", "accountEnc"]
+                "required": ["bankName", "number", "holderName"]
               }
             }
           }
@@ -7784,11 +7945,20 @@
                     "label": {
                       "type": ["string", "null"]
                     },
+                    "number": {
+                      "type": ["string", "null"]
+                    },
+                    "holderName": {
+                      "type": ["string", "null"]
+                    },
+                    "encrypted": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "string"
                     }
                   },
-                  "required": ["id", "bankName", "label", "createdAt"],
+                  "required": ["id", "bankName", "label", "number", "holderName", "encrypted", "createdAt"],
                   "additionalProperties": false
                 }
               }
@@ -7798,6 +7968,100 @@
       }
     },
     "/v1/customers/{id}/accounts/{accountId}": {
+      "put": {
+        "operationId": "updateCustomerAccount",
+        "tags": ["sensitive"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^[\\d-]{1,30}$"
+                      },
+                      {
+                        "pattern": "\\d"
+                      }
+                    ]
+                  },
+                  "holderName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
+                  }
+                },
+                "required": ["number", "holderName"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "accountId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "bankName": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": ["string", "null"]
+                    },
+                    "number": {
+                      "type": ["string", "null"]
+                    },
+                    "holderName": {
+                      "type": ["string", "null"]
+                    },
+                    "encrypted": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "bankName", "label", "number", "holderName", "encrypted", "createdAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "operationId": "deleteCustomerAccount",
         "tags": ["sensitive"],
@@ -7941,12 +8205,9 @@
                     },
                     "rrn": {
                       "type": ["string", "null"]
-                    },
-                    "medicalNote": {
-                      "type": ["string", "null"]
                     }
                   },
-                  "required": ["view", "rrn", "medicalNote"],
+                  "required": ["view", "rrn"],
                   "additionalProperties": false
                 }
               }
@@ -11617,6 +11878,133 @@
                     }
                   },
                   "required": ["status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/coupons": {
+      "get": {
+        "operationId": "getCoupons",
+        "tags": ["coupons"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "balance": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "reserved": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pool": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "members": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "userId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string"
+                              },
+                              "balance": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["userId", "name", "role", "balance"],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["balance", "reserved", "pool", "members"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/coupons/distribute": {
+      "post": {
+        "operationId": "distributeCoupons",
+        "tags": ["coupons"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  }
+                },
+                "required": ["userId", "quantity"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pool": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["pool"],
                   "additionalProperties": false
                 }
               }

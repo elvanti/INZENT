@@ -1,10 +1,10 @@
--- 조직·팀 1일 실적 통계(2026-12-09, docs/superpowers/specs/2026-12-09-org-signup-design.md §3 0054).
+-- 조직·팀 1일 실적 통계(2026-12-09, docs/superpowers/specs/2026-12-09-org-signup-design.md §3 0058).
 --  · 지표는 칼럼이 아니라 행이다: ref.stat_metric 에 한 줄 넣고 배치 계산만 더하면 새 지표가 생긴다(스키마 변경 없음).
 --  · 비율 지표는 분자(value)와 분모(base)를 따로 둔다. 기간 합산·팀 → 조직 재집계에서 평균의 평균이 되지 않게.
 --  · 날마다 그날의 팀 소속으로 기록한다. 구성원이 팀을 옮겨도 지난 기록은 그대로다.
 --  · 구성원(bz_app)은 읽기만, 쓰기는 배치(bz_jobs)만. 같은 날을 다시 계산하면 덮어쓴다.
 --  · 팀을 지우면 그 팀의 기록도 지운다(ON DELETE CASCADE). 조직 기록은 남는다.
--- 0000–0053 은 고치지 않는다.
+-- 0000–0057 은 고치지 않는다.
 
 CREATE TABLE ref.stat_metric (
   key          text PRIMARY KEY CHECK (key ~ '^[a-z][a-z0-9_]{1,40}$'),

@@ -81,3 +81,32 @@
   color: var(--color-text-secondary);
   list-style: disc;
 }
+/* 복사용 요약: 줄바꿈 그대로, 길면 칸 안에서 스크롤 */
+.summary {
+  margin: 0;
+  max-height: 24rem;
+  overflow: auto;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font: var(--font-body-sm);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: all;
+}
+.pdfList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  font: var(--font-body-sm);
+  list-style: none;
+}
+.fileName {
+  word-break: break-all;
+}
+.muted {
+  color: var(--color-text-secondary);
+}

@@ -19,7 +19,7 @@ import {
   type CarContract,
   type InsuranceContract,
 } from '@inzent/shared';
-import { codefMessage } from './codefMessages';
+import { codefMessage, masked } from './codefMessages';
 
 export type CodefApi = 'medical' | 'insurance' | 'register';
 export interface CodefResult {
@@ -39,8 +39,8 @@ export type Step =
   | { kind: 'medicalWait'; twoWay: TwoWayInfo }
   | { kind: 'insurance'; mode: 'login' | 'register'; needIdentity: boolean }
   // 추가 인증 단계도 needIdentity 를 들고 간다: 보안문자를 틀려 입력으로 돌아갈 때 본인인증 정보를 다시 빼면 같은 오류로 호출 한도만 쓴다
-  | { kind: 'secure'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; image: string; needIdentity: boolean }
-  | { kind: 'sms'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
+  | { kind: 'secure'; api: CodefApi; twoWay: TwoWayInfo; image: string; needIdentity: boolean }
+  | { kind: 'sms'; api: CodefApi; twoWay: TwoWayInfo; needIdentity: boolean }
   | { kind: 'pass'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
   // 가입 마지막 단계: 가입 이메일로 받은 인증번호
   | { kind: 'email'; api: 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
@@ -118,19 +118,27 @@ export function afterCodef(api: CodefApi, from: Step, res: CodefResult): Transit
     const extra = (d.extraInfo ?? {}) as Record<string, unknown>;
     const twoWay = twoWayOf(d);
     const kind = twoWayKind(extra, d.method);
-    if (api !== 'medical' && kind === 'secure')
-      return { step: { kind: 'secure', api, twoWay, image: String(extra.reqSecureNo ?? ''), needIdentity } };
-    if (api === 'register' && kind === 'email') return { step: { kind: 'email', api, twoWay, needIdentity } };
-    if (api !== 'medical' && kind === 'sms') return { step: { kind: 'sms', api, twoWay, needIdentity } };
+    // 틀린 인증번호·보안문자를 다시 받을 때 CODEF 가 extraInfo.errorMessage 에 사유를 준다(회원가입신청 문서)
+    const why =
+      typeof extra.errorMessage === 'string' && extra.errorMessage.trim() ? masked(extra.errorMessage.trim()) : null;
+    const again = why ? { notice: why } : {};
+    if (kind === 'secure')
+      return { step: { kind: 'secure', api, twoWay, image: String(extra.reqSecureNo ?? ''), needIdentity }, ...again };
+    if (api === 'register' && kind === 'email') return { step: { kind: 'email', api, twoWay, needIdentity }, ...again };
+    if (kind === 'sms') return { step: { kind: 'sms', api, twoWay, needIdentity }, ...again };
     if (kind === 'simple')
       return {
         step: api === 'medical' ? { kind: 'medicalWait', twoWay } : { kind: 'pass', api, twoWay, needIdentity },
+        ...again,
       };
     return {
       step: formOf(api, needIdentity),
       notice: '추가 인증 방식을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
     };
   }
+  // 이미 가입된 주민번호(CF-12069)면 가입이 아니라 로그인할 고객이다
+  if (api === 'register' && res.code === 'CF-12069')
+    return { step: formOf('insurance', needIdentity), notice: codefMessage(res.code, res.message, res.extraMessage) };
   const relogin = res.code === 'CF-12827';
   return {
     step: formOf(relogin && api === 'register' ? 'register' : api, needIdentity || res.code === 'CF-12831'),
@@ -197,6 +205,42 @@ export function checkCredit4uId(id: string): string | null {
 export function checkCredit4uPassword(pw: string): string | null {
   const ok = /^.{9,20}$/.test(pw) && /[A-Za-z]/.test(pw) && /\d/.test(pw) && /[^A-Za-z0-9]/.test(pw);
   return ok ? null : '비밀번호는 9~20자에 영문·숫자·특수문자를 섞어야 합니다.';
+}
+
+/** 같은 문자 3번(aaa·111) 또는 1씩 오르내리는 3자(abc·123·cba) */
+function hasRun3(s: string): boolean {
+  for (let i = 0; i + 2 < s.length; i++) {
+    const [a, b, c] = [s.charCodeAt(i), s.charCodeAt(i + 1), s.charCodeAt(i + 2)];
+    if (!/^[a-z]{3}$|^\d{3}$/.test(s.slice(i, i + 3))) continue;
+    if (b - a === c - b && Math.abs(b - a) <= 1) return true;
+  }
+  return false;
+}
+
+/**
+ * 내보험다보여 가입 때만 보는 생성 규칙(CODEF 회원가입신청 문서 "입력부 특이사항").
+ * 로그인에는 쓰지 않는다: 예전 규칙으로 만든 계정을 화면이 막으면 안 된다. 통과면 null
+ */
+export function checkCredit4uNewAccount(
+  acc: { id: string; password: string },
+  person: { rrn: string; phone: string },
+): string | null {
+  if (!/^[A-Za-z][A-Za-z0-9]{5,11}$/.test(acc.id))
+    return '아이디는 영문으로 시작하는 영문·숫자 6~12자입니다(특수문자 불가).';
+  const pw = acc.password;
+  const bad = checkCredit4uPassword(pw);
+  if (bad) return bad;
+  if (hasRun3(pw.toLowerCase()))
+    return '비밀번호에 같은 문자 3번(aaa·111)이나 연속된 문자 3개(abc·123)를 넣을 수 없습니다.';
+  const lower = pw.toLowerCase();
+  const phone = person.phone.replace(/\D/g, '');
+  if (
+    lower.includes(acc.id.toLowerCase()) ||
+    (person.rrn.length >= 6 && pw.includes(person.rrn.slice(0, 6))) ||
+    (phone.length >= 10 && pw.includes(phone.slice(3)))
+  )
+    return '비밀번호에 아이디·생년월일·휴대폰 번호를 넣을 수 없습니다.';
+  return null;
 }
 
 const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', {
