@@ -36,6 +36,17 @@ const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: unknown, to
   t.app.inject({ method, url: `/v1${url}`, headers: bearer(tok), payload: payload as object | undefined });
 const pub = (url: string, payload: unknown) =>
   t.app.inject({ method: 'POST', url: `/v1/public/unclaimed/${url}`, payload: payload as object });
+/** CODEF 중계(0060): 접수(202) → 결과를 받을 때까지 relay-result 를 묻는다. 접수가 거부되면 그 응답 */
+const relay = async (path: string, input: unknown, requestId: string = crypto.randomUUID(), tok = token) => {
+  const s = await pub(path, { token: tok, requestId, input });
+  if (s.statusCode !== 202) return s;
+  for (let i = 0; i < 200; i++) {
+    const r = await pub('relay-result', { token: tok, requestId });
+    if (r.statusCode !== 200 || r.json().status !== 'running') return r;
+    await new Promise((res) => setTimeout(res, 5));
+  }
+  throw new Error('relay did not finish');
+};
 const tokenOf = (link: string) => /#t=([A-Za-z0-9_-]{43})$/.exec(link)![1]!;
 const hex = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
@@ -87,13 +98,13 @@ describe('미청구 조회 링크', () => {
     const o = await pub('open', { token });
     expect(o.json()).toMatchObject({ status: 'opened', customerName: '홍**', remainingAttempts: 5, verified: false, codefPublicKey: 'PK-codef' });
     expect(o.headers['cache-control']).toBe('no-store');
-    const early = await pub('medical', { token, input: { identity: IDENTITY } });
+    const early = await relay('medical', { identity: IDENTITY });
     expect([early.statusCode, early.json().error.code]).toEqual([400, 'link_unusable']);
     expect(codefCalls).toHaveLength(0);
     expect((await pub('verify', { token, birthDate: '1991-01-01' })).json()).toEqual({ ok: false, status: 'opened', remainingAttempts: 4 });
     expect((await pub('verify', { token, birthDate: '1990-01-01' })).json()).toMatchObject({ ok: true });
     // 확인했어도 동의서 5종에 동의하기 전에는 중계하지 않는다(0052). 링크는 닫지 않는다
-    const noConsent = await pub('medical', { token, input: { identity: IDENTITY } });
+    const noConsent = await relay('medical', { identity: IDENTITY });
     expect([noConsent.statusCode, noConsent.json().error.code]).toEqual([409, 'consent_required']);
     expect(codefCalls).toHaveLength(0);
   });
@@ -128,33 +139,73 @@ describe('미청구 조회 링크', () => {
   });
 
   it('중계: 기관 코드·조회 기간·민감상병 포함(1차·2way 모두)은 서버가 정하고 응답은 그대로, 1차 7회째는 거부', async () => {
-    const r = await pub('medical', { token, input: { identity: IDENTITY, organization: '9999', startDate: '19000101', type: '0', userName: '홍길동' } });
+    const r = await relay('medical', { identity: IDENTITY, organization: '9999', startDate: '19000101', type: '0', userName: '홍길동' });
     expect(r.statusCode).toBe(200);
     expect(r.headers['cache-control']).toBe('no-store');
-    expect(r.json()).toEqual({ code: 'CF-00000', message: '성공', extraMessage: '', data: { api: 'medical', rows: [1, 2] } });
+    expect(r.json()).toEqual({ status: 'done', result: { code: 'CF-00000', message: '성공', extraMessage: '', data: { api: 'medical', rows: [1, 2] } } });
     // 시계 2026-11-18T10:00Z = 서울 2026-11-18
     expect(codefCalls.at(-1)).toEqual({ api: 'medical', body: { identity: IDENTITY, organization: '0020', startDate: '20211118', endDate: '20261118', type: '1', userName: '홍길동' } });
 
-    const two = await pub('medical/2way', { token, input: { is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: 'x', startDate: '20200101' } });
+    const two = await relay('medical/2way', { is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: 'x', startDate: '20200101' });
     expect(two.statusCode).toBe(200);
     // 2way 도 1차 파라미터를 다시 보내야 해서 기간을 서버가 다시 정한다(고객이 보낸 기간은 무시)
     expect(codefCalls.at(-1)!.body).toEqual({ is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: '0020', startDate: '20211118', endDate: '20261118', type: '1' });
 
-    await pub('insurance', { token, input: { password: PASSWORD } });
+    await relay('insurance', { password: PASSWORD });
     expect(codefCalls.at(-1)).toEqual({ api: 'insurance', body: { password: PASSWORD, organization: '0001' } });
-    await pub('register/2way', { token, input: { is2Way: true } });
+    await relay('register/2way', { is2Way: true });
     expect(codefCalls.at(-1)).toEqual({ api: 'register', body: { is2Way: true, organization: '0001' } });
 
     // 1차 상한 6회(0050): 위 1회 + 5회까지 통과, 7회째 거부
-    for (let i = 0; i < 5; i++) expect((await pub('medical', { token, input: {} })).statusCode).toBe(200);
-    const over = await pub('medical', { token, input: {} });
+    for (let i = 0; i < 5; i++) expect((await relay('medical', {})).statusCode).toBe(200);
+    const over = await relay('medical', {});
     expect([over.statusCode, over.json().error.code]).toEqual([400, 'link_unusable']);
     expect(over.headers['cache-control']).toBe('no-store');
   });
 
+  it('멱등(0060): 같은 요청 번호로 다시 접수하면 CODEF 를 다시 부르지 않고 호출 횟수도 그대로, 결과는 한 번만 받는다', async () => {
+    const id = crypto.randomUUID();
+    const before = codefCalls.length;
+    const a = await pub('insurance/2way', { token, requestId: id, input: { is2Way: true } });
+    const b = await pub('insurance/2way', { token, requestId: id, input: { is2Way: true } });
+    expect([a.statusCode, b.statusCode]).toEqual([202, 202]);
+    expect(b.json().requestId).toBe(id);
+    const done = await relay('insurance/2way', { is2Way: true }, id);
+    expect(done.json()).toMatchObject({ status: 'done' });
+    expect(codefCalls.length).toBe(before + 1);
+    const calls = await t.pg.query<{ c: Record<string, number> }>(`select codef_calls c from app.unclaimed_request where customer_id = $1 and status = 'opened'`, [customerId]);
+    expect(calls.rows[0]!.c.insurance_2way).toBe(1);
+    // 결과는 메모리에서 한 번만 넘긴다. 다시 물으면 만료(410), 다시 접수해도 CODEF 를 부르지 않는다
+    const again = await pub('relay-result', { token, requestId: id });
+    expect([again.statusCode, again.json().error.code]).toEqual([410, 'relay_result_gone']);
+    expect((await pub('insurance/2way', { token, requestId: id, input: {} })).json()).toEqual({ requestId: id, status: 'done' });
+    expect(codefCalls.length).toBe(before + 1);
+    // 같은 번호를 다른 조회로 쓰거나 모르는 번호를 물으면 거부
+    expect((await pub('medical/2way', { token, requestId: id, input: {} })).json().error.code).toBe('link_unusable');
+    const unknown = await pub('relay-result', { token, requestId: crypto.randomUUID() });
+    expect([unknown.statusCode, unknown.json().error.code]).toEqual([404, 'relay_not_found']);
+  });
+
+  it('결과를 받기 전에는 running, 응답이 오면 done(응답을 기다리는 동안 접수 요청은 바로 돌아간다)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const saved = t.deps.codef!;
+    t.deps.codef = { publicKey: saved.publicKey, call: async (api, body) => (await gate, saved.call(api, body)) };
+    try {
+      const id = crypto.randomUUID();
+      const s = await pub('register', { token, requestId: id, input: {} });
+      expect([s.statusCode, s.json()]).toEqual([202, { requestId: id, status: 'running' }]);
+      expect((await pub('relay-result', { token, requestId: id })).json()).toEqual({ status: 'running' });
+      release();
+      expect((await relay('register', {}, id)).json()).toMatchObject({ status: 'done', result: { code: 'CF-00000' } });
+    } finally {
+      t.deps.codef = saved;
+    }
+  });
+
   // 5xx 응답 code 는 errors.ts 가 internal_error 로 가린다(웹은 상태 번호로 구분). 의도한 code 는 로그의 errCode 로 남는다
   it('CODEF 오류는 502(codef_failed), CODEF 설정이 없으면 503(codef_unconfigured)', async () => {
-    const f = await pub('insurance', { token, input: { fail: true, password: PASSWORD } });
+    const f = await relay('insurance', { fail: true, password: PASSWORD });
     expect(f.statusCode).toBe(502);
     expect(f.headers['cache-control']).toBe('no-store');
     expect(f.body).not.toContain(PASSWORD);
@@ -162,7 +213,7 @@ describe('미청구 조회 링크', () => {
     const saved = t.deps.codef;
     t.deps.codef = undefined;
     try {
-      const u = await pub('medical', { token, input: {} });
+      const u = await relay('medical', {});
       expect(u.statusCode).toBe(503);
       expect(logs.join('')).toContain('"errCode":"codef_unconfigured"');
     } finally {
@@ -203,7 +254,7 @@ describe('미청구 조회 링크', () => {
     expect(later.statusCode).toBe(200);
     t.clock.now -= 6 * 60_000;
 
-    expect((await pub('insurance', { token, input: {} })).json().error.code).toBe('link_unusable');
+    expect((await relay('insurance', {})).json().error.code).toBe('link_unusable');
     expect((await pub('submit', body)).json().error.code).toBe('link_unusable');
   });
 

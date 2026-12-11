@@ -14,4 +14,9 @@ insert into app.tenant_daily_stat (tenant_id, day, metric, value) values
   ('${TA}', '2026-12-01', 'customer_count', 3), ('${TB}', '2026-12-01', 'customer_count', 1);
 insert into app.team_daily_stat (tenant_id, team_id, day, metric, value) values
   ('${TA}', '${TEAM_A}', '2026-12-01', 'customer_count', 2), ('${TB}', '${TEAM_B}', '2026-12-01', 'customer_count', 1);
+-- 0060 미청구 중계 요청 상태 A·B 한 줄씩(SEED_M9 의 링크에 붙인다)
+insert into app.unclaimed_relay (id, tenant_id, request_id, api, two_way)
+  select '00000000-0000-4000-8000-0000000002a1', tenant_id, id, 'medical', false from app.unclaimed_request where tenant_id = '${TA}' limit 1;
+insert into app.unclaimed_relay (id, tenant_id, request_id, api, two_way)
+  select '00000000-0000-4000-8000-0000000002b1', tenant_id, id, 'medical', false from app.unclaimed_request where tenant_id = '${TB}' limit 1;
 `;
