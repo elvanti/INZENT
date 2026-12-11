@@ -220,6 +220,40 @@ describe('/organization', () => {
     );
   });
 
+  it('팀장 후보: 설계사·보조자와 이 팀의 지금 팀장만(다른 팀 팀장은 빠진다)', async () => {
+    as('owner');
+    const TEAM2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    fakeApi({
+      'GET /v1/org/chart': () => [
+        200,
+        {
+          teams: [...CHART.teams, { id: TEAM2, name: '2팀', description: null, leaderUserId: U(7) }],
+          members: [
+            ...CHART.members,
+            { userId: U(6), name: '최보조', role: 'assistant', teamId: null, parentUserId: ME_ID },
+            { userId: U(7), name: '정팀장', role: 'team_lead', teamId: TEAM2, parentUserId: ME_ID },
+          ],
+        },
+      ],
+    });
+    renderApp('/organization?tab=teams');
+    const sel = (await screen.findByLabelText(/^1팀 팀장/)) as HTMLSelectElement;
+    expect([...sel.options].map((o) => o.textContent)).toEqual(['팀장 없음', '이팀장 (팀장)', '박설계 (설계사)', '최보조 (보조자)']);
+    expect(sel.value).toBe(LEAD);
+  });
+
+  it('복사가 안 되면 복사할 내용을 화면에 보여 준다', async () => {
+    as('owner');
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn(async () => Promise.reject(new Error('denied'))) } });
+    fakeApi({
+      'GET /v1/org': () => [200, { tenantId: T1, kind: 'org', name: '지점', phone: null, intro: null, joinCode: 'ABCD2345', officers: [] }],
+      'GET /v1/org/chart': () => [200, CHART],
+    });
+    renderApp('/organization?tab=profile');
+    fireEvent.click(await screen.findByRole('button', { name: '코드 복사' }));
+    expect((await screen.findByRole('status')).textContent).toContain('ABCD-2345');
+  });
+
   it('조직 정보: 코드·팀 가입 링크 복사, 코드 다시 발급은 확인 뒤에', async () => {
     as('owner');
     const writeText = vi.fn(async () => {});

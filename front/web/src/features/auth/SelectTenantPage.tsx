@@ -53,7 +53,7 @@ export function SelectTenantPage() {
         token = (await refreshAccessToken()) ?? token;
         return authApi.me(token);
       });
-      dispatch(sessionActions.setSession({ accessToken: token, me }));
+      dispatch(sessionActions.setSession({ accessToken: token, me, guard: true })); // 그 사이 로그아웃했으면 버린다
     } catch (e) {
       setError(apiErrorOf(e).message);
     } finally {
