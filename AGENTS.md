@@ -66,6 +66,7 @@ ESLint(`tooling/eslint`)가 막는 경계:
 
 - 평문 민감값(주민번호·청구 민감 입력)을 만드는 서버 코드는 `back/api/src/modules/sensitive/service.ts` 하나다. 평문은 권한·재인증을 통과하고 감사가 남는 전체값 열람 응답(`sensitive-view?view=full` 등)에만 싣는다. 기기 공개키로 감싼 DEK(`GET /v1/files/:id/key`의 `wrappedDek`·`enc`)와 암호문은 응답에 실어도 된다. 감싸지 않은 키, 서버 봉투, 평문은 로그·오류·그 밖의 응답에 싣지 않는다.
 - 민감 응답에는 `Cache-Control: no-store`. 전체값 열람은 담당자 본인 + 등록 기기 + 최근 5분 재인증.
+  - 고객 링크 제출본·미청구 판정 파일 키(`GET /v1/files/:id/key`, purpose `unclaimed_input`·`unclaimed_decisions`)는 로그인 때 한 2단계 인증(세션 `mfa_at`)이면 된다(2026-12-11 사용자 결정: 고객 상세를 열 때마다 묻지 않는다). 다른 파일 키는 그대로 최근 5분.
   - 예외: 고객 진료 메모·계좌번호·예금주는 **평문 칸**이다(2026-12-10 사용자 결정, 0054: `customer.medical_note`, `customer_bank_account.account_number`·`holder_name`). 고객 상세에서 일반 칸처럼 바로 보이고 고친다(`PUT /v1/customers/:id/medical-note`, `PUT .../accounts/:id`). 예전 기기 키 암호문(`medical_note_enc`, `account_enc`)은 키가 있는 기기가 고객 화면을 열 때 브라우저가 풀어 평문 칸으로 옮기고, 같은 UPDATE로 암호문을 비운다. 그 옮기기용 읽기(`GET /v1/customers/:id/sensitive`, `.../accounts/:id/sensitive`)는 재인증 없이(역할·등록 기기·감사는 그대로) 되고, 같은 읽기에서 주민번호(`rrnEnc`)는 최근 재인증이 있을 때만 싣는다. 새 진료 메모·계좌 암호문을 만드는 경로는 두지 않는다. 주민번호는 그대로 암호문이다. 고객 상세에는 주민번호 입력 칸을 두지 않는다(고객 수정 화면에서 넣는다).
 - 파일(첨부·서명·PDF·증권)은 브라우저에서 암호화한다. 서버로 평문 파일을 보내는 경로를 만들지 않는다.
   - 예외 하나: 팩스 자동 전송(`POST /v1/claim-targets/:id/fax`, 2026-12-04 결정). 브라우저가 복호화한 청구서 PDF를 서버가 받아 **저장하지 않고** 팩스 업체(팝빌)로만 넘긴다. 평문은 메모리에만 두고 디스크·로그·오류·감사에 싣지 않는다. 서버는 PDF 해시가 생성한 `fax_bundle`의 `pdf_sha256`과 같을 때만 보낸다. 이 경로를 다른 파일·용도로 넓히지 않는다.

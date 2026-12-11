@@ -25,7 +25,7 @@ export function useCustomerSubmission(customerId: string): CustomerSubmission {
   useEffect(() => {
     if (!inputFileId) return;
     let alive = true;
-    // 제출본 키는 최근 2단계 인증을 요구한다(mfa_required) → 본인 확인 창을 띄우고 한 번만 다시 연다
+    // 제출본 키는 로그인 때 한 2단계 인증이면 된다. 그것도 없으면(mfa_required) 본인 확인 창을 띄우고 한 번만 다시 연다
     const open = () => dispatch(loadSubmission(inputFileId));
     open()
       .catch(async (e: unknown) => {

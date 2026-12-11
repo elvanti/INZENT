@@ -70,6 +70,9 @@ export function claimValuesEncWrite(b64: string | null | undefined, dekId: strin
 }
 
 /** 고객 수정 SQL 에 끼우는 '저장된 주민번호 13자리 지우기' 조각(앞6·뒤1이 바뀌었을 때). 암호문 열 이름은 이 모듈에만 둔다(R9) */
+/** 세션 MFA(로그인 때 한 2단계 인증)로 키를 내주는 파일: 고객 링크 제출본·미청구 판정 */
+const UNCLAIMED_FILE_PURPOSES: ReadonlySet<string> = new Set(['unclaimed_input', 'unclaimed_decisions']);
+
 const dataKeyConflict = () =>
   new HttpError(409, 'data_key_conflict', '이미 다른 내용으로 등록된 키입니다. 다시 시도해 주세요.');
 
@@ -761,13 +764,23 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
-        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         const w = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
-          const r = rowsOf<{ dataKeyId: string; alg: string; enc: Uint8Array; wrappedDek: Uint8Array }>(
-            await tx.execute(sql`select w.data_key_id as "dataKeyId", w.alg, w.enc, w.wrapped_dek as "wrappedDek"
+          const r = rowsOf<{
+            dataKeyId: string;
+            alg: string;
+            enc: Uint8Array;
+            wrappedDek: Uint8Array;
+            purpose: string;
+          }>(
+            await tx.execute(sql`select w.data_key_id as "dataKeyId", w.alg, w.enc, w.wrapped_dek as "wrappedDek", f.purpose::text as purpose
                                    from app.file_object f join app.data_key_wrap w on w.data_key_id = f.data_key_id
                                   where f.id = ${req.params.id} and f.deleted_at is null`),
           )[0];
+          // 고객 링크 제출본·판정(고객 상세 탭이 열 때마다 읽는다)은 로그인 때 2단계 인증을 했으면 된다(2026-12-11 사용자 결정).
+          // 그 밖의 파일(증권·청구 첨부·청구서)은 그대로 최근 5분 MFA
+          const sessionMfa = r && UNCLAIMED_FILE_PURPOSES.has(r.purpose) && a.mfa_at != null;
+          if (!sessionMfa && !isMfaFresh(a.mfa_at, now()))
+            throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
           if (r)
             await audit(tx, req, {
               action: 'sensitive_fetch',

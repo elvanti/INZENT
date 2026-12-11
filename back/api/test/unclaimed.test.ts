@@ -197,6 +197,11 @@ describe('미청구 조회 링크', () => {
     // 복호화는 설계사 브라우저가 한다(테스트에서 decryptField 는 R9 경계 밖). 이 기기 앞 래핑본이 제출한 그대로 오는지만 본다
     const key = await t.app.inject({ method: 'GET', url: `/v1/files/${item.inputFileId}/key`, headers: bearer(P.fresh) });
     expect(key.json()).toEqual({ dataKeyId: dataKey.id, alg: dataKey.wraps[0]!.alg, enc: dataKey.wraps[0]!.enc, wrappedDek: dataKey.wraps[0]!.wrappedDek });
+    // 고객 상세 탭이 열 때마다 읽는 제출본 키는 로그인 때 한 2단계 인증으로 된다(5분이 지나도 다시 묻지 않는다, 2026-12-11)
+    t.clock.now += 6 * 60_000;
+    const later = await t.app.inject({ method: 'GET', url: `/v1/files/${item.inputFileId}/key`, headers: bearer(P.fresh) });
+    expect(later.statusCode).toBe(200);
+    t.clock.now -= 6 * 60_000;
 
     expect((await pub('insurance', { token, input: {} })).json().error.code).toBe('link_unusable');
     expect((await pub('submit', body)).json().error.code).toBe('link_unusable');
