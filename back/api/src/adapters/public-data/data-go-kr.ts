@@ -163,6 +163,17 @@ export function parseDrugJson(json: unknown): SearchPage<DrugHit> {
 }
 
 /** 'I10', 'i10.9', 'K35' 처럼 코드 모양이면 코드 검색, 아니면 이름 검색 */
+/**
+ * 연결 실패를 원인별 짧은 이름으로: 시간 초과는 timeout, 그 밖은 network_<시스템 오류 코드>(예 network_ECONNRESET).
+ * 운영 로그를 못 볼 때 화면의 원인 코드로 구분하려는 것. 오류 메시지(주소·인증키가 들 수 있다)는 쓰지 않는다.
+ */
+export function networkReason(e: unknown): string {
+  const err = e as { name?: unknown; cause?: { code?: unknown } } | null;
+  if (err?.name === 'TimeoutError' || err?.name === 'AbortError') return 'timeout';
+  const code = err?.cause?.code;
+  return typeof code === 'string' && /^[A-Z0-9_]{1,30}$/.test(code) ? `network_${code}` : 'network';
+}
+
 export const looksLikeKcd = (q: string) => /^[A-Za-z]\d{2}(\.?\d{0,2})?$/.test(q.trim());
 
 export class DataGoKrClient implements PublicDataClient {
@@ -179,8 +190,8 @@ export class DataGoKrClient implements PublicDataClient {
     let res: Response;
     try {
       res = await this.fetchImpl(u, { signal: AbortSignal.timeout(this.timeoutMs) });
-    } catch {
-      throw new PublicDataError('network');
+    } catch (e) {
+      throw new PublicDataError(networkReason(e));
     }
     if (!res.ok) throw new PublicDataError(`http_${res.status}`);
     return res;
@@ -190,8 +201,8 @@ export class DataGoKrClient implements PublicDataClient {
   private async text(res: Response): Promise<string> {
     try {
       return await res.text();
-    } catch {
-      throw new PublicDataError('network');
+    } catch (e) {
+      throw new PublicDataError(networkReason(e));
     }
   }
 
