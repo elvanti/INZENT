@@ -88,7 +88,7 @@ describe('/coverage', () => {
       .map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent));
     expect(got).toEqual(want);
     // 가입 특약(원문명·금액)도 같다.
-    const parsed = screen.getByRole('region', { name: '가입 특약' }).textContent ?? '';
+    const parsed = screen.getByRole('region', { name: '가입내역' }).textContent ?? '';
     for (const r of expected.policies[0]!.riders) {
       expect(parsed).toContain(maskRrn(r.originalRawName));
       expect(parsed).toContain(formatKoreanWon(r.coverageAmount));
@@ -152,9 +152,13 @@ describe('/coverage?customer=<id>', () => {
     expect(await screen.findByText('최손해 · 내보험다보여 2026-12-08 조회 결과')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '분석 결과' })).toBeTruthy();
     expect(screen.queryByLabelText('증권 텍스트')).toBeNull();
-    const table = within(screen.getByRole('region', { name: '가입 특약' }));
-    expect(table.getByText('일반암진단금')).toBeTruthy();
+    const table = within(screen.getByRole('region', { name: '가입내역' }));
+    expect(screen.getByRole('region', { name: '가입내역' }).textContent).toContain('일반암진단금');
     expect(table.queryByText(formatKoreanWon(50000000))).toBeNull();
+    // 가입내역은 [가입내역] 탭처럼 증권마다 카드 하나
+    const card = within(table.getByRole('listitem', { name: '(무)가나건강보험' }));
+    expect(card.getByText('유지')).toBeTruthy();
+    expect(card.getByRole('list', { name: '특약' })).toBeTruthy();
   });
 
   it('조회가 없으면 안내하고 붙여 넣기 입력을 그대로 둔다', async () => {

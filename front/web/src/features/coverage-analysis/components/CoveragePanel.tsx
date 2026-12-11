@@ -14,6 +14,7 @@ import {
 import page from '@inzent/ui/styles/page.module.css';
 import { SAMPLE_POLICY_TEXT, maskRrn, maskRrnFull, runAnalysis, type CoverageResult } from '../model/analysis';
 import styles from './coverage.module.css';
+import { PolicyCards } from './PolicyCards';
 
 const DIAGNOSIS_TONE: Record<string, StatusTone> = { 충분: 'success', 부족: 'warning', 미가입: 'neutral' };
 
@@ -155,29 +156,8 @@ export function CoveragePanel({ initial = null }: { initial?: CoverageResult | n
               </ul>
             </InlineNotice>
           )}
-          <Panel title="가입 특약" headingLevel={3}>
-            <div className={page.tableWrap}>
-              <table className={page.table}>
-                <thead>
-                  <tr>
-                    <th>원문</th>
-                    <th>분류</th>
-                    <th>보장금액</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.policies
-                    .flatMap((p) => p.riders)
-                    .map((r) => (
-                      <tr key={r.riderId}>
-                        <td className={page.cellWrap}>{maskRrn(r.originalRawName)}</td>
-                        <td>{r.isMatched ? r.riderName : '미분류'}</td>
-                        <td>{formatKoreanWon(r.coverageAmount)}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+          <Panel title="가입내역" headingLevel={3}>
+            <PolicyCards policies={result.policies} />
           </Panel>
           <Panel
             title="보장별 분석"

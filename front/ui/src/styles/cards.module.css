@@ -1,3 +1,4 @@
+/* 계약 카드 목록(가입내역·보장분석·자동차보험이 같이 쓴다) */
 .list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));

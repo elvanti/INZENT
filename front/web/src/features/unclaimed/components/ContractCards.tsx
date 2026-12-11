@@ -5,7 +5,7 @@ import { Badge, Button } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { contractsOf } from '../model/customerFlow';
 import type { CustomerSubmission } from '../useCustomerSubmission';
-import styles from './ContractCards.module.css';
+import styles from '@inzent/ui/styles/cards.module.css';
 
 /** 카드에 처음 보이는 특약 줄 수 */
 const FIRST_RIDERS = 5;
