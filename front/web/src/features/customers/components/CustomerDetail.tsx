@@ -11,6 +11,7 @@ import { useDeleteCustomerMutation, useGetCustomerQuery, usePutCustomerMedicalNo
 import { migrateLegacyMedicalNote } from '../flows';
 import type { CustomerDetail as CustomerDetailData } from '../model/types';
 import { useCustomerAccounts } from './AccountsPanel';
+import { NearbyLinks } from './NearbyLinks';
 import { ConsentState } from './ConsentState';
 import { CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
 import styles from './customers.module.css';
@@ -114,7 +115,10 @@ export function CustomerDetail({
               <Fragment key={k}>
                 <div>
                   <dt>{k}</dt>
-                  <dd>{v ?? '—'}</dd>
+                  <dd>
+                    {v ?? '—'}
+                    {k === '주소' ? <NearbyLinks address={c.homeAddress} /> : null}
+                  </dd>
                 </div>
                 {/* 계좌는 주소 바로 아래(평문, 바로 복사·수정) */}
                 {k === '주소' ? accounts.row : null}

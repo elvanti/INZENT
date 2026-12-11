@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { addressArea } from '../src/facility-search/index.js';
+
+// 고객 주소 → 병원·약국 찾기 지역(시도 코드·읍면동). 주소는 가짜 예시
+describe('addressArea', () => {
+  it('도로명 주소: 끝 괄호의 첫 이름(쉼표 뒤 건물 이름은 버린다)', () => {
+    expect(addressArea('서울특별시 중랑구 봉화산로 215, 1층 (신내동)')).toEqual({ sido: '110000', sidoLabel: '서울', emdong: '신내동' });
+    expect(addressArea('부산 해운대구 가짜로 1 (좌동, 가짜아파트)')).toMatchObject({ sido: '210000', emdong: '좌동' });
+  });
+  it('지번 주소: 시군구 다음 동·읍·면, 행정동 번호는 법정동으로', () => {
+    expect(addressArea('경기도 성남시 분당구 정자동 1-2')).toMatchObject({ sido: '310000', emdong: '정자동' });
+    expect(addressArea('서울 강남구 역삼1동 123-4')).toMatchObject({ emdong: '역삼동' });
+    expect(addressArea('경기 양평군 양평읍 양근리 1')).toMatchObject({ emdong: '양평읍' });
+    expect(addressArea('서울시 중구 을지로1가 1')).toMatchObject({ emdong: '을지로1가' });
+  });
+  it('여러 이름의 시도: 줄임말·특별자치도·세종', () => {
+    expect(addressArea('강원특별자치도 춘천시 효자동 1')).toMatchObject({ sido: '320000' });
+    expect(addressArea('전북특별자치도 전주시 완산구 중앙동 1')).toMatchObject({ sido: '350000', emdong: '중앙동' });
+    expect(addressArea('세종특별자치시 가짜로 1 (어진동)')).toMatchObject({ sido: '410000', sidoLabel: '세종', emdong: '어진동' });
+  });
+  it('못 찾으면 null: 빈 값, 시도 없음, 괄호 없는 도로명, 건물 동 번호만', () => {
+    expect(addressArea(null)).toBeNull();
+    expect(addressArea('')).toBeNull();
+    expect(addressArea('중랑구 신내동 1')).toBeNull();
+    expect(addressArea('서울특별시 중랑구 봉화산로 215')).toBeNull();
+    expect(addressArea('서울특별시 중랑구 봉화산로 215 101동 202호')).toBeNull();
+  });
+});

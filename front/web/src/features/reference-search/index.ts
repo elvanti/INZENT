@@ -3,3 +3,4 @@ export { DiseaseSearchPage } from './DiseaseSearchPage';
 export { DrugSearchPage } from './DrugSearchPage';
 export { HospitalSearchPage } from './HospitalSearchPage';
 export { PharmacySearchPage } from './PharmacySearchPage';
+export type { FacilityArea, FacilityLinkState } from './model/facility';

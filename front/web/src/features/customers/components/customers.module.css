@@ -128,3 +128,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* 주소 줄 끝의 [근처 병원]·[근처 약국] */
+.nearby {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--gap-8);
+  margin-left: var(--gap-8);
+  font: var(--typography-body-sm-regular);
+}

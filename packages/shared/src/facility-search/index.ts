@@ -95,3 +95,62 @@ export const HIRA_DEPARTMENTS: readonly CodeOption[] = [
 ];
 
 export const codesOf = (list: readonly CodeOption[]) => list.map((o) => o.code) as [string, ...string[]];
+
+/** 주소 첫머리 → 심평원 시도 코드. 긴 이름(특별시·광역시·도)과 줄인 이름을 모두 받는다 */
+const SIDO_PREFIX: readonly [RegExp, string][] = [
+  [/^서울(특별시|시)?$/, '110000'],
+  [/^부산(광역시|시)?$/, '210000'],
+  [/^인천(광역시|시)?$/, '220000'],
+  [/^대구(광역시|시)?$/, '230000'],
+  [/^광주(광역시)?$/, '240000'],
+  [/^대전(광역시|시)?$/, '250000'],
+  [/^울산(광역시|시)?$/, '260000'],
+  [/^세종(특별자치시|시)?$/, '410000'],
+  [/^경기(도)?$/, '310000'],
+  [/^강원(도|특별자치도)?$/, '320000'],
+  [/^(충청북도|충북)$/, '330000'],
+  [/^(충청남도|충남)$/, '340000'],
+  [/^(전라북도|전북|전북특별자치도)$/, '350000'],
+  [/^(전라남도|전남)$/, '360000'],
+  [/^(경상북도|경북)$/, '370000'],
+  [/^(경상남도|경남)$/, '380000'],
+  [/^제주(도|특별자치도)?$/, '390000'],
+];
+
+/** 읍·면·동 이름 하나를 심평원 검색용으로: 행정동 번호(역삼1동)는 법정동(역삼동)으로. 건물 동(101동)·도로명(…로·…길)은 아니다 */
+function emdongOf(token: string): string | null {
+  const t = token.trim();
+  if (!/^[가-힣0-9.]{1,20}(동|읍|면|가)$/.test(t) || /^\d+동$/.test(t) || /[로길]\d*$/.test(t)) return null;
+  if (!/[가-힣]/.test(t.slice(0, -1))) return null;
+  return t.replace(/^([가-힣]+)\d+(?:\.\d+)?동$/, '$1동');
+}
+
+export type AddressArea = { sido: string; sidoLabel: string; emdong: string };
+
+/**
+ * 자유 입력 주소에서 시도와 읍면동을 뽑는다(병원·약국 찾기를 고객 주소 근처로 열 때).
+ * 도로명 주소는 끝 괄호의 첫 이름(…로 215 (신내동, ○○아파트)), 지번 주소는 시군구 다음의 …동·…읍·…면.
+ * 좌표로 바꾸지 않으므로 주소를 바깥으로 보내지 않는다. 시도나 읍면동을 못 찾으면 null.
+ */
+export function addressArea(address: string | null | undefined): AddressArea | null {
+  const a = (address ?? '').replace(/\s+/g, ' ').trim();
+  if (!a) return null;
+  const tokens = a.split(' ');
+  const sido = SIDO_PREFIX.find(([re]) => re.test(tokens[0]!))?.[1];
+  if (!sido) return null;
+  const paren = /\(([^)]*)\)\s*$/.exec(a)?.[1]?.split(',')[0];
+  let emdong = paren ? emdongOf(paren) : null;
+  if (!emdong) {
+    // 괄호 앞 본문에서 시군구(…시·…군·…구) 다음 첫 읍면동. 도로명(…로·…길)이 먼저 나오면 지번 주소가 아니다
+    for (const t of tokens.slice(1)) {
+      if (/[로길]$/.test(t) || /^\d/.test(t) || t.startsWith('(')) break;
+      const e = emdongOf(t);
+      if (e) {
+        emdong = e;
+        break;
+      }
+    }
+  }
+  if (!emdong) return null;
+  return { sido, sidoLabel: HIRA_SIDO.find((s) => s.code === sido)!.label, emdong };
+}

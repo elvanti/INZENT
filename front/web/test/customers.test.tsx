@@ -452,6 +452,34 @@ describe('계좌', () => {
     expect(api.calls.find((x) => x.key.startsWith('PUT'))!.body).toEqual({ number: '110-999-999999', holderName: '홍길동' });
   });
 
+  it('주소에서 시도·읍면동을 찾으면 [근처 병원]으로 그 지역 병원 찾기를 바로 연다(주소는 URL 에 싣지 않는다)', async () => {
+    signedIn();
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail({ homeAddress: '부산 해운대구 가짜로 1 (좌동, 가짜아파트)', homeAddressDetail: '101동' })],
+      [`GET /v1/tools/hospitals?sido=210000&emdong=${encodeURIComponent('좌동')}&page=1`]: () => [200, { items: [], total: 0 }],
+    });
+    renderApp(`/customers/${C1}`);
+    const panel = await screen.findByRole('region', { name: '기본 정보' });
+    const link = await within(panel).findByRole('link', { name: '좌동 근처 병원 찾기' });
+    expect(link.getAttribute('href')).toBe('/tools/hospital');
+    expect(within(panel).getByRole('link', { name: '좌동 근처 약국 찾기' })).toBeTruthy();
+    fireEvent.click(link);
+    expect(await screen.findByRole('heading', { level: 1, name: '병원 찾기' })).toBeTruthy();
+    expect(screen.getByText(/고객 집 주소 근처 부산\(좌동\)로 찾았습니다/)).toBeTruthy();
+    expect((screen.getByLabelText('읍면동') as HTMLInputElement).value).toBe('좌동');
+    await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('GET /v1/tools/hospitals'))).toBe(true));
+    expect(await screen.findByText(/조건에 맞는 병원이 없습니다/)).toBeTruthy();
+  });
+
+  it('주소에서 읍면동을 못 찾으면 [근처 병원] 링크가 없다', async () => {
+    signedIn();
+    fakeApi({ [`GET /v1/customers/${C1}`]: () => [200, detail({ homeAddress: '서울특별시 중랑구 가짜로 215' })] });
+    renderApp(`/customers/${C1}`);
+    const panel = await screen.findByRole('region', { name: '기본 정보' });
+    await within(panel).findByText(/서울특별시 중랑구 가짜로 215/);
+    expect(within(panel).queryByRole('link', { name: /근처 병원/ })).toBeNull();
+  });
+
   it('예전에 암호화해 둔 계좌: 키가 있는 기기에서 풀어 평문으로 옮긴다. 실패하면 그 계좌에 [다시 시도]', async () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });

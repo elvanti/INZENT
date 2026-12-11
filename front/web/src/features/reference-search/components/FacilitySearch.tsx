@@ -16,6 +16,7 @@ import {
   openedText,
   telHref,
   toArgs,
+  type FacilityArea,
   type FacilityFilter,
 } from '../model/facility';
 import { pageCount, searchErrorText } from '../model/search';
@@ -31,10 +32,17 @@ const RADII = NEAR_RADII.map((r) => ({ value: String(r), label: r < 1000 ? `${r}
 type What = 'hospital' | 'pharmacy';
 const NOUN: Record<What, string> = { hospital: '병원', pharmacy: '약국' };
 
-/** 병원·약국 찾기 본문(검색 조건 + 결과). 병원만 종별·진료과목을 고른다 */
-export function FacilitySearch({ what }: { what: What }) {
-  const [draft, setDraft] = useState<FacilityFilter>(EMPTY_FILTER);
-  const [filter, setFilter] = useState<FacilityFilter | null>(null);
+/**
+ * 병원·약국 찾기 본문(검색 조건 + 결과). 병원만 종별·진료과목을 고른다.
+ * area 가 오면(고객 상세의 [근처 병원·약국]) 그 시도·읍면동을 채워 바로 찾는다.
+ */
+export function FacilitySearch({ what, area }: { what: What; area?: FacilityArea | null }) {
+  const [draft, setDraft] = useState<FacilityFilter>(() =>
+    area ? { ...EMPTY_FILTER, sido: area.sido, emdong: area.emdong } : EMPTY_FILTER,
+  );
+  const [filter, setFilter] = useState<FacilityFilter | null>(() =>
+    area ? { ...EMPTY_FILTER, sido: area.sido, emdong: area.emdong } : null,
+  );
   const [p, setP] = useState(1);
   const args = filter ? toArgs(filter, p) : skipToken;
   const hospitals = useSearchHospitalsQuery(what === 'hospital' ? args : skipToken);
@@ -78,6 +86,11 @@ export function FacilitySearch({ what }: { what: What }) {
   return (
     <>
       <Panel as="div">
+        {area ? (
+          <Notice>
+            {area.label}({area.emdong})로 찾았습니다. 같은 이름의 동이 다른 시군구에도 있으면 함께 나옵니다.
+          </Notice>
+        ) : null}
         <form className={styles.facilityForm} onSubmit={submit} role="search" aria-label={`${noun} 찾기 조건`}>
           <TextField
             label={`${noun} 이름`}

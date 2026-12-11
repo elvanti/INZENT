@@ -64,3 +64,12 @@ export const telHref = (phone: string) => {
   const d = phone.replace(/[^\d+]/g, '');
   return d.length >= 7 ? `tel:${d}` : null;
 };
+
+/** 다른 화면(고객 상세)이 병원·약국 찾기를 지역으로 열 때 넘기는 라우터 상태. 주소가 URL(서버 접근 로그)에 남지 않게 상태로 넘긴다 */
+export type FacilityArea = { sido: string; emdong: string; label: string };
+export type FacilityLinkState = { facilityArea?: FacilityArea };
+
+export function areaOf(state: unknown): FacilityArea | null {
+  const a = (state as FacilityLinkState | null)?.facilityArea;
+  return a && typeof a.sido === 'string' && typeof a.emdong === 'string' && typeof a.label === 'string' ? a : null;
+}
