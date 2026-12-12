@@ -10,9 +10,10 @@ import {
   InvitePage,
   SelectTenantPage,
 } from '../features/auth';
-import { PaymentCompletePage, PlansPage } from '../features/billing';
+import { InvoicePage, PaymentCompletePage, PlansPage } from '../features/billing';
 import { BinderPage } from '../features/binder';
 import { ClaimsPage, ClaimDetailPage, ClaimEditPage } from '../features/claims';
+import { CouponPurchaseCompletePage, CouponPurchasePage } from '../features/coupons';
 import { CoveragePage } from '../features/coverage-analysis';
 import { CustomersPage, CustomerDetailPage, CustomerFormPage } from '../features/customers';
 import { DevicesPage, DeviceAddPage, DeviceApprovePage } from '../features/devices';
@@ -150,7 +151,10 @@ export function AppRoutes() {
           <Route path="organization" element={<OrganizationPage />} />
           <Route path="binder" element={<BinderPage />} />
           <Route path="billing" element={<PlansPage />} />
+          <Route path="billing/invoice" element={<InvoicePage />} />
           <Route path="billing/complete" element={<PaymentCompletePage />} />
+          <Route path="coupons" element={<CouponPurchasePage />} />
+          <Route path="coupons/complete" element={<CouponPurchaseCompletePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

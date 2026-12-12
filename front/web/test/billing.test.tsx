@@ -1,81 +1,54 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
-import { paidText, perCoupon } from '../src/features/billing/model/bundles';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { ME, T1, renderApp, signedIn } from './app-harness';
+import { billingPeriod, findPlan, firstInvoice, payable } from '../src/features/billing/model/plans';
 
-// 쿠폰 개인 구매(/billing): 묶음 고르기 → 결제(토스 전에는 개발·스테이징 시험 결제) → 완료
+// 결제 화면(요금·PG 미정, 예시): 요금제 선택 → 청구 확인 → 결제 완료. 결제는 소유자만
 afterEach(cleanup);
-type Role = 'owner' | 'planner' | 'assistant';
-const as = (role: Role) => signedIn(ME(T1, [{ tenantId: T1, tenantName: '지점', kind: 'org', role }]));
-const BUNDLES = [
-  { id: 'c10', name: '쿠폰 10장', quantity: 10, priceKrw: 9900 },
-  { id: 'c30', name: '쿠폰 30장', quantity: 30, priceKrw: 27000 },
-];
-
-function api(payment: 'test' | 'unavailable') {
-  let balance = 2;
-  const orders: unknown[] = [];
-  return fakeApi({
-    'GET /v1/me/features': () => [200, { features: {} }],
-    'GET /v1/coupons/bundles': () => [200, { items: BUNDLES, payment }],
-    'GET /v1/coupons': () => [200, { balance, reserved: 0, pool: null, members: null, testCharge: payment === 'test' }],
-    'GET /v1/coupons/orders': () => [200, { items: orders }],
-    'POST /v1/coupons/purchase': (b) => {
-      const x = BUNDLES.find((y) => y.id === (b as { bundleId: string }).bundleId)!;
-      balance += x.quantity;
-      orders.push({ id: 'o1', bundleName: x.name, quantity: x.quantity, amountKrw: x.priceKrw, payment: 'test', paidAt: '2026-12-12T01:05:00Z' });
-      return [200, { orderId: 'o1', balance }];
-    },
-  });
-}
+const as = (role: 'owner' | 'admin') => signedIn(ME(T1, [{ tenantId: T1, tenantName: '지점', kind: 'org', role }]));
 
 describe('billing model', () => {
-  it('1장 값은 원 미만 버림, 결제 시각은 한국 시각', () => {
-    expect(perCoupon(9900, 10)).toBe(990);
-    expect(perCoupon(10000, 3)).toBe(3333);
-    expect(paidText('2026-12-12T16:05:00Z')).toBe('2026.12.13 01:05');
+  it('첫 청구서: 월 요금 + 부가세 10%(원 미만 버림)', () => {
+    const p = findPlan('team');
+    if (!payable(p)) throw new Error('team 은 결제 대상');
+    expect(firstInvoice(p)).toEqual({ lines: [], subtotalKrw: 49_000, vatKrw: 4_900, totalKrw: 53_900 });
+  });
+
+  it('이용 기간: 한 달 뒤 전날까지, 다음 달에 같은 날이 없으면 그 달 말일', () => {
+    expect(billingPeriod(new Date(2026, 0, 15))).toEqual({ start: '2026-01-15', end: '2026-02-14' });
+    expect(billingPeriod(new Date(2026, 0, 31))).toEqual({ start: '2026-01-31', end: '2026-02-28' });
+    expect(billingPeriod(new Date(2026, 11, 1))).toEqual({ start: '2026-12-01', end: '2026-12-31' });
   });
 });
 
 describe('/billing', () => {
-  it('설계사: 묶음 고르기 → 시험 결제 → 완료(내 쿠폰이 늘어난다)', async () => {
-    as('planner');
-    const f = api('test');
-    renderApp('/billing');
-    expect(await screen.findByText(/시험 결제입니다/)).toBeTruthy();
-    expect(await screen.findByText('지금 내 쿠폰 2장')).toBeTruthy();
-    fireEvent.click(await screen.findByRole('radio', { name: /쿠폰 30장/ }));
-    fireEvent.click(screen.getByRole('button', { name: '27,000원 결제하기' }));
-    expect(await screen.findByRole('heading', { name: '구매 완료' })).toBeTruthy();
-    expect(screen.getByText(/지금 내 쿠폰은 32장/)).toBeTruthy();
-    expect(screen.getByText('27,000원(부가세 포함)')).toBeTruthy();
-    expect(f.calls.find((c) => c.key === 'POST /v1/coupons/purchase')?.body).toEqual({ bundleId: 'c30' });
-  });
-
-  it('결제가 열리지 않은 서버(운영)는 살 수 없다', async () => {
+  it('소유자: 요금제 고르기 → 청구 확인 → 결제 완료', async () => {
     as('owner');
-    api('unavailable');
     renderApp('/billing');
-    expect(await screen.findByText(/결제 준비 중입니다/)).toBeTruthy();
-    await screen.findByRole('radio', { name: /쿠폰 10장/ });
-    expect(screen.getByRole('button', { name: '9,900원 결제하기' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('radio', { name: /기관/ }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: /베이직/ }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    expect(await screen.findByRole('heading', { name: '청구 내용 확인' })).toBeTruthy();
+    expect(screen.getByText('20,900원')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '20,900원 결제하기' }));
+    expect(await screen.findByRole('heading', { name: '결제 완료' })).toBeTruthy();
+    expect(screen.getByText('20,900원(부가세 포함)')).toBeTruthy();
   });
 
-  it('보조는 쿠폰을 가질 수 없어 살 수 없다', async () => {
-    as('assistant');
-    api('test');
-    renderApp('/billing');
-    expect(await screen.findByText('쿠폰은 대표·관리자·팀장·설계사가 살 수 있습니다.')).toBeTruthy();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: '9,900원 결제하기' }).hasAttribute('disabled')).toBe(true),
-    );
+  it('관리자는 볼 수만 있고 결제는 못 한다', () => {
+    as('admin');
+    renderApp('/billing/invoice?plan=team');
+    expect(screen.getByText('요금제 변경과 결제는 조직 대표자만 할 수 있습니다.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '53,900원 결제하기' }).hasAttribute('disabled')).toBe(true);
   });
 
-  it('바로 들어온 완료 화면은 구매 화면으로', async () => {
+  it('결제 대상이 아닌 요금제·바로 들어온 완료 화면은 요금제 선택으로', async () => {
     as('owner');
-    api('test');
+    renderApp('/billing/invoice?plan=enterprise');
+    expect(await screen.findByRole('heading', { name: '요금제 선택' })).toBeTruthy();
+    cleanup();
     renderApp('/billing/complete');
-    expect(await screen.findByRole('heading', { name: '쿠폰 구매' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '요금제 선택' })).toBeTruthy();
   });
 });

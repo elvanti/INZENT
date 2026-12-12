@@ -13,6 +13,7 @@ import {
   PillBottle,
   ShieldCheck,
   Stethoscope,
+  Ticket,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -62,12 +63,13 @@ export const navItems: NavItem[] = [
     group: 'admin',
     roles: ['owner', 'admin', 'team_lead', 'planner', 'assistant'],
   },
-  // 쿠폰 개인 구매(2026-12-12): 쿠폰을 가질 수 있는 역할 모두
+  { key: 'billing', label: '구독 결제', href: '/billing', icon: CreditCard, group: 'admin', roles: ['owner', 'admin'] },
+  // 쿠폰 개인 구매(2026-12-12): 구독과 별개. 쿠폰을 가질 수 있는 역할 모두
   {
-    key: 'billing',
+    key: 'coupons',
     label: '쿠폰 구매',
-    href: '/billing',
-    icon: CreditCard,
+    href: '/coupons',
+    icon: Ticket,
     group: 'admin',
     roles: ['owner', 'admin', 'team_lead', 'planner'],
   },
