@@ -22,7 +22,7 @@ const Query = z.object({
   page: z.coerce.number().int().min(1).max(100).default(1),
 });
 const Page = <T extends z.ZodTypeAny>(item: T) => z.object({ items: z.array(item), total: z.number().int() });
-const Disease = z.object({ code: z.string(), name: z.string() });
+const Disease = z.object({ code: z.string(), name: z.string(), aliases: z.string().optional() });
 const Drug = z.object({
   itemSeq: z.string(),
   name: z.string(),

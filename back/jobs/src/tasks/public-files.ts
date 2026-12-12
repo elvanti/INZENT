@@ -1,5 +1,7 @@
-// 공공데이터 파일 자료 넣기(0062): data/public-reference/hira-<기준월>/ 의 병원 세부정보·교통·전문병원 자료를 ref 표에 넣는다.
-// seed:import 가 함께 돌린다(마이그레이터 연결, ref 쓰기는 앱 역할에 없다). 가장 최근 기준월 폴더 하나만 보고,
+// 공공데이터 파일 자료 넣기: data/public-reference/ 아래
+//  · hira-<기준월>/ 병원 세부정보·교통·전문병원(0062)
+//  · kcd-<기준일>/ 질병코드(상병마스터, 0063). 넣으면 API 동기화 상태도 '받음'으로 두고, 동기화는 다시 받지 않는다
+// seed:import 가 함께 돌린다(마이그레이터 연결, ref 쓰기는 앱 역할에 없다). 종류마다 가장 최근 폴더 하나만 보고,
 // DB 에 넣은 폴더 이름과 같으면 건너뛴다. 다르면 한 트랜잭션에서 통째로 바꾼다(도중 실패면 예전 자료 그대로).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,24 +9,26 @@ import { gunzipSync } from 'node:zlib';
 import type { Sql } from '../sql.js';
 
 export const PUBLIC_REFERENCE_DIR = 'public-reference';
-const SOURCE = /^hira-\d{4}-\d{2}$/;
+const SOURCES = { hira_detail: /^hira-\d{4}-\d{2}$/, disease: /^kcd-\d{8}$/ } as const;
+type FileDataset = keyof typeof SOURCES;
 const BATCH = 2000;
 
-export type PublicFilesReport =
+export type PublicFileReport =
   | { status: 'none' }
   | { status: 'unchanged'; source: string }
-  | { status: 'imported'; source: string; detail: number; transit: number; specialty: number };
+  | ({ status: 'imported'; source: string } & Record<string, number | string>);
+export type PublicFilesReport = Record<FileDataset, PublicFileReport>;
 
 export class PublicFilesError extends Error {
   override name = 'PublicFilesError';
 }
 
-/** 기준월 폴더 중 가장 최근 것(없으면 null) */
-export function latestSource(dataDir: string): string | null {
+/** 그 종류의 기준월(일) 폴더 중 가장 최근 것(없으면 null) */
+export function latestSource(dataDir: string, dataset: FileDataset = 'hira_detail'): string | null {
   const dir = join(dataDir, PUBLIC_REFERENCE_DIR);
   if (!existsSync(dir)) return null;
   const names = readdirSync(dir)
-    .filter((n) => SOURCE.test(n))
+    .filter((n) => SOURCES[dataset].test(n))
     .sort();
   return names.at(-1) ?? null;
 }
@@ -43,15 +47,69 @@ async function insertJson(db: Sql, rows: object[], sqlText: string) {
   for (let i = 0; i < rows.length; i += BATCH) await db.query(sqlText, [JSON.stringify(rows.slice(i, i + BATCH))]);
 }
 
+async function inTx(db: Sql, fn: () => Promise<void>) {
+  await db.query('begin');
+  try {
+    await fn();
+    await db.query('commit');
+  } catch (e) {
+    await db.query('rollback').catch(() => undefined);
+    throw e;
+  }
+}
+
+const recordImport = (db: Sql, dataset: FileDataset, source: string, count: number) =>
+  db.query(
+    `insert into ref.public_file_import (dataset, source, imported_at, row_count) values ($1, $2, now(), $3)
+     on conflict (dataset) do update set source = excluded.source, imported_at = excluded.imported_at, row_count = excluded.row_count`,
+    [dataset, source, count],
+  );
+
 export async function importPublicFiles(db: Sql, dataDir: string): Promise<PublicFilesReport> {
-  const source = latestSource(dataDir);
+  return { hira_detail: await importOne(db, dataDir, 'hira_detail'), disease: await importOne(db, dataDir, 'disease') };
+}
+
+async function importOne(db: Sql, dataDir: string, dataset: FileDataset): Promise<PublicFileReport> {
+  const source = latestSource(dataDir, dataset);
   if (!source) return { status: 'none' };
   const cur = (
-    await db.query<{ source: string }>(`select source from ref.public_file_import where dataset = 'hira_detail'`)
+    await db.query<{ source: string }>(`select source from ref.public_file_import where dataset = $1`, [dataset])
   ).rows[0];
   if (cur?.source === source) return { status: 'unchanged', source };
-
   const dir = join(dataDir, PUBLIC_REFERENCE_DIR, source);
+  return dataset === 'disease' ? importDiseases(db, dir, source) : importDetail(db, dir, source);
+}
+
+async function importDiseases(db: Sql, dir: string, source: string): Promise<PublicFileReport> {
+  const rows = readJsonl(join(dir, 'disease.jsonl.gz')).map((r) => ({
+    code: str(r.code),
+    name: str(r.name),
+    aliases: str(r.aliases),
+  }));
+  if (rows.some((r) => !/^[A-Z][0-9A-Z]{2,6}$/.test(r.code) || !r.name))
+    throw new PublicFilesError(`${source}: 코드·이름이 이상한 줄이 있다`);
+  // KCD 는 4만 개가 넘는다. 훨씬 적으면 잘못 만든 파일이라 넣지 않는다
+  if (rows.length < 10_000) throw new PublicFilesError(`${source}: 질병코드가 ${rows.length}개뿐이다`);
+  await inTx(db, async () => {
+    await db.query('delete from ref.disease_code');
+    await insertJson(
+      db,
+      rows,
+      `insert into ref.disease_code (code, name, aliases)
+         select * from jsonb_to_recordset($1::jsonb) as x(code text, name text, aliases text) on conflict (code) do nothing`,
+    );
+    await recordImport(db, 'disease', source, rows.length);
+    // 검색이 DB 자료를 쓰게(API 동기화 상태 = 받음). 동기화는 파일 자료를 맡지 않는다(0063)
+    await db.query(
+      `update ref.public_data_sync set status = 'idle', synced_at = now(), row_count = $1, fail_reason = null
+        where dataset = 'disease'`,
+      [rows.length],
+    );
+  });
+  return { status: 'imported', source, disease: rows.length };
+}
+
+async function importDetail(db: Sql, dir: string, source: string): Promise<PublicFileReport> {
   const detail = readJsonl(join(dir, 'detail.jsonl.gz')).map((r) => {
     const hours = r.hours;
     if (hours !== null && !(Array.isArray(hours) && hours.length === 7))
@@ -97,8 +155,7 @@ export async function importPublicFiles(db: Sql, dataDir: string): Promise<Publi
   if (detail.some((r) => !r.ykiho) || transit.some((r) => !r.ykiho) || specialty.some((r) => !r.ykiho || !r.field))
     throw new PublicFilesError(`${source}: 요양기호가 빈 줄이 있다`);
 
-  await db.query('begin');
-  try {
+  await inTx(db, async () => {
     await db.query('delete from ref.medical_facility_detail');
     await db.query('delete from ref.medical_facility_transit');
     await db.query('delete from ref.medical_facility_specialty');
@@ -121,15 +178,7 @@ export async function importPublicFiles(db: Sql, dataDir: string): Promise<Publi
          select * from jsonb_populate_recordset(null::ref.medical_facility_specialty, $1::jsonb)
          on conflict do nothing`,
     );
-    await db.query(
-      `insert into ref.public_file_import (dataset, source, imported_at, row_count) values ('hira_detail', $1, now(), $2)
-       on conflict (dataset) do update set source = excluded.source, imported_at = excluded.imported_at, row_count = excluded.row_count`,
-      [source, detail.length],
-    );
-    await db.query('commit');
-  } catch (e) {
-    await db.query('rollback').catch(() => undefined);
-    throw e;
-  }
+    await recordImport(db, 'hira_detail', source, detail.length);
+  });
   return { status: 'imported', source, detail: detail.length, transit: transit.length, specialty: specialty.length };
 }

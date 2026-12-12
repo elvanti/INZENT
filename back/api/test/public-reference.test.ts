@@ -162,7 +162,7 @@ describe('동기화 뒤: DB 에서 찾는다(업체를 부르지 않는다)', ()
     expect((await get('/v1/tools/pharmacies?sido=210000')).json().items[0].name).toBe('가짜약국');
     expect((await get(`/v1/tools/drugs?q=${encodeURIComponent('가짜')}`)).json()).toMatchObject({ total: 1, items: [{ itemSeq: 'D1', efficacy: '두통' }] });
     expect((await get('/v1/tools/drugs?q=%25')).json().total).toBe(0);
-    expect((await get('/v1/tools/diseases?q=i10')).json().items).toEqual([{ code: 'I10', name: '본태성(일차성) 고혈압' }]);
+    expect((await get('/v1/tools/diseases?q=i10')).json().items).toEqual([{ code: 'I10', name: '본태성(일차성) 고혈압', aliases: '' }]);
     expect((await get(`/v1/tools/diseases?q=${encodeURIComponent('고혈압')}`)).json().total).toBe(1);
     expect((await get('/v1/tools/diseases?q=A00&page=2')).json()).toMatchObject({ total: 100, items: expect.any(Array) });
     expect(fake.calls.filter((c) => c.startsWith('live:'))).toEqual([]);
@@ -196,6 +196,24 @@ describe('세부정보·교통·전문병원(0062 파일 자료)', () => {
     expect(h2).toMatchObject({ detail: null, transit: [], specialties: [] });
     // 약국도 같은 모양(자료가 없으면 null)
     expect((await get('/v1/tools/pharmacies?sido=210000')).json().items[0]).toMatchObject({ detail: null, transit: [] });
+  });
+});
+
+describe('질병코드 파일 자료(0063)', () => {
+  it('다른 이름으로도 찾고, 파일로 넣은 자료는 동기화가 다시 받지 않는다', async () => {
+    await t.pg.exec(`
+      update ref.disease_code set aliases = '가짜다른이름' where code = 'I10';
+      insert into ref.public_file_import (dataset, source, row_count) values ('disease', 'kcd-20260331', 1);
+      update ref.public_data_sync set status = 'idle', synced_at = to_timestamp(${t.clock.now / 1000}) - interval '30 days'
+       where dataset = 'disease';`);
+    expect((await get(`/v1/tools/diseases?q=${encodeURIComponent('다른이름')}`)).json().items).toEqual([
+      { code: 'I10', name: '본태성(일차성) 고혈압', aliases: '가짜다른이름' },
+    ]);
+    fake.calls.length = 0;
+    const r = await syncDue({ db: t.deps.db, client: fake.client, now: () => t.clock.now, log });
+    expect(r.disease).toBeUndefined();
+    expect(fake.calls.filter((c) => c.startsWith('list:disease'))).toEqual([]);
+    await t.pg.exec(`delete from ref.public_file_import where dataset = 'disease'`);
   });
 });
 

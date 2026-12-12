@@ -182,10 +182,10 @@ export async function searchDiseases(tx: Tx, query: string, page: number): Promi
   const byCode = looksLikeKcd(query);
   const cond = byCode
     ? sql`code like ${`${query.trim().toUpperCase().replace('.', '')}%`}`
-    : sql`name ilike ${likeText(query.trim())} escape '\\'`;
+    : sql`(name ilike ${likeText(query.trim())} escape '\\' or aliases ilike ${likeText(query.trim())} escape '\\')`;
   const rows = rowsOf<DiseaseHit & { total: string }>(
     await tx.execute(sql`
-      select code, name, count(*) over () as total from ref.disease_code where ${cond}
+      select code, name, aliases, count(*) over () as total from ref.disease_code where ${cond}
        order by code limit ${PAGE_SIZE} offset ${offsetOf(page)}`),
   );
   return pageOf(rows);
@@ -291,6 +291,8 @@ export async function claim(tx: Tx, dataset: Dataset, now: Date, maxAgeMs: numbe
          and (status <> 'running' or started_at < ${now.toISOString()}::timestamptz - interval '3 hours')
          and (status <> 'failed' or started_at < ${now.toISOString()}::timestamptz - interval '6 hours')
          and (synced_at is null or synced_at < ${new Date(now.getTime() - maxAgeMs).toISOString()}::timestamptz)
+         -- 파일로 넣은 자료(0063, 질병코드)는 API 로 다시 받지 않는다
+         and not exists (select 1 from ref.public_file_import f where f.dataset = public_data_sync.dataset)
       returning dataset`),
   );
   return rows.length === 1;

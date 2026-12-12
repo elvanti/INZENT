@@ -3122,6 +3122,7 @@ export type SearchDiseasesApiResponse = /** status 200 Default Response */ {
   items: {
     code: string;
     name: string;
+    aliases?: string;
   }[];
   total: number;
 };

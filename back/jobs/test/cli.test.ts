@@ -112,12 +112,17 @@ describe('jobs CLI(R44): 빈 DB → migrate → bootstrap → seed:import(2회 �
     const n = (a.last() as { templates: { inserted: number } }).templates.inserted;
     expect(n).toBeGreaterThan(0);
     // 공공데이터 파일 자료(0062): 저장소의 가장 최근 기준월을 넣는다
-    expect(a.last()).toMatchObject({ publicFiles: { status: 'imported', source: expect.stringMatching(/^hira-/) } });
+    expect(a.last()).toMatchObject({
+      publicFiles: {
+        hira_detail: { status: 'imported', source: expect.stringMatching(/^hira-/) },
+        disease: { status: 'imported', source: expect.stringMatching(/^kcd-/) },
+      },
+    });
     const b = await run('seed:import', '--dir', DATA);
     expect(b.last()).toMatchObject({
       templates: { inserted: 0, updated: 0, unchanged: n },
       layouts: { inserted: 0, updated: 0 },
-      publicFiles: { status: 'unchanged' },
+      publicFiles: { hira_detail: { status: 'unchanged' }, disease: { status: 'unchanged' } },
     });
   });
 

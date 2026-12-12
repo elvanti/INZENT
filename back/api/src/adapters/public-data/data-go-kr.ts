@@ -11,6 +11,8 @@
 export interface DiseaseHit {
   code: string;
   name: string;
+  /** 다른 이름들(상병마스터 파일로 넣은 자료에만, ' / ' 로 잇는다) */
+  aliases?: string;
 }
 export interface DrugHit {
   itemSeq: string;

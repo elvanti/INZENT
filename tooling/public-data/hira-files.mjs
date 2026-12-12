@@ -1,8 +1,10 @@
-// 심평원 의료기관별 상세정보 파일(공공데이터포털 파일데이터, CP949 CSV)을 저장소용 자료로 바꾼다.
-// 결과: data/public-reference/hira-<기준월>/{detail,transit,specialty}.jsonl.gz — 배포의 seed:import 가 DB(0062)에 넣는다.
-// 쓰는 칸만 남기고 값 모양을 고른다(진료시간 HHMM, 0·빈칸은 정보 없음). 시설정보(병상 수)는 쓰지 않는다.
+// 심평원 공공데이터 파일(공공데이터포털 파일데이터, CP949 CSV)을 저장소용 자료로 바꾼다. 배포의 seed:import 가 DB에 넣는다.
+//  · detail: 의료기관별 상세정보 → data/public-reference/hira-<기준월>/{detail,transit,specialty}.jsonl.gz (0062)
+//    쓰는 칸만 남기고 값 모양을 고른다(진료시간 HHMM, 0·빈칸은 정보 없음). 시설정보(병상 수)는 쓰지 않는다.
+//  · disease: 상병마스터 → data/public-reference/kcd-<기준일>/disease.jsonl.gz (0063). 한 코드의 첫 이름이 대표, 나머지는 다른 이름.
 //
-//   node tooling/public-data/hira-files.mjs <기준월 YYYY-MM> <세부정보.csv> <교통정보.csv> <전문병원지정분야.csv>
+//   node tooling/public-data/hira-files.mjs detail <YYYY-MM> <세부정보.csv> <교통정보.csv> <전문병원지정분야.csv>
+//   node tooling/public-data/hira-files.mjs disease <YYYYMMDD> <상병마스터.csv>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -107,30 +109,78 @@ export function specialtyOf(r) {
   return { ykiho: clean(r['암호화요양기호']), field: clean(r['검색코드명']) };
 }
 
-const decode = (path) => new TextDecoder('euc-kr', { fatal: true }).decode(readFileSync(path));
+/**
+ * 파일 글자: UTF-8 이면 그대로, 아니면 CP949 로 읽는다. Node 의 euc-kr 은 확장 한글(쾃 등)을 못 읽으므로
+ * 그런 글자가 있으면 멈춘다 — 그때는 먼저 UTF-8 로 바꿔서 넣는다(iconv -f CP949 -t UTF-8 원본.csv > 새.csv).
+ */
+const decode = (path) => {
+  const bytes = readFileSync(path);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    try {
+      return new TextDecoder('euc-kr', { fatal: true }).decode(bytes);
+    } catch {
+      console.error(
+        `${path}: CP949 확장 글자가 있다. 먼저 UTF-8 로 바꿔 주세요: iconv -f CP949 -t UTF-8 원본.csv > 새.csv`,
+      );
+      process.exit(1);
+    }
+  }
+};
 const jsonl = (rows) => gzipSync(rows.map((r) => JSON.stringify(r)).join('\n') + '\n', { level: 9 });
 
-function main([month, detailCsv, transitCsv, specialtyCsv]) {
-  if (!/^\d{4}-\d{2}$/.test(month ?? '') || !specialtyCsv) {
-    console.error(
-      '사용: node tooling/public-data/hira-files.mjs <YYYY-MM> <세부정보.csv> <교통정보.csv> <전문병원지정분야.csv>',
-    );
-    process.exit(2);
+/** 상병마스터 줄들 → 코드별 대표 이름·다른 이름(파일 순서). 코드는 점 없이 대문자 */
+export function diseasesOf(rows) {
+  const byCode = new Map();
+  for (const r of rows) {
+    const code = clean(r['상병기호']).toUpperCase().replace('.', '');
+    const name = clean(r['한글명']);
+    if (!/^[A-Z][0-9A-Z]{2,6}$/.test(code) || !name) continue;
+    const cur = byCode.get(code);
+    if (!cur) byCode.set(code, { code, name, aliases: [] });
+    else if (cur.name !== name && !cur.aliases.includes(name)) cur.aliases.push(name);
   }
-  const uniq = (rows, key) => [...new Map(rows.map((r) => [key(r), r])).values()];
-  const detail = uniq(records(decode(detailCsv)).map(detailOf), (r) => r.ykiho).filter((r) => r.ykiho);
-  const transit = records(decode(transitCsv))
-    .map(transitOf)
-    .filter((r) => r.ykiho && (r.route || r.stop || r.direction));
-  const specialty = uniq(records(decode(specialtyCsv)).map(specialtyOf), (r) => `${r.ykiho}|${r.field}`).filter(
-    (r) => r.ykiho && r.field,
-  );
-  const out = fileURLToPath(new URL(`../../data/public-reference/hira-${month}/`, import.meta.url));
+  return [...byCode.values()].map((d) => ({ code: d.code, name: d.name, aliases: d.aliases.join(' / ') }));
+}
+
+const outDir = (name) => {
+  const out = fileURLToPath(new URL(`../../data/public-reference/${name}/`, import.meta.url));
   mkdirSync(out, { recursive: true });
-  writeFileSync(out + 'detail.jsonl.gz', jsonl(detail));
-  writeFileSync(out + 'transit.jsonl.gz', jsonl(transit));
-  writeFileSync(out + 'specialty.jsonl.gz', jsonl(specialty));
-  console.log(JSON.stringify({ out, detail: detail.length, transit: transit.length, specialty: specialty.length }));
+  return out;
+};
+const usage = () => {
+  console.error(
+    '사용: node tooling/public-data/hira-files.mjs detail <YYYY-MM> <세부정보.csv> <교통정보.csv> <전문병원지정분야.csv>\n' +
+      '      node tooling/public-data/hira-files.mjs disease <YYYYMMDD> <상병마스터.csv>',
+  );
+  process.exit(2);
+};
+
+function main([what, stamp, ...files]) {
+  const uniq = (rows, key) => [...new Map(rows.map((r) => [key(r), r])).values()];
+  if (what === 'detail') {
+    const [detailCsv, transitCsv, specialtyCsv] = files;
+    if (!/^\d{4}-\d{2}$/.test(stamp ?? '') || !specialtyCsv) usage();
+    const detail = uniq(records(decode(detailCsv)).map(detailOf), (r) => r.ykiho).filter((r) => r.ykiho);
+    const transit = records(decode(transitCsv))
+      .map(transitOf)
+      .filter((r) => r.ykiho && (r.route || r.stop || r.direction));
+    const specialty = uniq(records(decode(specialtyCsv)).map(specialtyOf), (r) => `${r.ykiho}|${r.field}`).filter(
+      (r) => r.ykiho && r.field,
+    );
+    const out = outDir(`hira-${stamp}`);
+    writeFileSync(out + 'detail.jsonl.gz', jsonl(detail));
+    writeFileSync(out + 'transit.jsonl.gz', jsonl(transit));
+    writeFileSync(out + 'specialty.jsonl.gz', jsonl(specialty));
+    console.log(JSON.stringify({ out, detail: detail.length, transit: transit.length, specialty: specialty.length }));
+  } else if (what === 'disease') {
+    if (!/^\d{8}$/.test(stamp ?? '') || !files[0]) usage();
+    const diseases = diseasesOf(records(decode(files[0])));
+    const out = outDir(`kcd-${stamp}`);
+    writeFileSync(out + 'disease.jsonl.gz', jsonl(diseases));
+    console.log(JSON.stringify({ out, disease: diseases.length }));
+  } else usage();
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main(process.argv.slice(2));

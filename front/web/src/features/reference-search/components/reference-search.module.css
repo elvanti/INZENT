@@ -136,3 +136,10 @@
   font: var(--typography-body-sm-regular);
   color: var(--color-text-secondary);
 }
+/* 질병: 같은 코드의 다른 이름(상병마스터) */
+.aliases {
+  display: block;
+  margin-top: var(--gap-4);
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-secondary);
+}

@@ -52,14 +52,17 @@ export function DiseaseSearchPage() {
                 {res.currentData.items.map((d) => (
                   <tr key={d.code}>
                     <td className={styles.code}>{d.code}</td>
-                    <td className={page.cellWrap}>{d.name}</td>
+                    <td className={page.cellWrap}>
+                      {d.name}
+                      {d.aliases ? <span className={styles.aliases}>다른 이름: {d.aliases}</span> : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <Pager page={p} pages={pageCount(res.currentData.total)} onPage={setP} />
-          <p className={page.note}>출처: 건강보험심사평가원 질병정보서비스(공공데이터포털)</p>
+          <p className={page.note}>출처: 건강보험심사평가원 상병마스터·질병정보서비스(공공데이터포털)</p>
         </Panel>
       )}
     </div>

@@ -51,7 +51,7 @@ describe('질병코드·약 검색', () => {
   it('찾기를 눌러야 검색하고, 코드·병명을 보여 준다', async () => {
     signedIn();
     const api = fakeApi({
-      [`GET /v1/tools/diseases?q=${enc('고혈압')}&page=1`]: () => [200, { items: [{ code: 'I10', name: '본태성(일차성) 고혈압' }], total: 1 }],
+      [`GET /v1/tools/diseases?q=${enc('고혈압')}&page=1`]: () => [200, { items: [{ code: 'I10', name: '본태성(일차성) 고혈압', aliases: '가짜 다른 이름' }], total: 1 }],
     });
     renderApp('/tools/disease');
     const box = await screen.findByLabelText('병명 또는 질병코드');
@@ -60,6 +60,7 @@ describe('질병코드·약 검색', () => {
     fireEvent.click(screen.getByRole('button', { name: '찾기' }));
     expect(await screen.findByText('본태성(일차성) 고혈압')).toBeTruthy();
     expect(screen.getByText('I10')).toBeTruthy();
+    expect(screen.getByText('다른 이름: 가짜 다른 이름')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '검색 결과 1건' })).toBeTruthy();
   });
   it('실패한 검색을 같은 검색어로 다시 찾으면 다시 부른다', async () => {

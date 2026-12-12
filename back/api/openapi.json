@@ -14098,6 +14098,9 @@
                           },
                           "name": {
                             "type": "string"
+                          },
+                          "aliases": {
+                            "type": "string"
                           }
                         },
                         "required": ["code", "name"],
