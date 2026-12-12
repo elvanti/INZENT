@@ -404,6 +404,9 @@ const injectedRtkApi = api.injectEndpoints({
     distributeCoupons: build.mutation<DistributeCouponsApiResponse, DistributeCouponsApiArg>({
       query: (queryArg) => ({ url: `/v1/coupons/distribute`, method: 'POST', body: queryArg.body }),
     }),
+    testChargeCoupons: build.mutation<TestChargeCouponsApiResponse, TestChargeCouponsApiArg>({
+      query: (queryArg) => ({ url: `/v1/coupons/test-charge`, method: 'POST', body: queryArg.body }),
+    }),
     listAssistantAssignments: build.query<ListAssistantAssignmentsApiResponse, ListAssistantAssignmentsApiArg>({
       query: () => ({ url: `/v1/tenant/assistant-assignments` }),
     }),
@@ -2823,6 +2826,7 @@ export type GetCouponsApiResponse = /** status 200 Default Response */ {
         balance: number;
       }[]
     | null;
+  testCharge: boolean;
 };
 export type GetCouponsApiArg = void;
 export type DistributeCouponsApiResponse = /** status 200 Default Response */ {
@@ -2831,6 +2835,14 @@ export type DistributeCouponsApiResponse = /** status 200 Default Response */ {
 export type DistributeCouponsApiArg = {
   body: {
     userId: string;
+    quantity: number;
+  };
+};
+export type TestChargeCouponsApiResponse = /** status 200 Default Response */ {
+  balance: number;
+};
+export type TestChargeCouponsApiArg = {
+  body: {
     quantity: number;
   };
 };

@@ -82,6 +82,7 @@ describe('/organization', () => {
           balance: 0,
           reserved: 0,
           pool,
+          testCharge: false,
           members: [
             { userId: ME_ID, name: '김소유', role: 'owner', balance: 0 },
             { userId: U(5), name: '박설계', role: 'planner', balance: planner },

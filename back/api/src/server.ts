@@ -21,7 +21,7 @@ import { LogMailer } from './adapters/mailer/log.js';
 import { SmtpMailer, type SmtpMailerOptions } from './adapters/mailer/smtp.js';
 import { buildApp, type App } from './app.js';
 import { createKekProvider } from './adapters/kms/index.js';
-import { isDir, loadConfig, type Config } from './config.js';
+import { couponTestChargeAllowed, isDir, loadConfig, type Config } from './config.js';
 import { createDbRunner, type AnyDb, type DbRunner } from './db.js';
 import { loggerOptions } from './logging.js';
 
@@ -246,6 +246,7 @@ export async function startServer(c: Config): Promise<Server> {
             })
           : undefined,
       faxVendors: c.BZ_FAX_CRED_KEY ? new TenantFaxVendors(new LocalKeyProvider(c.BZ_FAX_CRED_KEY)) : undefined,
+      couponTestCharge: couponTestChargeAllowed(c.BZ_ENV),
       webBaseUrl: c.BZ_WEB_BASE_URL,
       allowedOrigins: c.BZ_ALLOWED_ORIGINS,
     },

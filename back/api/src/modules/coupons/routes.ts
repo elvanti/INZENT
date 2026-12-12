@@ -1,5 +1,6 @@
 // 고객 인증 링크 쿠폰(DB 0055, 2026-12-10 사용자 결정). 링크 1개(내보험다보여 + 심평원) = 1장, 고객이 조회를 끝내 제출할 때 쓴다.
 // 운영자가 내부 도구로 조직 공용분·사람에게 주고, 조직 대표·관리자가 공용분을 구성원에게 나눠 준다. 결제·유효기간 없음.
+// 개발·스테이징에서는 결제 대신 테스트 충전으로 내 몫을 채울 수 있다(0070).
 // 잔량 변경은 DB DEFINER 함수만 한다(앱은 몫 테이블에 쓰기 권한이 없다).
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyRequest } from 'fastify';
@@ -21,7 +22,10 @@ const CouponsOut = z.object({
   pool: z.number().int().nullable(),
   /** 나눠 받을 수 있는 구성원과 몫. 대표·관리자에게만 */
   members: z.array(Member).nullable(),
+  /** 테스트 충전(결제 없이 내 몫 채우기)을 쓸 수 있는가. 개발·스테이징만 true */
+  testCharge: z.boolean(),
 });
+const TEST_CHARGE_MAX = 1000;
 
 export function couponRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
@@ -50,7 +54,8 @@ export function couponRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 (select count(*) from app.unclaimed_request where created_by = ${me} and coupon
                    and status in ('pending','opened') and expires_at > now() and attempts < max_attempts)::int as reserved`),
           )[0]!;
-          if (!manager) return { ...mine, pool: null, members: null };
+          const testCharge = deps.couponTestCharge === true;
+          if (!manager) return { ...mine, pool: null, members: null, testCharge };
           const pool = rowsOf<{ b: number }>(
             await tx.execute(
               sql`select coalesce((select balance from app.coupon_wallet where user_id is null), 0)::int as b`,
@@ -64,7 +69,7 @@ export function couponRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                                     and m.role in ('owner','admin','team_lead','planner') and u.status = 'active'
                                   order by u.name, m.user_id`),
           );
-          return { ...mine, pool, members };
+          return { ...mine, pool, members, testCharge };
         });
       },
     );
@@ -102,6 +107,41 @@ export function couponRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             throw e;
           });
         return { pool };
+      },
+    );
+
+    // 결제가 생기기 전 시험용(2026-12-12 사용자 결정): 개발·스테이징에서 내 몫을 결제 없이 채운다. 운영은 404(없는 경로처럼)
+    app.post(
+      '/coupons/test-charge',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'testChargeCoupons',
+          tags: ['coupons'],
+          body: z.object({ quantity: z.number().int().min(1).max(TEST_CHARGE_MAX) }),
+          response: { 200: z.object({ balance: z.number().int() }) },
+        },
+      },
+      async (req) => {
+        if (deps.couponTestCharge !== true) throw new HttpError(404, 'not_found', '없는 기능입니다.');
+        const balance = await deps.db
+          .tenant(
+            ctx(req),
+            async (tx) =>
+              rowsOf<{ balance: number }>(
+                await tx.execute(sql`select app.coupon_test_charge(${req.body.quantity}) as balance`),
+              )[0]!.balance,
+          )
+          .catch((e: unknown) => {
+            if (pgCause(e).code === 'IZC02')
+              throw new HttpError(
+                403,
+                'forbidden',
+                '쿠폰을 가질 수 있는 구성원(대표·관리자·팀장·설계사)만 채울 수 있습니다.',
+              );
+            throw e;
+          });
+        return { balance };
       },
     );
   };

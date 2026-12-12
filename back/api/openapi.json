@@ -12376,9 +12376,12 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "testCharge": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["balance", "reserved", "pool", "members"],
+                  "required": ["balance", "reserved", "pool", "members", "testCharge"],
                   "additionalProperties": false
                 }
               }
@@ -12429,6 +12432,51 @@
                     }
                   },
                   "required": ["pool"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/coupons/test-charge": {
+      "post": {
+        "operationId": "testChargeCoupons",
+        "tags": ["coupons"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                },
+                "required": ["quantity"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "balance": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["balance"],
                   "additionalProperties": false
                 }
               }

@@ -373,7 +373,7 @@ describe('쿠폰', () => {
       [`GET /v1/customers/${C1}`]: () => [200, detail()],
       'GET /v1/me/features': () => [200, { features: {} }],
       [`GET /v1/customers/${C1}/unclaimed-links`]: () => [200, { items: [] }],
-      'GET /v1/coupons': () => [200, { balance: 2, reserved: 2, pool: null, members: null }],
+      'GET /v1/coupons': () => [200, { balance: 2, reserved: 2, pool: null, members: null, testCharge: false }],
       [`POST /v1/customers/${C1}/unclaimed-links`]: () => [
         409,
         { error: { code: 'coupon_insufficient', message: '쿠폰이 없습니다. 조직 대표·관리자에게 쿠폰을 받은 뒤 보내 주세요.' } },
@@ -389,6 +389,32 @@ describe('쿠폰', () => {
       '쿠폰 2장 · 보낸 링크 2개에 잡힘 · 새로 보낼 수 있는 링크 0개',
     );
     expect(await within(dialog).findByText(/쿠폰이 없습니다/)).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: /테스트 충전/ })).toBeNull(); // 운영은 버튼이 없다
+  });
+  it('개발·스테이징이면 링크 창에서 쿠폰을 결제 없이 테스트 충전한다', async () => {
+    signedIn();
+    let balance = 0;
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/unclaimed-links`]: () => [200, { items: [] }],
+      'GET /v1/coupons': () => [200, { balance, reserved: 0, pool: null, members: null, testCharge: true }],
+      'POST /v1/coupons/test-charge': (b) => {
+        balance += (b as { quantity: number }).quantity;
+        return [200, { balance }];
+      },
+    });
+    renderApp(`/customers/${C1}`);
+    const header = (await screen.findByRole('heading', { level: 1, name: '홍길동' })).parentElement!.parentElement!;
+    const make = within(header).getByRole('button', { name: '링크 만들기' }) as HTMLButtonElement;
+    await waitFor(() => expect(make.disabled).toBe(false));
+    fireEvent.click(make);
+    const dialog = await screen.findByRole('dialog', { name: '조회 링크' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: '테스트 충전 100장' }));
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText('쿠폰').textContent).toBe('쿠폰 100장 · 새로 보낼 수 있는 링크 100개'),
+    );
+    expect(api.calls.find((c) => c.key === 'POST /v1/coupons/test-charge')?.body).toEqual({ quantity: 100 });
   });
 });
 

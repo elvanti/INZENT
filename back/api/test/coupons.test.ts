@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { couponTestChargeAllowed } from '../src/config';
 import { bearer, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
 
 // 쿠폰 잔량·나눠 주기(0055). 운영자 지급은 admin-api 테스트가 본다. 여기서는 공용분을 DB 에 바로 넣는다
@@ -29,7 +30,13 @@ describe('쿠폰', () => {
     ]);
     const d = await call('POST', '/coupons/distribute', ownerToken, { userId: P.userId, quantity: 3 });
     expect([d.statusCode, d.json()]).toEqual([200, { pool: 7 }]);
-    expect((await call('GET', '/coupons', P.fresh)).json()).toEqual({ balance: 3, reserved: 0, pool: null, members: null });
+    expect((await call('GET', '/coupons', P.fresh)).json()).toEqual({
+      balance: 3,
+      reserved: 0,
+      pool: null,
+      members: null,
+      testCharge: false,
+    });
     const after = (await call('GET', '/coupons', ownerToken)).json();
     expect(after.members.find((m: { userId: string }) => m.userId === P.userId).balance).toBe(3);
   });
@@ -42,5 +49,32 @@ describe('쿠폰', () => {
     const byPlanner = await call('POST', '/coupons/distribute', P.fresh, { userId: P.userId, quantity: 1 });
     expect(byPlanner.statusCode).toBe(403);
     expect((await call('GET', '/coupons', ownerToken)).json().pool).toBe(7);
+  });
+
+  it('테스트 충전: 꺼져 있으면(운영) 404, 켜면(개발·스테이징) 내 몫이 결제 없이 늘고 화면에 알린다', async () => {
+    const off = await call('POST', '/coupons/test-charge', P.fresh, { quantity: 10 });
+    expect(off.statusCode).toBe(404);
+    t.deps.couponTestCharge = true;
+    try {
+      expect((await call('GET', '/coupons', P.fresh)).json()).toMatchObject({ balance: 3, testCharge: true });
+      const on = await call('POST', '/coupons/test-charge', P.fresh, { quantity: 100 });
+      expect([on.statusCode, on.json()]).toEqual([200, { balance: 103 }]);
+      expect((await call('POST', '/coupons/test-charge', P.fresh, { quantity: 1001 })).statusCode).toBe(400);
+      expect((await call('POST', '/coupons/test-charge', P.fresh, { quantity: 0 })).statusCode).toBe(400);
+    } finally {
+      t.deps.couponTestCharge = undefined;
+    }
+    expect((await call('GET', '/coupons', P.fresh)).json()).toMatchObject({ balance: 103, testCharge: false });
+  });
+
+  it('테스트 충전은 BZ_ENV 개발·테스트·스테이징만 열고 운영은 닫는다', () => {
+    expect(['development', 'test', 'staging', 'production', 'prod', undefined].map(couponTestChargeAllowed)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 });

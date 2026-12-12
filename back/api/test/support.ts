@@ -110,11 +110,12 @@ export async function startTestApp(
     bodies?: unknown[];
     /** 보험사 원본 양식 PDF 찾기(form-pdfs) */
     formPdf?: AuthDeps['formPdf'];
-    /** 공공데이터포털 검색(질병코드·약) 가짜 */
     /** 팩스 업체(가짜 팝빌). 주면 조직 설정 키와 상관없이 모든 조직이 이 업체를 쓴다(설정 저장은 따로 해야 한다) */
     faxVendor?: FaxVendor;
     /** CODEF 조회 가짜. 없으면 미청구 중계 경로가 503 */
     codef?: AuthDeps['codef'];
+    /** 쿠폰 테스트 충전(개발·스테이징). 기본은 꺼짐(운영과 같다) */
+    couponTestCharge?: boolean;
   } = {},
 ): Promise<TestApp> {
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
@@ -142,6 +143,7 @@ export async function startTestApp(
     objectStore: new FakeObjectStore(),
     ...(opts.formPdf && { formPdf: opts.formPdf }),
     ...(opts.codef && { codef: opts.codef }),
+    ...(opts.couponTestCharge && { couponTestCharge: true }),
     ...(opts.faxVendor && {
       faxVendors: new TenantFaxVendors(new LocalKeyProvider(randomBytes(32)), () => opts.faxVendor!),
     }),

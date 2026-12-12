@@ -60,7 +60,7 @@ const dirPath = z.string().min(1).refine(isDir, '경로 없음(디렉터리여�
 
 /**
  * 실행 모드. staging(공개 스테이징, R52-S1)은 production 과 같은 가드를 쓴다. 예외는 `stagingMailException` 둘,
- * `stagingLocalKek`(로컬 마스터키 파일, D-060 K1), jobs 의 `--publish-drafts` 뿐이다. 가드 판정은 반드시 isProdLike 로 한다('production' 직접 비교 금지, test/env-staging.test.ts 가 검사).
+ * `stagingLocalKek`(로컬 마스터키 파일, D-060 K1), `couponTestChargeAllowed`(쿠폰 테스트 충전), jobs 의 `--publish-drafts` 뿐이다. 가드 판정은 반드시 isProdLike 로 한다('production' 직접 비교 금지, test/env-staging.test.ts 가 검사).
  */
 const BZ_ENVS = ['development', 'staging', 'production', 'test'] as const;
 export type BzEnv = (typeof BZ_ENVS)[number];
@@ -76,6 +76,11 @@ function stagingMailException(env: BzEnv, host: string | undefined): boolean {
 /** staging 예외(D-060 K1): 로컬 마스터키 파일 KEK 는 스테이징까지만. production 은 KMS 만(반박 M2) */
 function stagingLocalKek(env: BzEnv): boolean {
   return env === 'staging';
+}
+
+/** staging 예외: 쿠폰 테스트 충전(결제 없이 내 몫 채우기, 2026-12-12 사용자 결정). 결제가 생기기 전 시험용이라 production 은 열지 않는다 */
+export function couponTestChargeAllowed(env: string | undefined): boolean {
+  return env === 'development' || env === 'test' || env === 'staging';
 }
 
 const Env = z

@@ -6,7 +6,8 @@ export const couponApi = generatedApi.enhanceEndpoints({
   endpoints: {
     getCoupons: { providesTags: ['Coupon'], keepUnusedDataFor: 0 },
     distributeCoupons: { invalidatesTags: ['Coupon'] },
+    testChargeCoupons: { invalidatesTags: ['Coupon'] },
   },
 });
 
-export const { useGetCouponsQuery, useDistributeCouponsMutation } = couponApi;
+export const { useGetCouponsQuery, useDistributeCouponsMutation, useTestChargeCouponsMutation } = couponApi;

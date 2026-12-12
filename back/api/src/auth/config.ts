@@ -22,6 +22,8 @@ export interface AuthDeps {
   /** 조직별 팩스 업체(팝빌, 조직 설정의 키). 없으면 팩스 자동 전송·설정이 꺼진다 */
   faxVendors?: import('@inzent/server-core').TenantFaxVendors;
   codef?: import('../adapters/codef/client.js').CodefClient;
+  /** 쿠폰 테스트 충전(결제 없이 내 몫 채우기)을 여는가. 개발·스테이징만 켠다(config couponTestChargeAllowed) */
+  couponTestCharge?: boolean;
   /** 재설정 링크의 웹 주소(예: https://app.example.com) */
   webBaseUrl: string;
   /** refresh·logout(쿠키만으로 동작)의 Origin 허용 목록(CSRF, stack §7-1a) */
