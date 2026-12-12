@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addressArea } from '../src/facility-search/index.js';
+import { addressArea, departmentCode, parseSubjects } from '../src/facility-search/index.js';
 
 // 고객 주소 → 병원·약국 찾기 지역(시도 코드·읍면동). 주소는 가짜 예시
 describe('addressArea', () => {
@@ -24,5 +24,21 @@ describe('addressArea', () => {
     expect(addressArea('중랑구 신내동 1')).toBeNull();
     expect(addressArea('서울특별시 중랑구 봉화산로 215')).toBeNull();
     expect(addressArea('서울특별시 중랑구 봉화산로 215 101동 202호')).toBeNull();
+  });
+});
+
+describe('진료과목 마스터', () => {
+  it('이름을 코드로(··띄어쓰기 무시, 바뀐 이름), 모르는 이름은 null', () => {
+    expect(departmentCode('내과')).toBe('01');
+    expect(departmentCode('한방안·이비인후·피부과')).toBe('83');
+    expect(departmentCode('심장혈관흉부외과')).toBe('07');
+    expect(departmentCode('치과')).toBeNull();
+  });
+  it('과목 목록 글자를 나눈다(괄호 = 전문의 수)', () => {
+    expect(parseSubjects('내과|정형외과(2)| |한방안·이비인후·피부과(1)')).toEqual([
+      { name: '내과', specialists: null },
+      { name: '정형외과', specialists: 2 },
+      { name: '한방안·이비인후·피부과', specialists: 1 },
+    ]);
   });
 });

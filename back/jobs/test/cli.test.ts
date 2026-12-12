@@ -116,13 +116,20 @@ describe('jobs CLI(R44): 빈 DB → migrate → bootstrap → seed:import(2회 �
       publicFiles: {
         hira_detail: { status: 'imported', source: expect.stringMatching(/^hira-/) },
         disease: { status: 'imported', source: expect.stringMatching(/^kcd-/) },
+        hospital_dept: { status: 'imported', source: expect.stringMatching(/^dept-/) },
+        drug_product: { status: 'imported', source: expect.stringMatching(/^drug-/) },
       },
     });
     const b = await run('seed:import', '--dir', DATA);
     expect(b.last()).toMatchObject({
       templates: { inserted: 0, updated: 0, unchanged: n },
       layouts: { inserted: 0, updated: 0 },
-      publicFiles: { hira_detail: { status: 'unchanged' }, disease: { status: 'unchanged' } },
+      publicFiles: {
+        hira_detail: { status: 'unchanged' },
+        disease: { status: 'unchanged' },
+        hospital_dept: { status: 'unchanged' },
+        drug_product: { status: 'unchanged' },
+      },
     });
   });
 

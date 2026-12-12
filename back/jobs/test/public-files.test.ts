@@ -56,7 +56,12 @@ afterAll(async () => {
 describe('공공데이터 파일 자료 넣기(0062)', () => {
   it('폴더가 없으면 아무것도 하지 않는다', async () => {
     expect(latestSource(root)).toBeNull();
-    expect(await importPublicFiles(pg, root)).toEqual({ hira_detail: { status: 'none' }, disease: { status: 'none' } });
+    expect(await importPublicFiles(pg, root)).toEqual({
+      hira_detail: { status: 'none' },
+      disease: { status: 'none' },
+      hospital_dept: { status: 'none' },
+      drug_product: { status: 'none' },
+    });
   });
 
   it('가장 최근 기준월을 넣고, 같은 기준월은 건너뛴다', async () => {
@@ -135,5 +140,47 @@ describe('공공데이터 파일 자료 넣기(0062)', () => {
       ).rows,
     ).toEqual([{ synced: true, row_count: 10_000 }]);
     expect((await importPublicFiles(pg, root)).disease).toEqual({ status: 'unchanged', source: 'kcd-20260101' });
+  });
+
+  it('진료과목(dept-<기준월>): 원문과 거르기용 코드(모르는 이름은 원문에만)를 바꾸고 동기화 상태를 받음으로 둔다', async () => {
+    const rows = Array.from({ length: 10_000 }, (_, i) => ({
+      ykiho: `Y${i}`,
+      subjects: i === 0 ? '내과|심장혈관흉부외과(2)|치과' : '가정의학과',
+    }));
+    write('dept-2026-09', { dept: rows });
+    expect((await importPublicFiles(pg, root)).hospital_dept).toEqual({
+      status: 'imported',
+      source: 'dept-2026-09',
+      hospitals: 10_000,
+      depts: 10_001, // 첫 병원 2개(치과는 코드 없음) + 나머지 1개씩
+    });
+    expect(
+      (await pg.query(`select dept from ref.medical_facility_dept where ykiho = 'Y0' order by dept`)).rows,
+    ).toEqual([{ dept: '01' }, { dept: '07' }]);
+    expect((await pg.query(`select subjects from ref.medical_facility_subject where ykiho = 'Y0'`)).rows).toEqual([
+      { subjects: '내과|심장혈관흉부외과(2)|치과' },
+    ]);
+    expect(
+      (await pg.query(`select synced_at is not null as s from ref.public_data_sync where dataset = 'hospital_dept'`))
+        .rows,
+    ).toEqual([{ s: true }]);
+  });
+
+  it('의약품(drug-<기준일>): 제품 목록을 넣는다', async () => {
+    const rows = Array.from({ length: 10_000 }, (_, i) => ({
+      itemSeq: String(i).padStart(9, '0'),
+      name: `가짜약${i}`,
+      company: '가짜제약',
+      rxType: '전문의약품',
+      form: '정',
+      atc: '',
+    }));
+    write('drug-20261130', { drug: rows });
+    expect((await importPublicFiles(pg, root)).drug_product).toEqual({
+      status: 'imported',
+      source: 'drug-20261130',
+      drug: 10_000,
+    });
+    expect(await count('drug_product')).toBe(10_000);
   });
 });

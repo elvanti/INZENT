@@ -137,3 +137,7 @@ export function transitText(t: TransitInfo): string {
   const stop = t.stop ? `${t.stop} 하차` : '';
   return [head, stop, t.direction, t.distance, t.note].filter(Boolean).join(' · ');
 }
+
+/** 진료과목 줄: '내과, 정형외과(전문의 2)' */
+export const subjectsText = (subjects: FacilityItem['subjects']) =>
+  subjects.map((x) => (x.specialists ? `${x.name}(전문의 ${x.specialists})` : x.name)).join(', ');

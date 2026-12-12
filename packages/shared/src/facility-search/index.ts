@@ -94,6 +94,28 @@ export const HIRA_DEPARTMENTS: readonly CodeOption[] = [
   { code: '88', label: '한방응급' },
 ];
 
+/** 진료과목 이름(심평원 진료과목 마스터) → 코드. '·'·띄어쓰기는 무시하고, 바뀐 이름(심장혈관흉부외과)도 받는다. 없으면 null */
+const DEPT_ALIASES: Record<string, string> = { 심장혈관흉부외과: '07' };
+const deptKey = (name: string) => name.replace(/[·\s]/g, '');
+const DEPT_BY_NAME = new Map(HIRA_DEPARTMENTS.map((d) => [deptKey(d.label), d.code]));
+export function departmentCode(name: string): string | null {
+  const k = deptKey(name);
+  return DEPT_ALIASES[k] ?? DEPT_BY_NAME.get(k) ?? null;
+}
+
+export type DepartmentSubject = { name: string; specialists: number | null };
+/** '내과|정형외과(2)' → [{ 내과, null }, { 정형외과, 2 }] (괄호 = 전문의 수) */
+export function parseSubjects(text: string): DepartmentSubject[] {
+  return text
+    .split('|')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => {
+      const m = /^(.+?)\((\d+)\)$/.exec(x);
+      return m ? { name: m[1]!.trim(), specialists: Number(m[2]) } : { name: x, specialists: null };
+    });
+}
+
 export const codesOf = (list: readonly CodeOption[]) => list.map((o) => o.code) as [string, ...string[]];
 
 /** 주소 첫머리 → 심평원 시도 코드. 긴 이름(특별시·광역시·도)과 줄인 이름을 모두 받는다 */

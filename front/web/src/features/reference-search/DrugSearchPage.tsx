@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
-import { Notice, PageHeader, Panel } from '@inzent/ui';
+import { Badge, Notice, PageHeader, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { useSearchDrugsQuery } from './api';
 import { DataStatus } from './components/DataStatus';
@@ -33,7 +33,10 @@ export function DrugSearchPage() {
   };
   return (
     <div className={page.stack}>
-      <PageHeader title="약 검색" description="제품명으로 효능·사용법·주의사항을 찾습니다. 예: 타이레놀" />
+      <PageHeader
+        title="약 검색"
+        description="제품명으로 찾습니다(처방약 포함). 일반의약품은 효능·사용법·주의사항도 보입니다. 예: 타이레놀"
+      />
       <Panel as="div">
         <SearchForm id="drug-q" label="약 이름(제품명)" placeholder="타이레놀" onSearch={search} />
         <DataStatus datasets={['drug']} />
@@ -47,7 +50,7 @@ export function DrugSearchPage() {
           찾는 중…
         </p>
       ) : res.currentData.items.length === 0 ? (
-        <Notice>&lsquo;{q}&rsquo;에 맞는 약이 없습니다. e약은요는 공급 실적이 있는 일반의약품 위주입니다.</Notice>
+        <Notice>&lsquo;{q}&rsquo;에 맞는 약이 없습니다. 제품명 일부로 찾아 보세요.</Notice>
       ) : (
         <Panel title={`검색 결과 ${res.currentData.total.toLocaleString('ko-KR')}건`} aria-label="검색 결과">
           <ul className={page.list}>
@@ -57,21 +60,33 @@ export function DrugSearchPage() {
                   <summary>
                     <span className={styles.drugName}>{d.name}</span>
                     <span className={styles.drugCompany}>{d.company}</span>
+                    {d.rxType ? (
+                      <Badge tone={d.rxType === '전문의약품' ? 'warning' : 'neutral'}>{d.rxType}</Badge>
+                    ) : null}
+                    {d.form ? <Badge>{d.form}</Badge> : null}
                   </summary>
-                  <dl className={styles.drugBody}>
-                    {DETAIL.filter(([k]) => d[k]).map(([k, label]) => (
-                      <div key={k}>
-                        <dt>{label}</dt>
-                        <dd>{d[k]}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  {DETAIL.some(([k]) => d[k]) ? (
+                    <dl className={styles.drugBody}>
+                      {DETAIL.filter(([k]) => d[k]).map(([k, label]) => (
+                        <div key={k}>
+                          <dt>{label}</dt>
+                          <dd>{d[k]}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <p className={styles.moreNote}>
+                      효능·사용법 설명이 없는 약입니다(e약은요는 일반의약품 위주). 처방약은 의사·약사 안내를 따르세요.
+                    </p>
+                  )}
                 </details>
               </li>
             ))}
           </ul>
           <Pager page={p} pages={pageCount(res.currentData.total)} onPage={setP} />
-          <p className={page.note}>출처: 식품의약품안전처 의약품개요정보(e약은요, 공공데이터포털)</p>
+          <p className={page.note}>
+            출처: 건강보험심사평가원 의약품 마스터·식품의약품안전처 의약품개요정보(e약은요, 공공데이터포털)
+          </p>
         </Panel>
       )}
     </div>

@@ -1,6 +1,7 @@
 // 공공데이터 검색 자료(ref.medical_facility·drug_info·disease_code)의 DB 검색과 통째 바꾸기.
 // 자료는 누구나 받는 공공 자료라 테넌트 없이(anon 트랜잭션, bz_app) 읽고 쓴다.
 import { sql, type SQL } from 'drizzle-orm';
+import { parseSubjects, type DepartmentSubject } from '@inzent/shared';
 import { rowsOf, type Tx } from '../../db.js';
 import {
   PAGE_SIZE,
@@ -16,10 +17,14 @@ import {
 export type Dataset = 'hospital' | 'pharmacy' | 'hospital_dept' | 'drug' | 'disease';
 export const DATASETS: readonly Dataset[] = ['hospital', 'pharmacy', 'hospital_dept', 'drug', 'disease'];
 
-/** 다 받아 둔 자료 이름들(이 자료로 검색할 수 있다) */
-export async function syncedDatasets(tx: Tx): Promise<Set<Dataset>> {
-  const rows = rowsOf<{ dataset: Dataset }>(
-    await tx.execute(sql`select dataset from ref.public_data_sync where synced_at is not null`),
+/** 파일로 넣는 자료(0062~0064, seed:import) */
+export type FileDataset = 'hira_detail' | 'disease' | 'hospital_dept' | 'drug_product';
+
+/** 받아 두었거나 파일로 넣은 자료 이름들(이 자료로 검색할 수 있다) */
+export async function syncedDatasets(tx: Tx): Promise<Set<Dataset | FileDataset>> {
+  const rows = rowsOf<{ dataset: Dataset | FileDataset }>(
+    await tx.execute(sql`select dataset from ref.public_data_sync where synced_at is not null
+                         union select dataset from ref.public_file_import`),
   );
   return new Set(rows.map((r) => r.dataset));
 }
@@ -119,14 +124,22 @@ export type FacilityDetail = {
   parkingNote: string;
   place: string;
 };
-export type FacilityExtras = { detail: FacilityDetail | null; transit: TransitInfo[]; specialties: string[] };
+export type FacilityExtras = {
+  detail: FacilityDetail | null;
+  transit: TransitInfo[];
+  specialties: string[];
+  /** 진료과목과 전문의 수(0064 진료과목 파일) */
+  subjects: DepartmentSubject[];
+};
 
 /**
  * 검색 결과 기관들의 세부정보·교통·전문병원 분야(0062 파일 자료). 기본목록과 요양기호로만 잇는다
  * (실시간 API 로 찾은 결과에도 붙인다). 자료가 없는 기관은 detail null·교통·분야 빈 목록.
  */
 export async function facilityExtras(tx: Tx, ids: string[]): Promise<Map<string, FacilityExtras>> {
-  const out = new Map<string, FacilityExtras>(ids.map((id) => [id, { detail: null, transit: [], specialties: [] }]));
+  const out = new Map<string, FacilityExtras>(
+    ids.map((id) => [id, { detail: null, transit: [], specialties: [], subjects: [] }]),
+  );
   if (!ids.length) return out;
   const list = sql.join(
     ids.map((id) => sql`${id}`),
@@ -149,6 +162,9 @@ export async function facilityExtras(tx: Tx, ids: string[]): Promise<Map<string,
     await tx.execute(sql`
       select ykiho, field from ref.medical_facility_specialty where ykiho in (${list}) order by ykiho, field`),
   );
+  const subjects = rowsOf<{ ykiho: string; subjects: string }>(
+    await tx.execute(sql`select ykiho, subjects from ref.medical_facility_subject where ykiho in (${list})`),
+  );
   const hoursOf = (v: unknown): OpeningHours[] | null =>
     Array.isArray(v) && v.length === 7
       ? v.map((d) =>
@@ -161,6 +177,10 @@ export async function facilityExtras(tx: Tx, ids: string[]): Promise<Map<string,
   }
   for (const { ykiho, ...t } of transit) out.get(ykiho)?.transit.push(t);
   for (const { ykiho, field } of fields) out.get(ykiho)?.specialties.push(field);
+  for (const r of subjects) {
+    const e = out.get(r.ykiho);
+    if (e) e.subjects = parseSubjects(r.subjects);
+  }
   return out;
 }
 
@@ -172,6 +192,26 @@ export async function searchDrugs(tx: Tx, query: string, page: number): Promise<
         from ref.drug_info
        where name ilike ${likeText(query.trim())} escape '\\'
        order by name, item_seq
+       limit ${PAGE_SIZE} offset ${offsetOf(page)}`),
+  );
+  return pageOf(rows);
+}
+
+export type DrugProductHit = DrugHit & { rxType: string; form: string };
+/**
+ * 제품 목록(0064, 처방약 포함)에서 이름 일부로 찾고, e약은요 설명(같은 품목기준코드)이 있으면 붙인다.
+ * 설명이 있는 약을 먼저 보인다(일반의약품 설명을 찾는 사람이 많다).
+ */
+export async function searchDrugProducts(tx: Tx, query: string, page: number): Promise<SearchPage<DrugProductHit>> {
+  const rows = rowsOf<DrugProductHit & { total: string }>(
+    await tx.execute(sql`
+      select p.item_seq as "itemSeq", p.name, p.company, p.rx_type as "rxType", p.form,
+             coalesce(d.efficacy, '') as efficacy, coalesce(d.usage, '') as usage, coalesce(d.warning, '') as warning,
+             coalesce(d.caution, '') as caution, coalesce(d.interaction, '') as interaction,
+             coalesce(d.side_effect, '') as "sideEffect", coalesce(d.storage, '') as storage, count(*) over () as total
+        from ref.drug_product p left join ref.drug_info d on d.item_seq = p.item_seq
+       where p.name ilike ${likeText(query.trim())} escape '\\'
+       order by (d.item_seq is null), p.name, p.item_seq
        limit ${PAGE_SIZE} offset ${offsetOf(page)}`),
   );
   return pageOf(rows);

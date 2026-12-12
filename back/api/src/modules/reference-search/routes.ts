@@ -34,6 +34,9 @@ const Drug = z.object({
   interaction: z.string(),
   sideEffect: z.string(),
   storage: z.string(),
+  // 제품 목록 파일(0064)로 찾았을 때만: 전문의약품·일반의약품 등, 정·캡슐 등
+  rxType: z.string().optional(),
+  form: z.string().optional(),
 });
 const NEAR_RADII = [500, 1000, 3000, 5000];
 const PharmacyQuery = z.object({
@@ -98,6 +101,8 @@ const Facility = z.object({
     }),
   ),
   specialties: z.array(z.string()),
+  // 진료과목과 전문의 수(0064 진료과목 파일). 자료가 없으면 빈 목록
+  subjects: z.array(z.object({ name: z.string(), specialists: z.number().int().nullable() })),
 });
 type RawQuery = Omit<FacilityQuery, 'near'> & { lat?: number; lng?: number; radius?: number };
 /** 이름·시도·읍면동·내 위치 중 하나는 있어야 한다(조건 없이 전국 목록을 넘기면 쓸모없이 키만 쓴다) */
@@ -129,8 +134,8 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     return deps.publicData;
   };
   // DB 에 받아 둔 자료(0061)가 있으면 그것으로 찾는다(빠르다). 받아 둔 자료 목록은 1분 동안 기억한다
-  let synced = { at: -Infinity, set: new Set<local.Dataset>() };
-  const has = async (...ds: local.Dataset[]) => {
+  let synced = { at: -Infinity, set: new Set<local.Dataset | local.FileDataset>() };
+  const has = async (...ds: (local.Dataset | local.FileDataset)[]) => {
     if (now() - synced.at > 60_000) synced = { at: now(), set: await deps.db.anon((tx) => local.syncedDatasets(tx)) };
     return ds.every((d) => synced.set.has(d));
   };
@@ -172,7 +177,10 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     );
     return {
       ...page,
-      items: page.items.map((f) => ({ ...f, ...(extras.get(f.id) ?? { detail: null, transit: [], specialties: [] }) })),
+      items: page.items.map((f) => ({
+        ...f,
+        ...(extras.get(f.id) ?? { detail: null, transit: [], specialties: [], subjects: [] }),
+      })),
     };
   };
 
@@ -209,6 +217,9 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
+        // 제품 목록 파일(처방약 포함)이 있으면 그것으로 찾고 e약은요 설명을 붙인다
+        if (await has('drug_product'))
+          return deps.db.anon((tx) => local.searchDrugProducts(tx, req.query.q, req.query.page));
         if (await has('drug')) return deps.db.anon((tx) => local.searchDrugs(tx, req.query.q, req.query.page));
         const c = client();
         return call(req, reply, () => c.searchDrugs(req.query.q, req.query.page));

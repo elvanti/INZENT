@@ -111,6 +111,23 @@ describe('질병코드·약 검색', () => {
     expect(screen.queryByText('보관법')).toBeNull();
     expect(screen.getByText('1 / 3')).toBeTruthy();
   });
+  it('제품 목록으로 찾은 약: 전문/일반·제형 배지, 설명이 없는 약은 안내 문구', async () => {
+    signedIn();
+    const empty = { efficacy: '', usage: '', warning: '', caution: '', interaction: '', sideEffect: '', storage: '' };
+    fakeApi({
+      [`GET /v1/tools/drugs?q=${enc('가짜')}&page=1`]: () => [
+        200,
+        { items: [{ itemSeq: 'P1', name: '가짜처방정', company: '가짜제약', rxType: '전문의약품', form: '정', ...empty }], total: 1 },
+      ],
+    });
+    renderApp('/tools/drug');
+    fireEvent.change(await screen.findByLabelText('약 이름(제품명)'), { target: { value: '가짜' } });
+    fireEvent.click(screen.getByRole('button', { name: '찾기' }));
+    expect(await screen.findByText('가짜처방정')).toBeTruthy();
+    expect(screen.getByText('전문의약품')).toBeTruthy();
+    expect(screen.getByText('정')).toBeTruthy();
+    expect(screen.getByText(/효능·사용법 설명이 없는 약입니다/)).toBeTruthy();
+  });
 });
 
 describe('병원·약국 찾기', () => {
@@ -128,6 +145,7 @@ describe('병원·약국 찾기', () => {
     detail: null,
     transit: [],
     specialties: [],
+    subjects: [],
   };
   it('병원: 이름·시도·종별·진료과목으로 찾고, 전화는 걸기 링크·홈페이지는 새 창·의사 수·개설일을 보인다', async () => {
     signedIn();
@@ -191,6 +209,10 @@ describe('병원·약국 찾기', () => {
                 },
                 transit: [{ mode: '지하철', route: '2호선', stop: '가짜역', direction: '', distance: '100m', note: '' }],
                 specialties: ['척추'],
+                subjects: [
+                  { name: '내과', specialists: null },
+                  { name: '정형외과', specialists: 2 },
+                ],
               },
               { ...hospital, id: 'H2', name: '자료없는의원', homepage: '', phone: '' },
             ],
@@ -203,6 +225,7 @@ describe('병원·약국 찾기', () => {
       fireEvent.click(screen.getByRole('button', { name: '찾기' }));
       expect(await screen.findByText('오늘 09:00–18:00 · 지금 진료 중')).toBeTruthy();
       expect(screen.getByText('척추 전문병원')).toBeTruthy();
+      expect(screen.getByText('내과, 정형외과(전문의 2)')).toBeTruthy();
       expect(screen.getByText('응급실', { selector: 'span' })).toBeTruthy();
       expect(screen.getAllByText('진료시간·찾아가는 길')).toHaveLength(1); // 자료가 없는 기관은 펼침이 없다
       expect(screen.getByText('토요일').nextSibling?.textContent).toBe('09:00–09:30');

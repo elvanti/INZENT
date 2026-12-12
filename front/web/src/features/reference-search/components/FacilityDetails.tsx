@@ -1,5 +1,13 @@
 import { Badge } from '@inzent/ui';
-import { parkingText, telHref, todayStatus, transitText, weekHours, type FacilityItem } from '../model/facility';
+import {
+  parkingText,
+  subjectsText,
+  telHref,
+  todayStatus,
+  transitText,
+  weekHours,
+  type FacilityItem,
+} from '../model/facility';
 import styles from './reference-search.module.css';
 
 /** 기관 이름 옆 배지: 전문병원 지정분야·응급실 */
@@ -29,6 +37,17 @@ export function TodayHours({ f, now }: { f: FacilityItem; now: Date }) {
           {today.text}
         </span>
       </dd>
+    </div>
+  );
+}
+
+/** 진료과목(전문의 수). 진료과목 자료가 있을 때만 */
+export function Subjects({ f }: { f: FacilityItem }) {
+  if (!f.subjects.length) return null;
+  return (
+    <div>
+      <dt>진료과목</dt>
+      <dd>{subjectsText(f.subjects)}</dd>
     </div>
   );
 }

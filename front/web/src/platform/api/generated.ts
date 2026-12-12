@@ -3142,6 +3142,8 @@ export type SearchDrugsApiResponse = /** status 200 Default Response */ {
     interaction: string;
     sideEffect: string;
     storage: string;
+    rxType?: string;
+    form?: string;
   }[];
   total: number;
 };
@@ -3191,6 +3193,10 @@ export type SearchHospitalsApiResponse = /** status 200 Default Response */ {
       note: string;
     }[];
     specialties: string[];
+    subjects: {
+      name: string;
+      specialists: number | null;
+    }[];
   }[];
   total: number;
 };
@@ -3311,6 +3317,10 @@ export type SearchPharmaciesApiResponse = /** status 200 Default Response */ {
       note: string;
     }[];
     specialties: string[];
+    subjects: {
+      name: string;
+      specialists: number | null;
+    }[];
   }[];
   total: number;
 };

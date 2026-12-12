@@ -21,7 +21,7 @@ import {
 } from '../model/facility';
 import { pageCount, searchErrorText } from '../model/search';
 import { DataStatus } from './DataStatus';
-import { FacilityBadges, FacilityMore, TodayHours } from './FacilityDetails';
+import { FacilityBadges, FacilityMore, Subjects, TodayHours } from './FacilityDetails';
 import { Pager } from './SearchForm';
 import styles from './reference-search.module.css';
 
@@ -214,6 +214,7 @@ export function FacilitySearch({ what, area }: { what: What; area?: FacilityArea
                         </dd>
                       </div>
                     ) : null}
+                    <Subjects f={f} />
                     {f.doctors !== null ? (
                       <div>
                         <dt>의사 수</dt>

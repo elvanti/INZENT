@@ -2,12 +2,14 @@
 export {
   facilityExtras,
   searchDiseases,
+  searchDrugProducts,
   searchDrugs,
   searchFacilities,
   syncedDatasets,
   syncStatus,
   type Dataset,
   type FacilityExtras,
+  type FileDataset,
   type SyncStatus,
 } from './store.js';
 export { startPublicDataSync, syncDue, fetchAll, SYNC_MAX_AGE_MS } from './sync.js';

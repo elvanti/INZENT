@@ -2,9 +2,13 @@
 //  · detail: 의료기관별 상세정보 → data/public-reference/hira-<기준월>/{detail,transit,specialty}.jsonl.gz (0062)
 //    쓰는 칸만 남기고 값 모양을 고른다(진료시간 HHMM, 0·빈칸은 정보 없음). 시설정보(병상 수)는 쓰지 않는다.
 //  · disease: 상병마스터 → data/public-reference/kcd-<기준일>/disease.jsonl.gz (0063). 한 코드의 첫 이름이 대표, 나머지는 다른 이름.
+//  · dept: 병원 진료과목 마스터(요양기호, '내과|정형외과(2)') → dept-<기준월>/dept.jsonl.gz (0064). 과목 이름→코드는 seed:import 가 바꾼다.
+//  · drug: 의약품 검색용 마스터(품목기준코드·제품명·업체·전문/일반·제형·ATC) → drug-<기준일>/drug.jsonl.gz (0064)
 //
 //   node tooling/public-data/hira-files.mjs detail <YYYY-MM> <세부정보.csv> <교통정보.csv> <전문병원지정분야.csv>
 //   node tooling/public-data/hira-files.mjs disease <YYYYMMDD> <상병마스터.csv>
+//   node tooling/public-data/hira-files.mjs dept <YYYY-MM> <진료과목마스터.csv>
+//   node tooling/public-data/hira-files.mjs drug <YYYYMMDD> <의약품검색용마스터.csv>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -50,7 +54,13 @@ export function records(text) {
   return body.map((r) => Object.fromEntries(names.map((n, i) => [n, r[i] ?? ''])));
 }
 
-const clean = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
+const ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+/** 공백 정리. 원본에 섞인 HTML 글자 표기(&nbsp; 등)도 글자로 */
+const clean = (s) =>
+  (s ?? '')
+    .replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (_, e) => ENTITIES[e])
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** 진료시간 칸(900, 1830)을 'HHMM' 으로. 0·빈칸·이상한 값은 null */
 export function hhmm(v) {
@@ -144,6 +154,27 @@ export function diseasesOf(rows) {
   return [...byCode.values()].map((d) => ({ code: d.code, name: d.name, aliases: d.aliases.join(' / ') }));
 }
 
+/** 진료과목 마스터 한 줄 → { ykiho, subjects: '내과|정형외과(2)' } (이름 그대로, 빈 과목은 뺀다) */
+export function deptOf(r) {
+  const subjects = clean(r['진료과목_전문의수'])
+    .split('|')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join('|');
+  return { ykiho: clean(r['암호화요양기호']), subjects };
+}
+
+export function drugOf(r) {
+  return {
+    itemSeq: clean(r['품목기준코드']),
+    name: clean(r['한글상품명']),
+    company: clean(r['업체명']),
+    rxType: clean(r['전문일반구분']),
+    form: clean(r['제형구분']),
+    atc: clean(r['ATC코드']),
+  };
+}
+
 const outDir = (name) => {
   const out = fileURLToPath(new URL(`../../data/public-reference/${name}/`, import.meta.url));
   mkdirSync(out, { recursive: true });
@@ -152,7 +183,9 @@ const outDir = (name) => {
 const usage = () => {
   console.error(
     '사용: node tooling/public-data/hira-files.mjs detail <YYYY-MM> <세부정보.csv> <교통정보.csv> <전문병원지정분야.csv>\n' +
-      '      node tooling/public-data/hira-files.mjs disease <YYYYMMDD> <상병마스터.csv>',
+      '      node tooling/public-data/hira-files.mjs disease <YYYYMMDD> <상병마스터.csv>\n' +
+      '      node tooling/public-data/hira-files.mjs dept <YYYY-MM> <진료과목마스터.csv>\n' +
+      '      node tooling/public-data/hira-files.mjs drug <YYYYMMDD> <의약품검색용마스터.csv>',
   );
   process.exit(2);
 };
@@ -180,6 +213,18 @@ function main([what, stamp, ...files]) {
     const out = outDir(`kcd-${stamp}`);
     writeFileSync(out + 'disease.jsonl.gz', jsonl(diseases));
     console.log(JSON.stringify({ out, disease: diseases.length }));
+  } else if (what === 'dept') {
+    if (!/^\d{4}-\d{2}$/.test(stamp ?? '') || !files[0]) usage();
+    const depts = uniq(records(decode(files[0])).map(deptOf), (r) => r.ykiho).filter((r) => r.ykiho && r.subjects);
+    const out = outDir(`dept-${stamp}`);
+    writeFileSync(out + 'dept.jsonl.gz', jsonl(depts));
+    console.log(JSON.stringify({ out, dept: depts.length }));
+  } else if (what === 'drug') {
+    if (!/^\d{8}$/.test(stamp ?? '') || !files[0]) usage();
+    const drugs = uniq(records(decode(files[0])).map(drugOf), (r) => r.itemSeq).filter((r) => r.itemSeq && r.name);
+    const out = outDir(`drug-${stamp}`);
+    writeFileSync(out + 'drug.jsonl.gz', jsonl(drugs));
+    console.log(JSON.stringify({ out, drug: drugs.length }));
   } else usage();
 }
 

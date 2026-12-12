@@ -1,15 +1,23 @@
 // 공공데이터 파일 자료 넣기: data/public-reference/ 아래
 //  · hira-<기준월>/ 병원 세부정보·교통·전문병원(0062)
 //  · kcd-<기준일>/ 질병코드(상병마스터, 0063). 넣으면 API 동기화 상태도 '받음'으로 두고, 동기화는 다시 받지 않는다
+//  · dept-<기준월>/ 병원 진료과목(0064). 거르기용 코드 표와 보일 원문을 바꾸고, 동기화(hospital_dept)는 다시 받지 않는다
+//  · drug-<기준일>/ 의약품 제품 목록(0064). e약은요 동기화(drug)와는 따로다
 // seed:import 가 함께 돌린다(마이그레이터 연결, ref 쓰기는 앱 역할에 없다). 종류마다 가장 최근 폴더 하나만 보고,
 // DB 에 넣은 폴더 이름과 같으면 건너뛴다. 다르면 한 트랜잭션에서 통째로 바꾼다(도중 실패면 예전 자료 그대로).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { departmentCode } from '@inzent/shared';
 import type { Sql } from '../sql.js';
 
 export const PUBLIC_REFERENCE_DIR = 'public-reference';
-const SOURCES = { hira_detail: /^hira-\d{4}-\d{2}$/, disease: /^kcd-\d{8}$/ } as const;
+const SOURCES = {
+  hira_detail: /^hira-\d{4}-\d{2}$/,
+  disease: /^kcd-\d{8}$/,
+  hospital_dept: /^dept-\d{4}-\d{2}$/,
+  drug_product: /^drug-\d{8}$/,
+} as const;
 type FileDataset = keyof typeof SOURCES;
 const BATCH = 2000;
 
@@ -66,8 +74,21 @@ const recordImport = (db: Sql, dataset: FileDataset, source: string, count: numb
   );
 
 export async function importPublicFiles(db: Sql, dataDir: string): Promise<PublicFilesReport> {
-  return { hira_detail: await importOne(db, dataDir, 'hira_detail'), disease: await importOne(db, dataDir, 'disease') };
+  return {
+    hira_detail: await importOne(db, dataDir, 'hira_detail'),
+    disease: await importOne(db, dataDir, 'disease'),
+    hospital_dept: await importOne(db, dataDir, 'hospital_dept'),
+    drug_product: await importOne(db, dataDir, 'drug_product'),
+  };
 }
+
+/** 검색이 DB 자료를 쓰게 API 동기화 상태를 '받음'으로 둔다(동기화는 파일 자료를 맡지 않는다, 0063) */
+const markSynced = (db: Sql, dataset: 'disease' | 'hospital_dept', count: number) =>
+  db.query(
+    `update ref.public_data_sync set status = 'idle', synced_at = now(), row_count = $2, fail_reason = null
+      where dataset = $1`,
+    [dataset, count],
+  );
 
 async function importOne(db: Sql, dataDir: string, dataset: FileDataset): Promise<PublicFileReport> {
   const source = latestSource(dataDir, dataset);
@@ -77,7 +98,73 @@ async function importOne(db: Sql, dataDir: string, dataset: FileDataset): Promis
   ).rows[0];
   if (cur?.source === source) return { status: 'unchanged', source };
   const dir = join(dataDir, PUBLIC_REFERENCE_DIR, source);
-  return dataset === 'disease' ? importDiseases(db, dir, source) : importDetail(db, dir, source);
+  switch (dataset) {
+    case 'disease':
+      return importDiseases(db, dir, source);
+    case 'hospital_dept':
+      return importDepts(db, dir, source);
+    case 'drug_product':
+      return importDrugs(db, dir, source);
+    case 'hira_detail':
+      return importDetail(db, dir, source);
+  }
+}
+
+async function importDepts(db: Sql, dir: string, source: string): Promise<PublicFileReport> {
+  const rows = readJsonl(join(dir, 'dept.jsonl.gz')).map((r) => ({ ykiho: str(r.ykiho), subjects: str(r.subjects) }));
+  if (rows.some((r) => !r.ykiho || !r.subjects)) throw new PublicFilesError(`${source}: 요양기호·과목이 빈 줄이 있다`);
+  if (rows.length < 10_000) throw new PublicFilesError(`${source}: 병원이 ${rows.length}곳뿐이다`);
+  // 거르기용(과목 코드). 코드표에 없는 이름(치과 등)은 원문에만 남는다
+  const codes = new Map<string, { dept: string; ykiho: string }>();
+  for (const r of rows)
+    for (const part of r.subjects.split('|')) {
+      const code = departmentCode(part.replace(/\(\d+\)$/, ''));
+      if (code) codes.set(`${code}|${r.ykiho}`, { dept: code, ykiho: r.ykiho });
+    }
+  const depts = [...codes.values()];
+  await inTx(db, async () => {
+    await db.query('delete from ref.medical_facility_subject');
+    await db.query('delete from ref.medical_facility_dept');
+    await insertJson(
+      db,
+      rows,
+      `insert into ref.medical_facility_subject
+         select * from jsonb_populate_recordset(null::ref.medical_facility_subject, $1::jsonb) on conflict do nothing`,
+    );
+    await insertJson(
+      db,
+      depts,
+      `insert into ref.medical_facility_dept
+         select * from jsonb_populate_recordset(null::ref.medical_facility_dept, $1::jsonb) on conflict do nothing`,
+    );
+    await recordImport(db, 'hospital_dept', source, rows.length);
+    await markSynced(db, 'hospital_dept', depts.length);
+  });
+  return { status: 'imported', source, hospitals: rows.length, depts: depts.length };
+}
+
+async function importDrugs(db: Sql, dir: string, source: string): Promise<PublicFileReport> {
+  const rows = readJsonl(join(dir, 'drug.jsonl.gz')).map((r) => ({
+    item_seq: str(r.itemSeq),
+    name: str(r.name),
+    company: str(r.company),
+    rx_type: str(r.rxType),
+    form: str(r.form),
+    atc: str(r.atc),
+  }));
+  if (rows.some((r) => !r.item_seq || !r.name)) throw new PublicFilesError(`${source}: 코드·이름이 빈 줄이 있다`);
+  if (rows.length < 10_000) throw new PublicFilesError(`${source}: 약이 ${rows.length}개뿐이다`);
+  await inTx(db, async () => {
+    await db.query('delete from ref.drug_product');
+    await insertJson(
+      db,
+      rows,
+      `insert into ref.drug_product
+         select * from jsonb_populate_recordset(null::ref.drug_product, $1::jsonb) on conflict do nothing`,
+    );
+    await recordImport(db, 'drug_product', source, rows.length);
+  });
+  return { status: 'imported', source, drug: rows.length };
 }
 
 async function importDiseases(db: Sql, dir: string, source: string): Promise<PublicFileReport> {
@@ -99,12 +186,7 @@ async function importDiseases(db: Sql, dir: string, source: string): Promise<Pub
          select * from jsonb_to_recordset($1::jsonb) as x(code text, name text, aliases text) on conflict (code) do nothing`,
     );
     await recordImport(db, 'disease', source, rows.length);
-    // 검색이 DB 자료를 쓰게(API 동기화 상태 = 받음). 동기화는 파일 자료를 맡지 않는다(0063)
-    await db.query(
-      `update ref.public_data_sync set status = 'idle', synced_at = now(), row_count = $1, fail_reason = null
-        where dataset = 'disease'`,
-      [rows.length],
-    );
+    await markSynced(db, 'disease', rows.length);
   });
   return { status: 'imported', source, disease: rows.length };
 }

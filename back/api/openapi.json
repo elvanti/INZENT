@@ -14191,6 +14191,12 @@
                           },
                           "storage": {
                             "type": "string"
+                          },
+                          "rxType": {
+                            "type": "string"
+                          },
+                          "form": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -14594,6 +14600,31 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "subjects": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "specialists": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["name", "specialists"],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -14609,7 +14640,8 @@
                           "distance",
                           "detail",
                           "transit",
-                          "specialties"
+                          "specialties",
+                          "subjects"
                         ],
                         "additionalProperties": false
                       }
@@ -14934,6 +14966,31 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "subjects": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "specialists": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["name", "specialists"],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -14949,7 +15006,8 @@
                           "distance",
                           "detail",
                           "transit",
-                          "specialties"
+                          "specialties",
+                          "subjects"
                         ],
                         "additionalProperties": false
                       }

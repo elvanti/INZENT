@@ -217,6 +217,30 @@ describe('질병코드 파일 자료(0063)', () => {
   });
 });
 
+describe('진료과목·의약품 파일 자료(0064)', () => {
+  it('병원 결과에 진료과목·전문의 수를 붙이고, 약은 제품 목록에서 찾아 e약은요 설명이 있는 것을 먼저 보인다', async () => {
+    await t.pg.exec(`
+      insert into ref.medical_facility_subject (ykiho, subjects) values ('H1', '내과|정형외과(2)');
+      insert into ref.drug_product (item_seq, name, company, rx_type, form) values
+        ('P1', '가짜처방정', '가짜제약', '전문의약품', '정'),
+        ('D1', '가짜두통약', '가짜회사', '일반의약품', '정');
+      insert into ref.public_file_import (dataset, source, row_count) values ('drug_product', 'drug-20261130', 2);`);
+    t.clock.now += 120_000; // 받아 둔 자료 목록 기억(1분)을 넘긴다
+    const h1 = (await get(`/v1/tools/hospitals?name=${encodeURIComponent('정형')}`)).json().items[0];
+    expect(h1.subjects).toEqual([
+      { name: '내과', specialists: null },
+      { name: '정형외과', specialists: 2 },
+    ]);
+    const drugs = (await get(`/v1/tools/drugs?q=${encodeURIComponent('가짜')}`)).json();
+    expect(drugs.total).toBe(2);
+    expect(drugs.items.map((d: { itemSeq: string }) => d.itemSeq)).toEqual(['D1', 'P1']); // 설명 있는 약 먼저
+    expect(drugs.items[0]).toMatchObject({ efficacy: '두통', rxType: '일반의약품', form: '정' });
+    expect(drugs.items[1]).toMatchObject({ name: '가짜처방정', efficacy: '', rxType: '전문의약품' });
+    await t.pg.exec(`delete from ref.public_file_import where dataset = 'drug_product'`);
+    t.clock.now += 120_000;
+  });
+});
+
 describe('동기화 실패', () => {
   it('중간에 실패하면 예전 자료를 그대로 두고 원인 코드를 남기며, 6시간 안에는 다시 맡지 않는다', async () => {
     const bad = fakeClient({ failDrugsAt: 2 });
