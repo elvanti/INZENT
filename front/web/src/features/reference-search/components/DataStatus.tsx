@@ -2,7 +2,7 @@ import page from '@inzent/ui/styles/page.module.css';
 import { useGetReferenceStatusQuery } from '../api';
 import { dataStatusText, type DatasetName } from '../model/search';
 
-/** 검색 자료 기준일(서버가 받아 둔 공공데이터) 또는 받는 중·실패 안내 한 줄 */
+/** 검색 자료 기준(원본 기준월·일) 또는 아직 넣지 않았다는 안내 한 줄 */
 export function DataStatus({ datasets }: { datasets: readonly DatasetName[] }) {
   const { data } = useGetReferenceStatusQuery();
   const text = data ? dataStatusText(data.items, datasets) : null;

@@ -15046,25 +15046,21 @@
                         "properties": {
                           "dataset": {
                             "type": "string",
-                            "enum": ["hospital", "pharmacy", "hospital_dept", "drug", "disease"]
+                            "enum": ["hospital", "pharmacy", "hospital_dept", "hira_detail", "disease", "drug_product"]
                           },
-                          "status": {
-                            "type": "string",
-                            "enum": ["idle", "running", "failed"]
+                          "source": {
+                            "type": "string"
                           },
-                          "syncedAt": {
-                            "type": ["string", "null"]
+                          "importedAt": {
+                            "type": "string"
                           },
                           "rowCount": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
-                          },
-                          "failReason": {
-                            "type": ["string", "null"]
                           }
                         },
-                        "required": ["dataset", "status", "syncedAt", "rowCount", "failReason"],
+                        "required": ["dataset", "source", "importedAt", "rowCount"],
                         "additionalProperties": false
                       }
                     }

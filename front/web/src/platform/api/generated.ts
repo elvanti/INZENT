@@ -3352,11 +3352,10 @@ export type SearchPharmaciesApiArg = {
 };
 export type GetReferenceStatusApiResponse = /** status 200 Default Response */ {
   items: {
-    dataset: 'hospital' | 'pharmacy' | 'hospital_dept' | 'drug' | 'disease';
-    status: 'idle' | 'running' | 'failed';
-    syncedAt: string | null;
+    dataset: 'hospital' | 'pharmacy' | 'hospital_dept' | 'hira_detail' | 'disease' | 'drug_product';
+    source: string;
+    importedAt: string;
     rowCount: number;
-    failReason: string | null;
   }[];
 };
 export type GetReferenceStatusApiArg = void;

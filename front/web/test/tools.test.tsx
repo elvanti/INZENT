@@ -80,23 +80,15 @@ describe('질병코드·약 검색', () => {
     expect(await screen.findByText('본태성(일차성) 고혈압')).toBeTruthy();
     expect(api.calls.filter((c) => c.key.includes('/tools/diseases')).length).toBe(2);
   });
-  it('인증키 미설정(503)·연결 실패(502)는 알아볼 수 있는 문구', async () => {
+  it('검색 자료를 아직 넣지 않았으면(503) 알아볼 수 있는 문구', async () => {
     signedIn();
     fakeApi({
       [`GET /v1/tools/drugs?q=${enc('타이레놀')}&page=1`]: () => [503, { error: { code: 'internal_error', message: '서버 오류가 발생했습니다.' } }],
-      [`GET /v1/tools/drugs?q=${enc('게보린')}&page=1`]: () => [
-        502,
-        { error: { code: 'search_failed', message: '검색 서비스에 연결하지 못했습니다.', reason: 'drug_30' } },
-      ],
     });
     renderApp('/tools/drug');
-    const box = await screen.findByLabelText('약 이름(제품명)');
-    fireEvent.change(box, { target: { value: '타이레놀' } });
+    fireEvent.change(await screen.findByLabelText('약 이름(제품명)'), { target: { value: '타이레놀' } });
     fireEvent.click(screen.getByRole('button', { name: '찾기' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/공공데이터포털 인증키 등록/);
-    fireEvent.change(box, { target: { value: '게보린' } });
-    fireEvent.click(screen.getByRole('button', { name: '찾기' }));
-    expect(await screen.findByText(/검색 서비스에 연결하지 못했습니다.*\(원인 코드: drug_30\)/)).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/검색 자료가 아직 준비되지 않았습니다/);
   });
   it('약은 이름·업체를 보이고 펼치면 효능·주의사항, 빈 항목은 숨긴다', async () => {
     signedIn();
@@ -238,7 +230,7 @@ describe('병원·약국 찾기', () => {
       vi.useRealTimers();
     }
   });
-  it('약국: 종별·진료과목 칸이 없고 읍면동으로 찾는다, 없으면 안내, 인증키 미설정(503)은 알아볼 수 있는 문구', async () => {
+  it('약국: 종별·진료과목 칸이 없고 읍면동으로 찾는다, 없으면 안내, 자료 미준비(503)는 알아볼 수 있는 문구', async () => {
     signedIn();
     fakeApi({
       [`GET /v1/tools/pharmacies?emdong=${enc('가짜동')}&page=1`]: () => [200, { items: [], total: 0 }],
@@ -254,7 +246,7 @@ describe('병원·약국 찾기', () => {
     fireEvent.change(screen.getByLabelText('읍면동'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('시도'), { target: { value: '110000' } });
     fireEvent.click(screen.getByRole('button', { name: '찾기' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/공공데이터포털 인증키 등록/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/검색 자료가 아직 준비되지 않았습니다/);
   });
   /** navigator.geolocation 흉내: ok 면 그 좌표, 아니면 그 오류 코드(1 = 권한 거부) */
   const geo = (r: { lat: number; lng: number } | { code: number }) => {
@@ -310,26 +302,25 @@ describe('병원·약국 찾기', () => {
 });
 
 describe('검색 자료 상태', () => {
-  const st = (dataset: string, o: object = {}) => ({ dataset, status: 'idle', syncedAt: null, rowCount: 0, failReason: null, ...o });
-  it('모두 받았으면 가장 오래된 기준일(한국 날짜), 받는 중·실패면 실시간으로 찾는다는 안내와 원인 코드', () => {
+  const st = (dataset: string, source: string) => ({ dataset, source, importedAt: '2026-12-12T01:00:00Z', rowCount: 10_000 });
+  it('원본 자료의 기준월·일을 모아 보이고, 아직 넣지 않은 자료가 있으면 안내', () => {
     const items = [
-      st('hospital', { syncedAt: '2026-12-11T16:30:00Z' }), // 한국 12월 12일
-      st('hospital_dept', { syncedAt: '2026-12-12T03:00:00Z' }),
-      st('pharmacy', { status: 'running' }),
-      st('drug', { status: 'failed', failReason: 'drug_22' }),
+      st('hospital', 'facility-2026-09'),
+      st('hospital_dept', 'dept-2026-09'),
+      st('hira_detail', 'hira-2026-06'),
+      st('disease', 'kcd-20260331'),
     ] as Parameters<typeof dataStatusText>[0];
-    expect(dataStatusText(items, ['hospital', 'hospital_dept'])).toBe('자료 기준일: 2026.12.12 (공공데이터를 받아 두고 찾습니다)');
-    expect(dataStatusText(items, ['pharmacy'])).toMatch(/받는 중입니다/);
-    expect(dataStatusText(items, ['drug'])).toMatch(/원인 코드: drug_22/);
-    expect(dataStatusText(items, ['disease'])).toBeNull();
+    expect(dataStatusText(items, ['hospital', 'hospital_dept', 'hira_detail'])).toBe('자료 기준: 2026.06 · 2026.09 (심평원·식약처 공공데이터)');
+    expect(dataStatusText(items, ['disease'])).toBe('자료 기준: 2026.03.31 (심평원·식약처 공공데이터)');
+    expect(dataStatusText(items, ['pharmacy'])).toMatch(/아직 다 들어가지 않았습니다/);
   });
-  it('약 검색 화면에 자료 기준일이 보인다', async () => {
+  it('약 검색 화면에 자료 기준이 보인다', async () => {
     signedIn();
     fakeApi({
-      'GET /v1/tools/reference-status': () => [200, { items: [st('drug', { syncedAt: '2026-12-12T01:00:00Z', rowCount: 4800 })] }],
+      'GET /v1/tools/reference-status': () => [200, { items: [st('drug_product', 'drug-20261130')] }],
     });
     renderApp('/tools/drug');
-    expect(await screen.findByText(/자료 기준일: 2026\.12\.12/)).toBeTruthy();
+    expect(await screen.findByText(/자료 기준: 2026\.11\.30/)).toBeTruthy();
   });
 });
 

@@ -39,7 +39,7 @@ export function DrugSearchPage() {
       />
       <Panel as="div">
         <SearchForm id="drug-q" label="약 이름(제품명)" placeholder="타이레놀" onSearch={search} />
-        <DataStatus datasets={['drug']} />
+        <DataStatus datasets={['drug_product']} />
       </Panel>
       {!q ? null : res.isError ? (
         <Notice role="alert" tone="danger">

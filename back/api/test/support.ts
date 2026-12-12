@@ -111,7 +111,6 @@ export async function startTestApp(
     /** 보험사 원본 양식 PDF 찾기(form-pdfs) */
     formPdf?: AuthDeps['formPdf'];
     /** 공공데이터포털 검색(질병코드·약) 가짜 */
-    publicData?: AuthDeps['publicData'];
     /** 팩스 업체(가짜 팝빌). 주면 조직 설정 키와 상관없이 모든 조직이 이 업체를 쓴다(설정 저장은 따로 해야 한다) */
     faxVendor?: FaxVendor;
     /** CODEF 조회 가짜. 없으면 미청구 중계 경로가 503 */
@@ -142,7 +141,6 @@ export async function startTestApp(
     mailer: opts.mailer ?? { send: async (m) => (mails.push(m), { messageId: String(mails.length) }) },
     objectStore: new FakeObjectStore(),
     ...(opts.formPdf && { formPdf: opts.formPdf }),
-    ...(opts.publicData && { publicData: opts.publicData }),
     ...(opts.codef && { codef: opts.codef }),
     ...(opts.faxVendor && {
       faxVendors: new TenantFaxVendors(new LocalKeyProvider(randomBytes(32)), () => opts.faxVendor!),

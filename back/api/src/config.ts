@@ -178,11 +178,6 @@ const Env = z
       .refine((b) => b.length === 32, '정확히 32바이트')
       .optional(),
     /**
-     * 공공데이터포털(data.go.kr) 인증키(일반 인증키 Decoding 값). 질병코드(심평원 질병정보서비스)·약(식약처 e약은요) 검색에 쓴다.
-     * 없으면 두 검색이 503 search_unavailable
-     */
-    BZ_DATA_GO_KR_KEY: z.string().min(1).optional(),
-    /**
      * 코드에프(CODEF) 미청구 조회. 클라이언트 ID·비밀이 둘 다 있어야 켜진다. 없으면 조회 기능이 꺼진다.
      * RSA 공개키(base64 DER)는 선택: 없거나 읽히지 않으면 저장소의 계정 공개키(adapters/codef CODEF_PUBLIC_KEY)를 쓴다.
      * BZ_CODEF_ENV: demo(개발 서버, 기본)·prod
@@ -372,7 +367,6 @@ const SECRET_KEYS = [
   'BZ_KMS_ACCESS_KEY_ID',
   'BZ_KMS_SECRET_ACCESS_KEY',
   'BZ_FAX_CRED_KEY',
-  'BZ_DATA_GO_KR_KEY',
   'BZ_CODEF_CLIENT_ID',
   'BZ_CODEF_CLIENT_SECRET',
 ] as const;

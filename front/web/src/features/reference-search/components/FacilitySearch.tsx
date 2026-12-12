@@ -32,7 +32,7 @@ const DEPTS = opts(HIRA_DEPARTMENTS);
 const RADII = NEAR_RADII.map((r) => ({ value: String(r), label: r < 1000 ? `${r}m` : `${r / 1000}km` }));
 
 type What = 'hospital' | 'pharmacy';
-const HOSPITAL_DATA = ['hospital', 'hospital_dept'] as const;
+const HOSPITAL_DATA = ['hospital', 'hospital_dept', 'hira_detail'] as const;
 const PHARMACY_DATA = ['pharmacy'] as const;
 const NOUN: Record<What, string> = { hospital: '병원', pharmacy: '약국' };
 

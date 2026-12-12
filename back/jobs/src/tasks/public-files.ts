@@ -1,9 +1,10 @@
 // 공공데이터 파일 자료 넣기: data/public-reference/ 아래
 //  · hira-<기준월>/ 병원 세부정보·교통·전문병원(0062)
-//  · kcd-<기준일>/ 질병코드(상병마스터, 0063). 넣으면 API 동기화 상태도 '받음'으로 두고, 동기화는 다시 받지 않는다
-//  · dept-<기준월>/ 병원 진료과목(0064). 거르기용 코드 표와 보일 원문을 바꾸고, 동기화(hospital_dept)는 다시 받지 않는다
-//  · drug-<기준일>/ 의약품 제품 목록(0064). e약은요 동기화(drug)와는 따로다
-//  · facility-<기준월>/ 병원·약국 기본목록(0065). 기록은 hospital·pharmacy 두 줄로 남기고, 동기화는 다시 받지 않는다
+//  · kcd-<기준일>/ 질병코드(상병마스터, 0063)
+//  · dept-<기준월>/ 병원 진료과목(0064). 거르기용 코드 표와 보일 원문을 바꾼다
+//  · drug-<기준일>/ 의약품 제품 목록(0064)
+//  · facility-<기준월>/ 병원·약국 기본목록(0065). 기록은 hospital·pharmacy 두 줄로 남긴다
+// 검색(API)은 ref.public_file_import 에 기록된 자료만 쓴다. 외부 API 로 받는 자료는 없다(0066).
 // seed:import 가 함께 돌린다(마이그레이터 연결, ref 쓰기는 앱 역할에 없다). 종류마다 가장 최근 폴더 하나만 보고,
 // DB 에 넣은 폴더 이름과 같으면 건너뛴다. 다르면 한 트랜잭션에서 통째로 바꾼다(도중 실패면 예전 자료 그대로).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ const SOURCES = {
   facility: /^facility-\d{4}-\d{2}$/,
 } as const;
 type FileDataset = keyof typeof SOURCES;
-/** ref.public_file_import 에 남기는 이름(기본목록은 API 동기화 자료 이름과 같게 hospital·pharmacy) */
+/** ref.public_file_import 에 남기는 이름(기본목록은 hospital·pharmacy 두 줄로 남기고 그 hospital 로 찾는다) */
 const RECORDED_AS: Record<FileDataset, string> = {
   hira_detail: 'hira_detail',
   disease: 'disease',
@@ -93,14 +94,6 @@ export async function importPublicFiles(db: Sql, dataDir: string): Promise<Publi
   };
 }
 
-/** 검색이 DB 자료를 쓰게 API 동기화 상태를 '받음'으로 둔다(동기화는 파일 자료를 맡지 않는다, 0063) */
-const markSynced = (db: Sql, dataset: 'disease' | 'hospital_dept' | 'hospital' | 'pharmacy', count: number) =>
-  db.query(
-    `update ref.public_data_sync set status = 'idle', synced_at = now(), row_count = $2, fail_reason = null
-      where dataset = $1`,
-    [dataset, count],
-  );
-
 async function importOne(db: Sql, dataDir: string, dataset: FileDataset): Promise<PublicFileReport> {
   const source = latestSource(dataDir, dataset);
   if (!source) return { status: 'none' };
@@ -161,8 +154,6 @@ async function importFacilities(db: Sql, dir: string, source: string): Promise<P
       );
     await recordImport(db, 'hospital', source, hospital.length);
     await recordImport(db, 'pharmacy', source, pharmacy.length);
-    await markSynced(db, 'hospital', hospital.length);
-    await markSynced(db, 'pharmacy', pharmacy.length);
   });
   return { status: 'imported', source, hospital: hospital.length, pharmacy: pharmacy.length };
 }
@@ -195,7 +186,6 @@ async function importDepts(db: Sql, dir: string, source: string): Promise<Public
          select * from jsonb_populate_recordset(null::ref.medical_facility_dept, $1::jsonb) on conflict do nothing`,
     );
     await recordImport(db, 'hospital_dept', source, rows.length);
-    await markSynced(db, 'hospital_dept', depts.length);
   });
   return { status: 'imported', source, hospitals: rows.length, depts: depts.length };
 }
@@ -243,7 +233,6 @@ async function importDiseases(db: Sql, dir: string, source: string): Promise<Pub
          select * from jsonb_to_recordset($1::jsonb) as x(code text, name text, aliases text) on conflict (code) do nothing`,
     );
     await recordImport(db, 'disease', source, rows.length);
-    await markSynced(db, 'disease', rows.length);
   });
   return { status: 'imported', source, disease: rows.length };
 }

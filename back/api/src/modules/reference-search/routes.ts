@@ -1,6 +1,7 @@
-// 도구 검색(질병코드·약·병원·약국). 공공데이터포털을 서버에서 대신 부른다(웹 CSP 가 외부 주소를 막고, 인증키를 브라우저에 두지 않으려고).
+// 도구 검색(질병코드·약·병원·약국). 심평원·식약처 파일을 배포 때 DB 에 넣어 두고(seed:import, 0061~0065) DB 에서만 찾는다.
+// 외부 API 는 부르지 않는다(2026-12-12 사용자 결정: 느리고 시간 초과가 나서 API 의존을 없앴다).
 // 검색어는 병명·약 이름·기관 이름·지역뿐이라(고객 정보 아님) 저장·감사하지 않는다.
-// 내 주변 찾기의 좌표(설계사 브라우저 위치)도 업체로 넘기기만 하고 저장·로그하지 않는다. 인증키를 아끼려고 사용자당 분당 요청을 제한한다.
+// 내 주변 찾기의 좌표(설계사 브라우저 위치)도 DB 에서 찾는 데만 쓰고 저장·로그하지 않는다. 사용자당 분당 요청은 제한한다.
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
@@ -9,13 +10,8 @@ import { requireTenant } from '../../plugins/tenant.js';
 import { HttpError } from '../../http-error.js';
 import { enforce, RateLimiter } from '../../rate-limit.js';
 import { codesOf, HIRA_DEPARTMENTS, HIRA_HOSPITAL_KINDS, HIRA_SIDO } from '@inzent/shared';
-import {
-  PublicDataError,
-  type FacilityQuery,
-  type PublicDataClient,
-  type SearchPage,
-} from '../../adapters/public-data/data-go-kr.js';
 import * as local from '../public-reference/index.js';
+import type { FacilityQuery } from '../public-reference/index.js';
 
 const Query = z.object({
   q: z.string().trim().min(1).max(50),
@@ -124,51 +120,21 @@ const SEARCH_RULE = { max: 60, windowSec: 60 };
 export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
   const limiter = new RateLimiter(now);
-  const client = (): PublicDataClient => {
-    if (!deps.publicData)
+  // 넣어 둔 자료 목록은 1분 동안 기억한다(배포 때만 바뀐다)
+  let loaded = { at: -Infinity, set: new Set<local.FileDataset>() };
+  /** 자료가 없으면 503(배포의 seed:import 가 아직 넣지 않았다) */
+  const need = async (...ds: local.FileDataset[]) => {
+    if (now() - loaded.at > 60_000) loaded = { at: now(), set: await deps.db.anon((tx) => local.loadedDatasets(tx)) };
+    if (!ds.every((d) => loaded.set.has(d)))
       throw new HttpError(
         503,
-        'search_unavailable',
-        '검색 서비스가 아직 설정되지 않았습니다. 관리자에게 문의해 주세요.',
+        'reference_not_ready',
+        '검색 자료가 아직 준비되지 않았습니다. 관리자에게 문의해 주세요.',
       );
-    return deps.publicData;
-  };
-  // DB 에 받아 둔 자료(0061)가 있으면 그것으로 찾는다(빠르다). 받아 둔 자료 목록은 1분 동안 기억한다
-  let synced = { at: -Infinity, set: new Set<local.Dataset | local.FileDataset>() };
-  const has = async (...ds: (local.Dataset | local.FileDataset)[]) => {
-    if (now() - synced.at > 60_000) synced = { at: now(), set: await deps.db.anon((tx) => local.syncedDatasets(tx)) };
-    return ds.every((d) => synced.set.has(d));
-  };
-  // 업체 오류: 원인 코드(업체 결과 번호·HTTP 상태, 예 hospital_30·http_404)를 로그와 응답에 싣는다.
-  // 5xx 는 errors.ts 가 internal_error 로 가리지만, 운영 서버 로그를 못 보는 사람이 화면에서 원인을 알 수 있게
-  // 여기서는 직접 보낸다(2026-12-11). 원인 코드는 우리가 만든 짧은 이름뿐이라 인증키·검색어가 들어가지 않는다.
-  const call = async <T>(
-    req: { id: string; log: { warn: (o: object, m: string) => void } },
-    // FastifyReply 는 경로마다 응답 스키마 제네릭이 달라 code·send 만 쓰려고 좁혀 받는다
-    reply: unknown,
-    run: () => Promise<T>,
-  ): Promise<T> => {
-    try {
-      return await run();
-    } catch (e) {
-      if (!(e instanceof PublicDataError)) throw e;
-      const reason = /^[a-z0-9_]{1,40}$/i.test(e.reason) ? e.reason : 'unknown';
-      req.log.warn({ publicData: reason }, 'public data search failed');
-      (reply as { code: (n: number) => { send: (b: unknown) => unknown } }).code(502).send({
-        error: {
-          code: 'search_failed',
-          message: '검색 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-          requestId: req.id,
-          reason,
-        },
-      });
-      return undefined as T; // 응답은 이미 보냈다
-    }
   };
 
-  /** 검색 결과(받아 둔 자료든 실시간이든)에 세부정보·교통·전문병원 분야를 붙인다. 업체 오류로 이미 응답했으면 그대로 */
-  const withExtras = async <T extends { id: string }>(page: SearchPage<T> | undefined) => {
-    if (!page) return page;
+  /** 검색 결과에 세부정보·교통·전문병원 분야·진료과목을 붙인다 */
+  const withExtras = async <T extends { id: string }>(page: { items: T[]; total: number }) => {
     const extras = await deps.db.anon((tx) =>
       local.facilityExtras(
         tx,
@@ -199,9 +165,8 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
-        if (await has('disease')) return deps.db.anon((tx) => local.searchDiseases(tx, req.query.q, req.query.page));
-        const c = client();
-        return call(req, reply, () => c.searchDiseases(req.query.q, req.query.page));
+        await need('disease');
+        return deps.db.anon((tx) => local.searchDiseases(tx, req.query.q, req.query.page));
       },
     );
     app.get(
@@ -218,11 +183,8 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
         // 제품 목록 파일(처방약 포함)이 있으면 그것으로 찾고 e약은요 설명을 붙인다
-        if (await has('drug_product'))
-          return deps.db.anon((tx) => local.searchDrugProducts(tx, req.query.q, req.query.page));
-        if (await has('drug')) return deps.db.anon((tx) => local.searchDrugs(tx, req.query.q, req.query.page));
-        const c = client();
-        return call(req, reply, () => c.searchDrugs(req.query.q, req.query.page));
+        await need('drug_product');
+        return deps.db.anon((tx) => local.searchDrugProducts(tx, req.query.q, req.query.page));
       },
     );
     app.get(
@@ -239,11 +201,9 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const q = narrowed(req.query);
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
-        // 진료과목으로 좁히면 과목 자료도 받아 두었어야 한다
-        if (await has('hospital', ...(q.dept ? (['hospital_dept'] as const) : [])))
-          return withExtras(await deps.db.anon((tx) => local.searchFacilities(tx, 'hospital', q)));
-        const c = client();
-        return withExtras(await call(req, reply, () => c.searchHospitals(q)));
+        // 진료과목으로 좁히면 과목 자료도 있어야 한다
+        await need('hospital', ...(q.dept ? (['hospital_dept'] as const) : []));
+        return withExtras(await deps.db.anon((tx) => local.searchFacilities(tx, 'hospital', q)));
       },
     );
     app.get(
@@ -260,13 +220,11 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const q = narrowed(req.query);
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
-        if (await has('pharmacy'))
-          return withExtras(await deps.db.anon((tx) => local.searchFacilities(tx, 'pharmacy', q)));
-        const c = client();
-        return withExtras(await call(req, reply, () => c.searchPharmacies(q)));
+        await need('pharmacy');
+        return withExtras(await deps.db.anon((tx) => local.searchFacilities(tx, 'pharmacy', q)));
       },
     );
-    // 검색 자료(0061)를 언제 받았는지·받다가 실패했는지(운영 로그를 못 보는 사람이 화면에서 확인)
+    // 검색 자료를 어느 기준(원본 기준월·일)으로 언제 넣었는지(화면 아래 '자료 기준' 줄)
     app.get(
       '/tools/reference-status',
       {
@@ -278,18 +236,18 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             200: z.object({
               items: z.array(
                 z.object({
-                  dataset: z.enum(['hospital', 'pharmacy', 'hospital_dept', 'drug', 'disease']),
-                  status: z.enum(['idle', 'running', 'failed']),
-                  syncedAt: z.string().nullable(),
+                  dataset: z.enum(local.FILE_DATASETS),
+                  /** 넣은 자료 폴더 이름(facility-2026-09 등: 원본 기준월·일) */
+                  source: z.string(),
+                  importedAt: z.string(),
                   rowCount: z.number().int(),
-                  failReason: z.string().nullable(),
                 }),
               ),
             }),
           },
         },
       },
-      async () => ({ items: await deps.db.anon((tx) => local.syncStatus(tx)) }),
+      async () => ({ items: await deps.db.anon((tx) => local.fileStatus(tx)) }),
     );
   };
 }

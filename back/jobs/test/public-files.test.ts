@@ -135,15 +135,15 @@ describe('공공데이터 파일 자료 넣기(0062)', () => {
     ).toEqual([{ name: '가짜병0', aliases: '다른가짜병 / 또다른가짜병' }]);
     expect(
       (
-        await pg.query<{ synced: boolean; row_count: number }>(
-          `select synced_at is not null as synced, row_count from ref.public_data_sync where dataset = 'disease'`,
+        await pg.query<{ source: string; row_count: number }>(
+          `select source, row_count from ref.public_file_import where dataset = 'disease'`,
         )
       ).rows,
-    ).toEqual([{ synced: true, row_count: 10_000 }]);
+    ).toEqual([{ source: 'kcd-20260101', row_count: 10_000 }]);
     expect((await importPublicFiles(pg, root)).disease).toEqual({ status: 'unchanged', source: 'kcd-20260101' });
   });
 
-  it('진료과목(dept-<기준월>): 원문과 거르기용 코드(모르는 이름은 원문에만)를 바꾸고 동기화 상태를 받음으로 둔다', async () => {
+  it('진료과목(dept-<기준월>): 원문과 거르기용 코드(모르는 이름은 원문에만)를 바꾸고 넣은 자료를 기록한다', async () => {
     const rows = Array.from({ length: 10_000 }, (_, i) => ({
       ykiho: `Y${i}`,
       subjects: i === 0 ? '내과|심장혈관흉부외과(2)|치과' : '가정의학과',
@@ -162,9 +162,8 @@ describe('공공데이터 파일 자료 넣기(0062)', () => {
       { subjects: '내과|심장혈관흉부외과(2)|치과' },
     ]);
     expect(
-      (await pg.query(`select synced_at is not null as s from ref.public_data_sync where dataset = 'hospital_dept'`))
-        .rows,
-    ).toEqual([{ s: true }]);
+      (await pg.query(`select source from ref.public_file_import where dataset = 'hospital_dept'`)).rows,
+    ).toEqual([{ source: 'dept-2026-09' }]);
   });
 
   it('의약품(drug-<기준일>): 제품 목록을 넣는다', async () => {
@@ -185,7 +184,7 @@ describe('공공데이터 파일 자료 넣기(0062)', () => {
     expect(await count('drug_product')).toBe(10_000);
   });
 
-  it('병원·약국 기본목록(facility-<기준월>): 통째로 바꾸고 hospital·pharmacy 를 받음으로 둔다', async () => {
+  it('병원·약국 기본목록(facility-<기준월>): 통째로 바꾸고 hospital·pharmacy 두 줄로 기록한다', async () => {
     const fac = (ykiho: string, extra: object = {}) => ({
       ykiho,
       name: `가짜기관${ykiho}`,
@@ -226,7 +225,7 @@ describe('공공데이터 파일 자료 넣기(0062)', () => {
     expect(
       (
         await pg.query(
-          `select dataset from ref.public_data_sync where dataset in ('hospital', 'pharmacy') and synced_at is not null order by 1`,
+          `select dataset from ref.public_file_import where dataset in ('hospital', 'pharmacy') order by 1`,
         )
       ).rows,
     ).toEqual([{ dataset: 'hospital' }, { dataset: 'pharmacy' }]);
