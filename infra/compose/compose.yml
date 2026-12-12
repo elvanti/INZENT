@@ -53,6 +53,7 @@ secrets:
   admin_jwt_secret: { file: '${BZ_SECRETS_DIR:-./secrets}/admin_jwt_secret' }
   admin_totp_key: { file: '${BZ_SECRETS_DIR:-./secrets}/admin_totp_key' }
   mailpit_ui_auth: { file: '${BZ_SECRETS_DIR:-./secrets}/mailpit_ui_auth' } # mailpit(스테이징) UI htpasswd(bcrypt)
+  data_go_kr_key: { file: '${BZ_SECRETS_DIR:-./secrets}/data_go_kr_key' } # public-refresh(profile cron) 전용
 
 services:
   web:
@@ -206,9 +207,9 @@ services:
     environment:
       BZ_ENV: ${BZ_ENV:?BZ_ENV 필요(staging|production)}
       BZ_DB_URL_JOBS_FILE: /run/secrets/db_url_jobs
-      # 공공데이터포털 일반 인증키(Decoding 값). 비어 있으면 명령이 설정 오류로 끝난다
-      BZ_DATA_GO_KR_KEY: ${BZ_DATA_GO_KR_KEY:-}
-    secrets: [db_url_jobs]
+      # 공공데이터포털 일반 인증키(Decoding 값). 이 서비스에만 붙인다
+      BZ_DATA_GO_KR_KEY_FILE: /run/secrets/data_go_kr_key
+    secrets: [db_url_jobs, data_go_kr_key]
     extra_hosts: ['pg-host:172.31.250.1']
     restart: 'no'
 
