@@ -3352,7 +3352,7 @@ export type SearchPharmaciesApiArg = {
 };
 export type GetReferenceStatusApiResponse = /** status 200 Default Response */ {
   items: {
-    dataset: 'hospital' | 'pharmacy' | 'hospital_dept' | 'hira_detail' | 'disease' | 'drug_product';
+    dataset: 'hospital' | 'pharmacy' | 'hospital_dept' | 'hira_detail' | 'disease' | 'drug_product' | 'drug_info';
     source: string;
     importedAt: string;
     rowCount: number;
