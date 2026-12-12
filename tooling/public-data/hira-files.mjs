@@ -3,12 +3,14 @@
 //    쓰는 칸만 남기고 값 모양을 고른다(진료시간 HHMM, 0·빈칸은 정보 없음). 시설정보(병상 수)는 쓰지 않는다.
 //  · disease: 상병마스터 → data/public-reference/kcd-<기준일>/disease.jsonl.gz (0063). 한 코드의 첫 이름이 대표, 나머지는 다른 이름.
 //  · dept: 병원 진료과목 마스터(요양기호, '내과|정형외과(2)') → dept-<기준월>/dept.jsonl.gz (0064). 과목 이름→코드는 seed:import 가 바꾼다.
+//  · facility: 병원정보서비스·약국정보서비스(기본목록) → facility-<기준월>/{hospital,pharmacy}.jsonl.gz (0065)
 //  · drug: 의약품 검색용 마스터(품목기준코드·제품명·업체·전문/일반·제형·ATC) → drug-<기준일>/drug.jsonl.gz (0064)
 //
 //   node tooling/public-data/hira-files.mjs detail <YYYY-MM> <세부정보.csv> <교통정보.csv> <전문병원지정분야.csv>
 //   node tooling/public-data/hira-files.mjs disease <YYYYMMDD> <상병마스터.csv>
 //   node tooling/public-data/hira-files.mjs dept <YYYY-MM> <진료과목마스터.csv>
 //   node tooling/public-data/hira-files.mjs drug <YYYYMMDD> <의약품검색용마스터.csv>
+//   node tooling/public-data/hira-files.mjs facility <YYYY-MM> <병원정보서비스.csv> <약국정보서비스.csv>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -175,6 +177,31 @@ export function drugOf(r) {
   };
 }
 
+const num = (v) => {
+  const n = Number(clean(v));
+  return clean(v) !== '' && Number.isFinite(n) ? n : null;
+};
+/** 병원·약국 기본목록 한 줄 → DB(ref.medical_facility) 모양. 개설일은 API 와 같은 YYYYMMDD, 좌표 X=경도·Y=위도 */
+export function facilityOf(r) {
+  const doctors = num(r['총의사수']);
+  return {
+    ykiho: clean(r['암호화요양기호']),
+    name: clean(r['요양기관명']),
+    clCd: clean(r['종별코드']),
+    clNm: clean(r['종별코드명']),
+    sidoCd: clean(r['시도코드']),
+    emdong: clean(r['읍면동']),
+    address: clean(r['주소']),
+    phone: clean(r['전화번호']),
+    homepage: clean(r['병원홈페이지']),
+    postNo: clean(r['우편번호']),
+    openedOn: clean(r['개설일자']).replace(/-/g, ''),
+    doctors: doctors === null ? null : Math.trunc(doctors),
+    lat: num(r['좌표(Y)']),
+    lng: num(r['좌표(X)']),
+  };
+}
+
 const outDir = (name) => {
   const out = fileURLToPath(new URL(`../../data/public-reference/${name}/`, import.meta.url));
   mkdirSync(out, { recursive: true });
@@ -185,7 +212,8 @@ const usage = () => {
     '사용: node tooling/public-data/hira-files.mjs detail <YYYY-MM> <세부정보.csv> <교통정보.csv> <전문병원지정분야.csv>\n' +
       '      node tooling/public-data/hira-files.mjs disease <YYYYMMDD> <상병마스터.csv>\n' +
       '      node tooling/public-data/hira-files.mjs dept <YYYY-MM> <진료과목마스터.csv>\n' +
-      '      node tooling/public-data/hira-files.mjs drug <YYYYMMDD> <의약품검색용마스터.csv>',
+      '      node tooling/public-data/hira-files.mjs drug <YYYYMMDD> <의약품검색용마스터.csv>\n' +
+      '      node tooling/public-data/hira-files.mjs facility <YYYY-MM> <병원정보서비스.csv> <약국정보서비스.csv>',
   );
   process.exit(2);
 };
@@ -225,6 +253,16 @@ function main([what, stamp, ...files]) {
     const out = outDir(`drug-${stamp}`);
     writeFileSync(out + 'drug.jsonl.gz', jsonl(drugs));
     console.log(JSON.stringify({ out, drug: drugs.length }));
+  } else if (what === 'facility') {
+    const [hospitalCsv, pharmacyCsv] = files;
+    if (!/^\d{4}-\d{2}$/.test(stamp ?? '') || !pharmacyCsv) usage();
+    const read = (path) => uniq(records(decode(path)).map(facilityOf), (r) => r.ykiho).filter((r) => r.ykiho && r.name);
+    const hospital = read(hospitalCsv);
+    const pharmacy = read(pharmacyCsv);
+    const out = outDir(`facility-${stamp}`);
+    writeFileSync(out + 'hospital.jsonl.gz', jsonl(hospital));
+    writeFileSync(out + 'pharmacy.jsonl.gz', jsonl(pharmacy));
+    console.log(JSON.stringify({ out, hospital: hospital.length, pharmacy: pharmacy.length }));
   } else usage();
 }
 

@@ -118,6 +118,7 @@ describe('jobs CLI(R44): 빈 DB → migrate → bootstrap → seed:import(2회 �
         disease: { status: 'imported', source: expect.stringMatching(/^kcd-/) },
         hospital_dept: { status: 'imported', source: expect.stringMatching(/^dept-/) },
         drug_product: { status: 'imported', source: expect.stringMatching(/^drug-/) },
+        facility: { status: 'imported', source: expect.stringMatching(/^facility-/) },
       },
     });
     const b = await run('seed:import', '--dir', DATA);
@@ -129,6 +130,7 @@ describe('jobs CLI(R44): 빈 DB → migrate → bootstrap → seed:import(2회 �
         disease: { status: 'unchanged' },
         hospital_dept: { status: 'unchanged' },
         drug_product: { status: 'unchanged' },
+        facility: { status: 'unchanged' },
       },
     });
   });

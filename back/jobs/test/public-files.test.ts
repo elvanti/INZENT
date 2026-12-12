@@ -61,6 +61,7 @@ describe('공공데이터 파일 자료 넣기(0062)', () => {
       disease: { status: 'none' },
       hospital_dept: { status: 'none' },
       drug_product: { status: 'none' },
+      facility: { status: 'none' },
     });
   });
 
@@ -182,5 +183,53 @@ describe('공공데이터 파일 자료 넣기(0062)', () => {
       drug: 10_000,
     });
     expect(await count('drug_product')).toBe(10_000);
+  });
+
+  it('병원·약국 기본목록(facility-<기준월>): 통째로 바꾸고 hospital·pharmacy 를 받음으로 둔다', async () => {
+    const fac = (ykiho: string, extra: object = {}) => ({
+      ykiho,
+      name: `가짜기관${ykiho}`,
+      clCd: '31',
+      clNm: '의원',
+      sidoCd: '110000',
+      emdong: '가짜동',
+      address: '서울특별시 가짜구 가짜로 1',
+      phone: '',
+      homepage: '',
+      postNo: '',
+      openedOn: '20140102',
+      doctors: 3,
+      lat: 37.5,
+      lng: 127,
+      ...extra,
+    });
+    write('facility-2026-09', {
+      hospital: Array.from({ length: 10_000 }, (_, i) => fac(`H${i}`)),
+      pharmacy: Array.from({ length: 5_000 }, (_, i) => fac(`P${i}`, { clCd: '81', clNm: '약국', doctors: null })),
+    });
+    expect((await importPublicFiles(pg, root)).facility).toEqual({
+      status: 'imported',
+      source: 'facility-2026-09',
+      hospital: 10_000,
+      pharmacy: 5_000,
+    });
+    expect(
+      (
+        await pg.query(
+          `select kind, count(*)::int n from ref.medical_facility group by kind order by kind`,
+        )
+      ).rows,
+    ).toEqual([
+      { kind: 'hospital', n: 10_000 },
+      { kind: 'pharmacy', n: 5_000 },
+    ]);
+    expect(
+      (
+        await pg.query(
+          `select dataset from ref.public_data_sync where dataset in ('hospital', 'pharmacy') and synced_at is not null order by 1`,
+        )
+      ).rows,
+    ).toEqual([{ dataset: 'hospital' }, { dataset: 'pharmacy' }]);
+    expect((await importPublicFiles(pg, root)).facility).toEqual({ status: 'unchanged', source: 'facility-2026-09' });
   });
 });
