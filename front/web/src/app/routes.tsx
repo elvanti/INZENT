@@ -10,7 +10,7 @@ import {
   InvitePage,
   SelectTenantPage,
 } from '../features/auth';
-import { InvoicePage, PaymentCompletePage, PlansPage } from '../features/billing';
+import { PaymentCompletePage, PlansPage } from '../features/billing';
 import { BinderPage } from '../features/binder';
 import { ClaimsPage, ClaimDetailPage, ClaimEditPage } from '../features/claims';
 import { CoveragePage } from '../features/coverage-analysis';
@@ -150,7 +150,6 @@ export function AppRoutes() {
           <Route path="organization" element={<OrganizationPage />} />
           <Route path="binder" element={<BinderPage />} />
           <Route path="billing" element={<PlansPage />} />
-          <Route path="billing/invoice" element={<InvoicePage />} />
           <Route path="billing/complete" element={<PaymentCompletePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

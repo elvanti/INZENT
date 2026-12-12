@@ -62,7 +62,15 @@ export const navItems: NavItem[] = [
     group: 'admin',
     roles: ['owner', 'admin', 'team_lead', 'planner', 'assistant'],
   },
-  { key: 'billing', label: '결제', href: '/billing', icon: CreditCard, group: 'admin', roles: ['owner', 'admin'] },
+  // 쿠폰 개인 구매(2026-12-12): 쿠폰을 가질 수 있는 역할 모두
+  {
+    key: 'billing',
+    label: '쿠폰 구매',
+    href: '/billing',
+    icon: CreditCard,
+    group: 'admin',
+    roles: ['owner', 'admin', 'team_lead', 'planner'],
+  },
   { key: 'security', label: '보안', href: '/security', icon: ShieldCheck, group: 'admin' },
 ];
 

@@ -1,4 +1,4 @@
-/* 결제 화면에만 있는 모양: 요금제 선택지의 이름·가격 줄, 청구 금액 합계 줄 */
+/* 쿠폰 구매 화면에만 있는 모양: 상품 선택지의 이름·가격 줄, 금액 칸 */
 .planHead {
   display: flex;
   flex-wrap: wrap;
@@ -15,10 +15,6 @@
 .amount {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-.total td,
-.total th {
-  font: var(--typography-body-md-semibold);
 }
 .actions {
   display: flex;

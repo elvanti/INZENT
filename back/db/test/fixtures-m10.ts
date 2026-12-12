@@ -1,4 +1,4 @@
-import { TA, TB } from './fixtures-m2';
+import { OB, PA, TA, TB } from './fixtures-m2';
 
 // M10(0057·0058) 시드: SEED_M2 위에 실행. 직책(tenant_officer)은 SEED_M2 의 membership 이 트리거로 채운다.
 const u = (n: string) => `00000000-0000-4000-8000-0000000001${n}`;
@@ -19,4 +19,7 @@ insert into app.unclaimed_relay (id, tenant_id, request_id, api, two_way)
   select '00000000-0000-4000-8000-0000000002a1', tenant_id, id, 'medical', false from app.unclaimed_request where tenant_id = '${TA}' limit 1;
 insert into app.unclaimed_relay (id, tenant_id, request_id, api, two_way)
   select '00000000-0000-4000-8000-0000000002b1', tenant_id, id, 'medical', false from app.unclaimed_request where tenant_id = '${TB}' limit 1;
+-- 0071 쿠폰 구매 주문 A·B 한 줄씩
+insert into app.coupon_order (tenant_id, user_id, bundle_id, quantity, amount_krw, status, payment, paid_at) values
+  ('${TA}', '${PA}', 'c10', 10, 9900, 'paid', 'test', now()), ('${TB}', '${OB}', 'c10', 10, 9900, 'paid', 'test', now());
 `;

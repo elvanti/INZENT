@@ -77,4 +77,40 @@ describe('쿠폰', () => {
       false,
     ]);
   });
+
+  it('묶음 구매: 운영(꺼짐)은 묶음만 보이고 사면 503, 스테이징(켜짐)은 서버 가격으로 사서 몫·구매 내역이 는다', async () => {
+    const off = (await call('GET', '/coupons/bundles', P.fresh)).json();
+    expect(off.payment).toBe('unavailable');
+    expect(off.items.map((b: { id: string; quantity: number; priceKrw: number }) => [b.id, b.quantity, b.priceKrw])).toEqual([
+      ['c10', 10, 9900],
+      ['c30', 30, 27000],
+      ['c100', 100, 79000],
+    ]);
+    const blocked = await call('POST', '/coupons/purchase', P.fresh, { bundleId: 'c10' });
+    expect(blocked.statusCode).toBe(503); // 5xx 는 서버가 code 를 가린다(errors.ts)
+    t.deps.couponTestCharge = true;
+    try {
+      expect((await call('GET', '/coupons/bundles', P.fresh)).json().payment).toBe('test');
+      const before = (await call('GET', '/coupons', P.fresh)).json().balance as number;
+      const r = await call('POST', '/coupons/purchase', P.fresh, { bundleId: 'c30' });
+      expect(r.statusCode).toBe(200);
+      expect(r.json().balance).toBe(before + 30);
+      const bad = await call('POST', '/coupons/purchase', P.fresh, { bundleId: 'nope' });
+      expect([bad.statusCode, bad.json().error.code]).toEqual([400, 'bundle_invalid']);
+      const orders = (await call('GET', '/coupons/orders', P.fresh)).json().items;
+      expect(orders).toEqual([
+        {
+          id: r.json().orderId,
+          bundleName: '쿠폰 30장',
+          quantity: 30,
+          amountKrw: 27000,
+          payment: 'test',
+          paidAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        },
+      ]);
+      expect((await call('GET', '/coupons/orders', ownerToken)).json().items).toEqual([]); // 남의 구매는 대표도 안 보인다
+    } finally {
+      t.deps.couponTestCharge = undefined;
+    }
+  });
 });

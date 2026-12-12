@@ -40,6 +40,7 @@ const NOT_SENSITIVE: Record<string, string> = {
   searchHospitals: '병원 공공 참조(기관 이름·지역만 보냄, 고객 데이터 아님)',
   searchPharmacies: '약국 공공 참조(기관 이름·지역만 보냄, 고객 데이터 아님)',
   getReferenceStatus: '공공데이터 검색 자료 기준·적재 상태(고객 데이터 아님)',
+  getCouponBundles: '쿠폰 묶음 상품·가격(기준 데이터, 고객 데이터 아님)',
   getClaimFormLayout: '보험사 원본 양식 배치(공개 참조 ref, 좌표만)',
   getClaimFormLayoutPdf: '보험사 원본 양식 PDF(제3자 공개 서식, 개인정보 없음)',
   // FN-070 약관 동의 게이트: 서비스 약관 본문과 본인의 동의 상태(고객 데이터 아님)

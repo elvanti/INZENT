@@ -407,6 +407,15 @@ const injectedRtkApi = api.injectEndpoints({
     testChargeCoupons: build.mutation<TestChargeCouponsApiResponse, TestChargeCouponsApiArg>({
       query: (queryArg) => ({ url: `/v1/coupons/test-charge`, method: 'POST', body: queryArg.body }),
     }),
+    getCouponBundles: build.query<GetCouponBundlesApiResponse, GetCouponBundlesApiArg>({
+      query: () => ({ url: `/v1/coupons/bundles` }),
+    }),
+    purchaseCoupons: build.mutation<PurchaseCouponsApiResponse, PurchaseCouponsApiArg>({
+      query: (queryArg) => ({ url: `/v1/coupons/purchase`, method: 'POST', body: queryArg.body }),
+    }),
+    getCouponOrders: build.query<GetCouponOrdersApiResponse, GetCouponOrdersApiArg>({
+      query: () => ({ url: `/v1/coupons/orders` }),
+    }),
     listAssistantAssignments: build.query<ListAssistantAssignmentsApiResponse, ListAssistantAssignmentsApiArg>({
       query: () => ({ url: `/v1/tenant/assistant-assignments` }),
     }),
@@ -2846,6 +2855,36 @@ export type TestChargeCouponsApiArg = {
     quantity: number;
   };
 };
+export type GetCouponBundlesApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    name: string;
+    quantity: number;
+    priceKrw: number;
+  }[];
+  payment: 'test' | 'unavailable';
+};
+export type GetCouponBundlesApiArg = void;
+export type PurchaseCouponsApiResponse = /** status 200 Default Response */ {
+  orderId: string;
+  balance: number;
+};
+export type PurchaseCouponsApiArg = {
+  body: {
+    bundleId: string;
+  };
+};
+export type GetCouponOrdersApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    bundleName: string;
+    quantity: number;
+    amountKrw: number;
+    payment: 'test';
+    paidAt: string;
+  }[];
+};
+export type GetCouponOrdersApiArg = void;
 export type ListAssistantAssignmentsApiResponse = /** status 200 Default Response */ {
   items: {
     assistantUserId: string;

@@ -1,6 +1,6 @@
 // 고객 인증 링크 쿠폰(DB 0055, 2026-12-10 사용자 결정). 링크 1개(내보험다보여 + 심평원) = 1장, 고객이 조회를 끝내 제출할 때 쓴다.
 // 운영자가 내부 도구로 조직 공용분·사람에게 주고, 조직 대표·관리자가 공용분을 구성원에게 나눠 준다. 결제·유효기간 없음.
-// 개발·스테이징에서는 결제 대신 테스트 충전으로 내 몫을 채울 수 있다(0070).
+// 개발·스테이징에서는 결제 대신 테스트 충전(0070)·시험 결제(0071 묶음 구매)로 내 몫을 채운다. 운영 결제는 토스 연동 뒤.
 // 잔량 변경은 DB DEFINER 함수만 한다(앱은 몫 테이블에 쓰기 권한이 없다).
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyRequest } from 'fastify';
@@ -26,6 +26,16 @@ const CouponsOut = z.object({
   testCharge: z.boolean(),
 });
 const TEST_CHARGE_MAX = 1000;
+const Bundle = z.object({ id: z.string(), name: z.string(), quantity: z.number().int(), priceKrw: z.number().int() });
+const Order = z.object({
+  id: z.uuid(),
+  bundleName: z.string(),
+  quantity: z.number().int(),
+  amountKrw: z.number().int(),
+  /** test = 개발·스테이징 시험 결제(실제 결제 없음) */
+  payment: z.enum(['test']),
+  paidAt: z.string(),
+});
 
 export function couponRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
@@ -142,6 +152,92 @@ export function couponRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             throw e;
           });
         return { balance };
+      },
+    );
+
+    // 쿠폰 개인 구매(0071, 2026-12-12 사용자 결정). 묶음 가격은 서버(ref.coupon_bundle)의 것만 쓴다.
+    // payment: test = 개발·스테이징 시험 결제(결제 없이 통과), unavailable = 운영(토스 연동 전이라 살 수 없다)
+    app.get(
+      '/coupons/bundles',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getCouponBundles',
+          tags: ['coupons'],
+          response: { 200: z.object({ items: z.array(Bundle), payment: z.enum(['test', 'unavailable']) }) },
+        },
+      },
+      async (req) => {
+        const items = await deps.db.tenant(ctx(req), async (tx) =>
+          rowsOf<z.infer<typeof Bundle>>(
+            await tx.execute(sql`select id, name, quantity, price_krw as "priceKrw" from ref.coupon_bundle
+                                  where active order by sort, quantity`),
+          ),
+        );
+        return { items, payment: deps.couponTestCharge === true ? ('test' as const) : ('unavailable' as const) };
+      },
+    );
+
+    app.post(
+      '/coupons/purchase',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'purchaseCoupons',
+          tags: ['coupons'],
+          body: z.object({ bundleId: z.string().min(1).max(20) }),
+          response: { 200: z.object({ orderId: z.uuid(), balance: z.number().int() }) },
+        },
+      },
+      async (req) => {
+        if (deps.couponTestCharge !== true)
+          throw new HttpError(503, 'payment_unavailable', '결제 준비 중입니다. 조금만 기다려 주세요.');
+        const row = await deps.db
+          .tenant(
+            ctx(req),
+            async (tx) =>
+              rowsOf<{ orderId: string; balance: number }>(
+                await tx.execute(
+                  sql`select order_id as "orderId", balance from app.coupon_test_purchase(${req.body.bundleId})`,
+                ),
+              )[0]!,
+          )
+          .catch((e: unknown) => {
+            const code = pgCause(e).code;
+            if (code === 'IZC03') throw new HttpError(400, 'bundle_invalid', '살 수 없는 상품입니다.');
+            if (code === 'IZC02')
+              throw new HttpError(
+                403,
+                'forbidden',
+                '쿠폰을 가질 수 있는 구성원(대표·관리자·팀장·설계사)만 살 수 있습니다.',
+              );
+            throw e;
+          });
+        return row;
+      },
+    );
+
+    app.get(
+      '/coupons/orders',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getCouponOrders',
+          tags: ['coupons'],
+          response: { 200: z.object({ items: z.array(Order) }) },
+        },
+      },
+      async (req) => {
+        const items = await deps.db.tenant(ctx(req), async (tx) =>
+          rowsOf<z.infer<typeof Order>>(
+            await tx.execute(sql`select o.id, b.name as "bundleName", o.quantity, o.amount_krw as "amountKrw", o.payment,
+                                        to_char(o.paid_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "paidAt"
+                                   from app.coupon_order o join ref.coupon_bundle b on b.id = o.bundle_id
+                                  where o.user_id = ${req.auth!.sub}
+                                  order by o.created_at desc limit 50`),
+          ),
+        );
+        return { items };
       },
     );
   };
