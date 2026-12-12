@@ -21,6 +21,7 @@ import {
 } from '../model/facility';
 import { pageCount, searchErrorText } from '../model/search';
 import { DataStatus } from './DataStatus';
+import { FacilityBadges, FacilityMore, TodayHours } from './FacilityDetails';
 import { Pager } from './SearchForm';
 import styles from './reference-search.module.css';
 
@@ -52,6 +53,8 @@ export function FacilitySearch({ what, area }: { what: What; area?: FacilityArea
   const pharmacies = useSearchPharmaciesQuery(what === 'pharmacy' ? args : skipToken);
   const res = what === 'hospital' ? hospitals : pharmacies;
   const noun = NOUN[what];
+  // 오늘 진료 상태는 결과를 받은 때 기준(화면을 오래 열어 두면 다시 찾으면 바뀐다)
+  const now = new Date(res.fulfilledTimeStamp ?? Date.now());
 
   const [radius, setRadius] = useState(DEFAULT_RADIUS);
   const [locating, setLocating] = useState(false);
@@ -179,11 +182,13 @@ export function FacilitySearch({ what, area }: { what: What; area?: FacilityArea
                   <div className={styles.facilityHead}>
                     <span className={styles.drugName}>{f.name}</span>
                     {f.kind ? <Badge>{f.kind}</Badge> : null}
+                    <FacilityBadges f={f} />
                     {near && f.distance !== null ? (
                       <span className={styles.drugCompany}>{distanceText(f.distance)}</span>
                     ) : null}
                   </div>
                   <dl className={styles.facilityBody}>
+                    <TodayHours f={f} now={now} />
                     {f.address ? (
                       <div>
                         <dt>주소</dt>
@@ -222,12 +227,15 @@ export function FacilitySearch({ what, area }: { what: What; area?: FacilityArea
                       </div>
                     ) : null}
                   </dl>
+                  <FacilityMore f={f} />
                 </li>
               );
             })}
           </ul>
           <Pager page={p} pages={pageCount(res.currentData.total)} onPage={setP} />
-          <p className={page.note}>출처: 건강보험심사평가원 {noun}정보서비스(공공데이터포털)</p>
+          <p className={page.note}>
+            출처: 건강보험심사평가원 {noun}정보서비스·의료기관별상세정보서비스(공공데이터포털)
+          </p>
         </Panel>
       )}
     </>

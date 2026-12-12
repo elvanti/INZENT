@@ -3160,6 +3160,36 @@ export type SearchHospitalsApiResponse = /** status 200 Default Response */ {
     openedOn: string;
     doctors: number | null;
     distance: number | null;
+    detail: {
+      hours:
+        | ({
+            open: string;
+            close: string;
+          } | null)[]
+        | null;
+      lunch: string;
+      lunchSat: string;
+      reception: string;
+      receptionSat: string;
+      closedSun: string;
+      closedHoliday: string;
+      emergencyDay: boolean;
+      emergencyNight: boolean;
+      emergencyPhone: string;
+      parkingSpaces: number | null;
+      parkingFee: ('paid' | 'free') | null;
+      parkingNote: string;
+      place: string;
+    } | null;
+    transit: {
+      mode: string;
+      route: string;
+      stop: string;
+      direction: string;
+      distance: string;
+      note: string;
+    }[];
+    specialties: string[];
   }[];
   total: number;
 };
@@ -3250,6 +3280,36 @@ export type SearchPharmaciesApiResponse = /** status 200 Default Response */ {
     openedOn: string;
     doctors: number | null;
     distance: number | null;
+    detail: {
+      hours:
+        | ({
+            open: string;
+            close: string;
+          } | null)[]
+        | null;
+      lunch: string;
+      lunchSat: string;
+      reception: string;
+      receptionSat: string;
+      closedSun: string;
+      closedHoliday: string;
+      emergencyDay: boolean;
+      emergencyNight: boolean;
+      emergencyPhone: string;
+      parkingSpaces: number | null;
+      parkingFee: ('paid' | 'free') | null;
+      parkingNote: string;
+      place: string;
+    } | null;
+    transit: {
+      mode: string;
+      route: string;
+      stop: string;
+      direction: string;
+      distance: string;
+      note: string;
+    }[];
+    specialties: string[];
   }[];
   total: number;
 };

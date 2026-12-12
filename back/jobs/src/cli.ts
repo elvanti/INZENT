@@ -26,6 +26,7 @@ import { addOperator, disableOperator, OperatorError } from './tasks/operator.js
 import { runFaxPoll } from './tasks/fax-poll.js';
 import { runDispatch } from './tasks/outbox-dispatch.js';
 import { importSeed, readSeedDir } from './tasks/seed-import.js';
+import { importPublicFiles } from './tasks/public-files.js';
 
 export type Conn = SqlClient & { close(): Promise<void> };
 export interface Deps {
@@ -129,7 +130,9 @@ const COMMANDS: Record<string, Command> = {
         );
       if (overwritePublished)
         d.err(json({ level: 'warn', cmd: 'seed:import', overwritePublished: true, overwritten: report.overwritten }));
-      d.out(json({ cmd: 'seed:import', ...report }));
+      // 공공데이터 파일 자료(0062): 양식 시드와 따로 커밋한다(기준월이 같으면 건너뛴다)
+      const publicFiles = await importPublicFiles(db, dir);
+      d.out(json({ cmd: 'seed:import', ...report, publicFiles }));
       return 0;
     },
   },

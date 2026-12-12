@@ -93,6 +93,77 @@ export async function searchFacilities(
   return pageOf(rows);
 }
 
+export type OpeningHours = { open: string; close: string } | null;
+export type TransitInfo = {
+  mode: string;
+  route: string;
+  stop: string;
+  direction: string;
+  distance: string;
+  note: string;
+};
+export type FacilityDetail = {
+  /** 요일별(0=일요일) 진료시간 'HHMM'. 모르는 날은 null, 전부 모르면 null */
+  hours: OpeningHours[] | null;
+  lunch: string;
+  lunchSat: string;
+  reception: string;
+  receptionSat: string;
+  closedSun: string;
+  closedHoliday: string;
+  emergencyDay: boolean;
+  emergencyNight: boolean;
+  emergencyPhone: string;
+  parkingSpaces: number | null;
+  parkingFee: 'paid' | 'free' | null;
+  parkingNote: string;
+  place: string;
+};
+export type FacilityExtras = { detail: FacilityDetail | null; transit: TransitInfo[]; specialties: string[] };
+
+/**
+ * 검색 결과 기관들의 세부정보·교통·전문병원 분야(0062 파일 자료). 기본목록과 요양기호로만 잇는다
+ * (실시간 API 로 찾은 결과에도 붙인다). 자료가 없는 기관은 detail null·교통·분야 빈 목록.
+ */
+export async function facilityExtras(tx: Tx, ids: string[]): Promise<Map<string, FacilityExtras>> {
+  const out = new Map<string, FacilityExtras>(ids.map((id) => [id, { detail: null, transit: [], specialties: [] }]));
+  if (!ids.length) return out;
+  const list = sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  );
+  const details = rowsOf<Omit<FacilityDetail, 'hours'> & { ykiho: string; hours: unknown }>(
+    await tx.execute(sql`
+      select ykiho, hours, lunch, lunch_sat as "lunchSat", reception, reception_sat as "receptionSat",
+             closed_sun as "closedSun", closed_holiday as "closedHoliday", er_day as "emergencyDay",
+             er_night as "emergencyNight", er_phone as "emergencyPhone", parking_spaces as "parkingSpaces",
+             parking_fee as "parkingFee", parking_note as "parkingNote", place
+        from ref.medical_facility_detail where ykiho in (${list})`),
+  );
+  const transit = rowsOf<TransitInfo & { ykiho: string }>(
+    await tx.execute(sql`
+      select ykiho, mode, route, stop, direction, distance, note
+        from ref.medical_facility_transit where ykiho in (${list}) order by ykiho, seq`),
+  );
+  const fields = rowsOf<{ ykiho: string; field: string }>(
+    await tx.execute(sql`
+      select ykiho, field from ref.medical_facility_specialty where ykiho in (${list}) order by ykiho, field`),
+  );
+  const hoursOf = (v: unknown): OpeningHours[] | null =>
+    Array.isArray(v) && v.length === 7
+      ? v.map((d) =>
+          Array.isArray(d) && typeof d[0] === 'string' && typeof d[1] === 'string' ? { open: d[0], close: d[1] } : null,
+        )
+      : null;
+  for (const { ykiho, hours, ...rest } of details) {
+    const e = out.get(ykiho);
+    if (e) e.detail = { ...rest, hours: hoursOf(hours) };
+  }
+  for (const { ykiho, ...t } of transit) out.get(ykiho)?.transit.push(t);
+  for (const { ykiho, field } of fields) out.get(ykiho)?.specialties.push(field);
+  return out;
+}
+
 export async function searchDrugs(tx: Tx, query: string, page: number): Promise<SearchPage<DrugHit>> {
   const rows = rowsOf<DrugHit & { total: string }>(
     await tx.execute(sql`

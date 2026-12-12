@@ -9,7 +9,12 @@ import { requireTenant } from '../../plugins/tenant.js';
 import { HttpError } from '../../http-error.js';
 import { enforce, RateLimiter } from '../../rate-limit.js';
 import { codesOf, HIRA_DEPARTMENTS, HIRA_HOSPITAL_KINDS, HIRA_SIDO } from '@inzent/shared';
-import { PublicDataError, type FacilityQuery, type PublicDataClient } from '../../adapters/public-data/data-go-kr.js';
+import {
+  PublicDataError,
+  type FacilityQuery,
+  type PublicDataClient,
+  type SearchPage,
+} from '../../adapters/public-data/data-go-kr.js';
 import * as local from '../public-reference/index.js';
 
 const Query = z.object({
@@ -60,6 +65,39 @@ const Facility = z.object({
   openedOn: z.string(),
   doctors: z.number().int().nullable(),
   distance: z.number().int().nullable(),
+  // 심평원 의료기관별 상세정보 파일(0062). 자료가 없는 기관은 null·빈 목록
+  detail: z
+    .object({
+      hours: z
+        .array(z.object({ open: z.string(), close: z.string() }).nullable())
+        .length(7)
+        .nullable(),
+      lunch: z.string(),
+      lunchSat: z.string(),
+      reception: z.string(),
+      receptionSat: z.string(),
+      closedSun: z.string(),
+      closedHoliday: z.string(),
+      emergencyDay: z.boolean(),
+      emergencyNight: z.boolean(),
+      emergencyPhone: z.string(),
+      parkingSpaces: z.number().int().nullable(),
+      parkingFee: z.enum(['paid', 'free']).nullable(),
+      parkingNote: z.string(),
+      place: z.string(),
+    })
+    .nullable(),
+  transit: z.array(
+    z.object({
+      mode: z.string(),
+      route: z.string(),
+      stop: z.string(),
+      direction: z.string(),
+      distance: z.string(),
+      note: z.string(),
+    }),
+  ),
+  specialties: z.array(z.string()),
 });
 type RawQuery = Omit<FacilityQuery, 'near'> & { lat?: number; lng?: number; radius?: number };
 /** 이름·시도·읍면동·내 위치 중 하나는 있어야 한다(조건 없이 전국 목록을 넘기면 쓸모없이 키만 쓴다) */
@@ -123,6 +161,21 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     }
   };
 
+  /** 검색 결과(받아 둔 자료든 실시간이든)에 세부정보·교통·전문병원 분야를 붙인다. 업체 오류로 이미 응답했으면 그대로 */
+  const withExtras = async <T extends { id: string }>(page: SearchPage<T> | undefined) => {
+    if (!page) return page;
+    const extras = await deps.db.anon((tx) =>
+      local.facilityExtras(
+        tx,
+        page.items.map((f) => f.id),
+      ),
+    );
+    return {
+      ...page,
+      items: page.items.map((f) => ({ ...f, ...(extras.get(f.id) ?? { detail: null, transit: [], specialties: [] }) })),
+    };
+  };
+
   return async (app) => {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
     app.get(
@@ -177,9 +230,9 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
         // 진료과목으로 좁히면 과목 자료도 받아 두었어야 한다
         if (await has('hospital', ...(q.dept ? (['hospital_dept'] as const) : [])))
-          return deps.db.anon((tx) => local.searchFacilities(tx, 'hospital', q));
+          return withExtras(await deps.db.anon((tx) => local.searchFacilities(tx, 'hospital', q)));
         const c = client();
-        return call(req, reply, () => c.searchHospitals(q));
+        return withExtras(await call(req, reply, () => c.searchHospitals(q)));
       },
     );
     app.get(
@@ -196,9 +249,10 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const q = narrowed(req.query);
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
-        if (await has('pharmacy')) return deps.db.anon((tx) => local.searchFacilities(tx, 'pharmacy', q));
+        if (await has('pharmacy'))
+          return withExtras(await deps.db.anon((tx) => local.searchFacilities(tx, 'pharmacy', q)));
         const c = client();
-        return call(req, reply, () => c.searchPharmacies(q));
+        return withExtras(await call(req, reply, () => c.searchPharmacies(q)));
       },
     );
     // 검색 자료(0061)를 언제 받았는지·받다가 실패했는지(운영 로그를 못 보는 사람이 화면에서 확인)

@@ -123,6 +123,10 @@ describe('병원·약국 찾기', () => {
     postNo: '02053',
     openedOn: '20110309',
     doctors: 227,
+    distance: null,
+    detail: null,
+    transit: [],
+    specialties: [],
   };
   it('병원: 이름·시도·종별·진료과목으로 찾고, 전화는 걸기 링크·홈페이지는 새 창·의사 수·개설일을 보인다', async () => {
     signedIn();
@@ -153,6 +157,62 @@ describe('병원·약국 찾기', () => {
     expect(screen.queryByText('javascript:alert(1)')).toBeNull(); // http(s) 가 아닌 주소는 보이지 않는다
     expect(screen.getByText('1 / 3')).toBeTruthy();
     expect(api.calls.filter((c) => c.key.includes('/tools/hospitals')).length).toBe(1);
+  });
+  it('세부정보: 오늘 진료시간·지금 진료 중(한국 시각), 전문병원·응급실 배지, 펼치면 요일별 시간·휴진·주차·교통', async () => {
+    // 2026-12-14(월) 10:00 한국 시각. Date 만 흉내 내고 타이머는 그대로 둔다(응답 대기)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-14T01:00:00Z'));
+    try {
+      signedIn();
+      const week = [null, ...Array.from({ length: 5 }, () => ({ open: '0900', close: '1800' })), { open: '0900', close: '0930' }];
+      fakeApi({
+        [`GET /v1/tools/hospitals?name=${enc('가짜')}&page=1`]: () => [
+          200,
+          {
+            items: [
+              {
+                ...hospital,
+                detail: {
+                  hours: week,
+                  lunch: '13:00~14:00',
+                  lunchSat: '',
+                  reception: '',
+                  receptionSat: '',
+                  closedSun: '전부 휴진',
+                  closedHoliday: '휴진',
+                  emergencyDay: true,
+                  emergencyNight: false,
+                  emergencyPhone: '02-111-1111',
+                  parkingSpaces: 30,
+                  parkingFee: 'free',
+                  parkingNote: '',
+                  place: '가짜역 2번 출구',
+                },
+                transit: [{ mode: '지하철', route: '2호선', stop: '가짜역', direction: '', distance: '100m', note: '' }],
+                specialties: ['척추'],
+              },
+              { ...hospital, id: 'H2', name: '자료없는의원', homepage: '', phone: '' },
+            ],
+            total: 2,
+          },
+        ],
+      });
+      renderApp('/tools/hospital');
+      fireEvent.change(await screen.findByLabelText('병원 이름'), { target: { value: '가짜' } });
+      fireEvent.click(screen.getByRole('button', { name: '찾기' }));
+      expect(await screen.findByText('오늘 09:00–18:00 · 지금 진료 중')).toBeTruthy();
+      expect(screen.getByText('척추 전문병원')).toBeTruthy();
+      expect(screen.getByText('응급실', { selector: 'span' })).toBeTruthy();
+      expect(screen.getAllByText('진료시간·찾아가는 길')).toHaveLength(1); // 자료가 없는 기관은 펼침이 없다
+      expect(screen.getByText('토요일').nextSibling?.textContent).toBe('09:00–09:30');
+      expect(screen.getByText('일요일', { selector: 'dt' }).nextSibling?.textContent).toBe('정보 없음');
+      expect(screen.getByText('일요일 안내').nextSibling?.textContent).toBe('전부 휴진');
+      expect(screen.getByText('30대 · 무료')).toBeTruthy();
+      expect(screen.getByText('지하철 2호선 · 가짜역 하차 · 100m')).toBeTruthy();
+      expect(screen.getByRole('link', { name: '02-111-1111' }).getAttribute('href')).toBe('tel:021111111');
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('약국: 종별·진료과목 칸이 없고 읍면동으로 찾는다, 없으면 안내, 인증키 미설정(503)은 알아볼 수 있는 문구', async () => {
     signedIn();

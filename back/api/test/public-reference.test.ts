@@ -169,6 +169,36 @@ describe('동기화 뒤: DB 에서 찾는다(업체를 부르지 않는다)', ()
   });
 });
 
+describe('세부정보·교통·전문병원(0062 파일 자료)', () => {
+  it('받아 둔 자료로 찾든 실시간으로 찾든 요양기호가 같으면 붙이고, 없는 기관은 null·빈 목록', async () => {
+    await t.pg.exec(`
+      insert into ref.medical_facility_detail (ykiho, hours, lunch, closed_sun, er_day, parking_spaces, parking_fee, place)
+        values ('H1', '[null,["0900","1800"],["0900","1800"],["0900","1800"],["0900","1800"],["0900","1800"],null]',
+                '13:00~14:00', '전부 휴진', true, 12, 'free', '가짜역 1번 출구');
+      insert into ref.medical_facility_transit (ykiho, seq, mode, route, stop) values
+        ('H1', 2, '시내버스', '10', '가짜정류장'), ('H1', 1, '지하철', '2호선', '가짜역');
+      insert into ref.medical_facility_specialty (ykiho, field) values ('H1', '척추'), ('H1', '관절');`);
+    const r = (await get(`/v1/tools/hospitals?sido=210000&emdong=${encodeURIComponent('좌동')}`)).json();
+    const h1 = r.items.find((h: { id: string }) => h.id === 'H1');
+    expect(h1.detail).toMatchObject({
+      hours: [null, { open: '0900', close: '1800' }, expect.anything(), expect.anything(), expect.anything(), expect.anything(), null],
+      lunch: '13:00~14:00',
+      closedSun: '전부 휴진',
+      emergencyDay: true,
+      emergencyNight: false,
+      parkingSpaces: 12,
+      parkingFee: 'free',
+      place: '가짜역 1번 출구',
+    });
+    expect(h1.transit.map((x: { stop: string }) => x.stop)).toEqual(['가짜역', '가짜정류장']); // 파일 순서
+    expect(h1.specialties).toEqual(['관절', '척추']);
+    const h2 = r.items.find((h: { id: string }) => h.id === 'H2');
+    expect(h2).toMatchObject({ detail: null, transit: [], specialties: [] });
+    // 약국도 같은 모양(자료가 없으면 null)
+    expect((await get('/v1/tools/pharmacies?sido=210000')).json().items[0]).toMatchObject({ detail: null, transit: [] });
+  });
+});
+
 describe('동기화 실패', () => {
   it('중간에 실패하면 예전 자료를 그대로 두고 원인 코드를 남기며, 6시간 안에는 다시 맡지 않는다', async () => {
     const bad = fakeClient({ failDrugsAt: 2 });

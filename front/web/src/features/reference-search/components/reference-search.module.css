@@ -106,3 +106,33 @@
   align-items: flex-end;
   gap: var(--gap-8);
 }
+/* 병원·약국 세부정보: 오늘 진료 상태, 펼치는 진료시간·찾아가는 길 */
+.today {
+  color: var(--color-text-secondary);
+}
+.today[data-open='true'] {
+  font-weight: 700;
+  color: var(--color-text-info-bold);
+}
+.more summary {
+  min-height: var(--size-tap-min);
+  display: flex;
+  align-items: center;
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.more > dl {
+  margin-top: var(--gap-4);
+}
+.transit {
+  display: grid;
+  gap: var(--gap-4);
+  margin: 0;
+  padding-left: var(--padding-16);
+}
+.moreNote {
+  margin: var(--gap-8) 0 0;
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-secondary);
+}

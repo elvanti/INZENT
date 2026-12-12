@@ -14440,6 +14440,157 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "detail": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "hours": {
+                                    "anyOf": [
+                                      {
+                                        "minItems": 7,
+                                        "maxItems": 7,
+                                        "type": "array",
+                                        "items": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "open": {
+                                                  "type": "string"
+                                                },
+                                                "close": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": ["open", "close"],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "lunch": {
+                                    "type": "string"
+                                  },
+                                  "lunchSat": {
+                                    "type": "string"
+                                  },
+                                  "reception": {
+                                    "type": "string"
+                                  },
+                                  "receptionSat": {
+                                    "type": "string"
+                                  },
+                                  "closedSun": {
+                                    "type": "string"
+                                  },
+                                  "closedHoliday": {
+                                    "type": "string"
+                                  },
+                                  "emergencyDay": {
+                                    "type": "boolean"
+                                  },
+                                  "emergencyNight": {
+                                    "type": "boolean"
+                                  },
+                                  "emergencyPhone": {
+                                    "type": "string"
+                                  },
+                                  "parkingSpaces": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "parkingFee": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["paid", "free"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "parkingNote": {
+                                    "type": "string"
+                                  },
+                                  "place": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "hours",
+                                  "lunch",
+                                  "lunchSat",
+                                  "reception",
+                                  "receptionSat",
+                                  "closedSun",
+                                  "closedHoliday",
+                                  "emergencyDay",
+                                  "emergencyNight",
+                                  "emergencyPhone",
+                                  "parkingSpaces",
+                                  "parkingFee",
+                                  "parkingNote",
+                                  "place"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "transit": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "mode": {
+                                  "type": "string"
+                                },
+                                "route": {
+                                  "type": "string"
+                                },
+                                "stop": {
+                                  "type": "string"
+                                },
+                                "direction": {
+                                  "type": "string"
+                                },
+                                "distance": {
+                                  "type": "string"
+                                },
+                                "note": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["mode", "route", "stop", "direction", "distance", "note"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "specialties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -14452,7 +14603,10 @@
                           "postNo",
                           "openedOn",
                           "doctors",
-                          "distance"
+                          "distance",
+                          "detail",
+                          "transit",
+                          "specialties"
                         ],
                         "additionalProperties": false
                       }
@@ -14626,6 +14780,157 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "detail": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "hours": {
+                                    "anyOf": [
+                                      {
+                                        "minItems": 7,
+                                        "maxItems": 7,
+                                        "type": "array",
+                                        "items": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "open": {
+                                                  "type": "string"
+                                                },
+                                                "close": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": ["open", "close"],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "lunch": {
+                                    "type": "string"
+                                  },
+                                  "lunchSat": {
+                                    "type": "string"
+                                  },
+                                  "reception": {
+                                    "type": "string"
+                                  },
+                                  "receptionSat": {
+                                    "type": "string"
+                                  },
+                                  "closedSun": {
+                                    "type": "string"
+                                  },
+                                  "closedHoliday": {
+                                    "type": "string"
+                                  },
+                                  "emergencyDay": {
+                                    "type": "boolean"
+                                  },
+                                  "emergencyNight": {
+                                    "type": "boolean"
+                                  },
+                                  "emergencyPhone": {
+                                    "type": "string"
+                                  },
+                                  "parkingSpaces": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "parkingFee": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["paid", "free"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "parkingNote": {
+                                    "type": "string"
+                                  },
+                                  "place": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "hours",
+                                  "lunch",
+                                  "lunchSat",
+                                  "reception",
+                                  "receptionSat",
+                                  "closedSun",
+                                  "closedHoliday",
+                                  "emergencyDay",
+                                  "emergencyNight",
+                                  "emergencyPhone",
+                                  "parkingSpaces",
+                                  "parkingFee",
+                                  "parkingNote",
+                                  "place"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "transit": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "mode": {
+                                  "type": "string"
+                                },
+                                "route": {
+                                  "type": "string"
+                                },
+                                "stop": {
+                                  "type": "string"
+                                },
+                                "direction": {
+                                  "type": "string"
+                                },
+                                "distance": {
+                                  "type": "string"
+                                },
+                                "note": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["mode", "route", "stop", "direction", "distance", "note"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "specialties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -14638,7 +14943,10 @@
                           "postNo",
                           "openedOn",
                           "doctors",
-                          "distance"
+                          "distance",
+                          "detail",
+                          "transit",
+                          "specialties"
                         ],
                         "additionalProperties": false
                       }
