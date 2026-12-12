@@ -4,7 +4,7 @@
 --    지급자는 가장 먼저 만든 활성 운영자 계정이다. 운영자 계정이 없으면 아무것도 하지 않는다(내부 도구에서 넣는다).
 --  · 이 마이그레이션 뒤에 만드는 계정에는 넣지 않는다.
 -- 마이그레이터는 RLS 를 우회하지 못하므로 구성원을 읽는 동안 membership 의 FORCE 를 잠시 푼다(0040 참고).
--- 0000–0067은 수정하지 않는다.
+-- 0000–0068은 수정하지 않는다.
 
 ALTER TABLE app.membership NO FORCE ROW LEVEL SECURITY;
 DO $$
@@ -14,7 +14,7 @@ DECLARE
 BEGIN
   SELECT o.id INTO v_op FROM app.operator_account o WHERE o.status = 'active' ORDER BY o.created_at, o.id LIMIT 1;
   IF v_op IS NULL THEN
-    RAISE NOTICE '0068: 활성 운영자 계정이 없어 테스트 계정 쿠폰을 넣지 않았다';
+    RAISE NOTICE '0069: 활성 운영자 계정이 없어 테스트 계정 쿠폰을 넣지 않았다';
     RETURN;
   END IF;
   FOR r IN
@@ -28,7 +28,7 @@ BEGIN
       END LOOP;
     EXCEPTION WHEN raise_exception THEN
       -- 테넌트가 활성이 아니거나 사용자가 정지된 경우: 그 사람만 건너뛴다(그 사람의 지급은 모두 되돌린다)
-      RAISE NOTICE '0068: 건너뜀 tenant=% user=% (%)', r.tenant_id, r.user_id, SQLERRM;
+      RAISE NOTICE '0069: 건너뜀 tenant=% user=% (%)', r.tenant_id, r.user_id, SQLERRM;
     END;
   END LOOP;
 END $$;

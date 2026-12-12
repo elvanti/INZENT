@@ -3,17 +3,17 @@ import { loadMigrations, migrate } from '../src/migrate';
 import { emptyDb, MIGRATIONS_DIR, SLOW, type TestDb } from './harness';
 import { AA, OA, OB, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
 
-// 0068: 지금까지 만든 계정(테스트 계정)에 쿠폰을 사람마다 10만 장 넣는다(일회성). 운영처럼 소유자 역할(bz_owner)로,
+// 0069: 지금까지 만든 계정(테스트 계정)에 쿠폰을 사람마다 10만 장 넣는다(일회성). 운영처럼 소유자 역할(bz_owner)로,
 // membership FORCE RLS 가 걸린 채 시작해 돌린다(슈퍼유저로 돌면 RLS 를 건너뛰어 이 경로를 못 본다).
 const all = loadMigrations(MIGRATIONS_DIR);
-const m0068 = all.find((m) => m.id === '0068')!;
+const m0069 = all.find((m) => m.id === '0069')!;
 const OP = '00000000-0000-4000-8000-00000000009a';
 
 const setup = async (withOperator: boolean) => {
   const t = await emptyDb();
   await migrate(
     t.pg,
-    all.filter((m) => m.id < '0068'),
+    all.filter((m) => m.id < '0069'),
   );
   await t.pg.exec(SEED_M2);
   if (withOperator)
@@ -24,7 +24,7 @@ const setup = async (withOperator: boolean) => {
     );
   // 잠긴 사용자는 받을 수 없다(coupon_grant 가 거절) → 그 사람만 건너뛴다
   await t.pg.query(`update app.app_user set status = 'locked' where id = $1`, [OB]);
-  await t.pg.exec(`begin; set local role bz_owner; ${m0068.sql}; commit;`);
+  await t.pg.exec(`begin; set local role bz_owner; ${m0069.sql}; commit;`);
   return t;
 };
 const balances = async (t: TestDb) =>
@@ -36,7 +36,7 @@ const balances = async (t: TestDb) =>
     ).rows.map((r) => [r.u, r.b]),
   );
 
-describe('0068 테스트 계정 쿠폰', () => {
+describe('0069 테스트 계정 쿠폰', () => {
   let t: TestDb;
   let none: TestDb;
   beforeAll(async () => {
