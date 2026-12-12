@@ -3144,6 +3144,7 @@ export type SearchDrugsApiResponse = /** status 200 Default Response */ {
     storage: string;
     rxType?: string;
     form?: string;
+    atc?: string;
   }[];
   total: number;
 };

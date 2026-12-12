@@ -6,6 +6,7 @@ import { useSearchDrugsQuery } from './api';
 import { DataStatus } from './components/DataStatus';
 import { Pager, SearchForm } from './components/SearchForm';
 import styles from './components/reference-search.module.css';
+import { atcClassName } from './model/atc';
 import { pageCount, searchErrorText } from './model/search';
 
 const DETAIL = [
@@ -64,6 +65,11 @@ export function DrugSearchPage() {
                       <Badge tone={d.rxType === '전문의약품' ? 'warning' : 'neutral'}>{d.rxType}</Badge>
                     ) : null}
                     {d.form ? <Badge>{d.form}</Badge> : null}
+                    {atcClassName(d.atc) ? (
+                      <Badge tone="info" title={`ATC ${d.atc} · WHO 약효 분류`}>
+                        {atcClassName(d.atc)}
+                      </Badge>
+                    ) : null}
                   </summary>
                   {DETAIL.some(([k]) => d[k]) ? (
                     <dl className={styles.drugBody}>

@@ -180,7 +180,7 @@ export async function facilityExtras(tx: Tx, ids: string[]): Promise<Map<string,
   return out;
 }
 
-export type DrugProductHit = DrugHit & { rxType: string; form: string };
+export type DrugProductHit = DrugHit & { rxType: string; form: string; atc: string };
 /**
  * 제품 목록(0064, 처방약 포함)에서 이름 일부로 찾고, e약은요 설명(같은 품목기준코드)이 있으면 붙인다.
  * 설명이 있는 약을 먼저 보인다(일반의약품 설명을 찾는 사람이 많다).
@@ -188,7 +188,7 @@ export type DrugProductHit = DrugHit & { rxType: string; form: string };
 export async function searchDrugProducts(tx: Tx, query: string, page: number): Promise<SearchPage<DrugProductHit>> {
   const rows = rowsOf<DrugProductHit & { total: string }>(
     await tx.execute(sql`
-      select p.item_seq as "itemSeq", p.name, p.company, p.rx_type as "rxType", p.form,
+      select p.item_seq as "itemSeq", p.name, p.company, p.rx_type as "rxType", p.form, p.atc,
              coalesce(d.efficacy, '') as efficacy, coalesce(d.usage, '') as usage, coalesce(d.warning, '') as warning,
              coalesce(d.caution, '') as caution, coalesce(d.interaction, '') as interaction,
              coalesce(d.side_effect, '') as "sideEffect", coalesce(d.storage, '') as storage, count(*) over () as total

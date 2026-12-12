@@ -51,8 +51,8 @@ describe('자료를 넣은 뒤: DB 에서 찾는다', () => {
       insert into ref.medical_facility_transit (ykiho, seq, mode, route, stop) values
         ('H1', 2, '시내버스', '10', '가짜정류장'), ('H1', 1, '지하철', '2호선', '가짜역');
       insert into ref.medical_facility_specialty (ykiho, field) values ('H1', '척추'), ('H1', '관절');
-      insert into ref.drug_product (item_seq, name, company, rx_type, form) values
-        ('P1', '가짜처방정', '가짜제약', '전문의약품', '정'), ('D1', '가짜두통약', '가짜회사', '일반의약품', '정');
+      insert into ref.drug_product (item_seq, name, company, rx_type, form, atc) values
+        ('P1', '가짜처방정', '가짜제약', '전문의약품', '정', ''), ('D1', '가짜두통약', '가짜회사', '일반의약품', '정', 'N02BE01');
       insert into ref.drug_info (item_seq, name, company, efficacy) values ('D1', '가짜두통약', '가짜회사', '두통');
       insert into ref.disease_code (code, name, aliases) values
         ('I10', '본태성(일차성) 고혈압', '가짜다른이름'), ('A000', '가짜콜레라', ''), ('A001', '가짜콜레라2', '');
@@ -112,8 +112,8 @@ describe('자료를 넣은 뒤: DB 에서 찾는다', () => {
   it('약: 제품 목록에서 이름 일부로, 설명 있는 약 먼저, LIKE 특수문자는 글자로', async () => {
     const drugs = (await get(`/v1/tools/drugs?q=${q('가짜')}`)).json();
     expect(drugs.items.map((d: { itemSeq: string }) => d.itemSeq)).toEqual(['D1', 'P1']);
-    expect(drugs.items[0]).toMatchObject({ efficacy: '두통', rxType: '일반의약품', form: '정' });
-    expect(drugs.items[1]).toMatchObject({ name: '가짜처방정', efficacy: '', rxType: '전문의약품' });
+    expect(drugs.items[0]).toMatchObject({ efficacy: '두통', rxType: '일반의약품', form: '정', atc: 'N02BE01' });
+    expect(drugs.items[1]).toMatchObject({ name: '가짜처방정', efficacy: '', rxType: '전문의약품', atc: '' });
     expect((await get('/v1/tools/drugs?q=%25')).json().total).toBe(0);
   });
 

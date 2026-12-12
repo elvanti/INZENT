@@ -30,9 +30,10 @@ const Drug = z.object({
   interaction: z.string(),
   sideEffect: z.string(),
   storage: z.string(),
-  // 제품 목록 파일(0064)로 찾았을 때만: 전문의약품·일반의약품 등, 정·캡슐 등
+  // 제품 목록 파일(0064)로 찾았을 때만: 전문의약품·일반의약품 등, 정·캡슐 등, ATC 코드(약효 분류, 없으면 빈 글자)
   rxType: z.string().optional(),
   form: z.string().optional(),
+  atc: z.string().optional(),
 });
 const NEAR_RADII = [500, 1000, 3000, 5000];
 const PharmacyQuery = z.object({

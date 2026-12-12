@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { fakeApi, renderApp, signedIn } from './app-harness';
 import { SimpleInterestPage } from '../src/features/simple-interest';
+import { atcClassName } from '../src/features/reference-search/model/atc';
 import { dataStatusText } from '../src/features/reference-search/model/search';
 import { distanceText, homepageHref, openedText, telHref, toArgs, EMPTY_FILTER } from '../src/features/reference-search/model/facility';
 
@@ -109,7 +110,13 @@ describe('질병코드·약 검색', () => {
     fakeApi({
       [`GET /v1/tools/drugs?q=${enc('가짜')}&page=1`]: () => [
         200,
-        { items: [{ itemSeq: 'P1', name: '가짜처방정', company: '가짜제약', rxType: '전문의약품', form: '정', ...empty }], total: 1 },
+        {
+          items: [
+            { itemSeq: 'P1', name: '가짜처방정', company: '가짜제약', rxType: '전문의약품', form: '정', atc: 'C09DA01', ...empty },
+            { itemSeq: 'P2', name: '가짜한약재', company: '가짜제약', rxType: '', form: '', atc: '', ...empty },
+          ],
+          total: 2,
+        },
       ],
     });
     renderApp('/tools/drug');
@@ -118,7 +125,17 @@ describe('질병코드·약 검색', () => {
     expect(await screen.findByText('가짜처방정')).toBeTruthy();
     expect(screen.getByText('전문의약품')).toBeTruthy();
     expect(screen.getByText('정')).toBeTruthy();
-    expect(screen.getByText(/효능·사용법 설명이 없는 약입니다/)).toBeTruthy();
+    expect(screen.getAllByText(/효능·사용법 설명이 없는 약입니다/)).toHaveLength(2);
+    expect(screen.getByText('혈압약(ARB 복합)').getAttribute('title')).toMatch(/ATC C09DA01/);
+    expect(screen.getAllByText(/혈압약|해열|진통/)).toHaveLength(1); // ATC 가 없는 약은 배지가 없다
+  });
+  it('ATC 약효 분류: 3단계 → 2단계 → 1단계 순으로 찾고, 모양이 틀리면 없음', () => {
+    expect(atcClassName('N02BE01')).toBe('해열·진통제');
+    expect(atcClassName('r05x')).toBe('종합감기약');
+    expect(atcClassName('A05')).toBe('간·담즙 치료제');
+    expect(atcClassName('A16AX01')).toBe('기타 소화기·대사 약');
+    expect(atcClassName('V99ZZ')).toBe('기타 약');
+    expect(['', 'X', '12345', undefined].map(atcClassName)).toEqual([null, null, null, null]);
   });
 });
 
