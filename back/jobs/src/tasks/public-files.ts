@@ -5,7 +5,8 @@
 //  · drug-<기준일>/ 의약품 제품 목록(0064)
 //  · facility-<기준월>/ 병원·약국 기본목록(0065). 기록은 hospital·pharmacy 두 줄로 남긴다
 //  · easy-<기준일>/ e약은요 약 설명(0067). 사람이 한 번 받아 둔 파일이다
-// 검색(API)은 ref.public_file_import 에 기록된 자료만 쓴다. 외부 API 로 받는 자료는 없다(0066).
+// 검색(API)은 ref.public_file_import 에 기록된 자료만 쓴다. 병원·약국 기본목록과 e약은요는 주간 갱신(public-refresh.ts, 0068)이
+// data.go.kr 에서 받아 source 'api-<YYYYMMDD>' 로 바꾼다. 그보다 오래된 파일은 다시 넣지 않는다(새 파일이 더 최근이면 넣는다).
 // seed:import 가 함께 돌린다(마이그레이터 연결, ref 쓰기는 앱 역할에 없다). 종류마다 가장 최근 폴더 하나만 보고,
 // DB 에 넣은 폴더 이름과 같으면 건너뛴다. 다르면 한 트랜잭션에서 통째로 바꾼다(도중 실패면 예전 자료 그대로).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -38,6 +39,7 @@ const BATCH = 2000;
 export type PublicFileReport =
   | { status: 'none' }
   | { status: 'unchanged'; source: string }
+  | { status: 'api_newer'; source: string; current: string }
   | ({ status: 'imported'; source: string } & Record<string, number | string>);
 export type PublicFilesReport = Record<FileDataset, PublicFileReport>;
 
@@ -55,6 +57,12 @@ export function latestSource(dataDir: string, dataset: FileDataset = 'hira_detai
   return names.at(-1) ?? null;
 }
 
+/** 폴더·기록 이름의 기준일 'YYYYMMDD'(기준월이면 그달 1일). 모르면 '' */
+export function sourceDay(source: string): string {
+  const m = /-(\d{4})-?(\d{2})(\d{2})?$/.exec(source);
+  return m ? `${m[1]}${m[2]}${m[3] ?? '01'}` : '';
+}
+
 function readJsonl(path: string): Record<string, unknown>[] {
   return gunzipSync(readFileSync(path))
     .toString('utf8')
@@ -65,11 +73,11 @@ function readJsonl(path: string): Record<string, unknown>[] {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
-async function insertJson(db: Sql, rows: object[], sqlText: string) {
+export async function insertJson(db: Sql, rows: object[], sqlText: string) {
   for (let i = 0; i < rows.length; i += BATCH) await db.query(sqlText, [JSON.stringify(rows.slice(i, i + BATCH))]);
 }
 
-async function inTx(db: Sql, fn: () => Promise<void>) {
+export async function inTx(db: Sql, fn: () => Promise<void>) {
   await db.query('begin');
   try {
     await fn();
@@ -107,6 +115,9 @@ async function importOne(db: Sql, dataDir: string, dataset: FileDataset): Promis
     ])
   ).rows[0];
   if (cur?.source === source) return { status: 'unchanged', source };
+  // 주간 API 갱신이 넣은 자료가 이 파일보다 최근이면 그대로 둔다(배포마다 옛 파일로 되돌리지 않게)
+  if (cur && cur.source.startsWith('api-') && sourceDay(cur.source) >= sourceDay(source))
+    return { status: 'api_newer', source, current: cur.source };
   const dir = join(dataDir, PUBLIC_REFERENCE_DIR, source);
   switch (dataset) {
     case 'disease':

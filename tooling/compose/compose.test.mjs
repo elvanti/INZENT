@@ -53,11 +53,21 @@ const SECRET_ENV = [
   'BZ_KEK_LOCAL_KEY',
   'BZ_KMS_ACCESS_KEY_ID',
   'BZ_KMS_SECRET_ACCESS_KEY',
+  // 공공데이터포털 인증키(public-refresh)
+  'BZ_DATA_GO_KR_KEY',
 ];
 
 describe('compose(R52)', () => {
   it('YAML 로 읽히고 서비스가 있다', () => {
-    expect(Object.keys(base.services).sort()).toEqual(['admin-api', 'api', 'audit-verify', 'jobs', 'seaweedfs', 'web']);
+    expect(Object.keys(base.services).sort()).toEqual([
+      'admin-api',
+      'api',
+      'audit-verify',
+      'jobs',
+      'public-refresh',
+      'seaweedfs',
+      'web',
+    ]);
   });
 
   it.each(Object.entries(variants))('%s: MIGRATOR URL 은 jobs(일회성 작업)에만 있다', (_n, services) => {
@@ -70,13 +80,13 @@ describe('compose(R52)', () => {
     expect(services.jobs.profiles).toEqual(['ops']);
     expect(services.jobs.restart).toBe('no');
     // 상주·주기 작업은 JOBS URL 만
-    for (const n of ['audit-verify'])
+    for (const n of ['audit-verify', 'public-refresh'])
       expect(services[n].environment.BZ_DB_URL_JOBS_FILE, n).toBe('/run/secrets/db_url_jobs');
   });
 
   it('KEK: 공급자는 기본값 없이 필수, jobs·audit-verify 에는 KEK 설정이 없다', () => {
     expect(base.services.api.environment.BZ_KEK_PROVIDER).toMatch(/^\$\{BZ_KEK_PROVIDER:\?/);
-    for (const n of ['jobs', 'audit-verify']) {
+    for (const n of ['jobs', 'audit-verify', 'public-refresh']) {
       expect(base.services[n].secrets ?? [], n).not.toContain('kek_local_key');
       expect(
         Object.keys(base.services[n].environment).some((k) => k.includes('KEK')),
@@ -147,7 +157,7 @@ describe('compose(R52)', () => {
       expect([name, [...(s.cap_add ?? [])].sort()]).toEqual([name, CAP_ADD[name] ?? []]);
   });
 
-  const APP = ['api', 'jobs', 'audit-verify'];
+  const APP = ['api', 'jobs', 'audit-verify', 'public-refresh'];
   it('BZ_ENV: 모든 앱 서비스에 기본값 없이 필수(S1)', () => {
     for (const n of APP) expect(base.services[n].environment.BZ_ENV, n).toMatch(/^\$\{BZ_ENV:\?[^}]*\}$/);
     // 앱이 아닌 서비스에 BZ_ENV 를 흘리지 않고, 앱 서비스 목록이 빠지지 않았는지(새 jobs 이미지 서비스는 APP 에 넣는다)
@@ -167,6 +177,8 @@ describe('compose(R52)', () => {
       'admin-api': '172.31.250.12',
       jobs: '172.31.250.20',
       'audit-verify': '172.31.250.21',
+      // 같은 bz_jobs 주소(pg_hba). 시각을 나눠 돌린다(docs/public-data-refresh.md)
+      'public-refresh': '172.31.250.21',
     });
     // S7: 고정 주소는 전부 서브넷 안·동적 할당 범위(ip_range) 밖이고 게이트웨이가 아니다
     const net = base.networks.bozone.ipam.config[0];

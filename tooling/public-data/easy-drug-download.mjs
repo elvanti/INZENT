@@ -1,5 +1,6 @@
 // 식약처 e약은요(의약품개요정보) 전체를 한 번 받아 JSON 파일로 남긴다. 사람 PC 에서 한 번 돌리는 도구다.
-// 서버는 이 API 를 부르지 않는다(0066). 받은 파일은 hira-files.mjs easy 로 data/public-reference/easy-<기준일>/ 에 넣는다.
+// 서버는 주 1회 cron(jobs public:refresh, 0068)으로 같은 API 를 부른다. 이 도구는 첫 자료를 파일로 넣을 때 쓴다.
+// 받은 파일은 hira-files.mjs easy 로 data/public-reference/easy-<기준일>/ 에 넣는다.
 // 저장소의 다른 코드를 쓰지 않아 이 파일만 따로 복사해 돌려도 된다(Node 18 이상).
 //
 //   node easy-drug-download.mjs [출력파일]          (기본: e약은요-<오늘>.json.gz, gzip 으로 줄여 올리기 쉽게)

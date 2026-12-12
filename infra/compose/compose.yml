@@ -53,6 +53,7 @@ secrets:
   admin_jwt_secret: { file: '${BZ_SECRETS_DIR:-./secrets}/admin_jwt_secret' }
   admin_totp_key: { file: '${BZ_SECRETS_DIR:-./secrets}/admin_totp_key' }
   mailpit_ui_auth: { file: '${BZ_SECRETS_DIR:-./secrets}/mailpit_ui_auth' } # mailpit(스테이징) UI htpasswd(bcrypt)
+  data_go_kr_key: { file: '${BZ_SECRETS_DIR:-./secrets}/data_go_kr_key' } # public-refresh(profile cron) 전용
 
 services:
   web:
@@ -189,6 +190,26 @@ services:
       BZ_ENV: ${BZ_ENV:?BZ_ENV 필요(staging|production)}
       BZ_DB_URL_JOBS_FILE: /run/secrets/db_url_jobs
     secrets: [db_url_jobs]
+    extra_hosts: ['pg-host:172.31.250.1']
+    restart: 'no'
+
+  # 공공데이터 주간 갱신(0068): 병원·약국 기본목록·e약은요 설명을 data.go.kr 에서 받아 바꾼다. 하나라도 실패하면 종료 코드 1.
+  # audit-verify 와 같은 bz_jobs 주소(.21)라 같은 시각에 돌리지 않는다(겹치면 주소 충돌로 실패). 절차: docs/public-data-refresh.md
+  #   0 5 * * 0  docker compose -f infra/compose/compose.yml --env-file infra/compose/.env --profile cron run --rm public-refresh
+  public-refresh:
+    <<: *hardening
+    profiles: [cron]
+    image: ${BZ_JOBS_IMAGE:-bozone-jobs:local}
+    command: ['public:refresh']
+    networks:
+      bozone:
+        ipv4_address: 172.31.250.21 # pg_hba: bz_jobs
+    environment:
+      BZ_ENV: ${BZ_ENV:?BZ_ENV 필요(staging|production)}
+      BZ_DB_URL_JOBS_FILE: /run/secrets/db_url_jobs
+      # 공공데이터포털 일반 인증키(Decoding 값). 이 서비스에만 붙인다
+      BZ_DATA_GO_KR_KEY_FILE: /run/secrets/data_go_kr_key
+    secrets: [db_url_jobs, data_go_kr_key]
     extra_hosts: ['pg-host:172.31.250.1']
     restart: 'no'
 

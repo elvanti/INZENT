@@ -16,6 +16,8 @@ export interface Config {
   BZ_TOTP_KMS_VERSION: number;
   /** 조직 팩스 설정의 팝빌 비밀 키를 여는 서버 키(fax:poll, api 와 같은 값). 없으면 fax:poll 을 못 돌린다 */
   BZ_FAX_CRED_KEY?: Uint8Array;
+  /** 공공데이터포털 일반 인증키(Decoding 값). public:refresh 에만 필요 */
+  BZ_DATA_GO_KR_KEY?: string;
 }
 
 export type DbUrlKey = 'BZ_DB_URL_MIGRATOR' | 'BZ_DB_URL_JOBS';
@@ -39,7 +41,7 @@ export class ConfigError extends Error {
 }
 
 /** 파일로도 받는 비밀(R43). 마이그레이터 URL 은 일회성 배포 작업 컨테이너에만 마운트한다(R44-S1). */
-const SECRET_KEYS = ['BZ_DB_URL_MIGRATOR', 'BZ_DB_URL_JOBS', 'BZ_FAX_CRED_KEY'] as const;
+const SECRET_KEYS = ['BZ_DB_URL_MIGRATOR', 'BZ_DB_URL_JOBS', 'BZ_FAX_CRED_KEY', 'BZ_DATA_GO_KR_KEY'] as const;
 
 /**
  * 빈 문자열 env 는 "없음"으로 본다(스테이징 첫 기동 결함). compose 의 `${X:-}` 는 값이 없으면 빈 문자열을 넘기는데,
@@ -78,6 +80,7 @@ export function loadConfig(raw: NodeJS.ProcessEnv, opts: { warn?: (message: stri
     BZ_DATA_DIR: env.BZ_DATA_DIR || undefined,
     BZ_TOTP_KMS_VERSION: env.BZ_TOTP_KMS_VERSION ? Number(env.BZ_TOTP_KMS_VERSION) : 1,
     ...(faxKey && { BZ_FAX_CRED_KEY: faxKey }),
+    ...(env.BZ_DATA_GO_KR_KEY && { BZ_DATA_GO_KR_KEY: env.BZ_DATA_GO_KR_KEY.trim() }),
   };
   // 101 부터는 테넌트 KEK 버전 자리다(bootstrap 이 coalesce(max(id), 100) + 1 로 정한다, kms_key_version.id 는 용도 무관 유일)
   if (!Number.isInteger(cfg.BZ_TOTP_KMS_VERSION) || cfg.BZ_TOTP_KMS_VERSION < 1 || cfg.BZ_TOTP_KMS_VERSION > 100)

@@ -27,6 +27,7 @@ import { runFaxPoll } from './tasks/fax-poll.js';
 import { runDispatch } from './tasks/outbox-dispatch.js';
 import { importSeed, readSeedDir } from './tasks/seed-import.js';
 import { importPublicFiles } from './tasks/public-files.js';
+import { refreshPublicData } from './tasks/public-refresh.js';
 
 export type Conn = SqlClient & { close(): Promise<void> };
 export interface Deps {
@@ -41,6 +42,8 @@ export interface Deps {
   migrationsDir?: string;
   /** fax:poll 조직별 업체(테스트 주입). 없으면 BZ_FAX_CRED_KEY 로 만든다 */
   faxVendors?: TenantFaxVendors;
+  /** public:refresh 의 업체 호출(테스트 주입). 없으면 전역 fetch */
+  fetch?: typeof fetch;
 }
 
 type Role = 'migrator' | 'bz_jobs';
@@ -240,6 +243,20 @@ const COMMANDS: Record<string, Command> = {
       return 0;
     },
   },
+  // 공공데이터 주간 갱신(0068). 호스트 cron 이 주 1회 부른다. 하나라도 실패하면 1(cron 실패 알림으로)
+  'public:refresh': {
+    url: 'BZ_DB_URL_JOBS',
+    role: 'bz_jobs',
+    options: {},
+    async run(db, _v, c, d) {
+      if (!c.BZ_DATA_GO_KR_KEY) throw new ConfigError('설정 오류: public:refresh 에 BZ_DATA_GO_KR_KEY 필요');
+      const report = await refreshPublicData(db, { key: c.BZ_DATA_GO_KR_KEY, ...(d.fetch && { fetch: d.fetch }) });
+      const failed = Object.entries(report).filter(([, r]) => r.status === 'failed');
+      for (const [dataset, r] of failed) d.err(json({ level: 'error', cmd: 'public:refresh', dataset, ...r }));
+      d.out(json({ cmd: 'public:refresh', ...report }));
+      return failed.length ? 1 : 0;
+    },
+  },
   'fax:poll': {
     url: 'BZ_DB_URL_JOBS',
     role: 'bz_jobs',
@@ -276,6 +293,7 @@ export const HELP = `사용법: inzent-jobs <명령> [옵션]
   audit:verify                              BZ_DB_URL_JOBS       bz_jobs
   outbox:dispatch [--loop] [--interval <초>] BZ_DB_URL_JOBS       bz_jobs(기본 30초)
   fax:poll [--loop] [--interval <초>]        BZ_DB_URL_JOBS       bz_jobs(팝빌 팩스 결과 확인, 기본 120초. BZ_FAX_CRED_KEY 필요)
+  public:refresh                            BZ_DB_URL_JOBS       bz_jobs(병원·약국·e약은요 주간 갱신. BZ_DATA_GO_KR_KEY 필요, 실패 시 1)
 
 그 밖의 env: BZ_MIGRATIONS_DIR(마이그레이션 SQL 위치), BZ_TOTP_KMS_VERSION(기본 1)
 종료 코드
