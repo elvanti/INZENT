@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { fakeApi, renderApp, signedIn } from './app-harness';
 import { SimpleInterestPage } from '../src/features/simple-interest';
+import { dataStatusText } from '../src/features/reference-search/model/search';
 import { distanceText, homepageHref, openedText, telHref, toArgs, EMPTY_FILTER } from '../src/features/reference-search/model/facility';
 
 afterEach(() => {
@@ -221,6 +222,30 @@ describe('병원·약국 찾기', () => {
     expect(toArgs({ ...EMPTY_FILTER, name: ' 가 ', kind: '11' }, 2)).toEqual({ page: 2, name: '가', kind: '11' });
     expect(toArgs({ ...EMPTY_FILTER, near: { lat: 37.5, lng: 127, radius: 500 } }, 1)).toEqual({ page: 1, lat: 37.5, lng: 127, radius: 500 });
     expect([0, 999, 1000, 1234, 12_345].map(distanceText)).toEqual(['0m', '999m', '1km', '1.2km', '12km']);
+  });
+});
+
+describe('검색 자료 상태', () => {
+  const st = (dataset: string, o: object = {}) => ({ dataset, status: 'idle', syncedAt: null, rowCount: 0, failReason: null, ...o });
+  it('모두 받았으면 가장 오래된 기준일(한국 날짜), 받는 중·실패면 실시간으로 찾는다는 안내와 원인 코드', () => {
+    const items = [
+      st('hospital', { syncedAt: '2026-12-11T16:30:00Z' }), // 한국 12월 12일
+      st('hospital_dept', { syncedAt: '2026-12-12T03:00:00Z' }),
+      st('pharmacy', { status: 'running' }),
+      st('drug', { status: 'failed', failReason: 'drug_22' }),
+    ] as Parameters<typeof dataStatusText>[0];
+    expect(dataStatusText(items, ['hospital', 'hospital_dept'])).toBe('자료 기준일: 2026.12.12 (공공데이터를 받아 두고 찾습니다)');
+    expect(dataStatusText(items, ['pharmacy'])).toMatch(/받는 중입니다/);
+    expect(dataStatusText(items, ['drug'])).toMatch(/원인 코드: drug_22/);
+    expect(dataStatusText(items, ['disease'])).toBeNull();
+  });
+  it('약 검색 화면에 자료 기준일이 보인다', async () => {
+    signedIn();
+    fakeApi({
+      'GET /v1/tools/reference-status': () => [200, { items: [st('drug', { syncedAt: '2026-12-12T01:00:00Z', rowCount: 4800 })] }],
+    });
+    renderApp('/tools/drug');
+    expect(await screen.findByText(/자료 기준일: 2026\.12\.12/)).toBeTruthy();
   });
 });
 

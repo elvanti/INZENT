@@ -54,6 +54,7 @@ ESLint(`tooling/eslint`)가 막는 경계:
 - 최종 규칙(상태 전이·불변 기록·소유 검사)은 트리거에 둔다. API 검사는 빨리 거절하려는 것이다.
 - 잠금 순서는 **청구 → 자식 행(대상·문서·서명 요청)** 이다. 반대 순서로 잡으면 교착이 난다. 나중에 그 행을 `UPDATE`할 트랜잭션은 처음부터 `FOR NO KEY UPDATE`로 잡는다(`FOR SHARE` 둘이 서로를 기다리는 교착 방지).
 - 고객 인증 링크 쿠폰(0055): 몫(`coupon_wallet`)은 DEFINER 함수(`coupon_grant`·`coupon_distribute`·`unclaimed_submit`)로만 바뀌고 원장(`coupon_ledger`)은 추가만 된다. 링크 발급 검사(내 몫 ≥ 열린 내 링크)는 `unclaimed_request` AFTER INSERT 트리거에 있다. 사용은 고객 제출 때 1장이다.
+- 공공데이터 검색 자료(0061: `ref.medical_facility`·`medical_facility_dept`·`drug_info`·`disease_code`)는 API 프로세스가 7일마다 받아 통째로 바꾼다(`modules/public-reference`, 운영 서버에서 따로 작업을 돌릴 수 없어서). 그래서 `ref` 표 가운데 이 넷만 `bz_app`이 INSERT·DELETE 한다. 다 받지 못하면 바꾸지 않는다.
 - 청구 상태 전이 표는 DB `ref.claim_status_transition`과 `packages/shared/src/claims/status.ts`가 같아야 한다(테스트가 대조).
 - 배포는 마이그레이션 먼저, 새 API 나중이다. 새 API가 새 칼럼·함수를 쓰면 PR 본문에 적는다.
 - **양식·템플릿·배치의 정본은 DB다**(`docs/form-editor-plan.md` §6-1). 배포의 `seed:import`는 DB에 없는 것만 넣고 이미 있는 행은 건드리지 않는다. 그래서 `data/`의 게시된 파일(`v1.json` 등)을 그 자리에서 고쳐도 DB에는 들어가지 않는다.

@@ -555,6 +555,9 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    getReferenceStatus: build.query<GetReferenceStatusApiResponse, GetReferenceStatusApiArg>({
+      query: () => ({ url: `/v1/tools/reference-status` }),
+    }),
     listLegalDocuments: build.query<ListLegalDocumentsApiResponse, ListLegalDocumentsApiArg>({
       query: () => ({ url: `/v1/legal/documents` }),
     }),
@@ -3276,6 +3279,16 @@ export type SearchPharmaciesApiArg = {
   radius?: number;
   page?: number;
 };
+export type GetReferenceStatusApiResponse = /** status 200 Default Response */ {
+  items: {
+    dataset: 'hospital' | 'pharmacy' | 'hospital_dept' | 'drug' | 'disease';
+    status: 'idle' | 'running' | 'failed';
+    syncedAt: string | null;
+    rowCount: number;
+    failReason: string | null;
+  }[];
+};
+export type GetReferenceStatusApiArg = void;
 export type ListLegalDocumentsApiResponse = /** status 200 Default Response */ {
   items: {
     id: string;

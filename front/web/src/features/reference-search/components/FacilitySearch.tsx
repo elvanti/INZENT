@@ -20,6 +20,7 @@ import {
   type FacilityFilter,
 } from '../model/facility';
 import { pageCount, searchErrorText } from '../model/search';
+import { DataStatus } from './DataStatus';
 import { Pager } from './SearchForm';
 import styles from './reference-search.module.css';
 
@@ -30,6 +31,8 @@ const DEPTS = opts(HIRA_DEPARTMENTS);
 const RADII = NEAR_RADII.map((r) => ({ value: String(r), label: r < 1000 ? `${r}m` : `${r / 1000}km` }));
 
 type What = 'hospital' | 'pharmacy';
+const HOSPITAL_DATA = ['hospital', 'hospital_dept'] as const;
+const PHARMACY_DATA = ['pharmacy'] as const;
 const NOUN: Record<What, string> = { hospital: '병원', pharmacy: '약국' };
 
 /**
@@ -140,6 +143,7 @@ export function FacilitySearch({ what, area }: { what: What; area?: FacilityArea
           내 주변 찾기는 브라우저 위치를 씁니다. 위치는 이번 검색에만 쓰고 저장하지 않습니다
           {what === 'hospital' ? '(이름·종별·진료과목은 함께 적용)' : '(이름은 함께 적용)'}.
         </p>
+        <DataStatus datasets={what === 'hospital' ? HOSPITAL_DATA : PHARMACY_DATA} />
         {locateError ? (
           <Notice role="alert" tone="warning">
             {locateError}

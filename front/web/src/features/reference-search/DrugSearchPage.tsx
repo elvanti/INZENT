@@ -3,6 +3,7 @@ import { skipToken } from '@reduxjs/toolkit/query';
 import { Notice, PageHeader, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { useSearchDrugsQuery } from './api';
+import { DataStatus } from './components/DataStatus';
 import { Pager, SearchForm } from './components/SearchForm';
 import styles from './components/reference-search.module.css';
 import { pageCount, searchErrorText } from './model/search';
@@ -35,6 +36,7 @@ export function DrugSearchPage() {
       <PageHeader title="약 검색" description="제품명으로 효능·사용법·주의사항을 찾습니다. 예: 타이레놀" />
       <Panel as="div">
         <SearchForm id="drug-q" label="약 이름(제품명)" placeholder="타이레놀" onSearch={search} />
+        <DataStatus datasets={['drug']} />
       </Panel>
       {!q ? null : res.isError ? (
         <Notice role="alert" tone="danger">

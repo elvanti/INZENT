@@ -5,7 +5,11 @@ import { PublicDataError, type PublicDataClient } from '../src/adapters/public-d
 // 도구 검색(질병코드·약·병원·약국): 공공데이터포털 어댑터를 가짜로 바꿔 경로만 본다(어댑터 해석은 adapters/public-data.test.ts)
 vi.setConfig({ testTimeout: 60_000 });
 const calls: string[] = [];
+const empty = async () => ({ items: [], total: 0 });
 const fake: PublicDataClient = {
+  listFacilities: empty,
+  listDrugs: empty,
+  listDiseases: empty,
   searchDiseases: async (q, page) => {
     calls.push(`d:${q}:${page}`);
     if (q === '고장') throw new PublicDataError('disease_30');

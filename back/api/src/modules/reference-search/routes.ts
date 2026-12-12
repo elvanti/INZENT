@@ -10,6 +10,7 @@ import { HttpError } from '../../http-error.js';
 import { enforce, RateLimiter } from '../../rate-limit.js';
 import { codesOf, HIRA_DEPARTMENTS, HIRA_HOSPITAL_KINDS, HIRA_SIDO } from '@inzent/shared';
 import { PublicDataError, type FacilityQuery, type PublicDataClient } from '../../adapters/public-data/data-go-kr.js';
+import * as local from '../public-reference/index.js';
 
 const Query = z.object({
   q: z.string().trim().min(1).max(50),
@@ -89,6 +90,12 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       );
     return deps.publicData;
   };
+  // DB 에 받아 둔 자료(0061)가 있으면 그것으로 찾는다(빠르다). 받아 둔 자료 목록은 1분 동안 기억한다
+  let synced = { at: -Infinity, set: new Set<local.Dataset>() };
+  const has = async (...ds: local.Dataset[]) => {
+    if (now() - synced.at > 60_000) synced = { at: now(), set: await deps.db.anon((tx) => local.syncedDatasets(tx)) };
+    return ds.every((d) => synced.set.has(d));
+  };
   // 업체 오류: 원인 코드(업체 결과 번호·HTTP 상태, 예 hospital_30·http_404)를 로그와 응답에 싣는다.
   // 5xx 는 errors.ts 가 internal_error 로 가리지만, 운영 서버 로그를 못 보는 사람이 화면에서 원인을 알 수 있게
   // 여기서는 직접 보낸다(2026-12-11). 원인 코드는 우리가 만든 짧은 이름뿐이라 인증키·검색어가 들어가지 않는다.
@@ -130,8 +137,9 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         },
       },
       async (req, reply) => {
-        const c = client();
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
+        if (await has('disease')) return deps.db.anon((tx) => local.searchDiseases(tx, req.query.q, req.query.page));
+        const c = client();
         return call(req, reply, () => c.searchDiseases(req.query.q, req.query.page));
       },
     );
@@ -147,8 +155,9 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         },
       },
       async (req, reply) => {
-        const c = client();
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
+        if (await has('drug')) return deps.db.anon((tx) => local.searchDrugs(tx, req.query.q, req.query.page));
+        const c = client();
         return call(req, reply, () => c.searchDrugs(req.query.q, req.query.page));
       },
     );
@@ -165,8 +174,11 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         const q = narrowed(req.query);
-        const c = client();
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
+        // 진료과목으로 좁히면 과목 자료도 받아 두었어야 한다
+        if (await has('hospital', ...(q.dept ? (['hospital_dept'] as const) : [])))
+          return deps.db.anon((tx) => local.searchFacilities(tx, 'hospital', q));
+        const c = client();
         return call(req, reply, () => c.searchHospitals(q));
       },
     );
@@ -183,10 +195,36 @@ export function referenceSearchRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         const q = narrowed(req.query);
-        const c = client();
         enforce(limiter, reply, [{ key: `search:${req.auth!.sub}`, rule: SEARCH_RULE }]);
+        if (await has('pharmacy')) return deps.db.anon((tx) => local.searchFacilities(tx, 'pharmacy', q));
+        const c = client();
         return call(req, reply, () => c.searchPharmacies(q));
       },
+    );
+    // 검색 자료(0061)를 언제 받았는지·받다가 실패했는지(운영 로그를 못 보는 사람이 화면에서 확인)
+    app.get(
+      '/tools/reference-status',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'getReferenceStatus',
+          tags: ['tools'],
+          response: {
+            200: z.object({
+              items: z.array(
+                z.object({
+                  dataset: z.enum(['hospital', 'pharmacy', 'hospital_dept', 'drug', 'disease']),
+                  status: z.enum(['idle', 'running', 'failed']),
+                  syncedAt: z.string().nullable(),
+                  rowCount: z.number().int(),
+                  failReason: z.string().nullable(),
+                }),
+              ),
+            }),
+          },
+        },
+      },
+      async () => ({ items: await deps.db.anon((tx) => local.syncStatus(tx)) }),
     );
   };
 }

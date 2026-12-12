@@ -19,3 +19,35 @@ export function searchErrorText(e: unknown): string {
   if (status === 429) return '검색이 너무 잦습니다. 잠시 후 다시 시도해 주세요.';
   return message;
 }
+
+export type DatasetName = 'hospital' | 'pharmacy' | 'hospital_dept' | 'drug' | 'disease';
+type Status = {
+  dataset: DatasetName;
+  status: 'idle' | 'running' | 'failed';
+  syncedAt: string | null;
+  failReason: string | null;
+};
+
+/** 'YYYY.MM.DD'(한국 날짜) */
+const kstDate = (iso: string) =>
+  new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(iso))
+    .replace(/\.\s*/g, '.')
+    .replace(/\.$/, '');
+
+/**
+ * 검색 자료 상태 문구. 모두 받아 두었으면 가장 오래된 기준일, 아니면 받는 중·실패(원인 코드)를 알린다.
+ * 받기 전에는 서버가 실시간 API 로 찾는다(느릴 수 있다).
+ */
+export function dataStatusText(items: readonly Status[], datasets: readonly DatasetName[]): string | null {
+  const mine = items.filter((i) => datasets.includes(i.dataset));
+  if (mine.length === 0) return null;
+  if (mine.every((i) => i.syncedAt)) {
+    const oldest = mine.map((i) => i.syncedAt!).sort()[0]!;
+    return `자료 기준일: ${kstDate(oldest)} (공공데이터를 받아 두고 찾습니다)`;
+  }
+  const failed = mine.find((i) => i.status === 'failed' && !i.syncedAt);
+  if (failed)
+    return `검색 자료를 아직 받지 못해 실시간으로 찾습니다(느릴 수 있음). 원인 코드: ${failed.failReason ?? 'unknown'}`;
+  return '검색 자료를 받는 중입니다. 다 받기 전에는 실시간으로 찾아 느릴 수 있습니다.';
+}

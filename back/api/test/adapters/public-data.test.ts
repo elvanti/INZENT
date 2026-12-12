@@ -77,6 +77,12 @@ describe('병원·약국 응답 해석', () => {
           openedOn: '20110309',
           doctors: 227,
           distance: null,
+          // 동기화용: 종별 코드·지역 코드·좌표(XPos = 경도, YPos = 위도)
+          clCd: '11',
+          sidoCd: '',
+          emdong: '',
+          lat: 37.61,
+          lng: 127.09,
         },
       ],
       total: 31,
@@ -175,6 +181,20 @@ describe('DataGoKrClient 요청', () => {
       throw Object.assign(new Error('aborted'), { name: 'TimeoutError' });
     }) as unknown as typeof fetch;
     await expect(new DataGoKrClient('K', timeout).searchHospitals({ name: 'a', page: 1 })).rejects.toMatchObject({ reason: 'timeout' });
+  });
+  it('동기화 목록: 쪽 크기를 그대로, 진료과목은 병원만, 질병은 코드 앞부분(SICK_CD)', async () => {
+    const h = capture(HOSPITAL_XML);
+    await new DataGoKrClient('K', h.f).listFacilities('hospital', 3, 1000, '05');
+    expect(Object.fromEntries(h.urls[0]!.searchParams)).toEqual({ serviceKey: 'K', pageNo: '3', numOfRows: '1000', dgsbjtCd: '05' });
+    const ph = capture(PHARMACY_XML);
+    await new DataGoKrClient('K', ph.f).listFacilities('pharmacy', 1, 1000, '05');
+    expect(ph.urls[0]!.searchParams.has('dgsbjtCd')).toBe(false);
+    const d = capture(DISEASE_XML);
+    await new DataGoKrClient('K', d.f).listDiseases('A', '1', 2, 1000);
+    expect(Object.fromEntries(d.urls[0]!.searchParams)).toMatchObject({ diseaseType: 'SICK_CD', searchText: 'A', sickType: '1', numOfRows: '1000', pageNo: '2' });
+    const m = capture(JSON.stringify(DRUG));
+    expect((await new DataGoKrClient('K', m.f).listDrugs(1, 100)).items[0]!.name).toBe('가짜정');
+    expect(m.urls[0]!.searchParams.has('itemName')).toBe(false);
   });
   it('본문 읽기 중 끊겨도(헤더 뒤 연결 종료) PublicDataError(network)', async () => {
     const broken = (async () => {

@@ -14658,6 +14658,57 @@
         }
       }
     },
+    "/v1/tools/reference-status": {
+      "get": {
+        "operationId": "getReferenceStatus",
+        "tags": ["tools"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "dataset": {
+                            "type": "string",
+                            "enum": ["hospital", "pharmacy", "hospital_dept", "drug", "disease"]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["idle", "running", "failed"]
+                          },
+                          "syncedAt": {
+                            "type": ["string", "null"]
+                          },
+                          "rowCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "failReason": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": ["dataset", "status", "syncedAt", "rowCount", "failReason"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/legal/documents": {
       "get": {
         "operationId": "listLegalDocuments",

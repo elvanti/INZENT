@@ -2,6 +2,7 @@
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
 import { CODEF_PUBLIC_KEY, codefPublicKeySpki, HttpCodefClient } from './adapters/codef/client.js';
 import { DataGoKrClient } from './adapters/public-data/data-go-kr.js';
+import { startPublicDataSync } from './modules/public-reference/index.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -220,6 +221,7 @@ export async function startServer(c: Config): Promise<Server> {
         }),
       )
     : formPdfDir(c.BZ_FORMS_DIR);
+  const publicData = c.BZ_DATA_GO_KR_KEY ? new DataGoKrClient(c.BZ_DATA_GO_KR_KEY) : undefined;
   const envPk = c.BZ_CODEF_PUBLIC_KEY ? codefPublicKeySpki(c.BZ_CODEF_PUBLIC_KEY) : null;
   const codefPk = envPk ?? CODEF_PUBLIC_KEY;
   const app = await buildApp({
@@ -237,7 +239,7 @@ export async function startServer(c: Config): Promise<Server> {
       objectStore,
       formPdf,
       // 조직마다 자기 팝빌 키(설정 화면). 서버 키가 없으면 팩스 자동 전송·설정이 꺼진다
-      publicData: c.BZ_DATA_GO_KR_KEY ? new DataGoKrClient(c.BZ_DATA_GO_KR_KEY) : undefined,
+      publicData,
       codef:
         c.BZ_CODEF_CLIENT_ID && c.BZ_CODEF_CLIENT_SECRET
           ? new HttpCodefClient({
@@ -259,9 +261,14 @@ export async function startServer(c: Config): Promise<Server> {
       'CODEF 공개키(BZ_CODEF_PUBLIC_KEY)가 RSA 공개키가 아니어서 저장소의 공개키를 쓴다',
     );
   await app.ready();
+  // 공공데이터 검색 자료(병원·약국·약·질병)를 API 프로세스 안에서 주기적으로 받아 둔다(0061)
+  const stopSync = publicData
+    ? startPublicDataSync({ db: store.db, client: publicData, now: Date.now, log: app.log })
+    : () => undefined;
   return {
     app,
     async close() {
+      stopSync();
       await app.close();
       await store.close();
     },

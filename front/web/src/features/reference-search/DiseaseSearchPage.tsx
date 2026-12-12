@@ -3,6 +3,7 @@ import { skipToken } from '@reduxjs/toolkit/query';
 import { Notice, PageHeader, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { useSearchDiseasesQuery } from './api';
+import { DataStatus } from './components/DataStatus';
 import { Pager, SearchForm } from './components/SearchForm';
 import styles from './components/reference-search.module.css';
 import { pageCount, searchErrorText } from './model/search';
@@ -25,6 +26,7 @@ export function DiseaseSearchPage() {
       <PageHeader title="질병코드 검색" description="병명이나 질병코드(KCD)로 찾습니다. 예: 고혈압, I10, K35" />
       <Panel as="div">
         <SearchForm id="disease-q" label="병명 또는 질병코드" placeholder="고혈압 또는 I10" onSearch={search} />
+        <DataStatus datasets={['disease']} />
       </Panel>
       {!q ? null : res.isError ? (
         <Notice role="alert" tone="danger">

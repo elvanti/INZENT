@@ -57,7 +57,28 @@ export interface FacilityQuery {
   page: number;
 }
 
+/** 동기화용 병원·약국 한 곳: 검색 결과에 지역·종별 코드·좌표를 더한 것 */
+export interface FacilityRecord extends FacilityHit {
+  clCd: string;
+  sidoCd: string;
+  emdong: string;
+  lat: number | null;
+  lng: number | null;
+}
+
 export interface PublicDataClient {
+  /**
+   * 동기화(DB 저장)용 전체 목록 한 쪽. size 는 바라는 쪽 크기이고 업체가 더 적게 줄 수 있다(부르는 쪽이 맞춘다).
+   * 병원·약국은 조건 없이, 진료과목(dept)을 주면 그 과목이 있는 병원만. 질병은 코드 첫 글자(letter)·3단/4단(sickType)으로 나눠 받는다.
+   */
+  listFacilities(
+    what: 'hospital' | 'pharmacy',
+    page: number,
+    size: number,
+    dept?: string,
+  ): Promise<SearchPage<FacilityRecord>>;
+  listDrugs(page: number, size: number): Promise<SearchPage<DrugHit>>;
+  listDiseases(letter: string, sickType: '1' | '2', page: number, size: number): Promise<SearchPage<DiseaseHit>>;
   searchDiseases(query: string, page: number): Promise<SearchPage<DiseaseHit>>;
   searchDrugs(query: string, page: number): Promise<SearchPage<DrugHit>>;
   searchHospitals(query: FacilityQuery): Promise<SearchPage<FacilityHit>>;
@@ -76,6 +97,7 @@ const DRUG_URL = 'https://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbE
 const HOSPITAL_URL = 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList';
 const PHARMACY_URL = 'https://apis.data.go.kr/B551182/pharmacyInfoService/getParmacyBasisList';
 export const PAGE_SIZE = 20;
+const BULK_TIMEOUT_MS = 120_000;
 
 const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const unxml = (s: string) =>
@@ -101,7 +123,7 @@ export function parseDiseaseXml(xml: string): SearchPage<DiseaseHit> {
 }
 
 /** 병원·약국 응답(XML) → 결과. what 은 오류 원인 코드 앞머리(hospital·pharmacy) */
-export function parseFacilityXml(xml: string, what: string): SearchPage<FacilityHit> {
+export function parseFacilityXml(xml: string, what: string): SearchPage<FacilityRecord> {
   // 키 오류 등 게이트웨이 오류는 OpenAPI_ServiceResponse 의 returnReasonCode 로 온다
   const code = tag(xml, 'resultCode') || tag(xml, 'returnReasonCode');
   if (code && code !== '00') throw new PublicDataError(`${what}_${code}`);
@@ -111,6 +133,7 @@ export function parseFacilityXml(xml: string, what: string): SearchPage<Facility
       const it = m[1]!;
       const doctors = tag(it, 'drTotCnt');
       const distance = tag(it, 'distance');
+      const num = (v: string) => (v && Number.isFinite(Number(v)) ? Number(v) : null);
       return {
         id: tag(it, 'ykiho'),
         name: tag(it, 'yadmNm'),
@@ -122,6 +145,12 @@ export function parseFacilityXml(xml: string, what: string): SearchPage<Facility
         openedOn: tag(it, 'estbDd'),
         doctors: doctors && Number.isFinite(Number(doctors)) ? Number(doctors) : null,
         distance: distance && Number.isFinite(Number(distance)) ? Math.round(Number(distance)) : null,
+        clCd: tag(it, 'clCd'),
+        sidoCd: tag(it, 'sidoCd'),
+        emdong: tag(it, 'emdongNm'),
+        // 업체 좌표: XPos = 경도, YPos = 위도(응답 태그는 대문자로 시작)
+        lat: num(tag(it, 'YPos') || tag(it, 'yPos')),
+        lng: num(tag(it, 'XPos') || tag(it, 'xPos')),
       };
     })
     .filter((f) => f.id && f.name);
@@ -184,12 +213,12 @@ export class DataGoKrClient implements PublicDataClient {
     private readonly timeoutMs = 30_000,
   ) {}
 
-  private async get(url: string, params: Record<string, string>): Promise<Response> {
+  private async get(url: string, params: Record<string, string>, timeoutMs = this.timeoutMs): Promise<Response> {
     const u = new URL(url);
     for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
     let res: Response;
     try {
-      res = await this.fetchImpl(u, { signal: AbortSignal.timeout(this.timeoutMs) });
+      res = await this.fetchImpl(u, { signal: AbortSignal.timeout(timeoutMs) });
     } catch (e) {
       throw new PublicDataError(networkReason(e));
     }
@@ -209,27 +238,49 @@ export class DataGoKrClient implements PublicDataClient {
   async searchDiseases(query: string, page: number): Promise<SearchPage<DiseaseHit>> {
     const byCode = looksLikeKcd(query);
     const q = byCode ? query.trim().toUpperCase().replace('.', '') : query.trim();
-    const res = await this.get(DISEASE_URL, {
-      serviceKey: this.serviceKey,
-      pageNo: String(page),
-      numOfRows: String(PAGE_SIZE),
-      // 3자리 코드는 3단 상병(대표 병명), 그 밖은 4단 상병(세부 병명)
-      sickType: byCode && q.length === 3 ? '1' : '2',
-      medTp: '1',
-      diseaseType: byCode ? 'SICK_CD' : 'SICK_NM',
-      searchText: q,
-    });
+    // 3자리 코드는 3단 상병(대표 병명), 그 밖은 4단 상병(세부 병명)
+    return this.diseases(byCode ? 'SICK_CD' : 'SICK_NM', q, byCode && q.length === 3 ? '1' : '2', page, PAGE_SIZE);
+  }
+
+  private async diseases(
+    by: 'SICK_CD' | 'SICK_NM',
+    q: string,
+    sickType: '1' | '2',
+    page: number,
+    size: number,
+    timeoutMs?: number,
+  ): Promise<SearchPage<DiseaseHit>> {
+    const res = await this.get(
+      DISEASE_URL,
+      {
+        serviceKey: this.serviceKey,
+        pageNo: String(page),
+        numOfRows: String(size),
+        sickType,
+        medTp: '1',
+        diseaseType: by,
+        searchText: q,
+      },
+      timeoutMs,
+    );
     return parseDiseaseXml(await this.text(res));
   }
 
-  async searchDrugs(query: string, page: number): Promise<SearchPage<DrugHit>> {
-    const res = await this.get(DRUG_URL, {
-      ServiceKey: this.serviceKey,
-      pageNo: String(page),
-      numOfRows: String(PAGE_SIZE),
-      itemName: query.trim(),
-      type: 'json',
-    });
+  searchDrugs(query: string, page: number): Promise<SearchPage<DrugHit>> {
+    return this.drugs({ itemName: query.trim() }, page, PAGE_SIZE);
+  }
+
+  private async drugs(
+    filter: Record<string, string>,
+    page: number,
+    size: number,
+    timeoutMs?: number,
+  ): Promise<SearchPage<DrugHit>> {
+    const res = await this.get(
+      DRUG_URL,
+      { ServiceKey: this.serviceKey, pageNo: String(page), numOfRows: String(size), ...filter, type: 'json' },
+      timeoutMs,
+    );
     const body = await this.text(res);
     // 키 오류 등은 json 을 달라고 해도 XML 오류 본문으로 온다
     if (body.trimStart().startsWith('<')) {
@@ -244,11 +295,17 @@ export class DataGoKrClient implements PublicDataClient {
     }
   }
 
-  private async facilities(url: string, what: string, q: FacilityQuery): Promise<SearchPage<FacilityHit>> {
+  private async facilities(
+    url: string,
+    what: string,
+    q: FacilityQuery,
+    size = PAGE_SIZE,
+    timeoutMs?: number,
+  ): Promise<SearchPage<FacilityRecord>> {
     const params: Record<string, string> = {
       serviceKey: this.serviceKey,
       pageNo: String(q.page),
-      numOfRows: String(PAGE_SIZE),
+      numOfRows: String(size),
     };
     if (q.name) params.yadmNm = q.name.trim();
     if (q.sido) params.sidoCd = q.sido;
@@ -261,7 +318,7 @@ export class DataGoKrClient implements PublicDataClient {
       params.yPos = q.near.lat.toFixed(6);
       params.radius = String(q.near.radius);
     }
-    return parseFacilityXml(await this.text(await this.get(url, params)), what);
+    return parseFacilityXml(await this.text(await this.get(url, params, timeoutMs)), what);
   }
 
   searchHospitals(q: FacilityQuery): Promise<SearchPage<FacilityHit>> {
@@ -271,5 +328,24 @@ export class DataGoKrClient implements PublicDataClient {
   searchPharmacies(q: FacilityQuery): Promise<SearchPage<FacilityHit>> {
     // 약국 목록은 종별·진료과목을 받지 않는다
     return this.facilities(PHARMACY_URL, 'pharmacy', { ...q, kind: undefined, dept: undefined });
+  }
+
+  // 동기화용 전체 목록: 한 쪽이 크니 기다리는 시간을 늘린다(사용자 요청이 아니라 백그라운드라 nginx 한도와 상관없다)
+  listFacilities(
+    what: 'hospital' | 'pharmacy',
+    page: number,
+    size: number,
+    dept?: string,
+  ): Promise<SearchPage<FacilityRecord>> {
+    const url = what === 'hospital' ? HOSPITAL_URL : PHARMACY_URL;
+    return this.facilities(url, what, { page, dept: what === 'hospital' ? dept : undefined }, size, BULK_TIMEOUT_MS);
+  }
+
+  listDrugs(page: number, size: number): Promise<SearchPage<DrugHit>> {
+    return this.drugs({}, page, size, BULK_TIMEOUT_MS);
+  }
+
+  listDiseases(letter: string, sickType: '1' | '2', page: number, size: number): Promise<SearchPage<DiseaseHit>> {
+    return this.diseases('SICK_CD', letter, sickType, page, size, BULK_TIMEOUT_MS);
   }
 }
