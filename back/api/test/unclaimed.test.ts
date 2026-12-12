@@ -77,7 +77,7 @@ describe('미청구 조회 링크', () => {
     await t.pg.query(`insert into app.coupon_wallet (tenant_id, user_id, balance) values ($1, $2, 1)`, [tenantId, P.userId]);
     const r = await call('POST', `/customers/${customerId}/unclaimed-links`);
     expect(r.statusCode).toBe(201);
-    expect((await call('GET', '/coupons')).json()).toEqual({ balance: 1, reserved: 1, pool: null, members: null });
+    expect((await call('GET', '/coupons')).json()).toEqual({ balance: 1, reserved: 1, pool: null, members: null, testCharge: false });
     expect(r.json().link.startsWith('https://app.example.com/unclaimed#t=')).toBe(true);
     expect(r.headers['cache-control']).toBe('no-store');
     token = tokenOf(r.json().link);
