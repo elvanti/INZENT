@@ -410,11 +410,11 @@ describe('쿠폰', () => {
     await waitFor(() => expect(make.disabled).toBe(false));
     fireEvent.click(make);
     const dialog = await screen.findByRole('dialog', { name: '조회 링크' });
-    fireEvent.click(await within(dialog).findByRole('button', { name: '테스트 충전 100장' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: '테스트 충전 1장' }));
     await waitFor(() =>
-      expect(within(dialog).getByLabelText('쿠폰').textContent).toBe('쿠폰 100장 · 새로 보낼 수 있는 링크 100개'),
+      expect(within(dialog).getByLabelText('쿠폰').textContent).toBe('쿠폰 1장 · 새로 보낼 수 있는 링크 1개'),
     );
-    expect(api.calls.find((c) => c.key === 'POST /v1/coupons/test-charge')?.body).toEqual({ quantity: 100 });
+    expect(api.calls.find((c) => c.key === 'POST /v1/coupons/test-charge')?.body).toEqual({ quantity: 1 });
   });
 });
 

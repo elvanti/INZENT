@@ -3,7 +3,7 @@ import page from '@inzent/ui/styles/page.module.css';
 import { useGetCouponsQuery, useTestChargeCouponsMutation } from '../api';
 
 /** 테스트 충전 한 번에 채우는 장수(서버 최대 1000) */
-export const TEST_CHARGE_QTY = 100;
+export const TEST_CHARGE_QTY = 1;
 
 /**
  * 조회 링크 창의 쿠폰 한 줄. 링크 1개(내보험다보여 + 심평원) = 1장이고, 고객이 조회를 끝내 제출할 때 빠진다.
