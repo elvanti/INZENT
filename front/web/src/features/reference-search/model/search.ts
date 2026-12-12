@@ -13,7 +13,7 @@ export function searchErrorText(e: unknown): string {
   return message;
 }
 
-export type DatasetName = 'hospital' | 'pharmacy' | 'hospital_dept' | 'hira_detail' | 'disease' | 'drug_product';
+export type DatasetName = 'hospital' | 'pharmacy' | 'hospital_dept' | 'hira_detail' | 'disease' | 'drug_product' | 'drug_info';
 type Status = { dataset: DatasetName; source: string };
 
 /** 자료 폴더 이름의 기준월·일 → 'YYYY.MM'·'YYYY.MM.DD' (facility-2026-09, kcd-20260331) */

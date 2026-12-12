@@ -21,6 +21,7 @@ export const FILE_DATASETS = [
   'hira_detail',
   'disease',
   'drug_product',
+  'drug_info',
 ] as const;
 export type FileDataset = (typeof FILE_DATASETS)[number];
 

@@ -15046,7 +15046,15 @@
                         "properties": {
                           "dataset": {
                             "type": "string",
-                            "enum": ["hospital", "pharmacy", "hospital_dept", "hira_detail", "disease", "drug_product"]
+                            "enum": [
+                              "hospital",
+                              "pharmacy",
+                              "hospital_dept",
+                              "hira_detail",
+                              "disease",
+                              "drug_product",
+                              "drug_info"
+                            ]
                           },
                           "source": {
                             "type": "string"

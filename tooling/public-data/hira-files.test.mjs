@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { detailOf, hhmm, parseCsv, records, transitOf } from './hira-files.mjs';
+import { parsePage } from './easy-drug-download.mjs';
+import { detailOf, easyDrugOf, hhmm, parseCsv, records, transitOf } from './hira-files.mjs';
 
 describe('심평원 상세정보 파일 변환', () => {
   it('CSV 따옴표 안의 쉼표·줄바꿈·"" 를 지킨다', () => {
@@ -46,5 +47,45 @@ describe('심평원 상세정보 파일 변환', () => {
       distance: '',
       note: '',
     });
+  });
+});
+
+describe('e약은요', () => {
+  const raw = {
+    itemSeq: 197000040,
+    itemName: '가짜정',
+    entpName: '가짜제약',
+    efcyQesitm: '<p>이 약은 두통에&nbsp;사용합니다.</p>',
+    useMethodQesitm: '1회 1정',
+    atpnWarnQesitm: null,
+    atpnQesitm: '',
+    intrcQesitm: undefined,
+    seQesitm: '졸음',
+    depositMethodQesitm: '실온',
+  };
+  it('API 한 건을 DB 모양으로: 숫자 코드는 글자로, 태그·&nbsp; 는 지우고 빈 칸은 빈 글자', () => {
+    expect(easyDrugOf(raw)).toEqual({
+      itemSeq: '197000040',
+      name: '가짜정',
+      company: '가짜제약',
+      efficacy: '이 약은 두통에 사용합니다.',
+      usage: '1회 1정',
+      warning: '',
+      caution: '',
+      interaction: '',
+      sideEffect: '졸음',
+      storage: '실온',
+    });
+  });
+  it('응답: items 배열·{ item } 두 꼴, 오류 코드는 원인 코드로(키는 싣지 않는다)', () => {
+    const ok = (items) => JSON.stringify({ header: { resultCode: '00' }, body: { totalCount: 4700, items } });
+    expect(parsePage(ok([raw]))).toEqual({ items: [raw], total: 4700 });
+    expect(parsePage(ok({ item: raw })).items).toHaveLength(1);
+    expect(() =>
+      parsePage('<OpenAPI_ServiceResponse><returnReasonCode>30</returnReasonCode></OpenAPI_ServiceResponse>'),
+    ).toThrow(/원인 코드 30/);
+    expect(() => parsePage(JSON.stringify({ header: { resultCode: '22', resultMsg: '한도 초과' } }))).toThrow(
+      /22: 한도 초과/,
+    );
   });
 });

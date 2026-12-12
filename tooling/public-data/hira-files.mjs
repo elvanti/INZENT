@@ -5,14 +5,16 @@
 //  · dept: 병원 진료과목 마스터(요양기호, '내과|정형외과(2)') → dept-<기준월>/dept.jsonl.gz (0064). 과목 이름→코드는 seed:import 가 바꾼다.
 //  · facility: 병원정보서비스·약국정보서비스(기본목록) → facility-<기준월>/{hospital,pharmacy}.jsonl.gz (0065)
 //  · drug: 의약품 검색용 마스터(품목기준코드·제품명·업체·전문/일반·제형·ATC) → drug-<기준일>/drug.jsonl.gz (0064)
+//  · easy: e약은요 설명(easy-drug-download.mjs 로 받은 JSON) → easy-<기준일>/drug_info.jsonl.gz (0067)
 //
 //   node tooling/public-data/hira-files.mjs detail <YYYY-MM> <세부정보.csv> <교통정보.csv> <전문병원지정분야.csv>
 //   node tooling/public-data/hira-files.mjs disease <YYYYMMDD> <상병마스터.csv>
 //   node tooling/public-data/hira-files.mjs dept <YYYY-MM> <진료과목마스터.csv>
 //   node tooling/public-data/hira-files.mjs drug <YYYYMMDD> <의약품검색용마스터.csv>
 //   node tooling/public-data/hira-files.mjs facility <YYYY-MM> <병원정보서비스.csv> <약국정보서비스.csv>
+//   node tooling/public-data/hira-files.mjs easy <YYYYMMDD> <e약은요.json.gz>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 /** 따옴표를 지키는 CSV 읽기(칸 안의 쉼표·줄바꿈·"" 처리) */
@@ -177,6 +179,23 @@ export function drugOf(r) {
   };
 }
 
+/** e약은요 API 한 건 → DB(ref.drug_info) 모양. 설명 칸에 섞인 HTML 태그는 지운다 */
+export function easyDrugOf(r) {
+  const t = (v) => clean(typeof v === 'string' ? v.replace(/<[^>]+>/g, ' ') : '');
+  return {
+    itemSeq: t(String(r.itemSeq ?? '')),
+    name: t(r.itemName),
+    company: t(r.entpName),
+    efficacy: t(r.efcyQesitm),
+    usage: t(r.useMethodQesitm),
+    warning: t(r.atpnWarnQesitm),
+    caution: t(r.atpnQesitm),
+    interaction: t(r.intrcQesitm),
+    sideEffect: t(r.seQesitm),
+    storage: t(r.depositMethodQesitm),
+  };
+}
+
 const num = (v) => {
   const n = Number(clean(v));
   return clean(v) !== '' && Number.isFinite(n) ? n : null;
@@ -213,7 +232,8 @@ const usage = () => {
       '      node tooling/public-data/hira-files.mjs disease <YYYYMMDD> <상병마스터.csv>\n' +
       '      node tooling/public-data/hira-files.mjs dept <YYYY-MM> <진료과목마스터.csv>\n' +
       '      node tooling/public-data/hira-files.mjs drug <YYYYMMDD> <의약품검색용마스터.csv>\n' +
-      '      node tooling/public-data/hira-files.mjs facility <YYYY-MM> <병원정보서비스.csv> <약국정보서비스.csv>',
+      '      node tooling/public-data/hira-files.mjs facility <YYYY-MM> <병원정보서비스.csv> <약국정보서비스.csv>\n' +
+      '      node tooling/public-data/hira-files.mjs easy <YYYYMMDD> <e약은요.json.gz>',
   );
   process.exit(2);
 };
@@ -263,6 +283,14 @@ function main([what, stamp, ...files]) {
     writeFileSync(out + 'hospital.jsonl.gz', jsonl(hospital));
     writeFileSync(out + 'pharmacy.jsonl.gz', jsonl(pharmacy));
     console.log(JSON.stringify({ out, hospital: hospital.length, pharmacy: pharmacy.length }));
+  } else if (what === 'easy') {
+    if (!/^\d{8}$/.test(stamp ?? '') || !files[0]) usage();
+    const buf = readFileSync(files[0]);
+    const { items } = JSON.parse((files[0].endsWith('.gz') ? gunzipSync(buf) : buf).toString('utf8'));
+    const drugs = uniq(items.map(easyDrugOf), (r) => r.itemSeq).filter((r) => r.itemSeq && r.name);
+    const out = outDir(`easy-${stamp}`);
+    writeFileSync(out + 'drug_info.jsonl.gz', jsonl(drugs));
+    console.log(JSON.stringify({ out, drug_info: drugs.length }));
   } else usage();
 }
 

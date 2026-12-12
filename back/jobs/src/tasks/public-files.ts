@@ -4,6 +4,7 @@
 //  · dept-<기준월>/ 병원 진료과목(0064). 거르기용 코드 표와 보일 원문을 바꾼다
 //  · drug-<기준일>/ 의약품 제품 목록(0064)
 //  · facility-<기준월>/ 병원·약국 기본목록(0065). 기록은 hospital·pharmacy 두 줄로 남긴다
+//  · easy-<기준일>/ e약은요 약 설명(0067). 사람이 한 번 받아 둔 파일이다
 // 검색(API)은 ref.public_file_import 에 기록된 자료만 쓴다. 외부 API 로 받는 자료는 없다(0066).
 // seed:import 가 함께 돌린다(마이그레이터 연결, ref 쓰기는 앱 역할에 없다). 종류마다 가장 최근 폴더 하나만 보고,
 // DB 에 넣은 폴더 이름과 같으면 건너뛴다. 다르면 한 트랜잭션에서 통째로 바꾼다(도중 실패면 예전 자료 그대로).
@@ -20,6 +21,7 @@ const SOURCES = {
   hospital_dept: /^dept-\d{4}-\d{2}$/,
   drug_product: /^drug-\d{8}$/,
   facility: /^facility-\d{4}-\d{2}$/,
+  drug_info: /^easy-\d{8}$/,
 } as const;
 type FileDataset = keyof typeof SOURCES;
 /** ref.public_file_import 에 남기는 이름(기본목록은 hospital·pharmacy 두 줄로 남기고 그 hospital 로 찾는다) */
@@ -29,6 +31,7 @@ const RECORDED_AS: Record<FileDataset, string> = {
   hospital_dept: 'hospital_dept',
   drug_product: 'drug_product',
   facility: 'hospital',
+  drug_info: 'drug_info',
 };
 const BATCH = 2000;
 
@@ -91,6 +94,7 @@ export async function importPublicFiles(db: Sql, dataDir: string): Promise<Publi
     hospital_dept: await importOne(db, dataDir, 'hospital_dept'),
     drug_product: await importOne(db, dataDir, 'drug_product'),
     facility: await importOne(db, dataDir, 'facility'),
+    drug_info: await importOne(db, dataDir, 'drug_info'),
   };
 }
 
@@ -115,6 +119,8 @@ async function importOne(db: Sql, dataDir: string, dataset: FileDataset): Promis
       return importDetail(db, dir, source);
     case 'facility':
       return importFacilities(db, dir, source);
+    case 'drug_info':
+      return importDrugInfo(db, dir, source);
   }
 }
 
@@ -212,6 +218,35 @@ async function importDrugs(db: Sql, dir: string, source: string): Promise<Public
     await recordImport(db, 'drug_product', source, rows.length);
   });
   return { status: 'imported', source, drug: rows.length };
+}
+
+async function importDrugInfo(db: Sql, dir: string, source: string): Promise<PublicFileReport> {
+  const rows = readJsonl(join(dir, 'drug_info.jsonl.gz')).map((r) => ({
+    item_seq: str(r.itemSeq),
+    name: str(r.name),
+    company: str(r.company),
+    efficacy: str(r.efficacy),
+    usage: str(r.usage),
+    warning: str(r.warning),
+    caution: str(r.caution),
+    interaction: str(r.interaction),
+    side_effect: str(r.sideEffect),
+    storage: str(r.storage),
+  }));
+  if (rows.some((r) => !r.item_seq || !r.name)) throw new PublicFilesError(`${source}: 코드·이름이 빈 줄이 있다`);
+  // e약은요는 공급 실적이 있는 일반의약품만이라 몇천 건이다
+  if (rows.length < 1000) throw new PublicFilesError(`${source}: 약 설명이 ${rows.length}개뿐이다`);
+  await inTx(db, async () => {
+    await db.query('delete from ref.drug_info');
+    await insertJson(
+      db,
+      rows,
+      `insert into ref.drug_info
+         select * from jsonb_populate_recordset(null::ref.drug_info, $1::jsonb) on conflict do nothing`,
+    );
+    await recordImport(db, 'drug_info', source, rows.length);
+  });
+  return { status: 'imported', source, drug_info: rows.length };
 }
 
 async function importDiseases(db: Sql, dir: string, source: string): Promise<PublicFileReport> {

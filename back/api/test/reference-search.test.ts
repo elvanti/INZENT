@@ -58,7 +58,8 @@ describe('자료를 넣은 뒤: DB 에서 찾는다', () => {
         ('I10', '본태성(일차성) 고혈압', '가짜다른이름'), ('A000', '가짜콜레라', ''), ('A001', '가짜콜레라2', '');
       insert into ref.public_file_import (dataset, source, row_count) values
         ('hospital', 'facility-2026-09', 3), ('pharmacy', 'facility-2026-09', 1), ('hospital_dept', 'dept-2026-09', 1),
-        ('hira_detail', 'hira-2026-09', 1), ('disease', 'kcd-20260331', 3), ('drug_product', 'drug-20261130', 2);`);
+        ('hira_detail', 'hira-2026-09', 1), ('disease', 'kcd-20260331', 3), ('drug_product', 'drug-20261130', 2),
+        ('drug_info', 'easy-20261212', 1);`);
     forget();
   });
 
@@ -133,7 +134,8 @@ describe('자료를 넣은 뒤: DB 에서 찾는다', () => {
       importedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       rowCount: 3,
     });
-    expect(items).toHaveLength(6);
+    expect(items).toContainEqual(expect.objectContaining({ dataset: 'drug_info', source: 'easy-20261212' }));
+    expect(items).toHaveLength(7);
   });
 
   it('진료과목 자료가 없으면 과목으로 좁힌 검색만 503', async () => {

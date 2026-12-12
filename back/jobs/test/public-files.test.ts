@@ -62,6 +62,7 @@ describe('공공데이터 파일 자료 넣기(0062)', () => {
       hospital_dept: { status: 'none' },
       drug_product: { status: 'none' },
       facility: { status: 'none' },
+      drug_info: { status: 'none' },
     });
   });
 
@@ -230,5 +231,35 @@ describe('공공데이터 파일 자료 넣기(0062)', () => {
       ).rows,
     ).toEqual([{ dataset: 'hospital' }, { dataset: 'pharmacy' }]);
     expect((await importPublicFiles(pg, root)).facility).toEqual({ status: 'unchanged', source: 'facility-2026-09' });
+  });
+
+  it('e약은요 설명(easy-<기준일>): 통째로 바꾸고 drug_info 로 기록한다, 너무 적으면 바꾸지 않는다', async () => {
+    await pg.query(`insert into ref.drug_info (item_seq, name) values ('OLD', '예전가짜약')`);
+    write('easy-20261201', { drug_info: [{ itemSeq: 'X', name: '가짜' }] });
+    await expect(importPublicFiles(pg, root)).rejects.toThrow(/약 설명이 1개뿐/);
+    expect(await count('drug_info')).toBe(1);
+    const rows = Array.from({ length: 1_000 }, (_, i) => ({
+      itemSeq: `E${i}`,
+      name: `가짜일반약${i}`,
+      company: '가짜제약',
+      efficacy: i === 0 ? '두통에 쓴다' : '',
+      usage: '',
+      warning: '',
+      caution: '',
+      interaction: '',
+      sideEffect: i === 0 ? '졸릴 수 있다' : '',
+      storage: '',
+    }));
+    write('easy-20261212', { drug_info: rows });
+    expect((await importPublicFiles(pg, root)).drug_info).toEqual({
+      status: 'imported',
+      source: 'easy-20261212',
+      drug_info: 1_000,
+    });
+    expect(await count('drug_info')).toBe(1_000);
+    expect(
+      (await pg.query(`select efficacy, side_effect from ref.drug_info where item_seq = 'E0'`)).rows,
+    ).toEqual([{ efficacy: '두통에 쓴다', side_effect: '졸릴 수 있다' }]);
+    expect((await importPublicFiles(pg, root)).drug_info).toEqual({ status: 'unchanged', source: 'easy-20261212' });
   });
 });
