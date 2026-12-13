@@ -11,6 +11,7 @@ import {
   usePurchaseCouponsMutation,
 } from './api';
 import styles from './components/purchase.module.css';
+import { CouponDevSendSection } from './components/CouponDevSendSection';
 import { canBuyCoupons, paidText, perCoupon, purchaseErrorText, won } from './model/bundles';
 
 export interface PurchaseResult {
@@ -112,6 +113,7 @@ export function CouponPurchasePage() {
             {chosen ? `${won(chosen.priceKrw)} 결제하기` : '결제하기'}
           </Button>
         </div>
+        {coupons.data?.devSend ? <CouponDevSendSection /> : null}
         <Panel title="구매 내역">
           {orders.data?.items.length ? (
             <div className={page.tableWrap}>

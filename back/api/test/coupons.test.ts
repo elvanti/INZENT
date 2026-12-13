@@ -36,6 +36,7 @@ describe('쿠폰', () => {
       pool: null,
       members: null,
       testCharge: false,
+      devSend: false,
     });
     const after = (await call('GET', '/coupons', ownerToken)).json();
     expect(after.members.find((m: { userId: string }) => m.userId === P.userId).balance).toBe(3);
@@ -51,12 +52,16 @@ describe('쿠폰', () => {
     expect((await call('GET', '/coupons', ownerToken)).json().pool).toBe(7);
   });
 
-  it('테스트 충전: 꺼져 있으면(운영) 404, 켜면(개발·스테이징) 내 몫이 결제 없이 늘고 화면에 알린다', async () => {
+  it('테스트 충전: 꺼져 있으면(운영) 404, 켜면(개발·스테이징) 개발자 계정(0072)만 결제 없이 내 몫을 채운다', async () => {
+    await t.pg.query(`update app.app_user set developer = true where id = $1`, [P.userId]);
     const off = await call('POST', '/coupons/test-charge', P.fresh, { quantity: 10 });
     expect(off.statusCode).toBe(404);
     t.deps.couponTestCharge = true;
     try {
-      expect((await call('GET', '/coupons', P.fresh)).json()).toMatchObject({ balance: 3, testCharge: true });
+      // 개발자가 아닌 대표는 화면에 버튼이 없고, 불러도 없는 기능이다
+      expect((await call('GET', '/coupons', ownerToken)).json()).toMatchObject({ testCharge: false, devSend: false });
+      expect((await call('POST', '/coupons/test-charge', ownerToken, { quantity: 1 })).statusCode).toBe(404);
+      expect((await call('GET', '/coupons', P.fresh)).json()).toMatchObject({ balance: 3, testCharge: true, devSend: true });
       const on = await call('POST', '/coupons/test-charge', P.fresh, { quantity: 100 });
       expect([on.statusCode, on.json()]).toEqual([200, { balance: 103 }]);
       expect((await call('POST', '/coupons/test-charge', P.fresh, { quantity: 1001 })).statusCode).toBe(400);
@@ -65,6 +70,46 @@ describe('쿠폰', () => {
       t.deps.couponTestCharge = undefined;
     }
     expect((await call('GET', '/coupons', P.fresh)).json()).toMatchObject({ balance: 103, testCharge: false });
+  });
+
+  it('개발자 쿠폰 보내기: 이메일로 찾아 그 사람 몫에 넣는다. 운영이거나 개발자가 아니면 404', async () => {
+    const email = (
+      await t.pg.query<{ e: string }>(
+        `select u.email::text e from app.app_user u join app.membership m on m.user_id = u.id
+          where m.tenant_id = $1 and m.role = 'owner'`,
+        [tenantId],
+      )
+    ).rows[0]!.e;
+    const q = `/coupons/dev/targets?email=${encodeURIComponent(email)}`;
+    expect((await call('GET', q, P.fresh)).statusCode).toBe(404); // 운영(꺼짐)
+    t.deps.couponTestCharge = true;
+    try {
+      const found = await call('GET', q, P.fresh);
+      expect(found.statusCode).toBe(200);
+      const [target] = found.json().items;
+      expect(target).toMatchObject({ tenantId, role: 'owner', balance: 0 });
+      const sent = await call('POST', '/coupons/dev/send', P.fresh, {
+        tenantId,
+        userId: target.userId,
+        quantity: 7,
+        memo: '시험',
+      });
+      expect([sent.statusCode, sent.json()]).toEqual([200, { balance: 7 }]);
+      expect((await call('GET', '/coupons', ownerToken)).json().balance).toBe(7);
+      const stranger = await call('POST', '/coupons/dev/send', P.fresh, {
+        tenantId,
+        userId: crypto.randomUUID(),
+        quantity: 1,
+      });
+      expect([stranger.statusCode, stranger.json().error.code]).toEqual([400, 'coupon_member_invalid']);
+      // 개발자가 아닌 대표는 찾지도 보내지도 못한다
+      expect((await call('GET', q, ownerToken)).statusCode).toBe(404);
+      const byOwner = await call('POST', '/coupons/dev/send', ownerToken, { tenantId, userId: P.userId, quantity: 1 });
+      expect(byOwner.statusCode).toBe(404);
+      expect((await call('GET', '/coupons/dev/targets?email=nobody%40x.com', P.fresh)).json()).toEqual({ items: [] });
+    } finally {
+      t.deps.couponTestCharge = undefined;
+    }
   });
 
   it('테스트 충전은 BZ_ENV 개발·테스트·스테이징만 열고 운영은 닫는다', () => {

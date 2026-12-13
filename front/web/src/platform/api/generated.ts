@@ -407,6 +407,17 @@ const injectedRtkApi = api.injectEndpoints({
     testChargeCoupons: build.mutation<TestChargeCouponsApiResponse, TestChargeCouponsApiArg>({
       query: (queryArg) => ({ url: `/v1/coupons/test-charge`, method: 'POST', body: queryArg.body }),
     }),
+    getCouponDevTargets: build.query<GetCouponDevTargetsApiResponse, GetCouponDevTargetsApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/coupons/dev/targets`,
+        params: {
+          email: queryArg.email,
+        },
+      }),
+    }),
+    sendCouponsAsDeveloper: build.mutation<SendCouponsAsDeveloperApiResponse, SendCouponsAsDeveloperApiArg>({
+      query: (queryArg) => ({ url: `/v1/coupons/dev/send`, method: 'POST', body: queryArg.body }),
+    }),
     getCouponBundles: build.query<GetCouponBundlesApiResponse, GetCouponBundlesApiArg>({
       query: () => ({ url: `/v1/coupons/bundles` }),
     }),
@@ -2836,6 +2847,7 @@ export type GetCouponsApiResponse = /** status 200 Default Response */ {
       }[]
     | null;
   testCharge: boolean;
+  devSend: boolean;
 };
 export type GetCouponsApiArg = void;
 export type DistributeCouponsApiResponse = /** status 200 Default Response */ {
@@ -2853,6 +2865,31 @@ export type TestChargeCouponsApiResponse = /** status 200 Default Response */ {
 export type TestChargeCouponsApiArg = {
   body: {
     quantity: number;
+  };
+};
+export type GetCouponDevTargetsApiResponse = /** status 200 Default Response */ {
+  items: {
+    tenantId: string;
+    tenantName: string;
+    tenantKind: string;
+    userId: string;
+    userName: string;
+    role: string;
+    balance: number;
+  }[];
+};
+export type GetCouponDevTargetsApiArg = {
+  email: string;
+};
+export type SendCouponsAsDeveloperApiResponse = /** status 200 Default Response */ {
+  balance: number;
+};
+export type SendCouponsAsDeveloperApiArg = {
+  body: {
+    tenantId: string;
+    userId: string;
+    quantity: number;
+    memo?: string;
   };
 };
 export type GetCouponBundlesApiResponse = /** status 200 Default Response */ {

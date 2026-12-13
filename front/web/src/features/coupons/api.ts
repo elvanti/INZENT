@@ -10,6 +10,8 @@ export const couponApi = generatedApi.enhanceEndpoints({
     getCouponBundles: {},
     getCouponOrders: { providesTags: ['CouponOrder'], keepUnusedDataFor: 0 },
     purchaseCoupons: { invalidatesTags: ['Coupon', 'CouponOrder'] },
+    getCouponDevTargets: { keepUnusedDataFor: 0 },
+    sendCouponsAsDeveloper: { invalidatesTags: ['Coupon'] },
   },
 });
 
@@ -20,4 +22,6 @@ export const {
   useGetCouponBundlesQuery,
   useGetCouponOrdersQuery,
   usePurchaseCouponsMutation,
+  useLazyGetCouponDevTargetsQuery,
+  useSendCouponsAsDeveloperMutation,
 } = couponApi;

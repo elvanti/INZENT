@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectPgError, freshDb, SLOW, type TestDb } from './harness';
-import { ctx, inTenant, OB, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
+import { AA, ctx, inTenant, OB, PA, SA, SEED_M2, TA, TB } from './fixtures-m2';
 import { invariantViolations } from './invariants';
 
 // 0070: 쿠폰 테스트 충전. 결제 전까지 개발·스테이징에서 설계사가 자기 몫을 직접 채운다(운영 거절은 API 몫)
@@ -9,6 +9,8 @@ let t: TestDb;
 beforeAll(async () => {
   t = await freshDb();
   await t.pg.exec(SEED_M2);
+  // 0072: 테스트 충전은 개발자만. AA 는 개발자가 아니다
+  await t.pg.query(`update app.app_user set developer = true where id in ($1, $2, $3)`, [PA, OB, SA]);
 }, 60_000);
 afterAll(async () => {
   await t.pg.close();
@@ -41,6 +43,10 @@ describe('0070 쿠폰 테스트 충전', () => {
       [TA],
     );
     expect(a.rows[0]!.n).toBe(2);
+  });
+
+  it('개발자가 아니면(0072) 못 채운다', SLOW, async () => {
+    await expectPgError(charge(TA, AA, 'admin', 1), '42501');
   });
 
   it('보조자는 못 채우고, 수량은 1..1000', SLOW, async () => {

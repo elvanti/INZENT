@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 import { paidText, perCoupon } from '../src/features/coupons/model/bundles';
 
@@ -70,6 +70,55 @@ describe('/coupons', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: '9,900원 결제하기' }).hasAttribute('disabled')).toBe(true),
     );
+  });
+
+  it('개발자 계정(서버가 devSend 를 알려 줄 때)만 다른 계정에 쿠폰을 보낸다', async () => {
+    as('owner');
+    const f = fakeApi({
+      'GET /v1/me/features': () => [200, { features: {} }],
+      'GET /v1/coupons/bundles': () => [200, { items: BUNDLES, payment: 'test' }],
+      'GET /v1/coupons': () => [200, { balance: 0, reserved: 0, pool: null, members: null, testCharge: true, devSend: true }],
+      'GET /v1/coupons/orders': () => [200, { items: [] }],
+      'GET /v1/coupons/dev/targets?email=pa%40x.com': () => [
+        200,
+        {
+          items: [
+            {
+              tenantId: T1,
+              tenantName: '지점',
+              tenantKind: 'org',
+              userId: '00000000-0000-4000-8000-0000000000a3',
+              userName: '박설계',
+              role: 'planner',
+              balance: 0,
+            },
+          ],
+        },
+      ],
+      'POST /v1/coupons/dev/send': () => [200, { balance: 5 }],
+    });
+    renderApp('/coupons');
+    const panel = await screen.findByRole('region', { name: '쿠폰 보내기(개발자)' });
+    fireEvent.change(within(panel).getByLabelText('받을 계정 이메일'), { target: { value: 'pa@x.com' } });
+    fireEvent.click(within(panel).getByRole('button', { name: '찾기' }));
+    expect(await within(panel).findByRole('radio', { name: /박설계 · 지점\(조직\) · 설계사 · 지금 0장/ })).toBeTruthy();
+    fireEvent.change(within(panel).getByLabelText('장수'), { target: { value: '5' } });
+    fireEvent.click(within(panel).getByRole('button', { name: '보내기' }));
+    await waitFor(() =>
+      expect(f.calls.find((c) => c.key === 'POST /v1/coupons/dev/send')?.body).toEqual({
+        tenantId: T1,
+        userId: '00000000-0000-4000-8000-0000000000a3',
+        quantity: 5,
+      }),
+    );
+  });
+
+  it('개발자가 아니면 쿠폰 보내기가 없다', async () => {
+    as('owner');
+    api('test');
+    renderApp('/coupons');
+    await screen.findByRole('radio', { name: /쿠폰 10장/ });
+    expect(screen.queryByRole('region', { name: '쿠폰 보내기(개발자)' })).toBeNull();
   });
 
   it('바로 들어온 완료 화면은 구매 화면으로', async () => {
