@@ -367,6 +367,23 @@ describe('미청구 조회 링크', () => {
 });
 
 describe('쿠폰', () => {
+  it('보조는 쿠폰을 살 수 없어 0개여도 구매 링크가 없다', async () => {
+    signedIn(ME(T1, [{ tenantId: T1, tenantName: '지점', kind: 'org', role: 'assistant' }]));
+    fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/unclaimed-links`]: () => [200, { items: [] }],
+      'GET /v1/coupons': () => [200, { balance: 0, reserved: 0, pool: null, members: null, testCharge: false }],
+    });
+    renderApp(`/customers/${C1}`);
+    const header = (await screen.findByRole('heading', { level: 1, name: '홍길동' })).parentElement!.parentElement!;
+    const make = within(header).getByRole('button', { name: '링크 만들기' }) as HTMLButtonElement;
+    await waitFor(() => expect(make.disabled).toBe(false));
+    fireEvent.click(make);
+    const dialog = await screen.findByRole('dialog', { name: '조회 링크' });
+    await within(dialog).findByLabelText('쿠폰');
+    expect(within(dialog).queryByRole('link', { name: '쿠폰 구매' })).toBeNull();
+  });
   it('링크 창에 쿠폰 수를 보이고, 쿠폰이 없어 서버가 거절하면 그 안내를 보인다', async () => {
     signedIn();
     fakeApi({
@@ -390,6 +407,8 @@ describe('쿠폰', () => {
     );
     expect(await within(dialog).findByText(/쿠폰이 없습니다/)).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /테스트 충전/ })).toBeNull(); // 운영은 버튼이 없다
+    // 보낼 수 있는 링크가 0개면 쿠폰 구매로 이어 준다
+    expect(within(dialog).getByRole('link', { name: '쿠폰 구매' }).getAttribute('href')).toBe('/coupons');
   });
   it('개발·스테이징이면 링크 창에서 쿠폰을 결제 없이 테스트 충전한다', async () => {
     signedIn();
@@ -415,6 +434,8 @@ describe('쿠폰', () => {
       expect(within(dialog).getByLabelText('쿠폰').textContent).toBe('쿠폰 1장 · 새로 보낼 수 있는 링크 1개'),
     );
     expect(api.calls.find((c) => c.key === 'POST /v1/coupons/test-charge')?.body).toEqual({ quantity: 1 });
+    // 보낼 수 있게 되면 구매 링크는 사라진다
+    expect(within(dialog).queryByRole('link', { name: '쿠폰 구매' })).toBeNull();
   });
 });
 

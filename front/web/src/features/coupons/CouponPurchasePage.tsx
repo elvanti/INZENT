@@ -11,7 +11,7 @@ import {
   usePurchaseCouponsMutation,
 } from './api';
 import styles from './components/purchase.module.css';
-import { paidText, perCoupon, purchaseErrorText, won } from './model/bundles';
+import { canBuyCoupons, paidText, perCoupon, purchaseErrorText, won } from './model/bundles';
 
 export interface PurchaseResult {
   bundleName: string;
@@ -20,9 +20,6 @@ export interface PurchaseResult {
   balance: number;
 }
 
-/** 쿠폰을 가질 수 있는 역할(DB coupon_member_ok 와 같다) */
-const CAN_BUY = ['owner', 'admin', 'team_lead', 'planner'];
-
 /**
  * 쿠폰 개인 구매(/coupons, 2026-12-12 사용자 결정. 구독 결제(/billing)와 따로). 묶음을 골라 내 몫에 채운다. 쿠폰 1장 = 고객 인증 링크 1개.
  * 결제는 나중에 토스페이먼츠로 붙인다. 그 전에는 개발·스테이징만 시험 결제(실제 결제 없음)로 통과하고 운영은 살 수 없다.
@@ -30,7 +27,7 @@ const CAN_BUY = ['owner', 'admin', 'team_lead', 'planner'];
 export function CouponPurchasePage() {
   const navigate = useNavigate();
   const active = useAppSelector(selectActiveMembership);
-  const canBuy = Boolean(active && CAN_BUY.includes(active.role));
+  const canBuy = canBuyCoupons(active?.role);
   const bundles = useGetCouponBundlesQuery();
   const coupons = useGetCouponsQuery(undefined, { refetchOnMountOrArgChange: true });
   const orders = useGetCouponOrdersQuery();

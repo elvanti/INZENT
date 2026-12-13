@@ -149,7 +149,7 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               throw new HttpError(
                 409,
                 'coupon_insufficient',
-                '쿠폰이 없습니다. 조직 대표·관리자에게 쿠폰을 받은 뒤 보내 주세요.',
+                '쿠폰이 없습니다. 쿠폰을 사거나 조직 대표·관리자에게 받은 뒤 보내 주세요.',
               );
             throw e;
           });

@@ -1,6 +1,10 @@
 // 쿠폰 구매 화면 표시 도우미. 가격은 서버(ref.coupon_bundle)가 정하고 여기서는 보이기만 한다.
 import { errorOf } from '../../../platform/api/errors';
 
+/** 쿠폰을 가질 수 있는(살 수 있는) 역할. DB coupon_member_ok 와 같다 */
+const CAN_BUY = ['owner', 'admin', 'team_lead', 'planner'];
+export const canBuyCoupons = (role: string | undefined) => Boolean(role && CAN_BUY.includes(role));
+
 export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 
 /** 1장 값(원 미만 버림) */
