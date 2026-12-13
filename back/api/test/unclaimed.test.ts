@@ -197,6 +197,26 @@ describe('미청구 조회 링크', () => {
     expect([unknown.statusCode, unknown.json().error.code]).toEqual([404, 'relay_not_found']);
   });
 
+  it('받아 가지 않은 결과는 다른 요청이 없어도 맡긴 지 5분이 되면 그 결과만 지운다', async () => {
+    // 결과마다 5분 타이머를 건다. 그 타이머를 바로 부르면, 시계를 움직이지 않아도 결과가 사라진다
+    const expiries: (() => void)[] = [];
+    const real = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+      if (ms === 5 * 60_000) expiries.push(fn);
+      return real(fn, ms);
+    }) as typeof setTimeout);
+    try {
+      const id = crypto.randomUUID();
+      expect((await pub('register', { token, requestId: id, input: {} })).statusCode).toBe(202);
+      await vi.waitFor(() => expect(expiries).toHaveLength(1));
+      expiries[0]!();
+      const gone = await pub('relay-result', { token, requestId: id });
+      expect([gone.statusCode, gone.json().error.code]).toEqual([410, 'relay_result_gone']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('결과를 받기 전에는 running, 응답이 오면 done(응답을 기다리는 동안 접수 요청은 바로 돌아간다)', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));

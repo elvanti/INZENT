@@ -415,20 +415,25 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     const results = new Map<string, Held>();
     // 같은 번호를 대소문자만 달리 보내도 같은 결과를 찾게 한다(DB uuid 는 대소문자를 가리지 않는다)
     const keyOf = (id: string) => id.toLowerCase();
-    const sweep = () => {
-      const t = now();
-      for (const [k, v] of results) if (t - v.at > RESULT_TTL_MS) results.delete(k);
+    // 결과마다 따로 기한 타이머를 둔다: 주기적으로 훑으면 훑는 간격만큼 기한을 넘겨 남는다
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const drop = (k: string) => {
+      results.delete(k);
+      clearTimeout(timers.get(k));
+      timers.delete(k);
     };
     const hold = (id: string, h: Held) => {
-      sweep();
-      while (results.size >= MAX_RESULTS) results.delete(results.keys().next().value!);
-      results.set(keyOf(id), h);
+      const k = keyOf(id);
+      drop(k);
+      while (results.size >= MAX_RESULTS) drop(results.keys().next().value!);
+      results.set(k, h);
+      const timer = setTimeout(() => drop(k), RESULT_TTL_MS);
+      timer.unref();
+      timers.set(k, timer);
     };
-    // 받아 가지 않은 결과도 다른 요청이 없을 때 기한(RESULT_TTL_MS)에 맞춰 지운다
-    const sweeper = setInterval(sweep, 30_000);
-    sweeper.unref();
     app.addHook('onClose', async () => {
-      clearInterval(sweeper);
+      for (const t of timers.values()) clearTimeout(t);
+      timers.clear();
       results.clear();
     });
     const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
@@ -543,7 +548,7 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         if (!status) throw new HttpError(404, 'relay_not_found', '조회 요청을 찾을 수 없습니다. 다시 조회해 주세요.');
         if (status === 'running') return { status };
         const held = results.get(keyOf(requestId));
-        results.delete(keyOf(requestId));
+        drop(keyOf(requestId));
         if (status === 'failed') throw CODEF_FAILED(held && !held.ok ? held.reason : undefined);
         if (!held || !held.ok || now() - held.at > RESULT_TTL_MS)
           throw new HttpError(410, 'relay_result_gone', '조회 결과가 만료됐습니다. 다시 조회해 주세요.');
