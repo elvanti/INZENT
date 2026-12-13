@@ -81,6 +81,33 @@ describe('자료를 넣은 뒤: DB 에서 찾는다', () => {
     expect((await get('/v1/tools/hospitals?lat=35.17&lng=129.17&radius=5000')).json().total).toBe(3);
   });
 
+  it('읍면동: 번호 붙은 동은 그 이름과 번호 뗀 법정동을 함께 찾는다(대저1동·역삼1동)', async () => {
+    await t.pg.exec(`insert into ref.medical_facility (ykiho, kind, name, cl_cd, cl_nm, sido_cd, emdong, address) values
+      ('H7', 'hospital', '대저의원', '31', '의원', '390000', '대저1동', '가짜도 가짜로 7'),
+      ('H8', 'hospital', '역삼의원', '31', '의원', '390000', '역삼동', '가짜도 가짜로 8')`);
+    try {
+      const ids = async (e: string) =>
+        (await get(`/v1/tools/hospitals?sido=390000&emdong=${q(e)}`)).json().items.map((h: { id: string }) => h.id);
+      expect(await ids('대저1동')).toEqual(['H7']);
+      expect(await ids('역삼1동')).toEqual(['H8']);
+      expect(await ids('역삼동')).toEqual(['H8']);
+    } finally {
+      await t.pg.exec(`delete from ref.medical_facility where ykiho in ('H7', 'H8')`);
+    }
+  });
+
+  it('내 주변: 반경 가장자리(999m 북쪽)도 네모 범위에서 빠지지 않는다', async () => {
+    // 위도 1도를 111,320m 로 잡으면 네모가 하버사인(반지름 6,371km) 원보다 0.1% 작아 가장자리가 빠졌다
+    await t.pg.exec(`insert into ref.medical_facility (ykiho, kind, name, cl_cd, cl_nm, sido_cd, emdong, address, lat, lng)
+      values ('H9', 'hospital', '가장자리의원', '31', '의원', '500000', '가짜동', '가짜도 가짜로 9', 33.008988, 126.0)`);
+    try {
+      const r = (await get('/v1/tools/hospitals?lat=33&lng=126&radius=1000')).json();
+      expect(r.items.map((h: { id: string; distance: number }) => [h.id, h.distance])).toEqual([['H9', 999]]);
+    } finally {
+      await t.pg.exec(`delete from ref.medical_facility where ykiho = 'H9'`);
+    }
+  });
+
   it('세부정보·교통·전문병원·진료과목을 붙이고, 없는 기관은 null·빈 목록', async () => {
     const r = (await get(`/v1/tools/hospitals?sido=210000&emdong=${q('좌동')}`)).json();
     const h1 = r.items.find((h: { id: string }) => h.id === 'H1');

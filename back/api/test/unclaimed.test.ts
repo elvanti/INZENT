@@ -74,6 +74,15 @@ describe('미청구 조회 링크', () => {
     // 0055: 쿠폰이 없으면 보낼 수 없다. 1장 받으면 열린 링크 1개
     const nc = await call('POST', `/customers/${customerId}/unclaimed-links`);
     expect([nc.statusCode, nc.json().error.code]).toEqual([409, 'coupon_insufficient']);
+    // 운영(구매 닫힘)에서는 사라는 안내를 하지 않고, 구매가 열린 개발·스테이징에서만 한다
+    expect(nc.json().error.message).not.toContain('사거나');
+    t.deps.couponTestCharge = true;
+    try {
+      const open = await call('POST', `/customers/${customerId}/unclaimed-links`);
+      expect(open.json().error.message).toContain('쿠폰을 사거나');
+    } finally {
+      t.deps.couponTestCharge = undefined;
+    }
     await t.pg.query(`insert into app.coupon_wallet (tenant_id, user_id, balance) values ($1, $2, 1)`, [tenantId, P.userId]);
     const r = await call('POST', `/customers/${customerId}/unclaimed-links`);
     expect(r.statusCode).toBe(201);
@@ -151,9 +160,11 @@ describe('미청구 조회 링크', () => {
     // 2way 도 1차 파라미터를 다시 보내야 해서 기간을 서버가 다시 정한다(고객이 보낸 기간은 무시)
     expect(codefCalls.at(-1)!.body).toEqual({ is2Way: true, twoWayInfo: { jobIndex: 0 }, organization: '0020', startDate: '20211118', endDate: '20261118', type: '1' });
 
-    await relay('insurance', { password: PASSWORD });
+    const ins = await relay('insurance', { password: PASSWORD });
+    expect([ins.statusCode, ins.json().status]).toEqual([200, 'done']);
     expect(codefCalls.at(-1)).toEqual({ api: 'insurance', body: { password: PASSWORD, organization: '0001' } });
-    await relay('register/2way', { is2Way: true });
+    const reg = await relay('register/2way', { is2Way: true });
+    expect([reg.statusCode, reg.json().status]).toEqual([200, 'done']);
     expect(codefCalls.at(-1)).toEqual({ api: 'register', body: { is2Way: true, organization: '0001' } });
 
     // 1차 상한 6회(0050): 위 1회 + 5회까지 통과, 7회째 거부
@@ -197,7 +208,11 @@ describe('미청구 조회 링크', () => {
       expect([s.statusCode, s.json()]).toEqual([202, { requestId: id, status: 'running' }]);
       expect((await pub('relay-result', { token, requestId: id })).json()).toEqual({ status: 'running' });
       release();
-      expect((await relay('register', {}, id)).json()).toMatchObject({ status: 'done', result: { code: 'CF-00000' } });
+      // 같은 번호를 대문자로 물어도 같은 결과를 받는다(DB uuid 는 대소문자를 가리지 않는다)
+      expect((await relay('register', {}, id.toUpperCase())).json()).toMatchObject({
+        status: 'done',
+        result: { code: 'CF-00000' },
+      });
     } finally {
       t.deps.codef = saved;
     }

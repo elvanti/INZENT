@@ -101,6 +101,21 @@ describe('미청구 중계 요청 상태(0060)', () => {
     expect(await start(tok, R3, 'insurance')).toEqual({ status: 'failed', started: false });
   });
 
+  it('회수·만료된 링크로는 결과 상태를 못 본다(0073)', SLOW, async () => {
+    const tok = H('d1'); // 고객마다 열린 링크는 하나라 앞 시험의 링크를 쓴다(이 시험이 그 링크를 마지막으로 쓴다)
+    const R4 = '10000000-0000-4000-8000-000000000004';
+    expect((await start(tok, R4)).started).toBe(true);
+    await finish(tok, R4, true);
+    expect(await status(tok, R4)).toBe('done');
+    await t.pg.query(`update app.unclaimed_request set created_at = now() - interval '2 days', expires_at = now() - interval '1 second' where token_hash = $1`, [tok]);
+    expect(await status(tok, R4)).toBeNull();
+    await t.pg.query(
+      `update app.unclaimed_request set expires_at = now() + interval '1 day', status = 'revoked' where token_hash = $1`,
+      [tok],
+    );
+    expect(await status(tok, R4)).toBeNull();
+  });
+
   it('앱은 표를 직접 읽거나 쓰지 못한다(상태 함수만)', SLOW, async () => {
     await expectPgError(app((tx) => tx.execute(sql`select * from app.unclaimed_relay`)), '42501');
   });

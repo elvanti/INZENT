@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addressArea, departmentCode, parseSubjects } from '../src/facility-search/index.js';
+import { addressArea, departmentCode, emdongCandidates, parseSubjects } from '../src/facility-search/index.js';
 
 // 고객 주소 → 병원·약국 찾기 지역(시도 코드·읍면동). 주소는 가짜 예시
 describe('addressArea', () => {
@@ -7,9 +7,10 @@ describe('addressArea', () => {
     expect(addressArea('서울특별시 중랑구 봉화산로 215, 1층 (신내동)')).toEqual({ sido: '110000', sidoLabel: '서울', emdong: '신내동' });
     expect(addressArea('부산 해운대구 가짜로 1 (좌동, 가짜아파트)')).toMatchObject({ sido: '210000', emdong: '좌동' });
   });
-  it('지번 주소: 시군구 다음 동·읍·면, 행정동 번호는 법정동으로', () => {
+  it('지번 주소: 시군구 다음 동·읍·면, 번호 붙은 동은 그대로(서버가 번호 뗀 이름도 같이 찾는다)', () => {
     expect(addressArea('경기도 성남시 분당구 정자동 1-2')).toMatchObject({ sido: '310000', emdong: '정자동' });
-    expect(addressArea('서울 강남구 역삼1동 123-4')).toMatchObject({ emdong: '역삼동' });
+    expect(addressArea('서울 강남구 역삼1동 123-4')).toMatchObject({ emdong: '역삼1동' });
+    expect(addressArea('부산광역시 강서구 대저1동 1')).toMatchObject({ emdong: '대저1동' });
     expect(addressArea('경기 양평군 양평읍 양근리 1')).toMatchObject({ emdong: '양평읍' });
     expect(addressArea('서울시 중구 을지로1가 1')).toMatchObject({ emdong: '을지로1가' });
   });
@@ -24,6 +25,15 @@ describe('addressArea', () => {
     expect(addressArea('중랑구 신내동 1')).toBeNull();
     expect(addressArea('서울특별시 중랑구 봉화산로 215')).toBeNull();
     expect(addressArea('서울특별시 중랑구 봉화산로 215 101동 202호')).toBeNull();
+  });
+});
+
+describe('emdongCandidates', () => {
+  it('행정동 번호(역삼1동)는 법정동(역삼동)도, 자료에 번호째 있는 동(대저1동)은 그 이름도 찾는다', () => {
+    expect(emdongCandidates('역삼1동')).toEqual(['역삼1동', '역삼동']);
+    expect(emdongCandidates('대저2동')).toEqual(['대저2동', '대저동']);
+    expect(emdongCandidates('신내동')).toEqual(['신내동']);
+    expect(emdongCandidates('을지로1가')).toEqual(['을지로1가']);
   });
 });
 

@@ -5,8 +5,16 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { fakeApi, renderApp, signedIn } from './app-harness';
 import { SimpleInterestPage } from '../src/features/simple-interest';
 import { atcClassName } from '../src/features/reference-search/model/atc';
-import { dataStatusText } from '../src/features/reference-search/model/search';
-import { distanceText, homepageHref, openedText, telHref, toArgs, EMPTY_FILTER } from '../src/features/reference-search/model/facility';
+import { dataStatusText, pageCount } from '../src/features/reference-search/model/search';
+import {
+  distanceText,
+  homepageHref,
+  openedText,
+  telHref,
+  toArgs,
+  todayStatus,
+  EMPTY_FILTER,
+} from '../src/features/reference-search/model/facility';
 
 afterEach(() => {
   cleanup();
@@ -133,6 +141,8 @@ describe('질병코드·약 검색', () => {
     expect(atcClassName('N02BE01')).toBe('해열·진통제');
     expect(atcClassName('r05x')).toBe('종합감기약');
     expect(atcClassName('A05')).toBe('간·담즙 치료제');
+    expect(atcClassName('A10BA02')).toBe('당뇨약(인슐린 제외)'); // 먹는 약만이 아니다(GLP-1 주사 포함)
+    expect(atcClassName('J02AC01')).toBe('전신용 항진균제');
     expect(atcClassName('A16AX01')).toBe('기타 소화기·대사 약');
     expect(atcClassName('V99ZZ')).toBe('기타 약');
     expect(['', 'X', '12345', undefined].map(atcClassName)).toEqual([null, null, null, null]);
@@ -304,6 +314,31 @@ describe('병원·약국 찾기', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/위치 사용이 허용되지 않았습니다/);
     expect(api.calls.filter((c) => c.key.includes('/tools/pharmacies'))).toEqual([]);
   });
+  it('내 주변: 위치를 기다리는 사이 지역으로 찾았으면 늦게 온 위치로 덮어쓰지 않는다', async () => {
+    signedIn();
+    let give: (p: GeolocationPosition) => void = () => {};
+    vi.stubGlobal(
+      'navigator',
+      Object.assign(Object.create(navigator), {
+        geolocation: { getCurrentPosition: (ok: (p: GeolocationPosition) => void) => (give = ok) },
+      }),
+    );
+    const api = fakeApi({
+      'GET /v1/tools/hospitals?sido=210000&page=1': () => [200, { items: [hospital], total: 1 }],
+    });
+    renderApp('/tools/hospital');
+    fireEvent.click(await screen.findByRole('button', { name: '내 주변 찾기' }));
+    fireEvent.change(screen.getByLabelText('시도'), { target: { value: '210000' } });
+    fireEvent.click(screen.getByRole('button', { name: '찾기' }));
+    expect(await screen.findByText(hospital.name)).toBeTruthy();
+    give({ coords: { latitude: 37.5, longitude: 127 } } as GeolocationPosition);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(api.calls.filter((c) => c.key.includes('lat='))).toEqual([]);
+    expect(screen.getByText(hospital.name)).toBeTruthy();
+  });
+  it('쪽 수는 서버가 받는 100쪽까지만', () => {
+    expect([0, 20, 21, 1_999, 2_000, 50_000].map(pageCount)).toEqual([1, 1, 2, 100, 100, 100]);
+  });
   it('표시 손질: 홈페이지는 http(s)·www 만, 개설일·전화 링크, 빈 조건은 빼고 넘긴다', () => {
     expect(homepageHref('https://a.example/x')).toBe('https://a.example/x');
     expect(homepageHref('www.a.example')).toBe('http://www.a.example');
@@ -315,6 +350,29 @@ describe('병원·약국 찾기', () => {
     expect(toArgs({ ...EMPTY_FILTER, name: ' 가 ', kind: '11' }, 2)).toEqual({ page: 2, name: '가', kind: '11' });
     expect(toArgs({ ...EMPTY_FILTER, near: { lat: 37.5, lng: 127, radius: 500 } }, 1)).toEqual({ page: 1, lat: 37.5, lng: 127, radius: 500 });
     expect([0, 999, 1000, 1234, 12_345].map(distanceText)).toEqual(['0m', '999m', '1km', '1.2km', '12km']);
+  });
+});
+
+describe('진료시간 판정', () => {
+  it('자정을 넘는 진료(월 2200–0200)는 월 22:30·화 01:00 모두 진료 중, 화 03:00 은 아니다', () => {
+    const hours = [null, { open: '2200', close: '0200' }, null, null, null, null, null];
+    // 2026-12-14 는 월요일. 한국 시각 = UTC + 9
+    expect(todayStatus(hours, new Date('2026-12-14T13:30:00Z'))).toEqual({
+      text: '오늘 22:00–02:00 · 지금 진료 중',
+      open: true,
+    });
+    expect(todayStatus(hours, new Date('2026-12-14T16:00:00Z'))).toEqual({
+      text: '어제부터 22:00–02:00 · 지금 진료 중',
+      open: true,
+    });
+    expect(todayStatus(hours, new Date('2026-12-14T18:00:00Z'))?.open).toBe(false);
+    expect(todayStatus(hours, new Date('2026-12-14T12:00:00Z'))).toEqual({ text: '오늘 22:00–02:00 · 진료 전', open: false });
+  });
+  it('같은 날 진료(0900–1800)는 그대로', () => {
+    const day = { open: '0900', close: '1800' };
+    const hours = [day, day, day, day, day, day, day];
+    expect(todayStatus(hours, new Date('2026-12-14T01:00:00Z'))?.open).toBe(true);
+    expect(todayStatus(hours, new Date('2026-12-14T10:00:00Z'))?.text).toBe('오늘 09:00–18:00 · 진료 끝');
   });
 });
 

@@ -9,6 +9,7 @@
 // 명령 인자로 받지 않는 것은 셸 기록에 남지 않게 하려는 것이다. 키·요청 주소는 화면·파일에 쓰지 않는다.
 import { writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
@@ -58,9 +59,13 @@ async function fetchPage(key, page) {
 async function readKey() {
   let key = process.env.DATA_GO_KR_KEY?.trim();
   if (!key) {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    key = (await rl.question('공공데이터포털 인증키: ')).trim();
+    // 입력한 키가 화면·스크롤백에 남지 않게, 프롬프트만 직접 쓰고 readline 의 메아리는 버린다
+    process.stdout.write('공공데이터포털 인증키(입력은 보이지 않습니다): ');
+    const muted = new Writable({ write: (_c, _e, done) => done() });
+    const rl = createInterface({ input: process.stdin, output: muted, terminal: Boolean(process.stdin.isTTY) });
+    key = (await rl.question('')).trim();
     rl.close();
+    process.stdout.write('\n');
   }
   if (!key) throw new Error('인증키가 없습니다');
   // Encoding 키(%2B 등)를 넣어도 URLSearchParams 가 다시 인코딩하므로 먼저 풀어 둔다

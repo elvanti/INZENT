@@ -15,11 +15,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function server(phone: string | null = null) {
+function server(phone: string | null = null, hold?: Promise<void>) {
   const s = { phone, patches: [] as unknown[] };
   const api = fakeApi({
     'GET /v1/me': () => [200, { ...me, user: { ...me.user, phone: s.phone }, legalPending: false }],
-    'PATCH /v1/me/profile': (b) => {
+    'PATCH /v1/me/profile': async (b) => {
+      if (hold) await hold;
       s.patches.push(b);
       s.phone = (b as { phone: string | null }).phone;
       return [200, { phone: s.phone }];
@@ -104,6 +105,20 @@ describe('증권 바인더 속지', () => {
     expect(screen.queryByRole('note')).toBeNull();
     expect(screen.queryByLabelText('내 연락처')).toBeNull();
     expect(screen.getByRole('button', { name: '내 연락처 바꾸기' })).toBeTruthy();
+  });
+
+  it('연락처 저장을 기다리는 동안은 고치거나 취소하지 못한다(늦게 온 성공이 새 편집을 닫지 않게)', async () => {
+    signedIn(me);
+    let release: () => void = () => {};
+    server(null, new Promise<void>((r) => (release = r)));
+    renderApp('/binder');
+    fireEvent.click(await screen.findByRole('button', { name: '내 연락처 넣기' }));
+    fireEvent.change(field('내 연락처'), { target: { value: '010-9999-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect((field('내 연락처') as HTMLInputElement).disabled).toBe(true));
+    expect((screen.getByRole('button', { name: '취소' }) as HTMLButtonElement).disabled).toBe(true);
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: '내 연락처 바꾸기' })).toBeTruthy());
   });
 
   it('펫 템플릿: 정보 칸을 속지에서 바로 적으면 인쇄본에 들어가고(커서를 잃지 않게 미리보기는 다시 그리지 않는다), 사진을 넣는다', async () => {

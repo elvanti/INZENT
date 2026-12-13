@@ -1,7 +1,7 @@
 // 공공데이터 검색 자료(심평원·식약처 파일 → seed:import, 0061~0065)의 DB 검색.
 // 자료는 누구나 받는 공공 자료라 테넌트 없이(anon 트랜잭션, bz_app 읽기 전용) 찾는다. 외부 API 는 부르지 않는다.
 import { sql, type SQL } from 'drizzle-orm';
-import { parseSubjects, type DepartmentSubject } from '@inzent/shared';
+import { emdongCandidates, parseSubjects, type DepartmentSubject } from '@inzent/shared';
 import { rowsOf, type Tx } from '../../db.js';
 import {
   PAGE_SIZE,
@@ -54,9 +54,12 @@ function pageOf<T>(rows: (T & { total: string | number })[]): SearchPage<T> {
   return { items, total: rows[0] ? Number(rows[0].total) : 0 };
 }
 
+const EARTH_M = 6_371_000;
+/** 위도 1도의 길이(m). 네모 범위도 거리 계산과 같은 지구 반지름을 써야 가장자리가 빠지지 않는다 */
+const M_PER_DEG = (EARTH_M * Math.PI) / 180;
 /** 두 점 사이 거리(m, 하버사인). 좌표가 없는 곳은 NULL */
 const distanceSql = (lat: number, lng: number) =>
-  sql`(6371000 * 2 * asin(sqrt(power(sin(radians(f.lat - ${lat}) / 2), 2)
+  sql`(${EARTH_M} * 2 * asin(sqrt(power(sin(radians(f.lat - ${lat}) / 2), 2)
         + cos(radians(${lat})) * cos(radians(f.lat)) * power(sin(radians(f.lng - ${lng}) / 2), 2))))`;
 
 export async function searchFacilities(
@@ -67,7 +70,16 @@ export async function searchFacilities(
   const where: SQL[] = [sql`f.kind = ${what}`];
   if (q.name) where.push(sql`f.name ilike ${likeText(q.name.trim())} escape '\\'`);
   if (q.sido) where.push(sql`f.sido_cd = ${q.sido}`);
-  if (q.emdong) where.push(sql`f.emdong = ${q.emdong.trim()}`);
+  if (q.emdong) {
+    // 자료가 법정동(역삼동)일 때도, 번호째 이름(대저1동)일 때도 찾는다
+    const names = emdongCandidates(q.emdong);
+    where.push(
+      sql`f.emdong in (${sql.join(
+        names.map((n) => sql`${n}`),
+        sql`, `,
+      )})`,
+    );
+  }
   if (what === 'hospital' && q.kind) where.push(sql`f.cl_cd = ${q.kind}`);
   if (what === 'hospital' && q.dept)
     where.push(sql`exists (select 1 from ref.medical_facility_dept d where d.dept = ${q.dept} and d.ykiho = f.ykiho)`);
@@ -75,8 +87,10 @@ export async function searchFacilities(
   let distance = sql`null::float8`;
   if (near) {
     // 먼저 네모 범위로 줄이고(색인) 그 안에서 실제 거리로 거른다
-    const dLat = near.radius / 111_320;
-    const dLng = near.radius / (111_320 * Math.cos((near.lat * Math.PI) / 180));
+    const dLat = near.radius / M_PER_DEG;
+    // 경도 폭은 극에 가까운 가장자리 위도에서 가장 넓다
+    const edge = Math.min(Math.abs(near.lat) + dLat, 89);
+    const dLng = near.radius / (M_PER_DEG * Math.cos((edge * Math.PI) / 180));
     distance = distanceSql(near.lat, near.lng);
     where.push(sql`f.lat between ${near.lat - dLat} and ${near.lat + dLat}`);
     where.push(sql`f.lng between ${near.lng - dLng} and ${near.lng + dLng}`);

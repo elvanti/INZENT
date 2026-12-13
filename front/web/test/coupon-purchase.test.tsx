@@ -62,6 +62,18 @@ describe('/coupons', () => {
     expect(screen.getByRole('button', { name: '9,900원 결제하기' }).hasAttribute('disabled')).toBe(true);
   });
 
+  it('판매 중인 상품이 없으면 불러오는 중이 아니라 없다고 보인다', async () => {
+    as('planner');
+    fakeApi({
+      'GET /v1/me/features': () => [200, { features: {} }],
+      'GET /v1/coupons/bundles': () => [200, { items: [], payment: 'test' }],
+      'GET /v1/coupons': () => [200, { balance: 0, reserved: 0, pool: null, members: null, testCharge: false }],
+      'GET /v1/coupons/orders': () => [200, { items: [] }],
+    });
+    renderApp('/coupons');
+    expect(await screen.findByText('판매 중인 상품이 없습니다.')).toBeTruthy();
+    expect(screen.queryByText('불러오는 중…')).toBeNull();
+  });
   it('보조는 쿠폰을 가질 수 없어 살 수 없다', async () => {
     as('assistant');
     api('test');

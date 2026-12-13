@@ -8,6 +8,8 @@
 --     · 쿠폰 → 0장. 다만 아직 열린 링크에 잡힌 몫은 남긴다(고객이 제출할 때 1장 빠지므로 0으로 만들면 제출이 막힌다).
 --       조직 공용분도 0(개발자가 대표·관리자인 조직은 그대로). 원장에 kind 'reset' 으로 남긴다.
 -- 마이그레이터는 RLS 를 우회하지 못하므로 정리하는 동안 해당 테이블의 FORCE 를 잠시 푼다(0040·0069 참고).
+-- 구성원 역할 검사(0057 membership_guard)는 current_user = bz_owner 만 건너뛰므로 정리하는 동안 bz_owner 로 바꾼다
+-- (마이그레이터 LOGIN 역할은 bz_owner 구성원이다).
 -- 0000–0071은 수정하지 않는다.
 
 INSERT INTO audit.action_code (code) VALUES ('coupon_dev_grant');
@@ -114,6 +116,7 @@ GRANT EXECUTE ON FUNCTION app.is_developer(), app.coupon_dev_lookup(text), app.c
 UPDATE app.app_user SET developer = true WHERE lower(email::text) = 'fillingone@naver.com';
 
 -- ───────── ② 나머지 계정 정리 ─────────
+SET LOCAL ROLE bz_owner;
 ALTER TABLE app.membership NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE app.team NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE app.unclaimed_request NO FORCE ROW LEVEL SECURITY;
@@ -148,8 +151,8 @@ BEGIN
                 AND q.status IN ('pending', 'opened') AND q.expires_at > now() AND q.attempts < q.max_attempts) END AS keep
       FROM app.coupon_wallet w
      WHERE w.balance > 0
-       AND w.user_id IS DISTINCT FROM v_dev
-       AND NOT (w.user_id IS NULL AND EXISTS (
+       AND (v_dev IS NULL OR w.user_id IS DISTINCT FROM v_dev)
+       AND NOT (w.user_id IS NULL AND v_dev IS NOT NULL AND EXISTS (
              SELECT 1 FROM app.membership m WHERE m.tenant_id = w.tenant_id AND m.user_id = v_dev
                 AND m.status = 'active' AND m.role IN ('owner', 'admin')))
      ORDER BY w.tenant_id, w.id
@@ -166,3 +169,4 @@ SET CONSTRAINTS ALL IMMEDIATE;
 ALTER TABLE app.unclaimed_request FORCE ROW LEVEL SECURITY;
 ALTER TABLE app.team FORCE ROW LEVEL SECURITY;
 ALTER TABLE app.membership FORCE ROW LEVEL SECURITY;
+RESET ROLE;

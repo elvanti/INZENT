@@ -197,9 +197,11 @@ function MyPhone({ saved }: { saved: string }) {
         maxLength={40}
         inputMode="tel"
         error={error ?? undefined}
+        // 저장 응답을 기다리는 동안은 고치거나 닫지 못한다(늦게 온 성공이 새로 연 편집을 닫지 않게)
+        disabled={saving.isLoading}
         onChange={(e) => setDraft(e.target.value)}
       />
-      <Button variant="ghost" onClick={() => setDraft(null)}>
+      <Button variant="ghost" disabled={saving.isLoading} onClick={() => setDraft(null)}>
         취소
       </Button>
       <Button loading={saving.isLoading} disabled={draft.trim() === saved} onClick={() => void save()}>

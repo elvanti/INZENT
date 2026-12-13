@@ -156,9 +156,10 @@ export function LinkButton({ customerId }: { customerId: string }) {
             <p className={page.note}>링크 원문은 만들 때만 보입니다. 다시 보내려면 회수한 뒤 새로 만들어 주세요.</p>
           ) : issuing.isLoading ? (
             <p role="status">링크를 만드는 중…</p>
-          ) : !error ? (
-            <Button onClick={() => void start()}>새 링크 만들기</Button>
-          ) : null}
+          ) : (
+            // 쿠폰이 없어 실패했어도 창 안에서 충전·구매 뒤 다시 누를 수 있게 버튼을 남긴다
+            <Button onClick={() => void start()}>{error ? '다시 만들기' : '새 링크 만들기'}</Button>
+          )}
           {error ? (
             <Notice role="alert" tone="danger">
               {error}

@@ -139,12 +139,22 @@ const SIDO_PREFIX: readonly [RegExp, string][] = [
   [/^제주(도|특별자치도)?$/, '390000'],
 ];
 
-/** 읍·면·동 이름 하나를 심평원 검색용으로: 행정동 번호(역삼1동)는 법정동(역삼동)으로. 건물 동(101동)·도로명(…로·…길)은 아니다 */
+/**
+ * 주소에서 읍·면·동 이름 하나를 그대로 꺼낸다. 건물 동(101동)·도로명(…로·…길)은 아니다.
+ * 숫자는 지우지 않는다: 역삼1동은 행정동 번호지만 대저1동은 심평원 자료에도 그 이름으로 있다. 두 경우는 서버가 함께 찾는다(emdongCandidates).
+ */
 function emdongOf(token: string): string | null {
   const t = token.trim();
   if (!/^[가-힣0-9.]{1,20}(동|읍|면|가)$/.test(t) || /^\d+동$/.test(t) || /[로길]\d*$/.test(t)) return null;
   if (!/[가-힣]/.test(t.slice(0, -1))) return null;
-  return t.replace(/^([가-힣]+)\d+(?:\.\d+)?동$/, '$1동');
+  return t;
+}
+
+/** 읍면동 검색어로 맞춰 볼 이름들: 그 이름 그대로와, 번호 붙은 동이면 번호를 뗀 법정동(역삼1동 → 역삼동) */
+export function emdongCandidates(emdong: string): string[] {
+  const t = emdong.trim();
+  const legal = t.replace(/^([가-힣]+)\d+(?:\.\d+)?동$/, '$1동');
+  return legal === t ? [t] : [t, legal];
 }
 
 export type AddressArea = { sido: string; sidoLabel: string; emdong: string };

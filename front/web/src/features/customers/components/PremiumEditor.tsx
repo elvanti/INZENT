@@ -16,14 +16,15 @@ export function PremiumEditor({
   onSave: (premium: number | null) => Promise<boolean>;
 }) {
   const [value, setValue] = useState<string | null>(null);
-  const missing = !premiumKrw;
+  // 0원도 입력한 값이다(서버가 받는다). 없는 것은 null 만
+  const missing = premiumKrw == null;
   if (value === null)
     return (
       <Button
         variant="ghost"
         aria-label={`${productName} ${missing ? '보험료 입력' : '보험료 수정'}`}
         disabled={busy}
-        onClick={() => setValue(premiumKrw ? premiumKrw.toLocaleString('ko-KR') : '')}
+        onClick={() => setValue(missing ? '' : premiumKrw.toLocaleString('ko-KR'))}
       >
         {missing ? '보험료 입력' : '보험료 수정'}
       </Button>

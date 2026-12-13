@@ -32,6 +32,16 @@ subpa.kr {
 }
 ```
 
+고친 뒤 검사하고 다시 읽혀야 적용된다. 파일만 고치고 Cloudflare를 켜면 이전 설정이 그대로 돌아 위의 문제가 생긴다.
+
+```sh
+sudo caddy validate --config /etc/caddy/Caddyfile   # 문법·설정 검사. 실패하면 고치고 다시
+sudo systemctl reload caddy                          # 끊김 없이 새 설정 적용
+sudo journalctl -u caddy -n 20 --no-pager            # reload 오류가 없는지 확인
+```
+
+호스트에서 Caddy를 다른 경로·방식으로 띄웠으면 그 경로로 검사하고 같은 방식으로 다시 읽힌다. 5번의 IP 확인은 이 단계가 끝난 뒤에 한다.
+
 - 대역은 2026-12-11에 https://www.cloudflare.com/ips-v4 , https://www.cloudflare.com/ips-v6 에서 받은 값이다. 전환 날 다시 받아 맞춘다.
 - `header_up X-Forwarded-For {client_ip}`를 빠뜨리면 nginx가 Cloudflare IP를 클라이언트로 본다. 그러면 모든 사용자가 Cloudflare IP 몇 개로 보여 로그인 IP·대역 한도에 한꺼번에 막히고, 감사 기록의 IP가 틀린다.
 - 직접 접속한 상대가 `CF-Connecting-IP`를 위조해도, 상대 주소가 Cloudflare 대역이 아니면 무시된다.

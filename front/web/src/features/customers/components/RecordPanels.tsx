@@ -211,7 +211,7 @@ export function PoliciesPanel({
                         {' '}
                         {[
                           p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null,
-                          p.premiumKrw ? `월 ${won(p.premiumKrw)}` : '보험료 없음',
+                          p.premiumKrw != null ? `월 ${won(p.premiumKrw)}` : '보험료 없음',
                           p.contractDate,
                         ]
                           .filter(Boolean)

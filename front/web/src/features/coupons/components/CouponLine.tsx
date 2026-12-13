@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { Button } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
+import { errorOf } from '../../../platform/api/errors';
 import { selectActiveMembership } from '../../../state/sessionSlice';
 import { useAppSelector } from '../../../state/store';
 import { useGetCouponsQuery, useTestChargeCouponsMutation } from '../api';
@@ -36,6 +37,11 @@ export function CouponLine() {
         >
           테스트 충전 {TEST_CHARGE_QTY}장
         </Button>
+      ) : null}
+      {charging.isError ? (
+        <p className={page.error} role="alert">
+          {errorOf(charging.error).message}
+        </p>
       ) : null}
     </div>
   );

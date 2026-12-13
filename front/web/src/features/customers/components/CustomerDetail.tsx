@@ -50,14 +50,15 @@ export function CustomerDetail({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  if (!detail.data && !detail.isError) return <p role="status">불러오는 중…</p>;
+  // 관계 링크로 다른 고객에 가도 이 부품이 남는다. data 는 이전 고객 것이 남아 계좌(새 id)와 어긋나므로 currentData 만 쓴다
+  if (!detail.currentData && !detail.isError) return <p role="status">불러오는 중…</p>;
   if (detail.isError)
     return (
       <Notice role="alert" tone="danger">
         {errorOf(detail.error).message}
       </Notice>
     );
-  const c = detail.data!;
+  const c = detail.currentData!;
   const remove = async () => {
     setBusy(true);
     try {

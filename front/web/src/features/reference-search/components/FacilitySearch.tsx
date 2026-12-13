@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { HIRA_DEPARTMENTS, HIRA_HOSPITAL_KINDS, HIRA_SIDO, type CodeOption } from '@inzent/shared';
 import { Badge, Button, Notice, Panel, Select, TextField } from '@inzent/ui';
@@ -61,7 +61,10 @@ export function FacilitySearch({ what, area }: { what: What; area?: FacilityArea
   const [locateError, setLocateError] = useState<string | null>(null);
 
   const set = (k: keyof FacilityFilter) => (v: string) => setDraft((d) => ({ ...d, [k]: v }));
+  // 검색할 때마다 올린다. 위치를 기다리는 사이 다른 검색을 했으면 늦게 온 위치로 덮어쓰지 않는다
+  const latest = useRef(0);
   const run = (next: FacilityFilter) => {
+    latest.current++;
     // 같은 조건·같은 쪽을 다시 찾으면 상태가 그대로라 새 요청이 없다(실패 뒤 다시 찾기) → 직접 다시 부른다
     if (filter && p === 1 && JSON.stringify(next) === JSON.stringify(filter)) void res.refetch();
     else {
@@ -78,11 +81,13 @@ export function FacilitySearch({ what, area }: { what: What; area?: FacilityArea
   const searchNear = async () => {
     setLocateError(null);
     setLocating(true);
+    const mine = ++latest.current;
     try {
       const at = await currentPosition();
+      if (mine !== latest.current) return;
       run({ ...draft, sido: '', emdong: '', near: { ...at, radius } });
     } catch (f) {
-      setLocateError(locateErrorText(f as LocateFailure));
+      if (mine === latest.current) setLocateError(locateErrorText(f as LocateFailure));
     } finally {
       setLocating(false);
     }

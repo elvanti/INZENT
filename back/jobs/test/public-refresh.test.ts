@@ -33,6 +33,10 @@ type Opts = {
   failCode?: { what: 'hospital' | 'pharmacy' | 'drug'; code: string };
   /** 처음 몇 번은 500 */
   flaky?: number;
+  /** 약 전체 건수(기본 DRUGS) */
+  drugs?: number;
+  /** 이 쪽들은 1쪽을 다시 준다(겹친 쪽) */
+  dupPages?: number[];
 };
 /** 가짜 업체: 주소로 자료를 나누고 pageNo·numOfRows 대로 자른다. 부른 주소를 모아 둔다 */
 function fakeVendor(o: Opts = {}) {
@@ -45,7 +49,8 @@ function fakeVendor(o: Opts = {}) {
       flaky--;
       return new Response('busy', { status: 503 });
     }
-    const page = Number(u.searchParams.get('pageNo'));
+    const asked = Number(u.searchParams.get('pageNo'));
+    const page = o.dupPages?.includes(asked) ? 1 : asked;
     const size = Number(u.searchParams.get('numOfRows'));
     const what = u.pathname.includes('Hosp') ? 'hospital' : u.pathname.includes('Parmacy') ? 'pharmacy' : 'drug';
     if (o.failCode?.what === what)
@@ -54,7 +59,8 @@ function fakeVendor(o: Opts = {}) {
       );
     const from = (page - 1) * size;
     if (what === 'drug') {
-      const items = Array.from({ length: Math.max(0, Math.min(size, DRUGS - from)) }, (_, i) => ({
+      const drugs = o.drugs ?? DRUGS;
+      const items = Array.from({ length: Math.max(0, Math.min(size, drugs - from)) }, (_, i) => ({
         itemSeq: String(200000000 + from + i),
         itemName: `가짜정 ${from + i}`,
         entpName: '가짜제약',
@@ -66,7 +72,7 @@ function fakeVendor(o: Opts = {}) {
         seQesitm: '',
         depositMethodQesitm: '실온',
       }));
-      return new Response(JSON.stringify({ header: { resultCode: '00' }, body: { totalCount: DRUGS, items } }));
+      return new Response(JSON.stringify({ header: { resultCode: '00' }, body: { totalCount: drugs, items } }));
     }
     const total = what === 'hospital' ? HOSPITALS : PHARMACIES;
     const prefix = what === 'hospital' ? (o.hospitalPrefix ?? 'H') : 'P';
@@ -155,6 +161,13 @@ describe('공공데이터 주간 갱신(0068)', () => {
     expect(rec.hospital).toBeUndefined();
     expect(await count('medical_facility')).toBe(0);
     expect(JSON.stringify(r)).not.toContain(KEY);
+  });
+
+  it('쪽이 겹쳐 와서 중복을 뺀 건수가 알린 전체의 95% 미만이면 바꾸지 않는다', async () => {
+    // 1,300건을 알리고 2·3쪽이 1쪽과 같다: 받은 줄은 1,300이지만 고유한 약은 1,100
+    const r = await refreshPublicData(pg, deps(fakeVendor({ drugs: 1300, dupPages: [2, 3] })));
+    expect(r.drug_info).toEqual({ status: 'failed', reason: 'drug_incomplete' });
+    expect(await count('drug_info')).toBe(0);
   });
 
   it('연결이 잠깐 안 되면(5xx) 다시 받는다', async () => {

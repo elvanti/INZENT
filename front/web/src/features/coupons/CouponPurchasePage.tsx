@@ -98,7 +98,13 @@ export function CouponPurchasePage() {
               }))}
             />
           ) : (
-            <p className={page.muted}>{bundles.isError ? '상품을 불러오지 못했습니다.' : '불러오는 중…'}</p>
+            <p className={page.muted}>
+              {bundles.isError
+                ? '상품을 불러오지 못했습니다.'
+                : bundles.data
+                  ? '판매 중인 상품이 없습니다.'
+                  : '불러오는 중…'}
+            </p>
           )}
           <p className={page.note}>가격은 부가세 포함입니다.</p>
         </Panel>

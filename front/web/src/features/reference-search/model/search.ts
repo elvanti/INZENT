@@ -3,7 +3,11 @@ import { errorOf } from '../../../platform/api/errors';
 /** 서버와 같은 쪽 크기(back/api public-reference PAGE_SIZE) */
 export const PAGE_SIZE = 20;
 
-export const pageCount = (total: number) => Math.max(1, Math.ceil(total / PAGE_SIZE));
+/** 서버가 받는 가장 큰 쪽 번호(back/api reference-search page.max) */
+export const MAX_PAGE = 100;
+
+/** 넘길 수 있는 쪽 수. 서버가 거절하는 쪽으로는 넘기지 않는다 */
+export const pageCount = (total: number) => Math.min(MAX_PAGE, Math.max(1, Math.ceil(total / PAGE_SIZE)));
 
 /** 검색 오류 문구. 5xx 는 서버가 code 를 가리므로 상태 번호로 나눈다(503 = 검색 자료를 아직 넣지 않음) */
 export function searchErrorText(e: unknown): string {
@@ -23,10 +27,12 @@ export function sourceDate(source: string): string | null {
   return m ? [m[1], m[2], m[3]].filter(Boolean).join('.') : null;
 }
 
+export const NOT_READY_TEXT = '검색 자료가 아직 다 들어가지 않았습니다. 관리자에게 문의해 주세요.';
+
 /** 검색 자료 상태 문구: 원본 자료의 기준월·일. 아직 넣지 않은 자료가 있으면 그렇다고 알린다 */
 export function dataStatusText(items: readonly Status[], datasets: readonly DatasetName[]): string | null {
   const mine = items.filter((i) => datasets.includes(i.dataset));
-  if (mine.length < datasets.length) return '검색 자료가 아직 다 들어가지 않았습니다. 관리자에게 문의해 주세요.';
+  if (mine.length < datasets.length) return NOT_READY_TEXT;
   const dates = [...new Set(mine.map((i) => sourceDate(i.source)).filter((d): d is string => d !== null))].sort();
   return dates.length ? `자료 기준: ${dates.join(' · ')} (심평원·식약처 공공데이터)` : null;
 }

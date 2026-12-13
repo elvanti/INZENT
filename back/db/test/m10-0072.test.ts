@@ -7,20 +7,19 @@ import { CA1, SEED_M3 } from './fixtures-m3';
 import { invariantViolations } from './invariants';
 
 // 0072: 개발자 계정(fillingone@naver.com, 여기서는 OB)과 나머지 계정 정리(관리자·팀장·여분 대표 → 설계사, 쿠폰 0장).
-// 운영처럼 소유자 역할(bz_owner)로, FORCE RLS 가 걸린 채 시작해 돌린다(슈퍼유저로 돌면 RLS 를 건너뛴다).
+// 운영처럼 bz_owner 구성원인 마이그레이터 역할로, FORCE RLS 가 걸린 채 시작해 돌린다(슈퍼유저로 돌면 RLS·구성원 검사를 건너뛴다).
 const all = loadMigrations(MIGRATIONS_DIR);
 const m0072 = all.find((m) => m.id === '0072')!;
-let t: TestDb;
-
-beforeAll(async () => {
-  t = await emptyDb();
+/** 0071 까지 올리고 시드·쿠폰·열린 링크를 넣은 뒤 0072 를 마이그레이터 역할로 돌린다. dev = 개발자 이메일을 줄지 */
+const setup = async (dev: boolean) => {
+  const t = await emptyDb();
   await migrate(
     t.pg,
     all.filter((m) => m.id < '0072'),
   );
   await t.pg.exec(SEED_M2);
   await t.pg.exec(SEED_M3);
-  await t.pg.query(`update app.app_user set email = 'FillingOne@naver.com' where id = $1`, [OB]);
+  if (dev) await t.pg.query(`update app.app_user set email = 'FillingOne@naver.com' where id = $1`, [OB]);
   // TA 에 대표가 둘(SA 를 나중에 들어온 대표로)
   await t.pg.query(
     `update app.membership set role = 'owner', joined_at = now() + interval '1 hour' where tenant_id = $1 and user_id = $2`,
@@ -37,17 +36,28 @@ beforeAll(async () => {
      values ($1, $2, sha256('0072'), now() + interval '3 days', $3)`,
     [TA, CA1, PA],
   );
-  await t.pg.exec(`begin; set local role bz_owner; ${m0072.sql}; commit;`);
-}, 180_000);
+  // 실제 배포처럼 bz_owner 구성원인 마이그레이터 LOGIN 역할로 돌린다(current_user 가 bz_owner 가 아니다)
+  await t.pg.exec(`create role mig_0072 login in role bz_owner`);
+  await t.pg.exec(`begin; set local role mig_0072; ${m0072.sql}; commit;`);
+  await t.pg.exec(`drop role mig_0072`); // 불변 조건 검사는 bz_owner 구성원을 허용하지 않는다
+  return t;
+};
+let t: TestDb;
+let noDev: TestDb;
+beforeAll(async () => {
+  t = await setup(true);
+  noDev = await setup(false);
+}, 240_000);
 afterAll(async () => {
   await t.pg.close();
+  await noDev.pg.close();
 });
 
 const app = <T>(tenant: string, user: string, role: string, fn: Parameters<typeof inTenant<T>>[2]) =>
   inTenant(t.db, ctx(tenant, user, role as never), fn);
-const balance = async (tenant: string, user: string | null) =>
+const balance = async (tenant: string, user: string | null, db: TestDb = t) =>
   (
-    await t.pg.query<{ b: number }>(
+    await db.pg.query<{ b: number }>(
       `select balance b from app.coupon_wallet where tenant_id = $1 and user_id is not distinct from $2`,
       [tenant, user],
     )
@@ -88,6 +98,13 @@ describe('0072 개발자 계정·나머지 계정 정리', () => {
       `select count(*)::int n, sum(delta)::int total from app.coupon_ledger where kind = 'reset' and memo is not null`,
     );
     expect(l.rows[0]).toEqual({ n: 4, total: -349 });
+  });
+
+  it('개발자 계정이 없으면 개발자 예외 없이 모두(조직 공용분 포함) 정리한다', SLOW, async () => {
+    expect(await balance(TB, OB, noDev)).toBe(0);
+    expect(await balance(TB, null, noDev)).toBe(0);
+    expect(await balance(TA, null, noDev)).toBe(0);
+    expect(await balance(TA, PA, noDev)).toBe(1);
   });
 
   it('개발자만 다른 계정을 찾아 쿠폰을 보낸다(원장 dev_grant·받는 테넌트 감사, 부른 사람 컨텍스트는 그대로)', SLOW, async () => {

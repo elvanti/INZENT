@@ -177,8 +177,16 @@ async function getText(d: Required<RefreshDeps>, url: string, params: Record<str
   }
 }
 
-/** 목록 전체. 업체가 바란 쪽 크기보다 적게 주면(상한) 그 크기로 다시 맞춰 처음부터 받는다 */
-async function fetchAll<T>(what: string, page: (p: number, size: number) => Promise<Page<T>>, want: number) {
+/**
+ * 목록 전체를 키로 중복을 지워 돌려준다. 업체가 바란 쪽 크기보다 적게 주면(상한) 그 크기로 다시 맞춰 처음부터 받는다.
+ * 완전성은 중복을 뺀 건수로 본다: 쪽이 겹쳐 와도 받은 줄 수로는 다 받은 것처럼 보이기 때문이다.
+ */
+async function fetchAll<T>(
+  what: string,
+  page: (p: number, size: number) => Promise<Page<T>>,
+  want: number,
+  key: (r: T) => string,
+) {
   let size = want;
   let first = await page(1, size);
   if (first.items.length > 0 && first.items.length < Math.min(size, first.total)) {
@@ -193,11 +201,10 @@ async function fetchAll<T>(what: string, page: (p: number, size: number) => Prom
     if (r.items.length === 0) break;
     items.push(...r.items);
   }
-  if (items.length < first.total * COMPLETE_RATIO) throw new PublicDataError(`${what}_incomplete`);
-  return items;
+  const unique = [...new Map(items.map((r) => [key(r), r])).values()];
+  if (unique.length < first.total * COMPLETE_RATIO) throw new PublicDataError(`${what}_incomplete`);
+  return unique;
 }
-
-const uniqueBy = <T>(rows: T[], key: (r: T) => string) => [...new Map(rows.map((r) => [key(r), r])).values()];
 
 /** 한국 날짜 'api-YYYYMMDD' */
 export const apiSource = (now: number) =>
@@ -233,9 +240,11 @@ async function refreshFacilities(db: Sql, d: Required<RefreshDeps>) {
           kind,
         ),
       1000,
+      (r) => r.ykiho,
     );
-  const hospital = uniqueBy(await list('hospital'), (r) => r.ykiho);
-  const pharmacy = uniqueBy(await list('pharmacy'), (r) => r.ykiho);
+  // 병원·약국 두 목록 사이의 겹침은 아래 insert 의 on conflict 가 거른다
+  const hospital = await list('hospital');
+  const pharmacy = await list('pharmacy');
   if (hospital.length < 10_000 || pharmacy.length < 5_000) throw new PublicDataError('facility_too_few');
   // 세부정보·진료과목은 파일 자료라 요양기호로 붙는다. 업체가 요양기호 암호화를 바꿨으면 짝이 깨지므로 바꾸지 않는다
   const cur = (await db.query<{ ykiho: string }>('select ykiho from ref.medical_facility')).rows;
@@ -261,15 +270,13 @@ async function refreshFacilities(db: Sql, d: Required<RefreshDeps>) {
 }
 
 async function refreshDrugInfo(db: Sql, d: Required<RefreshDeps>) {
-  const rows = uniqueBy(
-    await fetchAll(
-      'drug',
-      async (p, size) =>
-        parseDrugBody(
-          await getText(d, DRUG_URL, { ServiceKey: d.key, pageNo: String(p), numOfRows: String(size), type: 'json' }),
-        ),
-      100,
-    ),
+  const rows = await fetchAll(
+    'drug',
+    async (p, size) =>
+      parseDrugBody(
+        await getText(d, DRUG_URL, { ServiceKey: d.key, pageNo: String(p), numOfRows: String(size), type: 'json' }),
+      ),
+    100,
     (r) => r.item_seq,
   );
   // e약은요는 공급 실적이 있는 일반의약품만이라 몇천 건이다

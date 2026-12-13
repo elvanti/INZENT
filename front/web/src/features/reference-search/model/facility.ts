@@ -107,14 +107,20 @@ export function koreaNow(now: Date): { day: number; hhmm: string } {
 export type TodayStatus = { text: string; open: boolean };
 /**
  * 오늘 진료시간과 지금 진료 중인지. 진료시간 자료가 없으면 null.
+ * 닫는 시각이 여는 시각보다 이르면(2200–0200) 자정을 넘는 진료라, 새벽에는 전날 진료시간 안인지도 본다.
  * 점심시간·공휴일은 자료가 글로만 있어 따지지 않는다(화면에 따로 보인다).
  */
 export function todayStatus(hours: readonly OpeningHours[] | null, now: Date): TodayStatus | null {
   if (!hours) return null;
   const { day, hhmm } = koreaNow(now);
+  const prev = hours[(day + 6) % 7] ?? null;
+  // 전날 밤에 시작한 진료가 아직 이어지는 새벽
+  if (prev && prev.close < prev.open && hhmm < prev.close)
+    return { text: `어제부터 ${hoursText(prev)} · 지금 진료 중`, open: true };
   const h = hours[day] ?? null;
   if (!h) return { text: '오늘은 진료시간 정보가 없습니다', open: false };
-  const open = h.open <= hhmm && hhmm < h.close;
+  const overnight = h.close < h.open;
+  const open = overnight ? h.open <= hhmm : h.open <= hhmm && hhmm < h.close;
   const when = open ? '지금 진료 중' : hhmm < h.open ? '진료 전' : '진료 끝';
   return { text: `오늘 ${hoursText(h)} · ${when}`, open };
 }

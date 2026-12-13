@@ -269,6 +269,30 @@ describe('고객 부가 기록', () => {
     expect(within(card).getByRole('button', { name: '가나 종신보험 보험료 수정' })).toBeTruthy();
   });
 
+  it('0원 보험료는 없는 것과 다르다: 0원으로 보이고, 고칠 때 0이 채워지고 비워 저장하면 null 로 지운다', async () => {
+    signedIn();
+    const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '가나 종신보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, certificate: null, contractStatus: 'existing', insurerName: null, riders: null, status: 'unknown', maturityDate: null, maturingSoon: false };
+    let policy: Record<string, unknown> = { ...base, premiumKrw: 0, version: 1 };
+    const api = fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: [policy], monthlyPremiumKrw: 0, unknownCount: 0 }],
+      'PATCH /v1/policies/p1': (b) => ((policy = { ...policy, premiumKrw: (b as { premium: number | null }).premium, version: 2 }), [200, policy]),
+    });
+    renderApp(`/customers/${C1}`);
+    const card = await screen.findByRole('listitem', { name: '가나 종신보험 증권' });
+    expect(within(card).getByText(/월 0원/)).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: '가나 종신보험 보험료 수정' }));
+    const input = within(card).getByLabelText(/가나 종신보험 월 보험료/) as HTMLInputElement;
+    expect(input.value).toBe('0');
+    fireEvent.change(input, { target: { value: '' } });
+    const save = within(card).getByRole('button', { name: '저장' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(await within(card).findByText(/보험료 없음/)).toBeTruthy();
+    expect(api.calls.find((c) => c.key === 'PATCH /v1/policies/p1')!.body).toMatchObject({ premium: null });
+  });
+
   it('가입내역에서 증권 글을 붙여 넣어 분석하면 보험사·특약이 든 카드로 저장한다(원문은 보내지 않는다)', async () => {
     signedIn();
     let policies: object[] = [];
@@ -386,7 +410,7 @@ describe('쿠폰', () => {
   });
   it('링크 창에 쿠폰 수를 보이고, 쿠폰이 없어 서버가 거절하면 그 안내를 보인다', async () => {
     signedIn();
-    fakeApi({
+    const api = fakeApi({
       [`GET /v1/customers/${C1}`]: () => [200, detail()],
       'GET /v1/me/features': () => [200, { features: {} }],
       [`GET /v1/customers/${C1}/unclaimed-links`]: () => [200, { items: [] }],
@@ -408,7 +432,29 @@ describe('쿠폰', () => {
     expect(await within(dialog).findByText(/쿠폰이 없습니다/)).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /테스트 충전/ })).toBeNull(); // 운영은 버튼이 없다
     // 보낼 수 있는 링크가 0개면 쿠폰 구매로 이어 준다
-    expect(within(dialog).getByRole('link', { name: '쿠폰 구매' }).getAttribute('href')).toBe('/coupons');
+    expect(within(dialog).getByRole('link', { name: '쿠폰 구매' }).getAttribute('href')).toBe('/coupons');    // 쿠폰을 채운 뒤 창을 닫지 않고 다시 만들 수 있다
+    fireEvent.click(within(dialog).getByRole('button', { name: '다시 만들기' }));
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/unclaimed-links`)).toHaveLength(2),
+    );
+  });
+  it('테스트 충전이 거절되면 그 사유를 보인다', async () => {
+    signedIn();
+    fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/unclaimed-links`]: () => [200, { items: [] }],
+      'GET /v1/coupons': () => [200, { balance: 0, reserved: 0, pool: null, members: null, testCharge: true }],
+      'POST /v1/coupons/test-charge': () => [400, { error: { code: 'invalid_request', message: '충전할 수 없습니다.' } }],
+    });
+    renderApp(`/customers/${C1}`);
+    const header = (await screen.findByRole('heading', { level: 1, name: '홍길동' })).parentElement!.parentElement!;
+    const make = within(header).getByRole('button', { name: '링크 만들기' }) as HTMLButtonElement;
+    await waitFor(() => expect(make.disabled).toBe(false));
+    fireEvent.click(make);
+    const dialog = await screen.findByRole('dialog', { name: '조회 링크' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: '테스트 충전 1장' }));
+    expect(await within(dialog).findByText('충전할 수 없습니다.')).toBeTruthy();
   });
   it('개발·스테이징이면 링크 창에서 쿠폰을 결제 없이 테스트 충전한다', async () => {
     signedIn();
@@ -470,6 +516,38 @@ describe('계좌', () => {
       holderName: '김철수',
       label: null,
     });
+  });
+
+  it('관계 링크로 다른 고객에 가면, 그 고객 상세가 오기 전에는 이전 고객 이름 아래 새 고객 계좌를 보이지 않는다', async () => {
+    signedIn();
+    const C2 = '66666666-6666-4666-8666-666666666666';
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => (release = r));
+    const acc = (id: string, number: string, holderName: string) => ({
+      id, bankName: '가나은행', label: null, number, holderName, encrypted: false, createdAt: 'x',
+    });
+    fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      [`GET /v1/customers/${C2}`]: async () => (await slow, [200, detail({ id: C2, name: '김배우' })]),
+      'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
+      [`GET /v1/customers/${C1}/accounts`]: () => [200, { items: [acc('a1', '110-000-000000', '홍길동')] }],
+      [`GET /v1/customers/${C2}/accounts`]: () => [200, { items: [acc('a9', '330-99-9999', '김배우')] }],
+      [`GET /v1/customers/${C1}/relations`]: () => [
+        200,
+        { items: [{ relatedCustomerId: C2, relatedName: '김배우', relationCode: '가족' }] },
+      ],
+    });
+    renderApp(`/customers/${C1}`);
+    expect(await screen.findByText(/110-000-000000 · 홍길동/)).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: '관계' }), { button: 0 });
+    fireEvent.click(await screen.findByRole('link', { name: '가족 · 김배우' }));
+    expect(await screen.findByText('불러오는 중…')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50)); // 새 고객 계좌 응답이 먼저 온다
+    expect(screen.queryByRole('heading', { level: 1, name: '홍길동' })).toBeNull();
+    expect(screen.queryByText(/330-99-9999/)).toBeNull();
+    release();
+    expect(await screen.findByRole('heading', { level: 1, name: '김배우' })).toBeTruthy();
+    expect(await screen.findByText(/330-99-9999 · 김배우/)).toBeTruthy();
   });
 
   it('계좌는 기본 정보 목록의 주소 아래 줄에 가림 없이 보이고, 바로 복사·수정한다', async () => {

@@ -149,7 +149,10 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               throw new HttpError(
                 409,
                 'coupon_insufficient',
-                '쿠폰이 없습니다. 쿠폰을 사거나 조직 대표·관리자에게 받은 뒤 보내 주세요.',
+                // 쿠폰 구매는 결제가 열린 곳(지금은 개발·스테이징)에서만 안내한다
+                deps.couponTestCharge === true
+                  ? '쿠폰이 없습니다. 쿠폰을 사거나 조직 대표·관리자에게 받은 뒤 보내 주세요.'
+                  : '쿠폰이 없습니다. 조직 대표·관리자에게 쿠폰을 받은 뒤 보내 주세요.',
               );
             throw e;
           });
@@ -410,12 +413,25 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     const MAX_RESULTS = 500;
     type Held = { at: number } & ({ ok: true; out: z.infer<typeof CodefOut> } | { ok: false; reason: string });
     const results = new Map<string, Held>();
-    const hold = (id: string, h: Held) => {
+    // 같은 번호를 대소문자만 달리 보내도 같은 결과를 찾게 한다(DB uuid 는 대소문자를 가리지 않는다)
+    const keyOf = (id: string) => id.toLowerCase();
+    const sweep = () => {
       const t = now();
       for (const [k, v] of results) if (t - v.at > RESULT_TTL_MS) results.delete(k);
-      while (results.size >= MAX_RESULTS) results.delete(results.keys().next().value!);
-      results.set(id, h);
     };
+    const hold = (id: string, h: Held) => {
+      sweep();
+      while (results.size >= MAX_RESULTS) results.delete(results.keys().next().value!);
+      results.set(keyOf(id), h);
+    };
+    // 받아 가지 않은 결과도 다른 요청이 없을 때 기한(RESULT_TTL_MS)에 맞춰 지운다
+    const sweeper = setInterval(sweep, 30_000);
+    sweeper.unref();
+    app.addHook('onClose', async () => {
+      clearInterval(sweeper);
+      results.clear();
+    });
+    const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
     const pollLimit = (req: FastifyRequest, reply: Parameters<typeof enforce>[1]) =>
       // 조회 하나에 최대 300초 동안 몇 초마다 묻는다. 접수(publicLimit)와 예산을 따로 둔다
       enforce(limiter, reply, [{ key: `unclaimed:poll:ip:${ipOf(req)}`, rule: { max: 900, windowSec: 15 * 60 } }]);
@@ -460,23 +476,35 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             void codef
               .call(api, body)
               .then(
-                (out) => hold(requestId, { at: now(), ok: true, out }),
+                (out) => {
+                  hold(requestId, { at: now(), ok: true, out });
+                  return true;
+                },
                 (e: unknown) => {
                   hold(requestId, { at: now(), ok: false, reason: e instanceof CodefError ? e.reason : 'internal' });
                   // 입력·응답은 싣지 않는다(오류 종류만)
                   if (!(e instanceof CodefError))
                     log.error({ unclaimedRelay: 'unexpected_error' }, 'codef relay failed');
+                  return false;
                 },
               )
-              .then(() =>
-                deps.db
-                  .anon((tx) =>
-                    tx.execute(
-                      sql`select app.unclaimed_relay_finish(${hashToken(token)}::bytea, ${requestId}::uuid, ${results.get(requestId)?.ok ?? false})`,
-                    ),
-                  )
-                  .catch(() => log.warn({ unclaimedRelay: 'finish_failed' }, 'unclaimed relay finish failed')),
-              );
+              .then(async (ok) => {
+                // 성공 여부는 업체 응답으로 정한다(메모리 결과가 그새 밀려나도 바뀌지 않는다). 끝 적기는 멱등이라
+                // 잠깐의 DB 오류는 결과 기한 안에서 몇 번 다시 적는다(CODEF 는 다시 부르지 않는다)
+                for (let i = 0; i < 4; i += 1) {
+                  try {
+                    await deps.db.anon((tx) =>
+                      tx.execute(
+                        sql`select app.unclaimed_relay_finish(${hashToken(token)}::bytea, ${requestId}::uuid, ${ok})`,
+                      ),
+                    );
+                    return;
+                  } catch {
+                    if (i < 3) await sleep(1000 * 2 ** i);
+                  }
+                }
+                log.warn({ unclaimedRelay: 'finish_failed' }, 'unclaimed relay finish failed');
+              });
           }
           return reply.status(202).send({ requestId, status: r.status });
         },
@@ -514,8 +542,8 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         );
         if (!status) throw new HttpError(404, 'relay_not_found', '조회 요청을 찾을 수 없습니다. 다시 조회해 주세요.');
         if (status === 'running') return { status };
-        const held = results.get(requestId);
-        results.delete(requestId);
+        const held = results.get(keyOf(requestId));
+        results.delete(keyOf(requestId));
         if (status === 'failed') throw CODEF_FAILED(held && !held.ok ? held.reason : undefined);
         if (!held || !held.ok || now() - held.at > RESULT_TTL_MS)
           throw new HttpError(410, 'relay_result_gone', '조회 결과가 만료됐습니다. 다시 조회해 주세요.');
