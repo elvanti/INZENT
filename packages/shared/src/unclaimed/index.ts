@@ -26,3 +26,11 @@ export type {
   InsuranceContract,
   InsuranceContractRider,
 } from './adapters/codef-contracts.js';
+export {
+  damoaFeeOptions,
+  damoaStartDate,
+  fromDamoaCarInfo,
+  fromDamoaCars,
+  fromDamoaFee,
+} from './adapters/codef-damoa.js';
+export type { DamoaCar, DamoaCoverage, DamoaQuote } from './adapters/codef-damoa.js';

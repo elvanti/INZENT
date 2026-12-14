@@ -32,7 +32,16 @@ const SUBMIT_BODY_LIMIT = CIPHER_B64_MAX + 64 * 1024;
 const Token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const UNUSABLE = () =>
   new HttpError(400, 'link_unusable', '링크를 쓸 수 없습니다. 담당 설계사에게 새 링크를 요청해 주세요.');
-const ORGANIZATION: Record<CodefApi, string> = { medical: '0020', insurance: '0001', register: '0001' };
+const ORGANIZATION: Record<CodefApi, string> = {
+  medical: '0020',
+  insurance: '0001',
+  register: '0001',
+  car: '0003',
+  carInfo: '0003',
+  carFee: '0003',
+};
+/** 보험다모아 접속 주소(CODEF 세션정보 문서: 고정 값) */
+const DAMOA_ADDRESS = 'https://e-insmarket.or.kr';
 const isServerRejected = (e: unknown) => {
   const c = pgCause(e) as { code?: unknown; severity?: unknown };
   return typeof c.severity === 'string' && typeof c.code === 'string' && /^[0-9A-Z]{5}$/.test(c.code);
@@ -472,14 +481,23 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           if (r.started) {
             // 조회 기간은 서버가 정한다. 2way 도 1차 파라미터를 다시 보내야 해서 같이 덮어쓴다(고객 값은 무시)
             // 심평원은 민감상병 포함(type 1, 기본은 미포함): 미청구·고지의무에 정신과 등 민감 진료도 봐야 한다(2026-12-09 사용자 결정, 민감정보 동의 범위)
-            const body = {
+            const body: Record<string, unknown> = {
               ...req.body.input,
               organization: ORGANIZATION[api],
               ...(api === 'medical' && { ...medicalRange(now()), type: '1' }),
             };
             const log = req.log;
-            void codef
-              .call(api, body)
+            // 보험다모아 소유자동차 1차 요청은 세션정보를 먼저 받아 detailParam 으로 붙인다(CODEF 문서: 필수 선행, 본인인증·과금 없음).
+            // 뒤 조회(자동차보험정보·보험료계산)는 소유자동차 응답의 세션 키를 브라우저가 실어 보낸다
+            const send = async () => {
+              if (api !== 'car' || twoWay || body.detailParam) return codef.call(api, body);
+              const s = await codef.call('damoaSession', { organization: '0003', address: DAMOA_ADDRESS });
+              const p = (s.data as { commDetailParam?: unknown } | null)?.commDetailParam;
+              // 세션을 못 받으면 그 응답(오류 코드)을 그대로 넘긴다
+              if (s.code !== 'CF-00000' || typeof p !== 'string' || !p) return s;
+              return codef.call(api, { ...body, detailParam: p });
+            };
+            void send()
               .then(
                 (out) => {
                   hold(requestId, { at: now(), ok: true, out });
@@ -514,7 +532,7 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           return reply.status(202).send({ requestId, status: r.status });
         },
       );
-    for (const api of ['medical', 'insurance', 'register'] as const) {
+    for (const api of ['medical', 'insurance', 'register', 'car', 'carInfo', 'carFee'] as const) {
       relay(api, false);
       relay(api, true);
     }

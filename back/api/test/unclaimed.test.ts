@@ -1,7 +1,7 @@
 import { Writable } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CodefError, type CodefApi, type CodefClient } from '../src/adapters/codef/client';
+import { CodefError, type CodefCall, type CodefClient } from '../src/adapters/codef/client';
 import { b64, bearer, encryptFor, orgWithKeyedPlanner, sealForKeys, startTestApp, type KeyedUser, type TestApp } from './support';
 
 // 미청구 조회 링크 끝-끝: 설계사 발급 → 고객(로그인 없음) 열람·생년월일 확인 → CODEF 중계(호출 상한) → 엔진 입력 암호화 제출 →
@@ -16,12 +16,18 @@ const logStream = new Writable({
     cb();
   },
 });
-const codefCalls: { api: CodefApi; body: Record<string, unknown> }[] = [];
+const codefCalls: { api: CodefCall; body: Record<string, unknown> }[] = [];
+/** 보험다모아 세션정보가 실패하게 한다 */
+let sessionFails = false;
 const fakeCodef: CodefClient = {
   publicKey: 'PK-codef',
   async call(api, body) {
     codefCalls.push({ api, body });
     if (body.fail) throw new CodefError('http');
+    if (api === 'damoaSession')
+      return sessionFails
+        ? { code: 'CF-12345', message: '세션 실패', extraMessage: '', data: {} }
+        : { code: 'CF-00000', message: '성공', extraMessage: '', data: { commDetailParam: 'SESSION==' } };
     return { code: 'CF-00000', message: '성공', extraMessage: '', data: { api, rows: [1, 2] } };
   },
 };
@@ -172,6 +178,30 @@ describe('미청구 조회 링크', () => {
     const over = await relay('medical', {});
     expect([over.statusCode, over.json().error.code]).toEqual([400, 'link_unusable']);
     expect(over.headers['cache-control']).toBe('no-store');
+  });
+
+  it('보험다모아(0074): 소유자동차 1차 요청 앞에 세션을 받아 붙이고, 2way·뒤 조회는 세션 없이 기관 0003 으로 넘긴다', async () => {
+    const before = codefCalls.length;
+    const car = await relay('car', { userName: '홍길동', organization: '9999' });
+    expect([car.statusCode, car.json().status]).toEqual([200, 'done']);
+    expect(codefCalls.slice(before)).toEqual([
+      { api: 'damoaSession', body: { organization: '0003', address: 'https://e-insmarket.or.kr' } },
+      { api: 'car', body: { userName: '홍길동', organization: '0003', detailParam: 'SESSION==' } },
+    ]);
+    await relay('car/2way', { is2Way: true });
+    await relay('carInfo', { detailParam: 'K1', carNo: '12가3456' });
+    await relay('carFee', { detailParam: 'K2' });
+    expect(codefCalls.slice(before + 2)).toEqual([
+      { api: 'car', body: { is2Way: true, organization: '0003' } },
+      { api: 'carInfo', body: { detailParam: 'K1', carNo: '12가3456', organization: '0003' } },
+      { api: 'carFee', body: { detailParam: 'K2', organization: '0003' } },
+    ]);
+    // 세션을 못 받으면 소유자동차를 부르지 않고 세션 응답(오류 코드)을 넘긴다
+    const n = codefCalls.length;
+    sessionFails = true;
+    const bad = await relay('car', {}).finally(() => (sessionFails = false));
+    expect(bad.json().result.code).toBe('CF-12345');
+    expect(codefCalls.slice(n).map((c) => c.api)).toEqual(['damoaSession']);
   });
 
   it('멱등(0060): 같은 요청 번호로 다시 접수하면 CODEF 를 다시 부르지 않고 호출 횟수도 그대로, 결과는 한 번만 받는다', async () => {

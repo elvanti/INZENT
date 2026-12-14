@@ -77,6 +77,35 @@ export async function insuranceInput(
   };
 }
 
+/** 보험다모아 간편인증 앱(loginTypeLevel). 토스가 없어 토스를 고른 고객은 휴대폰 문자로 한다 */
+export const DAMOA_AUTH_APPS = [
+  { value: 'sms', label: '휴대폰 문자' },
+  { value: '1', label: '카카오톡' },
+  { value: '6', label: '네이버' },
+  { value: '5', label: '통신사 PASS' },
+] as const;
+export const damoaAuthApp = (app: string) => (DAMOA_AUTH_APPS.some((a) => a.value === app) ? app : 'sms');
+
+/**
+ * 보험다모아 본인 정보(소유자동차·자동차보험정보·보험료계산 공통, CODEF 보험다모아 문서).
+ * 문자 인증(loginType 4)은 주민번호 뒤 7자리를 암호화해 보낸다. 간편인증(6)은 13자리만 받아 그대로 보낸다(심평원과 같은 예외).
+ */
+export async function carInput(p: Person, enc: Encrypt): Promise<Record<string, unknown>> {
+  const base = { userName: p.name, phoneNo: p.phone };
+  const app = damoaAuthApp(p.authApp);
+  if (app === 'sms')
+    return {
+      ...base,
+      loginType: '4',
+      telecom: p.telecom,
+      birthDate: p.rrn.slice(0, 6),
+      identity: await enc(p.rrn.slice(6)),
+      identityEncYn: 'Y',
+    };
+  // 간편인증 통신사는 0~2(알뜰폰은 같은 망 통신사)
+  return { ...base, loginType: '6', loginTypeLevel: app, telecom: String(Number(p.telecom) % 3), identity: p.rrn };
+}
+
 export async function registerInput(
   acc: { id: string; password: string; email: string },
   person: Person,

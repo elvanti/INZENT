@@ -116,6 +116,18 @@ describe('미청구 중계 요청 상태(0060)', () => {
     expect(await status(tok, R4)).toBeNull();
   });
 
+  it('보험다모아 자동차보험 조회(car·carInfo·carFee)도 센다, 서버 전용 세션·모르는 이름은 거부(0074)', SLOW, async () => {
+    const tok = H('d2'); // 두 번째 시험에서 연 CA2 링크
+    const id = (n: string) => `10000000-0000-4000-8000-0000000000${n}`;
+    expect((await start(tok, id('a1'), 'car')).started).toBe(true);
+    expect((await start(tok, id('a2'), 'car', true)).started).toBe(true);
+    expect((await start(tok, id('a3'), 'carInfo')).started).toBe(true);
+    expect((await start(tok, id('a4'), 'carFee')).started).toBe(true);
+    expect(await calls(tok)).toMatchObject({ car: 1, car_2way: 1, carInfo: 1, carFee: 1 });
+    await expectPgError(start(tok, id('a5'), 'damoaSession'), 'P0001');
+    await expectPgError(start(tok, id('a6'), 'cars'), 'P0001');
+  });
+
   it('앱은 표를 직접 읽거나 쓰지 못한다(상태 함수만)', SLOW, async () => {
     await expectPgError(app((tx) => tx.execute(sql`select * from app.unclaimed_relay`)), '42501');
   });

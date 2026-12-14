@@ -52,7 +52,7 @@ const DOCS = TYPES.map((consentType, i) => ({
 const CREDIT4U = { resFlatRateContractList: [], resActualLossContractList: [], resActualLossPaymentList: [] };
 
 type Route = (body: unknown, init: RequestInit) => [number, unknown] | Promise<[number, unknown]>;
-const RELAY = /^POST \/v1\/public\/unclaimed\/(medical|insurance|register)(\/2way)?$/;
+const RELAY = /^POST \/v1\/public\/unclaimed\/(medical|insurance|register|car|carInfo|carFee)(\/2way)?$/;
 /**
  * 서버 CODEF 중계는 접수(202) → relay-result 로 결과를 받는다(0060). 테스트 경로는 지금처럼 조회 결과를 돌려주게 쓰고,
  * 여기서 접수·결과 두 단계로 바꾼다
@@ -100,7 +100,7 @@ describe('/unclaimed', () => {
     expect(await screen.findByLabelText(/^생년월일/)).toBeTruthy();
     expect(api.calls[0]!.body).toEqual({ token: TOKEN });
     // 무엇을 가져가 어디에 쓰는지 고객에게 알린다(자동차보험 계약도 함께 간다)
-    expect(screen.getByText(/보험 계약\(자동차보험 포함\)을 불러와.*보장분석, 미청구 보험금, 계약 전 알릴 의무/)).toBeTruthy();
+    expect(screen.getByText(/보험 계약\(자동차보험 포함\)을 불러와.*보장분석, 미청구 보험금, 계약 전 알릴 의무.*자동차보험 갱신 보험료 비교/)).toBeTruthy();
   });
 
   it('조회 응답을 기다리는 동안 최대 시간과 새로고침하지 않아도 된다는 안내를 보여 주고, 응답이 오면 거둔다', async () => {
@@ -238,6 +238,8 @@ describe('/unclaimed', () => {
     fireEvent.change(await screen.findByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
     fireEvent.change(screen.getByLabelText(/^비밀번호/), { target: { value: 'Test!pass_123' } });
     fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
+    // 자동차보험 비교는 건너뛸 수 있다(건너뛰면 보험다모아를 부르지 않는다)
+    fireEvent.click(await screen.findByRole('button', { name: '자동차보험 없음 · 건너뛰기' }));
     // 본인인증 필요(CF-12831) → 고객이 다시 누르지 않아도 앞에서 넣은 본인 정보를 붙여 바로 다시 조회하고,
     // 두 조회가 끝나면 [보내기] 없이 바로 암호화해 보낸다(고객은 인증만, 결과는 설계사만 본다)
     expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.')).toBeTruthy();
@@ -272,7 +274,78 @@ describe('/unclaimed', () => {
     expect(body.medical.lists[0].resSomethingElse).toBeUndefined();
     expect(body.medical.range.to.slice(0, 4) - body.medical.range.from.slice(0, 4)).toBe(5);
     expect(body.insurance.payments).toEqual([]);
+    expect(body.damoa).toBeUndefined();
+    expect(api.calls.some((c) => c.key.startsWith('POST /v1/public/unclaimed/car'))).toBe(false);
     await waitFor(() => expect(screen.queryByLabelText(/^비밀번호/)).toBeNull());
+  });
+
+  it('자동차보험 비교: 문자 인증 → 소유자동차 → 같은 세션으로 담보·보험료 → 제출본에 보험사별 보험료(세션 키·차대번호는 빼고)', async () => {
+    const { keyPair, publicKey } = await keystore.generate();
+    await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+    const twoWay = { continue2Way: true, jobIndex: 0, threadIndex: 0, jti: 'j', twoWayTimestamp: 1, extraInfo: { reqSMSAuthNo: 'true' } };
+    const api = fakeRelayApi({
+      'POST /v1/public/unclaimed/open': () => [200, opened({ verified: true })],
+      'POST /v1/public/unclaimed/consent-documents': () => [200, { consented: true, documents: DOCS }],
+      'POST /v1/public/unclaimed/medical': () => ok(HIRA),
+      'POST /v1/public/unclaimed/insurance': () => ok(CREDIT4U),
+      'POST /v1/public/unclaimed/car': () => [200, { code: 'CF-03002', message: '', extraMessage: '', data: twoWay }],
+      'POST /v1/public/unclaimed/car/2way': () =>
+        ok({
+          resCompanyNm: '다라손해',
+          resOrganizationCode: '0108',
+          resCarNo: '6*거2**9',
+          resCalcAbleYN: '1',
+          resAccountEndDate: '20991231',
+          resVehicleIdNo: 'VIN-SECRET',
+          commDetailParam: 'SESSION-1',
+          resCarInfoList: [{ commCarName: '가나세단' }],
+        }),
+      'POST /v1/public/unclaimed/carInfo': () =>
+        ok({ resCarNo: '6*거2**9', reqBasicAgreement1: '가입', reqBasicAgreement2: '5억원', reqDriverRange: '누구나', commDetailParam: 'SESSION-2' }),
+      'POST /v1/public/unclaimed/carFee': () =>
+        ok([
+          { resCompanyNm: '마바화재', resTotalPremium: '700000' },
+          { resCompanyNm: '다라손해', resTotalPremium: '750000' },
+        ]),
+      'POST /v1/public/unclaimed/keys': () => [
+        200,
+        { tenantId: TENANT, generation: 1, keys: [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm', publicKey }] },
+      ],
+      'POST /v1/public/unclaimed/submit': () => [200, { status: 'submitted' }],
+    });
+    renderApp(`/unclaimed#t=${TOKEN}`);
+    fireEvent.change(await screen.findByLabelText(/^이름/), { target: { value: '홍길동' } });
+    fireEvent.change(screen.getByLabelText(/^주민등록번호/), { target: { value: '9001011234567' } });
+    fireEvent.change(screen.getByLabelText(/^휴대폰 번호/), { target: { value: '010-0000-0000' } });
+    fireEvent.click(screen.getByRole('button', { name: '진료 내역 불러오기' }));
+    fireEvent.change(await screen.findByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
+    fireEvent.change(screen.getByLabelText(/^비밀번호/), { target: { value: 'Test!pass_123' } });
+    fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '자동차보험 비교하기' }));
+    fireEvent.change(await screen.findByLabelText(/^인증번호/), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.')).toBeTruthy();
+
+    const input = (key: string) => (api.calls.find((c) => c.key === key)!.body as { input: Record<string, string> }).input;
+    const car = input('POST /v1/public/unclaimed/car');
+    expect(car).toMatchObject({ loginType: '4', birthDate: '900101', identityEncYn: 'Y', phoneNo: '01000000000' });
+    expect(rsaOpen(car.identity!)).toBe('1234567');
+    expect(input('POST /v1/public/unclaimed/car/2way')).toMatchObject({ smsAuthNo: '123456', is2Way: true });
+    expect(input('POST /v1/public/unclaimed/carInfo')).toMatchObject({ detailParam: 'SESSION-1' });
+    expect(input('POST /v1/public/unclaimed/carFee')).toMatchObject({ detailParam: 'SESSION-2', carNo: 'VIN-SECRET', startDate: '20991231', driverRange: '3' });
+
+    const sub = api.calls.find((c) => c.key === 'POST /v1/public/unclaimed/submit')!.body as {
+      dataKey: { id: string; wraps: { deviceKeyId: string; alg: string; enc: string; wrappedDek: string }[] };
+      file: { cipher: string };
+    };
+    const [plain] = await decryptWithDevice('planner', TENANT, { ...sub.dataKey.wraps[0]!, dataKeyId: sub.dataKey.id }, [
+      { fieldTypeId: 7, envelope: sub.file.cipher },
+    ]);
+    expect(plain).not.toContain('SESSION');
+    expect(plain).not.toContain('VIN-SECRET');
+    const body = JSON.parse(plain!);
+    expect(body.damoa.cars[0]).toMatchObject({ carNo: '6*거2**9', carName: '가나세단', calcAble: true });
+    expect(body.damoa.cars[0].quotes.map((q: { insurerName: string }) => q.insurerName)).toEqual(['마바화재', '다라손해']);
   });
 
   it('키를 받은 뒤 설계사 기기가 바뀌면(409 recipients_changed) 키를 다시 받아 새로 암호화해 한 번 더 보낸다', async () => {
@@ -301,6 +374,7 @@ describe('/unclaimed', () => {
     fireEvent.change(await screen.findByLabelText(/^내보험다보여 아이디/), { target: { value: 'hong01' } });
     fireEvent.change(screen.getByLabelText(/^비밀번호/), { target: { value: 'Test!pass_123' } });
     fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '자동차보험 없음 · 건너뛰기' }));
     expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.')).toBeTruthy();
     expect(api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/keys').length).toBe(2);
     const subs = api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/submit').map((c) => c.body as { dataKey: { id: string } });

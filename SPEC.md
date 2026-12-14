@@ -122,7 +122,7 @@ draft·awaiting_signature·signed ──▶ canceled
 |---|---|
 | `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/invite`, `/select-tenant` | 계정 |
 | `/` | 홈(할 일 요약) |
-| `/customers`, `/customers/new`, `/customers/:id`, `/customers/:id/edit` | 고객. 상세 화면 아래 탭(`?tab=` policies·unclaimed·disclosure·car): 가입내역(고객 링크 조회로 받은 가진 보험 카드 + 손 입력 증권(보험료가 비었으면 카드에서 월 보험료를 넣고, 묶음별 월 보험료 합계에 바로 반영) + 증권 글 붙여 넣기: 보장분석과 같은 파서로 읽어 보험사·특약이 든 증권 카드로 저장, 원문은 저장하지 않음, 0059. 그 아래 보장분석: 링크 조회 계약 + 특약이 있는 기존 증권 카드로 분석, 같은 상품은 한 번만. 보장분석 탭은 없다), 미청구 보험금, 고지의무, 자동차보험(가입내역과 같은 내보험다보여 조회로 받은 자동차보험 계약 카드, 만기 60일 안이면 남은 날 표시. 보험다모아 상세·보험료 비교는 아직 없음). 옛 `/customers/:id/unclaimed`는 미청구 탭으로 보낸다 |
+| `/customers`, `/customers/new`, `/customers/:id`, `/customers/:id/edit` | 고객. 상세 화면 아래 탭(`?tab=` policies·unclaimed·disclosure·car): 가입내역(고객 링크 조회로 받은 가진 보험 카드 + 손 입력 증권(보험료가 비었으면 카드에서 월 보험료를 넣고, 묶음별 월 보험료 합계에 바로 반영) + 증권 글 붙여 넣기: 보장분석과 같은 파서로 읽어 보험사·특약이 든 증권 카드로 저장, 원문은 저장하지 않음, 0059. 그 아래 보장분석: 링크 조회 계약 + 특약이 있는 기존 증권 카드로 분석, 같은 상품은 한 번만. 보장분석 탭은 없다), 미청구 보험금, 고지의무, 자동차보험(가입내역과 같은 내보험다보여 조회로 받은 자동차보험 계약 카드, 만기 60일 안이면 남은 날 표시. 고객이 링크에서 자동차보험 비교까지 했으면 그 아래 "갱신 보험료 비교(보험다모아)": 소유 차량·만기·기존 담보와, 만기 30일 안 차량은 같은 담보·특별할인 없이 계산한 보험사별 예상 보험료(최저와의 차이), 0074). 옛 `/customers/:id/unclaimed`는 미청구 탭으로 보낸다 |
 | `/claims`, `/claims/new`, `/claims/:id`, `/claims/:id/edit` | 청구(상세 화면에 당사자·첨부·서명·PDF·발송 패널) |
 | `/coverage`, `/tools/disclosure`, `/tools/indemnity`, `/tools/hospital`, `/tools/pharmacy`, `/insurers` | 영업 도구 |
 | `/security`, `/security/devices`, `/security/devices/add`, `/security/devices/approve` | 2단계 인증·기기 |

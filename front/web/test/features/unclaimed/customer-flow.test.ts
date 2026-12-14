@@ -61,13 +61,28 @@ describe('afterCodef', () => {
     expect(twoWayExtra(b.step, '654321')).toEqual({ smsAuthNo: '654321', is2Way: true, twoWayInfo: tw });
   });
 
-  it('첫 응답이 CF-00000 이면 추가 인증 없이 다음으로(심평원 → 계약, 계약 → 보내기)', () => {
+  it('첫 응답이 CF-00000 이면 추가 인증 없이 다음으로(심평원 → 계약 → 자동차보험 → 보내기)', () => {
     const m = afterCodef('medical', medical, ok({ resBasicTreatList: [] }));
     expect(m.step).toEqual(login);
     expect(m.done).toEqual({ api: 'medical', data: { resBasicTreatList: [] } });
     const i = afterCodef('insurance', login, ok({ resFlatRateContractList: [] }));
-    expect(i.step).toEqual({ kind: 'ready' });
+    expect(i.step).toEqual({ kind: 'car' });
     expect(i.done?.api).toBe('insurance');
+    const c = afterCodef('car', { kind: 'car' }, ok({ resCarNo: '1**구****' }));
+    expect(c.step).toEqual({ kind: 'ready' });
+    expect(c.done).toEqual({ api: 'car', data: { resCarNo: '1**구****' } });
+  });
+
+  it('보험다모아 소유자동차: SMS → 인증번호, 간편인증 → 승인 대기, 오류면 자동차보험 단계로 돌아간다', () => {
+    const car: Step = { kind: 'car' };
+    const sms = afterCodef('car', car, need2({ reqSMSAuthNo: '' }));
+    expect(sms.step).toEqual({ kind: 'sms', api: 'car', twoWay: tw, needIdentity: false });
+    expect(twoWayExtra(sms.step, '123456')).toEqual({ smsAuthNo: '123456', is2Way: true, twoWayInfo: tw });
+    const simple = afterCodef('car', car, need2({ commSimpleAuth: 'true' }));
+    expect(simple.step).toEqual({ kind: 'pass', api: 'car', twoWay: tw, needIdentity: false });
+    const bad = afterCodef('car', sms.step, { code: 'CF-13300', message: '', extraMessage: '', data: {} });
+    expect(bad.step).toEqual(car);
+    expect(bad.notice).toBeTruthy();
   });
 
   it('가입 성공(resRegistrationStatus 1)은 로그인 단계로, 화면이 같은 아이디로 바로 조회한다', () => {

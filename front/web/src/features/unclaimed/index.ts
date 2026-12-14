@@ -5,4 +5,4 @@ export { UnclaimedTab } from './UnclaimedTab';
 export { useCustomerSubmission, type CustomerSubmission } from './useCustomerSubmission';
 export { LinkButton } from './components/LinkButton';
 export { ContractCards } from './components/ContractCards';
-export { carsOf, contractsOf, hiraHistoryOf } from './model/customerFlow';
+export { carsOf, contractsOf, damoaOf, hiraHistoryOf } from './model/customerFlow';

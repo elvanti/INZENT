@@ -30,7 +30,10 @@ export function codefPublicKeySpki(raw: string): string | null {
   return null;
 }
 
-export type CodefApi = 'medical' | 'insurance' | 'register';
+/** 고객 링크가 부르는 조회. car·carInfo·carFee 는 보험다모아 자동차보험(소유자동차·자동차보험정보·보험료계산) */
+export type CodefApi = 'medical' | 'insurance' | 'register' | 'car' | 'carInfo' | 'carFee';
+/** 서버만 부르는 것: 보험다모아 세션(본인인증 없음, 과금 없음). 소유자동차 1차 요청 앞에 붙인다 */
+export type CodefCall = CodefApi | 'damoaSession';
 export interface CodefResult {
   code: string;
   message: string;
@@ -40,7 +43,7 @@ export interface CodefResult {
 export interface CodefClient {
   /** 요청 본문의 비밀번호·주민번호 등을 감쌀 RSA 공개키(base64 DER) */
   readonly publicKey: string;
-  call(api: CodefApi, body: Record<string, unknown>): Promise<CodefResult>;
+  call(api: CodefCall, body: Record<string, unknown>): Promise<CodefResult>;
 }
 
 export class CodefError extends Error {
@@ -49,10 +52,15 @@ export class CodefError extends Error {
   }
 }
 
-const PATHS: Record<CodefApi, string> = {
+const PATHS: Record<CodefCall, string> = {
   medical: '/v1/kr/public/hw/hira-list/my-medical-information',
   insurance: '/v1/kr/insurance/0001/credit4u/contract-info',
   register: '/v1/kr/insurance/0001/credit4u/register',
+  // 보험다모아(CODEF 개발가이드 2026-08-24). 소유자동차 경로의 maycar 는 CODEF 쪽 철자 그대로다
+  damoaSession: '/v1/kr/insurance/0003/damoa/session',
+  car: '/v1/kr/insurance/0003/damoa/maycar-list-info',
+  carInfo: '/v1/kr/insurance/0003/damoa/car-insurance-info',
+  carFee: '/v1/kr/insurance/0003/damoa/insurance-fee',
 };
 const BASES = { demo: 'https://development.codef.io', prod: 'https://api.codef.io' } as const;
 const TOKEN_URL = 'https://oauth.codef.io/oauth/token';
@@ -131,7 +139,7 @@ export class HttpCodefClient implements CodefClient {
     return json.access_token;
   }
 
-  async call(api: CodefApi, body: Record<string, unknown>): Promise<CodefResult> {
+  async call(api: CodefCall, body: Record<string, unknown>): Promise<CodefResult> {
     const token = await this.accessToken();
     const res = await this.send(
       `${this.base}${PATHS[api]}`,

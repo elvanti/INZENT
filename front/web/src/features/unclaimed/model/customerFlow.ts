@@ -1,5 +1,6 @@
 // 고객 링크 단계 상태 기계(순수). 생년월일 확인·제출은 화면이 하고, 여기서는 CODEF 응답으로 다음 단계를 고른다.
-// 진료 내역(심평원, 간편인증) → 보험 계약(내보험다보여, 아이디 로그인 또는 가입) → 보안문자 → (필요하면) SMS/PASS → 보내기
+// 진료 내역(심평원, 간편인증) → 보험 계약(내보험다보여, 아이디 로그인 또는 가입) → 보안문자 → (필요하면) SMS/PASS
+// → 자동차보험(보험다모아, 건너뛸 수 있음) → 보내기
 import type {
   CodefCredit4uData,
   CodefHiraData,
@@ -17,11 +18,13 @@ import {
   type CoverageStatistic,
   type HiraHistory,
   type CarContract,
+  type DamoaCar,
   type InsuranceContract,
 } from '@inzent/shared';
 import { codefMessage, masked } from './codefMessages';
 
-export type CodefApi = 'medical' | 'insurance' | 'register';
+/** car·carInfo·carFee: 보험다모아 소유자동차·자동차보험정보·보험료계산 */
+export type CodefApi = 'medical' | 'insurance' | 'register' | 'car' | 'carInfo' | 'carFee';
 export interface CodefResult {
   code: string;
   message: string;
@@ -41,16 +44,18 @@ export type Step =
   // 추가 인증 단계도 needIdentity 를 들고 간다: 보안문자를 틀려 입력으로 돌아갈 때 본인인증 정보를 다시 빼면 같은 오류로 호출 한도만 쓴다
   | { kind: 'secure'; api: CodefApi; twoWay: TwoWayInfo; image: string; needIdentity: boolean }
   | { kind: 'sms'; api: CodefApi; twoWay: TwoWayInfo; needIdentity: boolean }
-  | { kind: 'pass'; api: 'insurance' | 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
+  | { kind: 'pass'; api: 'insurance' | 'register' | 'car'; twoWay: TwoWayInfo; needIdentity: boolean }
   // 가입 마지막 단계: 가입 이메일로 받은 인증번호
   | { kind: 'email'; api: 'register'; twoWay: TwoWayInfo; needIdentity: boolean }
+  // 보험 계약까지 끝난 뒤: 자동차보험 갱신 보험료 비교(고객이 건너뛸 수 있다)
+  | { kind: 'car' }
   | { kind: 'ready' };
 export interface Transition {
   step: Step;
   /** 고객에게 보일 안내(오류·가입 완료) */
   notice?: string;
   /** 그 API 조회가 끝났을 때 받은 data(엔진 입력으로 바꿀 것) */
-  done?: { api: 'medical' | 'insurance'; data: unknown };
+  done?: { api: 'medical' | 'insurance' | 'car'; data: unknown };
   /** 가입 성공: 화면이 같은 아이디·비밀번호로 바로 계약 조회를 이어 간다 */
   registered?: boolean;
 }
@@ -64,6 +69,7 @@ function needIdentityOf(from: Step): boolean {
 /** 그 API 의 입력 단계(오류가 나면 여기서 다시 시작한다) */
 function formOf(api: CodefApi, needIdentity: boolean): Step {
   if (api === 'medical') return { kind: 'medical' };
+  if (api === 'car' || api === 'carInfo' || api === 'carFee') return { kind: 'car' };
   return { kind: 'insurance', mode: api === 'register' ? 'register' : 'login', needIdentity };
 }
 
@@ -102,7 +108,9 @@ export function afterCodef(api: CodefApi, from: Step, res: CodefResult): Transit
   const needIdentity = needIdentityOf(from);
   if (res.code === SUCCESS) {
     if (api === 'medical') return { step: formOf('insurance', false), done: { api, data: res.data } };
-    if (api === 'insurance') return { step: { kind: 'ready' }, done: { api, data: res.data } };
+    if (api === 'insurance') return { step: { kind: 'car' }, done: { api, data: res.data } };
+    if (api === 'car') return { step: { kind: 'ready' }, done: { api, data: res.data } };
+    if (api === 'carInfo' || api === 'carFee') return { step: { kind: 'ready' } };
     // 가입은 응답 코드가 성공이어도 resRegistrationStatus 로 결과가 갈린다(CODEF 회원가입신청 문서)
     const r = (res.data ?? {}) as { resRegistrationStatus?: unknown; resResultDesc?: unknown };
     if (r.resRegistrationStatus === '1')
@@ -128,7 +136,12 @@ export function afterCodef(api: CodefApi, from: Step, res: CodefResult): Transit
     if (kind === 'sms') return { step: { kind: 'sms', api, twoWay, needIdentity }, ...again };
     if (kind === 'simple')
       return {
-        step: api === 'medical' ? { kind: 'medicalWait', twoWay } : { kind: 'pass', api, twoWay, needIdentity },
+        step:
+          api === 'medical'
+            ? { kind: 'medicalWait', twoWay }
+            : api === 'insurance' || api === 'register' || api === 'car'
+              ? { kind: 'pass', api, twoWay, needIdentity }
+              : formOf(api, needIdentity),
         ...again,
       };
     return {
@@ -283,19 +296,30 @@ export interface SubmissionV2 {
   medical: { lists: HiraLists[]; range: { from: string; to: string } };
   insurance: InsurancePart;
 }
-/** v2 + 고객이 가진 보험(카드·보장분석)과 보장별 연령대 통계(리포트용). cars 는 2026-12-09 뒤 제출본에만 있다 */
+/**
+ * v2 + 고객이 가진 보험(카드·보장분석)과 보장별 연령대 통계(리포트용). cars 는 2026-12-09 뒤 제출본에만 있다.
+ * damoa 는 고객이 보험다모아 자동차보험 비교까지 마친 제출본에만 있다(2026-12-14)
+ */
 export interface SubmissionV3 {
   version: 3;
   fetchedAt: string;
   medical: SubmissionV2['medical'];
   insurance: InsurancePart & { contracts: InsuranceContract[]; statistics: CoverageStatistic[]; cars?: CarContract[] };
+  damoa?: { cars: DamoaCar[] };
 }
 export type UnclaimedSubmission = SubmissionV1 | SubmissionV2 | SubmissionV3;
 
 export function buildSubmission(
   medicalData: unknown,
   insuranceData: unknown,
-  ctx: { insuredName: string; range: { from: string; to: string }; matcher: CoverageMatcher; now: Date },
+  ctx: {
+    insuredName: string;
+    range: { from: string; to: string };
+    matcher: CoverageMatcher;
+    now: Date;
+    /** 보험다모아 비교를 마쳤으면 그 차량들(건너뛰었으면 없음) */
+    damoa?: DamoaCar[];
+  },
 ): SubmissionV3 {
   const raw = (Array.isArray(medicalData) ? medicalData : [medicalData]) as (CodefHiraData | null)[];
   return {
@@ -315,6 +339,7 @@ export function buildSubmission(
       ...fromCodefCredit4u(insuranceData as CodefCredit4uData, ctx.matcher, ctx.insuredName),
       ...fromCodefContracts(insuranceData as CodefCredit4uData, ctx.insuredName),
     },
+    ...(ctx.damoa && { damoa: { cars: ctx.damoa } }),
   };
 }
 
@@ -333,4 +358,8 @@ export function contractsOf(sub: UnclaimedSubmission): InsuranceContract[] | nul
 /** 자동차보험 계약. 담기 전 제출본은 null(다시 조회 필요) */
 export function carsOf(sub: UnclaimedSubmission): CarContract[] | null {
   return sub.version === 3 ? (sub.insurance.cars ?? null) : null;
+}
+/** 보험다모아 자동차보험 비교. 비교하지 않은(건너뛰었거나 그 전) 제출본은 null */
+export function damoaOf(sub: UnclaimedSubmission): DamoaCar[] | null {
+  return sub.version === 3 ? (sub.damoa?.cars ?? null) : null;
 }

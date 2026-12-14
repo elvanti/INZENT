@@ -2,7 +2,7 @@
 // 고객 상세 [자동차보험] 탭: 내보험다보여 로그인으로 함께 받은 자동차보험 계약. 값은 모두 가짜.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import type { CarContract } from '@inzent/shared';
+import type { CarContract, DamoaCar } from '@inzent/shared';
 import { CarCards } from '../../../src/features/car-insurance';
 import type { UnclaimedSubmission } from '../../../src/features/unclaimed/model/customerFlow';
 import type { CustomerSubmission } from '../../../src/features/unclaimed/useCustomerSubmission';
@@ -77,5 +77,66 @@ describe('CarCards', () => {
     cleanup();
     show({ kind: 'none' });
     expect(screen.getByText('고객 링크로 조회하면 자동차보험이 여기에 나옵니다.')).toBeTruthy();
+  });
+});
+
+describe('CarCards 보험다모아 갱신 비교', () => {
+  const withDamoa = (cars: DamoaCar[]): CustomerSubmission => {
+    const d = v3([car()]);
+    if (d.kind !== 'ok' || d.submission.version !== 3) throw new Error('v3');
+    return { ...d, submission: { ...d.submission, damoa: { cars } } };
+  };
+  const damoa = (o: Partial<DamoaCar> = {}): DamoaCar => ({
+    insurerName: '다라손해',
+    insurerCode: '0108',
+    carNo: '6*거2**9',
+    carName: '가나세단',
+    endDate: '2027-01-05',
+    calcAble: true,
+    coverage: {
+      bodily2: '가입',
+      property: '5억원',
+      selfInjury: '',
+      uninsured: '',
+      roadside: '',
+      ownCar: '가입',
+      surchargeBase: '200만원',
+      driverRange: '부부한정',
+      youngestBirth: null,
+    },
+    quotes: [
+      { insurerName: '마바화재', insurerCode: '0111', premium: 700000, mileageAfter: null, note: null },
+      { insurerName: '다라손해', insurerCode: '0108', premium: 750500, mileageAfter: null, note: null },
+      { insurerName: '사아해상', insurerCode: '0109', premium: null, mileageAfter: null, note: '계산 불가' },
+    ],
+    note: null,
+    ...o,
+  });
+
+  it('기존 담보와 보험사별 갱신 보험료(최저와의 차이)를 보인다', () => {
+    show(withDamoa([damoa()]));
+    const card = screen.getByRole('listitem', { name: '보험다모아 가나세단 · 6*거2**9' });
+    expect(within(card).getByText('갱신 대상')).toBeTruthy();
+    expect(within(card).getByText('대물배상 · 5억원')).toBeTruthy();
+    expect(within(card).getByText('운전자 범위 · 부부한정')).toBeTruthy();
+    const rows = within(within(card).getByRole('table', { name: '갱신 보험료 비교' })).getAllByRole('row');
+    expect(rows.map((r) => r.textContent)).toEqual([
+      '보험사예상 보험료차이',
+      '마바화재700,000원최저',
+      '다라손해750,500원+50,500원',
+      '사아해상계산 불가',
+    ]);
+  });
+
+  it('비교하지 못한 차량은 사유를, 차량이 없으면 안내를, 비교 안 한 제출본은 칸을 보이지 않는다', () => {
+    show(withDamoa([damoa({ calcAble: false, coverage: null, quotes: null, note: '만기 30일 안에만 갱신 보험료를 비교할 수 있습니다.' })]));
+    expect(screen.getByText('만기 30일 안에만 갱신 보험료를 비교할 수 있습니다.')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    cleanup();
+    show(withDamoa([]));
+    expect(screen.getByText('보험다모아에 본인 소유로 등록된 차량이 없습니다.')).toBeTruthy();
+    cleanup();
+    show(v3([car()]));
+    expect(screen.queryByText('갱신 보험료 비교(보험다모아)')).toBeNull();
   });
 });

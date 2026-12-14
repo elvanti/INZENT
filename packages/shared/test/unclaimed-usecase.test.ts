@@ -202,6 +202,11 @@ describe('공개 면', () => {
         'ruleFor',
         'tidyPolicies',
         'lacksSilsonPeriods',
+        'damoaFeeOptions',
+        'damoaStartDate',
+        'fromDamoaCarInfo',
+        'fromDamoaCars',
+        'fromDamoaFee',
       ].sort(),
     );
   });

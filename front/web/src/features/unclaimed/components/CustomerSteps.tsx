@@ -1,14 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
 import { CryptoCoreError, encryptRsaPkcs1, uuidV7 } from '@inzent/crypto-core';
-import { createCoverageMatcher, ENC_FIELD_TYPE_IDS, SAMPLE_COVERAGE_MASTER } from '@inzent/shared';
+import { createCoverageMatcher, ENC_FIELD_TYPE_IDS, SAMPLE_COVERAGE_MASTER, type DamoaCar } from '@inzent/shared';
 import { Button, Notice, Select, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { ApiError, apiErrorOf } from '../../../platform/api/client';
 import { encryptBytesForRecipients, envelopeBytes, sha256Hex } from '../../../platform/keystore';
 import { unclaimedPublicApi, type ConsentDocumentsResult, type OpenResult } from '../publicApi';
+import { compareCars } from '../model/carCompare';
 import {
   AUTH_APPS,
+  carInput,
+  DAMOA_AUTH_APPS,
+  damoaAuthApp,
   insuranceInput,
   medicalInput,
   phoneView,
@@ -83,7 +87,7 @@ export function CustomerSteps() {
   // 2way 는 1차 입력을 그대로 다시 보내고 그 위에 추가 인증 값을 더한다(입력값은 이 화면 메모리에만)
   const firstInput = useRef<Partial<Record<CodefApi, Record<string, unknown>>>>({});
   const twoWayAcc = useRef<Partial<Record<CodefApi, Record<string, unknown>>>>({});
-  const results = useRef<{ medical?: unknown; insurance?: unknown }>({});
+  const results = useRef<{ medical?: unknown; insurance?: unknown; damoa?: DamoaCar[] }>({});
   const range = useRef(lookbackRange(new Date(), HIRA_YEARS));
   const current = useRef(token);
   /** 두 조회가 끝나면 한 번만 자동으로 보낸다(실패하면 [다시 보내기]) */
@@ -230,7 +234,17 @@ export function CustomerSteps() {
         mode: 'login',
         needIdentity: false,
       });
-    if (t.done) results.current[t.done.api] = t.done.data;
+    if (t.done?.api === 'car') {
+      // 소유자동차가 끝나면 그 세션으로 담보·보험료를 이어 받는다(추가 인증 없음). 차량별 실패는 제출본에 사유로 남긴다
+      const cars = await compareCars(
+        t.done.data,
+        firstInput.current.car ?? {},
+        (next, body) => unclaimedPublicApi.codef(token!, next, false, body),
+        lookbackRange(new Date(), 0).to,
+      );
+      if (current.current !== mine) return;
+      results.current.damoa = cars;
+    } else if (t.done) results.current[t.done.api] = t.done.data;
     setAnswer('');
     setStep(t.step);
     setNotice(t.notice ?? null);
@@ -271,6 +285,13 @@ export function CustomerSteps() {
   };
 
   const onMedical = step.kind === 'medical' || step.kind === 'medicalWait' || ('api' in step && step.api === 'medical');
+  const onCar = step.kind === 'car' || ('api' in step && step.api === 'car');
+
+  const requestCar = () => void run(async () => call('car', await carInput(cleanPerson(), enc), false));
+  const skipCar = () => {
+    setNotice(null);
+    setStep({ kind: 'ready' });
+  };
 
   const continue2Way = (refresh = false) => {
     const api: CodefApi = step.kind === 'medicalWait' ? 'medical' : 'api' in step ? step.api : 'insurance';
@@ -286,6 +307,7 @@ export function CustomerSteps() {
         range: range.current,
         matcher: createCoverageMatcher(SAMPLE_COVERAGE_MASTER),
         now: new Date(),
+        ...(results.current.damoa && { damoa: results.current.damoa }),
       });
       const bytes = new TextEncoder().encode(JSON.stringify(sub));
       const send = async () => {
@@ -335,7 +357,7 @@ export function CustomerSteps() {
       {info && (phase === 'verify' || phase === 'consent' || phase === 'steps') ? (
         <Notice>
           {info.customerName} 님의 진료 내역(최근 5년)과 보험 계약(자동차보험 포함)을 불러와 담당 설계사에게 보냅니다.
-          보장분석, 미청구 보험금, 계약 전 알릴 의무(고지의무) 확인에 씁니다.{' '}
+          보장분석, 미청구 보험금, 계약 전 알릴 의무(고지의무), 자동차보험 갱신 보험료 비교에 씁니다.{' '}
           {new Date(info.expiresAt).toLocaleString('ko-KR')}까지 유효합니다.
         </Notice>
       ) : null}
@@ -372,11 +394,13 @@ export function CustomerSteps() {
             <li data-active={onMedical || undefined}>진료 내역</li>
             <li
               data-active={
-                (!onMedical && ['insurance', 'secure', 'sms', 'pass', 'email'].includes(step.kind)) || undefined
+                (!onMedical && !onCar && ['insurance', 'secure', 'sms', 'pass', 'email'].includes(step.kind)) ||
+                undefined
               }
             >
               보험 계약
             </li>
+            <li data-active={onCar || undefined}>자동차보험</li>
             <li data-active={step.kind === 'ready' || undefined}>보내기</li>
           </ol>
           {/* 보내기 전 단계의 진행 중 = 조회 기관 자료 수집 대기(서버 CODEF 대기 한도 300초). 응답이 늦어도 다시 누르거나 새로고침하지 않게 */}
@@ -444,7 +468,7 @@ export function CustomerSteps() {
           {step.kind === 'medicalWait' || step.kind === 'pass' ? (
             <div className={page.form}>
               <p className={page.note}>
-                {step.kind === 'pass'
+                {step.kind === 'pass' && step.api !== 'car'
                   ? '휴대폰 PASS 앱에서 본인인증을 승인한 뒤 아래 버튼을 눌러 주세요.'
                   : '선택한 인증 앱에서 인증을 승인한 뒤 아래 버튼을 눌러 주세요.'}
               </p>
@@ -577,6 +601,28 @@ export function CustomerSteps() {
                 </Button>
               ) : null}
             </form>
+          ) : null}
+
+          {step.kind === 'car' ? (
+            <div className={page.form}>
+              <p className={page.note}>
+                자동차보험이 있으면 보험다모아에서 갱신 보험료를 보험사별로 비교해 함께 보냅니다. 앞에서 입력한 본인
+                정보로 인증합니다. 보험료 비교는 만기 30일 안 차량만 됩니다.
+              </p>
+              <Select
+                label="인증 방법"
+                options={DAMOA_AUTH_APPS}
+                value={damoaAuthApp(person.authApp)}
+                onValueChange={(v) => setPerson((p) => ({ ...p, authApp: v }))}
+              />
+              {alert}
+              <Button block size="lg" loading={busy} onClick={requestCar}>
+                자동차보험 비교하기
+              </Button>
+              <Button type="button" variant="ghost" block disabled={busy} onClick={skipCar}>
+                자동차보험 없음 · 건너뛰기
+              </Button>
+            </div>
           ) : null}
 
           {step.kind === 'ready' ? (
