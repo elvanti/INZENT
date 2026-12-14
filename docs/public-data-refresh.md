@@ -17,6 +17,32 @@
 - 배포의 파일 넣기는 API로 넣은 자료보다 오래된 파일을 다시 넣지 않는다(`api_newer`). 더 최근 파일을 커밋하면 그 파일이 들어간다.
 - 종료 코드: 둘 다 성공 0, 하나라도 실패 1. 결과는 stdout JSON 한 줄, 실패는 stderr에 원인 코드. 인증키·응답 본문은 어디에도 남기지 않는다.
 
+## 남은 일: 서버 관리자(root)에게 (2026-12-14)
+
+지금 상태: 인증키 비밀 파일은 스테이징에 넣었다. 자동 갱신은 아직 한 번도 돌지 않았다. 12-14에는 e약은요만 PC에서 받아 파일로 배포했다(`easy-20261214`).
+
+막힌 이유: 운영 계정(`nveoloen`)은 `sudo -u inzent`로 `/srv/inzent/bin/deploy.sh`·`ops.sh`만 실행할 수 있다. `ops.sh`에 갱신 명령이 없고, 이 두 스크립트는 저장소 밖(서버에만)에 있어 root가 고쳐야 한다.
+
+root 권한으로 할 일:
+
+1. `/srv/inzent/bin/ops.sh`에 명령 추가. `audit:verify)` 블록을 복사해 이름만 바꾼다(같은 `-f`·`--env-file` 조합).
+
+   ```sh
+     public:refresh)   # 병원·약국·e약은요 data.go.kr 갱신(0068)
+       docker compose <audit:verify 와 같은 -f·--env-file> --profile cron run --rm public-refresh
+       ;;
+   ```
+
+   사용법 안내에도 `public:refresh  공공데이터(병원·약국·e약은요) 주간 갱신` 한 줄을 넣는다.
+2. 한 번 손으로 돌려 확인: `sudo -u inzent /srv/inzent/bin/ops.sh public:refresh` → 출력 JSON의 `facility`·`drug_info`가 `refreshed`.
+3. 크론 등록(`sudo crontab -u inzent -e`), `audit-verify`(04:00)와 시각을 나눈다:
+
+   ```
+   0 5 * * 0  /srv/inzent/bin/ops.sh public:refresh >> /srv/inzent/logs/public-refresh.log 2>&1
+   ```
+
+끝나면 이 절을 지운다.
+
 ## 서버 준비(sudo, 사람이 한다)
 
 1. 공공데이터포털에서 병원정보서비스·약국정보서비스·의약품개요정보(e약은요) 활용 신청이 승인된 일반 인증키(Decoding 값)를 준비한다.
