@@ -2,6 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { keystore } from '../src/platform/keystore';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
 // 기기 분실 선언(0076): 보안 설정의 요청·유예 안내·취소, 메일 링크 화면(선언·취소)
@@ -59,6 +60,42 @@ describe('보안 설정의 분실 선언', () => {
     renderApp('/security');
     expect(await screen.findByRole('button', { name: '이 기기를 첫 기기로 등록' })).toBeTruthy();
     expect(screen.getByText(/유예가 끝났습니다/)).toBeTruthy();
+  });
+});
+
+describe('이 브라우저에 예전 기기 키가 남아 있을 때', () => {
+  const USER = '33333333-3333-4333-8333-333333333333';
+  const withOldKey = async () => {
+    const { keyPair } = await keystore.generate();
+    await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+  };
+  afterEach(async () => {
+    await keystore.forget(USER);
+  });
+
+  it('유예 중이면 막혀 있는 \'이 기기 연결\' 안내를 숨긴다', async () => {
+    await withOldKey();
+    fresh();
+    fakeApi({
+      'GET /v1/devices': () => [200, devices],
+      'GET /v1/devices/loss': () => [200, { status: 'loss_pending', declaredAt: hours(-1), cooldownUntil: hours(23) }],
+    });
+    renderApp('/security');
+    expect(await screen.findByText(/분실 선언 유예 중입니다/)).toBeTruthy();
+    await screen.findByText('등록 필요'); // 기기 상태까지 불러온 뒤
+    expect(screen.queryByText(/이 세션에 연결되지 않았습니다/)).toBeNull();
+  });
+
+  it('유예가 끝났으면 연결 대신 첫 기기 등록을 보인다', async () => {
+    await withOldKey();
+    fresh();
+    fakeApi({
+      'GET /v1/devices': () => [200, devices],
+      'GET /v1/devices/loss': () => [200, { status: 'loss_pending', declaredAt: hours(-25), cooldownUntil: hours(-1) }],
+    });
+    renderApp('/security');
+    expect(await screen.findByRole('button', { name: '이 기기를 첫 기기로 등록' })).toBeTruthy();
+    expect(screen.queryByText(/이 세션에 연결되지 않았습니다/)).toBeNull();
   });
 });
 

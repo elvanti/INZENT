@@ -101,9 +101,8 @@ export function ConsultationsPage() {
       <PageHeader
         title="상담 기록"
         actions={
-          <Button onClick={() => setEditing('new')} disabled={role === 'owner' || role === 'admin'}>
-            상담 등록
-          </Button>
+          // 대표·관리자도 본인 상담은 남긴다(개인 가입 설계사는 대표자다). 남의 상담 대신 쓰기는 배정 보조만
+          <Button onClick={() => setEditing('new')}>상담 등록</Button>
         }
       />
       <div className={page.stack}>

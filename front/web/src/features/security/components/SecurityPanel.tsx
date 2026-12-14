@@ -135,9 +135,10 @@ function DeviceSection() {
   const ensureStepUp = useStepUp();
   const [raw, setState] = useState<DeviceState | null>(null);
   const loss = useGetKeyLossStatusQuery(undefined, { skip: !me });
-  // 분실 선언 중에는 이전 기기가 아직 active 라 '다른 기기 승인' 안내가 맞지 않다: 유예 중이면 안내를 숨기고(KeyLossPanel 이 설명),
-  // 유예가 끝났으면 첫 기기 등록(서버가 이전 기기를 폐기하고 새로 시작)으로 본다
-  const state: DeviceState | null = raw?.kind === 'none_other' && lossReady(loss.data) ? { kind: 'none_first' } : raw;
+  // 분실 선언 중에는 이전 기기가 아직 active 라 '다른 기기 승인'·'이 기기 연결' 안내가 맞지 않다(유예 중에는 연결도 막힌다):
+  // 유예 중이면 안내를 숨기고(KeyLossPanel 이 설명), 유예가 끝났으면 첫 기기 등록(서버가 이전 기기를 폐기하고 새로 시작)으로 본다
+  const stale = raw?.kind === 'none_other' || raw?.kind === 'local_unlinked';
+  const state: DeviceState | null = stale && lossReady(loss.data) ? { kind: 'none_first' } : raw;
   const waiting = lossWaiting(loss.data);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -203,7 +204,7 @@ function DeviceSection() {
         <Notice tone="info">
           이 기기의 추가 요청이 진행 중입니다. <Link to="/security/devices/add">진행 상태 보기</Link>
         </Notice>
-      ) : state?.kind === 'local_unlinked' ? (
+      ) : state?.kind === 'local_unlinked' && !waiting ? (
         <Notice tone="warning">
           이 기기의 키가 이 세션에 연결되지 않았습니다. <Link to="/security/devices/add">이 기기 연결하기</Link>
         </Notice>

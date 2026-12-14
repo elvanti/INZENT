@@ -86,6 +86,16 @@ describe('상담 기록', () => {
       placeDetail: null,
     });
   });
+
+  it('개인 가입 설계사(대표자 역할)도 본인 상담을 등록할 수 있다', async () => {
+    signedIn(ME(T1)); // 기본 ME 는 개인 조직 대표자
+    fakeApi({ 'GET /v1/consultations?from=2026-12-01&to=2026-12-31': () => [200, { items: [] }] });
+    renderApp('/consultations');
+    const btn = (await screen.findByRole('button', { name: '상담 등록' })) as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    fireEvent.click(btn);
+    expect(screen.getByLabelText(/^고객 이름/)).toBeTruthy();
+  });
 });
 
 describe('일정', () => {
