@@ -75,6 +75,7 @@ const injectedRtkApi = api.injectEndpoints({
         url: `/v1/customers`,
         params: {
           q: queryArg.q,
+          ownerUserId: queryArg.ownerUserId,
           sort: queryArg.sort,
           limit: queryArg.limit,
           offset: queryArg.offset,
@@ -217,7 +218,12 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({ url: `/v1/consultations/${queryArg.id}/status`, method: 'PUT', body: queryArg.body }),
     }),
     listSalesContracts: build.query<ListSalesContractsApiResponse, ListSalesContractsApiArg>({
-      query: () => ({ url: `/v1/sales-contracts` }),
+      query: (queryArg) => ({
+        url: `/v1/sales-contracts`,
+        params: {
+          plannerUserId: queryArg.plannerUserId,
+        },
+      }),
     }),
     createSalesContract: build.mutation<CreateSalesContractApiResponse, CreateSalesContractApiArg>({
       query: (queryArg) => ({ url: `/v1/sales-contracts`, method: 'POST', body: queryArg.body }),
@@ -238,7 +244,15 @@ const injectedRtkApi = api.injectEndpoints({
       }),
     }),
     getPerformanceSources: build.query<GetPerformanceSourcesApiResponse, GetPerformanceSourcesApiArg>({
-      query: () => ({ url: `/v1/performance` }),
+      query: (queryArg) => ({
+        url: `/v1/performance`,
+        params: {
+          month: queryArg.month,
+        },
+      }),
+    }),
+    setPerformanceTarget: build.mutation<SetPerformanceTargetApiResponse, SetPerformanceTargetApiArg>({
+      query: (queryArg) => ({ url: `/v1/performance/targets/${queryArg.month}`, method: 'PUT', body: queryArg.body }),
     }),
     registerFirstDevice: build.mutation<RegisterFirstDeviceApiResponse, RegisterFirstDeviceApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/first`, method: 'POST', body: queryArg.body }),
@@ -894,6 +908,7 @@ export type ListCustomersApiResponse = /** status 200 Default Response */ {
 };
 export type ListCustomersApiArg = {
   q?: string;
+  ownerUserId?: string;
   sort?: 'name' | 'recent';
   limit?: number;
   offset?: number;
@@ -2130,7 +2145,9 @@ export type ListSalesContractsApiResponse = /** status 200 Default Response */ {
     version: number;
   }[];
 };
-export type ListSalesContractsApiArg = void;
+export type ListSalesContractsApiArg = {
+  plannerUserId?: string;
+};
 export type CreateSalesContractApiResponse = /** status 201 Default Response */ {
   id: string;
   tenantId: string;
@@ -2261,8 +2278,22 @@ export type GetPerformanceSourcesApiResponse = /** status 200 Default Response *
     productName: string | null;
     version: number;
   }[];
+  targets: {
+    userId: string;
+    month: string;
+    premium: number;
+  }[];
 };
-export type GetPerformanceSourcesApiArg = void;
+export type GetPerformanceSourcesApiArg = {
+  month?: string;
+};
+export type SetPerformanceTargetApiResponse = unknown;
+export type SetPerformanceTargetApiArg = {
+  month: string;
+  body: {
+    premium: number | null;
+  };
+};
 export type RegisterFirstDeviceApiResponse = /** status 201 Default Response */ {
   deviceId: string;
   accessToken: string;

@@ -7,9 +7,13 @@ import {
   type ConsultationInput,
 } from '@inzent/shared';
 import { Button, Select, Textarea, TextField } from '@inzent/ui';
+import page from '@inzent/ui/styles/page.module.css';
+import { CustomerSuggestions } from './CustomerSuggestions';
 import styles from './sales.module.css';
 
 export interface ConsultationFormValue {
+  /** 이은 등록 고객. 없으면 미등록(가망) 고객 */
+  customerId: string | null;
   customerName: string;
   phone: string;
   stage: string;
@@ -22,7 +26,10 @@ export interface ConsultationFormValue {
   addressDetail: string;
 }
 
+type TextKey = Exclude<keyof ConsultationFormValue, 'customerId'>;
+
 export const emptyConsultation = (date: string): ConsultationFormValue => ({
+  customerId: null,
   customerName: '',
   phone: '',
   stage: '',
@@ -37,6 +44,7 @@ export const emptyConsultation = (date: string): ConsultationFormValue => ({
 
 /** 저장된 상담 → 폼 값('YYYY-MM-DDTHH:mm' → 오전/오후·시·분) */
 export function consultationToForm(c: {
+  customerId: string | null;
   customerName: string;
   phone: string | null;
   stage: string;
@@ -47,6 +55,7 @@ export function consultationToForm(c: {
 }): ConsultationFormValue {
   const h = Number(c.at.slice(11, 13));
   return {
+    customerId: c.customerId,
     customerName: c.customerName,
     phone: c.phone ?? '',
     stage: c.stage,
@@ -72,6 +81,7 @@ export function ConsultationForm({
   submitLabel,
   busy,
   plannerPicker,
+  ownerId,
   onSubmit,
   onCancel,
 }: {
@@ -80,13 +90,19 @@ export function ConsultationForm({
   busy: boolean;
   /** 보조(assistant)가 대리 입력할 설계사 고르기 */
   plannerPicker?: ReactNode;
+  /** 이 상담의 담당 설계사. 이 사람의 고객만 이을 수 있다(DB 정책) */
+  ownerId: string;
   onSubmit: (v: ConsultationInput) => void;
   onCancel: () => void;
 }) {
   const [v, setV] = useState(initial);
   const [errors, setErrors] = useState<Partial<Record<ConsultationField, string>>>({});
-  const set = (k: keyof ConsultationFormValue) => (value: string) => setV((p) => ({ ...p, [k]: value }));
-  const input = (k: keyof ConsultationFormValue) => ({
+  const [typed, setTyped] = useState('');
+  // 고객을 이은 뒤 담당 설계사를 바꾸면 연결은 풀린다
+  const [linkOwner, setLinkOwner] = useState(ownerId);
+  const linked = v.customerId !== null && linkOwner === ownerId;
+  const set = (k: TextKey) => (value: string) => setV((p) => ({ ...p, [k]: value }));
+  const input = (k: TextKey) => ({
     value: v[k],
     onChange: (e: { target: { value: string } }) => set(k)(e.target.value),
   });
@@ -96,7 +112,7 @@ export function ConsultationForm({
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        const r = parseConsultationInput(v);
+        const r = parseConsultationInput({ ...v, customerId: linked ? v.customerId : null });
         if (!r.ok) {
           setErrors(Object.fromEntries(r.errors.map((x) => [x.field, x.message])));
           return;
@@ -107,7 +123,36 @@ export function ConsultationForm({
     >
       <div className={styles.formGrid}>
         {plannerPicker}
-        <TextField label="고객 이름" required maxLength={50} error={errors.customerName} {...input('customerName')} />
+        <div className={page.group}>
+          <TextField
+            label="고객 이름"
+            required
+            maxLength={50}
+            error={errors.customerName}
+            readOnly={linked}
+            help={linked ? '등록된 고객과 이어져 있습니다.' : undefined}
+            value={v.customerName}
+            onChange={(e) => {
+              set('customerName')(e.target.value);
+              setTyped(e.target.value);
+            }}
+          />
+          {linked ? (
+            <Button type="button" variant="ghost" onClick={() => setV((p) => ({ ...p, customerId: null }))}>
+              연결 해제
+            </Button>
+          ) : (
+            <CustomerSuggestions
+              name={typed}
+              ownerId={ownerId}
+              onPick={(c) => {
+                setV((p) => ({ ...p, customerId: c.id, customerName: c.name, phone: c.phone ?? p.phone }));
+                setLinkOwner(ownerId);
+                setTyped('');
+              }}
+            />
+          )}
+        </div>
         <TextField label="연락처" inputMode="tel" maxLength={20} error={errors.phone} {...input('phone')} />
         <Select
           label="상담 단계"

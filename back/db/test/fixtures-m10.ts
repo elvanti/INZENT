@@ -29,4 +29,7 @@ insert into app.consultation (tenant_id, planner_user_id, customer_name, phone, 
 insert into app.sales_contract (tenant_id, planner_user_id, status, monthly_premium, contract_date, paid_installments, created_by_user_id) values
   ('${TA}', '${PA}', 'in_force', 50000, '2026-01-10', 3, '${PA}'),
   ('${TB}', '${OB}', 'in_force', 30000, '2026-01-10', 3, '${OB}');
+-- 0077 월 목표 A·B 한 줄씩
+insert into app.performance_target (tenant_id, planner_user_id, month, premium) values
+  ('${TA}', '${PA}', '2026-12-01', 1000000), ('${TB}', '${OB}', '2026-12-01', 500000);
 `;

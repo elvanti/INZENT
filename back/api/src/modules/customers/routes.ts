@@ -172,6 +172,8 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           tags: ['customers'],
           querystring: z.object({
             q: z.string().trim().max(50).optional(),
+            /** 한 담당 설계사의 고객만(대표·관리자·보조는 여러 설계사의 고객이 보인다) */
+            ownerUserId: z.uuid().optional(),
             sort: z.enum(['name', 'recent']).default('name'),
             limit: z.coerce.number().int().min(1).max(100).default(50),
             // 상한 없음: total 이 넘는 고객도 모두 페이지로 닿아야 한다(상한 5000 이면 그 뒤 고객은 목록에 나오지 않았다)
@@ -182,14 +184,17 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req) => {
         permit(req, 'customer.read', now());
-        const { q, sort, limit, offset } = req.query;
+        const { q, ownerUserId, sort, limit, offset } = req.query;
+        const owned = ownerUserId ? sql`and owner_user_id = ${ownerUserId}` : sql``;
         const order = sort === 'recent' ? sql`updated_at desc, id` : sql`name, id`;
         return deps.db.tenant(ctxOf(req), async (tx) => {
           // 이름 검색은 초성('ㄱㄷ')·부분('길동')을 지원하는 shared 규칙으로(서버가 같은 결과를 내도록).
           // SQL 로 옮길 수 없어 id·이름만 전부 읽어 거른 뒤 그 페이지 행만 가져온다(건수 상한 없이 누락 없게)
           if (q && !isPhoneQuery(q)) {
             const names = rowsOf<{ id: string; name: string }>(
-              await tx.execute(sql`select id, name from app.customer where deleted_at is null order by ${order}`),
+              await tx.execute(
+                sql`select id, name from app.customer where deleted_at is null ${owned} order by ${order}`,
+              ),
             ).filter((r) => matchesName(r.name, q));
             const ids = names.slice(offset, offset + limit).map((r) => r.id);
             const rows = ids.length
@@ -207,7 +212,7 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             const items = ids.flatMap((id) => (byId.has(id) ? [out(byId.get(id)!)] : []));
             return { items, total: names.length };
           }
-          const where = sql`deleted_at is null
+          const where = sql`deleted_at is null ${owned}
             ${q ? sql`and phone like ${`%${q.replace(/\D/g, '')}%`}` : sql``}`;
           const rows = rowsOf<Row>(
             await tx.execute(

@@ -8,6 +8,17 @@ import type { Member, PerformanceContract, PerformanceTarget, RecognitionBasis, 
 /** 유지율 경고선(%). [제안] */
 export const LOW_RETENTION_THRESHOLD = 80;
 
+/** 대시보드 한 달치 계산이 보는 가장 이른 계약월까지의 거리(개월): 25회차(24) + 유지율 대상 기간(11) + 유예(1) */
+const LOOKBACK_MONTHS = 36;
+
+/**
+ * 그달 대시보드(기본 옵션, 기준 = 계약일)에 쓰이는 계약일·예정일의 범위 [from, before). 서버가 이 밖의 계약을 보내지 않아도
+ * 합계·전월 대비·추이·13·25회차 유지율이 같다.
+ */
+export function performanceWindow(month: YearMonth): { from: string; before: string } {
+  return { from: `${addMonths(month, -LOOKBACK_MONTHS)}-01`, before: `${addMonths(month, 1)}-01` };
+}
+
 export interface PerformanceRow {
   /** planner userId 또는 teamId. */
   id: string;

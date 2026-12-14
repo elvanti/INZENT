@@ -2,7 +2,15 @@
 // 계산(상담 집계·일정 펼치기·실적·유지율)은 shared 엔진이 브라우저에서 한다. 서버는 RLS 로 보이는 행만 넘긴다.
 // 가시성·쓰기는 DB 정책이 강제한다(본인·owner·admin·배정 assistant 열람, 본인·배정 assistant 쓰기). 권한 이름은
 // 고객(customer.*)·보험내역(policy.*)을 그대로 쓴다.
-import { CONSULT_STAGES, CONTRACT_STATUSES, isValidLocalDate, summarizeCustomerPolicies } from '@inzent/shared';
+import {
+  CONSULT_STAGES,
+  CONTRACT_STATUSES,
+  isValidLocalDate,
+  performanceWindow,
+  scheduleAddDays,
+  scheduleIsLeapYear,
+  summarizeCustomerPolicies,
+} from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
@@ -33,6 +41,17 @@ const LocalDateTime = z
   );
 const Phone = z.string().regex(/^0\d{8,10}$/, '전화번호는 숫자만 9~11자리입니다.');
 const Version = z.number().int().positive();
+const YearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, '달은 YYYY-MM 입니다.');
+
+/** 기간에 든 월·일('MM-DD'). 2월 29일 생일은 평년에 2월 28일로 본다(shared scheduleYearlyDate 와 같다) */
+function monthDaysIn(from: string, to: string): string[] {
+  const out = new Set<string>();
+  for (let d = from; d <= to && out.size < 366; d = scheduleAddDays(d, 1)) {
+    out.add(d.slice(5));
+    if (d.endsWith('-02-28') && !scheduleIsLeapYear(Number(d.slice(0, 4)))) out.add('02-29');
+  }
+  return [...out];
+}
 
 // ───────── 상담 ─────────
 const ConsultIn = z.object({
@@ -103,6 +122,10 @@ const CONTRACT_COLS =
   (select c.name from app.customer c where c.id = k.customer_id) as "customerName", k.status, k.monthly_premium::int as "monthlyPremium",
   k.expected_date::text as "expectedDate", k.contract_date::text as "contractDate", k.first_paid_date::text as "firstPaidDate",
   k.paid_installments as "paidInstallments", k.insurer_name as "insurerName", k.product_name as "productName", k.version`);
+/** 실적이 놓이는 날: 예정·무산은 예정일, 성립은 계약일(shared performance 와 같다) */
+const CONTRACT_DAY = sql.raw(
+  `(case when k.status in ('planned', 'dropped') then k.expected_date else k.contract_date end)`,
+);
 type ContractRow = z.infer<typeof ContractOut>;
 
 function checkContract(b: z.infer<typeof ContractIn>) {
@@ -114,6 +137,7 @@ function checkContract(b: z.infer<typeof ContractIn>) {
 
 // ───────── 일정·실적 재료 ─────────
 const ScheduleOut = z.object({
+  /** 기간에 생일이 들거나 만기 보험이 있는 고객만 */
   customers: z.array(
     z.object({
       id: z.uuid(),
@@ -124,7 +148,7 @@ const ScheduleOut = z.object({
       birthDate: z.string().nullable(),
     }),
   ),
-  /** 기존 보험 중 만기일을 계산할 수 있는 것(계약일·만기 표기·피보험자 생년월일로) */
+  /** 기존 보험 중 만기가 기간에 드는 것(계약일·만기 표기·피보험자 생년월일로) */
   policies: z.array(
     z.object({ policyId: z.uuid(), customerId: z.uuid(), productName: z.string(), endDate: z.string() }),
   ),
@@ -145,6 +169,8 @@ const PerformanceOut = z.object({
   /** 보조(assistant)일 때 배정된 설계사 */
   assignedPlannerIds: z.array(z.uuid()),
   contracts: z.array(ContractOut.omit({ customerName: true, customerId: true })),
+  /** 그달(month) 설계사별 목표(월납보험료, 원). 정하지 않은 사람은 없다 */
+  targets: z.array(z.object({ userId: z.uuid(), month: YearMonth, premium: z.number().int() })),
 });
 
 export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
@@ -316,14 +342,18 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         schema: {
           operationId: 'listSalesContracts',
           tags: ['sales'],
+          /** 한 설계사의 계약만(대표·관리자는 조직 전체가 보인다) */
+          querystring: z.object({ plannerUserId: z.uuid().optional() }),
           response: { 200: z.object({ items: z.array(ContractOut) }) },
         },
       },
       async (req) => {
         permit(req, 'policy.read', now());
+        const { plannerUserId } = req.query;
         const items = await run(req, async (tx) =>
           rowsOf<ContractRow>(
             await tx.execute(sql`select ${CONTRACT_COLS} from app.sales_contract k where k.deleted_at is null
+                                   ${plannerUserId ? sql`and k.planner_user_id = ${plannerUserId}` : sql``}
                                  order by coalesce(k.contract_date, k.expected_date) desc, k.created_at desc limit 5000`),
           ),
         );
@@ -429,11 +459,6 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const { from, to } = req.query;
         if (to < from) throw new HttpError(400, 'invalid', '기간이 올바르지 않습니다.');
         return run(req, async (tx) => {
-          const customers = rowsOf<z.infer<typeof ScheduleOut>['customers'][number]>(
-            await tx.execute(sql`select id, tenant_id as "tenantId", owner_user_id as "ownerUserId", name, phone,
-                                        birth_date::text as "birthDate"
-                                   from app.customer where deleted_at is null order by name limit 10000`),
-          );
           const policyRows = rowsOf<{
             id: string;
             customerId: string;
@@ -447,9 +472,10 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             await tx.execute(sql`select p.id, p.customer_id as "customerId", p.product_name as "productName", p.premium_krw::int as "premiumKrw",
                                         p.contract_date::text as "contractDate", p.end_term_code as "endTermCode",
                                         p.payment_term_code as "paymentTermCode",
-                                        (select birth_date::text from app.customer ic where ic.id = coalesce(p.insured_customer_id, p.customer_id))
-                                          as "insuredBirthDate"
+                                        ic.birth_date::text as "insuredBirthDate"
                                    from app.policy p join app.customer c on c.id = p.customer_id and c.deleted_at is null
+                                   -- 하위 쿼리로 찾으면 RLS 때문에 인덱스를 못 타고 증권마다 고객 표를 다 읽는다
+                                   left join app.customer ic on ic.id = coalesce(p.insured_customer_id, p.customer_id)
                                   where p.deleted_at is null and p.contract_status = 'existing'`),
           );
           const summary = summarizeCustomerPolicies(
@@ -458,7 +484,7 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           );
           const byId = new Map(policyRows.map((r) => [r.id, r]));
           const policies = summary.items.flatMap((i) =>
-            i.maturityDate
+            i.maturityDate && i.maturityDate >= from && i.maturityDate <= to
               ? [
                   {
                     policyId: i.id,
@@ -473,6 +499,17 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             await tx.execute(sql`select ${CONSULT_COLS} from app.consultation
                                   where deleted_at is null and at >= ${from}::date and at < ${to}::date + 1 order by at`),
           );
+          // 이 기간에 일정이 생기는 고객만: 생일이 들거나 위 만기 보험을 가진 고객
+          const maturing = [...new Set(policies.map((p) => p.customerId))].join(',');
+          const customers = rowsOf<z.infer<typeof ScheduleOut>['customers'][number]>(
+            await tx.execute(sql`select id, tenant_id as "tenantId", owner_user_id as "ownerUserId", name, phone,
+                                        birth_date::text as "birthDate"
+                                   from app.customer
+                                  where deleted_at is null
+                                    and (to_char(birth_date, 'MM-DD') = any(string_to_array(${monthDaysIn(from, to).join(',')}, ','))
+                                         or id = any(string_to_array(${maturing}, ',')::uuid[]))
+                                  order by name limit 10000`),
+          );
           return { customers, policies, consultations };
         });
       },
@@ -483,10 +520,18 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       '/performance',
       {
         preHandler: pre,
-        schema: { operationId: 'getPerformanceSources', tags: ['sales'], response: { 200: PerformanceOut } },
+        schema: {
+          operationId: 'getPerformanceSources',
+          tags: ['sales'],
+          /** 그달 계산에 쓰이는 계약과 목표만. 안 보내면(이전 클라이언트) 계약 전부, 목표 없음 */
+          querystring: z.object({ month: YearMonth.optional() }),
+          response: { 200: PerformanceOut },
+        },
       },
       async (req) => {
         permit(req, 'policy.read', now());
+        const { month } = req.query;
+        const window = month ? performanceWindow(month) : null;
         return run(req, async (tx) => {
           const members = rowsOf<z.infer<typeof PerformanceOut>['members'][number]>(
             await tx.execute(sql`select m.user_id as "userId", m.tenant_id as "tenantId", u.name, m.role::text as role,
@@ -508,14 +553,46 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 ).map((r) => r.p)
               : [];
           const contracts = rowsOf<ContractRow>(
-            await tx.execute(sql`select ${CONTRACT_COLS} from app.sales_contract k where k.deleted_at is null`),
+            await tx.execute(sql`select ${CONTRACT_COLS} from app.sales_contract k where k.deleted_at is null
+                                   ${window ? sql`and ${CONTRACT_DAY} >= ${window.from}::date and ${CONTRACT_DAY} < ${window.before}::date` : sql``}`),
           ).map(({ customerName: _n, customerId: _c, ...rest }) => {
             void _n;
             void _c;
             return rest;
           });
-          return { members, teams, assignedPlannerIds, contracts };
+          const targets = month
+            ? rowsOf<z.infer<typeof PerformanceOut>['targets'][number]>(
+                await tx.execute(sql`select planner_user_id as "userId", to_char(month, 'YYYY-MM') as month, premium::int as premium
+                                       from app.performance_target where month = ${`${month}-01`}::date and premium is not null`),
+              )
+            : [];
+          return { members, teams, assignedPlannerIds, contracts, targets };
         });
+      },
+    );
+
+    // 내 월 목표 정하기(null 이면 지우기). 본인 것만 쓴다(DB 정책)
+    app.put(
+      '/performance/targets/:month',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'setPerformanceTarget',
+          tags: ['sales'],
+          params: z.object({ month: YearMonth }),
+          body: z.object({ premium: z.number().int().min(1).max(1_000_000_000).nullable() }),
+          response: { 204: z.null() },
+        },
+      },
+      async (req, reply) => {
+        permit(req, 'policy.write', now());
+        const { premium } = req.body;
+        await run(req, (tx) =>
+          tx.execute(sql`insert into app.performance_target (tenant_id, planner_user_id, month, premium)
+                         values (${req.tenant!.tenantId}, ${req.auth!.sub}, ${`${req.params.month}-01`}::date, ${premium})
+                         on conflict (tenant_id, planner_user_id, month) do update set premium = excluded.premium, updated_at = now()`),
+        );
+        return reply.status(204).send(null);
       },
     );
   };

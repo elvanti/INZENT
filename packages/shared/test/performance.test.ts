@@ -4,6 +4,7 @@ import {
   buildPerformanceDashboard,
   monthlyTrend,
   monthsBetween,
+  performanceWindow,
   recognitionMonth,
   resolvePerformanceScope,
   retentionRate,
@@ -259,5 +260,34 @@ describe('대시보드', () => {
     expect(d.scope).toBe('none');
     expect(d.planners).toEqual([]);
     expect(d.total.current.completedCount).toBe(0);
+  });
+});
+
+describe('performanceWindow', () => {
+  it('범위 밖 계약을 빼도 그달 대시보드가 같다(계약월 6년치 × 상태)', () => {
+    const month = '2026-11';
+    const all = Array.from({ length: 72 }, (_, i) => addMonths('2021-03', i)).flatMap((ym, i) =>
+      (['in_force', 'lapsed', 'planned'] as const).map((status, j) =>
+        contract({
+          id: `${ym}-${status}`,
+          plannerUserId: 'p1',
+          status,
+          monthlyPremium: 1_000 * (i + 1) + j,
+          contractDate: status === 'planned' ? null : `${ym}-28`,
+          expectedDate: status === 'planned' ? `${ym}-28` : null,
+          paidInstallments: (i * 7) % 40,
+        }),
+      ),
+    );
+    const { from, before } = performanceWindow(month);
+    const kept = all.filter((c) => (c.contractDate ?? c.expectedDate)! >= from && (c.contractDate ?? c.expectedDate)! < before);
+    expect(kept.length).toBeLessThan(all.length);
+    const board = (contracts: PerformanceContract[]) =>
+      buildPerformanceDashboard({ tenantId: T1, userId: 'boss', role: 'owner' }, { members, teams, contracts }, { month });
+    expect(board(kept)).toEqual(board(all));
+    expect(board(all).total.retention25.eligibleCount).toBe(24);
+    // 한 달이라도 더 좁히면 25회차 유지율이 달라진다
+    const tooNarrow = kept.filter((c) => (c.contractDate ?? c.expectedDate)! >= `${addMonths(from.slice(0, 7), 1)}-01`);
+    expect(board(tooNarrow).total.retention25).not.toEqual(board(all).total.retention25);
   });
 });

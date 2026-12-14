@@ -1,4 +1,4 @@
-// 고객 상세의 탭 묶음 조합: 고객 제출본을 한 번 열어 [가입내역](보장분석 포함)·[미청구 보험금]·[고지의무]·[자동차보험]이 나눠 쓰고, [청구 이력]·[관계]는 customers 구역,
+// 고객 상세의 탭 묶음 조합: 고객 제출본을 한 번 열어 [가입내역](보장분석 포함)·[미청구 보험금]·[고지의무]·[자동차보험]이 나눠 쓰고, [청구 이력]·[관계]는 customers 구역, [상담 이력]은 sales,
 // [바인더 속지]는 그 고객 속지를 만든다. 미청구 조회 [링크 만들기]는 머리줄 [수정] 옆에 붙는다(renderCustomerActions).
 // 탭 내용은 각 feature 의 공개 면에서 가져온다(customers 가 직접 가져오면 순환이 된다).
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -10,10 +10,11 @@ import { CarCards } from '../features/car-insurance';
 import { CoverageSection } from '../features/coverage-analysis';
 import { TO_TABS, useListPoliciesQuery } from '../features/customers';
 import { DisclosureTab } from '../features/disclosure';
+import { CustomerConsultations } from '../features/sales';
 import { ContractCards, LinkButton, UnclaimedTab, useCustomerSubmission } from '../features/unclaimed';
 
 // 보장분석은 탭이 아니라 [가입내역] 안에 있다(2026-12-11 사용자 결정). 옛 ?tab=coverage 는 가입내역으로 연다
-const TABS = ['policies', 'unclaimed', 'disclosure', 'car', 'claims', 'relations', 'binder'] as const;
+const TABS = ['policies', 'unclaimed', 'disclosure', 'car', 'claims', 'consultations', 'relations', 'binder'] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (v: string | null): v is Tab => (TABS as readonly (string | null)[]).includes(v);
 
@@ -85,6 +86,11 @@ export function CustomerTabs({ customerId, policies, claims, relations }: { cust
               content: <CarCards data={data} />,
             },
             { value: 'claims', label: '청구 이력', content: claims },
+            {
+              value: 'consultations',
+              label: '상담 이력',
+              content: <CustomerConsultations customerId={customerId} />,
+            },
             { value: 'relations', label: '관계', content: relations },
             { value: 'binder', label: '바인더 속지', content: <BinderTab customerId={customerId} /> },
           ]}

@@ -5,6 +5,10 @@
   align-items: center;
   gap: var(--gap-8);
 }
+/* 도구 줄 오른쪽 끝(등록 버튼) */
+.toolbarEnd {
+  margin-left: auto;
+}
 .month {
   min-width: 7em;
   font: var(--typography-body-md-semibold);

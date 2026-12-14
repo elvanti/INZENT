@@ -115,7 +115,9 @@ const POLICY_COLS =
   p.insurer_name as "insurerName", p.riders, p.version, p.deleted_at::text as "deletedAt",
   (select json_build_object('fileId', f.id, 'mime', f.mime) from app.file_object f
     where f.id = p.certificate_file_id and f.deleted_at is null) as certificate,
-  (select birth_date::text from app.customer ic where ic.id = coalesce(p.insured_customer_id, p.customer_id)) as "insuredBirthDate"`);
+  -- coalesce 로 한 번에 찾으면 RLS 때문에 인덱스를 못 타고 증권마다 고객 표를 다 읽는다
+  case when p.insured_customer_id is null then (select birth_date::text from app.customer ic where ic.id = p.customer_id)
+       else (select birth_date::text from app.customer ic where ic.id = p.insured_customer_id) end as "insuredBirthDate"`);
 const ridersJson = (r: z.infer<typeof PolicyRider>[] | null | undefined) => (r ? JSON.stringify(r) : null);
 const policyOut = (r: PolicyRowOut) => {
   const { deletedAt: _x, insuredBirthDate: _y, ...rest } = r;

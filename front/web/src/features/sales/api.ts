@@ -3,7 +3,7 @@
 import { generatedApi } from '../../platform/api/generated';
 
 const api = generatedApi.enhanceEndpoints({
-  addTagTypes: ['Consultation', 'SalesContract'],
+  addTagTypes: ['Consultation', 'SalesContract', 'PerformanceTarget'],
   endpoints: {
     listConsultations: { providesTags: [{ type: 'Consultation', id: 'LIST' }] },
     createConsultation: { invalidatesTags: [{ type: 'Consultation', id: 'LIST' }] },
@@ -12,10 +12,11 @@ const api = generatedApi.enhanceEndpoints({
     deleteConsultation: { invalidatesTags: [{ type: 'Consultation', id: 'LIST' }] },
     getScheduleSources: { providesTags: [{ type: 'Consultation', id: 'LIST' }] },
     listSalesContracts: { providesTags: [{ type: 'SalesContract', id: 'LIST' }] },
-    getPerformanceSources: { providesTags: [{ type: 'SalesContract', id: 'LIST' }] },
+    getPerformanceSources: { providesTags: [{ type: 'SalesContract', id: 'LIST' }, 'PerformanceTarget'] },
     createSalesContract: { invalidatesTags: [{ type: 'SalesContract', id: 'LIST' }] },
     updateSalesContract: { invalidatesTags: [{ type: 'SalesContract', id: 'LIST' }] },
     deleteSalesContract: { invalidatesTags: [{ type: 'SalesContract', id: 'LIST' }] },
+    setPerformanceTarget: { invalidatesTags: ['PerformanceTarget'] },
   },
 });
 
@@ -31,6 +32,7 @@ export const {
   useCreateSalesContractMutation,
   useUpdateSalesContractMutation,
   useDeleteSalesContractMutation,
+  useSetPerformanceTargetMutation,
 } = api;
 export type {
   ListConsultationsApiResponse,

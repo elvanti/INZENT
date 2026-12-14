@@ -16,7 +16,7 @@ import { ClaimsPage, ClaimDetailPage, ClaimEditPage } from '../features/claims';
 import { CouponPurchaseCompletePage, CouponPurchasePage } from '../features/coupons';
 import { CoveragePage } from '../features/coverage-analysis';
 import { CustomersPage, CustomerDetailPage, CustomerFormPage, CustomerImportPage } from '../features/customers';
-import { ConsultationsPage, PerformancePage, SchedulePage } from '../features/sales';
+import { MyPage } from '../features/sales';
 import { DevicesPage, DeviceAddPage, DeviceApprovePage } from '../features/devices';
 import { DisclosurePage } from '../features/disclosure';
 import { HomePage } from '../features/home';
@@ -135,9 +135,11 @@ export function AppRoutes() {
           />
           <Route path="customers/:id/edit" element={<CustomerFormPage />} />
           <Route path="customers/:id/unclaimed" element={<UnclaimedRedirect />} />
-          <Route path="consultations" element={<ConsultationsPage />} />
-          <Route path="schedule" element={<SchedulePage />} />
-          <Route path="performance" element={<PerformancePage />} />
+          <Route path="my" element={<MyPage />} />
+          {/* 따로 있던 상담·일정·실적 화면의 옛 주소 → 내 페이지 탭 */}
+          <Route path="consultations" element={<Navigate to="/my?tab=consultations" replace />} />
+          <Route path="schedule" element={<Navigate to="/my?tab=schedule" replace />} />
+          <Route path="performance" element={<Navigate to="/my?tab=performance" replace />} />
           <Route path="claims" element={<ClaimsPage />} />
           <Route path="claims/new" element={<ClaimEditPage />} />
           <Route path="claims/:id" element={<ClaimDetailPage />} />
