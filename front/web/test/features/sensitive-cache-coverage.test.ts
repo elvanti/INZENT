@@ -47,6 +47,7 @@ const NOT_SENSITIVE: Record<string, string> = {
   listLegalDocuments: '서비스 약관·개인정보 처리방침 본문과 버전(공개 문서)',
   getLegalDocument: '약관 문서 한 건(공개 문서)',
   getMyLegal: '로그인 사용자 본인의 약관 동의 상태(고객 데이터 아님)',
+  getKeyLossStatus: '내 기기 키 세대 상태와 분실 선언 유예 시각',
   getPerformanceSources: '실적 재료: 구성원·팀 이름과 계약 숫자(고객 id·이름 없음)',
 };
 

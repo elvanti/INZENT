@@ -318,6 +318,21 @@ const injectedRtkApi = api.injectEndpoints({
     revokeDevice: build.mutation<RevokeDeviceApiResponse, RevokeDeviceApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/${queryArg.id}/revoke`, method: 'POST', body: queryArg.body }),
     }),
+    getKeyLossStatus: build.query<GetKeyLossStatusApiResponse, GetKeyLossStatusApiArg>({
+      query: () => ({ url: `/v1/devices/loss` }),
+    }),
+    requestKeyLoss: build.mutation<RequestKeyLossApiResponse, RequestKeyLossApiArg>({
+      query: () => ({ url: `/v1/devices/loss/request`, method: 'POST' }),
+    }),
+    cancelKeyLoss: build.mutation<CancelKeyLossApiResponse, CancelKeyLossApiArg>({
+      query: () => ({ url: `/v1/devices/loss/cancel`, method: 'POST' }),
+    }),
+    declareKeyLoss: build.mutation<DeclareKeyLossApiResponse, DeclareKeyLossApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/key-loss/declare`, method: 'POST', body: queryArg.body }),
+    }),
+    cancelKeyLossByLink: build.mutation<CancelKeyLossByLinkApiResponse, CancelKeyLossByLinkApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/key-loss/cancel`, method: 'POST', body: queryArg.body }),
+    }),
     putCustomerSensitive: build.mutation<PutCustomerSensitiveApiResponse, PutCustomerSensitiveApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/sensitive`, method: 'PUT', body: queryArg.body }),
     }),
@@ -2458,6 +2473,32 @@ export type RevokeDeviceApiArg = {
     reason?: 'user_revoked' | 'lost' | 'storage_cleared';
     proof?: string;
     issuedAt?: number;
+  };
+};
+export type GetKeyLossStatusApiResponse = /** status 200 Default Response */ {
+  status: 'none' | 'active' | 'loss_pending';
+  declaredAt: string | null;
+  cooldownUntil: string | null;
+};
+export type GetKeyLossStatusApiArg = void;
+export type RequestKeyLossApiResponse = /** status 202 Default Response */ {
+  expiresAt: string;
+};
+export type RequestKeyLossApiArg = void;
+export type CancelKeyLossApiResponse = unknown;
+export type CancelKeyLossApiArg = void;
+export type DeclareKeyLossApiResponse = /** status 200 Default Response */ {
+  cooldownUntil: string;
+};
+export type DeclareKeyLossApiArg = {
+  body: {
+    token: string;
+  };
+};
+export type CancelKeyLossByLinkApiResponse = unknown;
+export type CancelKeyLossByLinkApiArg = {
+  body: {
+    token: string;
   };
 };
 export type PutCustomerSensitiveApiResponse = /** status 200 Default Response */ {

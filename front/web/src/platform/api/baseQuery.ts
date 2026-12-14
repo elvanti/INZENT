@@ -35,6 +35,9 @@ export const NO_REAUTH: ReadonlySet<string> = new Set([
   'totpConfirm',
   'totpStepUp',
   'acceptInvitation',
+  // 기기 분실 선언·취소 메일 링크(토큰 검증)
+  'declareKeyLoss',
+  'cancelKeyLossByLink',
   // access 토큰 재발급(활성 조직·기기 연결)
   'switchTenant',
   'registerFirstDevice',

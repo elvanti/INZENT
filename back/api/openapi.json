@@ -9706,6 +9706,146 @@
         }
       }
     },
+    "/v1/devices/loss": {
+      "get": {
+        "operationId": "getKeyLossStatus",
+        "tags": ["devices"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["none", "active", "loss_pending"]
+                    },
+                    "declaredAt": {
+                      "type": ["string", "null"]
+                    },
+                    "cooldownUntil": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["status", "declaredAt", "cooldownUntil"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/devices/loss/request": {
+      "post": {
+        "operationId": "requestKeyLoss",
+        "tags": ["devices"],
+        "responses": {
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["expiresAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/devices/loss/cancel": {
+      "post": {
+        "operationId": "cancelKeyLoss",
+        "tags": ["devices"],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/auth/key-loss/declare": {
+      "post": {
+        "operationId": "declareKeyLoss",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 100
+                  }
+                },
+                "required": ["token"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cooldownUntil": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["cooldownUntil"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/key-loss/cancel": {
+      "post": {
+        "operationId": "cancelKeyLossByLink",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 100
+                  }
+                },
+                "required": ["token"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/v1/customers/{id}/sensitive": {
       "put": {
         "operationId": "putCustomerSensitive",

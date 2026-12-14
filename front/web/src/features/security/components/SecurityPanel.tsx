@@ -8,6 +8,9 @@ import { keystore } from '../../../platform/keystore';
 import { selectSession, sessionActions } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { deviceState, registerThisDeviceFirst, type DeviceState } from '../flows';
+import { useGetKeyLossStatusQuery } from '../api';
+import { lossReady, lossWaiting } from '../model/keyLoss';
+import { KeyLossPanel } from './KeyLossPanel';
 import { useStepUp } from './StepUp';
 import styles from './security.module.css';
 
@@ -20,6 +23,7 @@ export function SecurityPanel() {
     <div className={page.stack}>
       <TotpSection />
       <DeviceSection />
+      <KeyLossPanel />
       <Panel as="nav" aria-label="기기·키 관리">
         <Link to="/security/devices">내 기기 관리(추가·승인·폐기)</Link>
       </Panel>
@@ -129,7 +133,12 @@ function TotpSection() {
 function DeviceSection() {
   const { me, accessToken } = useAppSelector(selectSession);
   const ensureStepUp = useStepUp();
-  const [state, setState] = useState<DeviceState | null>(null);
+  const [raw, setState] = useState<DeviceState | null>(null);
+  const loss = useGetKeyLossStatusQuery(undefined, { skip: !me });
+  // 분실 선언 중에는 이전 기기가 아직 active 라 '다른 기기 승인' 안내가 맞지 않다: 유예 중이면 안내를 숨기고(KeyLossPanel 이 설명),
+  // 유예가 끝났으면 첫 기기 등록(서버가 이전 기기를 폐기하고 새로 시작)으로 본다
+  const state: DeviceState | null = raw?.kind === 'none_other' && lossReady(loss.data) ? { kind: 'none_first' } : raw;
+  const waiting = lossWaiting(loss.data);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -159,6 +168,7 @@ function DeviceSection() {
         if (!(await ensureStepUp())) throw e;
         await registerThisDeviceFirst(label);
       }
+      void loss.refetch();
     } catch (e) {
       setError(e instanceof Error && !('status' in e) ? e.message : apiErrorOf(e).message);
     } finally {
@@ -184,7 +194,7 @@ function DeviceSection() {
         <Button loading={busy} onClick={() => void register()}>
           이 기기를 첫 기기로 등록
         </Button>
-      ) : state?.kind === 'none_other' ? (
+      ) : state?.kind === 'none_other' && !waiting ? (
         <Notice tone="warning">
           이미 다른 기기가 등록되어 있습니다. 새 기기를 추가하려면 기존 기기의 승인이 필요합니다.{' '}
           <Link to="/security/devices/add">이 기기 추가 요청하기</Link>

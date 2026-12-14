@@ -328,11 +328,12 @@ describe('기기 폐기 = 래핑본 삭제 + 세션 폐기', () => {
 });
 
 describe('0029 제거 1차(SE-00): 폐지 객체 없음', () => {
-  it('키 분실·파기·재입력 표시·건너뛰기·증인 객체와 internal_key_shred* 정책이 없고, 남는 기기 함수는 표식을 참조하지 않는다', SLOW, async () => {
+  // 분실 선언(key_loss_token·key_loss_*)은 0076이 서버 측 암호화에 맞춰 다시 만들었다(m10-0076.test.ts)
+  it('옛 파기·재입력 표시·건너뛰기·증인 객체와 internal_key_shred* 정책이 없고, 남는 기기 함수는 표식을 참조하지 않는다', SLOW, async () => {
     const gone = await t.pg.query<{ n: string }>(
-      `select relname n from pg_class where relnamespace = 'app'::regnamespace and relname in ('sensitive_reentry','key_loss_token','data_key_unrecoverable')
+      `select relname n from pg_class where relnamespace = 'app'::regnamespace and relname in ('sensitive_reentry','data_key_unrecoverable')
        union all select proname from pg_proc where pronamespace = 'app'::regnamespace
-         and (proname like 'key_loss_%' or proname like 'key_shred_%' or proname in ('sensitive_reentry_check','file_slot_live','dek_unrecoverable',
+         and (proname like 'key_shred_%' or proname in ('sensitive_reentry_check','file_slot_live','dek_unrecoverable',
               'device_enroll_skip_unrecoverable','device_enroll_report_unopenable','device_enroll_witness_items','device_enroll_witness_rewrap'))
        union all select policyname from pg_policies where policyname like 'internal_key_shred%'
        union all select indexname from pg_indexes where indexname = 'file_unpurged_dek'`,

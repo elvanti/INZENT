@@ -24,6 +24,11 @@ export type AuditAction =
   | 'device_approve'
   | 'device_rewrap_done'
   | 'device_revoke'
+  // 기기 분실 선언(0076)
+  | 'key_loss_request'
+  | 'key_loss_declare'
+  | 'key_loss_cancel'
+  | 'key_shred'
   | 'key_setup'
   | 'sensitive_fetch'
   | 'sensitive_full_view'

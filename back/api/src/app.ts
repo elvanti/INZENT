@@ -24,6 +24,7 @@ import { couponRoutes } from './modules/coupons/index.js';
 import { customerRoutes } from './modules/customers/routes.js';
 import { deviceEnrollmentRoutes } from './modules/devices/enrollment.js';
 import { deviceRoutes } from './modules/devices/routes.js';
+import { keyLossRoutes } from './modules/devices/loss.js';
 import { fileRoutes } from './modules/files/routes.js';
 import { sensitiveRoutes } from './modules/sensitive';
 import { insurerRoutes } from './modules/insurers/routes.js';
@@ -115,6 +116,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(salesRoutes(opts.auth));
         await v1.register(deviceRoutes(opts.auth));
         await v1.register(deviceEnrollmentRoutes(opts.auth));
+        await v1.register(keyLossRoutes(opts.auth));
         await v1.register(sensitiveRoutes(opts.auth));
         await v1.register(fileRoutes(opts.auth));
         await v1.register(claimFileRoutes(opts.auth));

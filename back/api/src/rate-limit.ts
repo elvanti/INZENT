@@ -40,6 +40,10 @@ export const RATE_RULES = {
   /** 기기 등록 요청(새 요청이 이전 등록을 취소하므로 남발 = 정상 등록 방해·pending 기기 행 증가) */
   enrollPerUser: { max: 10, windowSec: 60 * 60 },
   enrollPerIp: { max: 100, windowSec: 60 * 60 },
+  /** 기기 분실 선언 링크 메일(본인당). 메일 폭탄 방지 */
+  keyLossPerUser: { max: 5, windowSec: 60 * 60 },
+  /** 분실 선언·취소 링크 확인(로그인 없음). 토큰 대입을 늦춘다 */
+  keyLossLinkPerIp: { max: 30, windowSec: 60 * 60 },
 } as const;
 export type RateRules = { [K in keyof typeof RATE_RULES]: RateRule };
 

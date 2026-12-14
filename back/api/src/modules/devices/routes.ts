@@ -1,6 +1,6 @@
 // 기기 키(TASK-031 서버 부분, scope-draft §5 (a) 온보딩). 개인키는 브라우저 밖으로 나오지 않는다(non-extractable) — 서버는 공개키만 받는다.
 // - 첫 기기: 키가 하나도 없는 본인만(DB 0012). 두 번째 기기부터는 승인·재래핑 경로(enrollment.ts, D-053 T1-1)
-//   분실 선언으로 이전 세대가 모두 파기된 뒤의 재시작(DB 0018)은 최근 TOTP 필수 + 알림 메일 + 감사(method restart, T1-2 반박 검토 H1)
+//   분실 선언(loss.ts, DB 0076) 유예가 끝나 이전 세대를 파기한 뒤의 재시작(DB 0018)은 최근 TOTP 필수 + 알림 메일 + 감사(method restart, T1-2 반박 검토 H1)
 // - 세션 기기 연결: access 토큰의 dev 클레임 = 래핑본을 받을 기기. 본인 active 기기만
 // - 수신자 공개키 목록: 쓰기 암호화용(소유 planner의 현재 세대 active 기기 전부), 같은 조직 active 구성원끼리(DB recipient_keys)
 import { webcrypto } from 'node:crypto';
@@ -82,10 +82,23 @@ export function deviceRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           id = await deps.db.user(a.sub, async (tx) => {
             // 이전 세대가 있으면 재시작: 파기 뒤 새 키 슬롯은 기기 승인과 같은 효력이라 최근 TOTP를 요구한다(N25 B)
             // (살아 있는 세대가 있으면 아래 DB 함수가 거부 → 409 keys_already_set_up, 기존 동작 그대로)
-            const g = rowsOf<{ n: number; live: number }>(
-              await tx.execute(sql`select count(*)::int as n, count(*) filter (where status <> 'shredded')::int as live
+            // 분실 선언 유예가 끝났으면 이전 기기를 여기서 폐기한다(0076, 서버 cron 없이 새 기기를 만들 때 끝낸다)
+            const shredded = rowsOf<{ g: number | null }>(
+              await tx.execute(sql`select app.key_loss_finish_self() g`),
+            )[0]!.g;
+            if (shredded !== null)
+              await audit(tx, req, { action: 'key_shred', actorId: a.sub, meta: { method: 'key_loss' } });
+            const g = rowsOf<{ n: number; live: number; pending: number }>(
+              await tx.execute(sql`select count(*)::int as n, count(*) filter (where status <> 'shredded')::int as live,
+                                          count(*) filter (where status = 'loss_pending')::int as pending
                                      from app.key_generation where user_id = ${a.sub}`),
             )[0]!;
+            if (g.pending > 0)
+              throw new HttpError(
+                409,
+                'key_loss_pending',
+                '기기 분실 선언 유예 중입니다. 24시간이 지난 뒤 새 기기를 등록할 수 있습니다.',
+              );
             const prior = g.live === 0 ? g.n : 0;
             if (prior > 0 && !isMfaFresh(a.mfa_at, now()))
               throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
