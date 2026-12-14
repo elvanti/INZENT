@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   Building2,
+  CalendarDays,
   Calculator,
   CreditCard,
   FileText,
@@ -8,12 +9,14 @@ import {
   Home,
   Hospital,
   Landmark,
+  MessagesSquare,
   Percent,
   Pill,
   PillBottle,
   ShieldCheck,
   Stethoscope,
   Ticket,
+  TrendingUp,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -45,6 +48,9 @@ export const navItems: NavItem[] = [
   { key: 'home', label: '홈', href: '/', icon: Home, group: 'work' },
   { key: 'customers', label: '고객', href: '/customers', icon: Users, group: 'work' },
   { key: 'claims', label: '청구', href: '/claims', icon: FileText, group: 'work' },
+  { key: 'consultations', label: '상담 기록', href: '/consultations', icon: MessagesSquare, group: 'work' },
+  { key: 'schedule', label: '일정', href: '/schedule', icon: CalendarDays, group: 'work' },
+  { key: 'performance', label: '실적·유지율', href: '/performance', icon: TrendingUp, group: 'work' },
   // 보장분석·고지의무 판정·증권 바인더는 메뉴에 두지 않는다(2026-12-11 사용자 결정). 고객 상세 탭에서 한다
   { key: 'calc', label: '실손 계산기', href: '/calculator', icon: Calculator, group: 'tools' },
   { key: 'interest', label: '단리 계산기', href: '/tools/interest', icon: Percent, group: 'tools' },

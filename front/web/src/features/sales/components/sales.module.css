@@ -1,0 +1,94 @@
+/* 영업 관리 화면(상담·일정·실적)에만 있는 모양(공용은 @inzent/ui/styles/page.module.css) */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+}
+.month {
+  min-width: 7em;
+  font: var(--typography-body-md-semibold);
+  text-align: center;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--gap-8);
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+  padding: var(--padding-12);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-8);
+  background: var(--color-bg-primary);
+}
+.statLabel {
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-secondary);
+}
+.statValue {
+  font: var(--typography-heading-sm-bold);
+  color: var(--color-text-primary);
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--gap-12);
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-4);
+}
+.calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: var(--typography-body-sm-regular);
+}
+.calendar th {
+  padding: var(--padding-4);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+.calendar td {
+  height: var(--unit-48);
+  padding: var(--padding-4);
+  vertical-align: top;
+  border: var(--border-width-1) solid var(--color-border-secondary);
+}
+.calendar td[data-out] {
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-tertiary);
+}
+.calendar td[data-today] {
+  background: var(--color-bg-selected);
+}
+.calendar td[data-picked] {
+  outline: var(--border-width-1) solid var(--color-border-interactive-primary);
+}
+.dayButton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.dayEvent {
+  overflow: hidden;
+  font: var(--typography-caption-md-medium);
+  color: var(--color-text-interactive-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

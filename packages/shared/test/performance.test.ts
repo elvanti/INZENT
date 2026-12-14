@@ -94,6 +94,14 @@ describe('보는 범위(scope)', () => {
     expect([...solo.plannerIds]).toEqual(['p3']);
   });
 
+  it('팀장 역할(team_lead, 0057)도 자기 팀을 보고, 대표 화면에서 실적 설계사로 잡힌다', () => {
+    const withLead = members.map((m) => (m.userId === 'p1' ? { ...m, role: 'team_lead' as const } : m));
+    const lead = resolvePerformanceScope(v('p1', 'team_lead'), withLead, teams);
+    expect(lead.kind).toBe('team');
+    expect([...lead.plannerIds].sort()).toEqual(['p1', 'p2']);
+    expect(resolvePerformanceScope(v('boss', 'owner'), withLead, teams).plannerIds.has('p1')).toBe(true);
+  });
+
   it('assistant 는 배정된 설계사만, 없으면 none', () => {
     expect([...resolvePerformanceScope(v('as', 'assistant', { assignedPlannerIds: ['p2'] }), members, teams).plannerIds]).toEqual(['p2']);
     expect(resolvePerformanceScope(v('as', 'assistant'), members, teams).kind).toBe('none');

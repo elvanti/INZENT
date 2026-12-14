@@ -183,6 +183,52 @@ const injectedRtkApi = api.injectEndpoints({
     setPolicyCertificate: build.mutation<SetPolicyCertificateApiResponse, SetPolicyCertificateApiArg>({
       query: (queryArg) => ({ url: `/v1/policies/${queryArg.id}/certificate`, method: 'PUT', body: queryArg.body }),
     }),
+    listConsultations: build.query<ListConsultationsApiResponse, ListConsultationsApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/consultations`,
+        params: {
+          from: queryArg['from'],
+          to: queryArg.to,
+          customerId: queryArg.customerId,
+        },
+      }),
+    }),
+    createConsultation: build.mutation<CreateConsultationApiResponse, CreateConsultationApiArg>({
+      query: (queryArg) => ({ url: `/v1/consultations`, method: 'POST', body: queryArg.body }),
+    }),
+    updateConsultation: build.mutation<UpdateConsultationApiResponse, UpdateConsultationApiArg>({
+      query: (queryArg) => ({ url: `/v1/consultations/${queryArg.id}`, method: 'PATCH', body: queryArg.body }),
+    }),
+    deleteConsultation: build.mutation<DeleteConsultationApiResponse, DeleteConsultationApiArg>({
+      query: (queryArg) => ({ url: `/v1/consultations/${queryArg.id}`, method: 'DELETE' }),
+    }),
+    setConsultationStatus: build.mutation<SetConsultationStatusApiResponse, SetConsultationStatusApiArg>({
+      query: (queryArg) => ({ url: `/v1/consultations/${queryArg.id}/status`, method: 'PUT', body: queryArg.body }),
+    }),
+    listSalesContracts: build.query<ListSalesContractsApiResponse, ListSalesContractsApiArg>({
+      query: () => ({ url: `/v1/sales-contracts` }),
+    }),
+    createSalesContract: build.mutation<CreateSalesContractApiResponse, CreateSalesContractApiArg>({
+      query: (queryArg) => ({ url: `/v1/sales-contracts`, method: 'POST', body: queryArg.body }),
+    }),
+    updateSalesContract: build.mutation<UpdateSalesContractApiResponse, UpdateSalesContractApiArg>({
+      query: (queryArg) => ({ url: `/v1/sales-contracts/${queryArg.id}`, method: 'PATCH', body: queryArg.body }),
+    }),
+    deleteSalesContract: build.mutation<DeleteSalesContractApiResponse, DeleteSalesContractApiArg>({
+      query: (queryArg) => ({ url: `/v1/sales-contracts/${queryArg.id}`, method: 'DELETE' }),
+    }),
+    getScheduleSources: build.query<GetScheduleSourcesApiResponse, GetScheduleSourcesApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/schedule/sources`,
+        params: {
+          from: queryArg['from'],
+          to: queryArg.to,
+        },
+      }),
+    }),
+    getPerformanceSources: build.query<GetPerformanceSourcesApiResponse, GetPerformanceSourcesApiArg>({
+      query: () => ({ url: `/v1/performance` }),
+    }),
     registerFirstDevice: build.mutation<RegisterFirstDeviceApiResponse, RegisterFirstDeviceApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/first`, method: 'POST', body: queryArg.body }),
     }),
@@ -1898,6 +1944,262 @@ export type SetPolicyCertificateApiArg = {
     fileId: string | null;
   };
 };
+export type ListConsultationsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    tenantId: string;
+    plannerUserId: string;
+    customerId: string | null;
+    customerName: string;
+    phone: string | null;
+    stage: 'phone' | 'first_meeting' | 'info_gathering' | 'proposal' | 'contract' | 'policy_delivery' | 'other';
+    status: 'scheduled' | 'done' | 'canceled';
+    at: string;
+    memo: string;
+    placeAddress: string | null;
+    placeDetail: string | null;
+    version: number;
+  }[];
+};
+export type ListConsultationsApiArg = {
+  from?: string;
+  to?: string;
+  customerId?: string;
+};
+export type CreateConsultationApiResponse = /** status 201 Default Response */ {
+  id: string;
+  tenantId: string;
+  plannerUserId: string;
+  customerId: string | null;
+  customerName: string;
+  phone: string | null;
+  stage: 'phone' | 'first_meeting' | 'info_gathering' | 'proposal' | 'contract' | 'policy_delivery' | 'other';
+  status: 'scheduled' | 'done' | 'canceled';
+  at: string;
+  memo: string;
+  placeAddress: string | null;
+  placeDetail: string | null;
+  version: number;
+};
+export type CreateConsultationApiArg = {
+  body: {
+    plannerUserId?: string;
+    customerId?: string | null;
+    customerName: string;
+    phone?: string | null;
+    stage: 'phone' | 'first_meeting' | 'info_gathering' | 'proposal' | 'contract' | 'policy_delivery' | 'other';
+    at: string;
+    memo?: string;
+    placeAddress?: string | null;
+    placeDetail?: string | null;
+  };
+};
+export type UpdateConsultationApiResponse = /** status 200 Default Response */ {
+  id: string;
+  tenantId: string;
+  plannerUserId: string;
+  customerId: string | null;
+  customerName: string;
+  phone: string | null;
+  stage: 'phone' | 'first_meeting' | 'info_gathering' | 'proposal' | 'contract' | 'policy_delivery' | 'other';
+  status: 'scheduled' | 'done' | 'canceled';
+  at: string;
+  memo: string;
+  placeAddress: string | null;
+  placeDetail: string | null;
+  version: number;
+};
+export type UpdateConsultationApiArg = {
+  id: string;
+  body: {
+    customerId?: string | null;
+    customerName: string;
+    phone?: string | null;
+    stage: 'phone' | 'first_meeting' | 'info_gathering' | 'proposal' | 'contract' | 'policy_delivery' | 'other';
+    at: string;
+    memo?: string;
+    placeAddress?: string | null;
+    placeDetail?: string | null;
+    version: number;
+  };
+};
+export type DeleteConsultationApiResponse = unknown;
+export type DeleteConsultationApiArg = {
+  id: string;
+};
+export type SetConsultationStatusApiResponse = /** status 200 Default Response */ {
+  id: string;
+  tenantId: string;
+  plannerUserId: string;
+  customerId: string | null;
+  customerName: string;
+  phone: string | null;
+  stage: 'phone' | 'first_meeting' | 'info_gathering' | 'proposal' | 'contract' | 'policy_delivery' | 'other';
+  status: 'scheduled' | 'done' | 'canceled';
+  at: string;
+  memo: string;
+  placeAddress: string | null;
+  placeDetail: string | null;
+  version: number;
+};
+export type SetConsultationStatusApiArg = {
+  id: string;
+  body: {
+    status: 'scheduled' | 'done' | 'canceled';
+    version: number;
+  };
+};
+export type ListSalesContractsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    tenantId: string;
+    plannerUserId: string;
+    customerId: string | null;
+    customerName: string | null;
+    status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
+    monthlyPremium: number;
+    expectedDate: string | null;
+    contractDate: string | null;
+    firstPaidDate: string | null;
+    paidInstallments: number;
+    insurerName: string | null;
+    productName: string | null;
+    version: number;
+  }[];
+};
+export type ListSalesContractsApiArg = void;
+export type CreateSalesContractApiResponse = /** status 201 Default Response */ {
+  id: string;
+  tenantId: string;
+  plannerUserId: string;
+  customerId: string | null;
+  customerName: string | null;
+  status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
+  monthlyPremium: number;
+  expectedDate: string | null;
+  contractDate: string | null;
+  firstPaidDate: string | null;
+  paidInstallments: number;
+  insurerName: string | null;
+  productName: string | null;
+  version: number;
+};
+export type CreateSalesContractApiArg = {
+  body: {
+    plannerUserId?: string;
+    customerId?: string | null;
+    status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
+    monthlyPremium: number;
+    expectedDate?: string | null;
+    contractDate?: string | null;
+    firstPaidDate?: string | null;
+    paidInstallments?: number;
+    insurerName?: string | null;
+    productName?: string | null;
+  };
+};
+export type UpdateSalesContractApiResponse = /** status 200 Default Response */ {
+  id: string;
+  tenantId: string;
+  plannerUserId: string;
+  customerId: string | null;
+  customerName: string | null;
+  status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
+  monthlyPremium: number;
+  expectedDate: string | null;
+  contractDate: string | null;
+  firstPaidDate: string | null;
+  paidInstallments: number;
+  insurerName: string | null;
+  productName: string | null;
+  version: number;
+};
+export type UpdateSalesContractApiArg = {
+  id: string;
+  body: {
+    customerId?: string | null;
+    status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
+    monthlyPremium: number;
+    expectedDate?: string | null;
+    contractDate?: string | null;
+    firstPaidDate?: string | null;
+    paidInstallments?: number;
+    insurerName?: string | null;
+    productName?: string | null;
+    version: number;
+  };
+};
+export type DeleteSalesContractApiResponse = unknown;
+export type DeleteSalesContractApiArg = {
+  id: string;
+};
+export type GetScheduleSourcesApiResponse = /** status 200 Default Response */ {
+  customers: {
+    id: string;
+    tenantId: string;
+    ownerUserId: string;
+    name: string;
+    phone: string | null;
+    birthDate: string | null;
+  }[];
+  policies: {
+    policyId: string;
+    customerId: string;
+    productName: string;
+    endDate: string;
+  }[];
+  consultations: {
+    id: string;
+    tenantId: string;
+    plannerUserId: string;
+    customerId: string | null;
+    customerName: string;
+    phone: string | null;
+    stage: 'phone' | 'first_meeting' | 'info_gathering' | 'proposal' | 'contract' | 'policy_delivery' | 'other';
+    status: 'scheduled' | 'done' | 'canceled';
+    at: string;
+    memo: string;
+    placeAddress: string | null;
+    placeDetail: string | null;
+    version: number;
+  }[];
+};
+export type GetScheduleSourcesApiArg = {
+  from: string;
+  to: string;
+};
+export type GetPerformanceSourcesApiResponse = /** status 200 Default Response */ {
+  members: {
+    userId: string;
+    tenantId: string;
+    name: string;
+    role: 'owner' | 'admin' | 'team_lead' | 'planner' | 'assistant';
+    teamId: string | null;
+    active: boolean;
+  }[];
+  teams: {
+    id: string;
+    tenantId: string;
+    name: string;
+    leaderUserId: string | null;
+  }[];
+  assignedPlannerIds: string[];
+  contracts: {
+    id: string;
+    tenantId: string;
+    plannerUserId: string;
+    status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
+    monthlyPremium: number;
+    expectedDate: string | null;
+    contractDate: string | null;
+    firstPaidDate: string | null;
+    paidInstallments: number;
+    insurerName: string | null;
+    productName: string | null;
+    version: number;
+  }[];
+};
+export type GetPerformanceSourcesApiArg = void;
 export type RegisterFirstDeviceApiResponse = /** status 201 Default Response */ {
   deviceId: string;
   accessToken: string;

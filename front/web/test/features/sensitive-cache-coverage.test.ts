@@ -13,7 +13,7 @@ const featureApis = import.meta.glob('../../src/features/*/api.ts', { eager: tru
 
 /** 고객 데이터 경로(이 아래 GET 은 민감). 새 고객 데이터 경로가 생기면 여기에 넣는다 */
 const SENSITIVE_PATH =
-  /^\/v1\/(customers|claims|policies|files|signatures|signing-links|devices\/enrollments)(\/|$)/;
+  /^\/v1\/(customers|claims|policies|files|signatures|signing-links|devices\/enrollments|consultations|sales-contracts|schedule)(\/|$)/;
 
 /** 민감하지 않은 query 와 이유(고객 데이터가 아님). 새 항목은 리뷰 대상 */
 const NOT_SENSITIVE: Record<string, string> = {
@@ -47,6 +47,7 @@ const NOT_SENSITIVE: Record<string, string> = {
   listLegalDocuments: '서비스 약관·개인정보 처리방침 본문과 버전(공개 문서)',
   getLegalDocument: '약관 문서 한 건(공개 문서)',
   getMyLegal: '로그인 사용자 본인의 약관 동의 상태(고객 데이터 아님)',
+  getPerformanceSources: '실적 재료: 구성원·팀 이름과 계약 숫자(고객 id·이름 없음)',
 };
 
 type Def = { type?: string; keepUnusedDataFor?: number; query?: (a: unknown) => string | { url: string; method?: string } };

@@ -1,0 +1,144 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { bearer, mailToken, PW, startTestApp, type TestApp } from './support';
+
+// 0075 상담 기록·실적 계약, 일정·실적 재료 API. 범위는 DB 정책(고객과 같은 가시성·쓰기)
+vi.setConfig({ testTimeout: 60_000 });
+let t: TestApp;
+type U = { userId: string; token: string };
+let owner: U & { tenantId: string };
+let planner: U;
+let planner2: U;
+let assistant: U;
+
+const call = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, token: string, payload?: unknown) =>
+  t.app.inject({ method, url: `/v1${url}`, headers: bearer(token), payload: payload as object | undefined });
+
+async function signup(email: string) {
+  const s = await t.app.inject({ method: 'POST', url: '/v1/auth/signup', payload: { email, password: PW, name: email } });
+  const l = await t.app.inject({ method: 'POST', url: '/v1/auth/login', payload: { email, password: PW } });
+  return { userId: s.json().userId as string, tenantId: s.json().tenantId as string, token: l.json().accessToken as string };
+}
+const sw = async (token: string, tenantId: string) => (await call('POST', '/me/active-tenant', token, { tenantId })).json().accessToken as string;
+async function member(email: string, role: string): Promise<U> {
+  await call('POST', '/tenant/invitations', owner.token, { email, role });
+  const tok = mailToken(t.mails.at(-1)!);
+  const u = await signup(email);
+  await call('POST', '/auth/invitations/accept', u.token, { token: tok });
+  return { userId: u.userId, token: await sw(u.token, owner.tenantId) };
+}
+
+let customerId: string;
+beforeAll(async () => {
+  t = await startTestApp();
+  const o = await signup('own@s.com');
+  owner = { ...o, token: await sw(o.token, o.tenantId) };
+  planner = await member('p1@s.com', 'planner');
+  planner2 = await member('p2@s.com', 'planner');
+  assistant = await member('as@s.com', 'assistant');
+  await t.pg.query(`insert into app.assistant_assignment (tenant_id, assistant_user_id, planner_user_id) values ($1, $2, $3)`, [
+    owner.tenantId,
+    assistant.userId,
+    planner.userId,
+  ]);
+  const c = await call('POST', '/customers', planner.token, { fields: { name: '김고객', birthDate: '1980-12-25' } });
+  customerId = c.json().id;
+  await call('POST', `/customers/${customerId}/policies`, planner.token, {
+    productName: '든든종신',
+    contractDate: '2020-01-10',
+    endTermCode: 'y20',
+    contractorCustomerId: customerId,
+    insuredCustomerId: customerId,
+  });
+}, 180_000);
+afterAll(async () => {
+  await t?.close();
+});
+
+const consult = { customerName: '박가망', phone: '01011112222', stage: 'first_meeting', at: '2026-12-20T14:30', memo: '첫 만남' };
+
+describe('상담 기록', () => {
+  it('등록·수정·완료 표시, 다른 설계사는 못 보고, 대표는 보기만', async () => {
+    const r = await call('POST', '/consultations', planner.token, { ...consult, customerId });
+    expect(r.statusCode).toBe(201);
+    const c = r.json();
+    expect(c).toMatchObject({ plannerUserId: planner.userId, customerId, status: 'scheduled', at: '2026-12-20T14:30', version: 1 });
+
+    const u = await call('PATCH', `/consultations/${c.id}`, planner.token, { ...consult, customerId, stage: 'proposal', version: 1 });
+    expect(u.json()).toMatchObject({ stage: 'proposal', version: 2 });
+    expect((await call('PATCH', `/consultations/${c.id}`, planner.token, { ...consult, version: 1 })).statusCode).toBe(409);
+
+    const done = await call('PUT', `/consultations/${c.id}/status`, planner.token, { status: 'done', version: 2 });
+    expect(done.json()).toMatchObject({ status: 'done', version: 3 });
+
+    expect((await call('GET', '/consultations', planner2.token)).json().items).toEqual([]);
+    expect((await call('GET', '/consultations', owner.token)).json().items).toHaveLength(1);
+    expect((await call('PUT', `/consultations/${c.id}/status`, owner.token, { status: 'canceled', version: 3 })).statusCode).toBe(403);
+  });
+
+  it('보조는 배정 설계사 이름으로 등록, 남의 고객을 이으면 403, 잘못된 시각은 400', async () => {
+    const a = await call('POST', '/consultations', assistant.token, { ...consult, plannerUserId: planner.userId });
+    expect(a.statusCode).toBe(201);
+    expect(a.json().plannerUserId).toBe(planner.userId);
+    expect((await call('POST', '/consultations', planner2.token, { ...consult, customerId })).statusCode).toBe(403);
+    expect((await call('POST', '/consultations', planner.token, { ...consult, at: '2026-02-30T10:00' })).statusCode).toBe(400);
+    expect((await call('POST', '/consultations', planner.token, { ...consult, phone: '12345' })).statusCode).toBe(400);
+  });
+
+  it('기간으로 거르고, 지우면 목록에서 빠진다', async () => {
+    const r = await call('POST', '/consultations', planner.token, { ...consult, at: '2027-01-05T09:00' });
+    const id = r.json().id as string;
+    const jan = await call('GET', '/consultations?from=2027-01-01&to=2027-01-31', planner.token);
+    expect(jan.json().items.map((x: { id: string }) => x.id)).toEqual([id]);
+    expect((await call('DELETE', `/consultations/${id}`, planner.token)).statusCode).toBe(204);
+    expect((await call('GET', '/consultations?from=2027-01-01&to=2027-01-31', planner.token)).json().items).toEqual([]);
+    expect((await call('DELETE', `/consultations/${id}`, planner.token)).statusCode).toBe(404);
+  });
+});
+
+describe('실적 계약·실적 재료', () => {
+  it('성립은 계약일, 예정은 예정일이 있어야 하고, 대표 실적 재료에는 고객 정보가 없다', async () => {
+    expect((await call('POST', '/sales-contracts', planner.token, { status: 'in_force', monthlyPremium: 50000 })).statusCode).toBe(400);
+    expect((await call('POST', '/sales-contracts', planner.token, { status: 'planned', monthlyPremium: 50000 })).statusCode).toBe(400);
+    const k = await call('POST', '/sales-contracts', planner.token, {
+      status: 'in_force',
+      monthlyPremium: 50000,
+      contractDate: '2025-10-01',
+      paidInstallments: 13,
+      customerId,
+      productName: '건강보험',
+    });
+    expect(k.statusCode).toBe(201);
+    expect(k.json()).toMatchObject({ customerName: '김고객', monthlyPremium: 50000, version: 1 });
+    const u = await call('PATCH', `/sales-contracts/${k.json().id}`, planner.token, {
+      status: 'lapsed',
+      monthlyPremium: 50000,
+      contractDate: '2025-10-01',
+      paidInstallments: 14,
+      customerId,
+      version: 1,
+    });
+    expect(u.json()).toMatchObject({ status: 'lapsed', paidInstallments: 14, version: 2 });
+    // 대표도 자기 계약은 쓸 수 있지만 설계사 이름으로는 못 쓴다
+    const asPlanner = { status: 'planned', monthlyPremium: 1, expectedDate: '2026-12-30', plannerUserId: planner.userId };
+    expect((await call('POST', '/sales-contracts', owner.token, asPlanner)).statusCode).toBe(403);
+
+    const p = (await call('GET', '/performance', owner.token)).json();
+    expect(p.contracts).toHaveLength(1);
+    expect(p.contracts[0]).not.toHaveProperty('customerId');
+    expect(p.contracts[0]).not.toHaveProperty('customerName');
+    expect(p.members.map((m: { userId: string }) => m.userId)).toContain(planner.userId);
+    expect((await call('GET', '/performance', planner2.token)).json().contracts).toEqual([]);
+    expect((await call('GET', '/performance', assistant.token)).json().assignedPlannerIds).toEqual([planner.userId]);
+  });
+});
+
+describe('일정 재료', () => {
+  it('보이는 고객 생년월일·기존 보험 만기일·기간 안 상담만', async () => {
+    const s = (await call('GET', '/schedule/sources?from=2026-12-01&to=2026-12-31', planner.token)).json();
+    expect(s.customers).toEqual([expect.objectContaining({ id: customerId, birthDate: '1980-12-25', ownerUserId: planner.userId })]);
+    expect(s.policies).toEqual([expect.objectContaining({ customerId, productName: '든든종신', endDate: '2040-01-10' })]);
+    expect(s.consultations.every((c: { at: string }) => c.at.startsWith('2026-12'))).toBe(true);
+    expect((await call('GET', '/schedule/sources?from=2026-12-01&to=2026-12-31', planner2.token)).json().customers).toEqual([]);
+    expect((await call('GET', '/schedule/sources?from=2026-12-31&to=2026-12-01', planner.token)).statusCode).toBe(400);
+  });
+});

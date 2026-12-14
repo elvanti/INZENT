@@ -37,6 +37,10 @@ export const SENSITIVE_ENDPOINTS = [
   'getDeviceEnrollment',
   // 기기 추가 재개(D-053 T1-4 M2): 승인 기기 공개키로 봉인한 소지 증명 challenge·새 기기 공개키
   'getEnrollmentChallenge',
+  // 상담 기록·실적 계약·일정 재료(0075): 고객 이름·연락처·생년월일·상담 메모
+  'listConsultations',
+  'listSalesContracts',
+  'getScheduleSources',
 ] as const satisfies readonly (keyof typeof generatedApi.endpoints)[];
 
 generatedApi.enhanceEndpoints({

@@ -16,6 +16,7 @@ import { ClaimsPage, ClaimDetailPage, ClaimEditPage } from '../features/claims';
 import { CouponPurchaseCompletePage, CouponPurchasePage } from '../features/coupons';
 import { CoveragePage } from '../features/coverage-analysis';
 import { CustomersPage, CustomerDetailPage, CustomerFormPage, CustomerImportPage } from '../features/customers';
+import { ConsultationsPage, PerformancePage, SchedulePage } from '../features/sales';
 import { DevicesPage, DeviceAddPage, DeviceApprovePage } from '../features/devices';
 import { DisclosurePage } from '../features/disclosure';
 import { HomePage } from '../features/home';
@@ -131,6 +132,9 @@ export function AppRoutes() {
           />
           <Route path="customers/:id/edit" element={<CustomerFormPage />} />
           <Route path="customers/:id/unclaimed" element={<UnclaimedRedirect />} />
+          <Route path="consultations" element={<ConsultationsPage />} />
+          <Route path="schedule" element={<SchedulePage />} />
+          <Route path="performance" element={<PerformancePage />} />
           <Route path="claims" element={<ClaimsPage />} />
           <Route path="claims/new" element={<ClaimEditPage />} />
           <Route path="claims/:id" element={<ClaimDetailPage />} />

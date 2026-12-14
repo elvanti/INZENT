@@ -31,7 +31,10 @@ export function resolvePerformanceScope(
 ): PerformanceScope {
   const own = members.filter((m) => m.tenantId === viewer.tenantId);
   const ownTeams = teams.filter((t) => t.tenantId === viewer.tenantId);
-  const planners = own.filter((m) => m.role === 'planner' || m.role === 'owner' || m.role === 'admin');
+  // 팀장(team_lead, 0057)도 자기 계약을 파는 설계사다
+  const planners = own.filter(
+    (m) => m.role === 'planner' || m.role === 'team_lead' || m.role === 'owner' || m.role === 'admin',
+  );
 
   if (viewer.role === 'owner' || viewer.role === 'admin') {
     return {
@@ -40,7 +43,7 @@ export function resolvePerformanceScope(
       teamIds: new Set(ownTeams.map((t) => t.id)),
     };
   }
-  if (viewer.role === 'planner') {
+  if (viewer.role === 'planner' || viewer.role === 'team_lead') {
     const led = ownTeams.filter((t) => t.leaderUserId === viewer.userId).map((t) => t.id);
     const ids = new Set([viewer.userId]);
     for (const m of planners) if (m.teamId !== null && led.includes(m.teamId)) ids.add(m.userId);
