@@ -128,6 +128,8 @@ END $$;
 CREATE FUNCTION app.auth_session_device_generation_check() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+  -- 없는 기기는 FK(23503)가 거부하게 둔다
+  IF NOT EXISTS (SELECT 1 FROM app.device_key d WHERE d.id = NEW.device_key_id) THEN RETURN NEW; END IF;
   IF NOT EXISTS (SELECT 1 FROM app.device_key d JOIN app.key_generation g ON g.user_id = d.user_id AND g.generation = d.generation
                  WHERE d.id = NEW.device_key_id AND g.status = 'active') THEN
     RAISE EXCEPTION 'bind device: not an active device of the user (key generation under loss declaration)';

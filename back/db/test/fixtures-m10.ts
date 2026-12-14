@@ -22,4 +22,11 @@ insert into app.unclaimed_relay (id, tenant_id, request_id, api, two_way)
 -- 0071 쿠폰 구매 주문 A·B 한 줄씩
 insert into app.coupon_order (tenant_id, user_id, bundle_id, quantity, amount_krw, status, payment, paid_at) values
   ('${TA}', '${PA}', 'c10', 10, 9900, 'paid', 'test', now()), ('${TB}', '${OB}', 'c10', 10, 9900, 'paid', 'test', now());
+-- 0075 상담 기록·실적 계약 A·B 한 줄씩(고객 없이)
+insert into app.consultation (tenant_id, planner_user_id, customer_name, phone, stage, at, created_by_user_id) values
+  ('${TA}', '${PA}', '김가망', '01012345678', 'first_meeting', '2026-12-20T14:30', '${PA}'),
+  ('${TB}', '${OB}', '이가망', '01087654321', 'first_meeting', '2026-12-20T14:30', '${OB}');
+insert into app.sales_contract (tenant_id, planner_user_id, status, monthly_premium, contract_date, paid_installments, created_by_user_id) values
+  ('${TA}', '${PA}', 'in_force', 50000, '2026-01-10', 3, '${PA}'),
+  ('${TB}', '${OB}', 'in_force', 30000, '2026-01-10', 3, '${OB}');
 `;
