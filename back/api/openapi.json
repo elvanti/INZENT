@@ -1338,6 +1338,11 @@
                   "allowDuplicate": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "createdVia": {
+                    "default": "manual",
+                    "type": "string",
+                    "enum": ["manual", "excel"]
                   }
                 },
                 "required": ["fields"]

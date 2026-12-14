@@ -50,7 +50,7 @@ describe('고객 목록·등록', () => {
     expect(api.calls.map((c) => c.key)).toContain('GET /v1/customers?q=%ED%99%8D&sort=name&limit=20&offset=0');
   });
 
-  it('정렬을 바꾸면 첫 쪽부터 다시 조회하고, 준비 중인 일괄 업로드는 안내 문구로 설명된다', async () => {
+  it('정렬을 바꾸면 첫 쪽부터 다시 조회하고, 엑셀 일괄 등록 버튼이 있다', async () => {
     signedIn();
     const api = fakeApi({
       'GET /v1/customers?sort=name&limit=20&offset=0': () => [200, { items: [{ ...detail(), updatedAt: 'x' }], total: 1 }],
@@ -60,9 +60,7 @@ describe('고객 목록·등록', () => {
     await screen.findByRole('table', { name: '고객 목록' });
     fireEvent.change(screen.getByRole('combobox', { name: '정렬' }), { target: { value: 'recent' } });
     await waitFor(() => expect(api.calls.map((c) => c.key)).toContain('GET /v1/customers?sort=recent&limit=20&offset=0'));
-    const bulk = screen.getByRole('button', { name: '일괄 업로드' }) as HTMLButtonElement;
-    expect(bulk.disabled).toBe(true);
-    expect(document.getElementById(bulk.getAttribute('aria-describedby')!)?.textContent).toBe('준비 중');
+    expect((screen.getByRole('button', { name: '엑셀 일괄 등록' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('등록: shared 규칙으로 먼저 검증, 중복 후보면 안내 후 "그래도 새로 등록"', async () => {

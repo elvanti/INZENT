@@ -15,7 +15,7 @@ import { BinderPage } from '../features/binder';
 import { ClaimsPage, ClaimDetailPage, ClaimEditPage } from '../features/claims';
 import { CouponPurchaseCompletePage, CouponPurchasePage } from '../features/coupons';
 import { CoveragePage } from '../features/coverage-analysis';
-import { CustomersPage, CustomerDetailPage, CustomerFormPage } from '../features/customers';
+import { CustomersPage, CustomerDetailPage, CustomerFormPage, CustomerImportPage } from '../features/customers';
 import { DevicesPage, DeviceAddPage, DeviceApprovePage } from '../features/devices';
 import { DisclosurePage } from '../features/disclosure';
 import { HomePage } from '../features/home';
@@ -124,6 +124,7 @@ export function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="customers/new" element={<CustomerFormPage />} />
+          <Route path="customers/import" element={<CustomerImportPage />} />
           <Route
             path="customers/:id"
             element={<CustomerDetailPage renderTabs={renderCustomerTabs} renderActions={renderCustomerActions} />}

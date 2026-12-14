@@ -29,3 +29,19 @@ export async function copyText(text: string): Promise<boolean> {
     return false;
   }
 }
+
+/** 이 기기에서 만든 글 파일(엑셀 양식 CSV 등)을 내려받는다 */
+export function downloadText(text: string, name: string, mime = 'text/csv;charset=utf-8'): void {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
+  }
+}

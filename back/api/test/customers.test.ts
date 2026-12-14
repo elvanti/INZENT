@@ -69,6 +69,14 @@ describe('등록·조회', () => {
     expect((await call('POST', '/customers', planner.token, { fields: { name: '운전을', drivingType: 'truck' } })).statusCode).toBe(400);
   });
 
+  it('엑셀 일괄 등록은 등록 경로를 excel 로 남기고, 그 밖의 경로 값은 400', async () => {
+    const r = await call('POST', '/customers', planner.token, { fields: { name: '엑셀갑' }, createdVia: 'excel' });
+    expect([r.statusCode, r.json().createdVia]).toEqual([201, 'excel']);
+    const m = await call('POST', '/customers', planner.token, { fields: { name: '손입력' } });
+    expect(m.json().createdVia).toBe('manual');
+    expect((await call('POST', '/customers', planner.token, { fields: { name: '링크' }, createdVia: 'untact_link' })).statusCode).toBe(400);
+  });
+
   it('형식 오류는 400(필드 메시지), 주민번호 앞6만 있고 뒤1 없으면 400', async () => {
     expect((await call('POST', '/customers', planner.token, { fields: { name: '김', phone: '12' } })).statusCode).toBe(400);
     expect((await call('POST', '/customers', planner.token, { fields: { name: '김', rrnFront6: '900101' } })).statusCode).toBe(400);

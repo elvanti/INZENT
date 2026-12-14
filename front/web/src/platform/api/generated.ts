@@ -861,6 +861,7 @@ export type CreateCustomerApiArg = {
     };
     ownerUserId?: string;
     allowDuplicate?: boolean;
+    createdVia?: 'manual' | 'excel';
   };
 };
 export type GetCustomerApiResponse = /** status 200 Default Response */ {

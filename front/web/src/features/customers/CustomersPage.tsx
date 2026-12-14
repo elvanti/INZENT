@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { maskPhone } from '@inzent/shared';
 import { Button, EmptyState, InlineNotice, PageHeader, StatusBadge } from '@inzent/ui';
@@ -14,7 +14,6 @@ type Sort = 'name' | 'recent';
 /** 고객 목록(검색·정렬·페이지) */
 export function CustomersPage() {
   const navigate = useNavigate();
-  const bulkHintId = useId();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('name');
@@ -66,12 +65,9 @@ export function CustomersPage() {
           <option value="name">이름순</option>
           <option value="recent">최근 수정순</option>
         </select>
-        <Button variant="secondary" disabled aria-describedby={bulkHintId}>
-          일괄 업로드
+        <Button variant="secondary" onClick={() => navigate('/customers/import')}>
+          엑셀 일괄 등록
         </Button>
-        <span id={bulkHintId} className={pageStyles.hint}>
-          준비 중
-        </span>
       </div>
       {list.isError ? (
         <InlineNotice role="alert" tone="danger">

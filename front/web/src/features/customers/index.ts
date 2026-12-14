@@ -2,6 +2,7 @@
 export { CustomersPage } from './CustomersPage';
 export { CustomerDetailPage, TO_TABS, type CustomerActionsRender, type CustomerTabsRender } from './CustomerDetailPage';
 export { CustomerFormPage } from './CustomerFormPage';
+export { CustomerImportPage } from './CustomerImportPage';
 export type { CustomerDetail as CustomerDetailData, CustomerFields } from './model/types';
 export { useGetCustomerQuery, useListCustomersQuery } from './api';
 export { useListPoliciesQuery } from './api';

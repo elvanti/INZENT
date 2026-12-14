@@ -2,12 +2,13 @@
 // - 주민번호 전체: 이 기기에서 암호화해 봉투만 보낸다(D-024).
 // - 진료 메모·계좌번호는 평문 칸이다(0054, 2026-12-10 사용자 결정). 옛 기기 키 암호문이 남은 값은 키가 있는 기기에서
 //   고객 화면을 열 때 이 기기에서 풀어 평문 칸으로 옮긴다(서버가 같은 UPDATE 로 암호문을 비운다).
-import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { ENC_FIELD_TYPE_IDS, type CustomerFields } from '@inzent/shared';
 import { decryptEnvelopes, encryptFieldsForRecipients, type WrapForDevice } from '../../platform/keystore';
 import { selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi, uploadEncryptedFile } from '../claims';
-import { customersApi } from './api';
+import { customersApi, newCustomerId } from './api';
+import { errorOf } from '../../platform/api/errors';
 
 /** 옛 진료 메모 암호문을 이 기기 키로 풀어 평문 칸으로 옮긴다. 옮길 것이 없으면(다른 기기가 먼저 옮겼다) 아무것도 하지 않는다 */
 export function migrateLegacyMedicalNote(customerId: string, version: number): Flow<void> {
@@ -108,5 +109,64 @@ export function attachCertificate(
         { track: false },
       ),
     ).unwrap();
+  };
+}
+
+export interface ImportRow {
+  /** 엑셀 행 번호(머리글 = 1행) */
+  rowNumber: number;
+  fields: CustomerFields;
+  /** 주민등록번호 전체 열이 있으면 13자리(이 기기에서 암호화해 따로 저장한다) */
+  rrn: string | null;
+}
+export type ImportOutcome =
+  | { rowNumber: number; status: 'created'; customerId: string; note: string | null }
+  | { rowNumber: number; status: 'duplicate' }
+  | { rowNumber: number; status: 'failed'; message: string };
+
+/**
+ * 엑셀 일괄 등록(F04): 검증을 통과한 행을 한 명씩 등록한다(서버가 행마다 같은 검증·중복 확인을 다시 한다).
+ * 중복 후보는 allowDuplicate 가 아니면 건너뛴다. 한 행이 실패해도 나머지는 이어 간다.
+ */
+export function importCustomers(
+  rows: readonly ImportRow[],
+  opts: { allowDuplicate: boolean; onProgress?: (done: number) => void },
+): Flow<ImportOutcome[]> {
+  return async (dispatch) => {
+    const out: ImportOutcome[] = [];
+    for (const r of rows) {
+      try {
+        const c = await dispatch(
+          customersApi.endpoints.createCustomer.initiate(
+            {
+              body: {
+                id: newCustomerId(),
+                fields: r.fields as unknown as Record<string, unknown>,
+                allowDuplicate: opts.allowDuplicate,
+                createdVia: 'excel',
+              },
+            },
+            { track: false },
+          ),
+        ).unwrap();
+        let note: string | null = null;
+        if (r.rrn)
+          try {
+            await dispatch(writeRrn(c.id, c.ownerUserId, c.version, r.rrn));
+          } catch (e) {
+            note = `주민등록번호는 저장하지 못했습니다(${errorOf(e).message})`;
+          }
+        out.push({ rowNumber: r.rowNumber, status: 'created', customerId: c.id, note });
+      } catch (e) {
+        const err = errorOf(e);
+        out.push(
+          err.code === 'duplicate_candidates'
+            ? { rowNumber: r.rowNumber, status: 'duplicate' }
+            : { rowNumber: r.rowNumber, status: 'failed', message: err.message },
+        );
+      }
+      opts.onProgress?.(out.length);
+    }
+    return out;
   };
 }

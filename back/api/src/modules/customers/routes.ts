@@ -265,6 +265,8 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             ownerUserId: z.uuid().optional(),
             /** 중복 후보가 있어도 등록(경고 확인 후) */
             allowDuplicate: z.boolean().default(false),
+            /** 등록 경로. 엑셀 일괄 등록 화면은 excel */
+            createdVia: z.enum(['manual', 'excel']).default('manual'),
           }),
           response: {
             201: CustomerOut,
@@ -330,7 +332,7 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                   office_address, office_address_detail, is_driver, driving_type, memo, created_via, create_request_sha256)
                 values (${clientId ?? sql`gen_random_uuid()`}, ${req.tenant!.tenantId}, ${owner}, ${req.auth!.sub}, ${f.customerType}, ${f.name}, ${f.phone}, ${f.birthDate}::date,
                   ${f.gender}, ${f.rrnFront6}, ${f.rrnBack1}, ${f.jobCode}, ${f.jobText}, ${f.workplaceName}, ${f.homeAddress},
-                  ${f.homeAddressDetail}, ${f.officeAddress}, ${f.officeAddressDetail}, ${f.isDriver}, ${f.drivingType}, ${f.memo}, 'manual', ${clientId ? sql`${requestHash}::bytea` : null})
+                  ${f.homeAddressDetail}, ${f.officeAddress}, ${f.officeAddressDetail}, ${f.isDriver}, ${f.drivingType}, ${f.memo}, ${req.body.createdVia}, ${clientId ? sql`${requestHash}::bytea` : null})
                 returning ${COLUMNS}`),
             );
             return { kind: 'row' as const, row: r[0]! };
