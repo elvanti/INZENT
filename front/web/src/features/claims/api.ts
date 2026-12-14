@@ -218,4 +218,6 @@ export const {
   useRevokeSigningLinkMutation,
   useListInsurersQuery,
   useRecipientKeysQuery,
+  useLazyExportClaimsQuery,
+  useCheckClaimsBulkSendMutation,
 } = claimsApi;

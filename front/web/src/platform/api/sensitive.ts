@@ -16,6 +16,8 @@ export const SENSITIVE_ENDPOINTS = [
   'listRelations',
   'customerConsents',
   'listClaims',
+  // 청구내역 엑셀(이름은 가렸어도 청구 목록이다)
+  'exportClaims',
   'getClaim',
   'getClaimSensitiveValues',
   'getClaimSensitiveView',

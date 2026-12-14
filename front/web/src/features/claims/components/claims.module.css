@@ -18,3 +18,20 @@
 .noticeAction {
   margin-top: var(--gap-8);
 }
+
+/* 청구 목록(ClaimsPage): 고르기 칸 + 행, 고른 건 일괄 점검 줄 */
+.pickRow {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-8);
+}
+.pickRow > a {
+  flex: 1;
+  min-width: 0;
+}
+.bulkBar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-8);
+  margin: var(--gap-8) 0;
+}

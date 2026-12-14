@@ -28,6 +28,8 @@ export type AuditAction =
   | 'sensitive_fetch'
   | 'sensitive_full_view'
   | 'download'
+  // 청구내역 엑셀(가린 표, 0004 코드)
+  | 'export'
   | 'doc_upload'
   | 'sigreq_create'
   | 'unclaimed_create'

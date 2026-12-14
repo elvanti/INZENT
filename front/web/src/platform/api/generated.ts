@@ -110,6 +110,17 @@ const injectedRtkApi = api.injectEndpoints({
     createClaim: build.mutation<CreateClaimApiResponse, CreateClaimApiArg>({
       query: (queryArg) => ({ url: `/v1/claims`, method: 'POST', body: queryArg.body }),
     }),
+    exportClaims: build.query<ExportClaimsApiResponse, ExportClaimsApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/claims/export`,
+        params: {
+          tab: queryArg.tab,
+        },
+      }),
+    }),
+    checkClaimsBulkSend: build.mutation<CheckClaimsBulkSendApiResponse, CheckClaimsBulkSendApiArg>({
+      query: (queryArg) => ({ url: `/v1/claims/bulk-check`, method: 'POST', body: queryArg.body }),
+    }),
     getClaim: build.query<GetClaimApiResponse, GetClaimApiArg>({
       query: (queryArg) => ({ url: `/v1/claims/${queryArg.id}` }),
     }),
@@ -1113,6 +1124,43 @@ export type CreateClaimApiArg = {
     };
     line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
     ownerUserId?: string;
+  };
+};
+export type ExportClaimsApiResponse = /** status 200 Default Response */ {
+  rows: (string | number)[][];
+};
+export type ExportClaimsApiArg = {
+  tab?: 'all' | 'drafting' | 'untact' | 'failed' | 'completed';
+};
+export type CheckClaimsBulkSendApiResponse = /** status 200 Default Response */ {
+  send: {
+    id: string;
+    claimNo: number;
+    insuredName: string;
+    status: string;
+    targetCount: number;
+  }[];
+  retry: {
+    id: string;
+    claimNo: number;
+    insuredName: string;
+    status: string;
+    targetCount: number;
+  }[];
+  skipped: {
+    id: string;
+    claimNo: number;
+    insuredName: string;
+    status: string;
+    targetCount: number;
+    reason: 'deleted' | 'no_permission' | 'not_ready' | 'no_target' | 'over_limit';
+  }[];
+  targetCount: number;
+  max: number;
+};
+export type CheckClaimsBulkSendApiArg = {
+  body: {
+    ids: string[];
   };
 };
 export type GetClaimApiResponse = /** status 200 Default Response */ {

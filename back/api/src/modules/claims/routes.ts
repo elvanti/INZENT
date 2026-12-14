@@ -7,9 +7,15 @@
 // 민감 값이 바뀌면 DB(0023)가 commitment가 맞지 않는 서명을 무효 표시한다(재서명). 읽기는 GET /claims/:id/sensitive-view(sensitive).
 // 서명 뒤 draft의 비민감 내용·대상·당사자가 실제로 바뀌어도 DB(0024)가 서명을 무효화하고 열린 서명 링크를 회수한다(D-054).
 import {
+  claimExportRows,
   claimTabOf,
   claimTabStatuses,
+  CLAIM_BULK_MAX,
+  CLAIM_BULK_SKIP_LABELS,
   CLAIM_TABS,
+  planBulkSend,
+  type ClaimBulkSkipReason,
+  type ClaimRecord,
   deriveClaimPrefillContext,
   parseTemplate,
   RECLAIMABLE_STATUSES,
@@ -173,6 +179,32 @@ const SUMMARY =
   sql.raw(`c.id, c.claim_no::int as "claimNo", c.line::text as line, c.status::text as status, c.insured_name as "insuredName",
   c.insured_customer_id as "insuredCustomerId", c.owner_user_id as "ownerUserId",
   (select count(*)::int from app.claim_target t where t.claim_id = c.id) as "targetCount", c.updated_at::text as "updatedAt"`);
+/** 엑셀 한 번에 내보낼 최대 건수(넘으면 최근 것부터) */
+const EXPORT_MAX = 5000;
+const CLAIM_BULK_SKIP_REASONS = Object.keys(CLAIM_BULK_SKIP_LABELS) as [ClaimBulkSkipReason, ...ClaimBulkSkipReason[]];
+const BulkItem = z.object({
+  id: z.uuid(),
+  claimNo: z.number().int(),
+  insuredName: z.string(),
+  status: z.string(),
+  targetCount: z.number().int(),
+});
+
+/** 내보내기·일괄 점검에 쓰는 청구 기록(평문 칸만. 민감 입력·계좌는 읽지 않는다) */
+async function claimRecords(tx: Tx, where: ReturnType<typeof sql>, limit: number): Promise<ClaimRecord[]> {
+  const rows = rowsOf<ClaimRecord & { targets: { seq: number; insurerName: string; status: string }[] }>(
+    await tx.execute(sql`select c.id, c.tenant_id as "tenantId", c.owner_user_id as "ownerUserId", c.claim_no::int as "claimNo",
+        c.line::text as line, c.status::text as status, c.insured_name as "insuredName", c.accident_type as "accidentType",
+        c.accident_date::text as "accidentDate", c.reclaim_of_id as "reclaimOfId", c.paid_amount_krw::float8 as "paidAmountKrw",
+        c.paid_at::text as "paidAt", c.submitted_at::text as "submittedAt", c.completed_at::text as "completedAt",
+        c.created_at::text as "createdAt", c.deleted_at::text as "deletedAt", '' as memo,
+        coalesce((select json_agg(json_build_object('seq', t.seq, 'insurerName', i.short_name, 'status', t.status::text) order by t.seq)
+                    from app.claim_target t join ref.insurer i on i.id = t.insurer_id where t.claim_id = c.id), '[]'::json) as targets
+      from app.claim c where ${where} order by c.created_at desc, c.id limit ${limit}`),
+  );
+  return rows;
+}
+
 const summaryOut = (r: SummaryRow) => ({
   ...r,
   tab: claimTabOf(r.status),
@@ -368,6 +400,102 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           )[0]!.n,
         }));
         return { items: rows.map(summaryOut), total };
+      },
+    );
+
+    // 청구내역 엑셀(A05): 가린 표만 내린다(피보험자 이름 가운데 가림, 메모 없음). 평문 내보내기는 두지 않는다.
+    // 브라우저는 이 표를 CSV 로 바꿔 내려받는다. 내보낸 사실(건수)을 감사에 남긴다
+    app.get(
+      '/claims/export',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'exportClaims',
+          tags: ['claims'],
+          querystring: z.object({ tab: z.enum(CLAIM_TABS).default('all') }),
+          response: { 200: z.object({ rows: z.array(z.array(z.union([z.string(), z.number()]))) }) },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.export', now());
+        const { tab } = req.query;
+        return run(req, async (tx) => {
+          const list = await claimRecords(
+            tx,
+            sql`c.deleted_at is null ${
+              tab === 'all'
+                ? sql``
+                : sql`and c.status::text in (${sql.join(
+                    claimTabStatuses(tab).map((s) => sql`${s}`),
+                    sql`, `,
+                  )})`
+            }`,
+            EXPORT_MAX,
+          );
+          await audit(tx, req, {
+            tenantId: req.tenant!.tenantId,
+            actorId: req.auth!.sub,
+            action: 'export',
+            entityType: 'claim',
+            meta: { method: 'masked_csv', outcome: String(list.length) },
+          });
+          return { rows: claimExportRows(list, { masked: true }) };
+        });
+      },
+    );
+
+    // 일괄 전송 점검(A08): 고른 청구 중 보낼 수 있는 것·다시 보낼 것·못 보내는 이유. 실제 전송은 각 청구 화면에서 한다
+    app.post(
+      '/claims/bulk-check',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'checkClaimsBulkSend',
+          tags: ['claims'],
+          body: z.object({ ids: z.array(z.uuid()).min(1).max(100) }),
+          response: {
+            200: z.object({
+              send: z.array(BulkItem),
+              retry: z.array(BulkItem),
+              skipped: z.array(BulkItem.extend({ reason: z.enum(CLAIM_BULK_SKIP_REASONS) })),
+              targetCount: z.number().int(),
+              max: z.number().int(),
+            }),
+          },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.read', now());
+        const ids = [...new Set(req.body.ids)];
+        const found = await run(req, (tx) =>
+          claimRecords(
+            tx,
+            sql`c.id in (${sql.join(
+              ids.map((i) => sql`${i}`),
+              sql`, `,
+            )})`,
+            ids.length,
+          ),
+        );
+        const byId = new Map(found.map((c) => [c.id, c]));
+        // 고른 순서를 지킨다. 안 보이는(남의·없는) 청구는 빼고 알리지 않는다
+        const selected = ids.flatMap((i) => (byId.has(i) ? [byId.get(i)!] : []));
+        const viewer = { tenantId: req.tenant!.tenantId, userId: req.auth!.sub, role: req.tenant!.role };
+        const plan = planBulkSend(viewer, selected);
+        const item = (c: ClaimRecord) => ({
+          id: c.id,
+          claimNo: c.claimNo,
+          insuredName: c.insuredName,
+          status: c.status,
+          targetCount: c.targets.filter((t) => t.status !== 'canceled').length,
+        });
+        return {
+          send: plan.send.map(item),
+          retry: plan.retry.map(item),
+          skipped: plan.skipped.map((s) => ({ ...item(s.claim), reason: s.reason })),
+          targetCount: plan.targetCount,
+          max: CLAIM_BULK_MAX,
+        };
       },
     );
 
