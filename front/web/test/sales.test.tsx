@@ -218,6 +218,22 @@ describe('실적·유지율', () => {
       paidInstallments: 0,
     });
   });
+
+  it('실적 계약 등록: 상태를 빈 값으로 두면 보내지 않고 상태를 고르라고 한다', async () => {
+    planner();
+    const api = fakeApi({
+      ...summaryApi,
+      [`GET /v1/sales-contracts?plannerUserId=${USER}`]: () => [200, { items: [] }],
+    });
+    renderApp('/my?tab=performance');
+    fireEvent.click(await screen.findByRole('button', { name: '실적 계약 등록' }));
+    fireEvent.change(screen.getByRole('combobox', { name: /^상태/ }), { target: { value: '' } });
+    type(/^월납보험료/, '70,000');
+    type(/^예정일/, '2026-12-28');
+    fireEvent.click(screen.getByRole('button', { name: '등록' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('계약 상태를 골라 주세요.');
+    expect(api.calls.some((c) => c.key === 'POST /v1/sales-contracts')).toBe(false);
+  });
 });
 
 describe('내 페이지', () => {

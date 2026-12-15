@@ -40,6 +40,8 @@ export const contractToRaw = (c: ContractBody | null): Raw => ({
 /** 폼 값 검사(서버도 같은 규칙을 DB 제약으로 강제한다) */
 export function parseContract(r: Raw): { ok: true; value: ContractBody } | { ok: false; message: string } {
   const status = r.status as ContractStatus;
+  // 상태 고르기의 빈 '선택'을 고르면 서버의 형식 오류만 보이므로 여기서 막는다
+  if (!CONTRACT_STATUSES.includes(status)) return { ok: false, message: '계약 상태를 골라 주세요.' };
   const premium = Number(r.monthlyPremium.replace(/[,\s원]/g, ''));
   if (!Number.isInteger(premium) || premium < 0 || premium > 100_000_000)
     return { ok: false, message: '월납보험료를 원 단위 숫자로 넣어 주세요.' };
