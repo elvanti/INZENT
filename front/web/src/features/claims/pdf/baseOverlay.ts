@@ -129,6 +129,18 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
   const tables: Table[] = [];
   const byKey = new Map(input.template.fields.map((f) => [f.key, f]));
   const parties = new Map(input.parties.map((p) => [p.role, p]));
+  // 수익자 당사자 행이 없고 청구 내용의 "피보험자와 수익자의 관계"가 본인이면 피보험자와 같은 사람이다(당사자 자동 채움의 기본값과 같다).
+  // 당사자를 등록하지 않고 서명까지 받은 청구도 수익자 칸(이름·주민번호·서명)이 채워진다(2026-12-15 삼성생명 제보)
+  if (!parties.has('beneficiary') && input.values.beneficiary_relation === 'self')
+    parties.set('beneficiary', {
+      role: 'beneficiary',
+      sameAsRole: 'insured',
+      name: null,
+      phone: null,
+      jobText: null,
+      workplace: null,
+      address: null,
+    });
   const partyOf = (role: string): OverlayParty | undefined => {
     const p = parties.get(role);
     return p?.sameAsRole ? (parties.get(p.sameAsRole) ?? p) : p;
@@ -159,7 +171,7 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
       case 'birth_day':
         return birth?.slice(8, 10) ?? null;
       case 'name':
-        return p?.name ?? (role === 'insured' ? input.insuredName : null);
+        return p?.name ?? ((parties.get(role)?.sameAsRole ?? role) === 'insured' ? input.insuredName : null);
       case 'phone':
         return p?.phone ? formatPhone(p.phone) : null;
       case 'address':

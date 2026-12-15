@@ -113,6 +113,32 @@ describe('buildBaseOverlay', () => {
     expect(masked.missing).toEqual(['party.insured.rrn']);
   });
 
+  // 2026-12-15 삼성생명 제보: 당사자를 등록하지 않고 서명까지 받은 청구는 수익자 행이 없어 "수익자 주민번호 13자리 필요"로 막혔다.
+  // 청구 내용의 수익자 관계가 본인이면 피보험자와 같은 사람으로 찍는다
+  it('수익자 행이 없고 관계가 본인이면 피보험자의 이름·주민번호·서명을 쓴다', () => {
+    const png = new Uint8Array([1]);
+    const map = [
+      { source: 'party.beneficiary.name', kind: 'text', page: 1, x: 1, y: 1 },
+      { source: 'party.beneficiary.rrn', kind: 'text', page: 1, x: 2, y: 1 },
+      { source: 'party.beneficiary.signature', kind: 'signature', page: 1, x: 3, y: 1, w: 40 },
+    ];
+    const base = {
+      template: life,
+      insuredName: '김우천',
+      parties: [],
+      signatures: { insured: png },
+      identities: { insured: { rrn: '9001011234567', birthDate: null } },
+      fieldMap: map,
+    };
+    const self = buildBaseOverlay({ ...base, values: { beneficiary_relation: 'self' } });
+    expect(self.missing).toEqual([]);
+    expect(self.fields.map((f) => (f.kind === 'text' ? f.text : f.kind))).toEqual(['김우천', '900101-1234567', 'image']);
+    // 관계가 본인이 아니면 다른 사람이다: 피보험자 값을 대신 쓰지 않고 막는다
+    const spouse = buildBaseOverlay({ ...base, values: { beneficiary_relation: 'spouse' } });
+    expect(spouse.missing).toEqual(['party.beneficiary.rrn']);
+    expect(spouse.fields.some((f) => f.kind === 'text' && f.text === '900101-1234567')).toBe(false);
+  });
+
   it('계좌: 직접 기재면 은행·계좌번호·예금주를 찍고, 기존 등록 계좌면 비워 둔다', () => {
     const map = [
       { source: 'party.beneficiary.bank_name', kind: 'text', page: 1, x: 1, y: 1 },
