@@ -217,23 +217,6 @@ const injectedRtkApi = api.injectEndpoints({
     setConsultationStatus: build.mutation<SetConsultationStatusApiResponse, SetConsultationStatusApiArg>({
       query: (queryArg) => ({ url: `/v1/consultations/${queryArg.id}/status`, method: 'PUT', body: queryArg.body }),
     }),
-    listSalesContracts: build.query<ListSalesContractsApiResponse, ListSalesContractsApiArg>({
-      query: (queryArg) => ({
-        url: `/v1/sales-contracts`,
-        params: {
-          plannerUserId: queryArg.plannerUserId,
-        },
-      }),
-    }),
-    createSalesContract: build.mutation<CreateSalesContractApiResponse, CreateSalesContractApiArg>({
-      query: (queryArg) => ({ url: `/v1/sales-contracts`, method: 'POST', body: queryArg.body }),
-    }),
-    updateSalesContract: build.mutation<UpdateSalesContractApiResponse, UpdateSalesContractApiArg>({
-      query: (queryArg) => ({ url: `/v1/sales-contracts/${queryArg.id}`, method: 'PATCH', body: queryArg.body }),
-    }),
-    deleteSalesContract: build.mutation<DeleteSalesContractApiResponse, DeleteSalesContractApiArg>({
-      query: (queryArg) => ({ url: `/v1/sales-contracts/${queryArg.id}`, method: 'DELETE' }),
-    }),
     getScheduleSources: build.query<GetScheduleSourcesApiResponse, GetScheduleSourcesApiArg>({
       query: (queryArg) => ({
         url: `/v1/schedule/sources`,
@@ -1838,7 +1821,8 @@ export type ListPoliciesApiResponse = /** status 200 Default Response */ {
       fileId: string;
       mime: string;
     } | null;
-    contractStatus: 'existing' | 'planned';
+    contractStatus: 'existing' | 'planned' | 'new';
+    keepStatus: 'in_force' | 'lapsed' | 'terminated';
     insurerName: string | null;
     riders:
       | {
@@ -1879,7 +1863,8 @@ export type CreatePolicyApiResponse = /** status 201 Default Response */ {
     fileId: string;
     mime: string;
   } | null;
-  contractStatus: 'existing' | 'planned';
+  contractStatus: 'existing' | 'planned' | 'new';
+  keepStatus: 'in_force' | 'lapsed' | 'terminated';
   insurerName: string | null;
   riders:
     | {
@@ -1907,7 +1892,8 @@ export type CreatePolicyApiArg = {
     endTermText?: string | null;
     paymentTermCode?: string | null;
     paymentTermText?: string | null;
-    contractStatus?: 'existing' | 'planned';
+    contractStatus?: 'existing' | 'planned' | 'new';
+    keepStatus?: 'in_force' | 'lapsed' | 'terminated';
     insurerName?: string | null;
     riders?:
       | {
@@ -1939,7 +1925,8 @@ export type UpdatePolicyApiResponse = /** status 200 Default Response */ {
     fileId: string;
     mime: string;
   } | null;
-  contractStatus: 'existing' | 'planned';
+  contractStatus: 'existing' | 'planned' | 'new';
+  keepStatus: 'in_force' | 'lapsed' | 'terminated';
   insurerName: string | null;
   riders:
     | {
@@ -1967,7 +1954,8 @@ export type UpdatePolicyApiArg = {
     endTermText?: string | null;
     paymentTermCode?: string | null;
     paymentTermText?: string | null;
-    contractStatus?: 'existing' | 'planned';
+    contractStatus?: 'existing' | 'planned' | 'new';
+    keepStatus?: 'in_force' | 'lapsed' | 'terminated';
     insurerName?: string | null;
     riders?:
       | {
@@ -2004,7 +1992,8 @@ export type SetPolicyCertificateApiResponse = /** status 200 Default Response */
     fileId: string;
     mime: string;
   } | null;
-  contractStatus: 'existing' | 'planned';
+  contractStatus: 'existing' | 'planned' | 'new';
+  keepStatus: 'in_force' | 'lapsed' | 'terminated';
   insurerName: string | null;
   riders:
     | {
@@ -2127,92 +2116,6 @@ export type SetConsultationStatusApiArg = {
     version: number;
   };
 };
-export type ListSalesContractsApiResponse = /** status 200 Default Response */ {
-  items: {
-    id: string;
-    tenantId: string;
-    plannerUserId: string;
-    customerId: string | null;
-    customerName: string | null;
-    status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
-    monthlyPremium: number;
-    expectedDate: string | null;
-    contractDate: string | null;
-    firstPaidDate: string | null;
-    paidInstallments: number;
-    insurerName: string | null;
-    productName: string | null;
-    version: number;
-  }[];
-};
-export type ListSalesContractsApiArg = {
-  plannerUserId?: string;
-};
-export type CreateSalesContractApiResponse = /** status 201 Default Response */ {
-  id: string;
-  tenantId: string;
-  plannerUserId: string;
-  customerId: string | null;
-  customerName: string | null;
-  status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
-  monthlyPremium: number;
-  expectedDate: string | null;
-  contractDate: string | null;
-  firstPaidDate: string | null;
-  paidInstallments: number;
-  insurerName: string | null;
-  productName: string | null;
-  version: number;
-};
-export type CreateSalesContractApiArg = {
-  body: {
-    plannerUserId?: string;
-    customerId?: string | null;
-    status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
-    monthlyPremium: number;
-    expectedDate?: string | null;
-    contractDate?: string | null;
-    firstPaidDate?: string | null;
-    paidInstallments?: number;
-    insurerName?: string | null;
-    productName?: string | null;
-  };
-};
-export type UpdateSalesContractApiResponse = /** status 200 Default Response */ {
-  id: string;
-  tenantId: string;
-  plannerUserId: string;
-  customerId: string | null;
-  customerName: string | null;
-  status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
-  monthlyPremium: number;
-  expectedDate: string | null;
-  contractDate: string | null;
-  firstPaidDate: string | null;
-  paidInstallments: number;
-  insurerName: string | null;
-  productName: string | null;
-  version: number;
-};
-export type UpdateSalesContractApiArg = {
-  id: string;
-  body: {
-    customerId?: string | null;
-    status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
-    monthlyPremium: number;
-    expectedDate?: string | null;
-    contractDate?: string | null;
-    firstPaidDate?: string | null;
-    paidInstallments?: number;
-    insurerName?: string | null;
-    productName?: string | null;
-    version: number;
-  };
-};
-export type DeleteSalesContractApiResponse = unknown;
-export type DeleteSalesContractApiArg = {
-  id: string;
-};
 export type GetScheduleSourcesApiResponse = /** status 200 Default Response */ {
   customers: {
     id: string;
@@ -2268,21 +2171,30 @@ export type GetPerformanceSourcesApiResponse = /** status 200 Default Response *
     id: string;
     tenantId: string;
     plannerUserId: string;
-    status: 'planned' | 'dropped' | 'in_force' | 'lapsed' | 'terminated';
+    customerId: string;
+    status: 'in_force' | 'lapsed' | 'terminated';
     monthlyPremium: number;
-    expectedDate: string | null;
-    contractDate: string | null;
-    firstPaidDate: string | null;
-    paidInstallments: number;
+    contractDate: string;
     insurerName: string | null;
-    productName: string | null;
-    version: number;
+    productName: string;
   }[];
   targets: {
     userId: string;
     month: string;
     premium: number;
   }[];
+  team: {
+    id: string;
+    name: string;
+    lead: boolean;
+    rows: {
+      userId: string | null;
+      month: string;
+      count: number;
+      premium: number;
+      lostCount: number;
+    }[];
+  } | null;
 };
 export type GetPerformanceSourcesApiArg = {
   month?: string;

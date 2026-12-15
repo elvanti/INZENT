@@ -46,7 +46,7 @@ export const navItems: NavItem[] = [
   { key: 'home', label: '홈', href: '/', icon: Home, group: 'work' },
   { key: 'customers', label: '고객', href: '/customers', icon: Users, group: 'work' },
   { key: 'claims', label: '청구', href: '/claims', icon: FileText, group: 'work' },
-  // 상담 기록·일정·실적·유지율은 내 페이지의 탭이다(2026-12-15 사용자 결정)
+  // 상담 기록·일정·실적은 내 페이지의 탭이다(2026-12-15 사용자 결정)
   { key: 'my', label: '내 페이지', href: '/my', icon: CircleUser, group: 'work' },
   // 보장분석·고지의무 판정·증권 바인더는 메뉴에 두지 않는다(2026-12-11 사용자 결정). 고객 상세 탭에서 한다
   { key: 'calc', label: '실손 계산기', href: '/calculator', icon: Calculator, group: 'tools' },

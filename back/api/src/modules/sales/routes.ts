@@ -1,10 +1,9 @@
-// 영업 관리: 상담 기록·실적 계약(0075)과, 일정·실적 화면이 브라우저에서 계산할 재료.
-// 계산(상담 집계·일정 펼치기·실적·유지율)은 shared 엔진이 브라우저에서 한다. 서버는 RLS 로 보이는 행만 넘긴다.
+// 영업 관리: 상담 기록(0075)과, 일정·실적 화면이 브라우저에서 계산할 재료. 실적은 고객 증권 중 신규 계약이다(0078).
+// 계산(상담 집계·일정 펼치기·월 실적)은 shared 엔진이 브라우저에서 한다. 서버는 RLS 로 보이는 행만 넘긴다.
 // 가시성·쓰기는 DB 정책이 강제한다(본인·owner·admin·배정 assistant 열람, 본인·배정 assistant 쓰기). 권한 이름은
 // 고객(customer.*)·보험내역(policy.*)을 그대로 쓴다.
 import {
   CONSULT_STAGES,
-  CONTRACT_STATUSES,
   isValidLocalDate,
   performanceWindow,
   scheduleAddDays,
@@ -87,53 +86,21 @@ const CONSULT_COLS =
   place_address as "placeAddress", place_detail as "placeDetail", version`);
 type ConsultRow = z.infer<typeof ConsultOut>;
 
-// ───────── 실적 계약 ─────────
-const ContractIn = z.object({
-  plannerUserId: z.uuid().optional(),
-  customerId: z.uuid().nullable().default(null),
-  status: z.enum(CONTRACT_STATUSES),
-  monthlyPremium: z.number().int().min(0).max(100_000_000),
-  expectedDate: LocalDate.nullable().default(null),
-  contractDate: LocalDate.nullable().default(null),
-  firstPaidDate: LocalDate.nullable().default(null),
-  paidInstallments: z.number().int().min(0).max(1200).default(0),
-  insurerName: z.string().trim().min(1).max(100).nullable().default(null),
-  productName: z.string().trim().min(1).max(200).nullable().default(null),
-});
+// ───────── 실적 계약 = 고객 증권 중 신규 계약(0078) ─────────
 const ContractOut = z.object({
+  /** 증권 id */
   id: z.uuid(),
   tenantId: z.uuid(),
+  /** 고객 담당 설계사 */
   plannerUserId: z.uuid(),
-  customerId: z.uuid().nullable(),
-  /** 이은 고객 이름(보이는 고객만). 실적 화면(owner·admin)은 쓰지 않는다 */
-  customerName: z.string().nullable(),
-  status: z.enum(CONTRACT_STATUSES),
+  customerId: z.uuid(),
+  status: z.enum(['in_force', 'lapsed', 'terminated']),
   monthlyPremium: z.number().int(),
-  expectedDate: z.string().nullable(),
-  contractDate: z.string().nullable(),
-  firstPaidDate: z.string().nullable(),
-  paidInstallments: z.number().int(),
+  contractDate: z.string(),
   insurerName: z.string().nullable(),
-  productName: z.string().nullable(),
-  version: z.number().int(),
+  productName: z.string(),
 });
-const CONTRACT_COLS =
-  sql.raw(`k.id, k.tenant_id as "tenantId", k.planner_user_id as "plannerUserId", k.customer_id as "customerId",
-  (select c.name from app.customer c where c.id = k.customer_id) as "customerName", k.status, k.monthly_premium::int as "monthlyPremium",
-  k.expected_date::text as "expectedDate", k.contract_date::text as "contractDate", k.first_paid_date::text as "firstPaidDate",
-  k.paid_installments as "paidInstallments", k.insurer_name as "insurerName", k.product_name as "productName", k.version`);
-/** 실적이 놓이는 날: 예정·무산은 예정일, 성립은 계약일(shared performance 와 같다) */
-const CONTRACT_DAY = sql.raw(
-  `(case when k.status in ('planned', 'dropped') then k.expected_date else k.contract_date end)`,
-);
 type ContractRow = z.infer<typeof ContractOut>;
-
-function checkContract(b: z.infer<typeof ContractIn>) {
-  const completed = b.status === 'in_force' || b.status === 'lapsed' || b.status === 'terminated';
-  if (completed && !b.contractDate) throw new HttpError(400, 'invalid', '성립한 계약은 계약일을 넣어 주세요.');
-  if (!completed && !b.expectedDate) throw new HttpError(400, 'invalid', '예정·무산 계약은 예정일을 넣어 주세요.');
-  if (b.firstPaidDate && !b.contractDate) throw new HttpError(400, 'invalid', '첫 납입일은 계약일과 함께 넣어 주세요.');
-}
 
 // ───────── 일정·실적 재료 ─────────
 const ScheduleOut = z.object({
@@ -148,7 +115,7 @@ const ScheduleOut = z.object({
       birthDate: z.string().nullable(),
     }),
   ),
-  /** 기존 보험 중 만기가 기간에 드는 것(계약일·만기 표기·피보험자 생년월일로) */
+  /** 기존·신규 계약 중 유지 중이고 만기가 기간에 드는 것(계약일·만기 표기·피보험자 생년월일로) */
   policies: z.array(
     z.object({ policyId: z.uuid(), customerId: z.uuid(), productName: z.string(), endDate: z.string() }),
   ),
@@ -168,9 +135,30 @@ const PerformanceOut = z.object({
   teams: z.array(z.object({ id: z.uuid(), tenantId: z.uuid(), name: z.string(), leaderUserId: z.uuid().nullable() })),
   /** 보조(assistant)일 때 배정된 설계사 */
   assignedPlannerIds: z.array(z.uuid()),
-  contracts: z.array(ContractOut.omit({ customerName: true, customerId: true })),
+  /** 그달 계산에 쓰이는 신규 계약(고객 이름·연락처 없이) */
+  contracts: z.array(ContractOut),
   /** 그달(month) 설계사별 목표(월납보험료, 원). 정하지 않은 사람은 없다 */
   targets: z.array(z.object({ userId: z.uuid(), month: YearMonth, premium: z.number().int() })),
+  /**
+   * 내 팀 실적(0078 app.team_performance): 그달과 전달의 숫자만. 팀장(lead)이면 설계사별 행, 팀원이면 userId 가 빈 합계 행.
+   * 팀이 없거나 설계사(플래너·팀장)가 아니거나 month 를 안 보내면 null
+   */
+  team: z
+    .object({
+      id: z.uuid(),
+      name: z.string(),
+      lead: z.boolean(),
+      rows: z.array(
+        z.object({
+          userId: z.uuid().nullable(),
+          month: YearMonth,
+          count: z.number().int(),
+          premium: z.number().int(),
+          lostCount: z.number().int(),
+        }),
+      ),
+    })
+    .nullable(),
 });
 
 export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
@@ -183,12 +171,7 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   const run = <T>(req: FastifyRequest, fn: (tx: Tx) => Promise<T>) => deps.db.tenant(ctxOf(req), fn).catch(mapDbError);
 
   /** 수정·지우기가 0행이면 지금 값으로 이유를 가린다(없음·삭제 404, 다른 수정 409, 그 밖 403) */
-  async function whyNot(
-    tx: Tx,
-    table: 'consultation' | 'sales_contract',
-    id: string,
-    version?: number,
-  ): Promise<never> {
+  async function whyNot(tx: Tx, table: 'consultation', id: string, version?: number): Promise<never> {
     const live = rowsOf<{ version: number; deleted: boolean }>(
       await tx.execute(
         sql`select version, deleted_at is not null as deleted from ${sql.raw(`app.${table}`)} where id = ${id}`,
@@ -334,114 +317,6 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
     );
 
-    // ───────── 실적 계약 ─────────
-    app.get(
-      '/sales-contracts',
-      {
-        preHandler: pre,
-        schema: {
-          operationId: 'listSalesContracts',
-          tags: ['sales'],
-          /** 한 설계사의 계약만(대표·관리자는 조직 전체가 보인다) */
-          querystring: z.object({ plannerUserId: z.uuid().optional() }),
-          response: { 200: z.object({ items: z.array(ContractOut) }) },
-        },
-      },
-      async (req) => {
-        permit(req, 'policy.read', now());
-        const { plannerUserId } = req.query;
-        const items = await run(req, async (tx) =>
-          rowsOf<ContractRow>(
-            await tx.execute(sql`select ${CONTRACT_COLS} from app.sales_contract k where k.deleted_at is null
-                                   ${plannerUserId ? sql`and k.planner_user_id = ${plannerUserId}` : sql``}
-                                 order by coalesce(k.contract_date, k.expected_date) desc, k.created_at desc limit 5000`),
-          ),
-        );
-        return { items };
-      },
-    );
-
-    app.post(
-      '/sales-contracts',
-      {
-        preHandler: pre,
-        schema: {
-          operationId: 'createSalesContract',
-          tags: ['sales'],
-          body: ContractIn,
-          response: { 201: ContractOut },
-        },
-      },
-      async (req, reply) => {
-        permit(req, 'policy.write', now());
-        const b = req.body;
-        checkContract(b);
-        const me = req.auth!.sub;
-        const row = await run(req, async (tx) =>
-          rowsOf<ContractRow>(
-            await tx.execute(sql`with ins as (
-                insert into app.sales_contract (tenant_id, planner_user_id, customer_id, status, monthly_premium, expected_date, contract_date,
-                  first_paid_date, paid_installments, insurer_name, product_name, created_by_user_id)
-                values (${req.tenant!.tenantId}, ${b.plannerUserId ?? me}, ${b.customerId}, ${b.status}, ${b.monthlyPremium},
-                  ${b.expectedDate}::date, ${b.contractDate}::date, ${b.firstPaidDate}::date, ${b.paidInstallments}, ${b.insurerName},
-                  ${b.productName}, ${me})
-                returning *) select ${CONTRACT_COLS} from ins k`),
-          ),
-        );
-        return reply.status(201).send(row[0]!);
-      },
-    );
-
-    app.patch(
-      '/sales-contracts/:id',
-      {
-        preHandler: pre,
-        schema: {
-          operationId: 'updateSalesContract',
-          tags: ['sales'],
-          params: Id,
-          body: ContractIn.omit({ plannerUserId: true }).extend({ version: Version }),
-          response: { 200: ContractOut },
-        },
-      },
-      async (req) => {
-        permit(req, 'policy.write', now());
-        const b = req.body;
-        checkContract(b);
-        return run(req, async (tx) => {
-          const r = rowsOf<ContractRow>(
-            await tx.execute(sql`with up as (
-                update app.sales_contract set customer_id = ${b.customerId}, status = ${b.status}, monthly_premium = ${b.monthlyPremium},
-                  expected_date = ${b.expectedDate}::date, contract_date = ${b.contractDate}::date, first_paid_date = ${b.firstPaidDate}::date,
-                  paid_installments = ${b.paidInstallments}, insurer_name = ${b.insurerName}, product_name = ${b.productName}
-                where id = ${req.params.id} and version = ${b.version} and deleted_at is null returning *)
-              select ${CONTRACT_COLS} from up k`),
-          )[0];
-          return r ?? whyNot(tx, 'sales_contract', req.params.id, b.version);
-        });
-      },
-    );
-
-    app.delete(
-      '/sales-contracts/:id',
-      {
-        preHandler: pre,
-        schema: { operationId: 'deleteSalesContract', tags: ['sales'], params: Id, response: { 204: z.null() } },
-      },
-      async (req, reply) => {
-        permit(req, 'policy.write', now());
-        await run(req, async (tx) => {
-          const n = rowsOf(
-            await tx.execute(
-              sql`update app.sales_contract set deleted_at = now() where id = ${req.params.id} and deleted_at is null returning id`,
-            ),
-          ).length;
-          if (n === 0) await whyNot(tx, 'sales_contract', req.params.id);
-        });
-        return reply.status(204).send(null);
-      },
-    );
-
     // ───────── 일정 재료: 보이는 고객(생일)·기존 보험(만기)·상담 ─────────
     app.get(
       '/schedule/sources',
@@ -476,7 +351,8 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                                    from app.policy p join app.customer c on c.id = p.customer_id and c.deleted_at is null
                                    -- 하위 쿼리로 찾으면 RLS 때문에 인덱스를 못 타고 증권마다 고객 표를 다 읽는다
                                    left join app.customer ic on ic.id = coalesce(p.insured_customer_id, p.customer_id)
-                                  where p.deleted_at is null and p.contract_status = 'existing'`),
+                                  -- 제안만 한 보험과 해지·실효된 보험은 만기를 챙기지 않는다
+                                  where p.deleted_at is null and p.contract_status <> 'planned' and p.keep_status = 'in_force'`),
           );
           const summary = summarizeCustomerPolicies(
             policyRows.map((r) => ({ ...r, deletedAt: null })),
@@ -553,20 +429,38 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 ).map((r) => r.p)
               : [];
           const contracts = rowsOf<ContractRow>(
-            await tx.execute(sql`select ${CONTRACT_COLS} from app.sales_contract k where k.deleted_at is null
-                                   ${window ? sql`and ${CONTRACT_DAY} >= ${window.from}::date and ${CONTRACT_DAY} < ${window.before}::date` : sql``}`),
-          ).map(({ customerName: _n, customerId: _c, ...rest }) => {
-            void _n;
-            void _c;
-            return rest;
-          });
+            await tx.execute(sql`select p.id, p.tenant_id as "tenantId", c.owner_user_id as "plannerUserId", p.customer_id as "customerId",
+                                        p.keep_status as status, p.premium_krw::int as "monthlyPremium", p.contract_date::text as "contractDate",
+                                        coalesce(p.insurer_name, i.name) as "insurerName", p.product_name as "productName"
+                                   from app.policy p join app.customer c on c.id = p.customer_id and c.deleted_at is null
+                                   left join ref.insurer i on i.id = p.insurer_id
+                                  where p.deleted_at is null and p.contract_status = 'new'
+                                   ${window ? sql`and p.contract_date >= ${window.from}::date and p.contract_date < ${window.before}::date` : sql``}
+                                  order by p.contract_date, p.id`),
+          );
           const targets = month
             ? rowsOf<z.infer<typeof PerformanceOut>['targets'][number]>(
                 await tx.execute(sql`select planner_user_id as "userId", to_char(month, 'YYYY-MM') as month, premium::int as premium
                                        from app.performance_target where month = ${`${month}-01`}::date and premium is not null`),
               )
             : [];
-          return { members, teams, assignedPlannerIds, contracts, targets };
+          const sub = req.auth!.sub;
+          const myTeam = teams.find((t) => t.id === members.find((m) => m.userId === sub && m.active)?.teamId);
+          const team =
+            month && myTeam && (req.tenant!.role === 'planner' || req.tenant!.role === 'team_lead')
+              ? {
+                  id: myTeam.id,
+                  name: myTeam.name,
+                  lead: myTeam.leaderUserId === sub,
+                  rows: rowsOf<NonNullable<z.infer<typeof PerformanceOut>['team']>['rows'][number]>(
+                    await tx.execute(sql`select planner_user_id as "userId", month, contract_count as count,
+                                                premium_krw::int as premium, lost_count as "lostCount"
+                                           from app.team_performance((${`${month}-01`}::date - interval '1 month')::date,
+                                                                     (${`${month}-01`}::date + interval '1 month')::date)`),
+                  ),
+                }
+              : null;
+          return { members, teams, assignedPlannerIds, contracts, targets, team };
         });
       },
     );

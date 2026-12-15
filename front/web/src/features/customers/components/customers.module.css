@@ -105,6 +105,12 @@
   gap: var(--gap-4);
   min-width: 0;
 }
+.policyHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-8);
+}
 .riders summary {
   cursor: pointer;
   color: var(--color-text-secondary);
@@ -112,9 +118,7 @@
 }
 .policyCard {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--gap-8);
   padding: var(--padding-12);
   background: var(--color-bg-primary);

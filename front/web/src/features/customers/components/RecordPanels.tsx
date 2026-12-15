@@ -62,12 +62,30 @@ function useRun() {
 }
 
 /** 보험 계약(F05 수동 등록) */
-type ContractStatus = 'existing' | 'planned';
-/** 보험계약 구분(2026-11-26): 기존 보험과 계약 예정 보험을 나눠 증권 1건당 카드 1장으로 보인다 */
+type ContractStatus = 'existing' | 'planned' | 'new';
+type KeepStatus = 'in_force' | 'lapsed' | 'terminated';
+/**
+ * 보험계약 구분(2026-11-26, 0078): 기존 보험·신규 계약·신규 제안을 나눠 증권 1건당 카드 1장으로 보인다.
+ * 신규 계약은 내 실적이다(계약일의 달·월 보험료). 신규 제안은 [계약 완료]로 신규 계약이 된다.
+ */
 const CONTRACT_GROUPS: readonly [ContractStatus, string][] = [
   ['existing', '기존 보험'],
-  ['planned', '계약 예정인 보험'],
+  ['new', '신규 계약'],
+  ['planned', '신규 제안'],
 ];
+const CONTRACT_OPTIONS = [
+  { value: 'existing', label: '기존 보험' },
+  { value: 'planned', label: '신규 제안' },
+  { value: 'new', label: '신규 계약(내 실적)' },
+];
+/** 0078: 납입은 추적하지 않아 설계사가 바꾼다 */
+const KEEP_OPTIONS: { value: KeepStatus; label: string }[] = [
+  { value: 'in_force', label: '유지' },
+  { value: 'lapsed', label: '실효' },
+  { value: 'terminated', label: '해지' },
+];
+const NEW_CONTRACT_NEEDS = '신규 계약은 계약일과 월 보험료를 넣어 주세요.';
+const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
 export function PoliciesPanel({
   customerId,
@@ -107,8 +125,10 @@ export function PoliciesPanel({
   const { run, busy, errorNode } = useRun();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const ok = await run(() =>
-      createPolicy({
+    const ok = await run(async () => {
+      if (f.contractStatus === 'new' && (!f.contractDate || !f.premium.replace(/\D/g, '')))
+        throw new Error(NEW_CONTRACT_NEEDS);
+      return createPolicy({
         id: customerId,
         body: {
           // 계약자·피보험자는 기본으로 이 고객(서버 규칙: 고객을 고르거나 이름을 넣어야 함)
@@ -122,8 +142,8 @@ export function PoliciesPanel({
           contractDate: f.contractDate || null,
           contractStatus: f.contractStatus,
         },
-      }).unwrap(),
-    );
+      }).unwrap();
+    });
     if (ok) {
       setAdding(false);
       setF({
@@ -162,8 +182,16 @@ export function PoliciesPanel({
     return ok;
   };
   type Item = NonNullable<typeof list.data>['items'][number];
-  // 월 보험료만 바꾼다. 다른 칸은 지금 값을 그대로 보낸다(보험사 이름·특약은 안 보내면 서버가 둔다)
-  const savePremium = (p: Item, premium: number | null) =>
+  // 몇 칸만 바꾼다. 다른 칸은 지금 값을 그대로 보낸다(보험사 이름·특약은 안 보내면 서버가 둔다)
+  const patch = (
+    p: Item,
+    change: Partial<{
+      premium: number | null;
+      contractDate: string | null;
+      contractStatus: ContractStatus;
+      keepStatus: KeepStatus;
+    }>,
+  ) =>
     run(() =>
       updatePolicy({
         id: p.id,
@@ -177,16 +205,22 @@ export function PoliciesPanel({
           contractorName: p.contractorName,
           insuredCustomerId: p.insuredCustomerId,
           insuredName: p.insuredName,
-          premium,
+          premium: p.premiumKrw,
           contractDate: p.contractDate,
           endTermCode: p.endTermCode,
           endTermText: p.endTermText,
           paymentTermCode: p.paymentTermCode,
           paymentTermText: p.paymentTermText,
           contractStatus: p.contractStatus,
+          ...change,
         },
       }).unwrap(),
     );
+  // 제안 → 계약 완료: 계약일이 없으면 오늘로. 월 보험료가 없으면 먼저 넣게 한다
+  const complete = (p: Item) =>
+    p.premiumKrw === null
+      ? run(() => Promise.reject(new Error(NEW_CONTRACT_NEEDS)))
+      : patch(p, { contractStatus: 'new', contractDate: p.contractDate ?? today() });
   const Box = bare ? BareBox : TitledBox;
   return (
     <Box>
@@ -204,33 +238,64 @@ export function PoliciesPanel({
               <ul className={styles.cards} aria-label={`${title} 목록`}>
                 {items.map((p) => (
                   <li key={p.id} className={styles.policyCard} aria-label={`${p.productName} 증권`}>
-                    <span className={styles.policyInfo}>
-                      {p.insurerName ? <span className={page.muted}>{p.insurerName} </span> : null}
-                      <strong>{p.productName}</strong>
-                      <span className={page.muted}>
-                        {' '}
-                        {[
-                          p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null,
-                          p.premiumKrw != null ? `월 ${won(p.premiumKrw)}` : '보험료 없음',
-                          p.contractDate,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
+                    <div className={styles.policyHead}>
+                      <span className={styles.policyInfo}>
+                        {p.insurerName ? <span className={page.muted}>{p.insurerName} </span> : null}
+                        <strong>{p.productName}</strong>
+                        <span className={page.muted}>
+                          {' '}
+                          {[
+                            p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null,
+                            p.premiumKrw != null ? `월 ${won(p.premiumKrw)}` : '보험료 없음',
+                            p.contractDate,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                        {p.riders?.length ? (
+                          <details className={styles.riders}>
+                            <summary>특약 {p.riders.length}개</summary>
+                            <ul className={page.bullets} aria-label={`${p.productName} 특약`}>
+                              {p.riders.map((r, i) => (
+                                <li key={i}>
+                                  {r.name} · {r.category ?? '미분류'} ·{' '}
+                                  {r.amountKrw === null ? '금액 모름' : formatKoreanWon(r.amountKrw)}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        ) : null}
                       </span>
-                      {p.riders?.length ? (
-                        <details className={styles.riders}>
-                          <summary>특약 {p.riders.length}개</summary>
-                          <ul className={page.bullets} aria-label={`${p.productName} 특약`}>
-                            {p.riders.map((r, i) => (
-                              <li key={i}>
-                                {r.name} · {r.category ?? '미분류'} ·{' '}
-                                {r.amountKrw === null ? '금액 모름' : formatKoreanWon(r.amountKrw)}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
-                      ) : null}
-                    </span>
+                      {/* 상태는 카드 오른쪽 위(2026-12-15): 제안이면 [계약 완료], 그 밖에는 유지·실효·해지 */}
+                      {p.contractStatus === 'planned' ? (
+                        canWrite ? (
+                          <Button
+                            variant="secondary"
+                            aria-label={`${p.productName} 계약 완료`}
+                            disabled={busy}
+                            onClick={() => void complete(p)}
+                          >
+                            계약 완료
+                          </Button>
+                        ) : null
+                      ) : canWrite ? (
+                        <Select
+                          label="상태"
+                          aria-label={`${p.productName} 상태`}
+                          placeholder=""
+                          options={KEEP_OPTIONS}
+                          value={p.keepStatus}
+                          disabled={busy}
+                          onValueChange={(v) => {
+                            if (v && v !== p.keepStatus) void patch(p, { keepStatus: v as KeepStatus });
+                          }}
+                        />
+                      ) : (
+                        <Badge tone={p.keepStatus === 'in_force' ? 'info' : 'warning'}>
+                          {KEEP_OPTIONS.find((o) => o.value === p.keepStatus)!.label}
+                        </Badge>
+                      )}
+                    </div>
                     <span className={page.pager}>
                       {p.certificate ? (
                         <>
@@ -287,7 +352,7 @@ export function PoliciesPanel({
                           productName={p.productName}
                           premiumKrw={p.premiumKrw}
                           busy={busy}
-                          onSave={(premium) => savePremium(p, premium)}
+                          onSave={(premium) => patch(p, { premium })}
                         />
                       ) : null}
                       <Button
@@ -340,7 +405,7 @@ export function PoliciesPanel({
             legend="계약 구분"
             value={f.contractStatus}
             onValueChange={(v) => setF({ ...f, contractStatus: v as ContractStatus })}
-            options={CONTRACT_GROUPS.map(([value, label]) => ({ value, label }))}
+            options={CONTRACT_OPTIONS}
           />
           <TextField
             label="상품명"
@@ -371,12 +436,15 @@ export function PoliciesPanel({
           />
           <TextField
             label="월 보험료(원)"
+            required={f.contractStatus === 'new'}
             inputMode="numeric"
             value={f.premium}
             onChange={(e) => setF({ ...f, premium: e.target.value.replace(/[^\d,]/g, '') })}
           />
           <TextField
             label="계약일"
+            required={f.contractStatus === 'new'}
+            help={f.contractStatus === 'new' ? '계약일의 달 실적이 됩니다.' : undefined}
             type="date"
             value={f.contractDate}
             onChange={(e) => setF({ ...f, contractDate: e.target.value })}

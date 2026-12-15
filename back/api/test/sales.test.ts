@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bearer, mailToken, PW, startTestApp, type TestApp } from './support';
 
-// 0075 상담 기록·실적 계약, 일정·실적 재료 API. 범위는 DB 정책(고객과 같은 가시성·쓰기)
+// 0075 상담 기록, 일정·실적 재료 API. 실적은 고객 증권 중 신규 계약(0078). 범위는 DB 정책(고객과 같은 가시성·쓰기)
 vi.setConfig({ testTimeout: 60_000 });
 let t: TestApp;
 type U = { userId: string; token: string };
@@ -95,40 +95,66 @@ describe('상담 기록', () => {
   });
 });
 
-describe('실적 계약·실적 재료', () => {
-  it('성립은 계약일, 예정은 예정일이 있어야 하고, 대표 실적 재료에는 고객 정보가 없다', async () => {
-    expect((await call('POST', '/sales-contracts', planner.token, { status: 'in_force', monthlyPremium: 50000 })).statusCode).toBe(400);
-    expect((await call('POST', '/sales-contracts', planner.token, { status: 'planned', monthlyPremium: 50000 })).statusCode).toBe(400);
-    const k = await call('POST', '/sales-contracts', planner.token, {
-      status: 'in_force',
-      monthlyPremium: 50000,
-      contractDate: '2025-10-01',
-      paidInstallments: 13,
-      customerId,
-      productName: '건강보험',
-    });
-    expect(k.statusCode).toBe(201);
-    expect(k.json()).toMatchObject({ customerName: '김고객', monthlyPremium: 50000, version: 1 });
-    const u = await call('PATCH', `/sales-contracts/${k.json().id}`, planner.token, {
-      status: 'lapsed',
-      monthlyPremium: 50000,
-      contractDate: '2025-10-01',
-      paidInstallments: 14,
-      customerId,
-      version: 1,
-    });
-    expect(u.json()).toMatchObject({ status: 'lapsed', paidInstallments: 14, version: 2 });
-    // 대표도 자기 계약은 쓸 수 있지만 설계사 이름으로는 못 쓴다
-    const asPlanner = { status: 'planned', monthlyPremium: 1, expectedDate: '2026-12-30', plannerUserId: planner.userId };
-    expect((await call('POST', '/sales-contracts', owner.token, asPlanner)).statusCode).toBe(403);
+describe('실적 = 고객 증권 중 신규 계약(0078)', () => {
+  // 테스트 시계는 2026-11-18 이다(미래 계약일은 거절)
+  const policy = (token: string, body: object, cid = customerId) =>
+    call('POST', `/customers/${cid}/policies`, token, { contractorCustomerId: cid, insuredCustomerId: cid, ...body });
+  const contracts = async (token: string, month?: string) =>
+    (await call('GET', `/performance${month ? `?month=${month}` : ''}`, token)).json().contracts as Record<string, unknown>[];
 
-    const p = (await call('GET', '/performance', owner.token)).json();
-    expect(p.contracts).toHaveLength(1);
-    expect(p.contracts[0]).not.toHaveProperty('customerId');
-    expect(p.contracts[0]).not.toHaveProperty('customerName');
-    expect(p.members.map((m: { userId: string }) => m.userId)).toContain(planner.userId);
-    expect((await call('GET', '/performance', planner2.token)).json().contracts).toEqual([]);
+  it('신규 계약만 실적이고 계약일·월 보험료가 있어야 한다. 대표 실적 재료에는 고객 이름이 없다', async () => {
+    expect((await policy(planner.token, { productName: '새보험', contractStatus: 'new', premium: 50000 })).statusCode).toBe(400);
+    expect((await policy(planner.token, { productName: '새보험', contractStatus: 'new', contractDate: '2026-11-03' })).statusCode).toBe(400);
+    await policy(planner.token, { productName: '제안보험', contractStatus: 'planned', premium: 30000, contractDate: '2026-11-01' });
+    const k = await policy(planner.token, { productName: '새보험', contractStatus: 'new', premium: 50000, contractDate: '2026-11-03' });
+    expect(k.statusCode).toBe(201);
+    expect(k.json()).toMatchObject({ contractStatus: 'new', keepStatus: 'in_force' });
+
+    const got = await contracts(owner.token, '2026-11');
+    expect(got).toEqual([
+      { id: k.json().id, tenantId: owner.tenantId, plannerUserId: planner.userId, customerId, status: 'in_force', monthlyPremium: 50000, contractDate: '2026-11-03', insurerName: null, productName: '새보험' },
+    ]);
+    expect(await contracts(planner.token, '2026-11')).toHaveLength(1);
+    expect(await contracts(assistant.token, '2026-11')).toHaveLength(1);
+    expect(await contracts(planner2.token, '2026-11')).toEqual([]);
     expect((await call('GET', '/performance', assistant.token)).json().assignedPlannerIds).toEqual([planner.userId]);
+    // 따로 넣던 실적 계약 API 는 없다
+    expect((await call('GET', '/sales-contracts', planner.token)).statusCode).toBe(404);
+  });
+
+  it('실효·해지로 바꿔도 계약한 달 실적에 남고, 상태를 안 보내면 그대로 둔다', async () => {
+    const id = (await contracts(planner.token, '2026-11'))[0]!.id as string;
+    const cur = (await call('GET', `/customers/${customerId}/policies`, planner.token)).json().items.find((p: { id: string }) => p.id === id);
+    const body = { productName: cur.productName, contractorCustomerId: customerId, insuredCustomerId: customerId, premium: 50000, contractDate: '2026-11-03' };
+    const u = await call('PATCH', `/policies/${id}`, planner.token, { ...body, keepStatus: 'lapsed', version: cur.version });
+    expect(u.json()).toMatchObject({ keepStatus: 'lapsed', contractStatus: 'new' });
+    expect((await contracts(owner.token, '2026-11'))[0]).toMatchObject({ id, status: 'lapsed' });
+    const v = await call('PATCH', `/policies/${id}`, planner.token, { ...body, premium: 60000, version: u.json().version });
+    expect(v.json()).toMatchObject({ keepStatus: 'lapsed', premiumKrw: 60000 });
+    // 신규 계약의 계약일·보험료를 비우면 거절
+    expect((await call('PATCH', `/policies/${id}`, planner.token, { ...body, premium: null, version: v.json().version })).statusCode).toBe(400);
+    // 대표는 남의 고객 증권 상태를 바꾸지 못한다
+    expect((await call('PATCH', `/policies/${id}`, owner.token, { ...body, keepStatus: 'in_force', version: v.json().version })).statusCode).toBe(403);
+  });
+
+  it('제안을 계약 완료(신규 계약)로 바꾸면 실적이 된다', async () => {
+    const all = (await call('GET', `/customers/${customerId}/policies`, planner.token)).json().items;
+    const p = all.find((x: { productName: string }) => x.productName === '제안보험');
+    const body = { productName: '제안보험', contractorCustomerId: customerId, insuredCustomerId: customerId, premium: 30000, contractStatus: 'new', version: p.version };
+    expect((await call('PATCH', `/policies/${p.id}`, planner.token, { ...body, contractDate: null })).statusCode).toBe(400);
+    expect((await call('PATCH', `/policies/${p.id}`, assistant.token, { ...body, contractDate: '2026-11-01' })).statusCode).toBe(200);
+    expect((await contracts(planner.token, '2026-11')).map((c) => c.productName).sort()).toEqual(['새보험', '제안보험']);
+  });
+
+  it('해지·실효된 보험과 제안은 일정에 만기를 내지 않는다', async () => {
+    const src = async () => (await call('GET', '/schedule/sources?from=2040-01-01&to=2040-01-31', planner.token)).json().policies;
+    expect(await src()).toHaveLength(1);
+    const p = (await call('GET', `/customers/${customerId}/policies`, planner.token)).json().items.find((x: { productName: string }) => x.productName === '든든종신');
+    const body = { productName: '든든종신', contractorCustomerId: customerId, insuredCustomerId: customerId, contractDate: '2020-01-10', endTermCode: 'y20' };
+    const u = await call('PATCH', `/policies/${p.id}`, planner.token, { ...body, keepStatus: 'terminated', version: p.version });
+    expect(await src()).toEqual([]);
+    await call('PATCH', `/policies/${p.id}`, planner.token, { ...body, keepStatus: 'in_force', version: u.json().version });
+    expect(await src()).toHaveLength(1);
   });
 });
 
@@ -185,29 +211,78 @@ describe('월 목표·기간 안 실적 재료', () => {
     expect((await target(planner.token, '2026-12', 0)).statusCode).toBe(400);
   });
 
-  it('달을 주면 그달 계산에 쓰이는 계약만, 예정 계약은 예정일로 본다', async () => {
-    const add = async (body: object) =>
-      (await call('POST', '/sales-contracts', planner2.token, { monthlyPremium: 10_000, ...body })).json().id as string;
-    const old = await add({ status: 'in_force', contractDate: '2023-11-30' });
-    const edge = await add({ status: 'in_force', contractDate: '2023-12-01' });
-    // 성립했다가 예정으로 되돌린 계약: 옛 계약일이 남아 있어도 예정일의 달에 놓인다
-    const planned = await add({ status: 'planned', contractDate: '2020-01-01', expectedDate: '2026-12-30' });
-    const next = await add({ status: 'planned', expectedDate: '2027-01-01' });
-    const got = (await perf(planner2.token, '2026-12')).contracts.map((c: { id: string }) => c.id);
-    expect(got.sort()).toEqual([edge, planned].sort());
+  it('달을 주면 그달 계산에 쓰이는 신규 계약만(계약일 기준), 지운 증권·고객은 빠진다', async () => {
+    const cid = (await call('POST', '/customers', planner2.token, { fields: { name: '창고객' } })).json().id as string;
+    const add = async (contractDate: string, productName = contractDate) =>
+      (
+        await call('POST', `/customers/${cid}/policies`, planner2.token, {
+          productName,
+          contractDate,
+          premium: 10_000,
+          contractStatus: 'new',
+          contractorCustomerId: cid,
+          insuredCustomerId: cid,
+        })
+      ).json().id as string;
+    const old = await add('2023-09-30');
+    const edge = await add('2023-10-01');
+    const oct = await add('2026-10-31');
+    const next = await add('2026-11-01');
+    const gone = await add('2026-10-10');
+    await call('DELETE', `/policies/${gone}`, planner2.token);
+    const got = (await perf(planner2.token, '2026-10')).contracts.map((c: { id: string }) => c.id);
+    expect(got.sort()).toEqual([edge, oct].sort());
     expect(got).not.toContain(old);
     expect(got).not.toContain(next);
     expect((await call('GET', '/performance', planner2.token)).json().contracts).toHaveLength(4);
+    await call('DELETE', `/customers/${cid}`, planner2.token);
+    expect((await call('GET', '/performance', planner2.token)).json().contracts).toEqual([]);
   });
 
-  it('계약·고객 목록을 한 설계사 것으로 좁힌다', async () => {
+  it('고객 목록을 한 설계사 것으로 좁힌다', async () => {
     const items = async (url: string) => (await call('GET', url, owner.token)).json().items;
-    expect((await items(`/sales-contracts?plannerUserId=${planner2.userId}`)).length).toBe(4);
-    expect(await items(`/sales-contracts?plannerUserId=${owner.userId}`)).toEqual([]);
     const names = async (q: string, u: U) =>
       (await items(`/customers?ownerUserId=${u.userId}&q=${encodeURIComponent(q)}`)).map((c: { name: string }) => c.name);
     expect(await names('예시', planner2)).toEqual(['윤예시', '정예시']);
     expect(await names('예시', planner)).toEqual([]);
     expect(await names('김고객', planner)).toEqual(['김고객']);
+  });
+});
+
+describe('팀 실적(0078 app.team_performance)', () => {
+  const team = async (token: string) => (await call('GET', '/performance?month=2026-11', token)).json().team;
+
+  it('팀장은 팀원별, 팀원은 팀 합계를 그달·전달로 보고, 대표·보조·팀 없는 사람은 null', async () => {
+    expect(await team(planner.token)).toBeNull(); // 아직 팀 없음
+    const teamId = (await call('POST', '/org/teams', owner.token, { name: '1팀' })).json().id as string;
+    for (const u of [planner, planner2])
+      expect((await call('PUT', `/org/members/${u.userId}/placement`, owner.token, { teamId, parentUserId: null })).statusCode).toBe(204);
+    expect((await call('PUT', `/org/teams/${teamId}/leader`, owner.token, { userId: planner.userId })).statusCode).toBe(204);
+    const lead = await sw(planner.token, owner.tenantId); // 역할이 team_lead 로 바뀌어 새 토큰
+    const cid = (await call('POST', '/customers', planner2.token, { fields: { name: '팀고객' } })).json().id as string;
+    const r = await call('POST', `/customers/${cid}/policies`, planner2.token, {
+      productName: '팀보험', contractorCustomerId: cid, insuredCustomerId: cid, contractStatus: 'new', premium: 70000, contractDate: '2026-11-10',
+    });
+    expect(r.statusCode).toBe(201);
+
+    const mine = (await call('GET', '/performance?month=2026-11', lead)).json().contracts.filter((c: { contractDate: string }) => c.contractDate.startsWith('2026-11'));
+    const lt = await team(lead);
+    expect(lt).toMatchObject({ id: teamId, name: '1팀', lead: true });
+    expect(lt.rows).toEqual(
+      expect.arrayContaining([
+        { userId: planner.userId, month: '2026-11', count: mine.length, premium: mine.reduce((s: number, c: { monthlyPremium: number }) => s + c.monthlyPremium, 0), lostCount: 1 },
+        { userId: planner2.userId, month: '2026-11', count: 1, premium: 70000, lostCount: 0 },
+      ]),
+    );
+    const mt = await team(planner2.token);
+    expect(mt).toMatchObject({ id: teamId, lead: false });
+    expect(mt.rows.filter((x: { month: string }) => x.month === '2026-11')).toEqual([
+      { userId: null, month: '2026-11', count: mine.length + 1, premium: lt.rows.filter((x: { month: string }) => x.month === '2026-11').reduce((s: number, x: { premium: number }) => s + x.premium, 0), lostCount: 1 },
+    ]);
+    // 팀원은 다른 팀원의 계약 자체는 받지 않는다
+    expect((await call('GET', '/performance?month=2026-11', planner2.token)).json().contracts.map((c: { productName: string }) => c.productName)).toEqual(['팀보험']);
+    expect(await team(owner.token)).toBeNull();
+    expect(await team(assistant.token)).toBeNull();
+    expect((await call('GET', '/performance', planner2.token)).json().team).toBeNull(); // month 없으면 계산 안 함
   });
 });

@@ -8,7 +8,7 @@ import { baseApi } from '../src/platform/api/baseApi';
 import { store } from '../src/state/store';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
-// 내 페이지(/my)의 상담 기록·일정·실적·유지율(0075) 탭과 요약. 계산은 shared 엔진, 서버는 보이는 행만 준다
+// 내 페이지(/my)의 상담 기록·일정·실적(0075·0078) 탭과 요약. 계산은 shared 엔진, 서버는 보이는 행만 준다
 const USER = '33333333-3333-4333-8333-333333333333';
 const P2 = '44444444-4444-4444-8444-444444444444';
 const C1 = '55555555-5555-4555-8555-555555555555';
@@ -30,7 +30,7 @@ afterEach(() => {
 const SOURCES = 'GET /v1/schedule/sources?from=2026-11-14&to=2027-01-13';
 const CONSULTS = 'GET /v1/consultations?from=2026-12-01&to=2026-12-31';
 const PERF_URL = 'GET /v1/performance?month=2026-12';
-const PERF = { members: [], teams: [], assignedPlannerIds: [], contracts: [] as object[], targets: [] as object[] };
+const PERF = { members: [], teams: [], assignedPlannerIds: [], contracts: [] as object[], targets: [] as object[], team: null };
 const summaryApi = {
   [SOURCES]: () => [200, { customers: [], policies: [], consultations: [] }] as [number, unknown],
   [PERF_URL]: () => [200, PERF] as [number, unknown],
@@ -143,28 +143,25 @@ describe('일정', () => {
   });
 });
 
-describe('실적·유지율', () => {
+describe('실적(신규 계약 증권, 0078)', () => {
   const contract = (over = {}) => ({
     id: '88888888-8888-4888-8888-888888888888',
     tenantId: T1,
     plannerUserId: USER,
+    customerId: C1,
     status: 'in_force',
     monthlyPremium: 50000,
-    expectedDate: null,
     contractDate: '2026-12-03',
-    firstPaidDate: null,
-    paidInstallments: 1,
-    insurerName: null,
+    insurerName: '가나생명',
     productName: '건강보험',
-    version: 1,
     ...over,
   });
 
-  it('대표는 조직 합계·설계사별 표를 보고, 13회차 유지율을 보험료 기준으로 계산한다', async () => {
+  it('대표는 조직 합계·설계사별 표를 보고, 실효·해지도 계약한 달에 세며, 내 신규 계약은 고객 증권으로 잇는다', async () => {
     signedIn();
-    const lapsed = contract({ id: '99999999-9999-4999-8999-999999999999', plannerUserId: P2, status: 'lapsed', contractDate: '2025-06-10', paidInstallments: 5 });
-    const kept = contract({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', plannerUserId: P2, contractDate: '2025-06-20', paidInstallments: 18, monthlyPremium: 150000 });
-    fakeApi({
+    const lapsed = contract({ id: '99999999-9999-4999-8999-999999999999', plannerUserId: P2, status: 'lapsed', contractDate: '2026-12-10', monthlyPremium: 70000 });
+    const prev = contract({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', plannerUserId: P2, contractDate: '2026-11-20', monthlyPremium: 150000 });
+    const api = fakeApi({
       ...summaryApi,
       [PERF_URL]: () => [
         200,
@@ -175,64 +172,88 @@ describe('실적·유지율', () => {
           ],
           teams: [],
           assignedPlannerIds: [],
-          contracts: [contract(), lapsed, kept],
+          contracts: [contract(), lapsed, prev],
           targets: [{ userId: USER, month: '2026-12', premium: 100000 }],
         },
       ],
-      [`GET /v1/sales-contracts?plannerUserId=${USER}`]: () => [200, { items: [] }],
     });
     renderApp('/my?tab=performance');
     const stats = await screen.findByLabelText('이달 실적');
-    expect(stats.textContent).toContain('성립1건');
-    expect(stats.textContent).toContain('50,000원');
-    // 13회차 납입 달(2026-06) 지난 계약 2건 중 보험료 150,000 / 200,000 = 75%
-    expect(stats.textContent).toContain('13회차 유지율75%');
+    expect(stats.textContent).toBe('신규 계약2건월납보험료120,000원전월 대비-30,000원그중 실효·해지1건');
+    expect(screen.queryByText(/유지율/)).toBeNull();
+    expect(screen.queryByRole('button', { name: '실적 계약 등록' })).toBeNull();
     const rows = screen.getByRole('table', { name: '설계사별 실적' });
-    expect(within(rows).getByText('이설계')).toBeTruthy();
-    expect(within(rows).getByText('낮음')).toBeTruthy();
+    const lee = within(rows).getByText('이설계').closest('tr')!;
+    expect([...lee.querySelectorAll('td')].map((td) => td.textContent)).toEqual(['이설계', '1건', '70,000원', '-80,000원', '-', '1건']);
     expect(within(rows).getByText('50% (100,000원)')).toBeTruthy();
     expect(screen.getByText('내 월 목표 100,000원 · 달성률 50%')).toBeTruthy();
+    const mine = screen.getByRole('table', { name: '이달 신규 계약' });
+    expect(within(mine).getAllByRole('row')).toHaveLength(2);
+    expect(within(mine).getByRole('link', { name: '가나생명 건강보험' }).getAttribute('href')).toBe(`/customers/${C1}?tab=policies`);
+    expect(within(mine).getByText('유지')).toBeTruthy();
+    // 실적 재료는 /performance 하나뿐이다(따로 넣던 실적 계약 목록이 없다)
+    expect(api.calls.filter((c) => c.key.startsWith('GET /v1/sales-contracts'))).toEqual([]);
   });
 
-  it('실적 계약 등록: 성립이면 계약일이 있어야 하고, 예정으로 바꾸면 예정일을 보낸다', async () => {
+  it('신규 계약이 없으면 고객 [가입내역]에서 넣으라고 알린다', async () => {
     planner();
-    const api = fakeApi({
-      ...summaryApi,
-      [`GET /v1/sales-contracts?plannerUserId=${USER}`]: () => [200, { items: [] }],
-      'POST /v1/sales-contracts': (b) => [201, { ...contract(b as object), customerId: null, customerName: null }],
-    });
+    fakeApi(summaryApi);
     renderApp('/my?tab=performance');
-    fireEvent.click(await screen.findByRole('button', { name: '실적 계약 등록' }));
-    type(/^월납보험료/, '70,000');
-    fireEvent.click(screen.getByRole('button', { name: '등록' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('계약일');
-    fireEvent.change(screen.getByRole('combobox', { name: /^상태/ }), { target: { value: 'planned' } });
-    type(/^예정일/, '2026-12-28');
-    fireEvent.click(screen.getByRole('button', { name: '등록' }));
-    await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/sales-contracts')).toBe(true));
-    expect(api.calls.find((c) => c.key === 'POST /v1/sales-contracts')!.body).toMatchObject({
-      status: 'planned',
-      monthlyPremium: 70000,
-      expectedDate: '2026-12-28',
-      contractDate: null,
-      paidInstallments: 0,
-    });
+    expect(await screen.findByText('2026년 12월 신규 계약이 없습니다.')).toBeTruthy();
+    expect(screen.getByText(/고객 상세 \[가입내역\]에서 증권을/)).toBeTruthy();
   });
 
-  it('실적 계약 등록: 상태를 빈 값으로 두면 보내지 않고 상태를 고르라고 한다', async () => {
-    planner();
-    const api = fakeApi({
+  // 팀 실적(0078 app.team_performance): 서버가 숫자만 준다
+  const TEAM = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const P3 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const teamPerf = (lead: boolean, rows: object[]) => ({
+    ...PERF,
+    members: [
+      { userId: USER, tenantId: T1, name: '김설계', role: lead ? 'team_lead' : 'planner', teamId: TEAM, active: true },
+      { userId: P2, tenantId: T1, name: '이팀원', role: 'planner', teamId: TEAM, active: true },
+      { userId: P3, tenantId: T1, name: '박다른', role: 'planner', teamId: null, active: true },
+    ],
+    teams: [{ id: TEAM, tenantId: T1, name: '1팀', leaderUserId: lead ? USER : P2 }],
+    team: { id: TEAM, name: '1팀', lead, rows },
+  });
+
+  it('팀장은 팀 합계와 팀원별 표(실적 없는 팀원도 0건)를 본다', async () => {
+    signedIn(ME(T1, [{ tenantId: T1, tenantName: '예시 사무소', kind: 'organization', role: 'team_lead' }]));
+    fakeApi({
       ...summaryApi,
-      [`GET /v1/sales-contracts?plannerUserId=${USER}`]: () => [200, { items: [] }],
+      [PERF_URL]: () => [
+        200,
+        teamPerf(true, [
+          { userId: USER, month: '2026-12', count: 2, premium: 120000, lostCount: 1 },
+          { userId: USER, month: '2026-11', count: 1, premium: 50000, lostCount: 0 },
+          { userId: P2, month: '2026-11', count: 1, premium: 30000, lostCount: 0 },
+        ]),
+      ],
     });
     renderApp('/my?tab=performance');
-    fireEvent.click(await screen.findByRole('button', { name: '실적 계약 등록' }));
-    fireEvent.change(screen.getByRole('combobox', { name: /^상태/ }), { target: { value: '' } });
-    type(/^월납보험료/, '70,000');
-    type(/^예정일/, '2026-12-28');
-    fireEvent.click(screen.getByRole('button', { name: '등록' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('계약 상태를 골라 주세요.');
-    expect(api.calls.some((c) => c.key === 'POST /v1/sales-contracts')).toBe(false);
+    const stats = await screen.findByLabelText('이달 팀 실적');
+    expect(stats.textContent).toBe('팀 신규 계약2건팀 월납보험료120,000원전월 대비+40,000원그중 실효·해지1건');
+    expect(screen.getByRole('heading', { name: '우리 팀 · 1팀' })).toBeTruthy();
+    const rows = within(screen.getByRole('table', { name: '팀원별 실적' })).getAllByRole('row').slice(1);
+    expect(rows.map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent))).toEqual([
+      ['김설계', '2건', '120,000원', '+70,000원', '1건'],
+      ['이팀원', '0건', '0원', '-30,000원', '0건'],
+    ]);
+    // 엔진의 팀 범위 표(팀원 계약 없이 0으로 나오던 것)는 두지 않는다
+    expect(screen.queryByRole('table', { name: '설계사별 실적' })).toBeNull();
+  });
+
+  it('팀원은 팀 합계만 보고 팀원별 표는 없다', async () => {
+    planner();
+    fakeApi({
+      ...summaryApi,
+      [PERF_URL]: () => [200, teamPerf(false, [{ userId: null, month: '2026-12', count: 3, premium: 90000, lostCount: 0 }])],
+    });
+    renderApp('/my?tab=performance');
+    expect((await screen.findByLabelText('이달 팀 실적')).textContent).toBe(
+      '팀 신규 계약3건팀 월납보험료90,000원전월 대비+90,000원그중 실효·해지0건',
+    );
+    expect(screen.queryByRole('table', { name: '팀원별 실적' })).toBeNull();
   });
 });
 
@@ -241,15 +262,12 @@ describe('내 페이지', () => {
     id,
     tenantId: T1,
     plannerUserId,
+    customerId: C1,
     status: 'in_force',
     monthlyPremium,
-    expectedDate: null,
     contractDate: '2026-12-03',
-    firstPaidDate: null,
-    paidInstallments: 1,
     insurerName: null,
-    productName: null,
-    version: 1,
+    productName: '건강보험',
   });
   const C2 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   // 내 것(USER)과 다른 설계사(P2) 것이 섞인 조직 재료
@@ -292,7 +310,7 @@ describe('내 페이지', () => {
     renderApp('/my');
     expect(await screen.findByRole('heading', { level: 1, name: '내 페이지' })).toBeTruthy();
     expect(screen.getByRole('link', { name: '내 페이지' }).getAttribute('aria-current')).toBe('page');
-    for (const name of ['상담 기록', '일정', '실적·유지율']) expect(screen.queryByRole('link', { name })).toBeNull();
+    for (const name of ['상담 기록', '일정', '실적']) expect(screen.queryByRole('link', { name })).toBeNull();
     expect(screen.getByRole('tab', { name: '상담 기록' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.mouseDown(screen.getByRole('tab', { name: '일정' }), { button: 0 });
     expect(await screen.findByRole('table', { name: '2026년 12월 달력' })).toBeTruthy();
@@ -303,7 +321,7 @@ describe('내 페이지', () => {
   it.each([
     ['/consultations', '상담 기록'],
     ['/schedule', '일정'],
-    ['/performance', '실적·유지율'],
+    ['/performance', '실적'],
   ])('옛 주소 %s 는 내 페이지의 %s 탭으로 간다', async (path, name) => {
     planner();
     fakeApi(mixed);
@@ -320,7 +338,7 @@ describe('내 페이지', () => {
     expect(list.textContent).toContain('내고객');
     expect(list.textContent).not.toMatch(/남가망|남고객|남의종신/);
     const summary = screen.getByRole('region', { name: '내 이달 요약' });
-    await waitFor(() => expect(summary.textContent).toContain('성립 월납보험료50,000원'));
+    await waitFor(() => expect(summary.textContent).toContain('신규 월납보험료50,000원'));
     expect(summary.textContent).toContain('예정 상담1건');
   });
 
@@ -329,7 +347,7 @@ describe('내 페이지', () => {
     fakeApi(mixed);
     renderApp('/my');
     const summary = await screen.findByRole('region', { name: '담당 설계사 이달 요약' });
-    await waitFor(() => expect(summary.textContent).toContain('성립 월납보험료120,000원'));
+    await waitFor(() => expect(summary.textContent).toContain('신규 월납보험료120,000원'));
     await waitFor(() => expect(summary.textContent).toContain('예정 상담2건'));
   });
 
@@ -444,14 +462,13 @@ describe('월 목표', () => {
           ...PERF,
           contracts: [
             {
-              id: '88888888-8888-4888-8888-888888888888', tenantId: T1, plannerUserId: USER, status: 'in_force', monthlyPremium: 50000,
-              expectedDate: null, contractDate: '2026-12-03', firstPaidDate: null, paidInstallments: 1, insurerName: null, productName: null, version: 1,
+              id: '88888888-8888-4888-8888-888888888888', tenantId: T1, plannerUserId: USER, customerId: C1, status: 'in_force', monthlyPremium: 50000,
+              contractDate: '2026-12-03', insurerName: null, productName: '건강보험',
             },
           ],
           targets: premium === null ? [] : [{ userId: USER, month: '2026-12', premium }],
         },
       ],
-      [`GET /v1/sales-contracts?plannerUserId=${USER}`]: () => [200, { items: [] }],
       'PUT /v1/performance/targets/2026-12': (b) => {
         premium = (b as { premium: number | null }).premium;
         return [204, null];

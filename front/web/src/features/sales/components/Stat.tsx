@@ -1,7 +1,4 @@
-import type { RetentionResult } from '@inzent/shared';
 import styles from './sales.module.css';
-
-export const pct = (r: RetentionResult) => (r.rate === null ? '-' : `${r.rate}%`);
 
 export function Stat({ label, value }: { label: string; value: string }) {
   return (

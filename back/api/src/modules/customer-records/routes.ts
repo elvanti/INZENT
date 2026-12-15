@@ -54,6 +54,8 @@ const RelationOut = z.object({
   relationCode: z.enum(RELATION_CODES),
 });
 /** 0059: 특약 한 줄(증권 붙여 넣기로 만든 카드). category = 표준 보장 이름(못 맞추면 null) */
+const POLICY_CONTRACT_STATUSES = ['existing', 'planned', 'new'] as const;
+const POLICY_KEEP_STATUSES = ['in_force', 'lapsed', 'terminated'] as const;
 const PolicyRider = z.object({
   name: z.string().trim().min(1).max(200),
   category: z.string().trim().min(1).max(100).nullable(),
@@ -74,8 +76,10 @@ const PolicyFields = z.object({
   endTermText: z.string().nullable().default(null),
   paymentTermCode: z.string().nullable().default(null),
   paymentTermText: z.string().nullable().default(null),
-  /** 0032: existing 기존 보험 · planned 계약 예정 보험 */
-  contractStatus: z.enum(['existing', 'planned']).default('existing'),
+  /** 0032·0078: existing 기존 보험 · planned 신규 제안 · new 신규 계약(실적. 계약일·월 보험료 필수) */
+  contractStatus: z.enum(POLICY_CONTRACT_STATUSES).default('existing'),
+  /** 0078: 유지·실효·해지. 안 보내면 새 증권은 유지, 수정은 지금 값 */
+  keepStatus: z.enum(POLICY_KEEP_STATUSES).optional(),
   /** 0059: 증권 글에서 읽은 보험사 이름·특약. 수정 때 안 보내면 지금 값을 둔다 */
   insurerName: z.string().trim().min(1).max(100).nullable().optional(),
   riders: z.array(PolicyRider).max(300).nullable().optional(),
@@ -100,7 +104,8 @@ const PolicyOut = z.object({
   paymentTermText: z.string().nullable(),
   /** 증권 파일(암호문, FN-061). 없거나 삭제(키 파기 포함)됐으면 null. 본문은 GET /files/:id/content, 키는 /files/:id/key */
   certificate: z.object({ fileId: z.uuid(), mime: z.string() }).nullable(),
-  contractStatus: z.enum(['existing', 'planned']),
+  contractStatus: z.enum(POLICY_CONTRACT_STATUSES),
+  keepStatus: z.enum(POLICY_KEEP_STATUSES),
   insurerName: z.string().nullable(),
   riders: z.array(PolicyRider).nullable(),
   version: z.number().int(),
@@ -112,7 +117,7 @@ const POLICY_COLS =
   p.insured_customer_id as "insuredCustomerId", p.insured_name as "insuredName", p.premium_krw::int as "premiumKrw",
   p.contract_date::text as "contractDate", p.end_term_code as "endTermCode", p.end_term_text as "endTermText",
   p.payment_term_code as "paymentTermCode", p.payment_term_text as "paymentTermText", p.contract_status as "contractStatus",
-  p.insurer_name as "insurerName", p.riders, p.version, p.deleted_at::text as "deletedAt",
+  p.keep_status as "keepStatus", p.insurer_name as "insurerName", p.riders, p.version, p.deleted_at::text as "deletedAt",
   (select json_build_object('fileId', f.id, 'mime', f.mime) from app.file_object f
     where f.id = p.certificate_file_id and f.deleted_at is null) as certificate,
   -- coalesce 로 한 번에 찾으면 RLS 때문에 인덱스를 못 타고 증권마다 고객 표를 다 읽는다
@@ -166,6 +171,11 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     });
     if (!v.ok) throw new HttpError(400, 'invalid_policy', v.issues.map((i) => `${i.field}: ${i.message}`).join(' / '));
     return v.value;
+  }
+  /** 신규 계약은 실적(계약일의 달·월 보험료)이 되므로 둘 다 있어야 한다(DB 검사 0078 과 같다) */
+  function checkNewContract(status: string, v: { contractDate: string | null; premiumKrw: number | null }) {
+    if (status === 'new' && (!v.contractDate || v.premiumKrw === null))
+      throw new HttpError(400, 'invalid_policy', '신규 계약은 계약일과 월 보험료를 넣어 주세요.');
   }
 
   return async (app) => {
@@ -338,13 +348,14 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const row = await run(req, async (tx) => {
           if (!(await visibleCustomer(tx, req.params.id))) throw notFound();
           const v = await validatePolicy(tx, req, { ...req.body, customerId: req.params.id });
+          checkNewContract(req.body.contractStatus, v);
           return rowsOf<PolicyRowOut>(
             await tx.execute(sql`with ins as (
                 insert into app.policy (tenant_id, customer_id, insurer_id, line, product_name, policy_number, contractor_customer_id, contractor_name,
-                  insured_customer_id, insured_name, premium_krw, contract_date, end_term_code, end_term_text, payment_term_code, payment_term_text, contract_status, insurer_name, riders)
+                  insured_customer_id, insured_name, premium_krw, contract_date, end_term_code, end_term_text, payment_term_code, payment_term_text, contract_status, keep_status, insurer_name, riders)
                 values (${req.tenant!.tenantId}, ${req.params.id}, ${v.insurerId}, ${v.line}::app.insurance_line, ${v.productName.trim()}, ${v.policyNumber},
                   ${v.contractorCustomerId}, ${v.contractorName}, ${v.insuredCustomerId}, ${v.insuredName}, ${v.premiumKrw}, ${v.contractDate}::date,
-                  ${v.endTermCode}, ${v.endTermText}, ${v.paymentTermCode}, ${v.paymentTermText}, ${req.body.contractStatus},
+                  ${v.endTermCode}, ${v.endTermText}, ${v.paymentTermCode}, ${v.paymentTermText}, ${req.body.contractStatus}, ${req.body.keepStatus ?? 'in_force'},
                   ${req.body.insurerName ?? null}, ${ridersJson(req.body.riders)}::jsonb)
                 returning *) select ${POLICY_COLS} from ins p`),
           )[0]!;
@@ -364,7 +375,7 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           // 계약 구분을 안 보내면 지금 값을 둔다(수정 화면이 이 칸을 모를 때 예정 보험이 기존으로 바뀌지 않게)
           body: PolicyFields.extend({
             version: z.number().int().positive(),
-            contractStatus: z.enum(['existing', 'planned']).optional(),
+            contractStatus: z.enum(POLICY_CONTRACT_STATUSES).optional(),
           }),
           response: { 200: PolicyOut },
         },
@@ -372,13 +383,15 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req) => {
         permit(req, 'policy.write', now());
         const row = await run(req, async (tx) => {
-          const cur = rowsOf<{ customerId: string; version: number }>(
+          const cur = rowsOf<{ customerId: string; version: number; contractStatus: string }>(
             await tx.execute(
-              sql`select customer_id as "customerId", version from app.policy where id = ${req.params.id} and deleted_at is null`,
+              sql`select customer_id as "customerId", version, contract_status as "contractStatus"
+                    from app.policy where id = ${req.params.id} and deleted_at is null`,
             ),
           )[0];
           if (!cur) throw new HttpError(404, 'not_found', '보험내역을 찾을 수 없습니다.');
           const v = await validatePolicy(tx, req, { ...req.body, customerId: cur.customerId }, req.params.id);
+          checkNewContract(req.body.contractStatus ?? cur.contractStatus, v);
           const r = rowsOf<PolicyRowOut>(
             await tx.execute(sql`with up as (
                 update app.policy set insurer_id = ${v.insurerId}, line = ${v.line}::app.insurance_line, product_name = ${v.productName.trim()},
@@ -387,6 +400,7 @@ export function customerRecordRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                   contract_date = ${v.contractDate}::date, end_term_code = ${v.endTermCode}, end_term_text = ${v.endTermText},
                   payment_term_code = ${v.paymentTermCode}, payment_term_text = ${v.paymentTermText},
                   contract_status = coalesce(${req.body.contractStatus ?? null}, contract_status),
+                  keep_status = coalesce(${req.body.keepStatus ?? null}, keep_status),
                   insurer_name = ${req.body.insurerName === undefined ? sql`insurer_name` : sql`${req.body.insurerName}`},
                   riders = ${req.body.riders === undefined ? sql`riders` : sql`${ridersJson(req.body.riders)}::jsonb`}
                 where id = ${req.params.id} and version = ${req.body.version} and deleted_at is null returning *) select ${POLICY_COLS} from up p`),

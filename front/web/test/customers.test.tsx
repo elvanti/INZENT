@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { ToastProvider } from '@inzent/ui';
@@ -242,7 +242,7 @@ describe('고객 부가 기록', () => {
 
   it('보험료가 없는 증권에 월 보험료를 넣어 저장하면 카드와 합계에 바로 들어간다', async () => {
     signedIn();
-    const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '가나 종신보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, certificate: null, contractStatus: 'existing', insurerName: null, riders: null, status: 'unknown', maturityDate: null, maturingSoon: false };
+    const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '가나 종신보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, certificate: null, contractStatus: 'existing', keepStatus: 'in_force', insurerName: null, riders: null, status: 'unknown', maturityDate: null, maturingSoon: false };
     let policy: Record<string, unknown> = { ...base, premiumKrw: null, version: 1 };
     const other = { ...base, id: 'p2', productName: '다라 건강보험', premiumKrw: 30000, version: 1 };
     const api = fakeApi({
@@ -269,7 +269,7 @@ describe('고객 부가 기록', () => {
 
   it('0원 보험료는 없는 것과 다르다: 0원으로 보이고, 고칠 때 0이 채워지고 비워 저장하면 null 로 지운다', async () => {
     signedIn();
-    const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '가나 종신보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, certificate: null, contractStatus: 'existing', insurerName: null, riders: null, status: 'unknown', maturityDate: null, maturingSoon: false };
+    const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '가나 종신보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, certificate: null, contractStatus: 'existing', keepStatus: 'in_force', insurerName: null, riders: null, status: 'unknown', maturityDate: null, maturingSoon: false };
     let policy: Record<string, unknown> = { ...base, premiumKrw: 0, version: 1 };
     const api = fakeApi({
       [`GET /v1/customers/${C1}`]: () => [200, detail()],
@@ -298,7 +298,7 @@ describe('고객 부가 기록', () => {
       [`GET /v1/customers/${C1}`]: () => [200, detail()],
       'GET /v1/me/features': () => [200, { features: {} }],
       [`GET /v1/customers/${C1}/policies`]: () => [200, { items: policies }],
-      [`POST /v1/customers/${C1}/policies`]: (b) => ((policies = [{ id: 'p9', customerId: C1, version: 1, maturingSoon: false, premiumKrw: (b as { premium: number }).premium, certificate: null, line: null, ...(b as object) }]), [201, policies[0]]),
+      [`POST /v1/customers/${C1}/policies`]: (b) => ((policies = [{ id: 'p9', customerId: C1, version: 1, maturingSoon: false, premiumKrw: (b as { premium: number }).premium, certificate: null, line: null, keepStatus: 'in_force', ...(b as object) }]), [201, policies[0]]),
     });
     renderApp(`/customers/${C1}`);
     fireEvent.click(await screen.findByRole('button', { name: '증권 글 붙여 넣기' }));
@@ -677,7 +677,7 @@ describe('LinkButton 고객 바꾸기', () => {
 
 describe('증권 파일(FN-061)', () => {
   const FILE = '99999999-9999-4999-8999-999999999999';
-  const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '건강보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, premiumKrw: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, status: 'active', maturityDate: null, maturingSoon: false, contractStatus: 'existing' };
+  const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '건강보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, premiumKrw: null, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, status: 'active', maturityDate: null, maturingSoon: false, contractStatus: 'existing', keepStatus: 'in_force' };
   it('이 기기에서 암호화해 올리고 연결 → 받기는 복호화해 저장 → 떼기', async () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
@@ -731,9 +731,13 @@ describe('증권 파일(FN-061)', () => {
     });
     renderApp(`/customers/${C1}`);
     expect(await screen.findByText('증권 있음')).toBeTruthy();
-    // 기존 보험·계약 예정 보험을 나눠 증권 1건당 카드 1장(2026-11-26)
+    // 기존 보험·신규 제안을 나눠 증권 1건당 카드 1장(2026-11-26, 0078)
     expect(within(screen.getByRole('list', { name: '기존 보험 목록' })).getByRole('listitem', { name: '건강보험 증권' })).toBeTruthy();
-    expect(within(screen.getByRole('list', { name: '계약 예정인 보험 목록' })).getByRole('listitem', { name: '암보험 증권' })).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: '신규 제안 목록' })).getByRole('listitem', { name: '암보험 증권' })).toBeTruthy();
+    // 쓸 수 없으면 상태는 표시만, 제안의 [계약 완료]도 없다
+    expect(within(screen.getByRole('listitem', { name: '건강보험 증권' })).getByText('유지')).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: '건강보험 상태' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '암보험 계약 완료' })).toBeNull();
     expect(screen.queryByRole('button', { name: '건강보험 증권 받기' })).toBeNull();
     expect(screen.queryByRole('button', { name: '건강보험 증권 떼기' })).toBeNull();
     expect(screen.queryByLabelText('암보험 증권 올리기')).toBeNull();
@@ -769,5 +773,59 @@ describe('동의', () => {
     const row = (await screen.findByText('개인정보 동의')).parentElement!;
     expect(await within(row).findByText('동의 전')).toBeTruthy();
     expect(within(row).getByText(/미청구 조회 링크를 보내면 고객이 링크에서 동의합니다/)).toBeTruthy();
+  });
+});
+
+describe('신규 계약 = 실적(0078)', () => {
+  const base = { id: 'p1', customerId: C1, insurerId: null, line: null, productName: '건강보험', policyNumber: null, contractorCustomerId: C1, contractorName: null, insuredCustomerId: C1, insuredName: null, premiumKrw: 40000, contractDate: null, endTermCode: null, endTermText: null, paymentTermCode: null, paymentTermText: null, status: 'active', maturityDate: null, maturingSoon: false, contractStatus: 'existing', keepStatus: 'in_force', certificate: null, insurerName: null, riders: null, version: 1 };
+  const setup = (items: object[]) => {
+    signedIn();
+    let list = items as Record<string, unknown>[];
+    return fakeApi({
+      [`GET /v1/customers/${C1}`]: () => [200, detail()],
+      'GET /v1/me/features': () => [200, { features: {} }],
+      [`GET /v1/customers/${C1}/policies`]: () => [200, { items: list, monthlyPremiumKrw: 0, unknownCount: 0 }],
+      'PATCH /v1/policies/p1': (b) => ((list = list.map((p) => (p.id === 'p1' ? { ...p, ...(b as object), version: 2 } : p))), [200, list[0]]),
+      [`POST /v1/customers/${C1}/policies`]: (b) => [201, { ...base, id: 'p9', ...(b as object) }],
+    });
+  };
+
+  it('카드 상태를 실효로 바꾸면 그 칸만 바꿔 보낸다', async () => {
+    const api = setup([base]);
+    renderApp(`/customers/${C1}`);
+    const select = (await screen.findByRole('combobox', { name: '건강보험 상태' })) as HTMLSelectElement;
+    expect(select.value).toBe('in_force');
+    fireEvent.change(select, { target: { value: '' } });
+    expect(api.calls.some((c) => c.key === 'PATCH /v1/policies/p1')).toBe(false);
+    fireEvent.change(select, { target: { value: 'lapsed' } });
+    await waitFor(() => expect(api.calls.find((c) => c.key === 'PATCH /v1/policies/p1')?.body).toMatchObject({ version: 1, keepStatus: 'lapsed', contractStatus: 'existing', premium: 40000 }));
+  });
+
+  it('제안의 [계약 완료]는 신규 계약으로 바꾸고 계약일이 없으면 오늘로, 보험료가 없으면 막는다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T16:00:00Z')); // KST 12월 16일 01시
+    onTestFinished(() => void vi.useRealTimers());
+    const api = setup([{ ...base, contractStatus: 'planned' }, { ...base, id: 'p2', productName: '암보험', premiumKrw: null, contractStatus: 'planned' }]);
+    renderApp(`/customers/${C1}`);
+    fireEvent.click(await screen.findByRole('button', { name: '암보험 계약 완료' }));
+    expect(await screen.findByText('신규 계약은 계약일과 월 보험료를 넣어 주세요.')).toBeTruthy();
+    expect(api.calls.some((c) => c.key.startsWith('PATCH'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '건강보험 계약 완료' }));
+    await waitFor(() => expect(api.calls.find((c) => c.key === 'PATCH /v1/policies/p1')?.body).toMatchObject({ contractStatus: 'new', contractDate: '2026-12-16', premium: 40000 }));
+    expect(await within(await screen.findByRole('list', { name: '신규 계약 목록' })).findByRole('listitem', { name: '건강보험 증권' })).toBeTruthy();
+  });
+
+  it('신규 계약으로 추가하려면 계약일·월 보험료가 있어야 한다', async () => {
+    const api = setup([]);
+    renderApp(`/customers/${C1}`);
+    fireEvent.click(await screen.findByRole('button', { name: '증권 추가' }));
+    fireEvent.click(screen.getByRole('radio', { name: '신규 계약(내 실적)' }));
+    type(/^상품명/, '새 건강보험');
+    type(/^월 보험료/, '55,000');
+    fireEvent.click(screen.getByRole('button', { name: '계약 저장' }));
+    expect(await screen.findByText('신규 계약은 계약일과 월 보험료를 넣어 주세요.')).toBeTruthy();
+    type(/^계약일/, '2026-12-03');
+    fireEvent.click(screen.getByRole('button', { name: '계약 저장' }));
+    await waitFor(() => expect(api.calls.find((c) => c.key === `POST /v1/customers/${C1}/policies`)?.body).toMatchObject({ contractStatus: 'new', premium: 55000, contractDate: '2026-12-03' }));
   });
 });

@@ -5850,7 +5850,11 @@
                           },
                           "contractStatus": {
                             "type": "string",
-                            "enum": ["existing", "planned"]
+                            "enum": ["existing", "planned", "new"]
+                          },
+                          "keepStatus": {
+                            "type": "string",
+                            "enum": ["in_force", "lapsed", "terminated"]
                           },
                           "insurerName": {
                             "type": ["string", "null"]
@@ -5935,6 +5939,7 @@
                           "paymentTermText",
                           "certificate",
                           "contractStatus",
+                          "keepStatus",
                           "insurerName",
                           "riders",
                           "version",
@@ -6059,7 +6064,11 @@
                   "contractStatus": {
                     "default": "existing",
                     "type": "string",
-                    "enum": ["existing", "planned"]
+                    "enum": ["existing", "planned", "new"]
+                  },
+                  "keepStatus": {
+                    "type": "string",
+                    "enum": ["in_force", "lapsed", "terminated"]
                   },
                   "insurerName": {
                     "anyOf": [
@@ -6257,7 +6266,11 @@
                     },
                     "contractStatus": {
                       "type": "string",
-                      "enum": ["existing", "planned"]
+                      "enum": ["existing", "planned", "new"]
+                    },
+                    "keepStatus": {
+                      "type": "string",
+                      "enum": ["in_force", "lapsed", "terminated"]
                     },
                     "insurerName": {
                       "type": ["string", "null"]
@@ -6333,6 +6346,7 @@
                     "paymentTermText",
                     "certificate",
                     "contractStatus",
+                    "keepStatus",
                     "insurerName",
                     "riders",
                     "version"
@@ -6440,7 +6454,11 @@
                   },
                   "contractStatus": {
                     "type": "string",
-                    "enum": ["existing", "planned"]
+                    "enum": ["existing", "planned", "new"]
+                  },
+                  "keepStatus": {
+                    "type": "string",
+                    "enum": ["in_force", "lapsed", "terminated"]
                   },
                   "insurerName": {
                     "anyOf": [
@@ -6643,7 +6661,11 @@
                     },
                     "contractStatus": {
                       "type": "string",
-                      "enum": ["existing", "planned"]
+                      "enum": ["existing", "planned", "new"]
+                    },
+                    "keepStatus": {
+                      "type": "string",
+                      "enum": ["in_force", "lapsed", "terminated"]
                     },
                     "insurerName": {
                       "type": ["string", "null"]
@@ -6719,6 +6741,7 @@
                     "paymentTermText",
                     "certificate",
                     "contractStatus",
+                    "keepStatus",
                     "insurerName",
                     "riders",
                     "version"
@@ -6918,7 +6941,11 @@
                     },
                     "contractStatus": {
                       "type": "string",
-                      "enum": ["existing", "planned"]
+                      "enum": ["existing", "planned", "new"]
+                    },
+                    "keepStatus": {
+                      "type": "string",
+                      "enum": ["in_force", "lapsed", "terminated"]
                     },
                     "insurerName": {
                       "type": ["string", "null"]
@@ -6994,6 +7021,7 @@
                     "paymentTermText",
                     "certificate",
                     "contractStatus",
+                    "keepStatus",
                     "insurerName",
                     "riders",
                     "version"
@@ -7707,530 +7735,6 @@
         }
       }
     },
-    "/v1/sales-contracts": {
-      "get": {
-        "operationId": "listSalesContracts",
-        "tags": ["sales"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "query",
-            "name": "plannerUserId",
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                          },
-                          "tenantId": {
-                            "type": "string",
-                            "format": "uuid",
-                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                          },
-                          "plannerUserId": {
-                            "type": "string",
-                            "format": "uuid",
-                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                          },
-                          "customerId": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid",
-                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "customerName": {
-                            "type": ["string", "null"]
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": ["planned", "dropped", "in_force", "lapsed", "terminated"]
-                          },
-                          "monthlyPremium": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "expectedDate": {
-                            "type": ["string", "null"]
-                          },
-                          "contractDate": {
-                            "type": ["string", "null"]
-                          },
-                          "firstPaidDate": {
-                            "type": ["string", "null"]
-                          },
-                          "paidInstallments": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "insurerName": {
-                            "type": ["string", "null"]
-                          },
-                          "productName": {
-                            "type": ["string", "null"]
-                          },
-                          "version": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "tenantId",
-                          "plannerUserId",
-                          "customerId",
-                          "customerName",
-                          "status",
-                          "monthlyPremium",
-                          "expectedDate",
-                          "contractDate",
-                          "firstPaidDate",
-                          "paidInstallments",
-                          "insurerName",
-                          "productName",
-                          "version"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": ["items"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "createSalesContract",
-        "tags": ["sales"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "plannerUserId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "customerId": {
-                    "default": null,
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": ["planned", "dropped", "in_force", "lapsed", "terminated"]
-                  },
-                  "monthlyPremium": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 100000000
-                  },
-                  "expectedDate": {
-                    "default": null,
-                    "type": ["string", "null"]
-                  },
-                  "contractDate": {
-                    "default": null,
-                    "type": ["string", "null"]
-                  },
-                  "firstPaidDate": {
-                    "default": null,
-                    "type": ["string", "null"]
-                  },
-                  "paidInstallments": {
-                    "default": 0,
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 1200
-                  },
-                  "insurerName": {
-                    "default": null,
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "productName": {
-                    "default": null,
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": ["status", "monthlyPremium"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    },
-                    "tenantId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    },
-                    "plannerUserId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    },
-                    "customerId": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "customerName": {
-                      "type": ["string", "null"]
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": ["planned", "dropped", "in_force", "lapsed", "terminated"]
-                    },
-                    "monthlyPremium": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "expectedDate": {
-                      "type": ["string", "null"]
-                    },
-                    "contractDate": {
-                      "type": ["string", "null"]
-                    },
-                    "firstPaidDate": {
-                      "type": ["string", "null"]
-                    },
-                    "paidInstallments": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "insurerName": {
-                      "type": ["string", "null"]
-                    },
-                    "productName": {
-                      "type": ["string", "null"]
-                    },
-                    "version": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "tenantId",
-                    "plannerUserId",
-                    "customerId",
-                    "customerName",
-                    "status",
-                    "monthlyPremium",
-                    "expectedDate",
-                    "contractDate",
-                    "firstPaidDate",
-                    "paidInstallments",
-                    "insurerName",
-                    "productName",
-                    "version"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sales-contracts/{id}": {
-      "patch": {
-        "operationId": "updateSalesContract",
-        "tags": ["sales"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "customerId": {
-                    "default": null,
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": ["planned", "dropped", "in_force", "lapsed", "terminated"]
-                  },
-                  "monthlyPremium": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 100000000
-                  },
-                  "expectedDate": {
-                    "default": null,
-                    "type": ["string", "null"]
-                  },
-                  "contractDate": {
-                    "default": null,
-                    "type": ["string", "null"]
-                  },
-                  "firstPaidDate": {
-                    "default": null,
-                    "type": ["string", "null"]
-                  },
-                  "paidInstallments": {
-                    "default": 0,
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 1200
-                  },
-                  "insurerName": {
-                    "default": null,
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "productName": {
-                    "default": null,
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "version": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": ["status", "monthlyPremium", "version"]
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    },
-                    "tenantId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    },
-                    "plannerUserId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    },
-                    "customerId": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "customerName": {
-                      "type": ["string", "null"]
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": ["planned", "dropped", "in_force", "lapsed", "terminated"]
-                    },
-                    "monthlyPremium": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "expectedDate": {
-                      "type": ["string", "null"]
-                    },
-                    "contractDate": {
-                      "type": ["string", "null"]
-                    },
-                    "firstPaidDate": {
-                      "type": ["string", "null"]
-                    },
-                    "paidInstallments": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "insurerName": {
-                      "type": ["string", "null"]
-                    },
-                    "productName": {
-                      "type": ["string", "null"]
-                    },
-                    "version": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "tenantId",
-                    "plannerUserId",
-                    "customerId",
-                    "customerName",
-                    "status",
-                    "monthlyPremium",
-                    "expectedDate",
-                    "contractDate",
-                    "firstPaidDate",
-                    "paidInstallments",
-                    "insurerName",
-                    "productName",
-                    "version"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteSalesContract",
-        "tags": ["sales"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
     "/v1/schedule/sources": {
       "get": {
         "operationId": "getScheduleSources",
@@ -8549,54 +8053,40 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "customerId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
                           "status": {
                             "type": "string",
-                            "enum": ["planned", "dropped", "in_force", "lapsed", "terminated"]
+                            "enum": ["in_force", "lapsed", "terminated"]
                           },
                           "monthlyPremium": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
-                          "expectedDate": {
-                            "type": ["string", "null"]
-                          },
                           "contractDate": {
-                            "type": ["string", "null"]
-                          },
-                          "firstPaidDate": {
-                            "type": ["string", "null"]
-                          },
-                          "paidInstallments": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "type": "string"
                           },
                           "insurerName": {
                             "type": ["string", "null"]
                           },
                           "productName": {
-                            "type": ["string", "null"]
-                          },
-                          "version": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "type": "string"
                           }
                         },
                         "required": [
                           "id",
                           "tenantId",
                           "plannerUserId",
+                          "customerId",
                           "status",
                           "monthlyPremium",
-                          "expectedDate",
                           "contractDate",
-                          "firstPaidDate",
-                          "paidInstallments",
                           "insurerName",
-                          "productName",
-                          "version"
+                          "productName"
                         ],
                         "additionalProperties": false
                       }
@@ -8624,9 +8114,75 @@
                         "required": ["userId", "month", "premium"],
                         "additionalProperties": false
                       }
+                    },
+                    "team": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "lead": {
+                              "type": "boolean"
+                            },
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "userId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "month": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                                  },
+                                  "count": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "premium": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "lostCount": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": ["userId", "month", "count", "premium", "lostCount"],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["id", "name", "lead", "rows"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
-                  "required": ["members", "teams", "assignedPlannerIds", "contracts", "targets"],
+                  "required": ["members", "teams", "assignedPlannerIds", "contracts", "targets", "team"],
                   "additionalProperties": false
                 }
               }

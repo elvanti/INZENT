@@ -34,7 +34,13 @@ const api = generatedApi.enhanceEndpoints({
         { type: 'Policy', id: 'LIST' },
       ],
     },
-    createPolicy: { invalidatesTags: (_r, _e, a) => [{ type: 'Policy', id: a.id }] },
+    // 새 증권이 신규 계약이면 실적(sales getPerformanceSources, Policy LIST)도 바뀐다
+    createPolicy: {
+      invalidatesTags: (_r, _e, a) => [
+        { type: 'Policy', id: a.id },
+        { type: 'Policy', id: 'LIST' },
+      ],
+    },
     // 잃은 키의 증권을 바꾸면 서버가 재입력 표시를 닫는다(FN-057). 고객 id를 모르므로 LIST
     setPolicyCertificate: {
       invalidatesTags: [{ type: 'Policy', id: 'LIST' }],

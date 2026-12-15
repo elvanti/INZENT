@@ -10,7 +10,7 @@ const TABS = ['consultations', 'schedule', 'performance'] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (v: string | null): v is Tab => (TABS as readonly (string | null)[]).includes(v);
 
-/** 내 페이지(/my): 이달 요약·챙길 일과 상담 기록·일정·실적·유지율 탭(?tab=) */
+/** 내 페이지(/my): 이달 요약·챙길 일과 상담 기록·일정·실적 탭(?tab=) */
 export function MyPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
@@ -30,7 +30,7 @@ export function MyPage() {
           items={[
             { value: 'consultations', label: '상담 기록', content: <ConsultationsTab /> },
             { value: 'schedule', label: '일정', content: <ScheduleTab /> },
-            { value: 'performance', label: '실적·유지율', content: <PerformanceTab /> },
+            { value: 'performance', label: '실적', content: <PerformanceTab /> },
           ]}
         />
       </div>

@@ -63,7 +63,9 @@ export interface SavedPolicyLike {
   premiumKrw: number | null;
   contractDate: string | null;
   paymentTermText?: string | null;
-  contractStatus: 'existing' | 'planned';
+  contractStatus: 'existing' | 'planned' | 'new';
+  /** 0078: 유지·실효·해지 */
+  keepStatus: 'in_force' | 'lapsed' | 'terminated';
   riders?: { name: string; category: string | null; amountKrw: number | null }[] | null;
 }
 
@@ -71,7 +73,7 @@ const sameName = (a: string) => a.replace(/\s+/g, '').replace(/^\(무\)|무배�
 
 /**
  * [가입내역] 보장분석(2026-12-11 사용자 요청: 보장분석 탭을 없애고 가입내역 안에서): 고객 링크 조회 계약 + 저장한 증권 카드.
- * 저장한 카드는 특약이 있는 기존 보험만 넣는다(계약 예정·특약 없는 손 입력은 뺀다).
+ * 저장한 카드는 특약이 있고 유지 중인 기존 보험·신규 계약만 넣는다(신규 제안·실효·해지·특약 없는 손 입력은 뺀다).
  * 같은 상품이 링크 조회에도 있으면 저장 카드는 빼서 두 번 더하지 않는다.
  */
 export function coverageContracts(
@@ -81,7 +83,13 @@ export function coverageContracts(
 ): InsuranceContract[] {
   const linkedNames = new Set((linked ?? []).filter((c) => c.active).map((c) => sameName(c.productName)));
   const fromSaved = saved
-    .filter((p) => p.contractStatus === 'existing' && p.riders?.length && !linkedNames.has(sameName(p.productName)))
+    .filter(
+      (p) =>
+        p.contractStatus !== 'planned' &&
+        p.keepStatus === 'in_force' &&
+        p.riders?.length &&
+        !linkedNames.has(sameName(p.productName)),
+    )
     .map((p): InsuranceContract => ({
       kind: 'flat',
       insurerName: p.insurerName ?? '',
