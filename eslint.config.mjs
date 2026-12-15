@@ -16,6 +16,8 @@ export default defineConfig(
     'review/',
     '.claude/',
     'front/design-tokens/tokens.ts',
+    // 받아 둔 외부 배포본(카카오 SDK). 내용을 바꾸지 않는다
+    'front/web/public/vendor/',
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,

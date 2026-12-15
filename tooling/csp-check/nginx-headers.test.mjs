@@ -22,7 +22,7 @@ describe('저장소의 security-headers.conf', () => {
         .map(([k, v]) => [k, v.replace(' {API_ORIGIN}', '')]),
     );
     expect(headers).toEqual(want);
-    expect(headers['Content-Security-Policy']).toContain("connect-src 'self';");
+    expect(headers['Content-Security-Policy']).toContain("connect-src 'self' https://kapi.kakao.com;");
     expect(headers['Content-Security-Policy']).toContain("style-src 'self';");
     expect(headers['Content-Security-Policy']).not.toMatch(/unsafe-|\{API_ORIGIN\}/);
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
@@ -69,7 +69,7 @@ describe('생성기 입력 검사', () => {
   it('$ 로 시작하는 키는 건너뛰고 {API_ORIGIN}은 앞 공백까지 지운다', () => {
     const out = renderNginxHeaders({ $comment: 'x', 'Content-Security-Policy': source['Content-Security-Policy'] });
     expect(out).not.toContain('comment');
-    expect(out).toContain("connect-src 'self'; manifest-src");
+    expect(out).toContain("connect-src 'self' https://kapi.kakao.com; manifest-src");
   });
   it.each([
     [{ 'X-A': 'a"b' }, /넣을 수 없는 문자/],

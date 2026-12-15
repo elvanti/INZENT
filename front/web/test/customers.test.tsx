@@ -376,10 +376,12 @@ describe('미청구 조회 링크', () => {
     // 휴대폰처럼 공유 기능이 있으면 공유 창으로 보낸다
     const share = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'userAgentData', { value: { mobile: true }, configurable: true });
     fireEvent.click(within(dialog).getByRole('button', { name: '카카오톡으로 보내기' }));
     expect(await within(dialog).findByText(/공유 창에서 카카오톡을 골라/)).toBeTruthy();
     expect(share.mock.calls[0]![0].text).toContain('https://example.test/u#tok');
     delete (navigator as { share?: unknown }).share;
+    delete (navigator as { userAgentData?: unknown }).userAgentData;
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     fireEvent.click(within(header).getByRole('button', { name: '링크 만들기' }));
     const again = await screen.findByRole('dialog', { name: '조회 링크' });

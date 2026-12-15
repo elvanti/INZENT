@@ -1,9 +1,9 @@
 {
-  "$comment": "웹 앱 보안 헤더의 단일 원천(TASK-097). nginx 이미지(front/nginx, R51)·로컬 미리보기가 이 값을 쓰고(Vercel 배포는 미정), tooling/csp-check가 CI에서 검사한다. {API_ORIGIN}은 같은 출처 프록시(D-043)인 nginx·개발·미리보기에서는 비운다(tooling/csp-check/api-origin.mjs). API를 다른 오리진에 두는 배포(예: Vercel)를 고르면 그 오리진(예: https://api.<도메인>)으로 바꾼다.",
-  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' {API_ORIGIN}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests",
-  "Referrer-Policy": "no-referrer",
+  "$comment": "웹 앱 보안 헤더의 단일 원천(TASK-097). nginx 이미지(front/nginx, R51)·로컬 미리보기가 이 값을 쓰고(Vercel 배포는 미정), tooling/csp-check가 CI에서 검사한다. {API_ORIGIN}은 같은 출처 프록시(D-043)인 nginx·개발·미리보기에서는 비운다(tooling/csp-check/api-origin.mjs). API를 다른 오리진에 두는 배포(예: Vercel)를 고르면 그 오리진(예: https://api.<도메인>)으로 바꾼다. 카카오톡 공유(2026-12-15 사용자 결정): connect-src kapi.kakao.com(휴대폰 템플릿 확인)·form-action sharer.kakao.com(PC 팝업)만 연다. PC 팝업에 폼을 보내려면 열린 창을 이름으로 찾아야 해 COOP 는 same-origin-allow-popups. 카카오가 등록 도메인을 요청 출처로 확인하므로 Referrer-Policy 는 strict-origin(https 끼리 도메인만 보내고 경로와 # 뒤 토큰은 보내지 않는다).",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' {API_ORIGIN} https://kapi.kakao.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self' https://sharer.kakao.com; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests",
+  "Referrer-Policy": "strict-origin",
   "X-Content-Type-Options": "nosniff",
-  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
   "Permissions-Policy": "camera=(self), geolocation=(self), microphone=(), payment=(), usb=()",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains"
 }

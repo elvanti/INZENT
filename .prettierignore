@@ -23,3 +23,6 @@ front/design-tokens/tokens.json
 
 # 빌드 산출물
 dist/
+
+# 받아 둔 외부 배포본(카카오 SDK). 내용을 바꾸지 않는다
+front/web/public/vendor/

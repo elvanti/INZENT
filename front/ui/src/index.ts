@@ -36,4 +36,4 @@ export { FileDropzone } from './molecules/file-dropzone';
 export type { FileDropzoneProps, FileDropzoneItem } from './molecules/file-dropzone';
 export { CustomerCombobox } from './molecules/customer-combobox';
 export type { CustomerComboboxProps, CustomerComboboxItem } from './molecules/customer-combobox';
-export { LinkShare, smsHref, type LinkShareProps } from './molecules/link-share';
+export { LinkShare, isMobileBrowser, smsHref, type LinkShareProps } from './molecules/link-share';

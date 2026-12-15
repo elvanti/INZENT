@@ -376,9 +376,9 @@ describe('첨부', () => {
 
 describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
   const nav = navigator as unknown as Record<string, unknown>;
-  const orig = { clipboard: Object.getOwnPropertyDescriptor(navigator, 'clipboard'), share: Object.getOwnPropertyDescriptor(navigator, 'share') };
+  const orig = { clipboard: Object.getOwnPropertyDescriptor(navigator, 'clipboard'), share: Object.getOwnPropertyDescriptor(navigator, 'share'), userAgentData: Object.getOwnPropertyDescriptor(navigator, 'userAgentData') };
   afterEach(() => {
-    for (const k of ['clipboard', 'share'] as const) {
+    for (const k of ['clipboard', 'share', 'userAgentData'] as const) {
       const d = orig[k];
       if (d) Object.defineProperty(navigator, k, d);
       else delete nav[k];
@@ -418,9 +418,10 @@ describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
   });
 
   // 2026-12-15 사용자 요청: 고객에게 카카오톡·문자로 보낸다
-  it('카카오톡: 공유 창이 있으면 안내문+링크를 공유하고, 닫으면(AbortError) 아무것도 하지 않는다', async () => {
+  it('카카오톡(휴대폰): 공유 창이 있으면 안내문+링크를 공유하고, 닫으면(AbortError) 아무것도 하지 않는다', async () => {
     const share = vi.fn().mockRejectedValueOnce(new DOMException('x', 'AbortError')).mockResolvedValueOnce(undefined);
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'userAgentData', { value: { mobile: true }, configurable: true });
     setup();
     await issue();
     fireEvent.click(screen.getByRole('button', { name: '카카오톡으로 보내기' }));
@@ -429,6 +430,21 @@ describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
     expect(share.mock.calls[0]![0].text.endsWith(LINK)).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: '카카오톡으로 보내기' }));
     expect((await screen.findByRole('status')).textContent).toContain('공유 창에서 카카오톡을 골라');
+  });
+
+  // 2026-12-15 사용자 제보: PC 크롬에서 누르면 Windows 공유 창(카카오톡 없음)이 떠서 카톡이 안 열렸다
+  it('카카오톡(PC): 카카오 공유 키가 없으면 Windows 공유 창을 띄우지 않고 안내문을 복사한다', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'userAgentData', { value: { mobile: false }, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    setup();
+    await issue();
+    fireEvent.click(screen.getByRole('button', { name: '카카오톡으로 보내기' }));
+    expect((await screen.findByRole('status')).textContent).toContain('카카오톡에서 고객 채팅방을 열고 붙여 넣어');
+    expect(share).not.toHaveBeenCalled();
+    expect(writeText.mock.calls[0]![0].endsWith(LINK)).toBe(true);
   });
 
   it('문자: 피보험 고객 번호와 안내문을 채운 문자 앱 주소를 연다', async () => {

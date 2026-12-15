@@ -6,6 +6,7 @@ import { errorOf } from '../../../platform/api/errors';
 import { CouponLine } from '../../coupons';
 import { useIssueUnclaimedLinkMutation, useListUnclaimedLinksQuery, useRevokeUnclaimedLinkMutation } from '../api';
 import { generatedApi } from '../../../platform/api/generated';
+import { preloadKakao, shareLinkToKakao } from '../../../platform/kakao';
 
 const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   pending: { label: '고객 확인 대기', tone: 'info' },
@@ -50,6 +51,7 @@ export function LinkButton({ customerId }: { customerId: string }) {
   const start = async () => {
     setError(null);
     setDialog(true);
+    preloadKakao();
     if (open) return;
     // 이 고객 목록을 받기 전에는 만들지 않는다(쓰는 중인 링크가 있는지 모른다)
     if (!listed) return setError(errorOf(links.error).message);
@@ -103,7 +105,20 @@ export function LinkButton({ customerId }: { customerId: string }) {
           ) : null}
           {shown ? (
             <div className={page.stack}>
-              <LinkShare link={shown} message={linkMessage(shown)} title="미청구 보험금 조회" phone={phone} />
+              <LinkShare
+                link={shown}
+                message={linkMessage(shown)}
+                title="미청구 보험금 조회"
+                phone={phone}
+                sendKakao={() =>
+                  shareLinkToKakao({
+                    link: shown,
+                    title: '보험 가입내역·미청구 보험금 조회',
+                    description:
+                      '담당 설계사가 보낸 조회 링크입니다. 눌러서 본인 확인 뒤 진행해 주세요. 72시간 동안 쓸 수 있습니다.',
+                  })
+                }
+              />
               <QrCode text={shown} toDataUrl={toDataUrl} alt="고객 조회 링크 QR" />
             </div>
           ) : open ? (

@@ -20,13 +20,25 @@ export type LinkShareProps = {
   title: string;
   /** 문자 받는 사람 번호. 없으면 문자 앱에서 고른다 */
   phone?: string | null;
+  /** 카카오톡 친구 고르기를 바로 연다(카카오 공유). 열었으면 true, 쓸 수 없으면 false → 공유 창·복사로 넘어간다 */
+  sendKakao?: () => Promise<boolean>;
 };
+
+/**
+ * 휴대폰 브라우저인지. PC 크롬·엣지에도 navigator.share 가 있지만 Windows 공유 창에는 카카오톡이 없어,
+ * 공유 창은 휴대폰에서만 쓴다(2026-12-15 사용자 제보: PC에서 눌러도 카톡이 안 뜬다)
+ */
+export function isMobileBrowser(nav: Navigator = navigator): boolean {
+  const data = (nav as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (data && typeof data.mobile === 'boolean') return data.mobile;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent);
+}
 
 /**
  * 고객에게 링크 보내기: 카카오톡(휴대폰은 공유 창, PC는 안내문 복사 → 채팅창에 붙여 넣기), 문자(문자 앱을 안내문이 채워진 채로 연다), 복사.
  * 카카오 SDK·문자 발송 업체 없이 설계사 기기의 앱으로 보낸다(외부 스크립트는 CSP가 막는다)
  */
-export function LinkShare({ link, message, title, phone }: LinkShareProps) {
+export function LinkShare({ link, message, title, phone, sendKakao }: LinkShareProps) {
   const [status, setStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
   const copy = async (text: string, done: string) => {
@@ -40,7 +52,11 @@ export function LinkShare({ link, message, title, phone }: LinkShareProps) {
 
   const toKakao = async () => {
     setStatus(null);
-    if (typeof navigator.share === 'function') {
+    if (sendKakao && (await sendKakao().catch(() => false))) {
+      setStatus({ tone: 'ok', text: '카카오톡에서 고객을 골라 보내 주세요.' });
+      return;
+    }
+    if (isMobileBrowser() && typeof navigator.share === 'function') {
       try {
         await navigator.share({ title, text: message });
         setStatus({ tone: 'ok', text: '공유 창에서 카카오톡을 골라 고객에게 보내 주세요.' });

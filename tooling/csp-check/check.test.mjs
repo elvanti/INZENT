@@ -13,6 +13,7 @@ function dist(files) {
   const d = mkdtempSync(join(tmpdir(), 'csp-'));
   dirs.push(d);
   mkdirSync(join(d, 'assets'));
+  mkdirSync(join(d, 'vendor', 'kakao'), { recursive: true });
   const base = {
     'index.html':
       '<html><head><script type="module" src="/assets/a.js"></script><link rel="stylesheet" href="/assets/a.css"></head><body></body></html>',
@@ -32,6 +33,9 @@ describe('CSP 정책', () => {
     ["script-src 'self' 'unsafe-eval'", /script-src/],
     ["script-src 'self' https://cdn.example.com", /script-src/],
     ["connect-src 'self' https://*.example.com", /connect-src/],
+    // 카카오톡 공유는 정확히 두 곳만(2026-12-15): 다른 카카오 도메인·다른 폼 대상은 실패
+    ["connect-src 'self' https://kauth.kakao.com", /connect-src/],
+    ["form-action 'self' https://example.com", /form-action/],
   ])('%s → 실패', (bad, re) => {
     const name = bad.split(' ')[0];
     const csp = POLICY.split(';')
@@ -54,6 +58,10 @@ describe('CSP 정책', () => {
 });
 
 describe('빌드 산출물', () => {
+  it('카카오 SDK 주소 문자열은 받아 둔 SDK 파일에서만 통과', () => {
+    expect(checkDist(dist({ 'vendor/kakao/kakao-2.8.5.min.js': 'x("https://kauth.kakao.com")' }))).toEqual([]);
+    expect(checkDist(dist({ 'assets/a.js': 'x("https://kauth.kakao.com")' })).join('\n')).toMatch(/외부 URL/);
+  });
   it('포털 데이터의 정확한 URL은 링크 전용으로 통과', () =>
     expect(checkDist(dist({ 'assets/a.js': 'x("https://www.klia.or.kr/")' }))).toEqual([]));
   it('pdf.worker의 정확한 XML 네임스페이스는 통과', () =>

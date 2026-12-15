@@ -75,6 +75,42 @@ ALLOWED_URL_STRINGS.push(
   })),
 );
 
+// 카카오톡 공유(2026-12-15 사용자 결정): SDK 는 받아 둔 사본(public/vendor/kakao)을 같은 출처에서 읽는다(script-src 'self' 그대로).
+// SDK 가 나가는 곳은 휴대폰 템플릿 확인(XHR)과 PC 공유 팝업(폼 POST) 두 곳뿐이라 CSP 는 그 둘만 연다.
+// SDK 파일 안의 다른 주소(로그인·인증·라이선스 등)는 부르지 않는 문자열이다 — 그 파일에서만, 실제 산출물에서 나온 정확한 값만 허용한다.
+export const KAKAO_CONNECT = 'https://kapi.kakao.com';
+export const KAKAO_FORM = 'https://sharer.kakao.com';
+const KAKAO_SDK_FILE = /^vendor\/kakao\/kakao-2\.8\.5\.min\.js$/;
+ALLOWED_URL_STRINGS.push(
+  ...[
+    'http://www.kakaocorp.com',
+    'https://accounts.kakao.com',
+    'https://apps.kakao.com',
+    'https://cert-sign-fe.kakao.com',
+    'https://developers.kakao.com',
+    'https://friend-picker.kakao.com',
+    'https://github.com/brix/crypto-js',
+    'https://github.com/html5crew/ua_parser',
+    'https://github.com/kakao/web2app',
+    'https://github.com/lodash/lodash',
+    'https://github.com/stefanpenner/es6-promise',
+    'https://itunes.apple.com/app/id',
+    'https://kakaonavi.kakao.com/launch/index.do',
+    'https://kapi.kakao.com',
+    'https://kauth.kakao.com',
+    'https://ocert.kakao.com',
+    'https://openjsf.org/',
+    'https://pf.kakao.com',
+    'https://sharer.kakao.com',
+    'https://talk-apps.kakao.com',
+    'https://www.apache.org/licenses/LICENSE-2.0',
+  ].map((exact) => ({
+    exact,
+    file: KAKAO_SDK_FILE,
+    why: '카카오 SDK 사본 안의 주소 문자열(공유 두 곳 밖은 부르지 않음)',
+  })),
+);
+
 // 보험사 포털·협회 공시실 링크는 link-allowlist.snapshot.json(정렬된 정확한 URL 목록)에 있는 것만 '링크 전용'으로 허용한다.
 // data.ts(packages/shared/src/insurer-portal/data.ts)에 새 URL이 생기면 스냅샷을 일부러 갱신해야 통과한다(리뷰 대상).
 // 사용자가 눌러 새 탭(target=_blank, rel=noopener noreferrer)으로 열 뿐 앱이 요청하지 않으므로, 이 허용은 CSP 헤더
@@ -155,7 +191,16 @@ export function checkPolicy(csp) {
   need('object-src', (v) => v.join(' ') === "'none'", "'none'이어야 한다");
   need('base-uri', (v) => ["'none'", "'self'"].includes(v.join(' ')), "'none' 또는 'self'");
   need('frame-ancestors', (v) => v.join(' ') === "'none'", "'none'이어야 한다(클릭재킹)");
-  need('connect-src', (v) => v.every((x) => x === "'self'" || x === API_ORIGIN_PLACEHOLDER), "'self'와 {API_ORIGIN}만");
+  need(
+    'connect-src',
+    (v) => v.every((x) => x === "'self'" || x === API_ORIGIN_PLACEHOLDER || x === KAKAO_CONNECT),
+    `'self'와 {API_ORIGIN}, 카카오톡 공유 ${KAKAO_CONNECT}만`,
+  );
+  need(
+    'form-action',
+    (v) => v.every((x) => x === "'self'" || x === KAKAO_FORM),
+    `'self'와 카카오톡 공유 ${KAKAO_FORM}만`,
+  );
   for (const [name, vals] of dirs)
     for (const v of vals)
       if (

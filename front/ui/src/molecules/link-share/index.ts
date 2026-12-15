@@ -1,1 +1,1 @@
-export { LinkShare, smsHref, type LinkShareProps } from './LinkShare';
+export { LinkShare, isMobileBrowser, smsHref, type LinkShareProps } from './LinkShare';
