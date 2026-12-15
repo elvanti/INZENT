@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { errorOf } from '../../../platform/api/errors';
 import { operationError } from '../../../platform/api/operationError';
 import { Link } from 'react-router';
 import { Button, Notice, Panel } from '@inzent/ui';
@@ -12,7 +13,8 @@ import { loadClaimFont } from './font';
 
 /**
  * 청구서 PDF 만들기(D-053 T2-4, FN-040): 서명이 끝난 청구에서 이 기기가 보험사별 청구서(첨부 포함)를 만들어 암호화 저장하고
- * 문서 준비(document_ready)로 바꾼다. 2단계 인증과 이 기기 키가 필요하다. 만든 PDF 평문은 화면 상태에도 남기지 않는다.
+ * 문서 준비(document_ready)로 바꾼다. 이 기기 키와 로그인 때 한 2단계 인증이면 된다(만들 때마다 다시 묻지 않는다, 2026-12-15 사용자 결정).
+ * 만든 PDF 평문은 화면 상태에도 남기지 않는다.
  */
 export function ClaimPdfPanel({
   claim,
@@ -33,12 +35,19 @@ export function ClaimPdfPanel({
 
   const make = async () => {
     setError(null);
-    if (!(await ensureStepUp())) return setError('청구서를 만들려면 2단계 인증이 필요합니다.');
     setBusy(true);
     try {
       // PDF 조립(pdf-lib·fontkit)은 이 버튼을 누를 때만 필요하다 — 별도 청크로 지연 로드해 초기 번들에서 뺀다.
       const { generateClaimDocuments } = await import('./flow');
-      setDone(await dispatch(generateClaimDocuments(claim, { loadFont })));
+      const run = () => dispatch(generateClaimDocuments(claim, { loadFont }));
+      try {
+        setDone(await run());
+      } catch (e) {
+        // 이 세션에 2단계 인증 기록이 아예 없을 때만 서버가 mfa_required 로 거절한다 → 본인 확인 뒤 한 번만 다시
+        if (errorOf(e).code !== 'mfa_required') throw e;
+        if (!(await ensureStepUp({ force: true }))) return setError('청구서를 만들려면 2단계 인증이 필요합니다.');
+        setDone(await run());
+      }
     } catch (e) {
       setError(operationError(e));
     } finally {

@@ -120,18 +120,25 @@ describe('민감 필드 끝-끝(브라우저 암호화 → 서버 저장 → 기
     expect((await t.pg.query(`select 1 from audit.audit_log where action = 'sensitive_fetch' and entity_id = $1`, [customerId])).rows).toHaveLength(1);
   });
 
-  it('문지기: MFA가 오래되면 주민번호는 빼고(rrnEnc null) 진료 메모만, 기기 없는 세션은 403 device_required', async () => {
+  it('문지기: MFA가 5분 지나도 로그인 때 2단계 인증을 했으면 주민번호·진료 메모를 싣는다(2026-12-15), 기기 없는 세션은 403 device_required', async () => {
     t.clock.now += 6 * 60_000;
     const stale = (await call('POST', `/devices/${P.deviceId}/use`, P.fresh)).json().accessToken; // 같은 mfa_at, 시간만 지남
-    // 2026-12-09 사용자 결정: 진료 메모·계좌는 재인증 없이, 주민번호는 최근 MFA가 있을 때만
+    // 2026-12-15 사용자 결정: 청구서 PDF 만들 때마다 재인증을 묻지 않는다 → 주민번호도 세션 MFA면 된다
     const r = await call('GET', `/customers/${customerId}/sensitive`, stale);
     expect(r.statusCode).toBe(200);
-    expect(r.json().rrnEnc).toBeNull();
-    // 같은 응답에 진료 메모 암호문과 그 래핑본은 실린다(이 기기로 풀면 원문)
-    const w = r.json().wraps[0];
-    expect(r.json().wraps).toHaveLength(1);
-    const dek = await unwrapDek({ alg: w.alg, enc: unb64(w.enc), wrappedDek: unb64(w.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId, dataKeyId: w.dataKeyId });
-    expect(new TextDecoder().decode(await decryptField(dek, { tenantId, fieldTypeId: 4 }, unb64(r.json().medicalNoteEnc)))).toBe(MEMO);
+    const open = async (fieldTypeId: number, enc: string) => {
+      for (const w of r.json().wraps) {
+        const dek = await unwrapDek({ alg: w.alg, enc: unb64(w.enc), wrappedDek: unb64(w.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId, dataKeyId: w.dataKeyId });
+        try {
+          return new TextDecoder().decode(await decryptField(dek, { tenantId, fieldTypeId }, unb64(enc)));
+        } catch {
+          /* 다른 래핑본 */
+        }
+      }
+      throw new Error('풀리지 않음');
+    };
+    expect(await open(1, r.json().rrnEnc)).toBe(RRN);
+    expect(await open(4, r.json().medicalNoteEnc)).toBe(MEMO);
     expect((await call('GET', `/customers/${customerId}/sensitive`, ownerToken)).json().error.code).toBe('device_required');
     t.clock.now += 30_000;
     P.fresh = (await call('POST', '/auth/totp/verify', stale, { code: totpAt(P.totp, totpStep(t.clock.now)) })).json().accessToken;

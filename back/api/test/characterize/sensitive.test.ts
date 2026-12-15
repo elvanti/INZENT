@@ -140,15 +140,19 @@ describe('getFileKey', () => {
     expect(await auditN('sensitive_fetch')).toBe(n + 1);
   });
 
-  it('오류: 없는 파일 404 not_found(audit 없음), 기기 없는 owner 403 device_required, MFA 오래되면 403 mfa_required', async () => {
+  it('오류: 없는 파일 404 not_found(audit 없음), 기기 없는 owner 403 device_required, MFA 오래되면 증권은 403 mfa_required·청구 첨부는 200(2026-12-15)', async () => {
+    const policy = (await fileOf('policy_certificate', new Uint8Array(32).fill(7))).id;
     const n = await auditN('sensitive_fetch');
     const r = await call('GET', `/files/${randomUUID()}/key`);
     expect([r.statusCode, r.json().error.code]).toEqual([404, 'not_found']);
     expect((await call('GET', `/files/${fileId}/key`, undefined, ownerToken)).json().error.code).toBe('device_required');
     t.clock.now += 6 * 60_000;
-    const m = await call('GET', `/files/${fileId}/key`);
+    const m = await call('GET', `/files/${policy}/key`);
     expect([m.statusCode, m.json().error.code]).toEqual([403, 'mfa_required']);
     expect(await auditN('sensitive_fetch')).toBe(n);
+    // 청구서 PDF 재료(청구 첨부·서명 이미지)는 로그인 때 2단계 인증이면 된다(2026-12-15 사용자 결정)
+    expect((await call('GET', `/files/${fileId}/key`)).statusCode).toBe(200);
+    expect(await auditN('sensitive_fetch')).toBe(n + 1);
     await stepUp();
   });
 });
@@ -248,6 +252,22 @@ async function documentedClaim() {
   const items = (await call('POST', `/claims/${id}/documents`, body)).json().items as { fileId: string }[];
   return { id, items, envs };
 }
+describe('청구서 PDF 경로의 2단계 인증(2026-12-15 사용자 결정)', () => {
+  it('MFA가 5분 지나도 로그인 때 인증했으면 청구 민감값·문서 등록·문서 준비가 mfa_required 로 막히지 않는다', async () => {
+    const id = await signedClaim();
+    const { body } = await makeDocs();
+    t.clock.now += 6 * 60_000;
+    expect((await call('GET', `/claims/${id}/sensitive-values`)).statusCode).toBe(200);
+    expect((await call('POST', `/claims/${id}/documents`, body)).statusCode).toBe(201);
+    const ready = await call('POST', `/claims/${id}/document-ready`);
+    expect([ready.statusCode, ready.json().error.code]).toEqual([409, 'documents_not_uploaded']);
+    // 서명 획 읽기(대면 서명 증빙)는 그대로 최근 5분
+    expect((await call('GET', `/claims/${claimId}/signatures/${sigId}/stroke`)).json().error.code).toBe('mfa_required');
+    // 시계를 되돌린다(stepUp 으로 또 당기면 첫 로그인 토큰이 만료돼 뒤 테스트가 깨진다)
+    t.clock.now -= 6 * 60_000;
+  });
+});
+
 describe('claimDocumentReady', () => {
   it('오류: 본문 업로드 전 409 documents_not_uploaded — 청구·대상 상태 불변(원자성), 없는 청구는 404 not_found', async () => {
     const { id } = await documentedClaim();

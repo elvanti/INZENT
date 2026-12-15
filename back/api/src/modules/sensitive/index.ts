@@ -70,8 +70,17 @@ export function claimValuesEncWrite(b64: string | null | undefined, dekId: strin
 }
 
 /** 고객 수정 SQL 에 끼우는 '저장된 주민번호 13자리 지우기' 조각(앞6·뒤1이 바뀌었을 때). 암호문 열 이름은 이 모듈에만 둔다(R9) */
-/** 세션 MFA(로그인 때 한 2단계 인증)로 키를 내주는 파일: 고객 링크 제출본·미청구 판정 */
-const UNCLAIMED_FILE_PURPOSES: ReadonlySet<string> = new Set(['unclaimed_input', 'unclaimed_decisions']);
+/** 세션 MFA(로그인 때 한 2단계 인증)로 키를 내주는 파일: 고객 링크 제출본·미청구 판정(2026-12-11),
+ *  청구서 PDF 만들기가 여는 서명 이미지·청구 첨부(2026-12-15 사용자 결정) */
+const SESSION_MFA_FILE_PURPOSES: ReadonlySet<string> = new Set([
+  'unclaimed_input',
+  'unclaimed_decisions',
+  'signature_image',
+  'claim_attachment',
+]);
+
+/** 로그인 때 2단계 인증을 했는지만 본다(최근 5분은 보지 않는다). 청구서 PDF 만들기 경로용(2026-12-15 사용자 결정) */
+const hasSessionMfa = (a: { mfa_at: number | null }) => a.mfa_at != null;
 
 const dataKeyConflict = () =>
   new HttpError(409, 'data_key_conflict', '이미 다른 내용으로 등록된 키입니다. 다시 시도해 주세요.');
@@ -632,10 +641,10 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
-        // 진료 메모는 재인증 없이(2026-12-09 사용자 결정), 주민번호는 최근 MFA가 있을 때만 싣는다(없으면 rrnEnc null)
-        const withRrn = isMfaFresh(a.mfa_at, now());
-        if (withRrn) permit(req, 'customer.sensitive.read', now());
-        else permitWithoutMfa(req);
+        // 진료 메모는 재인증 없이(2026-12-09 사용자 결정). 주민번호는 로그인 때 2단계 인증을 했으면 싣는다(없으면 rrnEnc null).
+        // 청구서 PDF 만들 때마다 다시 묻지 않기로 했다(2026-12-15 사용자 결정). 암호문은 등록 기기 키로만 풀린다
+        const withRrn = hasSessionMfa(a);
+        permitWithoutMfa(req);
         const out = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
           const row = rowsOf<{ rrn: Uint8Array | null; med: Uint8Array | null }>(
             await tx.execute(
@@ -703,7 +712,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const a = req.auth!;
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
         permit(req, 'claim.read', now());
-        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        // 청구서 PDF 만들기가 읽는다: 로그인 때 2단계 인증이면 된다(2026-12-15 사용자 결정)
+        if (!hasSessionMfa(a)) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         const out = await deps.db.crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
           const c = rowsOf<{ v: Uint8Array | null }>(
             await tx.execute(
@@ -776,9 +786,9 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                                    from app.file_object f join app.data_key_wrap w on w.data_key_id = f.data_key_id
                                   where f.id = ${req.params.id} and f.deleted_at is null`),
           )[0];
-          // 고객 링크 제출본·판정(고객 상세 탭이 열 때마다 읽는다)은 로그인 때 2단계 인증을 했으면 된다(2026-12-11 사용자 결정).
-          // 그 밖의 파일(증권·청구 첨부·청구서)은 그대로 최근 5분 MFA
-          const sessionMfa = r && UNCLAIMED_FILE_PURPOSES.has(r.purpose) && a.mfa_at != null;
+          // 고객 링크 제출본·판정(2026-12-11)과 청구서 PDF 재료(서명 이미지·청구 첨부, 2026-12-15)는 로그인 때 2단계 인증을 했으면 된다.
+          // 그 밖의 파일(증권·만든 청구서 등)은 그대로 최근 5분 MFA
+          const sessionMfa = r && SESSION_MFA_FILE_PURPOSES.has(r.purpose) && hasSessionMfa(a);
           if (!sessionMfa && !isMfaFresh(a.mfa_at, now()))
             throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
           if (r)
@@ -912,7 +922,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const a = req.auth!;
         permit(req, 'claim.write', now());
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
-        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        // 청구서 PDF 등록: 로그인 때 2단계 인증이면 된다(2026-12-15 사용자 결정)
+        if (!hasSessionMfa(a)) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         // 1) 청구·대상 확인(R03e, B-1: 실패하면 DEK를 넣지 않는다. 2)의 crypto와 같은 범위 — 요청자 소유 청구만) → DEK
         //    (문서 소유자 = 청구 소유 planner = 요청자 본인 — 문서 행 정책이 강제). 청구 상태 규칙(409 rule_violation)은 2)의 문서 행 트리거가 검사한다.
         let reused = false;
@@ -1038,7 +1049,8 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const a = req.auth!;
         permit(req, 'claim.write', now());
         if (!a.dev) throw new HttpError(403, 'device_required', '이 기기의 키를 먼저 등록하거나 선택해 주세요.');
-        if (!isMfaFresh(a.mfa_at, now())) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
+        // 청구서 PDF 만들기의 마지막 단계: 로그인 때 2단계 인증이면 된다(2026-12-15 사용자 결정)
+        if (!hasSessionMfa(a)) throw new HttpError(403, 'mfa_required', '2단계 인증을 다시 확인해 주세요.');
         return deps.db
           .crypto({ ...ctxOf(req), deviceId: a.dev }, async (tx) => {
             // 청구를 먼저 잠근다: 문서 등록도 같은 잠금을 잡으므로 본문을 확인하는 동안 문서가 바뀌지 않는다

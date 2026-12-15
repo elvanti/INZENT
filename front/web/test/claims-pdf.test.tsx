@@ -379,6 +379,15 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     expect(screen.getByRole('button', { name: '청구서 PDF 만들기' })).toBeTruthy();
   });
 
+  it('로그인한 지 5분이 지나도 본인 확인 창 없이 바로 만든다(2026-12-15 사용자 결정)', async () => {
+    signedIn({ ...fresh(), security: { ...fresh().security, mfaAt: Math.floor(Date.now() / 1000) - 60 * 60 } });
+    server();
+    renderApp(`/claims/${CL}`);
+    await click();
+    expect(await screen.findByText(/청구서 2부를 만들어 암호화해 저장했습니다/)).toBeTruthy();
+    expect(screen.queryByText(/인증 앱의 6자리 코드/)).toBeNull();
+  });
+
   it('담당 설계사가 아니거나 기기 키가 없으면 버튼 대신 안내, 서명 전 청구에는 패널 없음', async () => {
     signedIn(fresh());
     server({ claim: { ownerUserId: '99999999-9999-4999-8999-999999999999' } });
