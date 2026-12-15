@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
 import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
-import { Button, Notice, TextField } from '@inzent/ui';
+import { Button, Notice, TextField, maskDate, parseIsoDate } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { apiErrorOf } from '../../../platform/api/client';
 import { encryptBytesForRecipients, sha256Hex } from '../../../platform/keystore';
@@ -136,13 +136,23 @@ export function SignFlow() {
       {step === 'verify' ? (
         <form className={page.form} onSubmit={(e) => void verify(e)} noValidate>
           <p className={page.note}>본인 확인을 위해 피보험자의 생년월일을 입력해 주세요.</p>
-          <TextField label="생년월일" type="date" required value={birth} onChange={(e) => setBirth(e.target.value)} />
+          <TextField
+            label="생년월일"
+            required
+            inputMode="numeric"
+            autoComplete="bday"
+            placeholder="예: 19900704"
+            help="숫자 8자리로 적어 주세요."
+            maxLength={10}
+            value={birth}
+            onChange={(e) => setBirth(maskDate(e.target.value))}
+          />
           {error ? (
             <Notice role="alert" tone="danger">
               {error}
             </Notice>
           ) : null}
-          <Button type="submit" block size="lg" loading={busy} disabled={!/^\d{4}-\d{2}-\d{2}$/.test(birth)}>
+          <Button type="submit" block size="lg" loading={busy} disabled={!parseIsoDate(birth)}>
             확인
           </Button>
         </form>

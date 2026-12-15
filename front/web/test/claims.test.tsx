@@ -268,7 +268,7 @@ describe('청구 목록·상세', () => {
     expect(await screen.findByText('보험2')).toBeTruthy();
     expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toEqual({ targets: [{ insurerId: 1 }, { insurerId: 2 }, { insurerId: 3 }] });
     fireEvent.click(screen.getByRole('button', { name: '서명 링크 만들기' }));
-    expect((await screen.findByLabelText('서명 링크')).textContent).toContain('/sign#t=');
+    expect((await screen.findByLabelText('보낼 링크')).textContent).toContain('/sign#t=');
     expect(await screen.findByRole('list', { name: '발급한 링크' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '회수' }));
     await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/signing-links/l1/revoke')).toBe(true));
@@ -395,45 +395,51 @@ describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
   const issue = async () => {
     renderApp(`/claims/${CL}`);
     fireEvent.click(await screen.findByRole('button', { name: '서명 링크 만들기' }));
-    await screen.findByLabelText('서명 링크');
+    await screen.findByLabelText('보낼 링크');
   };
 
-  it('복사: Clipboard API 로 링크를 쓰고, RTK store 에 토큰이 남지 않는다', async () => {
+  it('링크만 복사: Clipboard API 로 링크를 쓰고, RTK store 에 토큰이 남지 않는다', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     setup();
     await issue();
-    fireEvent.click(screen.getByRole('button', { name: '링크 복사' }));
+    fireEvent.click(screen.getByRole('button', { name: '링크만 복사' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(LINK));
-    expect(screen.queryByLabelText('복사용 서명 링크')).toBeNull();
     const { store } = await import('../src/state/store');
     expect(JSON.stringify(store.getState())).not.toContain('y'.repeat(43));
   });
 
-  it('복사 실패 시 선택 가능한 텍스트로 폴백', async () => {
+  it('복사 실패 시 링크를 길게 눌러 복사하라고 안내한다', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true });
     setup();
     await issue();
-    fireEvent.click(screen.getByRole('button', { name: '링크 복사' }));
-    expect(((await screen.findByLabelText('복사용 서명 링크')) as HTMLTextAreaElement).value).toBe(LINK);
+    fireEvent.click(screen.getByRole('button', { name: '링크만 복사' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('길게 눌러 복사');
   });
 
-  it('Web Share: navigator.share 가 있을 때만 공유 버튼, AbortError(닫음·공유할 곳 없음 구분 불가)도 복사용 링크를 보여 준다', async () => {
-    const share = vi.fn().mockRejectedValueOnce(new DOMException('x', 'AbortError'));
+  // 2026-12-15 사용자 요청: 고객에게 카카오톡·문자로 보낸다
+  it('카카오톡: 공유 창이 있으면 안내문+링크를 공유하고, 닫으면(AbortError) 아무것도 하지 않는다', async () => {
+    const share = vi.fn().mockRejectedValueOnce(new DOMException('x', 'AbortError')).mockResolvedValueOnce(undefined);
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
     setup();
     await issue();
-    expect(screen.queryByLabelText('복사용 서명 링크')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '공유' }));
-    await waitFor(() => expect(share).toHaveBeenCalledWith({ title: '서명 요청', url: LINK }));
-    expect(await screen.findByLabelText('복사용 서명 링크')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '카카오톡으로 보내기' }));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(share.mock.calls[0]![0].text).toMatch(/서명 링크입니다[\s\S]*\n/);
+    expect(share.mock.calls[0]![0].text.endsWith(LINK)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '카카오톡으로 보내기' }));
+    expect((await screen.findByRole('status')).textContent).toContain('공유 창에서 카카오톡을 골라');
   });
 
-  it('navigator.share 가 없으면 공유 버튼 없음', async () => {
-    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+  it('문자: 피보험 고객 번호와 안내문을 채운 문자 앱 주소를 연다', async () => {
+    const { smsHref } = await import('@inzent/ui');
+    const href = smsHref('010-1234-5678', `안내\n${LINK}`);
+    expect(href.startsWith('sms:01012345678?&body=')).toBe(true);
+    expect(decodeURIComponent(href.split('body=')[1]!)).toBe(`안내\n${LINK}`);
+    expect(smsHref(null, 'x')).toBe('sms:?&body=x');
     setup();
     await issue();
-    expect(screen.queryByRole('button', { name: '공유' })).toBeNull();
+    expect(screen.getByRole('button', { name: '문자로 보내기' })).toBeTruthy();
   });
 });
 

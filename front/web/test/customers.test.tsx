@@ -365,7 +365,7 @@ describe('미청구 조회 링크', () => {
     fireEvent.click(make);
     const dialog = await screen.findByRole('dialog', { name: '조회 링크' });
     expect(await within(dialog).findByText('https://example.test/u#tok')).toBeTruthy();
-    expect(within(dialog).getByRole('button', { name: '복사' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '링크만 복사' })).toBeTruthy();
     expect(api.calls.filter((c) => c.key === `POST /v1/customers/${C1}/unclaimed-links`)).toHaveLength(1);
     // [카카오톡으로 보내기]: 공유 기능이 없는 PC 브라우저면 안내문+링크를 복사해 카카오톡에 붙여 넣게 한다
     const writeText = vi.fn().mockResolvedValue(undefined);

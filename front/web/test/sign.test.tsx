@@ -71,6 +71,26 @@ describe('/sign', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('잠긴 링크');
   });
 
+  // 달력 대신 숫자로 적는다(2026-12-15 사용자 요청): 8자리를 치면 하이픈이 들어가고, 없는 날짜는 확인을 막아 기회를 쓰지 않는다
+  it('생년월일은 숫자 8자리로 적는다', async () => {
+    const api = fakeApi({
+      'POST /v1/public/sign/open': () => [200, opened()],
+      'POST /v1/public/sign/verify': () => [200, { ok: false, status: 'opened', remainingAttempts: 4 }],
+    });
+    renderApp(`/sign#t=${TOKEN}`);
+    const input = (await screen.findByLabelText(/^생년월일/)) as HTMLInputElement;
+    expect(input.type).toBe('text');
+    const ok = screen.getByRole('button', { name: '확인' }) as HTMLButtonElement;
+    fireEvent.change(input, { target: { value: '19901345' } });
+    expect(input.value).toBe('1990-13-45');
+    expect(ok.disabled).toBe(true);
+    fireEvent.change(input, { target: { value: '19900704' } });
+    expect(input.value).toBe('1990-07-04');
+    fireEvent.click(ok);
+    await screen.findByRole('alert');
+    expect(api.calls.find((c) => c.key === 'POST /v1/public/sign/verify')!.body).toMatchObject({ birthDate: '1990-07-04' });
+  });
+
   it('확인 → 이름·서명 → 설계사 기기 키로 암호화 제출(본문에 PNG 원본 없음) → 설계사 키로 풀면 원본', async () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });

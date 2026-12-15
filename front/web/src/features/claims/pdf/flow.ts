@@ -62,6 +62,38 @@ export function partyCustomerIds(
   return roles;
 }
 
+/**
+ * 원본 청구서에 13자리를 찍지 못한 역할의 안내. 당사자를 직접 입력했으면 고객 기록과 이어지지 않아 주민번호를 가져올 수 없다 —
+ * 그때 "고객 정보에서 입력"이라고 하면 이미 13자리를 넣은 사용자가 고칠 곳을 찾지 못한다
+ */
+export function rrnMissingMessage(
+  insurer: string,
+  roles: readonly string[],
+  items: readonly { role: string; sameAsRole: string | null; customerId: string | null }[],
+  insuredCustomerId: string | null,
+  /** 13자리가 저장돼 있는데 이 기기에서 열지 못한 고객 */
+  unreadable: ReadonlySet<string> = new Set(),
+): string {
+  const ids = partyCustomerIds(items, insuredCustomerId);
+  const label = (r: string) => PARTY_ROLE_LABELS[r] ?? r;
+  const target = (r: string) => items.find((x) => x.role === r)?.sameAsRole ?? r;
+  const unique = [...new Set(roles)];
+  const unlinked = unique.filter((r) => !ids.get(target(r)));
+  const locked = unique.filter((r) => unreadable.has(ids.get(target(r)) ?? ''));
+  const linked = unique.filter((r) => ids.get(target(r)) && !locked.includes(r));
+  const parts: string[] = [];
+  if (locked.length)
+    parts.push(
+      `${locked.map(label).join(', ')}의 주민번호는 저장돼 있지만 이 기기에서 열지 못했습니다. 다시 인증한 뒤 청구서를 만들어 주세요. 계속되면 보안 > 내 기기에서 이 기기가 등록돼 있는지 확인해 주세요.`,
+    );
+  if (unlinked.length)
+    parts.push(
+      `${unlinked.map(label).join(', ')}이(가) 등록 고객과 연결돼 있지 않아 주민번호를 가져올 수 없습니다. 청구 당사자에서 "피보험자와(과) 동일"로 고르거나, 그 칸을 비우고 "고객 정보로 빈 칸 채우기"를 눌러 주세요(이름을 직접 적으면 고객 연결이 풀립니다).`,
+    );
+  if (linked.length) parts.push(`${linked.map(label).join(', ')}: 고객 정보에서 주민번호 13자리를 입력·저장해 주세요.`);
+  return `${insurer} 청구서에 주민번호 13자리가 필요합니다. ${parts.join(' ')}`;
+}
+
 /** 파일 하나: 이 기기 앞 래핑본(기기 + 최근 MFA) + 암호문 → 이 기기에서 복호화한 바이트 */
 function openFile(fileId: string): Flow<Uint8Array> {
   return async (dispatch, getState) => {
@@ -168,12 +200,14 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
       ).items;
     /** 등록 고객 신원(2026-11-28 사용자 결정): 생년월일·가린 주민번호는 고객 기록, 전체 주민번호는 저장돼 있고 이 기기에서 풀리면 */
     const identities = new Map<string, OverlayIdentity>();
+    const unreadableRrn = new Set<string>();
     const identityOf = async (customerId: string): Promise<OverlayIdentity> => {
       if (!identities.has(customerId)) {
         const c = await dispatch(
           claimsApi.endpoints.getCustomer.initiate({ id: customerId }, { subscribe: false, forceRefetch: true }),
         ).unwrap();
         let rrn: string | null = c.rrnMasked || null;
+        if (c.rrnStored) unreadableRrn.add(customerId);
         try {
           const s = await dispatch(
             claimsApi.endpoints.getCustomerSensitive.initiate(
@@ -185,7 +219,10 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
             const [plain] = await decryptEnvelopes(me.user.id, me.activeTenantId!, s.wraps as WrapForDevice[], [
               { fieldTypeId: ENC_FIELD_TYPE_IDS.rrn, envelope: s.rrnEnc },
             ]);
-            if (plain && /^\d{13}$/.test(plain.replace(/\D/g, ''))) rrn = plain;
+            if (plain && /^\d{13}$/.test(plain.replace(/\D/g, ''))) {
+              rrn = plain;
+              unreadableRrn.delete(customerId);
+            }
           }
         } catch {
           // 전체 주민번호를 이 기기에서 풀 수 없으면 가린 형태(앞 6자리·뒷자리 첫 숫자)만
@@ -249,9 +286,7 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
         });
         const noRrn = o.missing.filter((m) => /^party\.[a-z_]+\.rrn$/.test(m)).map((m) => m.split('.')[1]!);
         if (noRrn.length)
-          throw new Error(
-            `${insurer} 청구서에 주민번호 13자리가 필요합니다: ${[...new Set(noRrn)].map((r) => PARTY_ROLE_LABELS[r] ?? r).join(', ')}. 고객 정보에서 주민번호 전체를 입력·저장해 주세요.`,
-          );
+          throw new Error(rrnMissingMessage(insurer, noRrn, partyItems, claim.insuredCustomerId, unreadableRrn));
         if (o.droppedRows.length)
           throw new Error(
             `${insurer} 원본 청구서에 칸이 모자라 찍히지 않는 행이 있습니다: ${o.droppedRows.join(', ')}. 행 수를 줄이거나 내용을 합쳐 주세요.`,

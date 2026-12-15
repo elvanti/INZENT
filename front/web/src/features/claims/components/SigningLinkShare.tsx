@@ -1,54 +1,11 @@
-// 서명 링크 복사·공유(D-053 T2-6, FN-066). 링크(토큰 포함)는 props 로만 받아 렌더하고 로그·store 에 남기지 않는다.
-// 복사 실패(권한·비보안 컨텍스트)면 선택하기 쉬운 텍스트 영역으로 폴백한다. sign 쪽 코드는 import 하지 않는다(R39b 격리).
-import { useState } from 'react';
-import { Button, useToast } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+// 서명 링크 보내기(D-053 T2-6, FN-066): 카카오톡·문자·복사. 링크(토큰 포함)는 props 로만 받아 렌더하고 로그·store 에 남기지 않는다.
+// sign 쪽 코드는 import 하지 않는다(R39b 격리).
+import { LinkShare } from '@inzent/ui';
 
-export function SigningLinkShare({ link }: { link: string }) {
-  const toast = useToast();
-  const [fallback, setFallback] = useState(false);
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setFallback(false);
-      toast.show({ tone: 'success', title: '링크를 복사했습니다.' });
-    } catch {
-      setFallback(true);
-      toast.show({ tone: 'warning', title: '복사하지 못했습니다. 아래 링크를 선택해 복사해 주세요.' });
-    }
-  };
-  const share = async () => {
-    try {
-      await navigator.share({ title: '서명 요청', url: link });
-    } catch {
-      // AbortError 는 '닫음'과 '공유할 곳 없음' 둘 다다 — 오류 안내 없이 복사용 링크만 보여 준다(닫은 경우에도 해가 없다)
-      setFallback(true);
-    }
-  };
-  return (
-    <>
-      <code className={page.secret} aria-label="서명 링크">
-        {link}
-      </code>
-      <Button variant="secondary" onClick={() => void copy()}>
-        링크 복사
-      </Button>
-      {canShare ? (
-        <Button variant="secondary" onClick={() => void share()}>
-          공유
-        </Button>
-      ) : null}
-      {fallback ? (
-        <textarea
-          readOnly
-          aria-label="복사용 서명 링크"
-          value={link}
-          rows={3}
-          onFocus={(e) => e.currentTarget.select()}
-          style={{ width: '100%' }}
-        />
-      ) : null}
-    </>
-  );
+/** 카카오톡·문자로 보낼 안내문. 고객 이름·보험사 등은 넣지 않는다(메신저·통신사 서버에 남는다) */
+export const signingLinkMessage = (link: string) =>
+  `[보험금 청구 서명 요청]\n담당 설계사가 보낸 청구서 서명 링크입니다. 링크를 눌러 생년월일로 본인 확인 뒤 서명해 주세요. 72시간 동안 쓸 수 있습니다.\n${link}`;
+
+export function SigningLinkShare({ link, phone }: { link: string; phone?: string | null }) {
+  return <LinkShare link={link} message={signingLinkMessage(link)} title="청구서 서명 요청" phone={phone} />;
 }

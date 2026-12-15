@@ -296,7 +296,7 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
   );
 }
 
-/** 비대면 서명 링크(TASK-075): 발급하면 링크를 설계사가 고객에게 직접 전달(문자 발송은 N35 결정 대기) */
+/** 비대면 서명 링크(TASK-075): 발급하면 설계사가 카카오톡·문자(설계사 기기의 앱)로 고객에게 보낸다. 서버 문자 발송은 N35 결정 대기 */
 function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner: boolean }) {
   const links = useListSigningLinksQuery({ id: claim.id });
   // 고객 서명은 담당 설계사 기기 키로 암호화해 제출된다 → 키가 없으면 고객이 마지막 단계에서 막힌다(2026-11-28 브라우저 재현)
@@ -304,6 +304,11 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
   const noKeys = keys.data !== undefined && keys.data.keys.length === 0;
   const [issueLink] = useIssueSigningLinkMutation();
   const [revokeLink] = useRevokeSigningLinkMutation();
+  // 문자 받는 번호: 피보험 고객 휴대폰(등록 고객일 때만)
+  const phone = generatedApi.useGetCustomerQuery(
+    { id: claim.insuredCustomerId ?? '' },
+    { skip: !claim.insuredCustomerId },
+  ).currentData?.phone;
   const [issued, setIssued] = useState<string | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
@@ -343,7 +348,7 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
           <Notice tone="success">
             링크를 만들었습니다. 이 화면을 벗어나면 다시 볼 수 없으니 지금 고객에게 전달해 주세요.
           </Notice>
-          <SigningLinkShare link={issued} />
+          <SigningLinkShare link={issued} phone={phone} />
         </>
       ) : null}
       {links.data?.items.length ? (

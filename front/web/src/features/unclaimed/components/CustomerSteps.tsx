@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent }
 import { useLocation } from 'react-router';
 import { CryptoCoreError, encryptRsaPkcs1, uuidV7 } from '@inzent/crypto-core';
 import { createCoverageMatcher, ENC_FIELD_TYPE_IDS, SAMPLE_COVERAGE_MASTER, type DamoaCar } from '@inzent/shared';
-import { Button, Notice, Select, TextField } from '@inzent/ui';
+import { Button, Notice, Select, TextField, maskDate, parseIsoDate } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { ApiError, apiErrorOf } from '../../../platform/api/client';
 import { encryptBytesForRecipients, envelopeBytes, sha256Hex } from '../../../platform/keystore';
@@ -365,9 +365,19 @@ export function CustomerSteps() {
       {phase === 'verify' ? (
         <form className={page.form} onSubmit={verify} noValidate>
           <p className={page.note}>본인 확인을 위해 생년월일을 입력해 주세요.</p>
-          <TextField label="생년월일" type="date" required value={birth} onChange={(e) => setBirth(e.target.value)} />
+          <TextField
+            label="생년월일"
+            required
+            inputMode="numeric"
+            autoComplete="bday"
+            placeholder="예: 19900704"
+            help="숫자 8자리로 적어 주세요."
+            maxLength={10}
+            value={birth}
+            onChange={(e) => setBirth(maskDate(e.target.value))}
+          />
           {alert}
-          <Button type="submit" block size="lg" loading={busy} disabled={!/^\d{4}-\d{2}-\d{2}$/.test(birth)}>
+          <Button type="submit" block size="lg" loading={busy} disabled={!parseIsoDate(birth)}>
             확인
           </Button>
         </form>
