@@ -1,0 +1,286 @@
+/* 설계사 프로필·명함(0079, 2026-12-15 참조 시안 "마이페이지")에만 있는 모양 */
+
+/* ── 명함 한 장 ── */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+  width: 100%;
+  max-width: 26rem;
+  padding: var(--padding-24);
+  border: var(--border-width-1) solid var(--color-border-info-subtle);
+  border-radius: var(--radius-16);
+  background: var(--color-bg-primary);
+  box-shadow: var(--elevation-shadow-4);
+}
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-16);
+}
+.photo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--unit-64);
+  height: var(--unit-64);
+  border-radius: var(--radius-16);
+  object-fit: cover;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  font: var(--typography-heading-lg-bold);
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+  min-width: 0;
+}
+.title {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-info);
+}
+.name {
+  font: var(--typography-heading-lg-bold);
+  color: var(--color-text-primary);
+}
+.org {
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-secondary);
+}
+.intro {
+  margin: 0;
+  padding: var(--padding-12) var(--padding-16);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-info-subtle);
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-info-bold);
+}
+.actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+  gap: var(--gap-8);
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-tap-min);
+  border-radius: var(--radius-8);
+  background: var(--color-bg-interactive-primary);
+  color: var(--color-text-interactive-on-primary);
+  font: var(--typography-body-md-semibold);
+  text-decoration: none;
+}
+.action:hover {
+  background: var(--color-bg-interactive-primary-hover);
+}
+.contacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  margin: 0;
+}
+.contacts > div {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  gap: var(--gap-8);
+}
+.contacts dt {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-secondary);
+}
+.contacts dd {
+  margin: 0;
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.cardSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  padding-top: var(--padding-12);
+  border-top: var(--border-width-1) solid var(--color-border-secondary);
+}
+.cardSectionTitle {
+  margin: 0;
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-primary);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chips > li {
+  display: inline-flex;
+  align-items: center;
+}
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline > li {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-12);
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-primary);
+}
+.year {
+  flex: none;
+  min-width: 3rem;
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-info);
+}
+
+/* ── 내 페이지 > 프로필 ── */
+.cardLayout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  align-items: start;
+  gap: var(--gap-24);
+}
+.photoRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-16);
+}
+.photoTools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-8);
+}
+.upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-8);
+  min-height: var(--size-tap-min);
+  padding: 0 var(--padding-16);
+  border-radius: var(--radius-8);
+  background: var(--color-bg-interactive-secondary);
+  color: var(--color-text-interactive-secondary);
+  font: var(--typography-body-md-semibold);
+  cursor: pointer;
+}
+.upload:hover {
+  background: var(--color-bg-interactive-secondary-hover);
+}
+.upload:focus-within {
+  outline: var(--border-width-2) solid var(--color-border-focus);
+}
+.upload svg {
+  width: var(--unit-20);
+  height: var(--unit-20);
+}
+.upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--gap-12);
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gap-8);
+}
+.addRow > * {
+  flex: 1 1 10rem;
+}
+.addRow > button {
+  flex: none;
+}
+.yearField {
+  flex: 0 0 6rem;
+}
+.saveBar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 보험사별 사번 카드 */
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.codeCard {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--gap-4) var(--gap-8);
+  padding: var(--padding-12) var(--padding-16);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-primary);
+  box-shadow: var(--elevation-shadow-2);
+}
+.codeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+  grid-column: 1;
+}
+.insurerName {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-secondary);
+}
+.code {
+  grid-column: 1;
+  font: var(--typography-heading-md-bold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.codeTools {
+  display: inline-flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.codeTools svg {
+  width: var(--unit-20);
+  height: var(--unit-20);
+}
+
+/* ── 공개 명함 화면 ── */
+.publicPage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-24);
+  min-height: 100dvh;
+  padding: var(--padding-24) var(--padding-16);
+  background: var(--color-bg-secondary);
+}
+.publicFoot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-8);
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-tertiary);
+}

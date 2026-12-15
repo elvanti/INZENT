@@ -35,6 +35,7 @@ import { OrganizationPage } from '../features/org';
 import { KeyLossLinkPage, localDeviceId, SecurityPage } from '../features/security';
 import { SignPage } from '../features/sign';
 import { UnclaimedPublicPage } from '../features/unclaimed';
+import { PlannerCardPage } from '../features/profile';
 import { UnclaimedRedirect, renderCustomerActions, renderCustomerTabs } from './CustomerTabs';
 import { NotFoundPage } from './NotFoundPage';
 import { authApi } from '../platform/api';
@@ -108,6 +109,7 @@ export function AppRoutes() {
       {/* 고객용(로그인 없음, 세션 복원과 무관) */}
       <Route path="/sign" element={<SignPage />} />
       <Route path="/unclaimed" element={<UnclaimedPublicPage />} />
+      <Route path="/card/:slug" element={<PlannerCardPage />} />
       {/* 기기 분실 선언·취소 메일 링크(로그인 여부와 무관, 0076) */}
       <Route path="/key-loss" element={<KeyLossLinkPage mode="declare" />} />
       <Route path="/key-loss/cancel" element={<KeyLossLinkPage mode="cancel" />} />

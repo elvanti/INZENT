@@ -32,4 +32,9 @@ insert into app.sales_contract (tenant_id, planner_user_id, status, monthly_prem
 -- 0077 월 목표 A·B 한 줄씩
 insert into app.performance_target (tenant_id, planner_user_id, month, premium) values
   ('${TA}', '${PA}', '2026-12-01', 1000000), ('${TB}', '${OB}', '2026-12-01', 500000);
+-- 0079 설계사 프로필·보험사 사번 A·B 한 줄씩
+insert into app.planner_profile (tenant_id, user_id, title) values ('${TA}', '${PA}', 'A 타이틀'), ('${TB}', '${OB}', 'B 타이틀');
+insert into app.planner_insurer_code (tenant_id, user_id, insurer_id, code)
+  select '${TA}'::uuid, '${PA}'::uuid, min(id), 'A-1' from ref.insurer having count(*) > 0
+  union all select '${TB}'::uuid, '${OB}'::uuid, min(id), 'B-1' from ref.insurer having count(*) > 0;
 `;

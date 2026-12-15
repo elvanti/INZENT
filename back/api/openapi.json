@@ -8238,6 +8238,577 @@
         }
       }
     },
+    "/v1/me/planner-profile": {
+      "get": {
+        "operationId": "getPlannerProfile",
+        "tags": ["profile"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "orgName": {
+                      "type": "string"
+                    },
+                    "teamName": {
+                      "type": ["string", "null"]
+                    },
+                    "title": {
+                      "type": ["string", "null"]
+                    },
+                    "phone": {
+                      "type": ["string", "null"]
+                    },
+                    "fax": {
+                      "type": ["string", "null"]
+                    },
+                    "officeAddress": {
+                      "type": ["string", "null"]
+                    },
+                    "intro": {
+                      "type": ["string", "null"]
+                    },
+                    "specialties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "careers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "year": {
+                            "type": "integer",
+                            "minimum": 1950,
+                            "maximum": 2100
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          }
+                        },
+                        "required": ["year", "text"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "photo": {
+                      "type": ["string", "null"]
+                    },
+                    "cardSlug": {
+                      "type": ["string", "null"]
+                    },
+                    "insurerCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "insurerId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "insurerName": {
+                            "type": "string"
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "code": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["insurerId", "insurerName", "lines", "code"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "email",
+                    "orgName",
+                    "teamName",
+                    "title",
+                    "phone",
+                    "fax",
+                    "officeAddress",
+                    "intro",
+                    "specialties",
+                    "careers",
+                    "photo",
+                    "cardSlug",
+                    "insurerCodes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updatePlannerProfile",
+        "tags": ["profile"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "phone": {
+                    "type": ["string", "null"]
+                  },
+                  "fax": {
+                    "type": ["string", "null"]
+                  },
+                  "officeAddress": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "intro": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "specialties": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20
+                    }
+                  },
+                  "careers": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "year": {
+                          "type": "integer",
+                          "minimum": 1950,
+                          "maximum": 2100
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "required": ["year", "text"]
+                    }
+                  }
+                },
+                "required": ["title", "phone", "fax", "officeAddress", "intro", "specialties", "careers"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "orgName": {
+                      "type": "string"
+                    },
+                    "teamName": {
+                      "type": ["string", "null"]
+                    },
+                    "title": {
+                      "type": ["string", "null"]
+                    },
+                    "phone": {
+                      "type": ["string", "null"]
+                    },
+                    "fax": {
+                      "type": ["string", "null"]
+                    },
+                    "officeAddress": {
+                      "type": ["string", "null"]
+                    },
+                    "intro": {
+                      "type": ["string", "null"]
+                    },
+                    "specialties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "careers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "year": {
+                            "type": "integer",
+                            "minimum": 1950,
+                            "maximum": 2100
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          }
+                        },
+                        "required": ["year", "text"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "photo": {
+                      "type": ["string", "null"]
+                    },
+                    "cardSlug": {
+                      "type": ["string", "null"]
+                    },
+                    "insurerCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "insurerId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "insurerName": {
+                            "type": "string"
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "code": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["insurerId", "insurerName", "lines", "code"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "email",
+                    "orgName",
+                    "teamName",
+                    "title",
+                    "phone",
+                    "fax",
+                    "officeAddress",
+                    "intro",
+                    "specialties",
+                    "careers",
+                    "photo",
+                    "cardSlug",
+                    "insurerCodes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/planner-profile/photo": {
+      "put": {
+        "operationId": "putPlannerPhoto",
+        "tags": ["profile"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mime": {
+                    "type": "string",
+                    "enum": ["image/jpeg", "image/png", "image/webp"]
+                  },
+                  "data": {
+                    "type": "string",
+                    "maxLength": 400000
+                  }
+                },
+                "required": ["mime", "data"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePlannerPhoto",
+        "tags": ["profile"],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/me/planner-profile/card": {
+      "post": {
+        "operationId": "setPlannerCard",
+        "tags": ["profile"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["enabled"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cardSlug": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["cardSlug"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/insurer-codes/{insurerId}": {
+      "put": {
+        "operationId": "putPlannerInsurerCode",
+        "tags": ["profile"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": ["code"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32767
+            },
+            "in": "path",
+            "name": "insurerId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePlannerInsurerCode",
+        "tags": ["profile"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32767
+            },
+            "in": "path",
+            "name": "insurerId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/public/cards/{slug}": {
+      "get": {
+        "operationId": "publicPlannerCard",
+        "tags": ["public-card"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "in": "path",
+            "name": "slug",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "orgName": {
+                      "type": "string"
+                    },
+                    "teamName": {
+                      "type": ["string", "null"]
+                    },
+                    "title": {
+                      "type": ["string", "null"]
+                    },
+                    "phone": {
+                      "type": ["string", "null"]
+                    },
+                    "fax": {
+                      "type": ["string", "null"]
+                    },
+                    "officeAddress": {
+                      "type": ["string", "null"]
+                    },
+                    "intro": {
+                      "type": ["string", "null"]
+                    },
+                    "specialties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "careers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "year": {
+                            "type": "integer",
+                            "minimum": 1950,
+                            "maximum": 2100
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          }
+                        },
+                        "required": ["year", "text"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "photo": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "email",
+                    "orgName",
+                    "teamName",
+                    "title",
+                    "phone",
+                    "fax",
+                    "officeAddress",
+                    "intro",
+                    "specialties",
+                    "careers",
+                    "photo"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/devices/first": {
       "post": {
         "operationId": "registerFirstDevice",

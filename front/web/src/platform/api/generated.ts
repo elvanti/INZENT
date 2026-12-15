@@ -237,6 +237,27 @@ const injectedRtkApi = api.injectEndpoints({
     setPerformanceTarget: build.mutation<SetPerformanceTargetApiResponse, SetPerformanceTargetApiArg>({
       query: (queryArg) => ({ url: `/v1/performance/targets/${queryArg.month}`, method: 'PUT', body: queryArg.body }),
     }),
+    getPlannerProfile: build.query<GetPlannerProfileApiResponse, GetPlannerProfileApiArg>({
+      query: () => ({ url: `/v1/me/planner-profile` }),
+    }),
+    updatePlannerProfile: build.mutation<UpdatePlannerProfileApiResponse, UpdatePlannerProfileApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/planner-profile`, method: 'PUT', body: queryArg.body }),
+    }),
+    putPlannerPhoto: build.mutation<PutPlannerPhotoApiResponse, PutPlannerPhotoApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/planner-profile/photo`, method: 'PUT', body: queryArg.body }),
+    }),
+    deletePlannerPhoto: build.mutation<DeletePlannerPhotoApiResponse, DeletePlannerPhotoApiArg>({
+      query: () => ({ url: `/v1/me/planner-profile/photo`, method: 'DELETE' }),
+    }),
+    setPlannerCard: build.mutation<SetPlannerCardApiResponse, SetPlannerCardApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/planner-profile/card`, method: 'POST', body: queryArg.body }),
+    }),
+    putPlannerInsurerCode: build.mutation<PutPlannerInsurerCodeApiResponse, PutPlannerInsurerCodeApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/insurer-codes/${queryArg.insurerId}`, method: 'PUT', body: queryArg.body }),
+    }),
+    deletePlannerInsurerCode: build.mutation<DeletePlannerInsurerCodeApiResponse, DeletePlannerInsurerCodeApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/insurer-codes/${queryArg.insurerId}`, method: 'DELETE' }),
+    }),
     registerFirstDevice: build.mutation<RegisterFirstDeviceApiResponse, RegisterFirstDeviceApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/first`, method: 'POST', body: queryArg.body }),
     }),
@@ -2205,6 +2226,97 @@ export type SetPerformanceTargetApiArg = {
   body: {
     premium: number | null;
   };
+};
+export type GetPlannerProfileApiResponse = /** status 200 Default Response */ {
+  name: string;
+  email: string;
+  orgName: string;
+  teamName: string | null;
+  title: string | null;
+  phone: string | null;
+  fax: string | null;
+  officeAddress: string | null;
+  intro: string | null;
+  specialties: string[];
+  careers: {
+    year: number;
+    text: string;
+  }[];
+  photo: string | null;
+  cardSlug: string | null;
+  insurerCodes: {
+    insurerId: number;
+    insurerName: string;
+    lines: string[];
+    code: string;
+  }[];
+};
+export type GetPlannerProfileApiArg = void;
+export type UpdatePlannerProfileApiResponse = /** status 200 Default Response */ {
+  name: string;
+  email: string;
+  orgName: string;
+  teamName: string | null;
+  title: string | null;
+  phone: string | null;
+  fax: string | null;
+  officeAddress: string | null;
+  intro: string | null;
+  specialties: string[];
+  careers: {
+    year: number;
+    text: string;
+  }[];
+  photo: string | null;
+  cardSlug: string | null;
+  insurerCodes: {
+    insurerId: number;
+    insurerName: string;
+    lines: string[];
+    code: string;
+  }[];
+};
+export type UpdatePlannerProfileApiArg = {
+  body: {
+    title: string | null;
+    phone: string | null;
+    fax: string | null;
+    officeAddress: string | null;
+    intro: string | null;
+    specialties: string[];
+    careers: {
+      year: number;
+      text: string;
+    }[];
+  };
+};
+export type PutPlannerPhotoApiResponse = unknown;
+export type PutPlannerPhotoApiArg = {
+  body: {
+    mime: 'image/jpeg' | 'image/png' | 'image/webp';
+    data: string;
+  };
+};
+export type DeletePlannerPhotoApiResponse = unknown;
+export type DeletePlannerPhotoApiArg = void;
+export type SetPlannerCardApiResponse = /** status 200 Default Response */ {
+  cardSlug: string | null;
+};
+export type SetPlannerCardApiArg = {
+  body: {
+    enabled: boolean;
+  };
+};
+export type PutPlannerInsurerCodeApiResponse = unknown;
+export type PutPlannerInsurerCodeApiArg = {
+  insurerId: number;
+  body: {
+    code: string;
+  };
+};
+export type DeletePlannerInsurerCodeApiResponse = unknown;
+export type DeletePlannerInsurerCodeApiArg = {
+  insurerId: number;
 };
 export type RegisterFirstDeviceApiResponse = /** status 201 Default Response */ {
   deviceId: string;
