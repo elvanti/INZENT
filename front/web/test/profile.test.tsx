@@ -116,7 +116,7 @@ describe('프로필·명함(0079)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-14T01:00:00Z'));
     planner();
-    const codes = [{ insurerId: 1, insurerName: '가나생명', lines: ['life'], code: '20528925' }];
+    const codes = [{ insurerId: 1, insurerName: '가나생명', lines: ['life', 'dental'], code: '20528925' }];
     const api = fakeApi({
       ...SUMMARY,
       'GET /v1/me/planner-profile': () => [200, profile({ insurerCodes: codes })],
@@ -135,7 +135,9 @@ describe('프로필·명함(0079)', () => {
     });
     renderApp('/my?tab=profile');
     const card = await screen.findByRole('listitem', { name: '가나생명 사번' });
-    expect(within(card).getByText('생명')).toBeTruthy();
+    // 업권은 한국어 이름으로(영어 코드 dental 이 그대로 나오던 것)
+    expect(within(card).getByText('생명보험')).toBeTruthy();
+    expect(within(card).getByText('치아보험')).toBeTruthy();
     expect(within(card).getByText('20528925')).toBeTruthy();
     const select = screen.getByLabelText('보험사') as HTMLSelectElement;
     await waitFor(() => expect(select.querySelectorAll('option')).toHaveLength(3));
@@ -172,11 +174,20 @@ describe('프로필·명함(0079)', () => {
     expect(within(card).getByText('0504-263-0000')).toBeTruthy();
     expect(within(card).getByText('실손')).toBeTruthy();
     expect(within(card).getByText('예시 수상')).toBeTruthy();
+    // 조직 이름이 설계사 이름과 다르면 보인다
+    expect(within(card).getByText('김설계 사무소')).toBeTruthy();
     // 로그인 토큰 없이 부른다
     expect(api.calls.every((c) => c.auth === null)).toBe(true);
     cleanup();
     fakeApi({});
     renderApp('/card/ZZZZZZZZZZZZZZZZZZZZZZ');
     expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+  it('개인 사무소(조직 이름 = 설계사 이름)는 명함에 이름을 되풀이하지 않는다', async () => {
+    signedOut();
+    fakeApi({ [`GET /v1/public/cards/${SLUG}`]: () => [200, { ...profile({ orgName: '김설계' }), cardSlug: undefined, insurerCodes: undefined }] });
+    renderApp(`/card/${SLUG}`);
+    const card = await screen.findByRole('article', { name: '김설계 명함' });
+    expect(within(card).getAllByText('김설계')).toHaveLength(1);
   });
 });

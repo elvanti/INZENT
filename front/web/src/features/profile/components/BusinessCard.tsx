@@ -8,7 +8,8 @@ import styles from './profile.module.css';
  * 내 페이지 미리보기와 공개 명함(/card/:slug)이 같이 쓴다. 보험사 사번은 싣지 않는다
  */
 export function BusinessCard({ card }: { card: PlannerCard }) {
-  const org = [card.orgName, card.teamName].filter(Boolean).join(' / ');
+  // 개인 사무소는 조직 이름이 설계사 이름과 같아 되풀이하지 않는다
+  const org = [card.orgName === card.name ? null : card.orgName, card.teamName].filter(Boolean).join(' / ');
   return (
     <article className={styles.card} aria-label={`${card.name} 명함`}>
       <header className={styles.cardHead}>
@@ -22,7 +23,7 @@ export function BusinessCard({ card }: { card: PlannerCard }) {
         <div className={styles.who}>
           {card.title ? <span className={styles.title}>{card.title}</span> : null}
           <strong className={styles.name}>{card.name}</strong>
-          <span className={styles.org}>{org}</span>
+          {org ? <span className={styles.org}>{org}</span> : null}
         </div>
       </header>
       {card.intro ? <p className={styles.intro}>&ldquo;{card.intro}&rdquo;</p> : null}

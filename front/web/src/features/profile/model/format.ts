@@ -5,6 +5,3 @@ export function formatPhone(d: string | null | undefined): string {
   if (/^050\d/.test(d)) return d.replace(/^(\d{4})(\d{3,4})(\d{4})$/, '$1-$2-$3');
   return d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
 }
-
-/** 보험사 업권 짧은 이름(사번 카드의 태그) */
-export const LINE_SHORT: Record<string, string> = { life: '생명', non_life: '손해' };

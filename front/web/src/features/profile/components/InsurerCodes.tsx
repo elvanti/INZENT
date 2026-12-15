@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CLAIM_LINE_LABELS, type InsuranceLine } from '@inzent/shared';
 import { Badge, Button, InlineNotice, PencilIcon, Panel, RadioGroup, Select, TextField, TrashIcon } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
@@ -8,7 +9,6 @@ import {
   usePutPlannerInsurerCodeMutation,
   type GetPlannerProfileApiResponse,
 } from '../api';
-import { LINE_SHORT } from '../model/format';
 import styles from './profile.module.css';
 
 type Code = GetPlannerProfileApiResponse['insurerCodes'][number];
@@ -54,7 +54,7 @@ export function InsurerCodes({ codes }: { codes: Code[] }) {
                 <span className={styles.codeHead}>
                   {c.lines.map((l) => (
                     <Badge key={l} tone="info">
-                      {LINE_SHORT[l] ?? l}
+                      {CLAIM_LINE_LABELS[l as InsuranceLine] ?? l}
                     </Badge>
                   ))}
                   <span className={styles.insurerName}>{c.insurerName}</span>
