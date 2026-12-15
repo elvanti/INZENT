@@ -3,11 +3,12 @@ import { buildPerformanceDashboard, type PerformanceRow } from '@inzent/shared';
 import { Button, EmptyState, InlineNotice, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { Link } from 'react-router';
-import { useGetPerformanceSourcesQuery, type GetPerformanceSourcesApiResponse } from '../api';
+import { useGetPerformanceSourcesQuery } from '../api';
 import { Stat } from './Stat';
+import { TeamPanel } from './TeamPanel';
 import { TargetEditor } from './TargetEditor';
 import styles from './sales.module.css';
-import { KEEP_STATUS_LABELS, targetOf, teamSummary, toEngineContracts } from '../model/performance';
+import { KEEP_STATUS_LABELS, targetOf, toEngineContracts } from '../model/performance';
 import { monthLabel, shiftMonth, todayKst, won } from '../model/time';
 import { errorOf } from '../../../platform/api/errors';
 import { useAppSelector } from '../../../state/store';
@@ -47,60 +48,6 @@ function RowsTable({ label, rows, targets = false }: { label: string; rows: Perf
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** 내 팀 실적(0078): 팀원은 팀 합계, 팀장은 팀원별 표도. 고객·상품은 보이지 않는다 */
-function TeamPanel({
-  team,
-  members,
-  ym,
-}: {
-  team: NonNullable<GetPerformanceSourcesApiResponse['team']>;
-  members: GetPerformanceSourcesApiResponse['members'];
-  ym: string;
-}) {
-  const { total, rows } = teamSummary(team, members, ym, shiftMonth(ym, -1));
-  return (
-    <Panel title={`우리 팀 · ${team.name}`}>
-      <div className={page.stack}>
-        <div className={styles.stats} aria-label="이달 팀 실적">
-          <Stat label="팀 신규 계약" value={`${total.count}건`} />
-          <Stat label="팀 월납보험료" value={won(total.premium)} />
-          <Stat label="전월 대비" value={delta(total.premiumDelta)} />
-          <Stat label="그중 실효·해지" value={`${total.lostCount}건`} />
-        </div>
-        {rows.length > 0 ? (
-          <div className={page.tableWrap}>
-            <table className={page.table} aria-label="팀원별 실적">
-              <thead>
-                <tr>
-                  <th>이름</th>
-                  <th>신규 계약</th>
-                  <th>월납보험료</th>
-                  <th>전월 대비</th>
-                  <th>실효·해지</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.userId}>
-                    <td>
-                      {r.name}
-                      {r.inactive ? ' (퇴사)' : ''}
-                    </td>
-                    <td>{r.count}건</td>
-                    <td>{won(r.premium)}</td>
-                    <td>{delta(r.premiumDelta)}</td>
-                    <td>{r.lostCount}건</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </div>
-    </Panel>
   );
 }
 
@@ -169,7 +116,9 @@ export function PerformanceTab() {
             고객 상세 [가입내역]에서 증권을 &lsquo;신규 계약&rsquo;으로 넣으면 계약일의 달 실적이 됩니다. 실효·해지돼도
             계약한 달 실적에 남습니다.
           </p>
-          {data?.team ? <TeamPanel team={data.team} members={data.members} ym={ym} /> : null}
+          {data?.team && me ? (
+            <TeamPanel team={data.team} teams={data.teams} members={data.members} me={me.user.id} ym={ym} />
+          ) : null}
           {/* 팀장은 팀원 계약을 받지 않으므로(숫자만, 위 팀 패널) 엔진 표는 조직(대표·관리자)과 배정(보조) 범위에서만 */}
           {dash.scope === 'organization' && dash.teams.length > 0 ? (
             <Panel title="팀별">

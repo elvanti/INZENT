@@ -49,31 +49,39 @@ const figures = (rows: Team['rows'], month: string, prev: string): TeamFigures =
 };
 
 /**
- * 내 팀 실적(0078): 팀 합계와, 팀장이면 팀원별 줄. 팀원 줄은 실적이 없어도 그 팀 설계사 모두를 이름순으로 둔다.
- * prev 는 전달(YYYY-MM)이다.
+ * 내 팀 실적(0078)을 조직도 모양으로: 팀 합계와 사람 카드(팀장 먼저, 그다음 팀원 이름순).
+ * 팀장(team.lead)이면 사람마다 그달 숫자를, 팀원이면 이름만(figures null) 준다. prev 는 전달(YYYY-MM)이다.
  */
 export function teamSummary(
   team: Team,
+  leaderUserId: string | null,
   members: GetPerformanceSourcesApiResponse['members'],
+  me: string,
   month: string,
   prev: string,
 ) {
-  const sellers = members.filter(
-    (m) => m.teamId === team.id && m.role !== 'assistant' && (m.active || team.rows.some((r) => r.userId === m.userId)),
-  );
-  return {
-    total: figures(team.rows, month, prev),
-    rows: team.lead
-      ? sellers.map((m) => ({
-          userId: m.userId,
-          name: m.name,
-          inactive: !m.active,
-          ...figures(
+  const people = members
+    .filter(
+      (m) =>
+        m.teamId === team.id && m.role !== 'assistant' && (m.active || team.rows.some((r) => r.userId === m.userId)),
+    )
+    .map((m) => ({
+      userId: m.userId,
+      name: m.name,
+      inactive: !m.active,
+      leader: m.userId === leaderUserId,
+      me: m.userId === me,
+      figures: team.lead
+        ? figures(
             team.rows.filter((r) => r.userId === m.userId),
             month,
             prev,
-          ),
-        }))
-      : [],
+          )
+        : null,
+    }));
+  return {
+    total: figures(team.rows, month, prev),
+    leader: people.find((p) => p.leader) ?? null,
+    members: people.filter((p) => !p.leader),
   };
 }

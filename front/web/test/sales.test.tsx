@@ -217,7 +217,12 @@ describe('실적(신규 계약 증권, 0078)', () => {
     team: { id: TEAM, name: '1팀', lead, rows },
   });
 
-  it('팀장은 팀 합계와 팀원별 표(실적 없는 팀원도 0건)를 본다', async () => {
+  const cards = (group: string) =>
+    within(screen.getByRole('group', { name: group }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+
+  it('팀장은 팀 합계와 조직도 카드(팀장 → 팀원, 실적 없는 팀원도 0건)를 본다', async () => {
     signedIn(ME(T1, [{ tenantId: T1, tenantName: '예시 사무소', kind: 'organization', role: 'team_lead' }]));
     fakeApi({
       ...summaryApi,
@@ -234,16 +239,17 @@ describe('실적(신규 계약 증권, 0078)', () => {
     const stats = await screen.findByLabelText('이달 팀 실적');
     expect(stats.textContent).toBe('팀 신규 계약2건팀 월납보험료120,000원전월 대비+40,000원그중 실효·해지1건');
     expect(screen.getByRole('heading', { name: '우리 팀 · 1팀' })).toBeTruthy();
-    const rows = within(screen.getByRole('table', { name: '팀원별 실적' })).getAllByRole('row').slice(1);
-    expect(rows.map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent))).toEqual([
-      ['김설계', '2건', '120,000원', '+70,000원', '1건'],
-      ['이팀원', '0건', '0원', '-30,000원', '0건'],
+    expect(cards('팀원별 실적')).toEqual([
+      '김김설계팀장ME신규 2건120,000원전월 대비 +70,000원실효·해지 1건',
+      '이이팀원설계사신규 0건0원전월 대비 -30,000원',
     ]);
-    // 엔진의 팀 범위 표(팀원 계약 없이 0으로 나오던 것)는 두지 않는다
+    expect(within(screen.getByRole('region', { name: '팀장' })).getByRole('listitem', { name: '김설계(나)' })).toBeTruthy();
+    // 다른 팀(박다른)은 나오지 않고, 엔진의 팀 범위 표(팀원 계약 없이 0으로 나오던 것)도 두지 않는다
+    expect(screen.queryByText('박다른')).toBeNull();
     expect(screen.queryByRole('table', { name: '설계사별 실적' })).toBeNull();
   });
 
-  it('팀원은 팀 합계만 보고 팀원별 표는 없다', async () => {
+  it('팀원은 팀 합계와 팀 구성(이름)만 보고 다른 사람 숫자는 없다', async () => {
     planner();
     fakeApi({
       ...summaryApi,
@@ -253,7 +259,8 @@ describe('실적(신규 계약 증권, 0078)', () => {
     expect((await screen.findByLabelText('이달 팀 실적')).textContent).toBe(
       '팀 신규 계약3건팀 월납보험료90,000원전월 대비+90,000원그중 실효·해지0건',
     );
-    expect(screen.queryByRole('table', { name: '팀원별 실적' })).toBeNull();
+    expect(screen.queryByRole('group', { name: '팀원별 실적' })).toBeNull();
+    expect(cards('팀 구성')).toEqual(['이이팀원팀장', '김김설계설계사ME']);
   });
 });
 
