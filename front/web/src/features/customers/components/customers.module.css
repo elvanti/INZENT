@@ -99,18 +99,6 @@
   display: grid;
   gap: var(--gap-12);
 }
-.policyInfo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-4);
-  min-width: 0;
-}
-.policyHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--gap-8);
-}
 .riders summary {
   cursor: pointer;
   color: var(--color-text-secondary);
@@ -119,11 +107,139 @@
 .policyCard {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-8);
-  padding: var(--padding-12);
+  gap: var(--gap-12);
+  padding: var(--padding-16) var(--padding-24);
   background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-info-subtle);
+  border-radius: var(--radius-16);
+}
+/* 윗줄: 보험사 · 상태 · (오른쪽) 도구 묶음 */
+.policyTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+}
+.insurer {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.keepPick {
+  position: relative;
+  display: inline-flex;
+  color: var(--color-text-info-bold);
+}
+.keepPick[data-keep='lapsed'] {
+  color: var(--color-text-warning-bold);
+}
+.keepPick[data-keep='terminated'] {
+  color: var(--color-text-danger-bold);
+}
+.keepPick select {
+  appearance: none;
+  min-height: var(--size-tap-min);
+  padding: 0 var(--padding-40) 0 var(--padding-12);
+  font: var(--typography-body-md-semibold);
+  color: inherit;
+  background: var(--color-bg-info-subtle);
+  border: var(--border-width-1) solid var(--color-border-info-bold);
+  border-radius: var(--radius-8);
+  cursor: pointer;
+}
+.keepPick[data-keep='lapsed'] select {
+  background: var(--color-bg-warning-subtle);
+  border-color: var(--color-border-warning-bold);
+}
+.keepPick[data-keep='terminated'] select {
+  background: var(--color-bg-danger-subtle);
+  border-color: var(--color-border-danger-bold);
+}
+.keepPick select:focus-visible {
+  outline: var(--border-width-2) solid var(--color-border-focus);
+  outline-offset: var(--border-width-2);
+}
+.keepChevron {
+  position: absolute;
+  top: 50%;
+  right: var(--unit-12);
+  width: var(--unit-20);
+  height: var(--unit-20);
+  transform: translateY(-50%);
+  color: currentColor;
+  pointer-events: none;
+}
+.tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-4);
+  margin-left: auto;
+  padding: var(--padding-4);
   border: var(--border-width-1) solid var(--color-border-secondary);
   border-radius: var(--radius-12);
+  box-shadow: var(--elevation-shadow-2);
+}
+.tools svg,
+.uploadTool svg {
+  width: var(--unit-20);
+  height: var(--unit-20);
+}
+/* 증권 올리기: 아이콘만 보이는 파일 고르기(입력은 라벨 전체를 덮어 눌린다) */
+.uploadTool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-tap-min);
+  height: var(--size-tap-min);
+  color: var(--color-icon-interactive-primary);
+  border-radius: var(--radius-8);
+  cursor: pointer;
+}
+.uploadTool:hover {
+  background: var(--color-bg-interactive-tertiary-hover);
+}
+.uploadTool:focus-within {
+  outline: var(--border-width-2) solid var(--color-border-focus);
+}
+.uploadTool input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.product {
+  font: var(--typography-heading-sm-semibold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-4);
+}
+/* 아랫줄: 왼쪽 가입·만기, 오른쪽 월 보험료(크게) */
+.policyBottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--gap-8);
+}
+.dates {
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-tertiary);
+}
+.premium {
+  margin-left: auto;
+  font: var(--typography-heading-lg-bold);
+  color: var(--color-text-info);
+  white-space: nowrap;
+}
+.premium[data-missing] {
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-tertiary);
 }
 
 /* 고객 상세 진료 메모: 줄바꿈 그대로 */

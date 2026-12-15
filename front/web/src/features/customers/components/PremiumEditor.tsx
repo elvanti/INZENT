@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Button, TextField } from '@inzent/ui';
+import { Button, PencilIcon, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 
-/** 증권 카드의 월 보험료 입력·수정(2026-12-11 사용자 요청). 보험료가 없으면 [보험료 입력], 있으면 [보험료 수정] */
+/** 증권 카드의 월 보험료 입력·수정(2026-12-11 사용자 요청). 연필 아이콘 하나로, 보험료가 없으면 입력·있으면 수정 */
 export function PremiumEditor({
   productName,
   premiumKrw,
@@ -22,12 +22,12 @@ export function PremiumEditor({
     return (
       <Button
         variant="ghost"
+        icon={<PencilIcon />}
         aria-label={`${productName} ${missing ? '보험료 입력' : '보험료 수정'}`}
+        title={missing ? '보험료 입력' : '보험료 수정'}
         disabled={busy}
         onClick={() => setValue(missing ? '' : premiumKrw.toLocaleString('ko-KR'))}
-      >
-        {missing ? '보험료 입력' : '보험료 수정'}
-      </Button>
+      />
     );
   const digits = value.replace(/\D/g, '');
   return (

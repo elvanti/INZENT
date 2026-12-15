@@ -8,7 +8,21 @@ import {
   formatKoreanWon,
   type InsuranceLine,
 } from '@inzent/shared';
-import { Badge, Button, Dialog, Notice, Panel, RadioGroup, Select, TextField } from '@inzent/ui';
+import {
+  Badge,
+  Button,
+  ChevronDownIcon,
+  CloseIcon,
+  Dialog,
+  FileIcon,
+  Notice,
+  Panel,
+  RadioGroup,
+  Select,
+  TextField,
+  TrashIcon,
+  UploadIcon,
+} from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { openEncryptedFile, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
@@ -238,35 +252,9 @@ export function PoliciesPanel({
               <ul className={styles.cards} aria-label={`${title} 목록`}>
                 {items.map((p) => (
                   <li key={p.id} className={styles.policyCard} aria-label={`${p.productName} 증권`}>
-                    <div className={styles.policyHead}>
-                      <span className={styles.policyInfo}>
-                        {p.insurerName ? <span className={page.muted}>{p.insurerName} </span> : null}
-                        <strong>{p.productName}</strong>
-                        <span className={page.muted}>
-                          {' '}
-                          {[
-                            p.line ? CLAIM_LINE_LABELS[p.line as InsuranceLine] : null,
-                            p.premiumKrw != null ? `월 ${won(p.premiumKrw)}` : '보험료 없음',
-                            p.contractDate,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                        {p.riders?.length ? (
-                          <details className={styles.riders}>
-                            <summary>특약 {p.riders.length}개</summary>
-                            <ul className={page.bullets} aria-label={`${p.productName} 특약`}>
-                              {p.riders.map((r, i) => (
-                                <li key={i}>
-                                  {r.name} · {r.category ?? '미분류'} ·{' '}
-                                  {r.amountKrw === null ? '금액 모름' : formatKoreanWon(r.amountKrw)}
-                                </li>
-                              ))}
-                            </ul>
-                          </details>
-                        ) : null}
-                      </span>
-                      {/* 상태는 카드 오른쪽 위(2026-12-15): 제안이면 [계약 완료], 그 밖에는 유지·실효·해지 */}
+                    {/* 카드 모양(2026-12-15 참조 시안): 윗줄 보험사·상태·도구, 가운데 상품·태그, 아랫줄 가입·만기와 월 보험료 */}
+                    <div className={styles.policyTop}>
+                      <span className={styles.insurer}>{p.insurerName ?? '보험사 미상'}</span>
                       {p.contractStatus === 'planned' ? (
                         canWrite ? (
                           <Button
@@ -279,91 +267,130 @@ export function PoliciesPanel({
                           </Button>
                         ) : null
                       ) : canWrite ? (
-                        <Select
-                          label="상태"
-                          aria-label={`${p.productName} 상태`}
-                          placeholder=""
-                          options={KEEP_OPTIONS}
-                          value={p.keepStatus}
-                          disabled={busy}
-                          onValueChange={(v) => {
-                            if (v && v !== p.keepStatus) void patch(p, { keepStatus: v as KeepStatus });
-                          }}
-                        />
+                        <span className={styles.keepPick} data-keep={p.keepStatus}>
+                          <select
+                            aria-label={`${p.productName} 상태`}
+                            value={p.keepStatus}
+                            disabled={busy}
+                            onChange={(e) => {
+                              const v = e.target.value as KeepStatus;
+                              if (v && v !== p.keepStatus) void patch(p, { keepStatus: v });
+                            }}
+                          >
+                            {KEEP_OPTIONS.map((o) => (
+                              <option key={o.value} value={o.value}>
+                                {o.label}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDownIcon className={styles.keepChevron} />
+                        </span>
                       ) : (
                         <Badge tone={p.keepStatus === 'in_force' ? 'info' : 'warning'}>
                           {KEEP_OPTIONS.find((o) => o.value === p.keepStatus)!.label}
                         </Badge>
                       )}
-                    </div>
-                    <span className={page.pager}>
-                      {p.certificate ? (
-                        <>
-                          {isOwner ? (
-                            <Button
-                              variant="ghost"
-                              aria-label={`${p.productName} 증권 받기`}
+                      <span className={styles.tools}>
+                        {p.certificate ? (
+                          <>
+                            {isOwner ? (
+                              <Button
+                                variant="ghost"
+                                icon={<FileIcon />}
+                                aria-label={`${p.productName} 증권 받기`}
+                                title="증권 받기"
+                                disabled={busy}
+                                onClick={() =>
+                                  void run(async () => {
+                                    const { fileId, mime } = p.certificate!;
+                                    if (!(await ensureStepUp()))
+                                      throw new Error('증권을 열려면 2단계 인증이 필요합니다.');
+                                    downloadFile(await dispatch(openEncryptedFile(fileId)), mime, '증권');
+                                  })
+                                }
+                              />
+                            ) : null}
+                            {canWrite ? (
+                              <Button
+                                variant="ghost"
+                                icon={<CloseIcon />}
+                                aria-label={`${p.productName} 증권 떼기`}
+                                title="증권 떼기"
+                                disabled={busy}
+                                onClick={() => setDetach(p)}
+                              />
+                            ) : null}
+                          </>
+                        ) : null}
+                        {canWrite && !p.certificate ? (
+                          <label className={styles.uploadTool} title="증권 올리기(이 기기에서 암호화)">
+                            <UploadIcon />
+                            <input
+                              type="file"
+                              aria-label={`${p.productName} 증권 올리기`}
+                              accept="image/jpeg,image/png,application/pdf"
                               disabled={busy}
-                              onClick={() =>
-                                void run(async () => {
-                                  const { fileId, mime } = p.certificate!;
-                                  if (!(await ensureStepUp()))
-                                    throw new Error('증권을 열려면 2단계 인증이 필요합니다.');
-                                  downloadFile(await dispatch(openEncryptedFile(fileId)), mime, '증권');
-                                })
-                              }
-                            >
-                              증권 받기
-                            </Button>
-                          ) : (
-                            <Badge tone="info">증권 있음</Badge>
-                          )}
-                          {canWrite ? (
-                            <Button
-                              variant="ghost"
-                              aria-label={`${p.productName} 증권 떼기`}
-                              disabled={busy}
-                              onClick={() => setDetach(p)}
-                            >
-                              증권 떼기
-                            </Button>
-                          ) : null}
-                        </>
-                      ) : null}
-                      {canWrite && !p.certificate ? (
-                        <label className={page.fileLabel}>
-                          <span>증권 올리기(이 기기에서 암호화)</span>
-                          <input
-                            type="file"
-                            aria-label={`${p.productName} 증권 올리기`}
-                            accept="image/jpeg,image/png,application/pdf"
-                            disabled={busy}
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              e.target.value = '';
-                              if (file) void run(() => dispatch(attachCertificate(p, ownerUserId, file)));
-                            }}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (file) void run(() => dispatch(attachCertificate(p, ownerUserId, file)));
+                              }}
+                            />
+                          </label>
+                        ) : null}
+                        {canWrite ? (
+                          <PremiumEditor
+                            productName={p.productName}
+                            premiumKrw={p.premiumKrw}
+                            busy={busy}
+                            onSave={(premium) => patch(p, { premium })}
                           />
-                        </label>
-                      ) : null}
-                      {p.maturingSoon ? <Badge tone="warning">만기 임박</Badge> : null}
-                      {canWrite ? (
-                        <PremiumEditor
-                          productName={p.productName}
-                          premiumKrw={p.premiumKrw}
-                          busy={busy}
-                          onSave={(premium) => patch(p, { premium })}
+                        ) : null}
+                        <Button
+                          variant="ghost"
+                          icon={<TrashIcon />}
+                          aria-label={`${p.productName} 삭제`}
+                          title="삭제"
+                          disabled={busy}
+                          onClick={() => void run(() => deletePolicy({ id: p.id }).unwrap())}
                         />
-                      ) : null}
-                      <Button
-                        variant="ghost"
-                        aria-label={`${p.productName} 삭제`}
-                        disabled={busy}
-                        onClick={() => void run(() => deletePolicy({ id: p.id }).unwrap())}
-                      >
-                        삭제
-                      </Button>
-                    </span>
+                      </span>
+                    </div>
+                    <strong className={styles.product}>{p.productName}</strong>
+                    {p.line || p.maturingSoon || p.certificate ? (
+                      <span className={styles.tags}>
+                        {p.line ? <Badge tone="info">{CLAIM_LINE_LABELS[p.line as InsuranceLine]}</Badge> : null}
+                        {p.maturingSoon ? <Badge tone="warning">만기 임박</Badge> : null}
+                        {p.certificate && !isOwner ? <Badge tone="info">증권 있음</Badge> : null}
+                        {p.certificate && isOwner ? <Badge tone="success">증권 파일</Badge> : null}
+                      </span>
+                    ) : null}
+                    <div className={styles.policyBottom}>
+                      <span className={styles.dates}>
+                        {[
+                          p.contractDate ? `가입 ${p.contractDate}` : null,
+                          p.maturityDate ? `만기 ${p.maturityDate}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' | ') || '가입일 없음'}
+                      </span>
+                      <span className={styles.premium} data-missing={p.premiumKrw == null ? '' : undefined}>
+                        {p.premiumKrw != null ? `월 ${won(p.premiumKrw)}` : '보험료 없음'}
+                      </span>
+                    </div>
+                    {p.riders?.length ? (
+                      <details className={styles.riders}>
+                        <summary>특약 {p.riders.length}개</summary>
+                        <ul className={page.bullets} aria-label={`${p.productName} 특약`}>
+                          {p.riders.map((r, i) => (
+                            <li key={i}>
+                              {r.name} · {r.category ?? '미분류'} ·{' '}
+                              {r.amountKrw === null ? '금액 모름' : formatKoreanWon(r.amountKrw)}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
                   </li>
                 ))}
               </ul>

@@ -13,6 +13,7 @@ export { MaskedText, REVEAL_MS, SensitiveField, type SensitiveFieldProps } from 
 export { Dialog, type DialogProps } from './molecules/dialog';
 export { TOAST_DURATION, TOAST_MAX, ToastProvider, useToast, type ToastInput } from './molecules/toast';
 export type { Tone } from './atoms/icons';
+export { ChevronDownIcon, CloseIcon, FileIcon, PencilIcon, TrashIcon, UploadIcon } from './atoms/icons';
 export { AppShell, AppSidebar, Topbar, navItems, visibleNavItems } from './templates/app-shell';
 export type { AppShellProps, AppSidebarProps, TopbarProps, NavItem, NavGroup, RenderLink } from './templates/app-shell';
 export { AuthCard, type AuthCardProps } from './templates/auth-card';
