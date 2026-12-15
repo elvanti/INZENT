@@ -1,80 +1,132 @@
 /* 설계사 프로필·명함(0079, 2026-12-15 참조 시안 "마이페이지")에만 있는 모양 */
 
-/* ── 명함 한 장 ── */
+/* ── 명함 한 장(참조 시안 business_card_ref: 사진을 꽉 채운 앞면 + 아래로 어두워지는 그라데이션) ── */
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--gap-16);
+  gap: var(--gap-12);
   width: 100%;
-  max-width: 26rem;
-  padding: var(--padding-24);
-  border: var(--border-width-1) solid var(--color-border-info-subtle);
-  border-radius: var(--radius-16);
-  background: var(--color-bg-primary);
-  box-shadow: var(--elevation-shadow-4);
+  max-width: 24rem;
 }
-.cardHead {
+.hero {
+  position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: flex-end;
   gap: var(--gap-16);
-}
-.photo {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--unit-64);
-  height: var(--unit-64);
+  aspect-ratio: 3 / 4;
+  padding: var(--padding-24);
+  overflow: hidden;
   border-radius: var(--radius-16);
-  object-fit: cover;
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-secondary);
-  font: var(--typography-heading-lg-bold);
+  background: var(--color-bg-inverse);
+  box-shadow: var(--elevation-shadow-16);
+  color: var(--color-text-inverse);
 }
-.who {
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 35%, var(--color-bg-inverse) 100%);
+}
+.heroPhoto,
+.heroEmpty {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.heroPhoto {
+  object-fit: cover;
+}
+.heroEmpty {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: var(--padding-64);
+  background: linear-gradient(160deg, var(--color-bg-interactive-primary), var(--color-bg-inverse));
+  font: var(--typography-display-lg);
+  color: var(--color-text-inverse);
+}
+.titlePill,
+.heroText,
+.heroActions {
+  position: relative;
+  z-index: 1;
+}
+.titlePill {
+  position: absolute;
+  top: var(--padding-16);
+  left: var(--padding-16);
+  max-width: calc(100% - var(--padding-32));
+  padding: var(--padding-4) var(--padding-12);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-scrim);
+  backdrop-filter: blur(var(--unit-12));
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-inverse);
+}
+.heroText {
   display: flex;
   flex-direction: column;
   gap: var(--gap-4);
-  min-width: 0;
-}
-.title {
-  font: var(--typography-body-sm-semibold);
-  color: var(--color-text-info);
 }
 .name {
-  font: var(--typography-heading-lg-bold);
-  color: var(--color-text-primary);
+  font: var(--typography-heading-xl-bold);
 }
 .org {
-  font: var(--typography-body-sm-regular);
-  color: var(--color-text-secondary);
+  font: var(--typography-body-sm-medium);
 }
 .intro {
-  margin: 0;
-  padding: var(--padding-12) var(--padding-16);
-  border-radius: var(--radius-12);
-  background: var(--color-bg-info-subtle);
-  font: var(--typography-body-md-medium);
-  color: var(--color-text-info-bold);
+  margin: var(--gap-4) 0 0;
+  font: var(--typography-body-md-regular);
 }
-.actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+.heroActions {
+  display: flex;
   gap: var(--gap-8);
 }
-.action {
+.primaryAction,
+.roundAction {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--size-tap-min);
-  border-radius: var(--radius-8);
-  background: var(--color-bg-interactive-primary);
-  color: var(--color-text-interactive-on-primary);
-  font: var(--typography-body-md-semibold);
+  gap: var(--gap-8);
+  height: var(--unit-48);
+  border-radius: var(--radius-full);
   text-decoration: none;
 }
-.action:hover {
-  background: var(--color-bg-interactive-primary-hover);
+.primaryAction {
+  flex: 1;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font: var(--typography-body-md-semibold);
+}
+.roundAction {
+  flex: none;
+  width: var(--unit-48);
+  border: var(--border-width-1) solid var(--color-text-inverse);
+  background: var(--color-bg-scrim);
+  backdrop-filter: blur(var(--unit-12));
+  color: var(--color-text-inverse);
+}
+.primaryAction:focus-visible,
+.roundAction:focus-visible {
+  outline: var(--border-width-2) solid var(--color-border-focus);
+  outline-offset: var(--border-width-2);
+}
+.primaryAction svg,
+.roundAction svg {
+  width: var(--unit-20);
+  height: var(--unit-20);
+}
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+  padding: var(--padding-24);
+  border-radius: var(--radius-16);
+  background: var(--color-bg-primary);
+  box-shadow: var(--elevation-shadow-4);
 }
 .contacts {
   display: flex;
@@ -145,6 +197,19 @@
 }
 
 /* ── 내 페이지 > 프로필 ── */
+.photo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--unit-64);
+  height: var(--unit-64);
+  border-radius: var(--radius-16);
+  object-fit: cover;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  font: var(--typography-heading-lg-bold);
+}
 .cardLayout {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
@@ -267,15 +332,35 @@
   height: var(--unit-20);
 }
 
-/* ── 공개 명함 화면 ── */
+/* ── 공개 명함 화면: 같은 사진을 흐리게 깐 배경 위에 명함 ── */
 .publicPage {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--gap-24);
   min-height: 100dvh;
   padding: var(--padding-24) var(--padding-16);
+  overflow: hidden;
   background: var(--color-bg-secondary);
+}
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(var(--unit-40));
+  transform: scale(1.2);
+}
+.publicPage:has(.backdrop)::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-bg-scrim);
 }
 .publicFoot {
   display: inline-flex;
@@ -283,4 +368,7 @@
   gap: var(--gap-8);
   font: var(--typography-body-sm-semibold);
   color: var(--color-text-tertiary);
+}
+.publicPage:has(.backdrop) .publicFoot {
+  color: var(--color-text-inverse);
 }

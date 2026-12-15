@@ -25,6 +25,8 @@ export function PlannerCardPage() {
   }, [slug]);
   return (
     <main className={styles.publicPage}>
+      {/* 같은 사진을 흐리게 깐 배경(참조 시안: Apple Invites) */}
+      {card?.photo ? <img className={styles.backdrop} src={card.photo} alt="" aria-hidden /> : null}
       {card ? (
         <BusinessCard card={card} />
       ) : error ? (
