@@ -63,6 +63,8 @@ export default defineConfig({
         // API 경로는 /v1 하나다(back/api). 예전 /api/ 항목은 TASK-020 골격 때의 가정이라 뺐다(R13)
         navigateFallbackDenylist: [/^\/v1\//],
         runtimeCaching: [],
+        // 상담 일정 알림(웹 푸시): 알림 받기·누르기 처리(public/push-sw.js, 같은 출처)
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

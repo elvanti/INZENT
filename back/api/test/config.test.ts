@@ -63,6 +63,18 @@ describe('설정: 파일 저장소(D-047)', () => {
     expect(e).not.toContain('csec-value');
     expect(errorOf({ ...dev, BZ_CODEF_PUBLIC_KEY: 'pk' })).toMatch(/BZ_CODEF_CLIENT_ID/);
   });
+  it('웹 푸시: VAPID 공개키·비밀키·연락처는 셋 다 주거나 셋 다 비운다(비밀키 값은 오류에 안 나옴)', () => {
+    const pub = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url');
+    const priv = Buffer.alloc(32, 9).toString('base64url');
+    const all = { BZ_WEB_PUSH_PUBLIC_KEY: pub, BZ_WEB_PUSH_PRIVATE_KEY: priv, BZ_WEB_PUSH_SUBJECT: 'mailto:ops@example.com' };
+    expect(loadConfig(dev).BZ_WEB_PUSH_PUBLIC_KEY).toBeUndefined();
+    expect(loadConfig({ ...dev, ...all }).BZ_WEB_PUSH_PRIVATE_KEY).toHaveLength(32);
+    const e = errorOf({ ...dev, BZ_WEB_PUSH_PRIVATE_KEY: priv });
+    expect(e).toMatch(/BZ_WEB_PUSH_PUBLIC_KEY/);
+    expect(e).not.toContain(priv);
+    expect(errorOf({ ...dev, ...all, BZ_WEB_PUSH_PUBLIC_KEY: priv })).toMatch(/BZ_WEB_PUSH_PUBLIC_KEY/);
+    expect(errorOf({ ...dev, ...all, BZ_WEB_PUSH_SUBJECT: 'ops@example.com' })).toMatch(/BZ_WEB_PUSH_SUBJECT/);
+  });
   it('운영에서 fs 는 시작 실패(명시해도, 기본값이어도)', () => {
     expect(errorOf({ ...prod, BZ_OBJECT_STORE: 'fs' })).toMatch(/BZ_OBJECT_STORE: 운영에서 fs 파일 저장소 금지/);
     expect(errorOf(prod)).toMatch(/BZ_OBJECT_STORE: 운영에서 fs/);

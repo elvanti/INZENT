@@ -7,6 +7,7 @@ import {
   summarizeConsultations,
   type Consultation,
   type ConsultationInput,
+  type ConsultRemindMinutes,
 } from '@inzent/shared';
 import { Button, EmptyState, InlineNotice, Panel, Select, StatusBadge } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
@@ -28,7 +29,7 @@ import { useAppSelector } from '../../../state/store';
 import { selectActiveMembership, selectSession } from '../../../state/sessionSlice';
 
 type Row = ListConsultationsApiResponse['items'][number];
-const toBody = (v: ConsultationInput) => ({
+const toBody = (v: ConsultationInput, remindMinutes: ConsultRemindMinutes | null) => ({
   customerId: v.customerId,
   customerName: v.customerName,
   phone: v.phone,
@@ -37,6 +38,7 @@ const toBody = (v: ConsultationInput) => ({
   memo: v.memo,
   placeAddress: v.place?.address ?? null,
   placeDetail: v.place?.detail ?? null,
+  remindMinutes,
 });
 const asEngine = (r: Row): Consultation => ({
   ...r,
@@ -80,13 +82,13 @@ export function ConsultationsTab() {
     }
   };
 
-  async function save(v: ConsultationInput) {
+  async function save(v: ConsultationInput, remind: ConsultRemindMinutes | null) {
     const ok = await act(() =>
       editing === 'new'
-        ? create({ body: { ...toBody(v), ...(role === 'assistant' && { plannerUserId: planner }) } }).unwrap()
+        ? create({ body: { ...toBody(v, remind), ...(role === 'assistant' && { plannerUserId: planner }) } }).unwrap()
         : update({
             id: editing!.id,
-            body: { ...toBody(v), version: editing!.version },
+            body: { ...toBody(v, remind), version: editing!.version },
           }).unwrap(),
     );
     if (ok) setEditing(null);
@@ -118,7 +120,7 @@ export function ConsultationsTab() {
               ) : undefined
             }
             ownerId={editing !== 'new' ? editing.plannerUserId : role === 'assistant' ? planner : userId}
-            onSubmit={(v) => void save(v)}
+            onSubmit={(v, remind) => void save(v, remind)}
             onCancel={() => setEditing(null)}
           />
         </Panel>

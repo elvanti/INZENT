@@ -1,6 +1,8 @@
 // API 서버 진입점. 개발: `pnpm --filter @inzent/api dev`(BZ_DEV_PGLITE=1이면 로컬 PostgreSQL 없이 인메모리 DB).
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
 import { CODEF_PUBLIC_KEY, codefPublicKeySpki, HttpCodefClient } from './adapters/codef/client.js';
+import { WebPushSender } from './adapters/web-push/sender.js';
+import { startReminderLoop } from './modules/push/index.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -221,6 +223,15 @@ export async function startServer(c: Config): Promise<Server> {
     : formPdfDir(c.BZ_FORMS_DIR);
   const envPk = c.BZ_CODEF_PUBLIC_KEY ? codefPublicKeySpki(c.BZ_CODEF_PUBLIC_KEY) : null;
   const codefPk = envPk ?? CODEF_PUBLIC_KEY;
+  // 상담 일정 알림(웹 푸시). 키 셋이 다 있을 때만(config 가 셋 다 또는 없음을 보장한다)
+  const push =
+    c.BZ_WEB_PUSH_PUBLIC_KEY && c.BZ_WEB_PUSH_PRIVATE_KEY && c.BZ_WEB_PUSH_SUBJECT
+      ? new WebPushSender({
+          publicKey: c.BZ_WEB_PUSH_PUBLIC_KEY,
+          privateKey: c.BZ_WEB_PUSH_PRIVATE_KEY,
+          subject: c.BZ_WEB_PUSH_SUBJECT,
+        })
+      : undefined;
   const app = await buildApp({
     logger: loggerOptions({ level: c.BZ_LOG_LEVEL }),
     trustProxyCidrs: c.BZ_TRUST_PROXY_CIDRS,
@@ -245,6 +256,7 @@ export async function startServer(c: Config): Promise<Server> {
               env: c.BZ_CODEF_ENV,
             })
           : undefined,
+      push,
       faxVendors: c.BZ_FAX_CRED_KEY ? new TenantFaxVendors(new LocalKeyProvider(c.BZ_FAX_CRED_KEY)) : undefined,
       couponTestCharge: couponTestChargeAllowed(c.BZ_ENV),
       webBaseUrl: c.BZ_WEB_BASE_URL,
@@ -258,9 +270,11 @@ export async function startServer(c: Config): Promise<Server> {
       'CODEF 공개키(BZ_CODEF_PUBLIC_KEY)가 RSA 공개키가 아니어서 저장소의 공개키를 쓴다',
     );
   await app.ready();
+  const stopReminders = push ? startReminderLoop(store.db, push, app.log) : () => {};
   return {
     app,
     async close() {
+      stopReminders();
       await app.close();
       await store.close();
     },

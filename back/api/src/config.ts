@@ -191,6 +191,20 @@ const Env = z
     BZ_CODEF_CLIENT_SECRET: z.string().min(1).optional(),
     BZ_CODEF_PUBLIC_KEY: z.string().min(1).optional(),
     BZ_CODEF_ENV: z.enum(['demo', 'prod']).default('demo'),
+    /**
+     * 상담 일정 알림(웹 푸시, 0080). VAPID 키 한 쌍(base64url, 공개 65바이트·비밀 32바이트)과 연락처(mailto: 또는 https:).
+     * 셋 다 주거나 셋 다 비운다. 비우면 알림만 꺼진다. 키를 바꾸면 브라우저 구독이 모두 무효가 되어 다시 켜야 한다
+     */
+    BZ_WEB_PUSH_PUBLIC_KEY: b64Key(65)
+      .refine((b) => b.length === 65 && b[0] === 4, 'P-256 공개키(65바이트, 04로 시작)')
+      .optional(),
+    BZ_WEB_PUSH_PRIVATE_KEY: b64Key(32)
+      .refine((b) => b.length === 32, '정확히 32바이트')
+      .optional(),
+    BZ_WEB_PUSH_SUBJECT: z
+      .string()
+      .regex(/^(mailto:[^\s@]+@[^\s@]+|https:\/\/\S+)$/, 'mailto: 주소 또는 https: 주소')
+      .optional(),
     /** 메일 어댑터(D-048). log: 개발 전용(본문·링크 토큰을 콘솔에 찍으므로 운영 금지), smtp: 운영(SES SMTP)·로컬 mailpit */
     BZ_MAILER: z.enum(['log', 'smtp']).optional(),
     BZ_SMTP_HOST: z.string().min(1).optional(),
@@ -333,6 +347,13 @@ const Env = z
         path: ['BZ_KMS_ACCESS_KEY_ID'],
         message: 'BZ_KMS_ACCESS_KEY_ID·BZ_KMS_SECRET_ACCESS_KEY 는 둘 다 주거나 둘 다 비운다',
       });
+    const push = [e.BZ_WEB_PUSH_PUBLIC_KEY, e.BZ_WEB_PUSH_PRIVATE_KEY, e.BZ_WEB_PUSH_SUBJECT].filter(Boolean).length;
+    if (push !== 0 && push !== 3)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BZ_WEB_PUSH_PUBLIC_KEY'],
+        message: 'BZ_WEB_PUSH_PUBLIC_KEY·BZ_WEB_PUSH_PRIVATE_KEY·BZ_WEB_PUSH_SUBJECT 는 셋 다 주거나 셋 다 비운다',
+      });
     // 공개키는 저장소에 기본값이 있어 선택(덮어쓰기용). ID·비밀은 둘 다 있어야 켜진다
     if (!e.BZ_CODEF_CLIENT_ID !== !e.BZ_CODEF_CLIENT_SECRET || (e.BZ_CODEF_PUBLIC_KEY && !e.BZ_CODEF_CLIENT_ID))
       ctx.addIssue({
@@ -374,6 +395,7 @@ const SECRET_KEYS = [
   'BZ_FAX_CRED_KEY',
   'BZ_CODEF_CLIENT_ID',
   'BZ_CODEF_CLIENT_SECRET',
+  'BZ_WEB_PUSH_PRIVATE_KEY',
 ] as const;
 
 /** api 가 읽는 env 이름 전부(스키마 + 비밀 `_FILE` + 거부용 마이그레이터). tooling/compose 검사가 compose env 키와 대조한다 */

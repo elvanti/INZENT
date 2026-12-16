@@ -38,6 +38,17 @@ export const PIPELINE_STAGES: readonly ConsultStage[] = CONSULT_STAGES.filter((s
 export const CONSULT_STATUSES = ['scheduled', 'done', 'canceled'] as const;
 export type ConsultStatus = (typeof CONSULT_STATUSES)[number];
 
+/** 상담 미리 알림(웹 푸시, 0080): 몇 분 전에 알릴지. 없으면 알리지 않는다. 새 상담의 기본은 30분 전. */
+export const CONSULT_REMIND_MINUTES = [10, 30, 60, 1440] as const;
+export type ConsultRemindMinutes = (typeof CONSULT_REMIND_MINUTES)[number];
+export const DEFAULT_CONSULT_REMIND_MINUTES: ConsultRemindMinutes = 30;
+export const CONSULT_REMIND_LABELS: Record<ConsultRemindMinutes, string> = {
+  10: '10분 전',
+  30: '30분 전',
+  60: '1시간 전',
+  1440: '하루 전',
+};
+
 /** 'YYYY-MM-DD' */
 export type LocalDate = string;
 /** 'YYYY-MM-DDTHH:mm' (시간대 없음) */

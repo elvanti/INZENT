@@ -21,6 +21,7 @@ import { consentRoutes } from './modules/consents/routes.js';
 import { customerRecordRoutes } from './modules/customer-records/routes.js';
 import { salesRoutes } from './modules/sales/routes.js';
 import { profileRoutes } from './modules/profile/routes.js';
+import { pushRoutes } from './modules/push/routes.js';
 import { couponRoutes } from './modules/coupons/index.js';
 import { customerRoutes } from './modules/customers/routes.js';
 import { deviceEnrollmentRoutes } from './modules/devices/enrollment.js';
@@ -116,6 +117,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         await v1.register(customerRecordRoutes(opts.auth));
         await v1.register(salesRoutes(opts.auth));
         await v1.register(profileRoutes(opts.auth));
+        await v1.register(pushRoutes(opts.auth));
         await v1.register(deviceRoutes(opts.auth));
         await v1.register(deviceEnrollmentRoutes(opts.auth));
         await v1.register(keyLossRoutes(opts.auth));

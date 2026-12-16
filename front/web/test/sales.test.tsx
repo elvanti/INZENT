@@ -49,6 +49,7 @@ const consult = (over = {}) => ({
   memo: '첫 만남',
   placeAddress: null,
   placeDetail: null,
+  remindMinutes: null,
   version: 1,
   ...over,
 });
@@ -72,7 +73,7 @@ describe('상담 기록', () => {
     );
   });
 
-  it('등록: 칸 검증 뒤 상담일·오전/오후·시·분을 한 시각으로 보낸다', async () => {
+  it('등록: 칸 검증 뒤 상담일·오전/오후·시·분을 한 시각으로 보내고, 미리 알림은 기본 30분 전', async () => {
     planner();
     const api = fakeApi({
       ...summaryApi,
@@ -102,7 +103,32 @@ describe('상담 기록', () => {
       memo: '',
       placeAddress: null,
       placeDetail: null,
+      remindMinutes: 30,
     });
+  });
+
+  it('미리 알림: 고른 시점을 보내고, "알리지 않음"이면 null, 고칠 때는 저장된 값을 보인다', async () => {
+    planner();
+    const row = consult({ remindMinutes: 1440 });
+    const api = fakeApi({
+      ...summaryApi,
+      [CONSULTS]: () => [200, { items: [row] }],
+      'POST /v1/consultations': (b) => [201, consult(b as object)],
+      [`PATCH /v1/consultations/${row.id}`]: () => [200, row],
+    });
+    renderApp('/my?tab=consultations');
+    fireEvent.click(await screen.findByRole('button', { name: '상담 등록' }));
+    type(/^고객 이름/, '이가망');
+    fireEvent.change(screen.getByRole('combobox', { name: /^상담 단계/ }), { target: { value: 'proposal' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /^미리 알림/ }), { target: { value: 'none' } });
+    fireEvent.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(api.calls.find((c) => c.key === 'POST /v1/consultations')?.body).toMatchObject({ remindMinutes: null }));
+    const table = await screen.findByRole('table', { name: '상담 목록' });
+    fireEvent.click(within(table).getByRole('button', { name: '수정' }));
+    expect((screen.getByRole('combobox', { name: /^미리 알림/ }) as HTMLSelectElement).value).toBe('1440');
+    fireEvent.change(screen.getByRole('combobox', { name: /^미리 알림/ }), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(api.calls.find((c) => c.key.startsWith('PATCH'))?.body).toMatchObject({ remindMinutes: 60, version: 1 }));
   });
 
   it('개인 가입 설계사(대표자 역할)도 본인 상담을 등록할 수 있다', async () => {

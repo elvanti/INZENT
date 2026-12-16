@@ -3,6 +3,7 @@
 // 가시성·쓰기는 DB 정책이 강제한다(본인·owner·admin·배정 assistant 열람, 본인·배정 assistant 쓰기). 권한 이름은
 // 고객(customer.*)·보험내역(policy.*)을 그대로 쓴다.
 import {
+  CONSULT_REMIND_MINUTES,
   CONSULT_STAGES,
   isValidLocalDate,
   performanceWindow,
@@ -64,6 +65,11 @@ const ConsultIn = z.object({
   memo: z.string().trim().max(4000).default(''),
   placeAddress: z.string().trim().min(1).max(200).nullable().default(null),
   placeDetail: z.string().trim().min(1).max(200).nullable().default(null),
+  /** 몇 분 전에 알릴지(0080 웹 푸시). null 이면 알리지 않는다 */
+  remindMinutes: z
+    .union(CONSULT_REMIND_MINUTES.map((m) => z.literal(m)))
+    .nullable()
+    .default(null),
 });
 const ConsultOut = z.object({
   id: z.uuid(),
@@ -78,12 +84,13 @@ const ConsultOut = z.object({
   memo: z.string(),
   placeAddress: z.string().nullable(),
   placeDetail: z.string().nullable(),
+  remindMinutes: z.number().int().nullable(),
   version: z.number().int(),
 });
 const CONSULT_COLS =
   sql.raw(`id, tenant_id as "tenantId", planner_user_id as "plannerUserId", customer_id as "customerId",
   customer_name as "customerName", phone, stage, status, to_char(at, 'YYYY-MM-DD"T"HH24:MI') as at, memo,
-  place_address as "placeAddress", place_detail as "placeDetail", version`);
+  place_address as "placeAddress", place_detail as "placeDetail", remind_minutes as "remindMinutes", version`);
 type ConsultRow = z.infer<typeof ConsultOut>;
 
 // ───────── 실적 계약 = 고객 증권 중 신규 계약(0078) ─────────
@@ -232,9 +239,9 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const row = await run(req, async (tx) =>
           rowsOf<ConsultRow>(
             await tx.execute(sql`insert into app.consultation (tenant_id, planner_user_id, customer_id, customer_name, phone, stage, at, memo,
-                                   place_address, place_detail, created_by_user_id)
+                                   place_address, place_detail, remind_minutes, created_by_user_id)
                                  values (${req.tenant!.tenantId}, ${b.plannerUserId ?? me}, ${b.customerId}, ${b.customerName}, ${b.phone},
-                                   ${b.stage}, ${b.at}::timestamp, ${b.memo}, ${b.placeAddress}, ${b.placeDetail}, ${me})
+                                   ${b.stage}, ${b.at}::timestamp, ${b.memo}, ${b.placeAddress}, ${b.placeDetail}, ${b.remindMinutes}, ${me})
                                  returning ${CONSULT_COLS}`),
           ),
         );
@@ -262,7 +269,8 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           const r = rowsOf<ConsultRow>(
             await tx.execute(sql`update app.consultation set customer_id = ${b.customerId}, customer_name = ${b.customerName},
                                    phone = ${b.phone}, stage = ${b.stage}, at = ${b.at}::timestamp, memo = ${b.memo},
-                                   place_address = ${b.placeAddress}, place_detail = ${b.placeDetail}
+                                   place_address = ${b.placeAddress}, place_detail = ${b.placeDetail},
+                                   remind_minutes = ${b.remindMinutes}
                                  where id = ${req.params.id} and version = ${b.version} and deleted_at is null
                                  returning ${CONSULT_COLS}`),
           )[0];

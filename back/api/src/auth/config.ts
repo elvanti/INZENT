@@ -22,6 +22,8 @@ export interface AuthDeps {
   /** 조직별 팩스 업체(팝빌, 조직 설정의 키). 없으면 팩스 자동 전송·설정이 꺼진다 */
   faxVendors?: import('@inzent/server-core').TenantFaxVendors;
   codef?: import('../adapters/codef/client.js').CodefClient;
+  /** 웹 푸시 발송(상담 일정 알림, 0080). 서버에 VAPID 키가 없으면 없다(알림 기능이 꺼진다) */
+  push?: import('../adapters/web-push/sender.js').PushSender;
   /** 결제 없이 쿠폰을 채우게 하는가(테스트 충전·묶음 시험 결제). 개발·스테이징만 켠다(config couponTestChargeAllowed) */
   couponTestCharge?: boolean;
   /** 재설정 링크의 웹 주소(예: https://app.example.com) */

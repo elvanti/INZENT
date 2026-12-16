@@ -258,6 +258,18 @@ const injectedRtkApi = api.injectEndpoints({
     deletePlannerInsurerCode: build.mutation<DeletePlannerInsurerCodeApiResponse, DeletePlannerInsurerCodeApiArg>({
       query: (queryArg) => ({ url: `/v1/me/insurer-codes/${queryArg.insurerId}`, method: 'DELETE' }),
     }),
+    getPushConfig: build.query<GetPushConfigApiResponse, GetPushConfigApiArg>({
+      query: () => ({ url: `/v1/me/push` }),
+    }),
+    putPushSubscription: build.mutation<PutPushSubscriptionApiResponse, PutPushSubscriptionApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/push/subscriptions`, method: 'PUT', body: queryArg.body }),
+    }),
+    deletePushSubscription: build.mutation<DeletePushSubscriptionApiResponse, DeletePushSubscriptionApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/push/subscriptions`, method: 'DELETE', body: queryArg.body }),
+    }),
+    sendPushTest: build.mutation<SendPushTestApiResponse, SendPushTestApiArg>({
+      query: () => ({ url: `/v1/me/push/test`, method: 'POST' }),
+    }),
     registerFirstDevice: build.mutation<RegisterFirstDeviceApiResponse, RegisterFirstDeviceApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/first`, method: 'POST', body: queryArg.body }),
     }),
@@ -2046,6 +2058,7 @@ export type ListConsultationsApiResponse = /** status 200 Default Response */ {
     memo: string;
     placeAddress: string | null;
     placeDetail: string | null;
+    remindMinutes: number | null;
     version: number;
   }[];
 };
@@ -2067,6 +2080,7 @@ export type CreateConsultationApiResponse = /** status 201 Default Response */ {
   memo: string;
   placeAddress: string | null;
   placeDetail: string | null;
+  remindMinutes: number | null;
   version: number;
 };
 export type CreateConsultationApiArg = {
@@ -2080,6 +2094,7 @@ export type CreateConsultationApiArg = {
     memo?: string;
     placeAddress?: string | null;
     placeDetail?: string | null;
+    remindMinutes?: (10 | 30 | 60 | 1440) | null;
   };
 };
 export type UpdateConsultationApiResponse = /** status 200 Default Response */ {
@@ -2095,6 +2110,7 @@ export type UpdateConsultationApiResponse = /** status 200 Default Response */ {
   memo: string;
   placeAddress: string | null;
   placeDetail: string | null;
+  remindMinutes: number | null;
   version: number;
 };
 export type UpdateConsultationApiArg = {
@@ -2108,6 +2124,7 @@ export type UpdateConsultationApiArg = {
     memo?: string;
     placeAddress?: string | null;
     placeDetail?: string | null;
+    remindMinutes?: (10 | 30 | 60 | 1440) | null;
     version: number;
   };
 };
@@ -2128,6 +2145,7 @@ export type SetConsultationStatusApiResponse = /** status 200 Default Response *
   memo: string;
   placeAddress: string | null;
   placeDetail: string | null;
+  remindMinutes: number | null;
   version: number;
 };
 export type SetConsultationStatusApiArg = {
@@ -2165,6 +2183,7 @@ export type GetScheduleSourcesApiResponse = /** status 200 Default Response */ {
     memo: string;
     placeAddress: string | null;
     placeDetail: string | null;
+    remindMinutes: number | null;
     version: number;
   }[];
 };
@@ -2318,6 +2337,30 @@ export type DeletePlannerInsurerCodeApiResponse = unknown;
 export type DeletePlannerInsurerCodeApiArg = {
   insurerId: number;
 };
+export type GetPushConfigApiResponse = /** status 200 Default Response */ {
+  available: boolean;
+  publicKey: string | null;
+};
+export type GetPushConfigApiArg = void;
+export type PutPushSubscriptionApiResponse = unknown;
+export type PutPushSubscriptionApiArg = {
+  body: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+  };
+};
+export type DeletePushSubscriptionApiResponse = unknown;
+export type DeletePushSubscriptionApiArg = {
+  body: {
+    endpoint: string;
+  };
+};
+export type SendPushTestApiResponse = /** status 200 Default Response */ {
+  sent: number;
+  failed: number;
+};
+export type SendPushTestApiArg = void;
 export type RegisterFirstDeviceApiResponse = /** status 201 Default Response */ {
   deviceId: string;
   accessToken: string;

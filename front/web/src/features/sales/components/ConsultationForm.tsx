@@ -1,10 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import {
+  CONSULT_REMIND_LABELS,
+  CONSULT_REMIND_MINUTES,
   CONSULT_STAGE_LABELS,
   CONSULT_STAGES,
+  DEFAULT_CONSULT_REMIND_MINUTES,
   parseConsultationInput,
   type ConsultationField,
   type ConsultationInput,
+  type ConsultRemindMinutes,
 } from '@inzent/shared';
 import { Button, Select, Textarea, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
@@ -24,6 +28,8 @@ export interface ConsultationFormValue {
   memo: string;
   address: string;
   addressDetail: string;
+  /** 미리 알림 분(문자열) 또는 'none' */
+  remind: string;
 }
 
 type TextKey = Exclude<keyof ConsultationFormValue, 'customerId'>;
@@ -40,6 +46,7 @@ export const emptyConsultation = (date: string): ConsultationFormValue => ({
   memo: '',
   address: '',
   addressDetail: '',
+  remind: String(DEFAULT_CONSULT_REMIND_MINUTES),
 });
 
 /** 저장된 상담 → 폼 값('YYYY-MM-DDTHH:mm' → 오전/오후·시·분) */
@@ -52,6 +59,7 @@ export function consultationToForm(c: {
   memo: string;
   placeAddress: string | null;
   placeDetail: string | null;
+  remindMinutes: number | null;
 }): ConsultationFormValue {
   const h = Number(c.at.slice(11, 13));
   return {
@@ -66,8 +74,17 @@ export function consultationToForm(c: {
     memo: c.memo,
     address: c.placeAddress ?? '',
     addressDetail: c.placeDetail ?? '',
+    remind: c.remindMinutes === null ? REMIND_NONE : String(c.remindMinutes),
   };
 }
+
+const REMIND_NONE = 'none';
+const REMINDS = [
+  ...CONSULT_REMIND_MINUTES.map((m) => ({ value: String(m), label: CONSULT_REMIND_LABELS[m] })),
+  { value: REMIND_NONE, label: '알리지 않음' },
+];
+const remindOf = (s: string) =>
+  (CONSULT_REMIND_MINUTES as readonly number[]).includes(Number(s)) ? (Number(s) as ConsultRemindMinutes) : null;
 
 const HOURS = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `${i + 1}시` }));
 const MINUTES = Array.from({ length: 12 }, (_, i) => ({
@@ -92,7 +109,8 @@ export function ConsultationForm({
   plannerPicker?: ReactNode;
   /** 이 상담의 담당 설계사. 이 사람의 고객만 이을 수 있다(DB 정책) */
   ownerId: string;
-  onSubmit: (v: ConsultationInput) => void;
+  /** remindMinutes: 몇 분 전에 알릴지(웹 푸시). null 이면 알리지 않는다 */
+  onSubmit: (v: ConsultationInput, remindMinutes: ConsultRemindMinutes | null) => void;
   onCancel: () => void;
 }) {
   const [v, setV] = useState(initial);
@@ -118,7 +136,7 @@ export function ConsultationForm({
           return;
         }
         setErrors({});
-        onSubmit(r.value);
+        onSubmit(r.value, remindOf(v.remind));
       }}
     >
       <div className={styles.formGrid}>
@@ -175,6 +193,13 @@ export function ConsultationForm({
         />
         <Select label="시" options={HOURS} value={v.hour} onValueChange={set('hour')} />
         <Select label="분" options={MINUTES} value={v.minute} onValueChange={set('minute')} />
+        <Select
+          label="미리 알림"
+          help="알림을 켠 기기로 보냅니다(일정 탭에서 켜기)."
+          options={REMINDS}
+          value={v.remind}
+          onValueChange={set('remind')}
+        />
         <TextField label="장소" maxLength={200} error={errors.address} {...input('address')} />
         <TextField label="상세 장소" maxLength={200} {...input('addressDetail')} />
         <Textarea

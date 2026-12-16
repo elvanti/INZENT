@@ -1,0 +1,18 @@
+/* 상담 알림 켜기 줄: 왼쪽 설명, 오른쪽 버튼(좁으면 아래로) */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-12);
+}
+.text {
+  margin: 0;
+  font: var(--typography-body-md-regular);
+  color: var(--color-text-secondary);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-8);
+}

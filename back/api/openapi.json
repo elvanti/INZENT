@@ -7140,6 +7140,18 @@
                           "placeDetail": {
                             "type": ["string", "null"]
                           },
+                          "remindMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -7159,6 +7171,7 @@
                           "memo",
                           "placeAddress",
                           "placeDetail",
+                          "remindMinutes",
                           "version"
                         ],
                         "additionalProperties": false
@@ -7264,6 +7277,34 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "remindMinutes": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "enum": [10]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [30]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [60]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [1440]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": ["customerName", "stage", "at"]
@@ -7340,6 +7381,18 @@
                     "placeDetail": {
                       "type": ["string", "null"]
                     },
+                    "remindMinutes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -7359,6 +7412,7 @@
                     "memo",
                     "placeAddress",
                     "placeDetail",
+                    "remindMinutes",
                     "version"
                   ],
                   "additionalProperties": false
@@ -7457,6 +7511,34 @@
                       }
                     ]
                   },
+                  "remindMinutes": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "enum": [10]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [30]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [60]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [1440]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "version": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
@@ -7549,6 +7631,18 @@
                     "placeDetail": {
                       "type": ["string", "null"]
                     },
+                    "remindMinutes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -7568,6 +7662,7 @@
                     "memo",
                     "placeAddress",
                     "placeDetail",
+                    "remindMinutes",
                     "version"
                   ],
                   "additionalProperties": false
@@ -7706,6 +7801,18 @@
                     "placeDetail": {
                       "type": ["string", "null"]
                     },
+                    "remindMinutes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "version": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -7725,6 +7832,7 @@
                     "memo",
                     "placeAddress",
                     "placeDetail",
+                    "remindMinutes",
                     "version"
                   ],
                   "additionalProperties": false
@@ -7891,6 +7999,18 @@
                           "placeDetail": {
                             "type": ["string", "null"]
                           },
+                          "remindMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "version": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -7910,6 +8030,7 @@
                           "memo",
                           "placeAddress",
                           "placeDetail",
+                          "remindMinutes",
                           "version"
                         ],
                         "additionalProperties": false
@@ -8801,6 +8922,128 @@
                     "careers",
                     "photo"
                   ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/push": {
+      "get": {
+        "operationId": "getPushConfig",
+        "tags": ["push"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "publicKey": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["available", "publicKey"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/push/subscriptions": {
+      "put": {
+        "operationId": "putPushSubscription",
+        "tags": ["push"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "p256dh": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{80,100}$"
+                  },
+                  "auth": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{16,32}$"
+                  }
+                },
+                "required": ["endpoint", "p256dh", "auth"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePushSubscription",
+        "tags": ["push"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": ["endpoint"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/me/push/test": {
+      "post": {
+        "operationId": "sendPushTest",
+        "tags": ["push"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sent": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "failed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["sent", "failed"],
                   "additionalProperties": false
                 }
               }

@@ -50,6 +50,7 @@ const NOT_SENSITIVE: Record<string, string> = {
   getKeyLossStatus: '내 기기 키 세대 상태와 분실 선언 유예 시각',
   getPerformanceSources: '실적 재료: 구성원·팀 이름과 계약 숫자(고객 id·이름 없음)',
   getPlannerProfile: '로그인 사용자 본인의 명함 프로필·보험사 사번(고객 데이터 아님, 0079)',
+  getPushConfig: '웹 푸시 사용 가능 여부와 서버 VAPID 공개키(공개 값, 0080)',
 };
 
 type Def = { type?: string; keepUnusedDataFor?: number; query?: (a: unknown) => string | { url: string; method?: string } };

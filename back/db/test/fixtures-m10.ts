@@ -37,4 +37,10 @@ insert into app.planner_profile (tenant_id, user_id, title) values ('${TA}', '${
 insert into app.planner_insurer_code (tenant_id, user_id, insurer_id, code)
   select '${TA}'::uuid, '${PA}'::uuid, min(id), 'A-1' from ref.insurer having count(*) > 0
   union all select '${TB}'::uuid, '${OB}'::uuid, min(id), 'B-1' from ref.insurer having count(*) > 0;
+-- 0080 알림 받을 브라우저·보낸 상담 알림 A·B 한 줄씩
+insert into app.push_subscription (tenant_id, user_id, endpoint, p256dh, auth) values
+  ('${TA}', '${PA}', 'https://fcm.googleapis.com/fcm/send/a', 'B${'x'.repeat(86)}', '${'a'.repeat(22)}'),
+  ('${TB}', '${OB}', 'https://fcm.googleapis.com/fcm/send/b', 'B${'x'.repeat(86)}', '${'a'.repeat(22)}');
+insert into app.consultation_reminder (tenant_id, consultation_id, fire_at)
+  select tenant_id, id, at - interval '30 minutes' from app.consultation where tenant_id in ('${TA}', '${TB}');
 `;

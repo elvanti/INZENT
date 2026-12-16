@@ -116,6 +116,8 @@ export async function startTestApp(
     codef?: AuthDeps['codef'];
     /** 쿠폰 테스트 충전(개발·스테이징). 기본은 꺼짐(운영과 같다) */
     couponTestCharge?: boolean;
+    /** 웹 푸시 발송(가짜). 없으면 알림 경로가 503 */
+    push?: AuthDeps['push'];
   } = {},
 ): Promise<TestApp> {
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
@@ -144,6 +146,7 @@ export async function startTestApp(
     ...(opts.formPdf && { formPdf: opts.formPdf }),
     ...(opts.codef && { codef: opts.codef }),
     ...(opts.couponTestCharge && { couponTestCharge: true }),
+    ...(opts.push && { push: opts.push }),
     ...(opts.faxVendor && {
       faxVendors: new TenantFaxVendors(new LocalKeyProvider(randomBytes(32)), () => opts.faxVendor!),
     }),

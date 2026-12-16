@@ -6,6 +6,7 @@ import { MySummary } from './components/MySummary';
 import { PerformanceTab } from './components/PerformanceTab';
 import { ScheduleTab } from './components/ScheduleTab';
 import { ProfileTab } from '../profile';
+import { PushPanel } from '../push';
 
 const TABS = ['consultations', 'schedule', 'performance', 'profile'] as const;
 type Tab = (typeof TABS)[number];
@@ -30,7 +31,16 @@ export function MyPage() {
           onValueChange={choose}
           items={[
             { value: 'consultations', label: '상담 기록', content: <ConsultationsTab /> },
-            { value: 'schedule', label: '일정', content: <ScheduleTab /> },
+            {
+              value: 'schedule',
+              label: '일정',
+              content: (
+                <div className={page.stack}>
+                  <PushPanel />
+                  <ScheduleTab />
+                </div>
+              ),
+            },
             { value: 'performance', label: '실적', content: <PerformanceTab /> },
             { value: 'profile', label: '프로필·명함', content: <ProfileTab /> },
           ]}
