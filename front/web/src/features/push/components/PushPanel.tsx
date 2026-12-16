@@ -4,6 +4,7 @@ import { errorOf } from '../../../platform/api/errors';
 import {
   useDeletePushSubscriptionMutation,
   useGetPushConfigQuery,
+  useCheckPushSubscriptionMutation,
   usePutPushSubscriptionMutation,
   useSendPushTestMutation,
 } from '../api';
@@ -15,13 +16,21 @@ import {
   subscribePush,
   unsubscribePush,
 } from '../browser';
+import { useAppSelector } from '../../../state/store';
 import styles from './push.module.css';
 
 type State = 'checking' | 'unsupported' | 'denied' | 'off' | 'on';
 
 /** 상담 일정 알림(웹 푸시) 켜기·끄기·시험. 서버에 알림 키가 없으면 보이지 않는다 */
 export function PushPanel() {
-  const config = useGetPushConfigQuery();
+  const config = useGetPushConfigQuery(undefined, { refetchOnMountOrArgChange: true });
+  const me = useAppSelector((s) => s.session.me);
+  const publicKey = config.currentData?.publicKey;
+  if (!config.currentData?.available || !publicKey || !me) return null;
+  return <DevicePush key={me.user.id + '/' + me.activeTenantId + '/' + publicKey} publicKey={publicKey} />;
+}
+function DevicePush({ publicKey }: { publicKey: string }) {
+  const [check] = useCheckPushSubscriptionMutation();
   const [put] = usePutPushSubscriptionMutation();
   const [remove] = useDeletePushSubscriptionMutation();
   const [test] = useSendPushTestMutation();
@@ -32,22 +41,25 @@ export function PushPanel() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const next: State = !pushSupported()
-        ? 'unsupported'
-        : notificationPermission() === 'denied'
-          ? 'denied'
-          : (await currentPush().catch(() => null))
-            ? 'on'
-            : 'off';
-      if (alive) setState(next);
+      if (!pushSupported()) return setState('unsupported');
+      if (notificationPermission() === 'denied') return setState('denied');
+      try {
+        const sub = await currentPush(publicKey);
+        if (!alive) return;
+        const on = sub && (await check({ body: sub }).unwrap()).registered;
+        if (alive) setState(on ? 'on' : 'off');
+      } catch {
+        if (alive) {
+          setState('off');
+          setMessage({ tone: 'danger', text: '이 기기의 알림 등록을 확인하지 못했습니다. 다시 켜 주세요.' });
+        }
+      }
     })();
     return () => {
       alive = false;
     };
-  }, []);
-
-  if (!config.currentData?.available || state === 'checking') return null;
-  const publicKey = config.currentData.publicKey!;
+  }, [check, publicKey]);
+  if (state === 'checking') return null;
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -78,12 +90,18 @@ export function PushPanel() {
   const turnOff = () =>
     run(async () => {
       const endpoint = await unsubscribePush();
-      if (endpoint) await remove({ body: { endpoint } }).unwrap();
       setState('off');
+      if (endpoint) await remove({ body: { endpoint } }).unwrap();
     });
   const sendTest = () =>
     run(async () => {
-      const r = await test().unwrap();
+      const sub = await currentPush(publicKey);
+      if (!sub) {
+        setState('off');
+        throw new Error('알림을 다시 켜 주세요.');
+      }
+      const r = await test({ body: sub }).unwrap();
+      if (!r.sent) setState('off');
       setMessage(
         r.sent > 0
           ? { tone: 'success', text: '시험 알림을 보냈습니다. 잠시 뒤 이 기기에 뜹니다.' }

@@ -96,14 +96,14 @@ export function recordTargetOutcome(input: OutcomeInput): Flow<{ replayed: boole
 /**
  * 팩스 자동 전송(팝빌): 이 기기에서 청구서 PDF를 복호화해 서버로 보내면 서버가 저장하지 않고 팩스 업체에 넘긴다.
  * 평문은 이 함수의 지역 변수에만 둔다(store·캐시에 넣지 않는다, track:false). 같은 requestNo 재시도는 서버가 다시 보내지 않는다.
- * 돌려주는 상태: sending(업체 접수) | queued(업체 응답을 못 받음 — 결과 확인 작업이 정리)
+ * 같은 요청 번호를 다시 조회하면 종결된 상태와 결과 코드가 올 수 있다.
  */
 export function sendTargetFax(input: {
   claimId: string;
   targetId: string;
   fileId: string;
   requestNo: string;
-}): Flow<{ status: string; replayed: boolean }> {
+}): Flow<{ status: string; replayed: boolean; vendorResultCode: number | null }> {
   return async (dispatch) => {
     const pdf = await dispatch(openDeliveryPdf(input.fileId));
     const r = await dispatch(
@@ -116,6 +116,6 @@ export function sendTargetFax(input: {
         ).unwrap(),
       ),
     );
-    return { status: r.transmission.status, replayed: r.replayed };
+    return { status: r.transmission.status, replayed: r.replayed, vendorResultCode: r.transmission.vendorResultCode };
   };
 }

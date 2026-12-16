@@ -14,7 +14,8 @@ import {
   sha256Hex,
   type WrapForDevice,
 } from '../../platform/keystore';
-import { selectSession } from '../../state/sessionSlice';
+import { errorOf } from '../../platform/api/errors';
+import { sameSessionOwner, selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
 import { claimsApi } from './api';
 import { claimPdfApi } from './pdf/api';
@@ -40,7 +41,8 @@ export function uploadEncryptedFile(
   pageCount?: number,
 ): Flow<string> {
   return async (dispatch, getState) => {
-    const tenantId = selectSession(getState()).me!.activeTenantId!;
+    const session = selectSession(getState());
+    const tenantId = session.me!.activeTenantId!;
     const rk = await dispatch(
       claimsApi.endpoints.recipientKeys.initiate({ ownerUserId }, { subscribe: false, forceRefetch: true }),
     ).unwrap();
@@ -50,6 +52,9 @@ export function uploadEncryptedFile(
       [{ fieldTypeId: ENC_FIELD_TYPE_IDS.file, bytes }],
     );
     const cipher = envelopeBytes(envelopes[0]!);
+    const sha256Cipher = await sha256Hex(cipher);
+    if (!sameSessionOwner(session, selectSession(getState())))
+      throw new Error('계정 또는 조직이 변경되어 파일 등록을 중단했습니다.');
     const f = await dispatch(
       claimsApi.endpoints.registerFile.initiate(
         {
@@ -58,7 +63,7 @@ export function uploadEncryptedFile(
             mime,
             sizeBytes: bytes.length,
             cipherBytes: cipher.length,
-            sha256Cipher: await sha256Hex(cipher),
+            sha256Cipher,
             dataKey,
             ownerUserId,
             ...(pageCount && pageCount > 1 ? { pageCount } : {}),
@@ -281,6 +286,7 @@ export interface SaveClaimInput {
   id?: string;
   version?: number;
   line: InsuranceLine;
+  templateVersion?: number;
   /** 민감 값 DEK를 래핑할 청구 소유 planner(작성이면 나) */
   ownerUserId: string;
   /** 비민감 내용(values는 비민감만) */
@@ -295,6 +301,7 @@ export type SavedClaim = ClaimDetail & { effects?: { invalidatedSignatures: numb
 /** 청구 저장: 민감 값이 바뀌었으면 새 DEK로 암호화(valuesEnc)해 같은 요청으로. 바뀌지 않았으면 보내지 않는다(서명 유지) */
 export function saveClaim(i: SaveClaimInput): Flow<SavedClaim> {
   return async (dispatch, getState) => {
+    const session = selectSession(getState());
     const change = i.sensitive ? sensitiveChange(i.sensitive.current, i.sensitive.original) : undefined;
     let enc: Pick<ClaimContent, 'valuesEnc' | 'dataKey'> = {};
     if (change === null) enc = { valuesEnc: null };
@@ -310,11 +317,13 @@ export function saveClaim(i: SaveClaimInput): Flow<SavedClaim> {
           '담당 설계사의 기기 키가 없어 민감 항목을 암호화해 저장할 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
         );
       const { dataKey, envelopes } = await encryptFieldsForRecipients(
-        { tenantId: selectSession(getState()).me!.activeTenantId!, generation: rk.generation, recipients: rk.keys },
+        { tenantId: session.me!.activeTenantId!, generation: rk.generation, recipients: rk.keys },
         [{ fieldTypeId: ENC_FIELD_TYPE_IDS.claim_values, plaintext: encodeSensitiveValues(change) }],
       );
       enc = { valuesEnc: envelopes[0]!, dataKey };
     }
+    if (!sameSessionOwner(session, selectSession(getState())))
+      throw new Error('계정 또는 조직이 변경되어 청구 저장을 중단했습니다.');
     const body = { ...i.content, ...enc };
     return i.id
       ? dispatch(
@@ -324,24 +333,60 @@ export function saveClaim(i: SaveClaimInput): Flow<SavedClaim> {
           ),
         ).unwrap()
       : dispatch(
-          claimsApi.endpoints.createClaim.initiate({ body: { ...body, line: i.line } }, { track: false }),
+          claimsApi.endpoints.createClaim.initiate(
+            { body: { ...body, line: i.line, templateVersion: i.templateVersion } },
+            { track: false },
+          ),
         ).unwrap();
   };
 }
 
-/** 고객 정보에 저장한 계좌 한 건을 이 기기 키로 풀어 청구 지급 계좌 값으로(2026-11-28). claims는 customers를 import하지 않아 생성 엔드포인트를 직접 쓴다 */
-export function readCustomerAccountForPayout(customerId: string, accountId: string, bankName: string): Flow<Values> {
+/** 선택 뒤 바뀌거나 삭제된 계좌는 최신 고객 목록에서 다시 확인한다. 기기 복호화는 이전 전 계좌에만 필요하다. */
+export function readCustomerAccountForPayout(customerId: string, accountId: string): Flow<Values> {
   return async (dispatch, getState) => {
     const s = selectSession(getState());
+    const checkSession = () => {
+      if (!sameSessionOwner(s, selectSession(getState())))
+        throw new Error('계정 또는 조직이 변경되어 계좌 불러오기를 중단했습니다.');
+    };
+    const current = async () => {
+      const { items } = await dispatch(
+        claimsApi.endpoints.listCustomerAccounts.initiate({ id: customerId }, { subscribe: false, forceRefetch: true }),
+      ).unwrap();
+      checkSession();
+      const account = items.find((a) => a.id === accountId);
+      if (!account) throw new Error('고객 계좌를 찾을 수 없습니다.');
+      return account;
+    };
+    const plainAccount = (account: Awaited<ReturnType<typeof current>>) => {
+      if (!account.number || !account.holderName) throw new Error('계좌번호와 예금주를 확인해 주세요.');
+      return {
+        payout_bank: account.bankName,
+        payout_account_number: account.number,
+        payout_account_holder: account.holderName,
+      };
+    };
+    const account = await current();
+    if (!account.encrypted) return plainAccount(account);
+    const bankName = account.bankName;
     const r = await dispatch(
       claimsApi.endpoints.getCustomerAccountSensitive.initiate(
         { id: customerId, accountId },
         { subscribe: false, forceRefetch: true },
       ),
-    ).unwrap();
+    )
+      .unwrap()
+      .catch((err: unknown) => {
+        if (errorOf(err).status !== 404) throw err;
+        return null;
+      });
+    checkSession();
+    // 목록 조회 직후 다른 탭에서 이전을 끝내면 옛 암호문이 이미 지워졌다.
+    if (!r) return plainAccount(await current());
     const [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
       { fieldTypeId: ENC_FIELD_TYPE_IDS.bank_account, envelope: r.accountEnc },
     ]);
+    checkSession();
     const a = JSON.parse(plain!) as { number: string; holderName: string };
     return { payout_bank: bankName, payout_account_number: a.number, payout_account_holder: a.holderName };
   };

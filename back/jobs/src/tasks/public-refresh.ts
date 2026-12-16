@@ -186,19 +186,27 @@ async function fetchAll<T>(
   page: (p: number, size: number) => Promise<Page<T>>,
   want: number,
   key: (r: T) => string,
+  sleep: Required<RefreshDeps>['sleep'],
 ) {
   let size = want;
-  let first = await page(1, size);
+  async function nonEmpty(p: number) {
+    for (let attempt = 1; ; attempt++) {
+      const result = await page(p, size);
+      if (result.items.length > 0 || (p === 1 && result.total === 0)) return result;
+      if (attempt >= TRIES) throw new PublicDataError(`${what}_incomplete`);
+      await sleep(5_000 * attempt);
+    }
+  }
+  let first = await nonEmpty(1);
   if (first.items.length > 0 && first.items.length < Math.min(size, first.total)) {
     size = first.items.length;
-    first = await page(1, size);
+    first = await nonEmpty(1);
   }
   const items = [...first.items];
   const pages = Math.ceil(first.total / size);
   if (pages > MAX_PAGES) throw new PublicDataError(`${what}_too_many`);
   for (let p = 2; p <= pages; p++) {
-    const r = await page(p, size);
-    if (r.items.length === 0) break;
+    const r = await nonEmpty(p);
     items.push(...r.items);
   }
   const unique = [...new Map(items.map((r) => [key(r), r])).values()];
@@ -241,6 +249,7 @@ async function refreshFacilities(db: Sql, d: Required<RefreshDeps>) {
         ),
       1000,
       (r) => r.ykiho,
+      d.sleep,
     );
   // 병원·약국 두 목록 사이의 겹침은 아래 insert 의 on conflict 가 거른다
   const hospital = await list('hospital');
@@ -278,6 +287,7 @@ async function refreshDrugInfo(db: Sql, d: Required<RefreshDeps>) {
       ),
     100,
     (r) => r.item_seq,
+    d.sleep,
   );
   // e약은요는 공급 실적이 있는 일반의약품만이라 몇천 건이다
   if (rows.length < 1000) throw new PublicDataError('drug_too_few');

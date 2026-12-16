@@ -355,7 +355,13 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
 
     app.post(
       '/refresh',
-      { schema: { operationId: 'refresh', tags: ['auth'], response: { 200: TokenOut } } },
+      {
+        schema: {
+          operationId: 'refresh',
+          tags: ['auth'],
+          response: { 200: TokenOut.extend({ userId: z.uuid(), activeTenantId: z.uuid().nullable() }) },
+        },
+      },
       async (req, reply) => {
         assertOrigin(req);
         const raw = parseCookie(req.headers.cookie, REFRESH_COOKIE);
@@ -403,14 +409,18 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           throw new HttpError(401, 'session_revoked', '보안을 위해 로그아웃되었습니다. 다시 로그인해 주세요.');
         }
         setRefreshCookie(reply, next.raw);
-        return access({
-          sub: r!.user_id,
-          sid: r!.session_id,
-          tid: r!.active_tenant_id,
-          dev: r!.device_key_id,
-          mfaAt: r!.mfa_verified_at,
-          amr: r!.mfa_method,
-        });
+        return {
+          userId: r!.user_id,
+          activeTenantId: r!.active_tenant_id,
+          ...access({
+            sub: r!.user_id,
+            sid: r!.session_id,
+            tid: r!.active_tenant_id,
+            dev: r!.device_key_id,
+            mfaAt: r!.mfa_verified_at,
+            amr: r!.mfa_method,
+          }),
+        };
       },
     );
 

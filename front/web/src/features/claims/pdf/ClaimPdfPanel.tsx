@@ -2,11 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { errorOf } from '../../../platform/api/errors';
 import { operationError } from '../../../platform/api/operationError';
 import { Link } from 'react-router';
-import { Button, Notice, Panel } from '@inzent/ui';
+import { Button, Notice, Panel, Dialog } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
+import { useTransitionClaimMutation } from '../api';
+import { SupplementRequired, SignaturesMissing } from './review';
 import type { ClaimDetail } from '../model/types';
 import type { ClaimDocumentsResult } from './flow';
 import { loadClaimFont } from './font';
@@ -26,6 +28,10 @@ export function ClaimPdfPanel({
   const dispatch = useAppDispatch();
   const ensureStepUp = useStepUp();
   const me = useAppSelector((s) => selectSession(s).me);
+  const [transition] = useTransitionClaimMutation();
+  const [retryDraft, setRetryDraft] = useState(false);
+  const [confirmDraft, setConfirmDraft] = useState(false);
+  const [supplement, setSupplement] = useState<SupplementRequired | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
   const [done, setDone] = useState<ClaimDocumentsResult | null>(null);
@@ -33,13 +39,29 @@ export function ClaimPdfPanel({
   const isOwner = claim.ownerUserId === me?.user.id;
   const keyReady = Boolean(me?.security.totpEnabled && me.security.sessionDeviceId);
 
-  const make = async () => {
+  const toDraft = async () => {
+    setBusy(true);
+    try {
+      await transition({ id: claim.id, body: { to: 'draft', version: claim.version } }).unwrap();
+      setError(null);
+      setRetryDraft(false);
+    } catch (e) {
+      setError(operationError(e));
+    } finally {
+      setBusy(false);
+      setConfirmDraft(false);
+    }
+  };
+  const make = async (confirmedSupplement?: string) => {
+    setRetryDraft(false);
+    setSupplement(null);
     setError(null);
     setBusy(true);
     try {
       // PDF 조립(pdf-lib·fontkit)은 이 버튼을 누를 때만 필요하다 — 별도 청크로 지연 로드해 초기 번들에서 뺀다.
       const { generateClaimDocuments } = await import('./flow');
-      const run = () => dispatch(generateClaimDocuments(claim, { loadFont }));
+      const run = () =>
+        dispatch(generateClaimDocuments(claim, { loadFont, ...(confirmedSupplement ? { confirmedSupplement } : {}) }));
       try {
         setDone(await run());
       } catch (e) {
@@ -49,7 +71,13 @@ export function ClaimPdfPanel({
         setDone(await run());
       }
     } catch (e) {
-      setError(operationError(e));
+      if (e instanceof SupplementRequired) setSupplement(e);
+      else {
+        setRetryDraft(
+          e instanceof SignaturesMissing || ['party_conflict', 'signatures_missing'].includes(errorOf(e).code),
+        );
+        setError(operationError(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -81,6 +109,46 @@ export function ClaimPdfPanel({
           )}
         </>
       )}
+      {supplement ? (
+        <Notice role="alert" tone="warning">
+          <p>{supplement.message}</p>
+          <ul>
+            {supplement.notices.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ul>
+          <p>별지를 선택하면 해당 행을 해당 보험사 원본 뒤에 추가합니다. 기존 첨부도 함께 들어갑니다.</p>
+          <Button loading={busy} onClick={() => void make(supplement.key)}>
+            별지를 추가해 PDF 만들기
+          </Button>
+          <Button variant="secondary" onClick={() => setSupplement(null)}>
+            취소
+          </Button>
+        </Notice>
+      ) : null}
+      {retryDraft ? (
+        <>
+          <Button variant="secondary" onClick={() => setConfirmDraft(true)}>
+            작성 중으로 돌아가기
+          </Button>
+          <Dialog
+            open={confirmDraft}
+            onOpenChange={setConfirmDraft}
+            title="서명을 다시 받을까요?"
+            description="작성 중으로 돌아가면 기존 서명이 무효가 됩니다. 당사자와 서명 방식을 확인한 뒤 다시 서명해 주세요."
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setConfirmDraft(false)}>
+                  취소
+                </Button>
+                <Button loading={busy} onClick={() => void toDraft()}>
+                  작성 중으로 변경
+                </Button>
+              </>
+            }
+          />
+        </>
+      ) : null}
       {error ? (
         <Notice role="alert" tone="danger">
           {error}

@@ -109,9 +109,11 @@ describe('대상 보험사·수정·상태 전이', () => {
     version += 1;
   });
 
-  it('signed가 되면 내용 잠금(409), revertToDraft로 되돌리며 수정, 표에 없는 전이는 409', async () => {
-    const s = await call('POST', `/claims/${id}/status`, planner.token, { to: 'signed', version });
-    expect(s.json()).toMatchObject({ status: 'signed' });
+  it('필수 서명이 없으면 완료할 수 없고 서명 대기 중에는 내용 잠금(409), revertToDraft로 되돌리며 수정, 표에 없는 전이는 409', async () => {
+    const incomplete = await call('POST', `/claims/${id}/status`, planner.token, { to: 'signed', version });
+    expect(incomplete.json().error.code).toBe('signatures_missing');
+    const s = await call('POST', `/claims/${id}/status`, planner.token, { to: 'awaiting_signature', version });
+    expect(s.json()).toMatchObject({ status: 'awaiting_signature' });
     version = s.json().version;
     expect((await call('PATCH', `/claims/${id}`, planner.token, { ...base, version })).json().error.code).toBe('claim_locked');
     expect((await call('PUT', `/claims/${id}/targets`, planner.token, { targets: [{ insurerId: 3 }] })).json().error.code).toBe('claim_locked');
@@ -204,4 +206,54 @@ describe('재청구·목록·가시성·삭제', () => {
     expect((await call('GET', `/claims/${id}`, planner.token)).statusCode).toBe(404);
     expect((await t.pg.query(`select 1 from audit.audit_log where action = 'delete' and entity_id = $1`, [id])).rows).toHaveLength(1);
   });
+});
+
+it('DB 게시본으로 작성하고 구버전 초안과 배치는 유지하며 재청구만 새 양식에서 검토한다', async () => {
+  const original = (await create()).json();
+  const layout = async (tid: string, version: number) => {
+    const r = await t.pg.query<{ id: string }>(
+      `insert into ref.claim_form_layout(template_id,insurer_id,version,status,field_map)
+      values ($1,1,$2,'published','[]'::jsonb) returning id`,
+      [tid, version],
+    );
+    return r.rows[0]!.id;
+  };
+  const pinned = await layout(original.templateId, 1);
+  const path = '/claims/' + original.id;
+  const targets = await call('PUT', path + '/targets', planner.token, { targets: [{ insurerId: 1 }] });
+  expect(targets.json().targets[0].formLayoutId).toBe(pinned);
+  const newSchema = { ...original.templateSchema, version: 19, title: '새 청구서' };
+  const next = (
+    await t.pg.query<{ id: string }>(
+      `insert into ref.claim_template(line,version,status,schema,published_at)
+    values('non_life',19,'published',$1::jsonb,now()) returning id`,
+      [JSON.stringify(newSchema)],
+    )
+  ).rows[0]!.id;
+  const latest = await layout(next, 1);
+  await t.pg.query("update ref.claim_form_layout set status='retired' where id=$1", [pinned]);
+  await t.pg.query("update ref.claim_template set status='retired' where id=$1", [original.templateId]);
+  const options = await call('GET', '/claim-templates', planner.token);
+  expect(options.statusCode, options.body).toBe(200);
+  expect(options.json().items.filter((x: { line: string }) => x.line === 'non_life')).toEqual([
+    { line: 'non_life', version: 19, schema: newSchema },
+  ]);
+  expect((await create(planner.token, { templateVersion: 1 })).json().error.code).toBe('template_changed');
+  const newClaim = await create(planner.token, { templateVersion: 19 });
+  expect(newClaim.json()).toMatchObject({ templateVersion: 19, templateSchema: newSchema });
+  expect((await call('GET', path, planner.token)).json().templateSchema).toEqual(original.templateSchema);
+  const addr = '/claim-form-layouts/' + pinned;
+  expect((await call('GET', addr, planner.token)).statusCode).toBe(200);
+  expect((await call('GET', addr, planner2.token)).statusCode).toBe(404);
+  await t.pg.exec(
+    `set session_replication_role = replica; update app.claim set status='sent' where id='${original.id}'; reset session_replication_role;`,
+  );
+  const copy = await call('POST', path + '/reclaim', planner.token);
+  expect(copy.statusCode, copy.body).toBe(201);
+  const c = copy.json();
+  expect(c).toMatchObject({ templateId: next, templateReviewRequired: true, targets: [{ formLayoutId: latest }] });
+  const cannot = await call('POST', '/claims/' + c.id + '/status', planner.token, { to: 'signed', version: c.version });
+  expect(cannot.json().error.code).toBe('template_review_required');
+  const checked = await call('PATCH', '/claims/' + c.id, planner.token, { ...base, version: c.version });
+  expect(checked.json()).toMatchObject({ templateReviewRequired: false, templateVersion: 19 });
 });

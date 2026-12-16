@@ -11,6 +11,10 @@ import { fetchPlannerCard } from './publicApi';
 /** 공개 모바일 명함(/card/:slug, 로그인 없음). 설계사가 닫거나 새 링크를 만들면 404 */
 export function PlannerCardPage() {
   const { slug = '' } = useParams();
+  return <PublicCard key={slug} slug={slug} />;
+}
+
+function PublicCard({ slug }: { slug: string }) {
   const [card, setCard] = useState<PlannerCard | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {

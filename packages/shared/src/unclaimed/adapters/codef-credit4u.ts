@@ -200,6 +200,23 @@ function contractIds(rows: readonly { base: string; product: string; extra: stri
   });
 }
 
+// 공급처가 특약 번호를 주지 않는다. 순서·다른 특약의 추가와 무관하게 같은 보장을 찾는다.
+// 이름과 금액이 같아도 실손 담보 기간이 다르면 별도 보장이다.
+function riderKey(
+  policyId: string,
+  product: string,
+  kind: 'flat' | 'loss',
+  category: string,
+  name: string,
+  value: string,
+  start: string,
+  end: string,
+) {
+  return (
+    policyId + '#v2:' + JSON.stringify([kind, product.trim(), category.trim(), name.trim(), amount(value), start, end])
+  );
+}
+
 export function fromCodefCredit4u(
   input: CodefCredit4uData | null | undefined,
   matcher: CoverageMatcher,
@@ -224,6 +241,7 @@ export function fromCodefCredit4u(
           (v) =>
             `${v.resInsuredPerson}:${v.resAgreementType}:${v.resCoverageName}:${v.resCoverageAmount}:${v.resCoverageStatus}`,
         )
+        .sort()
         .join(',')}`,
     })),
   );
@@ -246,7 +264,16 @@ export function fromCodefCredit4u(
         continue;
       }
       riders.push({
-        riderId: `${policyId}#${riders.length + 1}`,
+        riderId: riderKey(
+          policyId,
+          c.resInsuranceName,
+          'flat',
+          v.resAgreementType,
+          v.resCoverageName,
+          v.resCoverageAmount,
+          c.commStartDate,
+          c.commEndDate,
+        ),
         standardCode: hit.standardCode,
         riderName: v.resCoverageName,
         amount: amount(v.resCoverageAmount) ?? 0,
@@ -279,6 +306,7 @@ export function fromCodefCredit4u(
           (v) =>
             `${v.resType}:${v.resCoverageName}:${v.commStartDate}-${v.commEndDate}:${v.resCoverageAmount}:${v.resCoverageStatus}`,
         )
+        .sort()
         .join(',')}`,
     })),
   );
@@ -294,8 +322,17 @@ export function fromCodefCredit4u(
     const ends = c.resCoverageLists.map((v) => dateOrNull(v.commEndDate));
     const endDate = ends.includes(null) ? null : ends.reduce((a, b) => (a! > b! ? a : b));
     const policyId = lossIds[ci]!;
-    const riders = c.resCoverageLists.map((v, i) => ({
-      riderId: `${policyId}#${i + 1}`,
+    const riders = c.resCoverageLists.map((v) => ({
+      riderId: riderKey(
+        policyId,
+        c.resInsuranceName,
+        'loss',
+        v.resType,
+        v.resCoverageName,
+        v.resCoverageAmount,
+        v.commStartDate,
+        v.commEndDate,
+      ),
       standardCode: v.resType.includes('상해') || v.resCoverageName.includes('상해') ? 'SIL_01' : 'SIL_03',
       riderName: v.resCoverageName,
       amount: amount(v.resCoverageAmount) ?? 0,
@@ -339,9 +376,9 @@ export function fromCodefCredit4u(
  * - 한 계약 안에서 이름·금액이 같은 특약은 하나만 남긴다. 같은 보장이 분류만 달리 두 줄로 오는 일이 있다.
  * - 수술 분류(SRG)로 맞춰졌어도 이름에 '술'이 없으면 뺀다. CI·주계약·진단비·치료비가 계약 분류 때문에
  *   수술로 잡혀 진료마다 후보가 생겼다(수술비가 아닌 보장).
- * riderId 는 바꾸지 않는다(저장된 결정의 key 가 riderId 를 쓴다). 단 계약 id 가 겹친 예전 제출본은 아래처럼 가른다.
+ * 구형 순번과 같은 내용이 반복되는 특약은 제출본 안에서만 결정을 재사용한다.
  */
-export function tidyPolicies(policies: readonly UnclaimedPolicy[]): UnclaimedPolicy[] {
+export function tidyPolicies(policies: readonly UnclaimedPolicy[], submissionId?: string): UnclaimedPolicy[] {
   // 계약 id 를 가르기 전(2026-12-10)에 저장된 제출본은 가려진 증권번호가 같은 계약들이 id 를 같이 쓴다.
   // 저장된 순서로 순번을 붙여 가른다(그 제출본 안에서는 순서가 고정이다). 예전 공용 key 로 저장한 결정·해지일은
   // 어느 계약 것인지 알 수 없어 어느 쪽에도 붙이지 않는다.
@@ -360,6 +397,12 @@ export function tidyPolicies(policies: readonly UnclaimedPolicy[]): UnclaimedPol
         riderId.startsWith(`${p.policyId}#`) ? `${policyId}${riderId.slice(p.policyId.length)}` : riderId;
     }
     const seen = new Set<string>();
+    const repeated = new Set<string>();
+    const ids = new Set<string>();
+    for (const r of p.riders) {
+      if (ids.has(r.riderId)) repeated.add(r.riderId);
+      ids.add(r.riderId);
+    }
     const riders = p.riders
       .filter((r) => {
         if (r.standardCode.startsWith('SRG_') && !r.riderName.includes('술')) return false;
@@ -369,7 +412,12 @@ export function tidyPolicies(policies: readonly UnclaimedPolicy[]): UnclaimedPol
         seen.add(k);
         return true;
       })
-      .map((r) => ({ ...r, riderId: renamed(r.riderId) }));
+      .map((r) => {
+        const old = p.policyId.startsWith('credit4u:') && /#\d+$/.test(r.riderId);
+        const scoped = submissionId && (old || repeated.has(r.riderId) || policyId !== p.policyId);
+        const riderId = renamed(r.riderId) + (scoped ? '#input:' + submissionId : '');
+        return { ...r, riderId };
+      });
     if (riders.length > 0) out.push({ ...p, policyId, riders });
   }
   return out;

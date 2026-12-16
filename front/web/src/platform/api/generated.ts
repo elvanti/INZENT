@@ -97,6 +97,9 @@ const injectedRtkApi = api.injectEndpoints({
     putCustomerMedicalNote: build.mutation<PutCustomerMedicalNoteApiResponse, PutCustomerMedicalNoteApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}/medical-note`, method: 'PUT', body: queryArg.body }),
     }),
+    listClaimTemplates: build.query<ListClaimTemplatesApiResponse, ListClaimTemplatesApiArg>({
+      query: () => ({ url: `/v1/claim-templates` }),
+    }),
     listClaims: build.query<ListClaimsApiResponse, ListClaimsApiArg>({
       query: (queryArg) => ({
         url: `/v1/claims`,
@@ -261,6 +264,9 @@ const injectedRtkApi = api.injectEndpoints({
     getPushConfig: build.query<GetPushConfigApiResponse, GetPushConfigApiArg>({
       query: () => ({ url: `/v1/me/push` }),
     }),
+    checkPushSubscription: build.mutation<CheckPushSubscriptionApiResponse, CheckPushSubscriptionApiArg>({
+      query: (queryArg) => ({ url: `/v1/me/push/subscriptions/check`, method: 'POST', body: queryArg.body }),
+    }),
     putPushSubscription: build.mutation<PutPushSubscriptionApiResponse, PutPushSubscriptionApiArg>({
       query: (queryArg) => ({ url: `/v1/me/push/subscriptions`, method: 'PUT', body: queryArg.body }),
     }),
@@ -268,7 +274,7 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({ url: `/v1/me/push/subscriptions`, method: 'DELETE', body: queryArg.body }),
     }),
     sendPushTest: build.mutation<SendPushTestApiResponse, SendPushTestApiArg>({
-      query: () => ({ url: `/v1/me/push/test`, method: 'POST' }),
+      query: (queryArg) => ({ url: `/v1/me/push/test`, method: 'POST', body: queryArg.body }),
     }),
     registerFirstDevice: build.mutation<RegisterFirstDeviceApiResponse, RegisterFirstDeviceApiArg>({
       query: (queryArg) => ({ url: `/v1/devices/first`, method: 'POST', body: queryArg.body }),
@@ -1071,6 +1077,16 @@ export type PutCustomerMedicalNoteApiArg = {
     medicalNote: string | null;
   };
 };
+export type ListClaimTemplatesApiResponse = /** status 200 Default Response */ {
+  items: {
+    line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+    version: number;
+    schema: {
+      [key: string]: unknown;
+    };
+  }[];
+};
+export type ListClaimTemplatesApiArg = void;
 export type ListClaimsApiResponse = /** status 200 Default Response */ {
   items: {
     id: string;
@@ -1123,6 +1139,10 @@ export type CreateClaimApiResponse = /** status 201 Default Response */ {
   updatedAt: string;
   templateId: string;
   templateVersion: number;
+  templateSchema: {
+    [key: string]: unknown;
+  };
+  templateReviewRequired: boolean;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -1169,6 +1189,7 @@ export type CreateClaimApiArg = {
       }[];
     };
     line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+    templateVersion?: number;
     ownerUserId?: string;
   };
 };
@@ -1231,6 +1252,10 @@ export type GetClaimApiResponse = /** status 200 Default Response */ {
   updatedAt: string;
   templateId: string;
   templateVersion: number;
+  templateSchema: {
+    [key: string]: unknown;
+  };
+  templateReviewRequired: boolean;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -1279,6 +1304,10 @@ export type UpdateClaimApiResponse = /** status 200 Default Response */ {
   updatedAt: string;
   templateId: string;
   templateVersion: number;
+  templateSchema: {
+    [key: string]: unknown;
+  };
+  templateReviewRequired: boolean;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -1360,6 +1389,10 @@ export type SetClaimNotesApiResponse = /** status 200 Default Response */ {
   updatedAt: string;
   templateId: string;
   templateVersion: number;
+  templateSchema: {
+    [key: string]: unknown;
+  };
+  templateReviewRequired: boolean;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -1414,6 +1447,10 @@ export type SetClaimTargetsApiResponse = /** status 200 Default Response */ {
   updatedAt: string;
   templateId: string;
   templateVersion: number;
+  templateSchema: {
+    [key: string]: unknown;
+  };
+  templateReviewRequired: boolean;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -1468,6 +1505,10 @@ export type TransitionClaimApiResponse = /** status 200 Default Response */ {
   updatedAt: string;
   templateId: string;
   templateVersion: number;
+  templateSchema: {
+    [key: string]: unknown;
+  };
+  templateReviewRequired: boolean;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -1520,6 +1561,10 @@ export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
   updatedAt: string;
   templateId: string;
   templateVersion: number;
+  templateSchema: {
+    [key: string]: unknown;
+  };
+  templateReviewRequired: boolean;
   signMode: 'in_person' | 'untact';
   source: string;
   reclaimOfId: string | null;
@@ -2342,6 +2387,16 @@ export type GetPushConfigApiResponse = /** status 200 Default Response */ {
   publicKey: string | null;
 };
 export type GetPushConfigApiArg = void;
+export type CheckPushSubscriptionApiResponse = /** status 200 Default Response */ {
+  registered: boolean;
+};
+export type CheckPushSubscriptionApiArg = {
+  body: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+  };
+};
 export type PutPushSubscriptionApiResponse = unknown;
 export type PutPushSubscriptionApiArg = {
   body: {
@@ -2360,7 +2415,13 @@ export type SendPushTestApiResponse = /** status 200 Default Response */ {
   sent: number;
   failed: number;
 };
-export type SendPushTestApiArg = void;
+export type SendPushTestApiArg = {
+  body: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+  };
+};
 export type RegisterFirstDeviceApiResponse = /** status 201 Default Response */ {
   deviceId: string;
   accessToken: string;
@@ -2637,6 +2698,7 @@ export type GetCustomerSensitiveApiArg = {
 };
 export type ListCustomerAccountsApiResponse = /** status 200 Default Response */ {
   items: {
+    version: number;
     id: string;
     bankName: string;
     label: string | null;
@@ -2650,6 +2712,7 @@ export type ListCustomerAccountsApiArg = {
   id: string;
 };
 export type AddCustomerAccountApiResponse = /** status 201 Default Response */ {
+  version: number;
   id: string;
   bankName: string;
   label: string | null;
@@ -2668,6 +2731,7 @@ export type AddCustomerAccountApiArg = {
   };
 };
 export type UpdateCustomerAccountApiResponse = /** status 200 Default Response */ {
+  version: number;
   id: string;
   bankName: string;
   label: string | null;
@@ -2680,6 +2744,7 @@ export type UpdateCustomerAccountApiArg = {
   id: string;
   accountId: string;
   body: {
+    version: number;
     number: unknown & unknown;
     holderName: string;
   };

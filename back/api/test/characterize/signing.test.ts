@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createDataKey, encryptField, uuidV7, wrapDek } from '@inzent/crypto-core';
 import { FakeObjectStore } from '@inzent/shared/fakes';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { b64, bearer, mailToken, orgWithKeyedPlanner, PW, startTestApp, unb64, type KeyedUser, type TestApp } from '../support';
+import { b64, bearer, mailToken, orgWithKeyedPlanner, PW, setSelfParties, startTestApp, unb64, type KeyedUser, type TestApp } from '../support';
 
 // R02b 특성화(A 묶음): issueSigningLink·listSigningLinks·revokeSigningLink·publicSign{Open,Verify,Keys,Submit}. 현재 동작을 고정한다.
 // 테스트마다 자기 청구·링크를 만든다(순서 의존 없음, -t 단독 실행 가능).
@@ -39,9 +39,10 @@ const counts = async () => ({
   audit: await auditCount(),
 });
 
-const newClaim = async (customerId: string) => {
+const newClaim = async (customerId: string, self = true) => {
   const id = (await call('POST', '/claims', { line: 'non_life', signMode: 'untact', insuredName: '홍길동', insuredCustomerId: customerId, accidentType: 'disease', values: { accident_detail_mode: 'attached' } })).json().id as string;
   await call('PUT', `/claims/${id}/targets`, { targets: [{ insurerId: 1 }] });
+  if (self) await setSelfParties(t, P.fresh, id);
   return id;
 };
 /** 새 청구 + 발급한 링크(pending) */
@@ -94,7 +95,18 @@ afterAll(async () => {
 });
 
 describe('issueSigningLink', () => {
-  it('성공: 201 { requestId, link(#t=토큰), expiresAt }, 청구 awaiting_signature, audit sigreq_create 1행', async () => {
+  it('계약자와 수익자가 피보험자와 같은지 확인하지 않은 청구는 링크 발급 전에 거절한다', async () => {
+    const claimId = await newClaim(custWithBirth, false);
+    const before = await auditCount();
+    const r = await call('POST', '/claims/' + claimId + '/signing-links', { roles: ['insured'] });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().error.code).toBe('in_person_required');
+    expect(await claimStatus(claimId)).toBe('draft');
+    expect(await linkOf(claimId)).toEqual([]);
+    expect(await auditCount()).toBe(before);
+  });
+
+  it('피보험자와 계약자·수익자가 같으면 201로 링크를 발급하고 awaiting_signature와 감사 1행을 남긴다', async () => {
     const claimId = await newClaim(custWithBirth);
     const r = await call('POST', `/claims/${claimId}/signing-links`, { roles: ['insured'] });
     expect(r.statusCode).toBe(201);

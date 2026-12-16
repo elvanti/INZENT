@@ -18,6 +18,7 @@ import {
   type ClaimRecord,
   deriveClaimPrefillContext,
   parseTemplate,
+  SELECTABLE_LINES,
   RECLAIMABLE_STATUSES,
   splitBySensitivity,
   validateValues,
@@ -33,6 +34,7 @@ import { audit } from '../../audit.js';
 import { rowsOf, type Tx, pgCause } from '../../db.js';
 import { B64, DataKeyBundle, insertDataKey, mapKeyError } from '../../keys.js';
 import { requireAccess } from '../../plugins/auth.js';
+import { requireSignatures } from '../claim-parties/index.js';
 import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { claimValuesEncWrite, sealClaimValues } from '../sensitive';
@@ -101,6 +103,9 @@ function mapDbError(e: unknown): never {
   mapKeyError(e); // 민감 값 DEK: 분실 유예 423, 남의·옛 DEK 409(keys.ts)
   const c = pgCause(e).code;
   const m = pgCause(e).message ?? '';
+  if (c === 'BZS01') throw new HttpError(409, 'signatures_missing', '필수 당사자마다 서명을 받아 주세요.');
+  if (c === 'BZR01')
+    throw new HttpError(409, 'template_review_required', '바뀐 청구 양식에서 내용을 확인하고 저장해 주세요.');
   if (c === '42501') throw new HttpError(403, 'forbidden', '이 청구를 바꿀 권한이 없습니다.');
   if (c === 'P0001' && (m.includes('only in draft') || m.includes('only draft')))
     throw new HttpError(409, 'claim_locked', '작성 중(draft) 상태에서만 수정할 수 있습니다.');
@@ -148,6 +153,8 @@ const TargetOut = z.object({
 const ClaimOut = ClaimSummaryOut.extend({
   templateId: z.uuid(),
   templateVersion: z.number().int(),
+  templateSchema: z.record(z.string(), z.unknown()),
+  templateReviewRequired: z.boolean(),
   signMode: z.enum(['in_person', 'untact']),
   source: z.string(),
   reclaimOfId: z.uuid().nullable(),
@@ -216,6 +223,8 @@ async function loadClaim(tx: Tx, id: string) {
     SummaryRow & {
       templateId: string;
       templateVersion: number;
+      templateSchema: Record<string, unknown>;
+      templateReviewRequired: boolean;
       signMode: 'in_person' | 'untact';
       source: string;
       reclaimOfId: string | null;
@@ -230,7 +239,7 @@ async function loadClaim(tx: Tx, id: string) {
       deletedAt: string | null;
     }
   >(
-    await tx.execute(sql`select ${SUMMARY}, c.template_id as "templateId", t.version as "templateVersion", c.sign_mode as "signMode", c.source, c.reclaim_of_id as "reclaimOfId",
+    await tx.execute(sql`select ${SUMMARY}, c.template_id as "templateId", t.version as "templateVersion", t.schema as "templateSchema", c.template_review_required as "templateReviewRequired", c.sign_mode as "signMode", c.source, c.reclaim_of_id as "reclaimOfId",
         c.accident_type as "accidentType", c.accident_date::text as "accidentDate", c.values,
         c.has_sensitive_values as "hasSensitiveValues", c.memo, c.paid_amount_krw::float8 as "paidAmountKrw", c.paid_at::text as "paidAt",
         c.version, c.deleted_at::text as "deletedAt"
@@ -252,6 +261,14 @@ async function loadClaim(tx: Tx, id: string) {
     targets,
   };
 }
+
+// 내부 도구의 게시와 같은 잠금을 사용해 양식 확인과 청구 저장 사이에 다른 버전이 끼지 않게 한다.
+async function lockPublishedTemplate(tx: Tx, line: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext('claim_template:' || ${line}::text))`);
+  return latestTemplate(tx, line);
+}
+const templateChanged = () =>
+  new HttpError(409, 'template_changed', '청구 양식이 바뀌었습니다. 새로고침한 뒤 새 양식에서 다시 작성해 주세요.');
 
 /** 업권의 최신 게시 템플릿 */
 async function latestTemplate(tx: Tx, line: string) {
@@ -359,6 +376,38 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
 
   return async (app) => {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
+
+    app.get(
+      '/claim-templates',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'listClaimTemplates',
+          tags: ['claims'],
+          response: {
+            200: z.object({
+              items: z.array(
+                z.object({ line: z.enum(LINES), version: z.number().int(), schema: z.record(z.string(), z.unknown()) }),
+              ),
+            }),
+          },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.read', now());
+        return run(req, async (tx) => ({
+          items: rowsOf<{ line: (typeof LINES)[number]; version: number; schema: Record<string, unknown> }>(
+            await tx.execute(sql`
+        select distinct on (t.line) t.line::text as line,t.version,t.schema from ref.claim_template t
+        where t.status='published' and t.line::text in (${sql.join(
+          SELECTABLE_LINES.map((l) => sql`${l}`),
+          sql`, `,
+        )})
+        order by t.line, t.version desc`),
+          ),
+        }));
+      },
+    );
 
     app.get(
       '/claims',
@@ -525,7 +574,11 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         schema: {
           operationId: 'createClaim',
           tags: ['claims'],
-          body: ContentIn.extend({ line: z.enum(LINES), ownerUserId: z.uuid().optional() }),
+          body: ContentIn.extend({
+            line: z.enum(LINES),
+            templateVersion: z.number().int().positive().optional(),
+            ownerUserId: z.uuid().optional(),
+          }),
           response: { 201: ClaimOut },
         },
       },
@@ -537,12 +590,14 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           t: await latestTemplate(tx, b.line),
           minor: await insuredIsMinor(tx, b, new Date(now()).toISOString()),
         }));
+        if (b.templateVersion !== undefined && b.templateVersion !== t.version) throw templateChanged();
         const { plain: values, sensitive } = checkValues(t.schema, b.values, {
           accident_type: b.accidentType ?? null,
           insured_is_minor: minor,
         });
         const server = await serverValues(req, b, sensitive);
         const c = await run(req, async (tx) => {
+          if ((await lockPublishedTemplate(tx, b.line)).id !== t.id) throw templateChanged();
           const owner = b.ownerUserId ?? req.auth!.sub;
           const enc = await prepareValuesEnc(tx, req, owner, b, server);
           const id = rowsOf<{ id: string }>(
@@ -586,9 +641,7 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           const cur = await loadClaim(tx, req.params.id);
           if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
           return {
-            schema: rowsOf<{ schema: unknown }>(
-              await tx.execute(sql`select schema from ref.claim_template where id = ${cur.templateId}`),
-            )[0]!.schema,
+            schema: cur.templateSchema,
             minor: await insuredIsMinor(tx, b, new Date(now()).toISOString()),
           };
         });
@@ -606,7 +659,7 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           const n = rowsOf<{ id: string }>(
             await tx.execute(sql`update app.claim set
                 ${b.revertToDraft ? sql`status = 'draft',` : sql``}
-                sign_mode = ${b.signMode}, insured_customer_id = ${b.insuredCustomerId ?? null}, insured_name = ${b.insuredName},
+                template_review_required = false, sign_mode = ${b.signMode}, insured_customer_id = ${b.insuredCustomerId ?? null}, insured_name = ${b.insuredName},
                 accident_type = ${b.accidentType ?? null}, accident_date = ${b.accidentDate ?? null}::date, values = ${JSON.stringify(values)}::jsonb
                 ${enc?.set ?? sql``}
                 ${b.memo !== undefined ? sql`, memo = ${b.memo}` : sql``}
@@ -775,9 +828,26 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         return run(req, async (tx) => {
           const cur = await loadClaim(tx, req.params.id);
           if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
+          let version = req.body.version;
+          if (req.body.to === 'signed' && ['draft', 'awaiting_signature'].includes(cur.status)) {
+            const lock = rowsOf<{ version: number }>(
+              await tx.execute(sql`select version from app.claim where id=${cur.id} for no key update`),
+            )[0];
+            if (!lock) throw new HttpError(403, 'forbidden', '상태를 바꿀 수 없습니다.');
+            if (lock.version !== version)
+              throw new HttpError(409, 'version_conflict', '다른 곳에서 먼저 수정했습니다.');
+            const roles = await requireSignatures(tx, cur.id, new Date(now()).toISOString());
+            if (!roles.length && cur.signMode === 'untact') {
+              // 예전 비대면 초안도 가짜 서명이나 서명 일치 증명 없이 문서를 준비한다.
+              version = rowsOf<{ version: number }>(
+                await tx.execute(sql`update app.claim set status='draft',sign_mode='in_person'
+                where id=${cur.id} returning version`),
+              )[0]!.version;
+            }
+          }
           const n = rowsOf<{ id: string }>(
             await tx.execute(sql`update app.claim set status = ${req.body.to}::app.claim_status
-                                  where id = ${req.params.id} and version = ${req.body.version} returning id`),
+                                  where id = ${req.params.id} and version = ${version} returning id`),
           );
           if (!n[0])
             throw new HttpError(
@@ -819,18 +889,33 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 and status = any(${sql.raw(`array[${OPEN_RECLAIM_STATUSES.map((s) => `'${s}'`).join(',')}]`)}::app.claim_status[])`),
           )[0];
           if (open) return (await loadClaim(tx, open.id))!;
+          const template = await lockPublishedTemplate(tx, o.line);
+          let values = o.values;
+          if (template.id !== o.templateId) {
+            const parsed = parseTemplate(template.schema, { lines: 'any' });
+            if (!parsed.ok) throw new HttpError(500, 'template_broken', '청구 양식 정의가 올바르지 않습니다.');
+            // 사라졌거나 형식이 달라진 값과 새로 민감해진 값은 복제하지 않는다. 누락은 내용 수정에서 검토한다.
+            const checked = validateValues(parsed.template, values, {
+              context: { accident_type: o.accidentType, insured_is_minor: o.values.guardian_mode != null },
+            });
+            values = splitBySensitivity(parsed.template, checked.values).plain;
+          }
           const id = rowsOf<{ id: string }>(
             await tx.execute(sql`insert into app.claim (tenant_id, owner_user_id, created_by_user_id, line, template_id, sign_mode, source,
                 reclaim_of_id, insured_customer_id, insured_name, accident_type, accident_date, values)
-              select tenant_id, owner_user_id, ${req.auth!.sub}, line, template_id, sign_mode, 'reclaim', id, insured_customer_id,
-                insured_name, accident_type, accident_date, values from app.claim where id = ${o.id}
+              select tenant_id, owner_user_id, ${req.auth!.sub}, line, ${template.id}, sign_mode, 'reclaim', id, insured_customer_id,
+                insured_name, accident_type, accident_date, ${JSON.stringify(values)}::jsonb from app.claim where id = ${o.id}
                  and status = any(${sql.raw(`array[${RECLAIMABLE_STATUSES.map((s) => `'${s}'`).join(',')}]`)}::app.claim_status[])
               returning id`),
           )[0]?.id;
           // 위 확인과 복사 사이에 원본이 다시 전송(sending)되면 복사하지 않는다 — 전송 중인 청구의 사본을 또 보낼 수 있다
           if (!id) throw new HttpError(409, 'not_reclaimable', '청구 완료된 건만 재청구할 수 있습니다.');
           await tx.execute(sql`insert into app.claim_target (tenant_id, claim_id, seq, insurer_id, form_layout_id, fax_number_snapshot, is_group_insurance)
-            select tenant_id, ${id}, seq, insurer_id, form_layout_id, fax_number_snapshot, is_group_insurance from app.claim_target where claim_id = ${o.id}`);
+            select a.tenant_id, ${id}, a.seq, a.insurer_id,
+              (select l.id from ref.claim_form_layout l where l.template_id=${template.id} and l.status='published'
+               and (l.insurer_id=a.insurer_id or l.insurer_id is null) order by l.insurer_id nulls last,l.version desc limit 1),
+              (select il.claim_fax_number from ref.insurer_line il where il.insurer_id=a.insurer_id and il.line=${o.line}::app.insurance_line),
+              a.is_group_insurance from app.claim_target a where a.claim_id = ${o.id}`);
           return (await loadClaim(tx, id))!;
         });
         return reply.status(201).send(c);

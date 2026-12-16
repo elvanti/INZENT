@@ -206,10 +206,10 @@ describe('고객 계좌 저장·읽기·삭제', () => {
     const list = (await call('GET', `/customers/${customerId}/accounts`, P.fresh)).json();
     expect(list.items).toEqual([expect.objectContaining({ id: accountId, bankName: '신한', label: '급여', ...ACC, encrypted: false })]);
     // 재인증·기기 없이도 보인다(owner 토큰은 이 고객을 읽을 수 있는 열람 역할)
-    const put = await call('PUT', `/customers/${customerId}/accounts/${accountId}`, P.fresh, { number: '220-11-2222', holderName: '김철수' });
+    const put = await call('PUT', `/customers/${customerId}/accounts/${accountId}`, P.fresh, { version: r.json().version, number: '220-11-2222', holderName: '김철수' });
     expect(put.statusCode, put.body).toBe(200);
     expect(put.json()).toMatchObject({ number: '220-11-2222', holderName: '김철수', encrypted: false });
-    expect((await call('PUT', `/customers/${customerId}/accounts/${accountId}`, P.fresh, { number: '--', holderName: '김' })).statusCode).toBe(400);
+    expect((await call('PUT', `/customers/${customerId}/accounts/${accountId}`, P.fresh, { version:put.json().version, number: '--', holderName: '김' })).statusCode).toBe(400);
     expect((await t.app.inject({ method: 'DELETE', url: `/v1/customers/${customerId}/accounts/${accountId}`, headers: bearer(P.fresh) })).statusCode).toBe(204);
     expect((await call('GET', `/customers/${customerId}/accounts`, P.fresh)).json().items).toEqual([]);
   });
@@ -229,11 +229,21 @@ describe('고객 계좌 저장·읽기·삭제', () => {
     const dek = await unwrapDek({ alg: w.alg, enc: unb64(w.enc), wrappedDek: unb64(w.wrappedDek) }, { deviceKeyId: P.deviceId, keyPair: P.kp }, { tenantId, dataKeyId: w.dataKeyId });
     const plain = JSON.parse(new TextDecoder().decode(await decryptField(dek, { tenantId, fieldTypeId: 2 }, unb64(s.accountEnc))));
     expect(plain).toEqual(ACC);
-    const put = await call('PUT', `/customers/${customerId}/accounts/${id}`, P.fresh, plain);
+    const put = await call('PUT', `/customers/${customerId}/accounts/${id}`, P.fresh, { ...plain, version: list.items[0].version });
     expect(put.statusCode, put.body).toBe(200);
-    expect(put.json()).toMatchObject({ ...ACC, encrypted: false });
+    expect(put.json()).toMatchObject({ ...ACC, encrypted: false, version: 2 });
+    const url = `/customers/${customerId}/accounts/${id}`;
+    const direct = { number: '000-0000-0001', holderName: '수정예금주' };
+    expect((await call('PUT', url, P.fresh, { ...direct, version: 2 })).statusCode).toBe(200);
+    const late = await call('PUT', url, P.fresh, { ...plain, version: list.items[0].version });
+    expect(late.statusCode).toBe(409);
+    expect(late.json().error.code).toBe('version_conflict');
+    expect((await call('GET', `/customers/${customerId}/accounts`, P.fresh)).json().items[0]).toMatchObject({
+      ...direct,
+      version: 3,
+    });
     const row = (await t.pg.query(`select account_enc is null as gone, account_number from app.customer_bank_account where id = $1`, [id])).rows[0];
-    expect(row).toEqual({ gone: true, account_number: ACC.number });
+    expect(row).toEqual({ gone: true, account_number: direct.number });
     expect((await call('GET', `/customers/${customerId}/accounts/${id}/sensitive`, P.fresh)).statusCode).toBe(404);
     await t.app.inject({ method: 'DELETE', url: `/v1/customers/${customerId}/accounts/${id}`, headers: bearer(P.fresh) });
   });

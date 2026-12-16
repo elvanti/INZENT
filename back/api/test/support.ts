@@ -288,3 +288,18 @@ export async function sealForKeys(
   const envelope = await encryptField(dek, { tenantId, fieldTypeId }, plaintext);
   return { dek, dataKey: { id: dek.id, generation: rk.generation, wraps }, envelope };
 }
+
+/** 손해보험 서명 테스트에서 피보험자가 계약자와 수익자를 겸하는 경우를 명시한다. */
+export async function setSelfParties(t: TestApp, token: string, claimId: string) {
+  const url = '/v1/claims/' + claimId + '/parties';
+  const headers = bearer(token);
+  const { revision } = (await t.app.inject({ method: 'GET', url, headers })).json();
+  const items = [
+    { role: 'insured', name: '홍길동' },
+    { role: 'contractor', sameAsRole: 'insured' },
+    { role: 'beneficiary', sameAsRole: 'insured' },
+  ];
+  const saved = await t.app.inject({ method: 'PUT', url, headers, payload: { revision, items } });
+  if (saved.statusCode !== 200)
+    throw new Error('테스트 청구의 동일인 지정에 실패했습니다. ' + saved.json().error?.code);
+}

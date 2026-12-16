@@ -46,6 +46,9 @@ export const sessionSlice = createSlice({
 
 export const sessionActions = sessionSlice.actions;
 
+export const sameSessionOwner = (a: SessionData, b: SessionData) =>
+  a.me?.user.id === b.me?.user.id && a.me?.activeTenantId === b.me?.activeTenantId;
+
 type WithSession = { session: SessionData };
 export const selectSession = (s: WithSession) => s.session;
 export const selectAccessToken = (s: WithSession) => s.session.accessToken;

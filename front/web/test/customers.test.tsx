@@ -4,12 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { ToastProvider } from '@inzent/ui';
+import { templatesRoute } from './claim-templates';
 import { LinkButton } from '../src/features/unclaimed';
+import { generatedApi } from '../src/platform/api/generated';
+import '../src/features/sales/api';
 import { baseApi } from '../src/platform/api/baseApi';
 import { store } from '../src/state/store';
 import { encryptFieldsForRecipients, keystore } from '../src/platform/keystore';
-import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
-import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
+import { sessionActions } from '../src/state/sessionSlice';
+import { importCustomers } from '../src/features/customers/flows';
+import { buildImportReport, ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { ME, T1, T2, fakeApi, renderApp, signedIn } from './app-harness';
 
 // TASK-042(웹): 고객 목록·검색·등록(중복 후보)·상세·삭제. 진료 메모·계좌는 평문 칸(0054), 옛 암호문은 키가 있는 기기에서 열 때 옮긴다
 const USER = '33333333-3333-4333-8333-333333333333';
@@ -201,6 +206,7 @@ describe('고객 부가 기록', () => {
     let policies: object[] = [];
     let relations: object[] = [];
     const api = fakeApi({
+      ...templatesRoute,
       [`GET /v1/customers/${C1}`]: () => [200, detail()],
       'GET /v1/me/features': () => [200, { features: {} }],
       [`GET /v1/claims?tab=all&limit=10&offset=0&customerId=${C1}`]: () => [200, { items: [{ id: 'cl1', claimNo: 3, line: 'non_life', status: 'sent', tab: 'completed', insuredName: '홍길동', insuredCustomerId: C1, ownerUserId: USER, targetCount: 1, updatedAt: '2026-11-01T00:00:00Z' }], total: 1 }],
@@ -350,8 +356,17 @@ describe('미청구 조회 링크', () => {
       'GET /v1/me/features': () => [200, { features: {} }],
       [`GET /v1/customers/${C1}/unclaimed-links`]: () => [200, { items: links }],
       [`POST /v1/customers/${C1}/unclaimed-links`]: () => {
-        links = [{ id: 'l9', status: 'pending', expiresAt: '2026-12-12T00:00:00.000Z', openedAt: null, submittedAt: null, inputFileId: null }];
-        return [201, { requestId: 'l9', link: 'https://example.test/u#tok', expiresAt: '2026-12-12T00:00:00.000Z' }];
+        links = [
+          {
+            id: 'l9',
+            status: 'pending',
+            expiresAt: '2099-12-12T00:00:00.000Z',
+            openedAt: null,
+            submittedAt: null,
+            inputFileId: null,
+          },
+        ];
+        return [201, { requestId: 'l9', link: 'https://example.test/u#tok', expiresAt: '2099-12-12T00:00:00.000Z' }];
       },
     });
     renderApp(`/customers/${C1}`);
@@ -554,7 +569,7 @@ describe('계좌', () => {
     signedIn();
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    let account: Record<string, unknown> = { id: 'a1', bankName: '가나은행', label: null, number: '110-000-000000', holderName: '홍길동', encrypted: false, createdAt: 'x' };
+    let account: Record<string, unknown> = { version: 1, id: 'a1', bankName: '가나은행', label: null, number: '110-000-000000', holderName: '홍길동', encrypted: false, createdAt: 'x' };
     const api = fakeApi({
       [`GET /v1/customers/${C1}`]: () => [200, detail({ homeAddress: '서울시 가나구' })],
       'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
@@ -574,7 +589,7 @@ describe('계좌', () => {
     fireEvent.change(within(form).getByLabelText(/^계좌번호/), { target: { value: '110-999-999999' } });
     fireEvent.click(within(form).getByRole('button', { name: '저장' }));
     expect(await within(panel).findByText(/110-999-999999 · 홍길동/)).toBeTruthy();
-    expect(api.calls.find((x) => x.key.startsWith('PUT'))!.body).toEqual({ number: '110-999-999999', holderName: '홍길동' });
+    expect(api.calls.find((x) => x.key.startsWith('PUT'))!.body).toEqual({ version: 1, number: '110-999-999999', holderName: '홍길동' });
   });
 
   it('주소에서 시도·읍면동을 찾으면 [근처 병원]으로 그 지역 병원 찾기를 바로 연다(주소는 URL 에 싣지 않는다)', async () => {
@@ -617,7 +632,7 @@ describe('계좌', () => {
     let n = 0;
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
-    let account: Record<string, unknown> = { id: 'a1', bankName: '가나은행', label: null, number: null, holderName: null, encrypted: true, createdAt: 'x' };
+    let account: Record<string, unknown> = { version: 1, id: 'a1', bankName: '가나은행', label: null, number: null, holderName: null, encrypted: true, createdAt: 'x' };
     const api = fakeApi({
       [`GET /v1/customers/${C1}`]: () => [200, detail()],
       'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
@@ -639,7 +654,7 @@ describe('계좌', () => {
     fireEvent.click(within(panel).getByRole('button', { name: '다시 시도' }));
     expect(await within(panel).findByText(/110-000-000000 · 홍길동/)).toBeTruthy();
     expect(within(panel).queryByRole('alert')).toBeNull();
-    expect(api.calls.find((x) => x.key.startsWith('PUT'))!.body).toEqual({ number: '110-000-000000', holderName: '홍길동' });
+    expect(api.calls.find((x) => x.key.startsWith('PUT'))!.body).toEqual({ version: 1, number: '110-000-000000', holderName: '홍길동' });
   });
 });
 
@@ -647,7 +662,7 @@ describe('LinkButton 고객 바꾸기', () => {
   it('다른 고객으로 옮기면 이전 고객 링크·창을 보이지 않고, 그 고객 목록을 받기 전에는 만들지 못한다', async () => {
     signedIn();
     const C2 = '66666666-6666-4666-8666-666666666666';
-    const pending = (id: string) => ({ id, status: 'pending', expiresAt: '2026-12-12T00:00:00.000Z', openedAt: null, submittedAt: null, inputFileId: null });
+    const pending = (id: string) => ({ id, status: 'pending', expiresAt: '2099-12-12T00:00:00.000Z', openedAt: null, submittedAt: null, inputFileId: null });
     let releaseB: () => void = () => {};
     const gateB = new Promise<void>((r) => (releaseB = r));
     fakeApi({
@@ -828,4 +843,241 @@ describe('신규 계약 = 실적(0078)', () => {
     fireEvent.click(screen.getByRole('button', { name: '계약 저장' }));
     await waitFor(() => expect(api.calls.find((c) => c.key === `POST /v1/customers/${C1}/policies`)?.body).toMatchObject({ contractStatus: 'new', premium: 55000, contractDate: '2026-12-03' }));
   });
+});
+
+it('새 고객 기본정보가 먼저 도착할 때 이전 고객 계좌를 보이지 않는다', async () => {
+  signedIn();
+  const C2 = '66666666-6666-4666-8666-666666666666';
+  let release: () => void = () => {};
+  const slow = new Promise<void>((r) => (release = r));
+  const acc = (id: string, number: string, holderName: string) => ({
+    id,
+    bankName: '가나은행',
+    label: null,
+    number,
+    holderName,
+    encrypted: false,
+    createdAt: 'x',
+  });
+  fakeApi({
+    [`GET /v1/customers/${C1}`]: () => [200, detail()],
+    [`GET /v1/customers/${C2}`]: () => [200, detail({ id: C2, name: '김배우' })],
+    'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
+    [`GET /v1/customers/${C1}/accounts`]: () => [200, { items: [acc('a1', '110-000-000000', '홍길동')] }],
+    [`GET /v1/customers/${C2}/accounts`]: async () => (
+      await slow,
+      [200, { items: [acc('a9', '330-99-9999', '김배우')] }]
+    ),
+    [`GET /v1/customers/${C1}/relations`]: () => [
+      200,
+      { items: [{ relatedCustomerId: C2, relatedName: '김배우', relationCode: '가족' }] },
+    ],
+  });
+  renderApp(`/customers/${C1}`);
+  expect(await screen.findByText(/110-000-000000 · 홍길동/)).toBeTruthy();
+  fireEvent.mouseDown(screen.getByRole('tab', { name: '관계' }), { button: 0 });
+  fireEvent.click(await screen.findByRole('link', { name: '가족 · 김배우' }));
+  expect(await screen.findByRole('heading', { level: 1, name: '김배우' })).toBeTruthy();
+  const prev = Boolean(screen.queryByText(/110-000-000000/));
+  const copy = Boolean(screen.queryByRole('button', { name: '가나은행 계좌번호 복사' }));
+  release();
+  expect(await screen.findByText(/330-99-9999 · 김배우/)).toBeTruthy();
+  expect({ prev, copy }).toEqual({ prev: false, copy: false });
+});
+it('파일 등록 중 조직이 바뀌면 새 조직으로 남은 고객을 넣지 않는다', async () => {
+  const ctx = (id: string) =>
+    ME(
+      id,
+      [T1, T2].map((tenantId, i) => ({ tenantId, tenantName: '가상조직' + i, kind: 'org', role: 'owner' })),
+    );
+  const change = (id: string) =>
+    store.dispatch(sessionActions.setSession({ me: ctx(id), accessToken: id === T1 ? 'mock1' : 'mock2' }));
+  change(T1);
+  const api = fakeApi({ 'POST /v1/customers': () => [201, detail()] });
+  const rows = buildImportReport([['이름'], ['가상고객가'], ['가상고객나']], []).rows.map((r) => ({
+    rowNumber: r.rowNumber,
+    fields: r.value!,
+    rrn: null,
+  }));
+  expect(rows).toHaveLength(2);
+  const outcome = await store.dispatch(
+    importCustomers(rows, {
+      allowDuplicate: false,
+      onProgress: (n) => {
+        if (n === 1) change(T2);
+      },
+    }),
+  );
+  expect(outcome.map((x) => x.status)).toEqual(['created', 'failed']);
+  expect(api.calls.filter((c) => c.key === 'POST /v1/customers').map((c) => c.auth)).toEqual(['Bearer mock1']);
+});
+
+it('평문 계좌를 청구 지급계좌로 읽으면 이전용 암호문을 요청하지 않는다', async () => {
+  signedIn(fresh());
+  const api = fakeApi({
+    [`GET /v1/customers/${C1}/accounts`]: () => [
+      200,
+      { items: [{ id: 'p1', bankName: '가상은행', holderName: '가상고객', number: '000-00', encrypted: false }] },
+    ],
+  });
+  const { readCustomerAccountForPayout } = await import('../src/features/claims/flows');
+  expect(await store.dispatch(readCustomerAccountForPayout(C1, 'p1'))).toEqual({
+    payout_bank: '가상은행',
+    payout_account_holder: '가상고객',
+    payout_account_number: '000-00',
+  });
+  expect(api.calls.map((c) => c.key)).toEqual([`GET /v1/customers/${C1}/accounts`]);
+});
+
+it('고객 삭제 뒤 실적 탭에 재진입하면 이전 고객 계약은 빠진다', async () => {
+  signedIn();
+  const month = '2026-12';
+  let deleted = false;
+  fakeApi({
+    ['GET /v1/performance?month=' + month]: () => [
+      200,
+      {
+        contracts: deleted ? [] : [{ customerId: C1, productName: '예시상품' }],
+        targets: [],
+        teams: [],
+        members: [],
+        assignedPlannerIds: [],
+        team: null,
+      },
+    ],
+    ['DELETE /v1/customers/' + C1]: () => {
+      deleted = true;
+      return [204, null];
+    },
+  });
+  const open = () => store.dispatch(generatedApi.endpoints.getPerformanceSources.initiate({ month }));
+  const sub = open();
+  expect((await sub.unwrap()).contracts.length).toBe(1);
+  sub.unsubscribe();
+  await new Promise((r) => setTimeout(r, 25));
+  await store.dispatch(generatedApi.endpoints.deleteCustomer.initiate({ id: C1 })).unwrap();
+  expect(deleted).toBe(true);
+  const back = open();
+  const seen = (await back.unwrap()).contracts.length;
+  back.unsubscribe();
+  expect(seen).toBe(0);
+});
+
+it('기한이 지난 대기 링크가 있으면 새 링크를 만들 수 있다', async () => {
+  signedIn();
+  const api = fakeApi({
+    [`GET /v1/customers/${C1}`]: () => [200, detail()],
+    'GET /v1/me/features': () => [200, { features: {} }],
+    [`GET /v1/customers/${C1}/unclaimed-links`]: () => [
+      200,
+      {
+        items: [
+          {
+            id: 'l7',
+            status: 'pending',
+            expiresAt: '2020-12-12T00:00:00.000Z',
+            openedAt: null,
+            submittedAt: null,
+            inputFileId: null,
+          },
+        ],
+      },
+    ],
+    [`POST /v1/customers/${C1}/unclaimed-links`]: () => [
+      201,
+      { requestId: 'l9', link: 'https://example.test/u#tok', expiresAt: '2099-12-12T00:00:00.000Z' },
+    ],
+  });
+  renderApp('/customers/' + C1);
+  const button = (await screen.findByRole('button', { name: '링크 만들기' })) as HTMLButtonElement;
+  await waitFor(() => expect(button.disabled).toBe(false));
+  fireEvent.click(button);
+  const dialog = await screen.findByRole('dialog', { name: '조회 링크' });
+  const noOption = !!within(dialog).queryByText(/회수한 뒤 새로 만들어/);
+  const posts = api.calls.filter((c) => c.key === 'POST /v1/customers/' + C1 + '/unclaimed-links').length;
+  expect({ noOption, posts }).toEqual({ noOption: false, posts: 1 });
+});
+
+it('목록을 읽는 사이 다른 기기가 계좌를 이전하면 최신 지급계좌를 다시 읽는다', async () => {
+  signedIn(fresh());
+  const { readCustomerAccountForPayout } = await import('../src/features/claims/flows');
+  let migrated = false;
+  const account = {
+    id: 'a1',
+    bankName: '가상은행',
+    holderName: '가상고객',
+    number: '001-01',
+    encrypted: false,
+    version: 2,
+  };
+  const api = fakeApi({
+    ['GET /v1/customers/' + C1 + '/accounts']: () => [
+      200,
+      { items: [migrated ? account : { ...account, holderName: null, number: null, encrypted: true, version: 1 }] },
+    ],
+    ['GET /v1/customers/' + C1 + '/accounts/a1/sensitive']: () => {
+      migrated = true;
+      return [404, { error: { code: 'not_found', message: '이미 이전함' } }];
+    },
+  });
+  expect(await store.dispatch(readCustomerAccountForPayout(C1, 'a1'))).toEqual({
+    payout_bank: account.bankName,
+    payout_account_holder: account.holderName,
+    payout_account_number: account.number,
+  });
+  expect(api.calls).toHaveLength(3);
+});
+
+it('다른 기기에서 이미 옮긴 구형 계좌는 다시 저장하지 않고 화면을 갱신한다', async () => {
+  signedIn(fresh());
+  let migrated = false;
+  const account = {
+    id: 'a1',
+    bankName: '가상은행',
+    holderName: '가상고객',
+    number: '001-01',
+    encrypted: false,
+    version: 2,
+  };
+  const api = fakeApi({
+    ['GET /v1/customers/' + C1]: () => [200, detail()],
+    'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
+    ['GET /v1/customers/' + C1 + '/accounts']: () => [
+      200,
+      { items: [migrated ? account : { ...account, holderName: null, number: null, encrypted: true, version: 1 }] },
+    ],
+    ['GET /v1/customers/' + C1 + '/accounts/a1/sensitive']: () => {
+      migrated = true;
+      return [404, { error: { code: 'not_found', message: '이미 이전함' } }];
+    },
+  });
+  renderApp('/customers/' + C1);
+  expect(await screen.findByText(/001-01 · 가상고객/)).toBeTruthy();
+  expect(api.calls.filter((c) => c.key.startsWith('PUT '))).toHaveLength(0);
+});
+
+it('다른 조직으로 바꾼 뒤에는 이전 고객의 진료 메모를 옮기지 않는다', async () => {
+  const { migrateLegacyMedicalNote } = await import('../src/features/customers/flows');
+  const { keyPair, publicKey } = await keystore.generate();
+  await keystore.save({ userId: USER, deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
+  signedIn(fresh());
+  const recipients = [{ deviceKeyId: DEV, alg: 'hpke-p256-sha256-aes256gcm' as const, publicKey }];
+  const { dataKey, envelopes } = await encryptFieldsForRecipients({ tenantId: T1, generation: 1, recipients }, [
+    { fieldTypeId: ENC_FIELD_TYPE_IDS.medical_note, plaintext: NOTE },
+  ]);
+  const wraps = dataKey.wraps.map((w) => ({ dataKeyId: dataKey.id, ...w }));
+  const api = fakeApi({
+    ['GET /v1/customers/' + C1 + '/sensitive']: () => [200, { medicalNoteEnc: envelopes[0], wraps }],
+  });
+  const crypto = await import('../src/platform/keystore');
+  const decrypt = crypto.decryptEnvelopes;
+  const spy = vi.spyOn(crypto, 'decryptEnvelopes').mockImplementationOnce(async (...args) => {
+    const result = await decrypt(...args);
+    signedIn(ME(T2));
+    return result;
+  });
+  onTestFinished(() => spy.mockRestore());
+  await store.dispatch(migrateLegacyMedicalNote(C1, 1));
+  expect(spy).toHaveBeenCalledOnce();
+  expect(api.calls.filter((c) => c.key.startsWith('PUT '))).toHaveLength(0);
 });

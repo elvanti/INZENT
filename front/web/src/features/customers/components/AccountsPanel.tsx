@@ -21,7 +21,7 @@ import { migrateLegacyAccount } from '../flows';
 const EMPTY = { bankName: '', number: '', holderName: '', label: '' };
 type Form =
   | (typeof EMPTY & { mode: 'add' })
-  | { mode: 'edit'; accountId: string; bankName: string; number: string; holderName: string };
+  | { mode: 'edit'; accountId: string; version: number; bankName: string; number: string; holderName: string };
 
 /**
  * [기본 정보] 계좌. row 는 기본 정보 목록(dl) 안의 한 줄, form(추가·수정 칸과 알림)은 목록 아래에 둔다
@@ -53,21 +53,21 @@ export function useCustomerAccounts(customerId: string): { row: ReactNode; form:
     setError(null);
   }
   const ready = Boolean(sec?.sessionDeviceId);
-  const items = list.data?.items;
-  const migrateOne = (id: string) => {
+  const items = list.currentData?.items;
+  const migrateOne = (id: string, version: number) => {
     tried.current.add(id);
     setFailed((x) => {
       const next = { ...x };
       delete next[id];
       return next;
     });
-    dispatch(migrateLegacyAccount(customerId, id)).catch((e: unknown) =>
+    dispatch(migrateLegacyAccount(customerId, id, version)).catch((e: unknown) =>
       setFailed((x) => ({ ...x, [id]: operationError(e) })),
     );
   };
   useEffect(() => {
     if (!ready || !items) return;
-    for (const a of items) if (a.encrypted && !tried.current.has(a.id)) migrateOne(a.id);
+    for (const a of items) if (a.encrypted && !tried.current.has(a.id)) migrateOne(a.id, a.version);
     // migrateOne 은 customerId·dispatch 로만 정해진다
   }, [ready, items]);
   if (!enabled) return { row: null, form: null };
@@ -95,7 +95,7 @@ export function useCustomerAccounts(customerId: string): { row: ReactNode; form:
         await update({
           id: customerId,
           accountId: f.accountId,
-          body: { number: f.number, holderName: f.holderName },
+          body: { version: f.version, number: f.number, holderName: f.holderName },
         }).unwrap();
       setF(null);
     });
@@ -138,6 +138,7 @@ export function useCustomerAccounts(customerId: string): { row: ReactNode; form:
                         setF({
                           mode: 'edit',
                           accountId: a.id,
+                          version: a.version,
                           bankName: a.bankName,
                           number: a.number ?? '',
                           holderName: a.holderName ?? '',
@@ -152,7 +153,7 @@ export function useCustomerAccounts(customerId: string): { row: ReactNode; form:
                     <span role="alert" className={page.muted}>
                       예전에 암호화해 둔 계좌번호를 옮기지 못했습니다.
                     </span>{' '}
-                    <Button variant="secondary" onClick={() => migrateOne(a.id)}>
+                    <Button variant="secondary" onClick={() => migrateOne(a.id, a.version)}>
                       다시 시도
                     </Button>
                   </>

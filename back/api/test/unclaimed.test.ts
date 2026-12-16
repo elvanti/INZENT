@@ -331,6 +331,19 @@ describe('미청구 조회 링크', () => {
     expect((await call('POST', `/unclaimed-links/${id}/revoke`)).statusCode).toBe(404);
   });
 
+  it('기한이 지난 대기 링크는 목록에서 만료로 보이고 바로 다시 발급된다', async () => {
+    const url = `/customers/${customerId}/unclaimed-links`;
+    const id = (await call('POST', url)).json().requestId;
+    await t.pg.query(
+      "update app.unclaimed_request set created_at = now()-interval '4 days', expires_at=now()-interval '1 second' where id=$1",
+      [id],
+    );
+    expect((await call('GET', url)).json().items).toContainEqual(expect.objectContaining({ id, status: 'expired' }));
+    const fresh = await call('POST', url);
+    expect(fresh.statusCode).toBe(201);
+    await call('POST', '/unclaimed-links/' + fresh.json().requestId + '/revoke');
+  });
+
   it('감사: 발급·회수는 누가·어느 링크인지 한 번씩 남는다(spec §4.2)', async () => {
     const r = await call('POST', `/customers/${customerId}/unclaimed-links`);
     const id = r.json().requestId;

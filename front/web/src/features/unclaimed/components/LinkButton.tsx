@@ -1,3 +1,4 @@
+import { isOpenLink, useLinkExpiry } from '../../../platform/useLinkExpiry';
 import { useState } from 'react';
 import QRCode from 'qrcode';
 import { Badge, Button, Dialog, LinkShare, Notice, QrCode, type BadgeTone } from '@inzent/ui';
@@ -45,8 +46,8 @@ export function LinkButton({ customerId }: { customerId: string }) {
     setError(null);
   }
   const listed = links.currentData !== undefined;
-  const latest = links.currentData?.items[0];
-  const open = latest && (latest.status === 'pending' || latest.status === 'opened') ? latest : null;
+  const latest = useLinkExpiry(links.currentData?.items)[0];
+  const open = latest && isOpenLink(latest) ? latest : null;
 
   const start = async () => {
     setError(null);

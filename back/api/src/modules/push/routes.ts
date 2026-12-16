@@ -1,5 +1,5 @@
 // 상담 일정 알림(웹 푸시, 0080). 본인 브라우저 구독을 넣고 빼고, 시험 알림을 보낸다(DB 정책 self_only).
-// 서버에 VAPID 키가 없으면(BZ_WEB_PUSH_*) 설정 조회는 available=false, 나머지는 503 이다.
+// 서버에 VAPID 키가 없으면(BZ_WEB_PUSH_*) 설정 조회는 available=false, 등록 확인은 registered=false, 등록·시험은 503 이다.
 // 구독 주소는 알려진 푸시 서비스만 받는다(서버가 그 주소로 요청을 보내므로).
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -41,6 +41,17 @@ export function pushRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     return deps.push;
   };
 
+  // 본인과 현재 조직의 기기만 확인한다. 브라우저가 갖고 있는 예전 주소만으로 켜짐을 판정하지 않는다.
+  const registered = (req: FastifyRequest, s: z.infer<typeof Subscription>) =>
+    run(
+      req,
+      async (tx) =>
+        rowsOf(
+          await tx.execute(
+            sql`select 1 from app.push_subscription where endpoint=${s.endpoint} and p256dh=${s.p256dh} and auth=${s.auth}`,
+          ),
+        ).length === 1,
+    );
   return async (app) => {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
 
@@ -57,6 +68,22 @@ export function pushRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async () => ({ available: Boolean(deps.push), publicKey: deps.push?.publicKey ?? null }),
     );
 
+    app.post(
+      '/me/push/subscriptions/check',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'checkPushSubscription',
+          tags: ['push'],
+          body: Subscription,
+          response: { 200: z.object({ registered: z.boolean() }) },
+        },
+      },
+      async (req, reply) => {
+        reply.header('Cache-Control', 'no-store');
+        return { registered: Boolean(deps.push) && (await registered(req, req.body)) };
+      },
+    );
     app.put(
       '/me/push/subscriptions',
       {
@@ -108,6 +135,7 @@ export function pushRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         preHandler: pre,
         schema: {
           operationId: 'sendPushTest',
+          body: Subscription,
           tags: ['push'],
           response: { 200: z.object({ sent: z.number().int(), failed: z.number().int() }) },
         },
@@ -115,32 +143,25 @@ export function pushRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       async (req, reply) => {
         const push = sender();
         enforce(limiter, reply, [{ key: `push-test:${req.auth!.sub}`, rule: { max: 5, windowSec: 10 * 60 } }]);
-        const subs = await run(req, async (tx) =>
-          rowsOf<{ endpoint: string; p256dh: string; auth: string }>(
-            await tx.execute(sql`select endpoint, p256dh, auth from app.push_subscription`),
-          ),
+        const s = req.body;
+        if (!(await registered(req, s))) return { sent: 0, failed: 0 };
+        const r = await push.send(
+          s,
+          {
+            title: '알림이 켜져 있습니다',
+            body: '상담 일정을 이렇게 알려 드립니다.',
+            url: '/my?tab=schedule',
+            tag: 'push-test',
+          },
+          { ttlSec: 60 },
         );
-        let sent = 0;
-        let failed = 0;
-        for (const s of subs) {
-          const r = await push.send(
-            s,
-            {
-              title: '알림이 켜져 있습니다',
-              body: '상담 일정을 이렇게 알려 드립니다.',
-              url: '/my?tab=schedule',
-              tag: 'push-test',
-            },
-            { ttlSec: 60 },
+        if (r === 'gone')
+          await run(req, (tx) =>
+            tx.execute(
+              sql`delete from app.push_subscription where endpoint = ${s.endpoint} and p256dh=${s.p256dh} and auth=${s.auth}`,
+            ),
           );
-          if (r === 'sent') sent += 1;
-          else {
-            failed += 1;
-            if (r === 'gone')
-              await run(req, (tx) => tx.execute(sql`delete from app.push_subscription where endpoint = ${s.endpoint}`));
-          }
-        }
-        return { sent, failed };
+        return r === 'sent' ? { sent: 1, failed: 0 } : { sent: 0, failed: 1 };
       },
     );
   };

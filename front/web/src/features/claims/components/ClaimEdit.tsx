@@ -42,7 +42,7 @@ import type { Values } from '../model/formState';
 import { claimContentChanged, saveConfirmation } from '../model/contentChange';
 import { sensitiveChange, sensitiveKeysOf, sensitiveValuesOf } from '../model/sensitiveValues';
 import { claimPrefillOf } from '../model/prefill';
-import { findTemplate, latestTemplateOf, TEMPLATES } from '../model/templates';
+import { pinnedTemplate, serverTemplate, latestTemplateOf, type TemplateEntry } from '../model/templates';
 import type { ClaimContent, ClaimDetail } from '../model/types';
 import { ClaimFields, countIssues, nonSensitiveValues } from './ClaimForm';
 import styles from './claims.module.css';
@@ -50,8 +50,6 @@ import styles from './claims.module.css';
 // 피보험자 이름 자동완성·미리 정한 고객 조회: 고객 feature의 엔드포인트를 생성 훅으로 직접 쓴다(claims는 customers를 import하지 않는다 — customers가 claims를 쓴다).
 const { useListCustomersQuery, useGetCustomerQuery, useListCustomerAccountsQuery, useGetFeaturesQuery } = generatedApi;
 
-// 새 청구에서 고르는 업권(생명·손해·치아). 양식이 있는 것만
-const LINES = SELECTABLE_LINES.filter((l) => TEMPLATES.some((t) => t.template.line === l));
 const GROUPS = Object.keys(CLAIM_INSURER_GROUPS) as ClaimInsurerGroup[];
 /** 보험 종류 선택값: 업권 또는 공제·기타 묶음 */
 type Kind = InsuranceLine | ClaimInsurerGroup;
@@ -64,9 +62,39 @@ const isGroup = (k: Kind): k is ClaimInsurerGroup => k in CLAIM_INSURER_GROUPS;
  * 이 기기 앞 래핑본이 없으면(FN-058) 안내 후 다시 열기 또는 새로 입력해 통째로 대체(저장 전 확인)할 수 있다. 그 밖의 복호화 오류는 재시도 안내.
  * 내용이 바뀌면 저장 직전에 서명·열린 서명 링크를 다시 받아 무효·회수를 확인받는다(D-054, DB가 무효 표시·회수. 못 받으면 "있을 수 있음").
  */
-export function ClaimEdit({ id, preset, query }: { id?: string; preset: string | null; query?: URLSearchParams }) {
+type EditProps = { id?: string; preset: string | null; query?: URLSearchParams };
+export function ClaimEdit(props: EditProps) {
+  const published = generatedApi.useListClaimTemplatesQuery(undefined, {
+    skip: Boolean(props.id),
+    refetchOnMountOrArgChange: true,
+  });
+  const templates = useMemo(
+    () =>
+      (published.currentData?.items ?? []).flatMap((row) => {
+        const entry = serverTemplate(row.line, row.version, row.schema);
+        return entry && entry.template.status === 'published' ? [entry] : [];
+      }),
+    [published.currentData],
+  );
+  if (!props.id) {
+    if (published.isFetching || (!published.currentData && !published.isError))
+      return <p role="status">청구 양식을 불러오는 중…</p>;
+    if (published.isError || !templates.length)
+      return (
+        <Notice role="alert" tone="danger">
+          게시된 청구 양식을 불러오지 못했습니다. <Button onClick={() => void published.refetch()}>다시 시도</Button>
+        </Notice>
+      );
+  }
+  return <ClaimEditor {...props} published={templates} />;
+}
+
+function ClaimEditor({ id, preset, query, published }: EditProps & { published: TemplateEntry[] }) {
+  // 작성 중 다시 조회해도 이미 입력한 내용을 다른 양식과 섞지 않는다.
+  const [templates] = useState(published);
+  const lines = SELECTABLE_LINES.filter((l) => id || templates.some((t) => t.template.line === l));
   // 새 청구만: 미청구 찾기에서 넘어온 보험사·사고일(아는 값만). 처음 그릴 때 한 번 읽는다
-  const [prefill] = useState(() => (id || !query ? {} : claimPrefillOf(query, LINES)));
+  const [prefill] = useState(() => (id || !query ? {} : claimPrefillOf(query, lines)));
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const ensureStepUp = useStepUp();
@@ -87,7 +115,7 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
     confirm: NonNullable<ReturnType<typeof saveConfirmation>>;
   } | null>(null);
   const [line, setLine] = useState<InsuranceLine>(
-    prefill.group?.line ?? prefill.line ?? (LINES.includes('non_life') ? 'non_life' : LINES[0]!),
+    prefill.group?.line ?? prefill.line ?? (lines.includes('non_life') ? 'non_life' : lines[0]!),
   );
   // 공제·기타: 묶음과 고른 보험사(그 보험사 양식 업권으로 작성, 저장하면 청구 보험사로 지정)
   const [kind, setKind] = useState<Kind>(prefill.group?.kind ?? line);
@@ -99,6 +127,13 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
   const lineInsurers = useClaimInsurersQuery({ line: groupLine ?? 'life' }, { skip: !groupLine || Boolean(id) });
   const [customerQ, setCustomerQ] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(preset);
+  const selectedCustomer = useRef(customerId);
+  useEffect(() => {
+    selectedCustomer.current = customerId;
+    return () => {
+      selectedCustomer.current = null;
+    };
+  }, [customerId]);
   const [insuredName, setInsuredName] = useState('');
   const [signMode, setSignMode] = useState<'in_person' | 'untact'>('in_person');
   const [accidentType, setAccidentType] = useState<ClaimAccidentType | null>(null);
@@ -144,7 +179,7 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
       setShowAll(false);
     } else {
       // 다시 받아도 이미 열어 둔 민감 값(화면 상태)은 지우지 않는다(지우면 저장 때 민감 값 삭제로 보인다)
-      const t = findTemplate(c.line, c.templateVersion, { exact: true })?.template;
+      const t = pinnedTemplate(c)?.template;
       setValues((cur) => ({ ...(t ? sensitiveValuesOf(t, cur) : {}), ...(c.values as Values) }));
       // 저장된 민감 값이 없으면 열기(복호화) 없이 바로 입력한다(검토 L1: TOTP·기기 없이도 처음 입력은 가능, N25)
       if (c.hasSensitiveValues === false) setSensOriginal((o) => o ?? {});
@@ -157,9 +192,7 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
     applyClaim(c, false);
   }, [existing.data]);
 
-  const entry = existing.data
-    ? findTemplate(existing.data.line, existing.data.templateVersion, { exact: true })
-    : latestTemplateOf(line);
+  const entry = existing.data ? pinnedTemplate(existing.data) : latestTemplateOf(line, templates);
   const context = useMemo(
     () => ({ ...(accidentType ? { accident_type: accidentType } : {}), insured_is_minor: minor }),
     [accidentType, minor],
@@ -175,9 +208,12 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
   if (!entry)
     return (
       <Notice role="alert" tone="danger">
-        {existing.data ? '새 버전 양식입니다. 화면을 새로고침해 주세요.' : '사용 가능한 청구 양식이 없습니다.'}
+        {existing.data
+          ? '저장한 청구 양식을 읽을 수 없습니다. 양식 버전을 확인해 주세요.'
+          : '사용 가능한 청구 양식이 없습니다.'}
       </Notice>
     );
+  const needsSignature = entry.template.parties.some((p) => p.signature);
   const hasSensitive = sensitiveKeysOf(entry.template).size > 0;
   const sensOpen = sensOriginal !== null || !hasSensitive;
   const issues = countIssues(entry.template, values, context, { sensitive: sensOpen });
@@ -282,7 +318,7 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
     setShowAll(true);
     if (isGroup(kind) && !groupInsurer) return setError('보험사를 골라 주세요.');
     if (!insuredName.trim()) return setError('피보험자를 고르거나 이름을 입력해 주세요.');
-    if (!id && signMode === 'untact' && !customerId)
+    if (!id && needsSignature && signMode === 'untact' && !customerId)
       return setError(
         '비대면 서명은 고객이 생년월일로 본인 확인을 합니다. 피보험자 이름을 입력한 뒤 아래 목록에서 등록된 고객을 골라 주세요.',
       );
@@ -290,7 +326,7 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
     setError(null);
     const base = baseClaim ?? existing.data;
     const content: ClaimContent = {
-      signMode,
+      signMode: needsSignature ? signMode : 'in_person',
       insuredCustomerId: customerId,
       insuredName: insuredName.trim(),
       accidentType,
@@ -305,6 +341,7 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
     const input: SaveClaimInput = {
       ...(id ? { id, version: base!.version } : {}),
       line,
+      templateVersion: entry.template.version,
       ownerUserId: base?.ownerUserId ?? me!.user.id,
       content,
       ...(sensitive ? { sensitive } : {}),
@@ -325,6 +362,11 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
   return (
     <>
       <PageHeader title={id ? `청구 ${existing.data?.claimNo}번 수정` : '청구 작성'} />
+      {existing.data?.templateReviewRequired ? (
+        <Notice tone="warning">
+          재청구 양식이 바뀌었습니다. 옮겨지지 않은 항목과 민감 항목을 확인한 뒤 저장해 주세요.
+        </Notice>
+      ) : null}
       <form className={page.stack} onSubmit={(e) => void submit(e)} noValidate>
         {/* 저장 중 바꾼 입력은 저장되지 않으므로 잠근다(제출 시점 값을 보낸다, 검토 I9). 저장 버튼은 밖에 둬 포커스·진행 상태를 유지 */}
         <div className={page.stack} inert={busy || reloading} data-testid="claim-inputs">
@@ -337,8 +379,10 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
                   label="보험 종류"
                   required
                   options={[
-                    ...LINES.map((l) => ({ value: l, label: CLAIM_LINE_LABELS[l] })),
-                    ...GROUPS.map((g) => ({ value: g, label: CLAIM_INSURER_GROUPS[g].label })),
+                    ...lines.map((l) => ({ value: l, label: CLAIM_LINE_LABELS[l] })),
+                    ...GROUPS.filter((g) => CLAIM_INSURER_GROUPS[g].insurers.some((i) => lines.includes(i.line))).map(
+                      (g) => ({ value: g, label: CLAIM_INSURER_GROUPS[g].label }),
+                    ),
                   ]}
                   value={kind}
                   onValueChange={(v) => {
@@ -354,7 +398,9 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
                     label="보험사"
                     required
                     help="고른 보험사의 청구서 양식으로 작성하고, 저장하면 청구할 보험사로 지정합니다"
-                    options={CLAIM_INSURER_GROUPS[kind].insurers.map((i) => ({ value: i.code, label: i.name }))}
+                    options={CLAIM_INSURER_GROUPS[kind].insurers
+                      .filter((i) => lines.includes(i.line))
+                      .map((i) => ({ value: i.code, label: i.name }))}
                     value={groupInsurer}
                     onValueChange={(v) => {
                       const ins = CLAIM_INSURER_GROUPS[kind].insurers.find((i) => i.code === v);
@@ -398,16 +444,20 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
                 ) : null}
               </ul>
             ) : null}
-            <RadioGroup
-              legend="서명 방식"
-              value={signMode}
-              onValueChange={(v) => setSignMode(v as 'in_person' | 'untact')}
-              options={[
-                { value: 'in_person', label: '대면 서명(이 기기에서)' },
-                { value: 'untact', label: '비대면 서명(고객에게 링크)' },
-              ]}
-            />
-            {signMode === 'untact' ? (
+            {needsSignature ? (
+              <RadioGroup
+                legend="서명 방식"
+                value={signMode}
+                onValueChange={(v) => setSignMode(v as 'in_person' | 'untact')}
+                options={[
+                  { value: 'in_person', label: '대면 서명(이 기기에서)' },
+                  { value: 'untact', label: '비대면 서명(고객에게 링크)' },
+                ]}
+              />
+            ) : (
+              <p className={page.muted}>이 청구서 양식은 고객 서명이 필요 없습니다.</p>
+            )}
+            {needsSignature && signMode === 'untact' ? (
               <p className={page.muted}>
                 비대면 서명은 등록된 고객(생년월일 또는 주민번호 있음)을 피보험자로 골라야 링크를 만들 수 있습니다.
               </p>
@@ -487,11 +537,13 @@ export function ClaimEdit({ id, preset, query }: { id?: string; preset: string |
           {values.payout_account_mode === 'direct' && customerId && sensOpen && keyReady && isOwner ? (
             <CustomerAccountPicker
               customerId={customerId}
-              onPick={async (accountId, bankName) => {
+              onPick={async (accountId) => {
                 setError(null);
                 if (!(await ensureStepUp())) return setError('계좌를 불러오려면 2단계 인증이 필요합니다.');
                 try {
-                  const v = await dispatch(readCustomerAccountForPayout(customerId, accountId, bankName));
+                  if (selectedCustomer.current !== customerId) return;
+                  const v = await dispatch(readCustomerAccountForPayout(customerId, accountId));
+                  if (selectedCustomer.current !== customerId) return;
                   setValues((cur) => ({ ...cur, ...v }));
                 } catch (err) {
                   setError(operationError(err));
@@ -549,24 +601,24 @@ function CustomerAccountPicker({
   onPick,
 }: {
   customerId: string;
-  onPick: (accountId: string, bankName: string) => Promise<void>;
+  onPick: (accountId: string) => Promise<void>;
 }) {
   const features = useGetFeaturesQuery();
   const on = features.data?.features.customer_account_storage === true;
   const list = useListCustomerAccountsQuery({ id: customerId }, { skip: !on });
   const [busy, setBusy] = useState<string | null>(null);
-  if (!list.data?.items.length) return null;
+  if (!on || !list.currentData?.items.length) return null;
   return (
     <div className={styles.noticeAction} aria-label="고객 계좌 불러오기">
       고객 계좌 불러오기:{' '}
-      {list.data.items.map((a) => (
+      {list.currentData.items.map((a) => (
         <Button
           key={a.id}
           variant="secondary"
           loading={busy === a.id}
           onClick={() => {
             setBusy(a.id);
-            void onPick(a.id, a.bankName).finally(() => setBusy(null));
+            void onPick(a.id).finally(() => setBusy(null));
           }}
         >
           {a.bankName}

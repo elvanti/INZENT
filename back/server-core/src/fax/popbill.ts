@@ -19,8 +19,6 @@ type Fetch = typeof fetch;
 const API_VERSION = '2.0';
 /** 팩스 결과 '조회 대상 없음' */
 const NOT_FOUND = -16000011;
-/** 팝빌 result: 성공(100), 과금됐으나 수신 확인 불가(506 수화기 들음, 517 음성 감지) */
-const DELIVERED = new Set([100, 506, 517]);
 
 export const popbillDigits = (s: string) => s.replace(/[^0-9]/g, '');
 
@@ -130,8 +128,8 @@ export function mapResult(r: {
   chargePageCnt?: number;
 }): FaxResult {
   const base = { receiptNo: r.receiptNum, chargedPages: r.chargePageCnt ?? 0 };
-  if (r.state === 3)
-    return { ...base, state: DELIVERED.has(r.result ?? 0) ? 'delivered' : 'failed', resultCode: r.result ?? null };
+  // 과금된 506·517도 수신이 확인되지 않아 성공으로 종결하지 않는다.
+  if (r.state === 3) return { ...base, state: r.result === 100 ? 'delivered' : 'failed', resultCode: r.result ?? null };
   if (r.state === 4) return { ...base, state: 'failed', resultCode: r.result ?? null };
   return { ...base, state: 'pending', resultCode: null };
 }

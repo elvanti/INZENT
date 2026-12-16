@@ -23,7 +23,12 @@ const api = generatedApi.enhanceEndpoints({
     createCustomer: { invalidatesTags: [{ type: 'Customer', id: 'LIST' }] },
     updateCustomer: { invalidatesTags: [{ type: 'Customer', id: 'LIST' }] },
     // 상세(id) 태그는 무효화하지 않는다: 마운트된 상세가 삭제된 고객을 다시 조회해 404를 받지 않게(목록만 다시 받는다)
-    deleteCustomer: { invalidatesTags: [{ type: 'Customer', id: 'LIST' }] },
+    deleteCustomer: {
+      invalidatesTags: [
+        { type: 'Customer', id: 'LIST' },
+        { type: 'Policy', id: 'LIST' },
+      ],
+    },
     // 저장하면 버전이 바뀌므로 상세를 다시 받는다
     putCustomerSensitive: {
       invalidatesTags: (_r, _e, a) => [{ type: 'Customer', id: a.id }],

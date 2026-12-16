@@ -140,7 +140,7 @@ describe('가입·재설정·초대·로그아웃', () => {
       'GET /v1/me/join-requests': () => [200, { requests: [] }], // 그 사이 승인돼 목록이 비어도 버튼은 남는다
       'GET /v1/me': (_b, i) =>
         new Headers(i.headers).get('authorization') === 'Bearer fresh' ? [200, ME(null, joined)] : err('token_expired', '만료', 401),
-      'POST /v1/auth/refresh': () => [200, { accessToken: 'fresh', expiresIn: 900 }],
+      'POST /v1/auth/refresh': () => [200, { accessToken: 'fresh', expiresIn: 900,userId:ME(null).user.id,activeTenantId:null }],
     });
     renderApp('/select-tenant');
     fireEvent.click(await screen.findByRole('button', { name: '승인 여부 새로 고침' }));
@@ -331,7 +331,7 @@ describe('refresh', () => {
     signedIn();
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const api = fakeApi({ 'POST /v1/auth/refresh': async () => (await gate, [200, { accessToken: 'n1', expiresIn: 900 }]) });
+    const api = fakeApi({ 'POST /v1/auth/refresh': async () => (await gate, [200, { accessToken: 'n1', expiresIn: 900,userId:ME(T1).user.id,activeTenantId:T1 }]) });
     const all = Promise.all([refreshAccessToken(), refreshAccessToken(), refreshAccessToken()]);
     release();
     expect(await all).toEqual(['n1', 'n1', 'n1']);

@@ -53,6 +53,7 @@ export async function sendDueReminders(
   now: Date,
   limit = 200,
 ): Promise<ReminderReport> {
+  const started = performance.now();
   const due = await db.anon(async (tx) =>
     rowsOf<Due>(
       await tx.execute(sql`select consultation_id, to_char(at, 'YYYY-MM-DD"T"HH24:MI') as at, stage, remind_minutes, subscriptions
@@ -65,7 +66,18 @@ export async function sendDueReminders(
   for (const d of due) {
     const msg = reminderMessage(d, today);
     for (const s of d.subscriptions) {
-      const r = await push.send(s, msg, { ttlSec: Math.min(d.remind_minutes, 60) * 60 });
+      const valid = await db.anon(
+        async (tx) =>
+          rowsOf<{ valid: boolean }>(
+            await tx.execute(sql`select app.push_reminder_valid(
+        ${d.consultation_id}::uuid, ${d.at}::timestamp, ${d.stage}, ${d.remind_minutes},
+        ${s.endpoint}, ${s.p256dh}, ${s.auth}) as valid`),
+          )[0]?.valid,
+      );
+      const remaining = Date.parse(d.at + ':00+09:00') - now.getTime() - (performance.now() - started);
+      const ttlSec = Math.min(d.remind_minutes * 60, 3600, Math.floor(remaining / 1000));
+      if (!valid || ttlSec < 1) continue;
+      const r = await push.send(s, msg, { ttlSec });
       report[r === 'sent' ? 'sent' : r === 'gone' ? 'gone' : 'failed'] += 1;
       if (r === 'gone') gone.add(s.endpoint);
     }

@@ -13,10 +13,10 @@ export function withPolicyEnds(
   if (!ends) return [...policies];
   const earlier = (a: string | null | undefined, b: string) => (a != null && a < b ? a : b);
   return policies.map((p) => {
-    const end = ends[p.policyId];
+    const end = p.status && ends[p.policyId];
     const riders = p.riders.map((r) => {
       const re = ends[r.riderId];
-      if (!re) return r;
+      if (!re || !r.status) return r;
       const next = { ...r, endDate: earlier(r.endDate, re) };
       delete next.status;
       return next;

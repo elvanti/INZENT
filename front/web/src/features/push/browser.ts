@@ -31,9 +31,9 @@ const keysOf = (s: PushSubscription): PushKeys => {
 };
 
 /** 지금 이 브라우저의 구독(없으면 null) */
-export async function currentPush(): Promise<PushKeys | null> {
+export async function currentPush(publicKey: string): Promise<PushKeys | null> {
   const s = await (await registration())?.pushManager.getSubscription();
-  return s ? keysOf(s) : null;
+  return s && sameKey(s.options.applicationServerKey, fromB64url(publicKey)) ? keysOf(s) : null;
 }
 
 export class PushNotReady extends Error {}

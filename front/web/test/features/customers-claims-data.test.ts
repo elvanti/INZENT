@@ -36,9 +36,11 @@ describe('feature가 주입한 민감 엔드포인트·변경 엔드포인트', 
       expect(definitionOf(n).invalidatesTags, n).toBeDefined();
     for (const n of ['listCustomers', 'getClaim', 'listPolicies']) expect(definitionOf(n).providesTags, n).toBeDefined();
   });
-  it('고객 삭제는 상세 태그를 무효화하지 않는다(삭제된 고객 재조회 404 방지)', () => {
-    expect(JSON.stringify(definitionOf('deleteCustomer').invalidatesTags)).not.toContain('"id":"LIST"},{');
-    expect(definitionOf('deleteCustomer').invalidatesTags).toEqual([{ type: 'Customer', id: 'LIST' }]);
+  it('고객 삭제는 고객 목록과 실적에 쓰는 계약 목록만 갱신하고 삭제한 상세는 다시 읽지 않는다', () => {
+    expect(definitionOf('deleteCustomer').invalidatesTags).toEqual([
+      { type: 'Customer', id: 'LIST' },
+      { type: 'Policy', id: 'LIST' },
+    ]);
   });
 });
 
@@ -83,7 +85,7 @@ describe('L3: reauth 제외는 이름과 URL 둘 다 본다', () => {
     const store = makeStore({ devTools: false });
     store.dispatch(sessionActions.setSession({ accessToken: 'old', me: ME }));
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ error: { code: 'unauthorized' } }), { status: 401 }));
-    const refresh = vi.fn(async () => new Response(JSON.stringify({ accessToken: 'new', expiresIn: 900 }), { status: 200 }));
+    const refresh = vi.fn(async () => new Response(JSON.stringify({ accessToken: 'new', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }), { status: 200 }));
     vi.stubGlobal('fetch', refresh);
     const bq = createReauthBaseQuery({ baseUrl: 'http://api', fetchFn: fetchFn as unknown as typeof fetch });
     const api = {

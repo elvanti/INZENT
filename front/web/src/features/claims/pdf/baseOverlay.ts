@@ -4,6 +4,7 @@
 // 값 출처: field.<key>[.year|.month|.day](청구 값) · party.<역할>.<항목>(청구 당사자 스냅숏) · table(반복 행).
 // 주민번호·생년월일은 당사자와 연결된 등록 고객 정보에서 가져온다(2026-11-28 사용자 결정 — 청구 스냅숏만 읽는 0024 M1 의 예외).
 // 그 밖에 출처가 없는 항목(계좌 등)은 찍지 않고 missing 에 모은다.
+import { claimSignaturePlan } from '../model/signatures';
 import type { OverlayField } from '@inzent/pdf';
 import type { ClaimTemplate, Field } from '@inzent/shared';
 
@@ -46,8 +47,8 @@ export interface BaseOverlay {
   labels: string[];
   /** 배치에 있지만 청구 스냅숏에 값 출처가 없는 항목(예: party.insured.rrn) */
   missing: string[];
-  /** 표에 빈 줄이 없어 원본 양식에 찍지 못한 입력 행(필드 이름·행 번호) — 원본 경로에는 그 행을 보여 줄 자체 서식이 없다 */
-  droppedRows: string[];
+  /** 원본 양식에 들어가지 않는 행의 위치와 사유. 실제 내용은 별지를 만들 때에만 읽는다. */
+  droppedRows: { key: string; index: number; label: string; reason: 'no_table' | 'full' }[];
 }
 
 interface Item {
@@ -128,6 +129,7 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
   const missing = new Set<string>();
   const tables: Table[] = [];
   const byKey = new Map(input.template.fields.map((f) => [f.key, f]));
+  const plan = claimSignaturePlan(input.template, input.values, input.accidentType, { items: input.parties });
   const parties = new Map(input.parties.map((p) => [p.role, p]));
   // 수익자 당사자 행이 없고 청구 내용의 "피보험자와 수익자의 관계"가 본인이면 피보험자와 같은 사람이다(당사자 자동 채움의 기본값과 같다).
   // 당사자를 등록하지 않고 서명까지 받은 청구도 수익자 칸(이름·주민번호·서명)이 채워진다(2026-12-15 삼성생명 제보)
@@ -264,8 +266,9 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     const [head, a, b] = it.source.split('.');
     if (it.kind === 'signature') {
       // 같은 사람(sameAsRole, 예: 수익자 = 피보험자)은 그 사람의 서명을 그 칸에도 — 서명 화면도 한 번만 받는다
-      const same = parties.get(a!)?.sameAsRole;
-      const png = input.signatures[a!] ?? (same ? input.signatures[same] : undefined);
+      const signer = plan.sources.get(a!);
+      const png = input.signatures[signer ?? a!];
+      if (!png && signer) missing.add(it.source);
       if (png) {
         const width = it.w ?? 60;
         fields.push({ kind: 'image', page: it.page - 1, x: it.x, y: it.y, width, height: width * 0.4, png });
@@ -312,31 +315,27 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
   }
 
   // 표: 입력 행을 배치 순서대로 첫 번째로 맞는 표의 빈 줄에 한 번만(넘치는 행은 원본에 안 찍힘 — 자체 서식에는 있음)
-  const droppedRows: string[] = [];
+  const droppedRows: BaseOverlay['droppedRows'] = [];
   const used = new Map<Table, number>();
   for (const t of tables) used.set(t, 0);
-  const rowsBySource = new Map<string, Values[]>();
-  for (const t of tables) {
-    const key = t.source.split('.')[1]!;
-    if (!rowsBySource.has(key))
-      rowsBySource.set(key, Array.isArray(input.values[key]) ? (input.values[key] as Values[]) : []);
-  }
-  for (const [key, rows] of rowsBySource) {
-    const f = byKey.get(key);
+  for (const f of input.template.fields) {
+    if (f.type !== 'rows') continue;
+    const key = f.key;
+    const value = input.values[key];
+    if (!Array.isArray(value)) continue;
+    const rows = value as Values[];
     rows.forEach((row, ri) => {
-      const t = tables.find(
-        (x) =>
-          x.source === `field.${key}` &&
-          used.get(x)! < x.rows.length &&
-          (!x.match || x.match.in.includes(String(row[x.match.key]))),
+      const matching = tables.filter(
+        (x) => x.source === 'field.' + key && (!x.match || x.match.in.includes(String(row[x.match.key]))),
       );
+      const t = matching.find((x) => used.get(x)! < x.rows.length);
       if (!t) {
-        // 이 행이 들어갈 표(종류가 맞는 표)는 있는데 빈 줄이 모자라면 조용히 버리지 않고 알린다.
-        // 맞는 표가 아예 없는 행(양식에 그 종류 칸이 없음)은 원래 찍지 않는다
-        if (
-          tables.some((x) => x.source === `field.${key}` && (!x.match || x.match.in.includes(String(row[x.match.key]))))
-        )
-          droppedRows.push(`${f?.label ?? key} ${ri + 1}번째 행`);
+        droppedRows.push({
+          key,
+          index: ri,
+          label: f.label + ' ' + String(ri + 1) + '번째 행',
+          reason: matching.length ? 'full' : 'no_table',
+        });
         return;
       }
       const y = t.rows[used.get(t)!]!;

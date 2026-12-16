@@ -12,7 +12,7 @@ import {
 } from '../src/features/claims/model/sensitiveValues';
 import { decryptWithDevice, keystore } from '../src/platform/keystore';
 import { store } from '../src/state/store';
-import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
+import { ME, T1,T2, fakeApi, renderApp, signedIn } from './app-harness';
 
 // WebCrypto(HPKE 래핑·복호화) + 전체 테스트 부하에서 findBy*/waitFor 기본 1000ms·테스트 5초가 모자라다(enroll-flow와 같은 조치, 단언 불변)
 configure({ asyncUtilTimeout: 15_000 });
@@ -83,10 +83,21 @@ describe('청구 작성(민감 필드 포함 템플릿)', () => {
     signedIn(fresh());
     const api = fakeApi({
       [`GET /v1/recipient-keys?ownerUserId=${USER}`]: keys,
+      'GET /v1/claim-templates': () => [
+        200,
+        {
+          items: TEMPLATES.filter((t) => t.id === 'life/v2').map(({ template }) => ({
+            line: template.line,
+            version: template.version,
+            schema: template,
+          })),
+        },
+      ],
       'POST /v1/claims': () => [201, claim()],
       [`GET /v1/claims/${CL}`]: () => [200, claim()],
     });
     renderApp('/claims/new');
+    await screen.findByLabelText(/^보험 종류/);
     // 새 청구에서 고를 수 있는 업권은 생명·손해·치아(펫·배상책임 제외, 2026-11-27) — 생명 v2 의 병명이 민감 항목
     expect(screen.queryByRole('option', { name: '펫보험' })).toBeNull();
     fireEvent.change(screen.getByLabelText(/^보험 종류/), { target: { value: 'life' } });
@@ -683,4 +694,63 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
       expect(patched(api).at(-1)?.body).toMatchObject({ version: 4, insuredName: '새고객' }),
     );
   });
+});
+
+it.each(['청구', '파일'])('암호화 수신자 조회 중 조직을 바꾸면 %s 등록을 중단한다', async (kind) => {
+  const { saveClaim, uploadEncryptedFile } = await import('../src/features/claims/flows');
+  signedIn(fresh());
+  const api = fakeApi({
+    ['GET /v1/recipient-keys?ownerUserId=' + USER]: () => {
+      signedIn(ME(T2));
+      return keys();
+    },
+  });
+  const work =
+    kind === '청구'
+      ? store.dispatch(
+          saveClaim({
+            line: 'life',
+            ownerUserId: USER,
+            content: { signMode: 'in_person', insuredName: '가상고객', values: {} },
+            sensitive: { current: { diagnosis: '가상 내용' }, original: {} },
+          }),
+        )
+      : store.dispatch(uploadEncryptedFile(USER, 'claim_attachment', 'image/png', new Uint8Array([1, 2]), '키 없음'));
+  // 조직 변경은 RTK Query에서 진행 중인 키 조회도 취소한다.
+  await expect(work).rejects.toMatchObject({ name: 'AbortError' });
+  expect(api.calls.map((c) => c.key)).toEqual(['GET /v1/recipient-keys?ownerUserId=' + USER]);
+});
+
+it.each(['청구', '파일'])('수신자 조회가 끝나고 암호화하는 동안 조직이 바뀌면 %s 저장을 중단한다', async (kind) => {
+  const { saveClaim, uploadEncryptedFile } = await import('../src/features/claims/flows');
+  const crypto = await import('../src/platform/keystore');
+  const encryptField = crypto.encryptFieldsForRecipients;
+  const encryptFile = crypto.encryptBytesForRecipients;
+  if (kind === '청구')
+    vi.spyOn(crypto, 'encryptFieldsForRecipients').mockImplementationOnce(async (...args) => {
+      const out = await encryptField(...args);
+      signedIn(ME(T2));
+      return out;
+    });
+  else
+    vi.spyOn(crypto, 'encryptBytesForRecipients').mockImplementationOnce(async (...args) => {
+      const out = await encryptFile(...args);
+      signedIn(ME(T2));
+      return out;
+    });
+  signedIn(fresh());
+  const api = fakeApi({ ['GET /v1/recipient-keys?ownerUserId=' + USER]: keys });
+  const work =
+    kind === '청구'
+      ? store.dispatch(
+          saveClaim({
+            line: 'life',
+            ownerUserId: USER,
+            content: { signMode: 'in_person', insuredName: '가상고객', values: {} },
+            sensitive: { current: { diagnosis: '가상 내용' }, original: {} },
+          }),
+        )
+      : store.dispatch(uploadEncryptedFile(USER, 'claim_attachment', 'image/png', new Uint8Array([1, 2]), '키 없음'));
+  await expect(work).rejects.toThrow(/계정 또는 조직이 변경/);
+  expect(api.calls.map((c) => c.key)).toEqual(['GET /v1/recipient-keys?ownerUserId=' + USER]);
 });

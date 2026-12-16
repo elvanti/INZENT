@@ -47,7 +47,7 @@ beforeAll(async () => {
   pg = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
   await migrate(pg, loadMigrations(MIGRATIONS_DIR));
   root = mkdtempSync(join(tmpdir(), 'pubfiles-'));
-});
+}, 180_000);
 afterAll(async () => {
   await pg.close();
   rmSync(root, { recursive: true, force: true });

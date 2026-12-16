@@ -42,6 +42,8 @@ export const SENSITIVE_ENDPOINTS = [
   // 상담 기록·일정 재료(0075): 고객 이름·연락처·생년월일·상담 메모
   'listConsultations',
   'getScheduleSources',
+  // 실적 계약에 고객 번호와 상품 이름이 들어 있다.
+  'getPerformanceSources',
 ] as const satisfies readonly (keyof typeof generatedApi.endpoints)[];
 
 generatedApi.enhanceEndpoints({

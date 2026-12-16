@@ -37,6 +37,8 @@ type Opts = {
   drugs?: number;
   /** 이 쪽들은 1쪽을 다시 준다(겹친 쪽) */
   dupPages?: number[];
+  blank?: number;
+  recover?: boolean;
 };
 /** 가짜 업체: 주소로 자료를 나누고 pageNo·numOfRows 대로 자른다. 부른 주소를 모아 둔다 */
 function fakeVendor(o: Opts = {}) {
@@ -72,7 +74,12 @@ function fakeVendor(o: Opts = {}) {
         seQesitm: '',
         depositMethodQesitm: '실온',
       }));
-      return new Response(JSON.stringify({ header: { resultCode: '00' }, body: { totalCount: drugs, items } }));
+      const emptyPage = page === o.blank &&
+        (!o.recover || calls.filter((c) => c.searchParams.get('pageNo') === String(page)).length === 1);
+      return new Response(JSON.stringify({
+        header: { resultCode: '00' },
+        body: { totalCount: drugs, items: emptyPage ? [] : items },
+      }));
     }
     const total = what === 'hospital' ? HOSPITALS : PHARMACIES;
     const prefix = what === 'hospital' ? (o.hospitalPrefix ?? 'H') : 'P';
@@ -102,9 +109,9 @@ beforeAll(async () => {
   pg = await PGlite.create({ extensions: { pgcrypto, citext, pg_trgm } });
   await migrate(pg, loadMigrations(MIGRATIONS_DIR));
   root = mkdtempSync(join(tmpdir(), 'pubrefresh-'));
-});
+}, 180_000);
 afterAll(async () => {
-  await pg.close();
+  await pg?.close();
   rmSync(root, { recursive: true, force: true });
 });
 beforeEach(async () => {
@@ -231,4 +238,20 @@ describe('배포의 파일 넣기와 주간 갱신의 앞뒤', () => {
     expect(r2.facility).toMatchObject({ status: 'imported', source: 'facility-2027-03' });
     expect(await count('medical_facility', `name like '파일%'`)).toBe(HOSPITALS + PHARMACIES);
   });
+});
+
+it('공급처가 중간에 빈 쪽을 보내도 아직 요청하지 않은 마지막 쪽 자료를 잃지 않는다', async () => {
+  const opts = { drugs: 4000, failCode: { what: 'hospital' as const, code: '30' } };
+  const ok = await refreshPublicData(pg, deps(fakeVendor(opts)));
+  expect(ok.drug_info.status).toBe('refreshed');
+  expect(await count('drug_info')).toBe(4000);
+  const v = fakeVendor({ ...opts, blank: 39 });
+  const again = await refreshPublicData(pg, deps(v));
+  const received = await count('drug_info');
+  expect(again.drug_info).toEqual({ status: 'failed', reason: 'drug_incomplete' });
+  expect(received).toBe(4000);
+  expect(v.calls.filter((c) => c.searchParams.get('pageNo') === '39').length).toBeGreaterThan(1);
+  const retry = await refreshPublicData(pg, deps(fakeVendor({ ...opts, blank: 39, recover: true })));
+  expect(retry.drug_info.status).toBe('refreshed');
+  expect(await count('drug_info')).toBe(4000);
 });

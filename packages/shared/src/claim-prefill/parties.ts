@@ -121,6 +121,8 @@ export function planClaimPartyPrefill(input: {
   customers: PrefillCustomer[];
   relations: PrefillRelation[];
   assign?: Partial<Record<Role, string>>;
+  /** 청구서에서 피보험자와 다른 수익자를 지정한 경우 자동 동일 지정을 하지 않는다. */
+  separateBeneficiary?: boolean;
 }): ClaimPartyPrefillResult {
   const { tenantId, parties, insured, relations, assign = {} } = input;
   const usable = (c: PrefillCustomer | undefined): c is PrefillCustomer =>
@@ -166,7 +168,7 @@ export function planClaimPartyPrefill(input: {
       }
       continue;
     }
-    if (p.same_as.includes('insured')) {
+    if (p.same_as.includes('insured') && !(p.role === 'beneficiary' && input.separateBeneficiary)) {
       drafts.push(sameAsDraft(p.role, 'insured'));
       continue;
     }

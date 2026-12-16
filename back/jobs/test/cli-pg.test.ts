@@ -171,7 +171,10 @@ describe.skipIf(!PG_URL)('jobs CLI 실 PostgreSQL(R44)', () => {
   });
 
   it('migrate → bootstrap → seed:import 2회(멱등) → audit:verify 0, 변조 시 3', { timeout: 120_000 }, async () => {
-    for (const c of ['migrate', 'bootstrap', 'seed:import']) expect((await run(c)).code).toBe(0);
+    for (const c of ['migrate', 'bootstrap', 'seed:import']) {
+      const result = await run(c);
+      expect(result.code, [c, ...result.errs].join('\n')).toBe(0);
+    }
     const m = await run('migrate');
     expect(m.last()).toMatchObject({ applied: [] });
     expect((await run('bootstrap')).last()).toMatchObject({ kmsKeyVersion: { inserted: 0 } });

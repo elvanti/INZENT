@@ -188,7 +188,7 @@ export function unclaimedRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'customer.read', now());
         const items = await deps.db.tenant(ctxOf(req), async (tx) =>
           rowsOf<z.infer<typeof LinkOut>>(
-            await tx.execute(sql`select id, status::text as status, expires_at::text as "expiresAt", opened_at::text as "openedAt",
+            await tx.execute(sql`select id, case when status in ('pending','opened') and expires_at <= now() then 'expired' else status::text end as status, expires_at::text as "expiresAt", opened_at::text as "openedAt",
                                         submitted_at::text as "submittedAt", input_file_id as "inputFileId"
                                    from app.unclaimed_request where customer_id = ${req.params.id} order by created_at desc`),
           ),

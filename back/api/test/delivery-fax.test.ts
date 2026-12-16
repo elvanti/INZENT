@@ -89,7 +89,7 @@ afterAll(async () => {
 describe('팩스 전송(popbill_fax)', () => {
   it('접수: 201 sending, 수신처는 대상의 접수 팩스, 같은 requestNo 는 다시 보내지 않는다(200 replayed)', async () => {
     const c = await sendingClaim();
-    const no = reqNo();
+    const no = '01934be9-0000-7000-8000-000000000010';
     const r = await send(c.t1, no);
     expect(r.statusCode, r.body).toBe(201);
     expect(r.json()).toMatchObject({
@@ -126,10 +126,14 @@ describe('팩스 전송(popbill_fax)', () => {
   it('업체 거절: 422, 대상 failed → 새 requestNo 로 다시 보내면 attempt 2', async () => {
     const c = await sendingClaim();
     mem.rejectNext(new FaxRejectedError(-99999999, '거절'));
-    const r = await send(c.t1);
+    const no = reqNo();
+    const r = await send(c.t1, no);
     mem.rejectNext(null);
     expect(r.statusCode).toBe(422);
     expect(r.json().error.code).toBe('fax_rejected');
+    const repeated = await send(c.t1, no);
+    expect(repeated.statusCode).toBe(200);
+    expect(repeated.json()).toMatchObject({ replayed: true, transmission: { status: 'failed' } });
     expect((await q<{ status: string }>(`select status::text from app.claim_target where id = $1`, [c.t1]))[0]!.status).toBe('failed');
     const again = await send(c.t1);
     expect(again.statusCode, again.body).toBe(201);

@@ -71,7 +71,7 @@ afterEach(() => {
 
 describe('reauth baseQuery', () => {
   it('① 동시 401 N건에서 refresh는 1회, 모두 새 토큰으로 1회씩 재시도해 성공한다', async () => {
-    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900 }]);
+    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }]);
     const { store, seen, fetchFn, call } = setup('old');
     const results = await Promise.all([call('/v1/a'), call('/v1/b'), call('/v1/c')]);
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -83,7 +83,7 @@ describe('reauth baseQuery', () => {
   });
 
   it('① 기존 api 클라이언트의 refresh와 진행 중 호출을 공유한다(합쳐서 1회)', async () => {
-    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900 }]);
+    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }]);
     // 앱에는 store가 하나다(기존 api 클라이언트는 그 싱글턴을 쓴다)
     const { call } = setup('old', { store: appStore });
     const [r] = await Promise.all([call('/v1/a'), refreshAccessToken()]);
@@ -102,7 +102,7 @@ describe('reauth baseQuery', () => {
   });
 
   it('재시도도 401이면 오류, 추가 재시도 없음', async () => {
-    stubRefresh([200, { accessToken: 'still-bad', expiresIn: 900 }]);
+    stubRefresh([200, { accessToken: 'still-bad', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }]);
     const { fetchFn, call } = setup('old');
     const r = await call('/v1/a');
     expect(r.error).toMatchObject({ status: 401 });
@@ -110,7 +110,7 @@ describe('reauth baseQuery', () => {
   });
 
   it('틀린 비밀번호(invalid_credentials 401)는 refresh·재시도를 부르지 않는다', async () => {
-    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900 }]);
+    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }]);
     const { fetchFn, call } = setup('old', { endpoint: 'login', err401: 'invalid_credentials' });
     expect((await call('/v1/auth/login')).error).toMatchObject({ status: 401 });
     expect(refresh).not.toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe('reauth baseQuery', () => {
   });
 
   it("reauth는 'unauthorized' 코드에서만, NO_REAUTH 엔드포인트는 그 코드여도 하지 않는다", async () => {
-    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900 }]);
+    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }]);
     expect((await setup('old', { err401: 'invalid_code' }).call('/v1/a')).error).toMatchObject({ status: 401 });
     for (const endpoint of ['login', 'totpStepUp', 'switchTenant', 'useDevice']) {
       const { fetchFn, call } = setup('old', { endpoint });
@@ -130,7 +130,7 @@ describe('reauth baseQuery', () => {
   });
 
   it('요청 뒤 다른 요청이 이미 토큰을 바꿨으면 refresh 없이 새 토큰으로 재시도한다', async () => {
-    const refresh = stubRefresh([200, { accessToken: 'other', expiresIn: 900 }]);
+    const refresh = stubRefresh([200, { accessToken: 'other', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }]);
     const store = makeStore({ devTools: false });
     const { seen, call } = setup('old', { store, onOld: () => store.dispatch(sessionActions.setAccessToken('new')) });
     expect((await call('/v1/a')).data).toEqual({ ok: 'http://api/v1/a' });
@@ -139,7 +139,7 @@ describe('reauth baseQuery', () => {
   });
 
   it('요청 뒤 세션이 끝났으면(로그아웃) refresh하지 않고 401을 돌려준다', async () => {
-    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900 }]);
+    const refresh = stubRefresh([200, { accessToken: 'new', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }]);
     const store = makeStore({ devTools: false });
     const { fetchFn, call } = setup('old', { store, onOld: () => store.dispatch(sessionActions.clear('logout')) });
     expect((await call('/v1/a')).error).toMatchObject({ status: 401 });
@@ -194,7 +194,7 @@ describe('refresh 실패 구분·재시도 주체 확인(R47 반박 검토 M1·L
   it('M1 409 refresh_superseded면 지연 뒤 1회 다시 refresh해 성공하고 세션을 유지한다', async () => {
     const delay = vi.fn(() => 0);
     refreshRetry.delayMs = delay;
-    const refresh = stubRefreshSeq(superseded, [200, { accessToken: 'new', expiresIn: 900 }]);
+    const refresh = stubRefreshSeq(superseded, [200, { accessToken: 'new', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }]);
     const { store, seen, call } = setup('old');
     expect((await call('/v1/a')).data).toEqual({ ok: 'http://api/v1/a' });
     expect(refresh).toHaveBeenCalledTimes(2);
@@ -223,7 +223,7 @@ describe('refresh 실패 구분·재시도 주체 확인(R47 반박 검토 M1·L
   });
 
   it('L1 401과 재시도 사이 활성 조직이 바뀌면 새 조직 토큰으로 재시도하지 않고 원래 401을 돌려준다', async () => {
-    const refresh = stubRefreshSeq([200, { accessToken: 'other', expiresIn: 900 }]);
+    const refresh = stubRefreshSeq([200, { accessToken: 'other', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId }]);
     const store = makeStore({ devTools: false });
     const toT2 = () => store.dispatch(sessionActions.setSession({ accessToken: 'new', me: { ...ME, activeTenantId: 't2' } }));
     const { seen, fetchFn, call } = setup('old', { store, onOld: toT2 });
@@ -320,4 +320,16 @@ describe('호환 훅(state/session.ts)', () => {
     useSessionStore.getState().clear('logout');
     expect(useSessionStore.getState()).toMatchObject({ status: 'anonymous', accessToken: null, me: null, endedBy: 'logout' });
   });
+});
+
+it.each([
+  ['u1', 't2'],
+  ['u2', 't1'],
+  ['u1', null],
+])('쿠키를 공유한 다른 탭에서 %s·%s로 바뀌면 쓰기 재시도 없이 이전 세션을 비운다', async (userId, activeTenantId) => {
+  stubRefresh([200, { accessToken: 'new', expiresIn: 900, userId, activeTenantId }]);
+  const { store, seen, call } = setup('old');
+  expect((await call('/v1/customers')).error).toMatchObject({ status: 401 });
+  expect(seen).toEqual(['Bearer old']);
+  expect(store.getState().session).toMatchObject({ status: 'anonymous', accessToken: null, me: null });
 });

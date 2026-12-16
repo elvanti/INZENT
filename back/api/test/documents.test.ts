@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createDataKey, encryptField, uuidV7, wrapDek } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { b64, bearer, encryptFor, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
+import { b64, bearer, encryptFor, orgWithKeyedPlanner, setSelfParties, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
 // TASK-072 저장 쪽: 브라우저가 만든(암호화한) 보험사별 문서를 민감 경로로 등록 → 본문 업로드 → document_ready → 전송 시작
 vi.setConfig({ testTimeout: 60_000 });
@@ -23,6 +23,7 @@ beforeAll(async () => {
   await t.pg.exec(`insert into ref.insurer (id, code, name, short_name) values (1, 'ga', '가나', '가나'), (2, 'da', '다라', '다라')`);
   claimId = (await call('POST', '/claims', { line: 'non_life', signMode: 'in_person', insuredName: '홍길동', accidentType: 'disease', values: { accident_detail_mode: 'attached' } })).json().id;
   await call('PUT', `/claims/${claimId}/targets`, { targets: [{ insurerId: 1 }, { insurerId: 2 }] });
+  await setSelfParties(t,P.fresh,claimId);
 }, 180_000);
 afterAll(async () => {
   await t?.close();

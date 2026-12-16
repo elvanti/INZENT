@@ -1,4 +1,4 @@
-// data/claim-templates 의 JSON 을 빌드 시점에 번들한다(엔진 README: JSON 을 parseTemplate 로 로드).
+// 번들에는 배포 전 API 응답에 고정된 버전을 읽을 예비 양식만 둔다. 새 청구는 DB 게시본만 쓴다.
 import { parseTemplate, type ClaimTemplate } from '@inzent/shared';
 
 // .old 표식(참조 전용, ARCHITECTURE.md §9): 디렉터리 `x.old/`와 파일 `v1.old.json`을 뺀다.
@@ -51,4 +51,17 @@ export function findTemplate(
     if (exact || opts?.exact) return exact;
   }
   return latestTemplateOf(line, templates);
+}
+
+/** 서버가 보낸 정의와 선택한 업권·버전이 일치해야 입력과 출력에 사용한다. */
+export function serverTemplate(line: string, version: number, schema: unknown): TemplateEntry | undefined {
+  const result = parseTemplate(schema);
+  if (!result.ok || result.template.line !== line || result.template.version !== version) return undefined;
+  return { id: line + '/v' + String(version), template: result.template };
+}
+
+export function pinnedTemplate(claim: { line: string; templateVersion: number; templateSchema?: unknown }) {
+  return claim.templateSchema === undefined
+    ? findTemplate(claim.line, claim.templateVersion, { exact: true })
+    : serverTemplate(claim.line, claim.templateVersion, claim.templateSchema);
 }

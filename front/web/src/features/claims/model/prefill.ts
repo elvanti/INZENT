@@ -23,7 +23,7 @@ export function claimPrefillOf(params: URLSearchParams, lines: readonly Insuranc
   if (!insurer) return out;
   for (const kind of Object.keys(CLAIM_INSURER_GROUPS) as ClaimInsurerGroup[]) {
     const hit = CLAIM_INSURER_GROUPS[kind].insurers.find((i) => insurer.startsWith(squash(i.name)));
-    if (hit) return { ...out, group: { kind, code: hit.code, line: hit.line } };
+    if (hit && lines.includes(hit.line)) return { ...out, group: { kind, code: hit.code, line: hit.line } };
   }
   const line: InsuranceLine | null = /생명/.test(insurer) ? 'life' : /손해|화재|손보/.test(insurer) ? 'non_life' : null;
   if (line && lines.includes(line)) out.line = line;

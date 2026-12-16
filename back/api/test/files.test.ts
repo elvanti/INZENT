@@ -65,3 +65,25 @@ describe('파일 등록·업로드·복호화', () => {
     expect((await t.app.inject({ method: 'GET', url: `/v1/files/${fileId}/key`, headers: bearer(ownerToken) })).json().error.code).toBe('device_required');
   });
 });
+
+it('20MiB 원본의 봉투까지 등록하고 업로드한다. 원본 또는 암호문 초과는 거부한다', async () => {
+  const n = 20 * 1024 * 1024;
+  const plain = new Uint8Array(n);
+  plain.set(PNG);
+  const e = await encryptFor(t, P.fresh, tenantId, P.userId, plain, 7);
+  expect(e.envelope.length).toBe(n + 49);
+  const body = {
+    purpose: 'claim_attachment',
+    mime: 'image/png',
+    sizeBytes: n,
+    cipherBytes: e.envelope.length,
+    sha256Cipher: hex(e.envelope),
+    pageCount: 1,
+    dataKey: e.dataKey,
+  };
+  expect((await register(P.fresh, { ...body, sizeBytes: n + 1 })).statusCode).toBe(400);
+  expect((await register(P.fresh, { ...body, cipherBytes: n + 50 })).statusCode).toBe(400);
+  const r = await register(P.fresh, body);
+  expect(r.statusCode).toBe(201);
+  expect((await upload(P.fresh, r.json().fileId, e.envelope)).statusCode).toBe(204);
+});

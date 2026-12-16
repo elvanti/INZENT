@@ -118,7 +118,7 @@ describe('재인증(step-up)', () => {
           : (b as { code: string }).code === '123456'
             ? [200, { accessToken: 'f2', expiresIn: 900 }]
             : [401, { error: { code: 'invalid_code', message: '인증 코드가 맞지 않습니다.' } }],
-      'POST /v1/auth/refresh': () => [200, { accessToken: 'r1', expiresIn: 900 }],
+      'POST /v1/auth/refresh': () => [200, { accessToken: 'r1', expiresIn: 900, userId:ME(T1).user.id, activeTenantId:T1 }],
       'GET /v1/me': () => [200, meWith({ totpEnabled: true, mfaAt: now })],
     });
     fireEvent.click(screen.getByRole('button', { name: '민감 열기' }));

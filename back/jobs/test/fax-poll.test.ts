@@ -4,7 +4,7 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
 import { randomBytes } from 'node:crypto';
-import { LocalKeyProvider, memoryFaxVendor, TenantFaxVendors, type FaxVendor } from '@inzent/server-core';
+import {mapResult, LocalKeyProvider, memoryFaxVendor, TenantFaxVendors, type FaxVendor } from '@inzent/server-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { pollFaxOnce } from '../src/tasks/fax-poll';
 
@@ -119,6 +119,35 @@ describe('fax:poll', () => {
     expect(r.failedTenants).toBe(0);
     expect((await get(id)).status).toBe('sending');
   });
+
+it('오래된 대기 건 뒤에 온 완료 건도 조회한다', async () => {
+  const mem = memoryFaxVendor();
+  await row({ requestNo: 'waiting-0001', status: 'sending', ageMin: 60, receipt: '100000000000000002' });
+  const k = 'review-ok-01';
+  const receipt = '900000000000000008';
+  const id = await row({ requestNo: k, status: 'sending', receipt });
+  mem.vendor.result = async (no) =>
+    no === k ? { receiptNo: receipt, state: 'delivered', chargedPages: 0, resultCode: 100 } : null;
+  for (let i = 0; i < 8 && (await get(id)).status === 'sending'; i++) {
+    const r = await pollFaxOnce(pg, vendorsOf(mem.vendor), { role: 'bz_jobs', batch: 1 });
+    expect(r.failedTenants).toBe(0);
+  }
+  expect((await get(id)).status).toBe('delivered');
+});
+
+it.each([506, 517])('수신을 확인할 수 없는 결과 %i는 성공 처리하지 않고 과금만 한 번 기록한다', async (code) => {
+  const receipt = '900000000000000' + String(code);
+  const requestNo = 'check-' + String(code);
+  const id = await row({ requestNo, status: 'sending', receipt });
+  const mem = memoryFaxVendor();
+  mem.vendor.result = async (no) =>
+    no === requestNo ? mapResult({ state: 3, result: code, receiptNum: receipt, chargePageCnt: 2 }) : null;
+  for (let i = 0; i < 2; i++) await pollFaxOnce(pg, vendorsOf(mem.vendor), { role: 'bz_jobs' });
+  expect(await get(id)).toMatchObject({ status: 'failed', code });
+  expect((await usage()).filter((r) => r.k === 'fax:' + T + ':' + receipt)).toEqual([
+    { k: 'fax:' + T + ':' + receipt, qty: '2.000' },
+  ]);
+});
 
   it('조직 팩스 설정이 없으면 그 조직은 묻지 않는다(기록 그대로)', async () => {
     const asked: string[] = [];

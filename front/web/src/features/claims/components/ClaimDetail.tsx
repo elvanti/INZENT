@@ -1,3 +1,4 @@
+import { isOpenLink, useLinkExpiry } from '../../../platform/useLinkExpiry';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
@@ -19,6 +20,7 @@ import {
   useDeleteClaimMutation,
   useGetClaimQuery,
   useIssueSigningLinkMutation,
+  useListClaimPartiesQuery,
   useListAttachmentsQuery,
   useListInsurersQuery,
   useListSignaturesQuery,
@@ -36,7 +38,8 @@ import { errorOf } from '../../../platform/api/errors';
 import { STATUS_TONE } from '../model/statusTone';
 import { ClaimSteps } from './ClaimSteps';
 import { generatedApi } from '../../../platform/api/generated';
-import { findTemplate } from '../model/templates';
+import { claimSignaturePlan } from '../model/signatures';
+import { pinnedTemplate } from '../model/templates';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
 import { ClaimPdfPanel } from '../pdf/ClaimPdfPanel';
 import { PartiesPanel } from './PartiesPanel';
@@ -57,24 +60,36 @@ export function ClaimDetail({ id }: { id: string }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const hasSigner = useMemo(() => {
-    const t = claim.data ? findTemplate(claim.data.line, claim.data.templateVersion) : undefined;
-    return t ? t.template.parties.some((p) => p.signature) : true;
-  }, [claim.data]);
-  const fields = useMemo(() => {
-    const t = claim.data ? findTemplate(claim.data.line, claim.data.templateVersion) : undefined;
-    return new Map((t?.template.fields ?? []).map((f) => [f.key, f]));
-  }, [claim.data]);
+  const template = useMemo(
+    () => (claim.currentData ? pinnedTemplate(claim.currentData)?.template : undefined),
+    [claim.currentData],
+  );
+  const parties = useListClaimPartiesQuery({ id }, { skip: !claim.currentData });
+  const hasSigner = template?.parties.some((p) => p.signature) ?? false;
+  const fields = useMemo(() => new Map((template?.fields ?? []).map((f) => [f.key, f])), [template]);
 
-  if (!claim.data && !claim.isError) return <p role="status">불러오는 중…</p>;
+  if (!claim.currentData && !claim.isError) return <p role="status">불러오는 중…</p>;
   // 다시 받기만 실패했으면(이전 데이터가 남아 있으면) 화면을 지우지 않는다
-  if (claim.isError && !claim.data)
+  if (claim.isError && !claim.currentData)
     return (
       <Notice role="alert" tone="danger">
         {errorOf(claim.error).message}
       </Notice>
     );
-  const c = claim.data!;
+  const c = claim.currentData!;
+  const partyList = parties.isError ? undefined : parties.currentData;
+  const plan = template && partyList ? claimSignaturePlan(template, c.values, c.accidentType, partyList) : undefined;
+  const canUntact = !!plan && !plan.conflict && plan.roles.length === 1 && plan.roles[0] === 'insured';
+  const advance = async () => {
+    setBusy(true);
+    try {
+      await transition({ id: c.id, body: { to: 'signed', version: c.version } }).unwrap();
+    } catch (e) {
+      toast.show({ tone: 'danger', title: errorOf(e).message });
+    } finally {
+      setBusy(false);
+    }
+  };
   const cancel = async () => {
     setBusy(true);
     try {
@@ -129,7 +144,7 @@ export function ClaimDetail({ id }: { id: string }) {
             {(
               [
                 ['보험 종류', CLAIM_LINE_LABELS[c.line]],
-                ['서명 방식', c.signMode === 'untact' ? '비대면' : '대면'],
+                ['서명 방식', !hasSigner ? '서명 불필요' : c.signMode === 'untact' ? '비대면' : '대면'],
                 ['사고 유형', c.accidentType ? CLAIM_ACCIDENT_TYPE_LABELS[c.accidentType] : null],
                 ['사고일', c.accidentDate],
                 // 템플릿에서 빠진 항목(예: 지운 청구 범위)은 영문 키로 보이지 않게 숨긴다
@@ -155,11 +170,40 @@ export function ClaimDetail({ id }: { id: string }) {
         <PartiesPanel key={`parties-${c.id}`} claimId={c.id} claimStatus={c.status} />
         <TargetsPanel claim={c} />
         <AttachmentsPanel claim={c} />
-        <SignaturesPanel claim={c} />
-        <ClaimPdfPanel claim={c} />
-        {c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
-          <SigningLinksPanel claim={c} hasSigner={hasSigner} />
-        ) : null}
+        {c.templateReviewRequired ? (
+          <Notice tone="warning">재청구 양식이 변경됐습니다. 내용 수정에서 항목을 확인하고 저장해 주세요.</Notice>
+        ) : !template ? (
+          <Notice tone="danger">청구에 저장된 양식을 읽을 수 없습니다.</Notice>
+        ) : (
+          <>
+            {!hasSigner && LINKABLE.includes(c.status) ? (
+              <Panel title="문서 생성">
+                <Notice tone="info">이 청구서 양식에는 고객이 서명할 칸이 없어 서명 링크가 필요 없습니다.</Notice>
+                {!c.targets.length ? <Notice tone="warning">청구할 보험사를 먼저 골라 주세요.</Notice> : null}
+                <Button disabled={!c.targets.length} loading={busy} onClick={() => void advance()}>
+                  문서 생성 단계로
+                </Button>
+              </Panel>
+            ) : null}
+            {hasSigner && plan?.conflict ? (
+              <Notice tone="warning">
+                청구 내용과 청구 당사자의 동일인 지정이 다릅니다. 수익자 관계를 확인해 주세요.
+              </Notice>
+            ) : null}
+            {hasSigner ? (
+              <SignaturesPanel
+                key={c.id}
+                claim={c}
+                roles={plan && !plan.conflict ? plan.roles : []}
+                parties={partyList?.items ?? []}
+              />
+            ) : null}
+            <ClaimPdfPanel claim={c} />
+            {hasSigner && c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
+              <SigningLinksPanel key={'links-' + c.id} claim={c} canUntact={canUntact} checked={!!plan} />
+            ) : null}
+          </>
+        )}
         <NotesPanel key={c.id} claim={c} />
         {CANCELABLE.includes(c.status) ? (
           <Button variant="danger" onClick={() => setConfirmCancel(true)}>
@@ -297,7 +341,15 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
 }
 
 /** 비대면 서명 링크(TASK-075): 발급하면 설계사가 카카오톡·문자(설계사 기기의 앱)로 고객에게 보낸다. 서버 문자 발송은 N35 결정 대기 */
-function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner: boolean }) {
+function SigningLinksPanel({
+  claim,
+  canUntact,
+  checked,
+}: {
+  claim: ClaimDetail;
+  canUntact: boolean;
+  checked: boolean;
+}) {
   const links = useListSigningLinksQuery({ id: claim.id });
   // 고객 서명은 담당 설계사 기기 키로 암호화해 제출된다 → 키가 없으면 고객이 마지막 단계에서 막힌다(2026-11-28 브라우저 재현)
   const keys = useRecipientKeysQuery({ ownerUserId: claim.ownerUserId });
@@ -309,10 +361,11 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
     { id: claim.insuredCustomerId ?? '' },
     { skip: !claim.insuredCustomerId },
   ).currentData?.phone;
-  const [issued, setIssued] = useState<string | null>(null);
+  const [issued, setIssued] = useState<{ requestId: string; link: string } | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
-  const open = links.data?.items.find((l) => l.status === 'pending' || l.status === 'opened');
+  const items = useLinkExpiry(links.currentData?.items);
+  const open = items.find(isOpenLink);
   const issue = async () => {
     setBusy(true);
     setError(null);
@@ -320,7 +373,7 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
       // 응답의 링크(토큰)는 로컬 상태로만 들고, RTK mutation 캐시 항목은 곧바로 지운다.
       const p = issueLink({ id: claim.id, body: { roles: ['insured'] } });
       try {
-        setIssued((await p.unwrap()).link);
+        setIssued(await p.unwrap());
       } finally {
         p.reset();
       }
@@ -343,23 +396,23 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
       <p className={page.muted}>
         고객은 링크를 열고 생년월일로 본인 확인 후 서명합니다. 링크는 72시간 동안 유효하고 한 번만 제출할 수 있습니다.
       </p>
-      {issued ? (
+      {canUntact && issued && issued.requestId === open?.id ? (
         <>
           <Notice tone="success">
             링크를 만들었습니다. 이 화면을 벗어나면 다시 볼 수 없으니 지금 고객에게 전달해 주세요.
           </Notice>
-          <SigningLinkShare link={issued} phone={phone} />
+          <SigningLinkShare link={issued.link} phone={phone} />
         </>
       ) : null}
-      {links.data?.items.length ? (
+      {items.length ? (
         <ul className={page.list} aria-label="발급한 링크">
-          {links.data.items.map((l) => (
+          {items.map((l) => (
             <li key={l.id} className={page.spread}>
               <span className={page.muted}>
                 {SIGNING_LINK_STATUS_LABELS[l.status as SigningLinkStatus] ?? l.status} ·{' '}
                 {new Date(l.expiresAt).toLocaleString('ko-KR')}까지 · 확인 {l.attempts}/{l.maxAttempts}
               </span>
-              {l.status === 'pending' || l.status === 'opened' ? (
+              {isOpenLink(l) ? (
                 <Button variant="ghost" onClick={() => void revoke(l.id)}>
                   회수
                 </Button>
@@ -368,9 +421,7 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
           ))}
         </ul>
       ) : null}
-      {!hasSigner ? (
-        <Notice tone="info">이 청구서 양식에는 고객이 서명할 칸이 없어 서명 링크가 필요 없습니다.</Notice>
-      ) : !claim.insuredCustomerId ? (
+      {!claim.insuredCustomerId ? (
         <Notice tone="warning">
           피보험자가 등록 고객과 연결되지 않아 링크를 만들 수 없습니다(고객은 생년월일로 본인 확인을 합니다). 내용
           수정에서 피보험자를 등록 고객 중에서 골라 주세요.
@@ -379,6 +430,11 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
         <Notice tone="warning">
           담당 설계사의 기기 암호 키가 없어 고객이 서명을 제출할 수 없습니다. 2단계 인증과 이 기기 등록을 마친 뒤 링크를
           만들어 주세요. <Link to="/security">보안 설정</Link>
+        </Notice>
+      ) : !checked ? null : !canUntact ? (
+        <Notice tone="warning">
+          피보험자 외에 서명이 필요한 당사자가 있습니다. 같은 사람은 청구 당사자에서 동일로 지정하고, 다른 사람은 내용
+          수정에서 대면 서명을 선택해 각자 서명해 주세요.
         </Notice>
       ) : !open ? (
         <Button loading={busy} onClick={() => void issue()}>
@@ -395,27 +451,43 @@ function SigningLinksPanel({ claim, hasSigner }: { claim: ClaimDetail; hasSigner
 }
 
 /** 서명 목록(대면·비대면) + 대면 서명 받기(작성 중, 대면 방식) + 서명 완료 표시 */
-function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
+function SignaturesPanel({
+  claim,
+  roles,
+  parties,
+}: {
+  claim: ClaimDetail;
+  roles: string[];
+  parties: { role: string; name: string | null }[];
+}) {
   const dispatch = useAppDispatch();
   const [transition] = useTransitionClaimMutation();
   const sigs = useListSignaturesQuery({ id: claim.id });
-  const valid = (sigs.data?.items ?? []).filter((s) => !s.invalidatedAt);
-  const canSign = claim.signMode === 'in_person' && claim.status === 'draft';
-  const availableRoles = Object.entries(PARTY_ROLE_LABELS).filter(([r]) => !valid.some((s) => s.partyRole === r));
+  const valid = (sigs.currentData?.items ?? []).filter((s) => !s.invalidatedAt && s.method === claim.signMode);
+  const canSign =
+    roles.length > 0 &&
+    !!sigs.currentData &&
+    !sigs.isError &&
+    claim.signMode === 'in_person' &&
+    claim.status === 'draft';
+  const availableRoles = roles.filter((r) => !valid.some((s) => s.partyRole === r));
   const [role, setRole] = useState('insured');
-  const effectiveRole = availableRoles.some(([r]) => r === role) ? role : (availableRoles[0]?.[0] ?? '');
-  const [name, setName] = useState(claim.insuredName);
-  const [nameEdited, setNameEdited] = useState(false);
+  const effectiveRole = availableRoles.includes(role) ? role : (availableRoles[0] ?? '');
+  const defaultName =
+    parties.find((p) => p.role === effectiveRole)?.name ?? (effectiveRole === 'insured' ? claim.insuredName : '');
+  const [nameEdit, setNameEdit] = useState<string | null>(null);
+  const name = nameEdit ?? defaultName;
   const [png, setPng] = useState<Uint8Array | null>(null);
   const [padKey, setPadKey] = useState(0);
   const [error, setError] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (effectiveRole !== role) setRole(effectiveRole);
+    if (effectiveRole !== role) {
+      setRole(effectiveRole);
+      setNameEdit(null);
+      setPng(null);
+    }
   }, [effectiveRole, role]);
-  useEffect(() => {
-    if (!nameEdited) setName(claim.insuredName);
-  }, [claim.insuredName, nameEdited]);
   const preview = `INZENT 대면 서명\n청구 ${claim.claimNo}번\n피보험자 ${claim.insuredName}\n보험사 ${claim.targets.map((t) => t.insurerName ?? t.insurerId).join(', ')}`;
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -449,9 +521,13 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
             <>
               <Select
                 label="서명하는 사람"
-                options={availableRoles.map(([value, label]) => ({ value, label }))}
+                options={availableRoles.map((value) => ({ value, label: PARTY_ROLE_LABELS[value] ?? value }))}
                 value={effectiveRole}
-                onValueChange={setRole}
+                onValueChange={(r) => {
+                  setPng(null);
+                  setNameEdit(null);
+                  setRole(r);
+                }}
               />
               <TextField
                 label="서명자 이름"
@@ -459,11 +535,14 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
                 maxLength={50}
                 value={name}
                 onChange={(e) => {
-                  setNameEdited(true);
-                  setName(e.target.value);
+                  setNameEdit(e.target.value);
                 }}
               />
-              <SignaturePad key={padKey} label={PARTY_ROLE_LABELS[effectiveRole] ?? effectiveRole} onChange={setPng} />
+              <SignaturePad
+                key={effectiveRole + padKey}
+                label={PARTY_ROLE_LABELS[effectiveRole] ?? effectiveRole}
+                onChange={setPng}
+              />
               <Button
                 loading={busy}
                 disabled={!png || !name.trim() || !effectiveRole}
@@ -472,7 +551,7 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
                     await dispatch(saveInPersonSignature(claim, effectiveRole, name.trim(), png!, preview));
                     setPng(null);
                     setPadKey((k) => k + 1);
-                    setNameEdited(false);
+                    setNameEdit(null);
                   })
                 }
               >
@@ -482,7 +561,7 @@ function SignaturesPanel({ claim }: { claim: ClaimDetail }) {
           ) : (
             <Notice tone="info">모든 역할의 서명을 받았습니다.</Notice>
           )}
-          {valid.length ? (
+          {!availableRoles.length && valid.length ? (
             <Button
               variant="secondary"
               loading={busy}

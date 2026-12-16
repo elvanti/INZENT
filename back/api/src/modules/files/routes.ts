@@ -21,6 +21,9 @@ import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 
 const FILE_MAX_BYTES = 20 * 1024 * 1024;
+// v1 봉투의 헤더와 인증 태그는 원본 크기 한도에서 제외한다.
+const ENVELOPE_BYTES = 33 + 16;
+const CIPHER_MAX_BYTES = FILE_MAX_BYTES + ENVELOPE_BYTES;
 const PURPOSES = [
   'claim_attachment',
   'policy_certificate',
@@ -45,7 +48,7 @@ export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     // 본문 업로드용: 원시 바이트(이 플러그인 안에서만)
     app.addContentTypeParser(
       'application/octet-stream',
-      { parseAs: 'buffer', bodyLimit: FILE_MAX_BYTES },
+      { parseAs: 'buffer', bodyLimit: CIPHER_MAX_BYTES },
       (_req, body, done) => done(null, body),
     );
     const writer = (req: FastifyRequest) => {
@@ -75,7 +78,7 @@ export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 .regex(/^[a-z]+\/[a-z0-9.+-]+$/)
                 .max(100),
               sizeBytes: z.number().int().min(0).max(FILE_MAX_BYTES),
-              cipherBytes: z.number().int().min(49).max(FILE_MAX_BYTES),
+              cipherBytes: z.number().int().min(ENVELOPE_BYTES).max(CIPHER_MAX_BYTES),
               sha256Cipher: z.string().regex(/^[0-9a-f]{64}$/),
               pageCount: z.number().int().min(1).max(50).optional(),
               /** assistant 대리 업로드: 배정 planner(파일 소유자 = 복호화 주체) */
@@ -157,7 +160,7 @@ export function fileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       '/files/:id/content',
       {
         preHandler: pre,
-        bodyLimit: FILE_MAX_BYTES,
+        bodyLimit: CIPHER_MAX_BYTES,
         schema: {
           operationId: 'uploadFileContent',
           tags: ['files'],

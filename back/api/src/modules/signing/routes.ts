@@ -17,6 +17,7 @@ import { audit } from '../../audit.js';
 import { rowsOf } from '../../db.js';
 import { B64, DataKeyBundle } from '../../keys.js';
 import { requireAccess } from '../../plugins/auth.js';
+import { claimSigners } from '../claim-parties/index.js';
 import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
 import { enforce, ipOf, RateLimiter } from '../../rate-limit.js';
@@ -81,11 +82,25 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           .tenant(ctxOf(req), async (tx) => {
             const c = rowsOf<{ status: string; birth: string | null }>(
               await tx.execute(sql`select c.status::text as status, cu.birth_date::text as birth from app.claim c
-                                   left join app.customer cu on cu.id = c.insured_customer_id where c.id = ${req.params.id} and c.deleted_at is null`),
+                                   left join app.customer cu on cu.id = c.insured_customer_id where c.id = ${req.params.id} and c.deleted_at is null for no key update of c`),
             )[0];
             if (!c) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
             if (!['draft', 'awaiting_signature'].includes(c.status))
               throw new HttpError(409, 'claim_locked', '서명을 받을 수 있는 상태가 아닙니다.');
+            const { roles, mode } = await claimSigners(tx, req.params.id, new Date(now()).toISOString());
+            if (!roles.length) throw new HttpError(409, 'signature_not_required', '이 양식은 서명이 필요 없습니다.');
+            if (
+              mode !== 'untact' ||
+              roles.length !== 1 ||
+              roles[0] !== 'insured' ||
+              req.body.roles.length !== 1 ||
+              req.body.roles[0] !== 'insured'
+            )
+              throw new HttpError(
+                409,
+                'in_person_required',
+                '피보험자 외의 필수 서명은 대면으로 받아 주세요. 같은 사람인 경우 청구 당사자에서 동일로 지정해 주세요.',
+              );
             if (!c.birth)
               throw new HttpError(
                 400,
@@ -144,7 +159,7 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         permit(req, 'claim.read', now());
         const items = await deps.db.tenant(ctxOf(req), async (tx) =>
           rowsOf<z.infer<typeof LinkOut>>(
-            await tx.execute(sql`select id, roles::text[] as roles, status::text as status, attempts, max_attempts as "maxAttempts",
+            await tx.execute(sql`select id, roles::text[] as roles, case when status in ('pending','opened') and expires_at <= now() then 'expired' else status::text end as status, attempts, max_attempts as "maxAttempts",
                                         expires_at::text as "expiresAt", opened_at::text as "openedAt", submitted_at::text as "submittedAt"
                                    from app.signature_request where claim_id = ${req.params.id} order by created_at desc`),
           ),
@@ -199,7 +214,7 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         .catch(() => app.log.warn({ sigreqSettle: 'failed' }, 'signing link settle failed'));
     const callDb = <T>(fn: Parameters<typeof deps.db.anon<T>>[0], token?: string) =>
       deps.db.anon(fn).catch(async (e: unknown) => {
-        if ((e as { cause?: { code?: string } }).cause?.code === 'P0001') {
+        if (['P0001', 'BZS01', 'BZR01'].includes((e as { cause?: { code?: string } }).cause?.code ?? '')) {
           if (token) await settle(token);
           throw UNUSABLE();
         }

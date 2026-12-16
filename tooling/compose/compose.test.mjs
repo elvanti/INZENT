@@ -256,3 +256,15 @@ describe('compose 운영 덧붙임', () => {
     expect(base.services.api.environment.BZ_TOTP_KMS_VERSION).toBe(base.services.jobs.environment.BZ_TOTP_KMS_VERSION);
   });
 });
+
+it('nginx는 암호문과 양식 편집 본문을 API 한도까지 받고 접근 로그에 검색어나 참조 주소를 남기지 않는다', () => {
+  const config = readFileSync(`${root}front/nginx/default.conf`, 'utf8').replace(/\s+/g, ' ');
+  expect(config).toContain(`client_max_body_size ${20 * 1024 * 1024 + 49};`);
+  expect(config).toContain('location = /internal-api/v1/documents { client_max_body_size 20m;');
+  expect(config).toContain('location ~ ^/internal-api/v1/(templates|layouts)/[^/]+$ { client_max_body_size 2m;');
+  expect(config).toContain("log_format inzent '$request_method $status $body_bytes_sent $request_time';");
+  expect(config.match(/access_log [^;]+;/g)).toEqual([
+    'access_log /var/log/nginx/access.log inzent;',
+    'access_log off;',
+  ]);
+});

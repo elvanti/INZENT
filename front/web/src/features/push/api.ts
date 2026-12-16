@@ -5,6 +5,7 @@ const api = generatedApi.enhanceEndpoints({ endpoints: {} });
 
 export const {
   useGetPushConfigQuery,
+  useCheckPushSubscriptionMutation,
   usePutPushSubscriptionMutation,
   useDeletePushSubscriptionMutation,
   useSendPushTestMutation,

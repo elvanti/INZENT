@@ -4,7 +4,7 @@ import { createDataKey, decryptField, encryptField, unwrapDek, uuidV7, wrapDek }
 import { FakeObjectStore } from '@inzent/shared/fakes';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hashToken } from '@inzent/server-core';
-import { b64, bearer, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
+import { b64, bearer, orgWithKeyedPlanner, setSelfParties, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
 // TASK-075 비대면 서명 링크 끝-끝: 설계사 발급 → 고객(로그인 없음) 열람·생년월일 확인·서명 이미지 암호화 제출 → 청구 signed →
 // 설계사 기기로 고객 서명 이미지 복호화
@@ -26,6 +26,7 @@ beforeAll(async () => {
   const cust = (await call('POST', '/customers', { fields: { name: '홍길동', birthDate: '1990-01-01' } })).json().id;
   claimId = (await call('POST', '/claims', { line: 'non_life', signMode: 'untact', insuredName: '홍길동', insuredCustomerId: cust, accidentType: 'disease', values: { accident_detail_mode: 'attached' } })).json().id;
   await call('PUT', `/claims/${claimId}/targets`, { targets: [{ insurerId: 1 }] });
+  await setSelfParties(t,P.fresh,claimId);
 }, 180_000);
 afterAll(async () => {
   await t?.close();
@@ -91,6 +92,19 @@ describe('비대면 서명 링크', () => {
     expect((await pub('open', { token: tokenOf(r.json().link) })).json()).toMatchObject({ status: 'revoked' });
     expect((await pub('verify', { token: tokenOf(r.json().link), birthDate: '1990-01-01' })).json()).toMatchObject({ ok: false, status: 'revoked' });
     expect((await pub('open', { token: 'short' })).statusCode).toBe(400);
+  });
+
+  it('기한이 지난 대기 링크는 목록에서 만료로 보이고 바로 다시 발급된다', async () => {
+    const url = `/claims/${claimId}/signing-links`;
+    const id = (await call('POST', url, { roles: ['insured'] })).json().requestId;
+    await t.pg.query(
+      "update app.signature_request set created_at = now()-interval '4 days', expires_at=now()-interval '1 second' where id=$1",
+      [id],
+    );
+    expect((await call('GET', url)).json().items).toContainEqual(expect.objectContaining({ id, status: 'expired' }));
+    const fresh = await call('POST', url, { roles: ['insured'] });
+    expect(fresh.statusCode).toBe(201);
+    await call('POST', '/signing-links/' + fresh.json().requestId + '/revoke');
   });
 
   it('제출이 DB 에서 거부되면 먼저 올린 서명 암호문 객체를 지운다(고아 객체 없음)', async () => {

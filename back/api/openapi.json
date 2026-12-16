@@ -402,9 +402,26 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "activeTenantId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
-                  "required": ["accessToken", "expiresIn"],
+                  "required": ["accessToken", "expiresIn", "userId", "activeTenantId"],
                   "additionalProperties": false
                 }
               }
@@ -2120,6 +2137,54 @@
         }
       }
     },
+    "/v1/claim-templates": {
+      "get": {
+        "operationId": "listClaimTemplates",
+        "tags": ["claims"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "string",
+                            "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "schema": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": ["line", "version", "schema"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/claims": {
       "get": {
         "operationId": "listClaims",
@@ -2396,6 +2461,11 @@
                     "type": "string",
                     "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
                   },
+                  "templateVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "ownerUserId": {
                     "type": "string",
                     "format": "uuid",
@@ -2483,6 +2553,16 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "templateSchema": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "templateReviewRequired": {
+                      "type": "boolean"
                     },
                     "signMode": {
                       "type": "string",
@@ -2607,6 +2687,8 @@
                     "updatedAt",
                     "templateId",
                     "templateVersion",
+                    "templateSchema",
+                    "templateReviewRequired",
                     "signMode",
                     "source",
                     "reclaimOfId",
@@ -2916,6 +2998,16 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "templateSchema": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "templateReviewRequired": {
+                      "type": "boolean"
+                    },
                     "signMode": {
                       "type": "string",
                       "enum": ["in_person", "untact"]
@@ -3039,6 +3131,8 @@
                     "updatedAt",
                     "templateId",
                     "templateVersion",
+                    "templateSchema",
+                    "templateReviewRequired",
                     "signMode",
                     "source",
                     "reclaimOfId",
@@ -3295,6 +3389,16 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "templateSchema": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "templateReviewRequired": {
+                      "type": "boolean"
+                    },
                     "signMode": {
                       "type": "string",
                       "enum": ["in_person", "untact"]
@@ -3435,6 +3539,8 @@
                     "updatedAt",
                     "templateId",
                     "templateVersion",
+                    "templateSchema",
+                    "templateReviewRequired",
                     "signMode",
                     "source",
                     "reclaimOfId",
@@ -3616,6 +3722,16 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "templateSchema": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "templateReviewRequired": {
+                      "type": "boolean"
+                    },
                     "signMode": {
                       "type": "string",
                       "enum": ["in_person", "untact"]
@@ -3739,6 +3855,8 @@
                     "updatedAt",
                     "templateId",
                     "templateVersion",
+                    "templateSchema",
+                    "templateReviewRequired",
                     "signMode",
                     "source",
                     "reclaimOfId",
@@ -3886,6 +4004,16 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "templateSchema": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "templateReviewRequired": {
+                      "type": "boolean"
+                    },
                     "signMode": {
                       "type": "string",
                       "enum": ["in_person", "untact"]
@@ -4009,6 +4137,8 @@
                     "updatedAt",
                     "templateId",
                     "templateVersion",
+                    "templateSchema",
+                    "templateReviewRequired",
                     "signMode",
                     "source",
                     "reclaimOfId",
@@ -4145,6 +4275,16 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "templateSchema": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "templateReviewRequired": {
+                      "type": "boolean"
+                    },
                     "signMode": {
                       "type": "string",
                       "enum": ["in_person", "untact"]
@@ -4268,6 +4408,8 @@
                     "updatedAt",
                     "templateId",
                     "templateVersion",
+                    "templateSchema",
+                    "templateReviewRequired",
                     "signMode",
                     "source",
                     "reclaimOfId",
@@ -4382,6 +4524,16 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "templateSchema": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "templateReviewRequired": {
+                      "type": "boolean"
+                    },
                     "signMode": {
                       "type": "string",
                       "enum": ["in_person", "untact"]
@@ -4505,6 +4657,8 @@
                     "updatedAt",
                     "templateId",
                     "templateVersion",
+                    "templateSchema",
+                    "templateReviewRequired",
                     "signMode",
                     "source",
                     "reclaimOfId",
@@ -7279,7 +7433,6 @@
                     ]
                   },
                   "remindMinutes": {
-                    "default": null,
                     "anyOf": [
                       {
                         "anyOf": [
@@ -7512,7 +7665,6 @@
                     ]
                   },
                   "remindMinutes": {
-                    "default": null,
                     "anyOf": [
                       {
                         "anyOf": [
@@ -8958,6 +9110,56 @@
         }
       }
     },
+    "/v1/me/push/subscriptions/check": {
+      "post": {
+        "operationId": "checkPushSubscription",
+        "tags": ["push"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "p256dh": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{80,100}$"
+                  },
+                  "auth": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{16,32}$"
+                  }
+                },
+                "required": ["endpoint", "p256dh", "auth"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "registered": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["registered"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/push/subscriptions": {
       "put": {
         "operationId": "putPushSubscription",
@@ -9024,6 +9226,31 @@
       "post": {
         "operationId": "sendPushTest",
         "tags": ["push"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "p256dh": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{80,100}$"
+                  },
+                  "auth": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{16,32}$"
+                  }
+                },
+                "required": ["endpoint", "p256dh", "auth"]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Default Response",
@@ -10544,6 +10771,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "version": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
                           "id": {
                             "type": "string",
                             "format": "uuid",
@@ -10568,7 +10800,16 @@
                             "type": "string"
                           }
                         },
-                        "required": ["id", "bankName", "label", "number", "holderName", "encrypted", "createdAt"],
+                        "required": [
+                          "version",
+                          "id",
+                          "bankName",
+                          "label",
+                          "number",
+                          "holderName",
+                          "encrypted",
+                          "createdAt"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -10650,6 +10891,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid",
@@ -10674,7 +10920,7 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "bankName", "label", "number", "holderName", "encrypted", "createdAt"],
+                  "required": ["version", "id", "bankName", "label", "number", "holderName", "encrypted", "createdAt"],
                   "additionalProperties": false
                 }
               }
@@ -10694,6 +10940,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "number": {
                     "type": "string",
                     "allOf": [
@@ -10711,7 +10962,7 @@
                     "maxLength": 30
                   }
                 },
-                "required": ["number", "holderName"]
+                "required": ["version", "number", "holderName"]
               }
             }
           }
@@ -10746,6 +10997,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid",
@@ -10770,7 +11026,7 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "bankName", "label", "number", "holderName", "encrypted", "createdAt"],
+                  "required": ["version", "id", "bankName", "label", "number", "holderName", "encrypted", "createdAt"],
                   "additionalProperties": false
                 }
               }
@@ -11462,7 +11718,7 @@
                   "cipherBytes": {
                     "type": "integer",
                     "minimum": 49,
-                    "maximum": 20971520
+                    "maximum": 20971569
                   },
                   "sha256Cipher": {
                     "type": "string",

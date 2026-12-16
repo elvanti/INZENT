@@ -88,7 +88,7 @@ describe('mapResult', () => {
   it('완료(3)는 결과 코드로 성공·실패, 취소(4)는 실패, 나머지는 진행 중', () => {
     const m = (state: number, result: number | null) => mapResult({ state, result, receiptNum: 'r', chargePageCnt: 2 }).state;
     expect([m(0, null), m(1, null), m(2, null)]).toEqual(['pending', 'pending', 'pending']);
-    expect([m(3, 100), m(3, 506), m(3, 517)]).toEqual(['delivered', 'delivered', 'delivered']);
+    expect([m(3, 100), m(3, 506), m(3, 517)]).toEqual(['delivered', 'failed', 'failed']);
     expect([m(3, 504), m(3, 503), m(4, null)]).toEqual(['failed', 'failed', 'failed']);
   });
 });

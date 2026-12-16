@@ -13,6 +13,7 @@ import { findUnclaimed, tidyPolicies } from '@inzent/shared';
 import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { encryptBytesForRecipients, envelopeBytes, keystore } from '../../../src/platform/keystore';
 import type { UnclaimedSubmission } from '../../../src/features/unclaimed/model/customerFlow';
+import { templatesRoute } from '../../claim-templates';
 import { ME, T1, fakeApi, renderApp, signedIn } from '../../app-harness';
 
 // 설계사 화면(/customers/:id/unclaimed): 최신 제출본을 이 기기에서 풀어 두 목록 → [해당 없음]·[청구] 결정을 암호화 묶음으로 저장
@@ -148,6 +149,7 @@ async function setup(
   let conflict = opts.conflictFirst ?? false;
   let mfaStale = opts.mfaFirst ?? false;
   const api = fakeApi({
+    ...templatesRoute,
     [`GET /v1/customers/${C1}`]: () => [200, { id: C1, name: '홍길동' }],
     // 계좌 구역은 조직이 계좌 저장을 켰을 때만 보인다
     'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],

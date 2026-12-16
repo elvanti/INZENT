@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Routes, Route, Link } from 'react-router';
+import { PlannerCardPage } from '../src/features/profile/PlannerCardPage';
 import { ME, T1, fakeApi, renderApp, signedIn, signedOut } from './app-harness';
 
 // 내 페이지 > 프로필·명함(0079): 기본 정보·전문 분야·약력 저장, 명함 링크, 보험사별 사번, 공개 명함(/card/:slug)
@@ -190,4 +192,25 @@ describe('프로필·명함(0079)', () => {
     const card = await screen.findByRole('article', { name: '김설계 명함' });
     expect(within(card).getAllByText('김설계')).toHaveLength(1);
   });
+});
+
+it('같은 탭에서 닫힌 명함으로 이동하면 이전 명함을 숨긴다', async () => {
+  const other = 'ZZZZZZZZZZZZZZZZZZZZZZ';
+  const api = fakeApi({
+    ['GET /v1/public/cards/' + SLUG]: () => [200, profile()],
+    ['GET /v1/public/cards/' + other]: () => [404, { error: { code: 'not_found', message: '닫힌 링크입니다.' } }],
+  });
+  render(
+    <MemoryRouter initialEntries={['/card/' + SLUG]}>
+      <Link to={'/card/' + other}>이동</Link>
+      <Routes>
+        <Route path="/card/:slug" element={<PlannerCardPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await screen.findByRole('article');
+  fireEvent.click(screen.getByText('이동'));
+  await waitFor(() => expect(api.calls.length).toBe(2));
+  await screen.findByRole('alert');
+  expect(Boolean(screen.queryByRole('article'))).toBe(false);
 });

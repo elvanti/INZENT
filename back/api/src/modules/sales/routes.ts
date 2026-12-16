@@ -69,7 +69,7 @@ const ConsultIn = z.object({
   remindMinutes: z
     .union(CONSULT_REMIND_MINUTES.map((m) => z.literal(m)))
     .nullable()
-    .default(null),
+    .optional(),
 });
 const ConsultOut = z.object({
   id: z.uuid(),
@@ -241,7 +241,7 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             await tx.execute(sql`insert into app.consultation (tenant_id, planner_user_id, customer_id, customer_name, phone, stage, at, memo,
                                    place_address, place_detail, remind_minutes, created_by_user_id)
                                  values (${req.tenant!.tenantId}, ${b.plannerUserId ?? me}, ${b.customerId}, ${b.customerName}, ${b.phone},
-                                   ${b.stage}, ${b.at}::timestamp, ${b.memo}, ${b.placeAddress}, ${b.placeDetail}, ${b.remindMinutes}, ${me})
+                                   ${b.stage}, ${b.at}::timestamp, ${b.memo}, ${b.placeAddress}, ${b.placeDetail}, ${b.remindMinutes ?? null}, ${me})
                                  returning ${CONSULT_COLS}`),
           ),
         );
@@ -270,7 +270,7 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             await tx.execute(sql`update app.consultation set customer_id = ${b.customerId}, customer_name = ${b.customerName},
                                    phone = ${b.phone}, stage = ${b.stage}, at = ${b.at}::timestamp, memo = ${b.memo},
                                    place_address = ${b.placeAddress}, place_detail = ${b.placeDetail},
-                                   remind_minutes = ${b.remindMinutes}
+                                   remind_minutes = ${b.remindMinutes === undefined ? sql`remind_minutes` : b.remindMinutes}
                                  where id = ${req.params.id} and version = ${b.version} and deleted_at is null
                                  returning ${CONSULT_COLS}`),
           )[0];
@@ -462,7 +462,7 @@ export function salesRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                   lead: myTeam.leaderUserId === sub,
                   rows: rowsOf<NonNullable<z.infer<typeof PerformanceOut>['team']>['rows'][number]>(
                     await tx.execute(sql`select planner_user_id as "userId", month, contract_count as count,
-                                                premium_krw::int as premium, lost_count as "lostCount"
+                                                premium_krw::float8 as premium, lost_count as "lostCount"
                                            from app.team_performance((${`${month}-01`}::date - interval '1 month')::date,
                                                                      (${`${month}-01`}::date + interval '1 month')::date)`),
                   ),

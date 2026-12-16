@@ -32,14 +32,16 @@ export function receiverNumberError(v: string): string | null {
   return null;
 }
 
-/** 멱등 키: 조직 안에서 유일해야 하므로 예측 불가능한 UUID(CSPRNG 기반 v7, crypto 직접 사용은 keystore 경계 밖 금지)를 쓴다(서버 규칙 ^[A-Za-z0-9_-]{8,64}$) */
+/** 멱등 키: 조직 안에서 유일해야 하므로 예측 불가능한 UUID(CSPRNG 기반 v7, crypto 직접 사용은 keystore 경계 밖 금지)를 쓴다(자동 팩스는 최대 36자) */
 export function newRequestNo(): string {
-  return `dlv-${uuidV7()}`;
+  return uuidV7();
 }
 
 export function pdfFileName(claimNo: number, insurerName: string): string {
   return `청구${claimNo}_${insurerName.replace(/[\\/:*?"<>|\s]+/g, '')}.pdf`;
 }
+
+export const faxNeedsConfirmation = (code: number | null) => code === 506 || code === 517;
 
 /** 팝빌 결과 코드(전송 실패) 안내. 모르는 코드는 일반 문구 */
 const FAX_RESULT: Record<number, string> = {

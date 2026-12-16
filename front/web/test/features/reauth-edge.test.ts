@@ -74,7 +74,7 @@ describe('refresh 경계 (L6)', () => {
 
   it('409 재시도 대기 중에 합류한 동시 요청은 같은 refresh를 공유한다(합쳐서 refresh 2회)', async () => {
     refreshRetry.delayMs = () => 20;
-    const answers = [json(409, { error: { code: 'refresh_superseded' } }), json(200, { accessToken: 'new', expiresIn: 900 })];
+    const answers = [json(409, { error: { code: 'refresh_superseded' } }), json(200, { accessToken: 'new', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId })];
     const refresh = vi.fn(async () => answers.shift()!);
     vi.stubGlobal('fetch', refresh);
     const { store, call } = setup();
@@ -94,7 +94,7 @@ describe('refresh 경계 (L6)', () => {
       vi.fn(async () => {
         await tick();
         store.dispatch(sessionActions.setSession({ accessToken: 'other', me: { ...ME, activeTenantId: 't2' } }));
-        return json(200, { accessToken: 'new', expiresIn: 900 });
+        return json(200, { accessToken: 'new', expiresIn: 900, userId: ME.user.id, activeTenantId: ME.activeTenantId });
       }),
     );
     const { fetchFn, call } = setup(store);

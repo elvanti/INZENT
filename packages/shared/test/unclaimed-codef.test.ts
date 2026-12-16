@@ -137,6 +137,27 @@ describe('fromCodefCredit4u', () => {
     ...o,
   });
   const run = (d: CodefCredit4uData) => fromCodefCredit4u(d, matcher, '홍길동');
+  it('실손 특약의 순서가 바뀌고 중간에 다른 보장이 끼어도 기간이 같은 특약을 찾는다', () => {
+    const a = silsonCover({ resCoverageStatus: '실효' });
+    const b = silsonCover({ commStartDate: '20230101' });
+    const ids = (resCoverageLists: object[]) =>
+      run({ resActualLossContractList: [silson({ resCoverageLists })] }).policies[0]!.riders.map((r) => r.riderId);
+    const [first, second] = ids([a, b]);
+    expect(first).not.toBe(second);
+    expect(ids([b, silsonCover({ resCoverageName: '상해입원의료비' }), a])).toEqual([
+      second,
+      expect.any(String),
+      first,
+    ]);
+  });
+  it('순번만 있는 구형 특약과 동일한 중복 특약은 다른 제출본에서 결정을 가져오지 않는다', () => {
+    const policy = run({ resFlatRateContractList: [flat({ resCoverageLists: [cover(), cover()] })] }).policies[0]!;
+    for (const p of [policy, { ...policy, riders: [{ ...policy.riders[0]!, riderId: policy.policyId + '#1' }] }]) {
+      const key = (id: string) => tidyPolicies([p], id)[0]!.riders[0]!.riderId;
+      expect(key('a')).not.toBe(key('b'));
+      expect(key('a')).not.toBe(p.riders[0]!.riderId);
+    }
+  });
 
   it('정액 계약과 특약을 바꾼다', () => {
     expect(matcher.match('특약', '질병수술비')?.standardCode).toBe('SRG_04');
@@ -234,7 +255,7 @@ describe('fromCodefCredit4u', () => {
       'credit4u:가나손해보험|12****|2023-03-01|테스트암',
       'credit4u:가나손해보험|34****|2023-03-01',
     ]);
-    expect(policies[0]!.riders[0]!.riderId).toBe('credit4u:가나손해보험|12****|2023-03-01|테스트건강#1');
+    expect(policies[0]!.riders[0]!.riderId.startsWith(policies[0]!.policyId+'#v2:')).toBe(true);
     // 상품명까지 같으면 만기·보험료로 가르고, 응답 순서가 바뀌어도 같은 계약은 같은 id
     const a = flat({ commEndDate: '20401231', resPremium: '30,000' });
     const b = flat({ commEndDate: '20991231', resPremium: '50,000', resCoverageLists: [cover({ resCoverageName: '질병입원일당' })] });

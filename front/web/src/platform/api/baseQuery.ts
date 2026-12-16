@@ -11,7 +11,7 @@ import {
   type FetchBaseQueryArgs,
 } from '@reduxjs/toolkit/query';
 import type { Dispatch } from '@reduxjs/toolkit';
-import { selectAccessToken, sessionActions, type SessionData } from '../../state/sessionSlice';
+import { sameSessionOwner, selectAccessToken, sessionActions, type SessionData } from '../../state/sessionSlice';
 import { apiBaseUrl, authApi, refreshSession } from './refresh';
 
 type State = { session: SessionData };
@@ -62,10 +62,6 @@ const pathOf = (args: string | FetchArgs) =>
 /** 만료·무효 access 토큰의 401인가(서버 오류 본문 { error: { code } }) */
 const isExpiredAccess = (e: FetchBaseQueryError | undefined) =>
   e?.status === 401 && (e.data as { error?: { code?: unknown } } | null)?.error?.code === 'unauthorized';
-
-/** 토큰 주체(사용자·활성 조직)가 같은가 */
-const sameOwner = (a: SessionData, b: SessionData) =>
-  a.me?.user.id === b.me?.user.id && a.me?.activeTenantId === b.me?.activeTenantId;
 
 /** 약관 동의(재동의) 전이라 조직 API가 막혔는가(서버 requireTenant 403 legal_pending, FN-070) */
 const isLegalPending = (e: FetchBaseQueryError | undefined) =>
@@ -122,7 +118,7 @@ export function createReauthBaseQuery(
     const token = current !== sent ? current : await refreshSession(api.dispatch);
     // 재시도 시점의 토큰 주체(사용자·활성 조직)가 보낼 때와 다르면 재시도하지 않는다(다른 조직 토큰으로 쓰기가 다시 나가지 않게)
     const now = (api.getState() as State).session;
-    if (!sameOwner(before, now)) return res;
+    if (!sameSessionOwner(before, now)) return res;
     return token ? raw(args, api, extra) : res;
   };
   return async (args, api, extra) => {

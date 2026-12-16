@@ -13,10 +13,11 @@ const featureApis = import.meta.glob('../../src/features/*/api.ts', { eager: tru
 
 /** 고객 데이터 경로(이 아래 GET 은 민감). 새 고객 데이터 경로가 생기면 여기에 넣는다 */
 const SENSITIVE_PATH =
-  /^\/v1\/(customers|claims|policies|files|signatures|signing-links|devices\/enrollments|consultations|schedule)(\/|$)/;
+  /^\/v1\/(customers|claims|policies|files|signatures|signing-links|devices\/enrollments|consultations|schedule|performance)(\/|$)/;
 
 /** 민감하지 않은 query 와 이유(고객 데이터가 아님). 새 항목은 리뷰 대상 */
 const NOT_SENSITIVE: Record<string, string> = {
+  listClaimTemplates: '게시한 공용 청구 양식 정의',
   getHealth: '헬스 체크',
   getMe: '로그인 사용자 본인 계정·멤버십(고객 데이터 아님)',
   getFeatures: '기능 플래그',
@@ -48,7 +49,6 @@ const NOT_SENSITIVE: Record<string, string> = {
   getLegalDocument: '약관 문서 한 건(공개 문서)',
   getMyLegal: '로그인 사용자 본인의 약관 동의 상태(고객 데이터 아님)',
   getKeyLossStatus: '내 기기 키 세대 상태와 분실 선언 유예 시각',
-  getPerformanceSources: '실적 재료: 구성원·팀 이름과 계약 숫자(고객 id·이름 없음)',
   getPlannerProfile: '로그인 사용자 본인의 명함 프로필·보험사 사번(고객 데이터 아님, 0079)',
   getPushConfig: '웹 푸시 사용 가능 여부와 서버 VAPID 공개키(공개 값, 0080)',
 };

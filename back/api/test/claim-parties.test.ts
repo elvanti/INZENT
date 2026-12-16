@@ -278,7 +278,7 @@ describe('청구 당사자', () => {
       expect((await call('GET', `/claims/${c.id}/parties`, tok)).statusCode).toBe(404);
       expect((await put(c.id, rev, items, tok)).statusCode).toBe(404);
     }
-    expect((await call('POST', `/claims/${c.id}/status`, P.token, { to: 'signed', version: c.version })).statusCode).toBe(
+    expect((await call('POST', `/claims/${c.id}/status`, P.token, { to: 'awaiting_signature', version: c.version })).statusCode).toBe(
       200,
     );
     expect((await put(c.id, rev, items)).json().error.code).toBe('claim_locked');

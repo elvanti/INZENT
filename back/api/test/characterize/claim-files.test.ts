@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { bearer, encryptFor, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from '../support';
+import { bearer, encryptFor, orgWithKeyedPlanner, setSelfParties, startTestApp, type KeyedUser, type TestApp } from '../support';
 
 // R02b 특성화(A 묶음): listAttachments·reorderAttachments·removeAttachment·listSignatures. 현재 동작을 고정한다.
 vi.setConfig({ testTimeout: 60_000 });
@@ -34,6 +34,7 @@ async function freshClaim() {
 /** 대면 서명 후 signed로 전이한 청구(첨부 잠금) */
 async function signedClaim() {
   const c = await freshClaim();
+  await setSelfParties(t,P.fresh,c.claimId);
   await call('POST', `/claims/${c.claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: await uploadFile('signature_image'), previewSha256: 'a'.repeat(64) });
   const version = (await call('GET', `/claims/${c.claimId}`)).json().version;
   expect((await call('POST', `/claims/${c.claimId}/status`, { to: 'signed', version })).json().status).toBe('signed');

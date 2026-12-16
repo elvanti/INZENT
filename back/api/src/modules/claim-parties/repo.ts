@@ -16,6 +16,8 @@ export interface ClaimLite {
   values: Record<string, unknown>;
   schema: unknown;
   insuredBirthDate: string | null;
+  templateReviewRequired: boolean;
+  signMode: string;
 }
 
 /** 쓸 수 없는 청구는 RLS로 0행(잠그지 않음). 호출부는 claim 조회와 함께 404·403을 가른다 */
@@ -32,7 +34,7 @@ export async function findClaim(tx: Tx, id: string): Promise<ClaimLite | undefin
     await tx.execute(sql`select c.id, c.tenant_id as "tenantId", c.owner_user_id as "ownerUserId",
         app.owner_writable(c.owner_user_id) as writable, c.status::text as status,
         c.insured_customer_id as "insuredCustomerId", c.accident_type as "accidentType",
-        c.accident_date::text as "accidentDate", c.values, t.schema,
+        c.accident_date::text as "accidentDate", c.values, t.schema, c.template_review_required as "templateReviewRequired",c.sign_mode as "signMode",
         (select cu.birth_date::text from app.customer cu where cu.id = c.insured_customer_id) as "insuredBirthDate"
       from app.claim c join ref.claim_template t on t.id = c.template_id where c.id = ${id} and c.deleted_at is null`),
   )[0];

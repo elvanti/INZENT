@@ -1,3 +1,6 @@
+import samsung from '../../../data/claim-forms/dental/samsung_life/v1.json';
+import samsungLife from '../../../data/claim-forms/life/samsung_life/v1.json';
+import {buildRenderModel} from '@inzent/shared';
 import { describe, expect, it } from 'vitest';
 import { buildBaseOverlay, type OverlayParty } from '../src/features/claims/pdf/baseOverlay';
 import { TEMPLATES } from '../src/features/claims/model/templates';
@@ -135,7 +138,7 @@ describe('buildBaseOverlay', () => {
     expect(self.fields.map((f) => (f.kind === 'text' ? f.text : f.kind))).toEqual(['김우천', '900101-1234567', 'image']);
     // 관계가 본인이 아니면 다른 사람이다: 피보험자 값을 대신 쓰지 않고 막는다
     const spouse = buildBaseOverlay({ ...base, values: { beneficiary_relation: 'spouse' } });
-    expect(spouse.missing).toEqual(['party.beneficiary.rrn']);
+    expect(spouse.missing).toEqual(['party.beneficiary.rrn','party.beneficiary.signature']);
     expect(spouse.fields.some((f) => f.kind === 'text' && f.text === '900101-1234567')).toBe(false);
   });
 
@@ -322,6 +325,7 @@ describe('buildBaseOverlay', () => {
     // 임플란트(2번째 행)가 둘째 표의 유일한 줄을 먼저 차지 → 넷째 행(크라운 27)은 원본에 안 찍힘
     expect(at(300)).toEqual(['36', 'check@20']);
     expect(r.fields.some((f) => f.kind === 'text' && f.text === '27')).toBe(false);
+expect(r.droppedRows).toEqual([{key:'treatments',index:3,label:'치료 내역 4번째 행',reason:'full'}]);
   });
 
   it('날짜 칸: 뒤 두 자리(yy)·시(hour)·작성일(claim.written_date, 없으면 오늘)', () => {
@@ -379,4 +383,60 @@ describe('buildBaseOverlay', () => {
     const fits = run('01012345678', '123456-78-901234');
     expect(fits.fields.filter((f) => f.kind === 'text' && f.y === 2)).toHaveLength(14);
   });
+});
+
+it('표가 없는 치료 행은 출력되지 않았다면 누락 안내에 포함된다', () => {
+  const template = dental;
+  const row = { category: 'tmj', tooth_no: '16', detail: '가상치료', end_date: '2026-11-20' };
+  const base = { first_visit_date: '2026-11-01', onset_cause: 'injury' };
+  const model = buildRenderModel(template, { ...base, treatments: [row] });
+  expect(model.issues).toEqual([]);
+  const make = (treatments: (typeof row)[]) =>
+    buildBaseOverlay({
+      template,
+      values: { ...base, treatments },
+      parties: [],
+      insuredName: '가상고객',
+      fieldMap: samsung.fieldMap,
+      signatures: {},
+      writtenDate: '2026-11-21',
+      identities: { insured: { rrn: '0'.repeat(13), birthDate: '1990-01-01' } },
+    });
+  const empty = make([]);
+  const ok = make([{ ...row, category: 'crown' }]);
+  const check = make([row]);
+  expect(ok.fields.length).toBeGreaterThan(empty.fields.length);
+  expect(ok.droppedRows).toEqual([]);
+  expect(check.droppedRows).toEqual([{ key: 'treatments', index: 0, label: '치료 내역 1번째 행', reason: 'no_table' }]);
+  const none = buildBaseOverlay({
+    template,
+    values: { treatments: [row] },
+    parties: [],
+    insuredName: '가상고객',
+    fieldMap: [],
+    signatures: {},
+  });
+  expect(none.droppedRows).toEqual(check.droppedRows);
+});
+
+it('삼성생명 배치의 별도 수익자 서명 세 칸에는 피보험자 서명이 들어가지 않는다', () => {
+  const input = {
+    template: life,
+    fieldMap: samsungLife.fieldMap,
+    values: { beneficiary_relation: 'spouse' },
+    parties: [
+      party({}),
+      party({ role: 'beneficiary', name: '가상수익자' }),
+      party({ role: 'claimant', sameAsRole: 'insured' }),
+    ],
+    insuredName: '가상피보험',
+  };
+  const insured = new Uint8Array([1]);
+  const beneficiary = new Uint8Array([2]);
+  const incomplete = buildBaseOverlay({ ...input, signatures: { insured } });
+  expect(incomplete.fields.filter((f) => f.kind === 'image')).toHaveLength(2);
+  expect(incomplete.missing.filter((m) => m.endsWith('.signature'))).toEqual(['party.beneficiary.signature']);
+  const complete = buildBaseOverlay({ ...input, signatures: { insured, beneficiary } });
+  expect(complete.fields.filter((f) => f.kind === 'image' && f.png === beneficiary)).toHaveLength(3);
+  expect(complete.missing.filter((m) => m.endsWith('.signature'))).toEqual([]);
 });

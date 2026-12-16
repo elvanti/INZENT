@@ -18,6 +18,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { TenantCtx } from '@inzent/db';
 import { rowsOf, type DbRunner, type Tx, pgCause } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
+import { requireSignatures } from '../claim-parties/index.js';
 import { HttpError } from '../../http-error.js';
 import { isMfaFresh, permit, requireTenant } from '../../plugins/tenant.js';
 import { assertFullView, auditFullView, closeSensitive, maskValue, openField, sealField } from './service.js';
@@ -29,6 +30,7 @@ export { closeSensitive, sealField } from './service.js';
 function mapDbError(e: unknown): never {
   const c = pgCause(e);
   if (e instanceof HttpError) throw e;
+  if (c.code === 'BZS01') throw new HttpError(409, 'signatures_missing', '필수 당사자마다 서명을 받아 주세요.');
   if (c.code === '23514' && c.message?.includes('customer_rrn_storage'))
     throw new HttpError(400, 'rrn_storage_disabled', '이 조직은 주민번호 전체 저장을 켜지 않았습니다(N1).');
   if (c.code === '23514' && c.message?.includes('customer_account_storage'))
@@ -312,6 +314,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     // ── 고객 계좌(app.customer_bank_account): 계좌번호·예금주도 평문(0054, 2026-12-10 사용자 결정) ──
     // 옛 행은 봉투(account_enc)만 있다(encrypted = true, number·holderName null). 키가 있는 기기가 풀어 PUT 으로 평문을 쓰면 봉투를 비운다
     const AccountOut = z.object({
+      version: z.number().int().positive(),
       id: z.uuid(),
       bankName: z.string(),
       label: z.string().nullable(),
@@ -323,7 +326,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       createdAt: z.string(),
     });
     const ACCOUNT_COLUMNS =
-      sql.raw(`id, bank_code as "bankName", label, account_number as "number", holder_name as "holderName",
+      sql.raw(`id, version, bank_code as "bankName", label, account_number as "number", holder_name as "holderName",
       account_encrypted as "encrypted", created_at::text as "createdAt"`);
     const AccountNumber = z
       .string()
@@ -400,7 +403,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           operationId: 'updateCustomerAccount',
           tags: ['sensitive'],
           params: z.object({ id: z.uuid(), accountId: z.uuid() }),
-          body: z.object({ number: AccountNumber, holderName: HolderName }),
+          body: z.object({ version: z.number().int().positive(), number: AccountNumber, holderName: HolderName }),
           response: { 200: AccountOut },
         },
       },
@@ -411,10 +414,23 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             const ids = rowsOf<{ id: string }>(
               await tx.execute(sql`update app.customer_bank_account
                                       set account_number = ${req.body.number}, holder_name = ${req.body.holderName}, account_enc = null
-                                    where id = ${req.params.accountId} and customer_id = ${req.params.id} and deleted_at is null
-                                returning id`),
+                                    where id = ${req.params.accountId} and customer_id = ${req.params.id} and deleted_at is null and version = ${req.body.version}
+              returning id`),
             );
-            if (!ids[0]) throw new HttpError(404, 'not_found', '계좌를 찾을 수 없습니다.');
+            if (!ids[0]) {
+              const current = rowsOf<{ version: number }>(
+                await tx.execute(sql`select version from app.customer_bank_account
+              where id = ${req.params.accountId} and customer_id = ${req.params.id} and deleted_at is null`),
+              )[0];
+              if (!current) throw new HttpError(404, 'not_found', '계좌를 찾을 수 없습니다.');
+              if (current.version !== req.body.version)
+                throw new HttpError(
+                  409,
+                  'version_conflict',
+                  '계좌가 변경되었습니다. 최신 내용을 확인한 뒤 다시 수정해 주세요.',
+                );
+              throw new HttpError(403, 'forbidden', '계좌를 수정할 수 없습니다.');
+            }
             return rowsOf<z.infer<typeof AccountOut>>(
               await tx.execute(sql`select ${ACCOUNT_COLUMNS} from app.customer_bank_account where id = ${ids[0].id}`),
             )[0]!;
@@ -944,6 +960,7 @@ export function sensitiveRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             for (const d of req.body.documents)
               if (!seqs.includes(d.targetSeq))
                 throw new HttpError(400, 'bad_target', `대상 ${d.targetSeq}번이 없습니다.`);
+            await requireSignatures(tx, req.params.id, new Date(now()).toISOString());
             // 재시도: 앞선 요청이 DEK 만 넣고 2)에서 실패했으면(청구 version 이 바뀌는 등) 아직 어떤 파일도 쓰지 않은 그 DEK 를 다시 쓴다.
             // 그대로 넣으면 같은 봉투 묶음의 재시도가 DEK 중복으로 영영 실패한다
             const orphan = rowsOf(

@@ -286,3 +286,22 @@ describe('팀 실적(0078 app.team_performance)', () => {
     expect((await call('GET', '/performance', planner2.token)).json().team).toBeNull(); // month 없으면 계산 안 함
   });
 });
+
+it('유효한 개별 보험료 3건의 합계가 32비트 범위를 넘어도 팀 실적을 연다', async () => {
+  for (let i = 0; i < 3; i++) {
+    const r = await call('POST', '/customers/' + customerId + '/policies', await sw(planner.token, owner.tenantId), {
+      productName: '검증' + i,
+      contractorCustomerId: customerId,
+      insuredCustomerId: customerId,
+      contractStatus: 'new',
+      premium: 800000000,
+      contractDate: '2025-09-03',
+    });
+    expect(r.statusCode).toBe(201);
+  }
+  const get = (tok: string) => call('GET', '/performance?month=2025-09', tok);
+  expect((await get(owner.token)).statusCode).toBe(200);
+  expect((await get(planner2.token)).json().team.rows).toContainEqual(
+    expect.objectContaining({ month: '2025-09', premium: 2400000000 }),
+  );
+});

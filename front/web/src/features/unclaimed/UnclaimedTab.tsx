@@ -54,7 +54,10 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
   const submission = data.kind === 'ok' ? data.submission : null;
   const policyEnds = decisions?.value?.set.policyEnds;
   // 이미 저장된 제출본에도 적용되게 판정할 때 정리한다(겹친 특약·수술 아닌 CI 등)
-  const tidied = useMemo(() => (submission ? tidyPolicies(submission.insurance.policies) : []), [submission]);
+  const tidied = useMemo(
+    () => (submission ? tidyPolicies(submission.insurance.policies, fileId ?? undefined) : []),
+    [submission, fileId],
+  );
   const policies = useMemo(() => withPolicyEnds(tidied, policyEnds), [tidied, policyEnds]);
   const result = useMemo(() => {
     if (!submission || !decisions) return null;
@@ -131,6 +134,17 @@ export function UnclaimedTab({ customerId, data }: { customerId: string; data: C
         </Panel>
       ) : submission && result ? (
         <>
+          {Object.keys(policyEnds ?? {}).some(
+            (id) =>
+              id.startsWith('credit4u:') &&
+              id.includes('#') &&
+              !tidied.some((p) => p.riders.some((r) => r.riderId === id)),
+          ) ? (
+            <Notice tone="warning">
+              이전 특약과 일치하는지 확인할 수 없는 실효일은 적용하지 않았습니다. 해당 특약의 종료일을 다시 확인해
+              주세요.
+            </Notice>
+          ) : null}
           {/* 정리 전 계약으로 본다(정리가 겹친 담보를 지우면 담보 수를 덜 셀 수 있다) */}
           {lacksSilsonPeriods(submission.insurance.policies) ? (
             <Notice>

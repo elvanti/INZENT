@@ -34,7 +34,7 @@ const INSURERS = [
   { id: 2, code: 'b', name: '다라생명', shortName: '다라생명', faxAvailable: false, supportsGroupInsurance: false, claimFaxMode: 'customer_issued', callCenterPhone: '1599-0002' },
   { id: 3, code: 'c', name: '마바화재', shortName: '마바화재', faxAvailable: false, supportsGroupInsurance: false, claimFaxMode: 'online_only', callCenterPhone: '1577-0003' },
 ];
-type Tx = { id: string; claimTargetId: string; channel: 'self_manual'; requestNo: string; status: string; attempt: number; receiverNumber: string | null; note: string | null; evidenceFileId: string | null; recordedAt: string };
+type Tx = { id: string; claimTargetId: string; channel: 'self_manual' | 'popbill_fax'; vendorResultCode?: number|null; requestNo: string; status: string; attempt: number; receiverNumber: string | null; note: string | null; evidenceFileId: string | null; recordedAt: string };
 
 let cipher: Uint8Array;
 let key: ReturnType<typeof wrapOf>;
@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 /** 서버 역할(상태 보유). claim 상태는 transitionClaim·recordDeliveryOutcome 호출로 바뀐다 */
-function server(o: { status?: string; fail?: [number, string] | null; owner?: string; onUpload?: () => void; autoFax?: boolean } = {}) {
+function server(o: { status?: string; fail?: [number, string] | null; owner?: string; onUpload?: () => void; autoFax?: boolean; replay?:number|null } = {}) {
   const s = {
     status: o.status ?? 'document_ready',
     version: 8,
@@ -135,9 +135,25 @@ function server(o: { status?: string; fail?: [number, string] | null; owner?: st
       s.faxBytes.push(new Uint8Array(init.body as ArrayBuffer));
       if (s.status !== 'sending') return [409, { error: { code: 'claim_not_sending', message: '서버 메시지' } }];
       const t = s.targets[i]!;
-      t.tx.push({ id: `f${t.tx.length}`, claimTargetId: id, channel: 'popbill_fax', requestNo: 'x', status: 'sending', attempt: t.tx.length + 1, receiverNumber: '0212345678', note: null, evidenceFileId: null, vendorResultCode: null, recordedAt: 'now' } as unknown as Tx);
-      t.status = 'sending';
-      return [201, { transmission: t.tx.at(-1), replayed: false, targetStatus: 'sending', claimStatus: s.status }];
+      const status = o.replay === undefined ? 'sending' : 'failed';
+      t.tx.push({
+        id: `f${t.tx.length}`,
+        claimTargetId: id,
+        channel: 'popbill_fax',
+        requestNo: 'x',
+        status,
+        attempt: t.tx.length + 1,
+        receiverNumber: '0212345678',
+        note: null,
+        evidenceFileId: null,
+        vendorResultCode: o.replay ?? null,
+        recordedAt: 'now',
+      });
+      t.status = status;
+      return [
+        o.replay === undefined ? 201 : 200,
+        { transmission: t.tx.at(-1), replayed: o.replay !== undefined, targetStatus: status, claimStatus: s.status },
+      ];
     };
   });
   const api = fakeApi(new Proxy(routes, { get: (r, k: string) => r[k] ?? r[`${k.split('?')[0]}?*`] }) as never);
@@ -158,7 +174,7 @@ describe('팩스 안내 분기(순수)', () => {
     expect(receiverNumberError('abc')).not.toBeNull();
     expect(receiverNumberError('12-34')).not.toBeNull();
     const a = newRequestNo();
-    expect(a).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(a).toMatch(/^[A-Za-z0-9_-]{36}$/);
     expect(newRequestNo()).not.toBe(a);
   });
 });
@@ -357,12 +373,18 @@ describe('수동 발송 화면', () => {
 
   it('팩스 자동 전송: 이 기기에서 푼 PDF 를 서버로(저장소·store 0), claim_not_sending 이면 전이 뒤 다시, 전송 중 안내', async () => {
     signedIn(fresh());
-    const { s } = server({ autoFax: true });
+    const { s,api } = server({ autoFax: true });
     renderApp(`/claims/${CL}`);
     const a = await card('가나손해보험');
     fireEvent.click(await a.findByRole('button', { name: '팩스로 보내기' }));
     expect(await a.findByText(/팩스를 보내는 중입니다/)).toBeTruthy();
     expect(s.order).toEqual(['fax:1', 'status:sending', 'fax:1']);
+    const requests = api.calls
+      .filter((c) => c.key.includes('/fax?'))
+      .map((c) => new URLSearchParams(c.key.split('?')[1]).get('requestNo'));
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toMatch(/^[A-Za-z0-9_-]{36}$/);
+    expect(requests[1]).toBe(requests[0]);
     expect(Array.from(s.faxBytes[1]!)).toEqual(Array.from(PDF));
     expect(a.queryByRole('button', { name: '팩스로 보내기' })).toBeNull();
     expect(a.getByText('팩스 전송 중')).toBeTruthy();
@@ -392,4 +414,53 @@ describe('수동 발송 화면', () => {
     expect(a.queryByRole('button', { name: '청구서 PDF 받기' })).toBeNull();
     expect(a.queryByRole('button', { name: '결과 기록' })).toBeNull();
   });
+});
+
+it('거절 응답을 받지 못해 재시도했을 때 실패로 끝난 팩스를 보냈다고 표시하지 않는다', async () => {
+  signedIn(fresh());
+  const { s } = server({ autoFax: true, replay: null, status: 'sending' });
+  renderApp(`/claims/${CL}`);
+  const a = await card('가나손해보험');
+  fireEvent.click(await a.findByRole('button', { name: '팩스로 보내기' }));
+  await waitFor(() => expect(s.targets[0]!.status).toBe('failed'));
+  expect(await a.findByText('발송 실패 기록')).toBeTruthy();
+  expect(screen.queryAllByText(/팩스 업체가 접수했습니다|팩스를 보냈습니다|팩스 전송이 완료됐습니다/)).toHaveLength(0);
+});
+
+it.each([506, 517])('결과 %i는 수신 확인 전까지 다시 전송하지 않는다', async (code) => {
+  signedIn(fresh());
+  server({ autoFax: true, replay: code, status: 'sending' });
+  renderApp(`/claims/${CL}`);
+  const a = await card('가나손해보험');
+  fireEvent.click(await a.findByRole('button', { name: '팩스로 보내기' }));
+  await a.findByText('수신 확인 필요');
+  expect(a.queryByText(/팩스 전송 완료/)).toBeNull();
+  expect(a.queryByRole('button', { name: '팩스로 보내기' })).toBeNull();
+  fireEvent.click(a.getByRole('button', { name: '보험사에 미수신 확인함' }));
+  expect(a.getByRole('button', { name: '팩스로 보내기' })).toBeTruthy();
+});
+
+it('이미 완료로 분류했던 수신 미확정 팩스는 성공이나 다시 기록할 수 있다는 안내를 보이지 않는다', async () => {
+  signedIn(fresh());
+  const { s } = server({ autoFax: true, status: 'sent' });
+  const first = s.targets[0]!;
+  first.status = 'delivered';
+  first.tx.push({
+    id: 'old',
+    claimTargetId: TG[0]!,
+    channel: 'popbill_fax',
+    vendorResultCode: 506,
+    requestNo: 'x',
+    status: 'delivered',
+    attempt: 1,
+    receiverNumber: '0212345678',
+    note: null,
+    evidenceFileId: null,
+    recordedAt: '2026-12-01T12:00:00Z',
+  });
+  renderApp('/claims/' + CL);
+  const a = await card('가나손해보험');
+  expect(await a.findByText('수신 확인 필요')).toBeTruthy();
+  expect(a.queryByText(/팩스 전송 완료|성공으로 기록/)).toBeNull();
+  expect(a.queryByRole('button', { name: '팩스로 보내기' })).toBeNull();
 });

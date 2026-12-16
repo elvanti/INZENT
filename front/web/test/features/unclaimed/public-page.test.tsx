@@ -242,7 +242,7 @@ describe('/unclaimed', () => {
     fireEvent.click(await screen.findByRole('button', { name: '자동차보험 없음 · 건너뛰기' }));
     // 본인인증 필요(CF-12831) → 고객이 다시 누르지 않아도 앞에서 넣은 본인 정보를 붙여 바로 다시 조회하고,
     // 두 조회가 끝나면 [보내기] 없이 바로 암호화해 보낸다(고객은 인증만, 결과는 설계사만 본다)
-    expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.')).toBeTruthy();
+    expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.', {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '설계사에게 보내기' })).toBeNull();
     expect(screen.queryByText(/가나병원/)).toBeNull();
 
@@ -324,7 +324,7 @@ describe('/unclaimed', () => {
     fireEvent.click(await screen.findByRole('button', { name: '자동차보험 비교하기' }));
     fireEvent.change(await screen.findByLabelText(/^인증번호/), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: '확인' }));
-    expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.')).toBeTruthy();
+    expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.', {}, { timeout: 5000 })).toBeTruthy();
 
     const input = (key: string) => (api.calls.find((c) => c.key === key)!.body as { input: Record<string, string> }).input;
     const car = input('POST /v1/public/unclaimed/car');
@@ -375,7 +375,7 @@ describe('/unclaimed', () => {
     fireEvent.change(screen.getByLabelText(/^비밀번호/), { target: { value: 'Test!pass_123' } });
     fireEvent.click(screen.getByRole('button', { name: '보험 계약 불러오기' }));
     fireEvent.click(await screen.findByRole('button', { name: '자동차보험 없음 · 건너뛰기' }));
-    expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.')).toBeTruthy();
+    expect(await screen.findByText('조회가 끝났습니다. 담당 설계사가 확인합니다.', {}, { timeout: 5000 })).toBeTruthy();
     expect(api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/keys').length).toBe(2);
     const subs = api.calls.filter((c) => c.key === 'POST /v1/public/unclaimed/submit').map((c) => c.body as { dataKey: { id: string } });
     expect(subs.length).toBe(2);

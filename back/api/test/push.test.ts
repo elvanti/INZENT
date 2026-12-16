@@ -54,10 +54,10 @@ beforeAll(async () => {
   off = await startTestApp();
   token = await login(t, 'pl@p.com');
   offToken = await login(off, 'off@p.com');
-});
+}, 180_000);
 afterAll(async () => {
-  await t.close();
-  await off.close();
+  await t?.close();
+  await off?.close();
 });
 
 describe('푸시 주소 검사', () => {
@@ -117,7 +117,7 @@ describe('구독 API', () => {
   it('서버에 키가 없으면 꺼짐으로 알리고 구독·시험은 503', async () => {
     expect((await call(off, offToken, 'GET', '/me/push')).json()).toEqual({ available: false, publicKey: null });
     expect((await call(off, offToken, 'PUT', '/me/push/subscriptions', sub(ep('x')))).statusCode).toBe(503);
-    expect((await call(off, offToken, 'POST', '/me/push/test')).statusCode).toBe(503);
+    expect((await call(off, offToken, 'POST', '/me/push/test', sub(ep('x')))).statusCode).toBe(503);
   });
 
   it('공개키를 주고, 알려진 푸시 서비스 주소만 받는다', async () => {
@@ -134,9 +134,20 @@ describe('구독 API', () => {
     await call(t, token, 'PUT', '/me/push/subscriptions', sub(ep('two')));
     push.results.set(ep('two'), 'gone');
     push.sent = [];
-    const r = await call(t, token, 'POST', '/me/push/test');
-    expect(r.json()).toEqual({ sent: 1, failed: 1 });
-    expect(push.sent.map((s) => s.to.endpoint).sort()).toEqual([ep('one'), ep('two')]);
+    const check = async (s: ReturnType<typeof sub>) =>
+      (await call(t, token, 'POST', '/me/push/subscriptions/check', s)).json().registered;
+    expect(await check(sub(ep('two')))).toBe(true);
+    expect(await check({ ...sub(ep('two')), auth: 'b'.repeat(22) })).toBe(false);
+    const other = await login(t, 'other@p.com');
+    expect((await call(t, other, 'POST', '/me/push/subscriptions/check', sub(ep('two')))).json().registered).toBe(
+      false,
+    );
+    expect((await call(t, other, 'POST', '/me/push/test', sub(ep('two')))).json().sent).toBe(0);
+    const r = await call(t, token, 'POST', '/me/push/test', sub(ep('two')));
+    expect(await check(sub(ep('two')))).toBe(false);
+    expect(r.json()).toEqual({ sent: 0, failed: 1 });
+    expect(push.sent.map((s) => s.to.endpoint).sort()).toEqual([ep('two')]);
+    expect((await call(t, token, 'POST', '/me/push/test', sub(ep('one')))).json()).toEqual({ sent: 1, failed: 0 });
     const left = await t.pg.query<{ endpoint: string }>(`select endpoint from app.push_subscription`);
     expect(left.rows.map((x) => x.endpoint)).toEqual([ep('one')]);
   });
@@ -185,5 +196,109 @@ describe('상담 미리 알림', () => {
     expect(await sendDueReminders(t.deps.db, push, now)).toEqual({ due: 1, sent: 0, gone: 1, failed: 0 });
     const left = await t.pg.query(`select 1 from app.push_subscription`);
     expect(left.rows).toEqual([]);
+  });
+});
+
+const slot = async (at: string) => {
+  await call(t, token, 'PUT', '/me/push/subscriptions', sub(ep('reminders')));
+  const res = await call(t, token, 'POST', '/consultations', {
+    customerName: '가상고객',
+    stage: 'first_meeting',
+    at,
+    remindMinutes: 30,
+  });
+  expect(res.statusCode).toBe(201);
+  return res.json();
+};
+const when = (day: string) => new Date(day + 'T05:00:00Z');
+
+it('대기 목록 조회 전 취소한 상담은 보내지 않는다', async () => {
+  const day = '2027-03-01';
+  const row = await slot(day + 'T14:10');
+  expect(
+    (await call(t, token, 'PUT', '/consultations/' + row.id + '/status', { status: 'canceled', version: row.version }))
+      .statusCode,
+  ).toBe(200);
+  expect((await sendDueReminders(t.deps.db, push, when(day))).sent).toBe(0);
+});
+
+it('앞 순번을 전송하는 동안 취소된 다음 상담은 발송하지 않는다', async () => {
+  const day = '2027-03-02';
+  await slot(day + 'T14:05');
+  const second = await slot(day + 'T14:10');
+  let cancel = 0;
+  const tags: string[] = [];
+  const transport: PushSender = {
+    publicKey: push.publicKey,
+    async send(_to, msg) {
+      tags.push(msg.tag!);
+      if (tags.length === 1)
+        cancel = (
+          await call(t, token, 'PUT', '/consultations/' + second.id + '/status', {
+            status: 'canceled',
+            version: second.version,
+          })
+        ).statusCode;
+      return 'sent';
+    },
+  };
+  const report = await sendDueReminders(t.deps.db, transport, when(day));
+  expect(cancel).toBe(200);
+  expect(report.sent).toBe(1);
+  expect(tags).not.toContain('consultation:' + second.id);
+});
+
+it('상담이 시작된 뒤까지 푸시 서비스에 메시지를 남기지 않는다', async () => {
+  const day = '2027-03-03';
+  await slot(day + 'T14:05');
+  const ttl: number[] = [];
+  const transport: PushSender = {
+    publicKey: push.publicKey,
+    async send(_to, _msg, opts) {
+      ttl.push(opts!.ttlSec!);
+      return 'sent';
+    },
+  };
+  const result = await sendDueReminders(t.deps.db, transport, when(day));
+  expect(result.sent).toBe(1);
+  expect(ttl[0]).toBeLessThanOrEqual(300);
+});
+
+it('이전 웹 버전이 알림 속성을 생략한 수정 요청으로 다른 필드를 바꿔도 기존 알림을 보존한다', async () => {
+  const at = '2027-03-05T14:20';
+  const old = await slot(at);
+  const patch = async (version: number, spec: object) =>
+    call(t, token, 'PATCH', '/consultations/' + old.id, {
+      customerName: '가상고객',
+      stage: 'first_meeting',
+      memo: '수정',
+      at,
+      version,
+      ...spec,
+    });
+  const update = await patch(old.version, {});
+  expect(update.statusCode).toBe(200);
+  const disable = await patch(update.json().version, { remindMinutes: null });
+  expect(disable.statusCode).toBe(200);
+  expect(disable.json().remindMinutes).toBe(null);
+  expect(update.json().remindMinutes).toBe(30);
+});
+
+it('알림 발송 재확인은 상담을 찾거나 못 찾아도 호출한 쪽의 조직과 작업 설정을 복원한다', async () => {
+  const earlier = await slot('2027-04-15T14:10');
+  const tenant = '10000000-0000-4000-8000-000000000000';
+  await t.pg.transaction(async (tx) => {
+    await tx.query("select set_config('app.tenant_id', $1, true), set_config('app.push_job','off',true)", [tenant]);
+    for (const id of [earlier.id, '20000000-0000-4000-8000-000000000000']) {
+      const r = await tx.query(
+        "select app.push_reminder_valid($1::uuid,'2027-04-15 14:10','first_meeting',30,'missing','unused','unused') as valid",
+        [id],
+      );
+      expect(r.rows).toEqual([{ valid: false }]);
+      const context = await tx.query(
+        "select current_setting('app.tenant_id') as tenant, current_setting('app.push_job') as job",
+      );
+      expect(context.rows).toEqual([{ tenant, job: 'off' }]);
+    }
   });
 });

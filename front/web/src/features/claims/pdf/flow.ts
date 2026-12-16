@@ -4,8 +4,8 @@
 // 서버로 가는 것은 암호문·해시·쪽수·크기뿐이다(D-024, G5). 평문(값·첨부·PDF)은 이 함수의 지역 변수에만 있고 store·캐시·로그에 넣지 않는다.
 // 읽는 것은 청구 스냅숏뿐이다(0024 검토 M1): claim·서명·첨부 행과 values_enc, 그 파일들. 고객·계좌 등 원본 레코드는 읽지 않고, 첨부 행도 쓰지 않는다.
 // 요청은 모두 track:false(mutations에 남기지 않음), 민감 응답(sensitive-values·파일 키)은 keepUnusedDataFor 0(platform/api/sensitive.ts).
-import { assembleBundle, blankForm } from '@inzent/pdf';
-import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { assembleBundle, blankForm, renderOverlay } from '@inzent/pdf';
+import { ENC_FIELD_TYPE_IDS, rowsText } from '@inzent/shared';
 import {
   createFieldCrypto,
   decryptEnvelopes,
@@ -20,7 +20,9 @@ import type { Flow } from '../../../state/store';
 import { PARTY_ROLE_LABELS } from '../../sign';
 import { claimsApi } from '../api';
 import { readClaimSensitiveForDocument } from '../flows';
-import { findTemplate } from '../model/templates';
+import { claimSignaturePlan } from '../model/signatures';
+import { SupplementRequired, SignaturesMissing } from './review';
+import { pinnedTemplate } from '../model/templates';
 import type { ClaimDetail } from '../model/types';
 import { claimPdfApi } from './api';
 import { buildBaseOverlay, type OverlayIdentity } from './baseOverlay';
@@ -35,6 +37,8 @@ const SIGNATURE_MAX_BYTES = 2 * 1024 * 1024;
 
 export interface GenerateOptions {
   loadFont: () => Promise<Uint8Array>;
+  /** 확인한 청구 버전·대상·누락 행 묶음에만 별지 첨부를 허용한다. */
+  confirmedSupplement?: string;
   /** 테스트용 상한 덮어쓰기(기본 = 서버 상한) */
   maxBytes?: number;
   maxPages?: number;
@@ -121,7 +125,7 @@ function openFile(fileId: string): Flow<Uint8Array> {
 
 /**
  * 서명이 끝난(signed) 청구의 보험사별 전송 묶음(fax_bundle)을 만들어 암호화 저장하고 document_ready로 바꾼다.
- * 호출 전에 2단계 인증(step-up)을 마쳐야 한다(서버가 최근 MFA·이 세션 기기를 요구).
+ * 로그인할 때 2단계 인증을 한 세션과 등록 기기에서 만든다.
  * shown = 화면에 보이던 청구. 서버에서 새로 받은 스냅숏으로만 조립하고(검토 M1), 화면과 version이 다르면 중단한다(화면은 새 값으로 갱신된다).
  */
 export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions): Flow<ClaimDocumentsResult> {
@@ -144,7 +148,7 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
     if (claim.ownerUserId !== me.user.id)
       throw new Error('담당 설계사만 청구서를 만들 수 있습니다. 담당 설계사의 기기에서 만들어 주세요.');
     if (claim.targets.length === 0) throw new Error('청구할 보험사를 먼저 골라 주세요.');
-    const template = findTemplate(claim.line, claim.templateVersion, { exact: true })?.template;
+    const template = pinnedTemplate(claim)?.template;
     if (!template) throw new Error('새 버전 양식입니다. 화면을 새로고침해 주세요.');
 
     // 1) 첨부 쪽 수로 상한을 먼저 본다(복호화 전, 검토 L2). 청구서는 최소 1쪽
@@ -172,6 +176,19 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
       )
     )
       throw new Error('서명 목록이 바뀌었습니다. 화면을 다시 확인한 뒤 만들어 주세요.');
+    const partyList = await dispatch(
+      claimsApi.endpoints.listClaimParties.initiate({ id: claim.id }, { subscribe: false, forceRefetch: true }),
+    ).unwrap();
+    const partyItems = partyList.items;
+    const plan = claimSignaturePlan(template, claim.values, claim.accidentType, partyList);
+    const required = plan.roles.map((role) => live.find((s) => s.partyRole === role && s.method === claim.signMode));
+    if (
+      plan.conflict ||
+      required.some((s) => !s) ||
+      new Set(required.map((s) => s?.imageFileId)).size !== required.length ||
+      (claim.signMode === 'untact' && plan.roles.some((role) => role !== 'insured'))
+    )
+      throw new SignaturesMissing();
     const signatures: FormSignature[] = [];
     /** 원본 양식 서명 칸용: 역할 → 서명 PNG */
     const signatureByRole: Record<string, Uint8Array> = {};
@@ -190,14 +207,7 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
     const allValues = { ...claim.values, ...sensitive.values };
     const rows = claimFormRows(claim, template, allValues, attList.totalPages);
     // 원본 양식(보험사별 게시 배치 + 서버의 원본 PDF): 대상마다 있으면 원본 위에, 없으면 자체 서식
-    // 당사자 스냅숏은 원본 양식이 있는 대상이 있을 때만 받는다
-    let partyItems: Awaited<ReturnType<typeof loadParties>> | null = null;
-    const loadParties = async () =>
-      (
-        await dispatch(
-          claimsApi.endpoints.listClaimParties.initiate({ id: claim.id }, { subscribe: false, forceRefetch: true }),
-        ).unwrap()
-      ).items;
+
     /** 등록 고객 신원(2026-11-28 사용자 결정): 생년월일·가린 주민번호는 고객 기록, 전체 주민번호는 저장돼 있고 이 기기에서 풀리면 */
     const identities = new Map<string, OverlayIdentity>();
     const unreadableRrn = new Set<string>();
@@ -231,7 +241,7 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
       }
       return identities.get(customerId)!;
     };
-    const identitiesFor = async (items: Awaited<ReturnType<typeof loadParties>>) => {
+    const identitiesFor = async (items: typeof partyItems) => {
       const out: Record<string, OverlayIdentity> = {};
       for (const [role, customerId] of partyCustomerIds(items, claim.insuredCustomerId))
         if (customerId) out[role] = await identityOf(customerId);
@@ -263,21 +273,19 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
       throw new Error(
         '담당 설계사의 기기 키가 없어 청구서를 암호화할 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
       );
-    const generation = rk.generation;
-    const t1 = now();
-
-    // 3) 보험사마다: 조립 → 평문 해시 → 새 DEK로 암호화 → 문서 등록(version 대조) → 업로드. 한 부씩 처리하고 평문 참조를 놓아 메모리 최고치를 낮춘다(L2)
-    const documents: ClaimDocumentsResult['documents'] = [];
-    /** 한 부 조립 → 평문 해시 → 새 DEK로 암호화. 평문 PDF는 이 함수 안에서만 살아 있고 밖으로는 암호문 쪽 값만 나간다 */
-    const sealOne = async (target: (typeof claim.targets)[number]) => {
-      const insurer = target.insurerName ?? `보험사 ${target.insurerId}`;
+    // 첫 문서를 등록하기 전에 모든 보험사 양식의 누락 여부를 확인한다.
+    const originals = new Map<number, { pdf: Uint8Array; o: ReturnType<typeof buildBaseOverlay> }>();
+    const notices: string[] = [];
+    for (const target of claim.targets) {
+      const insurer = target.insurerName ?? '보험사 ' + target.insurerId;
       const base = await baseFormOf(target.formLayoutId);
+
       if (base) {
         const o = buildBaseOverlay({
           fieldMap: base.fieldMap,
           template,
           values: allValues,
-          parties: (partyItems ??= await loadParties()),
+          parties: partyItems,
           identities: await identitiesFor(partyItems),
           insuredName: claim.insuredName,
           signatures: signatureByRole,
@@ -287,13 +295,62 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
         const noRrn = o.missing.filter((m) => /^party\.[a-z_]+\.rrn$/.test(m)).map((m) => m.split('.')[1]!);
         if (noRrn.length)
           throw new Error(rrnMissingMessage(insurer, noRrn, partyItems, claim.insuredCustomerId, unreadableRrn));
-        if (o.droppedRows.length)
-          throw new Error(
-            `${insurer} 원본 청구서에 칸이 모자라 찍히지 않는 행이 있습니다: ${o.droppedRows.join(', ')}. 행 수를 줄이거나 내용을 합쳐 주세요.`,
+
+        if (o.missing.some((m) => m.endsWith('.signature'))) throw new SignaturesMissing();
+        for (const row of o.droppedRows)
+          notices.push(
+            insurer + ' · ' + row.label + ' (' + (row.reason === 'full' ? '표에 빈 줄 부족' : '맞는 표 없음') + ')',
           );
+        originals.set(target.seq, { pdf: base.pdf, o });
+      }
+    }
+    const confirmation = JSON.stringify([
+      claim.id,
+      claim.version,
+      claim.targets.map((t) => [t.seq, t.formLayoutId]),
+      notices,
+    ]);
+    if (notices.length && opts.confirmedSupplement !== confirmation)
+      throw new SupplementRequired(confirmation, notices);
+    const generation = rk.generation;
+    const t1 = now();
+
+    // 3) 보험사마다: 조립 → 평문 해시 → 새 DEK로 암호화 → 문서 등록(version 대조) → 업로드. 한 부씩 처리하고 평문 참조를 놓아 메모리 최고치를 낮춘다(L2)
+    const documents: ClaimDocumentsResult['documents'] = [];
+    /** 한 부 조립 → 평문 해시 → 새 DEK로 암호화. 평문 PDF는 이 함수 안에서만 살아 있고 밖으로는 암호문 쪽 값만 나간다 */
+    const sealOne = async (target: (typeof claim.targets)[number]) => {
+      const insurer = target.insurerName ?? `보험사 ${target.insurerId}`;
+      const original = originals.get(target.seq);
+      if (original) {
+        const { pdf, o } = original;
+        let extras = attachments;
+        if (o.droppedRows.length) {
+          const supplement = layoutClaimForm({
+            title: template.title + ' 별지',
+            subtitle: insurer + ' · 청구 ' + claim.claimNo + '번',
+            rows: [
+              { label: '피보험자', value: claim.insuredName },
+              ...o.droppedRows.map(({ key, index, label }) => {
+                const field = template.fields.find((f) => f.key === key)!;
+                const row = (allValues[key] as unknown[])[index];
+                return { label, value: rowsText(field, [row]).replace(/^1[.] /, '') };
+              }),
+            ],
+            signatures: [],
+            footer: insurer + ' · 별지',
+          });
+          const extra = await renderOverlay({
+            template: await blankForm(supplement.pages, supplement.boxes),
+            font,
+            fields: supplement.fields,
+          });
+          if (extra.overflow.length)
+            throw new Error(insurer + ' 별지의 칸을 넘는 항목이 있습니다. 내용을 확인해 주세요.');
+          extras = [extra.bytes, ...attachments];
+        }
         const r = await assembleBundle({
-          form: { template: base.pdf, font, fields: o.fields },
-          attachments,
+          form: { template: pdf, font, fields: o.fields },
+          attachments: extras,
           meta: { title: `청구 ${claim.claimNo}번` },
         });
         // 최소 글자 크기로 줄여도 칸을 넘으면 뒤 줄이 잘린다 — 잘린 채로 보내지 않는다

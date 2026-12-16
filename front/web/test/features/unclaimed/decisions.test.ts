@@ -7,7 +7,7 @@ import {
   parseDecisions,
 } from '../../../src/features/unclaimed/model/decisions';
 import { aliveAtLeastUntil, withPolicyEnds } from '../../../src/features/unclaimed/model/lapse';
-import { findUnclaimed, type MedicalVisit } from '@inzent/shared';
+import { fromCodefCredit4u, tidyPolicies, createCoverageMatcher, SAMPLE_COVERAGE_MASTER, findUnclaimed, type MedicalVisit } from '@inzent/shared';
 
 // 결정 묶음(spec §4.3): { version: 1, decisions: { [candidateKey]: { decision, decidedAt, claimId? } } }
 const AT = '2026-12-08T00:00:00.000Z';
@@ -135,4 +135,40 @@ describe('withPolicyEnds · aliveAtLeastUntil', () => {
     ).toBe('2024-02-01');
     expect(aliveAtLeastUntil(pol, null)).toBeNull();
   });
+});
+
+it('재조회에서 순서만 달라진 특약은 실효일이 뒤바뀌지 않는다', () => {
+  const matcher = createCoverageMatcher(SAMPLE_COVERAGE_MASTER);
+  const cover = (o: Record<string, string> = {}) => ({
+    resInsuredPerson: '홍*동',
+    resCoverageName: '질병수술비',
+    resCoverageAmount: '1,000,000',
+    resAgreementType: '특약',
+    resCoverageStatus: '정상',
+    ...o,
+  });
+  const flat = (o: Record<string, unknown> = {}) => ({
+    resCompanyNm: '가나손해보험',
+    resPolicyNumber: '12****',
+    resInsuranceName: '테스트건강',
+    commStartDate: '20230301',
+    commEndDate: '20991231',
+    resContractStatus: '정상',
+    resCoverageLists: [cover()],
+    ...o,
+  });
+
+  const a = cover({ resCoverageStatus: '실효' });
+  const b = cover({ resCoverageName: '질병입원일당' });
+  const load = (resCoverageLists: unknown[]) =>
+    tidyPolicies(
+      fromCodefCredit4u({ resFlatRateContractList: [flat({ resCoverageLists })] }, matcher, '홍길동').policies,
+    );
+  const old = load([a, b]);
+  expect(old[0]!.riders).toHaveLength(2);
+  const ends = { [old[0]!.riders[0]!.riderId]: '2024-03-04' };
+  expect(withPolicyEnds(load([b]), ends)[0]!.riders[0]!.endDate).toBeUndefined();
+  expect(withPolicyEnds(load([cover()]), ends)[0]!.riders[0]!.endDate).toBeUndefined();
+  const now = withPolicyEnds(load([b, cover({ resCoverageAmount: '3000000' }), a]), ends)[0]!;
+  expect(now.riders.find((r) => r.endDate === '2024-03-04')?.riderName).toBe('질병수술비');
 });

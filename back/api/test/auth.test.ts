@@ -104,6 +104,7 @@ describe('refresh 회전·재사용 탐지', () => {
     const r = await refresh(cookie);
     expect(r.statusCode).toBe(200);
     expect(cookieOf(r)).not.toBe(cookie);
+    expect(r.json()).toMatchObject({userId:claims(r.json().accessToken).sub,activeTenantId:null});
     expect(r.json().accessToken).toBeTruthy();
   });
 

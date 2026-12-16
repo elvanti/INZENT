@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { encryptField } from '@inzent/crypto-core';
 import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { b64, bearer, encryptFor, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
+import { b64, bearer, encryptFor, orgWithKeyedPlanner, setSelfParties, startTestApp, type KeyedUser, type TestApp } from './support';
 
 // D-053 T2-4(FN-040) 서버 쪽 고정: 브라우저가 조립한 청구 PDF는 암호문으로만 저장된다.
 // ① 대상 중 하나라도 살아 있는 fax_bundle이 없으면 document_ready 거부(409 documents_missing, 상태 유지)
@@ -52,6 +52,7 @@ async function signedClaim() {
   expect(c.statusCode).toBe(201);
   const id = c.json().id as string;
   await call('PUT', `/claims/${id}/targets`, { targets: [{ insurerId: 1 }, { insurerId: 2 }] });
+  await setSelfParties(t,P.fresh,id);
   const img = await encryptFor(t, P.fresh, tenantId, P.userId, new Uint8Array(32).fill(1), FILE);
   const imgId = (await call('POST', '/files', { purpose: 'signature_image', mime: 'image/png', sizeBytes: 32, cipherBytes: img.envelope.length, sha256Cipher: hex(img.envelope), dataKey: img.dataKey })).json().fileId;
   await putContent(imgId, img.envelope);

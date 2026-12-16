@@ -4,7 +4,7 @@
 //   고객 화면을 열 때 이 기기에서 풀어 평문 칸으로 옮긴다(서버가 같은 UPDATE 로 암호문을 비운다).
 import { ENC_FIELD_TYPE_IDS, type CustomerFields } from '@inzent/shared';
 import { decryptEnvelopes, encryptFieldsForRecipients, type WrapForDevice } from '../../platform/keystore';
-import { selectSession } from '../../state/sessionSlice';
+import { sameSessionOwner, selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIMES, claimsApi, uploadEncryptedFile } from '../claims';
 import { customersApi, newCustomerId } from './api';
@@ -24,6 +24,7 @@ export function migrateLegacyMedicalNote(customerId: string, version: number): F
     const [note] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
       { fieldTypeId: ENC_FIELD_TYPE_IDS.medical_note, envelope: r.medicalNoteEnc },
     ]);
+    if (!sameSessionOwner(s, selectSession(getState()))) return;
     await dispatch(
       customersApi.endpoints.putCustomerMedicalNote.initiate(
         { id: customerId, body: { version, medicalNote: note || null } },
@@ -34,7 +35,7 @@ export function migrateLegacyMedicalNote(customerId: string, version: number): F
 }
 
 /** 옛 계좌 암호문 한 건을 이 기기 키로 풀어 평문 칸으로 옮긴다 */
-export function migrateLegacyAccount(customerId: string, accountId: string): Flow<void> {
+export function migrateLegacyAccount(customerId: string, accountId: string, version: number): Flow<void> {
   return async (dispatch, getState) => {
     const s = selectSession(getState());
     const r = await dispatch(
@@ -42,14 +43,23 @@ export function migrateLegacyAccount(customerId: string, accountId: string): Flo
         { id: customerId, accountId },
         { subscribe: false, forceRefetch: true },
       ),
-    ).unwrap();
+    )
+      .unwrap()
+      .catch((e: unknown) => {
+        if (errorOf(e).status !== 404) throw e;
+        if (sameSessionOwner(s, selectSession(getState())))
+          dispatch(customersApi.util.invalidateTags([{ type: 'Account', id: customerId }]));
+        return null;
+      });
+    if (!r) return;
     const [plain] = await decryptEnvelopes(s.me!.user.id, s.me!.activeTenantId!, r.wraps as WrapForDevice[], [
       { fieldTypeId: ENC_FIELD_TYPE_IDS.bank_account, envelope: r.accountEnc },
     ]);
+    if (!sameSessionOwner(s, selectSession(getState()))) return;
     const { number, holderName } = JSON.parse(plain!) as { number: string; holderName: string };
     await dispatch(
       customersApi.endpoints.updateCustomerAccount.initiate(
-        { id: customerId, accountId, body: { number, holderName } },
+        { id: customerId, accountId, body: { version, number, holderName } },
         { track: false },
       ),
     ).unwrap();
@@ -73,6 +83,8 @@ export function writeRrn(
       { tenantId: s.me!.activeTenantId!, generation: rk.generation, recipients: rk.keys },
       [{ fieldTypeId: ENC_FIELD_TYPE_IDS.rrn, plaintext: rrn }],
     );
+    if (!sameSessionOwner(s, selectSession(getState())))
+      throw new Error('계정 또는 조직이 변경되어 저장을 중단했습니다.');
     return dispatch(
       customersApi.endpoints.putCustomerSensitive.initiate(
         { id: customerId, body: { version, dataKey, rrnEnc: envelopes[0]! } },
@@ -132,9 +144,17 @@ export function importCustomers(
   rows: readonly ImportRow[],
   opts: { allowDuplicate: boolean; onProgress?: (done: number) => void },
 ): Flow<ImportOutcome[]> {
-  return async (dispatch) => {
+  return async (dispatch, getState) => {
+    const owner = selectSession(getState());
+    const changed = () => !owner.me?.activeTenantId || !sameSessionOwner(owner, selectSession(getState()));
+    const reason = '계정 또는 조직이 변경되어 등록을 중단했습니다.';
     const out: ImportOutcome[] = [];
     for (const r of rows) {
+      if (changed()) {
+        for (const rest of rows.slice(out.length))
+          out.push({ rowNumber: rest.rowNumber, status: 'failed', message: reason });
+        break;
+      }
       try {
         const c = await dispatch(
           customersApi.endpoints.createCustomer.initiate(
@@ -150,7 +170,8 @@ export function importCustomers(
           ),
         ).unwrap();
         let note: string | null = null;
-        if (r.rrn)
+        if (r.rrn && changed()) note = '주민등록번호는 저장하지 못했습니다. ' + reason;
+        else if (r.rrn)
           try {
             await dispatch(writeRrn(c.id, c.ownerUserId, c.version, r.rrn));
           } catch (e) {

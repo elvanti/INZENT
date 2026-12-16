@@ -27,3 +27,5 @@ export {
   type RenderOptions,
   type RenderSection,
 } from './render.js';
+
+export { signaturePlan } from './signatures.js';

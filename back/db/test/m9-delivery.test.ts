@@ -296,7 +296,7 @@ describe('0020 회귀(반박 검토 반영)', () => {
     expect(await statuses(cl)).toEqual({ claim: 'sent', targets: ['delivered'] });
   });
 
-  it('R-L1: 문서 생성 시점(pending → document_ready)에는 양식 게시를 다시 확인한다', SLOW, async () => {
+  it('교체된 배치는 기존 청구에서만 문서 준비에 쓸 수 있고 새 대상에 지정할 수 없다', SLOW, async () => {
     const layout = await newLayout(12);
     const id = await run(planner, async (tx) => {
       const c = (
@@ -308,9 +308,19 @@ describe('0020 회귀(반박 검토 반영)', () => {
     });
     await t.pg.query(`update ref.claim_form_layout set status = 'retired' where id = $1`, [layout]);
     await expectPgError(
-      run(planner, (tx) => tx.execute(sql`update app.claim_target set status = 'document_ready' where claim_id = ${id}`), 'bz_crypto'),
+      run(planner, (tx) =>
+        tx.execute(sql`insert into app.claim_target (tenant_id,claim_id,seq,insurer_id,form_layout_id)
+        values (${TA},${id},2,${INS_NL},${layout})`),
+      ),
       'P0001',
     );
+    const done = await run(
+      planner,
+      (tx) =>
+        tx.execute(sql`update app.claim_target set status = 'document_ready' where claim_id = ${id} returning id`),
+      'bz_crypto',
+    );
+    expect(done.rows).toHaveLength(1);
   });
 
   it('VW: owner·admin은 대상·문서·전송 기록·첨부를 보지만 쓰지는 못한다', SLOW, async () => {

@@ -89,7 +89,7 @@ export function createAuthApi(t: AuthTransport) {
     login: (b: { email: string; password: string }) => call<LoginResponse>('/auth/login', { body: b }),
     loginMfa: (b: { mfaToken: string; code?: string; recoveryCode?: string }) =>
       call<TokenResponse>('/auth/login/mfa', { body: b }),
-    refresh: () => call<TokenResponse>('/auth/refresh'),
+    refresh: () => call<TokenResponse & { userId: string; activeTenantId: string | null }>('/auth/refresh'),
     logout: () => call<null>('/auth/logout'),
     me: (token: string) => call<Me>('/me', { method: 'GET', token }),
     switchTenant: (token: string, tenantId: string) =>

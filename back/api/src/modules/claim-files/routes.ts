@@ -13,6 +13,7 @@ import { rowsOf, type Tx, pgCause } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { HttpError } from '../../http-error.js';
 import { permit, requireTenant } from '../../plugins/tenant.js';
+import { claimSigners } from '../claim-parties';
 import { insertInPersonSignature } from '../sensitive';
 
 function mapDbError(e: unknown): never {
@@ -376,6 +377,21 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           )[0];
           if (file?.p !== 'signature_image')
             throw new HttpError(400, 'bad_file', '서명 이미지로 올린 파일이 아닙니다.');
+          if (!(await lockClaim(tx, req.params.id)))
+            throw new HttpError(403, 'forbidden', '이 청구에 서명할 권한이 없습니다.');
+          const { roles, mode, parties } = await claimSigners(tx, req.params.id, new Date(now()).toISOString());
+          if (mode !== 'in_person' || !roles.includes(b.partyRole))
+            throw new HttpError(409, 'unexpected_signer', '대면 서명이 필요한 당사자를 확인해 주세요.');
+          const name = parties.find((p) => p.role === b.partyRole)?.name;
+          if (name && name !== b.signerName.trim())
+            throw new HttpError(409, 'wrong_signer', '등록된 당사자의 이름과 서명자 이름이 다릅니다.');
+          if (
+            rowsOf(
+              await tx.execute(sql`select 1 from app.signature where claim_id=${req.params.id}
+and party_role<>${b.partyRole} and image_file_id=${b.imageFileId} and invalidated_at is null`),
+            ).length
+          )
+            throw new HttpError(409, 'image_reused', '당사자별로 따로 서명을 받아 주세요.');
           return insertInPersonSignature(tx, {
             tenantId: req.tenant!.tenantId,
             claimId: req.params.id,

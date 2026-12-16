@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createDataKey, encryptField, exportDevicePublicKey, generateDeviceKeyPair, uuidV7, wrapDek } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { totpAt, totpStep } from '@inzent/server-core';
-import { b64, bearer, encryptFor, mailToken, orgWithKeyedPlanner, PW, startTestApp, unb64, type KeyedUser, type TestApp } from '../support';
+import { b64, bearer, encryptFor, mailToken, orgWithKeyedPlanner, PW, setSelfParties, startTestApp, unb64, type KeyedUser, type TestApp } from '../support';
 
 // R02b 특성화(B 묶음): getFileKey·getSignatureStroke·registerClaimDocuments·claimDocumentReady.
 // 핵심(baseline §4): registerClaimDocuments는 tenant tx(DEK 삽입·커밋) → crypto tx(파일·문서 행·audit)로 나뉜다.
@@ -65,6 +65,7 @@ const dekCount = async () => (await q<{ n: number }>(`select count(*)::int n fro
 async function signedClaim(who: Who = me()) {
   const id = (await call('POST', '/claims', { line: 'non_life', signMode: 'in_person', insuredName: '홍길동', accidentType: 'disease', values: { accident_detail_mode: 'attached' } }, who.token)).json().id as string;
   await call('PUT', `/claims/${id}/targets`, { targets: [{ insurerId: 1 }, { insurerId: 2 }] }, who.token);
+  await setSelfParties(t,who.token,id);
   const img = await fileOf('signature_image', new Uint8Array(80).fill(3), true, who);
   await call('POST', `/claims/${id}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: img.id, previewSha256: 'a'.repeat(64) }, who.token);
   const v = (await call('GET', `/claims/${id}`, undefined, who.token)).json().version;

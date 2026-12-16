@@ -73,7 +73,12 @@ export function insurerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         async (tx) =>
           rowsOf<{ id: string; fieldMap: unknown[]; sha: string | null }>(
             await tx.execute(sql`select id::text, field_map as "fieldMap", encode(base_pdf_sha256, 'hex') as sha
-                                 from ref.claim_form_layout where id = ${id} and status = 'published'`),
+                                 from ref.claim_form_layout l where l.id = ${id} and (
+          l.status='published' or (l.status='retired' and exists (
+            select 1 from app.claim_target ct join app.claim c on c.id=ct.claim_id
+            where ct.form_layout_id=l.id and c.template_id=l.template_id and c.deleted_at is null
+          ))
+        )`),
           )[0],
       );
     };

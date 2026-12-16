@@ -70,6 +70,7 @@ describe('상담 알림(웹 푸시)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '시험 알림 보내기' }));
     expect(await screen.findByText(/시험 알림을 보냈습니다/)).toBeTruthy();
+    expect(api.calls.find((c) => c.key === 'POST /v1/me/push/test')?.body).toEqual({ endpoint: ENDPOINT, ...KEYS });
 
     fireEvent.click(screen.getByRole('button', { name: '이 기기 알림 끄기' }));
     await waitFor(() => expect(api.calls.find((c) => c.key === 'DELETE /v1/me/push/subscriptions')?.body).toEqual({ endpoint: ENDPOINT }));
@@ -79,7 +80,7 @@ describe('상담 알림(웹 푸시)', () => {
   it('이미 구독한 기기는 켜진 상태로 보인다', async () => {
     planner();
     fakeBrowser({ permission: 'granted', subscribed: true });
-    fakeApi(base);
+    fakeApi({ ...base, 'POST /v1/me/push/subscriptions/check': () => [200, { registered: true }] });
     renderApp('/my?tab=schedule');
     expect(await screen.findByRole('button', { name: '시험 알림 보내기' })).toBeTruthy();
   });
@@ -109,4 +110,48 @@ describe('상담 알림(웹 푸시)', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText('상담 알림')).toBeNull();
   });
+});
+
+it('브라우저 구독만 만들어진 뒤 서버 등록이 실패하면 재진입해도 등록 완료로 보이지 않는다', async () => {
+  planner();
+  fakeBrowser();
+  const api = fakeApi({
+    ...base,
+    'POST /v1/me/push/subscriptions/check': () => [200, { registered: false }],
+    'PUT /v1/me/push/subscriptions': () => [503, { error: { code: 'push_unavailable', message: '구독 등록 실패' } }],
+  });
+  renderApp('/my?tab=schedule');
+  fireEvent.click(await screen.findByRole('button', { name: '이 기기에서 알림 켜기' }));
+  await screen.findByText(/구독 등록 실패/);
+  expect(api.calls.filter((r) => r.key === 'PUT /v1/me/push/subscriptions')).toHaveLength(1);
+  cleanup();
+  renderApp('/my?tab=schedule');
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: '시험 알림 보내기' }) ||
+        screen.queryByRole('button', { name: '이 기기에서 알림 켜기' }),
+    ).toBeTruthy(),
+  );
+  const shown = Boolean(screen.queryByRole('button', { name: '시험 알림 보내기' }));
+  expect(shown).toBe(false);
+  expect(api.calls.find((c) => c.key === 'POST /v1/me/push/subscriptions/check')?.body).toEqual({
+    endpoint: ENDPOINT,
+    ...KEYS,
+  });
+});
+
+it('서버 공개키가 바뀌어 예전 구독이 남은 브라우저는 재등록 안내를 받는다', async () => {
+  planner();
+  fakeBrowser({ permission: 'granted', subscribed: true });
+  const rotated = Buffer.alloc(65, 5);
+  rotated[0] = 4;
+  fakeApi({ ...base, 'GET /v1/me/push': () => [200, { available: true, publicKey: rotated.toString('base64url') }] });
+  renderApp('/my?tab=schedule');
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: '시험 알림 보내기' }) ||
+        screen.queryByRole('button', { name: '이 기기에서 알림 켜기' }),
+    ).toBeTruthy(),
+  );
+  expect(Boolean(screen.queryByRole('button', { name: '시험 알림 보내기' }))).toBe(false);
 });

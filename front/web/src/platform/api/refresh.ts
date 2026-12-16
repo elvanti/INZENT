@@ -5,8 +5,8 @@
 // 409 refresh_superseded는 다른 탭이 방금 회전한 경우(세션 유지) → 잠깐 뒤 1회만 다시(그 사이 쿠키가 새 것으로 바뀐다).
 // 네트워크 오류 등 그 밖의 실패는 세션을 그대로 두고 이번 갱신만 실패(null)로 돌려준다.
 import type { Dispatch } from '@reduxjs/toolkit';
-import { sessionActions } from '../../state/sessionSlice';
-import { createAuthApi, type TokenResponse } from './auth';
+import { sessionActions, type SessionData } from '../../state/sessionSlice';
+import { createAuthApi } from './auth';
 import { ApiError } from './client';
 
 /** API 서버 base URL. 없으면 같은 오리진('') 기준(D-043 같은 출처 프록시). 경로는 '/v1/...'을 붙여 쓴다 */
@@ -21,7 +21,7 @@ const isSuperseded = (e: unknown) =>
   e.status === 409 &&
   (e.body as { error?: { code?: unknown } } | null)?.error?.code === 'refresh_superseded';
 
-async function refreshWithRetry(): Promise<TokenResponse> {
+async function refreshWithRetry() {
   try {
     return await authApi.refresh();
   } catch (e) {
@@ -37,13 +37,20 @@ let inflight: Promise<string | null> | null = null;
 /** 새 access 토큰(성공) 또는 null(실패). 401·재시도 후에도 409면 세션 clear. 진행 중이면 그 호출을 공유한다 */
 export function refreshSession(dispatch: Dispatch): Promise<string | null> {
   // 시작할 때의 세션(토큰)에 묶는다: 끝나기 전에 로그아웃·다시 로그인했으면 늦은 결과(성공·실패)가 새 세션을 덮거나 끊지 않게
-  type S = { session: { accessToken: string | null } };
+  type S = { session: SessionData };
   const thunk = dispatch as unknown as <T>(f: (d: Dispatch, getState: () => S) => T) => T;
-  const tokenNow = () => thunk((_d, getState) => getState().session.accessToken);
+  const session = () => thunk((_d, getState) => getState().session);
+  const tokenNow = () => session().accessToken;
   const started = tokenNow();
   inflight ??= refreshWithRetry()
     .then((r) => {
       if (tokenNow() !== started) return null;
+      // 쿠키를 공유하는 다른 탭이 계정이나 조직을 바꿨으면 기존 폼과 캐시를 새 토큰에 연결하지 않는다.
+      const me = session().me;
+      if (me && (me.user.id !== r.userId || me.activeTenantId !== r.activeTenantId)) {
+        dispatch(sessionActions.clear());
+        return null;
+      }
       dispatch(sessionActions.setAccessToken(r.accessToken));
       return r.accessToken;
     })

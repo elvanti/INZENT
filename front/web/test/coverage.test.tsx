@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatKoreanWon } from '@inzent/shared';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { maskRrn, runAnalysis, SAMPLE_POLICY_TEXT } from '../src/features/coverage-analysis/model/analysis';
+import { coverageContracts, runAnalysisFromContracts, maskRrn, runAnalysis, SAMPLE_POLICY_TEXT } from '../src/features/coverage-analysis/model/analysis';
 import { fakeApi, renderApp, signedIn } from './app-harness';
 import type { CustomerSubmission } from '../src/features/unclaimed';
 
@@ -166,4 +166,35 @@ describe('/coverage?customer=<id>', () => {
     expect(await screen.findByText('고객 링크로 조회하면 붙여 넣기 없이 분석합니다.')).toBeTruthy();
     expect(screen.getByLabelText('증권 텍스트')).toBeTruthy();
   });
+});
+
+it('분석에서 제외할 타인 피보험 계약이 동명 본인 증권을 지우지 않는다', () => {
+  const saved = {
+    productName: '예시 보험',
+    insurerName: '가상A',
+    policyNumber: 'A1',
+    premiumKrw: 10000,
+    contractDate: '2024-01-01',
+    contractStatus: 'existing' as const,
+    keepStatus: 'in_force' as const,
+    riders: [{ name: '일반암진단비', category: '암진단비', amountKrw: 10000000 }],
+  };
+  const today = '2026-11-01';
+  const base = coverageContracts([], [saved], today);
+  expect(runAnalysisFromContracts(base, 'C').policies.length).toBe(1);
+  const other = {
+    ...base[0]!,
+    policyNumber: 'B9',
+    insuredIsSelf: false,
+    riders: base[0]!.riders.map((r) => ({ ...r, isSelf: false })),
+  };
+  const both = coverageContracts([other], [saved], today);
+  expect(runAnalysisFromContracts(both, 'C').policies.length).toBe(1);
+  const own = base[0]!;
+  expect(coverageContracts([own], [saved], today)).toHaveLength(1);
+  expect(coverageContracts([{ ...own, policyNumber: 'B9' }], [saved], today)).toHaveLength(2);
+  expect(coverageContracts([{ ...own, insurerName: '다른회사' }], [saved], today)).toHaveLength(2);
+  const masked = coverageContracts([{ ...own, policyNumber: 'A***' }], [saved], today);
+  expect(masked).toHaveLength(2);
+  expect(runAnalysisFromContracts(masked, 'C').warnings[0]).toContain('중복');
 });

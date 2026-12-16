@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { bearer, encryptFor, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
+import { bearer, encryptFor, orgWithKeyedPlanner, setSelfParties, startTestApp, type KeyedUser, type TestApp } from './support';
 
 // TASK-065 첨부(F11)·TASK-064 대면 서명(F10): 암호문 파일을 청구에 연결, 50장·draft·불변·무효화 규칙은 DB
 vi.setConfig({ testTimeout: 60_000 });
@@ -28,6 +28,7 @@ beforeAll(async () => {
   const tpl = readFileSync(fileURLToPath(new URL('../../../data/claim-templates/non_life/v1.json', import.meta.url)), 'utf8');
   await t.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 1, 'published', $1::jsonb, now())`, [tpl]);
   claimId = (await call('POST', '/claims', { line: 'non_life', signMode: 'in_person', insuredName: '홍길동', accidentType: 'disease', values: { accident_detail_mode: 'attached' } })).json().id;
+  await setSelfParties(t,P.fresh,claimId);
 }, 180_000);
 afterAll(async () => {
   await t?.close();
@@ -120,4 +121,95 @@ describe('서명 뒤 첨부 변경(D-054, 0024)', () => {
       ['claim_attachment', 'update', 1],
     ]);
   });
+});
+
+it('다른 수익자는 피보험자용 링크·이미지로 대신할 수 없고 두 당사자 서명이 있어야 완료된다', async () => {
+  const tpl = readFileSync(
+    fileURLToPath(new URL('../../../data/claim-templates/life/v2.json', import.meta.url)),
+    'utf8',
+  );
+  await t.pg.query(
+    "insert into ref.claim_template (line,version,status,schema,published_at) values ('life',2,'published',$1::jsonb,now())",
+    [tpl],
+  );
+  const insuredCustomerId = (
+    await call('POST', '/customers', { fields: { name: '가상피보험', birthDate: '1990-01-01' } })
+  ).json().id;
+  const content = {
+    insuredCustomerId,
+    insuredName: '가상피보험',
+    accidentType: 'disease',
+    values: { claim_reasons: ['hospitalization'], accident_detail_mode: 'attached', beneficiary_relation: 'spouse' },
+  };
+  const c = await call('POST', '/claims', { line: 'life', signMode: 'untact', ...content });
+  expect(c.statusCode, c.body).toBe(201);
+  const path = '/claims/' + c.json().id;
+  const fill = await call('GET', path + '/party-prefill');
+  expect(fill.json().items.some((p: { role: string }) => p.role === 'beneficiary')).toBe(false);
+  const revision = (await call('GET', path + '/parties')).json().revision;
+  const items = [
+    { role: 'insured', name: '가상피보험', customerId: insuredCustomerId },
+    { role: 'beneficiary', name: '가상수익자' },
+    { role: 'claimant', sameAsRole: 'insured' },
+  ];
+  const saved = await call('PUT', path + '/parties', { revision, items });
+  expect(saved.statusCode, saved.body).toBe(200);
+  for (const roles of [['insured'], ['insured', 'beneficiary']])
+    expect((await call('POST', path + '/signing-links', { roles })).json().error.code).toBe('in_person_required');
+  const changed = await call('PATCH', path, {
+    ...content,
+    version: (await call('GET', path)).json().version,
+    signMode: 'in_person',
+  });
+  expect(changed.statusCode, changed.body).toBe(200);
+  const sign = (partyRole: string, signerName: string, imageFileId: string) =>
+    call('POST', path + '/signatures', { partyRole, signerName, imageFileId, previewSha256: 'd'.repeat(64) });
+  const img = await uploadFile('signature_image');
+  expect((await sign('insured', '가상피보험', img)).statusCode).toBe(201);
+  expect((await sign('beneficiary', '가상수익자', img)).json().error.code).toBe('image_reused');
+  const finish = async () =>
+    call('POST', path + '/status', { to: 'signed', version: (await call('GET', path)).json().version });
+  expect((await finish()).json().error.code).toBe('signatures_missing');
+  await expect(t.pg.query("update app.claim set status='signed' where id=$1", [c.json().id])).rejects.toMatchObject({
+    code: 'BZS01',
+  });
+  const other = await uploadFile('signature_image', 2);
+  expect((await sign('beneficiary', '가상피보험', other)).json().error.code).toBe('wrong_signer');
+  expect((await sign('beneficiary', '가상수익자', other)).statusCode).toBe(201);
+  const signed = await finish();
+  expect(signed.json(), signed.body).toMatchObject({ status: 'signed' });
+});
+
+it('서명 칸이 없는 치과 비대면 초안은 링크나 가짜 서명 없이 문서 생성으로 진행한다', async () => {
+  const tpl = readFileSync(
+    fileURLToPath(new URL('../../../data/claim-templates/dental/v1.json', import.meta.url)),
+    'utf8',
+  );
+  await t.pg.query(
+    "insert into ref.claim_template (line,version,status,schema,published_at) values ('dental',1,'published',$1::jsonb,now())",
+    [tpl],
+  );
+  await t.pg.exec("insert into ref.insurer (id, code, name, short_name) values (1,'ga','가상보험','가상')");
+  const c = await call('POST', '/claims', {
+    line: 'dental',
+    insuredName: '가상환자',
+    signMode: 'untact',
+    values: {
+      first_visit_date: '2026-11-01',
+      onset_cause: 'injury',
+      treatments: [{ category: 'tmj', tooth_no: '16', detail: '가상치료', end_date: '2026-11-20' }],
+    },
+  });
+  expect(c.statusCode, c.body).toBe(201);
+  const path = '/claims/' + c.json().id;
+  expect((await call('PUT', path + '/targets', { targets: [{ insurerId: 1 }] })).statusCode).toBe(200);
+  expect((await call('POST', path + '/signing-links', { roles: ['insured'] })).json().error.code).toBe(
+    'signature_not_required',
+  );
+  const done = await call('POST', path + '/status', {
+    to: 'signed',
+    version: (await call('GET', path)).json().version,
+  });
+  expect(done.json(), done.body).toMatchObject({ status: 'signed', signMode: 'in_person' });
+  expect((await call('GET', path + '/signatures')).json().items).toHaveLength(0);
 });

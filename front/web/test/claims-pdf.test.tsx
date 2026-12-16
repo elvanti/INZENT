@@ -3,7 +3,8 @@
 // → 새 DEK 암호화 → 문서 등록·업로드 → document_ready. 서버로 간 모든 요청 본문(JSON·바이너리)에 평문 값·평문 PDF가 0이고,
 // 올라간 암호문은 이 기기 키로 풀면 보험사별 PDF(해시·쪽 수 일치)다. store(RTK 캐시·mutations)에도 평문이 없다.
 import 'fake-indexeddb/auto';
-import { blankForm } from '@inzent/pdf';
+import { findTemplate } from '../src/features/claims/model/templates';
+import { blankForm, countPdfPages } from '@inzent/pdf';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, configure, fireEvent, screen } from '@testing-library/react';
 import {
@@ -115,6 +116,7 @@ function server(
   const readyBodies: unknown[] = [];
   const sensSigs = opts.sensSigs ?? [{ id: SIG, commitmentSha256: opts.commitment }];
   const routes = {
+    ['GET /v1/claims/' + CL + '/parties']: () => [200, { roles: [], items: [], revision: 'r', editable: false }],
     [`GET /v1/claims/${CL}`]: () => [200, claim({ ...state.claim, ...(ready ? { status: 'document_ready' } : {}) })],
     [`GET /v1/claims/${CL}/signatures`]: () => [200, {
       items: (opts.listSigs ?? [SIG]).map((id) => ({ id, partyRole: 'insured', signerName: '홍길동', method: 'in_person', imageFileId: F.sig, signedAt: '2026-11-23T00:00:00Z', invalidatedAt: null })),
@@ -236,7 +238,7 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
       // document_ready 뒤 나타나는 수동 발송 화면(T2-5)의 읽기(전달 현황·보험사 마스터). 조립 흐름의 요청이 아니다
       new RegExp(`^GET /v1/claims/${CL}/delivery$`),
       /^GET \/v1\/insurers\?line=pet$/,
-      // 청구 상세의 당사자 패널 읽기(FN-043). 조립 흐름의 요청이 아니다
+      // 필수 서명자와 동일인 지정을 확인하는 청구 당사자 스냅숏
       new RegExp(`^GET /v1/claims/${CL}/parties$`),
       // 청구 상세의 재입력 표시 읽기(FN-057 파일 재입력 배지). 조립 흐름의 요청이 아니다
       new RegExp(`^GET /v1/sensitive-reentries\\?entityType=claim&entityId=${CL}$`),
@@ -417,4 +419,99 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     );
     expect(s.raw).toEqual([]);
   });
+});
+
+it('별도 수익자가 서명하지 않은 기존 완료 청구는 문서 등록 전에 막고 재서명을 안내한다', async () => {
+  signedIn(fresh());
+  const path = '/v1/claims/' + CL;
+  const s = server({
+    claim: {
+      line: 'life',
+      templateVersion: 2,
+      values: { beneficiary_relation: 'spouse', accident_detail_mode: 'attached' },
+      hasSensitiveValues: false,
+    },
+    extra: {
+      ['GET ' + path + '/sensitive-values']: () => [
+        200,
+        { valuesEnc: null, wraps: [], signatures: [{ id: SIG, commitmentSha256: null }] },
+      ],
+      ['GET ' + path + '/parties']: () => [
+        200,
+        {
+          roles: [],
+          items: [
+            { role: 'insured', name: '가상피보험', sameAsRole: null },
+            { role: 'beneficiary', name: '가상수익자', sameAsRole: null },
+            { role: 'claimant', sameAsRole: 'insured' },
+          ],
+          revision: 'r',
+          editable: false,
+        },
+      ],
+    },
+  });
+  renderApp('/claims/' + CL);
+  await click();
+  expect(await screen.findByText(/필수 당사자 서명을 확인할 수 없습니다/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: '작성 중으로 돌아가기' })).toBeTruthy();
+  expect(s.raw).toEqual([]);
+});
+
+it('DB 전용 양식의 두 번째 보험사만 표가 부족하면 등록 전에 확인하고 해당 원본 뒤에만 별지를 더한다', async () => {
+  signedIn(fresh());
+  const pdf = await blankForm(1);
+  const targets = claim().targets.map((target, i) => ({ ...target, formLayoutId: i === 1 ? 'L2' : null }));
+  const templateSchema = { ...findTemplate('dental', 1)!.template, version: 19, title: '서버 전용 치과 확인서' };
+  const s = server({
+    claim: {
+      line: 'dental',
+      templateVersion: 19,
+      templateSchema,
+      values: {
+        first_visit_date: '2026-11-01',
+        onset_cause: 'injury',
+        treatments: [
+          { category: 'crown', tooth_no: '16' },
+          { category: 'tmj', tooth_no: '17', detail: '가상치료' },
+          { category: 'crown', tooth_no: '18' },
+        ],
+      },
+      hasSensitiveValues: false,
+      targets,
+    },
+    listSigs: [],
+    extra: {
+      ['GET /v1/claims/' + CL + '/sensitive-values']: () => [200, { valuesEnc: null, wraps: [], signatures: [] }],
+      'GET /v1/claim-form-layouts/L2': () => [
+        200,
+        {
+          id: 'L2',
+          basePdfAvailable: true,
+          fieldMap: [
+            {
+              kind: 'table',
+              source: 'field.treatments',
+              page: 1,
+              rows: [600],
+              match: { key: 'category', in: ['crown'] },
+              columns: [{ key: 'tooth_no', x: 100 }],
+            },
+          ],
+        },
+      ],
+      'GET /v1/claim-form-layouts/L2/pdf': () => [200, pdf],
+    },
+  });
+  renderApp('/claims/' + CL);
+  await click();
+  expect(await screen.findByText(/다라손해보험 · 치료 내역 2번째 행 .*맞는 표 없음/)).toBeTruthy();
+  expect(screen.getByText(/치료 내역 3번째 행 .*표에 빈 줄 부족/)).toBeTruthy();
+  expect(s.raw).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: '별지를 추가해 PDF 만들기' }));
+  expect(await screen.findByText(/청구서 2부를 만들어 암호화해 저장했습니다/)).toBeTruthy();
+  expect(s.docs.map((d) => d.documents[0]!.pageCount)).toEqual([4, 5]);
+  const plain = await decrypt(s.uploads[D[1]!]!, s.docs[1]!.dataKey);
+  expect(await countPdfPages(plain)).toBe(5);
+  expect(s.readyBodies).toEqual([{ expectedVersion: 5 }]);
 });

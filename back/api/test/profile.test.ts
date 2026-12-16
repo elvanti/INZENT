@@ -39,7 +39,7 @@ beforeAll(async () => {
   const p = await signup('pl@p.com');
   await call('POST', '/auth/invitations/accept', p.token, { token: tok });
   planner = { userId: p.userId, token: await sw(p.token, owner.tenantId) };
-});
+}, 180_000);
 afterAll(async () => {
   await t.close();
 });

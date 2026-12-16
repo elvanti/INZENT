@@ -118,6 +118,7 @@ export function claimPartyRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             ? planClaimPartyPrefill({
                 tenantId: c.tenantId,
                 parties: requirements(c, nowIso()),
+                separateBeneficiary: Boolean(c.values.beneficiary_relation && c.values.beneficiary_relation !== 'self'),
                 insured,
                 customers,
                 relations,

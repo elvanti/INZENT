@@ -64,10 +64,16 @@ export async function pollFaxOnce(
                       (extract(epoch from now() - created_at) * 1000)::bigint::float8 as "ageMs"
                  from app.claim_transmission
                 where channel = 'popbill_fax' and status in ('queued','sending')
-                order by created_at limit $1 for no key update skip locked`,
+                order by coalesce(last_polled_at,created_at),id limit $1 for no key update skip locked`,
               [batch],
             )
           ).rows;
+          // 업체 조회가 실패해도 다음 회차에는 뒤의 전송을 먼저 확인한다.
+          if (rows.length > 0)
+            await db.query(
+              'update app.claim_transmission set last_polled_at=clock_timestamp() where id=any($1::uuid[])',
+              [rows.map((r) => r.id)],
+            );
           for (const r of rows) {
             t.checked += 1;
             let res: FaxResult | null;

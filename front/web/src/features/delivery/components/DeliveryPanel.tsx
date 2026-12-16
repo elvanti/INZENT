@@ -15,6 +15,7 @@ import { openDeliveryPdf, recordTargetOutcome, sendTargetFax, uploadEvidence } f
 import {
   faxGuideOf,
   faxKeyMissingText,
+  faxNeedsConfirmation,
   faxResultText,
   newRequestNo,
   pdfFileName,
@@ -162,10 +163,12 @@ function TargetCard({
   const faxReq = useRef('');
   const [faxBusy, setFaxBusy] = useState(false);
 
-  const done = target.status === 'delivered';
+  const last = target.transmissions[target.transmissions.length - 1];
+  const unconfirmed = last?.channel === 'popbill_fax' && faxNeedsConfirmation(last.vendorResultCode);
+  const [notReceived, setNotReceived] = useState<string | null>(null);
+  const done = target.status === 'delivered' && !unconfirmed;
   const inFlight = target.status === 'queued' || target.status === 'sending';
   const canRecord = isOwner && (target.status === 'document_ready' || target.status === 'failed');
-  const last = target.transmissions[target.transmissions.length - 1];
   const fileName = pdfFileName(claimNo, name);
 
   const withPdf = async (kind: 'download' | 'share') => {
@@ -220,11 +223,21 @@ function TargetCard({
         }),
       );
       faxReq.current = '';
-      toast.show(
-        r.status === 'queued'
-          ? { tone: 'info', title: '팩스 업체의 응답을 기다리고 있습니다. 결과는 몇 분 안에 이 화면에 표시됩니다.' }
-          : { tone: 'success', title: '팩스를 보냈습니다. 결과는 몇 분 안에 이 화면에 표시됩니다.' },
-      );
+      if (faxNeedsConfirmation(r.vendorResultCode)) {
+        setError('보험사에 팩스 수신 여부를 확인해 주세요.');
+      } else if (r.status === 'failed' || r.status === 'canceled') {
+        setError(r.status === 'failed' ? faxResultText(r.vendorResultCode) : '팩스 전송이 취소됐습니다.');
+      } else if (r.status === 'delivered') {
+        toast.show({ tone: 'success', title: '팩스 전송이 완료됐습니다.' });
+      } else {
+        toast.show({
+          tone: 'info',
+          title:
+            r.status === 'queued'
+              ? '팩스 업체의 응답을 기다리고 있습니다. 결과는 몇 분 안에 이 화면에 표시됩니다.'
+              : '팩스 업체가 접수했습니다. 결과는 몇 분 안에 이 화면에 표시됩니다.',
+        });
+      }
     } catch (e) {
       // 서버가 답한 오류(거절·규칙 위반)면 다음 시도는 새 요청이다. 네트워크 오류는 같은 요청 번호로 다시 보낸다
       if (errorOf(e).code !== 'network') faxReq.current = '';
@@ -307,12 +320,49 @@ function TargetCard({
     <Panel as="article" aria-label={`${name} 발송`}>
       <div className={styles.actions}>
         <h3 className={page.subtitle}>{name}</h3>
-        <Badge tone={done ? 'success' : target.status === 'failed' ? 'danger' : inFlight ? 'info' : 'neutral'}>
-          {done ? '발송 기록됨' : target.status === 'failed' ? '발송 실패 기록' : inFlight ? '팩스 전송 중' : '발송 전'}
+        <Badge
+          tone={
+            unconfirmed
+              ? 'warning'
+              : done
+                ? 'success'
+                : target.status === 'failed'
+                  ? 'danger'
+                  : inFlight
+                    ? 'info'
+                    : 'neutral'
+          }
+        >
+          {unconfirmed
+            ? '수신 확인 필요'
+            : done
+              ? '발송 기록됨'
+              : target.status === 'failed'
+                ? '발송 실패 기록'
+                : inFlight
+                  ? '팩스 전송 중'
+                  : '발송 전'}
         </Badge>
       </div>
 
-      {autoFax && canRecord && guide.kind === 'fixed' && target.documentFileId ? (
+      {unconfirmed ? (
+        <Notice tone="warning">
+          팩스 수신 여부를 확인할 수 없습니다. 보험사에 먼저 확인해 주세요.{' '}
+          {canRecord
+            ? '받았다면 성공으로 기록하고, 받지 못했을 때만 다시 보내 주세요.'
+            : '이전 전송 기록만으로는 수신을 확정할 수 없습니다.'}
+          {canRecord && autoFax && guide.kind === 'fixed' && notReceived !== last.id ? (
+            <Button variant="secondary" onClick={() => setNotReceived(last.id)}>
+              보험사에 미수신 확인함
+            </Button>
+          ) : null}
+        </Notice>
+      ) : null}
+      {autoFax &&
+      canRecord &&
+      guide.kind === 'fixed' &&
+      target.documentFileId &&
+      (!unconfirmed || notReceived === last.id) ? (
         <div className={styles.actions}>
           <Button loading={faxBusy} disabled={pdfBusy !== null} onClick={() => void sendFax()}>
             팩스로 보내기
@@ -322,13 +372,15 @@ function TargetCard({
       ) : null}
       {inFlight && last?.channel === 'popbill_fax' ? (
         <Notice tone="info" role="status">
-          팩스를 보내는 중입니다. 결과는 보통 몇 분 안에 표시됩니다.{' '}
+          {Date.now() - Date.parse(last.recordedAt) > 15 * 60_000
+            ? '팩스 결과 확인이 지연되고 있습니다. 다시 보내기 전에 보험사에 수신 여부를 확인해 주세요.'
+            : '팩스를 보내는 중입니다. 결과는 보통 몇 분 안에 표시됩니다.'}{' '}
           <Button variant="ghost" onClick={refresh}>
             결과 새로 보기
           </Button>
         </Notice>
       ) : null}
-      {target.status === 'failed' && last?.channel === 'popbill_fax' ? (
+      {!unconfirmed && target.status === 'failed' && last?.channel === 'popbill_fax' ? (
         <Notice tone="warning">
           {faxResultText(last.vendorResultCode)}. 다시 보내거나, PDF를 받아 직접 보낸 뒤 결과를 기록해 주세요.
         </Notice>
@@ -405,7 +457,7 @@ function TargetCard({
             void submit();
           }}
         >
-          {target.status === 'failed' ? (
+          {!unconfirmed && target.status === 'failed' ? (
             <p className={styles.muted}>이전 시도가 실패로 기록되어 있습니다. 다시 보낸 뒤 새 결과를 기록해 주세요.</p>
           ) : null}
           <RadioGroup
