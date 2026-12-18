@@ -152,6 +152,25 @@ describe('구독 API', () => {
     expect(left.rows.map((x) => x.endpoint)).toEqual([ep('one')]);
   });
 
+  it('시험 발송 중 같은 키로 다시 등록한 구독은 이전 만료 응답으로 지우지 않는다', async () => {
+    const target = sub(ep('renew'));
+    const register = () => call(t, token, 'PUT', '/me/push/subscriptions', target);
+    expect((await register()).statusCode).toBe(204);
+    const spy = vi.spyOn(push, 'send').mockImplementationOnce(async () => {
+      expect((await register()).statusCode).toBe(204);
+      return 'gone' as const;
+    });
+    try {
+      const result = await call(t, token, 'POST', '/me/push/test', target);
+      expect(result.json()).toEqual({ sent: 0, failed: 1 });
+      const check = await call(t, token, 'POST', '/me/push/subscriptions/check', target);
+      expect(check.json().registered).toBe(true);
+    } finally {
+      spy.mockRestore();
+      await call(t, token, 'DELETE', '/me/push/subscriptions', { endpoint: target.endpoint });
+    }
+  });
+
   it(`한 사람 구독은 ${MAX_SUBSCRIPTIONS}개까지(오래된 것부터 지운다), 끄면 지운다`, async () => {
     for (let i = 0; i < MAX_SUBSCRIPTIONS + 2; i += 1)
       await call(t, token, 'PUT', '/me/push/subscriptions', sub(ep(`many-${i}`)));

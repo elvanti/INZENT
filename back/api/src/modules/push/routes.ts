@@ -42,15 +42,15 @@ export function pushRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
   };
 
   // 본인과 현재 조직의 기기만 확인한다. 브라우저가 갖고 있는 예전 주소만으로 켜짐을 판정하지 않는다.
-  const registered = (req: FastifyRequest, s: z.infer<typeof Subscription>) =>
+  const subscriptionId = (req: FastifyRequest, s: z.infer<typeof Subscription>) =>
     run(
       req,
       async (tx) =>
-        rowsOf(
+        rowsOf<{ id: string }>(
           await tx.execute(
-            sql`select 1 from app.push_subscription where endpoint=${s.endpoint} and p256dh=${s.p256dh} and auth=${s.auth}`,
+            sql`select id from app.push_subscription where endpoint=${s.endpoint} and p256dh=${s.p256dh} and auth=${s.auth}`,
           ),
-        ).length === 1,
+        )[0]?.id,
     );
   return async (app) => {
     const pre = [requireAccess(deps.jwtSecret, now), requireTenant(deps.db)];
@@ -81,7 +81,7 @@ export function pushRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req, reply) => {
         reply.header('Cache-Control', 'no-store');
-        return { registered: Boolean(deps.push) && (await registered(req, req.body)) };
+        return { registered: Boolean(deps.push) && Boolean(await subscriptionId(req, req.body)) };
       },
     );
     app.put(
@@ -144,7 +144,8 @@ export function pushRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         const push = sender();
         enforce(limiter, reply, [{ key: `push-test:${req.auth!.sub}`, rule: { max: 5, windowSec: 10 * 60 } }]);
         const s = req.body;
-        if (!(await registered(req, s))) return { sent: 0, failed: 0 };
+        const id = await subscriptionId(req, s);
+        if (!id) return { sent: 0, failed: 0 };
         const r = await push.send(
           s,
           {
@@ -158,7 +159,7 @@ export function pushRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         if (r === 'gone')
           await run(req, (tx) =>
             tx.execute(
-              sql`delete from app.push_subscription where endpoint = ${s.endpoint} and p256dh=${s.p256dh} and auth=${s.auth}`,
+              sql`delete from app.push_subscription where id = ${id} and endpoint = ${s.endpoint} and p256dh=${s.p256dh} and auth=${s.auth}`,
             ),
           );
         return r === 'sent' ? { sent: 1, failed: 0 } : { sent: 0, failed: 1 };
