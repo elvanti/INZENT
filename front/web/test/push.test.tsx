@@ -77,6 +77,25 @@ describe('상담 알림(웹 푸시)', () => {
     expect(await screen.findByRole('button', { name: '이 기기에서 알림 켜기' })).toBeTruthy();
   });
 
+  it.each([true, false])('시험 실패 후 서버 등록 상태를 반영한다: %s', async (registered) => {
+    planner();
+    fakeBrowser({ permission: 'granted', subscribed: true });
+    let tested = false;
+    fakeApi({
+      ...base,
+      'POST /v1/me/push/subscriptions/check': () => [200, { registered: !tested || registered }],
+      'POST /v1/me/push/test': () => {
+        tested = true;
+        return [200, { sent: 0, failed: 1 }];
+      },
+    });
+    renderApp('/my?tab=schedule');
+    fireEvent.click(await screen.findByRole('button', { name: '시험 알림 보내기' }));
+    await screen.findByText(registered ? /시험 알림을 보내지 못했습니다/ : '알림을 다시 켜 주세요.');
+    const name = registered ? '시험 알림 보내기' : '이 기기에서 알림 켜기';
+    expect(screen.getByRole('button', { name })).toBeTruthy();
+  });
+
   it('이미 구독한 기기는 켜진 상태로 보인다', async () => {
     planner();
     fakeBrowser({ permission: 'granted', subscribed: true });

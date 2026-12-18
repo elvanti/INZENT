@@ -101,12 +101,16 @@ function DevicePush({ publicKey }: { publicKey: string }) {
         throw new Error('알림을 다시 켜 주세요.');
       }
       const r = await test({ body: sub }).unwrap();
-      if (!r.sent) setState('off');
-      setMessage(
-        r.sent > 0
-          ? { tone: 'success', text: '시험 알림을 보냈습니다. 잠시 뒤 이 기기에 뜹니다.' }
-          : { tone: 'danger', text: '보내지 못했습니다. 알림을 껐다가 다시 켜 주세요.' },
-      );
+      if (r.sent) {
+        setMessage({ tone: 'success', text: '시험 알림을 보냈습니다. 잠시 뒤 이 기기에 뜹니다.' });
+        return;
+      }
+      const { registered } = await check({ body: sub }).unwrap();
+      if (!registered) setState('off');
+      setMessage({
+        tone: 'danger',
+        text: registered ? '시험 알림을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.' : '알림을 다시 켜 주세요.',
+      });
     });
 
   const text = {
