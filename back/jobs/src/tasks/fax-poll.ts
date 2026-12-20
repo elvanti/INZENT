@@ -25,6 +25,9 @@ interface OpenRow {
   status: 'queued' | 'sending';
   receiptNo: string | null;
   ageMs: number;
+  /** 기록을 만든 팝빌 계정(0087 전 기록은 null = 지금 설정) */
+  corpNum: string | null;
+  testMode: boolean | null;
 }
 
 /** queued 인데 업체에 접수 기록이 이만큼 지나도록 없으면 업체가 받지 않은 것으로 본다 */
@@ -57,10 +60,10 @@ export async function pollFaxOnce(
             )
           ).rows[0];
           if (!setting) return;
-          const vendor = await vendors.open(tenantId, setting);
           const rows = (
             await db.query<OpenRow>(
               `select id, request_no as "requestNo", status::text as status, vendor_receipt_no as "receiptNo",
+                      vendor_corp_num as "corpNum", vendor_test_mode as "testMode",
                       (extract(epoch from now() - created_at) * 1000)::bigint::float8 as "ageMs"
                  from app.claim_transmission
                 where channel = 'popbill_fax' and status in ('queued','sending')
@@ -78,6 +81,12 @@ export async function pollFaxOnce(
             t.checked += 1;
             let res: FaxResult | null;
             try {
+              // 보낸 계정으로 묻는다: 그 뒤 사업자번호를 바꿨어도 접수된 팩스를 "업체에 없음"으로 보고 실패 처리하지 않게
+              const vendor = await vendors.open(tenantId, {
+                ...setting,
+                corpNum: r.corpNum ?? setting.corpNum,
+                testMode: r.testMode ?? setting.testMode,
+              });
               res = await vendor.result(r.requestNo);
             } catch {
               t.errors += 1;

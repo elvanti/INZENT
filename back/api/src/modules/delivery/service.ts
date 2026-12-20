@@ -19,6 +19,7 @@ import {
   liveDocument,
   liveDocumentHash,
   lockRequest,
+  lockStatus,
   load,
   setStatus,
   setVendorReceipt,
@@ -139,7 +140,8 @@ export class DeliveryService {
             'fax_number_missing',
             '이 보험사는 접수 팩스 번호가 없습니다. 직접 보내고 결과를 기록해 주세요.',
           );
-        const fax = await this.vendorOf(ctx.tenantId, await faxSettingOf(tx));
+        const setting = await faxSettingOf(tx);
+        const fax = await this.vendorOf(ctx.tenantId, setting);
         const doc = await liveDocumentHash(tx, targetId);
         if (!doc) throw new HttpError(409, 'documents_missing', '이 대상에 전송할 문서가 없습니다.');
         // 생성한 청구서 묶음 그대로만 보낸다(다른 PDF를 보험사 팩스로 보내는 경로가 되지 않게)
@@ -159,6 +161,7 @@ export class DeliveryService {
           receiverNumber: target.faxNumber,
           note: null,
           evidenceFileId: null,
+          vendorAccount: { corpNum: setting!.corpNum, testMode: setting!.testMode },
         });
         if (!id) throw new HttpError(409, 'request_no_conflict', '이미 사용된 requestNo입니다.');
         await audit(tx, req, {
@@ -187,8 +190,12 @@ export class DeliveryService {
     }
     const out = await this.db
       .tenant(ctx, async (tx) => {
-        if (next && 'receiptNo' in next) await setVendorReceipt(tx, started.id, next.receiptNo);
-        else if (next) await setStatus(tx, started.id, 'failed');
+        // 업체 응답을 기다리는 동안 결과 확인 작업이 먼저 접수·종결했으면 그 결과를 그대로 돌려준다(이미 끝난 기록을 바꾸려다 409 가 나지 않게)
+        const now = await lockStatus(tx, started.id);
+        if (now === 'queued') {
+          if (next && 'receiptNo' in next) await setVendorReceipt(tx, started.id, next.receiptNo);
+          else if (next) await setStatus(tx, started.id, 'failed');
+        }
         return this.result(tx, await load(tx, started.id), false);
       })
       .catch(mapDeliveryError);

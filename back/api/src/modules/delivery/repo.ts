@@ -80,16 +80,25 @@ export interface NewTransmission {
   receiverNumber: string | null;
   note: string | null;
   evidenceFileId: string | null;
+  /** popbill_fax: 전송을 맡긴 팝빌 계정(결과 확인이 같은 계정으로 묻는다) */
+  vendorAccount?: { corpNum: string; testMode: boolean };
 }
 /** queued로 만든다(대상도 queued로 따라간다). 같은 requestNo가 이미 있으면(동시 요청 포함) undefined */
 export async function insertQueued(tx: Tx, n: NewTransmission): Promise<string | undefined> {
   return rowsOf<{ id: string }>(
     await tx.execute(sql`insert into app.claim_transmission (tenant_id, claim_target_id, claim_document_id, channel, request_no,
-                           receiver_number, result_note, evidence_file_id, recorded_by_user_id)
+                           receiver_number, result_note, evidence_file_id, recorded_by_user_id, vendor_corp_num, vendor_test_mode)
                          values (${n.tenantId}, ${n.targetId}, ${n.documentId}, ${n.channel}::app.delivery_channel, ${n.requestNo},
-                           ${n.receiverNumber}, ${n.note}, ${n.evidenceFileId}, ${n.userId})
+                           ${n.receiverNumber}, ${n.note}, ${n.evidenceFileId}, ${n.userId}, ${n.vendorAccount?.corpNum ?? null}, ${n.vendorAccount?.testMode ?? null})
                          on conflict (tenant_id, request_no) do nothing returning id`),
   )[0]?.id;
+}
+
+/** 전송 기록을 잠그고 지금 상태(업체 응답 뒤 기록 전에 결과 확인 작업이 먼저 정리했을 수 있다) */
+export async function lockStatus(tx: Tx, id: string): Promise<TransmissionRow['status']> {
+  return rowsOf<{ status: TransmissionRow['status'] }>(
+    await tx.execute(sql`select status::text as status from app.claim_transmission where id = ${id} for no key update`),
+  )[0]!.status;
 }
 
 export async function setStatus(tx: Tx, id: string, status: TransmissionRow['status']): Promise<void> {

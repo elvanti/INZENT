@@ -34,7 +34,7 @@ afterAll(async () => {
 });
 
 /** 전송 기록 하나(시드). 반환: id */
-async function row(o: { requestNo: string; status: 'queued' | 'sending'; receipt?: string | null; channel?: string; ageMin?: number }) {
+async function row(o: { requestNo: string; status: 'queued' | 'sending'; receipt?: string | null; channel?: string; ageMin?: number; corp?: string }) {
   await pg.exec('set session_replication_role = replica');
   // 기록이 가리키는 청구·대상·문서(대상 상태는 기록과 같게 — 종결 때 트리거가 대상 전이를 검사한다). 한 트랜잭션에서 두 번 바뀌는 행은
   // FK 를 다시 검사하므로 청구·보험사도 실제 행으로 둔다(청구의 양식·파일 FK 는 복제 모드라 건너뛴다)
@@ -51,10 +51,10 @@ async function row(o: { requestNo: string; status: 'queued' | 'sending'; receipt
   ).rows[0]!;
   const r = await pg.query<{ id: string }>(
     `insert into app.claim_transmission (tenant_id, claim_target_id, claim_document_id, channel, request_no, status, vendor_receipt_no,
-                                         receiver_number, recorded_by_user_id, created_at)
+                                         receiver_number, recorded_by_user_id, created_at, vendor_corp_num)
        values ($1, $8, $9, $2::app.delivery_channel, $3, $4::app.delivery_status, $5, '0212345678', $6,
-               now() - make_interval(mins => $7)) returning id`,
-    [T, o.channel ?? 'popbill_fax', o.requestNo, o.status, o.receipt ?? null, U, o.ageMin ?? 0, tg.t, tg.d],
+               now() - make_interval(mins => $7), $10) returning id`,
+    [T, o.channel ?? 'popbill_fax', o.requestNo, o.status, o.receipt ?? null, U, o.ageMin ?? 0, tg.t, tg.d, o.corp ?? null],
   );
   await pg.exec('reset session_replication_role');
   return r.rows[0]!.id;
@@ -148,6 +148,22 @@ it.each([506, 517])('수신을 확인할 수 없는 결과 %i는 성공 처리�
     { k: 'fax:' + T + ':' + receipt, qty: '2.000' },
   ]);
 });
+
+  it('응답을 못 받은 뒤 사업자번호를 바꿨어도 보낸 계정으로 묻는다(접수된 팩스를 실패로 보고 다시 보내지 않게)', async () => {
+    const mem = memoryFaxVendor();
+    const requestNo = 'poll-corp-01';
+    const { receiptNo } = await mem.vendor.send({ pdf: new Uint8Array(1), fileName: 'a.pdf', receiver: '0212345678', requestNo });
+    const id = await row({ requestNo, status: 'queued', ageMin: 30, corp: '9998887776' });
+    // 조직 설정은 새 사업자번호(1234567890). 업체 기록은 보낸 계정(9998887776)에만 있다
+    const asked: string[] = [];
+    const vendors = new TenantFaxVendors(KEY, (cfg) => ({
+      ...mem.vendor,
+      result: async (no) => (asked.push(cfg.corpNum), cfg.corpNum === '9998887776' ? mem.vendor.result(no) : null),
+    }));
+    await pollFaxOnce(pg, vendors, { role: 'bz_jobs' });
+    expect(asked).toContain('9998887776');
+    expect(await get(id)).toMatchObject({ status: 'sending', receipt: receiptNo });
+  });
 
   it('조직 팩스 설정이 없으면 그 조직은 묻지 않는다(기록 그대로)', async () => {
     const asked: string[] = [];

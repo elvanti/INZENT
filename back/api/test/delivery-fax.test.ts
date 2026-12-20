@@ -15,9 +15,16 @@ let tenantId: string;
 let owner: string;
 const mem = memoryFaxVendor();
 let down = false;
+/** 업체가 접수한 뒤 API 가 기록하기 전에 할 일(결과 확인 작업이 먼저 정리한 경우 재현) */
+let afterAccept: ((requestNo: string, receiptNo: string) => Promise<void>) | null = null;
 const vendor: FaxVendor = {
   verify: () => mem.vendor.verify(),
-  send: (i) => (down ? Promise.reject(new Error('network')) : mem.vendor.send(i)),
+  send: async (i) => {
+    if (down) throw new Error('network');
+    const r = await mem.vendor.send(i);
+    await afterAccept?.(i.requestNo, r.receiptNo);
+    return r;
+  },
   result: (r) => mem.vendor.result(r),
 };
 const PDF = Buffer.from('%PDF-1.7\n테스트 청구서\n%%EOF');
@@ -150,6 +157,21 @@ describe('팩스 전송(popbill_fax)', () => {
     const dup = await send(c.t1);
     expect(dup.statusCode).toBe(409);
     expect(dup.json().error.code).toBe('target_not_sendable');
+  });
+
+  it('업체 응답 전에 결과 확인 작업이 먼저 종결했으면 409 가 아니라 그 결과(201 delivered), 보낸 팝빌 계정을 기록에 남긴다', async () => {
+    const c = await sendingClaim();
+    afterAccept = async (requestNo, receiptNo) => {
+      await t.pg.query(`update app.claim_transmission set vendor_receipt_no = $2, status = 'sending' where request_no = $1`, [requestNo, receiptNo]);
+      await t.pg.query(`update app.claim_transmission set status = 'delivered', vendor_result_code = 100 where request_no = $1`, [requestNo]);
+    };
+    const no = reqNo();
+    const r = await send(c.t1, no).finally(() => (afterAccept = null));
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({ replayed: false, transmission: { status: 'delivered', vendorResultCode: 100 } });
+    expect(await q(`select vendor_corp_num, vendor_test_mode from app.claim_transmission where request_no = $1`, [no])).toEqual([
+      { vendor_corp_num: '1234567890', vendor_test_mode: true },
+    ]);
   });
 
   it('접수 팩스 번호가 없는 대상은 409(직접 발송 안내)', async () => {

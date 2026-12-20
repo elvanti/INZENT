@@ -42,7 +42,9 @@ export class TenantFaxVendors {
 
   /** 저장된 설정으로 업체. 같은 설정이면 만든 것(토큰 캐시 포함)을 다시 쓴다 */
   async open(tenantId: string, s: TenantFaxSetting): Promise<FaxVendor> {
-    const hit = this.cache.get(tenantId);
+    // 결과 확인은 기록을 만든 계정(사업자번호·테스트 모드)으로 묻는다: 계정마다 따로 둔다
+    const key = `${tenantId}|${s.corpNum}|${s.testMode}`;
+    const hit = this.cache.get(key);
     if (hit?.stamp === s.updatedAt) return hit.vendor;
     const secretKey = await this.unseal(s.secretSealed);
     const vendor = this.factory({
@@ -52,12 +54,12 @@ export class TenantFaxVendors {
       senderNumber: s.senderNumber,
       test: s.testMode,
     });
-    this.cache.set(tenantId, { stamp: s.updatedAt, vendor });
+    this.cache.set(key, { stamp: s.updatedAt, vendor });
     return vendor;
   }
 
   /** 설정을 지웠거나 바꿨을 때 */
   forget(tenantId: string): void {
-    this.cache.delete(tenantId);
+    for (const k of this.cache.keys()) if (k.startsWith(`${tenantId}|`)) this.cache.delete(k);
   }
 }
