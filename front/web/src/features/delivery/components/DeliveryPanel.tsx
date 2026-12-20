@@ -11,7 +11,7 @@ import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { useStepUp } from '../../security';
 import { useGetClaimDeliveryQuery } from '../api';
 import { canSharePdf, copyText, downloadPdf, sharePdf } from '../browser';
-import { openDeliveryPdf, recordTargetOutcome, sendTargetFax, uploadEvidence } from '../flows';
+import { openDeliveryPdf, recordTargetOutcome, sendTargetFax, unconfirmedFaxOf, uploadEvidence } from '../flows';
 import {
   faxGuideOf,
   faxKeyMissingText,
@@ -212,8 +212,17 @@ function TargetCard({
     if (claimStatus !== 'sending' && !(await ensureStepUp()))
       return setError('팩스를 보내려면 2단계 인증이 필요합니다.');
     setFaxBusy(true);
-    faxReq.current ||= newRequestNo();
     try {
+      // 새로 보내기 전에 다른 창에서 보낸 팩스가 수신 확인 필요(506·517)로 끝났는지 서버에서 다시 본다. 확인 표시는 이 화면에만
+      // 있는 상태라 서버가 막지 못한다: 확인하지 않은 결과가 있으면 보내지 않는다(같은 팩스를 두 번 보내지 않게)
+      if (!faxReq.current) {
+        const pending = await dispatch(unconfirmedFaxOf(claimId, target.claimTargetId));
+        if (pending && pending !== notReceived)
+          return setError(
+            '먼저 보낸 팩스의 수신 여부를 보험사에 확인해 주세요. 받지 못했으면 확인 뒤 다시 보낼 수 있습니다.',
+          );
+      }
+      faxReq.current ||= newRequestNo();
       const r = await dispatch(
         sendTargetFax({
           claimId,

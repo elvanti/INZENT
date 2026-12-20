@@ -6,6 +6,7 @@
 import type { Flow } from '../../state/store';
 import { claimsApi, openEncryptedFile, uploadEncryptedFile } from '../claims';
 import { deliveryApi } from './api';
+import { faxNeedsConfirmation } from './model';
 
 export const openDeliveryPdf = (fileId: string): Flow<Uint8Array> => openEncryptedFile(fileId);
 
@@ -117,5 +118,19 @@ export function sendTargetFax(input: {
       ),
     );
     return { status: r.transmission.status, replayed: r.replayed, vendorResultCode: r.transmission.vendorResultCode };
+  };
+}
+
+/**
+ * 대상의 마지막 기록이 수신 확인이 필요한 팩스 결과(506·517)면 그 기록 id. 서버에서 새로 읽는다(다른 창에서 보낸 결과가 이 화면에
+ * 아직 없을 수 있다). 읽은 결과는 발송 화면 캐시에도 들어가 확인 안내가 바로 뜬다
+ */
+export function unconfirmedFaxOf(claimId: string, targetId: string): Flow<string | null> {
+  return async (dispatch) => {
+    const d = await dispatch(
+      deliveryApi.endpoints.getClaimDelivery.initiate({ claimId }, { forceRefetch: true, subscribe: false }),
+    ).unwrap();
+    const last = d.targets.find((t) => t.claimTargetId === targetId)?.transmissions.at(-1);
+    return last?.channel === 'popbill_fax' && faxNeedsConfirmation(last.vendorResultCode) ? last.id : null;
   };
 }
