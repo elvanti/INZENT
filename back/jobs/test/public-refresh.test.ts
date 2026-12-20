@@ -170,10 +170,10 @@ describe('공공데이터 주간 갱신(0068)', () => {
     expect(JSON.stringify(r)).not.toContain(KEY);
   });
 
-  it('쪽이 겹쳐 와서 중복을 뺀 건수가 알린 전체의 95% 미만이면 바꾸지 않는다', async () => {
+  it('쪽이 앞 쪽과 똑같이 반복되면(다시 받아도 그대로) 바꾸지 않는다', async () => {
     // 1,300건을 알리고 2·3쪽이 1쪽과 같다: 받은 줄은 1,300이지만 고유한 약은 1,100
     const r = await refreshPublicData(pg, deps(fakeVendor({ drugs: 1300, dupPages: [2, 3] })));
-    expect(r.drug_info).toEqual({ status: 'failed', reason: 'drug_incomplete' });
+    expect(r.drug_info).toEqual({ status: 'failed', reason: 'drug_repeated_page' });
     expect(await count('drug_info')).toBe(0);
   });
 

@@ -35,11 +35,15 @@ const RECORDED_AS: Record<FileDataset, string> = {
   drug_info: 'drug_info',
 };
 const BATCH = 2000;
+/** 지금 기본목록의 요양기호 중 새 파일에 있는 비율이 이보다 낮으면 넣지 않는다(주간 갱신과 같은 기준) */
+export const YKIHO_OVERLAP = 0.8;
 
 export type PublicFileReport =
   | { status: 'none' }
   | { status: 'unchanged'; source: string }
   | { status: 'api_newer'; source: string; current: string }
+  /** 기본목록 파일의 요양기호가 지금 자료와 80% 미만으로 겹친다(세부정보·진료과목과 짝이 깨져 넣지 않는다) */
+  | { status: 'ykiho_mismatch'; source: string; overlap: number }
   | ({ status: 'imported'; source: string } & Record<string, number | string>);
 export type PublicFilesReport = Record<FileDataset, PublicFileReport>;
 
@@ -106,18 +110,39 @@ export async function importPublicFiles(db: Sql, dataDir: string): Promise<Publi
   };
 }
 
-async function importOne(db: Sql, dataDir: string, dataset: FileDataset): Promise<PublicFileReport> {
-  const source = latestSource(dataDir, dataset);
-  if (!source) return { status: 'none' };
-  const cur = (
+/** 주간 API 갱신(public-refresh.ts)과 파일 넣기가 같은 자료를 바꿀 때 서로 기다리게 하는 잠금(트랜잭션 끝까지) */
+export const lockDataset = (db: Sql, dataset: string) =>
+  db.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`bz:public-data:${dataset}`]);
+
+async function currentSource(db: Sql, dataset: FileDataset): Promise<string | undefined> {
+  return (
     await db.query<{ source: string }>(`select source from ref.public_file_import where dataset = $1`, [
       RECORDED_AS[dataset],
     ])
-  ).rows[0];
-  if (cur?.source === source) return { status: 'unchanged', source };
+  ).rows[0]?.source;
+}
+
+/** 넣지 않을 이유가 있으면 그 결과, 넣어야 하면 null */
+function skipReason(cur: string | undefined, source: string): PublicFileReport | null {
+  if (cur === source) return { status: 'unchanged', source };
   // 주간 API 갱신이 넣은 자료가 이 파일보다 최근이면 그대로 둔다(배포마다 옛 파일로 되돌리지 않게)
-  if (cur && cur.source.startsWith('api-') && sourceDay(cur.source) >= sourceDay(source))
-    return { status: 'api_newer', source, current: cur.source };
+  if (cur?.startsWith('api-') && sourceDay(cur) >= sourceDay(source))
+    return { status: 'api_newer', source, current: cur };
+  return null;
+}
+
+/** 바꾸는 트랜잭션 안에서 잠그고 다시 본다: 처음 본 뒤 주간 갱신이 더 새 자료를 넣었으면 덮지 않는다 */
+type Guard = () => Promise<PublicFileReport | null>;
+
+async function importOne(db: Sql, dataDir: string, dataset: FileDataset): Promise<PublicFileReport> {
+  const source = latestSource(dataDir, dataset);
+  if (!source) return { status: 'none' };
+  const skip = skipReason(await currentSource(db, dataset), source);
+  if (skip) return skip;
+  const guard: Guard = async () => {
+    await lockDataset(db, RECORDED_AS[dataset]);
+    return skipReason(await currentSource(db, dataset), source);
+  };
   const dir = join(dataDir, PUBLIC_REFERENCE_DIR, source);
   switch (dataset) {
     case 'disease':
@@ -129,13 +154,13 @@ async function importOne(db: Sql, dataDir: string, dataset: FileDataset): Promis
     case 'hira_detail':
       return importDetail(db, dir, source);
     case 'facility':
-      return importFacilities(db, dir, source);
+      return importFacilities(db, dir, source, guard);
     case 'drug_info':
-      return importDrugInfo(db, dir, source);
+      return importDrugInfo(db, dir, source, guard);
   }
 }
 
-async function importFacilities(db: Sql, dir: string, source: string): Promise<PublicFileReport> {
+async function importFacilities(db: Sql, dir: string, source: string, guard: Guard): Promise<PublicFileReport> {
   const read = (kind: 'hospital' | 'pharmacy') =>
     readJsonl(join(dir, `${kind}.jsonl.gz`)).map((r) => ({
       ykiho: str(r.ykiho),
@@ -160,7 +185,20 @@ async function importFacilities(db: Sql, dir: string, source: string): Promise<P
     throw new PublicFilesError(`${source}: 요양기호·이름이 빈 줄이 있다`);
   if (hospital.length < 10_000 || pharmacy.length < 5_000)
     throw new PublicFilesError(`${source}: 병원 ${hospital.length}곳·약국 ${pharmacy.length}곳뿐이다`);
+  let skipped: PublicFileReport | null = null;
   await inTx(db, async () => {
+    skipped = await guard();
+    if (skipped) return;
+    // 세부정보·진료과목 파일은 요양기호로 붙는다. 지금 자료(주간 API 갱신분 포함)와 짝이 깨지는 파일은 넣지 않는다
+    const cur = (await db.query<{ ykiho: string }>('select ykiho from ref.medical_facility')).rows;
+    if (cur.length > 0) {
+      const fresh = new Set([...hospital, ...pharmacy].map((r) => r.ykiho));
+      const overlap = cur.filter((r) => fresh.has(r.ykiho)).length / cur.length;
+      if (overlap < YKIHO_OVERLAP) {
+        skipped = { status: 'ykiho_mismatch', source, overlap: Math.round(overlap * 1000) / 1000 };
+        return;
+      }
+    }
     await db.query('delete from ref.medical_facility');
     for (const rows of [hospital, pharmacy])
       await insertJson(
@@ -172,6 +210,7 @@ async function importFacilities(db: Sql, dir: string, source: string): Promise<P
     await recordImport(db, 'hospital', source, hospital.length);
     await recordImport(db, 'pharmacy', source, pharmacy.length);
   });
+  if (skipped) return skipped;
   return { status: 'imported', source, hospital: hospital.length, pharmacy: pharmacy.length };
 }
 
@@ -231,7 +270,7 @@ async function importDrugs(db: Sql, dir: string, source: string): Promise<Public
   return { status: 'imported', source, drug: rows.length };
 }
 
-async function importDrugInfo(db: Sql, dir: string, source: string): Promise<PublicFileReport> {
+async function importDrugInfo(db: Sql, dir: string, source: string, guard: Guard): Promise<PublicFileReport> {
   const rows = readJsonl(join(dir, 'drug_info.jsonl.gz')).map((r) => ({
     item_seq: str(r.itemSeq),
     name: str(r.name),
@@ -247,7 +286,10 @@ async function importDrugInfo(db: Sql, dir: string, source: string): Promise<Pub
   if (rows.some((r) => !r.item_seq || !r.name)) throw new PublicFilesError(`${source}: 코드·이름이 빈 줄이 있다`);
   // e약은요는 공급 실적이 있는 일반의약품만이라 몇천 건이다
   if (rows.length < 1000) throw new PublicFilesError(`${source}: 약 설명이 ${rows.length}개뿐이다`);
+  let skipped: PublicFileReport | null = null;
   await inTx(db, async () => {
+    skipped = await guard();
+    if (skipped) return;
     await db.query('delete from ref.drug_info');
     await insertJson(
       db,
@@ -257,6 +299,7 @@ async function importDrugInfo(db: Sql, dir: string, source: string): Promise<Pub
     );
     await recordImport(db, 'drug_info', source, rows.length);
   });
+  if (skipped) return skipped;
   return { status: 'imported', source, drug_info: rows.length };
 }
 

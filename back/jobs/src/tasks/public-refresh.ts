@@ -5,7 +5,7 @@
 // 넣은 기록의 source 는 'api-<YYYYMMDD>'(한국 날짜). 배포의 파일 넣기(public-files.ts)는 이보다 오래된 파일을 다시 넣지 않는다.
 // 진료과목·세부정보·질병코드·의약품 목록은 API 로 다 받을 수 없어 계속 파일 자료다.
 import type { Sql } from '../sql.js';
-import { inTx, insertJson } from './public-files.js';
+import { inTx, insertJson, lockDataset, YKIHO_OVERLAP } from './public-files.js';
 
 const HOSPITAL_URL = 'https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList';
 const PHARMACY_URL = 'https://apis.data.go.kr/B551182/pharmacyInfoService/getParmacyBasisList';
@@ -15,8 +15,6 @@ const TRIES = 3;
 const MAX_PAGES = 3000;
 /** 받은 건수가 업체가 말한 전체의 이 비율보다 적으면 덜 받은 것으로 본다 */
 const COMPLETE_RATIO = 0.95;
-/** 지금 DB 의 요양기호 중 새로 받은 목록에 있는 비율이 이보다 낮으면 바꾸지 않는다(세부정보·진료과목 파일과 짝이 깨진다) */
-const YKIHO_OVERLAP = 0.8;
 
 export class PublicDataError extends Error {
   override name = 'PublicDataError';
@@ -25,7 +23,8 @@ export class PublicDataError extends Error {
   }
 }
 
-type Page<T> = { items: T[]; total: number };
+/** page: 업체가 응답에 적은 쪽 번호(없으면 undefined) */
+type Page<T> = { items: T[]; total: number; page?: number };
 export type FacilityRow = {
   ykiho: string;
   kind: 'hospital' | 'pharmacy';
@@ -97,7 +96,7 @@ export function parseFacilityXml(xml: string, kind: 'hospital' | 'pharmacy'): Pa
       };
     })
     .filter((f) => f.ykiho && f.name);
-  return { items, total: Number(tag(xml, 'totalCount')) || items.length };
+  return { items, total: Number(tag(xml, 'totalCount')) || items.length, page: num(tag(xml, 'pageNo')) ?? undefined };
 }
 
 type Raw = Record<string, unknown>;
@@ -138,7 +137,7 @@ export function parseDrugBody(body: string): Page<DrugInfoRow> {
       storage: text(r.depositMethodQesitm),
     }))
     .filter((d) => d.item_seq && d.name);
-  return { items, total: Number(b.totalCount) || items.length };
+  return { items, total: Number(b.totalCount) || items.length, page: num(String(b.pageNo ?? '')) ?? undefined };
 }
 
 /** 연결 실패 원인 이름(오류 메시지에는 요청 주소·인증키가 들 수 있어 쓰지 않는다) */
@@ -189,17 +188,27 @@ async function fetchAll<T>(
   sleep: Required<RefreshDeps>['sleep'],
 ) {
   let size = want;
+  const seen = new Set<string>();
   async function nonEmpty(p: number) {
     for (let attempt = 1; ; attempt++) {
       const result = await page(p, size);
-      if (result.items.length > 0 || (p === 1 && result.total === 0)) return result;
-      if (attempt >= TRIES) throw new PublicDataError(`${what}_incomplete`);
+      // 다른 쪽이 왔거나(쪽 번호가 다름) 이미 받은 줄만 왔으면(앞 쪽 반복) 이 쪽을 다시 받는다. 그대로 두면 이 쪽 자료가 빠져도
+      // 완전성 비율(95%) 안이면 성공으로 바꿔 버린다
+      const wrongPage = result.page !== undefined && result.page !== p;
+      const repeated = p > 1 && result.items.length > 0 && result.items.every((r) => seen.has(key(r)));
+      if (!wrongPage && !repeated && (result.items.length > 0 || (p === 1 && result.total === 0))) {
+        for (const r of result.items) seen.add(key(r));
+        return result;
+      }
+      if (attempt >= TRIES)
+        throw new PublicDataError(`${what}_${wrongPage || repeated ? 'repeated_page' : 'incomplete'}`);
       await sleep(5_000 * attempt);
     }
   }
   let first = await nonEmpty(1);
   if (first.items.length > 0 && first.items.length < Math.min(size, first.total)) {
     size = first.items.length;
+    seen.clear();
     first = await nonEmpty(1);
   }
   const items = [...first.items];
@@ -255,15 +264,16 @@ async function refreshFacilities(db: Sql, d: Required<RefreshDeps>) {
   const hospital = await list('hospital');
   const pharmacy = await list('pharmacy');
   if (hospital.length < 10_000 || pharmacy.length < 5_000) throw new PublicDataError('facility_too_few');
-  // 세부정보·진료과목은 파일 자료라 요양기호로 붙는다. 업체가 요양기호 암호화를 바꿨으면 짝이 깨지므로 바꾸지 않는다
-  const cur = (await db.query<{ ykiho: string }>('select ykiho from ref.medical_facility')).rows;
-  if (cur.length > 0) {
-    const fresh = new Set([...hospital, ...pharmacy].map((r) => r.ykiho));
-    const kept = cur.filter((r) => fresh.has(r.ykiho)).length;
-    if (kept < cur.length * YKIHO_OVERLAP) throw new PublicDataError('facility_ykiho_mismatch');
-  }
   const source = apiSource(d.now());
   await inTx(db, async () => {
+    await lockDataset(db, 'hospital');
+    // 세부정보·진료과목은 파일 자료라 요양기호로 붙는다. 업체가 요양기호 암호화를 바꿨으면 짝이 깨지므로 바꾸지 않는다
+    const cur = (await db.query<{ ykiho: string }>('select ykiho from ref.medical_facility')).rows;
+    if (cur.length > 0) {
+      const fresh = new Set([...hospital, ...pharmacy].map((r) => r.ykiho));
+      const kept = cur.filter((r) => fresh.has(r.ykiho)).length;
+      if (kept < cur.length * YKIHO_OVERLAP) throw new PublicDataError('facility_ykiho_mismatch');
+    }
     await db.query('delete from ref.medical_facility');
     for (const rows of [hospital, pharmacy])
       await insertJson(
@@ -293,6 +303,7 @@ async function refreshDrugInfo(db: Sql, d: Required<RefreshDeps>) {
   if (rows.length < 1000) throw new PublicDataError('drug_too_few');
   const source = apiSource(d.now());
   await inTx(db, async () => {
+    await lockDataset(db, 'drug_info');
     await db.query('delete from ref.drug_info');
     await insertJson(
       db,
