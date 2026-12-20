@@ -17,6 +17,7 @@ export function EventGroup({
   insurerOf,
   statusOf,
   claimed,
+  liveKeys,
   busy,
   onClaim,
   onDismiss,
@@ -26,6 +27,8 @@ export function EventGroup({
   /** 해지·실효 등 정상이 아닌 계약·보장 상태 */
   statusOf: (c: UnclaimedCandidate) => string | undefined;
   claimed: ReadonlySet<string>;
+  /** 지금 있는 실손 외래 후보 key(decisionKeysOf 참고) */
+  liveKeys?: ReadonlySet<string>;
   busy: boolean;
   onClaim: (c: UnclaimedCandidate) => void;
   onDismiss: (c: UnclaimedCandidate) => void;
@@ -74,7 +77,9 @@ export function EventGroup({
                 </span>
               </div>
               {statusOf(c) ? <Badge tone="warning">{statusOf(c)}</Badge> : null}
-              {decisionKeysOf(c).some((k) => claimed.has(k)) ? <Badge tone="success">청구 작성함</Badge> : null}
+              {decisionKeysOf(c, liveKeys).some((k) => claimed.has(k)) ? (
+                <Badge tone="success">청구 작성함</Badge>
+              ) : null}
               <div className={styles.actions}>
                 <Button disabled={busy} onClick={() => onClaim(c)}>
                   청구

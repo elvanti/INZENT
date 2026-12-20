@@ -73,6 +73,13 @@ export function ResultLists({
   const others = result.excluded.filter((x) => x.reason !== 'dismissed');
   const { notInsured } = submission.insurance.skipped;
   const insurerOf = (policyId: string) => policyOf.get(policyId)?.insurerName ?? '';
+  // 엔진의 '해당 없음' 판정과 같은 기준: 지금 있는 실손 외래 후보 key. 옛 key(입원·외래 구분 없음)가 이것과 같으면 외래 결정이라
+  // 같은 날 입원 줄에 "청구 작성함"을 띄우지 않는다
+  const liveKeys = new Set(
+    [...result.candidates, ...result.excluded]
+      .filter((x) => x.standardCode === 'SILSON' && !x.key.endsWith('|inpatient'))
+      .map((x) => x.key),
+  );
   // 진료(사건일·기관)로 묶는다. 묶음 순서는 정렬된 후보에서 처음 나온 순서(기한 임박·금액 순)를 따른다
   const groups = (items: UnclaimedCandidate[]) => {
     const by = new Map<string, UnclaimedCandidate[]>();
@@ -94,6 +101,7 @@ export function ResultLists({
             insurerOf={insurerOf}
             statusOf={lapsedOf}
             claimed={claimed}
+            liveKeys={liveKeys}
             busy={busyKey !== null}
             onClaim={onClaim}
             onDismiss={onDismiss}
