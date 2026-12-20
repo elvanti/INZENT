@@ -10,7 +10,7 @@ import {
   type InsurancePolicy,
 } from '../../coverage-analysis/types.js';
 import { normalizeInsurerName } from '../domain/match-paid.js';
-import { amount, isoDate } from './codef-common.js';
+import { amount, isActiveStatus, isoDate } from './codef-common.js';
 import { clean, isInsured, type CodefCredit4uData } from './codef-credit4u.js';
 
 export interface InsuranceContractRider {
@@ -82,9 +82,7 @@ export interface CoverageStatistic {
 const date = (s: string): string | null => (/^\d{8}$/.test(s) ? isoDate(s) : null);
 const isLifetime = (s: string): boolean => /종신/.test(s);
 const orNull = (s: string | undefined): string | null => (s && s.trim() ? s.trim() : null);
-/** 살아 있는 계약·특약: 정상·유지·계약부활, 보험료만 끝난 납입완료·납입면제. 빈 상태는 정상으로 본다 */
-export const isActiveStatus = (status: string) =>
-  status.trim() === '' || /정상|유지|부활|납입완료|납입면제/.test(status);
+export { isActiveStatus };
 const isRenewal = (...names: string[]) => names.some((n) => n.includes('갱신') && !n.includes('비갱신'));
 
 /**

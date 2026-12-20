@@ -41,10 +41,10 @@ function drop(
 export function applyPaidAndClaims(
   c: DraftCandidate,
   policy: UnclaimedPolicy,
-  input: Pick<UnclaimedInput, 'payments' | 'priorClaims' | 'dismissedKeys'>,
+  input: Pick<UnclaimedInput, 'payments' | 'priorClaims' | 'dismissedKeys'> & { liveKeys?: ReadonlySet<string> },
 ): { candidate: DraftCandidate } | { excluded: ExcludedCandidate } {
   // 저장된 key(옛 형식일 수 있음)로 내야 되돌리기가 그 결정을 지운다
-  const dismissed = decisionKeysOf(c).find((k) => input.dismissedKeys.includes(k));
+  const dismissed = decisionKeysOf(c, input.liveKeys).find((k) => input.dismissedKeys.includes(k));
   if (dismissed !== undefined) return drop(c, 'dismissed', '대상 아님으로 뺀 항목', dismissed);
 
   const insurer = normalizeInsurerName(policy.insurerName);

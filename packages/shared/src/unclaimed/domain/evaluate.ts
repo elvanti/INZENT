@@ -57,10 +57,28 @@ export function decisionKeysOf(
   c: Pick<UnclaimedCandidate, 'key' | 'policyId' | 'riderId' | 'standardCode'> & {
     event: Pick<UnclaimedCandidate['event'], 'date' | 'provider'>;
   },
+  /** 지금 있는 다른 후보 key. 실손 입원의 옛 key 가 같은 날 외래 후보 key 와 같으면 그 결정은 외래 것이다 */
+  liveKeys?: ReadonlySet<string>,
 ): string[] {
   const base = `${c.policyId}|${c.standardCode}|${c.event.date}|${c.event.provider}`;
-  const legacy = c.standardCode === 'SILSON' ? base : `${base}|${c.riderId}`;
-  return legacy === c.key ? [c.key] : [c.key, legacy];
+  const keys = [c.key];
+  const add = (k: string) => {
+    if (!keys.includes(k)) keys.push(k);
+  };
+  if (c.standardCode === 'SILSON') {
+    // 옛 key 는 입원·외래 구분이 없어, 기관 이름에 공백이 없으면 지금 외래 key 와 같다. 같은 날 외래 후보가 있으면
+    // 외래만 '해당 없음'으로 해도 입원까지 빠지므로 입원은 옛 key 로 찾지 않는다(외래가 없으면 옛 입원 결정 그대로)
+    if (!(c.key.endsWith('|inpatient') && liveKeys?.has(base))) add(base);
+    return keys;
+  }
+  add(`${base}|${c.riderId}`);
+  // 같은 제출본을 다시 열면 예전 특약 id 에 제출본 꼬리표(#input:)가 붙는다(tidyPolicies). 꼬리표 전 key 로 저장한 결정도 찾는다
+  const unscoped = c.riderId?.replace(/#input:.*$/, '');
+  if (unscoped && unscoped !== c.riderId) {
+    add(`${c.policyId}|${c.standardCode}|${c.event.date}|${providerKey(c.event.provider)}|${unscoped}`);
+    add(`${base}|${unscoped}`);
+  }
+  return keys;
 }
 
 /** 확인할 것이 하나라도 있으면 확인 필요, 없으면 청구 가능. */
@@ -563,8 +581,13 @@ export function evaluatePolicy(
 
   const injuryRider = policy.riders.find((r) => r.standardCode === 'SIL_01');
   const diseaseRider = policy.riders.find((r) => r.standardCode === 'SIL_03');
+  // 같은 원인 담보가 갱신으로 여러 줄이면(과거·현재 기간) 사고일을 보장하는 줄을 쓴다. 목록 순서로 고르면 과거 줄이 먼저일 때 계약 기간 밖이 된다
+  const riderOn = (code: string, date: string) => {
+    const same = policy.riders.filter((r) => r.standardCode === code);
+    return same.find((r) => !outsideContract(policy, date, r)) ?? same[0];
+  };
   for (const e of silsonEvents) {
-    const rider = e.injury ? injuryRider : diseaseRider;
+    const rider = riderOn(e.injury ? 'SIL_01' : 'SIL_03', e.date);
     if (!rider) {
       // 실손이 아예 없는 계약은 남길 것이 없다. 실손은 있는데 원인 담보가 없을 때만 이유를 남긴다.
       if (injuryRider || diseaseRider) {

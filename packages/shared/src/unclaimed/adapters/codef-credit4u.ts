@@ -2,7 +2,7 @@
 import type { CoverageMatcher } from '../../coverage-analysis/match.js';
 import type { PaidRecord, UnclaimedPolicy } from '../domain/types.js';
 import { normalizeInsurerName } from '../domain/match-paid.js';
-import { amount, isoDate } from './codef-common.js';
+import { amount, isActiveStatus, isoDate } from './codef-common.js';
 
 export interface CodefCredit4uData {
   resFlatRateContractList?: {
@@ -164,9 +164,9 @@ export function clean(input: CodefCredit4uData | null | undefined): CodefCredit4
 /**
  * 정상(유지)이 아닌 상태면 그 값, 아니면 undefined. 내보험다보여 종료일은 만기일이고 해지일은 오지 않는다.
  * 해지·실효 계약도 살아 있던 동안의 사고는 보장되므로 빼지 않고 상태만 달아 둔다. 빈 상태는 유지로 본다.
+ * 살아 있는 상태는 가입내역(isActiveStatus)과 같다: 계약부활·납입완료·납입면제도 유지다(부활한 계약에 예전 실효일을 쓰지 않게).
  */
-const ended = (status: string): string | undefined =>
-  status.trim() === '' || /정상|유지/.test(status) ? undefined : status.trim();
+const ended = (status: string): string | undefined => (isActiveStatus(status) ? undefined : status.trim());
 
 /** 날짜 문자열 → ISO. 종신·빈 값·형식이 다른 값은 null. */
 const dateOrNull = (s: string): string | null => (/^\d{8}$/.test(s) ? isoDate(s) : null);

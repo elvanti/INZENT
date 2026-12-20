@@ -8,3 +8,7 @@ export function amount(s: string): number | null {
   const t = s.replace(/[,\s]/g, '');
   return /^\d+$/.test(t) ? Number(t) : null;
 }
+
+/** 살아 있는 계약·특약 상태: 정상·유지·계약부활, 보험료만 끝난 납입완료·납입면제. 빈 상태는 정상으로 본다(가입내역·미청구 공통) */
+export const isActiveStatus = (status: string) =>
+  status.trim() === '' || /정상|유지|부활|납입완료|납입면제/.test(status);

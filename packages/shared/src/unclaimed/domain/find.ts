@@ -27,7 +27,7 @@ const silsonGroupKey = (c: DraftCandidate): string =>
 function mergeSilsonGroup(
   group: DraftCandidate[],
   policyOf: ReadonlyMap<string, UnclaimedPolicy>,
-  input: UnclaimedInput,
+  input: UnclaimedInput & { liveKeys?: ReadonlySet<string> },
 ): { candidate?: DraftCandidate; excluded: ExcludedCandidate[] } {
   const known = group.filter((c) => c.estimate.amount !== null);
   const pool = known.length > 0 ? known : group;
@@ -140,15 +140,23 @@ export function findUnclaimed(input: UnclaimedInput): UnclaimedResult {
       else cands.push(r.candidate);
     }
   }
+  // 지금 있는 실손 외래 후보 key. 같은 날 입원의 옛 key 가 이것과 같으면 외래 결정이므로 입원에 대지 않는다
+  const liveKeys = new Set(
+    [...silsonGroups.values()]
+      .flat()
+      .filter((c) => c.event.careType !== 'inpatient')
+      .map((c) => c.key),
+  );
+  const silsonInput = { ...input, liveKeys };
   for (const group of silsonGroups.values()) {
     if (group.length === 1) {
       const policy = policyOf.get(group[0]!.policyId)!;
-      const r = applyPaidAndClaims(group[0]!, policy, input);
+      const r = applyPaidAndClaims(group[0]!, policy, silsonInput);
       if ('excluded' in r) excluded.push(r.excluded);
       else cands.push(r.candidate);
       continue;
     }
-    const m = mergeSilsonGroup(group, policyOf, input);
+    const m = mergeSilsonGroup(group, policyOf, silsonInput);
     excluded.push(...m.excluded);
     if (m.candidate) cands.push(m.candidate);
   }

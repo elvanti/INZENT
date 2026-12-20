@@ -181,6 +181,7 @@ export function PoliciesPanel({
           insuredCustomerId: customerId,
           productName: r.productName,
           insurerName: r.insurerName,
+          policyNumber: r.policyNumber,
           premium: r.premium,
           contractDate: r.contractDate,
           endTermCode: r.endTermText ? 'custom' : null,
