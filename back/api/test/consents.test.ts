@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { bearer, encryptFor, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
+import { bearer, encryptFor, orgWithKeyedPlanner, previewSha, startTestApp, type KeyedUser, type TestApp } from './support';
 
 // TASK-044 동의·위임 기록(F06): 근거(서명·증빙 파일) 규칙, 고객용 동의 5종 상태·청구 가능 여부, 철회
 vi.setConfig({ testTimeout: 60_000 });
@@ -34,7 +34,7 @@ beforeAll(async () => {
   await t.pg.query(`insert into ref.claim_template (line, version, status, schema, published_at) values ('non_life', 1, 'published', $1::jsonb, now())`, [tpl]);
   customerId = (await call('POST', '/customers', { fields: { name: '홍길동' } })).json().id;
   const claimId = (await call('POST', '/claims', { line: 'non_life', signMode: 'in_person', insuredName: '홍길동', insuredCustomerId: customerId, accidentType: 'disease', values: { accident_detail_mode: 'attached' } })).json().id;
-  signatureId = (await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: await upload('signature_image'), previewSha256: 'a'.repeat(64), consentDocumentIds: Object.values(docs) })).json().id;
+  signatureId = (await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: await upload('signature_image'), previewSha256: await previewSha(t, claimId), consentDocumentIds: Object.values(docs) })).json().id;
 }, 180_000);
 afterAll(async () => {
   await t?.close();

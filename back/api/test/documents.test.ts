@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createDataKey, encryptField, uuidV7, wrapDek } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { b64, bearer, encryptFor, orgWithKeyedPlanner, setSelfParties, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
+import { b64, bearer, encryptFor, orgWithKeyedPlanner, previewSha, setSelfParties, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
 // TASK-072 저장 쪽: 브라우저가 만든(암호화한) 보험사별 문서를 민감 경로로 등록 → 본문 업로드 → document_ready → 전송 시작
 vi.setConfig({ testTimeout: 60_000 });
@@ -62,7 +62,7 @@ describe('청구 문서 → document_ready → 전송 시작', () => {
     const img = await encryptFor(t, P.fresh, tenantId, P.userId, new Uint8Array(32).fill(1), 7);
     const imgId = (await call('POST', '/files', { purpose: 'signature_image', mime: 'image/png', sizeBytes: 32, cipherBytes: img.envelope.length, sha256Cipher: hex(img.envelope), dataKey: img.dataKey })).json().fileId;
     await t.app.inject({ method: 'PUT', url: `/v1/files/${imgId}/content`, headers: { ...bearer(P.fresh), 'content-type': 'application/octet-stream' }, payload: Buffer.from(img.envelope) });
-    await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: imgId, previewSha256: 'a'.repeat(64) });
+    await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: imgId, previewSha256: await previewSha(t, claimId) });
     const v = (await call('GET', `/claims/${claimId}`)).json().version;
     expect((await call('POST', `/claims/${claimId}/status`, { to: 'signed', version: v })).json().status).toBe('signed');
 

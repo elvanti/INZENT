@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_ACCIDENT_TYPE_LABELS,
   CLAIM_LINE_LABELS,
+  inPersonSignPreview,
   rowsText,
   CLAIM_STATUS_LABELS,
   CLAIM_TARGET_STATUS_LABELS,
@@ -50,6 +51,8 @@ const EDITABLE = ['draft'];
 const LINKABLE = ['draft', 'awaiting_signature'];
 // 전이 표(0007 claim_status_transition): 취소는 작성 중·비대면 대기·서명 완료에서만(전송 중 취소는 전송 화면 몫)
 const CANCELABLE = ['draft', 'awaiting_signature', 'signed'];
+// 전이 표: 서명 대기·서명 완료 → 작성 중(서명 무효·열린 링크 회수)
+const REVERTIBLE = ['awaiting_signature', 'signed'];
 
 export function ClaimDetail({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -58,6 +61,7 @@ export function ClaimDetail({ id }: { id: string }) {
   const [transition] = useTransitionClaimMutation();
   const [remove] = useDeleteClaimMutation();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmDraft, setConfirmDraft] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const template = useMemo(
@@ -79,6 +83,8 @@ export function ClaimDetail({ id }: { id: string }) {
   const c = claim.currentData!;
   const partyList = parties.isError ? undefined : parties.currentData;
   const plan = template && partyList ? claimSignaturePlan(template, c.values, c.accidentType, partyList) : undefined;
+  // 서명 칸이 조건부(예: 친권자)뿐이라 이 청구에 필요한 서명이 없으면 서명 없는 양식처럼 문서 생성으로 간다
+  const needsSignature = hasSigner && !(plan && !plan.conflict && plan.roles.length === 0);
   const canUntact = !!plan && !plan.conflict && plan.roles.length === 1 && plan.roles[0] === 'insured';
   const advance = async () => {
     setBusy(true);
@@ -88,6 +94,19 @@ export function ClaimDetail({ id }: { id: string }) {
       toast.show({ tone: 'danger', title: errorOf(e).message });
     } finally {
       setBusy(false);
+    }
+  };
+  // 서명 대기·서명 완료 청구를 고치려면 작성 중으로 되돌린다(서명 무효·열린 링크 회수는 DB가 한다). 대상·당사자·내용 수정은 작성 중에서만 된다
+  const backToDraft = async () => {
+    setBusy(true);
+    try {
+      await transition({ id: c.id, body: { to: 'draft', version: c.version } }).unwrap();
+      toast.show({ tone: 'success', title: '작성 중으로 되돌렸습니다. 받은 서명은 다시 받아야 합니다.' });
+    } catch (e) {
+      toast.show({ tone: 'danger', title: errorOf(e).message });
+    } finally {
+      setBusy(false);
+      setConfirmDraft(false);
     }
   };
   const cancel = async () => {
@@ -144,7 +163,7 @@ export function ClaimDetail({ id }: { id: string }) {
             {(
               [
                 ['보험 종류', CLAIM_LINE_LABELS[c.line]],
-                ['서명 방식', !hasSigner ? '서명 불필요' : c.signMode === 'untact' ? '비대면' : '대면'],
+                ['서명 방식', !needsSignature ? '서명 불필요' : c.signMode === 'untact' ? '비대면' : '대면'],
                 ['사고 유형', c.accidentType ? CLAIM_ACCIDENT_TYPE_LABELS[c.accidentType] : null],
                 ['사고일', c.accidentDate],
                 // 템플릿에서 빠진 항목(예: 지운 청구 범위)은 영문 키로 보이지 않게 숨긴다
@@ -166,6 +185,11 @@ export function ClaimDetail({ id }: { id: string }) {
               내용 수정
             </Button>
           ) : null}
+          {REVERTIBLE.includes(c.status) ? (
+            <Button variant="secondary" onClick={() => setConfirmDraft(true)}>
+              작성 중으로 되돌리기
+            </Button>
+          ) : null}
         </Panel>
         <PartiesPanel key={`parties-${c.id}`} claimId={c.id} claimStatus={c.status} />
         <TargetsPanel claim={c} />
@@ -176,7 +200,7 @@ export function ClaimDetail({ id }: { id: string }) {
           <Notice tone="danger">청구에 저장된 양식을 읽을 수 없습니다.</Notice>
         ) : (
           <>
-            {!hasSigner && LINKABLE.includes(c.status) ? (
+            {!needsSignature && LINKABLE.includes(c.status) ? (
               <Panel title="문서 생성">
                 <Notice tone="info">이 청구서 양식에는 고객이 서명할 칸이 없어 서명 링크가 필요 없습니다.</Notice>
                 {!c.targets.length ? <Notice tone="warning">청구할 보험사를 먼저 골라 주세요.</Notice> : null}
@@ -190,7 +214,7 @@ export function ClaimDetail({ id }: { id: string }) {
                 청구 내용과 청구 당사자의 동일인 지정이 다릅니다. 수익자 관계를 확인해 주세요.
               </Notice>
             ) : null}
-            {hasSigner ? (
+            {needsSignature ? (
               <SignaturesPanel
                 key={c.id}
                 claim={c}
@@ -199,7 +223,7 @@ export function ClaimDetail({ id }: { id: string }) {
               />
             ) : null}
             <ClaimPdfPanel claim={c} />
-            {hasSigner && c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
+            {needsSignature && c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
               <SigningLinksPanel key={'links-' + c.id} claim={c} canUntact={canUntact} checked={!!plan} />
             ) : null}
           </>
@@ -228,6 +252,22 @@ export function ClaimDetail({ id }: { id: string }) {
             </Button>
             <Button variant="danger" loading={busy} onClick={() => void del()}>
               삭제
+            </Button>
+          </>
+        }
+      />
+      <Dialog
+        open={confirmDraft}
+        onOpenChange={setConfirmDraft}
+        title="작성 중으로 되돌릴까요?"
+        description="받은 서명은 무효가 되고 보낸 서명 링크는 취소됩니다. 보험사·청구 당사자·내용을 고친 뒤 서명을 다시 받아 주세요."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmDraft(false)}>
+              닫기
+            </Button>
+            <Button loading={busy} onClick={() => void backToDraft()}>
+              작성 중으로 되돌리기
             </Button>
           </>
         }
@@ -264,10 +304,10 @@ function RrnNotice({ customerId }: { customerId: string }) {
   );
 }
 
-/** 청구 대상 보험사(최대 3곳). 작성 중·비대면 대기에서만 바꿀 수 있다 */
+/** 청구 대상 보험사(최대 3곳). DB가 작성 중에서만 바꾸게 한다(서명 대기·완료는 작성 중으로 되돌린 뒤) */
 function TargetsPanel({ claim }: { claim: ClaimDetail }) {
   const [setTargets] = useSetClaimTargetsMutation();
-  const editable = LINKABLE.includes(claim.status);
+  const editable = claim.status === 'draft';
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState<number[]>(claim.targets.map((t) => t.insurerId));
   const [error, setError] = useState<ReactNode>(null);
@@ -330,6 +370,8 @@ function TargetsPanel({ claim }: { claim: ClaimDetail }) {
         >
           보험사 고르기
         </Button>
+      ) : REVERTIBLE.includes(claim.status) ? (
+        <p className={page.muted}>보험사를 바꾸려면 위의 ‘작성 중으로 되돌리기’를 먼저 눌러 주세요.</p>
       ) : null}
       {error ? (
         <Notice role="alert" tone="danger">
@@ -488,7 +530,11 @@ function SignaturesPanel({
       setPng(null);
     }
   }, [effectiveRole, role]);
-  const preview = `INZENT 대면 서명\n청구 ${claim.claimNo}번\n피보험자 ${claim.insuredName}\n보험사 ${claim.targets.map((t) => t.insurerName ?? t.insurerId).join(', ')}`;
+  const preview = inPersonSignPreview({
+    claimNo: claim.claimNo,
+    insuredName: claim.insuredName,
+    insurerNames: [...claim.targets].sort((a, b) => a.seq - b.seq).map((t) => t.insurerName ?? String(t.insurerId)),
+  });
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -561,7 +607,10 @@ function SignaturesPanel({
           ) : (
             <Notice tone="info">모든 역할의 서명을 받았습니다.</Notice>
           )}
-          {!availableRoles.length && valid.length ? (
+          {!availableRoles.length && valid.length && !claim.targets.length ? (
+            <Notice tone="warning">청구할 보험사를 고른 뒤 서명 완료로 표시할 수 있습니다.</Notice>
+          ) : null}
+          {!availableRoles.length && valid.length && claim.targets.length ? (
             <Button
               variant="secondary"
               loading={busy}

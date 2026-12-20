@@ -5,3 +5,4 @@ export * from './reclaim.js';
 export * from './export.js';
 export * from './access.js';
 export * from './bulk.js';
+export * from './sign-preview.js';

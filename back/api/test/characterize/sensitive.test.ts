@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createDataKey, encryptField, exportDevicePublicKey, generateDeviceKeyPair, uuidV7, wrapDek } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { totpAt, totpStep } from '@inzent/server-core';
-import { b64, bearer, encryptFor, mailToken, orgWithKeyedPlanner, PW, setSelfParties, startTestApp, unb64, type KeyedUser, type TestApp } from '../support';
+import { b64, bearer, encryptFor, mailToken, orgWithKeyedPlanner, previewSha, PW, setSelfParties, startTestApp, unb64, type KeyedUser, type TestApp } from '../support';
 
 // R02b 특성화(B 묶음): getFileKey·getSignatureStroke·registerClaimDocuments·claimDocumentReady.
 // 핵심(baseline §4): registerClaimDocuments는 tenant tx(DEK 삽입·커밋) → crypto tx(파일·문서 행·audit)로 나뉜다.
@@ -67,7 +67,7 @@ async function signedClaim(who: Who = me()) {
   await call('PUT', `/claims/${id}/targets`, { targets: [{ insurerId: 1 }, { insurerId: 2 }] }, who.token);
   await setSelfParties(t,who.token,id);
   const img = await fileOf('signature_image', new Uint8Array(80).fill(3), true, who);
-  await call('POST', `/claims/${id}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: img.id, previewSha256: 'a'.repeat(64) }, who.token);
+  await call('POST', `/claims/${id}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: img.id, previewSha256: await previewSha(t, id) }, who.token);
   const v = (await call('GET', `/claims/${id}`, undefined, who.token)).json().version;
   expect((await call('POST', `/claims/${id}/status`, { to: 'signed', version: v }, who.token)).json().status).toBe('signed');
   return id;
@@ -125,7 +125,7 @@ beforeAll(async () => {
   fileId = (await fileOf('claim_attachment', new Uint8Array(64).fill(5))).id;
   const img = await fileOf('signature_image', new Uint8Array(80).fill(3));
   const stroke = await encryptField(img.dek, { tenantId, fieldTypeId: 6 }, new TextEncoder().encode('[[0,0,0.5,0]]'));
-  sigId = (await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: img.id, previewSha256: 'a'.repeat(64), strokeEnc: b64(stroke) })).json().id;
+  sigId = (await call('POST', `/claims/${claimId}/signatures`, { partyRole: 'insured', signerName: '홍길동', imageFileId: img.id, previewSha256: await previewSha(t, claimId), strokeEnc: b64(stroke) })).json().id;
 }, 180_000);
 afterAll(async () => {
   await t?.close();

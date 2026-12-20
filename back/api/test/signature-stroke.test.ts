@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { decryptField, encryptField, unwrapDek } from '@inzent/crypto-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { b64, bearer, encryptFor, orgWithKeyedPlanner, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
+import { b64, bearer, encryptFor, orgWithKeyedPlanner, previewSha, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 
 // 대면 서명 획(stroke_enc): 서명 이미지와 같은 DEK·항목 종류 6으로 브라우저가 암호화 → 서버는 헤더만 검사·저장,
 // 읽기는 민감 경로(기기 + 최근 MFA, 소유 planner)로만. 서버·DB에는 평문 없음.
@@ -41,7 +41,7 @@ describe('서명 획 암호화 저장·민감 읽기', () => {
   it('다른 DEK·다른 항목 종류의 획은 400, 맞으면 저장(DB에는 암호문만)', async () => {
     const img = await signatureImage();
     const other = await signatureImage();
-    const base = { partyRole: 'insured', signerName: '홍길동', imageFileId: img.id, previewSha256: 'a'.repeat(64) };
+    const base = { partyRole: 'insured', signerName: '홍길동', imageFileId: img.id, previewSha256: await previewSha(t, claimId) };
     const wrongKey = await encryptField(other.dek, { tenantId, fieldTypeId: 6 }, STROKE);
     expect((await call('POST', `/claims/${claimId}/signatures`, { ...base, strokeEnc: b64(wrongKey) })).json().error.code).toBe('bad_envelope');
     const wrongType = await encryptField(img.dek, { tenantId, fieldTypeId: 7 }, STROKE);

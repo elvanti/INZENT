@@ -6,6 +6,7 @@ import { decryptField, encryptField, unwrapDek, type DataKey } from '@inzent/cry
 import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  addTestTarget,
   b64,
   bearer,
   encryptFor,
@@ -253,6 +254,7 @@ describe('편집 왕복·재서명(0023 commitment)·감사', () => {
 
   it('null이면 민감 값을 지우고(서명 무효, hasSensitiveValues false), 서명 완료(signed) 뒤에는 민감 값 변경이 409 claim_locked', async () => {
     const c = await secretClaim();
+    await addTestTarget(t, c.id);
     await signNow(c.id, c.dek);
     const r = await patch(c.id, c.version, { valuesEnc: null });
     expect(r.statusCode).toBe(200);

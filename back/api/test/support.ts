@@ -1,12 +1,12 @@
 // 통합 테스트 공통: 실제 마이그레이션을 적용한 PGlite + bz_app 권한 DbRunner + 조립한 앱.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { Writable } from 'node:stream';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { loadMigrations, migrate, MIGRATIONS_DIR, type SqlClient } from '@inzent/db';
-import type { Mailer, MailMessage } from '@inzent/shared';
+import { inPersonSignPreview, type Mailer, type MailMessage } from '@inzent/shared';
 import { FakeObjectStore } from '@inzent/shared/fakes';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -302,4 +302,32 @@ export async function setSelfParties(t: TestApp, token: string, claimId: string)
   const saved = await t.app.inject({ method: 'PUT', url, headers, payload: { revision, items } });
   if (saved.statusCode !== 200)
     throw new Error('테스트 청구의 동일인 지정에 실패했습니다. ' + saved.json().error?.code);
+}
+
+/** 대면 서명 화면이 보내는 미리보기 해시(지금 청구 기준). 서버가 같은 글로 대조한다 */
+export async function previewSha(t: TestApp, claimId: string): Promise<string> {
+  const r = (
+    await t.pg.query<{ claim_no: number; insured_name: string; insurers: string[] }>(
+      `select c.claim_no::int as claim_no, c.insured_name,
+         coalesce((select array_agg(coalesce(i.short_name, t.insurer_id::text) order by t.seq)
+           from app.claim_target t left join ref.insurer i on i.id = t.insurer_id where t.claim_id = c.id), '{}') as insurers
+       from app.claim c where c.id = $1`,
+      [claimId],
+    )
+  ).rows[0]!;
+  const text = inPersonSignPreview({ claimNo: r.claim_no, insuredName: r.insured_name, insurerNames: r.insurers });
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+/** 서명 대기·완료 전 대상 보험사 1곳(0086). 테스트용 보험사(id 9001)를 없으면 만든다. draft 청구에만 쓴다 */
+export async function addTestTarget(t: TestApp, claimId: string): Promise<void> {
+  await t.pg.query(
+    "insert into ref.insurer (id, code, name, short_name) values (9001, 'test_target', '가상대상보험', '가상대상') on conflict do nothing",
+  );
+  await t.pg.query(
+    `insert into app.claim_target (tenant_id, claim_id, seq, insurer_id)
+     select c.tenant_id, c.id, 1, 9001 from app.claim c where c.id = $1
+       and not exists (select 1 from app.claim_target x where x.claim_id = c.id)`,
+    [claimId],
+  );
 }

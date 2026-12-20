@@ -127,6 +127,8 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
   const fields: OverlayField[] = [];
   const labels: string[] = [];
   const missing = new Set<string>();
+  /** 원본에 한 번이라도 찍힌 서명자 역할 */
+  const placed = new Set<string>();
   const tables: Table[] = [];
   const byKey = new Map(input.template.fields.map((f) => [f.key, f]));
   const plan = claimSignaturePlan(input.template, input.values, input.accidentType, { items: input.parties });
@@ -143,6 +145,17 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
       workplace: null,
       address: null,
     });
+  // 원본 양식에 친권자 칸이 한쪽(부 또는 모)만 있는데 단독 친권자가 다른 쪽이면 그 칸이 단독 친권자 칸이다
+  // (게시된 보험사 배치 다수가 '법정대리인' 칸을 부 출처로만 잡았다). 공동 친권은 바꾸지 않는다
+  const mapped = new Set(input.fieldMap.map((f) => String((f as { source?: string }).source ?? '').split('.')[1]));
+  const guardianSlot: Record<string, string> = {};
+  for (const [slot, other] of [
+    ['guardian_father', 'guardian_mother'],
+    ['guardian_mother', 'guardian_father'],
+  ] as const)
+    if (mapped.has(slot) && !mapped.has(other) && plan.roles.includes(other) && !plan.roles.includes(slot))
+      guardianSlot[slot] = other;
+  const roleOf = (role: string) => guardianSlot[role] ?? role;
   const partyOf = (role: string): OverlayParty | undefined => {
     const p = parties.get(role);
     return p?.sameAsRole ? (parties.get(p.sameAsRole) ?? p) : p;
@@ -266,10 +279,12 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     const [head, a, b] = it.source.split('.');
     if (it.kind === 'signature') {
       // 같은 사람(sameAsRole, 예: 수익자 = 피보험자)은 그 사람의 서명을 그 칸에도 — 서명 화면도 한 번만 받는다
-      const signer = plan.sources.get(a!);
-      const png = input.signatures[signer ?? a!];
+      const role = roleOf(a!);
+      const signer = plan.sources.get(role);
+      const png = input.signatures[signer ?? role];
       if (!png && signer) missing.add(it.source);
       if (png) {
+        placed.add(signer ?? role);
         const width = it.w ?? 60;
         fields.push({ kind: 'image', page: it.page - 1, x: it.x, y: it.y, width, height: width * 0.4, png });
         labels.push(it.source);
@@ -286,7 +301,7 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
     } else if (head === 'claim') {
       v = a === 'accident_type' ? (input.accidentType ?? null) : datePart(input.writtenDate ?? today(), b);
     } else {
-      v = partyValue(a!, b!);
+      v = partyValue(roleOf(a!), b!);
       if (v === undefined) {
         missing.add(it.source);
         continue;
@@ -313,6 +328,10 @@ export function buildBaseOverlay(input: OverlayInputs): BaseOverlay {
       else pushDigits(it.source, it.page, it.x, it.y, text, size, it.w, it.cells, it.skip);
     } else pushText(it.source, it.page, it.x, it.y, text, size, it.w, it.lines);
   }
+  // 서명 칸이 있는 원본 양식에 필수 친권자 서명이 한 곳도 찍히지 않았으면 빠진 것으로 본다(보호자 서명 없는 미성년 청구서가 준비되지 않게)
+  if (input.fieldMap.some((f) => f.kind === 'signature'))
+    for (const role of plan.roles)
+      if (role.startsWith('guardian_') && !placed.has(role)) missing.add(`party.${role}.signature`);
 
   // 표: 입력 행을 배치 순서대로 첫 번째로 맞는 표의 빈 줄에 한 번만(넘치는 행은 원본에 안 찍힘 — 자체 서식에는 있음)
   const droppedRows: BaseOverlay['droppedRows'] = [];

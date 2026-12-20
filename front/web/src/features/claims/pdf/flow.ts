@@ -180,6 +180,12 @@ export function generateClaimDocuments(shown: ClaimDetail, opts: GenerateOptions
       claimsApi.endpoints.listClaimParties.initiate({ id: claim.id }, { subscribe: false, forceRefetch: true }),
     ).unwrap();
     const partyItems = partyList.items;
+    // 피보험자 당사자 행이 청구의 피보험 고객과 다르면(피보험자를 바꾼 옛 청구) 남의 이름·식별값이 양식에 들어간다
+    const insuredParty = partyItems.find((p) => p.role === 'insured');
+    if (insuredParty?.customerId && claim.insuredCustomerId && insuredParty.customerId !== claim.insuredCustomerId)
+      throw new Error(
+        '청구 당사자의 피보험자가 청구의 피보험자와 다릅니다. 내용 수정에서 청구 당사자를 다시 저장해 주세요.',
+      );
     const plan = claimSignaturePlan(template, claim.values, claim.accidentType, partyList);
     const required = plan.roles.map((role) => live.find((s) => s.partyRole === role && s.method === claim.signMode));
     if (

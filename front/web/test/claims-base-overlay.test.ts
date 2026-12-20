@@ -440,3 +440,45 @@ it('삼성생명 배치의 별도 수익자 서명 세 칸에는 피보험자 �
   expect(complete.fields.filter((f) => f.kind === 'image' && f.png === beneficiary)).toHaveLength(3);
   expect(complete.missing.filter((m) => m.endsWith('.signature'))).toEqual([]);
 });
+
+describe('친권자 칸이 한쪽만 있는 원본 양식', () => {
+  const nonLife = TEMPLATES.find((t) => t.id === 'non_life/v1')!.template;
+  const minorValues = { accident_detail_mode: 'attached', guardian_mode: 'single', guardian_single_relation: 'mother' };
+  const png = (n: number) => new Uint8Array([137, 80, 78, 71, n]);
+  const parties = [
+    party({ name: '가상아동' }),
+    party({ role: 'contractor', sameAsRole: 'insured' }),
+    party({ role: 'beneficiary', sameAsRole: 'insured' }),
+    party({ role: 'guardian_mother', name: '가상모' }),
+  ];
+  const base = {
+    template: nonLife,
+    values: minorValues,
+    accidentType: 'disease',
+    insuredName: '가상아동',
+    parties,
+    signatures: { insured: png(1), guardian_mother: png(2) },
+  };
+
+  it('부 칸만 있으면 단독 친권자(모)의 이름·서명을 그 칸에 찍는다', () => {
+    const r = buildBaseOverlay({
+      ...base,
+      fieldMap: [
+        { source: 'party.insured.signature', kind: 'signature', page: 1, x: 10, y: 10 },
+        { source: 'party.guardian_father.name', kind: 'text', page: 1, x: 20, y: 10 },
+        { source: 'party.guardian_father.signature', kind: 'signature', page: 1, x: 30, y: 10 },
+      ],
+    });
+    expect(r.fields.find((f) => f.x === 20 && f.kind === 'text')).toMatchObject({ text: '가상모' });
+    expect(r.fields.find((f) => f.x === 30 && f.kind === 'image')).toMatchObject({ png: png(2) });
+    expect(r.missing.filter((m) => m.endsWith('.signature'))).toEqual([]);
+  });
+
+  it('친권자 서명을 찍을 칸이 없으면 빠진 서명으로 알린다(문서 준비를 막는다)', () => {
+    const r = buildBaseOverlay({
+      ...base,
+      fieldMap: [{ source: 'party.insured.signature', kind: 'signature', page: 1, x: 10, y: 10 }],
+    });
+    expect(r.missing).toContain('party.guardian_mother.signature');
+  });
+});

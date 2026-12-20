@@ -181,6 +181,7 @@ describe('상태 전이·내용 잠금', () => {
 
   it('내용은 draft에서만: signed에서 values 수정 거부, memo는 허용, draft로 되돌리며 수정은 허용', SLOW, async () => {
     const { id } = await newClaim(planner);
+    await addTarget1(id);
     await setStatus(planner, id, 'signed');
     const upd = (q: ReturnType<typeof sql>) => inTenant(t.db, planner, (tx) => tx.execute(q));
     await expectPgError(upd(sql`update app.claim set values = '{"a":1}' where id = ${id}`), 'P0001');
@@ -201,6 +202,7 @@ describe('상태 전이·내용 잠금', () => {
 
   it('bz_crypto는 소유 planner 본인 청구만 다룬다(owner 컨텍스트로는 0행)', SLOW, async () => {
     const { id } = await newClaim(planner);
+    await addTarget1(id);
     await setStatus(planner, id, 'signed');
     const r = await inTenant(
       t.db,
@@ -216,6 +218,7 @@ describe('상태 전이·내용 잠금', () => {
 describe('서명', () => {
   it('draft로 되돌리면 서명은 무효화(행은 남음)되고 다시 서명할 수 있다', SLOW, async () => {
     const { id } = await newClaim(planner);
+    await addTarget1(id);
     await sign(planner, id);
     await setStatus(planner, id, 'signed');
     await expectPgError(sign(planner, id, 'claimant'), 'P0001'); // signed 상태에서는 서명 추가 불가
@@ -274,6 +277,7 @@ describe('대상·첨부·당사자', () => {
 
   it('첨부 합계 50장, 남의 파일 불가, draft에서만', SLOW, async () => {
     const { id } = await newClaim(planner);
+    await addTarget1(id);
     // 0019 attach_file_once: 같은 청구에 같은 파일은 첨부 1개라, 첨부마다 새 파일(PA·KA 소유)을 만든다
     const newFile = async () =>
       (
@@ -301,6 +305,7 @@ describe('대상·첨부·당사자', () => {
 
   it('당사자: 남의 고객 연결 불가, draft 밖 수정 불가, 암호문 DEK = 청구 소유자', SLOW, async () => {
     const { id } = await newClaim(planner);
+    await addTarget1(id);
     const party = (customer: string | null, enc?: Uint8Array) =>
       inTenant(t.db, planner, (tx) =>
         tx.execute(sql`insert into app.claim_party (tenant_id, claim_id, role, customer_id, name, rrn_enc)
@@ -349,6 +354,7 @@ describe('서명 링크 (D-031)', () => {
 
   it('비대면 대기 청구를 draft로 되돌리면 열린 링크가 회수된다', SLOW, async () => {
     const { id } = await newClaim(planner);
+    await addTarget1(id);
     await link(id, 6);
     await setStatus(planner, id, 'awaiting_signature');
     await setStatus(planner, id, 'draft');

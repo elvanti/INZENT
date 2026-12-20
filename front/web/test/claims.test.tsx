@@ -20,6 +20,8 @@ configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 const CL = '77777777-7777-4777-8777-777777777777';
 const CL2 = '77777777-7777-4777-8777-777777777778';
+// 서명 완료는 대상 보험사가 있어야 한다(0086)
+const ONE_TARGET = [{ seq: 1, insurerId: 1, insurerName: '보험1', status: 'pending', isGroupInsurance: false }];
 const emptyParties = (editable = true): [number, unknown] => [200, { roles: [], items: [], revision: 'r0', editable }];
 const selfParties = (editable = true): [number, unknown] => [
   200,
@@ -315,7 +317,7 @@ describe('대면 서명', () => {
     const { keyPair, publicKey } = await keystore.generate();
     await keystore.save({ userId: 'planner', deviceId: DEV, alg: 'hpke-p256-sha256-aes256gcm', keyPair });
     signedIn(ME(T1));
-    let cur = claim({ signMode: 'in_person' });
+    let cur = claim({ targets: ONE_TARGET, signMode: 'in_person' });
     let sigs: object[] = [];
     let uploaded: Uint8Array | null = null;
     const api = fakeApi({
@@ -326,7 +328,7 @@ describe('대면 서명', () => {
       'POST /v1/files': () => [201, { fileId: '88888888-8888-4888-8888-888888888888', uploadPath: '/v1/files/x/content' }],
       'PUT /v1/files/88888888-8888-4888-8888-888888888888/content': (_b, init) => ((uploaded = new Uint8Array(init.body as ArrayBuffer)), [204, null]),
       [`POST /v1/claims/${CL}/signatures`]: (b) => ((sigs = [{ id: 's1', method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null, ...(b as object) }]), [201, sigs[0]]),
-      [`POST /v1/claims/${CL}/status`]: (b) => ((cur = claim({ signMode: 'in_person', status: (b as { to: string }).to })), [200, cur]),
+      [`POST /v1/claims/${CL}/status`]: (b) => ((cur = claim({ targets: ONE_TARGET, signMode: 'in_person', status: (b as { to: string }).to })), [200, cur]),
     });
     renderApp(`/claims/${CL}`);
     const pad = await screen.findByRole('img', { name: /피보험자 서명 칸/ });
@@ -761,7 +763,7 @@ describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환'
     let sigs: object[] = [];
     const roles = ['insured','contractor','beneficiary'];
     fakeApi({
-      [`GET /v1/claims/${CL}`]: () => [200, claim({ signMode: 'in_person' })],
+      [`GET /v1/claims/${CL}`]: () => [200, claim({ targets: ONE_TARGET, signMode: 'in_person' })],
       [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
       [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: sigs }],
       [`GET /v1/claims/${CL}/attachments`]: () => [200, { items: [], totalPages: 0 }],

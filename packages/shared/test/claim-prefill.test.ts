@@ -231,3 +231,32 @@ describe('리뷰 반영', () => {
   });
 });
 const NOW_D = '2026-01-01T00:00';
+
+describe('별도 수익자 자동 연결', () => {
+  const ADULT = cust('adult', { name: '가상갑', birthDate: '1990-05-06' });
+  const SPOUSE = cust('spouse', { name: '가상배우자' });
+  const parties = [party('insured'), party('beneficiary', { same_as: ['insured'] })];
+  const run = (relations: { customerId: string; relatedCustomerId: string; relationCode: string }[]) =>
+    planClaimPartyPrefill({
+      tenantId: 'T1',
+      parties,
+      insured: ADULT,
+      customers: [ADULT, SPOUSE],
+      relations,
+      separateBeneficiary: true,
+      beneficiaryRelation: 'spouse',
+    });
+
+  it('청구서의 수익자 관계(배우자)로 고객 관계에서 한 명만 찾아지면 그 고객으로 채운다', () => {
+    const r = run([{ customerId: 'adult', relatedCustomerId: 'spouse', relationCode: '배우자' }]);
+    if (!r.ok) throw new Error(r.reason);
+    expect(byRole(r.drafts, 'beneficiary')).toMatchObject({ customerId: 'spouse', name: '가상배우자', sameAsRole: null });
+  });
+
+  it('맞는 관계가 없으면 직접 입력하게 둔다', () => {
+    const r = run([{ customerId: 'adult', relatedCustomerId: 'spouse', relationCode: '지인' }]);
+    if (!r.ok) throw new Error(r.reason);
+    expect(byRole(r.drafts, 'beneficiary')).toBeUndefined();
+    expect(r.notices.some((n) => n.role === 'beneficiary' && n.code === 'needs_input')).toBe(true);
+  });
+});

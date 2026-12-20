@@ -119,6 +119,8 @@ export function claimPartyRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 tenantId: c.tenantId,
                 parties: requirements(c, nowIso()),
                 separateBeneficiary: Boolean(c.values.beneficiary_relation && c.values.beneficiary_relation !== 'self'),
+                beneficiaryRelation:
+                  typeof c.values.beneficiary_relation === 'string' ? c.values.beneficiary_relation : undefined,
                 insured,
                 customers,
                 relations,

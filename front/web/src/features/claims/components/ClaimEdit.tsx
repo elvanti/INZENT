@@ -6,6 +6,7 @@ import {
   CLAIM_INSURER_GROUPS,
   CLAIM_LINE_LABELS,
   SELECTABLE_LINES,
+  deriveClaimPrefillContext,
   type ClaimInsurerGroup,
   type ClaimAccidentType,
   type InsuranceLine,
@@ -128,12 +129,27 @@ function ClaimEditor({ id, preset, query, published }: EditProps & { published: 
   const [customerQ, setCustomerQ] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(preset);
   const selectedCustomer = useRef(customerId);
+  const accountPick = useRef(0);
   useEffect(() => {
     selectedCustomer.current = customerId;
+    accountPick.current += 1;
     return () => {
       selectedCustomer.current = null;
     };
   }, [customerId]);
+  /** 피보험 고객을 바꾸면 이전 고객 계좌로 채운 지급 계좌(은행·예금주·계좌번호)를 비운다(다른 사람 계좌로 청구되지 않게) */
+  const changeCustomer = (next: string | null) => {
+    if (next === customerId) return;
+    setCustomerId(next);
+    setValues((cur) => {
+      if (!('payout_bank' in cur || 'payout_account_holder' in cur || 'payout_account_number' in cur)) return cur;
+      const rest = { ...cur };
+      delete rest.payout_bank;
+      delete rest.payout_account_holder;
+      delete rest.payout_account_number;
+      return rest;
+    });
+  };
   const [insuredName, setInsuredName] = useState('');
   const [signMode, setSignMode] = useState<'in_person' | 'untact'>('in_person');
   const [accidentType, setAccidentType] = useState<ClaimAccidentType | null>(null);
@@ -155,8 +171,21 @@ function ClaimEditor({ id, preset, query, published }: EditProps & { published: 
     { skip: customerQ.trim().length === 0 },
   );
   const presetCustomer = useGetCustomerQuery({ id: preset! }, { skip: !preset || Boolean(id) });
+  // 고른 고객의 생년월일·사고일로 미성년이 정해지면 그 값을 쓴다(서버도 같은 규칙으로 정하고 체크 값보다 앞선다)
+  const insuredCustomer = useGetCustomerQuery({ id: customerId! }, { skip: !customerId });
+  const derivedMinor =
+    customerId && insuredCustomer.data?.id === customerId
+      ? deriveClaimPrefillContext({
+          insuredBirthDate: insuredCustomer.data.birthDate,
+          accidentDate: accidentDate || null,
+          now: new Date().toISOString(),
+        }).insured_is_minor
+      : undefined;
+  const effectiveMinor = derivedMinor ?? minor;
   useEffect(() => {
-    if (presetCustomer.data) setInsuredName(presetCustomer.data.name);
+    // 응답이 늦게 와도 그사이 다른 고객을 골랐으면 이름을 덮어쓰지 않는다
+    if (presetCustomer.data && selectedCustomer.current === presetCustomer.data.id)
+      setInsuredName(presetCustomer.data.name);
   }, [presetCustomer.data]);
   const applyClaim = (c: ClaimDetail, resetSensitive: boolean) => {
     setLine(c.line);
@@ -194,8 +223,8 @@ function ClaimEditor({ id, preset, query, published }: EditProps & { published: 
 
   const entry = existing.data ? pinnedTemplate(existing.data) : latestTemplateOf(line, templates);
   const context = useMemo(
-    () => ({ ...(accidentType ? { accident_type: accidentType } : {}), insured_is_minor: minor }),
-    [accidentType, minor],
+    () => ({ ...(accidentType ? { accident_type: accidentType } : {}), insured_is_minor: effectiveMinor }),
+    [accidentType, effectiveMinor],
   );
   if (id && !existing.data && !existing.isError) return <p role="status">불러오는 중…</p>;
   // 다시 받기만 실패했으면(이전 데이터가 남아 있으면) 폼·오류·다시 시도 버튼을 그대로 둔다
@@ -331,7 +360,7 @@ function ClaimEditor({ id, preset, query, published }: EditProps & { published: 
       insuredName: insuredName.trim(),
       accidentType,
       accidentDate: accidentDate || null,
-      insuredIsMinor: minor,
+      insuredIsMinor: effectiveMinor,
       values: nonSensitiveValues(entry.template, values),
     };
     const sensitive =
@@ -424,7 +453,7 @@ function ClaimEditor({ id, preset, query, published }: EditProps & { published: 
                   : '이름을 입력하면 등록된 고객이 아래에 나옵니다. 고르지 않으면 이름만 저장합니다'
               }
               value={insuredName}
-              onChange={(e) => (setInsuredName(e.target.value), setCustomerId(null), setCustomerQ(e.target.value))}
+              onChange={(e) => (setInsuredName(e.target.value), changeCustomer(null), setCustomerQ(e.target.value))}
             />
             {found.data && customerQ ? (
               <ul className={page.list} aria-label="고객 검색 결과">
@@ -433,7 +462,7 @@ function ClaimEditor({ id, preset, query, published }: EditProps & { published: 
                     <Button
                       variant={c.id === customerId ? 'primary' : 'secondary'}
                       block
-                      onClick={() => (setCustomerId(c.id), setInsuredName(c.name), setCustomerQ(''))}
+                      onClick={() => (changeCustomer(c.id), setInsuredName(c.name), setCustomerQ(''))}
                     >
                       {c.name} {c.rrnMasked ? `· ${c.rrnMasked.slice(0, 6)}` : ''}
                     </Button>
@@ -477,7 +506,13 @@ function ClaimEditor({ id, preset, query, published }: EditProps & { published: 
               value={accidentDate}
               onChange={(e) => setAccidentDate(e.target.value)}
             />
-            <Checkbox label="피보험자가 미성년자입니다" checked={minor} onCheckedChange={setMinor} />
+            <Checkbox
+              label="피보험자가 미성년자입니다"
+              checked={effectiveMinor}
+              onCheckedChange={setMinor}
+              disabled={derivedMinor !== undefined}
+              help={derivedMinor !== undefined ? '등록된 고객의 생년월일과 사고일로 정했습니다' : undefined}
+            />
           </Panel>
           {id && hasSensitive ? (
             <Panel aria-label="민감 항목">
@@ -540,10 +575,12 @@ function ClaimEditor({ id, preset, query, published }: EditProps & { published: 
               onPick={async (accountId) => {
                 setError(null);
                 if (!(await ensureStepUp())) return setError('계좌를 불러오려면 2단계 인증이 필요합니다.');
+                // 마지막으로 누른 계좌만 반영한다(먼저 누른 계좌 응답이 늦게 와도 덮어쓰지 않게)
+                const ticket = ++accountPick.current;
                 try {
                   if (selectedCustomer.current !== customerId) return;
                   const v = await dispatch(readCustomerAccountForPayout(customerId, accountId));
-                  if (selectedCustomer.current !== customerId) return;
+                  if (selectedCustomer.current !== customerId || accountPick.current !== ticket) return;
                   setValues((cur) => ({ ...cur, ...v }));
                 } catch (err) {
                   setError(operationError(err));

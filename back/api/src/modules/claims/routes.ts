@@ -71,8 +71,9 @@ export const OPEN_RECLAIM_STATUSES = [
 
 /** DB 규칙 위반(P0001 트리거)·권한(42501)·제약(23xxx)을 응답으로 */
 /**
- * 미성년 여부(템플릿 조건 insured_is_minor). 클라이언트가 보내면 그 값, 생략하면 당사자 요구사항(claim-parties)과 같은 규칙으로
- * 피보험 고객 생년월일·사고일에서 구하고, 그것도 없으면 저장된 친권 행사 값(미성년일 때만 있음)으로 정한다
+ * 미성년 여부(템플릿 조건 insured_is_minor). 피보험 고객 생년월일·사고일로 정해지면 그 값이 우선이다(클라이언트 값으로
+ * 등록 미성년의 보호자 서명을 빼거나 성인에게 친권 서명을 요구하지 못하게). 정해지지 않을 때만 클라이언트 값,
+ * 그것도 없으면 저장된 친권 행사 값(미성년일 때만 있음)으로 정한다
  */
 async function insuredIsMinor(
   tx: Tx,
@@ -84,7 +85,6 @@ async function insuredIsMinor(
   },
   nowIso: string,
 ): Promise<boolean> {
-  if (b.insuredIsMinor !== undefined) return b.insuredIsMinor;
   const birth = b.insuredCustomerId
     ? (rowsOf<{ d: string | null }>(
         await tx.execute(sql`select birth_date::text as d from app.customer where id = ${b.insuredCustomerId}`),
@@ -95,7 +95,7 @@ async function insuredIsMinor(
     accidentDate: b.accidentDate ?? null,
     now: nowIso,
   });
-  return derived.insured_is_minor ?? b.values?.guardian_mode != null;
+  return derived.insured_is_minor ?? b.insuredIsMinor ?? b.values?.guardian_mode != null;
 }
 
 function mapDbError(e: unknown): never {
@@ -104,6 +104,15 @@ function mapDbError(e: unknown): never {
   const c = pgCause(e).code;
   const m = pgCause(e).message ?? '';
   if (c === 'BZS01') throw new HttpError(409, 'signatures_missing', '필수 당사자마다 서명을 받아 주세요.');
+  if (c === 'BZS02')
+    throw new HttpError(
+      409,
+      'beneficiary_relation_mismatch',
+      '수익자를 따로 지정했으면 수익자 관계를 본인이 아닌 값으로 고쳐 주세요.',
+    );
+  if (c === 'BZS03')
+    throw new HttpError(409, 'guardian_required', '미성년 피보험자는 친권 행사를 정하고 보호자 서명을 받아 주세요.');
+  if (c === 'BZT01') throw new HttpError(409, 'targets_required', '청구할 보험사를 먼저 고르세요.');
   if (c === 'BZR01')
     throw new HttpError(409, 'template_review_required', '바뀐 청구 양식에서 내용을 확인하고 저장해 주세요.');
   if (c === '42501') throw new HttpError(403, 'forbidden', '이 청구를 바꿀 권한이 없습니다.');
@@ -653,7 +662,11 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         return run(req, async (tx) => {
           const cur = await loadClaim(tx, req.params.id);
           if (!cur) throw new HttpError(404, 'not_found', '청구를 찾을 수 없습니다.');
-          const enc = await prepareValuesEnc(tx, req, cur.ownerUserId, b, server);
+          const insuredChanged = (cur.insuredCustomerId ?? null) !== (b.insuredCustomerId ?? null);
+          // 피보험 고객이 바뀌었는데 새 민감 값을 보내지 않았으면 이전 사람의 민감 값(지급 계좌번호 등)을 지운다
+          const enc =
+            (await prepareValuesEnc(tx, req, cur.ownerUserId, b, server)) ??
+            (insuredChanged ? claimValuesEncWrite(null, null) : null);
           // DEK 저장(키 세대 잠금) 뒤에 청구를 잠근다: 파기 잡(0018)과 같은 순서
           const effects = await trackEffects(tx, req.params.id);
           const n = rowsOf<{ id: string }>(
@@ -671,6 +684,10 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               cur.version !== b.version ? 'version_conflict' : 'forbidden',
               cur.version !== b.version ? '다른 곳에서 먼저 수정했습니다.' : '이 청구를 수정할 권한이 없습니다.',
             );
+          // 피보험 고객이 바뀌면 이전 피보험자로 저장한 당사자 행을 지운다. 남겨 두면 새 고객의 서명 링크·문서에 이전 사람이 실린다
+          if (insuredChanged)
+            await tx.execute(sql`delete from app.claim_party where claim_id = ${req.params.id}
+              and (role = 'insured' ${cur.insuredCustomerId ? sql`or customer_id = ${cur.insuredCustomerId}` : sql``})`);
           return { ...(await loadClaim(tx, req.params.id))!, effects: await effects() };
         });
       },

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectPgError, freshDb, REAL_PG, SLOW, type TestDb } from './harness';
 import { ctx, inTenant, KA, KB, OA, PA, SA, SEED_M2, TA } from './fixtures-m2';
 import { encHex, FA, SEED_M3 } from './fixtures-m3';
-import { SEED_M4 } from './fixtures-m4';
+import { INS_NL, SEED_M4 } from './fixtures-m4';
 import { SEED_M5, TPL_NL } from './fixtures-m5';
 
 // D-053 T2-1(FN-058): claim.values_enc 쓰기 경로(0007 assert_dek_owner, 0017 유예 거부)와 0023 서명 commitment(민감 값이 바뀌면 재서명).
@@ -111,6 +111,9 @@ describe('서명 commitment(0023)', () => {
                        values (${TA}, ${id}, 'insured', '김고객', 'in_person', ${FA}, ${new Uint8Array(32).fill(1)}::bytea, ${new Uint8Array(32).fill(9)}::bytea, now())`),
       ),
       '42501',
+    );
+    await inTenant(t.db, planner, (tx) =>
+      tx.execute(sql`insert into app.claim_target (tenant_id, claim_id, seq, insurer_id) values (${TA}, ${id}, 1, ${INS_NL})`),
     );
     await sign(id);
     await inTenant(t.db, planner, (tx) => tx.execute(sql`update app.claim set status = 'signed' where id = ${id}`));

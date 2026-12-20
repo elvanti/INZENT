@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { bearer, encryptFor, mailToken, orgWithKeyedPlanner, PW, startTestApp, type KeyedUser, type TestApp } from './support';
+import { addTestTarget, bearer, encryptFor, mailToken, orgWithKeyedPlanner, PW, startTestApp, type KeyedUser, type TestApp } from './support';
 
 // FN-043: 청구 당사자 저장·자동 채움. 바뀐 행만 쓰고(서명 유지), 다른 사람이 되면 옛 값을 남기지 않는다
 vi.setConfig({ testTimeout: 60_000 });
@@ -278,6 +278,7 @@ describe('청구 당사자', () => {
       expect((await call('GET', `/claims/${c.id}/parties`, tok)).statusCode).toBe(404);
       expect((await put(c.id, rev, items, tok)).statusCode).toBe(404);
     }
+    await addTestTarget(t, c.id);
     expect((await call('POST', `/claims/${c.id}/status`, P.token, { to: 'awaiting_signature', version: c.version })).statusCode).toBe(
       200,
     );

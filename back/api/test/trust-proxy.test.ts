@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
-import { bearer, encryptFor, orgWithKeyedPlanner, PW, startTestApp, type KeyedUser, type TestApp } from './support';
+import { bearer, encryptFor, orgWithKeyedPlanner, previewSha, PW, startTestApp, type KeyedUser, type TestApp } from './support';
 
 const PROXY = '172.30.0.10'; // compose 네트워크의 nginx(신뢰 대역 172.30.0.0/24)
 const OUTSIDER = '203.0.113.9'; // 프록시를 거치지 않은 직접 연결
@@ -122,7 +122,7 @@ describe.each(CASES)('$name', ({ cidrs, remote, xff, want }) => {
       url: `/v1/claims/${claimId}/signatures`,
       ...from,
       headers: { ...bearer(P.fresh), ...headers() },
-      payload: { partyRole: 'insured', signerName: '홍길동', imageFileId: img, previewSha256: 'a'.repeat(64) },
+      payload: { partyRole: 'insured', signerName: '홍길동', imageFileId: img, previewSha256: await previewSha(t, claimId) },
     });
     expect(s.statusCode).toBe(201);
     expect((await one<{ ip: string }>(`select host(ip) ip from app.signature where claim_id = $1`, [claimId])).ip).toBe(want);

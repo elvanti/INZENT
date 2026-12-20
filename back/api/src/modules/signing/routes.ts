@@ -107,6 +107,18 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
                 'insured_birth_date_required',
                 '피보험 고객의 생년월일이 있어야 비대면 확인을 할 수 있습니다.',
               );
+            // 링크 확인은 청구의 피보험 고객 생년월일로 한다. 피보험자 당사자 행이 다른 고객이면 그 사람의 내용에 남이 서명하게 된다
+            const stale = rowsOf<{ n: number }>(
+              await tx.execute(sql`select count(*)::int as n from app.claim_party p join app.claim c on c.id = p.claim_id
+                where p.claim_id = ${req.params.id} and p.role = 'insured' and p.customer_id is not null
+                  and p.customer_id is distinct from c.insured_customer_id`),
+            )[0]!.n;
+            if (stale)
+              throw new HttpError(
+                409,
+                'insured_party_mismatch',
+                '청구 당사자의 피보험자가 청구의 피보험 고객과 다릅니다. 청구 당사자를 다시 저장해 주세요.',
+              );
             // D-031 규칙 1: 새 링크 전에 같은 청구의 시간 지난 열린 링크는 expired, 시도 한도에 닿은 열린 링크는 locked로 남긴다
             await tx.execute(sql`update app.signature_request set status = 'expired'
                                 where claim_id = ${req.params.id} and status in ('pending','opened') and expires_at <= now()`);
@@ -134,6 +146,8 @@ export function signingRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               throw new HttpError(409, 'link_open', '이 청구에 아직 열린 링크가 있습니다. 회수한 뒤 새로 보내 주세요.');
             if ((e as { cause?: { code?: string } }).cause?.code === '42501')
               throw new HttpError(403, 'forbidden', '권한이 없습니다.');
+            if ((e as { cause?: { code?: string } }).cause?.code === 'BZT01')
+              throw new HttpError(409, 'targets_required', '청구할 보험사를 먼저 고르세요.');
             throw e;
           });
         return reply.status(201).send({

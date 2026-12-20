@@ -58,6 +58,12 @@ export interface ClaimPrefillNotice {
 }
 
 const GUARDIAN_RELATION: Partial<Record<Role, string>> = { guardian_father: '부', guardian_mother: '모' };
+/** 청구서 수익자 관계 → 고객 관계 코드(피보험자 기준 상대) */
+const BENEFICIARY_RELATION: Record<string, readonly string[]> = {
+  spouse: ['배우자'],
+  child: ['자녀'],
+  parent: ['부', '모', '부모'],
+};
 const digits = (s: string | null) => (s ? s.replace(/\D/g, '') || null : null);
 
 function draftFrom(role: Role, c: PrefillCustomer, relationCode: string | null): ClaimPartyDraft {
@@ -123,6 +129,8 @@ export function planClaimPartyPrefill(input: {
   assign?: Partial<Record<Role, string>>;
   /** 청구서에서 피보험자와 다른 수익자를 지정한 경우 자동 동일 지정을 하지 않는다. */
   separateBeneficiary?: boolean;
+  /** 청구 값 beneficiary_relation(spouse·child·parent 등). 별도 수익자를 고객 관계에서 찾을 때 쓴다 */
+  beneficiaryRelation?: string;
 }): ClaimPartyPrefillResult {
   const { tenantId, parties, insured, relations, assign = {} } = input;
   const usable = (c: PrefillCustomer | undefined): c is PrefillCustomer =>
@@ -171,6 +179,23 @@ export function planClaimPartyPrefill(input: {
     if (p.same_as.includes('insured') && !(p.role === 'beneficiary' && input.separateBeneficiary)) {
       drafts.push(sameAsDraft(p.role, 'insured'));
       continue;
+    }
+    // 별도 수익자: 청구서의 관계(배우자·자녀·부모)로 고객 관계에서 한 명만 찾아지면 그 고객으로 채운다(주민번호를 고객 기록에서 쓰게)
+    const wanted = p.role === 'beneficiary' ? BENEFICIARY_RELATION[input.beneficiaryRelation ?? ''] : undefined;
+    if (wanted) {
+      const found = [
+        ...new Set(
+          relations
+            .filter(
+              (r) => r.customerId === insured.id && byId.has(r.relatedCustomerId) && wanted.includes(r.relationCode),
+            )
+            .map((r) => r.relatedCustomerId),
+        ),
+      ];
+      if (found.length === 1) {
+        drafts.push(draftFrom(p.role, byId.get(found[0]!)!, relationTo(found[0]!)));
+        continue;
+      }
     }
     notices.push({ role: p.role, code: 'needs_input', message: '이 역할은 직접 입력하거나 고객을 고르세요.' });
   }

@@ -2,7 +2,8 @@
 // DB가 강제(0007): 첨부는 draft에서만·파일 = 청구 소유자 것·살아 있는 첨부 합계 50장·순서 유일, 서명은 draft·awaiting_signature에서만·
 // 이미지 = 청구 소유자 파일·불변(무효화 표시만)·역할당 살아 있는 서명 1개. 비대면 서명은 링크 검증 경로(TASK-075) 전용.
 // 서명 뒤 draft에서 첨부가 바뀌면(추가·삭제·순서 등) DB(0024)가 서명을 무효화하고 열린 서명 링크를 회수한다(D-054).
-import { CLAIM_ATTACHMENT_IMAGE_MODES, CLAIM_ATTACHMENT_KINDS, PARTY_ROLES } from '@inzent/shared';
+import { createHash } from 'node:crypto';
+import { CLAIM_ATTACHMENT_IMAGE_MODES, CLAIM_ATTACHMENT_KINDS, PARTY_ROLES, inPersonSignPreview } from '@inzent/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
@@ -62,6 +63,18 @@ async function listAttachments(tx: Tx, claimId: string) {
     await tx.execute(sql`select id, file_id as "fileId", kind, page_order as "pageOrder", image_mode as "imageMode", page_count as "pageCount",
                                 uploaded_by as "uploadedBy" from app.claim_attachment where claim_id = ${claimId} and deleted_at is null order by page_order`),
   );
+}
+
+/** 지금 청구로 만든 대면 서명 미리보기 글의 SHA-256(hex). 서명 화면이 같은 글을 해시해 보낸다 */
+async function inPersonPreviewSha256(tx: Tx, claimId: string): Promise<string> {
+  const r = rowsOf<{ claimNo: number; insuredName: string; insurers: string[] }>(
+    await tx.execute(sql`select c.claim_no as "claimNo", c.insured_name as "insuredName",
+        coalesce((select array_agg(coalesce(i.short_name, t.insurer_id::text) order by t.seq)
+          from app.claim_target t left join ref.insurer i on i.id = t.insurer_id where t.claim_id = c.id), '{}') as insurers
+      from app.claim c where c.id = ${claimId}`),
+  )[0]!;
+  const text = inPersonSignPreview({ claimNo: r.claimNo, insuredName: r.insuredName, insurerNames: r.insurers });
+  return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
 export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
@@ -379,6 +392,13 @@ export function claimFileRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             throw new HttpError(400, 'bad_file', '서명 이미지로 올린 파일이 아닙니다.');
           if (!(await lockClaim(tx, req.params.id)))
             throw new HttpError(403, 'forbidden', '이 청구에 서명할 권한이 없습니다.');
+          // 서명 화면이 보여 준 미리보기(청구번호·피보험자·보험사)가 지금 청구와 같아야 한다. 화면을 연 뒤 대상을 바꾸면 이전 내용에 한 서명이 된다
+          if ((await inPersonPreviewSha256(tx, req.params.id)) !== b.previewSha256)
+            throw new HttpError(
+              409,
+              'preview_stale',
+              '서명 화면을 연 뒤 청구 내용이 바뀌었습니다. 새로 고친 뒤 다시 서명해 주세요.',
+            );
           const { roles, mode, parties } = await claimSigners(tx, req.params.id, new Date(now()).toISOString());
           if (mode !== 'in_person' || !roles.includes(b.partyRole))
             throw new HttpError(409, 'unexpected_signer', '대면 서명이 필요한 당사자를 확인해 주세요.');
