@@ -15,7 +15,7 @@ import {
   type WrapForDevice,
 } from '../../platform/keystore';
 import { errorOf } from '../../platform/api/errors';
-import { sameSessionOwner, selectSession } from '../../state/sessionSlice';
+import { sameSessionOwner, selectSession, type SessionData } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
 import { claimsApi } from './api';
 import { claimPdfApi } from './pdf/api';
@@ -31,7 +31,10 @@ type PartyRole = AddInPersonSignatureApiArg['body']['partyRole'];
 type FilePurpose =
   'policy_certificate' | 'claim_attachment' | 'consent_evidence' | 'signature_image' | 'unclaimed_decisions';
 
-/** bytes를 담당 설계사 기기 키로 암호화해 파일로 등록하고 암호문을 올린다. 파일 id를 돌려준다 */
+/**
+ * bytes를 담당 설계사 기기 키로 암호화해 파일로 등록하고 암호문을 올린다. 파일 id를 돌려준다.
+ * owner: 호출한 흐름이 시작할 때의 세션(파일을 읽는 동안 조직을 바꿨으면 새 조직에 올리지 않게). 없으면 지금 세션
+ */
 export function uploadEncryptedFile(
   ownerUserId: string,
   purpose: FilePurpose,
@@ -39,9 +42,12 @@ export function uploadEncryptedFile(
   bytes: Uint8Array,
   noKeyMessage: string,
   pageCount?: number,
+  owner?: SessionData,
 ): Flow<string> {
   return async (dispatch, getState) => {
-    const session = selectSession(getState());
+    const session = owner ?? selectSession(getState());
+    if (!sameSessionOwner(session, selectSession(getState())))
+      throw new Error('계정 또는 조직이 변경되어 파일 등록을 중단했습니다.');
     const tenantId = session.me!.activeTenantId!;
     const rk = await dispatch(
       claimsApi.endpoints.recipientKeys.initiate({ ownerUserId }, { subscribe: false, forceRefetch: true }),
@@ -87,7 +93,8 @@ export function uploadAttachment(
   imageMode: 'original' | 'scan',
   replacesAttachmentId?: string,
 ): Flow<void> {
-  return async (dispatch) => {
+  return async (dispatch, getState) => {
+    const owner = selectSession(getState());
     if (!(ATTACHMENT_MIMES as readonly string[]).includes(file.type))
       throw new Error('JPG·PNG 사진 또는 PDF만 올릴 수 있습니다.');
     if (file.size > ATTACHMENT_MAX_BYTES) throw new Error('파일 하나는 20MB까지 올릴 수 있습니다.');
@@ -101,6 +108,7 @@ export function uploadAttachment(
         bytes,
         '담당 설계사의 기기 키가 없어 올릴 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
         pageCount,
+        owner,
       ),
     );
     await dispatch(

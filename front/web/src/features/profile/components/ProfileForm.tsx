@@ -9,6 +9,7 @@ import {
   type GetPlannerProfileApiResponse,
 } from '../api';
 import { shrinkPhoto } from '../browser';
+import { useSameSession } from '../../../state/store';
 import { formatPhone } from '../model/format';
 import styles from './profile.module.css';
 
@@ -27,6 +28,7 @@ export function ProfileForm({ profile }: { profile: GetPlannerProfileApiResponse
     intro: profile.intro ?? '',
   });
   const [specialties, setSpecialties] = useState(profile.specialties);
+  const sameSession = useSameSession();
   const [careers, setCareers] = useState(profile.careers);
   const [keyword, setKeyword] = useState('');
   const [year, setYear] = useState('');
@@ -84,7 +86,11 @@ export function ProfileForm({ profile }: { profile: GetPlannerProfileApiResponse
     if (!file) return;
     setError(null);
     try {
-      await putPhoto({ body: await shrinkPhoto(file) }).unwrap();
+      const same = sameSession();
+      const body = await shrinkPhoto(file);
+      // 줄이는 동안 조직을 바꿨으면 새 조직 토큰으로 이전 조직 화면에서 고른 사진을 저장하지 않는다
+      if (!same()) return;
+      await putPhoto({ body }).unwrap();
     } catch (x) {
       setError(errorOf(x).message);
     }

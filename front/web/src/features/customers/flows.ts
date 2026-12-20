@@ -100,12 +100,12 @@ export function attachCertificate(
   ownerUserId: string,
   file: File,
 ): Flow<void> {
-  return async (dispatch) => {
+  return async (dispatch, getState) => {
+    const owner = selectSession(getState());
     if (!(ATTACHMENT_MIMES as readonly string[]).includes(file.type))
       throw new Error('JPG·PNG 사진 또는 PDF만 올릴 수 있습니다.');
-    // 암호문(봉투)도 서버 상한 안에 들어가야 한다
-    if (file.size === 0 || file.size > ATTACHMENT_MAX_BYTES - 64)
-      throw new Error('20MB보다 작은 파일만 올릴 수 있습니다.');
+    // 서버 상한은 원본 20MB(봉투는 그 위에 따로 허용한다). 청구 첨부와 같은 기준
+    if (file.size === 0 || file.size > ATTACHMENT_MAX_BYTES) throw new Error('파일 하나는 20MB까지 올릴 수 있습니다.');
     const fileId = await dispatch(
       uploadEncryptedFile(
         ownerUserId,
@@ -113,6 +113,8 @@ export function attachCertificate(
         file.type,
         new Uint8Array(await file.arrayBuffer()),
         '담당 설계사의 기기 키가 없어 올릴 수 없습니다. 보안 설정에서 기기를 등록해 주세요.',
+        undefined,
+        owner,
       ),
     );
     await dispatch(

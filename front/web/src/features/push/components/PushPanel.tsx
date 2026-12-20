@@ -16,7 +16,7 @@ import {
   subscribePush,
   unsubscribePush,
 } from '../browser';
-import { useAppSelector } from '../../../state/store';
+import { useAppSelector, useSameSession } from '../../../state/store';
 import styles from './push.module.css';
 
 type State = 'checking' | 'unsupported' | 'denied' | 'off' | 'on';
@@ -34,6 +34,7 @@ function DevicePush({ publicKey }: { publicKey: string }) {
   const [put] = usePutPushSubscriptionMutation();
   const [remove] = useDeletePushSubscriptionMutation();
   const [test] = useSendPushTestMutation();
+  const sameSession = useSameSession();
   const [state, setState] = useState<State>('checking');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
@@ -80,7 +81,11 @@ function DevicePush({ publicKey }: { publicKey: string }) {
   const turnOn = () =>
     run(async () => {
       try {
-        await put({ body: await subscribePush(publicKey) }).unwrap();
+        const same = sameSession();
+        const sub = await subscribePush(publicKey);
+        // 권한·구독을 기다리는 동안 조직을 바꿨으면 이전 조직에서 시작한 등록을 새 조직 토큰으로 보내지 않는다
+        if (!same()) return;
+        await put({ body: sub }).unwrap();
         setState('on');
         setMessage({ tone: 'success', text: '이 기기에서 상담 알림을 받습니다.' });
       } finally {
