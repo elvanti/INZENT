@@ -122,6 +122,8 @@ it('조직 A에서 고른 사진을 줄이는 중 조직 B로 옮기면 저장�
   const upload = await screen.findByLabelText('프로필 사진 올리기');
   fireEvent.change(upload, { target: { files: [new File(['test'], 'org-A.jpg', { type: 'image/jpeg' })] } });
   expect(shrink).toHaveBeenCalledOnce();
+  // 조직 바꾸기는 오른쪽 위 프로필 메뉴 안에 있다
+  fireEvent.click(screen.getByRole('button', { name: /계정 메뉴/ }));
   fireEvent.click(screen.getAllByRole('button', { name: '조직 바꾸기' })[0]!);
   fireEvent.click(await screen.findByRole('button', { name: /가상조직 B/ }));
   await waitFor(() => expect(store.getState().session.me?.activeTenantId).toBe(T2));
@@ -168,6 +170,7 @@ it('기기 구독 대기 중 활성 조직을 바꾸면 이전 조직에서 시�
   renderApp('/my?tab=schedule');
   fireEvent.click(await screen.findByRole('button', { name: '이 기기에서 알림 켜기' }));
   await waitFor(() => expect(b.pushManager.subscribe).toHaveBeenCalledOnce());
+  fireEvent.click(await screen.findByRole('button', { name: /계정 메뉴/ }));
   fireEvent.click(await screen.findByRole('button', { name: '조직 바꾸기' }));
   fireEvent.click(await screen.findByRole('button', { name: '가상 조직 나 · 설계사' }));
   await waitFor(() => expect(store.getState().session.me?.activeTenantId).toBe(T2));
