@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import QRCode from 'qrcode';
 import { Badge, Button, MaskedText, Notice, Panel, QrCode, TextField } from '@inzent/ui';
@@ -18,10 +18,11 @@ import styles from './security.module.css';
 const toDataUrl = (t: string) => QRCode.toDataURL(t, { margin: 1, width: 192 });
 
 /** 보안 설정: 2단계 인증(TOTP) 등록·복구 코드, 이 기기의 암호 키 등록. 둘 다 있어야 고객 민감 정보를 다룰 수 있다 */
-export function SecurityPanel() {
+export function SecurityPanel({ extra }: { extra?: ReactNode } = {}) {
   return (
     <div className={page.stack}>
       <TotpSection />
+      {extra}
       <DeviceSection />
       <KeyLossPanel />
       <Panel as="nav" aria-label="기기·키 관리">

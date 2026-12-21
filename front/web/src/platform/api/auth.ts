@@ -39,6 +39,23 @@ export interface DeviceInfo {
   status: string;
 }
 export type LoginResponse = TokenResponse | { mfaRequired: true; mfaToken: string };
+/** 소셜 로그인 업체(서버 adapters/oauth OAUTH_PROVIDERS) */
+export type OAuthProvider = 'naver' | 'kakao' | 'google';
+/** 연동이 없으면 가입 화면을 채울 정보. emailTaken 이면 그 이메일 계정으로 로그인한 뒤 연동하게 안내한다 */
+export interface OAuthSignupInfo {
+  signupRequired: true;
+  signupToken: string;
+  email: string | null;
+  name: string | null;
+  emailTaken: boolean;
+}
+export type OAuthLoginResponse = LoginResponse | OAuthSignupInfo;
+export interface OAuthIdentity {
+  provider: OAuthProvider;
+  email: string | null;
+  linkedAt: string;
+}
+type OAuthCallback = { code: string; state: string };
 
 export interface AuthTransport {
   baseUrl: string;
@@ -72,10 +89,10 @@ export function createAuthApi(t: AuthTransport) {
     return body as T;
   }
   return {
-    signup: (b: { email: string; password: string; name: string }) =>
+    signup: (b: { email: string; password: string; name: string; oauthToken?: string }) =>
       call<{ userId: string; tenantId: string }>('/auth/signup', { body: b }),
     /** 조직 만들기 가입: 가입자 = 대표자, 조직 코드가 생긴다 */
-    signupOrg: (b: { email: string; password: string; name: string; orgName: string }) =>
+    signupOrg: (b: { email: string; password: string; name: string; orgName: string; oauthToken?: string }) =>
       call<{ userId: string; tenantId: string; joinCode: string }>('/auth/signup/org', { body: b }),
     /** 조직 참여 가입: 승인 대기로만 들어간다 */
     signupJoin: (b: {
@@ -85,11 +102,24 @@ export function createAuthApi(t: AuthTransport) {
       code: string;
       teamId?: string | null;
       parentUserId?: string | null;
+      oauthToken?: string;
     }) => call<{ userId: string; tenantId: string }>('/auth/signup/join', { body: b }),
     login: (b: { email: string; password: string }) => call<LoginResponse>('/auth/login', { body: b }),
     loginMfa: (b: { mfaToken: string; code?: string; recoveryCode?: string }) =>
       call<TokenResponse>('/auth/login/mfa', { body: b }),
     refresh: () => call<TokenResponse & { userId: string; activeTenantId: string | null }>('/auth/refresh'),
+    /** 소셜 로그인: 켜진 업체, 업체로 갈 주소(로그인·연동), 돌아온 code·state 로 마치기, 연동 목록·해제 */
+    oauthProviders: () => call<{ providers: OAuthProvider[] }>('/auth/oauth/providers', { method: 'GET' }),
+    oauthStart: (p: OAuthProvider) => call<{ url: string }>(`/auth/oauth/${p}/start`),
+    oauthLinkStart: (token: string, p: OAuthProvider) =>
+      call<{ url: string }>(`/auth/oauth/${p}/link/start`, { token }),
+    oauthLogin: (p: OAuthProvider, b: OAuthCallback) => call<OAuthLoginResponse>(`/auth/oauth/${p}/login`, { body: b }),
+    oauthLink: (token: string, p: OAuthProvider, b: OAuthCallback) =>
+      call<null>(`/auth/oauth/${p}/link`, { token, body: b }),
+    oauthIdentities: (token: string) =>
+      call<{ items: OAuthIdentity[] }>('/auth/oauth/identities', { method: 'GET', token }),
+    oauthUnlink: (token: string, p: OAuthProvider) =>
+      call<null>(`/auth/oauth/identities/${p}`, { method: 'DELETE', token }),
     logout: () => call<null>('/auth/logout'),
     me: (token: string) => call<Me>('/me', { method: 'GET', token }),
     switchTenant: (token: string, tenantId: string) =>

@@ -35,6 +35,14 @@ export const NO_REAUTH: ReadonlySet<string> = new Set([
   'totpConfirm',
   'totpStepUp',
   'acceptInvitation',
+  // 소셜 로그인(0089): 업체 code·state 로 토큰 발급·연동, 목록·해제도 /v1/auth/ 아래라 같이 둔다
+  'oauthProviders',
+  'oauthStart',
+  'oauthLinkStart',
+  'oauthLogin',
+  'oauthLink',
+  'oauthIdentities',
+  'oauthUnlink',
   // 기기 분실 선언·취소 메일 링크(토큰 검증)
   'declareKeyLoss',
   'cancelKeyLossByLink',

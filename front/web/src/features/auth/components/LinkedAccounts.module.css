@@ -1,0 +1,28 @@
+/* 보안 설정의 소셜 로그인 연동 목록: 업체 이름 · 상태(이메일) · 버튼 */
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-width-1) solid var(--color-border-secondary);
+}
+.row {
+  display: grid;
+  grid-template-columns: calc(var(--unit-48) * 2) 1fr auto;
+  align-items: center;
+  gap: var(--gap-8);
+  min-height: var(--size-tap-min);
+  border-bottom: var(--border-width-1) solid var(--color-border-secondary);
+}
+.name {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-primary);
+}
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+  min-width: 0;
+}

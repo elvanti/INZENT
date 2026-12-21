@@ -192,6 +192,16 @@ const Env = z
     BZ_CODEF_PUBLIC_KEY: z.string().min(1).optional(),
     BZ_CODEF_ENV: z.enum(['demo', 'prod']).default('demo'),
     /**
+     * 소셜 로그인(0089). 업체마다 클라이언트 ID·비밀을 둘 다 주면 그 업체 버튼이 켜진다. 업체 콘솔의 돌아올 주소(redirect URI)는
+     * <BZ_WEB_BASE_URL>/auth/callback/<naver|kakao|google> 로 등록한다. 카카오는 콘솔에서 Client Secret 을 켜고 그 값을 준다
+     */
+    BZ_OAUTH_NAVER_CLIENT_ID: z.string().min(1).optional(),
+    BZ_OAUTH_NAVER_CLIENT_SECRET: z.string().min(1).optional(),
+    BZ_OAUTH_KAKAO_CLIENT_ID: z.string().min(1).optional(),
+    BZ_OAUTH_KAKAO_CLIENT_SECRET: z.string().min(1).optional(),
+    BZ_OAUTH_GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    BZ_OAUTH_GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    /**
      * 상담 일정 알림(웹 푸시, 0080). VAPID 키 한 쌍(base64url, 공개 65바이트·비밀 32바이트)과 연락처(mailto: 또는 https:).
      * 셋 다 주거나 셋 다 비운다. 비우면 알림만 꺼진다. 키를 바꾸면 브라우저 구독이 모두 무효가 되어 다시 켜야 한다
      */
@@ -362,6 +372,13 @@ const Env = z
         message:
           'BZ_CODEF_CLIENT_ID·BZ_CODEF_CLIENT_SECRET 는 둘 다 주거나 둘 다 비운다(BZ_CODEF_PUBLIC_KEY 는 그 둘과 함께만)',
       });
+    for (const p of ['NAVER', 'KAKAO', 'GOOGLE'] as const)
+      if (!e[`BZ_OAUTH_${p}_CLIENT_ID`] !== !e[`BZ_OAUTH_${p}_CLIENT_SECRET`])
+        ctx.addIssue({
+          code: 'custom',
+          path: [`BZ_OAUTH_${p}_CLIENT_ID`],
+          message: `BZ_OAUTH_${p}_CLIENT_ID·BZ_OAUTH_${p}_CLIENT_SECRET 는 둘 다 주거나 둘 다 비운다`,
+        });
     if (e.BZ_DEV_SEED === '1' && e.BZ_DEV_PGLITE !== '1')
       ctx.addIssue({
         code: 'custom',
@@ -396,6 +413,9 @@ const SECRET_KEYS = [
   'BZ_CODEF_CLIENT_ID',
   'BZ_CODEF_CLIENT_SECRET',
   'BZ_WEB_PUSH_PRIVATE_KEY',
+  'BZ_OAUTH_NAVER_CLIENT_SECRET',
+  'BZ_OAUTH_KAKAO_CLIENT_SECRET',
+  'BZ_OAUTH_GOOGLE_CLIENT_SECRET',
 ] as const;
 
 /** api 가 읽는 env 이름 전부(스키마 + 비밀 `_FILE` + 거부용 마이그레이터). tooling/compose 검사가 compose env 키와 대조한다 */

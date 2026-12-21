@@ -64,6 +64,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50
+                  },
+                  "oauthToken": {
+                    "type": "string",
+                    "maxLength": 4096
                   }
                 },
                 "required": ["email", "password", "name"]
@@ -125,6 +129,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50
+                  },
+                  "oauthToken": {
+                    "type": "string",
+                    "maxLength": 4096
                   },
                   "orgName": {
                     "type": "string",
@@ -194,6 +202,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50
+                  },
+                  "oauthToken": {
+                    "type": "string",
+                    "maxLength": 4096
                   },
                   "code": {
                     "type": "string",
@@ -668,6 +680,321 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/providers": {
+      "get": {
+        "operationId": "oauthProviders",
+        "tags": ["auth"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["naver", "kakao", "google"]
+                      }
+                    }
+                  },
+                  "required": ["providers"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/{provider}/start": {
+      "post": {
+        "operationId": "oauthStart",
+        "tags": ["auth"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["naver", "kakao", "google"]
+            },
+            "in": "path",
+            "name": "provider",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["url"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/{provider}/link/start": {
+      "post": {
+        "operationId": "oauthLinkStart",
+        "tags": ["auth"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["naver", "kakao", "google"]
+            },
+            "in": "path",
+            "name": "provider",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["url"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/{provider}/login": {
+      "post": {
+        "operationId": "oauthLogin",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "state": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": ["code", "state"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["naver", "kakao", "google"]
+            },
+            "in": "path",
+            "name": "provider",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": {
+                          "type": "string"
+                        },
+                        "expiresIn": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["accessToken", "expiresIn"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "mfaRequired": {
+                          "type": "boolean",
+                          "enum": [true]
+                        },
+                        "mfaToken": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["mfaRequired", "mfaToken"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "signupRequired": {
+                          "type": "boolean",
+                          "enum": [true]
+                        },
+                        "signupToken": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": ["string", "null"]
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        },
+                        "emailTaken": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["signupRequired", "signupToken", "email", "name", "emailTaken"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/{provider}/link": {
+      "post": {
+        "operationId": "oauthLink",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "state": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": ["code", "state"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["naver", "kakao", "google"]
+            },
+            "in": "path",
+            "name": "provider",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/identities": {
+      "get": {
+        "operationId": "oauthIdentities",
+        "tags": ["auth"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "enum": ["naver", "kakao", "google"]
+                          },
+                          "email": {
+                            "type": ["string", "null"]
+                          },
+                          "linkedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["provider", "email", "linkedAt"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/identities/{provider}": {
+      "delete": {
+        "operationId": "oauthUnlink",
+        "tags": ["auth"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["naver", "kakao", "google"]
+            },
+            "in": "path",
+            "name": "provider",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
           }
         }
       }

@@ -50,7 +50,10 @@ export type AuditAction =
   | 'team_change'
   | 'team_lead_appoint'
   | 'member_place'
-  | 'officer_change';
+  | 'officer_change'
+  // 소셜 로그인 연동(0089)
+  | 'oauth_link'
+  | 'oauth_unlink';
 
 /** meta 허용 키. 값도 코드·역할 이름·행 id 같은 비개인정보만 넣는다(slot·slot_id·new_file_id: FN-057 파일 재입력 닫기). */
 const AUDIT_META_KEYS = [

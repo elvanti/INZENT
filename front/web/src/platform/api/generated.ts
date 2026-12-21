@@ -40,6 +40,27 @@ const injectedRtkApi = api.injectEndpoints({
     acceptInvitation: build.mutation<AcceptInvitationApiResponse, AcceptInvitationApiArg>({
       query: (queryArg) => ({ url: `/v1/auth/invitations/accept`, method: 'POST', body: queryArg.body }),
     }),
+    oauthProviders: build.query<OauthProvidersApiResponse, OauthProvidersApiArg>({
+      query: () => ({ url: `/v1/auth/oauth/providers` }),
+    }),
+    oauthStart: build.mutation<OauthStartApiResponse, OauthStartApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/oauth/${queryArg.provider}/start`, method: 'POST' }),
+    }),
+    oauthLinkStart: build.mutation<OauthLinkStartApiResponse, OauthLinkStartApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/oauth/${queryArg.provider}/link/start`, method: 'POST' }),
+    }),
+    oauthLogin: build.mutation<OauthLoginApiResponse, OauthLoginApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/oauth/${queryArg.provider}/login`, method: 'POST', body: queryArg.body }),
+    }),
+    oauthLink: build.mutation<OauthLinkApiResponse, OauthLinkApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/oauth/${queryArg.provider}/link`, method: 'POST', body: queryArg.body }),
+    }),
+    oauthIdentities: build.query<OauthIdentitiesApiResponse, OauthIdentitiesApiArg>({
+      query: () => ({ url: `/v1/auth/oauth/identities` }),
+    }),
+    oauthUnlink: build.mutation<OauthUnlinkApiResponse, OauthUnlinkApiArg>({
+      query: (queryArg) => ({ url: `/v1/auth/oauth/identities/${queryArg.provider}`, method: 'DELETE' }),
+    }),
     getMe: build.query<GetMeApiResponse, GetMeApiArg>({
       query: () => ({ url: `/v1/me` }),
     }),
@@ -719,6 +740,7 @@ export type SignupApiArg = {
     email: string;
     password: string;
     name: string;
+    oauthToken?: string;
   };
 };
 export type SignupOrgApiResponse = /** status 201 Default Response */ {
@@ -731,6 +753,7 @@ export type SignupOrgApiArg = {
     email: string;
     password: string;
     name: string;
+    oauthToken?: string;
     orgName: string;
   };
 };
@@ -743,6 +766,7 @@ export type SignupJoinApiArg = {
     email: string;
     password: string;
     name: string;
+    oauthToken?: string;
     code: string;
     teamId?: string | null;
     parentUserId?: string | null;
@@ -818,6 +842,65 @@ export type AcceptInvitationApiArg = {
   body: {
     token: string;
   };
+};
+export type OauthProvidersApiResponse = /** status 200 Default Response */ {
+  providers: ('naver' | 'kakao' | 'google')[];
+};
+export type OauthProvidersApiArg = void;
+export type OauthStartApiResponse = /** status 200 Default Response */ {
+  url: string;
+};
+export type OauthStartApiArg = {
+  provider: 'naver' | 'kakao' | 'google';
+};
+export type OauthLinkStartApiResponse = /** status 200 Default Response */ {
+  url: string;
+};
+export type OauthLinkStartApiArg = {
+  provider: 'naver' | 'kakao' | 'google';
+};
+export type OauthLoginApiResponse =
+  | /** status 200 Default Response */ {
+      accessToken: string;
+      expiresIn: number;
+    }
+  | {
+      mfaRequired: true;
+      mfaToken: string;
+    }
+  | {
+      signupRequired: true;
+      signupToken: string;
+      email: string | null;
+      name: string | null;
+      emailTaken: boolean;
+    };
+export type OauthLoginApiArg = {
+  provider: 'naver' | 'kakao' | 'google';
+  body: {
+    code: string;
+    state: string;
+  };
+};
+export type OauthLinkApiResponse = unknown;
+export type OauthLinkApiArg = {
+  provider: 'naver' | 'kakao' | 'google';
+  body: {
+    code: string;
+    state: string;
+  };
+};
+export type OauthIdentitiesApiResponse = /** status 200 Default Response */ {
+  items: {
+    provider: 'naver' | 'kakao' | 'google';
+    email: string | null;
+    linkedAt: string;
+  }[];
+};
+export type OauthIdentitiesApiArg = void;
+export type OauthUnlinkApiResponse = unknown;
+export type OauthUnlinkApiArg = {
+  provider: 'naver' | 'kakao' | 'google';
 };
 export type GetMeApiResponse = /** status 200 Default Response */ {
   user: {

@@ -118,6 +118,8 @@ export async function startTestApp(
     couponTestCharge?: boolean;
     /** 웹 푸시 발송(가짜). 없으면 알림 경로가 503 */
     push?: AuthDeps['push'];
+    /** 소셜 로그인 업체(가짜). 없으면 소셜 로그인 경로가 404 */
+    oauth?: AuthDeps['oauth'];
   } = {},
 ): Promise<TestApp> {
   // pgUrl: 실 PG 동시성 테스트(BZ_PG_URL 이 있을 때만, db-postgres CI 잡)
@@ -147,6 +149,7 @@ export async function startTestApp(
     ...(opts.codef && { codef: opts.codef }),
     ...(opts.couponTestCharge && { couponTestCharge: true }),
     ...(opts.push && { push: opts.push }),
+    ...(opts.oauth && { oauth: opts.oauth }),
     ...(opts.faxVendor && {
       faxVendors: new TenantFaxVendors(new LocalKeyProvider(randomBytes(32)), () => opts.faxVendor!),
     }),

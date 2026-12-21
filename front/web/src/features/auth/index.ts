@@ -6,6 +6,8 @@ export { ForgotPasswordPage } from './ForgotPasswordPage';
 export { ResetPasswordPage } from './ResetPasswordPage';
 export { InvitePage } from './InvitePage';
 export { SelectTenantPage } from './SelectTenantPage';
+export { OAuthCallbackPage } from './OAuthCallbackPage';
+export { LinkedAccountsPanel } from './components/LinkedAccounts';
 export { restoreSession } from './flows';
 export { ROLE_LABELS } from './model/roles';
 export { copyText, joinLinkUrl } from './browser';

@@ -7,7 +7,13 @@ import { fragmentToken } from '../src/features/auth/flows';
 import { useSessionStore } from '../src/state/session';
 
 // TASK-024: 로그인·2단계·가입·조직 선택·재설정·초대·로그아웃 화면 흐름(가짜 API)
-beforeEach(signedOut);
+beforeEach(() => {
+  signedOut();
+  // 최근 로그인 방법(localStorage)이 앞 테스트에서 남아 버튼 이름에 '최근 사용'이 붙지 않게
+  localStorage.clear();
+});
+/** 소셜 로그인 버튼(켜진 업체 목록)은 로그인·가입 화면이 열릴 때마다 받는다 — 흐름 검사에서는 뺀다 */
+const notOAuth = (k: string) => !k.startsWith('GET /v1/auth/oauth/');
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -28,10 +34,11 @@ describe('로그인', () => {
     type(/^비밀번호/, 'correct horse battery');
     fireEvent.click(screen.getByRole('button', { name: '로그인' }));
     expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
-    expect(api.calls.map((c) => c.key).filter((k) => !k.startsWith('GET /v1/customers') && !k.startsWith('GET /v1/claims'))).toEqual(['POST /v1/auth/login', 'GET /v1/me', 'POST /v1/me/active-tenant', 'GET /v1/me']);
-    expect(api.calls[2]!.body).toEqual({ tenantId: T1 });
+    expect(api.calls.map((c) => c.key).filter((k) => notOAuth(k) && !k.startsWith('GET /v1/customers') && !k.startsWith('GET /v1/claims'))).toEqual(['POST /v1/auth/login', 'GET /v1/me', 'POST /v1/me/active-tenant', 'GET /v1/me']);
+    expect(api.calls.find((c) => c.key === 'POST /v1/me/active-tenant')!.body).toEqual({ tenantId: T1 });
     expect(useSessionStore.getState().accessToken).toBe('a1');
-    expect(set).not.toHaveBeenCalled();
+    // 저장소에는 최근 로그인 방법(이름)만 남는다. 토큰·이메일은 남지 않는다
+    expect(set.mock.calls).toEqual([['bz.lastLogin', 'email']]);
   });
 
   it('틀리면 서버 문구, 2단계가 켜져 있으면 코드 입력 → 복구 코드로도', async () => {
@@ -104,7 +111,7 @@ describe('가입·재설정·초대·로그아웃', () => {
     expect(await screen.findByText('p@x.com')).toBeTruthy(); // 확인 단계에 모은 값
     fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
     expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
-    expect(api.calls[0]!.body).toEqual({ name: '김설계', email: 'p@x.com', password: 'correct horse battery' });
+    expect(api.calls.find((c) => c.key === 'POST /v1/auth/signup')!.body).toEqual({ name: '김설계', email: 'p@x.com', password: 'correct horse battery' });
   });
 
   it('가입은 됐는데 로그인이 실패하면 다시 누를 때 로그인만 하고, 그동안 입력은 고칠 수 없다', async () => {
@@ -319,7 +326,7 @@ describe('가입·재설정·초대·로그아웃', () => {
     fireEvent.click(screen.getByRole('button', { name: /계정 메뉴/ }));
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
     expect(await screen.findByRole('heading', { name: 'INZENT 로그인' })).toBeTruthy();
-    expect(api.calls.map((c) => c.key)).toEqual(['POST /v1/auth/logout']);
+    expect(api.calls.map((c) => c.key).filter(notOAuth)).toEqual(['POST /v1/auth/logout']);
     expect(useSessionStore.getState()).toMatchObject({ status: 'anonymous', accessToken: null });
     type(/^이메일/, 'p@x.com');
     type(/^비밀번호/, 'pw');

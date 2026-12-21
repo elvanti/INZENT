@@ -3,17 +3,24 @@ import { Link, Navigate, useLocation } from 'react-router';
 import { AuthCard, Button, Notice, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
+import { RecentBadge, SocialLogin } from './components/SocialLogin';
+import { lastLoginMethod, rememberLoginMethod } from './browser';
+import type { LoginMethod } from './model/oauth';
 import { apiErrorOf, authApi } from '../../platform/api';
 import { selectIsAuthenticated } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';
 
 export function LoginPage() {
   const authed = useAppSelector(selectIsAuthenticated);
-  const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  // 소셜 로그인에서 2단계 인증이 필요하면 그 대기 토큰과 업체(via)를 들고 이 화면으로 온다(OAuthCallbackPage)
+  const nav = useLocation().state as { from?: string; mfaToken?: string; via?: LoginMethod } | null;
+  const from = nav?.from ?? '/';
   const finish = useFinishLogin();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [mfaToken, setMfaToken] = useState<string | null>(nav?.mfaToken ?? null);
+  const [via, setVia] = useState<LoginMethod>(nav?.mfaToken && nav.via ? nav.via : 'email');
+  const last = lastLoginMethod();
   const [code, setCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,10 +42,14 @@ export function LoginPage() {
     e.preventDefault();
     void run(async () => {
       const r = await authApi.login({ email: email.trim(), password });
+      setVia('email');
       if ('mfaRequired' in r) {
         setMfaToken(r.mfaToken);
         setPassword('');
-      } else await finish(r.accessToken, { from });
+      } else {
+        rememberLoginMethod('email');
+        await finish(r.accessToken, { from });
+      }
     });
   };
   const submitMfa = (e: FormEvent) => {
@@ -48,6 +59,7 @@ export function LoginPage() {
       const r = await authApi.loginMfa(
         useRecovery ? { mfaToken: mfaToken!, recoveryCode: c } : { mfaToken: mfaToken!, code: c },
       );
+      rememberLoginMethod(via);
       await finish(r.accessToken, { from });
     });
   };
@@ -123,8 +135,10 @@ export function LoginPage() {
         ) : null}
         <Button type="submit" block size="lg" loading={busy} disabled={!email || !password}>
           로그인
+          {last === 'email' ? <RecentBadge /> : null}
         </Button>
       </form>
+      <SocialLogin from={from} />
     </AuthCard>
   );
 }

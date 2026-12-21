@@ -33,6 +33,7 @@ import { OrganizationService, SignupJoinIn, SignupOrgIn } from '../organization/
 import { pgCause, rowsOf, type Tx } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';
 import { HttpError } from '../../http-error.js';
+import { attachAfterSignup, registerOAuthRoutes, verifySignupToken } from './oauth.js';
 
 const ARGON = { algorithm: 2 as const }; // Argon2id, 라이브러리 기본 비용(m=19456,t=2,p=1, OWASP 최소 권고 이상)
 const Email = z.string().trim().toLowerCase().email().max(254);
@@ -41,6 +42,13 @@ const Code = z.string().regex(/^\d{6}$/);
 const RecoveryCode = z.string().regex(/^[A-Z2-7]{4}-[A-Z2-7]{4}$/);
 const TokenOut = z.object({ accessToken: z.string(), expiresIn: z.number().int() });
 const LoginOut = z.union([TokenOut, z.object({ mfaRequired: z.literal(true), mfaToken: z.string() })]);
+/** 소셜 로그인에서 넘어온 가입(oauth.ts signupToken). 있으면 가입한 계정에 그 소셜 계정을 붙인다 */
+const SignupBase = z.object({
+  email: Email,
+  password: Password,
+  name: z.string().trim().min(1).max(50),
+  oauthToken: z.string().max(4096).optional(),
+});
 
 const INVALID_LOGIN = () => new HttpError(401, 'invalid_credentials', '이메일 또는 비밀번호가 맞지 않습니다.');
 const INVALID_CODE = () => new HttpError(401, 'invalid_code', '인증 코드가 맞지 않습니다.');
@@ -123,6 +131,8 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     mfaMethod: 'totp' | 'recovery_code' | null,
     /** 비밀번호를 확인한 그 행의 계정 표식. 세션을 만든 뒤에도 같아야 한다 */
     stamp: string,
+    /** 감사 기록의 로그인 방법(소셜 로그인이면 oauth_<업체>). 없으면 MFA 방법 또는 password */
+    via?: string,
   ) {
     const rt = newToken();
     const s = await deps.db.anon(async (tx) => {
@@ -136,7 +146,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         actorId: userId,
         entityType: 'auth_session',
         entityId: rows[0]!.session_id,
-        meta: { method: mfaMethod ?? 'password' },
+        meta: { method: via ?? mfaMethod ?? 'password' },
       });
       return rows;
     });
@@ -150,6 +160,16 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
     setRefreshCookie(reply, rt.raw);
     return access({ sub: userId, sid: s[0]!.session_id, mfaAt: mfaMethod ? new Date(now()) : null, amr: mfaMethod });
   }
+
+  /** TOTP 를 켠 계정: 세션 대신 MFA 대기 토큰(비밀번호를 확인한 그 행의 표식을 품는다) */
+  const mfaPending = (userId: string, uat: string) => {
+    const iat = nowSec();
+    return {
+      mfaRequired: true as const,
+      mfaToken: signJwt(deps.jwtSecret, { use: 'mfa', sub: userId, uat, iat, exp: iat + MFA_PENDING_TTL_SEC }),
+    };
+  };
+  const oauthTokenOf = (t: string | undefined) => (t ? verifySignupToken(deps, t, nowSec()) : null);
 
   function assertOrigin(req: FastifyRequest) {
     const origin = req.headers.origin;
@@ -194,12 +214,13 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         schema: {
           operationId: 'signup',
           tags: ['auth'],
-          body: z.object({ email: Email, password: Password, name: z.string().trim().min(1).max(50) }),
+          body: SignupBase,
           response: { 201: z.object({ userId: z.uuid(), tenantId: z.uuid() }) },
         },
       },
       async (req, reply) => {
         enforce(limiter, reply, [{ key: `signup:ip:${ipOf(req)}`, rule: rules.signupPerIp }]);
+        const social = oauthTokenOf(req.body.oauthToken);
         const pw = await argonHash(req.body.password, ARGON);
         try {
           const r = await deps.db.anon(async (tx) =>
@@ -209,6 +230,7 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
               ),
             ),
           );
+          if (social) await attachAfterSignup(deps, req, r[0]!.user_id, social);
           return reply.status(201).send({ userId: r[0]!.user_id, tenantId: r[0]!.tenant_id });
         } catch (e) {
           if ((e as { cause?: { code?: string } }).cause?.code === '23505')
@@ -225,17 +247,18 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         schema: {
           operationId: 'signupOrg',
           tags: ['auth'],
-          body: z
-            .object({ email: Email, password: Password, name: z.string().trim().min(1).max(50) })
-            .extend(SignupOrgIn.shape),
+          body: SignupBase.extend(SignupOrgIn.shape),
           response: { 201: z.object({ userId: z.uuid(), tenantId: z.uuid(), joinCode: z.string() }) },
         },
       },
       async (req, reply) => {
         enforce(limiter, reply, [{ key: `signup:ip:${ipOf(req)}`, rule: rules.signupPerIp }]);
+        const social = oauthTokenOf(req.body.oauthToken);
         const pw = await argonHash(req.body.password, ARGON);
         const b = req.body;
-        return reply.status(201).send(await org.signupOrg(b.email, pw, b.name, b.orgName));
+        const out = await org.signupOrg(b.email, pw, b.name, b.orgName);
+        if (social) await attachAfterSignup(deps, req, out.userId, social);
+        return reply.status(201).send(out);
       },
     );
 
@@ -246,17 +269,17 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         schema: {
           operationId: 'signupJoin',
           tags: ['auth'],
-          body: z
-            .object({ email: Email, password: Password, name: z.string().trim().min(1).max(50) })
-            .extend(SignupJoinIn.shape),
+          body: SignupBase.extend(SignupJoinIn.shape),
           response: { 201: z.object({ userId: z.uuid(), tenantId: z.uuid() }) },
         },
       },
       async (req, reply) => {
         enforce(limiter, reply, [{ key: `join-signup:ip:${ipOf(req)}`, rule: rules.joinSignupPerIp }]);
+        const social = oauthTokenOf(req.body.oauthToken);
         const pw = await argonHash(req.body.password, ARGON);
         const b = req.body;
         const out = await org.signupJoin(req, b.email, pw, b.name, b.code, b.teamId ?? null, b.parentUserId ?? null);
+        if (social) await attachAfterSignup(deps, req, out.userId, social);
         return reply.status(201).send(out);
       },
     );
@@ -296,15 +319,8 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           );
           throw INVALID_LOGIN();
         }
-        if (u.totp_enabled) {
-          const iat = nowSec();
-          // 비밀번호를 확인한 그 행의 표식(따로 읽으면 그 사이 재설정이 끼어 재설정 뒤 표식이 들어간다)
-          const uat = u.account_stamp;
-          return {
-            mfaRequired: true as const,
-            mfaToken: signJwt(deps.jwtSecret, { use: 'mfa', sub: u.user_id, uat, iat, exp: iat + MFA_PENDING_TTL_SEC }),
-          };
-        }
+        // 비밀번호를 확인한 그 행의 표식(따로 읽으면 그 사이 재설정이 끼어 재설정 뒤 표식이 들어간다)
+        if (u.totp_enabled) return mfaPending(u.user_id, u.account_stamp);
         return startSession(req, reply, u.user_id, null, u.account_stamp);
       },
     );
@@ -633,5 +649,19 @@ export function authRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
         }
       },
     );
+
+    registerOAuthRoutes(app, deps, {
+      nowSec,
+      assertOrigin,
+      authed,
+      parseCookie,
+      limit: (req, reply) =>
+        enforce(limiter, reply, [
+          { key: `login:ip:${ipOf(req)}`, rule: rules.loginPerIp },
+          { key: `login:ipblock:${ipBlockOf(ipOf(req))}`, rule: rules.loginPerIpBlock },
+        ]),
+      startSession: (req, reply, userId, stamp, via) => startSession(req, reply, userId, null, stamp, via),
+      mfaPending,
+    });
   };
 }

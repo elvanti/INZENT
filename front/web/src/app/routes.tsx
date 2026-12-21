@@ -2,7 +2,9 @@ import { useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import {
   restoreSession,
+  LinkedAccountsPanel,
   LoginPage,
+  OAuthCallbackPage,
   SignupPage,
   JoinPage,
   ForgotPasswordPage,
@@ -116,6 +118,8 @@ export function AppRoutes() {
       {/* 약관·처리방침·위탁(공개, FN-070) */}
       <Route path="/legal" element={<Navigate to="/legal/planner_terms" replace />} />
       <Route path="/legal/:type" element={<LegalPage />} />
+      {/* 소셜 로그인 업체에서 돌아오는 곳(로그인·연동 모두). 세션 복원을 스스로 기다린다 */}
+      <Route path="/auth/callback/:provider" element={<OAuthCallbackPage />} />
       <Route element={<PublicOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
@@ -156,7 +160,7 @@ export function AppRoutes() {
           <Route path="tools/pharmacy" element={<PharmacySearchPage />} />
           <Route path="tools/caregiver" element={<CaregiverPage />} />
           <Route path="insurers" element={<InsurersPage />} />
-          <Route path="security" element={<SecurityPage />} />
+          <Route path="security" element={<SecurityPage extra={<LinkedAccountsPanel />} />} />
           <Route path="security/devices" element={<DevicesPage />} />
           <Route path="security/devices/add" element={<DeviceAddPage />} />
           <Route path="security/devices/approve" element={<DeviceApprovePage />} />

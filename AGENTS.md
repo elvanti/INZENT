@@ -79,6 +79,7 @@ ESLint(`tooling/eslint`)가 막는 경계:
 - 웹에 외부 스크립트·글꼴·분석 도구·외부 URL을 넣지 않는다(CSP 검사가 빌드를 막는다). 인라인 스크립트·`eval` 금지.
   - 예외: 카카오톡 공유(2026-12-15 사용자 결정). SDK는 받아 둔 사본(`front/web/public/vendor/kakao/kakao-2.8.5.min.js`, 무결성 검사)을 같은 출처에서 읽는다(`front/web/src/platform/kakao.ts`). CSP는 `connect-src https://kapi.kakao.com`(휴대폰 템플릿 확인)·`form-action https://sharer.kakao.com`(PC 팝업) 두 곳만 열고, PC 팝업 때문에 COOP는 `same-origin-allow-popups`, 카카오 도메인 확인 때문에 `Referrer-Policy: strict-origin`이다. 카카오로 보내는 것은 고객 이름 없는 안내문과 링크뿐이다. 다른 카카오 기능(로그인 등)으로 넓히지 않는다. SDK 버전을 올리면 파일 이름·무결성 값·`tooling/csp-check/check.mjs`의 허용 문자열을 같이 바꾼다.
 - access 토큰은 메모리에만 둔다(localStorage 등 영속 저장 금지).
+- 소셜 로그인(네이버·카카오·구글, 2026-12-21 사용자 결정, 0089 `app.user_identity`): 서버가 client secret 으로 코드를 바꾸고 프로필(고유 번호·확인된 이메일·이름)만 한 번 읽는다. 업체 토큰은 저장하지 않는다. 연동이 없으면 가입 화면을 채울 뿐이고 비밀번호는 그대로 필수다. 업체 이메일이 같아도 기존 계정에 자동으로 붙이지 않는다(로그인 뒤 보안 설정에서 연동). TOTP 를 켠 계정은 소셜 로그인도 2단계를 거친다. 업체에서 돌아오는 곳은 웹 `/auth/callback/<업체>`이고, state 는 서명 토큰 + `__Host-oauth` 쿠키 해시로 같은 브라우저만 마친다. 최근 로그인 방법(`bz.lastLogin`)만 localStorage 에 둔다(방법 이름뿐, 토큰·이메일 없음).
 - 테스트·예시 데이터는 가짜 값만 쓴다. 브라우저로 실제 흐름을 점검할 때 주민번호 입력은 사람에게 넘긴다.
 
 ## 6. 테스트

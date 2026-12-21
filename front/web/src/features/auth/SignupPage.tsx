@@ -4,6 +4,10 @@ import { AuthCard, Button, Notice, Stepper } from '@inzent/ui';
 import { normalizeJoinCode } from '@inzent/shared';
 import page from '@inzent/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
+import { SocialLogin } from './components/SocialLogin';
+import { rememberLoginMethod } from './browser';
+import { PROVIDER_LABELS } from './model/oauth';
+import type { OAuthSignupState } from './OAuthCallbackPage';
 import { AccountStep, CodeStep, DoneStep, KindStep, OrgStep, ReviewStep } from './components/SignupSteps';
 import styles from './components/SignupSteps.module.css';
 import {
@@ -31,6 +35,8 @@ export function SignupPage() {
   // 초대 링크 등에서 넘어왔으면 가입 후 그곳으로(초대 수락 화면이 그 조직으로 전환)
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
+  // 소셜 로그인에서 연동된 계정이 없어 넘어왔으면 업체가 알려 준 이름·이메일로 채우고, 가입하면 그 소셜 계정을 붙인다
+  const oauth = (location.state as { oauth?: OAuthSignupState } | null)?.oauth;
   const [params] = useSearchParams();
   const linkCode = normalizeJoinCode(params.get('code') ?? '') ? params.get('code') : null;
   const fromLink = Boolean(linkCode);
@@ -41,6 +47,7 @@ export function SignupPage() {
   const [draft, setDraft] = useState<SignupDraft>(() => ({
     ...emptyDraft({ code: linkCode, teamId: linkCode ? params.get('team') : null }),
     ...(fromInvite ? { kind: 'solo' as const } : {}),
+    ...(oauth ? { name: oauth.name ?? '', email: oauth.email ?? '' } : {}),
   }));
   const steps: StepId[] = fromInvite ? ['account', 'review'] : stepsFor(draft.kind, fromLink);
   const [step, setStep] = useState<StepId>(steps[0]!);
@@ -74,7 +81,12 @@ export function SignupPage() {
   const submit = async () => {
     setBusy(true);
     setError(null);
-    const cred = { name: draft.name.trim(), email: draft.email.trim(), password: draft.password };
+    const cred = {
+      name: draft.name.trim(),
+      email: draft.email.trim(),
+      password: draft.password,
+      ...(oauth ? { oauthToken: oauth.token } : {}),
+    };
     try {
       let tenantId = created?.tenantId;
       if (created) {
@@ -96,6 +108,7 @@ export function SignupPage() {
       if (!created) setCreated({ tenantId });
       const l = await authApi.login({ email: cred.email, password: cred.password });
       if ('mfaRequired' in l) throw new Error('unexpected_mfa'); // 새 계정은 TOTP가 없다
+      rememberLoginMethod(oauth?.provider ?? 'email');
       if (!steps.includes('done')) return await finish(l.accessToken, { preferredTenantId: tenantId, from });
       // 완료 화면(코드·승인 대기 안내)을 보여 준 뒤 [시작하기]로 들어간다. 비밀번호는 더 들고 있지 않는다
       setSignedUp({ token: l.accessToken, tenantId });
@@ -130,6 +143,12 @@ export function SignupPage() {
       }
     >
       <Stepper steps={steps.map((s) => STEP_LABELS[s])} current={steps.indexOf(step)} label="가입 단계" />
+      {oauth && step !== 'done' ? (
+        <Notice tone="info">
+          {PROVIDER_LABELS[oauth.provider]} 계정 정보로 이름·이메일을 채웠습니다. 가입하면 다음부터{' '}
+          {PROVIDER_LABELS[oauth.provider]}로 로그인할 수 있습니다. 비밀번호는 따로 정해 주세요.
+        </Notice>
+      ) : null}
       <h2 ref={heading} tabIndex={-1} className={styles.stepTitle}>
         {STEP_LABELS[step]}
       </h2>
@@ -182,6 +201,9 @@ export function SignupPage() {
           </div>
         )}
       </form>
+      {!oauth && isFirst && !created ? (
+        <SocialLogin from={from} signupPath={`${location.pathname}${location.search}`} verb="가입" showRecent={false} />
+      ) : null}
     </AuthCard>
   );
 }

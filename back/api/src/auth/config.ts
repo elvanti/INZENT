@@ -22,6 +22,13 @@ export interface AuthDeps {
   /** 조직별 팩스 업체(팝빌, 조직 설정의 키). 없으면 팩스 자동 전송·설정이 꺼진다 */
   faxVendors?: import('@inzent/server-core').TenantFaxVendors;
   codef?: import('../adapters/codef/client.js').CodefClient;
+  /** 소셜 로그인 업체(네이버·카카오·구글). 서버에 그 업체 키가 있는 것만 켜진다 */
+  oauth?: Partial<
+    Record<
+      import('../adapters/oauth/providers.js').OAuthProviderId,
+      import('../adapters/oauth/providers.js').OAuthProvider
+    >
+  >;
   /** 웹 푸시 발송(상담 일정 알림, 0080). 서버에 VAPID 키가 없으면 없다(알림 기능이 꺼진다) */
   push?: import('../adapters/web-push/sender.js').PushSender;
   /** 결제 없이 쿠폰을 채우게 하는가(테스트 충전·묶음 시험 결제). 개발·스테이징만 켠다(config couponTestChargeAllowed) */
@@ -41,3 +48,7 @@ export const MFA_PENDING_TTL_SEC = 5 * 60;
 export const REFRESH_COOKIE = '__Host-rt';
 export const REFRESH_MAX_AGE_SEC = 14 * 24 * 60 * 60;
 export const PASSWORD_MIN = 12;
+/** 소셜 로그인: 업체 화면에 머무를 수 있는 시간·가입 화면을 채운 뒤 가입을 마칠 시간 */
+export const OAUTH_STATE_TTL_SEC = 10 * 60;
+export const OAUTH_SIGNUP_TTL_SEC = 30 * 60;
+export const OAUTH_COOKIE = '__Host-oauth';

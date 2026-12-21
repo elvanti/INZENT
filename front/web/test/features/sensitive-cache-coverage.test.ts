@@ -25,6 +25,8 @@ const NOT_SENSITIVE: Record<string, string> = {
   previewJoinCode: '조직 코드 미리보기(조직·팀 이름)',
   listJoinParentCandidates: '참여 화면의 상위자 후보(구성원 이름만)',
   listMyJoinRequests: '본인 참여 신청(조직·팀 이름)',
+  oauthProviders: '켜진 소셜 로그인 업체 이름',
+  oauthIdentities: '본인 소셜 로그인 연동(업체·업체 이메일, 고객 데이터 아님)',
   getOrganization: '조직 정보·조직 코드·대표 목록(고객 데이터 아님)',
   getOrgChart: '조직도(팀·구성원 이름·역할)',
   listJoinRequests: '참여 승인 대기(신청한 직원 이름·이메일, 고객 데이터 아님)',

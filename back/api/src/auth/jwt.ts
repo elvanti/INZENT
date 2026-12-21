@@ -22,7 +22,32 @@ export interface MfaPendingClaims {
   iat: number;
   exp: number;
 }
-export type Claims = AccessClaims | MfaPendingClaims;
+/**
+ * 소셜 로그인 요청(업체로 보내는 state). 같은 브라우저인지는 __Host-oauth 쿠키(원문)와 bnd(그 sha256)로 확인한다.
+ * sub: 연동(link)이면 요청한 사용자, 로그인이면 빈 문자열
+ */
+export interface OAuthStateClaims {
+  use: 'oauth_state';
+  sub: string;
+  prv: string;
+  int: 'login' | 'link';
+  /** 연동이면 요청한 세션(같은 세션에서만 마친다) */
+  sid: string | null;
+  bnd: string;
+  iat: number;
+  exp: number;
+}
+/** 연동 없는 소셜 계정으로 가입할 때: 업체가 확인한 계정. sub = 업체 안의 고유 번호. 가입하면 그 계정에 붙인다 */
+export interface OAuthSignupClaims {
+  use: 'oauth_signup';
+  sub: string;
+  prv: string;
+  em: string | null;
+  nm: string | null;
+  iat: number;
+  exp: number;
+}
+export type Claims = AccessClaims | MfaPendingClaims | OAuthStateClaims | OAuthSignupClaims;
 
 export function signJwt(secret: Uint8Array, claims: Claims): string {
   return signHs256(secret, claims);

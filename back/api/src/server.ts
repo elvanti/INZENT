@@ -2,6 +2,7 @@
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
 import { CODEF_PUBLIC_KEY, codefPublicKeySpki, HttpCodefClient } from './adapters/codef/client.js';
 import { WebPushSender } from './adapters/web-push/sender.js';
+import { HttpOAuthProvider, OAUTH_PROVIDERS } from './adapters/oauth/providers.js';
 import { startReminderLoop } from './modules/push/index.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -232,6 +233,15 @@ export async function startServer(c: Config): Promise<Server> {
           subject: c.BZ_WEB_PUSH_SUBJECT,
         })
       : undefined;
+  // 소셜 로그인: 키가 있는 업체만(config 가 ID·비밀 둘 다 또는 없음을 보장한다)
+  const oauth = Object.fromEntries(
+    OAUTH_PROVIDERS.flatMap((p) => {
+      const k = p.toUpperCase() as 'NAVER' | 'KAKAO' | 'GOOGLE';
+      const clientId = c[`BZ_OAUTH_${k}_CLIENT_ID`];
+      const clientSecret = c[`BZ_OAUTH_${k}_CLIENT_SECRET`];
+      return clientId && clientSecret ? [[p, new HttpOAuthProvider(p, { clientId, clientSecret })]] : [];
+    }),
+  );
   const app = await buildApp({
     logger: loggerOptions({ level: c.BZ_LOG_LEVEL }),
     trustProxyCidrs: c.BZ_TRUST_PROXY_CIDRS,
@@ -257,6 +267,7 @@ export async function startServer(c: Config): Promise<Server> {
             })
           : undefined,
       push,
+      oauth,
       faxVendors: c.BZ_FAX_CRED_KEY ? new TenantFaxVendors(new LocalKeyProvider(c.BZ_FAX_CRED_KEY)) : undefined,
       couponTestCharge: couponTestChargeAllowed(c.BZ_ENV),
       webBaseUrl: c.BZ_WEB_BASE_URL,
