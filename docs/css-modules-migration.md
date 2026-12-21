@@ -28,7 +28,7 @@
 | 1. 토큰 통일 | Figma Variables 기준으로 `tokens.json` 재정의(색·간격·글꼴·모서리·그림자). 옛 `--color-*`·shadcn 변수를 새 이름으로 옮기고, 옮기는 동안만 별칭을 둔다. `check-shadcn-contrast.mjs`를 tokens 기준 대비 검사로 교체 | `pnpm verify:tokens`, 대비 검사 | 대기(Figma Variables) |
 | 2. atoms | Button, TextField·Input, Label, Textarea, Badge, Checkbox, Radio, Separator, Progress를 Figma 기준으로. `front/ui`의 기존 CSS Modules 버전을 고쳐 shadcn 중복을 합친다 | `front/ui/test`(axe 포함) | 대기 |
 | 3. molecules | Popover, Dialog, Command, Calendar·DatePicker, ToggleGroup, Alert와 조립 컴포넌트 9개. page-header는 완료, Panel 추가. Tooltip·메뉴(DropdownMenu)·Table은 CSS Modules 버전이 없어 화면 전환 때 select·안내 문구·공용 table 클래스로 대신했다 | 컴포넌트 테스트 | 일부 완료 |
-| 4. template | AppShell·Sidebar·Topbar에서 shadcn `sidebar` 제거(모바일 시트, 접기 상태, `use-mobile` 재구현). 가장 큰 단계 | `app-shell.test.tsx`, 웹 테스트 | 대기 |
+| 4. template | AppShell·Sidebar·Topbar에서 shadcn `sidebar` 제거(모바일 시트, 접기 상태, `use-mobile` 재구현). 가장 큰 단계 | `app-shell.test.tsx`, 웹 테스트 | 완료(2026-12-21, Figma B01 시안 기준: 맨 위 로고·프로필 메뉴, 왼쪽 메뉴 펼침 240·접힘 72, 휴대폰은 `Dialog` 시트. `shadcn/sidebar`·`use-mobile` 삭제. `global.css`의 `--sidebar*` 변수는 6단계에서 대비 검사와 같이 지운다) |
 | 5. 화면 | 위 웹 파일 7개 전환, feature마다 복사돼 있던 공용 클래스를 `@inzent/ui/styles/page.module.css`·`Panel`·`PageHeader`로 합침. 나머지는 Figma 시안 순서대로 다시 칠한다 | 웹 테스트, 계산된 스타일 전후 비교 | 공용화·전환 완료(`refactor/css-shared`), 시안 반영 대기 |
 | 6. 제거 | `shadcn/`, `components.json`, `cn` 삭제, 의존성 4개·Vite 플러그인 제거, Tailwind preflight를 자체 리셋으로 교체, ESLint로 `tailwindcss`·`@inzent/ui/shadcn` import 금지 | `pnpm verify`, 웹 빌드·CSP 검사, Tailwind 클래스 잔재 검색 | 대기 |
 

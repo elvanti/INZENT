@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
-import { useSidebar } from '../../shadcn/sidebar';
 import { isActiveHref, visibleNavItems, type NavItem, type RenderLink } from './nav';
 import styles from './AppShell.module.css';
+import { useShell } from './shell-state';
 
 /** 휴대폰 하단 탭: 업무 앞 세 메뉴 + 나머지는 '더보기'(사이드 시트) */
 const TAB_KEYS = ['home', 'customers', 'claims'];
@@ -17,7 +17,7 @@ export function MobileTabBar({
   activeHref: string;
   renderLink: RenderLink;
 }) {
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useShell();
   if (!isMobile) return null;
   const tabs = visibleNavItems(items, role).filter((i) => TAB_KEYS.includes(i.key));
   return (

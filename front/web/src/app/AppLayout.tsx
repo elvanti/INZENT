@@ -39,7 +39,6 @@ export function AppLayout() {
 
   return (
     <AppShell
-      brand="INZENT"
       items={NAV}
       role={active?.role ?? ''}
       activeHref={pathname}

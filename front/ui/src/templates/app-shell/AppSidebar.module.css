@@ -1,23 +1,141 @@
-/* 사이드바 머리의 표지 + 이름. 접힌(아이콘) 사이드바에서는 이름을 숨긴다. */
-.brand {
+/* 왼쪽 메뉴(Figma B01 sidebar): 펼침 240, 접힘 72. 오른쪽 구분선 */
+.sidebar {
+  box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--gap-4);
+  width: calc(var(--unit-48) * 5);
+  height: calc(100dvh - var(--unit-64) - var(--unit-8));
+  padding: var(--padding-16);
+  overflow-y: auto;
+  background: var(--color-bg-primary);
+  border-right: var(--border-width-1) solid var(--color-border-secondary);
+}
+.sidebar[data-collapsed] {
+  width: calc(var(--unit-64) + var(--unit-8));
+  padding: var(--padding-16) var(--padding-12);
+  overflow: visible;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.group {
+  margin: 0;
+  padding: var(--padding-8) 0 var(--padding-4) var(--padding-12);
+  font: var(--typography-caption-md-medium);
+  color: var(--color-text-tertiary);
+}
+/* atoms/divider: 높이 8 안의 가운데 1px 선, 좌우 4 들여쓰기 */
+.divider {
+  box-sizing: border-box;
+  height: var(--unit-8);
+  margin: 0 var(--unit-4);
+  border: 0;
+  background: linear-gradient(var(--color-border-secondary), var(--color-border-secondary)) center / 100%
+    var(--border-width-1) no-repeat;
+}
+
+/* molecules/nav-item: 48 높이, 아이콘 24 + 이름. 지금 화면은 연한 파란 바탕 + 파란 굵은 글자 */
+.item {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: var(--gap-8);
-  min-height: var(--size-tap-min);
-  padding: 0 var(--padding-4);
+  gap: var(--gap-12);
+  width: 100%;
+  min-height: var(--unit-48);
+  padding: var(--padding-12) var(--padding-16);
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+  text-align: left;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-8);
+  cursor: pointer;
 }
-.brandName {
-  font: var(--typography-heading-sm-semibold);
-  letter-spacing: 0.14em;
+.item svg {
+  flex: none;
+  width: var(--unit-24);
+  height: var(--unit-24);
+  color: var(--color-icon-secondary);
+  stroke-width: 1.5;
+}
+.item[aria-current='page'] {
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-interactive-primary);
+  background: var(--color-bg-selected);
+}
+.item[aria-current='page'] svg {
+  color: var(--color-icon-interactive-primary);
+}
+@media (hover: hover) {
+  .item:not([aria-current='page']):hover {
+    color: var(--color-text-interactive-secondary-hover);
+    background: var(--color-bg-interactive-tertiary-hover);
+  }
+}
+.label {
+  flex: 1;
+  min-width: 0;
+}
+.sidebar[data-collapsed] .item {
+  justify-content: center;
+  width: var(--unit-48);
+  padding: var(--padding-12);
+}
+
+.toggle {
+  margin-top: auto;
+}
+
+.srOnly {
+  position: absolute;
+  width: var(--unit-1);
+  height: var(--unit-1);
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
-:global([data-collapsible='icon']) .brandName {
-  display: none;
+
+/* 접힌 메뉴: 올리거나 포커스하면 오른쪽에 이름 풍선(atoms/tooltip 자리) */
+.entry {
+  position: relative;
 }
-/* 메뉴 링크는 본문 링크 모양(제이드·밑줄)을 받지 않는다. base 층이라 shadcn 활성·호버 색(utilities)이 그대로 이긴다 */
-@layer base {
-  .navLink {
-    color: inherit;
-    text-decoration: none;
+.entry[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--unit-8));
+  z-index: 30;
+  display: none;
+  padding: var(--padding-4) var(--padding-8);
+  font: var(--typography-caption-md-medium);
+  color: var(--color-text-inverse);
+  white-space: nowrap;
+  background: var(--color-bg-inverse);
+  border-radius: var(--radius-4);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.entry[data-tip]:focus-within::after {
+  display: block;
+}
+@media (hover: hover) {
+  .entry[data-tip]:hover::after {
+    display: block;
   }
 }

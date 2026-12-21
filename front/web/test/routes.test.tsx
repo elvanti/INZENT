@@ -100,6 +100,8 @@ describe('앱 셸', () => {
     signedIn();
     fakeApi({ 'POST /v1/auth/logout': () => [204, null] });
     renderApp('/security');
+    // 로그아웃은 오른쪽 위 프로필 메뉴 안에 있다
+    fireEvent.click(screen.getByRole('button', { name: /계정 메뉴/ }));
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
     expect(await screen.findByRole('heading', { name: 'INZENT 로그인' })).toBeTruthy();
   });

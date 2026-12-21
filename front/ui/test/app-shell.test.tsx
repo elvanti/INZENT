@@ -86,6 +86,27 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByRole('button', { name: '사이드바 접기/펼치기' }));
     expect(Object.values(window.localStorage)).toContain('false');
   });
+  it('접으면 로고는 표지(IZ)로, 메뉴는 아이콘만 남고 이름은 접근 이름·풍선으로 둔다', () => {
+    shell('owner');
+    expect(screen.getByText('INZENT')).toBeTruthy();
+    expect(screen.getByText('업무')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '사이드바 접기/펼치기' }));
+    expect(screen.getByRole('img', { name: 'INZENT' }).textContent).toBe('IZ');
+    expect(screen.queryByText('업무')).toBeNull();
+    const link = screen.getByRole('link', { name: '고객' });
+    expect(link.closest('li')?.getAttribute('data-tip')).toBe('고객');
+  });
+  it('프로필을 누르면 메뉴(로그아웃 등)가 열리고 Esc 로 닫힌다', () => {
+    shell('owner');
+    const profile = screen.getByRole('button', { name: /데모 설계사/ });
+    const menu = screen.getByRole('button', { name: '로그아웃', hidden: true }).parentElement!;
+    expect(menu.hidden).toBe(true);
+    fireEvent.click(profile);
+    expect(profile.getAttribute('aria-expanded')).toBe('true');
+    expect(menu.hidden).toBe(false);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(menu.hidden).toBe(true);
+  });
   it('PageHeader 는 제목·설명·액션을 그린다', () => {
     shell('owner');
     expect(screen.getByRole('heading', { level: 1, name: '고객' })).toBeTruthy();

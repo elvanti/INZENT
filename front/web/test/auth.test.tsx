@@ -315,6 +315,8 @@ describe('가입·재설정·초대·로그아웃', () => {
       'GET /v1/me': () => [200, ME(T1)],
     });
     renderApp('/coverage');
+    // 로그아웃은 오른쪽 위 프로필 메뉴 안에 있다
+    fireEvent.click(screen.getByRole('button', { name: /계정 메뉴/ }));
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
     expect(await screen.findByRole('heading', { name: 'INZENT 로그인' })).toBeTruthy();
     expect(api.calls.map((c) => c.key)).toEqual(['POST /v1/auth/logout']);

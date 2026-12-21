@@ -1,7 +1,23 @@
-/* 본문 틀(사이드바 옆). 휴대폰은 하단 탭만큼 아래를 비운다 */
+/* 맨 위 한 줄 아래에 메뉴 + 본문. 본문 바탕은 연한 회색, 카드는 흰색 */
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--color-bg-secondary);
+}
+.body {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  min-width: 0;
+}
+.main {
+  flex: 1;
+  min-width: 0;
+}
+/* 본문 틀. 휴대폰은 하단 탭만큼 아래를 비운다 */
 .content {
   box-sizing: border-box;
-  flex: 1;
   width: 100%;
   max-width: calc(var(--size-content-max) * 2);
   margin: 0 auto;
@@ -9,7 +25,7 @@
 }
 @media (min-width: 48rem) {
   .content {
-    padding: var(--padding-32) var(--padding-48);
+    padding: var(--padding-32);
   }
 }
 

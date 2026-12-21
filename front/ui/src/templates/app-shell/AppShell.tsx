@@ -1,30 +1,26 @@
 import type { ReactNode } from 'react';
-import { SidebarInset, SidebarProvider } from '../../shadcn/sidebar';
 import styles from './AppShell.module.css';
 import { MobileTabBar } from './MobileTabBar';
 import { AppSidebar, type AppSidebarProps } from './AppSidebar';
+import { ShellProvider } from './shell-state';
 import { Topbar, type TopbarProps } from './Topbar';
 
-export type AppShellProps = Pick<AppSidebarProps, 'items' | 'role' | 'activeHref' | 'renderLink' | 'brand' | 'footer'> &
-  TopbarProps & { children: ReactNode };
+export type AppShellProps = AppSidebarProps & TopbarProps & { children: ReactNode };
 
-export function AppShell({ items, role, activeHref, renderLink, brand, footer, children, ...topbar }: AppShellProps) {
+/** 화면 뼈대(Figma B01): 맨 위 한 줄(로고·프로필) 아래에 왼쪽 메뉴 + 본문 */
+export function AppShell({ items, role, activeHref, renderLink, children, ...topbar }: AppShellProps) {
   return (
-    <SidebarProvider>
-      <AppSidebar
-        items={items}
-        role={role}
-        activeHref={activeHref}
-        renderLink={renderLink}
-        brand={brand}
-        footer={footer}
-      />
-      <SidebarInset>
+    <ShellProvider>
+      <div className={styles.shell}>
         <Topbar {...topbar} />
-        {/* SidebarInset 이 이미 main 이다 — 보이는 main 은 하나만 */}
-        <div className={styles.content}>{children}</div>
-      </SidebarInset>
-      <MobileTabBar items={items} role={role} activeHref={activeHref} renderLink={renderLink} />
-    </SidebarProvider>
+        <div className={styles.body}>
+          <AppSidebar items={items} role={role} activeHref={activeHref} renderLink={renderLink} />
+          <main className={styles.main}>
+            <div className={styles.content}>{children}</div>
+          </main>
+        </div>
+        <MobileTabBar items={items} role={role} activeHref={activeHref} renderLink={renderLink} />
+      </div>
+    </ShellProvider>
   );
 }
