@@ -1,65 +1,163 @@
 /* 고객 화면에만 있는 모양(공용은 @inzent/ui/styles/page.module.css) */
 
-/* 고객 목록(CustomersPage): 검색·정렬 줄, 표, 쪽 넘김 */
+/* 고객 목록(CustomersPage): 흰 카드 한 장에 검색 줄, 표, 쪽 번호 */
+.card {
+  overflow: hidden;
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-12);
+}
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap-8);
-  margin-bottom: var(--gap-12);
+  justify-content: space-between;
+  gap: var(--gap-12);
+  padding: var(--padding-16) var(--padding-24);
 }
 .search {
   display: flex;
-  flex: 1;
+  flex: 0 1 20rem;
   align-items: center;
   gap: var(--gap-8);
   min-width: 0;
+  height: var(--unit-48);
+  padding: 0 var(--padding-16);
+  background: var(--color-bg-primary);
+  border: var(--border-width-2) solid var(--color-border-secondary);
+  border-radius: var(--radius-8);
 }
-.sort {
-  width: auto;
+.search:focus-within {
+  border-color: var(--color-border-focus);
+}
+.searchButton {
+  display: inline-flex;
+  flex: none;
+  padding: 0;
+  color: var(--color-icon-primary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.searchButton svg {
+  width: var(--unit-24);
+  height: var(--unit-24);
+}
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-primary);
+  background: none;
+  border: 0;
+  outline: none;
+}
+.searchInput::placeholder {
+  color: var(--color-text-tertiary);
 }
 .count {
-  margin: 0 0 var(--gap-4);
+  margin: 0;
   font: var(--typography-body-sm-regular);
   color: var(--color-text-secondary);
+}
+.count strong {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-primary);
+}
+.state {
+  padding: 0 var(--padding-24) var(--padding-24);
 }
 .table {
   width: 100%;
-  font: var(--typography-body-sm-regular);
+  font: var(--typography-body-md-regular);
+  color: var(--color-text-primary);
   border-collapse: collapse;
 }
-.table tr {
-  height: var(--unit-40);
+.table th {
+  height: var(--unit-48);
+  padding: 0 var(--padding-16);
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-secondary);
+  text-align: left;
+  white-space: nowrap;
+  background: var(--color-bg-secondary);
+  border-top: var(--border-width-1) solid var(--color-border-secondary);
   border-bottom: var(--border-width-1) solid var(--color-border-secondary);
 }
-.table tbody tr:last-child {
-  border-bottom: 0;
-}
-.table tbody tr:hover {
-  background: var(--color-bg-tertiary);
-}
-.table th,
 .table td {
-  padding: 0 var(--padding-8);
-  text-align: left;
-  vertical-align: middle;
+  height: calc(var(--unit-40) + var(--unit-32));
+  padding: 0 var(--padding-16);
   white-space: nowrap;
 }
-.table th {
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-primary);
+.table th:first-child,
+.table td:first-child {
+  padding-left: var(--padding-24);
+}
+/* 줄 전체가 링크(이름 링크를 줄 크기로 늘림) */
+.table tbody tr {
+  position: relative;
+}
+@media (hover: hover) {
+  .table tbody tr:hover {
+    background: var(--color-bg-secondary);
+  }
+}
+.table tbody tr:last-child td {
+  border-bottom: var(--border-width-1) solid var(--color-border-secondary);
+}
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-4);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.sortButton svg {
+  width: var(--unit-16);
+  height: var(--unit-16);
 }
 .nameCell {
-  font-weight: var(--font-weight-medium);
-}
-.mutedCell {
-  color: var(--color-text-secondary);
-}
-.pages {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: var(--gap-12);
-  margin-top: var(--gap-12);
+}
+.rowLink {
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+.rowLink::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.rowLink:focus-visible {
+  outline: none;
+}
+.rowLink:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+.goCell {
+  width: var(--unit-56);
+  text-align: center;
+}
+.goCell svg {
+  width: var(--unit-16);
+  height: var(--unit-16);
+  color: var(--color-icon-secondary);
+  vertical-align: middle;
+}
+.pages {
+  padding: var(--padding-16) 0;
+}
+.pages:empty {
+  display: none;
 }
 
 /* 고객 등록·수정(CustomerForm): 넓은 화면에서 2열 */

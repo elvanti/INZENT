@@ -16,7 +16,9 @@ export { TOAST_DURATION, TOAST_MAX, ToastProvider, useToast, type ToastInput } f
 export type { Tone } from './atoms/icons';
 export {
   ChevronDownIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronSelectorIcon,
   CloseIcon,
   DotIcon,
   FileIcon,
@@ -25,6 +27,7 @@ export {
   PencilIcon,
   PhoneIcon,
   PlusIcon,
+  SearchIcon,
   TrashIcon,
   UploadIcon,
 } from './atoms/icons';
@@ -39,6 +42,7 @@ export { ToggleBadgeGroup, type ToggleBadgeOption } from './molecules/toggle-bad
 export { Tabs, type TabItem } from './molecules/tabs';
 export { InlineNotice, type InlineNoticeTone } from './molecules/inline-notice';
 export { EmptyState } from './molecules/empty-state';
+export { Pagination, type PaginationProps } from './molecules/pagination';
 export { DescriptionList, type DescriptionItem } from './molecules/description-list';
 export { StepDialog } from './molecules/step-dialog';
 export { RrnInput } from './molecules/rrn-input';

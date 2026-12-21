@@ -55,7 +55,7 @@ describe('고객 목록·등록', () => {
     expect(api.calls.map((c) => c.key)).toContain('GET /v1/customers?q=%ED%99%8D&sort=name&limit=20&offset=0');
   });
 
-  it('정렬을 바꾸면 첫 쪽부터 다시 조회하고, 엑셀 일괄 등록 버튼이 있다', async () => {
+  it('표 머리로 정렬을 바꾸면 첫 쪽부터 다시 조회하고, 엑셀 일괄 등록 버튼이 있다', async () => {
     signedIn();
     const api = fakeApi({
       'GET /v1/customers?sort=name&limit=20&offset=0': () => [200, { items: [{ ...detail(), updatedAt: 'x' }], total: 1 }],
@@ -63,7 +63,7 @@ describe('고객 목록·등록', () => {
     });
     renderApp('/customers');
     await screen.findByRole('table', { name: '고객 목록' });
-    fireEvent.change(screen.getByRole('combobox', { name: '정렬' }), { target: { value: 'recent' } });
+    fireEvent.click(screen.getByRole('button', { name: '최근 수정순 정렬' }));
     await waitFor(() => expect(api.calls.map((c) => c.key)).toContain('GET /v1/customers?sort=recent&limit=20&offset=0'));
     expect((screen.getByRole('button', { name: '엑셀 일괄 등록' }) as HTMLButtonElement).disabled).toBe(false);
   });
