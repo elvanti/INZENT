@@ -7,6 +7,12 @@
   font: var(--typography-caption-md-medium);
   white-space: nowrap;
 }
+.root[data-size='md'] {
+  box-sizing: border-box;
+  height: var(--unit-24);
+  padding: 0 var(--padding-8);
+  font: var(--typography-body-sm-medium);
+}
 .root[data-tone='neutral'] {
   background: var(--color-bg-tertiary);
   color: var(--color-text-secondary);

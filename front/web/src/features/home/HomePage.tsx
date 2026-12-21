@@ -1,31 +1,40 @@
 import { Link, useNavigate } from 'react-router';
 import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS } from '@inzent/shared';
-import { Badge, Button, EmptyState, Notice, PageHeader, Panel } from '@inzent/ui';
+import {
+  Avatar,
+  Badge,
+  Button,
+  ChevronRightIcon,
+  DotIcon,
+  EmptyState,
+  Notice,
+  PageHeader,
+  Panel,
+  PlusIcon,
+} from '@inzent/ui';
 import pageStyles from '@inzent/ui/styles/page.module.css';
 import { STATUS_TONE, useListClaimsPageQuery, type ClaimSummary } from '../claims';
 import { useListCustomersQuery } from '../customers';
 import { useAppSelector } from '../../state/store';
 import styles from './components/home.module.css';
 
-const DAYS = '일월화수목금토';
 const pad = (n: number) => String(n).padStart(2, '0');
-/** 2026.12.05 (금) */
-export const formatToday = (d: Date) =>
-  `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${DAYS[d.getDay()]})`;
 const shortDate = (iso: string) => {
   const d = new Date(iso);
   return `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
 };
 const toneOf = (c: ClaimSummary) => STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral';
-const TODO_TEXT: Partial<Record<ClaimSummary['status'], string>> = {
-  failed: '전송에 실패했습니다. 다시 보내 주세요.',
-  partially_failed: '일부 보험사로 전송에 실패했습니다.',
-  awaiting_signature: '고객 서명을 기다립니다.',
+const TODO_TEXT: Partial<Record<ClaimSummary['status'], (name: string) => string>> = {
+  failed: (n) => `${n} 고객님 청구 전송에 실패했어요.`,
+  partially_failed: (n) => `${n} 고객님 청구 일부가 전송에 실패했어요.`,
+  awaiting_signature: (n) => `${n} 고객님의 서명을 기다리고 있어요.`,
 };
 
 export function HomePage() {
   const navigate = useNavigate();
-  const sec = useAppSelector((s) => s.session.me?.security);
+  const me = useAppSelector((s) => s.session.me);
+  const sec = me?.security;
+  const userName = me?.user.name.trim();
   const needsSetup = sec && (!sec.totpEnabled || !sec.sessionDeviceId);
   const customers = useListCustomersQuery({ sort: 'recent', limit: 5, offset: 0 });
   const recent = useListClaimsPageQuery({ tab: 'all', limit: 5, offset: 0 });
@@ -36,13 +45,12 @@ export function HomePage() {
   const completed = useListClaimsPageQuery({ tab: 'completed', limit: 1, offset: 0 });
 
   const stats = [
-    { label: '작성 중', tone: 'neutral', q: drafting },
+    { label: '작성 중', tone: 'info', q: drafting },
     { label: '서명 대기', tone: 'warning', q: untact },
     { label: '전송 실패', tone: 'danger', q: failed },
     { label: '전송 완료', tone: 'success', q: completed },
   ] as const;
   const todos = [...(failed.data?.items ?? []), ...(untact.data?.items ?? [])].slice(0, 5);
-  const todoTotal = failed.data && untact.data ? failed.data.total + untact.data.total : undefined;
   const customerItems = customers.data?.items ?? [];
 
   return (
@@ -50,9 +58,12 @@ export function HomePage() {
       {/* 휴대폰에서는 제목·건수 띠가 잉크 바탕 머리 띠가 된다 */}
       <div className={styles.hero}>
         <PageHeader
-          title={todoTotal === undefined ? '오늘 할 일' : `오늘 할 일 ${todoTotal}건`}
-          description={formatToday(new Date())}
-          actions={<Button onClick={() => navigate('/claims/new')}>+ 새 청구</Button>}
+          title={userName ? `안녕하세요! ${userName}님` : '안녕하세요!'}
+          actions={
+            <Button icon={<PlusIcon />} onClick={() => navigate('/claims/new')}>
+              새 청구서
+            </Button>
+          }
         />
         <section aria-label="청구 현황" className={styles.stats}>
           {stats.map((s) => (
@@ -61,7 +72,16 @@ export function HomePage() {
                 <span aria-hidden="true" className={styles.dot} data-tone={s.tone} />
                 {s.label}
               </span>
-              <strong className={styles.statValue}>{s.q.data ? s.q.data.total : '–'}</strong>
+              {s.q.data ? (
+                <span className={styles.statValue}>
+                  <strong data-tone={s.tone === 'danger' && s.q.data.total > 0 ? 'danger' : undefined}>
+                    {s.q.data.total}
+                  </strong>
+                  <span className={styles.statUnit}>건</span>
+                </span>
+              ) : (
+                <strong className={styles.statValue}>–</strong>
+              )}
             </div>
           ))}
         </section>
@@ -81,7 +101,8 @@ export function HomePage() {
           className={styles.main}
           actions={
             <Link to="/claims" className={styles.more}>
-              전체 보기 →
+              전체 보기
+              <ChevronRightIcon aria-hidden="true" />
             </Link>
           }
         >
@@ -118,7 +139,9 @@ export function HomePage() {
                       </td>
                       <td>{CLAIM_LINE_LABELS[c.line]}</td>
                       <td>
-                        <Badge tone={toneOf(c)}>{CLAIM_STATUS_LABELS[c.status]}</Badge>
+                        <Badge size="md" tone={toneOf(c)} icon={<DotIcon />}>
+                          {CLAIM_STATUS_LABELS[c.status]}
+                        </Badge>
                       </td>
                       <td className={`${styles.num} ${styles.right}`}>{shortDate(c.updatedAt)}</td>
                     </tr>
@@ -143,14 +166,8 @@ export function HomePage() {
                 {todos.map((c) => (
                   <li key={c.id}>
                     <Link to={`/claims/${c.id}`} className={styles.todoItem}>
-                      <span className={styles.todoHead}>
-                        <Badge tone={toneOf(c)}>{CLAIM_STATUS_LABELS[c.status]}</Badge>
-                        <span className={styles.todoWhen}>{shortDate(c.updatedAt)}</span>
-                      </span>
-                      <strong>
-                        {c.insuredName} · {c.claimNo}번
-                      </strong>
-                      <span className={styles.todoBody}>{TODO_TEXT[c.status]}</span>
+                      <DotIcon className={styles.todoDot} data-tone={toneOf(c)} />
+                      {TODO_TEXT[c.status]?.(c.insuredName) ?? `${c.insuredName} 고객님 청구`}
                     </Link>
                   </li>
                 ))}
@@ -171,7 +188,11 @@ export function HomePage() {
               <ul className={styles.customers}>
                 {customerItems.map((c) => (
                   <li key={c.id}>
-                    <Link to={`/customers/${c.id}`}>{c.name}</Link>
+                    <Link to={`/customers/${c.id}`} className={styles.customer}>
+                      <Avatar name={c.name} />
+                      <span className={styles.customerName}>{c.name}</span>
+                      <ChevronRightIcon aria-hidden="true" className={styles.chevron} />
+                    </Link>
                   </li>
                 ))}
               </ul>

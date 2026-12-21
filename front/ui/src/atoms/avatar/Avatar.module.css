@@ -1,0 +1,15 @@
+.root {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--unit-32);
+  height: var(--unit-32);
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-full);
+  box-shadow: var(--elevation-shadow-2);
+}

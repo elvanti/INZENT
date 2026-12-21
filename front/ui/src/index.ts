@@ -6,8 +6,9 @@ export { Select, type SelectOption, type SelectProps } from './molecules/select'
 export { Checkbox, type CheckboxProps } from './atoms/checkbox';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './atoms/radio-group';
 export { Stepper, type StepperProps } from './atoms/stepper';
-export { Badge, type BadgeProps, type BadgeTone } from './atoms/badge';
+export { Badge, type BadgeProps, type BadgeSize, type BadgeTone } from './atoms/badge';
 export { BrandMark, type BrandMarkProps } from './atoms/brand-mark';
+export { Avatar, type AvatarProps } from './atoms/avatar';
 export { Notice, type NoticeProps } from './molecules/notice';
 export { MaskedText, REVEAL_MS, SensitiveField, type SensitiveFieldProps } from './molecules/sensitive-field';
 export { Dialog, type DialogProps } from './molecules/dialog';
@@ -15,12 +16,15 @@ export { TOAST_DURATION, TOAST_MAX, ToastProvider, useToast, type ToastInput } f
 export type { Tone } from './atoms/icons';
 export {
   ChevronDownIcon,
+  ChevronRightIcon,
   CloseIcon,
+  DotIcon,
   FileIcon,
   MailIcon,
   MessageIcon,
   PencilIcon,
   PhoneIcon,
+  PlusIcon,
   TrashIcon,
   UploadIcon,
 } from './atoms/icons';

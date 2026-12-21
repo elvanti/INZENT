@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Menu } from 'lucide-react';
 import { ChevronDownIcon } from '../../atoms/icons';
+import { Avatar } from '../../atoms/avatar';
 import focus from '../../styles/focus.module.css';
 import { useShell } from './shell-state';
 import styles from './Topbar.module.css';
@@ -77,9 +78,7 @@ function ProfileMenu({ userName, orgName, children }: { userName: string; orgNam
         aria-controls={menuId}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className={styles.avatar} aria-hidden="true">
-          {userName.slice(0, 1)}
-        </span>
+        <Avatar name={userName} />
         <span className={styles.who}>
           <span className={styles.name}>{userName}</span>
           {orgName ? <span className={styles.org}>{orgName}</span> : null}

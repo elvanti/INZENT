@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { Provider } from 'react-redux';
 import { ToastProvider } from '@inzent/ui';
@@ -32,7 +32,7 @@ describe('라우트 가드', () => {
   it('인증 상태에서 /login 은 홈으로 보낸다', () => {
     signedIn();
     renderApp('/login');
-    expect(screen.getByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^안녕하세요/ })).toBeTruthy();
   });
 
   it('활성 조직이 없으면 조직 선택으로', () => {
@@ -59,7 +59,7 @@ describe('라우트 가드', () => {
         </Provider>
       </StrictMode>,
     );
-    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^안녕하세요/ })).toBeTruthy();
     expect(api.calls.filter((c) => c.key === 'POST /v1/auth/refresh')).toHaveLength(1);
   });
 
@@ -68,7 +68,7 @@ describe('라우트 가드', () => {
     fakeApi({ 'POST /v1/auth/refresh': () => [200, { accessToken: 'r1', expiresIn: 900 }], 'GET /v1/me': () => [200, ME(T1)] });
     renderApp('/');
     expect(screen.getByRole('status').textContent).toContain('불러오는 중');
-    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^안녕하세요/ })).toBeTruthy();
     expect(useSessionStore.getState().accessToken).toBe('r1');
     cleanup();
     useSessionStore.setState({ status: 'unknown', accessToken: null, me: null });
@@ -121,12 +121,13 @@ describe('홈', () => {
       'GET /v1/claims?tab=completed&limit=1&offset=0': () => [200, { items: [], total: 4 }],
     });
     renderApp('/');
-    expect(await screen.findByRole('heading', { name: '오늘 할 일 2건' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^안녕하세요/ })).toBeTruthy();
     const stats = screen.getByRole('region', { name: '청구 현황' });
-    expect(stats.textContent).toBe('작성 중3서명 대기1전송 실패1전송 완료4');
+    await waitFor(() => expect(stats.textContent).toBe('작성 중3건서명 대기1건전송 실패1건전송 완료4건'));
     const todo = screen.getByRole('region', { name: '지금 할 일' });
     expect([...todo.querySelectorAll('a')].map((l) => l.getAttribute('href'))).toEqual(['/claims/f', '/claims/s']);
-    expect(todo.textContent).toContain('전송에 실패했습니다. 다시 보내 주세요.');
+    expect(todo.textContent).toContain('정고객 고객님 청구 전송에 실패했어요.');
+    expect(todo.textContent).toContain('이고객 고객님의 서명을 기다리고 있어요.');
     expect(screen.getByRole('link', { name: '이고객' }).getAttribute('href')).toBe('/claims/s');
   });
 });

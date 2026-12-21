@@ -79,7 +79,7 @@ describe('업체에서 돌아온 뒤', () => {
     const api = fakeApi({ ...home, 'POST /v1/auth/oauth/naver/login': () => [200, { accessToken: 'a1', expiresIn: 600 }] });
     pending({ provider: 'naver', intent: 'login', from: '/' });
     renderApp(back);
-    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^안녕하세요/ })).toBeTruthy();
     expect(api.calls.find((c) => c.key === 'POST /v1/auth/oauth/naver/login')!.body).toEqual({ code: 'c1', state: 's1' });
     expect(useSessionStore.getState().accessToken).toBe('a1');
     expect(localStorage.getItem('bz.lastLogin')).toBe('naver');
@@ -98,7 +98,7 @@ describe('업체에서 돌아온 뒤', () => {
     expect(await screen.findByRole('heading', { name: '2단계 인증' })).toBeTruthy();
     type(/^인증 코드/, '123456');
     fireEvent.click(screen.getByRole('button', { name: '확인' }));
-    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^안녕하세요/ })).toBeTruthy();
     expect(api.calls.find((c) => c.key === 'POST /v1/auth/login/mfa')!.body).toEqual({ mfaToken: 'm1', code: '123456' });
     expect(localStorage.getItem('bz.lastLogin')).toBe('naver');
   });
@@ -128,7 +128,7 @@ describe('업체에서 돌아온 뒤', () => {
     type('비밀번호 확인 (필수)', 'correct horse battery');
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     fireEvent.click(await screen.findByRole('button', { name: '가입하기' }));
-    expect(await screen.findByRole('heading', { name: /^오늘 할 일/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^안녕하세요/ })).toBeTruthy();
     expect(api.calls.find((c) => c.key === 'POST /v1/auth/signup')!.body).toEqual({
       name: '소셜가입',
       email: 'social@example.test',
