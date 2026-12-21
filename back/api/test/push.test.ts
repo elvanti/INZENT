@@ -7,7 +7,7 @@ import {
   type PushSender,
   type PushTarget,
 } from '../src/adapters/web-push/sender.js';
-import { reminderMessage, sendDueReminders } from '../src/modules/push/reminders.js';
+import { PRUNE_EVERY_MS, reminderMessage, reminderTick, sendDueReminders } from '../src/modules/push/reminders.js';
 import { MAX_SUBSCRIPTIONS } from '../src/modules/push/routes.js';
 import { bearer, PW, startTestApp, type TestApp } from './support';
 
@@ -319,5 +319,40 @@ it('알림 발송 재확인은 상담을 찾거나 못 찾아도 호출한 쪽�
       );
       expect(context.rows).toEqual([{ tenant, job: 'off' }]);
     }
+  });
+});
+
+describe('지난 발송 기록 정리(0088)', () => {
+  it('첫 회차와 그 뒤 하루마다 한 번, 알릴 시각이 2일 지난 기록만 지운다. 정리가 실패해도 발송은 된다', async () => {
+    // 1월 기록만 센다(다른 테스트가 3·4월 상담 알림도 남긴다)
+    const sent = async () =>
+      (await t.pg.query<{ n: number }>(`select count(*)::int n from app.consultation_reminder where fire_at < '2027-02-01'`))
+        .rows[0]!.n;
+    const before = await sent();
+    expect(before).toBeGreaterThan(0); // 위 테스트가 2027-01-10 에 보낸 기록
+    const log = { info: vi.fn(), error: vi.fn() };
+    const state = { prunedAt: 0 };
+    // 1/11 14:00: 1/10 13:50·13:55 알림은 아직 2일이 안 됐다
+    await reminderTick(t.deps.db, push, new Date('2027-01-11T05:00:00Z'), state, log);
+    expect(await sent()).toBe(before);
+    expect(state.prunedAt).toBe(Date.parse('2027-01-11T05:00:00Z'));
+    // 하루가 안 지났으면 정리하지 않는다
+    await reminderTick(t.deps.db, push, new Date('2027-01-12T04:59:00Z'), state, log);
+    expect(await sent()).toBe(before);
+    await reminderTick(t.deps.db, push, new Date(Date.parse('2027-01-11T05:00:00Z') + PRUNE_EVERY_MS), state, log);
+    expect(await sent()).toBe(0);
+    expect(log.info).toHaveBeenCalledWith({ pruned: before }, '지난 상담 알림 기록 정리');
+
+    // 정리가 실패해도 발송은 하고, 실패를 남긴다
+    const anon = t.deps.db.anon.bind(t.deps.db);
+    const fail = vi.spyOn(t.deps.db, 'anon').mockImplementation(async (fn) => {
+      const out = await anon(fn);
+      if (fail.mock.calls.length === 2) throw new Error('prune 실패');
+      return out;
+    });
+    await reminderTick(t.deps.db, push, new Date('2027-02-01T05:00:00Z'), { prunedAt: 0 }, log);
+    fail.mockRestore();
+    expect(log.error).toHaveBeenCalledWith(expect.anything(), '지난 상담 알림 기록 정리 실패');
+    expect(log.error).not.toHaveBeenCalledWith(expect.anything(), '상담 알림 발송 실패');
   });
 });

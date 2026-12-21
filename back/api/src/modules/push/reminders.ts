@@ -1,5 +1,5 @@
 // 상담 미리 알림 발송(0080). API 프로세스가 1분마다 부른다: 때가 된 상담을 DB 함수로 잡고(한 번만) 담당 설계사 브라우저로 보낸다.
-// 여러 API 프로세스가 같이 돌아도 DB 가 한 곳에만 넘긴다. 보내다 실패한 알림은 다시 보내지 않는다(늦은 알림보다 없는 편이 낫다).
+// 여러 API 프로세스가 같이 돌아도 DB 가 한 곳에만 넘긴다. 하루 한 번 지난 발송 기록을 지운다(0088). 보내다 실패한 알림은 다시 보내지 않는다(늦은 알림보다 없는 편이 낫다).
 // 알림 문구에 고객 이름·연락처·메모를 넣지 않는다(잠금 화면에 보인다, 2026-12-16 사용자 결정).
 import {
   CONSULT_REMIND_LABELS,
@@ -86,25 +86,58 @@ export async function sendDueReminders(
   return report;
 }
 
-/** 1분마다 돌린다. 한 회차가 끝나기 전에는 다음 회차를 시작하지 않는다. 멈추는 함수를 돌려준다 */
-export function startReminderLoop(
+/** 보낸 알림 기록 중 알릴 시각이 2일 지난 줄을 지운다(0088). 지운 줄 수 */
+export async function pruneSentReminders(db: DbRunner, now: Date): Promise<number> {
+  return db.anon(
+    async (tx) =>
+      rowsOf<{ n: number }>(
+        await tx.execute(sql`select app.push_reminder_prune(${now.toISOString()}::timestamptz) as n`),
+      )[0]!.n,
+  );
+}
+
+export const PRUNE_EVERY_MS = 24 * 60 * 60 * 1000;
+type Log = { info(o: object, m: string): void; error(o: object, m: string): void };
+const errLog = (e: unknown) => ({
+  err: { name: (e as Error)?.name, message: String((e as Error)?.message ?? '').slice(0, 200) },
+});
+
+/**
+ * 반복 한 회차: 때가 된 알림을 보내고, 마지막 정리에서 하루가 지났으면 기록을 정리한다(프로세스가 뜬 뒤 첫 회차에도 한 번).
+ * 둘은 따로 실패한다(정리가 실패해도 발송은 된다). state.prunedAt 은 정리를 시도한 시각(실패해도 하루 뒤에 다시)
+ */
+export async function reminderTick(
   db: DbRunner,
   push: PushSender,
-  log: { info(o: object, m: string): void; error(o: object, m: string): void },
-  intervalMs = 60_000,
-): () => void {
+  now: Date,
+  state: { prunedAt: number },
+  log: Log,
+): Promise<void> {
+  try {
+    const r = await sendDueReminders(db, push, now);
+    if (r.due) log.info({ reminders: r }, '상담 알림 발송');
+  } catch (e) {
+    log.error(errLog(e), '상담 알림 발송 실패');
+  }
+  if (now.getTime() - state.prunedAt < PRUNE_EVERY_MS) return;
+  state.prunedAt = now.getTime();
+  try {
+    const n = await pruneSentReminders(db, now);
+    if (n) log.info({ pruned: n }, '지난 상담 알림 기록 정리');
+  } catch (e) {
+    log.error(errLog(e), '지난 상담 알림 기록 정리 실패');
+  }
+}
+
+/** 1분마다 돌린다. 한 회차가 끝나기 전에는 다음 회차를 시작하지 않는다. 멈추는 함수를 돌려준다 */
+export function startReminderLoop(db: DbRunner, push: PushSender, log: Log, intervalMs = 60_000): () => void {
   let busy = false;
+  const state = { prunedAt: 0 };
   const tick = async () => {
     if (busy) return;
     busy = true;
     try {
-      const r = await sendDueReminders(db, push, new Date());
-      if (r.due) log.info({ reminders: r }, '상담 알림 발송');
-    } catch (e) {
-      log.error(
-        { err: { name: (e as Error)?.name, message: String((e as Error)?.message ?? '').slice(0, 200) } },
-        '상담 알림 발송 실패',
-      );
+      await reminderTick(db, push, new Date(), state, log);
     } finally {
       busy = false;
     }
