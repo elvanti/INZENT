@@ -157,6 +157,31 @@ describe('재청구·목록·가시성·삭제', () => {
     expect((await list('limit=1')).total).toBe(all.total);
   });
 
+  it('목록: 이름 검색(초성)·업권·보험사 거르기·정렬, 탭별 건수는 탭 말고 다른 조건만 적용', async () => {
+    type Item = { id: string; insuredName: string; line: string; tab: string | null; insurerNames: string[]; channel: string | null; createdAt: string };
+    type List = { items: Item[]; total: number; tabCounts: Record<string, number> };
+    const list = async (qs: string) => (await call('GET', `/claims?${qs}`, planner.token)).json() as List;
+    const a = (await create(planner.token, { insuredName: '목록가' })).json();
+    const b = (await create(planner.token, { insuredName: '목록나' })).json();
+    await call('PUT', `/claims/${a.id}/targets`, planner.token, { targets: [{ insurerId: 2 }, { insurerId: 1 }] });
+    await call('PUT', `/claims/${b.id}/targets`, planner.token, { targets: [{ insurerId: 3 }] });
+
+    const found = await list(`q=${encodeURIComponent('ㅁㄹ')}&sort=name&dir=asc`);
+    expect(found.items.map((x) => x.insuredName)).toEqual(['목록가', '목록나']);
+    expect(found.items[0]).toMatchObject({ insurerNames: ['다라', '가나'], channel: null });
+    expect(found.tabCounts).toMatchObject({ all: 2, drafting: 2, completed: 0 });
+    expect((await list(`q=${encodeURIComponent('목록')}&sort=name&dir=desc&limit=1`)).items.map((x) => x.insuredName)).toEqual(['목록나']);
+    expect((await list(`q=${encodeURIComponent('목록')}&tab=completed`)).total).toBe(0);
+
+    expect((await list('insurerId=3')).items.map((x) => x.id)).toEqual([b.id]);
+    expect((await list('line=life')).items.every((x) => x.line === 'life')).toBe(true);
+    const all = await list('limit=100');
+    expect(all.tabCounts.all).toBe(all.total);
+    expect(all.tabCounts.drafting).toBe(all.items.filter((x) => x.tab === 'drafting').length);
+    const byDate = all.items.map((x) => x.createdAt);
+    expect(byDate).toEqual([...byDate].sort().reverse());
+  });
+
   it('다른 planner는 못 보고(404·목록 0), owner는 본다', async () => {
     const id = (await create()).json().id;
     expect((await call('GET', `/claims/${id}`, planner2.token)).statusCode).toBe(404);

@@ -14,19 +14,14 @@ import {
   PlusIcon,
   SearchIcon,
 } from '@inzent/ui';
+import listStyles from '@inzent/ui/styles/list.module.css';
 import pageStyles from '@inzent/ui/styles/page.module.css';
 import { useListCustomersQuery } from './api';
 import { errorOf } from '../../platform/api/errors';
-import styles from './components/customers.module.css';
+import { monthDay } from '../../platform/format';
 
 const PAGE = 20;
 type Sort = 'name' | 'recent';
-const pad = (n: number) => String(n).padStart(2, '0');
-/** 12.14 */
-const shortDate = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '-' : `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
-};
 
 /** 고객 목록(검색·정렬·페이지) */
 export function CustomersPage() {
@@ -48,7 +43,7 @@ export function CustomersPage() {
     <th scope="col" aria-sort={sort === key ? (key === 'name' ? 'ascending' : 'descending') : undefined}>
       <button
         type="button"
-        className={styles.sortButton}
+        className={listStyles.sortButton}
         aria-label={`${label}순 정렬`}
         onClick={() => {
           setSort(key);
@@ -76,10 +71,10 @@ export function CustomersPage() {
           </>
         }
       />
-      <section className={styles.card} aria-label="고객">
-        <div className={styles.toolbar}>
+      <section className={listStyles.card} aria-label="고객">
+        <div className={listStyles.toolbar}>
           <form
-            className={styles.search}
+            className={listStyles.search}
             role="search"
             onSubmit={(e) => {
               e.preventDefault();
@@ -87,11 +82,11 @@ export function CustomersPage() {
               setQuery(q.trim());
             }}
           >
-            <button type="submit" className={styles.searchButton} aria-label="검색">
+            <button type="submit" className={listStyles.searchButton} aria-label="검색">
               <SearchIcon aria-hidden="true" />
             </button>
             <input
-              className={styles.searchInput}
+              className={listStyles.searchInput}
               aria-label="이름·전화번호 검색"
               placeholder="이름·전화번호로 찾기"
               type="search"
@@ -102,19 +97,19 @@ export function CustomersPage() {
             />
           </form>
           {list.currentData ? (
-            <p className={styles.count} aria-live="polite">
+            <p className={listStyles.count} aria-live="polite">
               전체 <strong>{total}</strong>명
             </p>
           ) : null}
         </div>
         {list.isError ? (
-          <div className={styles.state}>
+          <div className={listStyles.state}>
             <InlineNotice role="alert" tone="danger">
               {errorOf(list.error).message}
             </InlineNotice>
           </div>
         ) : !list.currentData ? (
-          <p role="status" className={`${pageStyles.note} ${styles.state}`}>
+          <p role="status" className={`${pageStyles.note} ${listStyles.state}`}>
             불러오는 중…
           </p>
         ) : list.currentData.items.length === 0 ? (
@@ -122,7 +117,7 @@ export function CustomersPage() {
         ) : (
           <>
             <div className={pageStyles.tableWrap}>
-              <table className={styles.table} aria-label="고객 목록">
+              <table className={listStyles.table} aria-label="고객 목록">
                 <thead>
                   <tr>
                     {sortHead('name', '이름')}
@@ -130,17 +125,17 @@ export function CustomersPage() {
                     <th scope="col">휴대폰</th>
                     <th scope="col">성별</th>
                     {sortHead('recent', '최근 수정')}
-                    <th scope="col" className={styles.goCell} aria-label="열기" />
+                    <th scope="col" className={listStyles.goCell} aria-label="열기" />
                   </tr>
                 </thead>
                 <tbody>
                   {list.currentData.items.map((c) => (
                     <tr key={c.id}>
                       <td>
-                        <span className={styles.nameCell}>
+                        <span className={listStyles.nameCell}>
                           <Avatar name={c.name} />
                           {/* 줄 전체를 누를 수 있게 링크를 줄 크기로 늘린다(CSS) */}
-                          <Link to={`/customers/${c.id}`} className={styles.rowLink}>
+                          <Link to={`/customers/${c.id}`} className={listStyles.rowLink}>
                             {c.name}
                           </Link>
                         </span>
@@ -148,8 +143,8 @@ export function CustomersPage() {
                       <td>{c.rrnMasked || c.birthDate || '-'}</td>
                       <td>{maskPhone(c.phone) || '-'}</td>
                       <td>{c.gender ? (c.gender === 'M' ? '남성' : '여성') : '-'}</td>
-                      <td>{shortDate(c.updatedAt)}</td>
-                      <td className={styles.goCell}>
+                      <td>{monthDay(c.updatedAt)}</td>
+                      <td className={listStyles.goCell}>
                         <ChevronRightIcon aria-hidden="true" />
                       </td>
                     </tr>
@@ -157,7 +152,7 @@ export function CustomersPage() {
                 </tbody>
               </table>
             </div>
-            <div className={styles.pages}>
+            <div className={listStyles.pages}>
               <Pagination page={page} pageCount={Math.ceil(total / PAGE)} onChange={setPage} />
             </div>
           </>

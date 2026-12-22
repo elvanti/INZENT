@@ -19,19 +19,130 @@
   margin-top: var(--gap-8);
 }
 
-/* 청구 목록(ClaimsPage): 고르기 칸 + 행, 고른 건 일괄 점검 줄 */
-.pickRow {
+/* 청구 목록(ClaimsPage, Figma D01). 카드·검색·표는 @inzent/ui/styles/list.module.css */
+.tabs {
   display: flex;
+  overflow-x: auto;
+  padding: 0 var(--padding-24) 0 var(--padding-8);
+  border-bottom: var(--border-width-1) solid var(--color-border-secondary);
+}
+.tab {
+  display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--gap-8);
+  height: var(--unit-48);
+  padding: 0 var(--padding-16);
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+  background: none;
+  border: 0;
+  border-bottom: var(--border-width-2) solid transparent;
+  cursor: pointer;
 }
-.pickRow > a {
-  flex: 1;
-  min-width: 0;
+.tab[aria-selected='true'] {
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-interactive-primary);
+  border-bottom-color: var(--color-border-interactive-primary);
 }
-.bulkBar {
+.tab:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--unit-20);
+  height: var(--unit-20);
+  padding: 0 calc(var(--unit-4) + var(--unit-2));
+  font: var(--typography-caption-md-medium);
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-info-subtle);
+  border-radius: var(--radius-full);
+}
+.tab[aria-selected='true'] .tabCount {
+  color: var(--color-text-inverse);
+  background: var(--color-bg-info-bold);
+}
+.toolbar {
+  justify-content: flex-start;
+}
+.search {
+  flex-basis: 17.5rem;
+}
+/* 업권·보험사 거르기: 테두리 단추 모양의 네이티브 select */
+.filter {
+  position: relative;
+  display: inline-flex;
+  color: var(--color-text-interactive-secondary);
+}
+.filter select {
+  appearance: none;
+  height: var(--unit-48);
+  padding: 0 calc(var(--padding-16) + var(--unit-20) + var(--gap-8)) 0 var(--padding-16);
+  font: var(--typography-body-md-medium);
+  color: inherit;
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-interactive-secondary);
+  border-radius: var(--radius-8);
+  cursor: pointer;
+}
+.filter select:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--border-width-2);
+}
+.filter svg {
+  position: absolute;
+  top: 50%;
+  right: var(--unit-16);
+  width: var(--unit-20);
+  height: var(--unit-20);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+/* 고른 건이 있을 때: N건 선택됨 · 선택 해제 · [전송 점검] */
+.selection {
   display: flex;
   align-items: center;
-  gap: var(--gap-8);
-  margin: var(--gap-8) 0;
+  gap: var(--gap-16);
+  padding: 0 var(--padding-24) var(--padding-8);
+}
+.selectionInfo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-12);
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+}
+.selectionInfo strong {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-interactive-primary);
+}
+.clear {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-4);
+  padding: 0;
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-interactive-primary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.clear svg {
+  width: var(--unit-16);
+  height: var(--unit-16);
+}
+/* 고르기 칸: 줄 전체 링크 위에 올려 따로 눌린다 */
+.pickCell {
+  position: relative;
+  z-index: 1;
+  width: var(--unit-56);
+}
+.pickCell label {
+  min-height: 0;
+}
+.picked > td {
+  background: var(--color-bg-selected);
 }

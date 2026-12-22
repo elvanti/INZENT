@@ -169,13 +169,23 @@ api.enhanceEndpoints({
   },
 });
 
-/** 청구 목록. 쿼리 순서(tab, limit, offset, customerId)를 고정한다(생성 listClaims와 같은 응답, 요청 문자열이 기존과 같도록). */
+/** 청구 목록. 쿼리 순서(tab, limit, offset, customerId, 그 뒤 고른 검색·거르기·정렬)를 고정한다(생성 listClaims와 같은 응답, 요청 문자열이 기존과 같도록). */
 const claimsApiInjected = api.injectEndpoints({
   endpoints: (build) => ({
     listClaimsPage: build.query<ListClaimsApiResponse, ListClaimsApiArg>({
       query: (a) => ({
         url: '/v1/claims',
-        params: { tab: a.tab ?? 'all', limit: a.limit ?? 20, offset: a.offset ?? 0, customerId: a.customerId },
+        params: {
+          tab: a.tab ?? 'all',
+          limit: a.limit ?? 20,
+          offset: a.offset ?? 0,
+          customerId: a.customerId,
+          q: a.q || undefined,
+          line: a.line,
+          insurerId: a.insurerId,
+          sort: a.sort,
+          dir: a.dir,
+        },
       }),
       keepUnusedDataFor: 0,
       providesTags: (res) => [

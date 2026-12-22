@@ -13,6 +13,8 @@ import {
   CLAIM_BULK_MAX,
   CLAIM_BULK_SKIP_LABELS,
   CLAIM_TABS,
+  type ClaimTab,
+  matchesName,
   planBulkSend,
   type ClaimBulkSkipReason,
   type ClaimRecord,
@@ -147,6 +149,11 @@ const ClaimSummaryOut = z.object({
   insuredCustomerId: z.uuid().nullable(),
   ownerUserId: z.uuid(),
   targetCount: z.number().int(),
+  /** 보험사 짧은 이름(대상 순서대로) */
+  insurerNames: z.array(z.string()),
+  /** 가장 최근 전송의 방식. 보낸 적 없으면 null */
+  channel: z.enum(['self_manual', 'popbill_fax']).nullable(),
+  createdAt: z.string(),
   updatedAt: z.string(),
 });
 const TargetOut = z.object({
@@ -189,12 +196,31 @@ type SummaryRow = {
   insuredCustomerId: string | null;
   ownerUserId: string;
   targetCount: number;
+  insurerNames: string[];
+  channel: 'self_manual' | 'popbill_fax' | null;
+  createdAt: string;
   updatedAt: string;
+};
+const CHANNEL_OF = `select tr.channel::text from app.claim_transmission tr join app.claim_target t on t.id = tr.claim_target_id
+  where t.claim_id = c.id order by tr.created_at desc, tr.id desc limit 1`;
+/** 목록 정렬 열. 값은 SQL 식(별칭 c = app.claim) */
+const CLAIM_SORTS = ['date', 'name', 'line', 'insurer', 'status', 'channel'] as const;
+const SORT_KEYS: Record<(typeof CLAIM_SORTS)[number], string> = {
+  date: 'c.created_at',
+  name: 'c.insured_name',
+  line: 'c.line::text',
+  insurer:
+    '(select i.short_name from app.claim_target t join ref.insurer i on i.id = t.insurer_id where t.claim_id = c.id order by t.seq limit 1)',
+  status: 'c.status',
+  channel: `(${CHANNEL_OF})`,
 };
 const SUMMARY =
   sql.raw(`c.id, c.claim_no::int as "claimNo", c.line::text as line, c.status::text as status, c.insured_name as "insuredName",
   c.insured_customer_id as "insuredCustomerId", c.owner_user_id as "ownerUserId",
-  (select count(*)::int from app.claim_target t where t.claim_id = c.id) as "targetCount", c.updated_at::text as "updatedAt"`);
+  (select count(*)::int from app.claim_target t where t.claim_id = c.id) as "targetCount",
+  array(select i.short_name from app.claim_target t join ref.insurer i on i.id = t.insurer_id where t.claim_id = c.id order by t.seq) as "insurerNames",
+  (${CHANNEL_OF}) as channel,
+  c.created_at::text as "createdAt", c.updated_at::text as "updatedAt"`);
 /** 엑셀 한 번에 내보낼 최대 건수(넘으면 최근 것부터) */
 const EXPORT_MAX = 5000;
 const CLAIM_BULK_SKIP_REASONS = Object.keys(CLAIM_BULK_SKIP_LABELS) as [ClaimBulkSkipReason, ...ClaimBulkSkipReason[]];
@@ -224,6 +250,7 @@ async function claimRecords(tx: Tx, where: ReturnType<typeof sql>, limit: number
 const summaryOut = (r: SummaryRow) => ({
   ...r,
   tab: claimTabOf(r.status),
+  createdAt: new Date(r.createdAt).toISOString(),
   updatedAt: new Date(r.updatedAt).toISOString(),
 });
 
@@ -428,36 +455,92 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           querystring: z.object({
             tab: z.enum(CLAIM_TABS).default('all'),
             customerId: z.uuid().optional(),
+            /** 피보험자 이름(초성·부분, 고객 검색과 같은 규칙) */
+            q: z.string().trim().max(50).optional(),
+            line: z.enum(LINES).optional(),
+            insurerId: z.coerce.number().int().positive().optional(),
+            sort: z.enum(CLAIM_SORTS).default('date'),
+            dir: z.enum(['asc', 'desc']).default('desc'),
             limit: z.coerce.number().int().min(1).max(100).default(50),
             offset: z.coerce.number().int().min(0).default(0),
           }),
-          response: { 200: z.object({ items: z.array(ClaimSummaryOut), total: z.number().int() }) },
+          response: {
+            200: z.object({
+              items: z.array(ClaimSummaryOut),
+              total: z.number().int(),
+              /** 탭 말고 다른 조건(검색·업권·보험사·고객)을 적용한 탭별 건수 */
+              tabCounts: z.object(
+                Object.fromEntries(CLAIM_TABS.map((t) => [t, z.number().int()])) as Record<ClaimTab, z.ZodNumber>,
+              ),
+            }),
+          },
         },
       },
       async (req) => {
         permit(req, 'claim.read', now());
-        const { tab, customerId, limit, offset } = req.query;
+        const { tab, customerId, q, line, insurerId, sort, dir, limit, offset } = req.query;
         // 필터·페이지는 SQL 로(조직 청구 전체를 읽지 않는다). 탭→상태 표는 shared 하나
-        const where = sql`c.deleted_at is null
+        const base = sql`c.deleted_at is null
           ${customerId ? sql`and c.insured_customer_id = ${customerId}` : sql``}
-          ${
-            tab === 'all'
-              ? sql``
-              : sql`and c.status::text in (${sql.join(
-                  claimTabStatuses(tab).map((s) => sql`${s}`),
-                  sql`, `,
-                )})`
-          }`;
-        const { rows, total } = await run(req, async (tx) => ({
-          rows: rowsOf<SummaryRow>(
-            await tx.execute(sql`select ${SUMMARY} from app.claim c where ${where}
-              order by c.created_at desc, c.id limit ${limit} offset ${offset}`),
-          ),
-          total: rowsOf<{ n: number }>(
-            await tx.execute(sql`select count(*)::int as n from app.claim c where ${where}`),
-          )[0]!.n,
-        }));
-        return { items: rows.map(summaryOut), total };
+          ${line ? sql`and c.line = ${line}::app.insurance_line` : sql``}
+          ${insurerId ? sql`and exists (select 1 from app.claim_target t where t.claim_id = c.id and t.insurer_id = ${insurerId})` : sql``}`;
+        const inTab =
+          tab === 'all'
+            ? sql``
+            : sql`and c.status::text in (${sql.join(
+                claimTabStatuses(tab).map((s) => sql`${s}`),
+                sql`, `,
+              )})`;
+        const order = sql.raw(
+          `${SORT_KEYS[sort]} ${dir}${sort === 'date' ? '' : `, c.created_at ${dir}`}, c.id ${dir}`,
+        );
+        const countsOf = (statuses: { status: ClaimStatus; n: number }[]) => {
+          const counts = Object.fromEntries(CLAIM_TABS.map((t) => [t, 0])) as Record<ClaimTab, number>;
+          for (const { status, n } of statuses) {
+            counts.all += n;
+            const t = claimTabOf(status);
+            if (t) counts[t] += n;
+          }
+          return counts;
+        };
+        return run(req, async (tx) => {
+          if (!q) {
+            const rows = rowsOf<SummaryRow>(
+              await tx.execute(sql`select ${SUMMARY} from app.claim c where ${base} ${inTab}
+                order by ${order} limit ${limit} offset ${offset}`),
+            );
+            const tabCounts = countsOf(
+              rowsOf<{ status: ClaimStatus; n: number }>(
+                await tx.execute(sql`select c.status::text as status, count(*)::int as n from app.claim c
+                  where ${base} group by c.status`),
+              ),
+            );
+            return { items: rows.map(summaryOut), total: tabCounts[tab], tabCounts };
+          }
+          // 이름 검색은 초성·부분을 지원하는 shared 규칙이라 SQL 로 옮길 수 없다(고객 검색과 같은 방식):
+          // 조건에 맞는 id·이름·상태만 정렬해 읽고 거른 뒤 그 페이지 행만 가져온다
+          const light = rowsOf<{ id: string; name: string; status: ClaimStatus }>(
+            await tx.execute(sql`select c.id, c.insured_name as name, c.status::text as status from app.claim c
+              where ${base} order by ${order}`),
+          ).filter((r) => matchesName(r.name, q));
+          const tabCounts = countsOf(light.map((r) => ({ status: r.status, n: 1 })));
+          const inThisTab = tab === 'all' ? light : light.filter((r) => claimTabOf(r.status) === tab);
+          const ids = inThisTab.slice(offset, offset + limit).map((r) => r.id);
+          const rows = ids.length
+            ? rowsOf<SummaryRow>(
+                await tx.execute(
+                  sql`select ${SUMMARY} from app.claim c where c.id in (${sql.join(
+                    ids.map((id) => sql`${id}`),
+                    sql`, `,
+                  )})`,
+                ),
+              )
+            : [];
+          const byId = new Map(rows.map((r) => [r.id, r]));
+          // 두 조회 사이에 지워진 행은 빠진다
+          const items = ids.flatMap((id) => (byId.has(id) ? [summaryOut(byId.get(id)!)] : []));
+          return { items, total: inThisTab.length, tabCounts };
+        });
       },
     );
 

@@ -2539,6 +2539,54 @@
           },
           {
             "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
+            },
+            "in": "query",
+            "name": "line",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "insurerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": "date",
+              "type": "string",
+              "enum": ["date", "name", "line", "insurer", "status", "channel"]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": ["asc", "desc"]
+            },
+            "in": "query",
+            "name": "dir",
+            "required": false
+          },
+          {
+            "schema": {
               "default": 50,
               "type": "integer",
               "minimum": 1,
@@ -2629,6 +2677,26 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "insurerNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["self_manual", "popbill_fax"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
                           "updatedAt": {
                             "type": "string"
                           }
@@ -2643,6 +2711,9 @@
                           "insuredCustomerId",
                           "ownerUserId",
                           "targetCount",
+                          "insurerNames",
+                          "channel",
+                          "createdAt",
                           "updatedAt"
                         ],
                         "additionalProperties": false
@@ -2652,9 +2723,41 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "tabCounts": {
+                      "type": "object",
+                      "properties": {
+                        "all": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "drafting": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "untact": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "completed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["all", "drafting", "untact", "failed", "completed"],
+                      "additionalProperties": false
                     }
                   },
-                  "required": ["items", "total"],
+                  "required": ["items", "total", "tabCounts"],
                   "additionalProperties": false
                 }
               }
@@ -2868,6 +2971,26 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "insurerNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "channel": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
                     "updatedAt": {
                       "type": "string"
                     },
@@ -3011,6 +3134,9 @@
                     "insuredCustomerId",
                     "ownerUserId",
                     "targetCount",
+                    "insurerNames",
+                    "channel",
+                    "createdAt",
                     "updatedAt",
                     "templateId",
                     "templateVersion",
@@ -3312,6 +3438,26 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "insurerNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "channel": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
                     "updatedAt": {
                       "type": "string"
                     },
@@ -3455,6 +3601,9 @@
                     "insuredCustomerId",
                     "ownerUserId",
                     "targetCount",
+                    "insurerNames",
+                    "channel",
+                    "createdAt",
                     "updatedAt",
                     "templateId",
                     "templateVersion",
@@ -3703,6 +3852,26 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "insurerNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "channel": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
                     "updatedAt": {
                       "type": "string"
                     },
@@ -3863,6 +4032,9 @@
                     "insuredCustomerId",
                     "ownerUserId",
                     "targetCount",
+                    "insurerNames",
+                    "channel",
+                    "createdAt",
                     "updatedAt",
                     "templateId",
                     "templateVersion",
@@ -4036,6 +4208,26 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "insurerNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "channel": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
                     "updatedAt": {
                       "type": "string"
                     },
@@ -4179,6 +4371,9 @@
                     "insuredCustomerId",
                     "ownerUserId",
                     "targetCount",
+                    "insurerNames",
+                    "channel",
+                    "createdAt",
                     "updatedAt",
                     "templateId",
                     "templateVersion",
@@ -4318,6 +4513,26 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "insurerNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "channel": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
                     "updatedAt": {
                       "type": "string"
                     },
@@ -4461,6 +4676,9 @@
                     "insuredCustomerId",
                     "ownerUserId",
                     "targetCount",
+                    "insurerNames",
+                    "channel",
+                    "createdAt",
                     "updatedAt",
                     "templateId",
                     "templateVersion",
@@ -4589,6 +4807,26 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "insurerNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "channel": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
                     "updatedAt": {
                       "type": "string"
                     },
@@ -4732,6 +4970,9 @@
                     "insuredCustomerId",
                     "ownerUserId",
                     "targetCount",
+                    "insurerNames",
+                    "channel",
+                    "createdAt",
                     "updatedAt",
                     "templateId",
                     "templateVersion",
@@ -4838,6 +5079,26 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "insurerNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "channel": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["self_manual", "popbill_fax"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
                     "updatedAt": {
                       "type": "string"
                     },
@@ -4981,6 +5242,9 @@
                     "insuredCustomerId",
                     "ownerUserId",
                     "targetCount",
+                    "insurerNames",
+                    "channel",
+                    "createdAt",
                     "updatedAt",
                     "templateId",
                     "templateVersion",

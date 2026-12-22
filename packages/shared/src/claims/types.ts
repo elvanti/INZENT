@@ -9,13 +9,13 @@ export type ClaimTargetStatus = (typeof TARGET_STATUSES)[number];
 
 export const CLAIM_STATUS_LABELS: Record<ClaimStatus, string> = {
   draft: '작성 중',
-  awaiting_signature: '비대면 서명 대기',
+  awaiting_signature: '비대면 대기',
   signed: '서명 완료',
   document_ready: '문서 준비',
   sending: '전송 중',
   sent: '청구 완료',
   partially_failed: '일부 실패',
-  failed: '실패',
+  failed: '전송 실패',
   canceled: '취소',
 };
 

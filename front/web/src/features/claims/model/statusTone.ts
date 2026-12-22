@@ -1,9 +1,8 @@
-// 상태 배지 색(잉크·제이드 시안): 서명 대기=꿀색, 전송 중=데님, 전송 완료=제이드, 실패=벽돌. 나머지는 중립.
+// 상태 배지 색(Figma D01): 작성 중·전송 중=파랑, 청구 완료=초록, 일부 실패=주황, 전송 실패=빨강. 나머지는 회색.
 export const STATUS_TONE = {
-  awaiting_signature: 'warning',
+  draft: 'info',
   sending: 'info',
   sent: 'success',
+  partially_failed: 'warning',
   failed: 'danger',
-  partially_failed: 'danger',
-  canceled: 'neutral',
 } as const;

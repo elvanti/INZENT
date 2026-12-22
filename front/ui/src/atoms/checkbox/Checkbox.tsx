@@ -7,6 +7,8 @@ export interface CheckboxProps {
   checked: boolean | 'indeterminate';
   onCheckedChange: (checked: boolean) => void;
   label: ReactNode;
+  /** 표 칸처럼 글자를 보이지 않게 둘 때(화면 읽기 프로그램에는 이름으로 남는다) */
+  labelHidden?: boolean;
   help?: ReactNode;
   disabled?: boolean;
   invalid?: boolean;
@@ -16,7 +18,7 @@ export interface CheckboxProps {
 
 /** 행 전체가 <label>(클릭 영역 44px), 박스 모양+아이콘으로 상태 구분(색 단독 아님). */
 export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(function Checkbox(
-  { checked, onCheckedChange, label, help, disabled, invalid, name, className },
+  { checked, onCheckedChange, label, labelHidden, help, disabled, invalid, name, className },
   ref,
 ) {
   const id = useId();
@@ -38,7 +40,7 @@ export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(function Ch
           {checked === 'indeterminate' ? <MinusIcon /> : <CheckIcon />}
         </RCheckbox.Indicator>
       </RCheckbox.Root>
-      <span className={styles.text}>
+      <span className={labelHidden ? styles.srOnly : styles.text}>
         <span>{label}</span>
         {help ? (
           <span id={`${id}-help`} className={styles.help}>

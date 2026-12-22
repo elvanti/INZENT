@@ -10,7 +10,7 @@ export const CLAIM_TAB_LABELS: Record<ClaimTab, string> = {
   all: '전체',
   drafting: '작성 중',
   untact: '비대면 대기',
-  failed: '실패',
+  failed: '전송 실패',
   completed: '청구 완료',
 };
 

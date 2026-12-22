@@ -15,14 +15,10 @@ import {
 import pageStyles from '@inzent/ui/styles/page.module.css';
 import { STATUS_TONE, useListClaimsPageQuery, type ClaimSummary } from '../claims';
 import { useListCustomersQuery } from '../customers';
+import { monthDay } from '../../platform/format';
 import { useAppSelector } from '../../state/store';
 import styles from './components/home.module.css';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const shortDate = (iso: string) => {
-  const d = new Date(iso);
-  return `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
-};
 const toneOf = (c: ClaimSummary) => STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral';
 const TODO_TEXT: Partial<Record<ClaimSummary['status'], (name: string) => string>> = {
   failed: (n) => `${n} 고객님 청구 전송에 실패했어요.`,
@@ -143,7 +139,7 @@ export function HomePage() {
                           {CLAIM_STATUS_LABELS[c.status]}
                         </Badge>
                       </td>
-                      <td className={`${styles.num} ${styles.right}`}>{shortDate(c.updatedAt)}</td>
+                      <td className={`${styles.num} ${styles.right}`}>{monthDay(c.updatedAt)}</td>
                     </tr>
                   ))}
                 </tbody>

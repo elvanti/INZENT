@@ -38,7 +38,7 @@ const selfParties = (editable = true): [number, unknown] => [
 ];
 const claim = (over = {}) => ({
   id: CL, claimNo: 12, line: 'non_life', status: 'draft', tab: 'drafting', insuredName: '홍길동', insuredCustomerId: '0190c0de-0000-7000-8000-000000000001', ownerUserId: 'u', targetCount: 0,
-  updatedAt: '2026-11-19T00:00:00Z', templateId: 't', templateVersion: 1, signMode: 'untact', source: 'manual', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
+  insurerNames: [], channel: null, createdAt: '2026-11-19T00:00:00Z', updatedAt: '2026-11-19T00:00:00Z', templateId: 't', templateVersion: 1, signMode: 'untact', source: 'manual', reclaimOfId: null, accidentType: 'disease', accidentDate: null,
   values: { accident_detail_mode: 'attached' }, memo: null, version: 1, targets: [], ...over,
 });
 beforeEach(() => {
@@ -257,18 +257,49 @@ describe('청구 작성 — 공제·기타', () => {
 });
 
 describe('청구 목록·상세', () => {
-  it('탭을 바꾸면 그 탭으로 다시 조회', async () => {
+  it('탭을 바꾸면 그 탭으로 다시 조회, 탭마다 건수를 보인다', async () => {
+    const counts = { all: 1, drafting: 1, untact: 0, failed: 0, completed: 0 };
     const api = fakeApi({
-      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [claim()], total: 1 }],
-      'GET /v1/claims?tab=failed&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [claim({ insurerNames: ['가나', '다라'], channel: 'popbill_fax' })], total: 1, tabCounts: counts }],
+      'GET /v1/claims?tab=failed&limit=20&offset=0': () => [200, { items: [], total: 0, tabCounts: counts }],
     });
     renderApp('/claims');
-    const list = await screen.findByRole('list', { name: '청구 목록' });
-    expect(within(list).getByText('12번 · 홍길동')).toBeTruthy();
-    expect(within(list).getByText('작성 중')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '실패' }));
-    expect(await screen.findByText('실패 청구가 없습니다.')).toBeTruthy();
+    const table = await screen.findByRole('table', { name: '청구 목록' });
+    const row = within(table).getAllByRole('row')[1]!;
+    expect(within(row).getByRole('link', { name: '홍길동' })).toBeTruthy();
+    expect(row.textContent).toContain('작성 중');
+    expect(row.textContent).toContain('가나 외 1');
+    expect(row.textContent).toContain('팩스 자동');
+    expect(screen.getByRole('tab', { name: /^전체/ }).textContent).toBe('전체1');
+    fireEvent.click(screen.getByRole('tab', { name: /^전송 실패/ }));
+    expect(await screen.findByText('전송 실패 청구가 없습니다.')).toBeTruthy();
     expect(api.calls.map((c) => c.key)).toContain('GET /v1/claims?tab=failed&limit=20&offset=0');
+  });
+
+  it('검색·업권·보험사 거르기와 표 머리 정렬은 서버에 조건으로 보낸다', async () => {
+    const counts = { all: 1, drafting: 1, untact: 0, failed: 0, completed: 0 };
+    const list = () => [200, { items: [claim()], total: 1, tabCounts: counts }] as [number, unknown];
+    const insurers: Record<string, () => [number, unknown]> = {
+      'GET /v1/insurers?line=life': () => [200, { items: [{ id: 7, code: 'c7', name: '가나생명', shortName: '가나', faxAvailable: true, supportsGroupInsurance: false }] }],
+      'GET /v1/insurers?line=non_life': () => [200, { items: [] }],
+      'GET /v1/insurers?line=dental': () => [200, { items: [] }],
+    };
+    // 목록 조회는 조건이 붙은 어떤 주소든 같은 응답을 준다
+    const api = fakeApi(new Proxy(insurers, { get: (t, k: string) => t[k] ?? (k.startsWith('GET /v1/claims?') ? list : undefined) }));
+    renderApp('/claims');
+    await screen.findByRole('table', { name: '청구 목록' });
+    fireEvent.change(screen.getByLabelText('고객명 검색'), { target: { value: 'ㅎㄱ' } });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    fireEvent.change(screen.getByLabelText('업권'), { target: { value: 'life' } });
+    fireEvent.change(await screen.findByLabelText('보험사'), { target: { value: '7' } });
+    fireEvent.click(await screen.findByRole('button', { name: '보험사순 정렬' }));
+    await waitFor(() =>
+      expect(api.calls.map((c) => c.key)).toContain(
+        `GET /v1/claims?tab=all&limit=20&offset=0&q=${encodeURIComponent('ㅎㄱ')}&line=life&insurerId=7&sort=insurer&dir=asc`,
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: '보험사순 정렬' }));
+    await waitFor(() => expect(api.calls.at(-1)!.key).toMatch(/sort=insurer&dir=desc$/));
   });
 
   it('보험사 고르기(최대 3곳) → 저장, 비대면 링크 만들기 → 링크 표시·목록·회수, 청구 취소', async () => {

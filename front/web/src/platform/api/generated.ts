@@ -127,6 +127,11 @@ const injectedRtkApi = api.injectEndpoints({
         params: {
           tab: queryArg.tab,
           customerId: queryArg.customerId,
+          q: queryArg.q,
+          line: queryArg.line,
+          insurerId: queryArg.insurerId,
+          sort: queryArg.sort,
+          dir: queryArg.dir,
           limit: queryArg.limit,
           offset: queryArg.offset,
         },
@@ -1190,13 +1195,28 @@ export type ListClaimsApiResponse = /** status 200 Default Response */ {
     insuredCustomerId: string | null;
     ownerUserId: string;
     targetCount: number;
+    insurerNames: string[];
+    channel: ('self_manual' | 'popbill_fax') | null;
+    createdAt: string;
     updatedAt: string;
   }[];
   total: number;
+  tabCounts: {
+    all: number;
+    drafting: number;
+    untact: number;
+    failed: number;
+    completed: number;
+  };
 };
 export type ListClaimsApiArg = {
   tab?: 'all' | 'drafting' | 'untact' | 'failed' | 'completed';
   customerId?: string;
+  q?: string;
+  line?: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+  insurerId?: number;
+  sort?: 'date' | 'name' | 'line' | 'insurer' | 'status' | 'channel';
+  dir?: 'asc' | 'desc';
   limit?: number;
   offset?: number;
 };
@@ -1219,6 +1239,9 @@ export type CreateClaimApiResponse = /** status 201 Default Response */ {
   insuredCustomerId: string | null;
   ownerUserId: string;
   targetCount: number;
+  insurerNames: string[];
+  channel: ('self_manual' | 'popbill_fax') | null;
+  createdAt: string;
   updatedAt: string;
   templateId: string;
   templateVersion: number;
@@ -1332,6 +1355,9 @@ export type GetClaimApiResponse = /** status 200 Default Response */ {
   insuredCustomerId: string | null;
   ownerUserId: string;
   targetCount: number;
+  insurerNames: string[];
+  channel: ('self_manual' | 'popbill_fax') | null;
+  createdAt: string;
   updatedAt: string;
   templateId: string;
   templateVersion: number;
@@ -1384,6 +1410,9 @@ export type UpdateClaimApiResponse = /** status 200 Default Response */ {
   insuredCustomerId: string | null;
   ownerUserId: string;
   targetCount: number;
+  insurerNames: string[];
+  channel: ('self_manual' | 'popbill_fax') | null;
+  createdAt: string;
   updatedAt: string;
   templateId: string;
   templateVersion: number;
@@ -1469,6 +1498,9 @@ export type SetClaimNotesApiResponse = /** status 200 Default Response */ {
   insuredCustomerId: string | null;
   ownerUserId: string;
   targetCount: number;
+  insurerNames: string[];
+  channel: ('self_manual' | 'popbill_fax') | null;
+  createdAt: string;
   updatedAt: string;
   templateId: string;
   templateVersion: number;
@@ -1527,6 +1559,9 @@ export type SetClaimTargetsApiResponse = /** status 200 Default Response */ {
   insuredCustomerId: string | null;
   ownerUserId: string;
   targetCount: number;
+  insurerNames: string[];
+  channel: ('self_manual' | 'popbill_fax') | null;
+  createdAt: string;
   updatedAt: string;
   templateId: string;
   templateVersion: number;
@@ -1585,6 +1620,9 @@ export type TransitionClaimApiResponse = /** status 200 Default Response */ {
   insuredCustomerId: string | null;
   ownerUserId: string;
   targetCount: number;
+  insurerNames: string[];
+  channel: ('self_manual' | 'popbill_fax') | null;
+  createdAt: string;
   updatedAt: string;
   templateId: string;
   templateVersion: number;
@@ -1641,6 +1679,9 @@ export type ReclaimClaimApiResponse = /** status 201 Default Response */ {
   insuredCustomerId: string | null;
   ownerUserId: string;
   targetCount: number;
+  insurerNames: string[];
+  channel: ('self_manual' | 'popbill_fax') | null;
+  createdAt: string;
   updatedAt: string;
   templateId: string;
   templateVersion: number;

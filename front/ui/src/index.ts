@@ -20,6 +20,7 @@ export {
   ChevronRightIcon,
   ChevronSelectorIcon,
   CloseIcon,
+  DownloadIcon,
   DotIcon,
   FileIcon,
   MailIcon,

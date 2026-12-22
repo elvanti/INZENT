@@ -86,6 +86,12 @@ export const UploadIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M4 16v4h16v-4" />
   </svg>
 );
+export const DownloadIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M12 4v12M7 11l5 5 5-5" />
+    <path d="M4 16v4h16v-4" />
+  </svg>
+);
 export const CloseIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}>
     <path d="M6 6l12 12M18 6L6 18" />
