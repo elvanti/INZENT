@@ -68,7 +68,7 @@ export function Shell() {
       </header>
 
       <h1 className={s.hello}>
-        {greeting()} <span>{name ? `${name}님!` : '반가워요!'}</span>
+        {greeting()}, <span>{name ? `${name}님` : '반가워요'}</span>
       </h1>
 
       <div className={s.tabRow}>

@@ -35,21 +35,18 @@
   --text-1: #111418;
   --text-2: #4e5968;
   --text-3: #8b95a1;
-  --bg-page: #eceff5;
+  --bg-page: #e9ebef;
   --bg-fill: rgba(118, 118, 128, 0.12);
   --bg-fill-hover: rgba(118, 118, 128, 0.18);
   --line: rgba(17, 20, 24, 0.06);
   --white: #ffffff;
 
-  /* 재질: 바탕 빛 + 반투명 면. 흐림은 떠 있는 것에만 */
-  --ambient:
-    radial-gradient(60% 50% at 8% 0%, rgba(0, 47, 193, 0.16), transparent 70%),
-    radial-gradient(45% 40% at 100% 8%, rgba(255, 221, 0, 0.2), transparent 70%),
-    radial-gradient(55% 45% at 70% 100%, rgba(26, 70, 214, 0.1), transparent 70%);
-  --frame: linear-gradient(180deg, rgba(96, 112, 138, 0.3), rgba(96, 112, 138, 0.14));
+  /* 재질: 단색 바탕 위 반투명 면. 흐림은 떠 있는 것에만 */
+  /* 가장 바깥 바탕은 밝은 회색 단색(2026-12-22 사용자 결정). 그 위 판·카드가 한 단계씩 밝다 */
+  --frame: var(--bg-page);
   --panel: #f6f7f9;
-  --mat-pill: rgba(255, 255, 255, 0.45);
-  --mat-pill-hover: rgba(255, 255, 255, 0.7);
+  --mat-pill: rgba(255, 255, 255, 0.62);
+  --mat-pill-hover: rgba(255, 255, 255, 0.9);
   --mat-field: rgba(255, 255, 255, 0.72);
   --mat-float: rgba(255, 255, 255, 0.7);
   --blur-float: blur(24px) saturate(180%);
@@ -97,15 +94,6 @@ body {
   background: var(--bg-page);
   -webkit-font-smoothing: antialiased;
 }
-/* 바탕 빛은 고정 층 하나에 한 번만 그린다(스크롤해도 다시 그리지 않는다) */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--ambient);
-  pointer-events: none;
-}
 button,
 input {
   font: inherit;
@@ -123,8 +111,5 @@ a {
     --mat-pill: #f2f4f7;
     --mat-field: #f8f9fb;
     --mat-float: #f8f9fb;
-  }
-  body::before {
-    display: none;
   }
 }
