@@ -43,7 +43,7 @@ export function Shell() {
       <header className={s.top}>
         <NavLink to="/" end className={s.brand} aria-label="yuzu 홈">
           <span className={s.mark}>
-            <Mark size={24} />
+            <Mark size={22} />
           </span>
           <b>yuzu</b>
         </NavLink>

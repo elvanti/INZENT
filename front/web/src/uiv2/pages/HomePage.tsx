@@ -54,7 +54,7 @@ export function HomePage() {
 
       <div className={s.dash}>
         <section className={s.hero} aria-label="다음 할 일">
-          <Mark size={120} />
+          <Mark size={180} />
           <small className={s.eyebrow}>다음 할 일</small>
           {nextTodo ? (
             <>

@@ -80,6 +80,8 @@ export default defineConfig(({ mode }) => {
           icons: [{ src: v2 ? '/yuzu.svg' : '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
         },
         workbox: {
+          // v2 는 새 버전 안내 화면이 없다: 배포 뒤 다음 새로고침에 바로 새 화면이 나오게 한다
+          ...(v2 ? { skipWaiting: true, clientsClaim: true } : {}),
           globPatterns: ['**/*.{js,css,html,svg,woff2}'],
           // API 경로는 /v1 하나다(back/api). 예전 /api/ 항목은 TASK-020 골격 때의 가정이라 뺐다(R13)
           // v1(범위 /)의 서비스워커가 /uiv2/ 화면 요청을 v1 셸로 바꿔치지 않게 뺀다. v2 서비스워커는 범위가 /uiv2/ 라 /v1/ 만 본다
