@@ -1,0 +1,176 @@
+/* 일정 탭: 달 이동 · 날짜별 묶음(왼쪽 날짜 기둥 + 오른쪽 줄 카드) */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+.month {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.month b {
+  min-width: 112px;
+  font: var(--t-title-sm);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.nav {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  cursor: pointer;
+}
+.nav:hover {
+  background: var(--bg-fill);
+}
+.today {
+  height: 36px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--brand-subtle);
+  color: var(--brand);
+  font: 600 14px/20px var(--font);
+  cursor: pointer;
+}
+.days,
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.days {
+  gap: var(--s-5);
+}
+.rows {
+  gap: var(--s-2);
+}
+.day {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
+}
+/* 날짜 기둥: 큰 숫자 + 요일(오늘은 파란 원) */
+.date {
+  display: grid;
+  justify-items: center;
+  padding-top: var(--s-2);
+}
+.date b {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font: 600 22px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.date span {
+  font: var(--t-caption);
+  color: var(--text-3);
+}
+.date[data-sun] span {
+  color: var(--danger-fg);
+}
+.date[data-today] b {
+  background: var(--brand);
+  color: var(--white);
+}
+.date[data-today] span {
+  color: var(--brand);
+  font-weight: 700;
+}
+.row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 64px;
+  padding: 0 var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  text-decoration: none;
+}
+.row:hover {
+  box-shadow:
+    0 0 0 1px rgba(0, 47, 193, 0.25),
+    0 1px 2px rgba(17, 20, 24, 0.04);
+}
+.row[data-status='canceled'] .who b,
+.row[data-status='canceled'] .time {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.time {
+  white-space: nowrap;
+  font: 600 15px/20px var(--font);
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+.who {
+  display: grid;
+}
+.who b {
+  font: 600 16px/24px var(--font);
+}
+.who small {
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+.place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--t-body-sm);
+  color: var(--text-2);
+}
+.badge {
+  padding: 2px 10px;
+  border-radius: var(--r-full);
+  font: 600 12px/20px var(--font);
+}
+.badge[data-tone='info'] {
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.badge[data-tone='success'] {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+.badge[data-tone='muted'] {
+  background: var(--bg-fill);
+  color: var(--text-3);
+}
+.chev {
+  color: var(--text-3);
+}
+@media (max-width: 720px) {
+  .day {
+    grid-template-columns: 1fr;
+  }
+  .date {
+    grid-auto-flow: column;
+    justify-content: start;
+    gap: var(--s-2);
+    align-items: center;
+  }
+  .row {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+  }
+  .place,
+  .chev {
+    display: none;
+  }
+}
