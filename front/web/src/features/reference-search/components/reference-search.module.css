@@ -5,6 +5,9 @@
   align-items: end;
   gap: var(--gap-8);
 }
+.searchBox {
+  flex: 1 1 auto;
+}
 .pager {
   display: flex;
   align-items: center;

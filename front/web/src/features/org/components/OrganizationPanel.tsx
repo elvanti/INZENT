@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { canChangeMemberRole, roleCan } from '@inzent/shared';
-import { Badge, Button, Notice, Panel, Select, TextField, useToast } from '@inzent/ui';
+import { Avatar, Badge, Button, Notice, Panel, Select, TextField, useToast } from '@inzent/ui';
+import listStyles from '@inzent/ui/styles/list.module.css';
 import page from '@inzent/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import type { TenantRole } from '../../../platform/api/auth';
@@ -80,9 +81,12 @@ function MembersSection({ myRole }: { myRole: TenantRole }) {
           const editable = choices.some((r) => r !== m.role);
           return (
             <li key={m.userId} className={page.memberRow}>
-              <span>
-                <strong>{m.name}</strong>
-                <span className={page.muted}> {m.email}</span>
+              <span className={listStyles.nameCell}>
+                <Avatar name={m.name} />
+                <span>
+                  <strong>{m.name}</strong>
+                  <span className={page.muted}> {m.email}</span>
+                </span>
               </span>
               {editable ? (
                 <Select

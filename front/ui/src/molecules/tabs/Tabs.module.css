@@ -5,23 +5,27 @@
 }
 .list {
   display: flex;
-  flex-wrap: wrap;
+  overflow-x: auto;
   gap: var(--gap-4);
   border-bottom: var(--border-width-1) solid var(--color-border-secondary);
 }
 .trigger {
-  min-height: var(--size-tap-min);
-  padding: var(--padding-8) var(--padding-16);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--unit-48);
+  padding: 0 var(--padding-16);
   border: 0;
   border-bottom: var(--border-width-2) solid transparent;
   background: none;
   color: var(--color-text-secondary);
-  font: var(--typography-body-sm-semibold);
+  font: var(--typography-body-md-medium);
   cursor: pointer;
 }
 .trigger[data-state='active'] {
   border-bottom-color: var(--color-border-interactive-primary);
-  color: var(--color-text-primary);
+  color: var(--color-text-interactive-primary);
+  font: var(--typography-body-md-semibold);
 }
 .trigger:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-border-focus);

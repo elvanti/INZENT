@@ -13,7 +13,21 @@ import {
   type ClaimTargetStatus,
   type SigningLinkStatus,
 } from '@inzent/shared';
-import { Badge, Button, Checkbox, Dialog, Notice, PageHeader, Panel, Select, TextField, useToast } from '@inzent/ui';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  ChevronLeftIcon,
+  Dialog,
+  DotIcon,
+  Notice,
+  PageHeader,
+  Panel,
+  PencilIcon,
+  Select,
+  TextField,
+  useToast,
+} from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { PARTY_ROLE_LABELS, SignaturePad } from '../../sign';
 import { useAppDispatch } from '../../../state/store';
@@ -144,13 +158,14 @@ export function ClaimDetail({ id }: { id: string }) {
 
   return (
     <>
-      <p>
-        <Link to="/claims">← 청구 목록</Link>
-      </p>
+      <Link to="/claims" className={page.backLink}>
+        <ChevronLeftIcon aria-hidden="true" />
+        청구 목록
+      </Link>
       <PageHeader
         title={`청구 ${c.claimNo}번 · ${c.insuredName}`}
         actions={
-          <Badge tone={STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral'}>
+          <Badge size="md" tone={STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral'} icon={<DotIcon />}>
             {CLAIM_STATUS_LABELS[c.status]}
           </Badge>
         }
@@ -181,7 +196,7 @@ export function ClaimDetail({ id }: { id: string }) {
             ))}
           </dl>
           {EDITABLE.includes(c.status) ? (
-            <Button variant="secondary" onClick={() => navigate(`/claims/${c.id}/edit`)}>
+            <Button variant="secondary" icon={<PencilIcon />} onClick={() => navigate(`/claims/${c.id}/edit`)}>
               내용 수정
             </Button>
           ) : null}

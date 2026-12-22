@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { INSURERS, INSURER_CATEGORIES, INSURER_CATEGORY_LABELS, filterInsurers, type PortalTab } from '@inzent/shared';
-import { EmptyState, InlineNotice, PageHeader, TextField, ToggleBadgeGroup } from '@inzent/ui';
+import { EmptyState, InlineNotice, PageHeader, SearchIcon, ToggleBadgeGroup } from '@inzent/ui';
+import listStyles from '@inzent/ui/styles/list.module.css';
 import page from '@inzent/ui/styles/page.module.css';
 import { useListInsurersQuery } from './api';
 import { InsurerCard } from './components/InsurerCard';
@@ -49,13 +50,30 @@ export function InsurersPage() {
       <InlineNotice tone="info">
         번호와 주소는 정리된 자료 기준이며 바뀔 수 있습니다. 사용 전 확인해 주세요.
       </InlineNotice>
-      <TextField
-        label="보험사 검색"
-        placeholder="보험사 이름·초성 검색(예: 삼성, ㅅㅅ)"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <ToggleBadgeGroup aria-label="보험사 분류" value={tab} onChange={setTab} options={TABS} />
+      <section className={listStyles.card} aria-label="보험사 필터">
+        <div className={listStyles.toolbar}>
+          <div className={listStyles.search}>
+            <span className={listStyles.searchButton} aria-hidden="true">
+              <SearchIcon />
+            </span>
+            <input
+              className={listStyles.searchInput}
+              aria-label="보험사 검색"
+              placeholder="보험사 이름·초성 검색(예: 삼성, ㅅㅅ)"
+              type="search"
+              autoComplete="off"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <p className={listStyles.count} aria-live="polite">
+            전체 <strong>{list.length}</strong>곳
+          </p>
+        </div>
+        <div className={listStyles.state}>
+          <ToggleBadgeGroup aria-label="보험사 분류" value={tab} onChange={setTab} options={TABS} />
+        </div>
+      </section>
       {copied ? (
         <p role="status" className={page.note}>
           복사했습니다: {copied}

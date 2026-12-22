@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { buildImportReport, importTemplateHeaders, type ImportReport } from '@inzent/shared';
-import { Button, Checkbox, InlineNotice, PageHeader, Panel } from '@inzent/ui';
+import { Button, Checkbox, ChevronLeftIcon, DownloadIcon, InlineNotice, PageHeader, Panel } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { downloadText } from './browser';
 import { importCustomers, type ImportOutcome, type ImportRow } from './flows';
@@ -75,6 +75,10 @@ export function CustomerImportPage() {
 
   return (
     <>
+      <Link to="/customers" className={page.backLink}>
+        <ChevronLeftIcon aria-hidden="true" />
+        고객 목록
+      </Link>
       <PageHeader title="고객 일괄 등록" />
       <div className={page.stack}>
         <Panel title="1. 양식 받기">
@@ -85,6 +89,7 @@ export function CustomerImportPage() {
           <div>
             <Button
               variant="secondary"
+              icon={<DownloadIcon />}
               onClick={() => downloadText(templateCsv(importTemplateHeaders()), '고객-일괄등록-양식.csv')}
             >
               양식(CSV) 받기

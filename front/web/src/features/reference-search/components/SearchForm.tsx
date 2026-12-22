@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Button, TextField } from '@inzent/ui';
+import { Button, SearchIcon } from '@inzent/ui';
+import listStyles from '@inzent/ui/styles/list.module.css';
+import pageStyles from '@inzent/ui/styles/page.module.css';
 import styles from './reference-search.module.css';
 
 /** 검색창 + 찾기 버튼. 글자마다 부르지 않고 제출할 때만 검색어를 올린다(인증키 호출 수 절약) */
@@ -22,14 +24,26 @@ export function SearchForm({
   };
   return (
     <form className={styles.form} onSubmit={submit} role="search">
-      <TextField
-        id={id}
-        label={label}
-        placeholder={placeholder}
-        maxLength={50}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
+      <div className={pageStyles.group}>
+        <label htmlFor={id} className={pageStyles.label}>
+          {label}
+        </label>
+        <div className={`${listStyles.search} ${styles.searchBox}`}>
+          <span className={listStyles.searchButton} aria-hidden="true">
+            <SearchIcon />
+          </span>
+          <input
+            id={id}
+            className={listStyles.searchInput}
+            type="search"
+            autoComplete="off"
+            placeholder={placeholder}
+            maxLength={50}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+      </div>
       <Button type="submit" disabled={!text.trim()}>
         찾기
       </Button>

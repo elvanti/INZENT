@@ -14,26 +14,29 @@
   font: var(--typography-body-md-semibold);
   text-align: center;
 }
+/* 이달 요약 띠: B01 홈 청구 현황 띠와 같은 흰 카드 + 세로 구분선 */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--gap-8);
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  padding: var(--padding-24) 0;
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-16);
+  overflow: hidden;
 }
 .stat {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-4);
-  padding: var(--padding-12);
-  border: var(--border-width-1) solid var(--color-border-secondary);
-  border-radius: var(--radius-8);
-  background: var(--color-bg-primary);
+  gap: var(--gap-8);
+  padding: 0 var(--padding-24);
+  box-shadow: calc(var(--border-width-1) * -1) 0 0 var(--color-border-secondary);
 }
 .statLabel {
-  font: var(--typography-body-sm-regular);
+  font: var(--typography-body-sm-medium);
   color: var(--color-text-secondary);
 }
 .statValue {
-  font: var(--typography-heading-sm-bold);
+  font: var(--typography-heading-lg-bold);
   color: var(--color-text-primary);
 }
 .formGrid {

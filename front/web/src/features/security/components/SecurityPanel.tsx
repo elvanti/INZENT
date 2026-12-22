@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import QRCode from 'qrcode';
-import { Badge, Button, MaskedText, Notice, Panel, QrCode, TextField } from '@inzent/ui';
+import { Badge, Button, DotIcon, MaskedText, Notice, Panel, QrCode, TextField } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { apiErrorOf, authApi } from '../../../platform/api';
 import { keystore } from '../../../platform/keystore';
@@ -66,7 +66,7 @@ function TotpSection() {
     <Panel
       title="2단계 인증"
       actions={
-        <Badge tone={me.security.totpEnabled ? 'success' : 'warning'}>
+        <Badge size="md" tone={me.security.totpEnabled ? 'success' : 'warning'} icon={<DotIcon />}>
           {me.security.totpEnabled ? '사용 중' : '설정 필요'}
         </Badge>
       }
@@ -183,7 +183,7 @@ function DeviceSection() {
       title="이 기기의 암호 키"
       actions={
         state ? (
-          <Badge tone={state.kind === 'linked' ? 'success' : 'warning'}>
+          <Badge size="md" tone={state.kind === 'linked' ? 'success' : 'warning'} icon={<DotIcon />}>
             {state.kind === 'linked' ? '등록됨' : '등록 필요'}
           </Badge>
         ) : null

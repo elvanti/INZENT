@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Notice, PageHeader, Panel, RadioGroup } from '@inzent/ui';
+import listStyles from '@inzent/ui/styles/list.module.css';
 import page from '@inzent/ui/styles/page.module.css';
 import { selectActiveMembership } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';
@@ -123,7 +124,7 @@ export function CouponPurchasePage() {
         <Panel title="구매 내역">
           {orders.data?.items.length ? (
             <div className={page.tableWrap}>
-              <table className={page.table}>
+              <table className={listStyles.table}>
                 <thead>
                   <tr>
                     <th scope="col">일시</th>

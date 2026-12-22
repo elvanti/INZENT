@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { Notice, PageHeader, Panel } from '@inzent/ui';
+import listStyles from '@inzent/ui/styles/list.module.css';
 import page from '@inzent/ui/styles/page.module.css';
 import { useSearchDiseasesQuery } from './api';
 import { DataStatus } from './components/DataStatus';
@@ -41,7 +42,7 @@ export function DiseaseSearchPage() {
       ) : (
         <Panel title={`검색 결과 ${res.currentData.total.toLocaleString('ko-KR')}건`} aria-label="검색 결과">
           <div className={page.tableWrap}>
-            <table className={page.table}>
+            <table className={listStyles.table}>
               <thead>
                 <tr>
                   <th scope="col">코드</th>
@@ -52,7 +53,7 @@ export function DiseaseSearchPage() {
                 {res.currentData.items.map((d) => (
                   <tr key={d.code}>
                     <td className={styles.code}>{d.code}</td>
-                    <td className={page.cellWrap}>
+                    <td className={listStyles.cellWrap}>
                       {d.name}
                       {d.aliases ? <span className={styles.aliases}>다른 이름: {d.aliases}</span> : null}
                     </td>

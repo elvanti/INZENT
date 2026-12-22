@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
 import { DRIVING_TYPE_LABELS, maskPhone } from '@inzent/shared';
-import { Button, Dialog, Notice, PageHeader, Panel, Textarea, useToast } from '@inzent/ui';
+import { Button, ChevronLeftIcon, Dialog, Notice, PageHeader, Panel, PencilIcon, Textarea, useToast } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
@@ -94,15 +94,16 @@ export function CustomerDetail({
 
   return (
     <>
-      <p>
-        <Link to="/customers">← 고객 목록</Link>
-      </p>
+      <Link to="/customers" className={page.backLink}>
+        <ChevronLeftIcon aria-hidden="true" />
+        고객 목록
+      </Link>
       <PageHeader
         title={c.name}
         // 미청구·바인더 속지는 아래 탭에 있다
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate(`/customers/${c.id}/edit`)}>
+            <Button variant="secondary" icon={<PencilIcon />} onClick={() => navigate(`/customers/${c.id}/edit`)}>
               수정
             </Button>
             {renderActions?.(c.id)}

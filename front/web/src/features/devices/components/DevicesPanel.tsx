@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, Dialog, Notice, Panel, RadioGroup } from '@inzent/ui';
+import { Badge, Button, Dialog, DotIcon, Notice, Panel, RadioGroup } from '@inzent/ui';
 import page from '@inzent/ui/styles/page.module.css';
 import { TotpRequiredNotice, useStepUp } from '../../security';
 import { selectSession } from '../../../state/sessionSlice';
@@ -92,10 +92,14 @@ export function DevicesPanel() {
                     {PLATFORM_LABEL[d.platform] ?? d.platform} · 등록 {d.createdAt.slice(0, 10)}
                   </span>
                   <div className={styles.badges}>
-                    <Badge tone={d.status === 'active' ? 'success' : 'warning'}>
+                    <Badge size="md" tone={d.status === 'active' ? 'success' : 'warning'} icon={<DotIcon />}>
                       {DEVICE_STATUS_LABEL[d.status] ?? d.status}
                     </Badge>
-                    {d.id === here ? <Badge tone="info">이 기기</Badge> : null}
+                    {d.id === here ? (
+                      <Badge size="md" tone="info" icon={<DotIcon />}>
+                        이 기기
+                      </Badge>
+                    ) : null}
                   </div>
                 </div>
                 <div className={styles.itemAction}>

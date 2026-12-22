@@ -2,6 +2,26 @@
    웹에서 import page from '@inzent/ui/styles/page.module.css' 로 쓴다. 같은 이름이라도 모양이 다른 변형은 feature CSS에 둔다.
    제목·패널은 PageHeader·Panel 부품을 쓴다. */
 
+/* 상세 화면 상단 뒤로가기 링크 */
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-4);
+  margin: 0 0 var(--gap-8);
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .backLink:hover {
+    color: var(--color-text-primary);
+  }
+}
+.backLink svg {
+  width: var(--unit-16);
+  height: var(--unit-16);
+}
+
 /* 세로로 쌓기 */
 .stack {
   display: flex;
