@@ -38,3 +38,6 @@ data/claim-forms/_base/
 
 # graphify 시범 도입 산출물(커밋 안 함)
 graphify-out/
+
+# UI v2 작업용 참고 자료(외부 스크린샷 등, 커밋하지 않음)
+design-refs/
