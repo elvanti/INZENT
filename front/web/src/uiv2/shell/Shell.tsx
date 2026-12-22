@@ -19,6 +19,7 @@ import {
 } from '../ui/icons';
 import { Mark } from '../ui/Mark';
 import { SearchBox } from './SearchBox';
+import { TeamPill } from './TeamPill';
 import s from './Shell.module.css';
 
 const TABS = [
@@ -29,6 +30,13 @@ const TABS = [
   { to: '/consultations', label: '상담', Line: ChatIcon, Fill: ChatFillIcon },
   { to: '/performance', label: '실적', Line: ChartIcon, Fill: ChartFillIcon },
 ] as const;
+
+// 인사는 시각에 따라 바뀐다(1안: 판 밖, 탭 위)
+function greeting(hour = new Date().getHours()): string {
+  if (hour >= 5 && hour < 11) return '좋은 아침입니다';
+  if (hour >= 11 && hour < 17) return '좋은 오후입니다';
+  return '좋은 저녁입니다';
+}
 
 /** 화면 틀(규정 "화면 틀·메뉴"): 묶지 않은 맨 위 줄 + 위쪽 폴더 탭 + 본문 판 */
 export function Shell() {
@@ -42,10 +50,8 @@ export function Shell() {
     <div className={s.frame}>
       <header className={s.top}>
         <NavLink to="/" end className={s.brand} aria-label="yuzu 홈">
-          <span className={s.mark}>
-            <Mark size={22} />
-          </span>
-          <b>yuzu</b>
+          <Mark size={28} />
+          <b>YUZU</b>
         </NavLink>
         <span className={s.spacer} />
         <SearchBox />
@@ -61,18 +67,25 @@ export function Shell() {
         </a>
       </header>
 
-      <nav className={s.tabs} aria-label="메뉴">
-        {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={'end' in t} className={s.tab}>
-            <t.Line size={18} className={s.l} />
-            <t.Fill size={18} className={s.f} />
-            <span className={s.t} data-t={t.label}>
-              {t.label}
-            </span>
-            {'todo' in t && todo > 0 && <span className={s.cnt}>{todo}</span>}
-          </NavLink>
-        ))}
-      </nav>
+      <h1 className={s.hello}>
+        {greeting()} <span>{name ? `${name}님!` : '반가워요!'}</span>
+      </h1>
+
+      <div className={s.tabRow}>
+        <nav className={s.tabs} aria-label="메뉴">
+          {TABS.map((t) => (
+            <NavLink key={t.to} to={t.to} end={'end' in t} className={s.tab}>
+              <t.Line size={18} className={s.l} />
+              <t.Fill size={18} className={s.f} />
+              <span className={s.t} data-t={t.label}>
+                {t.label}
+              </span>
+              {'todo' in t && todo > 0 && <span className={s.cnt}>{todo}</span>}
+            </NavLink>
+          ))}
+        </nav>
+        <TeamPill />
+      </div>
       <main className={s.panel}>
         <Outlet />
       </main>

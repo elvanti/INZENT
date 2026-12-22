@@ -23,6 +23,12 @@ describe('UI v2', () => {
       }
   });
 
+  it('팀 알약은 접속 상태 없이 인원만 보이고 팀 화면으로 간다(2026-12-22 결정)', () => {
+    const pill = read('../src/uiv2/shell/TeamPill.tsx');
+    expect(pill).toContain('href="/organization"');
+    expect(pill).not.toMatch(/online|presence|lastSeen/i);
+  });
+
   it('입구는 빌드 모드로 v1·v2 중 하나만 읽는다', () => {
     const main = read('../src/main.tsx');
     expect(main).toContain("import.meta.env.MODE === 'uiv2'");
