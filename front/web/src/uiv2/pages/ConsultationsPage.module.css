@@ -1,113 +1,77 @@
-/* 상담 탭: 집계 카드 · 단계 진행 칩 · 상담 줄 카드 */
-.tools {
+/* 상담 탭: 카드를 줄였다. 집계는 숫자 한 줄, 단계는 알약, 목록은 판 하나에 가는 선 */
+.summary {
   display: flex;
-  align-items: center;
-  margin-bottom: var(--s-4);
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4) var(--s-8);
+  margin-bottom: var(--s-5);
 }
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s-3);
-  margin-bottom: var(--s-3);
+.figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4) var(--s-10);
+  margin: 0;
 }
-.stat {
-  display: grid;
-  gap: var(--s-1);
-  padding: var(--s-4) var(--s-5);
-  border-radius: var(--r-md);
-  background: var(--white);
-  box-shadow: var(--edge-card);
-}
-.stat span {
-  font: var(--t-body-sm);
-  color: var(--text-2);
-}
-.stat b {
-  font: 700 28px/36px var(--font);
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.stat small,
-.stage small {
-  margin-left: 2px;
-  font: 500 14px/20px var(--font);
+.figs dt {
+  font: var(--t-caption);
   color: var(--text-3);
 }
-.stat[data-warn] b {
+.figs dd {
+  margin: 0;
+  font: 400 36px/44px var(--font);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.figs small {
+  margin-left: 3px;
+  font: 500 13px/20px var(--font);
+  color: var(--text-3);
+}
+.figs [data-warn] dd {
   color: var(--warning-fg);
 }
-/* 단계 칩: 이름 · 완료/전체 · 아래 진행 막대. 누르면 그 단계만 */
+/* 단계 알약 */
 .stages {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
   margin-bottom: var(--s-5);
 }
-.stage {
-  position: relative;
-  display: grid;
-  justify-items: start;
-  gap: 2px;
-  overflow: hidden;
-  padding: var(--s-3) var(--s-4) var(--s-4);
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 40px;
+  padding: 0 var(--s-5);
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-full);
   background: var(--white);
   box-shadow: var(--edge-card);
-  text-align: left;
+  color: var(--text-1);
+  font: 500 14px/20px var(--font);
   cursor: pointer;
 }
-.stage span {
-  font: 500 13px/20px var(--font);
-  color: var(--text-2);
-}
-.stage b {
-  font: 700 18px/24px var(--font);
+.pill small {
+  font: 600 12px/16px var(--font);
+  color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
-.stage:hover {
+.pill[data-empty] {
+  background: var(--bg-fill);
+  box-shadow: none;
+  color: var(--text-3);
+}
+.pill:hover {
   background: var(--bg-fill-hover);
 }
-.stage[aria-pressed='true'] {
-  background: var(--brand);
+.pill[aria-pressed='true'] {
+  background: var(--text-1);
+  box-shadow: none;
   color: var(--white);
 }
-.stage[aria-pressed='true'] span,
-.stage[aria-pressed='true'] small {
-  color: rgba(255, 255, 255, 0.75);
-}
-/* 진행 막대는 진짜 <progress>(값을 인라인 스타일로 넘기지 않게) */
-.bar {
-  position: absolute;
-  left: var(--s-4);
-  bottom: var(--s-2);
-  width: calc(100% - 2 * var(--s-4));
-  height: 4px;
-  border: 0;
-  border-radius: var(--r-full);
-  background: var(--bg-fill);
-  appearance: none;
-  overflow: hidden;
-}
-.bar::-webkit-progress-bar {
-  background: transparent;
-}
-.bar::-webkit-progress-value {
-  border-radius: var(--r-full);
-  background: var(--brand);
-}
-.bar::-moz-progress-bar {
-  border-radius: var(--r-full);
-  background: var(--brand);
-}
-.stage[aria-pressed='true'] .bar {
-  background: rgba(255, 255, 255, 0.25);
-}
-.stage[aria-pressed='true'] .bar::-webkit-progress-value {
-  background: var(--yuzu);
-}
-.stage[aria-pressed='true'] .bar::-moz-progress-bar {
-  background: var(--yuzu);
+.pill[aria-pressed='true'] small {
+  color: rgba(255, 255, 255, 0.7);
 }
 .error {
   margin: 0 0 var(--s-3);
@@ -117,40 +81,73 @@
   color: var(--danger-fg);
   font: var(--t-body-sm);
 }
+/* 목록 판 하나 */
+.sheet {
+  padding: var(--s-2) var(--s-5) var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+}
+.none {
+  margin: 0;
+  padding: var(--s-8) 0;
+  text-align: center;
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+.dayHead {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-4) 0 var(--s-1);
+  font: 600 13px/20px var(--font);
+  color: var(--text-2);
+}
+.dayHead span {
+  padding: 0 8px;
+  border-radius: var(--r-full);
+  background: var(--brand);
+  color: var(--white);
+  font: 700 11px/18px var(--font);
+}
+.dayHead[data-today] {
+  color: var(--brand);
+}
 .rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--s-2);
 }
 .row {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.4fr) auto auto;
+  grid-template-columns: 76px minmax(0, 1.1fr) minmax(0, 1.4fr) 64px auto;
   align-items: center;
   gap: var(--s-4);
-  min-height: 68px;
-  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-5);
-  border-radius: var(--r-md);
-  background: var(--white);
-  box-shadow: var(--edge-card);
+  min-height: 56px;
+  border-top: 1px solid var(--line);
 }
-.when,
-.who {
-  display: grid;
+.rows .row:first-child {
+  border-top: 0;
 }
-.when b {
-  font: 600 15px/20px var(--font);
+.time {
+  font: 600 14px/20px var(--font);
+  color: var(--text-1);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.when small,
-.who small {
-  font: var(--t-body-sm);
-  color: var(--text-3);
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
 }
 .who a,
 .who b {
-  font: 600 16px/24px var(--font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 15px/22px var(--font);
   color: var(--text-1);
   text-decoration: none;
 }
@@ -158,47 +155,61 @@
   color: var(--brand);
   text-decoration: underline;
 }
+/* 단계 꼬리표: 연한 회색 작은 알약 */
+.tag {
+  flex: none;
+  padding: 0 8px;
+  border-radius: var(--r-full);
+  background: var(--bg-fill);
+  color: var(--text-2);
+  font: 500 12px/20px var(--font);
+}
 .memo {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font: var(--t-body-sm);
-  color: var(--text-2);
+  color: var(--text-3);
 }
-.row[data-state='canceled'] .who b,
+/* 상태: 배지 대신 점 + 글자 */
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 12px/16px var(--font);
+  white-space: nowrap;
+}
+.state::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.state[data-tone='info'] {
+  color: var(--info-fg);
+}
+.state[data-tone='warning'] {
+  color: var(--warning-fg);
+}
+.state[data-tone='success'] {
+  color: var(--success-fg);
+}
+.state[data-tone='muted'] {
+  color: var(--text-3);
+}
 .row[data-state='canceled'] .who a,
-.row[data-state='canceled'] .when b {
+.row[data-state='canceled'] .who b,
+.row[data-state='canceled'] .time {
   color: var(--text-3);
   text-decoration: line-through;
 }
-.badge {
-  padding: 2px 10px;
-  border-radius: var(--r-full);
-  font: 600 12px/20px var(--font);
-  white-space: nowrap;
-}
-.badge[data-tone='info'] {
-  background: var(--info-bg);
-  color: var(--info-fg);
-}
-.badge[data-tone='warning'] {
-  background: var(--warning-bg);
-  color: var(--warning-fg);
-}
-.badge[data-tone='success'] {
-  background: var(--success-bg);
-  color: var(--success-fg);
-}
-.badge[data-tone='muted'] {
-  background: var(--bg-fill);
-  color: var(--text-3);
-}
-/* 줄 안 작은 행동: 회색 알약, 완료만 파랑 */
+/* 줄 행동: 글자 단추. 완료만 파랑 */
 .acts {
   display: flex;
   justify-content: flex-end;
-  gap: var(--s-1);
-  min-width: 196px;
+  gap: 2px;
+  min-width: 168px;
 }
 .acts button,
 .acts a {
@@ -206,8 +217,8 @@
   padding: 0 var(--s-3);
   border: 0;
   border-radius: var(--r-full);
-  background: var(--bg-fill);
-  color: var(--text-1);
+  background: none;
+  color: var(--text-2);
   font: 600 13px/32px var(--font);
   text-decoration: none;
   white-space: nowrap;
@@ -215,10 +226,9 @@
 }
 .acts button:hover,
 .acts a:hover {
-  background: var(--bg-fill-hover);
+  background: var(--bg-fill);
 }
 .acts button[data-tone='ok'] {
-  background: var(--brand-subtle);
   color: var(--brand);
 }
 .acts button:disabled {
@@ -226,20 +236,15 @@
   cursor: default;
 }
 @media (max-width: 900px) {
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .stages {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
   .row {
-    grid-template-columns: 96px minmax(0, 1fr) auto;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    padding: var(--s-2) 0;
   }
   .memo {
     display: none;
   }
   .acts {
     grid-column: 1 / -1;
-    justify-content: flex-end;
+    min-width: 0;
   }
 }
