@@ -1,0 +1,391 @@
+/* 실적 탭: 파란 판(월납보험료·목표) · 옆 숫자 · 6개월 막대 · 표 대신 줄 카드 */
+.tools {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--s-4);
+}
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 1fr);
+  gap: var(--s-3);
+  margin-bottom: var(--s-6);
+}
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-6);
+  border-radius: var(--r-lg);
+  background: var(--brand-grad);
+  color: var(--white);
+}
+.eyebrow {
+  font: 600 13px/20px var(--font);
+  color: var(--yuzu);
+}
+.big {
+  font: 700 40px/48px var(--font);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.delta {
+  font: 500 14px/20px var(--font);
+  color: rgba(255, 255, 255, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+.target {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin-top: auto;
+  padding-top: var(--s-5);
+  font: 500 14px/20px var(--font);
+}
+.target progress {
+  grid-column: 1;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.25);
+  appearance: none;
+  overflow: hidden;
+}
+.target progress::-webkit-progress-bar {
+  background: transparent;
+}
+.target progress::-webkit-progress-value {
+  border-radius: var(--r-full);
+  background: var(--yuzu);
+}
+.target progress::-moz-progress-bar {
+  border-radius: var(--r-full);
+  background: var(--yuzu);
+}
+.target button,
+.targetForm button {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  height: 36px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--white);
+  font: 600 14px/20px var(--font);
+  cursor: pointer;
+}
+.target button:hover,
+.targetForm button:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+.targetForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-2);
+  margin-top: auto;
+  padding-top: var(--s-5);
+}
+.targetForm label {
+  display: grid;
+  flex: 1;
+  min-width: 160px;
+  gap: var(--s-1);
+  font: 500 13px/20px var(--font);
+  color: rgba(255, 255, 255, 0.8);
+}
+.targetForm input {
+  height: 40px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--text-1);
+  font: 500 15px/20px var(--font);
+}
+.targetForm button[data-tone='yuzu'] {
+  background: var(--yuzu);
+  color: var(--text-1);
+}
+.targetForm button:disabled {
+  opacity: 0.6;
+}
+.targetError {
+  flex-basis: 100%;
+  margin: 0;
+  font: 500 13px/20px var(--font);
+  color: var(--yuzu);
+}
+.side {
+  display: grid;
+  gap: var(--s-3);
+}
+.stat {
+  display: grid;
+  align-content: center;
+  gap: var(--s-1);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+}
+.stat span {
+  font: var(--t-body-sm);
+  color: var(--text-2);
+}
+.stat b {
+  font: 700 28px/36px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.stat small {
+  margin-left: 2px;
+  font: 500 14px/20px var(--font);
+  color: var(--text-3);
+}
+.stat[data-warn] b {
+  color: var(--warning-fg);
+}
+.trend {
+  display: grid;
+  align-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+}
+.trend svg {
+  width: 100%;
+  height: auto;
+  max-height: 180px;
+}
+.eyebrowDark {
+  font: 600 13px/20px var(--font);
+  color: var(--text-2);
+}
+.barOn {
+  fill: var(--brand);
+}
+.barOff {
+  fill: var(--brand-subtle);
+}
+.barVal {
+  font: 700 13px/1 var(--font);
+  fill: var(--brand);
+}
+.barLabel,
+.barLabelOn {
+  font: 500 13px/1 var(--font);
+  fill: var(--text-3);
+}
+.barLabelOn {
+  font-weight: 700;
+  fill: var(--text-1);
+}
+.block {
+  margin-bottom: var(--s-6);
+}
+.block h2 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-3);
+  font: var(--t-title-sm);
+}
+.block h2 small {
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.contract,
+.prow,
+.teamCard {
+  display: grid;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 64px;
+  padding: var(--s-2) var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  text-decoration: none;
+}
+.contract {
+  grid-template-columns: 56px minmax(0, 1fr) auto auto 16px;
+}
+.contract:hover {
+  box-shadow:
+    0 0 0 1px rgba(0, 47, 193, 0.25),
+    0 1px 2px rgba(17, 20, 24, 0.04);
+}
+.cdate {
+  font: 600 15px/20px var(--font);
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+.product,
+.pname {
+  display: grid;
+  min-width: 0;
+}
+.product b,
+.pname b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 16px/24px var(--font);
+}
+.product small,
+.pname small {
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+.premium {
+  font: 700 16px/24px var(--font);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.badge {
+  padding: 2px 10px;
+  border-radius: var(--r-full);
+  font: 600 12px/20px var(--font);
+}
+.badge[data-tone='success'] {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+.badge[data-tone='warning'] {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+.badge[data-tone='muted'] {
+  background: var(--bg-fill);
+  color: var(--text-3);
+}
+.chev {
+  color: var(--text-3);
+}
+.prow {
+  grid-template-columns: 40px minmax(0, 1fr) 140px 120px auto;
+}
+.av {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--brand-subtle);
+  color: var(--brand);
+  font: 700 16px/24px var(--font);
+}
+.pdelta {
+  font: 500 14px/20px var(--font);
+  color: var(--success-fg);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.pdelta[data-down],
+.delta[data-down] {
+  color: var(--danger-fg);
+}
+.delta[data-down] {
+  color: var(--yuzu);
+}
+.prate {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  min-width: 96px;
+}
+.prate small {
+  font: 600 13px/16px var(--font);
+  color: var(--text-2);
+}
+.prate progress {
+  width: 96px;
+  height: 4px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--bg-fill);
+  appearance: none;
+  overflow: hidden;
+}
+.prate progress::-webkit-progress-bar {
+  background: transparent;
+}
+.prate progress::-webkit-progress-value {
+  border-radius: var(--r-full);
+  background: var(--brand);
+}
+.prate progress::-moz-progress-bar {
+  border-radius: var(--r-full);
+  background: var(--brand);
+}
+.teamCard {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.faces {
+  display: flex;
+}
+.faces i {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: var(--brand-subtle);
+  box-shadow: 0 0 0 2px var(--white);
+  color: var(--brand);
+  font: normal 700 13px/1 var(--font);
+}
+.faces i:first-child {
+  margin-left: 0;
+}
+.teamFig {
+  font: var(--t-body-sm);
+  color: var(--text-2);
+}
+.teamFig b {
+  color: var(--text-1);
+}
+@media (max-width: 1000px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .hero {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 720px) {
+  .top {
+    grid-template-columns: 1fr;
+  }
+  .contract {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+  }
+  .badge,
+  .chev,
+  .pdelta,
+  .teamFig {
+    display: none;
+  }
+  .prow {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+  .prate {
+    display: none;
+  }
+  .teamCard {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
