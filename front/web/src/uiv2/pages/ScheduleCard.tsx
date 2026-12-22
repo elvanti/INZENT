@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CONSULT_STAGE_LABELS } from '@inzent/shared';
-import { useListConsultationsQuery } from '../../features/sales';
+// sales feature 공개 면은 v1 내 페이지 화면까지 끌고 와서 생성 API 를 바로 쓴다
+import { generatedApi } from '../../platform/api/generated';
 import { ChevronLeftIcon, ChevronRightIcon } from '../ui/icons';
 import s from './ScheduleCard.module.css';
 
@@ -16,7 +17,7 @@ export function ScheduleCard() {
   const [picked, setPicked] = useState(() => dayKey(today));
   // 서버는 날짜(YYYY-MM-DD)를 받고 to 는 그날까지 넣는다
   const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-  const res = useListConsultationsQuery({ from: dayKey(month), to: dayKey(last) });
+  const res = generatedApi.useListConsultationsQuery({ from: dayKey(month), to: dayKey(last) });
 
   const byDay = useMemo(() => {
     const m = new Map<string, NonNullable<typeof res.data>['items']>();
