@@ -1,0 +1,245 @@
+/* 상담 탭: 집계 카드 · 단계 진행 칩 · 상담 줄 카드 */
+.tools {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--s-4);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+.stat {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+}
+.stat span {
+  font: var(--t-body-sm);
+  color: var(--text-2);
+}
+.stat b {
+  font: 700 28px/36px var(--font);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.stat small,
+.stage small {
+  margin-left: 2px;
+  font: 500 14px/20px var(--font);
+  color: var(--text-3);
+}
+.stat[data-warn] b {
+  color: var(--warning-fg);
+}
+/* 단계 칩: 이름 · 완료/전체 · 아래 진행 막대. 누르면 그 단계만 */
+.stages {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--s-2);
+  margin-bottom: var(--s-5);
+}
+.stage {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  overflow: hidden;
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  text-align: left;
+  cursor: pointer;
+}
+.stage span {
+  font: 500 13px/20px var(--font);
+  color: var(--text-2);
+}
+.stage b {
+  font: 700 18px/24px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.stage:hover {
+  background: var(--bg-fill-hover);
+}
+.stage[aria-pressed='true'] {
+  background: var(--brand);
+  color: var(--white);
+}
+.stage[aria-pressed='true'] span,
+.stage[aria-pressed='true'] small {
+  color: rgba(255, 255, 255, 0.75);
+}
+/* 진행 막대는 진짜 <progress>(값을 인라인 스타일로 넘기지 않게) */
+.bar {
+  position: absolute;
+  left: var(--s-4);
+  bottom: var(--s-2);
+  width: calc(100% - 2 * var(--s-4));
+  height: 4px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--bg-fill);
+  appearance: none;
+  overflow: hidden;
+}
+.bar::-webkit-progress-bar {
+  background: transparent;
+}
+.bar::-webkit-progress-value {
+  border-radius: var(--r-full);
+  background: var(--brand);
+}
+.bar::-moz-progress-bar {
+  border-radius: var(--r-full);
+  background: var(--brand);
+}
+.stage[aria-pressed='true'] .bar {
+  background: rgba(255, 255, 255, 0.25);
+}
+.stage[aria-pressed='true'] .bar::-webkit-progress-value {
+  background: var(--yuzu);
+}
+.stage[aria-pressed='true'] .bar::-moz-progress-bar {
+  background: var(--yuzu);
+}
+.error {
+  margin: 0 0 var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-sm);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  font: var(--t-body-sm);
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.4fr) auto auto;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 68px;
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+}
+.when,
+.who {
+  display: grid;
+}
+.when b {
+  font: 600 15px/20px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.when small,
+.who small {
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+.who a,
+.who b {
+  font: 600 16px/24px var(--font);
+  color: var(--text-1);
+  text-decoration: none;
+}
+.who a:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+.memo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--t-body-sm);
+  color: var(--text-2);
+}
+.row[data-state='canceled'] .who b,
+.row[data-state='canceled'] .who a,
+.row[data-state='canceled'] .when b {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.badge {
+  padding: 2px 10px;
+  border-radius: var(--r-full);
+  font: 600 12px/20px var(--font);
+  white-space: nowrap;
+}
+.badge[data-tone='info'] {
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.badge[data-tone='warning'] {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+.badge[data-tone='success'] {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+.badge[data-tone='muted'] {
+  background: var(--bg-fill);
+  color: var(--text-3);
+}
+/* 줄 안 작은 행동: 회색 알약, 완료만 파랑 */
+.acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-1);
+  min-width: 196px;
+}
+.acts button,
+.acts a {
+  height: 32px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--bg-fill);
+  color: var(--text-1);
+  font: 600 13px/32px var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.acts button:hover,
+.acts a:hover {
+  background: var(--bg-fill-hover);
+}
+.acts button[data-tone='ok'] {
+  background: var(--brand-subtle);
+  color: var(--brand);
+}
+.acts button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 900px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stages {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .row {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+  }
+  .memo {
+    display: none;
+  }
+  .acts {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}

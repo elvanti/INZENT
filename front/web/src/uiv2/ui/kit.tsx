@@ -99,3 +99,32 @@ export function Pager({ page, pages, onPage }: { page: number; pages: number; on
 export function EmptyRow({ children }: { children: ReactNode }) {
   return <li className={s.empty}>{children}</li>;
 }
+
+/** 달 이동: ‹ 2026년 12월 › + 다른 달이면 [이번 달] */
+export function MonthNav({ month, onMonth }: { month: Date; onMonth: (d: Date) => void }) {
+  const now = new Date();
+  const go = (n: number) => onMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
+  const thisMonth = month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth();
+  return (
+    <div className={s.month}>
+      <button type="button" className={s.round} onClick={() => go(-1)} aria-label="이전 달">
+        <ChevronLeftIcon size={16} />
+      </button>
+      <b aria-live="polite">
+        {month.getFullYear()}년 {month.getMonth() + 1}월
+      </b>
+      <button type="button" className={s.round} onClick={() => go(1)} aria-label="다음 달">
+        <ChevronRightIcon size={16} />
+      </button>
+      {!thisMonth && (
+        <button
+          type="button"
+          className={s.thisMonth}
+          onClick={() => onMonth(new Date(now.getFullYear(), now.getMonth(), 1))}
+        >
+          이번 달
+        </button>
+      )}
+    </div>
+  );
+}

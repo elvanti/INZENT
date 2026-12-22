@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { CONSULT_STAGE_LABELS } from '@inzent/shared';
+import { CONSULT_STAGE_LABELS, CONSULT_STATE_LABELS, consultationState, type ConsultState } from '@inzent/shared';
 // sales feature 공개 면은 v1 화면까지 끌고 와서 생성 API 를 바로 쓴다
 import { generatedApi } from '../../platform/api/generated';
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../ui/icons';
-import { EmptyRow, LinkButton, PageHead, Segment } from '../ui/kit';
+import { ChevronRightIcon, PlusIcon } from '../ui/icons';
+import { EmptyRow, LinkButton, MonthNav, PageHead, Segment } from '../ui/kit';
 import s from './SchedulePage.module.css';
 
 type Filter = 'scheduled' | 'done' | 'all';
@@ -12,11 +12,9 @@ const FILTERS = [
   { value: 'done', label: '완료' },
   { value: 'all', label: '전체' },
 ] as const;
-const STATUS = {
-  scheduled: { label: '예정', tone: 'info' },
-  done: { label: '완료', tone: 'success' },
-  canceled: { label: '취소', tone: 'muted' },
-} as const;
+const TONE: Record<ConsultState, string> = { upcoming: 'info', overdue: 'warning', done: 'success', canceled: 'muted' };
+// 상담 시각은 한국 시각(LocalDateTime)이라 비교도 한국 시각으로
+const nowKst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 16);
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 // 일정 고치기·새 일정은 아직 v1 화면에서 한다
 const V1 = '/my?tab=schedule';
@@ -29,6 +27,7 @@ const time = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digi
 export function SchedulePage() {
   const now = new Date();
   const today = dayKey(now);
+  const nowAt = nowKst();
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
   const [filter, setFilter] = useState<Filter>('scheduled');
   const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
@@ -51,8 +50,6 @@ export function SchedulePage() {
 
   const open = items.filter((c) => c.status === 'scheduled').length;
   const done = items.filter((c) => c.status === 'done').length;
-  const move = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
-  const thisMonth = month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth();
 
   return (
     <>
@@ -63,26 +60,7 @@ export function SchedulePage() {
       </PageHead>
 
       <div className={s.tools}>
-        <div className={s.month}>
-          <button type="button" className={s.nav} onClick={() => move(-1)} aria-label="이전 달">
-            <ChevronLeftIcon size={16} />
-          </button>
-          <b aria-live="polite">
-            {month.getFullYear()}년 {month.getMonth() + 1}월
-          </b>
-          <button type="button" className={s.nav} onClick={() => move(1)} aria-label="다음 달">
-            <ChevronRightIcon size={16} />
-          </button>
-          {!thisMonth && (
-            <button
-              type="button"
-              className={s.today}
-              onClick={() => setMonth(new Date(now.getFullYear(), now.getMonth(), 1))}
-            >
-              이번 달
-            </button>
-          )}
-        </div>
+        <MonthNav month={month} onMonth={setMonth} />
         <Segment label="일정 상태" value={filter} options={FILTERS} onChange={setFilter} />
       </div>
 
@@ -124,8 +102,8 @@ export function SchedulePage() {
                           <small>{CONSULT_STAGE_LABELS[c.stage]}</small>
                         </span>
                         <span className={s.place}>{[c.placeAddress, c.placeDetail].filter(Boolean).join(' ')}</span>
-                        <span className={s.badge} data-tone={STATUS[c.status].tone}>
-                          {STATUS[c.status].label}
+                        <span className={s.badge} data-tone={TONE[consultationState(c, nowAt)]}>
+                          {CONSULT_STATE_LABELS[consultationState(c, nowAt)]}
                         </span>
                         <ChevronRightIcon size={16} className={s.chev} />
                       </a>

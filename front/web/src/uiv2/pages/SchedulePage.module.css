@@ -7,41 +7,6 @@
   gap: var(--s-3);
   margin-bottom: var(--s-4);
 }
-.month {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-}
-.month b {
-  min-width: 112px;
-  font: var(--t-title-sm);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.nav {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--white);
-  box-shadow: var(--edge-card);
-  cursor: pointer;
-}
-.nav:hover {
-  background: var(--bg-fill);
-}
-.today {
-  height: 36px;
-  padding: 0 var(--s-4);
-  border: 0;
-  border-radius: var(--r-full);
-  background: var(--brand-subtle);
-  color: var(--brand);
-  font: 600 14px/20px var(--font);
-  cursor: pointer;
-}
 .days,
 .rows {
   list-style: none;
@@ -144,6 +109,10 @@
 .badge[data-tone='info'] {
   background: var(--info-bg);
   color: var(--info-fg);
+}
+.badge[data-tone='warning'] {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
 }
 .badge[data-tone='success'] {
   background: var(--success-bg);
