@@ -85,7 +85,15 @@ function ProfileMenu({ userName, orgName, children }: { userName: string; orgNam
         </span>
         <ChevronDownIcon className={styles.chevron} />
       </button>
-      <div id={menuId} className={styles.menu} hidden={!open}>
+      {/* 메뉴 안 버튼·링크를 누르면 닫는다(화면을 옮겨도 열린 채 남지 않게) */}
+      <div
+        id={menuId}
+        className={styles.menu}
+        hidden={!open}
+        onClick={(e) => {
+          if ((e.target as Element).closest('button, a')) setOpen(false);
+        }}
+      >
         {children}
       </div>
     </div>

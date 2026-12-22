@@ -206,7 +206,8 @@ describe('실적(신규 계약 증권, 0078)', () => {
     renderApp('/my?tab=performance');
     const stats = await screen.findByLabelText('이달 실적');
     expect(stats.textContent).toBe('신규 계약2건월납보험료120,000원전월 대비-30,000원그중 실효·해지1건');
-    expect(screen.queryByText(/유지율/)).toBeNull();
+    // 메뉴 이름(실적, 유지율)은 빼고 본문만 본다
+    expect(within(screen.getByRole('main')).queryByText(/유지율/)).toBeNull();
     expect(screen.queryByRole('button', { name: '실적 계약 등록' })).toBeNull();
     const rows = screen.getByRole('table', { name: '설계사별 실적' });
     const lee = within(rows).getByText('이설계').closest('tr')!;
@@ -337,16 +338,23 @@ describe('내 페이지', () => {
       ] as [number, unknown],
   };
 
-  it('메뉴는 내 페이지 하나이고, 탭을 바꾸면 그 탭 내용이 열린다', async () => {
+  it('메뉴의 상담 기록·일정·실적은 내 페이지 탭으로 가고, 지금 탭의 메뉴가 켜진다', async () => {
     planner();
     fakeApi(mixed);
     renderApp('/my');
     expect(await screen.findByRole('heading', { level: 1, name: '내 페이지' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: '내 페이지' }).getAttribute('aria-current')).toBe('page');
-    for (const name of ['상담 기록', '일정', '실적']) expect(screen.queryByRole('link', { name })).toBeNull();
+    const link = (name: string) => screen.getByRole('link', { name });
+    expect(link('상담 기록').getAttribute('href')).toBe('/my?tab=consultations');
+    expect(link('일정').getAttribute('href')).toBe('/my?tab=schedule');
+    expect(link('실적, 유지율').getAttribute('href')).toBe('/my?tab=performance');
+    // 탭이 없는 /my 는 첫 탭(상담 기록)
+    expect(link('상담 기록').getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: '내 페이지' })).toBeNull();
     expect(screen.getByRole('tab', { name: '상담 기록' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.mouseDown(screen.getByRole('tab', { name: '일정' }), { button: 0 });
     expect(await screen.findByRole('table', { name: '2026년 12월 달력' })).toBeTruthy();
+    expect(link('일정').getAttribute('aria-current')).toBe('page');
+    expect(link('상담 기록').getAttribute('aria-current')).toBeNull();
     // 일정 탭에 전체 목록이 있으므로 머리의 짧은 목록은 빠진다
     expect(screen.getAllByRole('list', { name: '챙길 일' })).toHaveLength(1);
   });

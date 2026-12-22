@@ -17,7 +17,10 @@ export function AppLayout() {
   const dispatch = useAppDispatch();
   const me = useAppSelector((s) => s.session.me);
   const active = useAppSelector(selectActiveMembership);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // 상담 기록·일정·실적 메뉴는 내 페이지의 탭이라 탭까지 넘긴다(탭이 없으면 첫 탭)
+  const activeHref =
+    pathname === '/my' ? `/my?tab=${new URLSearchParams(search).get('tab') ?? 'consultations'}` : pathname;
   const navigate = useNavigate();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -41,7 +44,7 @@ export function AppLayout() {
     <AppShell
       items={NAV}
       role={active?.role ?? ''}
-      activeHref={pathname}
+      activeHref={activeHref}
       renderLink={({ href, children, ...p }) => (
         <Link to={href} {...p}>
           {children}
@@ -56,6 +59,9 @@ export function AppLayout() {
               조직 바꾸기
             </Button>
           ) : null}
+          <Button variant="ghost" onClick={() => navigate('/my?tab=profile')}>
+            프로필·명함
+          </Button>
           <Button variant="ghost" loading={busy} onClick={() => void logout()}>
             로그아웃
           </Button>

@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import { CircleUser } from 'lucide-react';
+import { CalendarDays, MessageSquareText, TrendingUp } from 'lucide-react';
 import {
   BuildingHospitalIcon,
   BuildingIcon,
@@ -45,9 +45,11 @@ export const navItems: NavItem[] = [
   { key: 'home', label: '홈', href: '/', icon: HomeIcon, group: 'work' },
   { key: 'customers', label: '고객', href: '/customers', icon: UserIcon, group: 'work' },
   { key: 'claims', label: '청구', href: '/claims', icon: FileTextIcon, group: 'work' },
-  // 상담 기록·일정·실적은 내 페이지의 탭이다(2026-12-15 사용자 결정)
-  // Figma 시안에는 내 페이지 항목·아이콘이 없어 lucide 아이콘을 둔다(선 굵기는 CSS 에서 시안에 맞춘다)
-  { key: 'my', label: '내 페이지', href: '/my', icon: CircleUser, group: 'work' },
+  // 상담 기록·일정·실적은 시안대로 메뉴에 따로 둔다(2026-12-22 사용자 결정). 화면은 내 페이지(/my)의 탭 그대로다.
+  // 프로필·명함 탭은 오른쪽 위 프로필 메뉴에서 연다. 시안 아이콘이 없어 lucide 아이콘을 둔다(선 굵기는 CSS 에서 맞춘다)
+  { key: 'consultations', label: '상담 기록', href: '/my?tab=consultations', icon: MessageSquareText, group: 'work' },
+  { key: 'schedule', label: '일정', href: '/my?tab=schedule', icon: CalendarDays, group: 'work' },
+  { key: 'performance', label: '실적, 유지율', href: '/my?tab=performance', icon: TrendingUp, group: 'work' },
   // 보장분석·고지의무 판정·증권 바인더는 메뉴에 두지 않는다(2026-12-11 사용자 결정). 고객 상세 탭에서 한다
   { key: 'calc', label: '실손 계산기', href: '/calculator', icon: CalculatorIcon, group: 'tools' },
   { key: 'interest', label: '단리 계산기', href: '/tools/interest', icon: PercentageIcon, group: 'tools' },
@@ -87,8 +89,11 @@ export const navItems: NavItem[] = [
 ];
 
 /** 현재 경로가 항목 href 와 같거나 그 하위면 활성 */
+/** current 는 경로(쿼리가 있는 메뉴를 쓰면 쿼리까지). 쿼리가 있는 메뉴는 똑같을 때만 켠다 */
 export function isActiveHref(href: string, current: string) {
-  return href === '/' ? current === '/' : current === href || current.startsWith(`${href}/`);
+  if (href.includes('?')) return current === href;
+  const path = current.split('?')[0]!;
+  return href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
 }
 
 export function visibleNavItems(items: readonly NavItem[], role: string): NavItem[] {
