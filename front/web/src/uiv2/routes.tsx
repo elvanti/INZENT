@@ -2,6 +2,8 @@ import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { useSessionBootstrap } from '../app/session';
 import { useAppSelector } from '../state/store';
 import { Shell } from './shell/Shell';
+import { ClaimsPage } from './pages/ClaimsPage';
+import { CustomersPage } from './pages/CustomersPage';
 import { HomePage } from './pages/HomePage';
 import { LaterPage } from './pages/LaterPage';
 import { GatePage } from './pages/GatePage';
@@ -24,8 +26,8 @@ export function V2Routes() {
       <Route element={<RequireAuth />}>
         <Route element={<Shell />}>
           <Route index element={<HomePage />} />
-          <Route path="customers" element={<LaterPage title="고객" v1Path="/customers" />} />
-          <Route path="claims" element={<LaterPage title="청구" v1Path="/claims" />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="claims" element={<ClaimsPage />} />
           <Route path="schedule" element={<LaterPage title="일정" v1Path="/my?tab=schedule" />} />
           <Route path="consultations" element={<LaterPage title="상담" v1Path="/my?tab=consultations" />} />
           <Route path="performance" element={<LaterPage title="실적" v1Path="/my?tab=performance" />} />

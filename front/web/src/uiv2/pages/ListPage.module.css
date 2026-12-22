@@ -1,0 +1,93 @@
+/* v2 목록 화면(고객·청구) 공용: 도구 줄 · 고객 줄 카드 · 상태 탭 건수 */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1.4fr) minmax(0, 1fr) 96px 16px;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 72px;
+  padding: 0 var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  text-decoration: none;
+}
+.row:hover {
+  box-shadow:
+    0 0 0 1px rgba(0, 47, 193, 0.25),
+    0 1px 2px rgba(17, 20, 24, 0.04);
+}
+.av {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--brand-subtle);
+  color: var(--brand);
+  font: 700 16px/24px var(--font);
+}
+.who {
+  display: grid;
+}
+.who b {
+  font: 600 16px/24px var(--font);
+}
+.who small {
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+.phone {
+  font: var(--t-body-sm);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.date {
+  display: grid;
+  justify-items: end;
+  font: 500 14px/20px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.date small {
+  font: var(--t-caption);
+  color: var(--text-3);
+}
+.chev {
+  color: var(--text-3);
+}
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: 40px minmax(0, 1fr) 16px;
+  }
+  .phone,
+  .date {
+    display: none;
+  }
+}
+/* 상태 탭 건수: 고른 칸(진한 알약) 위에서는 흰 글자 */
+.count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--bg-fill);
+  font: 700 12px/20px var(--font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+[aria-pressed='true'] > .count {
+  background: rgba(255, 255, 255, 0.2);
+}

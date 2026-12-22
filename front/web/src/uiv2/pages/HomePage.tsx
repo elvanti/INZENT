@@ -1,12 +1,11 @@
-import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS } from '@inzent/shared';
-import { STATUS_TONE, useListClaimsPageQuery, type ClaimSummary } from '../../features/claims';
-import { monthDay } from '../../platform/format';
+import { CLAIM_LINE_LABELS } from '@inzent/shared';
+import { useListClaimsPageQuery, type ClaimSummary } from '../../features/claims';
 import { AlertIcon, ChevronRightIcon, DocIcon, PlusIcon, SignIcon } from '../ui/icons';
 import { Mark } from '../ui/Mark';
+import { ClaimRows } from './ClaimRows';
 import { ScheduleCard } from './ScheduleCard';
 import s from './HomePage.module.css';
 
-const toneOf = (c: ClaimSummary) => STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral';
 const TODO: Partial<Record<ClaimSummary['status'], { text: (n: string) => string; action: string }>> = {
   failed: { text: (n) => `${n} 고객님 청구 전송에 실패했어요`, action: '다시 보내기' },
   partially_failed: { text: (n) => `${n} 고객님 청구 일부가 실패했어요`, action: '확인하기' },
@@ -93,28 +92,7 @@ export function HomePage() {
             전체 보기 <ChevronRightIcon size={16} />
           </a>
         </div>
-        <ul className={s.rows}>
-          {(recent.data?.items ?? []).map((c) => (
-            <li key={c.id}>
-              <a className={s.row} href={`/claims/${c.id}`}>
-                <span className={s.av}>{c.insuredName.slice(0, 1)}</span>
-                <span className={s.who}>
-                  <b>{c.insuredName}</b>
-                  <small>{CLAIM_LINE_LABELS[c.line]}</small>
-                </span>
-                <span className={s.ins}>{c.insurerNames.join(', ') || '–'}</span>
-                <span className={s.badge} data-tone={toneOf(c)}>
-                  <span className={s.dot} data-tone={toneOf(c)} />
-                  {CLAIM_STATUS_LABELS[c.status]}
-                </span>
-                <span className={s.date}>{monthDay(c.createdAt)}</span>
-                <ChevronRightIcon size={16} className={s.chev} />
-              </a>
-            </li>
-          ))}
-          {recent.data?.items.length === 0 && <li className={s.emptyRow}>아직 청구서가 없어요</li>}
-          {recent.isError && <li className={s.emptyRow}>청구 목록을 불러오지 못했어요</li>}
-        </ul>
+        <ClaimRows items={recent.data?.items} empty="아직 청구서가 없어요" error={recent.isError} />
       </section>
     </div>
   );

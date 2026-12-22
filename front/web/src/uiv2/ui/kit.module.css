@@ -1,0 +1,154 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-5);
+}
+.title {
+  margin: 0;
+  font: var(--t-heading);
+  letter-spacing: -0.02em;
+}
+.sub {
+  margin: var(--s-1) 0 0;
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+.actions {
+  display: flex;
+  gap: var(--s-2);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--r-full);
+  font: 600 15px/20px var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn[data-tone='primary'] {
+  background: var(--brand);
+  color: var(--white);
+}
+.btn[data-tone='primary']:hover {
+  background: var(--brand-hover);
+}
+.btn[data-tone='secondary'] {
+  background: var(--white);
+  color: var(--text-1);
+  box-shadow: var(--edge-card);
+}
+.btn[data-tone='secondary']:hover {
+  background: var(--bg-page);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex: 1 1 280px;
+  max-width: 400px;
+  height: 44px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-full);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  color: var(--text-3);
+}
+.search:focus-within {
+  box-shadow: 0 0 0 2px var(--brand);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font: var(--t-body-sm);
+  color: var(--text-1);
+}
+.search input::placeholder {
+  color: var(--text-3);
+}
+
+/* 알약 세그먼트: 흰 바탕 위 회색 홈, 고른 칸은 진한 알약 */
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-full);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+}
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: none;
+  color: var(--text-2);
+  font: 500 14px/20px var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seg button:hover {
+  color: var(--text-1);
+  background: var(--bg-fill);
+}
+.seg button[aria-pressed='true'] {
+  background: var(--text-1);
+  color: var(--white);
+  font-weight: 600;
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+  gap: var(--s-1);
+  margin-top: var(--s-5);
+}
+.pager button {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--r-full);
+  background: none;
+  color: var(--text-2);
+  font: 500 14px/20px var(--font);
+  font-variant-numeric: tabular-nums;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+.pager button:hover:not(:disabled) {
+  background: var(--bg-fill);
+}
+.pager button[aria-current='page'] {
+  background: var(--white);
+  color: var(--brand);
+  font-weight: 700;
+  box-shadow: var(--edge-card);
+}
+.pager button:disabled {
+  color: var(--text-3);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.empty {
+  padding: var(--s-8) var(--s-6);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  text-align: center;
+  color: var(--text-3);
+}
