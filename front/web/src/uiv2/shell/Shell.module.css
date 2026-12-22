@@ -1,0 +1,232 @@
+/* 규정 "화면 틀·메뉴": 4px 리듬. 바깥 모서리 28 = 판 20 + 틀 여백 8 */
+.frame {
+  min-height: 100vh;
+  padding: var(--s-2);
+  background: var(--frame);
+}
+
+/* 맨 위 줄: 막대로 묶지 않는다. 요소마다 흰 테두리 1px 알약 */
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 60px;
+  padding: var(--s-2) var(--s-2) 0;
+}
+.spacer {
+  flex: 1;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  border-radius: var(--r-full);
+}
+.brand b {
+  font: 800 20px/28px var(--font);
+  color: var(--brand);
+  letter-spacing: -0.02em;
+}
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--yuzu);
+  box-shadow: var(--edge-w);
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--r-full);
+  background: var(--brand);
+  color: var(--white);
+  font: 600 15px/20px var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.primary:hover {
+  background: var(--brand-hover);
+}
+.round,
+.avatar {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  text-decoration: none;
+}
+.round {
+  background: var(--mat-field);
+  box-shadow: var(--edge-w);
+  color: var(--text-1);
+}
+.pip {
+  position: absolute;
+  top: 10px;
+  right: 11px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yuzu);
+  box-shadow: 0 0 0 2px var(--white);
+}
+.avatar {
+  background: var(--brand-subtle);
+  color: var(--brand);
+  font: 700 16px/24px var(--font);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+/* 위쪽 폴더 탭: 고른 탭이 본문 판과 이어진다. 탭 사이는 늘 8, 고를 때 폭이 바뀌지 않는다 */
+.tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  margin-bottom: 6px;
+  padding: 0 14px 0 12px;
+  border-radius: var(--r-full);
+  background: var(--mat-pill);
+  box-shadow: var(--edge-w);
+  color: var(--text-2);
+  font: 500 15px/20px var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tab:hover {
+  background: var(--mat-pill-hover);
+  color: var(--text-1);
+}
+.f,
+.tab[aria-current='page'] .l {
+  display: none;
+}
+.tab[aria-current='page'] .f {
+  display: block;
+  color: var(--brand);
+}
+/* 굵은 글자 폭을 미리 잡아 고를 때 옆 탭이 밀리지 않게 */
+.t {
+  display: inline-flex;
+  flex-direction: column;
+}
+.t::after {
+  content: attr(data-t);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+}
+.cnt {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  color: var(--text-3);
+  font: 700 12px/20px var(--font);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* 고른 탭: 높이·바탕·굵기만 바뀐다. 테두리는 배경 층으로 그려 옆 선이 굽은 모서리 앞에서 멈춘다 */
+.tab[aria-current='page'] {
+  z-index: 1;
+  height: 53px;
+  margin-bottom: -1px;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  color: var(--text-1);
+  font-weight: 700;
+  box-shadow: none;
+  background:
+    radial-gradient(circle at 20px 20px, transparent 19px, var(--white) 19.5px, var(--white) 20px, transparent 20.5px)
+      left top / 20px 20px no-repeat,
+    radial-gradient(circle at 0 20px, transparent 19px, var(--white) 19.5px, var(--white) 20px, transparent 20.5px)
+      right top / 20px 20px no-repeat,
+    linear-gradient(var(--white), var(--white)) center top / calc(100% - 40px) 1px no-repeat,
+    linear-gradient(var(--white), var(--white)) left 20px / 1px var(--left-line, calc(100% - 40px)) no-repeat,
+    linear-gradient(var(--white), var(--white)) right 20px / 1px calc(100% - 40px) no-repeat,
+    var(--panel);
+}
+.tab[aria-current='page']:first-child {
+  --left-line: calc(100% - 20px);
+}
+.tab[aria-current='page'] .cnt {
+  background: var(--brand);
+  color: var(--white);
+}
+.tab[aria-current='page']::before,
+.tab[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+.tab[aria-current='page']::before {
+  left: -20px;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent 19.5px,
+    var(--white) 20px,
+    var(--white) 20.5px,
+    var(--panel) 21.5px
+  );
+}
+.tab[aria-current='page']::after {
+  right: -20px;
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent 19.5px,
+    var(--white) 20px,
+    var(--white) 20.5px,
+    var(--panel) 21.5px
+  );
+}
+.tab[aria-current='page']:first-child::before {
+  display: none;
+}
+
+.panel {
+  position: relative;
+  min-height: calc(100vh - 140px);
+  padding: var(--s-6);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow:
+    inset 0 0 0 1px var(--white),
+    0 1px 2px rgba(17, 20, 24, 0.04);
+}
+.tabs:has(.tab:first-child[aria-current='page']) + .panel {
+  border-top-left-radius: 0;
+}
+
+/* 좁은 화면: 검색은 아이콘 줄이 되고, 탭은 옆으로 넘긴다(휴대폰 아래 탭 막대는 다음 단계) */
+@media (max-width: 720px) {
+  .brand b {
+    display: none;
+  }
+  .panel {
+    padding: var(--s-4);
+  }
+}

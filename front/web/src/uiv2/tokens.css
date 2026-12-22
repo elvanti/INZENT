@@ -1,0 +1,130 @@
+/* UI v2 토큰(docs/ui-v2/rules.html 이 원천). v2 화면은 이 변수만 쓴다. v1 토큰(@inzent/design-tokens)과 섞지 않는다.
+   v2 가 v1 을 대신하게 되면 front/design-tokens 로 옮긴다. */
+@import 'wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css';
+
+:root {
+  --font: 'Wanted Sans Variable', -apple-system, 'Apple SD Gothic Neo', system-ui, sans-serif;
+
+  /* 모서리: 12 / 16(판 안 카드) / 20 / 28 + 알약 */
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-full: 999px;
+
+  /* 간격: 4 단위 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+
+  /* 글자 */
+  --t-display: 600 36px/44px var(--font);
+  --t-heading: 700 28px/36px var(--font);
+  --t-title: 700 20px/28px var(--font);
+  --t-title-sm: 600 18px/26px var(--font);
+  --t-body: 400 16px/24px var(--font);
+  --t-body-sm: 400 14px/20px var(--font);
+  --t-caption: 500 12px/16px var(--font);
+
+  /* 무채색 */
+  --text-1: #111418;
+  --text-2: #4e5968;
+  --text-3: #8b95a1;
+  --bg-page: #eceff5;
+  --bg-fill: rgba(118, 118, 128, 0.12);
+  --bg-fill-hover: rgba(118, 118, 128, 0.18);
+  --line: rgba(17, 20, 24, 0.06);
+  --white: #ffffff;
+
+  /* 재질: 바탕 빛 + 반투명 면. 흐림은 떠 있는 것에만 */
+  --ambient:
+    radial-gradient(60% 50% at 8% 0%, rgba(0, 47, 193, 0.16), transparent 70%),
+    radial-gradient(45% 40% at 100% 8%, rgba(255, 221, 0, 0.2), transparent 70%),
+    radial-gradient(55% 45% at 70% 100%, rgba(26, 70, 214, 0.1), transparent 70%);
+  --frame: linear-gradient(180deg, rgba(96, 112, 138, 0.3), rgba(96, 112, 138, 0.14));
+  --panel: #f6f7f9;
+  --mat-pill: rgba(255, 255, 255, 0.45);
+  --mat-pill-hover: rgba(255, 255, 255, 0.7);
+  --mat-field: rgba(255, 255, 255, 0.72);
+  --mat-float: rgba(255, 255, 255, 0.7);
+  --blur-float: blur(24px) saturate(180%);
+  --edge-w: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+  --edge-card: 0 0 0 1px rgba(17, 20, 24, 0.06), 0 1px 2px rgba(17, 20, 24, 0.04);
+  --shadow-float: 0 12px 32px rgba(17, 20, 24, 0.12), 0 2px 6px rgba(17, 20, 24, 0.06);
+
+  /* 브랜드 */
+  --brand: #002fc1;
+  --brand-hover: #0027a3;
+  --brand-2: #1a46d6;
+  --brand-subtle: #eef2ff;
+  --yuzu: #ffdd00;
+  --yuzu-hover: #f2cf00;
+  --yuzu-on: #111418;
+  --yuzu-strong: #7a6200;
+  --brand-grad: linear-gradient(160deg, var(--brand-2) 0%, var(--brand) 60%);
+
+  /* 상태(옅은 바탕 + 진한 글자) */
+  --info-bg: #eef2ff;
+  --info-fg: #1d4ed8;
+  --success-bg: #e9f8ef;
+  --success-fg: #047a48;
+  --warning-bg: #fff4e5;
+  --warning-fg: #b54708;
+  --danger-bg: #fdeceb;
+  --danger-fg: #c0281c;
+  --neutral-bg: rgba(118, 118, 128, 0.12);
+  --neutral-fg: #4e5968;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+}
+body {
+  min-height: 100vh;
+  font: var(--t-body);
+  color: var(--text-1);
+  background: var(--bg-page);
+  -webkit-font-smoothing: antialiased;
+}
+/* 바탕 빛은 고정 층 하나에 한 번만 그린다(스크롤해도 다시 그리지 않는다) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--ambient);
+  pointer-events: none;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --mat-pill: #f2f4f7;
+    --mat-field: #f8f9fb;
+    --mat-float: #f8f9fb;
+  }
+  body::before {
+    display: none;
+  }
+}

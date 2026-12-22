@@ -17,7 +17,7 @@ export function PwaUpdatePrompt() {
     };
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
     void navigator.serviceWorker
-      .register('/sw.js')
+      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
       .then((reg) => {
         const watch = () => {
           // 이미 SW가 제어 중일 때만(첫 설치는 안내하지 않는다)

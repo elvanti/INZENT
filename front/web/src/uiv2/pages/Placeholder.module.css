@@ -1,0 +1,52 @@
+.card {
+  position: relative;
+  overflow: hidden;
+  max-width: 560px;
+  padding: var(--s-10) var(--s-8);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+}
+/* 빈 화면 워터마크: 회색 유자를 크게 걸친다(규정 "로고") */
+.card > svg {
+  position: absolute;
+  right: -60px;
+  bottom: -70px;
+  color: var(--bg-fill);
+}
+.card h1 {
+  position: relative;
+  margin: 0 0 var(--s-2);
+  font: var(--t-heading);
+}
+.card p {
+  position: relative;
+  margin: 0 0 var(--s-6);
+  color: var(--text-2);
+}
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--r-full);
+  background: var(--brand);
+  color: var(--white);
+  font: 600 15px/20px var(--font);
+  text-decoration: none;
+}
+.btn:hover {
+  background: var(--brand-hover);
+}
+.gate {
+  display: grid;
+  place-items: center;
+  gap: var(--s-3);
+  min-height: 100vh;
+  padding: var(--s-6);
+  background: var(--frame);
+  color: var(--brand);
+  font: var(--t-body);
+}

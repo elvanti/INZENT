@@ -1,0 +1,94 @@
+.wrap {
+  position: relative;
+  flex: 0 1 320px;
+  min-width: 140px;
+}
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 44px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-full);
+  background: var(--mat-field);
+  box-shadow: var(--edge-w);
+  color: var(--text-3);
+}
+.box:focus-within {
+  box-shadow:
+    var(--edge-w),
+    0 0 0 2px var(--brand);
+}
+.box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font: var(--t-body-sm);
+  color: var(--text-1);
+}
+.box input::placeholder {
+  color: var(--text-3);
+}
+/* 떠 있는 메뉴: 흐림 + 흰 테두리 1px + 그림자(규정 "모달·토스트·진행"과 같은 말) */
+.menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--s-2));
+  left: 0;
+  right: 0;
+  padding: var(--s-2);
+  border-radius: var(--r-lg);
+  background: var(--mat-float);
+  -webkit-backdrop-filter: var(--blur-float);
+  backdrop-filter: var(--blur-float);
+  box-shadow:
+    var(--edge-w),
+    0 0 0 0.5px var(--line),
+    var(--shadow-float);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  height: 48px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  text-decoration: none;
+}
+.item:hover,
+.item:focus-visible {
+  background: var(--bg-fill);
+}
+.av {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--brand-subtle);
+  color: var(--brand);
+  font: 700 14px/20px var(--font);
+}
+.name {
+  font: 600 15px/20px var(--font);
+  color: var(--text-1);
+}
+.meta {
+  margin-left: auto;
+  font: var(--t-body-sm);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.empty {
+  margin: 0;
+  padding: var(--s-3);
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+@media (max-width: 720px) {
+  .wrap {
+    display: none;
+  }
+}

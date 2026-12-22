@@ -1,0 +1,37 @@
+import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { useSessionBootstrap } from '../app/session';
+import { useAppSelector } from '../state/store';
+import { Shell } from './shell/Shell';
+import { HomePage } from './pages/HomePage';
+import { LaterPage } from './pages/LaterPage';
+import { GatePage } from './pages/GatePage';
+
+// 로그인·약관·조직 고르기는 아직 v1 화면에서 한다(같은 출처라 세션을 같이 쓴다)
+function RequireAuth() {
+  const status = useAppSelector((s) => s.session.status);
+  const legalPending = useAppSelector((s) => s.session.me?.legalPending === true);
+  const hasTenant = useAppSelector((s) => Boolean(s.session.me?.activeTenantId));
+  if (status === 'unknown') return <GatePage kind="loading" />;
+  if (status === 'anonymous') return <GatePage kind="login" />;
+  if (legalPending || !hasTenant) return <GatePage kind="setup" />;
+  return <Outlet />;
+}
+
+export function V2Routes() {
+  useSessionBootstrap();
+  return (
+    <Routes>
+      <Route element={<RequireAuth />}>
+        <Route element={<Shell />}>
+          <Route index element={<HomePage />} />
+          <Route path="customers" element={<LaterPage title="고객" v1Path="/customers" />} />
+          <Route path="claims" element={<LaterPage title="청구" v1Path="/claims" />} />
+          <Route path="schedule" element={<LaterPage title="일정" v1Path="/my?tab=schedule" />} />
+          <Route path="consultations" element={<LaterPage title="상담" v1Path="/my?tab=consultations" />} />
+          <Route path="performance" element={<LaterPage title="실적" v1Path="/my?tab=performance" />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}

@@ -1,0 +1,341 @@
+.page {
+  display: grid;
+  gap: var(--s-6);
+}
+.greet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+.hello {
+  margin: 0;
+  font: var(--t-display);
+  letter-spacing: -0.02em;
+}
+.hello span {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.ctx {
+  display: flex;
+  gap: var(--s-2);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-full);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  font: 500 14px/20px var(--font);
+}
+.live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning-fg);
+}
+
+.dash {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: var(--s-3);
+}
+/* 파란 면(화면에 하나): 같은 파랑의 밝기 그라디언트, 강조는 유자 */
+.hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  align-content: start;
+  gap: var(--s-2);
+  padding: var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--brand-grad);
+  color: var(--white);
+}
+.hero > svg {
+  position: absolute;
+  right: -24px;
+  bottom: -28px;
+  color: rgba(255, 221, 0, 0.16);
+}
+.eyebrow {
+  font: 600 12px/16px var(--font);
+  color: var(--yuzu);
+}
+.hero b {
+  font: var(--t-title);
+}
+.hero p {
+  margin: 0 0 var(--s-2);
+  color: rgba(255, 255, 255, 0.8);
+  font: var(--t-body-sm);
+}
+.yuzuBtn {
+  position: relative;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--r-full);
+  background: var(--yuzu);
+  color: var(--yuzu-on);
+  font: 600 15px/20px var(--font);
+  text-decoration: none;
+}
+.yuzuBtn:hover {
+  background: var(--yuzu-hover);
+}
+
+.card {
+  padding: var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+.head > span:nth-child(2) {
+  flex: 1;
+}
+.head h2 {
+  margin: 0;
+  font: var(--t-title-sm);
+}
+.sub {
+  margin: 2px 0 0;
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+.ic {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--brand-subtle);
+  color: var(--brand);
+}
+.go {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: var(--edge-card);
+  color: var(--text-1);
+}
+
+.stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.stats li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font: var(--t-body-sm);
+  color: var(--text-2);
+}
+.stats strong {
+  margin-left: auto;
+  font: 700 18px/26px var(--font);
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.stats strong[data-hot] {
+  color: var(--danger-fg);
+}
+.stats small {
+  margin-left: 2px;
+  font: var(--t-caption);
+  color: var(--text-3);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--neutral-fg);
+}
+.dot[data-tone='info'] {
+  background: var(--info-fg);
+}
+.dot[data-tone='warning'] {
+  background: var(--warning-fg);
+}
+.dot[data-tone='danger'] {
+  background: var(--danger-fg);
+}
+.dot[data-tone='success'] {
+  background: var(--success-fg);
+}
+
+.people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.people a {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  height: 44px;
+  margin: 0 calc(-1 * var(--s-2));
+  padding: 0 var(--s-2);
+  border-radius: var(--r-sm);
+  font: 500 15px/20px var(--font);
+  text-decoration: none;
+}
+.people a:hover {
+  background: var(--panel);
+}
+.av {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--brand-subtle);
+  color: var(--brand);
+  font: 700 14px/20px var(--font);
+}
+.chev {
+  margin-left: auto;
+  color: var(--text-3);
+}
+.empty {
+  padding: var(--s-3) 0;
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+
+/* 목록은 줄 카드(규정 "카드·목록") */
+.listHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s-3);
+}
+.listHead h2 {
+  margin: 0;
+  font: var(--t-title);
+}
+.listHead a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: 500 14px/20px var(--font);
+  color: var(--text-2);
+  text-decoration: none;
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1.3fr) minmax(0, 1fr) 120px 56px 16px;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 64px;
+  padding: 0 var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  text-decoration: none;
+}
+.row:hover {
+  box-shadow:
+    0 0 0 1px rgba(0, 47, 193, 0.25),
+    0 1px 2px rgba(17, 20, 24, 0.04);
+}
+.who {
+  display: grid;
+}
+.who b {
+  font: 600 15px/20px var(--font);
+}
+.who small,
+.ins,
+.date {
+  font: var(--t-body-sm);
+  color: var(--text-3);
+}
+.ins {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.date {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.badge {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  background: var(--neutral-bg);
+  color: var(--neutral-fg);
+  font: 600 13px/20px var(--font);
+  white-space: nowrap;
+}
+.badge[data-tone='info'] {
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+.badge[data-tone='warning'] {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+.badge[data-tone='danger'] {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+.badge[data-tone='success'] {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+.emptyRow {
+  padding: var(--s-6);
+  border-radius: var(--r-md);
+  background: var(--white);
+  box-shadow: var(--edge-card);
+  text-align: center;
+  color: var(--text-3);
+}
+
+@media (max-width: 960px) {
+  .dash {
+    grid-template-columns: 1fr;
+  }
+  .row {
+    grid-template-columns: 32px minmax(0, 1fr) auto 16px;
+  }
+  .ins,
+  .date {
+    display: none;
+  }
+}
