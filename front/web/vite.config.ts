@@ -29,7 +29,7 @@ const previewHeaders = Object.fromEntries(
 // UI v2(2026-12-22 사용자 결정): 같은 코드에서 한 번 더 빌드해 /uiv2/ 아래에 둔다(한 컨테이너, 두 화면).
 //   vite build                → v1, dist/        (루트 /)
 //   vite build --mode uiv2    → v2, dist/uiv2/   (화면·레이아웃이 다른 앱. API·흐름·로직은 features 를 같이 쓴다)
-// v2 는 public/ 을 다시 복사하지 않는다: 글꼴·카카오 SDK·아이콘은 루트(v1 빌드가 낸 /fonts·/vendor·/icon.svg)를 같이 쓴다.
+// v2 는 public/ 을 다시 복사하지 않는다: 글꼴·카카오 SDK·아이콘은 루트(v1 빌드가 낸 /fonts·/vendor·/yuzu.svg)를 같이 쓴다.
 const UIV2_BASE = '/uiv2/';
 
 export default defineConfig(({ mode }) => {
@@ -49,7 +49,8 @@ export default defineConfig(({ mode }) => {
       // v2 는 INZENT 이름을 쓰지 않는다(가칭 yuzu)
       v2 && {
         name: 'uiv2-title',
-        transformIndexHtml: (html: string) => html.replace('<title>INZENT</title>', '<title>yuzu</title>'),
+        transformIndexHtml: (html: string) =>
+          html.replace('<title>INZENT</title>', '<title>yuzu</title>').replace('href="/icon.svg"', 'href="/yuzu.svg"'),
       },
       react(),
       tailwindcss(),
@@ -76,7 +77,7 @@ export default defineConfig(({ mode }) => {
           scope: v2 ? UIV2_BASE : '/',
           theme_color: tokens.color.light.bgInteractivePrimary,
           background_color: tokens.color.light.bgSecondary,
-          icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+          icons: [{ src: v2 ? '/yuzu.svg' : '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,woff2}'],
