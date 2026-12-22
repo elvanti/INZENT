@@ -1,26 +1,25 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
-import { AppShell, Button, navItems, useToast, type NavItem } from '@inzent/ui';
+import { AppShell, Button, navItems, useToast } from '@inzent/ui';
 import { apiErrorOf, authApi } from '../platform/api';
 import { ROLE_LABELS } from '../features/auth';
 import { selectActiveMembership, sessionActions } from '../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../state/store';
 
-// ui 기본 경로와 web 라우트가 다른 항목만 덮어쓴다.
-const HREF: Record<string, string> = {
-  org: '/organization',
-  calc: '/tools/indemnity',
-};
-const NAV: NavItem[] = navItems.map((i) => (HREF[i.key] ? { ...i, href: HREF[i.key]! } : i));
+const ORG_ROLES = new Set(['owner', 'admin', 'team_lead', 'planner', 'assistant']);
+const MANAGE_PATHS = ['/manage', '/security', '/coupons', '/billing'];
+
+function navActiveHref(pathname: string): string {
+  if (MANAGE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return '/manage';
+  return pathname;
+}
 
 export function AppLayout() {
   const dispatch = useAppDispatch();
   const me = useAppSelector((s) => s.session.me);
   const active = useAppSelector(selectActiveMembership);
-  const { pathname, search } = useLocation();
-  // 상담 기록·일정·실적 메뉴는 내 페이지의 탭이라 탭까지 넘긴다(탭이 없으면 첫 탭)
-  const activeHref =
-    pathname === '/my' ? `/my?tab=${new URLSearchParams(search).get('tab') ?? 'consultations'}` : pathname;
+  const { pathname } = useLocation();
+  const activeHref = navActiveHref(pathname);
   const navigate = useNavigate();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -40,9 +39,11 @@ export function AppLayout() {
     }
   };
 
+  const canSeeOrg = Boolean(active && ORG_ROLES.has(active.role));
+
   return (
     <AppShell
-      items={NAV}
+      items={navItems}
       role={active?.role ?? ''}
       activeHref={activeHref}
       renderLink={({ href, children, ...p }) => (
@@ -54,14 +55,29 @@ export function AppLayout() {
       orgName={active ? `${active.tenantName} · ${ROLE_LABELS[active.role]}` : undefined}
       logoutSlot={
         <>
+          <Button variant="ghost" onClick={() => navigate('/my?tab=consultations')}>
+            상담 기록
+          </Button>
+          <Button variant="ghost" onClick={() => navigate('/my?tab=schedule')}>
+            일정
+          </Button>
+          <Button variant="ghost" onClick={() => navigate('/my?tab=performance')}>
+            실적, 유지율
+          </Button>
+          <Button variant="ghost" onClick={() => navigate('/my?tab=profile')}>
+            프로필·명함
+          </Button>
+          {canSeeOrg ? (
+            <Button variant="ghost" onClick={() => navigate('/organization')}>
+              조직
+            </Button>
+          ) : null}
+          <hr />
           {me && me.memberships.length > 1 ? (
             <Button variant="ghost" onClick={() => navigate('/select-tenant', { state: { from: pathname } })}>
               조직 바꾸기
             </Button>
           ) : null}
-          <Button variant="ghost" onClick={() => navigate('/my?tab=profile')}>
-            프로필·명함
-          </Button>
           <Button variant="ghost" loading={busy} onClick={() => void logout()}>
             로그아웃
           </Button>

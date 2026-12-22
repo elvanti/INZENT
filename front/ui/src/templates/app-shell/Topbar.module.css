@@ -158,3 +158,10 @@
 .menu > * {
   justify-content: flex-start;
 }
+.menu hr {
+  width: 100%;
+  height: var(--border-width-1);
+  margin: var(--gap-4) 0;
+  background: var(--color-border-secondary);
+  border: 0;
+}

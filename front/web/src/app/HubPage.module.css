@@ -1,0 +1,63 @@
+/* 도구(/tools)·관리(/manage) 허브 카드 그리드 */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 48rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-16);
+  min-height: var(--size-tap-min);
+  padding: var(--padding-24);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-16);
+}
+@media (hover: hover) {
+  .card:hover {
+    background: var(--color-bg-secondary);
+    border-color: var(--color-border-interactive-primary);
+  }
+}
+.card:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--border-width-2);
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--gap-4);
+  min-width: 0;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+}
+.title {
+  font: var(--typography-heading-sm-semibold);
+  color: var(--color-text-primary);
+}
+.desc {
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-secondary);
+}
+.chevron {
+  flex: none;
+  width: var(--unit-20);
+  height: var(--unit-20);
+  color: var(--color-icon-secondary);
+}

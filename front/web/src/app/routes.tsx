@@ -37,7 +37,9 @@ import { SignPage } from '../features/sign';
 import { UnclaimedPublicPage } from '../features/unclaimed';
 import { PlannerCardPage } from '../features/profile';
 import { UnclaimedRedirect, renderCustomerActions, renderCustomerTabs } from './CustomerTabs';
+import { ManageHubPage } from './ManageHubPage';
 import { NotFoundPage } from './NotFoundPage';
+import { ToolsHubPage } from './ToolsHubPage';
 import { useAppSelector } from '../state/store';
 import { useSessionBootstrap } from './session';
 import { AppLayout } from './AppLayout';
@@ -120,6 +122,7 @@ export function AppRoutes() {
           <Route path="claims/:id" element={<ClaimDetailPage />} />
           <Route path="claims/:id/edit" element={<ClaimEditPage />} />
           <Route path="coverage" element={<CoveragePage />} />
+          <Route path="tools" element={<ToolsHubPage />} />
           <Route path="tools/indemnity" element={<IndemnityCalcPage />} />
           <Route path="tools/disclosure" element={<DisclosurePage />} />
           <Route path="tools/interest" element={<SimpleInterestPage />} />
@@ -129,6 +132,7 @@ export function AppRoutes() {
           <Route path="tools/pharmacy" element={<PharmacySearchPage />} />
           <Route path="tools/caregiver" element={<CaregiverPage />} />
           <Route path="insurers" element={<InsurersPage />} />
+          <Route path="manage" element={<ManageHubPage />} />
           <Route path="security" element={<SecurityPage extra={<LinkedAccountsPanel />} />} />
           <Route path="security/devices" element={<DevicesPage />} />
           <Route path="security/devices/add" element={<DeviceAddPage />} />

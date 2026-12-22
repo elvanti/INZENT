@@ -44,11 +44,28 @@ afterEach(cleanup);
 
 describe('AppShell', () => {
   it('역할별로 메뉴를 거른다', () => {
-    expect(visibleNavItems(navItems, 'agent').some((i) => i.key === 'org')).toBe(false);
-    expect(visibleNavItems(navItems, 'owner').some((i) => i.key === 'org')).toBe(true);
-    shell('agent');
-    expect(screen.queryByText('조직')).toBeNull();
-    expect(screen.getByText('보안')).toBeTruthy();
+    const items = [
+      ...navItems,
+      { ...navItems[0]!, key: 'owner_only', label: '대표 전용', href: '/owner', group: 'admin' as const, roles: ['owner'] },
+    ];
+    expect(visibleNavItems(items, 'agent').some((i) => i.key === 'owner_only')).toBe(false);
+    expect(visibleNavItems(items, 'owner').some((i) => i.key === 'owner_only')).toBe(true);
+    setWidth(1280);
+    render(
+      <AppShell
+        items={items}
+        role="agent"
+        activeHref="/customers/1"
+        renderLink={renderLink}
+        userName="데모 설계사"
+        orgName="inzent"
+        logoutSlot={<button type="button">로그아웃</button>}
+      >
+        <PageHeader title="고객" />
+      </AppShell>,
+    );
+    expect(screen.queryByText('대표 전용')).toBeNull();
+    expect(screen.getByRole('link', { name: '관리' })).toBeTruthy();
   });
   it('주입한 링크 렌더러로 링크를 그리고 활성 항목에 aria-current 를 준다', () => {
     shell('owner');

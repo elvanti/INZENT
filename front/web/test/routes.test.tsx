@@ -79,21 +79,52 @@ describe('라우트 가드', () => {
 });
 
 describe('앱 셸', () => {
-  it('메뉴(보장분석·고지의무 판정·증권 바인더 없음), 조직 메뉴는 구성원 모두(조직도·팀·조직 코드)', () => {
+  it('사이드바는 홈·고객·청구·도구·보험사 목록·관리만 두고, 상담·일정·실적·프로필·조직은 오른쪽 위 프로필 메뉴에 둔다', () => {
     signedIn();
     renderApp('/security');
     const nav = (n: string) => screen.queryByRole('link', { name: n });
-    expect(['홈', '고객', '청구', '실손 계산기', '보험사 목록', '보안', '조직'].map((n) => !!nav(n))).toEqual(Array(7).fill(true));
-    // 고객 상세 탭에서 한다(2026-12-11)
+    expect(['홈', '고객', '청구', '도구', '보험사 목록', '관리'].map((n) => !!nav(n))).toEqual(Array(6).fill(true));
+    // 개별 도구·조직·상담·일정·실적은 사이드바에 두지 않는다
+    expect(nav('실손 계산기')).toBeNull();
+    expect(nav('조직')).toBeNull();
+    expect(nav('상담 기록')).toBeNull();
     expect(nav('보장분석')).toBeNull();
-    expect(nav('고지의무 판정')).toBeNull();
-    expect(nav('증권 바인더')).toBeNull();
-    expect(nav('실손 계산기')!.getAttribute('href')).toBe('/tools/indemnity');
-    expect(nav('조직')!.getAttribute('href')).toBe('/organization');
+    expect(nav('도구')!.getAttribute('href')).toBe('/tools');
+    expect(nav('보험사 목록')!.getAttribute('href')).toBe('/insurers');
+    expect(nav('관리')!.getAttribute('href')).toBe('/manage');
+    // /security 진입 시 사이드바의 관리 메뉴가 켜진다
+    expect(nav('관리')!.getAttribute('aria-current')).toBe('page');
+    // 오른쪽 위 프로필 메뉴 안에 상담·일정·실적·프로필·조직이 있다
+    fireEvent.click(screen.getByRole('button', { name: /계정 메뉴/ }));
+    expect(
+      ['상담 기록', '일정', '실적, 유지율', '프로필·명함', '조직'].map(
+        (n) => !!screen.queryByRole('button', { name: n }),
+      ),
+    ).toEqual(Array(5).fill(true));
+  });
+
+  it('/tools 허브에 보험사 목록을 제외한 7개 도구가 모이고, /manage 허브에 역할별 관리 항목이 모인다', () => {
+    signedIn();
+    renderApp('/tools');
+    expect(screen.getByRole('heading', { level: 1, name: '도구' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /실손 계산기/ }).getAttribute('href')).toBe('/tools/indemnity');
+    expect(screen.getByRole('link', { name: /간병인 찾기/ }).getAttribute('href')).toBe('/tools/caregiver');
+    expect(screen.queryByRole('link', { name: /보험사 목록/ })?.closest('ul')?.getAttribute('aria-label')).not.toBe(
+      '도구 목록',
+    );
     cleanup();
+    signedIn();
+    renderApp('/manage');
+    expect(screen.getByRole('link', { name: /보안/ }).getAttribute('href')).toBe('/security');
+    expect(screen.getByRole('link', { name: /쿠폰 구매/ }).getAttribute('href')).toBe('/coupons');
+    expect(screen.getByRole('link', { name: /구독 결제/ }).getAttribute('href')).toBe('/billing');
+    cleanup();
+    // 설계사는 구독 결제 없이 보안·쿠폰 구매만 본다
     signedIn(ME(T1, [{ tenantId: T1, tenantName: '김설계 사무소', kind: 'personal', role: 'planner' }]));
-    renderApp('/security');
-    expect(nav('조직')!.getAttribute('href')).toBe('/organization');
+    renderApp('/manage');
+    expect(screen.getByRole('link', { name: /보안/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /쿠폰 구매/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /구독 결제/ })).toBeNull();
   });
 
   it('로그아웃 버튼은 로그인 화면으로 보낸다', async () => {
