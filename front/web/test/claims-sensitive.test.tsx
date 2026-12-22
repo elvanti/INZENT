@@ -646,7 +646,7 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     fakeApi({
       [`GET /v1/claims/${CL}`]: () => [200, claim()],
       [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, stored],
-      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [], total: 0, tabCounts: { all: 0, drafting: 0, untact: 0, failed: 0, completed: 0 } }],
     });
     renderApp(`/claims/${CL}/edit`);
     fireEvent.click(await screen.findByRole('button', { name: OPEN }));

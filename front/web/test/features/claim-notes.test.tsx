@@ -23,7 +23,7 @@ const setup = (c: object, extra: Record<string, () => [number, unknown]> = {}) =
     [`GET /v1/claims/${ID}`]: () => [200, c],
     [`GET /v1/claims/${ID}/attachments`]: () => [200, { items: [], totalPages: 0 }],
     [`GET /v1/claims/${ID}/signatures`]: () => [200, { items: [] }],
-    'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+    'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [], total: 0, tabCounts: { all: 0, drafting: 0, untact: 0, failed: 0, completed: 0 } }],
     ...extra,
   });
   renderApp(`/claims/${ID}`);
