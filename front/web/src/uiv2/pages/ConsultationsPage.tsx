@@ -6,7 +6,7 @@ import {
   summarizeConsultations,
   type ConsultStage,
   type ConsultState,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 // sales feature 공개 면은 v1 화면까지 끌고 와서 생성 API 를 바로 쓴다
 import { generatedApi } from '../../platform/api/generated';
 import { errorOf } from '../../platform/api/errors';

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { buildPerformanceDashboard, type PerformanceContract, type PerformanceRow } from '@inzent/shared';
+import { buildPerformanceDashboard, type PerformanceContract, type PerformanceRow } from '@yuzu/shared';
 // sales feature 공개 면은 v1 화면까지 끌고 와서 생성 API 를 바로 쓴다
 import { generatedApi, type GetPerformanceSourcesApiResponse } from '../../platform/api/generated';
 import { errorOf } from '../../platform/api/errors';
