@@ -26,6 +26,11 @@ export const PAIRS = [
     text(m, 'text-on-accent', 'bg-accent', null), // 청록 강조 바탕 위는 검정 글자(Figma 규칙)
     text(m, 'text-inverse', 'bg-inverse', null),
   ]),
+  // 파란 사이드바(GNB, Figma INZENT 시안 08) 위 글자. 사이드바는 라이트 고정이라 라이트만 잰다
+  text('light', 'text-inverse', 'bg-brand', null),
+  text('light', 'text-on-brand-secondary', 'bg-brand', null),
+  text('light', 'text-on-brand-tertiary', 'bg-brand', null),
+  nonText('light', 'border-on-brand', 'bg-brand', null),
   // 라이트 상태 옅은 바탕(다크의 subtle 은 반투명이라 바탕에 따라 달라 표에 넣지 않는다)
   ...['success', 'warning', 'danger', 'info'].map((st) => text('light', `text-${st}`, `bg-${st}-subtle`, null)),
 ];

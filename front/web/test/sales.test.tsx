@@ -338,24 +338,25 @@ describe('내 페이지', () => {
       ] as [number, unknown],
   };
 
-  it('오른쪽 위 프로필 메뉴의 상담 기록·일정·실적, 유지율로 내 페이지 탭을 연다', async () => {
+  it('왼쪽 메뉴의 상담 기록·일정·실적·유지율로 내 페이지 탭을 열고, 지금 탭의 메뉴가 켜진다', async () => {
     planner();
     fakeApi(mixed);
     renderApp('/my');
     expect(await screen.findByRole('heading', { level: 1, name: '내 페이지' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: '상담 기록' })).toBeNull();
+    const nav = within(screen.getByRole('navigation', { name: '주 메뉴' }));
     expect(screen.queryByRole('link', { name: '내 페이지' })).toBeNull();
     expect(screen.getByRole('tab', { name: '상담 기록' }).getAttribute('aria-selected')).toBe('true');
-    // 오른쪽 위 프로필 메뉴에서 일정으로 이동
-    fireEvent.click(screen.getByRole('button', { name: /계정 메뉴/ }));
-    fireEvent.click(screen.getByRole('button', { name: '일정' }));
+    expect(nav.getByRole('link', { name: '상담 기록' }).getAttribute('aria-current')).toBe('page');
+    // 왼쪽 메뉴에서 일정으로 이동
+    fireEvent.click(nav.getByRole('link', { name: '일정' }));
     expect(await screen.findByRole('table', { name: '2026년 12월 달력' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: '일정' }).getAttribute('aria-selected')).toBe('true');
+    expect(nav.getByRole('link', { name: '일정' }).getAttribute('aria-current')).toBe('page');
+    expect(nav.getByRole('link', { name: '상담 기록' }).getAttribute('aria-current')).toBeNull();
     // 일정 탭에 전체 목록이 있으므로 머리의 짧은 목록은 빠진다
     expect(screen.getAllByRole('list', { name: '챙길 일' })).toHaveLength(1);
-    // 프로필 메뉴에서 실적, 유지율로 이동
-    fireEvent.click(screen.getByRole('button', { name: /계정 메뉴/ }));
-    fireEvent.click(screen.getByRole('button', { name: '실적, 유지율' }));
+    // 실적·유지율로 이동
+    fireEvent.click(nav.getByRole('link', { name: '실적·유지율' }));
     expect(screen.getByRole('tab', { name: '실적' }).getAttribute('aria-selected')).toBe('true');
   });
 

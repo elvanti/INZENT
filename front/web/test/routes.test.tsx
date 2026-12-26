@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { Provider } from 'react-redux';
 import { ToastProvider } from '@yuzu/ui';
+import { navActiveHref } from '../src/app/AppLayout';
 import { AppRoutes } from '../src/app/routes';
 import { ME, T1, T2, fakeApi, renderApp, signedIn, signedOut } from './app-harness';
 import { useSessionStore } from '../src/state/session';
@@ -79,52 +80,72 @@ describe('라우트 가드', () => {
 });
 
 describe('앱 셸', () => {
-  it('사이드바는 홈·고객·청구·도구·보험사 목록·관리만 두고, 상담·일정·실적·프로필·조직은 오른쪽 위 프로필 메뉴에 둔다', () => {
+  it('사이드바(Figma GNB 시안 08): 홈~실적은 바로 가는 링크, 도구·관리는 묶음. 프로필 메뉴에는 프로필·명함·로그아웃만', () => {
     signedIn();
     renderApp('/security');
-    const nav = (n: string) => screen.queryByRole('link', { name: n });
-    expect(['홈', '고객', '청구', '도구', '보험사 목록', '관리'].map((n) => !!nav(n))).toEqual(Array(6).fill(true));
-    // 개별 도구·조직·상담·일정·실적은 사이드바에 두지 않는다
-    expect(nav('실손 계산기')).toBeNull();
-    expect(nav('조직')).toBeNull();
-    expect(nav('상담 기록')).toBeNull();
-    expect(nav('보장분석')).toBeNull();
-    expect(nav('도구')!.getAttribute('href')).toBe('/tools');
-    expect(nav('보험사 목록')!.getAttribute('href')).toBe('/insurers');
-    expect(nav('관리')!.getAttribute('href')).toBe('/manage');
-    // /security 진입 시 사이드바의 관리 메뉴가 켜진다
-    expect(nav('관리')!.getAttribute('aria-current')).toBe('page');
-    // 오른쪽 위 프로필 메뉴 안에 상담·일정·실적·프로필·조직이 있다
+    const nav = within(screen.getByRole('navigation', { name: '주 메뉴' }));
+    expect([...nav.getAllByRole('link')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
+      expect.arrayContaining([
+        ['홈', '/'],
+        ['고객', '/customers'],
+        ['청구서', '/claims'],
+        ['상담 기록', '/my?tab=consultations'],
+        ['일정', '/my?tab=schedule'],
+        ['실적·유지율', '/my?tab=performance'],
+      ]),
+    );
+    // /security 진입 시 관리 묶음이 열리고 보안이 켜진다. 조직·쿠폰 구매·구독 결제도 그 안에 있다
+    expect(nav.getByRole('button', { name: '관리' }).getAttribute('aria-expanded')).toBe('true');
+    expect(nav.getByRole('link', { name: '보안' }).getAttribute('aria-current')).toBe('page');
+    expect(['조직', '쿠폰 구매', '구독 결제'].map((n) => nav.getByRole('link', { name: n }).getAttribute('href'))).toEqual([
+      '/organization',
+      '/coupons',
+      '/billing',
+    ]);
+    // 도구 묶음을 열면 개별 도구와 보험사 목록이 있다
+    fireEvent.click(nav.getByRole('button', { name: '도구' }));
+    expect(nav.getByRole('link', { name: '실손 계산기' }).getAttribute('href')).toBe('/tools/indemnity');
+    expect(nav.getByRole('link', { name: '보험사 목록' }).getAttribute('href')).toBe('/insurers');
     fireEvent.click(screen.getByRole('button', { name: /계정 메뉴/ }));
-    expect(
-      ['상담 기록', '일정', '실적, 유지율', '프로필·명함', '조직'].map(
-        (n) => !!screen.queryByRole('button', { name: n }),
-      ),
-    ).toEqual(Array(5).fill(true));
+    expect(screen.getByRole('button', { name: '프로필·명함' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '로그아웃' })).toBeTruthy();
+    expect(['상담 기록', '일정', '실적, 유지율', '조직'].map((n) => screen.queryByRole('button', { name: n }))).toEqual(
+      Array(4).fill(null),
+    );
+  });
+
+  it('내 페이지는 탭까지 보고 사이드바 메뉴를 켠다(탭이 없으면 상담 기록)', () => {
+    expect(navActiveHref('/my', '')).toBe('/my?tab=consultations');
+    expect(navActiveHref('/my', '?tab=schedule')).toBe('/my?tab=schedule');
+    expect(navActiveHref('/my', '?tab=wrong')).toBe('/my?tab=consultations');
+    expect(navActiveHref('/my', '?tab=profile')).toBe('/my?tab=profile');
+    expect(navActiveHref('/customers/1', '?tab=policies')).toBe('/customers/1');
   });
 
   it('/tools 허브에 보험사 목록을 제외한 7개 도구가 모이고, /manage 허브에 역할별 관리 항목이 모인다', () => {
+    // 사이드바 도구·관리 묶음에도 같은 이름의 링크가 있어 본문(허브)만 본다
+    const main = () => within(screen.getByRole('main'));
     signedIn();
     renderApp('/tools');
     expect(screen.getByRole('heading', { level: 1, name: '도구' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /실손 계산기/ }).getAttribute('href')).toBe('/tools/indemnity');
-    expect(screen.getByRole('link', { name: /간병인 찾기/ }).getAttribute('href')).toBe('/tools/caregiver');
-    expect(screen.queryByRole('link', { name: /보험사 목록/ })?.closest('ul')?.getAttribute('aria-label')).not.toBe(
+    expect(main().getByRole('link', { name: /실손 계산기/ }).getAttribute('href')).toBe('/tools/indemnity');
+    expect(main().getByRole('link', { name: /간병인 찾기/ }).getAttribute('href')).toBe('/tools/caregiver');
+    expect(main().queryByRole('link', { name: /보험사 목록/ })?.closest('ul')?.getAttribute('aria-label')).not.toBe(
       '도구 목록',
     );
     cleanup();
     signedIn();
     renderApp('/manage');
-    expect(screen.getByRole('link', { name: /보안/ }).getAttribute('href')).toBe('/security');
-    expect(screen.getByRole('link', { name: /쿠폰 구매/ }).getAttribute('href')).toBe('/coupons');
-    expect(screen.getByRole('link', { name: /구독 결제/ }).getAttribute('href')).toBe('/billing');
+    expect(main().getByRole('link', { name: /보안/ }).getAttribute('href')).toBe('/security');
+    expect(main().getByRole('link', { name: /쿠폰 구매/ }).getAttribute('href')).toBe('/coupons');
+    expect(main().getByRole('link', { name: /구독 결제/ }).getAttribute('href')).toBe('/billing');
     cleanup();
     // 설계사는 구독 결제 없이 보안·쿠폰 구매만 본다
     signedIn(ME(T1, [{ tenantId: T1, tenantName: '김설계 사무소', kind: 'personal', role: 'planner' }]));
     renderApp('/manage');
-    expect(screen.getByRole('link', { name: /보안/ })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /쿠폰 구매/ })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /구독 결제/ })).toBeNull();
+    expect(main().getByRole('link', { name: /보안/ })).toBeTruthy();
+    expect(main().getByRole('link', { name: /쿠폰 구매/ })).toBeTruthy();
+    expect(main().queryByRole('link', { name: /구독 결제/ })).toBeNull();
   });
 
   it('로그아웃 버튼은 로그인 화면으로 보낸다', async () => {

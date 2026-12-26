@@ -1,0 +1,43 @@
+.root {
+  position: relative;
+  min-width: 0;
+}
+
+/* 메뉴 카드: 흰 바탕, 접힌 사이드바의 도구 메뉴와 같은 모서리·그림자 */
+.menu {
+  position: absolute;
+  z-index: var(--z-index-popover);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gap-4);
+  min-width: calc(var(--unit-40) * 4);
+  padding: var(--padding-8);
+  background: var(--color-bg-overlay);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-16);
+  box-shadow: var(--elevation-shadow-16);
+}
+/* 사이드바 아래 프로필: 위로 연다 */
+.menu[data-placement='up'] {
+  bottom: calc(100% + var(--unit-8));
+  left: 0;
+}
+/* 휴대폰 맨 위 줄 프로필: 아래로 연다 */
+.menu[data-placement='down'] {
+  top: calc(100% + var(--unit-4));
+  right: 0;
+}
+.menu[hidden] {
+  display: none;
+}
+.menu > * {
+  justify-content: flex-start;
+}
+.menu hr {
+  width: 100%;
+  height: var(--border-width-1);
+  margin: var(--gap-4) 0;
+  background: var(--color-border-secondary);
+  border: 0;
+}

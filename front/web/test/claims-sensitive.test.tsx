@@ -651,7 +651,7 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     renderApp(`/claims/${CL}/edit`);
     fireEvent.click(await screen.findByRole('button', { name: OPEN }));
     expect(((await screen.findByLabelText(/^진단명/)) as HTMLInputElement).value).toBe(DIAG);
-    fireEvent.click(screen.getAllByRole('link', { name: '청구' })[0]!);
+    fireEvent.click(screen.getAllByRole('link', { name: '청구서' })[0]!);
     await waitFor(() => expect(screen.queryByRole('heading', { name: '청구 7번 수정' })).toBeNull());
     expect(document.body.innerHTML).not.toContain(DIAG);
     noPlainInStore(DIAG, NOTE);

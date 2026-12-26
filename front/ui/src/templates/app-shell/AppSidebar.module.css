@@ -1,105 +1,368 @@
-/* 왼쪽 메뉴(Figma B01 sidebar): 펼침 240, 접힘 72. 오른쪽 구분선 */
+/* 왼쪽 GNB(Figma INZENT 시안 08): 브랜드 파란 바탕, 펼침 232·접힘 88. 오른쪽은 흰 본문 판에 바로 붙는다 */
 .sidebar {
   box-sizing: border-box;
   position: sticky;
   top: 0;
+  /* 접힌 상태의 펼침 메뉴·이름 풍선이 본문 위로 나온다 */
+  z-index: var(--z-index-sticky);
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: var(--gap-4);
-  width: calc(var(--unit-48) * 5);
-  height: calc(100dvh - var(--unit-64) - var(--unit-8));
-  padding: var(--padding-16);
+  width: calc(var(--unit-48) * 4 + var(--unit-40));
+  height: 100dvh;
   overflow-y: auto;
-  background: var(--color-bg-primary);
-  border-right: var(--border-width-1) solid var(--color-border-secondary);
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand);
 }
+/* 접힌 상태는 펼침 메뉴·이름 풍선이 오른쪽으로 나가야 해서 잘라 내지 않는다 */
 .sidebar[data-collapsed] {
-  width: calc(var(--unit-64) + var(--unit-8));
-  padding: var(--padding-16) var(--padding-12);
+  width: calc(var(--unit-48) + var(--unit-40));
   overflow: visible;
 }
 
-.nav {
+/* 머리: 로고(흰 네모 + y) · 글자 로고 · 접기 단추 */
+.header {
   display: flex;
-  flex-direction: column;
-  gap: var(--gap-4);
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-8);
+  padding: calc(var(--padding-24) + var(--padding-4)) var(--padding-24) var(--padding-40);
 }
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.group {
-  margin: 0;
-  padding: var(--padding-8) 0 var(--padding-4) var(--padding-12);
-  font: var(--typography-caption-md-medium);
-  color: var(--color-text-tertiary);
-}
-/* atoms/divider: 높이 8 안의 가운데 1px 선, 좌우 4 들여쓰기 */
-.divider {
-  box-sizing: border-box;
-  height: var(--unit-8);
-  margin: 0 var(--unit-4);
-  border: 0;
-  background: linear-gradient(var(--color-border-secondary), var(--color-border-secondary)) center / 100%
-    var(--border-width-1) no-repeat;
-}
-
-/* molecules/nav-item: 48 높이, 아이콘 24 + 이름. 지금 화면은 연한 파란 바탕 + 파란 굵은 글자 */
-.item {
-  box-sizing: border-box;
+.brand {
   display: flex;
   align-items: center;
-  gap: var(--gap-12);
-  width: 100%;
-  min-height: var(--unit-48);
-  padding: var(--padding-12) var(--padding-16);
-  font: var(--typography-body-md-medium);
-  color: var(--color-text-secondary);
-  text-align: left;
-  text-decoration: none;
+  gap: calc(var(--gap-8) + var(--unit-2));
+  min-width: 0;
+}
+.logoMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--unit-40);
+  height: var(--unit-40);
+  font: var(--typography-heading-sm-bold);
+  line-height: var(--typography-heading-sm-size);
+  color: var(--color-text-info);
+  background: var(--color-bg-overlay);
+  border-radius: var(--radius-8);
+}
+.wordmark {
+  font: var(--typography-heading-sm-bold);
+  letter-spacing: var(--typography-heading-sm-letter-spacing);
+  white-space: nowrap;
+}
+.toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--unit-32);
+  height: var(--unit-40);
+  padding: 0;
+  color: var(--color-text-inverse);
   background: none;
   border: 0;
   border-radius: var(--radius-8);
   cursor: pointer;
 }
-.item svg {
-  flex: none;
+.toggle svg {
   width: var(--unit-24);
   height: var(--unit-24);
-  color: var(--color-icon-secondary);
-  stroke-width: 1.5;
+}
+@media (hover: hover) {
+  .toggle:hover {
+    background: var(--color-bg-brand-selected);
+  }
+}
+/* 접힌 상태: 펼치기 단추는 아래 프로필 바로 위 */
+.bottomToggle {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  height: calc(var(--unit-48) + var(--unit-4));
+  padding-bottom: var(--padding-12);
+}
+
+.nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.entry {
+  position: relative;
+  padding-left: var(--padding-12);
+}
+.divider {
+  height: var(--border-width-1);
+  margin: var(--padding-12) var(--padding-24);
+  background: var(--color-border-on-brand);
+  border: 0;
+}
+
+/* 메뉴 한 줄: 높이 52, 아이콘 20 + 이름. 지금 화면은 흰 탭이 본문 판으로 이어진다 */
+.item {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-12);
+  width: 100%;
+  height: var(--size-control-lg);
+  padding: 0 calc(var(--padding-16) + var(--unit-2));
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-inverse);
+  text-align: left;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-16) 0 0 var(--radius-16);
+  cursor: pointer;
+}
+.item svg {
+  flex: none;
+  width: var(--unit-20);
+  height: var(--unit-20);
 }
 .item[aria-current='page'] {
-  font: var(--typography-body-md-semibold);
-  color: var(--color-text-interactive-primary);
-  background: var(--color-bg-selected);
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-info);
+  background: var(--color-bg-primary);
 }
-.item[aria-current='page'] svg {
-  color: var(--color-icon-interactive-primary);
+/* 흰 탭 위·아래 오른쪽의 오목한 모서리(본문 판 바탕색으로 16px 사분원을 남긴다) */
+.item[aria-current='page']::before,
+.item[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: var(--radius-16);
+  height: var(--radius-16);
+  pointer-events: none;
+}
+.item[aria-current='page']::before {
+  top: calc(var(--radius-16) * -1);
+  background: radial-gradient(
+    circle at 0 0,
+    transparent var(--radius-16),
+    var(--color-bg-primary) calc(var(--radius-16) + var(--border-width-1) / 2)
+  );
+}
+.item[aria-current='page']::after {
+  bottom: calc(var(--radius-16) * -1);
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent var(--radius-16),
+    var(--color-bg-primary) calc(var(--radius-16) + var(--border-width-1) / 2)
+  );
 }
 @media (hover: hover) {
   .item:not([aria-current='page']):hover {
-    color: var(--color-text-interactive-secondary-hover);
-    background: var(--color-bg-interactive-tertiary-hover);
+    background: var(--color-bg-brand-selected);
   }
 }
 .label {
   flex: 1;
   min-width: 0;
-}
-.sidebar[data-collapsed] .item {
-  justify-content: center;
-  width: var(--unit-48);
-  padding: var(--padding-12);
+  white-space: nowrap;
 }
 
-.toggle {
-  margin-top: auto;
+/* 묶음 단추(도구·관리): 높이 48, 개수 + 화살표. 열렸거나 지금 화면이 든 묶음은 반투명 흰 바탕 */
+.groupButton {
+  height: var(--unit-48);
+  margin-right: var(--padding-12);
+  width: calc(100% - var(--padding-12));
+  border-radius: var(--radius-16);
+}
+.groupButton[aria-expanded='true'],
+.groupButton[data-active] {
+  font-weight: var(--font-weight-bold);
+  background: var(--color-bg-brand-selected);
+}
+.count {
+  flex: none;
+  font: var(--typography-caption-md-medium);
+}
+.groupButton[aria-expanded='true'] .count {
+  font-weight: var(--font-weight-bold);
+}
+.item svg.chevron {
+  width: var(--unit-16);
+  height: var(--unit-16);
+}
+
+/* 펼친 상태의 하위 목록: 왼쪽 세로선 안에 36 높이 글자 링크 */
+.subList {
+  margin: 0;
+  padding: var(--padding-4) var(--padding-12) var(--padding-4) calc(var(--padding-40) - var(--unit-1));
+  list-style: none;
+}
+.subList > li {
+  border-left: var(--border-width-1) solid var(--color-border-on-brand);
+  padding-left: var(--padding-12);
+}
+.subItem {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: calc(var(--unit-32) + var(--unit-4));
+  padding: var(--padding-8) calc(var(--padding-8) + var(--unit-2));
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-on-brand-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: var(--radius-8);
+}
+.subItem[aria-current='page'] {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-inverse);
+}
+@media (hover: hover) {
+  .subItem:hover {
+    color: var(--color-text-inverse);
+    background: var(--color-bg-brand-selected);
+  }
+}
+
+/* 접힌 상태: 아이콘만, 흰 탭 폭 76 */
+.sidebar[data-collapsed] .item {
+  padding-left: calc(var(--padding-16) + var(--unit-4) + var(--unit-1));
+  padding-right: 0;
+}
+.sidebar[data-collapsed] .item svg {
+  width: calc(var(--unit-20) + var(--unit-2));
+  height: calc(var(--unit-20) + var(--unit-2));
+}
+
+/* 접힌 상태의 펼침 메뉴: 사이드바 오른쪽 8 띄운 흰 카드 */
+.flyout {
+  position: absolute;
+  top: 0;
+  left: calc(100% + var(--unit-8));
+  z-index: var(--z-index-popover);
+  box-sizing: border-box;
+  width: calc(var(--unit-48) * 4 + var(--unit-20));
+  padding: var(--padding-16) var(--padding-12);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-overlay);
+  border-radius: var(--radius-16);
+  box-shadow: var(--elevation-shadow-16);
+}
+.flyoutTitle {
+  margin: 0;
+  padding: 0 calc(var(--padding-12) + var(--unit-2)) var(--padding-8);
+  font: var(--typography-body-sm-semibold);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+.flyoutList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.flyoutItem {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-12);
+  height: calc(var(--unit-40) + var(--unit-4));
+  padding: 0 calc(var(--padding-12) + var(--unit-2));
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  border-radius: var(--radius-8);
+}
+.flyoutItem svg {
+  flex: none;
+  width: var(--unit-20);
+  height: var(--unit-20);
+}
+.flyoutItem[aria-current='page'] {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-info);
+  background: var(--color-bg-selected);
+}
+@media (hover: hover) {
+  .flyoutItem:not([aria-current='page']):hover {
+    background: var(--color-bg-interactive-tertiary-hover);
+  }
+}
+
+.spacer {
+  flex: 1;
+  min-height: var(--unit-24);
+}
+
+/* 아래 프로필: 아바타 48 + 이름·소속(조직 · 역할). 누르면 위로 메뉴가 열린다 */
+.profile {
+  flex: none;
+  padding: 0 var(--unit-20) var(--unit-20);
+}
+.profileButton {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-12);
+  width: 100%;
+  padding: 0;
+  color: var(--color-text-inverse);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.avatar {
+  width: var(--unit-48);
+  height: var(--unit-48);
+  font: var(--typography-heading-sm-bold);
+  color: var(--color-text-info);
+  background: var(--color-bg-selected);
+  border: 0;
+  box-shadow: none;
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.name {
+  overflow: hidden;
+  font: var(--typography-body-sm-semibold);
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.org {
+  overflow: hidden;
+  font: var(--typography-caption-md);
+  color: var(--color-text-on-brand-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar[data-collapsed] .profile {
+  display: flex;
+  justify-content: center;
+  padding: 0 0 var(--unit-20);
+}
+.sidebar[data-collapsed] .profileButton {
+  width: auto;
+}
+
+/* 파란 바탕 위 포커스 링은 흰색(기본 파란 링은 바탕과 구분되지 않는다). 흰 펼침 메뉴 안은 기본 링 */
+.sidebar .item:focus-visible,
+.sidebar .subItem:focus-visible,
+.sidebar .toggle:focus-visible,
+.sidebar .profileButton:focus-visible,
+.sheet .item:focus-visible,
+.sheet .subItem:focus-visible {
+  outline-color: var(--color-text-inverse);
 }
 
 .srOnly {
@@ -111,16 +374,13 @@
   white-space: nowrap;
 }
 
-/* 접힌 메뉴: 올리거나 포커스하면 오른쪽에 이름 풍선(atoms/tooltip 자리) */
-.entry {
-  position: relative;
-}
+/* 접힌 메뉴: 올리거나 포커스하면 오른쪽에 이름 풍선 */
 .entry[data-tip]::after {
   content: attr(data-tip);
   position: absolute;
   top: 50%;
   left: calc(100% + var(--unit-8));
-  z-index: 30;
+  z-index: var(--z-index-popover);
   display: none;
   padding: var(--padding-4) var(--padding-8);
   font: var(--typography-caption-md-medium);
@@ -138,4 +398,27 @@
   .entry[data-tip]:hover::after {
     display: block;
   }
+}
+
+/* 휴대폰 메뉴 시트: 같은 파란 메뉴, 흰 탭 대신 둥근 반투명 바탕(옆에 붙을 본문 판이 없다) */
+.sheet {
+  padding: var(--padding-12) var(--padding-12) var(--padding-12) 0;
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand);
+  border-radius: var(--radius-16);
+}
+.sheet .item {
+  border-radius: var(--radius-16);
+}
+.sheet .item[aria-current='page'] {
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand-selected);
+}
+.sheet .item[aria-current='page']::before,
+.sheet .item[aria-current='page']::after {
+  content: none;
+}
+.sheet .groupButton {
+  margin-right: 0;
+  width: 100%;
 }

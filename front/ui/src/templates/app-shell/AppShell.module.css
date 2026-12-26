@@ -1,4 +1,4 @@
-/* 맨 위 한 줄 아래에 메뉴 + 본문. 본문 바탕은 연한 회색, 카드는 흰색 */
+/* 휴대폰: 맨 위 줄 아래 본문(연한 회색 바탕). 넓은 화면: 파란 바탕에 GNB + 흰 둥근 본문 판(Figma 홈-08) */
 .shell {
   display: flex;
   flex-direction: column;
@@ -24,8 +24,26 @@
   padding: var(--padding-16) var(--padding-16) calc(var(--size-control-lg) + var(--padding-32));
 }
 @media (min-width: 48rem) {
+  .shell {
+    background: var(--color-bg-brand);
+  }
+  /* html 의 scrollbar-gutter: stable 자리는 html 바탕으로 칠해진다. 셸이 있을 때만 같은 파란색으로 맞춘다 */
+  :global(html):has(.shell) {
+    background: var(--color-bg-brand);
+  }
+  /* 판은 GNB 에 바로 붙고(왼쪽 0) 위·오른쪽·아래로 12 띄운다. 활성 메뉴의 흰 탭이 이 판으로 이어진다 */
+  .main {
+    padding: var(--padding-12) var(--padding-12) var(--padding-12) 0;
+  }
+  .panel {
+    box-sizing: border-box;
+    min-height: calc(100dvh - var(--padding-12) * 2);
+    padding: var(--padding-24);
+    background: var(--color-bg-primary);
+    border-radius: var(--radius-16);
+  }
   .content {
-    padding: var(--padding-32);
+    padding: 0;
   }
 }
 

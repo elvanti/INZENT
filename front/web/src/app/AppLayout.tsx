@@ -6,20 +6,23 @@ import { ROLE_LABELS } from '../features/auth';
 import { selectActiveMembership, sessionActions } from '../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../state/store';
 
-const ORG_ROLES = new Set(['owner', 'admin', 'team_lead', 'planner', 'assistant']);
-const MANAGE_PATHS = ['/manage', '/security', '/coupons', '/billing'];
+const MY_MENU_TABS = new Set(['consultations', 'schedule', 'performance']);
 
-function navActiveHref(pathname: string): string {
-  if (MANAGE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return '/manage';
-  return pathname;
+/** 사이드바에서 켤 주소. 상담 기록·일정·실적은 내 페이지(/my)의 탭이라 탭까지 보고, 나머지는 경로만 본다 */
+export function navActiveHref(pathname: string, search: string): string {
+  if (pathname !== '/my') return pathname;
+  // 내 페이지는 탭이 없거나 모르는 값이면 상담 기록 탭을 연다(MyPage 와 같다)
+  const tab = new URLSearchParams(search).get('tab') ?? 'consultations';
+  if (tab === 'profile') return '/my?tab=profile';
+  return `/my?tab=${MY_MENU_TABS.has(tab) ? tab : 'consultations'}`;
 }
 
 export function AppLayout() {
   const dispatch = useAppDispatch();
   const me = useAppSelector((s) => s.session.me);
   const active = useAppSelector(selectActiveMembership);
-  const { pathname } = useLocation();
-  const activeHref = navActiveHref(pathname);
+  const { pathname, search } = useLocation();
+  const activeHref = navActiveHref(pathname, search);
   const navigate = useNavigate();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -39,8 +42,6 @@ export function AppLayout() {
     }
   };
 
-  const canSeeOrg = Boolean(active && ORG_ROLES.has(active.role));
-
   return (
     <AppShell
       items={navItems}
@@ -55,23 +56,10 @@ export function AppLayout() {
       orgName={active ? `${active.tenantName} · ${ROLE_LABELS[active.role]}` : undefined}
       logoutSlot={
         <>
-          <Button variant="ghost" onClick={() => navigate('/my?tab=consultations')}>
-            상담 기록
-          </Button>
-          <Button variant="ghost" onClick={() => navigate('/my?tab=schedule')}>
-            일정
-          </Button>
-          <Button variant="ghost" onClick={() => navigate('/my?tab=performance')}>
-            실적, 유지율
-          </Button>
+          {/* 상담 기록·일정·실적·조직은 왼쪽 메뉴에 있다(Figma GNB 시안 08) */}
           <Button variant="ghost" onClick={() => navigate('/my?tab=profile')}>
             프로필·명함
           </Button>
-          {canSeeOrg ? (
-            <Button variant="ghost" onClick={() => navigate('/organization')}>
-              조직
-            </Button>
-          ) : null}
           <hr />
           {me && me.memberships.length > 1 ? (
             <Button variant="ghost" onClick={() => navigate('/select-tenant', { state: { from: pathname } })}>

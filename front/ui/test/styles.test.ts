@@ -40,7 +40,7 @@ describe('front/ui CSS 규칙', () => {
   it('입력류 font는 var(--typography-body-md-regular)(16px, iOS 확대 방지)', () => {
     const control = files.find((x) => x.f === 'styles/control.module.css')!.css;
     expect(control).toMatch(/\.control\s*\{[^}]*font:\s*var\(--typography-body-md-regular\)/);
-    for (const { f, css } of files) for (const m of css.matchAll(/(?:input|textarea|select)[^{]*\{[^}]*font:\s*([^;]+);/g)) expect(m[1], f).toBe('var(--typography-body-md-regular)');
+    for (const { f, css } of files) for (const m of css.matchAll(/(?:input|textarea|select)[^{};]*\{[^}]*font:\s*([^;]+);/g)) expect(m[1], f).toBe('var(--typography-body-md-regular)');
   });
   it('transition·animation이 있는 파일은 reduced-motion을 끈다', () => {
     for (const { f, css } of files) if (/transition:|animation:/.test(css.replace(/@media \(prefers-reduced-motion[\s\S]*$/, ''))) expect(css, f).toMatch(/prefers-reduced-motion: reduce/);
