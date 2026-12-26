@@ -282,7 +282,7 @@ async function claimRecords(tx: Tx, where: ReturnType<typeof sql>, limit: number
   return rows;
 }
 
-const summaryOut = (r: SummaryRow) => ({
+const summaryOut = <R extends SummaryRow>(r: R) => ({
   ...r,
   tab: claimTabOf(r.status),
   createdAt: new Date(r.createdAt).toISOString(),

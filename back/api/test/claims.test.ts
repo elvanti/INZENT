@@ -231,7 +231,7 @@ describe('재청구·목록·가시성·삭제', () => {
 
     const recent = await list('days=30&limit=100');
     expect(recent.items.map((x) => x.id)).not.toContain(old.id);
-    expect(recent.tabCounts.all).toBe(all.tabCounts.all - 1);
+    expect(recent.tabCounts.all).toBe(all.tabCounts.all! - 1);
     expect((await list(`days=30&q=${encodeURIComponent('진행옛날')}`)).total).toBe(0);
 
     // 실패가 먼저, 서명 링크는 하루 안에 끝나는 것만(5일 남은 것은 아직 급하지 않다)
