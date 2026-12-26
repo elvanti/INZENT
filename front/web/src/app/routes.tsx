@@ -16,7 +16,7 @@ import { ClaimsPage, ClaimDetailPage, ClaimEditPage } from '../features/claims';
 import { CouponPurchaseCompletePage, CouponPurchasePage } from '../features/coupons';
 import { CoveragePage } from '../features/coverage-analysis';
 import { CustomersPage, CustomerDetailPage, CustomerFormPage, CustomerImportPage } from '../features/customers';
-import { MyPage, TodayConsultations } from '../features/sales';
+import { MeetingSignHint, MyPage, TodayConsultations } from '../features/sales';
 import { DevicesPage, DeviceAddPage, DeviceApprovePage } from '../features/devices';
 import { DisclosurePage } from '../features/disclosure';
 import { HomePage } from '../features/home';
@@ -43,6 +43,9 @@ import { ToolsHubPage } from './ToolsHubPage';
 import { useAppSelector } from '../state/store';
 import { useSessionBootstrap } from './session';
 import { AppLayout } from './AppLayout';
+
+// 청구 상세 '다음 단계 · 서명 받기'의 오늘 약속 안내(상담 feature)
+const renderMeeting = (customerId: string) => <MeetingSignHint customerId={customerId} />;
 
 function Loading() {
   return (
@@ -122,7 +125,7 @@ export function AppRoutes() {
           <Route path="performance" element={<Navigate to="/my?tab=performance" replace />} />
           <Route path="claims" element={<ClaimsPage />} />
           <Route path="claims/new" element={<ClaimEditPage />} />
-          <Route path="claims/:id" element={<ClaimDetailPage />} />
+          <Route path="claims/:id" element={<ClaimDetailPage renderMeeting={renderMeeting} />} />
           <Route path="claims/:id/edit" element={<ClaimEditPage />} />
           <Route path="coverage" element={<CoveragePage />} />
           <Route path="tools" element={<ToolsHubPage />} />

@@ -88,7 +88,7 @@ export function CustomersPage({ today, renderTodo }: { today?: ReactNode; render
   const first = page * PAGE + 1;
 
   return (
-    <div className={styles.screen} data-control-look="soft">
+    <div className={pageStyles.screen} data-control-look="soft">
       <PageHeader
         title="고객"
         actions={
@@ -220,7 +220,7 @@ export function CustomersPage({ today, renderTodo }: { today?: ReactNode; render
                         <td>
                           <span className={listStyles.nameCell}>
                             <Avatar name={c.name} />
-                            <span className={styles.who}>
+                            <span className={listStyles.who}>
                               {/* 줄 전체를 누를 수 있게 링크를 줄 크기로 늘린다(CSS) */}
                               <Link to={`/customers/${c.id}`} className={listStyles.rowLink}>
                                 {c.name}
@@ -241,7 +241,7 @@ export function CustomersPage({ today, renderTodo }: { today?: ReactNode; render
                         <td className={styles.todo} data-tone={todo.tone}>
                           {todo.summary && renderTodo ? renderTodo(c.id, todo.text) : todo.text}
                         </td>
-                        <td className={styles.rowAction}>
+                        <td className={listStyles.rowAction}>
                           <Button
                             variant={todo.action.plain ? 'ghost' : todo.action.strong ? 'primary' : 'tonal'}
                             className={todo.action.plain ? styles.plainAction : undefined}
@@ -257,9 +257,9 @@ export function CustomersPage({ today, renderTodo }: { today?: ReactNode; render
                 </tbody>
               </table>
             </div>
-            <div className={styles.pagesRow}>
+            <div className={listStyles.pagesRow}>
               <Pagination page={page} pageCount={Math.ceil(total / PAGE)} onChange={setPage} />
-              <p className={styles.range}>
+              <p className={listStyles.range}>
                 {total}명 중 {first}~{first + items.length - 1}
               </p>
             </div>

@@ -51,4 +51,9 @@ export const PAIRS = [
   text('light', 'text-on-social-dark', 'bg-social-apple', null),
   // 라이트 상태 옅은 바탕(다크의 subtle 은 반투명이라 바탕에 따라 달라 표에 넣지 않는다)
   ...['success', 'warning', 'danger', 'info'].map((st) => text('light', `text-${st}`, `bg-${st}-subtle`, null)),
+  // 청구 목록(시안 08 청구 목록-01): 실패·비대면 서명 대기 배지, 실패 건수 칸
+  ...['warning', 'danger'].map((st) => text('light', `text-${st}`, `bg-${st}-muted`, null)),
+  text('light', 'text-primary', 'bg-danger-muted', null),
+  // 급한 일 카드(파란 바탕)의 단계 막대: 끝난 흰 막대와 구분되는 실패·남은 단계
+  nonText('light', 'bg-on-brand-danger', 'bg-brand', null, { expectBelow: true }),
 ];

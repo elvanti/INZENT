@@ -47,6 +47,8 @@ describe('첨부(F11)', () => {
     expect(r1.statusCode).toBe(201);
     const r2 = await call('POST', `/claims/${claimId}/attachments`, { fileId: f20, pageCount: 20, imageMode: 'scan' });
     expect(r2.json()).toMatchObject({ totalPages: 50 });
+    // 청구 상세의 기록(올린 날)에 쓰는 시각
+    expect(r2.json().items.every((x: { createdAt: string }) => /Z$/.test(x.createdAt))).toBe(true);
     [a1, a2] = r2.json().items.map((x: { id: string }) => x.id);
     const f1 = await uploadFile('claim_attachment', 1);
     expect((await call('POST', `/claims/${claimId}/attachments`, { fileId: f1 })).json().error.code).toBe('too_many_pages');

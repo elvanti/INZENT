@@ -314,3 +314,42 @@
     background: var(--color-bg-interactive-primary-hover);
   }
 }
+
+/* 청구 상세 '다음 단계 · 서명 받기'의 상담 약속 안내(시안 08 청구 상세-03): 연파랑 60, 흰 네모 안 달력 */
+.meetHint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8) calc(var(--gap-12) + var(--unit-2));
+  min-height: calc(var(--unit-56) + var(--unit-4));
+  padding: calc(var(--padding-8) + var(--unit-2)) var(--unit-20) calc(var(--padding-8) + var(--unit-2))
+    var(--padding-12);
+  background: var(--color-bg-info-subtle);
+  border-radius: var(--radius-16);
+}
+.meetIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--unit-40);
+  height: var(--unit-40);
+  color: var(--color-icon-interactive-primary);
+  background: var(--color-bg-primary);
+  border-radius: var(--radius-12);
+}
+.meetIcon svg {
+  width: calc(var(--unit-16) + var(--unit-2));
+  height: calc(var(--unit-16) + var(--unit-2));
+}
+.meetText {
+  flex: 1 1 14rem;
+  margin: 0;
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-primary);
+}
+.meetSub {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}

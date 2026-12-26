@@ -182,6 +182,65 @@ describe('재청구·목록·가시성·삭제', () => {
     expect(byDate).toEqual([...byDate].sort().reverse());
   });
 
+  it('목록 진행 상황(첨부 수·서명 링크 만료·실패 보험사·팩스 결과)·상태별 건수·청구일 거르기, 급한 일', async () => {
+    type Item = {
+      id: string;
+      attachmentCount: number;
+      signExpiresAt: string | null;
+      failedInsurerNames: string[];
+      faxResultCode: number | null;
+      failedAt: string | null;
+    };
+    type List = { items: Item[]; total: number; tabCounts: Record<string, number>; statusCounts: Record<string, number> };
+    const list = async (qs: string) => (await call('GET', `/claims?${qs}`, planner.token)).json() as List;
+    const urgent = async (token = planner.token) => (await call('GET', '/claims/urgent', token)).json() as { items: Item[]; max: number };
+    const failed = (await create(planner.token, { insuredName: '진행실패' })).json();
+    const waiting = (await create(planner.token, { insuredName: '진행대기' })).json();
+    const later = (await create(planner.token, { insuredName: '진행나중' })).json();
+    const old = (await create(planner.token, { insuredName: '진행옛날' })).json();
+    await call('PUT', `/claims/${failed.id}/targets`, planner.token, { targets: [{ insurerId: 1 }, { insurerId: 2 }] });
+    // 전송·첨부는 문서·파일이 있어야 해서 테스트에서는 참조 검사를 끄고 행만 넣는다
+    await t.pg.exec(`set session_replication_role = replica;
+      update app.claim set status = 'partially_failed' where id = '${failed.id}';
+      update app.claim set status = 'awaiting_signature' where id in ('${waiting.id}', '${later.id}');
+      update app.claim set created_at = now() - interval '40 days' where id = '${old.id}';
+      update app.claim_target set status = case seq when 1 then 'failed'::app.target_status else 'delivered'::app.target_status end
+        where claim_id = '${failed.id}';
+      insert into app.claim_transmission (tenant_id, claim_target_id, claim_document_id, channel, request_no, status, recorded_by_user_id, completed_at, vendor_result_code)
+        select tenant_id, id, gen_random_uuid(), 'popbill_fax', 'progress-' || seq || '-' || substr(md5(id::text), 1, 8), 'failed', '${planner.userId}',
+               now() - (seq || ' hours')::interval, 500 + seq * 4
+          from app.claim_target where claim_id = '${failed.id}';
+      insert into app.claim_attachment (tenant_id, claim_id, file_id, page_order, uploaded_by, deleted_at) values
+        ('${owner.tenantId}', '${failed.id}', gen_random_uuid(), 1, 'planner', null),
+        ('${owner.tenantId}', '${failed.id}', gen_random_uuid(), 2, 'planner', null),
+        ('${owner.tenantId}', '${failed.id}', gen_random_uuid(), 3, 'planner', now());
+      insert into app.signature_request (tenant_id, claim_id, token_hash, expires_at, status, roles, created_by) values
+        ('${owner.tenantId}', '${waiting.id}', '\\x${'ab'.repeat(32)}', now() + interval '3 hours', 'pending', '{insured}', '${planner.userId}'),
+        ('${owner.tenantId}', '${later.id}', '\\x${'cd'.repeat(32)}', now() + interval '5 days', 'opened', '{insured}', '${planner.userId}');
+      set session_replication_role = default;`);
+
+    const all = await list('limit=100');
+    const byId = new Map(all.items.map((x) => [x.id, x]));
+    expect(byId.get(failed.id)).toMatchObject({ attachmentCount: 2, failedInsurerNames: ['가나'], faxResultCode: 504, signExpiresAt: null });
+    expect(byId.get(failed.id)!.failedAt).toMatch(/Z$/);
+    expect(byId.get(waiting.id)).toMatchObject({ attachmentCount: 0, failedInsurerNames: [], faxResultCode: null, failedAt: null });
+    expect(byId.get(waiting.id)!.signExpiresAt).toMatch(/Z$/);
+    expect(all.statusCounts.partially_failed).toBe(1);
+    expect(all.statusCounts.awaiting_signature).toBe(all.tabCounts.untact);
+    expect(Object.values(all.statusCounts).reduce((a, b) => a + b, 0)).toBe(all.tabCounts.all);
+
+    const recent = await list('days=30&limit=100');
+    expect(recent.items.map((x) => x.id)).not.toContain(old.id);
+    expect(recent.tabCounts.all).toBe(all.tabCounts.all - 1);
+    expect((await list(`days=30&q=${encodeURIComponent('진행옛날')}`)).total).toBe(0);
+
+    // 실패가 먼저, 서명 링크는 하루 안에 끝나는 것만(5일 남은 것은 아직 급하지 않다)
+    const u = await urgent();
+    expect(u.items.map((x) => x.id)).toEqual([failed.id, waiting.id]);
+    expect(u.max).toBe(10);
+    expect((await urgent(planner2.token)).items).toEqual([]);
+  });
+
   it('다른 planner는 못 보고(404·목록 0), owner는 본다', async () => {
     const id = (await create()).json().id;
     expect((await call('GET', `/claims/${id}`, planner2.token)).statusCode).toBe(404);

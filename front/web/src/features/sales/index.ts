@@ -2,3 +2,4 @@
 export { MyPage } from './MyPage';
 export { CustomerConsultations } from './components/CustomerConsultations';
 export { TodayConsultations } from './components/TodayConsultations';
+export { MeetingSignHint } from './components/MeetingSignHint';

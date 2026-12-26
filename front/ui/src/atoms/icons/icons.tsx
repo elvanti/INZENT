@@ -122,6 +122,19 @@ const SuccessIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M8 12l3 3 5-6" />
   </svg>
 );
+/** 달력(Tabler calendar-month, 시안 08 청구 상세의 상담 약속) */
+export const CalendarIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M4 7a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7z" />
+    <path d="M16 3v4M8 3v4M4 11h16M7 14h.01M10 14h.01M13 14h.01M16 14h.01M7 17h.01M10 17h.01M13 17h.01" />
+  </svg>
+);
+/** 두 사람(Tabler users, 시안 08 청구 상세의 대면 서명) */
+export const UsersIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M5 7a4 4 0 108 0 4 4 0 00-8 0M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M16 3.13a4 4 0 010 7.75M21 21v-2a4 4 0 00-3-3.85" />
+  </svg>
+);
 export const PhoneIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}>
     <path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2" />

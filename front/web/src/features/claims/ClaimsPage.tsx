@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router';
 import {
   CLAIM_BULK_SKIP_LABELS,
   CLAIM_LINE_LABELS,
-  CLAIM_STATUS_LABELS,
   CLAIM_TAB_LABELS,
   CLAIM_TABS,
   claimRowsToCsv,
@@ -12,14 +11,11 @@ import {
   type InsuranceLine,
 } from '@yuzu/shared';
 import {
+  Avatar,
   Badge,
   Button,
   Checkbox,
   ChevronDownIcon,
-  ChevronSelectorIcon,
-  CloseIcon,
-  DotIcon,
-  DownloadIcon,
   EmptyState,
   InlineNotice,
   Notice,
@@ -36,19 +32,35 @@ import {
   useLazyExportClaimsQuery,
   useListClaimsPageQuery,
   useListInsurersQuery,
+  useListUrgentClaimsQuery,
 } from './api';
 import { downloadText } from './browser';
+import { ClaimSummaryCard } from './components/ClaimSummaryCard';
+import { UrgentCard } from './components/UrgentCard';
 import styles from './components/claims.module.css';
 import { errorOf } from '../../platform/api/errors';
 import { monthDay } from '../../platform/format';
-import { STATUS_TONE } from './model/statusTone';
+import {
+  claimHref,
+  claimProgress,
+  claimSubLine,
+  LIST_STATUS_LABELS,
+  LIST_STATUS_TONES,
+  LIST_TAB_LABELS,
+} from './model/progress';
 import type { CheckClaimsBulkSendApiResponse, ListClaimsApiArg } from '../../platform/api/generated';
 
 const PAGE = 20;
 type Plan = CheckClaimsBulkSendApiResponse;
 type SortKey = NonNullable<ListClaimsApiArg['sort']>;
 type Sort = { key: SortKey; dir: 'asc' | 'desc' };
-const CHANNEL_LABELS = { popbill_fax: '팩스 자동', self_manual: '직접 발송' } as const;
+/** 청구일 거르기: 최근 며칠 */
+const DAY_FILTERS = [
+  { days: 7, label: '최근 7일' },
+  { days: 30, label: '최근 30일' },
+  { days: 90, label: '최근 3개월' },
+  { days: 365, label: '최근 1년' },
+] as const;
 
 function PlanList({ label, items }: { label: string; items: Plan['send'] }) {
   if (items.length === 0) return null;
@@ -81,7 +93,10 @@ function useInsurerOptions(line: InsuranceLine | '') {
   return [...seen].sort((a, b) => a[1].localeCompare(b[1], 'ko')).map(([id, name]) => ({ id, name }));
 }
 
-/** 청구 목록(탭·검색·거르기·정렬·페이지), 청구내역 엑셀(가린 표), 전송 점검 */
+/**
+ * 보험금 청구 목록(시안 08 청구 목록-01): 전체 청구 건수 · 급한 일 카드, 탭·검색·거르기·정렬·페이지 표,
+ * 청구내역 엑셀(가린 표), 일괄 전송 점검. 줄 단추는 상세 화면의 그 구역으로 간다.
+ */
 export function ClaimsPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<ClaimTab>('all');
@@ -89,6 +104,7 @@ export function ClaimsPage() {
   const [query, setQuery] = useState('');
   const [line, setLine] = useState<InsuranceLine | ''>('');
   const [insurerId, setInsurerId] = useState<number | null>(null);
+  const [days, setDays] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
@@ -101,15 +117,20 @@ export function ClaimsPage() {
     q: query || undefined,
     line: line || undefined,
     insurerId: insurerId ?? undefined,
+    days: days ?? undefined,
     sort: sort?.key,
     dir: sort?.dir,
   });
+  // 위 카드의 건수는 거르기와 무관한 전체(거르지 않은 첫 쪽과 같은 요청이라 그때는 한 번만 받는다)
+  const overall = useListClaimsPageQuery({ tab: 'all', limit: PAGE, offset: 0 });
+  const urgent = useListUrgentClaimsQuery();
   const [exportClaims, exporting] = useLazyExportClaimsQuery();
   const [check, checking] = useCheckClaimsBulkSendMutation();
   const insurers = useInsurerOptions(line);
   const data = list.currentData;
   const total = data?.total ?? 0;
   const items = data?.items ?? [];
+  const nowMs = Date.now();
   // 뒤 페이지가 (그 사이 삭제로) 비었으면 앞 페이지로 물러난다
   const emptyLater = page > 0 && data?.items.length === 0;
   useEffect(() => {
@@ -143,11 +164,11 @@ export function ClaimsPage() {
       pickedHere === pageIds.length ? p.filter((id) => !pageIds.includes(id)) : [...new Set([...p, ...pageIds])],
     );
 
-  // 표 머리를 누르면 그 열로 정렬, 다시 누르면 반대 방향
-  const sortHead = (key: SortKey, label: string) => {
+  // 표 머리를 누르면 그 열로 정렬, 다시 누르면 반대 방향. 시안: 지금 정렬한 칸에만 아래 화살표(오름차순이면 뒤집는다)
+  const sortHead = (key: SortKey, label: string, className?: string) => {
     const on = sort?.key === key ? sort.dir : null;
     return (
-      <th scope="col" aria-sort={on ? (on === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <th scope="col" className={className} aria-sort={on ? (on === 'asc' ? 'ascending' : 'descending') : undefined}>
         <button
           type="button"
           className={listStyles.sortButton}
@@ -158,30 +179,31 @@ export function ClaimsPage() {
           }}
         >
           {label}
-          <ChevronSelectorIcon aria-hidden="true" />
+          <ChevronDownIcon aria-hidden="true" data-dir={on ?? undefined} />
         </button>
       </th>
     );
   };
-  const insurerText = (names: string[]) =>
-    names.length === 0 ? '-' : names.length === 1 ? names[0] : `${names[0]} 외 ${names.length - 1}`;
+  const filtered = Boolean(query || line || insurerId || days);
+  const first = page * PAGE + 1;
+  const counts = overall.currentData;
 
   return (
-    <>
+    <div className={pageStyles.screen} data-control-look="soft">
       <PageHeader
-        title="청구서 목록"
+        title="보험금 청구"
         actions={
           <>
             <Button
-              variant="secondary"
-              icon={<DownloadIcon />}
+              variant="outline"
+              className={styles.exportButton}
               onClick={() => void onExport()}
               disabled={exporting.isFetching}
             >
-              엑셀 다운로드
+              엑셀 내보내기
             </Button>
-            <Button icon={<PlusIcon />} onClick={() => navigate('/claims/new')}>
-              새 청구서
+            <Button icon={<PlusIcon />} className={styles.newButton} onClick={() => navigate('/claims/new')}>
+              새 보험금 청구
             </Button>
           </>
         }
@@ -191,7 +213,11 @@ export function ClaimsPage() {
           {error}
         </Notice>
       ) : null}
-      <section className={listStyles.card} aria-label="청구서">
+      <div className={styles.overview}>
+        {counts ? <ClaimSummaryCard tabCounts={counts.tabCounts} statusCounts={counts.statusCounts} /> : <div />}
+        {urgent.currentData ? <UrgentCard items={urgent.currentData.items} nowMs={nowMs} /> : <div />}
+      </div>
+      <section className={listStyles.card} aria-label="청구">
         <div className={styles.tabs} role="tablist" aria-label="청구 구분">
           {CLAIM_TABS.map((t) => (
             <button
@@ -199,13 +225,14 @@ export function ClaimsPage() {
               type="button"
               role="tab"
               className={styles.tab}
+              data-tab={t}
               aria-selected={t === tab}
               onClick={() => {
                 setTab(t);
                 reset();
               }}
             >
-              {CLAIM_TAB_LABELS[t]}
+              {LIST_TAB_LABELS[t]}
               {data ? (
                 <span className={styles.tabCount} aria-label={`${data.tabCounts[t]}건`}>
                   {data.tabCounts[t]}
@@ -215,72 +242,95 @@ export function ClaimsPage() {
           ))}
         </div>
         <div className={`${listStyles.toolbar} ${styles.toolbar}`}>
-          <form
-            className={`${listStyles.search} ${styles.search}`}
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              reset();
-              setQuery(q.trim());
-            }}
-          >
-            <button type="submit" className={listStyles.searchButton} aria-label="검색">
-              <SearchIcon aria-hidden="true" />
-            </button>
-            <input
-              className={listStyles.searchInput}
-              aria-label="고객명 검색"
-              placeholder="고객명으로 찾기"
-              type="search"
-              autoComplete="off"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              maxLength={50}
-            />
-          </form>
-          <span className={styles.filter}>
-            <select
-              aria-label="업권"
-              value={line}
-              onChange={(e) => {
-                setLine(e.target.value as InsuranceLine | '');
-                setInsurerId(null);
+          <div className={styles.toolbarStart}>
+            <form
+              className={`${listStyles.search} ${styles.search}`}
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
                 reset();
+                setQuery(q.trim());
               }}
             >
-              <option value="">업권: 전체</option>
-              {SELECTABLE_LINES.map((l) => (
-                <option key={l} value={l}>
-                  업권: {CLAIM_LINE_LABELS[l]}
-                </option>
-              ))}
-            </select>
-            <ChevronDownIcon aria-hidden="true" />
-          </span>
-          <span className={styles.filter}>
-            <select
-              aria-label="보험사"
-              value={insurerId ?? ''}
-              onChange={(e) => {
-                setInsurerId(e.target.value ? Number(e.target.value) : null);
-                reset();
-              }}
-            >
-              <option value="">보험사: 전체</option>
-              {insurers.map((i) => (
-                <option key={i.id} value={i.id}>
-                  보험사: {i.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDownIcon aria-hidden="true" />
-          </span>
-        </div>
-        {picked.length > 0 ? (
-          <div className={styles.selection}>
-            <span className={styles.selectionInfo}>
-              <span>
-                <strong>{picked.length}건</strong> 선택됨
+              <button type="submit" className={listStyles.searchButton} aria-label="검색">
+                <SearchIcon aria-hidden="true" />
+              </button>
+              <input
+                className={listStyles.searchInput}
+                aria-label="고객 이름 검색"
+                placeholder="고객 이름 검색"
+                type="search"
+                autoComplete="off"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                maxLength={50}
+              />
+            </form>
+            <div className={listStyles.filters}>
+              <label className={listStyles.filter}>
+                <select
+                  aria-label="보험 종류"
+                  value={line}
+                  data-active={line ? '' : undefined}
+                  onChange={(e) => {
+                    setLine(e.target.value as InsuranceLine | '');
+                    setInsurerId(null);
+                    reset();
+                  }}
+                >
+                  <option value="">보험 종류: 전체</option>
+                  {SELECTABLE_LINES.map((l) => (
+                    <option key={l} value={l}>
+                      보험 종류: {CLAIM_LINE_LABELS[l]}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownIcon aria-hidden="true" />
+              </label>
+              <label className={listStyles.filter}>
+                <select
+                  aria-label="보험사"
+                  value={insurerId ?? ''}
+                  data-active={insurerId ? '' : undefined}
+                  onChange={(e) => {
+                    setInsurerId(e.target.value ? Number(e.target.value) : null);
+                    reset();
+                  }}
+                >
+                  <option value="">보험사: 전체</option>
+                  {insurers.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      보험사: {i.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownIcon aria-hidden="true" />
+              </label>
+              <label className={listStyles.filter}>
+                <select
+                  aria-label="청구일"
+                  value={days ?? ''}
+                  data-active={days ? '' : undefined}
+                  onChange={(e) => {
+                    setDays(e.target.value ? Number(e.target.value) : null);
+                    reset();
+                  }}
+                >
+                  <option value="">청구일: 전체</option>
+                  {DAY_FILTERS.map((f) => (
+                    <option key={f.days} value={f.days}>
+                      청구일: {f.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownIcon aria-hidden="true" />
+              </label>
+            </div>
+          </div>
+          {picked.length > 0 ? (
+            <div className={styles.selection}>
+              <span className={styles.selectionCount} aria-live="polite">
+                {picked.length}건 선택
               </span>
               <button
                 type="button"
@@ -291,17 +341,16 @@ export function ClaimsPage() {
                 }}
               >
                 선택 해제
-                <CloseIcon aria-hidden="true" />
               </button>
-            </span>
-            <Button variant="secondary" onClick={() => void onCheck()} disabled={checking.isLoading}>
-              전송 점검
-            </Button>
-          </div>
-        ) : null}
+              <Button className={styles.checkButton} onClick={() => void onCheck()} disabled={checking.isLoading}>
+                일괄 전송 점검
+              </Button>
+            </div>
+          ) : null}
+        </div>
         {plan ? (
-          <div className={listStyles.state}>
-            <Panel title="전송 점검">
+          <div className={styles.plan}>
+            <Panel title="일괄 전송 점검">
               <p className={pageStyles.muted}>
                 보낼 수 있음 {plan.send.length}건 · 다시 보낼 것 {plan.retry.length}건 · 못 보냄 {plan.skipped.length}건
                 (보험사 {plan.targetCount}곳, 한 번에 {plan.max}건까지). 전송은 각 청구 화면에서 합니다.
@@ -336,11 +385,11 @@ export function ClaimsPage() {
         ) : items.length === 0 ? (
           <EmptyState
             title={
-              query || line || insurerId
+              filtered
                 ? '조건에 맞는 청구가 없습니다.'
                 : tab === 'all'
                   ? '아직 작성한 청구가 없습니다.'
-                  : `${CLAIM_TAB_LABELS[tab]} 청구가 없습니다.`
+                  : `${LIST_TAB_LABELS[tab]} 청구가 없습니다.`
             }
           />
         ) : (
@@ -357,55 +406,76 @@ export function ClaimsPage() {
                         onCheckedChange={toggleAll}
                       />
                     </th>
-                    {sortHead('name', '피보험자')}
-                    {sortHead('line', '보험 종류')}
-                    {sortHead('insurer', '보험사')}
-                    {sortHead('status', '상태')}
-                    {sortHead('date', '청구일')}
-                    {sortHead('channel', '전송 방식')}
+                    {sortHead('name', '고객', styles.colCustomer)}
+                    {sortHead('status', '상태', styles.colStatus)}
+                    {sortHead('date', '청구일', styles.colDate)}
+                    <th scope="col">진행 상황</th>
+                    <th scope="col" aria-label="다음 할 일" />
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((c) => (
-                    <tr key={c.id} className={picked.includes(c.id) ? styles.picked : undefined}>
-                      <td className={styles.pickCell}>
-                        <Checkbox
-                          labelHidden
-                          label={`${c.claimNo}번 고르기`}
-                          checked={picked.includes(c.id)}
-                          onCheckedChange={() => toggle(c.id)}
-                        />
-                      </td>
-                      <td>
-                        {/* 줄 전체를 누를 수 있게 링크를 줄 크기로 늘린다(CSS) */}
-                        <Link to={`/claims/${c.id}`} className={listStyles.rowLink}>
-                          {c.insuredName}
-                        </Link>
-                      </td>
-                      <td>{CLAIM_LINE_LABELS[c.line]}</td>
-                      <td>{insurerText(c.insurerNames)}</td>
-                      <td>
-                        <Badge
-                          size="md"
-                          icon={<DotIcon />}
-                          tone={STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral'}
-                        >
-                          {CLAIM_STATUS_LABELS[c.status]}
-                        </Badge>
-                      </td>
-                      <td>{monthDay(c.createdAt)}</td>
-                      <td>{c.channel ? CHANNEL_LABELS[c.channel] : '-'}</td>
-                    </tr>
-                  ))}
+                  {items.map((c) => {
+                    const on = picked.includes(c.id);
+                    const progress = claimProgress(c, nowMs);
+                    return (
+                      <tr key={c.id} className={on ? styles.picked : undefined}>
+                        <td className={styles.pickCell}>
+                          <Checkbox
+                            labelHidden
+                            label={`${c.insuredName} ${c.claimNo}번 고르기`}
+                            checked={on}
+                            onCheckedChange={() => toggle(c.id)}
+                          />
+                        </td>
+                        <td>
+                          <span className={listStyles.nameCell}>
+                            <Avatar name={c.insuredName} />
+                            <span className={listStyles.who}>
+                              <span className={styles.nameLine}>
+                                {/* 줄 전체를 누를 수 있게 링크를 줄 크기로 늘린다(CSS) */}
+                                <Link to={claimHref(c.id)} className={listStyles.rowLink}>
+                                  {c.insuredName}
+                                </Link>
+                                <span className={styles.claimNo}>#{c.claimNo}</span>
+                              </span>
+                              <span className={styles.sub}>{claimSubLine(c)}</span>
+                            </span>
+                          </span>
+                        </td>
+                        <td>
+                          <Badge size="lg" tone={LIST_STATUS_TONES[c.status]}>
+                            {LIST_STATUS_LABELS[c.status]}
+                          </Badge>
+                        </td>
+                        <td className={styles.date}>{monthDay(c.createdAt)}</td>
+                        <td className={styles.progress} data-tone={progress.tone}>
+                          {progress.text}
+                        </td>
+                        <td className={listStyles.rowAction}>
+                          <Button
+                            variant="tonal"
+                            className={styles.rowButton}
+                            aria-label={`${c.insuredName} ${progress.action.label}`}
+                            onClick={() => navigate(claimHref(c.id, progress.action.view))}
+                          >
+                            {progress.action.label}
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-            <div className={listStyles.pages}>
+            <div className={`${listStyles.pagesRow} ${styles.pages}`}>
               <Pagination page={page} pageCount={Math.ceil(total / PAGE)} onChange={setPage} />
+              <p className={`${listStyles.range} ${styles.rangeText}`}>
+                {total}건 중 {first}~{first + items.length - 1}
+              </p>
             </div>
           </>
         )}
       </section>
-    </>
+    </div>
   );
 }

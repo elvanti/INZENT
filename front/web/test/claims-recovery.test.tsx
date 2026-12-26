@@ -77,7 +77,7 @@ it('등록 고객의 생년월일·사고일로 미성년이면 체크를 그 �
   expect(await screen.findByTestId('field-guardian_mode')).toBeTruthy();
 });
 
-it('서명 완료 청구는 작성 중으로 되돌릴 수 있고, 그 전에는 보험사를 고를 수 없다고 안내한다', async () => {
+it('서명 완료 청구는 더 보기에서 작성 중으로 되돌릴 수 있고, 그 전에는 보험사를 고를 수 없다고 안내한다', async () => {
   let cur = claim({ status: 'signed', tab: 'signed' });
   const api = fakeApi({
     [`GET /v1/claims/${CL}`]: () => [200, cur],
@@ -86,14 +86,15 @@ it('서명 완료 청구는 작성 중으로 되돌릴 수 있고, 그 전에는
     [`POST /v1/claims/${CL}/status`]: (b) => ((cur = claim({ status: (b as { to: string }).to, version: 4 })), [200, cur]),
   });
   renderApp(`/claims/${CL}`);
-  expect(await screen.findByText(/보험사를 바꾸려면 위의 ‘작성 중으로 되돌리기’를 먼저/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '보험사 고르기' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '작성 중으로 되돌리기' }));
+  expect(await screen.findByText(/바꾸려면 더 보기에서 ‘작성 중으로 되돌리기’를 먼저/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '다른 보험사 찾기' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '작성 중으로 되돌리기' }));
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '작성 중으로 되돌리기' }));
   await waitFor(() =>
     expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/status`)?.body).toEqual({ to: 'draft', version: 3 }),
   );
-  expect(await screen.findByRole('button', { name: '보험사 고르기' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: '다른 보험사 찾기' })).toBeTruthy();
 });
 
 it('보험사를 고르지 않은 청구는 서명을 다 받아도 서명 완료로 표시할 수 없다', async () => {
@@ -102,7 +103,7 @@ it('보험사를 고르지 않은 청구는 서명을 다 받아도 서명 완�
     [`GET /v1/claims/${CL}/parties`]: () => selfParties(),
     [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [signature] }],
   });
-  renderApp(`/claims/${CL}`);
+  renderApp(`/claims/${CL}?open=signing`);
   expect(await screen.findByText('청구할 보험사를 고른 뒤 서명 완료로 표시할 수 있습니다.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '서명 완료로 표시' })).toBeNull();
 });

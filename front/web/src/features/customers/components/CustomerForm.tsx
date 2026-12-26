@@ -192,7 +192,7 @@ export function CustomerForm({ id }: { id?: string }) {
 
   return (
     // 시안 08 고객 등록-03: 파란 기본 정보 카드 + 직업과 주소 + 메모, 아래 오른쪽에 취소·등록
-    <div className={styles.screen} data-control-look="soft">
+    <div className={page.screen} data-control-look="soft">
       <Link to={back} className={page.backLink}>
         <ChevronLeftIcon aria-hidden="true" />
         {id ? '고객 상세' : '고객 목록'}

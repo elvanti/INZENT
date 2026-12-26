@@ -130,3 +130,58 @@
   font: var(--typography-body-md-medium);
   color: var(--color-text-tertiary);
 }
+
+/* 그림 있는 고르기 카드(시안 08 청구 상세 서명 방식): 왼쪽 그림 44(모서리 12) · 굵은 이름 · 설명, 동그라미 22는 오른쪽 끝.
+   고르면 연파랑 바탕 + 파란 테두리 2, 그림 칸은 파랑 바탕 흰 그림, 동그라미는 흰 바탕 파란 테두리 + 가운데 점 10 */
+.row[data-variant='card'][data-icon] {
+  align-items: center;
+  gap: var(--gap-12);
+  padding: calc(var(--padding-12) + var(--unit-2));
+  padding-right: calc(var(--padding-16) + var(--unit-2));
+  border: var(--border-width-2) solid var(--color-border-info-faint);
+  border-radius: var(--radius-16);
+}
+.row[data-variant='card'][data-icon]:has([data-state='checked']) {
+  border-color: var(--color-border-interactive-primary);
+}
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--unit-40) + var(--unit-4));
+  height: calc(var(--unit-40) + var(--unit-4));
+  color: var(--color-icon-interactive-primary);
+  background: var(--color-bg-info-subtle);
+  border-radius: var(--radius-12);
+}
+.icon svg {
+  width: calc(var(--unit-16) + var(--unit-2));
+  height: calc(var(--unit-16) + var(--unit-2));
+}
+.row[data-icon]:has([data-state='checked']) .icon {
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand);
+}
+.row[data-icon] .text {
+  flex: 1;
+}
+.row[data-icon] .title {
+  font: var(--typography-body-md-bold);
+}
+.row[data-variant='card'][data-icon] .box {
+  order: 1;
+  width: calc(var(--unit-20) + var(--unit-2));
+  height: calc(var(--unit-20) + var(--unit-2));
+  margin: 0;
+  border-color: var(--color-border-disabled);
+}
+.row[data-variant='card'][data-icon] .box[data-state='checked'] {
+  background: var(--color-bg-primary);
+  border-color: var(--color-border-interactive-primary);
+}
+.row[data-icon] .dot {
+  width: calc(var(--unit-8) + var(--unit-2));
+  height: calc(var(--unit-8) + var(--unit-2));
+  background: var(--color-bg-interactive-primary);
+}

@@ -119,7 +119,7 @@ describe('청구 작성', () => {
     expect(screen.queryByLabelText(/^사고 장소/)).toBeNull();
     fireEvent.change(screen.getByLabelText(/^피보험자 이름/), { target: { value: '홍길동' } });
     fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
-    expect(await screen.findByRole('heading', { name: '청구 12번 · 홍길동' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '홍길동 #12' })).toBeTruthy();
     // 이름 입력은 고객 자동완성 조회(GET)도 부른다
     expect(api.calls.find((c) => c.key === 'POST /v1/claims')!.body).toEqual({
       line: 'non_life', templateVersion:1, signMode: 'in_person', insuredCustomerId: null, insuredName: '홍길동', accidentType: 'disease', accidentDate: null, insuredIsMinor: false,
@@ -147,7 +147,7 @@ describe('비대면 서명 링크 — 고객 연결·서명 대상(2026-11-28 �
       [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
       'GET /v1/recipient-keys?ownerUserId=u': () => [200, { ownerUserId: 'u', generation: null, keys: [] }],
     });
-    renderApp(`/claims/${CL}`);
+    renderApp(`/claims/${CL}?open=signing`);
     expect(await screen.findByText(/기기 암호 키가 없어 고객이 서명을 제출할 수 없습니다/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
   });
@@ -158,7 +158,7 @@ describe('비대면 서명 링크 — 고객 연결·서명 대상(2026-11-28 �
       [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
       [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
     });
-    renderApp(`/claims/${CL}`);
+    renderApp(`/claims/${CL}?open=signing`);
     expect(await screen.findByText(/등록 고객과 연결되지 않아 링크를 만들 수 없습니다/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
     cleanup();
@@ -168,14 +168,14 @@ describe('비대면 서명 링크 — 고객 연결·서명 대상(2026-11-28 �
       [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
       [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
     });
-    renderApp(`/claims/${CL}`);
+    renderApp(`/claims/${CL}?open=signing`);
     expect(await screen.findByText(/서명할 칸이 없어 서명 링크가 필요 없습니다/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
   });
 });
 
 describe('주민번호 13자리 미저장 안내(보험사 원본 청구서)', () => {
-  it('피보험자 고객에 주민번호 13자리가 없으면 상세에 안내와 고객 정보 바로가기, 있으면 없음', async () => {
+  it('피보험자 고객에 주민번호 13자리가 없으면 준비 확인에 입력 필요와 고객 수정 바로가기, 있으면 준비됨', async () => {
     const routes = (stored: boolean) => ({
       [`GET /v1/claims/${CL}`]: () => [200, claim()],
       [`GET /v1/claims/${CL}/parties`]: () => emptyParties(),
@@ -183,13 +183,14 @@ describe('주민번호 13자리 미저장 안내(보험사 원본 청구서)', (
     }) as Record<string, () => [number, unknown]>;
     fakeApi(routes(false));
     renderApp(`/claims/${CL}`);
-    expect(await screen.findByText(/피보험자 홍길동의 주민번호 13자리가 저장돼 있지 않습니다/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: '고객 정보에서 입력' }).getAttribute('href')).toBe('/customers/0190c0de-0000-7000-8000-000000000001');
+    const rrn = await screen.findByRole('link', { name: /주민번호 13자리\s*입력 필요/ });
+    expect(rrn.getAttribute('href')).toBe('/customers/0190c0de-0000-7000-8000-000000000001/edit');
     cleanup();
     fakeApi(routes(true));
     renderApp(`/claims/${CL}`);
-    expect(await screen.findByRole('heading', { name: '청구 12번 · 홍길동' })).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText(/주민번호 13자리가 저장돼 있지 않습니다/)).toBeNull());
+    expect(await screen.findByRole('heading', { name: '홍길동 #12' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('입력 필요')).toBeNull());
+    expect(screen.getByText('주민번호 13자리')).toBeTruthy();
   });
 });
 
@@ -257,28 +258,31 @@ describe('청구 작성 — 공제·기타', () => {
 });
 
 describe('청구 목록·상세', () => {
+  const listRow = (over = {}) => ({ ...claim(over), attachmentCount: 0, signExpiresAt: null, failedInsurerNames: [], faxResultCode: null, failedAt: null, ...over });
+  const statusCounts = (over = {}) => ({ draft: 0, awaiting_signature: 0, signed: 0, document_ready: 0, sending: 0, sent: 0, partially_failed: 0, failed: 0, canceled: 0, ...over });
+
   it('탭을 바꾸면 그 탭으로 다시 조회, 탭마다 건수를 보인다', async () => {
     const counts = { all: 1, drafting: 1, untact: 0, failed: 0, completed: 0 };
     const api = fakeApi({
-      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [claim({ insurerNames: ['가나', '다라'], channel: 'popbill_fax' })], total: 1, tabCounts: counts }],
-      'GET /v1/claims?tab=failed&limit=20&offset=0': () => [200, { items: [], total: 0, tabCounts: counts }],
+      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [listRow({ insurerNames: ['가나', '다라'], targetCount: 2, channel: 'popbill_fax' })], total: 1, tabCounts: counts, statusCounts: statusCounts({ draft: 1 }) }],
+      'GET /v1/claims?tab=failed&limit=20&offset=0': () => [200, { items: [], total: 0, tabCounts: counts, statusCounts: statusCounts({ draft: 1 }) }],
     });
     renderApp('/claims');
     const table = await screen.findByRole('table', { name: '청구 목록' });
     const row = within(table).getAllByRole('row')[1]!;
     expect(within(row).getByRole('link', { name: '홍길동' })).toBeTruthy();
+    expect(row.textContent).toContain('#12');
     expect(row.textContent).toContain('작성 중');
-    expect(row.textContent).toContain('가나 외 1');
-    expect(row.textContent).toContain('팩스 자동');
+    expect(row.textContent).toContain('손해보험 · 가나 외 1곳');
     expect(screen.getByRole('tab', { name: /^전체/ }).textContent).toBe('전체1');
-    fireEvent.click(screen.getByRole('tab', { name: /^전송 실패/ }));
-    expect(await screen.findByText('전송 실패 청구가 없습니다.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /^실패/ }));
+    expect(await screen.findByText('실패 청구가 없습니다.')).toBeTruthy();
     expect(api.calls.map((c) => c.key)).toContain('GET /v1/claims?tab=failed&limit=20&offset=0');
   });
 
-  it('검색·업권·보험사 거르기와 표 머리 정렬은 서버에 조건으로 보낸다', async () => {
+  it('검색·보험 종류·보험사·청구일 거르기와 표 머리 정렬은 서버에 조건으로 보낸다', async () => {
     const counts = { all: 1, drafting: 1, untact: 0, failed: 0, completed: 0 };
-    const list = () => [200, { items: [claim()], total: 1, tabCounts: counts }] as [number, unknown];
+    const list = () => [200, { items: [listRow()], total: 1, tabCounts: counts, statusCounts: statusCounts({ draft: 1 }) }] as [number, unknown];
     const insurers: Record<string, () => [number, unknown]> = {
       'GET /v1/insurers?line=life': () => [200, { items: [{ id: 7, code: 'c7', name: '가나생명', shortName: '가나', faxAvailable: true, supportsGroupInsurance: false }] }],
       'GET /v1/insurers?line=non_life': () => [200, { items: [] }],
@@ -288,21 +292,72 @@ describe('청구 목록·상세', () => {
     const api = fakeApi(new Proxy(insurers, { get: (t, k: string) => t[k] ?? (k.startsWith('GET /v1/claims?') ? list : undefined) }));
     renderApp('/claims');
     await screen.findByRole('table', { name: '청구 목록' });
-    fireEvent.change(screen.getByLabelText('고객명 검색'), { target: { value: 'ㅎㄱ' } });
+    fireEvent.change(screen.getByLabelText('고객 이름 검색'), { target: { value: 'ㅎㄱ' } });
     fireEvent.click(screen.getByRole('button', { name: '검색' }));
-    fireEvent.change(screen.getByLabelText('업권'), { target: { value: 'life' } });
+    fireEvent.change(screen.getByLabelText('보험 종류'), { target: { value: 'life' } });
     fireEvent.change(await screen.findByLabelText('보험사'), { target: { value: '7' } });
-    fireEvent.click(await screen.findByRole('button', { name: '보험사순 정렬' }));
+    fireEvent.change(screen.getByLabelText('청구일'), { target: { value: '30' } });
+    fireEvent.click(await screen.findByRole('button', { name: '상태순 정렬' }));
     await waitFor(() =>
       expect(api.calls.map((c) => c.key)).toContain(
-        `GET /v1/claims?tab=all&limit=20&offset=0&q=${encodeURIComponent('ㅎㄱ')}&line=life&insurerId=7&sort=insurer&dir=asc`,
+        `GET /v1/claims?tab=all&limit=20&offset=0&q=${encodeURIComponent('ㅎㄱ')}&line=life&insurerId=7&days=30&sort=status&dir=asc`,
       ),
     );
-    fireEvent.click(await screen.findByRole('button', { name: '보험사순 정렬' }));
-    await waitFor(() => expect(api.calls.at(-1)!.key).toMatch(/sort=insurer&dir=desc$/));
+    fireEvent.click(await screen.findByRole('button', { name: '상태순 정렬' }));
+    await waitFor(() => expect(api.calls.at(-1)!.key).toMatch(/sort=status&dir=desc$/));
   });
 
-  it('보험사 고르기(최대 3곳) → 저장, 비대면 링크 만들기 → 링크 표시·목록·회수, 청구 취소', async () => {
+  it('진행 상황 문구와 다음 할 일 단추(상세의 그 구역으로), 전체 청구 건수, 급한 일 넘기기', async () => {
+    const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const rows = [
+      listRow({ id: 'c1', claimNo: 1, insuredName: '가고객', status: 'draft' }),
+      listRow({ id: 'c2', claimNo: 2, insuredName: '나고객', status: 'draft', targetCount: 1, insurerNames: ['가나'] }),
+      listRow({ id: 'c3', claimNo: 3, insuredName: '다고객', status: 'awaiting_signature', targetCount: 1, insurerNames: ['가나'], attachmentCount: 1, signExpiresAt: '2099-12-27T03:00:00Z' }),
+      listRow({ id: 'c4', claimNo: 4, insuredName: '라고객', status: 'failed', targetCount: 1, insurerNames: ['삼성화재'], failedInsurerNames: ['삼성화재'], faxResultCode: 505, failedAt: soon }),
+      listRow({ id: 'c5', claimNo: 5, insuredName: '마고객', status: 'partially_failed', targetCount: 2, insurerNames: ['가나', '현대해상'], failedInsurerNames: ['현대해상'], faxResultCode: 505 }),
+      listRow({ id: 'c6', claimNo: 6, insuredName: '바고객', status: 'signed', targetCount: 1, insurerNames: ['가나'] }),
+    ];
+    const counts = { all: 8, drafting: 3, untact: 1, failed: 2, completed: 0 };
+    const api = fakeApi({
+      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: rows, total: 6, tabCounts: counts, statusCounts: statusCounts({ draft: 2, signed: 1, awaiting_signature: 1, failed: 1, partially_failed: 1, sending: 1, canceled: 1 }) }],
+      'GET /v1/claims/urgent': () => [200, { items: [rows[3], rows[4]], max: 10 }],
+      'GET /v1/claims/c4': () => [404, { error: { code: 'not_found', message: '없음' } }],
+    });
+    renderApp('/claims');
+    const table = await screen.findByRole('table', { name: '청구 목록' });
+    const rowOf = (name: string) => within(table).getByRole('link', { name }).closest('tr')!;
+    expect(rowOf('가고객').textContent).toContain('보험사를 골라 주세요');
+    expect(rowOf('가고객').textContent).toContain('손해보험 · 보험사 고르기 전');
+    expect(rowOf('나고객').textContent).toContain('첨부 서류가 필요해요');
+    expect(rowOf('다고객').textContent).toContain('비대면 서명 대기');
+    expect(rowOf('다고객').textContent).toMatch(/서명 링크 12\.27 만료/);
+    expect(rowOf('라고객').textContent).toContain('팩스가 응답하지 않았어요');
+    // 일부 실패는 팩스 이유 대신 도착하지 않은 보험사를 알린다
+    expect(rowOf('마고객').textContent).toContain('현대해상에 도착하지 않았어요');
+    expect(rowOf('바고객').textContent).toContain('청구서를 만들 차례예요');
+
+    // 전체 청구: 탭별 칸과 탭에 없는 전송 중·취소
+    const summary = screen.getByRole('region', { name: /전체 청구/ });
+    expect(summary.textContent).toContain('8건');
+    expect(summary.textContent).toContain('전송 중 1 · 취소 1');
+    expect(within(summary).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['작성 중3건', '비대면 대기1건', '실패2건', '청구 완료0건']);
+
+    // 급한 일: 실패한 보험사 + 이유, 넘기면 다음 건
+    const urgent = await screen.findByRole('region', { name: '급한 일' });
+    expect(urgent.textContent).toContain('라고객 #4');
+    expect(urgent.textContent).toContain('삼성화재 팩스가 응답하지 않았어요');
+    expect(urgent.textContent).toContain('급한 일 1 / 2');
+    expect(within(urgent).getByRole('listitem', { current: 'step' }).textContent).toBe('보내기');
+    fireEvent.click(within(urgent).getByRole('button', { name: '다음 급한 일' }));
+    expect(urgent.textContent).toContain('마고객 #5');
+    expect(urgent.textContent).toContain('현대해상에 도착하지 않았어요');
+
+    // 줄 단추는 창 없이 상세의 그 구역으로 간다
+    fireEvent.click(within(rowOf('라고객')).getByRole('button', { name: '라고객 다시 보내기' }));
+    await waitFor(() => expect(api.calls.map((c) => c.key)).toContain('GET /v1/claims/c4'));
+  });
+
+  it('보험사 고르기(최대 3곳, 다른 보험사 찾기) → 저장, 서명 화면에서 비대면 링크 만들기 → 링크 표시·목록·회수, 더 보기에서 청구 취소', async () => {
     let cur = claim();
     let links: object[] = [];
     const api = fakeApi({
@@ -320,20 +375,105 @@ describe('청구 목록·상세', () => {
       [`POST /v1/claims/${CL}/status`]: (b) => ((cur = claim({ status: (b as { to: string }).to })), [200, cur]),
     });
     renderApp(`/claims/${CL}`);
-    fireEvent.click(await screen.findByRole('button', { name: '보험사 고르기' }));
-    for (const n of [1, 2, 3]) fireEvent.click(await screen.findByText(`보험${n}`));
-    expect((screen.getByRole('checkbox', { name: /보험4/ }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    expect(await screen.findByText('보험2')).toBeTruthy();
-    expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toEqual({ targets: [{ insurerId: 1 }, { insurerId: 2 }, { insurerId: 3 }] });
-    fireEvent.click(screen.getByRole('button', { name: '서명 링크 만들기' }));
+    expect(await screen.findByRole('heading', { name: '청구할 보험사를 골라 주세요' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: '서명 화면 열기' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '다른 보험사 찾기' }));
+    const finder = await screen.findByRole('dialog');
+    for (const n of [1, 2, 3]) fireEvent.click(await within(finder).findByText(`보험${n}`));
+    expect((within(finder).getByRole('checkbox', { name: /보험4/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(finder).getByRole('button', { name: '다 골랐어요' }));
+    // 찾기로 고른 곳은 카드로 남고, 카드를 눌러 풀고 다시 고를 수 있다
+    const card = screen.getByRole('checkbox', { name: /보험2/ });
+    fireEvent.click(card);
+    expect(card.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(card);
+    fireEvent.click(screen.getByRole('button', { name: '보험1·보험3·보험2 3곳 저장' }));
+    expect(await screen.findByText('보험1 외 2곳')).toBeTruthy();
+    expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toEqual({ targets: [{ insurerId: 1 }, { insurerId: 3 }, { insurerId: 2 }] });
+    fireEvent.click(screen.getByRole('button', { name: '서명 화면 열기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '서명 링크 만들기' }));
     expect((await screen.findByLabelText('보낼 링크')).textContent).toContain('/sign#t=');
     expect(await screen.findByRole('list', { name: '발급한 링크' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '회수' }));
     await waitFor(() => expect(api.calls.some((c) => c.key === 'POST /v1/signing-links/l1/revoke')).toBe(true));
-    fireEvent.click(await screen.findByRole('button', { name: '청구 취소' }));
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '청구 취소' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
     await waitFor(() => expect(api.calls.find((c) => c.key === `POST /v1/claims/${CL}/status`)?.body).toEqual({ to: 'canceled', version: 1 }));
+  });
+});
+
+describe('청구 상세(시안 08 청구 상세-03)', () => {
+  const CUST = '0190c0de-0000-7000-8000-000000000001';
+  it('가입내역 보험사 카드로 고르기, 준비 확인 n/5, 서명 방식만 바꿔 저장, 담당이 아니면 민감 항목은 가려 둔다, 기록 요약', async () => {
+    let cur: Record<string, unknown> = claim({
+      signMode: 'in_person',
+      hasSensitiveValues: true,
+      values: { accident_detail_mode: 'attached', payout_account_mode: 'direct' },
+    });
+    const api = fakeApi({
+      [`GET /v1/claims/${CL}`]: () => [200, cur],
+      [`GET /v1/claims/${CL}/parties`]: () => selfParties(),
+      [`GET /v1/claims/${CL}/signatures`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/signing-links`]: () => [200, { items: [] }],
+      [`GET /v1/claims/${CL}/attachments`]: () => [
+        200,
+        { items: [{ id: 'a1', fileId: 'f', kind: 'document', pageOrder: 1, imageMode: 'original', pageCount: 2, uploadedBy: 'u', createdAt: '2026-12-20T01:00:00Z' }], totalPages: 2 },
+      ],
+      [`GET /v1/customers/${CUST}`]: () => [200, { id: CUST, name: '홍길동', rrnStored: true }],
+      [`GET /v1/customers/${CUST}/policies`]: () => [
+        200,
+        {
+          items: [
+            { id: 'p1', insurerId: 2, keepStatus: 'in_force' },
+            { id: 'p2', insurerId: 9, keepStatus: 'in_force' },
+            { id: 'p3', insurerId: null, keepStatus: 'in_force' },
+          ],
+          monthlyPremiumKrw: 0,
+          unknownCount: 0,
+        },
+      ],
+      'GET /v1/insurers?line=non_life': () => [200, { items: [1, 2, 3].map((id) => ({ id, code: `c${id}`, name: `보험${id}`, shortName: `보${id}`, faxAvailable: true, supportsGroupInsurance: false })) }],
+      [`PATCH /v1/claims/${CL}`]: (b) => [200, (cur = { ...cur, signMode: (b as { signMode: string }).signMode, version: 2 })],
+      [`PUT /v1/claims/${CL}/targets`]: () => [200, (cur = { ...cur, targets: [{ seq: 1, insurerId: 2, insurerName: '보험2', status: 'pending', isGroupInsurance: false }] })],
+    });
+    renderApp(`/claims/${CL}`);
+    expect(await screen.findByRole('heading', { name: '홍길동 #12' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /홍길동님 고객 화면/ }).getAttribute('href')).toBe(`/customers/${CUST}`);
+    // 가입내역에 있고 이 보험 종류 목록에도 있는 보험사만 카드로
+    const cards = await screen.findByRole('list', { name: '청구할 보험사' });
+    await waitFor(() => expect(within(cards).getAllByRole('checkbox').map((c) => c.textContent)).toEqual(['보2보험2팩스로 접수해요']));
+    expect(screen.getByText('가입내역에 있는 보험사예요 · 최대 3곳')).toBeTruthy();
+    // 준비 확인: 내용·당사자·주민번호·첨부(2장)는 준비, 보험사는 저장 전
+    expect(await screen.findByText('5개 중 4개 준비')).toBeTruthy();
+    expect(screen.getByText('2장')).toBeTruthy();
+    expect(screen.getByText('저장 전')).toBeTruthy();
+    // 청구 내용: 민감 항목은 가려 두고, 담당 설계사가 아니면 [보기]가 없다. 당사자는 한 줄로
+    expect(screen.getByText('가려 두었어요')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '계좌번호 보기' })).toBeNull();
+    expect(screen.getByText('모두 홍길동')).toBeTruthy();
+    expect(screen.getByText('마지막: 12.20 첨부 서류 2장 올림')).toBeTruthy();
+    // 서명 방식만 바꿔 저장(민감 값은 보내지 않아 그대로)
+    fireEvent.click(screen.getByRole('radio', { name: '비대면 서명' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === `PATCH /v1/claims/${CL}`)).toBe(true));
+    const patch = api.calls.find((c) => c.key === `PATCH /v1/claims/${CL}`)!.body as Record<string, unknown>;
+    expect(patch).toEqual({
+      signMode: 'untact',
+      insuredCustomerId: CUST,
+      insuredName: '홍길동',
+      accidentType: 'disease',
+      accidentDate: null,
+      values: { accident_detail_mode: 'attached', payout_account_mode: 'direct' },
+      version: 1,
+    });
+    await waitFor(() => expect(screen.getByRole('radio', { name: '비대면 서명' }).getAttribute('aria-checked')).toBe('true'));
+    // 카드를 눌러 고르고 저장하면 고르기가 닫히고 준비 확인이 5/5
+    fireEvent.click(within(cards).getByRole('checkbox', { name: /보험2/ }));
+    fireEvent.click(screen.getByRole('button', { name: '보험2 1곳 저장' }));
+    await waitFor(() => expect(api.calls.find((c) => c.key === `PUT /v1/claims/${CL}/targets`)?.body).toEqual({ targets: [{ insurerId: 2 }] }));
+    expect(await screen.findByText('5개 중 5개 준비')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: '청구할 보험사' })).toBeNull();
+    expect(screen.getByRole('heading', { name: '서명을 받아 주세요' })).toBeTruthy();
   });
 });
 
@@ -361,7 +501,7 @@ describe('대면 서명', () => {
       [`POST /v1/claims/${CL}/signatures`]: (b) => ((sigs = [{ id: 's1', method: 'in_person', imageFileId: 'f', signedAt: 'x', invalidatedAt: null, ...(b as object) }]), [201, sigs[0]]),
       [`POST /v1/claims/${CL}/status`]: (b) => ((cur = claim({ targets: ONE_TARGET, signMode: 'in_person', status: (b as { to: string }).to })), [200, cur]),
     });
-    renderApp(`/claims/${CL}`);
+    renderApp(`/claims/${CL}?open=signing`);
     const pad = await screen.findByRole('img', { name: /피보험자 서명 칸/ });
     fireEvent.pointerDown(pad, { clientX: 5, clientY: 5 });
     for (let i = 0; i < 8; i++) fireEvent.pointerMove(pad, { clientX: 10 + i * 5, clientY: 10 });
@@ -411,7 +551,7 @@ describe('첨부', () => {
       [`PUT /v1/claims/${CL}/attachments/order`]: (b) => ((items = (b as { ids: string[] }).ids.map((id) => items.find((i) => i.id === id)!)), out()),
       [`DELETE /v1/claims/${CL}/attachments/a1`]: () => ((items = items.filter((i) => i.id !== 'a1')), out()),
     });
-    renderApp(`/claims/${CL}`);
+    renderApp(`/claims/${CL}?open=attachments`);
     const input = (await screen.findByLabelText(/사진·PDF 올리기/)) as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([Uint8Array.from([137, 80, 78, 71, 1])], '홍길동_진단서.png', { type: 'image/png' })] } });
     await screen.findByText('1. 청구 서류 · 1장');
@@ -466,7 +606,7 @@ describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
     });
   };
   const issue = async () => {
-    renderApp(`/claims/${CL}`);
+    renderApp(`/claims/${CL}?open=signing`);
     fireEvent.click(await screen.findByRole('button', { name: '서명 링크 만들기' }));
     await screen.findByLabelText('보낼 링크');
   };
@@ -651,15 +791,16 @@ describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환'
       },
     });
     renderApp(`/claims/${CL}`);
-    await screen.findByRole('button', { name: '보험사 고르기' });
+    await screen.findByRole('button', { name: '다른 보험사 찾기' });
     const count = (k: string) => api.calls.filter((c) => c.key === k).length;
     await waitFor(() => expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThanOrEqual(1));
     let sigN = count(`GET /v1/claims/${CL}/signatures`);
     let linkN = count(`GET /v1/claims/${CL}/signing-links`);
 
-    fireEvent.click(screen.getByRole('button', { name: '보험사 고르기' }));
-    fireEvent.click(await screen.findByText('보험1'));
-    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    fireEvent.click(screen.getByRole('button', { name: '다른 보험사 찾기' }));
+    fireEvent.click(await within(await screen.findByRole('dialog')).findByText('보험1'));
+    fireEvent.click(screen.getByRole('button', { name: '다 골랐어요' }));
+    fireEvent.click(screen.getByRole('button', { name: '보험1 1곳 저장' }));
     await waitFor(() => {
       expect(count(`GET /v1/claims/${CL}/signatures`)).toBeGreaterThan(sigN);
       expect(count(`GET /v1/claims/${CL}/signing-links`)).toBeGreaterThan(linkN);
@@ -667,7 +808,8 @@ describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환'
     sigN = count(`GET /v1/claims/${CL}/signatures`);
     linkN = count(`GET /v1/claims/${CL}/signing-links`);
 
-    const input = screen.getByLabelText(/사진·PDF 올리기/) as HTMLInputElement;
+    fireEvent.click(await screen.findByRole('button', { name: '서류 추가하기' }));
+    const input = (await screen.findByLabelText(/사진·PDF 올리기/)) as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([Uint8Array.from([137, 80, 78, 71, 1])], 'a.png', { type: 'image/png' })] } });
     await screen.findByText('1. 청구 서류 · 1장');
     await waitFor(() => {
@@ -698,12 +840,14 @@ describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환'
 
     sigN = count(`GET /v1/claims/${CL}/signatures`);
     linkN = count(`GET /v1/claims/${CL}/signing-links`);
-    fireEvent.click(screen.getByRole('button', { name: '청구 취소' }));
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '청구 취소' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
-    expect(await screen.findByRole('heading', { name: '청구 12번 · 갱신됨' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '갱신됨 #12' })).toBeTruthy();
     expect(count(`GET /v1/claims/${CL}/signatures`)).toBe(sigN);
     expect(count(`GET /v1/claims/${CL}/signing-links`)).toBe(linkN);
-    fireEvent.click(screen.getByRole('button', { name: '청구 취소' }));
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '청구 취소' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '청구 취소' }));
     await waitFor(() => expect(api.calls.filter((c) => c.key === `POST /v1/claims/${CL}/status`).at(-1)?.body).toEqual({ to: 'canceled', version: 2 }));
     await waitFor(() => {
@@ -746,14 +890,14 @@ describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환'
     });
     function Nav() {
       const navigate = useNavigate();
-      return <button type="button" onClick={() => navigate(`/claims/${CL2}`)}>다른 청구로</button>;
+      return <button type="button" onClick={() => navigate(`/claims/${CL2}?open=signing`)}>다른 청구로</button>;
     }
     store.dispatch(baseApi.util.resetApiState());
     render(
       <Provider store={store}>
         <ToastProvider>
           <StepUpProvider>
-            <MemoryRouter initialEntries={[`/claims/${CL}`]}>
+            <MemoryRouter initialEntries={[`/claims/${CL}?open=signing`]}>
               <Nav />
               <AppRoutes />
             </MemoryRouter>
@@ -771,14 +915,14 @@ describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환'
     await act(async () => void (await store.dispatch(claimsApi.endpoints.getClaim.initiate({ id: CL }, { subscribe: false, forceRefetch: true }))));
     expect(signerInput.value).toBe('직접입력');
 
-    // 보험사 편집 모드 + 취소 확인 다이얼로그를 연 상태에서 다른 청구로 직접 전환
-    fireEvent.click(screen.getByRole('button', { name: '보험사 고르기' }));
-    fireEvent.click(screen.getByRole('button', { name: '청구 취소' }));
+    // 취소 확인 다이얼로그를 연 상태에서 다른 청구로 직접 전환
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '청구 취소' }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '다른 청구로' }));
-    expect(await screen.findByRole('heading', { name: '청구 99번 · 김이번' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '김이번 #99' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: '보험사 고르기' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '다른 보험사 찾기' })).toBeTruthy();
     expect(((await screen.findByLabelText(/^서명자 이름/)) as HTMLInputElement).value).toBe('김이번');
   });
 
@@ -809,7 +953,7 @@ describe('회귀: 템플릿 버전·캐시 무효화·409 복구·화면 전환'
         return [201, sigs[0]];
       },
     });
-    renderApp(`/claims/${CL}`);
+    renderApp(`/claims/${CL}?open=signing`);
     const drawAndSave = async () => {
       const pad = await screen.findByRole('img', { name: /서명 칸/ });
       fireEvent.pointerDown(pad, { clientX: 5, clientY: 5 });
@@ -872,7 +1016,7 @@ it('DB에서만 게시한 버전으로 새로 작성하고 상세와 수정에�
     templateVersion: 19,
     values: { new_note: '검토 완료' },
   });
-  fireEvent.click(screen.getByRole('button', { name: '내용 수정' }));
+  fireEvent.click(screen.getByRole('link', { name: '내용 수정' }));
   expect(((await screen.findByLabelText(/^게시본 전용 입력/)) as HTMLInputElement).value).toBe('검토 완료');
 });
 
@@ -898,7 +1042,7 @@ it('별도 수익자의 서명이 필요하면 피보험자용 링크 대신 대
     ['GET ' + path + '/signing-links']: () => [200, { items: [] }],
     'GET /v1/recipient-keys?ownerUserId=u': () => [200, { keys: [{}], generation: 1 }],
   });
-  renderApp('/claims/' + CL);
+  renderApp('/claims/' + CL + '?open=signing');
   expect(await screen.findByText(/피보험자 외에 서명이 필요한 당사자/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: '서명 링크 만들기' })).toBeNull();
 });
@@ -919,7 +1063,7 @@ it('기존 치과 비대면 초안은 서명·링크 없이 문서 생성 단계
       return [200, cur];
     },
   });
-  renderApp('/claims/' + CL);
+  renderApp('/claims/' + CL + '?open=signing');
   const button = await screen.findByRole('button', { name: '문서 생성 단계로' });
   expect(screen.queryByRole('img', { name: /서명 칸/ })).toBeNull();
   fireEvent.click(button);

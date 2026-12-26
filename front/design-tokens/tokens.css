@@ -255,10 +255,12 @@
   --color-bg-info-subtle: var(--color-blue-50);
   --color-bg-warning-bold: var(--color-orange-400);
   --color-bg-warning-subtle: var(--color-orange-50);
+  --color-bg-warning-muted: var(--color-orange-100);
   --color-bg-success-bold: var(--color-green-600);
   --color-bg-success-subtle: var(--color-green-50);
   --color-bg-danger-bold: var(--color-red-600);
   --color-bg-danger-subtle: var(--color-red-50);
+  --color-bg-danger-muted: var(--color-red-100);
   --color-bg-disabled: var(--color-gray-200);
   --color-bg-accent: var(--color-teal-500);
   --color-bg-accent-subtle: var(--color-transparent-teal-14);
@@ -278,6 +280,8 @@
   --color-bg-chart-muted: var(--color-gray-300);
   --color-bg-chart-track: var(--color-blue-100);
   --color-bg-chart-track-strong: var(--color-blue-200);
+  --color-bg-on-brand-danger: var(--color-red-500);
+  --color-bg-on-brand-track: var(--color-blue-500);
   --color-text-primary: var(--color-gray-900);
   --color-text-secondary: var(--color-gray-700);
   --color-text-disabled: var(--color-gray-500);
@@ -391,10 +395,12 @@
   --color-bg-info-subtle: var(--color-transparent-blue-16);
   --color-bg-warning-bold: var(--color-orange-400);
   --color-bg-warning-subtle: var(--color-transparent-orange-16);
+  --color-bg-warning-muted: var(--color-transparent-orange-16);
   --color-bg-success-bold: var(--color-green-600);
   --color-bg-success-subtle: var(--color-transparent-green-16);
   --color-bg-danger-bold: var(--color-red-600);
   --color-bg-danger-subtle: var(--color-transparent-red-16);
+  --color-bg-danger-muted: var(--color-transparent-red-16);
   --color-bg-disabled: var(--color-neutral-700);
   --color-bg-accent: var(--color-teal-500);
   --color-bg-accent-subtle: var(--color-transparent-teal-14);
@@ -414,6 +420,8 @@
   --color-bg-chart-muted: var(--color-neutral-600);
   --color-bg-chart-track: var(--color-transparent-blue-16);
   --color-bg-chart-track-strong: var(--color-blue-900);
+  --color-bg-on-brand-danger: var(--color-red-500);
+  --color-bg-on-brand-track: var(--color-blue-500);
   --color-text-primary: var(--color-gray-50);
   --color-text-secondary: var(--color-gray-300);
   --color-text-disabled: var(--color-gray-500);

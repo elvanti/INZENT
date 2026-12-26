@@ -225,7 +225,7 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     const dump = JSON.stringify(st);
     for (const x of [DIAG, NOTE, 'JVBERi0']) expect(dump).not.toContain(x); // JVBERi0 = base64('%PDF-')
     // 상태 반영(document_ready 다시 받기)
-    expect(await screen.findByText('문서 준비')).toBeTruthy();
+    expect(await screen.findByText('청구서 준비')).toBeTruthy();
     // 스냅숏만 읽는다(0024 검토 M1): 청구·서명·첨부·민감 값(values_enc)·그 파일들과 키 수신자뿐. 고객·계약 등 원본 레코드 조회 0.
     // 첨부 행은 쓰지 않는다(추가·삭제·순서 변경 0 → 0024의 첨부 변경 서명 무효화와 무관)
     const ALLOWED = [
@@ -238,6 +238,8 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
       // document_ready 뒤 나타나는 수동 발송 화면(T2-5)의 읽기(전달 현황·보험사 마스터). 조립 흐름의 요청이 아니다
       new RegExp(`^GET /v1/claims/${CL}/delivery$`),
       /^GET \/v1\/insurers\?line=pet$/,
+      // 청구 상세의 서명 링크 목록(링크 만료·기록 표시). 조립 흐름의 요청이 아니다
+      new RegExp(`^GET /v1/claims/${CL}/signing-links$`),
       // 필수 서명자와 동일인 지정을 확인하는 청구 당사자 스냅숏
       new RegExp(`^GET /v1/claims/${CL}/parties$`),
       // 청구 상세의 재입력 표시 읽기(FN-057 파일 재입력 배지). 조립 흐름의 요청이 아니다
@@ -265,7 +267,7 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     signedIn(fresh());
     const s = server();
     renderApp(`/claims/${CL}`);
-    await screen.findByRole('heading', { name: '청구 7번 · 홍길동' });
+    await screen.findByRole('heading', { name: '홍길동 #7' });
     s.state.claim = {
       version: 9,
       insuredName: '김새값',
@@ -273,7 +275,7 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     };
     await click();
     expect(await screen.findByText(/청구가 바뀌었습니다/)).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: '청구 7번 · 김새값' })).toBeTruthy(); // 새 스냅숏이 화면에도 반영
+    expect(await screen.findByRole('heading', { name: '김새값 #7' })).toBeTruthy(); // 새 스냅숏이 화면에도 반영
     expect(s.raw).toEqual([]);
     expect(s.api.calls.some((c) => c.key.includes('sensitive-values') || c.key.includes('/files/'))).toBe(false);
     cleanup();
@@ -281,7 +283,7 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     signedIn(fresh());
     const s2 = server();
     renderApp(`/claims/${CL}`);
-    await screen.findByRole('heading', { name: '청구 7번 · 홍길동' });
+    await screen.findByRole('heading', { name: '홍길동 #7' });
     s2.state.claim = { status: 'draft' };
     await click();
     expect(await screen.findByText(/서명이 끝난 청구만/)).toBeTruthy();
@@ -406,7 +408,7 @@ describe('청구서 PDF 만들기(서명 완료 청구)', () => {
     signedIn(fresh());
     server({ claim: { status: 'draft' } });
     renderApp(`/claims/${CL}`);
-    expect(await screen.findByRole('heading', { name: '청구 7번 · 홍길동' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '홍길동 #7' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: '청구서 PDF' })).toBeNull();
   });
 

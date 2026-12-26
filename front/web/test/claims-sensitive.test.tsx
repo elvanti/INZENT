@@ -105,7 +105,7 @@ describe('청구 작성(민감 필드 포함 템플릿)', () => {
     fireEvent.click(within(screen.getByTestId('field-claim_reasons')).getByText('입원'));
     fireEvent.change(screen.getByLabelText(/^병명/), { target: { value: DIAG } });
     fireEvent.click(screen.getByRole('button', { name: '작성 중으로 저장' }));
-    expect(await screen.findByRole('heading', { name: '청구 7번 · 홍길동' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '홍길동 #7' })).toBeTruthy();
     const post = api.calls.find((c) => c.key === 'POST /v1/claims')!.body as Body;
     expect((post as Body & { line?: string }).line).toBe('life');
     expect(post.values).toEqual({ claim_reasons: ['hospitalization'], accident_detail_mode: 'attached' });
@@ -646,7 +646,7 @@ describe('청구 작성 화면 — 민감 항목 연결(FN-058)', () => {
     fakeApi({
       [`GET /v1/claims/${CL}`]: () => [200, claim()],
       [`GET /v1/claims/${CL}/sensitive-values`]: () => [200, stored],
-      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [], total: 0, tabCounts: { all: 0, drafting: 0, untact: 0, failed: 0, completed: 0 } }],
+      'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [], total: 0, tabCounts: { all: 0, drafting: 0, untact: 0, failed: 0, completed: 0 }, statusCounts: { draft: 0, awaiting_signature: 0, signed: 0, document_ready: 0, sending: 0, sent: 0, partially_failed: 0, failed: 0, canceled: 0 } }],
     });
     renderApp(`/claims/${CL}/edit`);
     fireEvent.click(await screen.findByRole('button', { name: OPEN }));

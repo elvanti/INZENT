@@ -32,6 +32,49 @@
   height: var(--unit-16);
 }
 
+/* 시안 08 화면(data-control-look="soft")의 바깥 틀: 뒤로 가기·제목·카드를 세로로 */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+  min-width: 0;
+}
+.screen > [data-slot='page-header'] {
+  margin: 0;
+}
+/* 위 뒤로 가기 링크와 제목 사이 8(시안 08 고객 등록-03) */
+.screen > a + [data-slot='page-header'] {
+  margin-top: calc(var(--gap-16) * -1);
+}
+
+/* 상세 화면 머리(시안 08 고객 상세-01·청구 상세-03): 얼굴 64 · 이름 32 굵게 · 동의 배지, 아래 한 줄 요약(14) */
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-16);
+  min-width: 0;
+}
+/* 이름 옆에 동의 배지, 요약 줄은 아래 한 줄 전체 */
+.detailTitle {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-4) var(--gap-12);
+  min-width: 0;
+}
+.detailName {
+  margin: 0;
+  font: var(--typography-heading-xl-bold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.detailMeta {
+  flex-basis: 100%;
+  margin: 0;
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+}
 /* 세로로 쌓기 */
 .stack {
   display: flex;

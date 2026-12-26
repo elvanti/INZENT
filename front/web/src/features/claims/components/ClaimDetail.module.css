@@ -1,0 +1,561 @@
+/* 청구 상세(시안 08 청구 상세-03). 화면 틀·머리·뒤로 가기는 @yuzu/ui/styles/page.module.css, 카드는 Panel dashboard */
+
+.srOnly {
+  position: absolute;
+  width: var(--unit-1);
+  height: var(--unit-1);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ───── 머리: 왼쪽 얼굴·이름·상태·한 줄 요약(16), 오른쪽 [더 보기](흰 알약 126) ───── */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-16);
+  min-width: 0;
+}
+p.meta {
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}
+/* 흰 본문 판 위라 옅은 테두리(outline)는 남기고 글자만 검정 굵게 */
+[data-control-look='soft'] .more button[aria-haspopup='menu'] {
+  min-width: calc(var(--unit-64) * 2 - var(--unit-2));
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-primary);
+}
+
+/* ───── 지금 할 일(파란 카드, 모서리 24 · 안쪽 28): 왼쪽 제목 24 · 설명 · 단추, 오른쪽(고르기) 632 ───── */
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-24);
+  min-width: 0;
+  margin: 0;
+  padding: calc(var(--padding-24) + var(--unit-4));
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand);
+  border-radius: calc(var(--radius-16) + var(--radius-8));
+}
+@media (min-width: 64rem) {
+  .task[data-side] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--unit-64) * 9 + var(--unit-56)));
+  }
+}
+.taskMainCol {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--gap-4);
+  min-width: 0;
+}
+.taskTitle {
+  margin: 0;
+  font: var(--typography-heading-md-bold);
+  overflow-wrap: anywhere;
+}
+.taskText {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-on-brand-secondary);
+  overflow-wrap: anywhere;
+}
+.taskActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-12);
+  margin-top: var(--gap-16);
+}
+/* 흰 단추(굵은 파란 글자)와 한 단계 밝은 파랑 단추(다른 보험사 찾기 171 · 아이콘 16) */
+.task button.taskMain {
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-interactive-primary);
+  background: var(--color-bg-primary);
+  border-color: transparent;
+}
+.task button.taskSub {
+  padding: 0 calc(var(--padding-16) + var(--unit-4) + var(--unit-2));
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-inverse);
+  background: var(--color-bg-info-bold);
+  border-color: transparent;
+}
+.task button.taskMain[data-disabled] {
+  color: var(--color-text-on-brand-secondary);
+  background: var(--color-bg-on-brand-track);
+}
+@media (hover: hover) {
+  .task button.taskMain:not([data-disabled]):hover {
+    background: var(--color-bg-selected);
+  }
+  .task button.taskSub:hover {
+    background: var(--color-bg-brand-raised);
+  }
+}
+.task button.taskSub svg {
+  width: var(--unit-16);
+  height: var(--unit-16);
+}
+.taskSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+  min-width: 0;
+}
+/* 저장 단추: 오른쪽 폭 전체, 높이 48 */
+[data-control-look='soft'] .taskSide button.taskMain {
+  width: 100%;
+  min-height: var(--unit-48);
+}
+
+/* 보험사 카드 308×92(사이 16): 로고 자리 48(모서리 14) · 이름 18 · 접수 방법 · 고르기 칸 28(모서리 8) */
+.insurers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 40rem) {
+  .insurers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.insurer {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--gap-12) + var(--unit-2));
+  width: 100%;
+  min-height: calc(var(--unit-64) + var(--unit-24) + var(--unit-4));
+  padding: 0 var(--unit-20);
+  color: var(--color-text-primary);
+  text-align: left;
+  background: var(--color-bg-primary);
+  border: 0;
+  border-radius: var(--radius-16);
+  cursor: pointer;
+}
+.insurer:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-text-inverse);
+  outline-offset: var(--focus-ring-offset);
+}
+.insurer:disabled {
+  cursor: not-allowed;
+}
+.insurerLogo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--unit-48);
+  height: var(--unit-48);
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand);
+  border-radius: calc(var(--radius-12) + var(--radius-2));
+}
+.insurerText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.insurerName {
+  font: var(--typography-body-lg-bold);
+  overflow-wrap: anywhere;
+}
+.insurerHow {
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}
+.insurer:disabled .insurerName,
+.insurer:disabled .insurerHow {
+  color: var(--color-text-disabled);
+}
+.insurerBox {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--unit-24) + var(--unit-4));
+  height: calc(var(--unit-24) + var(--unit-4));
+  color: var(--color-text-inverse);
+  background: var(--color-bg-primary);
+  border: var(--border-width-2) solid var(--color-border-disabled);
+  border-radius: var(--radius-8);
+}
+.insurer[aria-checked='true'] .insurerBox {
+  background: var(--color-bg-brand-raised);
+  border-color: transparent;
+}
+.insurerBox svg {
+  width: calc(var(--unit-16) + var(--unit-2));
+  height: calc(var(--unit-16) + var(--unit-2));
+}
+.insurersEmpty {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-on-brand-secondary);
+}
+/* 다른 보험사 찾기 창의 목록 */
+.findList {
+  display: flex;
+  flex-direction: column;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+/* ───── 준비 확인(1칸) + 다음 단계(2칸), 메모·기록(각 1칸): 넓으면 3열 사이 16 ───── */
+.cards,
+.folds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-16);
+  align-items: start;
+}
+.cards {
+  align-items: stretch;
+}
+@media (min-width: 64rem) {
+  .cards,
+  .folds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cards > .next {
+    grid-column: span 2;
+  }
+}
+/* 카드 안쪽: 위 22 · 옆 24, 제목과 내용 사이 14(Panel dashboard 의 28·26보다 좁다) */
+[data-control-look='soft'] section.ready[data-variant='dashboard'],
+[data-control-look='soft'] section.next[data-variant='dashboard'],
+[data-control-look='soft'] section.content[data-variant='dashboard'] {
+  gap: calc(var(--gap-12) + var(--unit-2));
+  padding: calc(var(--padding-24) - var(--unit-2)) var(--padding-24) var(--padding-24);
+}
+[data-control-look='soft'] section.next[data-variant='dashboard'] {
+  gap: var(--gap-12);
+}
+[data-control-look='soft'] section.content[data-variant='dashboard'] {
+  gap: var(--gap-16);
+}
+
+/* 준비 확인: 4/5(20 파랑) · 칸 막대 5개(8) · 항목(동그라미 26 + 이름, 오른쪽 값) 40 간격 */
+.readyCount {
+  margin: 0;
+  font: var(--typography-heading-sm-bold);
+  color: var(--color-text-highlight);
+}
+.readyBars {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--gap-4);
+}
+.readyBars span {
+  height: var(--unit-8);
+  background: var(--color-bg-chart-track);
+  border-radius: var(--radius-4);
+}
+.readyBars span[data-ok] {
+  background: var(--color-bg-brand-raised);
+}
+.readyList {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap-12) + var(--unit-2));
+  margin: calc(var(--unit-4) + var(--unit-2)) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.readyRow {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--gap-8) + var(--unit-2));
+  width: 100%;
+  padding: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+  text-align: left;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-4);
+}
+a.readyRow,
+button.readyRow {
+  cursor: pointer;
+}
+a.readyRow:focus-visible,
+button.readyRow:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (hover: hover) {
+  a.readyRow:hover .readyLabel,
+  button.readyRow:hover .readyLabel {
+    text-decoration: underline;
+  }
+}
+.readyIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--unit-24) + var(--unit-2));
+  height: calc(var(--unit-24) + var(--unit-2));
+  color: var(--color-icon-warning);
+  background: var(--color-bg-warning-muted);
+  border-radius: var(--radius-full);
+}
+.readyList li[data-ok] .readyIcon {
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand);
+}
+.readyIcon svg {
+  width: var(--unit-16);
+  height: var(--unit-16);
+}
+.readyLabel {
+  flex: 1;
+  min-width: 0;
+}
+.readyValue {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+.readyList li:not([data-ok]) .readyLabel {
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-primary);
+}
+.readyList li:not([data-ok]) .readyValue {
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-warning);
+}
+
+/* 다음 단계: 서명 방식 카드 둘(나란히, 사이 12) · [서명 화면 열기](폭 전체 48) · 안내 */
+fieldset.modes > div[role='radiogroup'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--gap-12);
+}
+.nextAction {
+  display: flex;
+  flex-direction: column;
+  margin-top: calc(var(--unit-4) * -1);
+}
+[data-control-look='soft'] .next button.nextButton {
+  width: 100%;
+  min-height: var(--unit-48);
+  font: var(--typography-body-md-bold);
+}
+[data-control-look='soft'] .next button.nextButton[data-disabled] {
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-disabled);
+}
+.nextHint {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+  text-align: center;
+}
+.nextText {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+}
+.modeNow {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--gap-12) + var(--unit-2));
+  padding: calc(var(--padding-12) + var(--unit-2));
+  background: var(--color-bg-info-subtle);
+  border-radius: var(--radius-16);
+}
+.modeNowIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--unit-40) + var(--unit-4));
+  height: calc(var(--unit-40) + var(--unit-4));
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand);
+  border-radius: var(--radius-12);
+}
+.modeNowIcon svg {
+  width: calc(var(--unit-16) + var(--unit-2));
+  height: calc(var(--unit-16) + var(--unit-2));
+}
+.modeNow p {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}
+.modeNow strong {
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-primary);
+}
+
+/* ───── 펼친 구역(첨부·당사자·서명·청구서·보내기) ───── */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+  min-width: 0;
+  scroll-margin-top: var(--gap-16);
+}
+
+/* ───── 청구 내용: 칸 3열(394×86, 사이 가로 9 · 세로 10), 연파랑 바탕 모서리 14 ───── */
+.textLink {
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-highlight);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .textLink:hover {
+    text-decoration: underline;
+  }
+}
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--gap-8) + var(--unit-2)) calc(var(--gap-8) + var(--unit-1));
+  margin: 0;
+}
+@media (min-width: 40rem) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap-4) + var(--unit-2));
+  min-width: 0;
+  min-height: calc(var(--unit-64) + var(--unit-20) + var(--unit-2));
+  padding: var(--padding-12) calc(var(--padding-16) + var(--unit-2));
+  background: var(--color-bg-info-subtle);
+  border-radius: calc(var(--radius-12) + var(--radius-2));
+}
+.tile:has(.tileAction) {
+  padding-right: var(--unit-64);
+}
+.tile dt {
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+}
+.tile dd {
+  margin: 0;
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.tileAction {
+  position: absolute;
+  top: 50%;
+  right: var(--unit-12);
+  padding: var(--padding-4) var(--padding-8);
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-highlight);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-8);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.tileAction:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: 0;
+}
+.tileAction:disabled {
+  color: var(--color-text-disabled);
+  cursor: progress;
+}
+
+/* ───── 메모·기록(접힘 64): 제목 굵게 · 한 줄 요약 · 오른쪽 화살표 20 ───── */
+.fold {
+  min-width: 0;
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: calc(var(--radius-16) + var(--radius-4));
+}
+.foldHead {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-12);
+  min-height: var(--unit-64);
+  padding: 0 var(--unit-20) 0 calc(var(--padding-24) + var(--unit-4));
+  list-style: none;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.foldHead::-webkit-details-marker {
+  display: none;
+}
+.foldHead:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+.foldTitle {
+  flex: none;
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-primary);
+}
+.foldSummary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.foldIcon {
+  flex: none;
+  width: var(--unit-20);
+  height: var(--unit-20);
+  color: var(--color-icon-interactive-primary);
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+.fold[open] .foldIcon {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .foldIcon {
+    transition: none;
+  }
+}
+.foldBody {
+  padding: 0 calc(var(--padding-24) + var(--unit-4)) var(--padding-24);
+}
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history li {
+  display: flex;
+  gap: var(--gap-12);
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+}
+.history time {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}

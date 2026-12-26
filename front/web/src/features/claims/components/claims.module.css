@@ -19,31 +19,306 @@
   margin-top: var(--gap-8);
 }
 
-/* 청구 목록(ClaimsPage, Figma D01). 카드·검색·표는 @yuzu/ui/styles/list.module.css */
+/* ───── 청구 목록(ClaimsPage, 시안 08 청구 목록-01). 카드·표·쪽 번호는 @yuzu/ui/styles/list.module.css ───── */
+/* 머리 단추 폭: 엑셀 내보내기 150 · 새 보험금 청구 196 */
+.exportButton {
+  min-width: calc(var(--unit-48) * 3 + var(--unit-4) + var(--unit-2));
+}
+.newButton {
+  min-width: calc(var(--unit-64) * 3 + var(--unit-4));
+}
+.newButton svg {
+  width: calc(var(--unit-16) + var(--unit-2));
+  height: calc(var(--unit-16) + var(--unit-2));
+}
+
+/* 위 두 카드(전체 청구 · 급한 일): 넓으면 나란히, 좁으면 위아래 */
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-16);
+}
+@media (min-width: 64rem) {
+  .overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 전체 청구: 머리와 칸 사이 22(Panel dashboard 의 26보다 좁다), 칸 4개(133×140, 사이 8) */
+[data-control-look='soft'] .overview > .summary[data-variant='dashboard'] {
+  gap: calc(var(--gap-24) - var(--unit-2));
+}
+.summaryHead {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  gap: var(--gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: calc(var(--unit-64) * 2 + var(--unit-12));
+  padding: calc(var(--padding-12) + var(--unit-2)) var(--padding-16);
+  overflow: hidden;
+  background: var(--color-bg-info-subtle);
+  border-radius: calc(var(--radius-12) + var(--unit-2));
+}
+.tile[data-tone='danger'] {
+  background: var(--color-bg-danger-muted);
+}
+.tileLabel {
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-primary);
+}
+.tileValue {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-4);
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+}
+.tileValue strong {
+  font: var(--typography-heading-xl-bold);
+  color: var(--color-text-interactive-primary);
+}
+.tile[data-tone='danger'] .tileValue strong {
+  color: var(--color-text-danger);
+}
+/* 건수 막대: 오른쪽 아래에서 위로, 가장 많은 칸이 84. 높이는 --fill(0~1) */
+.bar {
+  --fill: 0;
+  position: absolute;
+  right: var(--unit-16);
+  bottom: 0;
+  width: var(--unit-32);
+  height: calc(var(--fill) * (var(--unit-64) + var(--unit-20)));
+  background: var(--color-bg-chart-1);
+  border-radius: calc(var(--radius-4) + var(--unit-2)) calc(var(--radius-4) + var(--unit-2)) 0 0;
+}
+.tile[data-key='drafting'] .bar {
+  background: var(--color-bg-chart-4);
+}
+.tile[data-key='untact'] .bar {
+  background: var(--color-bg-chart-3);
+}
+.tile[data-key='failed'] .bar {
+  background: var(--color-bg-danger-bold);
+}
+
+/* 급한 일(파란 카드): 얼굴 64 · 이름 · 배지 · 한 줄 안내, 오른쪽 넘기기 알약 / 단계 막대 5개 / 단추 둘과 시각 */
+.urgent {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap-16) + var(--unit-4) + var(--unit-2));
+  min-width: 0;
+  min-height: calc(var(--unit-48) * 5);
+  margin: 0;
+  padding: calc(var(--padding-24) + var(--unit-2)) calc(var(--padding-24) + var(--unit-4)) var(--padding-24);
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand);
+  border-radius: calc(var(--radius-16) + var(--radius-4));
+}
+.urgentTop {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap-16);
+  min-width: 0;
+}
+.urgentWho {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(var(--gap-4) + var(--unit-1));
+  min-width: 0;
+  padding-top: var(--unit-2);
+}
+.urgentName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-12);
+  margin: 0;
+  font: var(--typography-heading-sm-bold);
+}
+/* 파란 바탕 위 흰 배지 */
+.urgentBadge {
+  display: inline-flex;
+  align-items: center;
+  height: var(--unit-32);
+  padding: 0 calc(var(--padding-12) + var(--unit-1));
+  font: var(--typography-label-md-bold);
+  color: var(--color-text-danger);
+  background: var(--color-bg-primary);
+  border-radius: var(--radius-full);
+}
+.urgentBadge[data-tone='warning'] {
+  color: var(--color-text-warning);
+}
+.urgentMessage {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  overflow-wrap: anywhere;
+}
+.urgentPager {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: calc(var(--unit-32) + var(--unit-4));
+  padding: 0 var(--unit-4);
+  font: var(--typography-body-md-semibold);
+  white-space: nowrap;
+  background: var(--color-bg-brand-raised);
+  border-radius: var(--radius-full);
+}
+.urgentPager button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--unit-24) + var(--unit-4));
+  height: calc(var(--unit-32) + var(--unit-4));
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.urgentPager button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-text-inverse);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+.urgentPager svg {
+  width: var(--unit-20);
+  height: var(--unit-20);
+}
+.urgentPager span {
+  padding: 0 var(--unit-4);
+}
+/* 단계 막대: 끝난 단계·지금 단계는 흰색, 지금 단계가 실패면 빨강, 남은 단계는 밝은 파랑 */
+.urgentSteps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: calc(var(--gap-4) + var(--unit-2));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.urgentStep {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap-4) + var(--unit-1));
+  min-width: 0;
+  font: var(--typography-body-md-medium);
+}
+.urgentStep::before {
+  height: var(--unit-8);
+  content: '';
+  background: var(--color-bg-on-brand-track);
+  border-radius: var(--radius-4);
+}
+.urgentStep[data-state='done']::before,
+.urgentStep[data-state='current']::before {
+  background: var(--color-bg-primary);
+}
+.urgentStep[data-state='current'] {
+  font: var(--typography-body-md-bold);
+}
+.urgentStep[data-failed]::before {
+  background: var(--color-bg-on-brand-danger);
+}
+.urgentActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-12);
+  margin-top: auto;
+}
+/* 흰 단추(다시 보내기 168, 굵은 파란 글자 + 보내기 아이콘)와 한 단계 밝은 파랑 단추(청구 열기 128) */
+.urgent button.urgentMain {
+  min-width: calc(var(--unit-56) * 3);
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-interactive-primary);
+  background: var(--color-bg-primary);
+  border-color: transparent;
+}
+.urgent button.urgentOpen {
+  min-width: calc(var(--unit-64) * 2);
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand-raised);
+  border-color: transparent;
+}
+@media (hover: hover) {
+  .urgent button.urgentMain:hover {
+    background: var(--color-bg-selected);
+  }
+  .urgent button.urgentOpen:hover {
+    background: var(--color-bg-brand-selected);
+  }
+}
+.urgent button.urgentMain svg {
+  width: var(--unit-20);
+  height: var(--unit-20);
+}
+.urgentWhen {
+  margin: 0 0 0 auto;
+  font: var(--typography-body-md-medium);
+}
+.urgentEmpty {
+  margin: auto 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-on-brand-secondary);
+}
+.urgentEmpty strong {
+  display: block;
+  margin-bottom: var(--gap-4);
+  font: var(--typography-heading-sm-bold);
+  color: var(--color-text-inverse);
+}
+
+/* 표 카드 머리: 밑줄 탭(18, 고른 탭은 굵은 파랑 + 3 밑줄) · 건수 알약 28 */
 .tabs {
   display: flex;
+  gap: calc(var(--gap-32) + var(--unit-4));
   overflow-x: auto;
-  padding: 0 var(--padding-24) 0 var(--padding-8);
+  padding: 0 var(--padding-32);
   border-bottom: var(--border-width-1) solid var(--color-border-secondary);
 }
 .tab {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: var(--gap-8);
-  height: var(--unit-48);
-  padding: 0 var(--padding-16);
-  font: var(--typography-body-md-medium);
+  height: calc(var(--unit-64) + var(--unit-8));
+  padding: 0;
+  font: var(--typography-body-lg-medium);
   color: var(--color-text-secondary);
   background: none;
   border: 0;
-  border-bottom: var(--border-width-2) solid transparent;
   cursor: pointer;
 }
 .tab[aria-selected='true'] {
-  font: var(--typography-body-md-semibold);
+  font: var(--typography-body-lg-bold);
   color: var(--color-text-interactive-primary);
-  border-bottom-color: var(--color-border-interactive-primary);
+}
+.tab[aria-selected='true']::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(var(--border-width-2) + var(--border-width-1));
+  content: '';
+  background: var(--color-bg-interactive-primary);
+  border-radius: var(--radius-4) var(--radius-4) 0 0;
 }
 .tab:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-border-focus);
@@ -53,96 +328,158 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: var(--unit-20);
-  height: var(--unit-20);
-  padding: 0 calc(var(--unit-4) + var(--unit-2));
-  font: var(--typography-caption-md-medium);
-  color: var(--color-text-tertiary);
-  background: var(--color-bg-info-subtle);
+  min-width: calc(var(--unit-24) + var(--unit-4));
+  height: calc(var(--unit-24) + var(--unit-4));
+  padding: 0 calc(var(--padding-8) + var(--unit-1));
+  font: var(--typography-label-md-bold);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary);
   border-radius: var(--radius-full);
 }
+.tab[data-tab='failed'] .tabCount {
+  color: var(--color-text-danger);
+  background: var(--color-bg-danger-subtle);
+}
 .tab[aria-selected='true'] .tabCount {
-  color: var(--color-text-inverse);
-  background: var(--color-bg-info-bold);
+  color: var(--color-text-interactive-on-primary);
+  background: var(--color-bg-interactive-primary);
 }
-.toolbar {
-  justify-content: flex-start;
+
+/* 검색·거르기 줄(위아래 14), 오른쪽에 고른 건 안내와 일괄 전송 점검 */
+[data-control-look='soft'] div.toolbar {
+  padding-block: calc(var(--padding-12) + var(--unit-2));
 }
-.search {
-  flex-basis: 17.5rem;
-}
-/* 업권·보험사 거르기: 테두리 단추 모양의 네이티브 select */
-.filter {
-  position: relative;
-  display: inline-flex;
-  color: var(--color-text-interactive-secondary);
-}
-.filter select {
-  appearance: none;
-  height: var(--unit-48);
-  padding: 0 calc(var(--padding-16) + var(--unit-20) + var(--gap-8)) 0 var(--padding-16);
-  font: var(--typography-body-md-medium);
-  color: inherit;
-  background: var(--color-bg-primary);
-  border: var(--border-width-1) solid var(--color-border-interactive-secondary);
-  border-radius: var(--radius-8);
-  cursor: pointer;
-}
-.filter select:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-border-focus);
-  outline-offset: var(--border-width-2);
-}
-.filter svg {
-  position: absolute;
-  top: 50%;
-  right: var(--unit-16);
-  width: var(--unit-20);
-  height: var(--unit-20);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-/* 고른 건이 있을 때: N건 선택됨 · 선택 해제 · [전송 점검] */
-.selection {
+.toolbarStart {
   display: flex;
-  align-items: center;
-  gap: var(--gap-16);
-  padding: 0 var(--padding-24) var(--padding-8);
-}
-.selectionInfo {
-  display: inline-flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--gap-12);
-  font: var(--typography-body-sm-medium);
-  color: var(--color-text-secondary);
+  min-width: 0;
 }
-.selectionInfo strong {
-  font: var(--typography-body-sm-semibold);
+/* 이 화면 검색칸은 회색 바탕 52(고객 목록의 파란 테두리 56보다 작다) */
+[data-control-look='soft'] form.search {
+  flex: 0 1 calc(var(--unit-64) * 4 + var(--unit-12) + var(--unit-2));
+  height: calc(var(--unit-48) + var(--unit-4));
+  padding: 0 calc(var(--unit-20) - var(--border-width-1));
+  background: var(--color-bg-secondary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+}
+[data-control-look='soft'] form.search svg {
+  width: var(--unit-20);
+  height: var(--unit-20);
+}
+[data-control-look='soft'] form.search input {
+  font: var(--typography-body-md-medium);
+}
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-16);
+}
+.selectionCount {
+  font: var(--typography-body-md-bold);
   color: var(--color-text-interactive-primary);
 }
 .clear {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gap-4);
+  min-height: var(--size-tap-min);
+  margin-left: calc(var(--gap-4) * -0.5);
   padding: 0;
-  font: var(--typography-body-sm-medium);
-  color: var(--color-text-interactive-primary);
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
   background: none;
   border: 0;
   cursor: pointer;
 }
-.clear svg {
-  width: var(--unit-16);
-  height: var(--unit-16);
+.checkButton {
+  min-width: calc(var(--unit-40) * 4);
 }
-/* 고르기 칸: 줄 전체 링크 위에 올려 따로 눌린다 */
+.plan {
+  padding: 0 var(--padding-32) var(--padding-24);
+}
+
+/* 표: 고르기 24(모서리 7) · 고객(얼굴 52, 이름 20 + #번호, 아래 업권 · 보험사) · 상태 · 청구일 · 진행 상황 · 단추 176 */
 .pickCell {
   position: relative;
   z-index: 1;
-  width: var(--unit-56);
+  width: var(--unit-24);
+}
+[data-control-look='soft'] .pickCell {
+  padding-right: var(--unit-4);
+}
+/* 열 폭(시안 1248 기준): 고객 332 · 상태 180 · 청구일 112, 진행 상황이 남는 폭 */
+.colCustomer {
+  width: calc(var(--unit-64) * 5 + var(--unit-12));
+}
+.colStatus {
+  width: calc(var(--unit-64) * 3 - var(--unit-12));
+}
+.colDate {
+  width: calc(var(--unit-56) * 2);
 }
 .pickCell label {
   min-height: 0;
 }
-.picked > td {
-  background: var(--color-bg-selected);
+.pickCell button[role='checkbox'] {
+  border-width: calc(var(--border-width-1) + var(--border-width-1) / 2);
+  border-radius: calc(var(--radius-8) - var(--unit-1));
+}
+.pickCell button[role='checkbox'][data-state='unchecked'] {
+  border-color: var(--color-border-disabled);
+}
+.pickCell button[role='checkbox'] svg {
+  width: var(--unit-16);
+  height: var(--unit-16);
+}
+[data-control-look='soft'] tr.picked > td {
+  background-color: var(--color-bg-selected);
+}
+.nameLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-8);
+  min-width: 0;
+}
+.claimNo {
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}
+.sub {
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+}
+.date {
+  font: var(--typography-label-lg-medium);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.progress {
+  font: var(--typography-body-lg-medium);
+  color: var(--color-text-primary);
+}
+.progress[data-tone='danger'] {
+  font: var(--typography-body-lg-semibold);
+  color: var(--color-text-danger);
+}
+.progress[data-tone='warning'] {
+  font: var(--typography-body-lg-semibold);
+  color: var(--color-text-warning);
+}
+.progress[data-tone='muted'] {
+  color: var(--color-text-tertiary);
+}
+/* 고른 줄은 연파랑 바탕이라 단추를 흰색으로 */
+tr.picked button.rowButton {
+  background: var(--color-bg-primary);
+}
+/* 쪽 아래 건수(시안: 회색 700) */
+.pages .rangeText {
+  color: var(--color-text-secondary);
+}
+/* 오름차순으로 정렬한 칸은 화살표를 위로 */
+.colCustomer svg[data-dir='asc'],
+.colStatus svg[data-dir='asc'],
+.colDate svg[data-dir='asc'] {
+  transform: rotate(180deg);
 }

@@ -167,20 +167,20 @@ export function CustomerDetail({
 
   return (
     // 시안 08 고객 상세-01: 한 줄에 왼쪽 머리(얼굴·이름·동의·한 줄 요약), 오른쪽 화면 나누기와 [조회 링크 다시 보내기]. [수정]은 기본 정보 화면에
-    <div className={styles.screen} data-control-look="soft">
+    <div className={page.screen} data-control-look="soft">
       <Tabs
         variant="segmented"
         aria-label="고객 화면"
         value={view}
         onValueChange={chooseView}
         start={
-          <div className={styles.detailHead} data-slot="page-header">
+          <div className={page.detailHead} data-slot="page-header">
             <Avatar name={c.name} size="lg" />
-            <div className={styles.detailTitle}>
-              <h1 className={styles.detailName}>{c.name}</h1>
+            <div className={page.detailTitle}>
+              <h1 className={page.detailName}>{c.name}</h1>
               <ConsentState customerId={c.id} compact />
               {meta.length ? (
-                <p className={styles.detailMeta}>
+                <p className={page.detailMeta}>
                   {meta.map((m, i) => (
                     <Fragment key={m}>
                       {i ? <span aria-hidden="true"> · </span> : null}

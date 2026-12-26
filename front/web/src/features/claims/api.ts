@@ -19,6 +19,8 @@ const api = generatedApi.enhanceEndpoints({
       ],
     },
     createClaim: { invalidatesTags: [{ type: 'Claim', id: 'LIST' }] },
+    // 급한 일 카드: 목록과 같이 다시 받는다
+    listUrgentClaims: { providesTags: [{ type: 'Claim', id: 'LIST' }] },
     // 민감 값이 바뀌면 서버가 서명을 무효 표시한다(0023 commitment) → 서명 목록을 다시 받는다
     updateClaim: {
       invalidatesTags: (_r, _e, a) =>
@@ -183,6 +185,7 @@ const claimsApiInjected = api.injectEndpoints({
           q: a.q || undefined,
           line: a.line,
           insurerId: a.insurerId,
+          days: a.days,
           sort: a.sort,
           dir: a.dir,
         },
@@ -209,6 +212,7 @@ export const claimsApi = claimsApiInjected;
 
 export const {
   useListClaimsPageQuery,
+  useListUrgentClaimsQuery,
   useGetClaimQuery,
   useCreateClaimMutation,
   useUpdateClaimMutation,

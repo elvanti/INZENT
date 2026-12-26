@@ -23,7 +23,7 @@ const setup = (c: object, extra: Record<string, () => [number, unknown]> = {}) =
     [`GET /v1/claims/${ID}`]: () => [200, c],
     [`GET /v1/claims/${ID}/attachments`]: () => [200, { items: [], totalPages: 0 }],
     [`GET /v1/claims/${ID}/signatures`]: () => [200, { items: [] }],
-    'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [], total: 0, tabCounts: { all: 0, drafting: 0, untact: 0, failed: 0, completed: 0 } }],
+    'GET /v1/claims?tab=all&limit=20&offset=0': () => [200, { items: [], total: 0, tabCounts: { all: 0, drafting: 0, untact: 0, failed: 0, completed: 0 }, statusCounts: { draft: 0, awaiting_signature: 0, signed: 0, document_ready: 0, sending: 0, sent: 0, partially_failed: 0, failed: 0, canceled: 0 } }],
     ...extra,
   });
   renderApp(`/claims/${ID}`);
@@ -107,7 +107,8 @@ describe('청구 메모·지급·삭제', () => {
       [`DELETE /v1/claims/${ID}`]: () => (ok ? [204, null] : [403, { error: { code: 'forbidden', message: '권한이 없습니다.' } }]),
     });
     const go = async () => {
-      fireEvent.click(await screen.findByRole('button', { name: '청구 삭제' }));
+      fireEvent.click(await screen.findByRole('button', { name: '더 보기' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: '청구 삭제' }));
       fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '삭제' }));
     };
     await go();
@@ -115,7 +116,7 @@ describe('청구 메모·지급·삭제', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     ok = true;
     await go();
-    await waitFor(() => expect(screen.queryByRole('button', { name: '청구 삭제' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull());
     expect(api.calls.filter((x) => x.key.startsWith('DELETE'))).toHaveLength(2);
   });
   it('전송 중이면 삭제 버튼이 없다', async () => {

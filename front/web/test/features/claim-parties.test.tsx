@@ -116,7 +116,7 @@ describe('당사자 화면', () => {
       ],
       ...over,
     });
-    renderApp(`/claims/${ID}`);
+    renderApp(`/claims/${ID}?open=parties`); // 상세는 준비 확인의 청구 당사자 줄로 당사자 화면을 연다
     return api;
   };
   it('필수 누락 안내 → 자동 채움 → 수정 시 역할 notice 제거 → 저장(편집 시작 시점 revision)', async () => {

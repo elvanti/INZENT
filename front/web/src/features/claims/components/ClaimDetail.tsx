@@ -1,32 +1,22 @@
 import { isOpenLink, useLinkExpiry } from '../../../platform/useLinkExpiry';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { inPersonSignPreview, SIGNING_LINK_STATUS_LABELS, type SigningLinkStatus } from '@yuzu/shared';
 import {
-  CLAIM_ACCIDENT_TYPE_LABELS,
-  CLAIM_LINE_LABELS,
-  inPersonSignPreview,
-  rowsText,
-  CLAIM_STATUS_LABELS,
-  CLAIM_TARGET_STATUS_LABELS,
-  SIGNING_LINK_STATUS_LABELS,
-  type ClaimTargetStatus,
-  type SigningLinkStatus,
-} from '@yuzu/shared';
-import {
+  Avatar,
   Badge,
   Button,
   Checkbox,
   ChevronLeftIcon,
   Dialog,
-  DotIcon,
+  Menu,
   Notice,
-  PageHeader,
   Panel,
-  PencilIcon,
   Select,
   TextField,
   useToast,
+  type MenuItem,
 } from '@yuzu/ui';
 import page from '@yuzu/ui/styles/page.module.css';
 import { PARTY_ROLE_LABELS, SignaturePad } from '../../sign';
@@ -37,55 +27,63 @@ import {
   useIssueSigningLinkMutation,
   useListClaimPartiesQuery,
   useListAttachmentsQuery,
-  useListInsurersQuery,
   useListSignaturesQuery,
   useListSigningLinksQuery,
   useRecipientKeysQuery,
   useRemoveAttachmentMutation,
   useReorderAttachmentsMutation,
   useRevokeSigningLinkMutation,
-  useSetClaimTargetsMutation,
   useTransitionClaimMutation,
 } from '../api';
-import { saveInPersonSignature, uploadAttachment } from '../flows';
+import { saveClaim, saveInPersonSignature, uploadAttachment } from '../flows';
 import { ATTACHMENT_KIND_LABELS, ATTACHMENT_MAX_PAGES } from '../model/attachments';
 import { errorOf } from '../../../platform/api/errors';
-import { STATUS_TONE } from '../model/statusTone';
+import {
+  claimHistory,
+  claimSubLine,
+  claimTask,
+  dayTimeLabel,
+  DEFAULT_VIEW,
+  LIST_STATUS_LABELS,
+  LIST_STATUS_TONES,
+  monthDay,
+  namesText,
+  parseView,
+  type ClaimView,
+} from '../model/progress';
 import { ClaimSteps } from './ClaimSteps';
 import { generatedApi } from '../../../platform/api/generated';
 import { claimSignaturePlan } from '../model/signatures';
 import { pinnedTemplate } from '../model/templates';
+import type { Party } from '../model/parties';
 import type { AttachmentKind, ClaimDetail } from '../model/types';
 import { ClaimPdfPanel } from '../pdf/ClaimPdfPanel';
 import { PartiesPanel } from './PartiesPanel';
 import { NotesPanel } from './NotesPanel';
 import { SigningLinkShare } from './SigningLinkShare';
+import { TaskCard } from './TaskCard';
+import { InsurerPicker } from './InsurerPicker';
+import { ReadinessCard, type ReadyItem } from './ReadinessCard';
+import { NextStepCard } from './NextStepCard';
+import { ContentCard } from './ContentCard';
+import { FoldCard } from './FoldCard';
+import styles from './ClaimDetail.module.css';
 
-const EDITABLE = ['draft'];
 const LINKABLE = ['draft', 'awaiting_signature'];
 // 전이 표(0007 claim_status_transition): 취소는 작성 중·비대면 대기·서명 완료에서만(전송 중 취소는 전송 화면 몫)
 const CANCELABLE = ['draft', 'awaiting_signature', 'signed'];
 // 전이 표: 서명 대기·서명 완료 → 작성 중(서명 무효·열린 링크 회수)
 const REVERTIBLE = ['awaiting_signature', 'signed'];
 
-export function ClaimDetail({ id }: { id: string }) {
-  const navigate = useNavigate();
-  const toast = useToast();
-  const claim = useGetClaimQuery({ id });
-  const [transition] = useTransitionClaimMutation();
-  const [remove] = useDeleteClaimMutation();
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const [confirmDraft, setConfirmDraft] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const template = useMemo(
-    () => (claim.currentData ? pinnedTemplate(claim.currentData)?.template : undefined),
-    [claim.currentData],
-  );
-  const parties = useListClaimPartiesQuery({ id }, { skip: !claim.currentData });
-  const hasSigner = template?.parties.some((p) => p.signature) ?? false;
-  const fields = useMemo(() => new Map((template?.fields ?? []).map((f) => [f.key, f])), [template]);
+export interface ClaimDetailSlots {
+  /** 보내기 구역(delivery feature). claims 는 delivery 화면을 직접 그리지 않는다 */
+  renderDelivery?: (claimId: string) => ReactNode;
+  /** 오늘 이 고객과의 약속 안내(앱이 상담 feature 에서 넣는다. 상담 → 고객 → 청구 순환 import 를 피한다) */
+  renderMeeting?: (customerId: string) => ReactNode;
+}
 
+export function ClaimDetail({ id, ...slots }: { id: string } & ClaimDetailSlots) {
+  const claim = useGetClaimQuery({ id });
   if (!claim.currentData && !claim.isError) return <p role="status">불러오는 중…</p>;
   // 다시 받기만 실패했으면(이전 데이터가 남아 있으면) 화면을 지우지 않는다
   if (claim.isError && !claim.currentData)
@@ -94,47 +92,121 @@ export function ClaimDetail({ id }: { id: string }) {
         {errorOf(claim.error).message}
       </Notice>
     );
-  const c = claim.currentData!;
+  return <ClaimDetailBody c={claim.currentData!} {...slots} />;
+}
+
+/** 청구 당사자 한 줄: 모두 같은 사람이면 '모두 김태현', 아니면 '피보험자 김태현 · 수익자 김민지' */
+function partiesText(items: readonly Party[], insuredName: string): string {
+  const byRole = new Map(items.map((p) => [p.role, p]));
+  const nameOf = (p: Party | undefined, depth = 0): string | null =>
+    !p ? null : p.sameAsRole && depth < 5 ? nameOf(byRole.get(p.sameAsRole), depth + 1) : (p.name ?? null);
+  const named = items.map((p) => ({ role: p.role, name: nameOf(p) ?? (p.role === 'insured' ? insuredName : null) }));
+  const distinct = [...new Set(named.flatMap((n) => (n.name ? [n.name] : [])))];
+  if (distinct.length <= 1) return `모두 ${distinct[0] ?? insuredName}`;
+  return named.flatMap((n) => (n.name ? [`${PARTY_ROLE_LABELS[n.role] ?? n.role} ${n.name}`] : [])).join(' · ');
+}
+
+/**
+ * 청구 상세(시안 08 청구 상세-03): 머리(얼굴·이름·상태·한 줄 요약·[더 보기]) · 다섯 단계 · 파란 '지금 할 일' ·
+ * 준비 확인 + 다음 단계 · (펼친 구역) · 청구 내용 · 메모 · 기록.
+ * 첨부·당사자·서명·청구서·보내기는 창을 띄우지 않고 이 화면 안 구역으로 펼친다(?open=, 목록의 단추도 여기로 온다).
+ */
+function ClaimDetailBody({ c, renderDelivery, renderMeeting }: { c: ClaimDetail } & ClaimDetailSlots) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const dispatch = useAppDispatch();
+  const [transition] = useTransitionClaimMutation();
+  const [remove] = useDeleteClaimMutation();
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmDraft, setConfirmDraft] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [modeBusy, setModeBusy] = useState(false);
+  const template = useMemo(() => pinnedTemplate(c)?.template, [c]);
+  const parties = useListClaimPartiesQuery({ id: c.id });
+  const attachments = useListAttachmentsQuery({ id: c.id });
+  const sigs = useListSignaturesQuery({ id: c.id });
+  const links = useListSigningLinksQuery({ id: c.id });
+  const customer = generatedApi.useGetCustomerQuery({ id: c.insuredCustomerId ?? '' }, { skip: !c.insuredCustomerId });
+  const linkItems = useLinkExpiry(links.currentData?.items);
+
+  // 펼친 구역: 주소의 ?open= 이 먼저, 없으면 처음 열 때 상태로 정한 구역(상태가 바뀌어도 보던 구역을 닫지 않는다 — 청구서 만든 결과 등)
+  const [params, setParams] = useSearchParams();
+  const [initialView] = useState<ClaimView | null>(() => DEFAULT_VIEW[c.status] ?? null);
+  const asked = parseView(params.get('open')) ?? initialView;
+  // 서명 구역에서 서명이 끝나 상태가 넘어가면(서명 완료로 표시·문서 생성 단계로·고객 제출) 그 상태의 구역으로
+  const view = asked === 'signing' && !LINKABLE.includes(c.status) ? (DEFAULT_VIEW[c.status] ?? null) : asked;
+  const scrollToView = useRef(params.get('open') !== null);
+  const open = (v: ClaimView | null) => {
+    scrollToView.current = v !== null;
+    setParams(v ? { open: v } : {}, { replace: true });
+  };
+  useEffect(() => {
+    if (!scrollToView.current) return;
+    scrollToView.current = false;
+    document.getElementById('claim-view')?.scrollIntoView?.({ block: 'start' });
+  }, [view]);
+
+  const hasSigner = template?.parties.some((p) => p.signature) ?? false;
   const partyList = parties.isError ? undefined : parties.currentData;
   const plan = template && partyList ? claimSignaturePlan(template, c.values, c.accidentType, partyList) : undefined;
   // 서명 칸이 조건부(예: 친권자)뿐이라 이 청구에 필요한 서명이 없으면 서명 없는 양식처럼 문서 생성으로 간다
   const needsSignature = hasSigner && !(plan && !plan.conflict && plan.roles.length === 0);
   const canUntact = !!plan && !plan.conflict && plan.roles.length === 1 && plan.roles[0] === 'insured';
-  const advance = async () => {
+  const draft = c.status === 'draft';
+  const targetNames = [...c.targets].sort((a, b) => a.seq - b.seq).map((t) => t.insurerName ?? String(t.insurerId));
+  const pages = attachments.currentData?.totalPages ?? 0;
+  const validSigs = (sigs.currentData?.items ?? []).filter((s) => !s.invalidatedAt);
+  const nowMs = Date.now();
+  const task = claimTask(
+    {
+      id: c.id,
+      status: c.status,
+      line: c.line,
+      insurerNames: targetNames,
+      targetCount: c.targets.length,
+      attachmentCount: attachments.currentData?.items.length ?? 0,
+      signExpiresAt: linkItems.find(isOpenLink)?.expiresAt ?? null,
+      failedInsurerNames: c.targets.flatMap((t) =>
+        t.status === 'failed' ? [t.insurerName ?? String(t.insurerId)] : [],
+      ),
+      faxResultCode: null,
+      needsSignature,
+      signMode: c.signMode,
+    },
+    nowMs,
+  );
+
+  const run = async (fn: () => Promise<void>, after?: () => void) => {
     setBusy(true);
     try {
-      await transition({ id: c.id, body: { to: 'signed', version: c.version } }).unwrap();
+      await fn();
     } catch (e) {
       toast.show({ tone: 'danger', title: errorOf(e).message });
     } finally {
       setBusy(false);
+      after?.();
     }
   };
+  const advance = () =>
+    run(async () => void (await transition({ id: c.id, body: { to: 'signed', version: c.version } }).unwrap()));
   // 서명 대기·서명 완료 청구를 고치려면 작성 중으로 되돌린다(서명 무효·열린 링크 회수는 DB가 한다). 대상·당사자·내용 수정은 작성 중에서만 된다
-  const backToDraft = async () => {
-    setBusy(true);
-    try {
-      await transition({ id: c.id, body: { to: 'draft', version: c.version } }).unwrap();
-      toast.show({ tone: 'success', title: '작성 중으로 되돌렸습니다. 받은 서명은 다시 받아야 합니다.' });
-    } catch (e) {
-      toast.show({ tone: 'danger', title: errorOf(e).message });
-    } finally {
-      setBusy(false);
-      setConfirmDraft(false);
-    }
-  };
-  const cancel = async () => {
-    setBusy(true);
-    try {
-      await transition({ id: c.id, body: { to: 'canceled', version: c.version } }).unwrap();
-      toast.show({ tone: 'success', title: '청구를 취소했습니다.' });
-    } catch (e) {
-      toast.show({ tone: 'danger', title: errorOf(e).message });
-    } finally {
-      setBusy(false);
-      setConfirmCancel(false);
-    }
-  };
+  const backToDraft = () =>
+    run(
+      async () => {
+        await transition({ id: c.id, body: { to: 'draft', version: c.version } }).unwrap();
+        toast.show({ tone: 'success', title: '작성 중으로 되돌렸습니다. 받은 서명은 다시 받아야 합니다.' });
+      },
+      () => setConfirmDraft(false),
+    );
+  const cancel = () =>
+    run(
+      async () => {
+        await transition({ id: c.id, body: { to: 'canceled', version: c.version } }).unwrap();
+        toast.show({ tone: 'success', title: '청구를 취소했습니다.' });
+      },
+      () => setConfirmCancel(false),
+    );
   const del = async () => {
     setBusy(true);
     try {
@@ -148,112 +220,224 @@ export function ClaimDetail({ id }: { id: string }) {
       setBusy(false);
     }
   };
-  // 선택형은 선택지 이름으로(코드값을 그대로 보이지 않는다, 2026-11-26 사용자 지시: 요약은 모두 한글)
-  const valueText = (key: string, v: unknown) => {
-    const label = (x: unknown) => fields.get(key)?.options?.find((o) => o.value === x)?.label ?? String(x);
-    const f = fields.get(key);
-    if (f?.type === 'rows') return rowsText(f, v);
-    return Array.isArray(v) ? v.map(label).join(', ') : typeof v === 'boolean' ? (v ? '예' : '아니오') : label(v);
+  // 서명 방식만 바꿔 저장한다(내용·민감 값은 그대로 보내지 않음). 바꾸면 서명이 무효가 되므로 받은 서명이 있으면 막는다
+  const changeMode = async (signMode: 'in_person' | 'untact') => {
+    setModeBusy(true);
+    try {
+      const saved = await dispatch(
+        saveClaim({
+          id: c.id,
+          version: c.version,
+          line: c.line,
+          ownerUserId: c.ownerUserId,
+          content: {
+            signMode,
+            insuredCustomerId: c.insuredCustomerId,
+            insuredName: c.insuredName,
+            accidentType: c.accidentType,
+            accidentDate: c.accidentDate,
+            values: c.values,
+          },
+        }),
+      );
+      if (saved.effects?.revokedLinks)
+        toast.show({ tone: 'warning', title: `서명 링크 ${saved.effects.revokedLinks}건이 취소되었습니다.` });
+    } catch (e) {
+      toast.show({ tone: 'danger', title: errorOf(e).message });
+    } finally {
+      setModeBusy(false);
+    }
   };
+  const modeLocked = validSigs.length
+    ? '받은 서명이 있어 서명 방식을 바꿀 수 없어요. 내용 수정에서 바꿔 주세요.'
+    : c.templateReviewRequired
+      ? '양식이 바뀌어 내용 수정에서 먼저 확인해 주세요.'
+      : null;
+
+  const menu: MenuItem[] = [
+    ...(REVERTIBLE.includes(c.status)
+      ? [{ label: '작성 중으로 되돌리기', onSelect: () => setConfirmDraft(true) }]
+      : []),
+    ...(CANCELABLE.includes(c.status)
+      ? [{ label: '청구 취소', tone: 'danger' as const, onSelect: () => setConfirmCancel(true) }]
+      : []),
+    ...(c.status !== 'sending'
+      ? [{ label: '청구 삭제', tone: 'danger' as const, onSelect: () => setConfirmDelete(true) }]
+      : []),
+  ];
+
+  const rrnStored = customer.currentData?.rrnStored;
+  const ready: ReadyItem[] = [
+    {
+      key: 'content',
+      label: '청구 내용',
+      ok: !!template && !c.templateReviewRequired,
+      to: draft ? `/claims/${c.id}/edit` : undefined,
+    },
+    {
+      key: 'parties',
+      label: '청구 당사자',
+      ok: !hasSigner || (!!plan && !plan.conflict),
+      onOpen: () => open('parties'),
+    },
+    {
+      key: 'rrn',
+      // 보험사 원본 청구서에는 뒷자리까지 13자리가 필요하다(2026-11-28). 고객 상세가 아니라 고객 수정 화면에서 넣는다
+      label: '주민번호 13자리',
+      ok: rrnStored === true,
+      value: !c.insuredCustomerId ? '고객 연결 전' : rrnStored === false ? '입력 필요' : undefined,
+      to: c.insuredCustomerId && rrnStored === false ? `/customers/${c.insuredCustomerId}/edit` : undefined,
+    },
+    {
+      key: 'attachments',
+      label: '첨부 서류',
+      ok: pages > 0,
+      value: pages ? `${pages}장` : '없음',
+      onOpen: () => open('attachments'),
+    },
+    {
+      key: 'insurers',
+      label: '보험사',
+      ok: c.targets.length > 0,
+      value: c.targets.length ? namesText(targetNames) : '저장 전',
+      onOpen: draft ? () => open('insurers') : undefined,
+    },
+  ];
+
+  const history = claimHistory({
+    createdAt: c.createdAt,
+    attachments: (attachments.currentData?.items ?? []).map((a) => ({
+      createdAt: a.createdAt,
+      pageCount: a.pageCount,
+    })),
+    signatures: validSigs.map((s) => ({
+      signedAt: s.signedAt,
+      who: `${PARTY_ROLE_LABELS[s.partyRole] ?? s.partyRole} ${s.signerName}`,
+    })),
+    links: links.currentData?.items ?? [],
+  });
+  const lastMemo = c.memo?.trim().split('\n')[0];
+  const templateOk = !!template && !c.templateReviewRequired;
 
   return (
-    <>
-      <Link to="/claims" className={page.backLink}>
-        <ChevronLeftIcon aria-hidden="true" />
-        청구 목록
-      </Link>
-      <PageHeader
-        title={`청구 ${c.claimNo}번 · ${c.insuredName}`}
-        actions={
-          <Badge size="md" tone={STATUS_TONE[c.status as keyof typeof STATUS_TONE] ?? 'neutral'} icon={<DotIcon />}>
-            {CLAIM_STATUS_LABELS[c.status]}
-          </Badge>
-        }
-      />
+    <div className={page.screen} data-control-look="soft">
+      {c.insuredCustomerId ? (
+        <Link to={`/customers/${c.insuredCustomerId}`} className={page.backLink}>
+          <ChevronLeftIcon aria-hidden="true" />
+          {c.insuredName}님 고객 화면
+        </Link>
+      ) : (
+        <Link to="/claims" className={page.backLink}>
+          <ChevronLeftIcon aria-hidden="true" />
+          청구 목록
+        </Link>
+      )}
+      <div className={styles.head} data-slot="page-header">
+        <div className={page.detailHead}>
+          <Avatar name={c.insuredName} size="lg" />
+          <div className={page.detailTitle}>
+            <h1 className={page.detailName}>
+              {c.insuredName} #{c.claimNo}
+            </h1>
+            <Badge size="lg" tone={LIST_STATUS_TONES[c.status]}>
+              {LIST_STATUS_LABELS[c.status]}
+            </Badge>
+            <p className={`${page.detailMeta} ${styles.meta}`}>
+              {claimSubLine({ line: c.line, insurerNames: targetNames })}
+            </p>
+          </div>
+        </div>
+        {menu.length ? <Menu label="더 보기" className={styles.more} items={menu} /> : null}
+      </div>
       <ClaimSteps status={c.status} />
-      <div className={page.stack}>
-        {c.insuredCustomerId ? <RrnNotice customerId={c.insuredCustomerId} /> : null}
-        <Panel aria-label="청구 정보">
-          <dl className={page.dl}>
-            {(
-              [
-                ['보험 종류', CLAIM_LINE_LABELS[c.line]],
-                ['서명 방식', !needsSignature ? '서명 불필요' : c.signMode === 'untact' ? '비대면' : '대면'],
-                ['사고 유형', c.accidentType ? CLAIM_ACCIDENT_TYPE_LABELS[c.accidentType] : null],
-                ['사고일', c.accidentDate],
-                // 템플릿에서 빠진 항목(예: 지운 청구 범위)은 영문 키로 보이지 않게 숨긴다
-                ...Object.entries(c.values).flatMap(([k, v]) => {
-                  const f = fields.get(k);
-                  return f ? [[f.label, valueText(k, v)] as const] : [];
-                }),
-              ] as [string, string | null][]
-            ).map(([k, v], i) => (
-              // 고정 행과 템플릿 필드가 같은 이름(사고일 등)일 수 있어 위치를 섞어 키를 만든다
-              <div key={`${i}:${k}`}>
-                <dt>{k}</dt>
-                <dd>{v ?? '—'}</dd>
-              </div>
+      {draft && (c.targets.length === 0 || view === 'insurers') ? (
+        <InsurerPicker key={c.targets.map((t) => t.insurerId).join(',')} claim={c} onSaved={() => open(null)} />
+      ) : (
+        <TaskCard
+          title={task.title}
+          text={task.text}
+          actions={task.actions.map((a, i) => (
+            <Button key={a.label} className={i === 0 ? styles.taskMain : styles.taskSub} onClick={() => open(a.view)}>
+              {a.label}
+            </Button>
+          ))}
+        />
+      )}
+      {c.templateReviewRequired ? (
+        <Notice tone="warning">재청구 양식이 변경됐습니다. 내용 수정에서 항목을 확인하고 저장해 주세요.</Notice>
+      ) : !template ? (
+        <Notice tone="danger">청구에 저장된 양식을 읽을 수 없습니다.</Notice>
+      ) : hasSigner && plan?.conflict ? (
+        <Notice tone="warning">청구 내용과 청구 당사자의 동일인 지정이 다릅니다. 수익자 관계를 확인해 주세요.</Notice>
+      ) : null}
+      <div className={styles.cards}>
+        <ReadinessCard items={ready} />
+        <NextStepCard
+          claim={c}
+          needsSignature={needsSignature}
+          meeting={c.insuredCustomerId && renderMeeting ? renderMeeting(c.insuredCustomerId) : null}
+          modeLocked={modeLocked}
+          modeBusy={modeBusy}
+          onMode={(m) => void changeMode(m)}
+          onOpenSigning={() => open('signing')}
+          revertHint={REVERTIBLE.includes(c.status)}
+        />
+      </div>
+      {view && view !== 'insurers' ? (
+        <div id="claim-view" key={view} className={styles.view}>
+          {view === 'attachments' ? <AttachmentsPanel claim={c} /> : null}
+          {view === 'parties' ? <PartiesPanel key={`parties-${c.id}`} claimId={c.id} claimStatus={c.status} /> : null}
+          {view === 'signing' && templateOk ? (
+            <>
+              {!needsSignature && LINKABLE.includes(c.status) ? (
+                <Panel title="문서 생성">
+                  <Notice tone="info">이 청구서 양식에는 고객이 서명할 칸이 없어 서명 링크가 필요 없습니다.</Notice>
+                  {!c.targets.length ? <Notice tone="warning">청구할 보험사를 먼저 골라 주세요.</Notice> : null}
+                  <Button disabled={!c.targets.length} loading={busy} onClick={() => void advance()}>
+                    문서 생성 단계로
+                  </Button>
+                </Panel>
+              ) : null}
+              {needsSignature ? (
+                <SignaturesPanel
+                  key={c.id}
+                  claim={c}
+                  roles={plan && !plan.conflict ? plan.roles : []}
+                  parties={partyList?.items ?? []}
+                />
+              ) : null}
+              {needsSignature && c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
+                <SigningLinksPanel key={'links-' + c.id} claim={c} canUntact={canUntact} checked={!!plan} />
+              ) : null}
+            </>
+          ) : null}
+          {view === 'pdf' && templateOk ? <ClaimPdfPanel claim={c} /> : null}
+          {view === 'delivery' ? renderDelivery?.(c.id) : null}
+        </div>
+      ) : null}
+      <ContentCard
+        claim={c}
+        template={template}
+        partiesText={partiesText(partyList?.items ?? [], c.insuredName)}
+        editable={draft}
+      />
+      <div className={styles.folds}>
+        <FoldCard title="메모" summary={lastMemo || '아직 적은 메모가 없어요'}>
+          <NotesPanel key={c.id} claim={c} plain />
+        </FoldCard>
+        <FoldCard
+          title="기록"
+          summary={history[0] ? `마지막: ${monthDay(history[0].at)} ${history[0].text}` : '아직 기록이 없어요'}
+        >
+          <ol className={styles.history} aria-label="청구 기록">
+            {history.map((h, i) => (
+              <li key={`${h.at}:${i}`}>
+                <time dateTime={h.at}>{dayTimeLabel(h.at, nowMs)}</time>
+                <span>{h.text}</span>
+              </li>
             ))}
-          </dl>
-          {EDITABLE.includes(c.status) ? (
-            <Button variant="secondary" icon={<PencilIcon />} onClick={() => navigate(`/claims/${c.id}/edit`)}>
-              내용 수정
-            </Button>
-          ) : null}
-          {REVERTIBLE.includes(c.status) ? (
-            <Button variant="secondary" onClick={() => setConfirmDraft(true)}>
-              작성 중으로 되돌리기
-            </Button>
-          ) : null}
-        </Panel>
-        <PartiesPanel key={`parties-${c.id}`} claimId={c.id} claimStatus={c.status} />
-        <TargetsPanel claim={c} />
-        <AttachmentsPanel claim={c} />
-        {c.templateReviewRequired ? (
-          <Notice tone="warning">재청구 양식이 변경됐습니다. 내용 수정에서 항목을 확인하고 저장해 주세요.</Notice>
-        ) : !template ? (
-          <Notice tone="danger">청구에 저장된 양식을 읽을 수 없습니다.</Notice>
-        ) : (
-          <>
-            {!needsSignature && LINKABLE.includes(c.status) ? (
-              <Panel title="문서 생성">
-                <Notice tone="info">이 청구서 양식에는 고객이 서명할 칸이 없어 서명 링크가 필요 없습니다.</Notice>
-                {!c.targets.length ? <Notice tone="warning">청구할 보험사를 먼저 골라 주세요.</Notice> : null}
-                <Button disabled={!c.targets.length} loading={busy} onClick={() => void advance()}>
-                  문서 생성 단계로
-                </Button>
-              </Panel>
-            ) : null}
-            {hasSigner && plan?.conflict ? (
-              <Notice tone="warning">
-                청구 내용과 청구 당사자의 동일인 지정이 다릅니다. 수익자 관계를 확인해 주세요.
-              </Notice>
-            ) : null}
-            {needsSignature ? (
-              <SignaturesPanel
-                key={c.id}
-                claim={c}
-                roles={plan && !plan.conflict ? plan.roles : []}
-                parties={partyList?.items ?? []}
-              />
-            ) : null}
-            <ClaimPdfPanel claim={c} />
-            {needsSignature && c.signMode === 'untact' && LINKABLE.includes(c.status) ? (
-              <SigningLinksPanel key={'links-' + c.id} claim={c} canUntact={canUntact} checked={!!plan} />
-            ) : null}
-          </>
-        )}
-        <NotesPanel key={c.id} claim={c} />
-        {CANCELABLE.includes(c.status) ? (
-          <Button variant="danger" onClick={() => setConfirmCancel(true)}>
-            청구 취소
-          </Button>
-        ) : null}
-        {c.status !== 'sending' ? (
-          <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-            청구 삭제
-          </Button>
-        ) : null}
+          </ol>
+        </FoldCard>
       </div>
       <Dialog
         open={confirmDelete}
@@ -303,97 +487,7 @@ export function ClaimDetail({ id }: { id: string }) {
           </>
         }
       />
-    </>
-  );
-}
-
-/** 피보험자 고객의 주민번호 13자리가 없으면 안내(보험사 원본 청구서에 필요, 2026-11-28). claims 는 customers 를 import 하지 않아 생성 훅을 쓴다 */
-function RrnNotice({ customerId }: { customerId: string }) {
-  const customer = generatedApi.useGetCustomerQuery({ id: customerId });
-  if (!customer.data || customer.data.rrnStored) return null;
-  return (
-    <Notice tone="warning">
-      피보험자 {customer.data.name}의 주민번호 13자리가 저장돼 있지 않습니다. 보험사 원본 청구서에는 뒷자리까지 전부
-      필요합니다. <Link to={`/customers/${customerId}`}>고객 정보에서 입력</Link>
-    </Notice>
-  );
-}
-
-/** 청구 대상 보험사(최대 3곳). DB가 작성 중에서만 바꾸게 한다(서명 대기·완료는 작성 중으로 되돌린 뒤) */
-function TargetsPanel({ claim }: { claim: ClaimDetail }) {
-  const [setTargets] = useSetClaimTargetsMutation();
-  const editable = claim.status === 'draft';
-  const [editing, setEditing] = useState(false);
-  const [picked, setPicked] = useState<number[]>(claim.targets.map((t) => t.insurerId));
-  const [error, setError] = useState<ReactNode>(null);
-  const [busy, setBusy] = useState(false);
-  const insurers = useListInsurersQuery({ line: claim.line }, { skip: !editing });
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await setTargets({ id: claim.id, body: { targets: picked.map((insurerId) => ({ insurerId })) } }).unwrap();
-      setEditing(false);
-    } catch (e) {
-      setError(operationError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Panel title="청구할 보험사">
-      {editing ? (
-        <>
-          <p className={page.muted}>최대 3곳까지 고를 수 있습니다.</p>
-          {editing && !insurers.data && !insurers.isError ? <p role="status">불러오는 중…</p> : null}
-          {insurers.data?.items.map((i) => (
-            <Checkbox
-              key={i.id}
-              label={i.name}
-              help={i.faxAvailable ? undefined : '접수 팩스 미확인'}
-              checked={picked.includes(i.id)}
-              disabled={!picked.includes(i.id) && picked.length >= 3}
-              onCheckedChange={(on) => setPicked((p) => (on ? [...p, i.id] : p.filter((x) => x !== i.id)))}
-            />
-          ))}
-          {insurers.data?.items.length === 0 ? <Notice>이 보험 종류에 등록된 보험사가 없습니다.</Notice> : null}
-          <div className={page.pager}>
-            <Button variant="secondary" onClick={() => setEditing(false)}>
-              취소
-            </Button>
-            <Button loading={busy} disabled={picked.length === 0} onClick={() => void save()}>
-              저장
-            </Button>
-          </div>
-        </>
-      ) : claim.targets.length === 0 ? (
-        <Notice tone="warning">아직 보험사를 고르지 않았습니다.</Notice>
-      ) : (
-        <ul className={page.list}>
-          {claim.targets.map((t) => (
-            <li key={t.seq} className={page.spread}>
-              <span>{t.insurerName ?? t.insurerId}</span>
-              <Badge>{CLAIM_TARGET_STATUS_LABELS[t.status as ClaimTargetStatus] ?? t.status}</Badge>
-            </li>
-          ))}
-        </ul>
-      )}
-      {editable && !editing ? (
-        <Button
-          variant="secondary"
-          onClick={() => (setPicked(claim.targets.map((t) => t.insurerId)), setEditing(true))}
-        >
-          보험사 고르기
-        </Button>
-      ) : REVERTIBLE.includes(claim.status) ? (
-        <p className={page.muted}>보험사를 바꾸려면 위의 ‘작성 중으로 되돌리기’를 먼저 눌러 주세요.</p>
-      ) : null}
-      {error ? (
-        <Notice role="alert" tone="danger">
-          {error}
-        </Notice>
-      ) : null}
-    </Panel>
+    </div>
   );
 }
 

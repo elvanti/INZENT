@@ -292,3 +292,50 @@
 [data-control-look='soft'] .pages {
   padding: var(--padding-24) 0;
 }
+
+/* 이름 칸(고객·청구 목록): 이름 링크 위, 한 줄 요약 아래 */
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* 줄 전체를 덮는 이름 링크보다 위에 둔다 */
+.rowAction {
+  position: relative;
+  z-index: 1;
+  text-align: right;
+}
+.rowAction > button {
+  min-width: calc(var(--unit-56) * 3 + var(--unit-8));
+}
+/* 쪽 번호는 가운데, 건수는 오른쪽. 위 선은 카드 끝까지 */
+.pagesRow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-8);
+  min-height: calc(var(--unit-64) + var(--unit-4));
+  padding: var(--padding-12) var(--padding-32);
+  border-top: var(--border-width-1) solid var(--color-border-secondary);
+}
+/* 좁으면 쪽 번호 아래 건수. 넓으면 한 줄 */
+@media (min-width: 40rem) {
+  .pagesRow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: var(--gap-12);
+    padding-block: 0;
+  }
+  .pagesRow > nav {
+    grid-column: 2;
+  }
+  .range {
+    grid-column: 3;
+    justify-self: end;
+  }
+}
+.range {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}

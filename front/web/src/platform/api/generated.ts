@@ -143,6 +143,7 @@ const injectedRtkApi = api.injectEndpoints({
           q: queryArg.q,
           line: queryArg.line,
           insurerId: queryArg.insurerId,
+          days: queryArg.days,
           sort: queryArg.sort,
           dir: queryArg.dir,
           limit: queryArg.limit,
@@ -152,6 +153,9 @@ const injectedRtkApi = api.injectEndpoints({
     }),
     createClaim: build.mutation<CreateClaimApiResponse, CreateClaimApiArg>({
       query: (queryArg) => ({ url: `/v1/claims`, method: 'POST', body: queryArg.body }),
+    }),
+    listUrgentClaims: build.query<ListUrgentClaimsApiResponse, ListUrgentClaimsApiArg>({
+      query: () => ({ url: `/v1/claims/urgent` }),
     }),
     exportClaims: build.query<ExportClaimsApiResponse, ExportClaimsApiArg>({
       query: (queryArg) => ({
@@ -1246,6 +1250,11 @@ export type ListClaimsApiResponse = /** status 200 Default Response */ {
     channel: ('self_manual' | 'popbill_fax') | null;
     createdAt: string;
     updatedAt: string;
+    attachmentCount: number;
+    signExpiresAt: string | null;
+    failedInsurerNames: string[];
+    faxResultCode: number | null;
+    failedAt: string | null;
   }[];
   total: number;
   tabCounts: {
@@ -1255,6 +1264,17 @@ export type ListClaimsApiResponse = /** status 200 Default Response */ {
     failed: number;
     completed: number;
   };
+  statusCounts: {
+    draft: number;
+    awaiting_signature: number;
+    signed: number;
+    document_ready: number;
+    sending: number;
+    sent: number;
+    partially_failed: number;
+    failed: number;
+    canceled: number;
+  };
 };
 export type ListClaimsApiArg = {
   tab?: 'all' | 'drafting' | 'untact' | 'failed' | 'completed';
@@ -1262,6 +1282,7 @@ export type ListClaimsApiArg = {
   q?: string;
   line?: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
   insurerId?: number;
+  days?: number;
   sort?: 'date' | 'name' | 'line' | 'insurer' | 'status' | 'channel';
   dir?: 'asc' | 'desc';
   limit?: number;
@@ -1346,6 +1367,39 @@ export type CreateClaimApiArg = {
     ownerUserId?: string;
   };
 };
+export type ListUrgentClaimsApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    claimNo: number;
+    line: 'non_life' | 'life' | 'pet' | 'liability' | 'dental' | 'mutual' | 'other';
+    status:
+      | 'draft'
+      | 'awaiting_signature'
+      | 'signed'
+      | 'document_ready'
+      | 'sending'
+      | 'sent'
+      | 'partially_failed'
+      | 'failed'
+      | 'canceled';
+    tab: string | null;
+    insuredName: string;
+    insuredCustomerId: string | null;
+    ownerUserId: string;
+    targetCount: number;
+    insurerNames: string[];
+    channel: ('self_manual' | 'popbill_fax') | null;
+    createdAt: string;
+    updatedAt: string;
+    attachmentCount: number;
+    signExpiresAt: string | null;
+    failedInsurerNames: string[];
+    faxResultCode: number | null;
+    failedAt: string | null;
+  }[];
+  max: number;
+};
+export type ListUrgentClaimsApiArg = void;
 export type ExportClaimsApiResponse = /** status 200 Default Response */ {
   rows: (string | number)[][];
 };
@@ -3087,6 +3141,7 @@ export type ListAttachmentsApiResponse = /** status 200 Default Response */ {
     imageMode: 'original' | 'scan';
     pageCount: number;
     uploadedBy: string;
+    createdAt: string;
   }[];
   totalPages: number;
 };
@@ -3102,6 +3157,7 @@ export type AddAttachmentApiResponse = /** status 201 Default Response */ {
     imageMode: 'original' | 'scan';
     pageCount: number;
     uploadedBy: string;
+    createdAt: string;
   }[];
   totalPages: number;
 };
@@ -3124,6 +3180,7 @@ export type ReorderAttachmentsApiResponse = /** status 200 Default Response */ {
     imageMode: 'original' | 'scan';
     pageCount: number;
     uploadedBy: string;
+    createdAt: string;
   }[];
   totalPages: number;
 };
@@ -3142,6 +3199,7 @@ export type RemoveAttachmentApiResponse = /** status 200 Default Response */ {
     imageMode: 'original' | 'scan';
     pageCount: number;
     uploadedBy: string;
+    createdAt: string;
   }[];
   totalPages: number;
 };

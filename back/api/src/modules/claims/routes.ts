@@ -12,6 +12,7 @@ import {
   claimTabStatuses,
   CLAIM_BULK_MAX,
   CLAIM_BULK_SKIP_LABELS,
+  CLAIM_STATUSES,
   CLAIM_TABS,
   type ClaimTab,
   matchesName,
@@ -166,6 +167,18 @@ const TargetOut = z.object({
   /** 대상을 정할 때 고른 그 보험사 게시 양식(원본 PDF 배치). 없으면 자체 서식 */
   formLayoutId: z.string().nullable(),
 });
+/** 목록 행에만 싣는 진행 상황(다음 할 일 안내용). 평문 칸만 읽는다 */
+const ClaimListItemOut = ClaimSummaryOut.extend({
+  /** 지우지 않은 첨부 서류 수 */
+  attachmentCount: z.number().int(),
+  /** 열린(pending·opened) 서명 링크의 만료 시각. 열린 링크가 없으면 null */
+  signExpiresAt: z.string().nullable(),
+  /** 전송에 실패한 보험사 짧은 이름(대상 순서대로) */
+  failedInsurerNames: z.array(z.string()),
+  /** 가장 최근 실패 전송의 팩스 결과 코드(팝빌)·실패 시각. 실패가 없으면 null */
+  faxResultCode: z.number().int().nullable(),
+  failedAt: z.string().nullable(),
+});
 const ClaimOut = ClaimSummaryOut.extend({
   templateId: z.uuid(),
   templateVersion: z.number().int(),
@@ -221,6 +234,28 @@ const SUMMARY =
   array(select i.short_name from app.claim_target t join ref.insurer i on i.id = t.insurer_id where t.claim_id = c.id order by t.seq) as "insurerNames",
   (${CHANNEL_OF}) as channel,
   c.created_at::text as "createdAt", c.updated_at::text as "updatedAt"`);
+type ListRow = SummaryRow & {
+  attachmentCount: number;
+  signExpiresAt: string | null;
+  failedInsurerNames: string[];
+  faxResultCode: number | null;
+  failedAt: string | null;
+};
+const LAST_FAILED = `from app.claim_transmission tr join app.claim_target t on t.id = tr.claim_target_id
+  where t.claim_id = c.id and tr.status = 'failed' order by tr.completed_at desc, tr.id desc limit 1`;
+const OPEN_LINK = `from app.signature_request r where r.claim_id = c.id and r.status in ('pending', 'opened')`;
+/** 목록 행의 진행 상황 칸(SUMMARY 뒤에 붙인다) */
+const PROGRESS =
+  sql.raw(`(select count(*)::int from app.claim_attachment a where a.claim_id = c.id and a.deleted_at is null) as "attachmentCount",
+  (select r.expires_at::text ${OPEN_LINK} order by r.expires_at desc limit 1) as "signExpiresAt",
+  array(select i.short_name from app.claim_target t join ref.insurer i on i.id = t.insurer_id
+    where t.claim_id = c.id and t.status = 'failed' order by t.seq) as "failedInsurerNames",
+  (select tr.vendor_result_code ${LAST_FAILED}) as "faxResultCode",
+  (select tr.completed_at::text ${LAST_FAILED}) as "failedAt"`);
+/** 급한 일: 전송 실패, 또는 하루 안에 끝나는(이미 끝난) 서명 링크를 기다리는 청구 */
+const URGENT_WHERE = sql.raw(`c.deleted_at is null and (c.status in ('failed', 'partially_failed')
+  or (c.status = 'awaiting_signature' and exists (select 1 ${OPEN_LINK} and r.expires_at < now() + interval '1 day')))`);
+const URGENT_MAX = 10;
 /** 엑셀 한 번에 내보낼 최대 건수(넘으면 최근 것부터) */
 const EXPORT_MAX = 5000;
 const CLAIM_BULK_SKIP_REASONS = Object.keys(CLAIM_BULK_SKIP_LABELS) as [ClaimBulkSkipReason, ...ClaimBulkSkipReason[]];
@@ -253,6 +288,8 @@ const summaryOut = (r: SummaryRow) => ({
   createdAt: new Date(r.createdAt).toISOString(),
   updatedAt: new Date(r.updatedAt).toISOString(),
 });
+const iso = (v: string | null) => (v === null ? null : new Date(v).toISOString());
+const listOut = (r: ListRow) => ({ ...summaryOut(r), signExpiresAt: iso(r.signExpiresAt), failedAt: iso(r.failedAt) });
 
 async function loadClaim(tx: Tx, id: string) {
   const c = rowsOf<
@@ -459,6 +496,8 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             q: z.string().trim().max(50).optional(),
             line: z.enum(LINES).optional(),
             insurerId: z.coerce.number().int().positive().optional(),
+            /** 청구일: 최근 며칠 안에 만든 청구만 */
+            days: z.coerce.number().int().min(1).max(366).optional(),
             sort: z.enum(CLAIM_SORTS).default('date'),
             dir: z.enum(['asc', 'desc']).default('desc'),
             limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -466,11 +505,18 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           }),
           response: {
             200: z.object({
-              items: z.array(ClaimSummaryOut),
+              items: z.array(ClaimListItemOut),
               total: z.number().int(),
-              /** 탭 말고 다른 조건(검색·업권·보험사·고객)을 적용한 탭별 건수 */
+              /** 탭 말고 다른 조건(검색·업권·보험사·고객·청구일)을 적용한 탭별 건수 */
               tabCounts: z.object(
                 Object.fromEntries(CLAIM_TABS.map((t) => [t, z.number().int()])) as Record<ClaimTab, z.ZodNumber>,
+              ),
+              /** tabCounts 와 같은 조건의 상태별 건수(탭에 없는 전송 중·취소를 보이려고) */
+              statusCounts: z.object(
+                Object.fromEntries(CLAIM_STATUSES.map((s) => [s, z.number().int()])) as Record<
+                  ClaimStatus,
+                  z.ZodNumber
+                >,
               ),
             }),
           },
@@ -478,12 +524,13 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
       },
       async (req) => {
         permit(req, 'claim.read', now());
-        const { tab, customerId, q, line, insurerId, sort, dir, limit, offset } = req.query;
+        const { tab, customerId, q, line, insurerId, days, sort, dir, limit, offset } = req.query;
         // 필터·페이지는 SQL 로(조직 청구 전체를 읽지 않는다). 탭→상태 표는 shared 하나
         const base = sql`c.deleted_at is null
           ${customerId ? sql`and c.insured_customer_id = ${customerId}` : sql``}
           ${line ? sql`and c.line = ${line}::app.insurance_line` : sql``}
-          ${insurerId ? sql`and exists (select 1 from app.claim_target t where t.claim_id = c.id and t.insurer_id = ${insurerId})` : sql``}`;
+          ${insurerId ? sql`and exists (select 1 from app.claim_target t where t.claim_id = c.id and t.insurer_id = ${insurerId})` : sql``}
+          ${days ? sql`and c.created_at >= now() - make_interval(days => ${days}::int)` : sql``}`;
         const inTab =
           tab === 'all'
             ? sql``
@@ -495,27 +542,29 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
           `${SORT_KEYS[sort]} ${dir}${sort === 'date' ? '' : `, c.created_at ${dir}`}, c.id ${dir}`,
         );
         const countsOf = (statuses: { status: ClaimStatus; n: number }[]) => {
-          const counts = Object.fromEntries(CLAIM_TABS.map((t) => [t, 0])) as Record<ClaimTab, number>;
+          const tabCounts = Object.fromEntries(CLAIM_TABS.map((t) => [t, 0])) as Record<ClaimTab, number>;
+          const statusCounts = Object.fromEntries(CLAIM_STATUSES.map((s) => [s, 0])) as Record<ClaimStatus, number>;
           for (const { status, n } of statuses) {
-            counts.all += n;
+            tabCounts.all += n;
+            statusCounts[status] += n;
             const t = claimTabOf(status);
-            if (t) counts[t] += n;
+            if (t) tabCounts[t] += n;
           }
-          return counts;
+          return { tabCounts, statusCounts };
         };
         return run(req, async (tx) => {
           if (!q) {
-            const rows = rowsOf<SummaryRow>(
-              await tx.execute(sql`select ${SUMMARY} from app.claim c where ${base} ${inTab}
+            const rows = rowsOf<ListRow>(
+              await tx.execute(sql`select ${SUMMARY}, ${PROGRESS} from app.claim c where ${base} ${inTab}
                 order by ${order} limit ${limit} offset ${offset}`),
             );
-            const tabCounts = countsOf(
+            const counts = countsOf(
               rowsOf<{ status: ClaimStatus; n: number }>(
                 await tx.execute(sql`select c.status::text as status, count(*)::int as n from app.claim c
                   where ${base} group by c.status`),
               ),
             );
-            return { items: rows.map(summaryOut), total: tabCounts[tab], tabCounts };
+            return { items: rows.map(listOut), total: counts.tabCounts[tab], ...counts };
           }
           // 이름 검색은 초성·부분을 지원하는 shared 규칙이라 SQL 로 옮길 수 없다(고객 검색과 같은 방식):
           // 조건에 맞는 id·이름·상태만 정렬해 읽고 거른 뒤 그 페이지 행만 가져온다
@@ -523,13 +572,13 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             await tx.execute(sql`select c.id, c.insured_name as name, c.status::text as status from app.claim c
               where ${base} order by ${order}`),
           ).filter((r) => matchesName(r.name, q));
-          const tabCounts = countsOf(light.map((r) => ({ status: r.status, n: 1 })));
+          const counts = countsOf(light.map((r) => ({ status: r.status, n: 1 })));
           const inThisTab = tab === 'all' ? light : light.filter((r) => claimTabOf(r.status) === tab);
           const ids = inThisTab.slice(offset, offset + limit).map((r) => r.id);
           const rows = ids.length
-            ? rowsOf<SummaryRow>(
+            ? rowsOf<ListRow>(
                 await tx.execute(
-                  sql`select ${SUMMARY} from app.claim c where c.id in (${sql.join(
+                  sql`select ${SUMMARY}, ${PROGRESS} from app.claim c where c.id in (${sql.join(
                     ids.map((id) => sql`${id}`),
                     sql`, `,
                   )})`,
@@ -538,9 +587,35 @@ export function claimRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             : [];
           const byId = new Map(rows.map((r) => [r.id, r]));
           // 두 조회 사이에 지워진 행은 빠진다
-          const items = ids.flatMap((id) => (byId.has(id) ? [summaryOut(byId.get(id)!)] : []));
-          return { items, total: inThisTab.length, tabCounts };
+          const items = ids.flatMap((id) => (byId.has(id) ? [listOut(byId.get(id)!)] : []));
+          return { items, total: inThisTab.length, ...counts };
         });
+      },
+    );
+
+    // 급한 일(목록 위 카드): 전송 실패(최근 실패 순) 다음 곧 끝나는 서명 링크(먼저 끝나는 순). 볼 수 있는 청구만(RLS)
+    app.get(
+      '/claims/urgent',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'listUrgentClaims',
+          tags: ['claims'],
+          response: { 200: z.object({ items: z.array(ClaimListItemOut), max: z.number().int() }) },
+        },
+      },
+      async (req) => {
+        permit(req, 'claim.read', now());
+        const rows = await run(req, async (tx) =>
+          rowsOf<ListRow>(
+            await tx.execute(sql`select ${SUMMARY}, ${PROGRESS} from app.claim c where ${URGENT_WHERE}
+              order by (c.status in ('failed', 'partially_failed')) desc,
+                (select tr.completed_at ${sql.raw(LAST_FAILED)}) desc nulls last,
+                (select r.expires_at ${sql.raw(OPEN_LINK)} order by r.expires_at desc limit 1), c.id
+              limit ${URGENT_MAX}`),
+          ),
+        );
+        return { items: rows.map(listOut), max: URGENT_MAX };
       },
     );
 

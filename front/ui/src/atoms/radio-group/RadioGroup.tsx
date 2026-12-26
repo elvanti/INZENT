@@ -7,6 +7,8 @@ export interface RadioOption {
   label: ReactNode;
   /** 라벨 아래 설명(카드 모양에서 쓴다). 고르기의 이름이 아니라 설명으로 읽힌다 */
   description?: ReactNode;
+  /** 카드 모양에서 왼쪽 그림(시안 08 청구 상세 서명 방식). 있으면 동그라미는 오른쪽 끝으로 간다 */
+  icon?: ReactNode;
   disabled?: boolean;
 }
 export interface RadioGroupProps {
@@ -56,8 +58,14 @@ export const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(function R
             key={o.value}
             className={styles.row}
             data-variant={variant}
+            data-icon={o.icon ? '' : undefined}
             data-disabled={o.disabled || disabled ? '' : undefined}
           >
+            {o.icon ? (
+              <span className={styles.icon} aria-hidden="true">
+                {o.icon}
+              </span>
+            ) : null}
             <RRadio.Item
               value={o.value}
               disabled={o.disabled}

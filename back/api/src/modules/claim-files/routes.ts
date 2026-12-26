@@ -47,6 +47,8 @@ const AttachmentOut = z.object({
   imageMode: z.enum(CLAIM_ATTACHMENT_IMAGE_MODES),
   pageCount: z.number().int(),
   uploadedBy: z.string(),
+  /** 올린 시각(청구 상세의 기록) */
+  createdAt: z.string(),
 });
 const SignatureOut = z.object({
   id: z.uuid(),
@@ -61,8 +63,9 @@ const SignatureOut = z.object({
 async function listAttachments(tx: Tx, claimId: string) {
   return rowsOf<z.infer<typeof AttachmentOut>>(
     await tx.execute(sql`select id, file_id as "fileId", kind, page_order as "pageOrder", image_mode as "imageMode", page_count as "pageCount",
-                                uploaded_by as "uploadedBy" from app.claim_attachment where claim_id = ${claimId} and deleted_at is null order by page_order`),
-  );
+                                uploaded_by as "uploadedBy", created_at as "createdAt" from app.claim_attachment
+                         where claim_id = ${claimId} and deleted_at is null order by page_order`),
+  ).map((a) => ({ ...a, createdAt: new Date(a.createdAt).toISOString() }));
 }
 
 /** 지금 청구로 만든 대면 서명 미리보기 글의 SHA-256(hex). 서명 화면이 같은 글을 해시해 보낸다 */

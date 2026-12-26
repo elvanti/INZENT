@@ -56,6 +56,19 @@ const FAX_RESULT: Record<number, string> = {
 export function faxResultText(code: number | null): string {
   return (code !== null && FAX_RESULT[code]) || '팩스 전송에 실패했습니다';
 }
+/** 목록 한 줄용 짧은 안내(시안 08 청구 목록 '팩스가 응답하지 않았어요'). 모르는 코드는 null(보험사 이름으로 안내) */
+const FAX_RESULT_SHORT: Record<number, string> = {
+  503: '팩스가 통화 중이었어요',
+  504: '팩스 번호가 잘못됐어요',
+  505: '팩스가 응답하지 않았어요',
+  507: '팩스가 수신을 거부했어요',
+  508: '통신망이 혼잡했어요',
+  513: '없는 팩스 번호예요',
+  516: '팩스 기기가 아닌 번호예요',
+};
+export function faxResultShort(code: number | null): string | null {
+  return (code !== null && FAX_RESULT_SHORT[code]) || null;
+}
 
 /**
  * 팩스 키 미등록 안내. 개인(solo)은 본인이, 조직(org)은 대표·관리자가 등록한다(같은 설정 화면, 테넌트 단위 키).

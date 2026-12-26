@@ -16,7 +16,8 @@ type Notes = ReturnType<typeof notesOf>;
 const same = (a: Notes, b: Notes) => a.memo === b.memo && a.amount === b.amount && a.paidAt === b.paidAt;
 
 /** 메모(상태 무관)·지급액(보낸 뒤, FN-064). 서명이 덮는 내용이 아니라 저장해도 서명은 그대로다 */
-export function NotesPanel({ claim }: { claim: ClaimDetail }) {
+/** plain: 접었다 펴는 카드(청구 상세의 메모) 안에 넣을 때 제목·테두리 없이 */
+export function NotesPanel({ claim, plain = false }: { claim: ClaimDetail; plain?: boolean }) {
   const toast = useToast();
   const [setNotes, { isLoading }] = useSetClaimNotesMutation();
   const payable = PAYABLE.includes(claim.status);
@@ -69,7 +70,14 @@ export function NotesPanel({ claim }: { claim: ClaimDetail }) {
   };
 
   return (
-    <Panel as="form" title="메모·지급" onSubmit={(e) => void save(e)} noValidate>
+    <Panel
+      as="form"
+      title={plain ? undefined : '메모·지급'}
+      aria-label={plain ? '메모·지급' : undefined}
+      plain={plain}
+      onSubmit={(e) => void save(e)}
+      noValidate
+    >
       {/* 저장 중 바꾼 입력은 응답이 덮으므로 잠근다 */}
       <Panel as="div" inert={isLoading} data-testid="notes-inputs">
         <Textarea

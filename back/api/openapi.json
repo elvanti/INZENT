@@ -2803,6 +2803,16 @@
           },
           {
             "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 366
+            },
+            "in": "query",
+            "name": "days",
+            "required": false
+          },
+          {
+            "schema": {
               "default": "date",
               "type": "string",
               "enum": ["date", "name", "line", "insurer", "status", "channel"]
@@ -2935,6 +2945,35 @@
                           },
                           "updatedAt": {
                             "type": "string"
+                          },
+                          "attachmentCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "signExpiresAt": {
+                            "type": ["string", "null"]
+                          },
+                          "failedInsurerNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "faxResultCode": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "failedAt": {
+                            "type": ["string", "null"]
                           }
                         },
                         "required": [
@@ -2950,7 +2989,12 @@
                           "insurerNames",
                           "channel",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "attachmentCount",
+                          "signExpiresAt",
+                          "failedInsurerNames",
+                          "faxResultCode",
+                          "failedAt"
                         ],
                         "additionalProperties": false
                       }
@@ -2991,9 +3035,71 @@
                       },
                       "required": ["all", "drafting", "untact", "failed", "completed"],
                       "additionalProperties": false
+                    },
+                    "statusCounts": {
+                      "type": "object",
+                      "properties": {
+                        "draft": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "awaiting_signature": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "signed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "document_ready": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "sending": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "sent": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "partially_failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "canceled": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "draft",
+                        "awaiting_signature",
+                        "signed",
+                        "document_ready",
+                        "sending",
+                        "sent",
+                        "partially_failed",
+                        "failed",
+                        "canceled"
+                      ],
+                      "additionalProperties": false
                     }
                   },
-                  "required": ["items", "total", "tabCounts"],
+                  "required": ["items", "total", "tabCounts", "statusCounts"],
                   "additionalProperties": false
                 }
               }
@@ -3391,6 +3497,170 @@
                     "version",
                     "targets"
                   ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/claims/urgent": {
+      "get": {
+        "operationId": "listUrgentClaims",
+        "tags": ["claims"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "claimNo": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "line": {
+                            "type": "string",
+                            "enum": ["non_life", "life", "pet", "liability", "dental", "mutual", "other"]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "awaiting_signature",
+                              "signed",
+                              "document_ready",
+                              "sending",
+                              "sent",
+                              "partially_failed",
+                              "failed",
+                              "canceled"
+                            ]
+                          },
+                          "tab": {
+                            "type": ["string", "null"]
+                          },
+                          "insuredName": {
+                            "type": "string"
+                          },
+                          "insuredCustomerId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "ownerUserId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "targetCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "insurerNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["self_manual", "popbill_fax"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          },
+                          "attachmentCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "signExpiresAt": {
+                            "type": ["string", "null"]
+                          },
+                          "failedInsurerNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "faxResultCode": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "failedAt": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "claimNo",
+                          "line",
+                          "status",
+                          "tab",
+                          "insuredName",
+                          "insuredCustomerId",
+                          "ownerUserId",
+                          "targetCount",
+                          "insurerNames",
+                          "channel",
+                          "createdAt",
+                          "updatedAt",
+                          "attachmentCount",
+                          "signExpiresAt",
+                          "failedInsurerNames",
+                          "faxResultCode",
+                          "failedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["items", "max"],
                   "additionalProperties": false
                 }
               }
@@ -12746,9 +13016,21 @@
                           },
                           "uploadedBy": {
                             "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
                           }
                         },
-                        "required": ["id", "fileId", "kind", "pageOrder", "imageMode", "pageCount", "uploadedBy"],
+                        "required": [
+                          "id",
+                          "fileId",
+                          "kind",
+                          "pageOrder",
+                          "imageMode",
+                          "pageCount",
+                          "uploadedBy",
+                          "createdAt"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -12863,9 +13145,21 @@
                           },
                           "uploadedBy": {
                             "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
                           }
                         },
-                        "required": ["id", "fileId", "kind", "pageOrder", "imageMode", "pageCount", "uploadedBy"],
+                        "required": [
+                          "id",
+                          "fileId",
+                          "kind",
+                          "pageOrder",
+                          "imageMode",
+                          "pageCount",
+                          "uploadedBy",
+                          "createdAt"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -12966,9 +13260,21 @@
                           },
                           "uploadedBy": {
                             "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
                           }
                         },
-                        "required": ["id", "fileId", "kind", "pageOrder", "imageMode", "pageCount", "uploadedBy"],
+                        "required": [
+                          "id",
+                          "fileId",
+                          "kind",
+                          "pageOrder",
+                          "imageMode",
+                          "pageCount",
+                          "uploadedBy",
+                          "createdAt"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -13056,9 +13362,21 @@
                           },
                           "uploadedBy": {
                             "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
                           }
                         },
-                        "required": ["id", "fileId", "kind", "pageOrder", "imageMode", "pageCount", "uploadedBy"],
+                        "required": [
+                          "id",
+                          "fileId",
+                          "kind",
+                          "pageOrder",
+                          "imageMode",
+                          "pageCount",
+                          "uploadedBy",
+                          "createdAt"
+                        ],
                         "additionalProperties": false
                       }
                     },

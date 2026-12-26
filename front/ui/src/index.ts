@@ -16,6 +16,8 @@ export { Dialog, type DialogProps } from './molecules/dialog';
 export { TOAST_DURATION, TOAST_MAX, ToastProvider, useToast, type ToastInput } from './molecules/toast';
 export type { Tone } from './atoms/icons';
 export {
+  CalendarIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -38,6 +40,7 @@ export {
   SendIcon,
   TrashIcon,
   UploadIcon,
+  UsersIcon,
 } from './atoms/icons';
 export { AppShell, AppSidebar, Topbar, navItems, visibleNavItems } from './templates/app-shell';
 export type { AppShellProps, AppSidebarProps, TopbarProps, NavItem, NavGroup, RenderLink } from './templates/app-shell';
@@ -50,6 +53,7 @@ export { StatusBadge, type StatusTone } from './atoms/status-badge';
 export { ToggleBadgeGroup, type ToggleBadgeOption } from './molecules/toggle-badge-group';
 export { Tabs, type TabItem } from './molecules/tabs';
 export { InlineNotice, type InlineNoticeTone } from './molecules/inline-notice';
+export { Menu, type MenuItem, type MenuProps } from './molecules/menu';
 export { EmptyState } from './molecules/empty-state';
 export { Pagination, type PaginationProps } from './molecules/pagination';
 export { DescriptionList, type DescriptionItem } from './molecules/description-list';

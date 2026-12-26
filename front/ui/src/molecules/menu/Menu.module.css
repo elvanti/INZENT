@@ -1,0 +1,50 @@
+.root {
+  position: relative;
+  display: inline-flex;
+}
+/* 단추 오른쪽 끝에 맞춰 아래로 */
+.list {
+  position: absolute;
+  top: calc(100% + var(--gap-8));
+  right: 0;
+  z-index: var(--z-index-popover);
+  min-width: calc(var(--unit-64) * 3);
+  margin: 0;
+  padding: var(--padding-8);
+  list-style: none;
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-12);
+  box-shadow: var(--elevation-shadow-16);
+}
+.item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--size-tap-min);
+  padding: 0 var(--padding-16);
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-primary);
+  text-align: left;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-8);
+  cursor: pointer;
+}
+.item[data-tone='danger'] {
+  color: var(--color-text-danger);
+}
+.item:disabled {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  .item:not(:disabled):hover {
+    background: var(--color-bg-secondary);
+  }
+}
+.item:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
