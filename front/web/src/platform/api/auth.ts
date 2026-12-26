@@ -40,7 +40,7 @@ export interface DeviceInfo {
 }
 export type LoginResponse = TokenResponse | { mfaRequired: true; mfaToken: string };
 /** 소셜 로그인 업체(서버 adapters/oauth OAUTH_PROVIDERS) */
-export type OAuthProvider = 'naver' | 'kakao' | 'google';
+export type OAuthProvider = 'naver' | 'kakao' | 'google' | 'apple';
 /** 연동이 없으면 가입 화면을 채울 정보. emailTaken 이면 그 이메일 계정으로 로그인한 뒤 연동하게 안내한다 */
 export interface OAuthSignupInfo {
   signupRequired: true;

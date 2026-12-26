@@ -3,6 +3,7 @@ import { statSync } from 'node:fs';
 import { readSecretFiles } from '@yuzu/server-core';
 import { BlockList, isIP } from 'node:net';
 import { z } from 'zod';
+import { parseApplePrivateKey } from './adapters/oauth/providers.js';
 
 const b64Key = (min: number) =>
   z
@@ -202,6 +203,18 @@ const Env = z
     BZ_OAUTH_GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     BZ_OAUTH_GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     /**
+     * Apple 로그인(0090). 넷 다 주거나 넷 다 비운다. CLIENT_ID 는 Services ID, PRIVATE_KEY 는 Sign in with Apple 키(.p8 PEM,
+     * 한 줄이면 줄바꿈을 \\n 으로). 돌아올 주소(Return URL)는 <BZ_WEB_BASE_URL>/v1/auth/oauth/apple/callback 로 등록한다
+     */
+    BZ_OAUTH_APPLE_CLIENT_ID: z.string().min(1).optional(),
+    BZ_OAUTH_APPLE_TEAM_ID: z.string().min(1).optional(),
+    BZ_OAUTH_APPLE_KEY_ID: z.string().min(1).optional(),
+    BZ_OAUTH_APPLE_PRIVATE_KEY: z
+      .string()
+      .min(1)
+      .refine((v) => parseApplePrivateKey(v) !== null, 'P-256 개인 키(PKCS#8 PEM)')
+      .optional(),
+    /**
      * 상담 일정 알림(웹 푸시, 0080). VAPID 키 한 쌍(base64url, 공개 65바이트·비밀 32바이트)과 연락처(mailto: 또는 https:).
      * 셋 다 주거나 셋 다 비운다. 비우면 알림만 꺼진다. 키를 바꾸면 브라우저 구독이 모두 무효가 되어 다시 켜야 한다
      */
@@ -379,6 +392,18 @@ const Env = z
           path: [`BZ_OAUTH_${p}_CLIENT_ID`],
           message: `BZ_OAUTH_${p}_CLIENT_ID·BZ_OAUTH_${p}_CLIENT_SECRET 는 둘 다 주거나 둘 다 비운다`,
         });
+    const apple = [
+      e.BZ_OAUTH_APPLE_CLIENT_ID,
+      e.BZ_OAUTH_APPLE_TEAM_ID,
+      e.BZ_OAUTH_APPLE_KEY_ID,
+      e.BZ_OAUTH_APPLE_PRIVATE_KEY,
+    ];
+    if (apple.some(Boolean) && !apple.every(Boolean))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BZ_OAUTH_APPLE_CLIENT_ID'],
+        message: 'BZ_OAUTH_APPLE_CLIENT_ID·TEAM_ID·KEY_ID·PRIVATE_KEY 는 넷 다 주거나 넷 다 비운다',
+      });
     if (e.BZ_DEV_SEED === '1' && e.BZ_DEV_PGLITE !== '1')
       ctx.addIssue({
         code: 'custom',
@@ -416,6 +441,7 @@ const SECRET_KEYS = [
   'BZ_OAUTH_NAVER_CLIENT_SECRET',
   'BZ_OAUTH_KAKAO_CLIENT_SECRET',
   'BZ_OAUTH_GOOGLE_CLIENT_SECRET',
+  'BZ_OAUTH_APPLE_PRIVATE_KEY',
 ] as const;
 
 /** api 가 읽는 env 이름 전부(스키마 + 비밀 `_FILE` + 거부용 마이그레이터). tooling/compose 검사가 compose env 키와 대조한다 */

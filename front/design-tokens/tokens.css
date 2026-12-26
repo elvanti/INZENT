@@ -82,6 +82,10 @@
   --color-transparent-red-16: rgba(240, 68, 56, 0.16);
   --color-transparent-teal-14: rgba(60, 200, 200, 0.14);
   --color-transparent-white-16: rgba(255, 255, 255, 0.16);
+  --color-social-kakao: #FEE500;
+  --color-social-naver: #03C75A;
+  --color-social-google-border: #747775;
+  --color-social-google-text: #1F1F1F;
   --unit-0: 0px;
   --unit-1: 1px;
   --unit-2: 2px;
@@ -238,6 +242,10 @@
   --color-bg-selected: var(--color-blue-50);
   --color-bg-brand: var(--color-blue-700);
   --color-bg-brand-selected: var(--color-transparent-white-16);
+  --color-bg-social-kakao: var(--color-social-kakao);
+  --color-bg-social-naver: var(--color-social-naver);
+  --color-bg-social-google: var(--color-base-white);
+  --color-bg-social-apple: var(--color-base-black);
   --color-text-primary: var(--color-gray-900);
   --color-text-secondary: var(--color-gray-700);
   --color-text-disabled: var(--color-gray-500);
@@ -265,6 +273,9 @@
   --color-text-inverse: var(--color-base-white);
   --color-text-on-brand-secondary: var(--color-blue-100);
   --color-text-on-brand-tertiary: var(--color-blue-200);
+  --color-text-on-social-kakao: var(--color-base-black);
+  --color-text-on-social-google: var(--color-social-google-text);
+  --color-text-on-social-dark: var(--color-base-white);
   --color-border-secondary: var(--color-gray-200);
   --color-border-tertiary: var(--color-gray-100);
   --color-border-primary: var(--color-gray-500);
@@ -290,6 +301,7 @@
   --color-border-accent: var(--color-teal-700);
   --color-border-focus: var(--color-blue-500);
   --color-border-on-brand: var(--color-blue-400);
+  --color-border-social-google: var(--color-social-google-border);
   --color-icon-primary: var(--color-gray-900);
   --color-icon-secondary: var(--color-gray-600);
   --color-icon-tertiary: var(--color-gray-500);
@@ -352,6 +364,10 @@
   --color-bg-selected: var(--color-transparent-blue-16);
   --color-bg-brand: var(--color-blue-700);
   --color-bg-brand-selected: var(--color-transparent-white-16);
+  --color-bg-social-kakao: var(--color-social-kakao);
+  --color-bg-social-naver: var(--color-social-naver);
+  --color-bg-social-google: var(--color-base-white);
+  --color-bg-social-apple: var(--color-base-black);
   --color-text-primary: var(--color-gray-50);
   --color-text-secondary: var(--color-gray-300);
   --color-text-disabled: var(--color-gray-500);
@@ -379,6 +395,9 @@
   --color-text-inverse: var(--color-gray-900);
   --color-text-on-brand-secondary: var(--color-blue-100);
   --color-text-on-brand-tertiary: var(--color-blue-200);
+  --color-text-on-social-kakao: var(--color-base-black);
+  --color-text-on-social-google: var(--color-social-google-text);
+  --color-text-on-social-dark: var(--color-base-white);
   --color-border-secondary: var(--color-neutral-700);
   --color-border-tertiary: var(--color-neutral-800);
   --color-border-primary: var(--color-gray-500);
@@ -404,6 +423,7 @@
   --color-border-accent: var(--color-teal-400);
   --color-border-focus: var(--color-blue-400);
   --color-border-on-brand: var(--color-blue-400);
+  --color-border-social-google: var(--color-social-google-border);
   --color-icon-primary: var(--color-gray-50);
   --color-icon-secondary: var(--color-gray-400);
   --color-icon-tertiary: var(--color-gray-500);

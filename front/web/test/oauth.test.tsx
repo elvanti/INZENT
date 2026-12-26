@@ -35,10 +35,19 @@ describe('로그인 화면의 소셜 버튼', () => {
     });
     renderApp('/login', { from: '/claims' });
     fireEvent.click(await screen.findByRole('button', { name: '네이버로 로그인' }));
-    expect(screen.queryByRole('button', { name: /구글/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://idp.example.test/authorize?state=s'));
     expect(JSON.parse(sessionStorage.getItem('bz.oauth')!)).toEqual({ provider: 'naver', intent: 'login', from: '/claims' });
     expect(api.calls.some((c) => c.key === 'POST /v1/auth/oauth/naver/start')).toBe(true);
+  });
+
+  it('시안 순서(카카오·네이버·Google·Apple)로 켜진 업체만, 가름줄은 "또는 간편 로그인"', async () => {
+    fakeApi({ 'GET /v1/auth/oauth/providers': () => [200, { providers: ['naver', 'kakao', 'google', 'apple'] }] });
+    renderApp('/login');
+    await screen.findByRole('button', { name: 'Apple로 로그인' });
+    const names = screen.getAllByRole('button').map((b) => b.textContent).filter((t) => t?.endsWith('로 로그인'));
+    expect(names).toEqual(['카카오로 로그인', '네이버로 로그인', 'Google로 로그인', 'Apple로 로그인']);
+    expect(screen.getByText('또는 간편 로그인')).toBeTruthy();
   });
 
   it('최근에 쓴 방법에 "최근 사용"을 붙인다(이 브라우저 기준)', async () => {
@@ -68,12 +77,28 @@ describe('로그인 화면의 소셜 버튼', () => {
     fakeApi({});
     renderApp('/login');
     expect(screen.getByRole('button', { name: '로그인' })).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText('또는')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('또는 간편 로그인')).toBeNull());
   });
 });
 
 describe('업체에서 돌아온 뒤', () => {
   const back = '/auth/callback/naver?code=c1&state=s1';
+
+  it('Apple: API 중계가 넘긴 주소(/auth/callback/apple?code&state)에서 다른 업체와 같이 마친다', async () => {
+    const api = fakeApi({ ...home, 'POST /v1/auth/oauth/apple/login': () => [200, { accessToken: 'a1', expiresIn: 600 }] });
+    pending({ provider: 'apple', intent: 'login', from: '/' });
+    renderApp('/auth/callback/apple?code=c1&state=s1');
+    expect(await screen.findByRole('heading', { name: /^안녕하세요/ })).toBeTruthy();
+    expect(api.calls.find((c) => c.key === 'POST /v1/auth/oauth/apple/login')!.body).toEqual({ code: 'c1', state: 's1' });
+    expect(localStorage.getItem('bz.lastLogin')).toBe('apple');
+  });
+
+  it('Apple 에서 취소하면(중계가 error=denied 로 넘김) 취소 안내', async () => {
+    fakeApi({});
+    pending({ provider: 'apple', intent: 'login' });
+    renderApp('/auth/callback/apple?error=denied');
+    expect((await screen.findByRole('alert')).textContent).toContain('Apple 로그인을 취소했습니다.');
+  });
 
   it('연동된 계정이면 로그인하고 가려던 곳으로, 최근 사용은 그 업체', async () => {
     const api = fakeApi({ ...home, 'POST /v1/auth/oauth/naver/login': () => [200, { accessToken: 'a1', expiresIn: 600 }] });
@@ -96,8 +121,7 @@ describe('업체에서 돌아온 뒤', () => {
     pending({ provider: 'naver', intent: 'login' });
     renderApp(back);
     expect(await screen.findByRole('heading', { name: '2단계 인증' })).toBeTruthy();
-    type(/^인증 코드/, '123456');
-    fireEvent.click(screen.getByRole('button', { name: '확인' }));
+    fireEvent.change(screen.getByLabelText('인증 코드 1번째 자리'), { target: { value: '123456' } });
     expect(await screen.findByRole('heading', { name: /^안녕하세요/ })).toBeTruthy();
     expect(api.calls.find((c) => c.key === 'POST /v1/auth/login/mfa')!.body).toEqual({ mfaToken: 'm1', code: '123456' });
     expect(localStorage.getItem('bz.lastLogin')).toBe('naver');
@@ -121,7 +145,7 @@ describe('업체에서 돌아온 뒤', () => {
     expect(screen.queryByRole('button', { name: '네이버로 가입' })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /개인으로 시작/ }));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
-    expect(await screen.findByRole('heading', { name: '계정' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '계정 정보' })).toBeTruthy();
     expect((screen.getByLabelText('이름 (필수)') as HTMLInputElement).value).toBe('소셜가입');
     expect((screen.getByLabelText('이메일 (필수)') as HTMLInputElement).value).toBe('social@example.test');
     type(/^비밀번호 \(필수\)/, 'correct horse battery');

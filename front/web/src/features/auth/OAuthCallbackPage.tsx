@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { AuthCard, Notice } from '@yuzu/ui';
+import { AuthSplit, Notice } from '@yuzu/ui';
 import page from '@yuzu/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { clearPendingOAuth, readPendingOAuth, rememberLoginMethod } from './browser';
@@ -81,7 +81,7 @@ export function OAuthCallbackPage() {
   }, [status, provider, location.search, token, navigate, finish]);
 
   return (
-    <AuthCard title="소셜 로그인">
+    <AuthSplit title="소셜 로그인">
       {error ? (
         <div className={page.form}>
           <Notice role="alert" tone="danger">
@@ -94,6 +94,6 @@ export function OAuthCallbackPage() {
           계정을 확인하는 중…
         </p>
       )}
-    </AuthCard>
+    </AuthSplit>
   );
 }

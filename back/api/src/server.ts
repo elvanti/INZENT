@@ -2,7 +2,13 @@
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
 import { CODEF_PUBLIC_KEY, codefPublicKeySpki, HttpCodefClient } from './adapters/codef/client.js';
 import { WebPushSender } from './adapters/web-push/sender.js';
-import { HttpOAuthProvider, OAUTH_PROVIDERS } from './adapters/oauth/providers.js';
+import {
+  AppleOAuthProvider,
+  HttpOAuthProvider,
+  OAUTH_PROVIDERS,
+  type OAuthProvider,
+  type OAuthProviderId,
+} from './adapters/oauth/providers.js';
 import { startReminderLoop } from './modules/push/index.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -235,7 +241,14 @@ export async function startServer(c: Config): Promise<Server> {
       : undefined;
   // 소셜 로그인: 키가 있는 업체만(config 가 ID·비밀 둘 다 또는 없음을 보장한다)
   const oauth = Object.fromEntries(
-    OAUTH_PROVIDERS.flatMap((p) => {
+    OAUTH_PROVIDERS.flatMap((p): [OAuthProviderId, OAuthProvider][] => {
+      if (p === 'apple') {
+        const { BZ_OAUTH_APPLE_CLIENT_ID: clientId, BZ_OAUTH_APPLE_TEAM_ID: teamId } = c;
+        const { BZ_OAUTH_APPLE_KEY_ID: keyId, BZ_OAUTH_APPLE_PRIVATE_KEY: privateKey } = c;
+        return clientId && teamId && keyId && privateKey
+          ? [[p, new AppleOAuthProvider({ clientId, teamId, keyId, privateKey })]]
+          : [];
+      }
       const k = p.toUpperCase() as 'NAVER' | 'KAKAO' | 'GOOGLE';
       const clientId = c[`BZ_OAUTH_${k}_CLIENT_ID`];
       const clientSecret = c[`BZ_OAUTH_${k}_CLIENT_SECRET`];

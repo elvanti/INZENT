@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
-import { AuthCard, Button, Notice, Stepper } from '@yuzu/ui';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { AuthSplit, Button, CircleCheckIcon, Notice, Stepper } from '@yuzu/ui';
 import { normalizeJoinCode } from '@yuzu/shared';
-import page from '@yuzu/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { SocialLogin } from './components/SocialLogin';
 import { rememberLoginMethod } from './browser';
@@ -17,7 +16,9 @@ import {
   STEP_LABELS,
   stepErrors,
   stepForError,
+  stepNote,
   stepsFor,
+  stepTitle,
   type SignupDraft,
   type StepId,
 } from './model/signupWizard';
@@ -34,6 +35,7 @@ export function SignupPage() {
   const authed = useAppSelector(selectIsAuthenticated);
   // 초대 링크 등에서 넘어왔으면 가입 후 그곳으로(초대 수락 화면이 그 조직으로 전환)
   const location = useLocation();
+  const navigate = useNavigate();
   const from = (location.state as { from?: string } | null)?.from;
   // 소셜 로그인에서 연동된 계정이 없어 넘어왔으면 업체가 알려 준 이름·이메일로 채우고, 가입하면 그 소셜 계정을 붙인다
   const oauth = (location.state as { oauth?: OAuthSignupState } | null)?.oauth;
@@ -77,6 +79,11 @@ export function SignupPage() {
     setStep(s);
   };
   const isFirst = steps.indexOf(step) === 0;
+  // 진행 표시는 완료 화면을 빼고 센다(시안: 가입 방법 · 조직 정보 · 계정 · 확인)
+  const shown = steps.filter((s) => s !== 'done');
+  // 가입 링크에서 로그인으로 가면 로그인 뒤 같은 링크(코드·팀)로 돌아와 참여 신청을 잇는다
+  const loginState = { from: from ?? (fromLink ? `${location.pathname}${location.search}` : undefined) };
+  const notes = stepNote(step, draft.kind);
 
   const submit = async () => {
     setBusy(true);
@@ -131,28 +138,47 @@ export function SignupPage() {
   };
 
   return (
-    <AuthCard
-      title="회원가입"
-      footer={
-        step === 'done' ? undefined : (
-          // 가입 링크에서 로그인으로 가면 로그인 뒤 같은 링크(코드·팀)로 돌아와 참여 신청을 잇는다
-          <Link to="/login" state={{ from: from ?? (fromLink ? `${location.pathname}${location.search}` : undefined) }}>
-            이미 계정이 있어요
-          </Link>
-        )
+    <AuthSplit
+      width="md"
+      art="ring"
+      back={
+        step === 'done'
+          ? undefined
+          : isFirst
+            ? { label: '로그인으로', disabled: busy, onClick: () => navigate('/login', { state: loginState }) }
+            : { label: '이전 단계', disabled: busy, onClick: () => go(moveStep(steps, step, -1)) }
       }
     >
-      <Stepper steps={steps.map((s) => STEP_LABELS[s])} current={steps.indexOf(step)} label="가입 단계" />
+      {step === 'done' ? null : (
+        <Stepper steps={shown.map((s) => STEP_LABELS[s])} current={shown.indexOf(step)} label="가입 단계" />
+      )}
+      <div className={styles.head}>
+        {step === 'done' ? (
+          <span className={styles.doneIcon} aria-hidden="true">
+            <CircleCheckIcon />
+          </span>
+        ) : null}
+        <h1 ref={heading} tabIndex={-1} className={styles.stepTitle}>
+          {stepTitle(step, draft.kind)}
+        </h1>
+        {notes.length ? (
+          <p className={styles.stepNote}>
+            {notes.map((n, i) => (
+              <span key={n}>
+                {i ? <br /> : null}
+                {n}
+              </span>
+            ))}
+          </p>
+        ) : null}
+      </div>
       {oauth && step !== 'done' ? (
         <Notice tone="info">
           {PROVIDER_LABELS[oauth.provider]} 계정 정보로 이름·이메일을 채웠습니다. 가입하면 다음부터{' '}
           {PROVIDER_LABELS[oauth.provider]}로 로그인할 수 있습니다. 비밀번호는 따로 정해 주세요.
         </Notice>
       ) : null}
-      <h2 ref={heading} tabIndex={-1} className={styles.stepTitle}>
-        {STEP_LABELS[step]}
-      </h2>
-      <form className={page.form} onSubmit={onForm} noValidate>
+      <form className={styles.form} onSubmit={onForm} noValidate>
         {step === 'kind' ? <KindStep value={draft.kind} onChange={(kind) => patch({ kind })} /> : null}
         {step === 'org' ? <OrgStep draft={draft} patch={patch} errors={errors} /> : null}
         {step === 'code' ? <CodeStep draft={draft} patch={patch} errors={errors} onVerified={setOrgLabel} /> : null}
@@ -189,21 +215,31 @@ export function SignupPage() {
             시작하기
           </Button>
         ) : (
-          <div className={styles.nav}>
-            {isFirst ? null : (
-              <Button variant="secondary" size="lg" disabled={busy} onClick={() => go(moveStep(steps, step, -1))}>
-                이전
+          <div className={styles.actions}>
+            <div className={styles.nav}>
+              {isFirst ? null : (
+                <Button variant="secondary" size="lg" disabled={busy} onClick={() => go(moveStep(steps, step, -1))}>
+                  이전
+                </Button>
+              )}
+              <Button type="submit" size="lg" loading={busy} disabled={step !== 'review' && !canProceed(step, draft)}>
+                {step === 'review' ? '가입하기' : '다음'}
               </Button>
-            )}
-            <Button type="submit" size="lg" loading={busy} disabled={step !== 'review' && !canProceed(step, draft)}>
-              {step === 'review' ? '가입하기' : '다음'}
-            </Button>
+            </div>
+            {isFirst && !created ? (
+              <p className={styles.loginLink}>
+                이미 계정이 있나요?
+                <Link to="/login" state={loginState}>
+                  로그인
+                </Link>
+              </p>
+            ) : null}
           </div>
         )}
       </form>
       {!oauth && isFirst && !created ? (
         <SocialLogin from={from} signupPath={`${location.pathname}${location.search}`} verb="가입" showRecent={false} />
       ) : null}
-    </AuthCard>
+    </AuthSplit>
   );
 }

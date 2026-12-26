@@ -28,11 +28,13 @@ class FakeProvider implements OAuthProvider {
 let t: TestApp;
 const naver = new FakeProvider();
 const kakao = new FakeProvider();
+const apple = new FakeProvider();
 beforeAll(async () => {
-  t = await startTestApp({ oauth: { naver, kakao } });
+  t = await startTestApp({ oauth: { naver, kakao, apple } });
   naver.profiles.set('n-new', { subject: 'naver-1', email: 'social@example.test', name: '소셜가입' });
   naver.profiles.set('n-taken', { subject: 'naver-2', email: 'pw-user@example.test', name: '기존' });
   kakao.profiles.set('k-1', { subject: '4242', email: null, name: '카카오닉' });
+  apple.profiles.set('a-1', { subject: '001234.abc.0567', email: 'relay@privaterelay.appleid.com', name: null });
 }, 120_000);
 afterAll(async () => {
   await t?.close();
@@ -73,13 +75,50 @@ async function signupLogin(email: string) {
 
 describe('소셜 로그인', () => {
   it('켜진 업체만 알려 준다', async () => {
-    expect((await req('GET', '/oauth/providers')).json()).toEqual({ providers: ['naver', 'kakao'] });
+    expect((await req('GET', '/oauth/providers')).json()).toEqual({ providers: ['naver', 'kakao', 'apple'] });
     expect((await req('POST', '/oauth/google/start')).statusCode).toBe(404);
   });
 
   it('돌아올 주소는 웹의 /auth/callback/<업체>', async () => {
     const r = await req('POST', '/oauth/naver/start');
     expect(new URL(r.json().url).searchParams.get('redirect_uri')).toBe(`${ORIGIN}/auth/callback/naver`);
+  });
+
+  it('Apple 은 API 중계 주소로 돌아오고(form_post), 중계는 code·state 만 웹 콜백으로 넘긴다(이름은 버린다)', async () => {
+    const s = await start('apple');
+    const r = await req('POST', '/oauth/apple/start');
+    expect(new URL(r.json().url).searchParams.get('redirect_uri')).toBe(`${ORIGIN}/v1/auth/oauth/apple/callback`);
+    const relay = (form: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: '/v1/auth/oauth/apple/callback',
+        payload: form,
+        headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://appleid.apple.com' },
+      });
+    const user = encodeURIComponent(JSON.stringify({ name: { firstName: '길동', lastName: '홍' }, email: 'x@example.test' }));
+    const ok = await relay(`code=a-1&state=${encodeURIComponent(s.state)}&user=${user}`);
+    expect(ok.statusCode).toBe(303);
+    const to = new URL(String(ok.headers.location));
+    expect(to.origin + to.pathname).toBe(`${ORIGIN}/auth/callback/apple`);
+    expect(Object.fromEntries(to.searchParams)).toEqual({ code: 'a-1', state: s.state });
+    expect(ok.headers['cache-control']).toBe('no-store');
+    expect((await relay('error=user_cancelled_authorize&state=x')).headers.location).toBe(`${ORIGIN}/auth/callback/apple?error=denied`);
+    expect((await relay('state=only')).headers.location).toBe(`${ORIGIN}/auth/callback/apple`);
+    // 웹이 같은 출처 POST 로 마친다(쿠키·state 확인은 다른 업체와 같다). 업체가 이름을 주지 않으면 가입 화면에서 적는다
+    const done = await callback('apple', 'login', 'a-1', s);
+    expect(done.json()).toMatchObject({ signupRequired: true, email: 'relay@privaterelay.appleid.com', name: null });
+    expect(apple.seen.at(-1)!.redirectUri).toBe(`${ORIGIN}/v1/auth/oauth/apple/callback`);
+  });
+
+  it('form 본문은 Apple 중계 라우트만 받는다(다른 경로는 교차 사이트 form POST 를 받지 않는다)', async () => {
+    const s = await start('naver');
+    const r = await t.app.inject({
+      method: 'POST',
+      url: '/v1/auth/oauth/naver/login',
+      payload: `code=n-new&state=${encodeURIComponent(s.state)}`,
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN, cookie: s.cookie },
+    });
+    expect(r.statusCode).toBe(415);
   });
 
   it('연동이 없으면 가입 정보를 돌려주고, 그 토큰으로 가입하면 붙어서 다음부터 소셜 로그인이 된다', async () => {

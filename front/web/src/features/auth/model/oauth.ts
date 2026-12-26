@@ -1,8 +1,15 @@
 // 소셜 로그인의 순수 로직: 업체 이름, 로그인 방법 구분, 업체에서 돌아온 주소 읽기. UI·DOM 비의존.
 import type { OAuthProvider } from '../../../platform/api';
 
-export const PROVIDERS: readonly OAuthProvider[] = ['naver', 'kakao', 'google'];
-export const PROVIDER_LABELS: Record<OAuthProvider, string> = { naver: '네이버', kakao: '카카오', google: '구글' };
+/** 버튼·연동 목록 순서(시안 A01: 카카오·네이버·Google·Apple) */
+export const PROVIDERS: readonly OAuthProvider[] = ['kakao', 'naver', 'google', 'apple'];
+/** 구글·애플은 업체 지침대로 영문 이름(Google로 로그인) */
+export const PROVIDER_LABELS: Record<OAuthProvider, string> = {
+  naver: '네이버',
+  kakao: '카카오',
+  google: 'Google',
+  apple: 'Apple',
+};
 export const isProvider = (v: unknown): v is OAuthProvider => PROVIDERS.includes(v as OAuthProvider);
 
 /** 이 브라우저에서 마지막으로 로그인한 방법(최근 사용 표시용). 이메일 주소 등 계정 정보는 담지 않는다 */

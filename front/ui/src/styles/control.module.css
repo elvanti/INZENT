@@ -37,3 +37,26 @@ textarea.control {
 .control[data-masked='true'] {
   -webkit-text-security: disc;
 }
+
+/* 시안 atoms/text-input(인증 화면 등 data-control-look="outline" 안): 2px 연한 테두리, 가로 여백 16,
+   md 48·모서리 8, lg 56·모서리 12. 누르면 파란 테두리, 틀리면 빨간 테두리 */
+[data-control-look='outline'] .control {
+  min-height: var(--unit-48);
+  padding: 0 var(--padding-16);
+  border: var(--border-width-2) solid var(--color-border-secondary);
+  border-radius: var(--radius-8);
+}
+[data-control-look='outline'] .control[data-size='lg'] {
+  min-height: var(--unit-56);
+  border-radius: var(--radius-12);
+}
+[data-control-look='outline'] .control:focus {
+  border-color: var(--color-border-interactive-primary);
+}
+[data-control-look='outline'] .control[data-invalid] {
+  border-color: var(--color-border-interactive-danger);
+}
+[data-control-look='outline'] textarea.control {
+  min-height: calc(var(--unit-48) * 2);
+  padding: var(--padding-12) var(--padding-16);
+}

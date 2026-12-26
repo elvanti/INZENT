@@ -1,0 +1,93 @@
+/* 로그인·2단계 인증·찾기 화면에만 있는 모양(시안 A01·A18·A19). 틀은 AuthSplit */
+
+/* 로그인: 칸 묶음(16) → 40 → 로그인 버튼 */
+.login {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-40);
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+}
+
+/* 회원가입 · 아이디/비밀번호 찾기 */
+.links {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-16);
+  font: var(--typography-body-sm-medium);
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--unit-40);
+  color: var(--color-text-interactive-secondary);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .links a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* 2단계 인증: 코드 → 40 → 확인 */
+.mfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+}
+.mfa > button[type='submit'] {
+  margin-top: var(--gap-24);
+}
+.mfaError {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-danger);
+  text-align: center;
+}
+
+/* 글자 버튼(복구 코드 사용) */
+.textAction {
+  align-self: center;
+  min-height: var(--unit-40);
+  padding: 0 var(--padding-8);
+  border: 0;
+  border-radius: var(--radius-8);
+  background: transparent;
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-interactive-primary);
+  cursor: pointer;
+}
+.textAction:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (hover: hover) {
+  .textAction:hover {
+    text-decoration: underline;
+  }
+}
+
+/* 찾기 화면의 두 구역(아이디 찾기 · 비밀번호 재설정) */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-12);
+}
+.sectionTitle {
+  margin: 0;
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-primary);
+}
+.sectionNote {
+  margin: 0;
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-secondary);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+}

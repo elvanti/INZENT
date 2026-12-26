@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
-import { AuthCard, Button, Notice, TextField } from '@yuzu/ui';
+import { AuthSplit, Button, Notice, TextField } from '@yuzu/ui';
 import page from '@yuzu/ui/styles/page.module.css';
 import { fragmentToken } from './flows';
 import { apiErrorOf, authApi } from '../../platform/api';
@@ -28,7 +28,7 @@ export function ResetPasswordPage() {
     }
   };
   return (
-    <AuthCard title="새 비밀번호" footer={<Link to="/login">로그인으로</Link>}>
+    <AuthSplit title="새 비밀번호" footer={<Link to="/login">로그인으로</Link>}>
       {!token ? (
         <Notice role="alert" tone="danger">
           링크가 올바르지 않습니다. 메일의 링크를 다시 눌러 주세요.
@@ -58,6 +58,6 @@ export function ResetPasswordPage() {
           </Button>
         </form>
       )}
-    </AuthCard>
+    </AuthSplit>
   );
 }

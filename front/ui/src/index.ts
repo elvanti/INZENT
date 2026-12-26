@@ -2,6 +2,7 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './atoms/button';
 export { Field, type FieldBaseProps, type FieldControlProps, type FieldProps } from './molecules/field';
 export { TextField, Textarea, type TextFieldProps, type TextareaProps } from './molecules/text-field';
+export { PasswordField, type PasswordFieldProps } from './molecules/password-field';
 export { Select, type SelectOption, type SelectProps } from './molecules/select';
 export { Checkbox, type CheckboxProps } from './atoms/checkbox';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './atoms/radio-group';
@@ -19,9 +20,13 @@ export {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronSelectorIcon,
+  CircleCheckIcon,
   CloseIcon,
+  CopyIcon,
   DownloadIcon,
   DotIcon,
+  EyeIcon,
+  EyeOffIcon,
   FileIcon,
   MailIcon,
   MessageIcon,
@@ -35,6 +40,7 @@ export {
 export { AppShell, AppSidebar, Topbar, navItems, visibleNavItems } from './templates/app-shell';
 export type { AppShellProps, AppSidebarProps, TopbarProps, NavItem, NavGroup, RenderLink } from './templates/app-shell';
 export { AuthCard, type AuthCardProps } from './templates/auth-card';
+export { AuthSplit, type AuthSplitProps } from './templates/auth-split';
 export { PageHeader, type PageHeaderProps } from './molecules/page-header';
 export { Panel, type PanelProps } from './molecules/panel';
 export { DatePicker, maskDate, formatIsoDate, parseIsoDate, type DatePickerProps } from './molecules/date-picker';

@@ -1,6 +1,6 @@
 // Figma 스타일 가이드(YUZU, 2026-12-11)의 의미 색으로 화면에서 실제로 겹치는 전경/배경 쌍. 이름은 'color-' 제외.
 // spec 은 Figma 가이드가 적은 값이 없어 null(계산값만 보고 기준 미달이면 실패).
-// 플래그: expectBelow(사용 제약을 둔 미달 쌍, 표시만), unverified(미검증, 표시만). 지금 쌍에는 없다.
+// 플래그: expectBelow(사용 제약을 둔 미달 쌍, 표시만), unverified(미검증, 표시만).
 const pair = (kind) => (mode, fg, bg, spec, flags) => ({ mode, kind, fg, bg, spec, ...flags });
 const text = pair('text');
 const nonText = pair('nonText');
@@ -31,6 +31,12 @@ export const PAIRS = [
   text('light', 'text-on-brand-secondary', 'bg-brand', null),
   text('light', 'text-on-brand-tertiary', 'bg-brand', null),
   nonText('light', 'border-on-brand', 'bg-brand', null),
+  // 소셜 로그인 버튼(업체 브랜드 지침 색, 모드와 무관). 네이버는 지침이 흰 글자·초록 바탕이라 기준 미달을 알고 쓴다(로고와 함께 둔다)
+  text('light', 'text-on-social-kakao', 'bg-social-kakao', null),
+  text('light', 'text-on-social-dark', 'bg-social-naver', null, { expectBelow: true }),
+  text('light', 'text-on-social-google', 'bg-social-google', null),
+  nonText('light', 'border-social-google', 'bg-primary', null),
+  text('light', 'text-on-social-dark', 'bg-social-apple', null),
   // 라이트 상태 옅은 바탕(다크의 subtle 은 반투명이라 바탕에 따라 달라 표에 넣지 않는다)
   ...['success', 'warning', 'danger', 'info'].map((st) => text('light', `text-${st}`, `bg-${st}-subtle`, null)),
 ];

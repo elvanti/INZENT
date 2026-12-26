@@ -14,7 +14,11 @@ export interface FieldBaseProps {
   required?: boolean;
   help?: ReactNode;
   error?: ReactNode;
+  /** 문구 없이 틀린 칸으로만 표시(로그인 실패처럼 문구를 다른 칸 아래 한 번만 둘 때) */
+  invalid?: boolean;
   badge?: ReactNode;
+  /** 라벨을 화면에서 숨긴다(시안이 자리표시자만 둔 칸). 화면 읽기 프로그램은 그대로 읽는다 */
+  hideLabel?: boolean;
   className?: string;
 }
 export interface FieldProps extends FieldBaseProps {
@@ -31,7 +35,9 @@ export function Field({
   required,
   help,
   error,
+  invalid,
   badge,
+  hideLabel,
   className,
   children,
   labelAs = 'label',
@@ -44,9 +50,10 @@ export function Field({
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;
   const Label = labelAs;
+  const bad = Boolean(error) || Boolean(invalid);
   return (
-    <div className={[styles.root, className].filter(Boolean).join(' ')} data-invalid={error ? '' : undefined}>
-      <div className={styles.labelRow}>
+    <div className={[styles.root, className].filter(Boolean).join(' ')} data-invalid={bad ? '' : undefined}>
+      <div className={[styles.labelRow, hideLabel ? styles.hidden : ''].filter(Boolean).join(' ')}>
         <Label className={styles.label} id={labelId ?? `${id}-label`} {...(labelAs === 'label' ? { htmlFor: id } : {})}>
           {label}
           {required ? <span className={styles.required}> (필수)</span> : null}
@@ -56,7 +63,7 @@ export function Field({
       {children({
         id,
         'aria-describedby': describedBy,
-        'aria-invalid': error ? true : undefined,
+        'aria-invalid': bad ? true : undefined,
         'aria-required': required ? true : undefined,
       })}
       {help ? (

@@ -700,7 +700,7 @@
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": ["naver", "kakao", "google"]
+                        "enum": ["naver", "kakao", "google", "apple"]
                       }
                     }
                   },
@@ -721,7 +721,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["naver", "kakao", "google"]
+              "enum": ["naver", "kakao", "google", "apple"]
             },
             "in": "path",
             "name": "provider",
@@ -757,7 +757,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["naver", "kakao", "google"]
+              "enum": ["naver", "kakao", "google", "apple"]
             },
             "in": "path",
             "name": "provider",
@@ -816,7 +816,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["naver", "kakao", "google"]
+              "enum": ["naver", "kakao", "google", "apple"]
             },
             "in": "path",
             "name": "provider",
@@ -921,7 +921,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["naver", "kakao", "google"]
+              "enum": ["naver", "kakao", "google", "apple"]
             },
             "in": "path",
             "name": "provider",
@@ -954,7 +954,7 @@
                         "properties": {
                           "provider": {
                             "type": "string",
-                            "enum": ["naver", "kakao", "google"]
+                            "enum": ["naver", "kakao", "google", "apple"]
                           },
                           "email": {
                             "type": ["string", "null"]
@@ -985,7 +985,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["naver", "kakao", "google"]
+              "enum": ["naver", "kakao", "google", "apple"]
             },
             "in": "path",
             "name": "provider",
@@ -994,6 +994,41 @@
         ],
         "responses": {
           "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/apple/callback": {
+      "post": {
+        "operationId": "oauthAppleCallback",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "state": {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  "error": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
             "description": "Default Response"
           }
         }

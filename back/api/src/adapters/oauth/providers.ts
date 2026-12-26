@@ -1,6 +1,8 @@
-// 소셜 로그인 업체(네이버·카카오·구글) OAuth 2.0 authorization code 흐름. 서버가 client secret 으로 코드를 바꾸고
+// 소셜 로그인 업체(네이버·카카오·구글·Apple) OAuth 2.0 authorization code 흐름. 서버가 client secret 으로 코드를 바꾸고
 // 프로필을 한 번 읽은 뒤 업체 토큰은 버린다(저장하지 않는다). 요청·응답 원문을 로그·오류에 싣지 않는다.
-export const OAUTH_PROVIDERS = ['naver', 'kakao', 'google'] as const;
+import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
+
+export const OAUTH_PROVIDERS = ['naver', 'kakao', 'google', 'apple'] as const;
 export type OAuthProviderId = (typeof OAUTH_PROVIDERS)[number];
 
 export interface OAuthProfile {
@@ -47,7 +49,7 @@ const name = (v: unknown): string | null => str(v, 50);
 const subject = (v: unknown): string | null =>
   typeof v === 'number' && Number.isSafeInteger(v) ? String(v) : str(v, 255);
 
-const SPECS: Record<OAuthProviderId, Spec> = {
+const SPECS: Record<Exclude<OAuthProviderId, 'apple'>, Spec> = {
   naver: {
     authorize: 'https://nid.naver.com/oauth2.0/authorize',
     token: 'https://nid.naver.com/oauth2.0/token',
@@ -97,7 +99,7 @@ export class HttpOAuthProvider implements OAuthProvider {
   private readonly fetchImpl: typeof fetch;
 
   constructor(
-    id: OAuthProviderId,
+    id: Exclude<OAuthProviderId, 'apple'>,
     private readonly opts: { clientId: string; clientSecret: string; fetchImpl?: typeof fetch; timeoutMs?: number },
   ) {
     this.spec = SPECS[id];
@@ -139,16 +141,135 @@ export class HttpOAuthProvider implements OAuthProvider {
     return p;
   }
 
-  private async json(url: string, init: RequestInit): Promise<unknown> {
-    let res: Response;
-    try {
-      res = await this.fetchImpl(url, { ...init, signal: AbortSignal.timeout(this.opts.timeoutMs ?? 10_000) });
-    } catch (e) {
-      throw new OAuthError(e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'http');
-    }
-    if (!res.ok) throw new OAuthError('http');
-    return res.json().catch(() => {
-      throw new OAuthError('http');
+  private json(url: string, init: RequestInit): Promise<unknown> {
+    return fetchJson(this.fetchImpl, url, init, this.opts.timeoutMs);
+  }
+}
+
+async function fetchJson(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  timeoutMs = 10_000,
+): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) {
+    throw new OAuthError(e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'http');
+  }
+  if (!res.ok) throw new OAuthError('http');
+  return res.json().catch(() => {
+    throw new OAuthError('http');
+  });
+}
+
+const APPLE = 'https://appleid.apple.com';
+
+/** Apple 개인 키(.p8, PKCS#8 PEM). 환경 변수에 한 줄로 넣느라 줄바꿈을 글자 \\n 으로 적었으면 되돌린다. P-256 이 아니면 null */
+export function parseApplePrivateKey(pem: string): KeyObject | null {
+  try {
+    const k = createPrivateKey(pem.includes('\\n') ? pem.replaceAll('\\n', '\n') : pem);
+    return k.asymmetricKeyType === 'ec' && k.asymmetricKeyDetails?.namedCurve === 'prime256v1' ? k : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Apple 로그인. 다른 업체와 세 가지가 다르다.
+ *  · 돌아올 때 form_post(교차 사이트 POST)라 웹 화면이 받지 못한다 — 돌아올 주소는 API 의 중계 라우트이고, 거기서 웹 콜백으로 넘긴다
+ *  · client secret 은 개인 키로 서명한 ES256 JWT 를 요청마다 새로 만든다(5분)
+ *  · 프로필 API 가 없어 토큰 응답의 id_token 을 읽는다. 우리 client secret 으로 Apple 토큰 주소에서 TLS 로 직접 받은 값이라
+ *    서명 대신 발급자·대상·만료만 확인한다. 이름은 첫 동의 때 form 으로만 오므로 받지 않는다(가입 화면에서 적는다)
+ */
+export class AppleOAuthProvider implements OAuthProvider {
+  private readonly key: KeyObject;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(
+    private readonly opts: {
+      /** Services ID(웹용 식별자) */
+      clientId: string;
+      teamId: string;
+      keyId: string;
+      privateKey: string;
+      fetchImpl?: typeof fetch;
+      timeoutMs?: number;
+      nowSec?: () => number;
+    },
+  ) {
+    const key = parseApplePrivateKey(opts.privateKey);
+    if (!key) throw new Error('Apple 개인 키가 P-256 PKCS#8 PEM 이 아니다');
+    this.key = key;
+    this.fetchImpl = opts.fetchImpl ?? fetch;
+  }
+
+  private now() {
+    return this.opts.nowSec?.() ?? Math.floor(Date.now() / 1000);
+  }
+
+  authorizeUrl({ state, redirectUri }: { state: string; redirectUri: string }): string {
+    const u = new URL(`${APPLE}/auth/authorize`);
+    const q = u.searchParams;
+    q.set('response_type', 'code');
+    // 이메일을 받으려면 scope 가 필요하고, scope 가 있으면 Apple 은 form_post 만 허용한다
+    q.set('response_mode', 'form_post');
+    q.set('client_id', this.opts.clientId);
+    q.set('redirect_uri', redirectUri);
+    q.set('state', state);
+    q.set('scope', 'name email');
+    return u.toString();
+  }
+
+  /** client secret(ES256 JWT, kid·iss=팀·sub=Services ID·aud=Apple) */
+  clientSecret(): string {
+    const b = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
+    const iat = this.now();
+    const head = `${b({ alg: 'ES256', kid: this.opts.keyId })}.${b({ iss: this.opts.teamId, iat, exp: iat + 300, aud: APPLE, sub: this.opts.clientId })}`;
+    const sig = sign('sha256', Buffer.from(head), { key: this.key, dsaEncoding: 'ieee-p1363' });
+    return `${head}.${sig.toString('base64url')}`;
+  }
+
+  async profile({ code, redirectUri }: { code: string; state: string; redirectUri: string }) {
+    const form = new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: this.opts.clientId,
+      client_secret: this.clientSecret(),
+      code,
+      redirect_uri: redirectUri,
     });
+    const tok = obj(
+      await fetchJson(
+        this.fetchImpl,
+        `${APPLE}/auth/token`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded;charset=utf-8' },
+          body: form.toString(),
+        },
+        this.opts.timeoutMs,
+      ),
+    );
+    const idToken = str(tok?.id_token, 8192);
+    if (!idToken) throw new OAuthError('http');
+    const c = obj(jwtPayload(idToken));
+    const id = subject(c?.sub);
+    const exp = c?.exp;
+    if (!c || !id || c.iss !== APPLE || c.aud !== this.opts.clientId || typeof exp !== 'number' || exp <= this.now())
+      throw new OAuthError('profile');
+    // 확인 여부는 문자열("true")로도 온다
+    const verified = c.email_verified === true || c.email_verified === 'true';
+    return { subject: id, email: verified ? email(c.email) : null, name: null };
+  }
+}
+
+function jwtPayload(token: string): unknown {
+  const part = token.split('.')[1];
+  if (!part) return null;
+  try {
+    return JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+  } catch {
+    return null;
   }
 }

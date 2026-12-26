@@ -1,7 +1,7 @@
-.count {
-  margin: 0 0 var(--gap-8);
-  font: var(--typography-caption-md-medium);
-  color: var(--color-text-secondary);
+/* 시안 A02 stepper: 32px 동그라미를 2px 선으로 잇고, 아래 80px 폭 이름 */
+.root {
+  display: flex;
+  justify-content: center;
 }
 .list {
   display: flex;
@@ -11,55 +11,72 @@
   list-style: none;
 }
 .item {
-  flex: 1 1 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--gap-4);
+  gap: var(--gap-8);
+  width: calc(var(--unit-64) + var(--unit-16));
   min-width: 0;
-  padding-top: var(--padding-4);
-  border-top: var(--border-width-2) solid var(--color-border-secondary);
   color: var(--color-text-tertiary);
 }
-.item[data-state='done'] {
-  border-top-color: var(--color-border-interactive-primary);
-  color: var(--color-text-secondary);
+/* 앞 단계와 잇는 선: 앞 동그라미 오른쪽 끝에서 이 동그라미 왼쪽 끝까지 */
+.item:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--unit-16) - var(--border-width-1));
+  right: calc(50% + var(--unit-16));
+  width: calc(100% + var(--gap-8) - var(--unit-32));
+  height: var(--border-width-2);
+  background: var(--color-border-secondary);
 }
-.item[data-state='current'] {
-  border-top-color: var(--color-border-interactive-primary);
-  color: var(--color-text-primary);
+.item[data-state='done']::before,
+.item[data-state='current']::before {
+  background: var(--color-border-interactive-primary);
 }
 .dot {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--unit-24);
-  height: var(--unit-24);
+  width: var(--unit-32);
+  height: var(--unit-32);
   border-radius: var(--radius-full);
-  border: var(--border-width-1) solid var(--color-border-primary);
+  border: var(--border-width-2) solid var(--color-border-secondary);
   background: var(--color-bg-primary);
-  font: var(--typography-caption-md-medium);
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-disabled);
 }
-.item[data-state='done'] .dot {
-  border-color: var(--color-border-interactive-primary);
-  background: var(--color-bg-selected);
-  color: var(--color-text-interactive-primary);
+.dot svg {
+  width: var(--unit-16);
+  height: var(--unit-16);
 }
-.item[data-state='current'] .dot {
+.item[data-state='done'] .dot,
+.item[data-state='current'][data-last] .dot {
   border-color: var(--color-border-interactive-primary);
   background: var(--color-bg-interactive-primary);
   color: var(--color-text-interactive-on-primary);
 }
+.item[data-state='current'] .dot {
+  border-color: var(--color-border-interactive-primary);
+  color: var(--color-text-interactive-primary);
+}
 .name {
   max-width: 100%;
   overflow: hidden;
-  font: var(--typography-caption-md-medium);
+  font: var(--typography-body-sm-medium);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.item[data-state='done'] {
+  color: var(--color-text-secondary);
+}
+.item[data-state='current'] {
+  color: var(--color-text-interactive-primary);
+}
 .item[data-state='current'] .name {
-  font-weight: var(--font-weight-semibold);
+  font: var(--typography-body-sm-semibold);
 }
 .sr {
   position: absolute;

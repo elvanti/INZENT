@@ -91,3 +91,13 @@
     animation: none;
   }
 }
+
+/* 시안 atoms/button(인증 화면 등 data-control-look="outline" 안): md 48·모서리 8, lg 56·모서리 12 */
+[data-control-look='outline'] .root {
+  min-height: var(--unit-48);
+  border-radius: var(--radius-8);
+}
+[data-control-look='outline'] .root[data-size='lg'] {
+  min-height: var(--unit-56);
+  border-radius: var(--radius-12);
+}

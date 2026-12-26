@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { AuthCard, Button, Notice } from '@yuzu/ui';
+import { AuthSplit, Button, Notice } from '@yuzu/ui';
 import { ROLE_LABELS } from './model/roles';
 import { useListMyJoinRequestsQuery } from './api';
 import page from '@yuzu/ui/styles/page.module.css';
@@ -62,7 +62,7 @@ export function SelectTenantPage() {
   };
 
   return (
-    <AuthCard title="조직 선택">
+    <AuthSplit title="조직 선택">
       {me.memberships.length === 0 ? (
         pending.length ? null : (
           <Notice>소속된 조직이 없습니다. 조직 코드로 참여를 신청하거나 초대 메일의 링크로 들어오세요.</Notice>
@@ -105,6 +105,6 @@ export function SelectTenantPage() {
           {error}
         </Notice>
       ) : null}
-    </AuthCard>
+    </AuthSplit>
   );
 }

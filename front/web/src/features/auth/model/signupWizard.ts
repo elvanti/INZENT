@@ -15,6 +15,40 @@ export const STEP_LABELS: Record<StepId, string> = {
   done: '완료',
 };
 
+/** 단계 제목(시안 A02·A11–A14). 완료는 가입 방법에 따라 다르다 */
+export function stepTitle(step: StepId, kind: SignupKind | null): string {
+  switch (step) {
+    case 'kind':
+      return '어떻게 시작할까요?';
+    case 'org':
+      return '조직 정보';
+    case 'code':
+      return '조직 코드';
+    case 'account':
+      return '계정 정보';
+    case 'review':
+      return '입력한 정보를 확인해주세요.';
+    case 'done':
+      return kind === 'join' ? '참여 신청을 보냈어요.' : '회원가입이 완료됐어요.';
+  }
+}
+
+/** 제목 아래 안내(줄마다 한 문장). 없으면 빈 배열 */
+export function stepNote(step: StepId, kind: SignupKind | null): string[] {
+  switch (step) {
+    case 'org':
+      return ['가입자가 조직의 대표자로 등록됩니다.', '이름은 나중에 조직 관리에서 바꿀 수 있습니다.'];
+    case 'code':
+      return ['대표자·팀장에게 받은 8자리 조직 코드를 입력해주세요.'];
+    case 'account':
+      return ['로그인할 때 쓸 이메일과 비밀번호를 입력해주세요.'];
+    case 'done':
+      return kind === 'create' ? ['구성원에게 조직 코드나 가입 링크를 보내 주세요.'] : [];
+    default:
+      return [];
+  }
+}
+
 export interface SignupDraft {
   kind: SignupKind | null;
   orgName: string;

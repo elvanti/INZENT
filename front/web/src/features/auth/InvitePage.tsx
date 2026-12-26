@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
-import { AuthCard, Notice } from '@yuzu/ui';
+import { AuthSplit, Notice } from '@yuzu/ui';
 import { fragmentToken } from './flows';
 import { useFinishLogin } from './components/useFinishLogin';
 import { apiErrorOf, authApi } from '../../platform/api';
@@ -27,7 +27,7 @@ export function InvitePage() {
 
   if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: `${pathname}${hash}` }} />;
   return (
-    <AuthCard title="조직 초대" footer={<Link to="/">홈으로</Link>}>
+    <AuthSplit title="조직 초대" footer={<Link to="/">홈으로</Link>}>
       {!token ? (
         <Notice role="alert" tone="danger">
           초대 링크가 올바르지 않습니다. 메일의 링크를 다시 눌러 주세요.
@@ -39,6 +39,6 @@ export function InvitePage() {
       ) : (
         <Notice role="status">초대를 수락하는 중입니다…</Notice>
       )}
-    </AuthCard>
+    </AuthSplit>
   );
 }

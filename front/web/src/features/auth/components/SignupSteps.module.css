@@ -1,14 +1,62 @@
-/* 단계형 가입 화면에만 있는 모양 */
-.choiceTitle {
-  font: var(--typography-body-sm-semibold);
+/* 단계형 가입 화면에만 있는 모양(시안 A02·A11–A14). 틀은 AuthSplit(폭 440) */
+
+/* 단계 제목 + 안내 */
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-8);
+  text-align: center;
+}
+.stepTitle {
+  margin: 0;
+  font: var(--typography-heading-md-bold);
   color: var(--color-text-primary);
 }
-.choiceHelp {
-  font: var(--typography-body-sm-regular);
+.stepTitle:focus {
+  outline: none;
+}
+.stepNote {
+  margin: 0;
+  font: var(--typography-body-md-medium);
   color: var(--color-text-secondary);
 }
+/* 완료 표시: 64 동그라미 안 32 체크 */
+.doneIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--unit-64);
+  height: var(--unit-64);
+  margin-bottom: var(--gap-8);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-success-subtle);
+  color: var(--color-icon-success);
+}
+.doneIcon svg {
+  width: var(--unit-32);
+  height: var(--unit-32);
+}
 
-/* 입력 칸 + 옆 버튼(코드 확인) */
+/* 단계 본문 */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-40);
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-24);
+}
+/* 비밀번호와 확인 칸은 붙여 둔다(확인 칸은 라벨 없음) */
+.passwords {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+}
+
+/* 입력 칸 + 옆 버튼(코드 확인·복사). 버튼은 라벨(24) + 간격(8) 아래 칸과 같은 줄에 */
 .inline {
   display: flex;
   align-items: flex-start;
@@ -19,53 +67,69 @@
   min-width: 0;
 }
 .inline > button {
-  margin-top: var(--gap-24);
+  flex: none;
+  margin-top: var(--unit-32);
 }
 
-/* 확인 단계: 라벨 · 값 · 고치기 */
+/* 확인 단계: 회색 묶음 안에 라벨 · 값 · 수정하기 */
 .review {
   display: flex;
   flex-direction: column;
+  gap: var(--gap-12);
   margin: 0;
-  border-top: var(--border-width-1) solid var(--color-border-secondary);
+  padding: var(--padding-16);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-secondary);
 }
 .reviewRow {
   display: grid;
-  grid-template-columns: calc(var(--unit-48) * 2) 1fr auto;
+  grid-template-columns: calc(var(--unit-64) + var(--unit-24)) 1fr auto;
   align-items: center;
   gap: var(--gap-8);
-  min-height: var(--size-tap-min);
-  border-bottom: var(--border-width-1) solid var(--color-border-secondary);
 }
 .reviewLabel {
   font: var(--typography-body-sm-regular);
-  color: var(--color-text-secondary);
+  color: var(--color-text-tertiary);
 }
 .reviewValue {
   margin: 0;
   min-width: 0;
-  font: var(--typography-body-md-regular);
+  font: var(--typography-body-sm-medium);
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
-
-/* 완료: 코드·링크 + 복사 */
-.share {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-8);
-  padding: var(--padding-12);
-  background: var(--color-bg-tertiary);
-  border-radius: var(--radius-12);
+.edit {
+  min-height: var(--unit-32);
+  padding: 0 var(--padding-4);
+  border: 0;
+  border-radius: var(--radius-4);
+  background: transparent;
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-interactive-primary);
+  cursor: pointer;
 }
-.code {
-  font: var(--typography-heading-sm-bold);
-  font-family: var(--font-family-mono);
-  letter-spacing: 0.1em;
-  color: var(--color-text-primary);
+.edit:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (hover: hover) {
+  .edit:hover {
+    text-decoration: underline;
+  }
+}
+.terms {
+  margin: 0;
+  font: var(--typography-body-md-regular);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+.help {
+  margin: 0;
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-tertiary);
 }
 
-/* 단계 아래 이전·다음 */
+/* 단계 아래 이전(120)·다음 */
 .nav {
   display: flex;
   gap: var(--gap-8);
@@ -73,11 +137,29 @@
 .nav > :last-child {
   flex: 1 1 auto;
 }
-.stepTitle {
-  margin: 0;
-  font: var(--typography-heading-sm-semibold);
-  color: var(--color-text-primary);
+.nav > :first-child:not(:last-child) {
+  flex: 0 0 calc(var(--unit-40) * 3);
 }
-.stepTitle:focus {
-  outline: none;
+
+/* 이미 계정이 있나요? 로그인 */
+.loginLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-8);
+  margin: 0;
+  font: var(--typography-body-sm-regular);
+  color: var(--color-text-secondary);
+}
+.loginLink a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--unit-40);
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-interactive-primary);
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
 }

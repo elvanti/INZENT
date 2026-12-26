@@ -1,7 +1,8 @@
-// 소셜 로그인(네이버·카카오·구글, 0089). 두 흐름:
+// 소셜 로그인(네이버·카카오·구글 0089, Apple 0090). 두 흐름:
 //  ① 로그인 화면·가입 화면 → 업체 → 연동된 계정이면 로그인(TOTP 를 켰으면 2단계), 없으면 가입 화면을 채울 정보(signupToken)
 //  ② 로그인한 사람이 보안 설정에서 연동 붙이기
 // 업체에서 돌아오는 주소는 웹(/auth/callback/<업체>)이고, 웹이 같은 출처 fetch 로 code·state 를 넘긴다(refresh 쿠키가 Strict 라서).
+// Apple 만 form_post(교차 사이트 POST)로 돌아와 API 중계 라우트가 받아 웹 콜백 주소로 넘긴다(303). 중계는 아무것도 바꾸지 않는다.
 // 로그인 CSRF 방지: state 는 서명 토큰이고, 시작할 때 심은 __Host-oauth 쿠키 원문의 해시를 품는다. 같은 브라우저만 마친다.
 // 비밀번호는 그대로 필수다(소셜 가입은 입력을 채울 뿐). 이메일이 같다고 기존 계정에 자동으로 붙이지 않는다(로그인 뒤 직접 연동).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -21,7 +22,7 @@ import { audit } from '../../audit.js';
 import { pgCause, rowsOf, type Tx } from '../../db.js';
 import { HttpError } from '../../http-error.js';
 
-const LABEL: Record<OAuthProviderId, string> = { naver: '네이버', kakao: '카카오', google: '구글' };
+const LABEL: Record<OAuthProviderId, string> = { naver: '네이버', kakao: '카카오', google: '구글', apple: 'Apple' };
 const Provider = z.enum(OAUTH_PROVIDERS);
 const Params = z.object({ provider: Provider });
 const Callback = z.object({ code: z.string().min(1).max(2048), state: z.string().min(1).max(4096) });
@@ -93,7 +94,9 @@ export async function attachAfterSignup(
 
 export function registerOAuthRoutes(app: FastifyInstance, deps: AuthDeps, h: OAuthHelpers) {
   const r = app.withTypeProvider<ZodTypeProvider>();
-  const redirectUri = (p: OAuthProviderId) => `${deps.webBaseUrl}/auth/callback/${p}`;
+  // Apple 은 업체 콘솔에 API 중계 주소를 등록한다(같은 출처 /v1 프록시, D-043)
+  const redirectUri = (p: OAuthProviderId) =>
+    p === 'apple' ? `${deps.webBaseUrl}/v1/auth/oauth/apple/callback` : `${deps.webBaseUrl}/auth/callback/${p}`;
   const providerOf = (p: OAuthProviderId) => {
     const x = deps.oauth?.[p];
     if (!x) throw new HttpError(404, 'oauth_unavailable', `${LABEL[p]} 로그인을 지금은 쓸 수 없습니다.`);
@@ -149,6 +152,45 @@ export function registerOAuthRoutes(app: FastifyInstance, deps: AuthDeps, h: OAu
       throw new HttpError(502, 'oauth_failed', `${LABEL[p]}에서 계정 정보를 받지 못했습니다. 다시 시도해 주세요.`);
     }
   }
+
+  // Apple 중계: form_post 본문(code·state 또는 error)을 웹 콜백 주소로 넘긴다. 로그인은 웹이 /oauth/apple/login 으로 마친다
+  // (state·__Host-oauth 쿠키 확인은 거기서). 첫 동의 때 오는 이름(user)은 주소에 싣지 않고 버린다.
+  // form 파서는 이 하위 플러그인에만 둔다(다른 라우트는 JSON 만 받아 교차 사이트 form POST 가 닿지 않는다)
+  void app.register(async (relay) => {
+    relay.addContentTypeParser(
+      'application/x-www-form-urlencoded',
+      { parseAs: 'string', bodyLimit: 16 * 1024 },
+      (_req, body, done) => done(null, Object.fromEntries(new URLSearchParams(String(body)))),
+    );
+    relay.withTypeProvider<ZodTypeProvider>().post(
+      '/oauth/apple/callback',
+      {
+        schema: {
+          operationId: 'oauthAppleCallback',
+          tags: ['auth'],
+          body: z.object({
+            code: z.string().max(2048).optional(),
+            state: z.string().max(4096).optional(),
+            error: z.string().max(200).optional(),
+          }),
+          response: { 303: z.null() },
+        },
+      },
+      async (req, reply) => {
+        const { code, state, error } = req.body;
+        const q = new URLSearchParams();
+        if (error) q.set('error', 'denied');
+        else if (code && state) {
+          q.set('code', code);
+          q.set('state', state);
+        }
+        const qs = q.toString();
+        return reply
+          .header('cache-control', 'no-store')
+          .redirect(`${deps.webBaseUrl}/auth/callback/apple${qs ? `?${qs}` : ''}`, 303);
+      },
+    );
+  });
 
   r.get(
     '/oauth/providers',

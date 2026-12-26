@@ -1,6 +1,6 @@
 // 단계형 가입의 단계별 화면 조각. 상태는 SignupPage 가 가지고, 각 단계는 받은 값만 그린다(한 화면 한 가지 일).
 import { useEffect, useRef, useState } from 'react';
-import { Button, Notice, RadioGroup, Select, TextField } from '@yuzu/ui';
+import { Button, CopyIcon, Notice, PasswordField, RadioGroup, Select, TextField } from '@yuzu/ui';
 import { formatJoinCode, normalizeJoinCode } from '@yuzu/shared';
 import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
@@ -13,45 +13,33 @@ import styles from './SignupSteps.module.css';
 type Errors = Partial<Record<keyof SignupDraft, string>>;
 type Patch = (p: Partial<SignupDraft>) => void;
 
+// 시안 A02 문구
 const KIND_OPTIONS: { value: SignupKind; title: string; help: string }[] = [
-  { value: 'solo', title: '개인으로 시작', help: '혼자 쓰는 설계사. 나중에 조직 코드로 조직에 참여할 수 있습니다.' },
-  {
-    value: 'create',
-    title: '조직 만들기',
-    help: '지점·대리점 대표자. 조직 코드와 가입 링크를 받아 구성원을 초대합니다.',
-  },
-  {
-    value: 'join',
-    title: '조직에 참여',
-    help: '조직 코드나 가입 링크를 받았어요. 대표자·팀장이 승인하면 쓸 수 있습니다.',
-  },
+  { value: 'solo', title: '개인으로 시작', help: '혼자 쓰는 설계사예요. 1인 조직이 만들어져요.' },
+  { value: 'create', title: '조직 만들기', help: '대표자가 되고 조직 코드를 받아요.' },
+  { value: 'join', title: '조직에 참여', help: '받은 조직 코드로 참여를 신청해요.' },
 ];
 
 export function KindStep({ value, onChange }: { value: SignupKind | null; onChange: (k: SignupKind) => void }) {
   return (
+    // 그룹 이름은 바로 위 단계 제목과 같은 문구라 화면에서는 숨긴다
     <RadioGroup
       legend="어떻게 시작할까요?"
+      hideLegend
+      variant="card"
       value={value ?? undefined}
       onValueChange={(v) => onChange(v as SignupKind)}
-      options={KIND_OPTIONS.map((o) => ({
-        value: o.value,
-        label: (
-          <>
-            <span className={styles.choiceTitle}>{o.title}</span>
-            <span className={styles.choiceHelp}>{o.help}</span>
-          </>
-        ),
-      }))}
+      options={KIND_OPTIONS.map((o) => ({ value: o.value, label: o.title, description: o.help }))}
     />
   );
 }
 
 export function OrgStep({ draft, patch, errors }: { draft: SignupDraft; patch: Patch; errors: Errors }) {
   return (
-    <div className={page.form}>
-      <p className={page.note}>가입하는 분이 조직의 대표자가 됩니다. 이름은 나중에 조직 관리에서 바꿀 수 있습니다.</p>
+    <div className={styles.fields}>
       <TextField
         label="조직 이름"
+        size="lg"
         required
         maxLength={50}
         autoComplete="organization"
@@ -115,10 +103,11 @@ export function CodeStep({
   }, []);
 
   return (
-    <div className={page.form}>
+    <div className={styles.fields}>
       <div className={styles.inline}>
         <TextField
           label="조직 코드"
+          size="lg"
           required
           autoComplete="off"
           placeholder="XXXX-XXXX"
@@ -133,7 +122,13 @@ export function CodeStep({
             }
           }}
         />
-        <Button variant="secondary" onClick={() => void check()} disabled={!normalized} loading={result.isFetching}>
+        <Button
+          variant="secondary"
+          size="lg"
+          onClick={() => void check()}
+          disabled={!normalized}
+          loading={result.isFetching}
+        >
           확인
         </Button>
       </div>
@@ -177,25 +172,29 @@ export function AccountStep({ draft, patch, errors }: { draft: SignupDraft; patc
     error: show(k),
   });
   return (
-    <div className={page.form}>
-      <TextField label="이름" required autoComplete="name" maxLength={50} {...field('name')} />
-      <TextField label="이메일" type="email" required autoComplete="email" {...field('email')} />
-      <TextField
-        label="비밀번호"
-        type="password"
-        required
-        autoComplete="new-password"
-        help={`${PASSWORD_MIN}자 이상. 긴 문장형 비밀번호를 권합니다.`}
-        {...field('password')}
-      />
-      <TextField label="비밀번호 확인" type="password" required autoComplete="new-password" {...field('confirm')} />
+    <div className={styles.fields}>
+      <TextField label="이름" size="lg" required autoComplete="name" maxLength={50} {...field('name')} />
+      <TextField label="이메일" size="lg" type="email" required autoComplete="email" {...field('email')} />
+      <div className={styles.passwords}>
+        <PasswordField label="비밀번호" size="lg" required autoComplete="new-password" {...field('password')} />
+        <PasswordField
+          label="비밀번호 확인"
+          hideLabel
+          placeholder="비밀번호 확인"
+          size="lg"
+          required
+          autoComplete="new-password"
+          help={`${PASSWORD_MIN}자 이상으로 적어 주세요. 긴 문장형 비밀번호를 권장합니다.`}
+          {...field('confirm')}
+        />
+      </div>
     </div>
   );
 }
 
 const KIND_TITLE: Record<SignupKind, string> = { solo: '개인으로 시작', create: '조직 만들기', join: '조직에 참여' };
 
-/** 보낼 내용을 한 번에 보여 주고 단계별로 "고치기". 비밀번호는 보여 주지 않는다 */
+/** 보낼 내용을 한 번에 보여 주고 단계별로 "수정하기"(시안 A13). 비밀번호는 보여 주지 않는다 */
 export function ReviewStep({
   draft,
   orgLabel,
@@ -224,23 +223,27 @@ export function ReviewStep({
     { label: '이메일', value: draft.email.trim(), step: 'account' },
   ];
   return (
-    <div className={page.form}>
-      <p className={page.note}>아래 내용으로 가입합니다. 고칠 것이 있으면 [고치기]를 누르세요.</p>
+    <div className={styles.fields}>
       <dl className={styles.review}>
         {rows.map((r) => (
           <div key={r.label} className={styles.reviewRow}>
             <dt className={styles.reviewLabel}>{r.label}</dt>
             <dd className={styles.reviewValue}>{r.value}</dd>
             {r.step ? (
-              <Button variant="ghost" onClick={() => onEdit(r.step!)} aria-label={`${r.label} 고치기`}>
-                고치기
-              </Button>
+              <button
+                type="button"
+                className={styles.edit}
+                onClick={() => onEdit(r.step!)}
+                aria-label={`${r.label} 수정하기`}
+              >
+                수정하기
+              </button>
             ) : null}
           </div>
         ))}
       </dl>
-      <p className={page.note}>
-        가입 직후 서비스 이용약관·개인정보 처리방침·처리 위탁에 동의해야 서비스를 쓸 수 있습니다.
+      <p className={styles.terms}>
+        가입 직후 서비스 이용약관, 개인정보 처리방침, 처리 위탁에 동의해야 서비스를 쓸 수 있어요.
       </p>
     </div>
   );
@@ -267,25 +270,25 @@ export function DoneStep({
     );
   if (!joinCode) return null;
   const link = joinLinkUrl(joinCode);
+  const share = (what: 'code' | 'link', label: string, value: string) => (
+    <div className={styles.inline}>
+      <TextField label={label} size="lg" readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
+      <Button
+        variant="secondary"
+        size="lg"
+        icon={<CopyIcon />}
+        aria-label={what === 'code' ? '코드 복사' : '링크 복사'}
+        onClick={() => void copy(what, value)}
+      >
+        복사
+      </Button>
+    </div>
+  );
   return (
-    <div className={page.form}>
-      <Notice tone="success" role="status">
-        조직을 만들었습니다. 구성원에게 아래 코드나 가입 링크를 보내 주세요. 가입한 사람은 승인한 뒤에 들어옵니다.
-      </Notice>
-      <div className={styles.share}>
-        <span className={page.label}>조직 코드</span>
-        <span className={styles.code}>{formatJoinCode(joinCode)}</span>
-        <Button variant="secondary" onClick={() => void copy('code', formatJoinCode(joinCode))}>
-          코드 복사
-        </Button>
-      </div>
-      <div className={styles.share}>
-        <span className={page.label}>가입 링크</span>
-        <span className={page.secret}>{link}</span>
-        <Button variant="secondary" onClick={() => void copy('link', link)}>
-          링크 복사
-        </Button>
-      </div>
+    <div className={styles.fields}>
+      {share('code', '조직 코드', formatJoinCode(joinCode))}
+      {share('link', '가입 링크', link)}
+      <p className={styles.help}>코드는 대표자만 다시 발급할 수 있어요.</p>
       {copied ? (
         <p className={page.note} role="status">
           {copied === 'code' ? '코드를' : '링크를'} 복사했습니다.

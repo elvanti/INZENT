@@ -849,20 +849,20 @@ export type AcceptInvitationApiArg = {
   };
 };
 export type OauthProvidersApiResponse = /** status 200 Default Response */ {
-  providers: ('naver' | 'kakao' | 'google')[];
+  providers: ('naver' | 'kakao' | 'google' | 'apple')[];
 };
 export type OauthProvidersApiArg = void;
 export type OauthStartApiResponse = /** status 200 Default Response */ {
   url: string;
 };
 export type OauthStartApiArg = {
-  provider: 'naver' | 'kakao' | 'google';
+  provider: 'naver' | 'kakao' | 'google' | 'apple';
 };
 export type OauthLinkStartApiResponse = /** status 200 Default Response */ {
   url: string;
 };
 export type OauthLinkStartApiArg = {
-  provider: 'naver' | 'kakao' | 'google';
+  provider: 'naver' | 'kakao' | 'google' | 'apple';
 };
 export type OauthLoginApiResponse =
   | /** status 200 Default Response */ {
@@ -881,7 +881,7 @@ export type OauthLoginApiResponse =
       emailTaken: boolean;
     };
 export type OauthLoginApiArg = {
-  provider: 'naver' | 'kakao' | 'google';
+  provider: 'naver' | 'kakao' | 'google' | 'apple';
   body: {
     code: string;
     state: string;
@@ -889,7 +889,7 @@ export type OauthLoginApiArg = {
 };
 export type OauthLinkApiResponse = unknown;
 export type OauthLinkApiArg = {
-  provider: 'naver' | 'kakao' | 'google';
+  provider: 'naver' | 'kakao' | 'google' | 'apple';
   body: {
     code: string;
     state: string;
@@ -897,7 +897,7 @@ export type OauthLinkApiArg = {
 };
 export type OauthIdentitiesApiResponse = /** status 200 Default Response */ {
   items: {
-    provider: 'naver' | 'kakao' | 'google';
+    provider: 'naver' | 'kakao' | 'google' | 'apple';
     email: string | null;
     linkedAt: string;
   }[];
@@ -905,7 +905,7 @@ export type OauthIdentitiesApiResponse = /** status 200 Default Response */ {
 export type OauthIdentitiesApiArg = void;
 export type OauthUnlinkApiResponse = unknown;
 export type OauthUnlinkApiArg = {
-  provider: 'naver' | 'kakao' | 'google';
+  provider: 'naver' | 'kakao' | 'google' | 'apple';
 };
 export type GetMeApiResponse = /** status 200 Default Response */ {
   user: {

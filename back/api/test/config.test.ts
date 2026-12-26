@@ -1,4 +1,5 @@
 // R41 설정: 파일 저장소 선택(운영 fs 거부, D-047), s3 필수값, 실행 경로 주입(R40 리뷰 R1: 경로 없음은 시작 전 설정 오류).
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -160,5 +161,24 @@ describe('설정: 기기 등록 코드 페퍼(D-053 T1-1, L9)', () => {
     const e = errorOf({ ...dev, BZ_DEVICE_CODE_PEPPER: short });
     expect(e).toMatch(/BZ_DEVICE_CODE_PEPPER/);
     expect(e).not.toContain(short);
+  });
+});
+
+describe('설정: Apple 로그인(0090)', () => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const apple = {
+    BZ_OAUTH_APPLE_CLIENT_ID: 'com.example.web',
+    BZ_OAUTH_APPLE_TEAM_ID: 'TEAM123456',
+    BZ_OAUTH_APPLE_KEY_ID: 'KEY1234567',
+    BZ_OAUTH_APPLE_PRIVATE_KEY: pem,
+  };
+  it('넷 다 주거나 넷 다 비운다, 개인 키는 P-256 PEM(값은 오류에 안 나옴)', () => {
+    expect(errorOf({ ...dev, ...apple })).toBe('');
+    expect(errorOf(dev)).toBe('');
+    expect(errorOf({ ...dev, ...apple, BZ_OAUTH_APPLE_KEY_ID: undefined })).toMatch(/넷 다 주거나 넷 다 비운다/);
+    const bad = errorOf({ ...dev, ...apple, BZ_OAUTH_APPLE_PRIVATE_KEY: 'secret-but-not-a-key' });
+    expect(bad).toMatch(/BZ_OAUTH_APPLE_PRIVATE_KEY/);
+    expect(bad).not.toContain('secret-but-not-a-key');
   });
 });

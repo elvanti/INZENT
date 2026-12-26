@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Badge, Button, Notice } from '@yuzu/ui';
+import { Badge, Notice } from '@yuzu/ui';
+import focus from '@yuzu/ui/styles/focus.module.css';
 import { apiErrorOf, authApi, type OAuthProvider } from '../../../platform/api';
 import { goToProvider, lastLoginMethod, savePendingOAuth } from '../browser';
-import { PROVIDER_LABELS } from '../model/oauth';
+import { PROVIDER_LABELS, PROVIDERS } from '../model/oauth';
+import { SocialLogo } from './SocialLogos';
 import styles from './SocialLogin.module.css';
 
 /** 최근 사용 표시(이 브라우저에서 마지막으로 로그인한 방법) */
@@ -13,8 +15,8 @@ export const RecentBadge = () => (
 );
 
 /**
- * 소셜 로그인 버튼(켜진 업체만). 연동된 계정이면 바로 로그인, 없으면 가입 화면을 채워 준다.
- * 업체 화면으로 떠났다 /auth/callback/<업체> 로 돌아온다(OAuthCallbackPage).
+ * 소셜 로그인 버튼(켜진 업체만, 시안 A01 순서·업체 색). 연동된 계정이면 바로 로그인, 없으면 가입 화면을 채워 준다.
+ * 업체 화면으로 떠났다 /auth/callback/<업체> 로 돌아온다(OAuthCallbackPage). Apple 은 API 중계를 거쳐 같은 곳으로 온다.
  */
 export function SocialLogin({
   from,
@@ -37,7 +39,7 @@ export function SocialLogin({
     // 못 받으면 버튼만 빠진다(이메일 로그인은 그대로)
     authApi
       .oauthProviders()
-      .then((r) => live && setProviders(r.providers))
+      .then((r) => live && setProviders(PROVIDERS.filter((p) => r.providers.includes(p))))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -61,21 +63,22 @@ export function SocialLogin({
   return (
     <div className={styles.root}>
       <p className={styles.divider}>
-        <span>또는</span>
+        <span>또는 간편 {verb}</span>
       </p>
       {providers.map((p) => (
-        <Button
+        <button
           key={p}
-          variant="secondary"
-          size="lg"
-          block
-          loading={busy === p}
+          type="button"
+          className={[styles.button, focus.ring].join(' ')}
+          data-provider={p}
           disabled={busy !== null}
+          aria-busy={busy === p || undefined}
           onClick={() => void go(p)}
         >
+          <SocialLogo provider={p} />
           {PROVIDER_LABELS[p]}로 {verb}
           {last === p ? <RecentBadge /> : null}
-        </Button>
+        </button>
       ))}
       {error ? (
         <Notice role="alert" tone="danger">

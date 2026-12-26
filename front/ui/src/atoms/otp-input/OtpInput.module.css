@@ -1,24 +1,32 @@
+/* 시안 otp-input: 56×72 칸 6개, 2px 연한 테두리, 지금 칸은 파란 테두리, 틀리면 모두 빨간 테두리. 좁으면 칸이 줄어든다 */
 .row {
   display: flex;
+  justify-content: center;
   gap: var(--gap-8);
 }
 .cell {
   box-sizing: border-box;
-  width: var(--size-control-lg);
-  min-height: var(--size-control-lg);
+  flex: 0 1 var(--unit-56);
+  min-width: 0;
+  height: calc(var(--unit-64) + var(--unit-8));
   padding: 0;
   text-align: center;
-  font: var(--typography-body-md-regular);
+  font: var(--typography-heading-md-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
-  border: var(--border-width-1) solid var(--color-border-primary);
+  border: var(--border-width-2) solid var(--color-border-secondary);
   border-radius: var(--radius-12);
+  caret-color: var(--color-border-interactive-primary);
 }
-.cell:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-border-focus);
-  outline-offset: var(--focus-ring-offset);
+.cell:focus {
+  outline: none;
+  border-color: var(--color-border-interactive-primary);
 }
 .cell[data-invalid] {
-  border: var(--border-width-2) solid var(--color-border-danger-bold);
+  border-color: var(--color-border-interactive-danger);
+}
+.cell:disabled {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-disabled);
 }

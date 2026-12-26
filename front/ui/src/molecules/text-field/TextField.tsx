@@ -9,7 +9,20 @@ export type TextareaProps = FieldBaseProps &
   TextareaHTMLAttributes<HTMLTextAreaElement> & { size?: Size; fieldClassName?: string };
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, required, help, error, badge, fieldClassName, size = 'md', autoComplete = 'off', className, ...rest },
+  {
+    label,
+    required,
+    help,
+    error,
+    invalid,
+    badge,
+    hideLabel,
+    fieldClassName,
+    size = 'md',
+    autoComplete = 'off',
+    className,
+    ...rest
+  },
   ref,
 ) {
   return (
@@ -18,7 +31,9 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
       required={required}
       help={help}
       error={error}
+      invalid={invalid}
       badge={badge}
+      hideLabel={hideLabel}
       className={fieldClassName}
       controlId={rest.id}
     >
@@ -33,7 +48,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           autoComplete={autoComplete}
           className={[styles.control, className].filter(Boolean).join(' ')}
           data-size={size}
-          data-invalid={error ? '' : undefined}
+          data-invalid={error || invalid ? '' : undefined}
           data-disabled={rest.disabled ? '' : undefined}
         />
       )}
@@ -47,7 +62,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
     required,
     help,
     error,
+    invalid,
     badge,
+    hideLabel,
     fieldClassName,
     size = 'md',
     autoComplete = 'off',
@@ -63,7 +80,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
       required={required}
       help={help}
       error={error}
+      invalid={invalid}
       badge={badge}
+      hideLabel={hideLabel}
       className={fieldClassName}
       controlId={rest.id}
     >
@@ -77,7 +96,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
           autoComplete={autoComplete}
           className={[styles.control, className].filter(Boolean).join(' ')}
           data-size={size}
-          data-invalid={error ? '' : undefined}
+          data-invalid={error || invalid ? '' : undefined}
           data-disabled={rest.disabled ? '' : undefined}
         />
       )}

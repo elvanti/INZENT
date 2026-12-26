@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { AuthCard, Button, Notice } from '@yuzu/ui';
+import { AuthSplit, Button, Notice } from '@yuzu/ui';
 import { normalizeJoinCode } from '@yuzu/shared';
 import page from '@yuzu/ui/styles/page.module.css';
 import { useRequestJoinMutation } from './api';
@@ -42,7 +42,7 @@ function JoinRequestCard() {
   };
 
   return (
-    <AuthCard title="조직 참여 신청" footer={<Link to="/select-tenant">조직 선택으로</Link>}>
+    <AuthSplit title="조직 참여 신청" footer={<Link to="/select-tenant">조직 선택으로</Link>}>
       {state.isSuccess ? (
         <Notice tone="info" role="status">
           <strong>{orgLabel}</strong>에 참여를 신청했습니다. 대표자나 팀장이 승인하면 조직 선택 화면에서 고를 수
@@ -61,6 +61,6 @@ function JoinRequestCard() {
           </Button>
         </form>
       )}
-    </AuthCard>
+    </AuthSplit>
   );
 }
