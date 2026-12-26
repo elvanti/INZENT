@@ -106,6 +106,19 @@ const injectedRtkApi = api.injectEndpoints({
     createCustomer: build.mutation<CreateCustomerApiResponse, CreateCustomerApiArg>({
       query: (queryArg) => ({ url: `/v1/customers`, method: 'POST', body: queryArg.body }),
     }),
+    listCustomerOverview: build.query<ListCustomerOverviewApiResponse, ListCustomerOverviewApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/customers/overview`,
+        params: {
+          q: queryArg.q,
+          lookup: queryArg.lookup,
+          next: queryArg.next,
+          sort: queryArg.sort,
+          limit: queryArg.limit,
+          offset: queryArg.offset,
+        },
+      }),
+    }),
     getCustomer: build.query<GetCustomerApiResponse, GetCustomerApiArg>({
       query: (queryArg) => ({ url: `/v1/customers/${queryArg.id}` }),
     }),
@@ -1060,6 +1073,40 @@ export type CreateCustomerApiArg = {
     allowDuplicate?: boolean;
     createdVia?: 'manual' | 'excel';
   };
+};
+export type ListCustomerOverviewApiResponse = /** status 200 Default Response */ {
+  items: {
+    id: string;
+    name: string;
+    phone: string | null;
+    birthDate: string | null;
+    gender: ('M' | 'F') | null;
+    rrnMasked: string;
+    ownerUserId: string;
+    updatedAt: string;
+    lookup: {
+      state: 'none' | 'waiting' | 'arrived' | 'done';
+      expiresAt: string | null;
+      submittedAt: string | null;
+    };
+    nextConsultAt: string | null;
+    openClaim: {
+      id: string;
+      claimNo: number;
+      status: string;
+      targetCount: number;
+      signExpiresAt: string | null;
+    } | null;
+  }[];
+  total: number;
+};
+export type ListCustomerOverviewApiArg = {
+  q?: string;
+  lookup?: 'none' | 'waiting' | 'arrived' | 'done';
+  next?: 'today' | 'week' | 'scheduled' | 'none';
+  sort?: 'name' | 'recent' | 'next';
+  limit?: number;
+  offset?: number;
 };
 export type GetCustomerApiResponse = /** status 200 Default Response */ {
   id: string;

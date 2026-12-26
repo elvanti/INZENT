@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import focus from '../../styles/focus.module.css';
 import styles from './Button.module.css';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'tonal' | 'ghost' | 'danger';
 /** sm은 admin 전용이라 이 타입에 없다(DESIGN_SPEC 4장 규칙 5). */
 export type ButtonSize = 'md' | 'lg';
 

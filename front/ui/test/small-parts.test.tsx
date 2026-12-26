@@ -10,6 +10,8 @@ import { EmptyState } from '../src/molecules/empty-state';
 import { DescriptionList } from '../src/molecules/description-list';
 import { StepDialog } from '../src/molecules/step-dialog';
 import { Stepper } from '../src/atoms/stepper';
+import { Tabs } from '../src/molecules/tabs';
+import { Badge } from '../src/atoms/badge';
 
 afterEach(cleanup);
 
@@ -97,5 +99,44 @@ describe('UX-16 소형 부품', () => {
     expect(screen.getByText('둘째')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '완료' }));
     expect(done).toHaveBeenCalled();
+  });
+});
+
+describe('Tabs start·end', () => {
+  afterEach(cleanup);
+  it('탭 줄 양옆에 내용(고객 머리·단추)을 한 줄로 같이 두고, 탭 동작은 그대로다', () => {
+    const onChange = vi.fn();
+    render(
+      <Tabs
+        value="a"
+        onValueChange={onChange}
+        variant="segmented"
+        aria-label="화면"
+        start={<h1>홍길동</h1>}
+        end={<button type="button">보내기</button>}
+        items={[
+          { value: 'a', label: '가', content: 'A 내용' },
+          { value: 'b', label: '나', content: 'B 내용' },
+        ]}
+      />,
+    );
+    const bar = screen.getByRole('tablist', { name: '화면' }).parentElement!;
+    expect(bar.contains(screen.getByRole('heading', { name: '홍길동' }))).toBe(true);
+    expect(bar.contains(screen.getByRole('button', { name: '보내기' }))).toBe(true);
+    expect(screen.getByText('A 내용')).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: '나' }), { button: 0 });
+    expect(onChange).toHaveBeenCalledWith('b');
+  });
+  it('start·end 가 없으면 탭 줄만(감싸는 줄 없음)', () => {
+    render(<Tabs value="a" onValueChange={() => {}} aria-label="탭" items={[{ value: 'a', label: '가', content: 'A' }]} />);
+    expect(screen.getByRole('tablist', { name: '탭' }).parentElement!.getAttribute('data-orientation')).toBe('horizontal');
+  });
+});
+
+describe('Badge brand-subtle', () => {
+  afterEach(cleanup);
+  it('연파랑 바탕 + 파란 글자 변형을 data-tone 으로 둔다(동의 완료·고객에게 확인)', () => {
+    render(<Badge tone="brand-subtle">동의 완료</Badge>);
+    expect(screen.getByText('동의 완료').closest('[data-tone]')!.getAttribute('data-tone')).toBe('brand-subtle');
   });
 });

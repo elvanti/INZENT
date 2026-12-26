@@ -31,6 +31,18 @@ export const PAIRS = [
   text('light', 'text-on-brand-secondary', 'bg-brand', null),
   text('light', 'text-on-brand-tertiary', 'bg-brand', null),
   nonText('light', 'border-on-brand', 'bg-brand', null),
+  // 파란 구역 카드(고객 등록 기본 정보 등)의 필수 표시
+  text('light', 'text-on-brand-danger', 'bg-brand', null),
+  // 연파랑 버튼(시안 08 고객 목록의 줄 버튼)
+  text('light', 'text-interactive-primary', 'bg-interactive-tonal', null),
+  text('light', 'text-interactive-primary', 'bg-interactive-tonal-hover', null),
+  // 고객 상세(시안 08 고객 상세-01): 카드 머리 건수·링크, 요약의 미청구 칸, 막대 그래프 위 퍼센트, 연파랑 칸의 금액
+  text('light', 'text-highlight', 'bg-primary', null),
+  text('light', 'text-inverse', 'bg-brand-raised', null),
+  text('light', 'text-on-brand-secondary', 'bg-brand-raised', null),
+  ...['chart-1', 'chart-2', 'chart-3'].map((bg) => text('light', 'text-inverse', `bg-${bg}`, null)),
+  text('light', 'text-interactive-primary', 'bg-info-subtle', null),
+  text('light', 'text-secondary', 'bg-info-subtle', null),
   // 소셜 로그인 버튼(업체 브랜드 지침 색, 모드와 무관). 네이버는 지침이 흰 글자·초록 바탕이라 기준 미달을 알고 쓴다(로고와 함께 둔다)
   text('light', 'text-on-social-kakao', 'bg-social-kakao', null),
   text('light', 'text-on-social-dark', 'bg-social-naver', null, { expectBelow: true }),

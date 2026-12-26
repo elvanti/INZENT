@@ -1,0 +1,99 @@
+/* 고객 상세 조회 결과 요약(시안 08 고객 상세-01): 파란 카드(모서리 24) 왼쪽 제목, 오른쪽 흰 칸 셋(232×96) */
+.root {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-16) var(--gap-24);
+  padding: var(--unit-20) var(--padding-32);
+  background: var(--color-bg-brand);
+  border-radius: calc(var(--radius-16) + var(--unit-8));
+}
+.head {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--gap-8);
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  font: var(--typography-heading-md-bold);
+  color: var(--color-text-inverse);
+}
+.line {
+  margin: 0;
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-on-brand-secondary);
+}
+.tiles {
+  display: grid;
+  flex: 0 1 calc(var(--unit-48) * 15);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-4);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(var(--unit-48) * 2);
+  padding: var(--padding-16) calc(var(--unit-20) + var(--unit-24)) var(--padding-12) var(--unit-20);
+  text-align: left;
+  background: var(--color-bg-primary);
+  border: 0;
+  border-radius: var(--radius-16);
+  cursor: pointer;
+}
+.tile[data-tone='raised'] {
+  background: var(--color-bg-brand-raised);
+}
+.tile:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (hover: hover) {
+  .tile:hover {
+    background: var(--color-bg-selected);
+  }
+  .tile[data-tone='raised']:hover {
+    background: var(--color-bg-chart-1);
+  }
+}
+.tile svg {
+  position: absolute;
+  top: calc(var(--padding-16) + var(--unit-2));
+  right: var(--unit-20);
+  width: calc(var(--unit-16) + var(--unit-2));
+  height: calc(var(--unit-16) + var(--unit-2));
+  color: var(--color-text-secondary);
+}
+.tile[data-tone='raised'] svg {
+  color: var(--color-text-on-brand-secondary);
+}
+.label {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-secondary);
+}
+.tile[data-tone='raised'] .label {
+  color: var(--color-text-on-brand-secondary);
+}
+.value {
+  font: var(--typography-heading-xl-bold);
+  color: var(--color-text-interactive-primary);
+}
+.tile[data-tone='raised'] .value {
+  color: var(--color-text-inverse);
+}
+@media (max-width: 40rem) {
+  .tiles {
+    flex-basis: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

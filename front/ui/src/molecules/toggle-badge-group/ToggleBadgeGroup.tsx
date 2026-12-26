@@ -1,5 +1,5 @@
-import { ToggleGroup, ToggleGroupItem } from '../../shadcn/toggle-group';
-import { cn } from '../../shadcn/utils';
+import { ToggleGroup } from 'radix-ui';
+import styles from './ToggleBadgeGroup.module.css';
 
 export type ToggleBadgeOption<T extends string> = { value: T; label: string; disabled?: boolean };
 
@@ -11,6 +11,8 @@ export function ToggleBadgeGroup<T extends string>({
   disabled,
   className,
   'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
 }: {
   value: T | null;
   onChange: (value: T) => void;
@@ -18,30 +20,28 @@ export function ToggleBadgeGroup<T extends string>({
   disabled?: boolean;
   className?: string;
   'aria-label'?: string;
+  /** Field 라벨(labelAs="span")로 이름을 붙일 때 */
+  'aria-labelledby'?: string;
+  'aria-describedby'?: string;
 }) {
   return (
-    <ToggleGroup
+    <ToggleGroup.Root
       type="single"
       value={value ?? ''}
       onValueChange={(v) => {
         if (v) onChange(v as T);
       }}
       disabled={disabled}
-      spacing={2}
       aria-label={ariaLabel}
-      className={cn('flex-wrap', className)}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
+      className={[styles.root, className].filter(Boolean).join(' ')}
     >
       {options.map((o) => (
-        <ToggleGroupItem
-          key={o.value}
-          value={o.value}
-          disabled={o.disabled}
-          variant="outline"
-          className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground h-8 rounded-full px-3 text-xs"
-        >
+        <ToggleGroup.Item key={o.value} value={o.value} disabled={o.disabled} className={styles.item}>
           {o.label}
-        </ToggleGroupItem>
+        </ToggleGroup.Item>
       ))}
-    </ToggleGroup>
+    </ToggleGroup.Root>
   );
 }

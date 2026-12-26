@@ -30,3 +30,27 @@
   border: 0;
   border-radius: 0;
 }
+/* 시안 08 화면(data-control-look="soft" 안): 모서리 20, 넓은 화면에서 안쪽 여백 32 */
+[data-control-look='soft'] .panel:not([data-plain]) {
+  border-radius: calc(var(--radius-16) + var(--radius-4));
+}
+@media (min-width: 48rem) {
+  [data-control-look='soft'] .panel:not([data-plain]) {
+    padding: var(--padding-32);
+  }
+}
+.count {
+  color: var(--color-text-highlight);
+}
+/* 시안 08 고객 상세 카드: 안쪽 여백 28, 머리와 내용 사이 26 */
+[data-control-look='soft'] .panel[data-variant='dashboard'] {
+  gap: calc(var(--gap-24) + var(--unit-2));
+  padding: var(--padding-24) calc(var(--padding-24) + var(--unit-4)) calc(var(--padding-24) + var(--unit-4));
+}
+.panel[data-tone='brand'] {
+  background: var(--color-bg-brand);
+  border-color: transparent;
+}
+.panel[data-tone='brand'] .title {
+  color: var(--color-text-inverse);
+}

@@ -13,6 +13,20 @@
   padding: 0 var(--padding-8);
   font: var(--typography-body-sm-medium);
 }
+/* 시안 08 고객 목록의 조회 상태: 높이 34·15px 굵게 */
+.root[data-size='lg'] {
+  box-sizing: border-box;
+  height: calc(var(--unit-32) + var(--unit-2));
+  padding: 0 calc(var(--padding-12) + var(--unit-2));
+  font: var(--typography-label-md-bold);
+}
+/* 시안 08 고객 상세 머리의 동의 배지: 높이 26·12px 굵게 */
+[data-control-look='soft'] .root[data-size='sm'] {
+  box-sizing: border-box;
+  height: calc(var(--unit-24) + var(--unit-2));
+  padding: 0 calc(var(--padding-8) + var(--unit-2));
+  font: var(--typography-caption-md-bold);
+}
 .root[data-tone='neutral'] {
   background: var(--color-bg-tertiary);
   color: var(--color-text-secondary);
@@ -32,6 +46,15 @@
 .root[data-tone='danger'] {
   background: var(--color-bg-danger-subtle);
   color: var(--color-text-danger);
+}
+/* 연파랑 바탕 + 파란 글자(동의 완료·고객에게 확인) */
+.root[data-tone='brand-subtle'] {
+  background: var(--color-bg-interactive-tonal);
+  color: var(--color-text-interactive-primary);
+}
+.root[data-tone='brand'] {
+  background: var(--color-bg-interactive-primary);
+  color: var(--color-text-interactive-on-primary);
 }
 .icon {
   display: inline-flex;

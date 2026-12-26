@@ -5,6 +5,8 @@ import { generatedApi } from './generated';
 
 export const SENSITIVE_ENDPOINTS = [
   'listCustomers',
+  // 고객 목록 요약: 이름·연락처에 조회 상태·다음 상담·진행 중 청구
+  'listCustomerOverview',
   'getCustomer',
   'getCustomerSensitive',
   // 고객 계좌: 목록(계좌번호·예금주 평문, 0054), 옛 계좌 봉투

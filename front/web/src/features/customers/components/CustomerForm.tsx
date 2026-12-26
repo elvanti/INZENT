@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import {
   analyzeRrn,
   deriveFromRrn,
@@ -8,7 +8,18 @@ import {
   validateCustomerInput,
   type DrivingType,
 } from '@yuzu/shared';
-import { Button, InlineNotice, PageHeader, RrnInput, Textarea, TextField, ToggleBadgeGroup } from '@yuzu/ui';
+import {
+  Button,
+  ChevronLeftIcon,
+  Field,
+  InlineNotice,
+  PageHeader,
+  Panel,
+  RrnInput,
+  Textarea,
+  TextField,
+  ToggleBadgeGroup,
+} from '@yuzu/ui';
 import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useAppDispatch } from '../../../state/store';
@@ -92,16 +103,28 @@ const toFields = (f: Form): CustomerFields => ({
   drivingType: f.drivingType || null,
   memo: f.memo || null,
 });
+/** 오늘 상담 카드의 [고객 등록]이 넘긴 이름·연락처(라우터 상태라 주소에 남지 않는다) */
+export type CustomerPrefill = { name?: string; phone?: string | null };
+const prefillOf = (state: unknown): Partial<Form> => {
+  const p = (state as { prefill?: CustomerPrefill } | null)?.prefill;
+  if (!p) return {};
+  return { name: (p.name ?? '').slice(0, 50), phone: formatPhoneInput(p.phone ?? '') };
+};
+
 /** 고객 등록(/customers/new)·수정(/customers/:id/edit). 검증은 서버와 같은 @yuzu/shared 규칙으로 먼저 */
 export function CustomerForm({ id }: { id?: string }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const genderLabelId = useId();
+  const drivingLabelId = useId();
+  const back = id ? `/customers/${id}` : '/customers';
   const dispatch = useAppDispatch();
   const detail = useGetCustomerQuery({ id: id! }, { skip: !id });
   // 주민번호 뒷자리 7자리 전체는 조직이 주민번호 저장을 켰을 때만 이 기기에서 암호화해 저장한다(N1)
   const rrnEnabled = useGetFeaturesQuery().data?.features.customer_rrn_storage === true;
   const [createCustomer] = useCreateCustomerMutation();
   const [updateCustomer] = useUpdateCustomerMutation();
-  const [f, setF] = useState<Form>(EMPTY);
+  const [f, setF] = useState<Form>(() => (id ? EMPTY : { ...EMPTY, ...prefillOf(location.state) }));
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [dupes, setDupes] = useState<string[] | null>(null);
@@ -168,123 +191,158 @@ export function CustomerForm({ id }: { id?: string }) {
   const gender = derived?.gender ?? (f.gender || null);
 
   return (
-    <>
+    // 시안 08 고객 등록-03: 파란 기본 정보 카드 + 직업과 주소 + 메모, 아래 오른쪽에 취소·등록
+    <div className={styles.screen} data-control-look="soft">
+      <Link to={back} className={page.backLink}>
+        <ChevronLeftIcon aria-hidden="true" />
+        {id ? '고객 상세' : '고객 목록'}
+      </Link>
       <PageHeader title={id ? '고객 정보 수정' : '고객 등록'} />
-      <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
-        <TextField
-          label="이름"
-          required
-          maxLength={50}
-          value={f.name}
-          error={errors.name}
-          onChange={(e) => set('name')(e.target.value)}
-        />
-        <TextField
-          label="휴대폰 번호"
-          type="tel"
-          inputMode="tel"
-          placeholder="010-0000-0000"
-          value={f.phone}
-          error={errors.phone}
-          onChange={(e) => set('phone')(formatPhoneInput(e.target.value))}
-        />
-        <div className={styles.wide}>
-          <RrnInput
-            key={detail.data?.id ?? 'new'}
-            label="주민번호"
-            analyze={analyze}
-            defaultFront6={f.rrnFront6}
-            defaultBack7={f.rrnBack}
-            error={errors.rrnFront6 ?? errors.rrnBack}
-            help={
-              rrnEnabled
-                ? '7자리 전체는 이 기기에서 암호화해 저장합니다'
-                : '첫 숫자만 저장합니다(조직 설정에서 주민번호 저장을 켜면 전체를 암호화해 저장)'
-            }
-            onChange={(v) => setF((x) => ({ ...x, rrnFront6: v.front6, rrnBack: v.back7 }))}
-          />
-        </div>
-        {derived ? (
-          <TextField
-            label="성별"
-            readOnly
-            tabIndex={-1}
-            value={gender === 'M' ? '남' : gender === 'F' ? '여' : ''}
-            placeholder="주민번호로 자동 입력"
-            error={errors.gender}
-          />
-        ) : (
-          <div className={page.group}>
-            <span className={page.label}>성별</span>
-            <ToggleBadgeGroup
-              aria-label="성별"
-              value={f.gender || null}
-              onChange={set('gender')}
-              options={[
-                { value: 'M', label: '남' },
-                { value: 'F', label: '여' },
-              ]}
+      <form className={styles.formStack} onSubmit={(e) => void submit(e)} noValidate>
+        <Panel tone="brand" title="기본 정보">
+          <div className={styles.form}>
+            <TextField
+              label="이름"
+              required
+              maxLength={50}
+              placeholder="이름을 입력해 주세요"
+              value={f.name}
+              error={errors.name}
+              onChange={(e) => set('name')(e.target.value)}
             />
-            {errors.gender ? <p className={page.error}>{errors.gender}</p> : null}
+            <TextField
+              label="휴대폰 번호"
+              type="tel"
+              inputMode="tel"
+              placeholder="010-0000-0000"
+              value={f.phone}
+              error={errors.phone}
+              onChange={(e) => set('phone')(formatPhoneInput(e.target.value))}
+            />
+            <RrnInput
+              key={detail.data?.id ?? 'new'}
+              label="주민번호"
+              analyze={analyze}
+              defaultFront6={f.rrnFront6}
+              defaultBack7={f.rrnBack}
+              error={errors.rrnFront6 ?? errors.rrnBack}
+              help={
+                rrnEnabled
+                  ? '7자리 전체는 이 기기에서 암호화해 저장합니다'
+                  : '첫 숫자만 저장합니다(조직 설정에서 주민번호 저장을 켜면 전체를 암호화해 저장)'
+              }
+              onChange={(v) => setF((x) => ({ ...x, rrnFront6: v.front6, rrnBack: v.back7 }))}
+            />
+            <Field
+              label="성별"
+              labelAs="span"
+              labelId={genderLabelId}
+              help={derived ? '주민번호로 정했어요' : undefined}
+              error={errors.gender}
+            >
+              {(ctrl) => (
+                // 주민번호가 유효하면 그 값으로 고정한다(고를 수 없게 막고 이유를 적는다)
+                <ToggleBadgeGroup
+                  aria-labelledby={genderLabelId}
+                  aria-describedby={ctrl['aria-describedby']}
+                  disabled={Boolean(derived)}
+                  value={gender}
+                  onChange={set('gender')}
+                  options={[
+                    { value: 'M', label: '남성' },
+                    { value: 'F', label: '여성' },
+                  ]}
+                />
+              )}
+            </Field>
           </div>
-        )}
-        <TextField label="직업" value={f.jobText} onChange={(e) => set('jobText')(e.target.value)} />
-        <TextField label="직장명" value={f.workplaceName} onChange={(e) => set('workplaceName')(e.target.value)} />
-        <TextField label="집 주소" value={f.homeAddress} onChange={(e) => set('homeAddress')(e.target.value)} />
-        <TextField
-          label="상세 주소"
-          value={f.homeAddressDetail}
-          onChange={(e) => set('homeAddressDetail')(e.target.value)}
-        />
-        <div className={page.group}>
-          <span className={page.label}>운전 여부</span>
-          <ToggleBadgeGroup
-            aria-label="운전 여부"
-            value={f.drivingType || null}
-            onChange={set('drivingType')}
-            options={DRIVING_TYPES.map((t) => ({ value: t, label: DRIVING_TYPE_LABELS[t] }))}
+        </Panel>
+        <Panel title="직업과 주소">
+          <div className={styles.form}>
+            <TextField
+              label="직업"
+              placeholder="직업을 입력하세요"
+              value={f.jobText}
+              onChange={(e) => set('jobText')(e.target.value)}
+            />
+            <TextField
+              label="직장명"
+              placeholder="직장 이름을 입력하세요"
+              value={f.workplaceName}
+              onChange={(e) => set('workplaceName')(e.target.value)}
+            />
+            <TextField
+              label="집 주소"
+              placeholder="주소를 입력하세요"
+              value={f.homeAddress}
+              onChange={(e) => set('homeAddress')(e.target.value)}
+            />
+            <TextField
+              label="상세 주소"
+              placeholder="동·호수를 입력하세요"
+              value={f.homeAddressDetail}
+              onChange={(e) => set('homeAddressDetail')(e.target.value)}
+            />
+            <Field label="운전 여부" labelAs="span" labelId={drivingLabelId} className={styles.wide}>
+              {() => (
+                <ToggleBadgeGroup
+                  aria-labelledby={drivingLabelId}
+                  value={f.drivingType || null}
+                  onChange={set('drivingType')}
+                  options={DRIVING_TYPES.map((t) => ({ value: t, label: DRIVING_TYPE_LABELS[t] }))}
+                />
+              )}
+            </Field>
+          </div>
+        </Panel>
+        <Panel title="메모">
+          <Textarea
+            label="메모"
+            hideLabel
+            maxLength={4000}
+            rows={2}
+            placeholder="고객에 대해 기억할 내용을 적어 주세요"
+            value={f.memo}
+            error={errors.memo}
+            help="진료 내용 같은 민감한 내용은 고객 상세의 진료 메모에 적어 주세요"
+            onChange={(e) => set('memo')(e.target.value)}
           />
-        </div>
-        <Textarea
-          fieldClassName={styles.wide}
-          label="메모"
-          maxLength={4000}
-          value={f.memo}
-          error={errors.memo}
-          help="진료 내용 등 민감한 내용은 상세 화면의 '진료 메모(암호화)'에 적어 주세요"
-          onChange={(e) => set('memo')(e.target.value)}
-        />
+        </Panel>
         {dupes ? (
-          <div className={styles.wide}>
-            <InlineNotice tone="warning" role="alert">
-              이름·연락처가 같은 고객이 이미 {dupes.length}명 있습니다.{' '}
-              <a
-                href={`/customers/${dupes[0]}`}
-                onClick={(e) => (e.preventDefault(), navigate(`/customers/${dupes[0]}`))}
-              >
-                기존 고객 보기
-              </a>
-            </InlineNotice>
-          </div>
+          <InlineNotice tone="warning" role="alert">
+            이름·연락처가 같은 고객이 이미 {dupes.length}명 있습니다.{' '}
+            <a
+              href={`/customers/${dupes[0]}`}
+              onClick={(e) => (e.preventDefault(), navigate(`/customers/${dupes[0]}`))}
+            >
+              기존 고객 보기
+            </a>
+          </InlineNotice>
         ) : null}
         {error ? (
-          <div className={styles.wide}>
-            <InlineNotice role="alert" tone="danger">
-              {error}
-            </InlineNotice>
-          </div>
+          <InlineNotice role="alert" tone="danger">
+            {error}
+          </InlineNotice>
         ) : null}
         <div className={styles.actions}>
+          <Button type="button" variant="secondary" size="lg" onClick={() => navigate(back)}>
+            취소
+          </Button>
           {dupes && !id ? (
-            <Button type="button" variant="secondary" onClick={(e) => void submit(e as unknown as FormEvent, true)}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              onClick={(e) => void submit(e as unknown as FormEvent, true)}
+            >
               그래도 새로 등록
             </Button>
           ) : null}
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" size="lg" className={styles.submit} disabled={busy}>
             {busy ? '저장 중…' : id ? '저장' : '등록'}
           </Button>
         </div>
       </form>
-    </>
+    </div>
   );
 }

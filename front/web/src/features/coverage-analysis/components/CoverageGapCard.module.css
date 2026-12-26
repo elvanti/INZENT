@@ -1,0 +1,78 @@
+/* 고객 상세 부족한 보장 카드(시안 08 고객 상세-01): 폭 130·높이 244 막대 넷(모서리 18), 아래에서 지금 금액만큼 채운다 */
+.bars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 40rem) {
+  .bars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-4);
+  min-width: 0;
+  text-align: center;
+}
+.column {
+  /* 채운 비율은 화면이 막대마다 준다 */
+  --fill: 0%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: var(--gap-12);
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(var(--unit-48) * 5 + var(--unit-4));
+  margin-bottom: var(--unit-8);
+  overflow: hidden;
+  background: var(--color-bg-info-subtle);
+  border-radius: calc(var(--radius-16) + var(--radius-2));
+}
+.until {
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+}
+/* 칸 안 퍼센트 글자가 들어가도록 아주 낮은 비율도 최소 높이를 둔다 */
+.fill {
+  box-sizing: border-box;
+  height: max(var(--fill), calc(var(--unit-56) + var(--unit-4)));
+  padding-top: var(--padding-16);
+  font: var(--typography-heading-md-bold);
+  color: var(--color-text-inverse);
+}
+.fill[data-color='1'] {
+  background: var(--color-bg-chart-1);
+}
+.fill[data-color='2'] {
+  background: var(--color-bg-chart-2);
+}
+.fill[data-color='3'] {
+  background: var(--color-bg-chart-3);
+}
+/* 시안: 이름은 한 줄. 넘치면 말줄임(글자는 그대로 남아 읽힌다) */
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.short {
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-interactive-primary);
+}
+.amounts {
+  margin-top: var(--unit-2);
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+}

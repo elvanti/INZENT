@@ -1,0 +1,105 @@
+/* 고객 상세 미청구 보험금 카드(시안 08 고객 상세-01, 폭 424) */
+.card {
+  min-width: 0;
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--gap-16);
+}
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  margin-top: calc(var(--unit-8) * -1);
+}
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gap-8) var(--gap-12);
+  margin: 0;
+}
+.amount strong {
+  font: var(--typography-heading-xl-bold);
+  color: var(--color-text-interactive-primary);
+}
+.amount span,
+.event {
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+}
+.event {
+  margin: 0;
+}
+.deadline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gap-4);
+}
+.slot {
+  height: var(--unit-12);
+  background: var(--color-bg-chart-2);
+  border-radius: var(--radius-full);
+}
+.slot[data-passed] {
+  background: var(--color-bg-chart-track-strong);
+}
+.deadlineRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-8);
+  margin: 0;
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+}
+.deadlineRow strong {
+  font: var(--typography-body-sm-bold);
+  color: var(--color-text-primary);
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+  margin-top: auto;
+}
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-8);
+  min-height: var(--unit-48);
+  padding: 0 var(--padding-16) 0 calc(var(--padding-16) + var(--unit-2));
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-primary);
+  text-align: left;
+  background: var(--color-bg-info-subtle);
+  border: 0;
+  border-radius: calc(var(--radius-12) + var(--radius-2));
+  cursor: pointer;
+}
+.more svg {
+  width: calc(var(--unit-16) + var(--unit-2));
+  height: calc(var(--unit-16) + var(--unit-2));
+  color: var(--color-text-interactive-primary);
+}
+.more:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (hover: hover) {
+  .more:hover {
+    background: var(--color-bg-interactive-tonal);
+  }
+}
+/* 시안: 높이 56·16px 굵게(시안 08 기본 버튼 52 보다 크다) */
+[data-control-look='soft'] .card .claim {
+  min-height: var(--unit-56);
+  font: var(--typography-body-md-bold);
+}

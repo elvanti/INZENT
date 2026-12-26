@@ -49,6 +49,13 @@ export const ChevronRightIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M9 6l6 6-6 6" />
   </svg>
 );
+/** 보내기(종이비행기) */
+export const SendIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M21 3L10 14" />
+    <path d="M21 3l-7 18-4-7-7-4 18-7z" />
+  </svg>
+);
 export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}>
     <path d="M12 5v14M5 12h14" />

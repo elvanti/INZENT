@@ -127,6 +127,9 @@ export const tokens = {
       "bgInteractiveDanger": "#D92D20",
       "bgInteractiveDangerHover": "#B42318",
       "bgInteractiveDangerPressed": "#912018",
+      "bgInteractiveTonal": "#DCE4FF",
+      "bgInteractiveTonalHover": "#BACAFF",
+      "bgInteractiveTonalPressed": "#94ACFF",
       "bgTertiary": "#F2F4F6",
       "bgInverse": "#191F28",
       "bgInfoBold": "#2F5BFF",
@@ -148,6 +151,14 @@ export const tokens = {
       "bgSocialNaver": "#03C75A",
       "bgSocialGoogle": "#FFFFFF",
       "bgSocialApple": "#000000",
+      "bgBrandRaised": "#1A45E8",
+      "bgChart1": "#002FC1",
+      "bgChart2": "#1A45E8",
+      "bgChart3": "#2F5BFF",
+      "bgChart4": "#94ACFF",
+      "bgChartMuted": "#D1D6DB",
+      "bgChartTrack": "#DCE4FF",
+      "bgChartTrackStrong": "#BACAFF",
       "textPrimary": "#191F28",
       "textSecondary": "#4E5968",
       "textDisabled": "#838D9A",
@@ -178,6 +189,8 @@ export const tokens = {
       "textOnSocialKakao": "#000000",
       "textOnSocialGoogle": "#1F1F1F",
       "textOnSocialDark": "#FFFFFF",
+      "textOnBrandDanger": "#FDA29B",
+      "textHighlight": "#1A45E8",
       "borderSecondary": "#E5E8EB",
       "borderTertiary": "#F2F4F6",
       "borderPrimary": "#838D9A",
@@ -204,6 +217,7 @@ export const tokens = {
       "borderFocus": "#2F5BFF",
       "borderOnBrand": "#6B8CFF",
       "borderSocialGoogle": "#747775",
+      "borderInfoFaint": "#DCE4FF",
       "iconPrimary": "#191F28",
       "iconSecondary": "#66707E",
       "iconTertiary": "#838D9A",
@@ -243,6 +257,9 @@ export const tokens = {
       "bgInteractiveDanger": "#D92D20",
       "bgInteractiveDangerHover": "#B42318",
       "bgInteractiveDangerPressed": "#912018",
+      "bgInteractiveTonal": "rgba(47, 91, 255, 0.16)",
+      "bgInteractiveTonalHover": "#001A6A",
+      "bgInteractiveTonalPressed": "#002391",
       "bgTertiary": "#20242C",
       "bgInverse": "#F9FAFB",
       "bgInfoBold": "#2F5BFF",
@@ -264,6 +281,14 @@ export const tokens = {
       "bgSocialNaver": "#03C75A",
       "bgSocialGoogle": "#FFFFFF",
       "bgSocialApple": "#000000",
+      "bgBrandRaised": "#1A45E8",
+      "bgChart1": "#6B8CFF",
+      "bgChart2": "#2F5BFF",
+      "bgChart3": "#1A45E8",
+      "bgChart4": "#002FC1",
+      "bgChartMuted": "#383C45",
+      "bgChartTrack": "rgba(47, 91, 255, 0.16)",
+      "bgChartTrackStrong": "#001A6A",
       "textPrimary": "#F9FAFB",
       "textSecondary": "#D1D6DB",
       "textDisabled": "#838D9A",
@@ -294,6 +319,8 @@ export const tokens = {
       "textOnSocialKakao": "#000000",
       "textOnSocialGoogle": "#1F1F1F",
       "textOnSocialDark": "#FFFFFF",
+      "textOnBrandDanger": "#FDA29B",
+      "textHighlight": "#94ACFF",
       "borderSecondary": "#2C3038",
       "borderTertiary": "#20242C",
       "borderPrimary": "#838D9A",
@@ -320,6 +347,7 @@ export const tokens = {
       "borderFocus": "#6B8CFF",
       "borderOnBrand": "#6B8CFF",
       "borderSocialGoogle": "#747775",
+      "borderInfoFaint": "rgba(47, 91, 255, 0.16)",
       "iconPrimary": "#F9FAFB",
       "iconSecondary": "#B0B8C1",
       "iconTertiary": "#838D9A",
@@ -518,6 +546,31 @@ export const tokens = {
       }
     },
     "body": {
+      "lg": {
+        "size": 18,
+        "lineHeight": 28,
+        "letterSpacing": 0,
+        "regular": {
+          "fontSize": 18,
+          "lineHeight": 28,
+          "fontWeight": 400
+        },
+        "medium": {
+          "fontSize": 18,
+          "lineHeight": 28,
+          "fontWeight": 500
+        },
+        "semibold": {
+          "fontSize": 18,
+          "lineHeight": 28,
+          "fontWeight": 600
+        },
+        "bold": {
+          "fontSize": 18,
+          "lineHeight": 28,
+          "fontWeight": 700
+        }
+      },
       "md": {
         "size": 16,
         "lineHeight": 24,
@@ -536,6 +589,11 @@ export const tokens = {
           "fontSize": 16,
           "lineHeight": 24,
           "fontWeight": 600
+        },
+        "bold": {
+          "fontSize": 16,
+          "lineHeight": 24,
+          "fontWeight": 700
         }
       },
       "sm": {
@@ -556,6 +614,48 @@ export const tokens = {
           "fontSize": 14,
           "lineHeight": 20,
           "fontWeight": 600
+        },
+        "bold": {
+          "fontSize": 14,
+          "lineHeight": 20,
+          "fontWeight": 700
+        }
+      }
+    },
+    "label": {
+      "lg": {
+        "size": 17,
+        "lineHeight": 26,
+        "letterSpacing": 0,
+        "medium": {
+          "fontSize": 17,
+          "lineHeight": 26,
+          "fontWeight": 500
+        },
+        "semibold": {
+          "fontSize": 17,
+          "lineHeight": 26,
+          "fontWeight": 600
+        },
+        "bold": {
+          "fontSize": 17,
+          "lineHeight": 26,
+          "fontWeight": 700
+        }
+      },
+      "md": {
+        "size": 15,
+        "lineHeight": 22,
+        "letterSpacing": 0,
+        "medium": {
+          "fontSize": 15,
+          "lineHeight": 22,
+          "fontWeight": 500
+        },
+        "bold": {
+          "fontSize": 15,
+          "lineHeight": 22,
+          "fontWeight": 700
         }
       }
     },
@@ -573,6 +673,11 @@ export const tokens = {
           "fontSize": 12,
           "lineHeight": 16,
           "fontWeight": 500
+        },
+        "bold": {
+          "fontSize": 12,
+          "lineHeight": 16,
+          "fontWeight": 700
         }
       }
     }

@@ -1,7 +1,7 @@
 import { isOpenLink, useLinkExpiry } from '../../../platform/useLinkExpiry';
 import { useState } from 'react';
 import QRCode from 'qrcode';
-import { Badge, Button, Dialog, LinkShare, Notice, QrCode, type BadgeTone } from '@yuzu/ui';
+import { Badge, Button, Dialog, LinkShare, Notice, QrCode, SendIcon, type BadgeTone } from '@yuzu/ui';
 import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { CouponLine } from '../../coupons';
@@ -24,7 +24,7 @@ export const linkMessage = (link: string) =>
 const when = (iso: string) => new Date(iso).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
 
 /**
- * 고객 상세 머리줄의 [링크 만들기]. 누르면 조회 링크를 만들어 창에 링크·복사·QR(대면)을 보여 준다.
+ * 고객 상세 머리줄의 [조회 링크 보내기](이미 보낸 적이 있으면 [조회 링크 다시 보내기], 시안 08). 누르면 조회 링크를 만들어 창에 링크·복사·QR(대면)을 보여 준다.
  * 이미 쓰는 중인 링크가 있으면 새로 만들지 않고 그 상태와 [회수]를 보여 준다.
  * 링크 원문은 만든 직후 이 창에서만 보인다(서버는 토큰 해시만 둔다).
  */
@@ -77,8 +77,14 @@ export function LinkButton({ customerId }: { customerId: string }) {
 
   return (
     <>
-      <Button loading={issuing.isLoading} disabled={!listed && !links.isError} onClick={() => void start()}>
-        링크 만들기
+      <Button
+        variant="outline"
+        icon={<SendIcon />}
+        loading={issuing.isLoading}
+        disabled={!listed && !links.isError}
+        onClick={() => void start()}
+      >
+        {links.currentData?.items.length ? '조회 링크 다시 보내기' : '조회 링크 보내기'}
       </Button>
       <Dialog
         open={dialog}

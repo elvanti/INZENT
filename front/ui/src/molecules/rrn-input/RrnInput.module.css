@@ -1,6 +1,6 @@
 .row {
   display: grid;
-  grid-template-columns: 1fr auto 1fr auto;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: var(--gap-8);
   min-width: 0;
@@ -8,6 +8,10 @@
 .dash {
   font: var(--typography-body-md-regular);
   color: var(--color-text-secondary);
+}
+.back {
+  position: relative;
+  min-width: 0;
 }
 .input {
   box-sizing: border-box;
@@ -22,6 +26,10 @@
   border: var(--border-width-1) solid var(--color-border-primary);
   border-radius: var(--radius-12);
 }
+/* 뒷자리 칸은 오른쪽에 보기 단추 자리를 비운다 */
+.back .input {
+  padding-right: calc(var(--size-tap-min) + var(--padding-16));
+}
 .input:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-border-focus);
   outline-offset: var(--focus-ring-offset);
@@ -29,11 +37,55 @@
 .input[data-invalid] {
   border: var(--border-width-2) solid var(--color-border-danger-bold);
 }
-.toggle {
+.back .toggle {
+  position: absolute;
+  top: 50%;
+  right: var(--padding-4);
+  transform: translateY(-50%);
   min-height: var(--size-tap-min);
+  padding: 0 var(--padding-12);
 }
 .warning {
   margin: 0;
   font: var(--typography-body-sm-regular);
   color: var(--color-text-secondary);
+}
+
+/* 시안 08(data-control-look="soft"): 다른 입력칸과 같은 높이 60·모서리 14·연회색 바탕 */
+[data-control-look='soft'] .input {
+  min-height: calc(var(--unit-56) + var(--unit-4));
+  font: var(--typography-body-lg-medium);
+  padding: 0 var(--unit-20);
+  background: var(--color-bg-secondary);
+  border-color: var(--color-border-secondary);
+  border-radius: calc(var(--radius-12) + var(--radius-2));
+}
+[data-control-look='soft'] .back .input {
+  padding-right: calc(var(--size-tap-min) + var(--padding-24));
+}
+[data-control-look='soft'] .input:focus {
+  border-color: var(--color-border-interactive-primary);
+}
+[data-control-look='soft'] .input[data-invalid] {
+  border: var(--border-width-2) solid var(--color-border-danger-bold);
+}
+[data-control-look='soft'] .back .toggle {
+  right: var(--padding-8);
+  min-height: var(--size-tap-min);
+  padding: 0 var(--padding-12);
+  border-radius: var(--radius-full);
+}
+/* 파란 구역 카드 위: 흰 바탕, 테두리 없음, 가운데 줄표는 흰 글씨 */
+[data-surface='brand'] .input {
+  background: var(--color-bg-primary);
+  border-color: transparent;
+}
+[data-surface='brand'] .input[data-invalid] {
+  border-color: var(--color-border-danger-bold);
+}
+[data-surface='brand'] .dash {
+  color: var(--color-text-inverse);
+}
+[data-surface='brand'] .warning {
+  color: var(--color-text-on-brand-secondary);
 }

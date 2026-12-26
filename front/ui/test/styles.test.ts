@@ -37,10 +37,10 @@ describe('front/ui CSS 규칙', () => {
     const outside = css.replace(/@media \(hover: hover\)\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
     expect(outside).not.toContain(':hover');
   });
-  it('입력류 font는 var(--typography-body-md-regular)(16px, iOS 확대 방지)', () => {
+  it('입력류 font는 16px 이상(body-md, 시안 08 입력칸은 body-lg·거르기는 body-md-medium — iOS 확대 방지)', () => {
     const control = files.find((x) => x.f === 'styles/control.module.css')!.css;
     expect(control).toMatch(/\.control\s*\{[^}]*font:\s*var\(--typography-body-md-regular\)/);
-    for (const { f, css } of files) for (const m of css.matchAll(/(?:input|textarea|select)[^{};]*\{[^}]*font:\s*([^;]+);/g)) expect(m[1], f).toBe('var(--typography-body-md-regular)');
+    for (const { f, css } of files) for (const m of css.matchAll(/(?:input|textarea|select)[^{};]*\{[^}]*font:\s*([^;]+);/g)) expect(m[1], f).toMatch(/^var\(--typography-body-(?:md-(?:regular|medium)|lg-(?:regular|medium|semibold))\)$/);
   });
   it('transition·animation이 있는 파일은 reduced-motion을 끈다', () => {
     for (const { f, css } of files) if (/transition:|animation:/.test(css.replace(/@media \(prefers-reduced-motion[\s\S]*$/, ''))) expect(css, f).toMatch(/prefers-reduced-motion: reduce/);

@@ -40,3 +40,46 @@
 .content[hidden] {
   display: none;
 }
+
+/* 탭 줄 + 왼쪽·오른쪽 내용(start·end) 한 줄. 좁으면 줄을 바꾼다 */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-16);
+  /* 시안 08 고객 상세: 머리 줄과 아래 내용 사이 26 */
+  margin-bottom: calc(var(--gap-8) + var(--unit-2));
+}
+.start {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* 알약 나누기: 흰 바탕 둥근 틀(높이 48) 안에서 고른 칸만 파란 바탕 */
+.root[data-variant='segmented'] .list {
+  align-self: flex-start;
+  max-width: 100%;
+  gap: var(--gap-4);
+  padding: calc(var(--padding-4) - var(--border-width-1));
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-full);
+}
+.root[data-variant='segmented'] .list > .trigger {
+  justify-content: center;
+  min-width: calc(var(--unit-64) * 2 - var(--unit-2));
+  height: var(--unit-40);
+  padding: 0 var(--unit-20);
+  border: 0;
+  border-radius: var(--radius-full);
+  font: var(--typography-body-sm-bold);
+}
+.root[data-variant='segmented'] .list > .trigger[data-state='active'] {
+  color: var(--color-text-interactive-on-primary);
+  background: var(--color-bg-interactive-primary);
+}
+@media (hover: hover) {
+  .root[data-variant='segmented'] .list > .trigger[data-state='inactive']:hover {
+    color: var(--color-text-primary);
+  }
+}

@@ -25,9 +25,23 @@
   color: var(--color-text-interactive-secondary);
   box-shadow: inset 0 0 0 var(--border-width-1) var(--color-border-interactive-secondary);
 }
+/* 흰 바탕 + 파란 글자(시안 08 [엑셀 일괄 등록]·[조회 링크 다시 보내기]). 흰 판 위라 옅은 테두리를 둔다 */
+.root[data-variant='outline'] {
+  background: var(--color-bg-primary);
+  color: var(--color-text-interactive-primary);
+  box-shadow: inset 0 0 0 var(--border-width-1) var(--color-border-secondary);
+}
 .root[data-variant='ghost'] {
   background: transparent;
   color: var(--color-text-interactive-primary);
+}
+/* 연파랑 버튼(시안 08 목록 줄 버튼 등) */
+.root[data-variant='tonal'] {
+  background: var(--color-bg-interactive-tonal);
+  color: var(--color-text-interactive-primary);
+}
+.root[data-variant='tonal']:active {
+  background: var(--color-bg-interactive-tonal-pressed);
 }
 .root[data-variant='danger'] {
   background: var(--color-bg-danger-bold);
@@ -39,6 +53,12 @@
   }
   .root[data-variant='secondary']:hover {
     background: var(--color-bg-secondary);
+  }
+  .root[data-variant='outline']:hover {
+    background: var(--color-bg-selected);
+  }
+  .root[data-variant='tonal']:hover {
+    background: var(--color-bg-interactive-tonal-hover);
   }
   .root[data-variant='ghost']:hover {
     background: var(--color-bg-tertiary);
@@ -100,4 +120,20 @@
 [data-control-look='outline'] .root[data-size='lg'] {
   min-height: var(--unit-56);
   border-radius: var(--radius-12);
+}
+
+/* 시안 08 버튼(data-control-look="soft" 안): 알약 모양, md 52, lg 60·18px */
+[data-control-look='soft'] .root {
+  min-height: var(--size-control-lg);
+  padding: 0 var(--padding-24);
+  border-radius: var(--radius-full);
+}
+[data-control-look='soft'] .root[data-size='lg'] {
+  min-height: calc(var(--unit-56) + var(--unit-4));
+  padding: 0 var(--padding-32);
+  font: var(--typography-body-lg-semibold);
+}
+[data-control-look='soft'] .root[data-icon-only] {
+  min-width: var(--size-control-lg);
+  padding: 0;
 }

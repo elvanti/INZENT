@@ -19,3 +19,13 @@ export function shiftMonth(ym: string, delta: number): string {
 }
 export const monthLabel = (ym: string) => `${ym.slice(0, 4)}년 ${Number(ym.slice(5, 7))}월`;
 export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+
+/** 같은 날 두 현지 시각('YYYY-MM-DDTHH:mm')의 차이를 '20분 뒤'·'2시간 뒤'·'지금'·'30분 전'으로(오늘 상담 카드) */
+export function relativeTime(at: string, now: string): string {
+  const minutes = Math.round((Date.parse(`${at}:00Z`) - Date.parse(`${now}:00Z`)) / 60_000);
+  const abs = Math.abs(minutes);
+  if (abs < 1) return '지금';
+  // 시안 08: '20분 뒤'·'3시간 50분 뒤'·'6시간 뒤'
+  const amount = abs < 60 ? `${abs}분` : `${Math.floor(abs / 60)}시간${abs % 60 ? ` ${abs % 60}분` : ''}`;
+  return minutes > 0 ? `${amount} 뒤` : `${amount} 전`;
+}

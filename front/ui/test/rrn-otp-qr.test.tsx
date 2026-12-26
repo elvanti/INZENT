@@ -17,6 +17,8 @@ describe('RrnInput', () => {
     render(<RrnInput label="주민번호" analyze={analyze} onChange={fn} />);
     const front = screen.getByLabelText('주민등록번호 앞 6자리');
     const back = screen.getByLabelText('주민등록번호 뒤 7자리') as HTMLInputElement;
+    // 시안 08 고객 등록-03: 칸 안 안내 글자
+    expect([front.getAttribute('placeholder'), back.placeholder]).toEqual(['앞 6자리', '뒤 7자리']);
     fireEvent.change(front, { target: { value: '90-0101x' } });
     fireEvent.change(back, { target: { value: '1234568' } });
     expect(fn).toHaveBeenLastCalledWith({ front6: '900101', back7: '1234568', valid: true });

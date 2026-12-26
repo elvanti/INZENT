@@ -1,0 +1,118 @@
+/* 고객 상세 알릴의무 카드(시안 08 고객 상세-01): 5년 막대(높이 20, 마지막 1년은 진하게) + 번호 표시 36 + 항목 두 칸 */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap-16) + var(--unit-2));
+}
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  padding-top: var(--unit-16);
+}
+.track {
+  position: relative;
+  height: var(--unit-20);
+  background: linear-gradient(to right, var(--color-bg-chart-track) 80%, var(--color-bg-chart-track-strong) 80%);
+  border-radius: var(--radius-full);
+}
+.marker {
+  /* 5년 막대 위 위치는 화면이 항목마다 준다 */
+  --at: 100%;
+  position: absolute;
+  top: 50%;
+  left: clamp(calc(var(--unit-16) + var(--unit-2)), var(--at), calc(100% - var(--unit-16) - var(--unit-2)));
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(var(--unit-32) + var(--unit-4));
+  height: calc(var(--unit-32) + var(--unit-4));
+  font: var(--typography-body-sm-bold);
+  color: var(--color-text-interactive-primary);
+  background: var(--color-bg-primary);
+  border: var(--border-width-2) solid var(--color-border-interactive-primary);
+  border-radius: var(--radius-full);
+  transform: translate(-50%, -50%);
+}
+.marker[data-first] {
+  color: var(--color-text-interactive-on-primary);
+  background: var(--color-bg-interactive-primary);
+  /* 겹치면 1번이 위 */
+  z-index: 1;
+}
+.scale {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+}
+.yearAgo {
+  position: absolute;
+  left: 80%;
+  transform: translateX(-50%);
+}
+.items {
+  display: grid;
+  /* 시안: 항목이 하나여도 두 칸 중 한 칸. 칸이 18rem 보다 좁아지면 한 줄에 하나 */
+  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 18rem), calc((100% - var(--gap-12)) / 2)), 1fr));
+  gap: var(--gap-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: flex;
+  gap: var(--gap-8) var(--unit-12);
+  padding: calc(var(--padding-16) + var(--unit-2));
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-info-faint);
+  border-radius: var(--radius-16);
+}
+.item[data-first] {
+  background: var(--color-bg-info-subtle);
+  border: calc(var(--border-width-1) * 1.5) solid var(--color-border-info-subtle);
+}
+.no {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(var(--unit-24) + var(--unit-4));
+  height: calc(var(--unit-24) + var(--unit-4));
+  font: var(--typography-body-sm-bold);
+  color: var(--color-text-interactive-primary);
+  border: var(--border-width-2) solid var(--color-border-interactive-primary);
+  border-radius: var(--radius-full);
+}
+.item[data-first] .no {
+  color: var(--color-text-interactive-on-primary);
+  background: var(--color-bg-interactive-primary);
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--gap-4);
+  min-width: 0;
+}
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-8);
+  margin-bottom: var(--unit-2);
+}
+.title {
+  font: var(--typography-body-md-bold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.date {
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+}
+.hint {
+  font: var(--typography-body-sm-semibold);
+  color: var(--color-text-primary);
+}

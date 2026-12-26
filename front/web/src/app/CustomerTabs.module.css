@@ -1,0 +1,29 @@
+/* 고객 상세 조회 결과(시안 08 고객 상세-01): 요약 아래 카드 두 줄. 첫 줄 반반, 둘째 줄 800:424, 좁으면 한 줄에 하나 */
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-16);
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-16) var(--gap-24);
+}
+.row[data-split='wide'] {
+  grid-template-columns: minmax(0, 800fr) minmax(0, 424fr);
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  scroll-margin-top: var(--unit-16);
+}
+.cell > * {
+  flex: 1;
+}
+@media (max-width: 64rem) {
+  .row,
+  .row[data-split='wide'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

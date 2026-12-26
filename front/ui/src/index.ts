@@ -21,6 +21,7 @@ export {
   ChevronRightIcon,
   ChevronSelectorIcon,
   CircleCheckIcon,
+  AlertIcon,
   CloseIcon,
   CopyIcon,
   DownloadIcon,
@@ -34,6 +35,7 @@ export {
   PhoneIcon,
   PlusIcon,
   SearchIcon,
+  SendIcon,
   TrashIcon,
   UploadIcon,
 } from './atoms/icons';

@@ -13,6 +13,7 @@ import { findUnclaimed, tidyPolicies } from '@yuzu/shared';
 import { ENC_FIELD_TYPE_IDS } from '@yuzu/shared';
 import { encryptBytesForRecipients, envelopeBytes, keystore } from '../../../src/platform/keystore';
 import type { UnclaimedSubmission } from '../../../src/features/unclaimed/model/customerFlow';
+import { clearSummaries } from '../../../src/features/unclaimed/model/summaryCache';
 import { templatesRoute } from '../../claim-templates';
 import { ME, T1, fakeApi, renderApp, signedIn } from '../../app-harness';
 
@@ -120,6 +121,8 @@ async function setup(
     /** 결정 파일이 있고, 그 키만 최근 2단계 인증을 요구한다(제출본은 이미 열림) */
     mfaDecisions?: boolean;
     sub?: UnclaimedSubmission;
+    /** 화면마다 더 필요한 길(고객 목록 등) */
+    extra?: Record<string, () => [number, unknown]>;
   } = {},
 ) {
   const { keyPair, publicKey } = await keystore.generate();
@@ -150,6 +153,7 @@ async function setup(
   let mfaStale = opts.mfaFirst ?? false;
   const api = fakeApi({
     ...templatesRoute,
+    ...opts.extra,
     [`GET /v1/customers/${C1}`]: () => [200, { id: C1, name: '홍길동' }],
     // 계좌 구역은 조직이 계좌 저장을 켰을 때만 보인다
     'GET /v1/me/features': () => [200, { features: { customer_account_storage: true } }],
@@ -411,93 +415,125 @@ describe('/customers/:id/unclaimed', () => {
   });
 });
 
-describe('/customers/:id 탭', () => {
-  const tabs = () => screen.getByRole('tablist', { name: '고객 조회 결과' });
-  const selected = () => within(tabs()).getByRole('tab', { selected: true }).textContent;
+describe('/customers/:id 조회 결과', () => {
+  const card = (name: RegExp | string) => screen.findByRole('region', { name });
+  const decisionGets = (api: { calls: { key: string }[] }) =>
+    api.calls.filter((c) => c.key === `GET /v1/customers/${C1}/unclaimed-decisions`).length;
 
-  it('탭이 보이고 기본은 가입내역(옛 제출본이면 다시 조회 안내)', async () => {
+  it('세 화면으로 나누고 기본 [조회 결과]는 요약과 카드 넷(가입내역·부족한 보장·알릴의무·미청구 보험금), 예전 안쪽 탭은 없다', async () => {
     await setup();
     renderApp(`/customers/${C1}`);
-    await screen.findByRole('tablist', { name: '고객 조회 결과' });
-    expect(within(tabs()).getAllByRole('tab').map((t) => t.textContent)).toEqual([
-      '가입내역',
-      '미청구 보험금',
-      '고지의무',
-      '자동차보험',
-      '청구 이력',
-      '상담 이력',
-      '관계',
-      '바인더 속지',
-    ]);
-    expect(selected()).toBe('가입내역');
-    expect(await screen.findByText('다시 조회하면 가진 보험이 보입니다.')).toBeTruthy();
+    // 시안 08 고객 상세-01: 세 화면으로 나누고 기본은 [조회 결과]
+    const views = await screen.findByRole('tablist', { name: '고객 화면' });
+    expect(within(views).getAllByRole('tab').map((t) => t.textContent)).toEqual(['조회 결과', '상담·청구 이력', '기본 정보']);
+    expect(within(views).getByRole('tab', { selected: true }).textContent).toBe('조회 결과');
+    expect(await card(/^가입내역/)).toBeTruthy();
+    expect(await card(/^부족한 보장/)).toBeTruthy();
+    expect(await card(/^알릴의무/)).toBeTruthy();
+    expect(await card('미청구 보험금')).toBeTruthy();
+    expect(screen.queryByRole('tablist', { name: '고객 조회 결과' })).toBeNull();
   });
 
-  it('가입내역은 조회한 보험과 직접 등록한 증권을 [보험 내역] 한 구역에 모으고, 안에 [증권 추가]만 둔다', async () => {
+  it('맨 위 요약: 결과가 온 때, 가입내역·알릴의무 건수와 미청구 예상 금액. 칸을 누르면 그 카드로 내려간다(옛 제출본은 판정 불가)', async () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
     await setup();
     renderApp(`/customers/${C1}`);
-    const box = await screen.findByRole('region', { name: '보험 내역' });
+    const summary = await screen.findByRole('region', { name: '조회 결과 요약' });
+    expect(await within(summary).findByRole('heading', { name: '조회 결과가 도착했어요' })).toBeTruthy();
+    // 지금(가짜 시계) = 2026-12-08 12:00 한국 시간, 받은 때 = 같은 날 10:00
+    expect(within(summary).getByText('오늘 10:00 · 고객이 직접 보냈어요')).toBeTruthy();
+    expect(within(summary).getByRole('button', { name: /^가입내역\s*0건/ })).toBeTruthy();
+    expect(within(summary).getByRole('button', { name: /^알릴의무\s*판정 불가/ })).toBeTruthy();
+    // 미청구 금액은 결정 파일을 풀어 판정한 뒤 나온다(브라우저에서 계산)
+    const unclaimed = await within(summary).findByRole('button', { name: /^미청구 보험금\s*[\d,]+(만)?원/ });
+    fireEvent.click(unclaimed);
+    const target = scroll.mock.contexts.at(-1) as HTMLElement;
+    expect(within(target).getByRole('region', { name: '미청구 보험금' })).toBeTruthy();
+  });
+
+  it('요약: 제출본이 없으면 링크를 보내라고 안내하고 칸은 없다', async () => {
+    await setup({ noSubmission: true });
+    renderApp(`/customers/${C1}`);
+    const summary = await screen.findByRole('region', { name: '조회 결과 요약' });
+    expect(await within(summary).findByRole('heading', { name: '아직 조회 결과가 없어요' })).toBeTruthy();
+    expect(within(summary).getByText('조회 링크를 보내면 고객이 직접 보험·진료 내역을 보내요.')).toBeTruthy();
+    expect(within(summary).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('가입내역 카드의 [증권 추가]는 가입내역 전체 화면(조회한 보험 + 직접 등록한 증권)을 열고, [조회 결과]로 돌아온다', async () => {
+    await setup();
+    renderApp(`/customers/${C1}`);
+    fireEvent.click(within(await card(/^가입내역/)).getByRole('button', { name: '증권 추가' }));
+    const box = await card('가입내역');
     expect(await within(box).findByText('다시 조회하면 가진 보험이 보입니다.')).toBeTruthy();
     expect(within(box).getByRole('button', { name: '증권 추가' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: '가진 보험' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: '가입 보험(증권)' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '계약 추가' })).toBeNull();
+    expect(within(box).getByRole('link', { name: '바인더 속지 만들기' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: '조회 결과' }));
+    expect(await screen.findByRole('region', { name: '조회 결과 요약' })).toBeTruthy();
   });
 
-  it('?tab=disclosure 면 고지의무 탭, 자동차보험 탭은 옛 제출본이면 다시 조회 안내', async () => {
+  it('?tab=disclosure·[전체 질문 보기]는 알릴의무 전체 화면(옛 제출본이면 PDF·직접 입력 안내)', async () => {
     await setup();
     renderApp(`/customers/${C1}?tab=disclosure`);
-    await screen.findByRole('tablist', { name: '고객 조회 결과' });
-    expect(selected()).toBe('고지의무');
-    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '자동차보험' }), { button: 0 });
-    expect(await screen.findByText('다시 조회하면 자동차보험이 보입니다.')).toBeTruthy();
-    expect(selected()).toBe('자동차보험');
+    const box = await card('알릴의무');
+    expect(await within(box).findByText(/예전 형식\(3년, 처방 없음\) 조회 결과라 고지의무에 쓸 수 없습니다/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: '조회 결과' }));
+    fireEvent.click(within(await card(/^알릴의무/)).getByRole('button', { name: '전체 질문 보기' }));
+    expect(await card('알릴의무')).toBeTruthy();
   });
 
-  it('보장분석 탭은 없고 [가입내역] 안에 보장분석이 있다(옛 ?tab=coverage 는 가입내역으로)', async () => {
+  it('?open=car 는 자동차보험 화면(옛 제출본이면 다시 조회 안내)', async () => {
+    await setup();
+    renderApp(`/customers/${C1}?open=car`);
+    expect(await screen.findByText('다시 조회하면 자동차보험이 보입니다.')).toBeTruthy();
+  });
+
+  it('[보장분석 전체 보기]·옛 ?tab=coverage 는 보장분석 화면', async () => {
     await setup();
     renderApp(`/customers/${C1}?tab=coverage`);
-    await screen.findByRole('tablist', { name: '고객 조회 결과' });
-    expect(selected()).toBe('가입내역');
-    const box = screen.getByRole('region', { name: '보장분석' });
+    const box = await card('보장분석');
     expect(
       await within(box).findByText(
         '고객 링크로 조회하거나 [증권 글 붙여 넣기]로 증권 카드를 저장하면 보장분석이 여기에 나옵니다.',
       ),
     ).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: '조회 결과' }));
+    fireEvent.click(within(await card(/^부족한 보장/)).getByRole('button', { name: '보장분석 전체 보기' }));
+    expect(await card('보장분석')).toBeTruthy();
   });
 
-  it('옛 미청구 주소는 미청구 탭으로 가고, 탭을 바꿔도 제출본은 한 번만 연다', async () => {
-    await setup();
+  it('옛 미청구 주소는 미청구 전체 화면으로 가고, 카드 화면을 다녀와도 제출본·결정은 한 번만 연다', async () => {
+    const api = await setup();
     renderApp(`/customers/${C1}/unclaimed`);
     expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
-    expect(selected()).toBe('미청구 보험금');
-    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '가입내역' }), { button: 0 });
-    await screen.findByText('다시 조회하면 가진 보험이 보입니다.');
-    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '미청구 보험금' }), { button: 0 });
+    fireEvent.click(screen.getByRole('link', { name: '조회 결과' }));
+    const box = await card('미청구 보험금');
+    fireEvent.click(within(box).getByRole('button', { name: /더 확인할 진료 \d+건|전체 결과 보기/ }));
     expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
     expect(inputKeyGets).toBe(1);
+    expect(decisionGets(api)).toBe(1);
   });
 
-  it('미청구 탭을 다녀와도 결정을 다시 불러오지 않는다(한 번 연 탭은 그대로 둔다)', async () => {
-    const api = await setup();
-    renderApp(`/customers/${C1}?tab=unclaimed`);
-    await screen.findByRole('heading', { name: /^실손 · 청구 가능/ });
-    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '가입내역' }), { button: 0 });
-    await screen.findByText('다시 조회하면 가진 보험이 보입니다.');
-    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '미청구 보험금' }), { button: 0 });
-    await screen.findByRole('heading', { name: /^실손 · 청구 가능/ });
-    expect(api.calls.filter((c) => c.key === `GET /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(1);
-  });
-
-  it('열지 않은 탭은 그리지 않는다(미청구 탭을 안 열면 결정을 불러오지 않는다)', async () => {
+  it('미청구 카드: 예상 금액과 기한이 가장 급한 진료·청구 기한, [청구서 작성하기]는 결정을 저장하고 청구 작성으로 간다', async () => {
     const api = await setup();
     renderApp(`/customers/${C1}`);
-    await screen.findByText('다시 조회하면 가진 보험이 보입니다.');
-    expect(api.calls.filter((c) => c.key === `GET /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(0);
+    const box = await card('미청구 보험금');
+    expect(await within(box).findByText('예상 금액')).toBeTruthy();
+    expect(within(box).getByText('입원 5일 · 2025.03.10')).toBeTruthy();
+    expect(within(box).getByText('2028.03.10')).toBeTruthy();
+    expect(within(box).getByRole('img', { name: /^청구 기한까지 [\d,]+일 남음$/ })).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: '청구서 작성하기' }));
+    expect(await screen.findByRole('heading', { name: '청구 작성' })).toBeTruthy();
+    expect((screen.getByLabelText(/^사고일/) as HTMLInputElement).value).toBe('2025-03-10');
+    expect(api.calls.filter((c) => c.key === `PUT /v1/customers/${C1}/unclaimed-decisions`)).toHaveLength(1);
   });
 
-  it('옛 미청구 주소로 오면 미청구 탭을 열고 탭 묶음으로 화면을 옮긴다', async () => {
+  it('옛 미청구 주소로 오면 미청구 전체 화면을 열고 그 자리로 화면을 옮긴다', async () => {
     const scroll = vi.fn();
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = scroll;
@@ -506,20 +542,19 @@ describe('/customers/:id 탭', () => {
     });
     await setup();
     renderApp(`/customers/${C1}/unclaimed`);
-    await screen.findByRole('tablist', { name: '고객 조회 결과' });
-    await waitFor(() => expect(selected()).toBe('미청구 보험금'));
+    expect(await screen.findByRole('heading', { name: /^실손 · 청구 가능/ })).toBeTruthy();
     await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
   });
 
-  it('머리줄에는 [수정]·[링크 만들기]만 두고, 바인더 속지는 아래 탭으로 연다(고객 이름이 채워진다)', async () => {
+  it('머리줄 오른쪽에는 [조회 링크 다시 보내기]만 두고([수정]은 기본 정보), 바인더 속지는 가입내역 전체 화면에서 연다(고객 이름이 채워진다)', async () => {
     await setup();
     renderApp(`/customers/${C1}`);
-    await screen.findByRole('tablist', { name: '고객 조회 결과' });
-    expect(screen.queryByRole('button', { name: '미청구 보험금 찾기' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '바인더 속지' })).toBeNull();
-    const header = screen.getByRole('heading', { level: 1, name: '홍길동' }).parentElement!.parentElement!;
-    expect(within(header).getAllByRole('button').map((b) => b.textContent)).toEqual(['수정', '링크 만들기']);
-    fireEvent.mouseDown(within(tabs()).getByRole('tab', { name: '바인더 속지' }), { button: 0 });
+    const header = (await screen.findByRole('heading', { level: 1, name: '홍길동' })).parentElement!.parentElement!;
+    expect(within(header).queryAllByRole('button')).toHaveLength(0);
+    expect(await screen.findByRole('button', { name: '조회 링크 다시 보내기' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '수정' })).toBeNull();
+    fireEvent.click(within(await card(/^가입내역/)).getByRole('button', { name: '증권 추가' }));
+    fireEvent.click(await screen.findByRole('link', { name: '바인더 속지 만들기' }));
     await waitFor(() => {
       const dl = document.querySelector('dl[aria-label="속지에 들어가는 내용"]')!;
       expect(within(dl as HTMLElement).getByText('고객', { selector: 'dt' }).nextElementSibling!.textContent).toBe('홍길동');
@@ -529,12 +564,53 @@ describe('/customers/:id 탭', () => {
 
   it('진료 메모·계좌는 [기본 정보] 구역 안에 둔다(따로 떨어진 구역이 아니다)', async () => {
     await setup();
-    renderApp(`/customers/${C1}`);
+    renderApp(`/customers/${C1}?view=info`);
     const info = await screen.findByRole('region', { name: '기본 정보' });
     // 기본 정보 구역이 먼저 그려지고 안의 구역은 늦게 나올 수 있어 기다린다(CI에서 간헐 실패).
     expect(await within(info).findByRole('heading', { name: '진료 메모' })).toBeTruthy();
     // 계좌는 따로 된 칸이 아니라 기본 정보 목록의 한 줄이다
     expect(await within(info).findByText('계좌', { selector: 'dt' })).toBeTruthy();
+  });
+});
+
+describe('고객 목록 할 일 — 브라우저에서 푼 요약', () => {
+  // 요약은 탭 메모리에 남는다: 테스트끼리 섞이지 않게 비운다
+  beforeEach(clearSummaries);
+  const row = {
+    id: C1,
+    name: '홍길동',
+    phone: null,
+    birthDate: null,
+    gender: null,
+    lookup: { state: 'arrived', expiresAt: null, submittedAt: '2026-12-08T01:00:00.000Z' },
+    nextConsultAt: null,
+    openClaim: null,
+  };
+  const extra = {
+    'GET /v1/customers/overview?sort=next&limit=20&offset=0': (): [number, unknown] => [200, { items: [row], total: 1 }],
+    'GET /v1/customers/overview?next=today&limit=50': (): [number, unknown] => [200, { items: [], total: 0 }],
+    'GET /v1/consultations?from=2026-12-08&to=2026-12-08': (): [number, unknown] => [200, { items: [] }],
+  };
+
+  it('결과가 도착한 고객은 이 기기 키로 제출본·결정을 풀어 미청구 예상 금액을 보인다(서버에는 내용을 묻지 않는다)', async () => {
+    const api = await setup({ extra });
+    renderApp('/customers');
+    const table = await screen.findByRole('table', { name: '고객 목록' });
+    expect(await within(table).findByText(/^미청구 [\d,]+(만)?원$/)).toBeTruthy();
+    expect(inputKeyGets).toBe(1);
+    // 개요 응답에는 금액이 없다 — 금액은 브라우저가 계산했다
+    expect(JSON.stringify(api.calls.filter((c) => c.key.includes('overview')))).not.toContain('미청구');
+  });
+
+  it('2단계 인증이 필요하면(mfa_required) 목록에서는 본인 확인을 묻지 않고 기본 문구를 둔다', async () => {
+    await setup({ extra, mfaFirst: true });
+    renderApp('/customers');
+    const table = await screen.findByRole('table', { name: '고객 목록' });
+    expect(within(table).getByText('조회 결과를 확인해 주세요')).toBeTruthy();
+    await waitFor(() => expect(inputKeyGets).toBe(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(table).getByText('조회 결과를 확인해 주세요')).toBeTruthy();
   });
 });
 

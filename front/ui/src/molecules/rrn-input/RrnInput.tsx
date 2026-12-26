@@ -73,6 +73,7 @@ export function RrnInput({
               type="text"
               inputMode="numeric"
               aria-label="주민등록번호 앞 6자리"
+              placeholder="앞 6자리"
               aria-invalid={ctrl['aria-invalid']}
               aria-describedby={ctrl['aria-describedby']}
               aria-required={ctrl['aria-required']}
@@ -88,31 +89,35 @@ export function RrnInput({
             <span aria-hidden className={styles.dash}>
               -
             </span>
-            <input
-              {...common}
-              ref={backRef}
-              type={revealed ? 'text' : 'password'}
-              inputMode="numeric"
-              aria-label="주민등록번호 뒤 7자리"
-              aria-invalid={ctrl['aria-invalid']}
-              aria-describedby={ctrl['aria-describedby']}
-              aria-required={ctrl['aria-required']}
-              className={styles.input}
-              data-invalid={field.error ? '' : undefined}
-              value={back7}
-              onChange={(e) => emit(front6, digits(e.target.value, 7))}
-            />
-            <Button
-              variant="ghost"
-              className={styles.toggle}
-              aria-pressed={revealed}
-              onMouseDown={(e) => e.preventDefault()}
-              onBlur={onBlur}
-              disabled={disabled}
-              onClick={() => setRevealed((r) => !r)}
-            >
-              {revealed ? revealLabel.hide : revealLabel.show}
-            </Button>
+            {/* 보기 단추는 뒷자리 칸 안 오른쪽(시안) */}
+            <div className={styles.back}>
+              <input
+                {...common}
+                ref={backRef}
+                type={revealed ? 'text' : 'password'}
+                inputMode="numeric"
+                aria-label="주민등록번호 뒤 7자리"
+                placeholder="뒤 7자리"
+                aria-invalid={ctrl['aria-invalid']}
+                aria-describedby={ctrl['aria-describedby']}
+                aria-required={ctrl['aria-required']}
+                className={styles.input}
+                data-invalid={field.error ? '' : undefined}
+                value={back7}
+                onChange={(e) => emit(front6, digits(e.target.value, 7))}
+              />
+              <Button
+                variant="ghost"
+                className={styles.toggle}
+                aria-pressed={revealed}
+                onMouseDown={(e) => e.preventDefault()}
+                onBlur={onBlur}
+                disabled={disabled}
+                onClick={() => setRevealed((r) => !r)}
+              >
+                {revealed ? revealLabel.hide : revealLabel.show}
+              </Button>
+            </div>
           </div>
           {result.warning ? <p className={styles.warning}>{result.warning}</p> : null}
         </>

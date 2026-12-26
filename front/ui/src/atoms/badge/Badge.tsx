@@ -1,9 +1,10 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 import styles from './Badge.module.css';
 
-export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
-/** sm: 작은 글자(기본). md: 표 안 상태처럼 본문 크기 글자, 높이 24 */
-export type BadgeSize = 'sm' | 'md';
+/** brand: 진한 파랑 바탕 + 흰 글자(시안 08 '결과 도착'처럼 가장 먼저 볼 상태) */
+export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'brand' | 'brand-subtle';
+/** sm: 작은 글자(기본). md: 표 안 상태처럼 본문 크기 글자, 높이 24. lg: 시안 08 표 상태, 높이 32·굵은 글자 */
+export type BadgeSize = 'sm' | 'md' | 'lg';
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: BadgeTone;
   size?: BadgeSize;
@@ -19,7 +20,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
       ref={ref}
       className={[styles.root, className].filter(Boolean).join(' ')}
       data-tone={tone}
-      data-size={size === 'md' ? 'md' : undefined}
+      data-size={size === 'sm' ? undefined : size}
       {...rest}
     >
       {icon ? <span className={styles.icon}>{icon}</span> : null}

@@ -16,7 +16,7 @@ import { ClaimsPage, ClaimDetailPage, ClaimEditPage } from '../features/claims';
 import { CouponPurchaseCompletePage, CouponPurchasePage } from '../features/coupons';
 import { CoveragePage } from '../features/coverage-analysis';
 import { CustomersPage, CustomerDetailPage, CustomerFormPage, CustomerImportPage } from '../features/customers';
-import { MyPage } from '../features/sales';
+import { MyPage, TodayConsultations } from '../features/sales';
 import { DevicesPage, DeviceAddPage, DeviceApprovePage } from '../features/devices';
 import { DisclosurePage } from '../features/disclosure';
 import { HomePage } from '../features/home';
@@ -36,7 +36,7 @@ import { KeyLossLinkPage, SecurityPage } from '../features/security';
 import { SignPage } from '../features/sign';
 import { UnclaimedPublicPage } from '../features/unclaimed';
 import { PlannerCardPage } from '../features/profile';
-import { UnclaimedRedirect, renderCustomerActions, renderCustomerTabs } from './CustomerTabs';
+import { UnclaimedRedirect, renderCustomerActions, renderCustomerTabs, renderCustomerTodo } from './CustomerTabs';
 import { ManageHubPage } from './ManageHubPage';
 import { NotFoundPage } from './NotFoundPage';
 import { ToolsHubPage } from './ToolsHubPage';
@@ -103,7 +103,10 @@ export function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
-          <Route path="customers" element={<CustomersPage />} />
+          <Route
+            path="customers"
+            element={<CustomersPage today={<TodayConsultations />} renderTodo={renderCustomerTodo} />}
+          />
           <Route path="customers/new" element={<CustomerFormPage />} />
           <Route path="customers/import" element={<CustomerImportPage />} />
           <Route

@@ -95,7 +95,7 @@ describe('일괄 등록 화면', () => {
   it('목록의 [엑셀 일괄 등록]으로 들어가 파일을 검증하고, 오류 행은 빼고 등록, 중복 후보는 건너뛴 수로 보인다', async () => {
     signedIn();
     const api = fakeApi({
-      'GET /v1/customers?sort=name&limit=20&offset=0': () => [200, { items: [], total: 0 }],
+      'GET /v1/customers/overview?sort=next&limit=20&offset=0': () => [200, { items: [], total: 0 }],
       'POST /v1/customers': (b) => {
         const body = b as { id: string; fields: { name: string }; createdVia: string; allowDuplicate: boolean };
         if (body.fields.name === '김중복')

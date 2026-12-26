@@ -1,0 +1,44 @@
+/* 시안 08 고객 상세 카드(Panel variant="dashboard")가 같이 쓰는 모양: 머리 오른쪽 글자 링크·빈 상태·참고 줄 */
+.headLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap-min);
+  /* 누르는 높이 44 는 두고, 머리 줄은 제목 높이(시안 26)를 넘지 않게 위아래를 겹친다 */
+  margin-block: calc((var(--unit-24) + var(--unit-2) - var(--size-tap-min)) / 2);
+  padding: 0;
+  font: var(--typography-body-sm-bold);
+  color: var(--color-text-highlight);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.headLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-4);
+}
+@media (hover: hover) {
+  .headLink:hover {
+    text-decoration: underline;
+  }
+}
+.empty {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap-8);
+  margin: 0;
+  font: var(--typography-body-sm-medium);
+  color: var(--color-text-secondary);
+}
+.note svg {
+  flex: none;
+  width: calc(var(--unit-16) + var(--unit-2));
+  height: calc(var(--unit-16) + var(--unit-2));
+  margin-top: var(--unit-1);
+}

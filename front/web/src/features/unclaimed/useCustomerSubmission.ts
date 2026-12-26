@@ -13,7 +13,13 @@ export type CustomerSubmission =
   | { kind: 'error'; message: string }
   | { kind: 'ok'; fileId: string; submission: UnclaimedSubmission };
 
-export function useCustomerSubmission(customerId: string): CustomerSubmission {
+/**
+ * quiet: 본인 확인 창을 띄우지 않는다(고객 목록처럼 여러 고객을 한꺼번에 열 때). 2단계 인증이 없으면 오류로 둔다.
+ */
+export function useCustomerSubmission(
+  customerId: string,
+  { quiet = false }: { quiet?: boolean } = {},
+): CustomerSubmission {
   const dispatch = useAppDispatch();
   const ensureStepUp = useStepUp();
   const links = useListUnclaimedLinksQuery({ id: customerId }, { skip: !customerId });
@@ -30,7 +36,7 @@ export function useCustomerSubmission(customerId: string): CustomerSubmission {
     open()
       .catch(async (e: unknown) => {
         // 버린 요청(고객을 바꿈)은 본인 확인을 띄우지 않는다. 띄우면 지금 고객의 확인 창 응답자를 덮는다
-        if (!alive || errorOf(e).code !== 'mfa_required') throw e;
+        if (!alive || quiet || errorOf(e).code !== 'mfa_required') throw e;
         if (!(await ensureStepUp({ force: true })) || !alive) throw e;
         return open();
       })
@@ -43,7 +49,7 @@ export function useCustomerSubmission(customerId: string): CustomerSubmission {
     return () => {
       alive = false;
     };
-  }, [dispatch, ensureStepUp, inputFileId]);
+  }, [dispatch, ensureStepUp, inputFileId, quiet]);
 
   if (!current) return links.isError ? { kind: 'error', message: errorOf(links.error).message } : { kind: 'loading' };
   if (!inputFileId) return { kind: 'none' };

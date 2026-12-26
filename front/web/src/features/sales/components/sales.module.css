@@ -206,3 +206,111 @@
   font: var(--typography-body-md-semibold);
   color: var(--color-text-info);
 }
+
+/* 고객 목록 위 '오늘 만날 고객'(시안 08 고객 목록-03): 파란 카드 안 흰 카드 */
+.todayCount {
+  margin-left: var(--unit-4);
+  color: var(--color-text-on-brand-secondary);
+}
+.todayAll {
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-inverse);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .todayAll:hover {
+    text-decoration: underline;
+  }
+}
+.todayNote {
+  margin: 0;
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-on-brand-secondary);
+}
+/* 시안: 한 줄에 셋(사이 8). 칸이 18rem 보다 좁아지면 줄어든다 */
+.todayList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 18rem), calc((100% - var(--gap-8) * 2) / 3)), 1fr));
+  gap: var(--gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.todayCard {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap-12) + var(--unit-2));
+  padding: var(--unit-16) var(--unit-20) var(--unit-20);
+  background: var(--color-bg-primary);
+  border-radius: var(--radius-16);
+}
+.todayWhen {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-8);
+  margin: 0;
+}
+.todayWhen > :last-child {
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}
+.todayTime {
+  font: var(--typography-heading-sm-bold);
+  color: var(--color-text-interactive-primary);
+}
+.todayWho {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-12);
+  min-width: 0;
+}
+.todayText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.todayName {
+  overflow: hidden;
+  font: var(--typography-heading-sm-semibold);
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.todaySub {
+  overflow: hidden;
+  font: var(--typography-label-md-medium);
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 연파랑 알약 단추 모양의 링크(Button tonal 과 같은 색) */
+.todayAction {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-control-lg);
+  padding: 0 var(--unit-20);
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-interactive-primary);
+  text-decoration: none;
+  background: var(--color-bg-interactive-tonal);
+  border-radius: var(--radius-full);
+}
+.todayAction:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+.todayAction[data-strong] {
+  color: var(--color-text-interactive-on-primary);
+  background: var(--color-bg-interactive-primary);
+}
+@media (hover: hover) {
+  .todayAction:hover {
+    background: var(--color-bg-interactive-tonal-hover);
+  }
+  .todayAction[data-strong]:hover {
+    background: var(--color-bg-interactive-primary-hover);
+  }
+}

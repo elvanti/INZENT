@@ -56,7 +56,7 @@
 [data-control-look='outline'] .label {
   font: var(--typography-body-md-medium);
 }
-[data-control-look='outline'] .required {
+:is([data-control-look='outline'], [data-control-look='soft']) .required {
   position: absolute;
   width: var(--unit-1);
   height: var(--unit-1);
@@ -64,11 +64,41 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-[data-control-look='outline'] .label:has(.required)::after {
+:is([data-control-look='outline'], [data-control-look='soft']) .label:has(.required)::after {
   content: ' *';
   content: ' *' / '';
   color: var(--color-text-danger);
 }
 [data-control-look='outline'] .error {
   font: var(--typography-body-md-medium);
+}
+
+/* 시안 08 입력칸(data-control-look="soft" 안): 라벨 16px 굵게·회색, 도움말 16px */
+[data-control-look='soft'] .root {
+  gap: var(--gap-8);
+}
+[data-control-look='soft'] .label {
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-secondary);
+}
+[data-control-look='soft'] .help {
+  margin-top: var(--gap-8);
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}
+[data-control-look='soft'] .error {
+  font: var(--typography-body-md-medium);
+}
+/* 파란 구역 카드 위: 흰 라벨, 연빨강 별표, 오류 문구는 흰 글자(빨강은 파랑 위에서 읽히지 않는다) */
+[data-surface='brand'] .label {
+  color: var(--color-text-inverse);
+}
+[data-surface='brand'] .label:has(.required)::after {
+  color: var(--color-text-on-brand-danger);
+}
+[data-surface='brand'] .help {
+  color: var(--color-text-on-brand-secondary);
+}
+[data-surface='brand'] .error {
+  color: var(--color-text-inverse);
 }

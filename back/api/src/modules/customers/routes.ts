@@ -83,6 +83,70 @@ const ListItem = CustomerOut.pick({
   updatedAt: true,
 });
 
+/** 고객 목록 요약(시안 고객 목록-03): 조회 링크 상태·다음 상담·가장 급한 진행 중 청구 */
+const LOOKUP_STATES = ['none', 'waiting', 'arrived', 'done'] as const;
+const NEXT_FILTERS = ['today', 'week', 'scheduled', 'none'] as const;
+const OverviewItem = ListItem.extend({
+  /**
+   * none 보낸 적 없음(또는 만료·회수만) · waiting 열린 링크(인증 대기) · arrived 제출됐고 아직 판정을 저장하지 않음 ·
+   * done 제출 뒤 판정을 저장함. 열린 링크가 있으면 예전 제출보다 waiting 이 앞선다(다시 조회 중)
+   */
+  lookup: z.object({
+    state: z.enum(LOOKUP_STATES),
+    expiresAt: z.string().nullable(),
+    submittedAt: z.string().nullable(),
+  }),
+  /** 지금 이후 첫 예정 상담(서울 시각 'YYYY-MM-DDTHH:MM') */
+  nextConsultAt: z.string().nullable(),
+  /** 피보험자가 이 고객인 진행 중 청구 중 가장 급한 것(실패 → 서명 대기 → 전송 대기 → 서명 완료 → 작성 중 → 전송 중) */
+  openClaim: z
+    .object({
+      id: z.uuid(),
+      claimNo: z.number().int(),
+      status: z.string(),
+      targetCount: z.number().int(),
+      /** 열린 비대면 서명 링크의 만료 시각 */
+      signExpiresAt: z.string().nullable(),
+    })
+    .nullable(),
+});
+type Facts = {
+  id: string;
+  name: string;
+  lookupState: (typeof LOOKUP_STATES)[number];
+  waitUntil: string | null;
+  submittedAt: string | null;
+  nextAt: string | null;
+};
+type OpenClaim = {
+  customerId: string;
+  id: string;
+  claimNo: number;
+  status: string;
+  targetCount: number;
+  signExpiresAt: string | null;
+};
+
+/** 서울 지금 시각 'YYYY-MM-DD HH:MM:SS'. 상담 시각(at)은 시간대 없는 서울 시각이다 */
+function seoulNow(ms: number): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(ms)
+      .map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
+}
+const isoOrNull = (s: string | null) => (s ? new Date(s).toISOString() : null);
+
 const out = (r: Row) => ({
   id: r.id,
   ownerUserId: r.ownerUserId,
@@ -223,6 +287,156 @@ export function customerRoutes(deps: AuthDeps): FastifyPluginAsyncZod {
             await tx.execute(sql`select count(*)::int as n from app.customer where ${where}`),
           )[0]!.n;
           return { items: rows.map(out), total };
+        });
+      },
+    );
+
+    app.get(
+      '/customers/overview',
+      {
+        preHandler: pre,
+        schema: {
+          operationId: 'listCustomerOverview',
+          tags: ['customers'],
+          querystring: z.object({
+            q: z.string().trim().max(50).optional(),
+            lookup: z.enum(LOOKUP_STATES).optional(),
+            /** today 오늘 남은 시간 · week 7일 안 · scheduled 예정 있음 · none 예정 없음 */
+            next: z.enum(NEXT_FILTERS).optional(),
+            sort: z.enum(['name', 'recent', 'next']).default('name'),
+            limit: z.coerce.number().int().min(1).max(100).default(20),
+            offset: z.coerce.number().int().min(0).default(0),
+          }),
+          response: { 200: z.object({ items: z.array(OverviewItem), total: z.number().int() }) },
+        },
+      },
+      async (req) => {
+        permit(req, 'customer.read', now());
+        const { q, lookup, next, sort, limit, offset } = req.query;
+        const localNow = seoulNow(now());
+        const today = localNow.slice(0, 10);
+        const nameQuery = Boolean(q && !isPhoneQuery(q));
+        const phone = q && !nameQuery ? sql`and c.phone like ${`%${q.replace(/\D/g, '')}%`}` : sql``;
+        const nextCond =
+          next === 'today'
+            ? sql`and next_at < ${today}::date + 1`
+            : next === 'week'
+              ? sql`and next_at < ${today}::date + 7`
+              : next === 'scheduled'
+                ? sql`and next_at is not null`
+                : next === 'none'
+                  ? sql`and next_at is null`
+                  : sql``;
+        const order =
+          sort === 'recent'
+            ? sql`updated_at desc, id`
+            : sort === 'next'
+              ? sql`next_at asc nulls last, name, id`
+              : sql`name, id`;
+        // 고객마다 하위 쿼리를 돌리지 않고 링크·상담을 고객별로 한 번 묶는다(unclaimed_request 는 고객 색인이 열린 링크뿐)
+        const base = sql`with lk as (
+            select customer_id,
+                   max(submitted_at) filter (where status = 'submitted') as submitted_at,
+                   max(expires_at) filter (where status in ('pending','opened') and expires_at > now()) as wait_until
+              from app.unclaimed_request group by customer_id
+          ), nx as (
+            select customer_id, min(at) as at from app.consultation
+             where deleted_at is null and customer_id is not null and status = 'scheduled' and at >= ${localNow}::timestamp
+             group by customer_id
+          ), base as (
+            select c.id, c.name, c.updated_at,
+                   case when lk.wait_until is not null then 'waiting'
+                        when lk.submitted_at is not null and (d.updated_at is null or d.updated_at < lk.submitted_at) then 'arrived'
+                        when lk.submitted_at is not null then 'done'
+                        else 'none' end as lookup_state,
+                   lk.wait_until, lk.submitted_at, nx.at as next_at
+              from app.customer c
+              left join lk on lk.customer_id = c.id
+              left join app.unclaimed_decision_set d on d.customer_id = c.id
+              left join nx on nx.customer_id = c.id
+             where c.deleted_at is null ${phone}
+          )`;
+        const where = sql`where true ${lookup ? sql`and lookup_state = ${lookup}` : sql``} ${nextCond}`;
+        const factCols = sql`id, name, lookup_state as "lookupState", wait_until::text as "waitUntil",
+          submitted_at::text as "submittedAt", to_char(next_at, 'YYYY-MM-DD"T"HH24:MI') as "nextAt"`;
+        return deps.db.tenant(ctxOf(req), async (tx) => {
+          let page: Facts[];
+          let total: number;
+          if (nameQuery) {
+            // 이름 검색(초성·부분)은 shared 규칙으로 거른다(GET /customers 와 같은 방식)
+            const all = rowsOf<Facts>(
+              await tx.execute(sql`${base} select ${factCols} from base ${where} order by ${order}`),
+            ).filter((r) => matchesName(r.name, q!));
+            page = all.slice(offset, offset + limit);
+            total = all.length;
+          } else {
+            page = rowsOf<Facts>(
+              await tx.execute(
+                sql`${base} select ${factCols} from base ${where} order by ${order} limit ${limit} offset ${offset}`,
+              ),
+            );
+            total = rowsOf<{ n: number }>(
+              await tx.execute(sql`${base} select count(*)::int as n from base ${where}`),
+            )[0]!.n;
+          }
+          if (!page.length) return { items: [], total };
+          const ids = page.map((r) => r.id).join(',');
+          const rows = rowsOf<Row>(
+            await tx.execute(
+              sql`select ${COLUMNS} from app.customer where deleted_at is null and id = any(string_to_array(${ids}, ',')::uuid[])`,
+            ),
+          );
+          const claims = rowsOf<OpenClaim>(
+            await tx.execute(sql`select distinct on (cl.insured_customer_id) cl.insured_customer_id as "customerId", cl.id,
+                                        cl.claim_no::int as "claimNo", cl.status::text as status,
+                                        (select count(*)::int from app.claim_target t where t.claim_id = cl.id) as "targetCount",
+                                        (select max(sr.expires_at)::text from app.signature_request sr
+                                          where sr.claim_id = cl.id and sr.status in ('pending','opened') and sr.expires_at > now()) as "signExpiresAt"
+                                   from app.claim cl
+                                  where cl.deleted_at is null and cl.status not in ('sent','canceled')
+                                    and cl.insured_customer_id = any(string_to_array(${ids}, ',')::uuid[])
+                                  order by cl.insured_customer_id,
+                                           case cl.status when 'failed' then 0 when 'partially_failed' then 0 when 'awaiting_signature' then 1
+                                                          when 'document_ready' then 2 when 'signed' then 3 when 'draft' then 4 else 5 end,
+                                           cl.updated_at desc`),
+          );
+          const byId = new Map(rows.map((r) => [r.id, r]));
+          const claimOf = new Map(claims.map((c) => [c.customerId, c]));
+          // 두 조회 사이에 지워진 행은 빠진다
+          const items = page.flatMap((f) => {
+            const r = byId.get(f.id);
+            if (!r) return [];
+            const c = claimOf.get(f.id);
+            const { id, name, phone, birthDate, gender, rrnMasked, ownerUserId, updatedAt } = out(r);
+            return [
+              {
+                id,
+                name,
+                phone,
+                birthDate,
+                gender,
+                rrnMasked,
+                ownerUserId,
+                updatedAt,
+                lookup: {
+                  state: f.lookupState,
+                  expiresAt: f.lookupState === 'waiting' ? isoOrNull(f.waitUntil) : null,
+                  submittedAt: isoOrNull(f.submittedAt),
+                },
+                nextConsultAt: f.nextAt,
+                openClaim: c
+                  ? {
+                      id: c.id,
+                      claimNo: c.claimNo,
+                      status: c.status,
+                      targetCount: c.targetCount,
+                      signExpiresAt: isoOrNull(c.signExpiresAt),
+                    }
+                  : null,
+              },
+            ];
+          });
+          return { items, total };
         });
       },
     );

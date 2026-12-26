@@ -1,0 +1,69 @@
+/* 단일 선택 알약 묶음. 고른 것은 파란 바탕 */
+.root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-8);
+}
+.item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--unit-32);
+  padding: 0 var(--padding-12);
+  font: var(--typography-caption-md-medium);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+.item[data-state='on'] {
+  color: var(--color-text-interactive-on-primary);
+  background: var(--color-bg-interactive-primary);
+  border-color: var(--color-border-interactive-primary);
+}
+.item:disabled {
+  cursor: not-allowed;
+}
+.item[data-state='off']:disabled {
+  color: var(--color-text-disabled);
+}
+.item:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (hover: hover) {
+  .item[data-state='off']:not(:disabled):hover {
+    background: var(--color-bg-secondary);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .item {
+    transition: none;
+  }
+}
+
+/* 시안 08(data-control-look="soft" 안): 높이 60 알약, 18px 굵은 글자, 사이 10 */
+[data-control-look='soft'] .root {
+  gap: calc(var(--unit-8) + var(--unit-2));
+}
+[data-control-look='soft'] .item {
+  min-height: calc(var(--unit-56) + var(--unit-4));
+  padding: 0 calc(var(--unit-24) + var(--unit-4));
+  font: var(--typography-body-lg-semibold);
+  color: var(--color-text-secondary);
+}
+[data-control-look='soft'] .item[data-state='on'] {
+  color: var(--color-text-interactive-on-primary);
+}
+/* 파란 구역 카드 위: 흰 알약 + 파란 글자, 고른 것은 밝은 파랑 */
+[data-surface='brand'] .item {
+  color: var(--color-text-interactive-primary);
+  background: var(--color-bg-primary);
+  border-color: transparent;
+}
+[data-surface='brand'] .item[data-state='on'] {
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand-selected);
+}

@@ -13,3 +13,23 @@
   border-radius: var(--radius-full);
   box-shadow: var(--elevation-shadow-2);
 }
+.root[data-size='lg'] {
+  width: var(--unit-48);
+  height: var(--unit-48);
+  font: var(--typography-heading-sm-bold);
+}
+/* 시안 08(data-control-look="soft" 안): 연파랑 동그라미 + 파란 첫 글자, 52(크게 64) */
+[data-control-look='soft'] .root {
+  width: calc(var(--unit-48) + var(--unit-4));
+  height: calc(var(--unit-48) + var(--unit-4));
+  font: var(--typography-heading-sm-bold);
+  color: var(--color-text-interactive-primary);
+  background: var(--color-bg-interactive-tonal);
+  border: 0;
+  box-shadow: none;
+}
+[data-control-look='soft'] .root[data-size='lg'] {
+  width: var(--unit-64);
+  height: var(--unit-64);
+  font: var(--typography-heading-md-bold);
+}

@@ -1,13 +1,12 @@
-import { useMemo } from 'react';
-import { toLocalDateString } from '@yuzu/shared';
 import { Panel } from '@yuzu/ui';
 import page from '@yuzu/ui/styles/page.module.css';
-import { contractsOf, type CustomerSubmission } from '../unclaimed';
+import type { CustomerSubmission } from '../unclaimed';
 import { CoverageResultView } from './components/CoverageResultView';
-import { coverageContracts, runAnalysisFromContracts, type SavedPolicyLike } from './model/analysis';
+import type { SavedPolicyLike } from './model/analysis';
+import { useCoverageResult } from './useCoverageResult';
 
 /**
- * 고객 상세 [가입내역] 안의 보장분석(2026-12-11 사용자 결정: 보장분석 탭을 없애고 가입내역에서 한다).
+ * 고객 상세 [보장분석 전체 보기](2026-12-11 사용자 결정: 보장분석 탭을 없애고 가입내역에서 한다 → 2026-12-26 시안 08 카드에서 연다).
  * 고객 링크 조회로 받은 계약과 [증권 글 붙여 넣기]로 저장한 증권 카드를 합쳐 분석한다. 입력 칸은 없다(붙여 넣기는 카드 쪽).
  */
 export function CoverageSection({
@@ -19,13 +18,7 @@ export function CoverageSection({
   data: CustomerSubmission;
   saved: readonly SavedPolicyLike[];
 }) {
-  const linked = data.kind === 'ok' ? contractsOf(data.submission) : null;
-  const result = useMemo(() => {
-    const now = new Date();
-    const contracts = coverageContracts(linked, saved, toLocalDateString(now));
-    const r = runAnalysisFromContracts(contracts, customerId, now);
-    return r.policies.length ? r : null;
-  }, [linked, saved, customerId]);
+  const result = useCoverageResult(customerId, data, saved);
   return (
     <Panel title="보장분석">
       {data.kind === 'loading' ? (

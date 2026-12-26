@@ -33,10 +33,35 @@
   cursor: default;
 }
 .step {
-  gap: var(--unit-2);
-  padding: 0 var(--padding-8);
+  min-width: var(--unit-24);
+  padding: 0;
 }
 .step svg {
-  width: var(--unit-20);
-  height: var(--unit-20);
+  width: calc(var(--unit-20) + var(--unit-2));
+  height: calc(var(--unit-20) + var(--unit-2));
+}
+/* 떨어진 쪽 사이 '…' */
+.gap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--unit-32);
+  height: var(--unit-32);
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-secondary);
+}
+/* 시안 08(data-control-look="soft" 안): 지름 40 동그라미, 사이 8 */
+[data-control-look='soft'] .root {
+  gap: var(--gap-8);
+}
+[data-control-look='soft'] .item,
+[data-control-look='soft'] .gap {
+  min-width: var(--unit-40);
+  height: var(--unit-40);
+  border-radius: var(--radius-full);
+}
+[data-control-look='soft'] .step {
+  min-width: var(--unit-24);
+  padding: 0;
+  border-radius: var(--radius-8);
 }

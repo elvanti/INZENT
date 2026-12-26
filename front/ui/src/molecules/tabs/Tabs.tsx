@@ -12,24 +12,48 @@ export function Tabs<T extends string>({
   value,
   onValueChange,
   items,
+  variant = 'line',
+  start,
+  end,
   'aria-label': ariaLabel,
 }: {
   value: T;
   onValueChange: (value: T) => void;
   items: TabItem<T>[];
+  /** segmented: 흰 알약 안에서 고른 것만 파랗게(시안 08 고객 상세의 화면 나누기) */
+  variant?: 'line' | 'segmented';
+  /** 탭 줄 왼쪽·오른쪽에 같이 놓을 것(시안 08 고객 상세: 왼쪽 고객 머리, 오른쪽 링크 단추). 있으면 한 줄로 묶는다 */
+  start?: ReactNode;
+  end?: ReactNode;
   'aria-label'?: string;
 }) {
   const [seen, setSeen] = useState<ReadonlySet<T>>(() => new Set([value]));
   if (!seen.has(value)) setSeen(new Set([...seen, value]));
+  const list = (
+    <RadixTabs.List className={styles.list} aria-label={ariaLabel}>
+      {items.map((t) => (
+        <RadixTabs.Trigger key={t.value} value={t.value} className={styles.trigger}>
+          {t.label}
+        </RadixTabs.Trigger>
+      ))}
+    </RadixTabs.List>
+  );
   return (
-    <RadixTabs.Root className={styles.root} value={value} onValueChange={(v) => onValueChange(v as T)}>
-      <RadixTabs.List className={styles.list} aria-label={ariaLabel}>
-        {items.map((t) => (
-          <RadixTabs.Trigger key={t.value} value={t.value} className={styles.trigger}>
-            {t.label}
-          </RadixTabs.Trigger>
-        ))}
-      </RadixTabs.List>
+    <RadixTabs.Root
+      className={styles.root}
+      data-variant={variant === 'segmented' ? 'segmented' : undefined}
+      value={value}
+      onValueChange={(v) => onValueChange(v as T)}
+    >
+      {start || end ? (
+        <div className={styles.bar}>
+          {start ? <div className={styles.start}>{start}</div> : null}
+          {list}
+          {end}
+        </div>
+      ) : (
+        list
+      )}
       {items.map((t) =>
         seen.has(t.value) ? (
           <RadixTabs.Content

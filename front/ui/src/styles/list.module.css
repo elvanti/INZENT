@@ -162,3 +162,133 @@
 .pages:empty {
   display: none;
 }
+
+/* 걸러 보기(조회 상태·다음 상담 등): 네이티브 select 를 알약 모양으로. 글자는 "조회 상태: 전체"처럼 이름까지 넣는다 */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+}
+.filter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.filter select {
+  appearance: none;
+  min-height: var(--size-tap-min);
+  padding: 0 var(--padding-40) 0 var(--padding-16);
+  font: var(--typography-body-md-regular);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: var(--border-width-1) solid var(--color-border-secondary);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.filter select:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+.filter select[data-active] {
+  color: var(--color-text-interactive-primary);
+  border-color: var(--color-border-interactive-primary);
+}
+.filter svg {
+  position: absolute;
+  right: var(--padding-16);
+  width: var(--unit-16);
+  height: var(--unit-16);
+  color: var(--color-icon-secondary);
+  pointer-events: none;
+}
+
+/* 시안 08(data-control-look="soft" 안): 모서리 20 카드, 알약 검색(파란 테두리)·걸러 보기 52, 표 머리 44·줄 84 */
+[data-control-look='soft'] .card {
+  border-radius: calc(var(--radius-16) + var(--radius-4));
+}
+[data-control-look='soft'] .toolbar {
+  padding: var(--padding-16) var(--padding-32);
+}
+[data-control-look='soft'] .search {
+  flex-basis: 32.5rem;
+  height: var(--unit-56);
+  padding: 0 var(--unit-20);
+  border: var(--border-width-2) solid var(--color-border-info-subtle);
+  border-radius: var(--radius-full);
+}
+[data-control-look='soft'] .search:focus-within {
+  border-color: var(--color-border-interactive-primary);
+}
+[data-control-look='soft'] .searchInput {
+  font: var(--typography-body-lg-medium);
+}
+[data-control-look='soft'] .searchInput::placeholder {
+  color: var(--color-text-tertiary);
+}
+/* 고른 글자 폭에 맞춘다(시안: '조회 상태: 전체' 157). field-sizing 을 모르는 브라우저는 가장 긴 선택지 폭 */
+[data-control-look='soft'] .filter select {
+  field-sizing: content;
+  min-height: var(--size-control-lg);
+  padding: 0 calc(var(--unit-40) + var(--unit-2)) 0 var(--unit-20);
+  font: var(--typography-body-md-medium);
+}
+[data-control-look='soft'] .filter svg {
+  width: var(--unit-20);
+  height: var(--unit-20);
+}
+[data-control-look='soft'] .filter select[data-active] {
+  color: var(--color-text-interactive-primary);
+}
+[data-control-look='soft'] .count {
+  font: var(--typography-body-lg-medium);
+  color: var(--color-text-secondary);
+}
+[data-control-look='soft'] .count strong {
+  font: var(--typography-body-lg-bold);
+  color: var(--color-text-interactive-primary);
+}
+[data-control-look='soft'] .table th {
+  height: calc(var(--unit-40) + var(--unit-4));
+  font: var(--typography-body-md-medium);
+  color: var(--color-text-tertiary);
+}
+/* 줄 구분선은 카드 양옆 32 안쪽에서 끝난다(첫·끝 칸은 선을 그 만큼 줄인다) */
+[data-control-look='soft'] .table td {
+  height: calc(var(--unit-40) * 2 + var(--unit-4));
+  border-bottom: 0;
+  background: linear-gradient(var(--color-border-secondary), var(--color-border-secondary)) no-repeat left bottom / 100%
+    var(--border-width-1);
+}
+[data-control-look='soft'] .table td:first-child {
+  background-position: right bottom;
+  background-size: calc(100% - var(--padding-32)) var(--border-width-1);
+}
+[data-control-look='soft'] .table td:last-child {
+  background-size: calc(100% - var(--padding-32)) var(--border-width-1);
+}
+[data-control-look='soft'] .table tbody tr:last-child td {
+  border-bottom: 0;
+  background: none;
+}
+[data-control-look='soft'] .table th:first-child,
+[data-control-look='soft'] .table td:first-child {
+  padding-left: var(--padding-32);
+}
+[data-control-look='soft'] .table th:last-child,
+[data-control-look='soft'] .table td:last-child {
+  padding-right: var(--padding-32);
+}
+[data-control-look='soft'] .sortButton {
+  gap: calc(var(--gap-4) + var(--unit-2));
+}
+[data-control-look='soft'] .sortButton svg {
+  width: calc(var(--unit-16) + var(--unit-2));
+  height: calc(var(--unit-16) + var(--unit-2));
+}
+[data-control-look='soft'] .rowLink {
+  font: var(--typography-heading-sm-semibold);
+}
+[data-control-look='soft'] .pages {
+  padding: var(--padding-24) 0;
+}

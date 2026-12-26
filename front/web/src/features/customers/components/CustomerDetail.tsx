@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { DRIVING_TYPE_LABELS, maskPhone } from '@yuzu/shared';
-import { Button, ChevronLeftIcon, Dialog, Notice, PageHeader, Panel, PencilIcon, Textarea, useToast } from '@yuzu/ui';
+import { Avatar, Button, Dialog, Notice, Panel, PencilIcon, Tabs, Textarea, useToast } from '@yuzu/ui';
 import page from '@yuzu/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
@@ -16,20 +16,34 @@ import { ConsentState } from './ConsentState';
 import { CustomerClaimsPanel, PoliciesPanel, RelationsPanel } from './RecordPanels';
 import styles from './customers.module.css';
 
-/**
- * 고객 상세 아래 탭 묶음을 그리는 함수. 탭 내용(가입내역·미청구·고지의무·보장분석)은 다른 feature 라
- * app 이 조합해 넘긴다(그 feature 들이 customers 를 가져다 써서, 여기서 가져오면 순환이 된다).
- * policies: 이 feature 의 손 입력 증권 목록(테두리 없이) — [가입내역] 탭의 [보험 내역] 구역 안에 둔다.
- * claims·relations: [청구 이력]·[관계] 탭 내용.
- */
 /** 특정 탭을 열며 고객 상세로 올 때 넘기는 주소 상태. 탭 묶음이 받아 그 자리까지 화면을 내린다 */
 export const TO_TABS = { toTabs: true } as const;
 
+/**
+ * 고객 상세는 시안 08(고객 상세-01)대로 세 화면으로 나눈다: 조회 결과 / 상담·청구 이력 / 기본 정보(?view=).
+ * 예전 주소의 ?tab= 은 그 탭이 든 화면으로 연다(청구·상담 → 이력, 관계 → 기본 정보, 나머지 → 조회 결과).
+ */
+export type CustomerView = 'results' | 'history' | 'info';
+const VIEWS: readonly CustomerView[] = ['results', 'history', 'info'];
+const TAB_VIEW: Record<string, CustomerView> = { claims: 'history', consultations: 'history', relations: 'info' };
+export function viewOf(params: URLSearchParams): CustomerView {
+  const v = params.get('view');
+  if (VIEWS.includes(v as CustomerView)) return v as CustomerView;
+  return TAB_VIEW[params.get('tab') ?? ''] ?? 'results';
+}
+
+/**
+ * 조회 결과·이력 화면 내용을 그리는 함수. 내용(가입내역·미청구·고지의무·보장분석·상담)은 다른 feature 라
+ * app 이 조합해 넘긴다(그 feature 들이 customers 를 가져다 써서, 여기서 가져오면 순환이 된다).
+ * policies: 이 feature 의 손 입력 증권 목록(테두리 없이) — [가입내역] 탭의 [보험 내역] 구역 안에 둔다.
+ * claims: 이 고객의 청구 이력 구역(이력 화면).
+ */
 export type CustomerTabsRender = (
   customerId: string,
-  slots: { policies: ReactNode; claims: ReactNode; relations: ReactNode },
+  view: Exclude<CustomerView, 'info'>,
+  slots: { policies: ReactNode; claims: ReactNode },
 ) => ReactNode;
-/** 머리줄 [수정] 옆에 붙는 다른 feature 의 버튼(예: 미청구 조회 [링크 만들기]). app 이 조합해 넘긴다 */
+/** 머리줄 오른쪽(화면 나누기 옆)에 붙는 다른 feature 의 버튼(예: [조회 링크 다시 보내기]). app 이 조합해 넘긴다 */
 export type CustomerActionsRender = (customerId: string) => ReactNode;
 
 /** 고객 상세 */
@@ -49,6 +63,18 @@ export function CustomerDetail({
   const [deleteCustomer] = useDeleteCustomerMutation();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view = viewOf(params);
+  const chooseView = (v: CustomerView) =>
+    setParams(
+      (p) => {
+        p.set('view', v);
+        p.delete('tab');
+        p.delete('open');
+        return p;
+      },
+      { replace: true },
+    );
 
   // 관계 링크로 다른 고객에 가도 이 부품이 남는다. data 는 이전 고객 것이 남아 계좌(새 id)와 어긋나므로 currentData 만 쓴다
   if (!detail.currentData && !detail.isError) return <p role="status">불러오는 중…</p>;
@@ -92,64 +118,95 @@ export function CustomerDetail({
     ['메모', c.memo],
   ];
 
-  return (
-    <>
-      <Link to="/customers" className={page.backLink}>
-        <ChevronLeftIcon aria-hidden="true" />
-        고객 목록
-      </Link>
-      <PageHeader
-        title={c.name}
-        // 미청구·바인더 속지는 아래 탭에 있다
+  const meta = [c.birthDate?.replaceAll('-', '.'), c.phone ? maskPhone(c.phone) : null, c.jobText].filter(
+    (x): x is string => Boolean(x),
+  );
+  const info = (
+    <div className={page.stack}>
+      <Panel
+        title="기본 정보"
         actions={
-          <>
-            <Button variant="secondary" icon={<PencilIcon />} onClick={() => navigate(`/customers/${c.id}/edit`)}>
-              수정
-            </Button>
-            {renderActions?.(c.id)}
-          </>
+          <Button variant="outline" icon={<PencilIcon />} onClick={() => navigate(`/customers/${c.id}/edit`)}>
+            수정
+          </Button>
         }
-      />
-      <div className={page.stack}>
-        <Panel aria-label="기본 정보">
-          <dl className={page.dl}>
-            {rows.map(([k, v]) => (
-              <Fragment key={k}>
-                <div>
-                  <dt>{k}</dt>
-                  <dd>
-                    {v ?? '—'}
-                    {k === '주소' ? <NearbyLinks address={c.homeAddress} /> : null}
-                  </dd>
-                </div>
-                {/* 계좌는 주소 바로 아래(평문, 바로 복사·수정) */}
-                {k === '주소' ? accounts.row : null}
-              </Fragment>
-            ))}
-            <div>
-              <dt>개인정보 동의</dt>
-              <dd>
-                <ConsentState customerId={c.id} />
-              </dd>
-            </div>
-          </dl>
-          {/* key: 고객을 옮기면 입력 중인 값을 버린다 */}
-          {accounts.form}
-          <MedicalNotePanel key={c.id} customer={c} />
-        </Panel>
-        {renderTabs ? (
-          renderTabs(c.id, { policies, claims, relations })
-        ) : (
-          <>
-            {policies}
-            {claims}
-            {relations}
-          </>
-        )}
+      >
+        <dl className={page.dl}>
+          {rows.map(([k, v]) => (
+            <Fragment key={k}>
+              <div>
+                <dt>{k}</dt>
+                <dd>
+                  {v ?? '—'}
+                  {k === '주소' ? <NearbyLinks address={c.homeAddress} /> : null}
+                </dd>
+              </div>
+              {/* 계좌는 주소 바로 아래(평문, 바로 복사·수정) */}
+              {k === '주소' ? accounts.row : null}
+            </Fragment>
+          ))}
+          <div>
+            <dt>개인정보 동의</dt>
+            <dd>
+              <ConsentState customerId={c.id} />
+            </dd>
+          </div>
+        </dl>
+        {/* key: 고객을 옮기면 입력 중인 값을 버린다 */}
+        {accounts.form}
+        <MedicalNotePanel key={c.id} customer={c} />
+      </Panel>
+      {relations}
+      <div>
         <Button variant="danger" onClick={() => setConfirmDelete(true)}>
           고객 삭제
         </Button>
       </div>
+    </div>
+  );
+
+  return (
+    // 시안 08 고객 상세-01: 한 줄에 왼쪽 머리(얼굴·이름·동의·한 줄 요약), 오른쪽 화면 나누기와 [조회 링크 다시 보내기]. [수정]은 기본 정보 화면에
+    <div className={styles.screen} data-control-look="soft">
+      <Tabs
+        variant="segmented"
+        aria-label="고객 화면"
+        value={view}
+        onValueChange={chooseView}
+        start={
+          <div className={styles.detailHead} data-slot="page-header">
+            <Avatar name={c.name} size="lg" />
+            <div className={styles.detailTitle}>
+              <h1 className={styles.detailName}>{c.name}</h1>
+              <ConsentState customerId={c.id} compact />
+              {meta.length ? (
+                <p className={styles.detailMeta}>
+                  {meta.map((m, i) => (
+                    <Fragment key={m}>
+                      {i ? <span aria-hidden="true"> · </span> : null}
+                      <span>{m}</span>
+                    </Fragment>
+                  ))}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        }
+        end={renderActions ? <div className={styles.detailActions}>{renderActions(c.id)}</div> : undefined}
+        items={[
+          {
+            value: 'results',
+            label: '조회 결과',
+            content: renderTabs ? renderTabs(c.id, 'results', { policies, claims }) : policies,
+          },
+          {
+            value: 'history',
+            label: '상담·청구 이력',
+            content: renderTabs ? renderTabs(c.id, 'history', { policies, claims }) : claims,
+          },
+          { value: 'info', label: '기본 정보', content: info },
+        ]}
+      />
       <Dialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -166,7 +223,7 @@ export function CustomerDetail({
           </>
         }
       />
-    </>
+    </div>
   );
 }
 

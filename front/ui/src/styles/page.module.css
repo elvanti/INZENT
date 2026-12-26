@@ -17,6 +17,16 @@
     color: var(--color-text-primary);
   }
 }
+/* 시안 08 화면: 파란 굵은 글씨 */
+[data-control-look='soft'] .backLink {
+  font: var(--typography-body-md-semibold);
+  color: var(--color-text-interactive-primary);
+}
+@media (hover: hover) {
+  [data-control-look='soft'] .backLink:hover {
+    color: var(--color-text-interactive-primary-hover);
+  }
+}
 .backLink svg {
   width: var(--unit-16);
   height: var(--unit-16);

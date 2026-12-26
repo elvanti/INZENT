@@ -19,6 +19,13 @@ const api = generatedApi.enhanceEndpoints({
         ...(res?.items ?? []).map((c) => ({ type: 'Customer' as const, id: c.id })),
       ],
     },
+    // 요약은 상담·청구·조회 링크로도 바뀌지만 그 태그는 다른 feature 것이라 고객 목록 태그로만 다시 받는다(목록 화면을 열 때마다 새로 받는다)
+    listCustomerOverview: {
+      providesTags: (res) => [
+        { type: 'Customer', id: 'LIST' },
+        ...(res?.items ?? []).map((c) => ({ type: 'Customer' as const, id: c.id })),
+      ],
+    },
     getCustomer: { providesTags: (_r, _e, a) => [{ type: 'Customer', id: a.id }] },
     createCustomer: { invalidatesTags: [{ type: 'Customer', id: 'LIST' }] },
     updateCustomer: { invalidatesTags: [{ type: 'Customer', id: 'LIST' }] },
@@ -114,6 +121,7 @@ export const customersApi = api;
 
 export const {
   useListCustomersQuery,
+  useListCustomerOverviewQuery,
   useGetCustomerQuery,
   useCreateCustomerMutation,
   useUpdateCustomerMutation,

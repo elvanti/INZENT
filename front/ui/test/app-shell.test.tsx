@@ -242,6 +242,15 @@ describe('Panel', () => {
     render(<Panel title="2단계 인증">내용</Panel>);
     expect(screen.getByRole('region', { name: '2단계 인증' })).toBeTruthy();
   });
+  it('count 는 제목 뒤에 붙어 같이 읽히고, variant="dashboard" 는 data-variant 로 둔다(시안 08 고객 상세 카드)', () => {
+    render(
+      <Panel title="가입내역" count="4건" variant="dashboard">
+        내용
+      </Panel>,
+    );
+    const region = screen.getByRole('region', { name: /^가입내역\s*4건$/ });
+    expect(region.getAttribute('data-variant')).toBe('dashboard');
+  });
   it('제목이 없으면 머리줄 없이 내용만, headingLevel 3 은 h3', () => {
     const { container } = render(<Panel as="div">내용만</Panel>);
     expect(container.querySelector('h2,h3')).toBeNull();
