@@ -1,7 +1,7 @@
-import type { InsurancePolicy } from '@inzent/shared';
-import { formatKoreanWon } from '@inzent/shared';
-import { Badge } from '@inzent/ui';
-import cards from '@inzent/ui/styles/cards.module.css';
+import type { InsurancePolicy } from '@yuzu/shared';
+import { formatKoreanWon } from '@yuzu/shared';
+import { Badge } from '@yuzu/ui';
+import cards from '@yuzu/ui/styles/cards.module.css';
 import { maskRrn } from '../model/analysis';
 
 /** 보장분석 [가입내역]: 분석에 쓴 증권을 [가입내역] 탭과 같은 카드로(2026-12-11 사용자 요청). 특약은 원문 · 분류 · 금액 */

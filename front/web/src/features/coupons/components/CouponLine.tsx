@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
-import { Button } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { selectActiveMembership } from '../../../state/sessionSlice';
 import { useAppSelector } from '../../../state/store';

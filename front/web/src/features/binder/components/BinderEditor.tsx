@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { createBinderState, togglePageExcluded, type BinderTemplateKey } from '@inzent/shared';
-import { Button, Notice, Panel, Select, TextField, useToast } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { createBinderState, togglePageExcluded, type BinderTemplateKey } from '@yuzu/shared';
+import { Button, Notice, Panel, Select, TextField, useToast } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { operationError } from '../../../platform/api/operationError';
 import { selectActiveMembership, selectSession } from '../../../state/sessionSlice';
 import { useAppSelector } from '../../../state/store';

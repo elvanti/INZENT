@@ -1,5 +1,5 @@
 {
-  "name": "@inzent/admin-api",
+  "name": "@yuzu/admin-api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,15 +12,15 @@
     "dev": "tsx dev/dev.ts"
   },
   "dependencies": {
-    "@inzent/server-core": "workspace:*",
-    "@inzent/shared": "workspace:*",
+    "@yuzu/server-core": "workspace:*",
+    "@yuzu/shared": "workspace:*",
     "@node-rs/argon2": "2.2.2",
     "fastify": "5.12.8",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@inzent/db": "workspace:*",
+    "@yuzu/db": "workspace:*",
     "@electric-sql/pglite": "0.5.16",
     "@types/node": "22.20.5",
     "@types/pg": "8.23.1",

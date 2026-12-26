@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router';
-import { InlineNotice, PageHeader } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { InlineNotice, PageHeader } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useGetCustomerQuery } from '../customers';
 import { useCustomerSubmission } from '../unclaimed';
 import { CoverageTab } from './CoverageTab';

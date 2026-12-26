@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { ToastProvider } from '@inzent/ui';
+import { ToastProvider } from '@yuzu/ui';
 import { templatesRoute } from './claim-templates';
 import { LinkButton } from '../src/features/unclaimed';
 import { generatedApi } from '../src/platform/api/generated';
@@ -13,7 +13,7 @@ import { store } from '../src/state/store';
 import { encryptFieldsForRecipients, keystore } from '../src/platform/keystore';
 import { sessionActions } from '../src/state/sessionSlice';
 import { importCustomers } from '../src/features/customers/flows';
-import { buildImportReport, ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { buildImportReport, ENC_FIELD_TYPE_IDS } from '@yuzu/shared';
 import { ME, T1, T2, fakeApi, renderApp, signedIn } from './app-harness';
 
 // TASK-042(웹): 고객 목록·검색·등록(중복 후보)·상세·삭제. 진료 메모·계좌는 평문 칸(0054), 옛 암호문은 키가 있는 기기에서 열 때 옮긴다

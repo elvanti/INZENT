@@ -18,7 +18,7 @@
 - **언어**: 문서·주석·오류 문구·커밋 메시지는 한국어로 쓴다. 커밋은 `type(scope): 한국어 요약`, 본문에 이유, 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - **명령**: 테스트는 저장소 루트에서 `pnpm exec vitest run <경로>`. PATH에 `C:\Program Files\nodejs`를 앞에 붙인다.
 - **의존성**: 새 npm 의존성을 넣지 않는다. QR은 `front/web`의 `qrcode`(1.5.4)를 쓴다.
-- **import 경계**: `packages/shared`는 다른 `@inzent/*`를 import 하지 않는다. front↛back, back↛front. 내부 패키지는 `@inzent/<이름>`으로 가져온다.
+- **import 경계**: `packages/shared`는 다른 `@yuzu/*`를 import 하지 않는다. front↛back, back↛front. 내부 패키지는 `@yuzu/<이름>`으로 가져온다.
 - **마이그레이션**:
   - 번호는 `back/db/migrations`의 마지막 번호 + 1이다. 시작할 때 `git -C C:/dev/INZENT/INZENT log origin/main -- back/db/migrations`로 main의 마지막 번호를 다시 확인한다. 지금은 0048이다.
   - 병합된 마이그레이션은 고치지 않는다.
@@ -39,7 +39,7 @@
   - 목록 제목은 "실손 · 청구 가능", "정액 · 확인 필요".
   - 버튼은 "청구", "해당 없음".
   - 고객 완료 문구는 "조회가 끝났습니다. 담당 설계사가 확인합니다."
-- **프론트 스타일**: CSS Modules만 쓴다. 토큰 변수만 쓰고 Tailwind·shadcn은 금지다. 공용 모양은 `@inzent/ui`(`PageHeader`·`Panel`·`page.module.css`)를 쓴다. feature 폴더 틀은 `<화면>Page.tsx`·`api.ts`·`flows.ts`·`model/`·`components/`·`index.ts`.
+- **프론트 스타일**: CSS Modules만 쓴다. 토큰 변수만 쓰고 Tailwind·shadcn은 금지다. 공용 모양은 `@yuzu/ui`(`PageHeader`·`Panel`·`page.module.css`)를 쓴다. feature 폴더 틀은 `<화면>Page.tsx`·`api.ts`·`flows.ts`·`model/`·`components/`·`index.ts`.
 - **테스트 데이터**: 가짜 값만 쓴다(주민번호 `900101-1******` 모양의 가짜, 이름 "홍길동").
 - **AGENTS.md §5**: CODEF 중계를 두 번째 예외로 적는다(Task 7).
 
@@ -293,7 +293,7 @@ export class HttpCodefClient implements CodefClient {
 - Test: `front/web/test/unclaimed-customer-flow.test.ts`(상태 기계), `front/web/test/unclaimed-public-page.test.tsx`(렌더)
 
 **Interfaces:**
-- Consumes: Task 1 `encryptRsaPkcs1`, Task 2·3 어댑터, Task 6 공개 경로, `@inzent/shared`의 `createCoverageMatcher`·보장 마스터(보장분석 기능이 쓰는 것과 같은 것), `front/web/src/platform/keystore`의 `encryptBytesForRecipients`·`envelopeBytes`·`sha256Hex`.
+- Consumes: Task 1 `encryptRsaPkcs1`, Task 2·3 어댑터, Task 6 공개 경로, `@yuzu/shared`의 `createCoverageMatcher`·보장 마스터(보장분석 기능이 쓰는 것과 같은 것), `front/web/src/platform/keystore`의 `encryptBytesForRecipients`·`envelopeBytes`·`sha256Hex`.
 - Produces: 제출 JSON 모양(설계사 화면이 읽는다). `customerFlow.ts`가 export한다.
 
 ```ts
@@ -327,7 +327,7 @@ export interface UnclaimedSubmission {
 - [ ] **Step 3: 구현**
   - 보안문자 이미지는 `data:image/png;base64,…`로 보여 준다(CSP `img-src data:` 허용 확인함).
   - 휴대폰 화면 폭을 기준으로 한다.
-- [ ] **Step 4: 통과 확인.** `pnpm exec vitest run front/web/test/features/unclaimed/`, `pnpm --filter @inzent/web typecheck`
+- [ ] **Step 4: 통과 확인.** `pnpm exec vitest run front/web/test/features/unclaimed/`, `pnpm --filter @yuzu/web typecheck`
 - [ ] **Step 5: 커밋** `feat(web): 미청구 조회 고객 링크 화면`
 
 ### Task 9: 설계사 화면 `/customers/:id/unclaimed`
@@ -363,7 +363,7 @@ export interface UnclaimedSubmission {
   - [청구]는 위 URL로 이동한다.
   - ClaimEdit 프리필: `?insurer=가나손해보험&accidentDate=2024-05-15`가 사고일·보험사 칸에 들어간다.
 - [ ] **Step 3: 구현**
-- [ ] **Step 4: 통과 확인.** `pnpm exec vitest run front/web/test/features/unclaimed/`, 청구 편집 테스트, `pnpm --filter @inzent/web typecheck`, `pnpm exec eslint front/web/src/features/unclaimed`
+- [ ] **Step 4: 통과 확인.** `pnpm exec vitest run front/web/test/features/unclaimed/`, 청구 편집 테스트, `pnpm --filter @yuzu/web typecheck`, `pnpm exec eslint front/web/src/features/unclaimed`
 - [ ] **Step 5: 커밋** `feat(web): 미청구 보험금 찾기 설계사 화면(링크·두 목록·청구/해당 없음)`
 
 ### Task 10: 전체 검증

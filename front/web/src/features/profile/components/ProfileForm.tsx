@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Badge, Button, CloseIcon, InlineNotice, Panel, TextField, Textarea, TrashIcon, UploadIcon } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Badge, Button, CloseIcon, InlineNotice, Panel, TextField, Textarea, TrashIcon, UploadIcon } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import {
   useDeletePlannerPhotoMutation,

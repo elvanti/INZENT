@@ -1,6 +1,6 @@
 // 엑셀(xlsx)·CSV 파일 → 문자열 표(첫 줄 머리글). 새 의존성 없이 브라우저 기본 기능(DecompressionStream)으로 읽는다.
 // xlsx 는 zip 안의 XML 이다. 첫 번째 시트만 읽고, 서식·수식은 보지 않는다(값만).
-import { IMPORT_COLUMN_ALIASES } from '@inzent/shared';
+import { IMPORT_COLUMN_ALIASES } from '@yuzu/shared';
 
 export class SheetError extends Error {}
 

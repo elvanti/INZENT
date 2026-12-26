@@ -1,4 +1,4 @@
-import { PageHeader } from '@inzent/ui';
+import { PageHeader } from '@yuzu/ui';
 import { EnrollApproveView } from './components/EnrollApproveView';
 
 export function DeviceApprovePage() {

@@ -1,8 +1,8 @@
 // 고객 인증 링크 쿠폰 지급(2026-12-10). 쿠폰 1장 = 고객 인증 링크 1개(내보험다보여 + 심평원 조회), 고객이 조회를 끝내면 빠진다.
 // 이메일로 사람을 찾아 그 사람 몫(개인 사용자·구성원) 또는 그 테넌트 공용분(지점장이 팀원에게 나눠 준다)에 넣는다.
 // 결제·유효기간 없음. 개인 구매(결제)는 아직 없다.
-import { Button, PageHeader, Panel, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, PageHeader, Panel, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../platform/api';
 import { findAccounts, grantCoupons, type CouponAccount } from './api';

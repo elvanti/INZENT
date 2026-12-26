@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { AuthCard, Button, Notice } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { AuthCard, Button, Notice } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../platform/api/errors';
 import { useCancelKeyLossByLinkMutation, useDeclareKeyLossMutation } from './api';
 import { formatUntil } from './model/keyLoss';

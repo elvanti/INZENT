@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { addressArea } from '@inzent/shared';
+import { addressArea } from '@yuzu/shared';
 import type { FacilityLinkState } from '../../reference-search';
 import styles from './customers.module.css';
 

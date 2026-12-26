@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { AuthCard, Button, Notice } from '@inzent/ui';
+import { AuthCard, Button, Notice } from '@yuzu/ui';
 import { ROLE_LABELS } from './model/roles';
 import { useListMyJoinRequestsQuery } from './api';
-import page from '@inzent/ui/styles/page.module.css';
+import page from '@yuzu/ui/styles/page.module.css';
 import { ApiError, apiErrorOf, authApi, refreshAccessToken } from '../../platform/api';
 import { selectSession, sessionActions } from '../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../state/store';

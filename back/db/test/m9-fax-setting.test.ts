@@ -20,7 +20,7 @@ const sealed = new Uint8Array(40).fill(7);
 const put = (c: typeof owner, by = c.userId, corp = '1234567890') =>
   inTenant(t.db, c, (tx) =>
     tx.execute(sql`insert into app.tenant_fax_setting (tenant_id, link_id, secret_sealed, corp_num, sender_number, updated_by_user_id)
-      values (${c.tenantId}, 'INZENT_TEST', ${sealed}::bytea, ${corp}, '0212345678', ${by})
+      values (${c.tenantId}, 'YUZU_TEST', ${sealed}::bytea, ${corp}, '0212345678', ${by})
       on conflict (tenant_id) do update set link_id = excluded.link_id, updated_by_user_id = excluded.updated_by_user_id`),
   );
 const read = (c: typeof owner, role: 'bz_app' | 'bz_jobs' = 'bz_app') =>
@@ -36,7 +36,7 @@ describe('조직 팩스 설정(0048)', () => {
   it('owner·admin 은 쓰고 지운다, 구성원은 읽는다, 다른 조직은 안 보인다, bz_jobs 는 읽기만', async () => {
     await put(owner);
     await put(admin); // 바꾸기(on conflict update)
-    expect(await read(planner)).toEqual([{ link_id: 'INZENT_TEST' }]);
+    expect(await read(planner)).toEqual([{ link_id: 'YUZU_TEST' }]);
     expect(await read(ctx(TB, OB, 'owner'))).toEqual([]);
     expect(await read(ctx(TA, OA, 'owner'), 'bz_jobs')).toHaveLength(1);
     await expectPgError(

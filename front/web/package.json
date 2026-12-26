@@ -1,5 +1,5 @@
 {
-  "name": "@inzent/web",
+  "name": "@yuzu/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,11 +12,11 @@
     "codegen": "rtk-query-codegen-openapi src/platform/api/codegen.config.mjs && prettier --write src/platform/api/generated.ts"
   },
   "dependencies": {
-    "@inzent/crypto-core": "workspace:*",
-    "@inzent/design-tokens": "workspace:*",
-    "@inzent/pdf": "workspace:*",
-    "@inzent/shared": "workspace:*",
-    "@inzent/ui": "workspace:*",
+    "@yuzu/crypto-core": "workspace:*",
+    "@yuzu/design-tokens": "workspace:*",
+    "@yuzu/pdf": "workspace:*",
+    "@yuzu/shared": "workspace:*",
+    "@yuzu/ui": "workspace:*",
     "@reduxjs/toolkit": "2.15.0",
     "@tailwindcss/vite": "4.3.5",
     "@xyflow/react": "^13.0.3",

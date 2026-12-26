@@ -613,8 +613,8 @@ describe('받은 건 대조', () => {
     expect(r).toMatchObject({ excluded: { reason: 'dismissed' } });
   });
 
-  it('INZENT 청구 기간과 겹치면 already_claimed', () => {
-    const pc: PriorClaim = { insurerName: '현대해상', policyId: null, from: '2025-03-01', to: '2025-03-31', source: 'inzent' };
+  it('YUZU 청구 기간과 겹치면 already_claimed', () => {
+    const pc: PriorClaim = { insurerName: '현대해상', policyId: null, from: '2025-03-01', to: '2025-03-31', source: 'yuzu' };
     expect(apply(cand(), { priorClaims: [pc] })).toMatchObject({ excluded: { reason: 'already_claimed' } });
     expect(apply(cand(), { priorClaims: [{ ...pc, insurerName: '다른생명' }] })).toHaveProperty('candidate');
     expect(apply(cand(), { priorClaims: [{ ...pc, policyId: 'p9' }] })).toHaveProperty('candidate');
@@ -653,7 +653,7 @@ describe('받은 건 대조', () => {
 
   it('묶음 외래: 일부 기간만 청구됐으면 확인 필요, 전체를 덮으면 already_claimed', () => {
     const bundle = cand({ event: { ...cand().event, date: '2025-01-03', endDate: '2025-01-20', days: 4 } });
-    const pc: PriorClaim = { insurerName: '현대해상', policyId: 'p1', from: '2025-01-15', to: '2025-01-31', source: 'inzent' };
+    const pc: PriorClaim = { insurerName: '현대해상', policyId: 'p1', from: '2025-01-15', to: '2025-01-31', source: 'yuzu' };
     const part = cand1(apply(bundle, { priorClaims: [pc] }));
     expect(part.tier).toBe('needs_check');
     expect(part.checks.join()).toContain('일부 기간 청구됨');
@@ -863,7 +863,7 @@ describe('findUnclaimed', () => {
 
     it('p1 청구 이력이 사건을 덮으면 p2 에서도 청구 가능 후보가 나오지 않는다', () => {
       const priorClaims: PriorClaim[] = [
-        { insurerName: '가나생명', policyId: 'p1', from: '2025-03-10', to: '2025-03-10', source: 'inzent' },
+        { insurerName: '가나생명', policyId: 'p1', from: '2025-03-10', to: '2025-03-10', source: 'yuzu' },
       ];
       const r = findUnclaimed(input({ visits, policies, priorClaims }));
       expect(silson(r)).toHaveLength(0);

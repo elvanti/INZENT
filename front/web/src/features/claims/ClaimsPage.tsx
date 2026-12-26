@@ -10,7 +10,7 @@ import {
   SELECTABLE_LINES,
   type ClaimTab,
   type InsuranceLine,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import {
   Badge,
   Button,
@@ -28,9 +28,9 @@ import {
   Panel,
   PlusIcon,
   SearchIcon,
-} from '@inzent/ui';
-import listStyles from '@inzent/ui/styles/list.module.css';
-import pageStyles from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/ui';
+import listStyles from '@yuzu/ui/styles/list.module.css';
+import pageStyles from '@yuzu/ui/styles/page.module.css';
 import {
   useCheckClaimsBulkSendMutation,
   useLazyExportClaimsQuery,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { buildRenderModel, type ClaimTemplate, type Field as TemplateField, type RenderField } from '@inzent/shared';
-import { Badge, Button, Checkbox, Field, RadioGroup, Select, SensitiveField, TextField, Textarea } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { buildRenderModel, type ClaimTemplate, type Field as TemplateField, type RenderField } from '@yuzu/shared';
+import { Badge, Button, Checkbox, Field, RadioGroup, Select, SensitiveField, TextField, Textarea } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { setFieldValue, type Values } from '../model/formState';
 import styles from './ClaimForm.module.css';
 

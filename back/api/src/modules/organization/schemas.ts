@@ -1,5 +1,5 @@
 // zod 요청·응답 스키마(OpenAPI 원천). 조직·팀·구성원 배치·참여 승인(0057), 1일 통계(0058).
-import { JOIN_CODE_LENGTH, normalizeJoinCode, TENANT_ROLES } from '@inzent/shared';
+import { JOIN_CODE_LENGTH, normalizeJoinCode, TENANT_ROLES } from '@yuzu/shared';
 import { z } from 'zod';
 
 /** 한 번에 승인·거절하는 최대 인원. 한 트랜잭션이 감사 체인 잠금을 오래 쥐지 않게 나눠 보낸다 */

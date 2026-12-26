@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, InlineNotice, LinkShare, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, InlineNotice, LinkShare, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { preloadKakao, shareLinkToKakao } from '../../../platform/kakao';
 import { useGetPlannerProfileQuery, useSetPlannerCardMutation, type GetPlannerProfileApiResponse } from '../api';

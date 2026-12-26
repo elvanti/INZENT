@@ -31,11 +31,11 @@ export function Topbar({ userName, orgName, logoutSlot }: TopbarProps) {
       ) : null}
       <div className={styles.logo} data-collapsed={collapsed || undefined}>
         {collapsed ? (
-          <span className={styles.logoMark} aria-label="INZENT" role="img">
-            IZ
+          <span className={styles.logoMark} aria-label="YUZU" role="img">
+            YZ
           </span>
         ) : (
-          <span className={styles.wordmark}>INZENT</span>
+          <span className={styles.wordmark}>YUZU</span>
         )}
       </div>
       <div className={styles.spacer} />

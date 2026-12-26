@@ -2,8 +2,8 @@
 // 트랜잭션은 짧게: 비밀번호 해시(argon2)는 호출자가 트랜잭션 밖에서 끝내 온다. 감사 기록(audit.append)은 조직별 체인 머리 행을
 // FOR UPDATE 로 잡아 커밋까지 쥐므로 트랜잭션의 마지막에 남긴다(같은 조직의 다른 감사 대상 요청이 그만큼만 기다린다).
 import { randomBytes } from 'node:crypto';
-import type { TenantCtx } from '@inzent/db';
-import { generateJoinCode } from '@inzent/shared';
+import type { TenantCtx } from '@yuzu/db';
+import { generateJoinCode } from '@yuzu/shared';
 import type { FastifyRequest } from 'fastify';
 import { audit } from '../../audit.js';
 import { pgCause, type DbRunner, type Tx } from '../../db.js';

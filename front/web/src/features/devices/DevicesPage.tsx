@@ -1,4 +1,4 @@
-import { PageHeader } from '@inzent/ui';
+import { PageHeader } from '@yuzu/ui';
 import { DevicesPanel } from './components/DevicesPanel';
 
 export function DevicesPage() {

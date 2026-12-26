@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, PencilIcon, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, PencilIcon, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 
 /** 증권 카드의 월 보험료 입력·수정(2026-12-11 사용자 요청). 연필 아이콘 하나로, 보험료가 없으면 입력·있으면 수정 */
 export function PremiumEditor({

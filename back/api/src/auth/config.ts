@@ -1,4 +1,4 @@
-import type { KekProvider, KeyProvider, Mailer, ObjectStore } from '@inzent/shared';
+import type { KekProvider, KeyProvider, Mailer, ObjectStore } from '@yuzu/shared';
 import type { DbRunner } from '../db.js';
 
 export interface AuthDeps {
@@ -18,9 +18,9 @@ export interface AuthDeps {
   /** 암호문 파일 저장소(S3/MinIO 어댑터 전까지는 테스트·개발용 메모리 구현) */
   objectStore: ObjectStore;
   /** 보험사 원본 양식 PDF(양식 전용 버킷 또는 개발 폴더, 내용 해시로 찾기). 없으면 원본 양식 PDF 없음 */
-  formPdf?: import('@inzent/server-core').FormPdfSource;
+  formPdf?: import('@yuzu/server-core').FormPdfSource;
   /** 조직별 팩스 업체(팝빌, 조직 설정의 키). 없으면 팩스 자동 전송·설정이 꺼진다 */
-  faxVendors?: import('@inzent/server-core').TenantFaxVendors;
+  faxVendors?: import('@yuzu/server-core').TenantFaxVendors;
   codef?: import('../adapters/codef/client.js').CodefClient;
   /** 소셜 로그인 업체(네이버·카카오·구글). 서버에 그 업체 키가 있는 것만 켜진다 */
   oauth?: Partial<

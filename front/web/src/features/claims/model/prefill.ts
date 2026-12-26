@@ -1,5 +1,5 @@
 // 새 청구 쿼리 프리필(?insurer=&accidentDate=, 미청구 찾기 [청구]에서 넘어옴). 아는 값만 채우고 모르는 값은 버린다.
-import { CLAIM_INSURER_GROUPS, type ClaimInsurerGroup, type InsuranceLine } from '@inzent/shared';
+import { CLAIM_INSURER_GROUPS, type ClaimInsurerGroup, type InsuranceLine } from '@yuzu/shared';
 
 export interface ClaimPrefill {
   accidentDate?: string;

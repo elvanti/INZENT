@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { formatJoinCode, roleCan } from '@inzent/shared';
-import { Badge, Button, DescriptionList, Dialog, Notice, Panel, Select, Textarea, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { formatJoinCode, roleCan } from '@yuzu/shared';
+import { Badge, Button, DescriptionList, Dialog, Notice, Panel, Select, Textarea, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import type { GetOrganizationApiResponse } from '../../../platform/api/generated';
 import { copyText, joinLinkUrl, ROLE_LABELS } from '../../auth';

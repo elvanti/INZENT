@@ -1,5 +1,5 @@
 // 번들에는 배포 전 API 응답에 고정된 버전을 읽을 예비 양식만 둔다. 새 청구는 DB 게시본만 쓴다.
-import { parseTemplate, type ClaimTemplate } from '@inzent/shared';
+import { parseTemplate, type ClaimTemplate } from '@yuzu/shared';
 
 // .old 표식(참조 전용, ARCHITECTURE.md §9): 디렉터리 `x.old/`와 파일 `v1.old.json`을 뺀다.
 const files = import.meta.glob<unknown>(

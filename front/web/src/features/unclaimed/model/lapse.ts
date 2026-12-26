@@ -1,5 +1,5 @@
 // 해지·실효 계약: 내보험다보여는 상태만 주고 해지·실효일은 주지 않는다. 설계사가 보험사에서 확인해 넣은 날을 판정에 쓴다.
-import type { PaidRecord, UnclaimedPolicy } from '@inzent/shared';
+import type { PaidRecord, UnclaimedPolicy } from '@yuzu/shared';
 
 /**
  * 설계사가 넣은 해지·실효일을 계약 종료일로 쓴다(원래 종료일 = 만기일보다 이르면). 날을 알았으니 '해지일 모름' 상태는 뗀다:

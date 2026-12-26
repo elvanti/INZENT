@@ -9,7 +9,7 @@ self.addEventListener('push', (event) => {
   }
   if (!d || typeof d !== 'object') d = {};
   event.waitUntil(
-    self.registration.showNotification(typeof d.title === 'string' ? d.title : 'INZENT 알림', {
+    self.registration.showNotification(typeof d.title === 'string' ? d.title : 'YUZU 알림', {
       body: typeof d.body === 'string' ? d.body : '',
       tag: typeof d.tag === 'string' ? d.tag : undefined,
       lang: 'ko',

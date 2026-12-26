@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { CONSENT_TYPE_LABELS } from '@inzent/shared';
-import { Button, Checkbox } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { CONSENT_TYPE_LABELS } from '@yuzu/shared';
+import { Button, Checkbox } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import type { ConsentDocumentsResult } from '../publicApi';
 import styles from './ConsentStep.module.css';
 

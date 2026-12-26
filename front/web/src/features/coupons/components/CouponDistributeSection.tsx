@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Badge, Button, Notice, Panel, Select, TextField, useToast } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Badge, Button, Notice, Panel, Select, TextField, useToast } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useDistributeCouponsMutation, useGetCouponsQuery } from '../api';
 

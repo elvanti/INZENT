@@ -1,4 +1,4 @@
-import { AuthCard, Button, OtpInput, TextField } from '@inzent/ui';
+import { AuthCard, Button, OtpInput, TextField } from '@yuzu/ui';
 import { useState, type FormEvent } from 'react';
 import { setAccessToken } from '../../platform/api';
 import { login, loginMfa, type Operator } from './api';

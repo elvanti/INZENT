@@ -1,5 +1,5 @@
-import { Badge, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Badge, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import type { GetPerformanceSourcesApiResponse } from '../api';
 import { teamSummary, type TeamFigures } from '../model/performance';
 import { shiftMonth, won } from '../model/time';

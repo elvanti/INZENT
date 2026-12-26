@@ -100,7 +100,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',
-      info: { title: 'INZENT API', version: API_VERSION },
+      info: { title: 'YUZU API', version: API_VERSION },
     },
     transform: jsonSchemaTransform,
   });

@@ -63,7 +63,7 @@ export function applyPaidAndClaims(
       return drop(
         c,
         'already_claimed',
-        `${p.from}~${p.to} 청구 이력이 사건 전체를 덮음(${p.source === 'inzent' ? 'INZENT 청구' : '설계사 표시'})`,
+        `${p.from}~${p.to} 청구 이력이 사건 전체를 덮음(${p.source === 'yuzu' ? 'YUZU 청구' : '설계사 표시'})`,
       );
     }
     add(`일부 기간 청구됨(${p.from}~${p.to})`);

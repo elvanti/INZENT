@@ -1,4 +1,4 @@
-import { authorizeRole, roleCan } from '@inzent/shared';
+import { authorizeRole, roleCan } from '@yuzu/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bearer, claimsOf, mailToken, PW, startTestApp, type TestApp } from './support';
 

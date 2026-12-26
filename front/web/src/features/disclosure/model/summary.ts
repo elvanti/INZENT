@@ -1,4 +1,4 @@
-import type { DisclosureReport, QuestionResult } from '@inzent/shared';
+import type { DisclosureReport, QuestionResult } from '@yuzu/shared';
 
 const MARK = { disclose: '고지', check: '확인' } as const;
 

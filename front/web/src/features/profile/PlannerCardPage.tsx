@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
-import { BrandMark, InlineNotice } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { BrandMark, InlineNotice } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../platform/api/errors';
 import type { PlannerCard } from './api';
 import { BusinessCard } from './components/BusinessCard';
@@ -44,7 +44,7 @@ function PublicCard({ slug }: { slug: string }) {
       )}
       <footer className={styles.publicFoot}>
         <BrandMark size={20} />
-        <span>INZENT</span>
+        <span>YUZU</span>
       </footer>
     </main>
   );

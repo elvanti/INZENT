@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatKoreanWon } from '@inzent/shared';
+import { formatKoreanWon } from '@yuzu/shared';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { coverageContracts, runAnalysisFromContracts, maskRrn, runAnalysis, SAMPLE_POLICY_TEXT } from '../src/features/coverage-analysis/model/analysis';
 import { fakeApi, renderApp, signedIn } from './app-harness';

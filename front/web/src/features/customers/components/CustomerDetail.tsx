@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { operationError } from '../../../platform/api/operationError';
 import { Link, useNavigate } from 'react-router';
-import { DRIVING_TYPE_LABELS, maskPhone } from '@inzent/shared';
-import { Button, ChevronLeftIcon, Dialog, Notice, PageHeader, Panel, PencilIcon, Textarea, useToast } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { DRIVING_TYPE_LABELS, maskPhone } from '@yuzu/shared';
+import { Button, ChevronLeftIcon, Dialog, Notice, PageHeader, Panel, PencilIcon, Textarea, useToast } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { errorOf } from '../../../platform/api/errors';

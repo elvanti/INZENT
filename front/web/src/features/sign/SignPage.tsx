@@ -1,4 +1,4 @@
-import { AuthCard } from '@inzent/ui';
+import { AuthCard } from '@yuzu/ui';
 import { SignFlow } from './components/SignFlow';
 
 export function SignPage() {

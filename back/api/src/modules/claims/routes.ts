@@ -26,7 +26,7 @@ import {
   validateValues,
   type ClaimStatus,
   updateClaimNotes,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';

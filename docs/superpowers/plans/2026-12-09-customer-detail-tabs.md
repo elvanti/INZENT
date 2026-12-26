@@ -78,7 +78,7 @@
   - `contractsToCoveragePolicies 는 해지·남의 계약을 빼고 본인 특약만 합산한다` → 정상 본인 1건만, rider 수 확인.
 - [ ] **Step 2: 실패 확인** — `pnpm exec vitest run packages/shared/test/unclaimed-contracts.test.ts` → FAIL(모듈 없음)
 - [ ] **Step 3: 구현** — 위 시그니처대로 `codef-contracts.ts`, 타입 칸 추가, index 내보내기(`fromCodefContracts`, `contractsToCoveragePolicies`, 타입 둘), 내보내기 목록 테스트에 두 이름 추가.
-- [ ] **Step 4: 통과 확인** — 같은 명령 + `pnpm exec vitest run packages/shared` → PASS, `pnpm --filter @inzent/shared typecheck` 오류 없음.
+- [ ] **Step 4: 통과 확인** — 같은 명령 + `pnpm exec vitest run packages/shared` → PASS, `pnpm --filter @yuzu/shared typecheck` 오류 없음.
 - [ ] **Step 5: 커밋** — `feat(unclaimed): 내보험다보여 응답에서 가진 보험 계약·연령대 통계를 꺼낸다`
 
 ### Task 2: 제출본 v3
@@ -120,7 +120,7 @@
 - [ ] **Step 1: 테스트** — 기존 planner-page 테스트들을 `<UnclaimedTab customerId data={...}>` 또는 훅을 쓰는 감싼 컴포넌트로 렌더하게 고치고, 추가: `mfa_required 면 본인 확인 뒤 한 번만 다시 연다`(openEncryptedFile 호출 2회, stepUp 1회), `제출본이 없으면 안내`.
 - [ ] **Step 2: 실패 확인** — `pnpm exec vitest run front/web/test/features/unclaimed/planner-page.test.tsx` → FAIL
 - [ ] **Step 3: 구현**
-- [ ] **Step 4: 통과 확인** — 같은 명령 + `pnpm --filter @inzent/web typecheck`
+- [ ] **Step 4: 통과 확인** — 같은 명령 + `pnpm --filter @yuzu/web typecheck`
 - [ ] **Step 5: 커밋** — `refactor(unclaimed): 미청구 결과를 고객 상세 탭용으로 나누고 제출본 열기를 훅으로`
 
 ### Task 4: 가입내역 탭 — 가진 보험 카드
@@ -165,7 +165,7 @@
 - [ ] **Step 1: 테스트** — `고지의무 탭은 제출본 심평원 자료로 바로 판정한다`, `v1 제출본·제출본 없음 안내(고객 링크로 조회해 주세요)`, `도구 화면에 PDF 올리기가 없다`(`queryByText('PDF 올리기')` null), 기존 링크 조회·mfa 재시도·직접 입력 테스트 유지.
 - [ ] **Step 2: 실패 확인** — `pnpm exec vitest run front/web/test/disclosure-page.test.tsx front/web/test/disclosure-tab.test.tsx` → FAIL
 - [ ] **Step 3: 구현**
-- [ ] **Step 4: 통과 확인** — 같은 명령 → PASS, `pnpm --filter @inzent/web typecheck`
+- [ ] **Step 4: 통과 확인** — 같은 명령 → PASS, `pnpm --filter @yuzu/web typecheck`
 - [ ] **Step 5: 커밋** — `feat(disclosure): 심평원 PDF 올리기를 없애고 고객 링크 조회로만 판정한다`
 
 ### Task 6: 고객 상세 탭
@@ -184,7 +184,7 @@
 - [ ] **Step 1: 테스트** — `탭 네 개가 보이고 기본은 가입내역`, `?tab=disclosure 면 고지의무 탭`, `탭을 누르면 주소가 바뀐다`, `옛 미청구 주소는 미청구 탭으로 간다`, `제출본은 탭을 바꿔도 한 번만 연다`, `자동차보험 탭은 준비 중`.
 - [ ] **Step 2: 실패 확인** — `pnpm exec vitest run front/web/test/customers.test.tsx front/web/test/routes-customer-tabs.test.tsx` → FAIL
 - [ ] **Step 3: 구현**
-- [ ] **Step 4: 통과 확인** — 같은 명령 + `pnpm exec vitest run front/web` → PASS, `pnpm --filter @inzent/web lint`(계층·순환 규칙)
+- [ ] **Step 4: 통과 확인** — 같은 명령 + `pnpm exec vitest run front/web` → PASS, `pnpm --filter @yuzu/web lint`(계층·순환 규칙)
 - [ ] **Step 5: 커밋** — `feat(customers): 고객 상세를 가입내역·미청구·고지의무·자동차보험 탭으로`
 
 ### Task 7: 보장분석 `?customer=`

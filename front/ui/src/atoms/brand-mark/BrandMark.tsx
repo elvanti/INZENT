@@ -2,7 +2,7 @@ import styles from './BrandMark.module.css';
 
 export type BrandMarkProps = { size?: number };
 
-/** INZENT 표지: 방패(Insurance) 안의 사람(Agent). 잉크 바탕이라 밝은·어두운 면 어디에나 놓인다. */
+/** YUZU 표지: 방패(Insurance) 안의 사람(Agent). 잉크 바탕이라 밝은·어두운 면 어디에나 놓인다. */
 export function BrandMark({ size = 28 }: BrandMarkProps) {
   return (
     <svg className={styles.mark} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">

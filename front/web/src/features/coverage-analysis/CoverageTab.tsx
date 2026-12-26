@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { InlineNotice } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { InlineNotice } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { contractsOf, type CustomerSubmission } from '../unclaimed';
 import { CoveragePanel } from './components/CoveragePanel';
 import { runAnalysisFromContracts } from './model/analysis';

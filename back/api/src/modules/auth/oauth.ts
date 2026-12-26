@@ -8,7 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { b64url, newToken, sha256 } from '@inzent/server-core';
+import { b64url, newToken, sha256 } from '@yuzu/server-core';
 import { OAUTH_COOKIE, OAUTH_SIGNUP_TTL_SEC, OAUTH_STATE_TTL_SEC, type AuthDeps } from '../../auth/config.js';
 import { signJwt, verifyJwt } from '../../auth/jwt.js';
 import {

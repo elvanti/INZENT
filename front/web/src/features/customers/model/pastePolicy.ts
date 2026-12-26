@@ -1,6 +1,6 @@
 // 고객 상세 [가입내역]의 증권 글 붙여 넣기(2026-12-11 사용자 요청): 보장분석과 같은 파서로 읽어 증권 카드(app.policy)로 저장할 값을 만든다.
 // 원문은 저장하지 않는다. 저장하는 글자에는 주민번호 꼴을 남기지 않는다.
-import { parseAndNormalizePolicy, SAMPLE_COVERAGE_MASTER, toLocalDateString } from '@inzent/shared';
+import { parseAndNormalizePolicy, SAMPLE_COVERAGE_MASTER, toLocalDateString } from '@yuzu/shared';
 
 export interface PastedRider {
   name: string;

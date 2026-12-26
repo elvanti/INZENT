@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { BINDER_TEMPLATE_KEYS, createBinderState, renderBinder } from '@inzent/shared';
+import { BINDER_TEMPLATE_KEYS, createBinderState, renderBinder } from '@yuzu/shared';
 import { bindProfile, companyOf, plannerProfile, profileGaps } from '../src/features/binder/model';
 import { ME, T1, fakeApi, renderApp, signedIn } from './app-harness';
 
@@ -43,7 +43,7 @@ const bound = (label: string) => {
 };
 
 describe('증권 바인더 속지', () => {
-  it('고객 상세에서 열면 고객·설계사·소속(INZENT / 조직)이 들어가고, 인라인 style 없이 CSSOM 으로 색을 입힌다', async () => {
+  it('고객 상세에서 열면 고객·설계사·소속(YUZU / 조직)이 들어가고, 인라인 style 없이 CSSOM 으로 색을 입힌다', async () => {
     signedIn(me);
     server('010-1234-5678');
     renderApp(`/binder?customer=${CU}`);
@@ -51,14 +51,14 @@ describe('증권 바인더 속지', () => {
     await waitFor(() => expect(bound('연락처')).toBe('010-1234-5678'));
     expect(bound('담당 설계사')).toBe('김설계');
     expect(bound('이메일')).toBe('p@x.com');
-    expect(bound('소속')).toBe('INZENT / 강남지점');
+    expect(bound('소속')).toBe('YUZU / 강남지점');
     // 손으로 적는 칸이 없다(템플릿 고르기만)
     expect(document.querySelectorAll('input[type="text"], input:not([type]), textarea')).toHaveLength(0);
     expect(screen.queryByRole('note')).toBeNull(); // 프로필이 다 있으면 안내 없음
     const s = sheet();
     expect(s.querySelectorAll('section.a4-page')).toHaveLength(9);
     expect(s.innerHTML).toContain('홍길동');
-    expect(s.innerHTML).toContain('INZENT / 강남지점');
+    expect(s.innerHTML).toContain('YUZU / 강남지점');
     expect(s.querySelector('[style]:not([data-style])')).toBeNull(); // 속성으로 들어간 인라인 style 없음
     const tinted = s.querySelector<HTMLElement>('[data-style*="background-color"]')!;
     expect(tinted.style.backgroundColor).not.toBe('');
@@ -158,9 +158,9 @@ describe('속지 스타일시트', () => {
   });
 
   it('소속: 여럿이 쓰는 조직만 조직 이름을 붙인다', () => {
-    expect(companyOf({ tenantName: '강남지점', kind: 'org' })).toBe('INZENT / 강남지점');
-    expect(companyOf({ tenantName: '김설계', kind: 'solo' })).toBe('INZENT');
-    expect(companyOf(null)).toBe('INZENT');
+    expect(companyOf({ tenantName: '강남지점', kind: 'org' })).toBe('YUZU / 강남지점');
+    expect(companyOf({ tenantName: '김설계', kind: 'solo' })).toBe('YUZU');
+    expect(companyOf(null)).toBe('YUZU');
   });
 
   it('프로필 바인딩: 직책이 있으면 이름 뒤에 붙고, 빈 값은 빈 칸과 안내 항목이 된다', () => {
@@ -173,7 +173,7 @@ describe('속지 스타일시트', () => {
       plannerName: '김설계 팀장',
       phone: '010-1',
       faxOrEmail: 'p@x.com',
-      companyName: 'INZENT / 강남지점',
+      companyName: 'YUZU / 강남지점',
     });
     expect(profileGaps(full)).toEqual([]);
     const empty = plannerProfile(null, null);
@@ -182,7 +182,7 @@ describe('속지 스타일시트', () => {
       plannerName: '',
       phone: '',
       faxOrEmail: '',
-      companyName: 'INZENT',
+      companyName: 'YUZU',
     });
     expect(profileGaps(empty)).toEqual(['name', 'phone', 'email']);
   });

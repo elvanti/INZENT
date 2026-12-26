@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router';
-import { roleCan } from '@inzent/shared';
-import { PageHeader, Tabs, type TabItem } from '@inzent/ui';
+import { roleCan } from '@yuzu/shared';
+import { PageHeader, Tabs, type TabItem } from '@yuzu/ui';
 import { selectActiveMembership } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';
 import { JoinRequestsSection } from './components/JoinRequestsSection';

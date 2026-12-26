@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { FaxRejectedError, memoryFaxVendor, type FaxVendor } from '@inzent/server-core';
+import { FaxRejectedError, memoryFaxVendor, type FaxVendor } from '@yuzu/server-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bearer, encryptFor, orgWithKeyedPlanner, startTestApp, type KeyedUser, type TestApp } from './support';
 
@@ -41,7 +41,7 @@ const send = (target: string, requestNo = reqNo(), body: Buffer | object = PDF, 
   });
 
 const SECRET = Buffer.from('fake-popbill-secret-0001').toString('base64');
-const SETTING = { linkId: 'INZENT_TEST', secretKey: SECRET, corpNum: '123-45-67890', senderNumber: '02-1234-5678', testMode: true };
+const SETTING = { linkId: 'YUZU_TEST', secretKey: SECRET, corpNum: '123-45-67890', senderNumber: '02-1234-5678', testMode: true };
 const putSetting = (body: object = SETTING, token = owner) =>
   t.app.inject({ method: 'PUT', url: '/v1/tenant/fax-setting', headers: bearer(token), payload: body });
 const getSetting = (token = owner) => t.app.inject({ method: 'GET', url: '/v1/tenant/fax-setting', headers: bearer(token) });
@@ -191,7 +191,7 @@ describe('조직 팩스 설정(0048)', () => {
     expect(g.json()).toMatchObject({
       available: true,
       configured: true,
-      linkId: 'INZENT_TEST',
+      linkId: 'YUZU_TEST',
       corpNum: '1234567890',
       senderNumber: '0212345678',
       testMode: true,
@@ -213,7 +213,7 @@ describe('조직 팩스 설정(0048)', () => {
     mem.rejectVerify(null);
     expect(r.statusCode).toBe(422);
     expect(r.json().error.code).toBe('fax_setting_rejected');
-    expect((await getSetting()).json().linkId).toBe('INZENT_TEST');
+    expect((await getSetting()).json().linkId).toBe('YUZU_TEST');
     const o = await orgWithKeyedPlanner(t, 'fs');
     const first = await putSetting({ ...SETTING, secretKey: undefined }, o.ownerToken);
     expect(first.json().error.code).toBe('secret_key_required');

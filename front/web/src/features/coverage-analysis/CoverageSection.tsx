@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { toLocalDateString } from '@inzent/shared';
-import { Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { toLocalDateString } from '@yuzu/shared';
+import { Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { contractsOf, type CustomerSubmission } from '../unclaimed';
 import { CoverageResultView } from './components/CoverageResultView';
 import { coverageContracts, runAnalysisFromContracts, type SavedPolicyLike } from './model/analysis';

@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
-import { HIRA_DEPARTMENTS, HIRA_HOSPITAL_KINDS, HIRA_SIDO, type CodeOption } from '@inzent/shared';
-import { Badge, Button, Notice, Panel, Select, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { HIRA_DEPARTMENTS, HIRA_HOSPITAL_KINDS, HIRA_SIDO, type CodeOption } from '@yuzu/shared';
+import { Badge, Button, Notice, Panel, Select, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useSearchHospitalsQuery, useSearchPharmaciesQuery } from '../api';
 import { currentPosition, type LocateFailure } from '../browser';
 import {

@@ -1,5 +1,5 @@
 // DOM 에 직접 닿는 도우미(모바일 포팅 때 이 파일만 바꾼다).
-import { joinLinkPath } from '@inzent/shared';
+import { joinLinkPath } from '@yuzu/shared';
 import { isLoginMethod, parsePending, type LoginMethod, type PendingOAuth } from './model/oauth';
 
 /** 이 웹 주소 기준 가입 링크(조직 코드, 팀이 있으면 팀까지) */

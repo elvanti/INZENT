@@ -9,7 +9,7 @@ import { requireAccess } from '../../plugins/auth.js';
 import { requireTenant } from '../../plugins/tenant.js';
 import { HttpError } from '../../http-error.js';
 import { enforce, RateLimiter } from '../../rate-limit.js';
-import { codesOf, HIRA_DEPARTMENTS, HIRA_HOSPITAL_KINDS, HIRA_SIDO } from '@inzent/shared';
+import { codesOf, HIRA_DEPARTMENTS, HIRA_HOSPITAL_KINDS, HIRA_SIDO } from '@yuzu/shared';
 import * as local from '../public-reference/index.js';
 import type { FacilityQuery } from '../public-reference/index.js';
 

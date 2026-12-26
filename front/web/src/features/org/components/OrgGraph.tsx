@@ -12,7 +12,7 @@ import {
   type Node,
   type NodeProps,
 } from '@xyflow/react';
-import { Badge, Button } from '@inzent/ui';
+import { Badge, Button } from '@yuzu/ui';
 import { ROLE_LABELS } from '../../auth';
 import { layoutGraph, NODE_H, NODE_W } from '../model/graphLayout';
 import type { ChartMember, ChartNode } from '../model/orgChart';

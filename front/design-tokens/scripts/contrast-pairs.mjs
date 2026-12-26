@@ -1,4 +1,4 @@
-// Figma 스타일 가이드(INZENT, 2026-12-11)의 의미 색으로 화면에서 실제로 겹치는 전경/배경 쌍. 이름은 'color-' 제외.
+// Figma 스타일 가이드(YUZU, 2026-12-11)의 의미 색으로 화면에서 실제로 겹치는 전경/배경 쌍. 이름은 'color-' 제외.
 // spec 은 Figma 가이드가 적은 값이 없어 null(계산값만 보고 기준 미달이면 실패).
 // 플래그: expectBelow(사용 제약을 둔 미달 쌍, 표시만), unverified(미검증, 표시만). 지금 쌍에는 없다.
 const pair = (kind) => (mode, fg, bg, spec, flags) => ({ mode, kind, fg, bg, spec, ...flags });

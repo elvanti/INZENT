@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { maskPhone } from '@inzent/shared';
+import { maskPhone } from '@yuzu/shared';
 import {
   Avatar,
   Button,
@@ -13,9 +13,9 @@ import {
   Pagination,
   PlusIcon,
   SearchIcon,
-} from '@inzent/ui';
-import listStyles from '@inzent/ui/styles/list.module.css';
-import pageStyles from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/ui';
+import listStyles from '@yuzu/ui/styles/list.module.css';
+import pageStyles from '@yuzu/ui/styles/page.module.css';
 import { useListCustomersQuery } from './api';
 import { errorOf } from '../../platform/api/errors';
 import { monthDay } from '../../platform/format';

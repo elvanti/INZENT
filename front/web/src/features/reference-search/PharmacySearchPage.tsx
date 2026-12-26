@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router';
-import { PageHeader } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { PageHeader } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { FacilitySearch } from './components/FacilitySearch';
 import { areaOf } from './model/facility';
 

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
-import { canPlace, roleCan, APPROVAL_DENIED_MESSAGES } from '@inzent/shared';
-import { Badge, Button, Dialog, EmptyState, Notice, Panel, Select } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { canPlace, roleCan, APPROVAL_DENIED_MESSAGES } from '@yuzu/shared';
+import { Badge, Button, Dialog, EmptyState, Notice, Panel, Select } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { ROLE_LABELS } from '../../auth';
 import { useGetOrgChartQuery, usePlaceMemberMutation } from '../api';

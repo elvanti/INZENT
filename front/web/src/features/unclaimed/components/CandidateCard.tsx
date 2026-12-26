@@ -1,5 +1,5 @@
-import { decisionKeysOf, type UnclaimedCandidate } from '@inzent/shared';
-import { Badge, Button } from '@inzent/ui';
+import { decisionKeysOf, type UnclaimedCandidate } from '@yuzu/shared';
+import { Badge, Button } from '@yuzu/ui';
 import styles from './ResultLists.module.css';
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { decryptField, exportDevicePublicKey, generateDeviceKeyPair, rewrapDek, unwrapDek, type DeviceKeyPair } from '@inzent/crypto-core';
-import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { decryptField, exportDevicePublicKey, generateDeviceKeyPair, rewrapDek, unwrapDek, type DeviceKeyPair } from '@yuzu/crypto-core';
+import { ENC_FIELD_TYPE_IDS } from '@yuzu/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { totpAt, totpStep } from '@inzent/server-core';
+import { totpAt, totpStep } from '@yuzu/server-core';
 import { APPROVER_CHALLENGE_FIELD_TYPE, DEVICE_MAILS, REVOKE_CHALLENGE_FIELD_TYPE } from '../src/modules/devices/enrollment';
 import { b64, bearer, claimsOf, encryptFor, orgWithKeyedPlanner, PW, startTestApp, unb64, type KeyedUser, type TestApp } from './support';
 

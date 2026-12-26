@@ -1,8 +1,8 @@
 import { isOpenLink, useLinkExpiry } from '../../../platform/useLinkExpiry';
 import { useState } from 'react';
 import QRCode from 'qrcode';
-import { Badge, Button, Dialog, LinkShare, Notice, QrCode, type BadgeTone } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Badge, Button, Dialog, LinkShare, Notice, QrCode, type BadgeTone } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { CouponLine } from '../../coupons';
 import { useIssueUnclaimedLinkMutation, useListUnclaimedLinksQuery, useRevokeUnclaimedLinkMutation } from '../api';

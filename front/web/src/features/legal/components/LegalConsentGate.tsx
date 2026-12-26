@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Button, Checkbox, Notice, BrandMark } from '@inzent/ui';
+import { Button, Checkbox, Notice, BrandMark } from '@yuzu/ui';
 import { apiErrorOf, authApi } from '../../../platform/api';
 import { errorOf } from '../../../platform/api/errors';
 import { selectAccessToken, sessionActions } from '../../../state/sessionSlice';
@@ -46,7 +46,7 @@ export function LegalConsentGate() {
     <main className={styles.page}>
       <p className={styles.brand}>
         <BrandMark />
-        INZENT
+        YUZU
       </p>
       <h1 className={styles.title}>약관 동의</h1>
       <p className={styles.meta}>

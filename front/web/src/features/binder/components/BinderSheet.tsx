@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { binderThemeStyle, renderBinder, type BinderState } from '@inzent/shared';
+import { binderThemeStyle, renderBinder, type BinderState } from '@yuzu/shared';
 import styles from './BinderSheet.module.css';
 
 export interface BinderSheetHandlers {

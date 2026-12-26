@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { buildImportReport, importTemplateHeaders, type ImportReport } from '@inzent/shared';
-import { Button, Checkbox, ChevronLeftIcon, DownloadIcon, InlineNotice, PageHeader, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { buildImportReport, importTemplateHeaders, type ImportReport } from '@yuzu/shared';
+import { Button, Checkbox, ChevronLeftIcon, DownloadIcon, InlineNotice, PageHeader, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { downloadText } from './browser';
 import { importCustomers, type ImportOutcome, type ImportRow } from './flows';
 import { fixSheetCells, readSheet, SheetError, templateCsv } from './model/sheet';

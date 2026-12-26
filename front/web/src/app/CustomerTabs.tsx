@@ -3,8 +3,8 @@
 // 탭 내용은 각 feature 의 공개 면에서 가져온다(customers 가 직접 가져오면 순환이 된다).
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { Notice, Panel, Tabs } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Notice, Panel, Tabs } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { BinderTab } from '../features/binder';
 import { CarCards } from '../features/car-insurance';
 import { CoverageSection } from '../features/coverage-analysis';

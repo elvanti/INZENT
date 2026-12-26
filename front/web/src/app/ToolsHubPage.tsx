@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Badge, ChevronRightIcon, PageHeader } from '@inzent/ui';
+import { Badge, ChevronRightIcon, PageHeader } from '@yuzu/ui';
 import styles from './HubPage.module.css';
 
 type ToolCard = {

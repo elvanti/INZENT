@@ -12,7 +12,7 @@ import {
   SIGNING_LINK_STATUS_LABELS,
   type ClaimTargetStatus,
   type SigningLinkStatus,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import {
   Badge,
   Button,
@@ -27,8 +27,8 @@ import {
   Select,
   TextField,
   useToast,
-} from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { PARTY_ROLE_LABELS, SignaturePad } from '../../sign';
 import { useAppDispatch } from '../../../state/store';
 import {

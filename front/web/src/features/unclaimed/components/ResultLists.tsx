@@ -1,6 +1,6 @@
-import type { ExcludeReason, UnclaimedCandidate, UnclaimedPolicy, UnclaimedResult } from '@inzent/shared';
-import { Button, DatePicker, Notice, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import type { ExcludeReason, UnclaimedCandidate, UnclaimedPolicy, UnclaimedResult } from '@yuzu/shared';
+import { Button, DatePicker, Notice, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import type { UnclaimedSubmission } from '../model/customerFlow';
 import { EventGroup } from './CandidateCard';
 import styles from './ResultLists.module.css';

@@ -1,7 +1,7 @@
 // 고객 공개 미청구 조회 API(로그인 없음, sign/api.ts 와 같은 모양). 토큰은 본문으로만 보낸다(경로·쿼리에 두지 않아 로그에 안 남음).
 import { ApiError } from '../../platform/api/client';
 import { uuidV7, type DataKeyBundle, type RecipientKey } from '../../platform/keystore';
-import type { ConsentType } from '@inzent/shared';
+import type { ConsentType } from '@yuzu/shared';
 import type { CodefApi, CodefResult } from './model/customerFlow';
 
 const base = `${import.meta.env.VITE_API_BASE_URL ?? ''}/v1/public/unclaimed`;

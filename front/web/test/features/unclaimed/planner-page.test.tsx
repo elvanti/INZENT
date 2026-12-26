@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { cleanup, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { ToastProvider } from '@inzent/ui';
+import { ToastProvider } from '@yuzu/ui';
 import { StepUpProvider } from '../../../src/features/security';
 import { useCustomerSubmission } from '../../../src/features/unclaimed';
 import { baseApi } from '../../../src/platform/api/baseApi';
 import { store } from '../../../src/state/store';
-import { findUnclaimed, tidyPolicies } from '@inzent/shared';
-import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { findUnclaimed, tidyPolicies } from '@yuzu/shared';
+import { ENC_FIELD_TYPE_IDS } from '@yuzu/shared';
 import { encryptBytesForRecipients, envelopeBytes, keystore } from '../../../src/platform/keystore';
 import type { UnclaimedSubmission } from '../../../src/features/unclaimed/model/customerFlow';
 import { templatesRoute } from '../../claim-templates';

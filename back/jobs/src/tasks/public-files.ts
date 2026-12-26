@@ -12,7 +12,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { departmentCode } from '@inzent/shared';
+import { departmentCode } from '@yuzu/shared';
 import type { Sql } from '../sql.js';
 
 export const PUBLIC_REFERENCE_DIR = 'public-reference';

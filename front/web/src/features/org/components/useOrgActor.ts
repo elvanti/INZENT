@@ -1,4 +1,4 @@
-import type { Actor } from '@inzent/shared';
+import type { Actor } from '@yuzu/shared';
 import type { TenantRole } from '../../../platform/api/auth';
 import { selectActiveMembership, selectSession } from '../../../state/sessionSlice';
 import { useAppSelector } from '../../../state/store';

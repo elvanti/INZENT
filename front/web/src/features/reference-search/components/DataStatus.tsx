@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import page from '@inzent/ui/styles/page.module.css';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useGetReferenceStatusQuery } from '../api';
 import { dataStatusText, NOT_READY_TEXT, type DatasetName } from '../model/search';
 

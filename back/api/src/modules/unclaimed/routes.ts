@@ -7,14 +7,14 @@
 // CODEF 중계는 AGENTS.md §5 예외다: 요청·응답(주민번호·인증 정보 포함)을 DB·저장소·로그·오류·감사에 싣지 않고 그대로 넘긴다.
 // 모든 응답은 Cache-Control: no-store.
 import { randomUUID } from 'node:crypto';
-import { readEnvelopeHeader } from '@inzent/crypto-core';
-import { CUSTOMER_CONSENT_TYPES, ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { readEnvelopeHeader } from '@yuzu/crypto-core';
+import { CUSTOMER_CONSENT_TYPES, ENC_FIELD_TYPE_IDS } from '@yuzu/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { b64url, fromB64url, hashToken, newToken, sha256 } from '@inzent/server-core';
+import { b64url, fromB64url, hashToken, newToken, sha256 } from '@yuzu/server-core';
 import { CodefError, type CodefApi } from '../../adapters/codef/client.js';
 import { audit } from '../../audit.js';
 import { pgCause, rowsOf } from '../../db.js';

@@ -6,9 +6,9 @@ import {
   scheduleMonthGridRange,
   scheduleShiftMonth,
   scheduleUpcomingTouches,
-} from '@inzent/shared';
-import { Button, EmptyState, InlineNotice, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/shared';
+import { Button, EmptyState, InlineNotice, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useGetScheduleSourcesQuery } from '../api';
 import { scheduleSourceRange, toScheduleSources } from '../model/schedule';
 import { todayKst } from '../model/time';

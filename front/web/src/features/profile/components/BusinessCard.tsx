@@ -1,4 +1,4 @@
-import { Badge, MailIcon, MessageIcon, PhoneIcon } from '@inzent/ui';
+import { Badge, MailIcon, MessageIcon, PhoneIcon } from '@yuzu/ui';
 import type { PlannerCard } from '../api';
 import { formatPhone } from '../model/format';
 import styles from './profile.module.css';

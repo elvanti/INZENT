@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { DisclosureReport } from '@inzent/shared';
-import { Button, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import type { DisclosureReport } from '@yuzu/shared';
+import { Button, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { disclosureSummaryText } from '../model/summary';
 import styles from './disclosure.module.css';
 

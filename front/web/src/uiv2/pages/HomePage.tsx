@@ -1,4 +1,4 @@
-import { CLAIM_LINE_LABELS } from '@inzent/shared';
+import { CLAIM_LINE_LABELS } from '@yuzu/shared';
 import { useListClaimsPageQuery, type ClaimSummary } from '../../features/claims';
 import { AlertIcon, ChevronRightIcon, DocIcon, PlusIcon, SignIcon } from '../ui/icons';
 import { Mark } from '../ui/Mark';

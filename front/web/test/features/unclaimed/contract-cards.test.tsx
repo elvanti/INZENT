@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import type { InsuranceContract } from '@inzent/shared';
+import type { InsuranceContract } from '@yuzu/shared';
 import { ContractCards } from '../../../src/features/unclaimed/components/ContractCards';
 import type { UnclaimedSubmission } from '../../../src/features/unclaimed/model/customerFlow';
 import type { CustomerSubmission } from '../../../src/features/unclaimed/useCustomerSubmission';

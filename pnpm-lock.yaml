@@ -35,15 +35,15 @@ importers:
 
   back/admin-api:
     dependencies:
-      '@inzent/server-core':
-        specifier: workspace:*
-        version: link:../server-core
-      '@inzent/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@node-rs/argon2':
         specifier: 2.2.2
         version: 2.2.2
+      '@yuzu/server-core':
+        specifier: workspace:*
+        version: link:../server-core
+      '@yuzu/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -57,15 +57,15 @@ importers:
       '@electric-sql/pglite':
         specifier: 0.5.16
         version: 0.5.16
-      '@inzent/db':
-        specifier: workspace:*
-        version: link:../db
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      '@yuzu/db':
+        specifier: workspace:*
+        version: link:../db
       tsup:
         specifier: 9.0.0
         version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
@@ -81,21 +81,21 @@ importers:
       '@fastify/swagger':
         specifier: 9.9.5
         version: 9.9.5
-      '@inzent/crypto-core':
-        specifier: workspace:*
-        version: link:../../packages/crypto-core
-      '@inzent/db':
-        specifier: workspace:*
-        version: link:../db
-      '@inzent/server-core':
-        specifier: workspace:*
-        version: link:../server-core
-      '@inzent/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@node-rs/argon2':
         specifier: 2.2.2
         version: 2.2.2
+      '@yuzu/crypto-core':
+        specifier: workspace:*
+        version: link:../../packages/crypto-core
+      '@yuzu/db':
+        specifier: workspace:*
+        version: link:../db
+      '@yuzu/server-core':
+        specifier: workspace:*
+        version: link:../server-core
+      '@yuzu/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.16)(@types/pg@8.23.1)(pg@8.23.1)
@@ -152,28 +152,28 @@ importers:
       '@electric-sql/pglite':
         specifier: 0.5.16
         version: 0.5.16
-      '@inzent/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      '@yuzu/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       pg:
         specifier: 8.23.1
         version: 8.23.1
 
   back/jobs:
     dependencies:
-      '@inzent/db':
+      '@yuzu/db':
         specifier: workspace:*
         version: link:../db
-      '@inzent/server-core':
+      '@yuzu/server-core':
         specifier: workspace:*
         version: link:../server-core
-      '@inzent/shared':
+      '@yuzu/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       pg:
@@ -198,7 +198,7 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1164.0
         version: 3.1164.0
-      '@inzent/shared':
+      '@yuzu/shared':
         specifier: workspace:*
         version: link:../../packages/shared
     devDependencies:
@@ -208,13 +208,13 @@ importers:
 
   front/admin:
     dependencies:
-      '@inzent/design-tokens':
+      '@yuzu/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
-      '@inzent/shared':
+      '@yuzu/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@inzent/ui':
+      '@yuzu/ui':
         specifier: workspace:*
         version: link:../ui
       pdfjs-dist:
@@ -287,9 +287,6 @@ importers:
 
   front/ui:
     dependencies:
-      '@inzent/design-tokens':
-        specifier: workspace:*
-        version: link:../design-tokens
       '@radix-ui/react-checkbox':
         specifier: 1.4.1
         version: 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -299,6 +296,9 @@ importers:
       '@radix-ui/react-toast':
         specifier: 1.3.1
         version: 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@yuzu/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -351,21 +351,6 @@ importers:
 
   front/web:
     dependencies:
-      '@inzent/crypto-core':
-        specifier: workspace:*
-        version: link:../../packages/crypto-core
-      '@inzent/design-tokens':
-        specifier: workspace:*
-        version: link:../design-tokens
-      '@inzent/pdf':
-        specifier: workspace:*
-        version: link:../pdf
-      '@inzent/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      '@inzent/ui':
-        specifier: workspace:*
-        version: link:../ui
       '@reduxjs/toolkit':
         specifier: 2.15.0
         version: 2.15.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
@@ -375,6 +360,21 @@ importers:
       '@xyflow/react':
         specifier: ^13.0.3
         version: 13.0.3(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@yuzu/crypto-core':
+        specifier: workspace:*
+        version: link:../../packages/crypto-core
+      '@yuzu/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
+      '@yuzu/pdf':
+        specifier: workspace:*
+        version: link:../pdf
+      '@yuzu/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@yuzu/ui':
+        specifier: workspace:*
+        version: link:../ui
       d3-hierarchy:
         specifier: ^3.1.3
         version: 3.1.3
@@ -463,7 +463,7 @@ importers:
       '@hpke/core':
         specifier: 1.9.0
         version: 1.9.0
-      '@inzent/shared':
+      '@yuzu/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:

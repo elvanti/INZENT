@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, InlineNotice, Panel } from '@inzent/ui';
+import { Button, InlineNotice, Panel } from '@yuzu/ui';
 import { errorOf } from '../../../platform/api/errors';
 import {
   useDeletePushSubscriptionMutation,

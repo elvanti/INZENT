@@ -262,9 +262,6 @@ it('nginx는 암호문과 양식 편집 본문을 API 한도까지 받고 접근
   expect(config).toContain(`client_max_body_size ${20 * 1024 * 1024 + 49};`);
   expect(config).toContain('location = /internal-api/v1/documents { client_max_body_size 20m;');
   expect(config).toContain('location ~ ^/internal-api/v1/(templates|layouts)/[^/]+$ { client_max_body_size 2m;');
-  expect(config).toContain("log_format inzent '$request_method $status $body_bytes_sent $request_time';");
-  expect(config.match(/access_log [^;]+;/g)).toEqual([
-    'access_log /var/log/nginx/access.log inzent;',
-    'access_log off;',
-  ]);
+  expect(config).toContain("log_format yuzu '$request_method $status $body_bytes_sent $request_time';");
+  expect(config.match(/access_log [^;]+;/g)).toEqual(['access_log /var/log/nginx/access.log yuzu;', 'access_log off;']);
 });

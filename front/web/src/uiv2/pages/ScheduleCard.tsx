@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CONSULT_STAGE_LABELS } from '@inzent/shared';
+import { CONSULT_STAGE_LABELS } from '@yuzu/shared';
 // sales feature 공개 면은 v1 내 페이지 화면까지 끌고 와서 생성 API 를 바로 쓴다
 import { generatedApi } from '../../platform/api/generated';
 import { ChevronLeftIcon, ChevronRightIcon } from '../ui/icons';

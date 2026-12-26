@@ -7,7 +7,7 @@ import {
   parseDecisions,
 } from '../../../src/features/unclaimed/model/decisions';
 import { aliveAtLeastUntil, withPolicyEnds } from '../../../src/features/unclaimed/model/lapse';
-import { fromCodefCredit4u, tidyPolicies, createCoverageMatcher, SAMPLE_COVERAGE_MASTER, findUnclaimed, type MedicalVisit } from '@inzent/shared';
+import { fromCodefCredit4u, tidyPolicies, createCoverageMatcher, SAMPLE_COVERAGE_MASTER, findUnclaimed, type MedicalVisit } from '@yuzu/shared';
 
 // 결정 묶음(spec §4.3): { version: 1, decisions: { [candidateKey]: { decision, decidedAt, claimId? } } }
 const AT = '2026-12-08T00:00:00.000Z';

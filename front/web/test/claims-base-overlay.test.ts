@@ -1,6 +1,6 @@
 import samsung from '../../../data/claim-forms/dental/samsung_life/v1.json';
 import samsungLife from '../../../data/claim-forms/life/samsung_life/v1.json';
-import {buildRenderModel} from '@inzent/shared';
+import {buildRenderModel} from '@yuzu/shared';
 import { describe, expect, it } from 'vitest';
 import { buildBaseOverlay, type OverlayParty } from '../src/features/claims/pdf/baseOverlay';
 import { TEMPLATES } from '../src/features/claims/model/templates';

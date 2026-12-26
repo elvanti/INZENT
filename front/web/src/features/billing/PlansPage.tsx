@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { roleCan } from '@inzent/shared';
-import { Button, Notice, PageHeader, Panel, RadioGroup } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { roleCan } from '@yuzu/shared';
+import { Button, Notice, PageHeader, Panel, RadioGroup } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { selectActiveMembership } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';
 import { ExampleNotice } from './components/ExampleNotice';

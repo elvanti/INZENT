@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { parseClaimAmount } from '@inzent/shared';
-import { Button, Notice, Panel, Textarea, TextField, useToast } from '@inzent/ui';
+import { parseClaimAmount } from '@yuzu/shared';
+import { Button, Notice, Panel, Textarea, TextField, useToast } from '@yuzu/ui';
 import { errorOf } from '../../../platform/api/errors';
 import { useSetClaimNotesMutation } from '../api';
 import type { ClaimDetail } from '../model/types';

@@ -10,7 +10,7 @@ import {
   decisionKeysOf,
   type MedicalVisit,
   type UnclaimedPolicy,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import { readPastedPolicy } from '../src/features/customers/model/pastePolicy';
 import { coverageContracts, runAnalysisFromContracts } from '../src/features/coverage-analysis/model/analysis';
 import { withPolicyEnds } from '../src/features/unclaimed/model/lapse';

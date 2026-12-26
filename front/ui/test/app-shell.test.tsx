@@ -31,7 +31,7 @@ const shell = (role: string, w = 1280) => {
       activeHref="/customers/1"
       renderLink={renderLink}
       userName="데모 설계사"
-      orgName="inzent"
+      orgName="yuzu"
       logoutSlot={<button type="button">로그아웃</button>}
     >
       <PageHeader title="고객" description="설명" actions={<button type="button">등록</button>} />
@@ -58,7 +58,7 @@ describe('AppShell', () => {
         activeHref="/customers/1"
         renderLink={renderLink}
         userName="데모 설계사"
-        orgName="inzent"
+        orgName="yuzu"
         logoutSlot={<button type="button">로그아웃</button>}
       >
         <PageHeader title="고객" />
@@ -105,10 +105,10 @@ describe('AppShell', () => {
   });
   it('접으면 로고는 표지(IZ)로, 메뉴는 아이콘만 남고 이름은 접근 이름·풍선으로 둔다', () => {
     shell('owner');
-    expect(screen.getByText('INZENT')).toBeTruthy();
+    expect(screen.getByText('YUZU')).toBeTruthy();
     expect(screen.getByText('업무')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '사이드바 접기/펼치기' }));
-    expect(screen.getByRole('img', { name: 'INZENT' }).textContent).toBe('IZ');
+    expect(screen.getByRole('img', { name: 'YUZU' }).textContent).toBe('YZ');
     expect(screen.queryByText('업무')).toBeNull();
     const link = screen.getByRole('link', { name: '고객' });
     expect(link.closest('li')?.getAttribute('data-tip')).toBe('고객');

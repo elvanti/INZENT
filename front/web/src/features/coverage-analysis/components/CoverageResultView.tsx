@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { formatKoreanWon } from '@inzent/shared';
-import { Checkbox, InlineNotice, Panel, StatusBadge, type StatusTone } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { formatKoreanWon } from '@yuzu/shared';
+import { Checkbox, InlineNotice, Panel, StatusBadge, type StatusTone } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { maskRrn, type CoverageResult } from '../model/analysis';
 import styles from './coverage.module.css';
 import { PolicyCards } from './PolicyCards';

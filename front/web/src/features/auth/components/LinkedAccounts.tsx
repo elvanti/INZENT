@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
-import { Badge, Button, Notice, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Badge, Button, Notice, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { apiErrorOf, authApi, type OAuthIdentity, type OAuthProvider } from '../../../platform/api';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppSelector } from '../../../state/store';

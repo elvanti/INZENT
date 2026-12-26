@@ -1,5 +1,5 @@
 {
-  "name": "@inzent/api",
+  "name": "@yuzu/api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,10 +17,10 @@
   "dependencies": {
     "@aws-sdk/client-kms": "3.1164.0",
     "@fastify/swagger": "9.9.5",
-    "@inzent/crypto-core": "workspace:*",
-    "@inzent/db": "workspace:*",
-    "@inzent/server-core": "workspace:*",
-    "@inzent/shared": "workspace:*",
+    "@yuzu/crypto-core": "workspace:*",
+    "@yuzu/db": "workspace:*",
+    "@yuzu/server-core": "workspace:*",
+    "@yuzu/shared": "workspace:*",
     "@node-rs/argon2": "2.2.2",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import QRCode from 'qrcode';
-import { Badge, Button, DotIcon, MaskedText, Notice, Panel, QrCode, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Badge, Button, DotIcon, MaskedText, Notice, Panel, QrCode, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { apiErrorOf, authApi } from '../../../platform/api';
 import { keystore } from '../../../platform/keystore';
 import { selectSession, sessionActions } from '../../../state/sessionSlice';

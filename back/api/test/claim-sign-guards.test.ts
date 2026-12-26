@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { ENC_FIELD_TYPE_IDS } from '@yuzu/shared';
 import { b64, bearer, encryptFor, orgWithKeyedPlanner, previewSha, startTestApp, type KeyedUser, type TestApp } from './support';
 
 vi.setConfig({ testTimeout: 60000 });

@@ -1,5 +1,5 @@
 // 증권 바인더 속지: 고객·설계사 정보로 칸을 채우는 순수 로직
-import { BINDER_COMPANY, BINDER_TEMPLATE_KEYS, BINDER_TEMPLATES, type BinderTemplateKey } from '@inzent/shared';
+import { BINDER_COMPANY, BINDER_TEMPLATE_KEYS, BINDER_TEMPLATES, type BinderTemplateKey } from '@yuzu/shared';
 
 export const isTemplateKey = (v: string): v is BinderTemplateKey =>
   (BINDER_TEMPLATE_KEYS as readonly string[]).includes(v);
@@ -19,7 +19,7 @@ export const templateOptions = BINDER_TEMPLATE_KEYS.map((k) => ({
 export type BinderField = 'customerName' | 'plannerName' | 'phone' | 'faxOrEmail' | 'companyName';
 export type BinderFields = Record<BinderField, string>;
 
-/** 소속: 1인 조직은 INZENT, 여럿이 쓰는 조직은 'INZENT / 조직 이름' */
+/** 소속: 1인 조직은 YUZU, 여럿이 쓰는 조직은 'YUZU / 조직 이름' */
 export function companyOf(membership: { tenantName: string; kind: string } | null): string {
   return membership?.kind === 'org' && membership.tenantName
     ? `${BINDER_COMPANY} / ${membership.tenantName}`

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Badge, Button, Notice } from '@inzent/ui';
+import { Badge, Button, Notice } from '@yuzu/ui';
 import { apiErrorOf, authApi, type OAuthProvider } from '../../../platform/api';
 import { goToProvider, lastLoginMethod, savePendingOAuth } from '../browser';
 import { PROVIDER_LABELS } from '../model/oauth';

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Button, Notice, PageHeader, Panel, RadioGroup } from '@inzent/ui';
-import listStyles from '@inzent/ui/styles/list.module.css';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, Notice, PageHeader, Panel, RadioGroup } from '@yuzu/ui';
+import listStyles from '@yuzu/ui/styles/list.module.css';
+import page from '@yuzu/ui/styles/page.module.css';
 import { selectActiveMembership } from '../../state/sessionSlice';
 import { useAppSelector } from '../../state/store';
 import {

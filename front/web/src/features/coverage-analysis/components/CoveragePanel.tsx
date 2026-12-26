@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import { Button, Dialog, InlineNotice, MaskedText, Panel, Textarea } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, Dialog, InlineNotice, MaskedText, Panel, Textarea } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { SAMPLE_POLICY_TEXT, maskRrnFull, runAnalysis, type CoverageResult } from '../model/analysis';
 import styles from './coverage.module.css';
 import { CoverageResultView } from './CoverageResultView';

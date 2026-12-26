@@ -1,4 +1,4 @@
-// 왼쪽 메뉴 아이콘. Figma INZENT의 Tabler 아이콘(24px 영역, 선 1.5)을 윤곽선으로 바꾼 경로를 그대로 옮겼다.
+// 왼쪽 메뉴 아이콘. Figma YUZU의 Tabler 아이콘(24px 영역, 선 1.5)을 윤곽선으로 바꾼 경로를 그대로 옮겼다.
 // 색은 currentColor라 메뉴 항목의 아이콘 색 토큰을 따른다.
 import type { SVGProps } from 'react';
 

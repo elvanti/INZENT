@@ -4,7 +4,7 @@
 
 ## 1. 무엇을 왜
 
-설계사가 고객의 **지난 진료 중 청구하지 않은 보험금**을 찾아 청구로 이어 가게 한다. 실손24의 "숨은 보험금 찾기"와 같은 경험이지만 범위는 **실손 + 정액 특약(진단비·수술비·입원일당)** 이다. 영업·고객 관리 도구로서 "INZENT 설계사에게 맡기면 놓친 돈을 찾아 준다"가 목적이다.
+설계사가 고객의 **지난 진료 중 청구하지 않은 보험금**을 찾아 청구로 이어 가게 한다. 실손24의 "숨은 보험금 찾기"와 같은 경험이지만 범위는 **실손 + 정액 특약(진단비·수술비·입원일당)** 이다. 영업·고객 관리 도구로서 "YUZU 설계사에게 맡기면 놓친 돈을 찾아 준다"가 목적이다.
 
 전체 기능은 다섯 단계로 나눈다. 이 문서는 **1단계(판정 엔진)** 만 설계한다.
 
@@ -22,7 +22,7 @@
 
 **목표**
 - 진료 기록과 계약 특약을 맞춰 "청구 가능" 후보와 "확인 필요" 후보를 낸다. 각 후보에 근거(어느 특약, 어느 상병코드·수술·입원), 예상 금액, 청구 기한(소멸시효)을 붙인다.
-- 지급 내역·INZENT 청구 이력·설계사 "받음" 표시로 이미 받은 건을 뺀다.
+- 지급 내역·YUZU 청구 이력·설계사 "받음" 표시로 이미 받은 건을 뺀다.
 - 입력 출처와 무관한 모양을 쓴다. 1단계에서는 심평원 PDF 어댑터를 함께 만든다.
 
 **비목표(이 단계에서 안 함)**
@@ -38,7 +38,7 @@
 
 ## 3. 제약
 
-- `packages/shared`의 순수 로직. 다른 `@inzent/*` import 금지. 오늘 날짜는 인자로 받는다(`coverage-analysis/dates.ts` 관례).
+- `packages/shared`의 순수 로직. 다른 `@yuzu/*` import 금지. 오늘 날짜는 인자로 받는다(`coverage-analysis/dates.ts` 관례).
 - 기준값(KCD 범위, 면책·감액 기간, 소멸시효 등)은 **표 하나(`rules.ts`)에만** 두고, 출처로 확인하지 않은 값은 `verified: false`로 표시한다(`silson/rules.ts` 관례). 미확인 값이 판정에 쓰인 후보는 "청구 가능"이 될 수 없다(§5.3).
 - 실손 금액은 기존 `silson/calculate.ts`를 쓴다. 날짜·KCD 도우미는 `hira-disclosure`의 `dates.ts`·`kcd.ts`를, 수술 판정은 `classifySurgery`를 다시 쓴다.
 - 테스트 데이터는 가짜 값만.
@@ -73,7 +73,7 @@ interface UnclaimedInput {
   procedures: MedicalProcedure[];
   policies: UnclaimedPolicy[];      // 피보험자가 이 고객인 계약만 넣는다(호출자 책임)
   payments: PaidRecord[] | null;    // null = 지급 내역을 받지 못함
-  priorClaims: PriorClaim[];        // INZENT 청구 + 설계사 '받음' 표시
+  priorClaims: PriorClaim[];        // YUZU 청구 + 설계사 '받음' 표시
   dismissedKeys: readonly string[]; // 설계사가 '대상 아님'으로 뺀 후보 key
 }
 
@@ -120,7 +120,7 @@ interface PriorClaim {
   insurerName: string;
   policyId: string | null;
   from: string; to: string;         // 청구가 다룬 진료 기간
-  source: 'inzent' | 'agent_marked';
+  source: 'yuzu' | 'agent_marked';
 }
 ```
 
@@ -215,7 +215,7 @@ KCD 범위(일반암 C00–C97 중 유사암 제외, 유사암 C44·C73·D00–D
 
 - `dismissedKeys`에 있으면 `excluded: dismissed`.
 - `priorClaims`: 보험사가 같고(policyId가 있으면 그것으로) 사건일이 `[from, to]` 안이면 `excluded: already_claimed`.
-- `PriorClaim`에는 담보 구분이 없다. INZENT 청구는 그 보험사로 서류를 낸 것이므로 같은 기간의 그 보험사 후보를 모두 뺀다. 한 번 청구할 때 보험사가 모든 담보를 심사한다고 본다. *(제안)*
+- `PriorClaim`에는 담보 구분이 없다. YUZU 청구는 그 보험사로 서류를 낸 것이므로 같은 기간의 그 보험사 후보를 모두 뺀다. 한 번 청구할 때 보험사가 모든 담보를 심사한다고 본다. *(제안)*
 - `payments`(null 아님)는 **실손 지급 내역뿐**이므로 실손 후보에만 대조한다. 같은 보험사·같은 사건일(입원은 입원 기간 안)의 지급이 있으면 빼지 않고 `needs_check` "사건 기간 중 ○○원 실손 지급 있음 — 포함 여부 확인", 예상액 ±10%면 "이 실손으로 받은 것으로 보임"을 덧붙인다. 정액 후보는 실손만 청구하고 정액은 안 했을 수 있어(반대도 마찬가지) 낮추지 않고, 근거(`reasons`)에 "같은 사고로 실손 지급 있음(지급일) — 정액 청구 여부는 따로 확인"을 참고로만 남긴다(2026-12-08 사용자 지적).
 - `accidentDate`가 없고 `paidDate`가 사건일 뒤 180일 안이면 위와 같이 `needs_check` "지급 내역과 대조 불확실"로 둔다.
 - 보험사 이름 대조는 정규화 함수 하나로(공백·(주)·생명/화재 표기 등). 2단계에서 보험사 ID로 바꿀 수 있게 함수로 분리.

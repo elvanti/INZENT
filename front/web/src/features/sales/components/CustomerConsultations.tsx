@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
-import { CONSULT_STAGE_LABELS, CONSULT_STATE_LABELS, consultationState } from '@inzent/shared';
-import { InlineNotice, Panel, StatusBadge } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { CONSULT_STAGE_LABELS, CONSULT_STATE_LABELS, consultationState } from '@yuzu/shared';
+import { InlineNotice, Panel, StatusBadge } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useListConsultationsQuery } from '../api';
 import { STATE_TONE, consultWhen } from '../model/consultation';
 import { nowKst } from '../model/time';

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useListCustomersQuery } from '../../customers';
 
 const SEARCH_DEBOUNCE_MS = 300;

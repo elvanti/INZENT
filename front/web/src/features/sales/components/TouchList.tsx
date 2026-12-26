@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
-import { SCHEDULE_KIND_LABELS, formatTime12, type ScheduleEvent, type ScheduleTouch } from '@inzent/shared';
-import { StatusBadge } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { SCHEDULE_KIND_LABELS, formatTime12, type ScheduleEvent, type ScheduleTouch } from '@yuzu/shared';
+import { StatusBadge } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 
 export function EventLine({ e }: { e: ScheduleEvent }) {
   return (

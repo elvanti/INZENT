@@ -9,9 +9,9 @@ export interface PdfMeta {
 }
 
 export function fixMeta(doc: PDFDocument, meta: PdfMeta = {}): void {
-  doc.setTitle(meta.title ?? 'INZENT');
-  doc.setProducer(meta.producer ?? 'INZENT');
-  doc.setCreator(meta.producer ?? 'INZENT');
+  doc.setTitle(meta.title ?? 'YUZU');
+  doc.setProducer(meta.producer ?? 'YUZU');
+  doc.setCreator(meta.producer ?? 'YUZU');
   doc.setCreationDate(FIXED_DATE);
   doc.setModificationDate(FIXED_DATE);
 }

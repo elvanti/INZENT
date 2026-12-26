@@ -1,5 +1,5 @@
 // 화면 고르기: 설정 링크 → 설정, 로그인 전 → 로그인, 그 뒤 원본 양식 목록·상세, 청구 템플릿, 쿠폰 지급. 로그인 상태는 메모리에만(새로고침하면 다시 로그인).
-import { Button } from '@inzent/ui';
+import { Button } from '@yuzu/ui';
 import { useEffect, useState } from 'react';
 import { LoginPage, SetupPage, type Operator } from '../features/auth';
 import { CouponsPage } from '../features/coupons';
@@ -40,7 +40,7 @@ export function App() {
   return (
     <>
       <header className={styles.top}>
-        <span className={styles.brand}>inzent 내부 도구</span>
+        <span className={styles.brand}>YUZU 내부 도구</span>
         <nav className={styles.nav}>
           <a href="#/documents" data-on={route.path[0] !== 'templates' && route.path[0] !== 'coupons' ? '' : undefined}>
             원본 양식

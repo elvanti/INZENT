@@ -11,7 +11,7 @@ export function AuthCard({ title, children, footer }: AuthCardProps) {
       <div className={styles.card}>
         <p className={styles.brand}>
           <BrandMark />
-          INZENT
+          YUZU
         </p>
         <h1 className={styles.title}>{title}</h1>
         {children}

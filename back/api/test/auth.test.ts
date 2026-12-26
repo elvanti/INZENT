@@ -3,14 +3,14 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
-import type { MailMessage } from '@inzent/shared';
-import { FakeObjectStore } from '@inzent/shared/fakes';
+import { loadMigrations, migrate, MIGRATIONS_DIR } from '@yuzu/db';
+import type { MailMessage } from '@yuzu/shared';
+import { FakeObjectStore } from '@yuzu/shared/fakes';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp, type App } from '../src/app';
 import type { AuthDeps } from '../src/auth/config';
-import { LocalKeyProvider, totpAt, totpStep } from '@inzent/server-core';
+import { LocalKeyProvider, totpAt, totpStep } from '@yuzu/server-core';
 import { createDbRunner } from '../src/db';
 
 // TASK-015 done_when: 가입→로그인→access 만료→refresh 회전→이전 refresh 재사용 거부(계열 폐기), 복구 토큰 1회·만료,
@@ -216,7 +216,7 @@ describe('TOTP·백업 코드·step-up', () => {
     const { access } = await signupLogin('t@x.com');
     const s = await post('/totp/setup', undefined, bearer(access));
     expect(s.statusCode).toBe(200);
-    expect(s.json().otpauthUri).toMatch(/^otpauth:\/\/totp\/INZENT%3At%40x\.com\?secret=/);
+    expect(s.json().otpauthUri).toMatch(/^otpauth:\/\/totp\/YUZU%3At%40x\.com\?secret=/);
     secret = b32decode(s.json().secret);
     expect((await post('/totp/confirm', { code: '000000' }, bearer(access))).statusCode).toBe(401);
     const c = await post('/totp/confirm', { code: code() }, bearer(access));

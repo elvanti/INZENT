@@ -15,7 +15,7 @@ import {
   type BaseClaims,
   type FormPdfStore,
   type RateRule,
-} from '@inzent/server-core';
+} from '@yuzu/server-core';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db, Sql } from './db.js';
@@ -205,7 +205,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         [op.id, pw, Buffer.from(enc)],
       );
       await event(q, req, op.id, 'setup.password');
-      return { otpauthUri: otpauthUri(secret, op.email, 'inzent-internal') };
+      return { otpauthUri: otpauthUri(secret, op.email, 'yuzu-internal') };
     });
   });
 

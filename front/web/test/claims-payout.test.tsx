@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {cleanup,configure,fireEvent,screen,waitFor} from '@testing-library/react';
 import {decryptWithDevice,keystore,encryptFieldsForRecipients,WRAP_ALG_P256} from '../src/platform/keystore';
-import {ENC_FIELD_TYPE_IDS} from '@inzent/shared';
+import {ENC_FIELD_TYPE_IDS} from '@yuzu/shared';
 import { ME,T1,fakeApi,renderApp,signedIn } from './app-harness';
 import { latestTemplateOf } from '../src/features/claims';
 configure({asyncUtilTimeout:15000});vi.setConfig({testTimeout:60000});

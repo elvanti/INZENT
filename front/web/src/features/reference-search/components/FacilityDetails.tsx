@@ -1,4 +1,4 @@
-import { Badge } from '@inzent/ui';
+import { Badge } from '@yuzu/ui';
 import {
   parkingText,
   subjectsText,

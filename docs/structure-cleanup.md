@@ -20,7 +20,7 @@
 | 2 | 웹 테스트 위치를 `test/features/<이름>/`(src 구조를 따름) 하나로 | 대기 |
 | 3 | `back/api/src` 기반 코드(auth·plugins·흩어진 파일)를 `core/`로 모으고 `modules/`는 기능만 | 대기 |
 | 4 | `packages/shared`의 앱 미사용 예정 엔진 구분 | 대기 |
-| 5 | bozone → inzent 이름 정리(패키지명·compose 네트워크·제목) | 화면 제목·패키지명(`@inzent/*`) 완료(2026-12-05). compose 프로젝트·네트워크·도메인·기기 키 저장소·서명 문맥 문자열은 데이터·기기 호환 때문에 그대로 |
+| 5 | bozone → inzent 이름 정리(패키지명·compose 네트워크·제목) | 화면 제목·패키지명(`@yuzu/*`) 완료(2026-12-05). compose 프로젝트·네트워크·도메인·기기 키 저장소·서명 문맥 문자열은 데이터·기기 호환 때문에 그대로 |
 
 ### 1단계: pages 없애기
 
@@ -34,7 +34,7 @@
 
 커밋 순서:
 
-1. `AuthCard`(비로그인 화면 틀)를 `@inzent/ui` templates로 옮긴다. `/sign`이 auth feature를 import하지 않고 같은 틀을 쓰게 하려는 것이다.
+1. `AuthCard`(비로그인 화면 틀)를 `@yuzu/ui` templates로 옮긴다. `/sign`이 auth feature를 import하지 않고 같은 틀을 쓰게 하려는 것이다.
 2. 라우트 화면을 각 feature로 옮기고 `pages/`를 지운다. A4 lint 규칙·구조 테스트·AGENTS.md §9 표를 같이 고친다.
 3. feature 안쪽 모양을 AGENTS.md §9 표대로 맞춘다(폴더 최상위에 흩어진 화면 조각은 `components/`, 로직은 `model/`).
 

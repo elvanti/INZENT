@@ -1,6 +1,6 @@
-import { consultationState, scheduleUpcomingTouches, sumMonth } from '@inzent/shared';
-import { Button, InlineNotice, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { consultationState, scheduleUpcomingTouches, sumMonth } from '@yuzu/shared';
+import { Button, InlineNotice, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useGetPerformanceSourcesQuery, useGetScheduleSourcesQuery } from '../api';
 import { targetOf, toEngineContracts } from '../model/performance';
 import { scheduleSourceRange, sourcesOfPlanner, toScheduleSources } from '../model/schedule';

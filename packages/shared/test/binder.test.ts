@@ -28,9 +28,9 @@ describe('binder 템플릿', () => {
     }
   });
 
-  it('기본 소속은 INZENT', () => {
-    expect(BINDER_COMPANY).toBe('INZENT');
-    expect(renderBinderPage(createBinderState(), 0)).toContain('>INZENT</div>');
+  it('기본 소속은 YUZU', () => {
+    expect(BINDER_COMPANY).toBe('YUZU');
+    expect(renderBinderPage(createBinderState(), 0)).toContain('>YUZU</div>');
   });
 });
 

@@ -1,5 +1,5 @@
 // 조직 관리 화면의 순수 로직: 조직도 트리, 상위자 후보, 승인으로 줄 수 있는 역할, 일괄 처리 묶음.
-import { buildOrgChart, canApprove, parentIndex, wouldCreateCycle, type Actor, type OrgNode } from '@inzent/shared';
+import { buildOrgChart, canApprove, parentIndex, wouldCreateCycle, type Actor, type OrgNode } from '@yuzu/shared';
 import type { TenantRole } from '../../../platform/api/auth';
 import type { GetOrgChartApiResponse } from '../../../platform/api/generated';
 

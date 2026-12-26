@@ -1,4 +1,4 @@
-import { sumMonth, type PerformanceContract } from '@inzent/shared';
+import { sumMonth, type PerformanceContract } from '@yuzu/shared';
 import type { GetPerformanceSourcesApiResponse } from '../api';
 
 /** 증권 유지 상태(0078) */

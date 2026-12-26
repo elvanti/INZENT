@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { AuthCard, Button, Notice } from '@inzent/ui';
-import { normalizeJoinCode } from '@inzent/shared';
-import page from '@inzent/ui/styles/page.module.css';
+import { AuthCard, Button, Notice } from '@yuzu/ui';
+import { normalizeJoinCode } from '@yuzu/shared';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useRequestJoinMutation } from './api';
 import { CodeStep } from './components/SignupSteps';
 import { SignupPage } from './SignupPage';

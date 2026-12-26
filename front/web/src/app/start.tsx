@@ -2,9 +2,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
-import { ToastProvider } from '@inzent/ui';
+import { ToastProvider } from '@yuzu/ui';
 import { StepUpProvider } from '../features/security';
-import '@inzent/design-tokens/tokens.css';
+import '@yuzu/design-tokens/tokens.css';
 import './global.css';
 import { AppRoutes } from './routes';
 import { AppProviders } from './providers';

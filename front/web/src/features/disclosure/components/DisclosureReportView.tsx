@@ -1,6 +1,6 @@
-import type { DisclosureReport, Finding, QuestionResult, Verdict } from '@inzent/shared';
-import { InlineNotice, Panel, StatusBadge, type StatusTone } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import type { DisclosureReport, Finding, QuestionResult, Verdict } from '@yuzu/shared';
+import { InlineNotice, Panel, StatusBadge, type StatusTone } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { DisclosureSummary } from './DisclosureSummary';
 import styles from './disclosure.module.css';
 

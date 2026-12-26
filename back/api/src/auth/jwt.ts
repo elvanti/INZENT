@@ -1,5 +1,5 @@
-// access·MFA 대기 토큰(JWT HS256, @inzent/server-core signHs256·verifyHs256).
-import { signHs256, verifyHs256 } from '@inzent/server-core';
+// access·MFA 대기 토큰(JWT HS256, @yuzu/server-core signHs256·verifyHs256).
+import { signHs256, verifyHs256 } from '@yuzu/server-core';
 
 /** access 클레임(TASK-015): sub, sid, tid, dev, mfa_at, amr. use는 토큰 종류(access를 mfa 대기 토큰으로 못 쓰게). */
 export interface AccessClaims {

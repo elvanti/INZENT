@@ -1,4 +1,4 @@
-import { formatTime12, type ConsultState } from '@inzent/shared';
+import { formatTime12, type ConsultState } from '@yuzu/shared';
 
 export const STATE_TONE: Record<ConsultState, 'neutral' | 'info' | 'warning' | 'success'> = {
   upcoming: 'info',

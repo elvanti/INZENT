@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { roleCan } from '@inzent/shared';
-import { Button, Dialog, EmptyState, Notice, Panel, Select, Textarea, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { roleCan } from '@yuzu/shared';
+import { Button, Dialog, EmptyState, Notice, Panel, Select, Textarea, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { ROLE_LABELS } from '../../auth';
 import {

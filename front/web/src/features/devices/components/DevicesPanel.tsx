@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, Dialog, DotIcon, Notice, Panel, RadioGroup } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Badge, Button, Dialog, DotIcon, Notice, Panel, RadioGroup } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { TotpRequiredNotice, useStepUp } from '../../security';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';

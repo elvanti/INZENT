@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
-import { CryptoCoreError, encryptRsaPkcs1, uuidV7 } from '@inzent/crypto-core';
-import { createCoverageMatcher, ENC_FIELD_TYPE_IDS, SAMPLE_COVERAGE_MASTER, type DamoaCar } from '@inzent/shared';
-import { Button, Notice, Select, TextField, maskDate, parseIsoDate } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { CryptoCoreError, encryptRsaPkcs1, uuidV7 } from '@yuzu/crypto-core';
+import { createCoverageMatcher, ENC_FIELD_TYPE_IDS, SAMPLE_COVERAGE_MASTER, type DamoaCar } from '@yuzu/shared';
+import { Button, Notice, Select, TextField, maskDate, parseIsoDate } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { ApiError, apiErrorOf } from '../../../platform/api/client';
 import { encryptBytesForRecipients, envelopeBytes, sha256Hex } from '../../../platform/keystore';
 import { unclaimedPublicApi, type ConsentDocumentsResult, type OpenResult } from '../publicApi';

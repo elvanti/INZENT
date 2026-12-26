@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { INSURERS, INSURER_CATEGORIES, INSURER_CATEGORY_LABELS, filterInsurers, type PortalTab } from '@inzent/shared';
-import { EmptyState, InlineNotice, PageHeader, SearchIcon, ToggleBadgeGroup } from '@inzent/ui';
-import listStyles from '@inzent/ui/styles/list.module.css';
-import page from '@inzent/ui/styles/page.module.css';
+import { INSURERS, INSURER_CATEGORIES, INSURER_CATEGORY_LABELS, filterInsurers, type PortalTab } from '@yuzu/shared';
+import { EmptyState, InlineNotice, PageHeader, SearchIcon, ToggleBadgeGroup } from '@yuzu/ui';
+import listStyles from '@yuzu/ui/styles/list.module.css';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useListInsurersQuery } from './api';
 import { InsurerCard } from './components/InsurerCard';
 import styles from './components/insurers.module.css';

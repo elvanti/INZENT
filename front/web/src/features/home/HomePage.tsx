@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router';
-import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS } from '@inzent/shared';
+import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS } from '@yuzu/shared';
 import {
   Avatar,
   Badge,
@@ -11,8 +11,8 @@ import {
   PageHeader,
   Panel,
   PlusIcon,
-} from '@inzent/ui';
-import pageStyles from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/ui';
+import pageStyles from '@yuzu/ui/styles/page.module.css';
 import { STATUS_TONE, useListClaimsPageQuery, type ClaimSummary } from '../claims';
 import { useListCustomersQuery } from '../customers';
 import { monthDay } from '../../platform/format';

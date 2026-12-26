@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { CLAIM_LINE_LABELS, type InsuranceLine } from '@inzent/shared';
-import { Badge, Button, InlineNotice, PencilIcon, Panel, RadioGroup, Select, TextField, TrashIcon } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { CLAIM_LINE_LABELS, type InsuranceLine } from '@yuzu/shared';
+import { Badge, Button, InlineNotice, PencilIcon, Panel, RadioGroup, Select, TextField, TrashIcon } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useListInsurersQuery } from '../../claims';
 import {

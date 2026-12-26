@@ -1,7 +1,7 @@
 // 서명 링크 보내기(D-053 T2-6, FN-066): 카카오톡·문자·복사. 링크(토큰 포함)는 props 로만 받아 렌더하고 로그·store 에 남기지 않는다.
 // sign 쪽 코드는 import 하지 않는다(R39b 격리).
 import { useEffect } from 'react';
-import { LinkShare } from '@inzent/ui';
+import { LinkShare } from '@yuzu/ui';
 import { preloadKakao, shareLinkToKakao } from '../../../platform/kakao';
 
 /** 카카오톡·문자로 보낼 안내문. 고객 이름·보험사 등은 넣지 않는다(메신저·통신사 서버에 남는다) */

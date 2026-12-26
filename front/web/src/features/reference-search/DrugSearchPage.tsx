@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
-import { Badge, Notice, PageHeader, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Badge, Notice, PageHeader, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useSearchDrugsQuery } from './api';
 import { DataStatus } from './components/DataStatus';
 import { Pager, SearchForm } from './components/SearchForm';

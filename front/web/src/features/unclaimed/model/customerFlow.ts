@@ -9,7 +9,7 @@ import type {
   MedicalVisit,
   PaidRecord,
   UnclaimedPolicy,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import {
   codefHiraHistory,
   fromCodefContracts,
@@ -20,7 +20,7 @@ import {
   type CarContract,
   type DamoaCar,
   type InsuranceContract,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import { codefMessage, masked } from './codefMessages';
 
 /** car·carInfo·carFee: 보험다모아 소유자동차·자동차보험정보·보험료계산 */

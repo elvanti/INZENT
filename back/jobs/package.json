@@ -1,5 +1,5 @@
 {
-  "name": "@inzent/jobs",
+  "name": "@yuzu/jobs",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,9 +12,9 @@
     "dev": "tsup --silent && BZ_MIGRATIONS_DIR=\"${BZ_MIGRATIONS_DIR:-../db/migrations}\" BZ_DATA_DIR=\"${BZ_DATA_DIR:-../../data}\" node dist/cli.js"
   },
   "dependencies": {
-    "@inzent/db": "workspace:*",
-    "@inzent/server-core": "workspace:*",
-    "@inzent/shared": "workspace:*",
+    "@yuzu/db": "workspace:*",
+    "@yuzu/server-core": "workspace:*",
+    "@yuzu/shared": "workspace:*",
     "pg": "8.23.1"
   },
   "devDependencies": {

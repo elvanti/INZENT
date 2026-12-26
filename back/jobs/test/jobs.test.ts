@@ -5,8 +5,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
-import type { SeedFile } from '@inzent/shared';
+import { loadMigrations, migrate, MIGRATIONS_DIR } from '@yuzu/db';
+import type { SeedFile } from '@yuzu/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { verifyChain } from '../src/tasks/audit-verify';
 import { dispatchOnce, runDispatch, type OutboxEvent } from '../src/tasks/outbox-dispatch';
@@ -322,7 +322,7 @@ describe('약관류 문서 시드(FN-070, 0027)', () => {
   const legal = () => repoFiles().filter((f) => f.path.startsWith('legal/'));
   it('data/legal을 넣고 다시 돌리면 그대로, 본문 해시는 DB CHECK와 같다', async () => {
     const files = legal();
-    expect(files.length).toBe(16); // 설계사 약관·처리방침 v0·v1·v2 + 처리 위탁 v0~v3 + 고객 동의서 5종 v1 + 고유식별 v2
+    expect(files.length).toBe(18); // 설계사 약관 v0~v3 + 처리방침 v0~v2 + 처리 위탁 v0~v3 + 고객 동의서 5종 v1 + 수집·이용 v2 + 고유식별 v2
     await importSeed(pg, files);
     expect((await importSeed(pg, files)).legal).toEqual({ inserted: 0, unchanged: files.length });
     const rows = (

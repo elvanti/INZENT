@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { buildPerformanceDashboard, type PerformanceRow } from '@inzent/shared';
-import { Button, EmptyState, InlineNotice, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { buildPerformanceDashboard, type PerformanceRow } from '@yuzu/shared';
+import { Button, EmptyState, InlineNotice, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { Link } from 'react-router';
 import { useGetPerformanceSourcesQuery } from '../api';
 import { Stat } from './Stat';

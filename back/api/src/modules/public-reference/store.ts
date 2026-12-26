@@ -1,7 +1,7 @@
 // 공공데이터 검색 자료(심평원·식약처 파일 → seed:import, 0061~0065)의 DB 검색.
 // 자료는 누구나 받는 공공 자료라 테넌트 없이(anon 트랜잭션, bz_app 읽기 전용) 찾는다. 외부 API 는 부르지 않는다.
 import { sql, type SQL } from 'drizzle-orm';
-import { emdongCandidates, parseSubjects, type DepartmentSubject } from '@inzent/shared';
+import { emdongCandidates, parseSubjects, type DepartmentSubject } from '@yuzu/shared';
 import { rowsOf, type Tx } from '../../db.js';
 import {
   PAGE_SIZE,

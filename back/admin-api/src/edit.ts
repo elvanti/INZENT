@@ -13,8 +13,8 @@ import {
   TemplateSchema,
   type ClaimTemplate,
   type SeedClaimFormLayout,
-} from '@inzent/shared';
-import type { FormPdfStore } from '@inzent/server-core';
+} from '@yuzu/shared';
+import type { FormPdfStore } from '@yuzu/server-core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Sql } from './db.js';

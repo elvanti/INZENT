@@ -6,7 +6,7 @@ import {
   CONSULT_STAGE_LABELS,
   type ConsultRemindMinutes,
   type ConsultStage,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import { sql } from 'drizzle-orm';
 import type { PushMessage, PushSender, PushTarget } from '../../adapters/web-push/sender.js';
 import { rowsOf, type DbRunner } from '../../db.js';

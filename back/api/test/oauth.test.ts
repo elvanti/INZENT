@@ -1,4 +1,4 @@
-import { totpAt, totpStep } from '@inzent/server-core';
+import { totpAt, totpStep } from '@yuzu/server-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { OAuthError, type OAuthProfile, type OAuthProvider } from '../src/adapters/oauth/providers';
 import { bearer, ORIGIN, PW, startTestApp, type TestApp } from './support';

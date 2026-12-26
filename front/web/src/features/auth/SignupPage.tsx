@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
-import { AuthCard, Button, Notice, Stepper } from '@inzent/ui';
-import { normalizeJoinCode } from '@inzent/shared';
-import page from '@inzent/ui/styles/page.module.css';
+import { AuthCard, Button, Notice, Stepper } from '@yuzu/ui';
+import { normalizeJoinCode } from '@yuzu/shared';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { SocialLogin } from './components/SocialLogin';
 import { rememberLoginMethod } from './browser';

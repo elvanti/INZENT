@@ -12,12 +12,12 @@
 
 ## Global Constraints
 
-- `packages/shared`는 다른 `@inzent/*`를 import 하지 않는다. 오늘 날짜는 `input.today`로만 받는다(`new Date()` 금지).
+- `packages/shared`는 다른 `@yuzu/*`를 import 하지 않는다. 오늘 날짜는 `input.today`로만 받는다(`new Date()` 금지).
 - 기준값(KCD 범위, 면책 90일, 감액 1년 50%, 소멸시효 3년, 임박 90일, 골절 묶음 30일, 외래 묶음 간격, 지급 대조 180일, 실손 ±10%)은 `unclaimed/rules.ts`에만 둔다. 표준약관·분류표로 확인하지 않은 값은 `verified: false`.
 - 주석·오류·문구는 한국어. 테스트 데이터는 가짜 값(가짜 기관명 "가나정형외과" 등).
 - 금액은 원 단위 정수, 모두 예상치. `formula`에 계산식을 적는다.
 - 펫·배상책임(`ETC_*`)은 판정하지 않는다(`notEvaluated`, reason `'보류 항목'`).
-- 테스트 실행은 저장소 루트에서: `pnpm exec vitest run packages/shared/test/unclaimed*.test.ts`. 타입: `pnpm --filter @inzent/shared typecheck`.
+- 테스트 실행은 저장소 루트에서: `pnpm exec vitest run packages/shared/test/unclaimed*.test.ts`. 타입: `pnpm --filter @yuzu/shared typecheck`.
 - 커밋: `feat(shared): 한국어 요약` + 본문 + `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
@@ -111,7 +111,7 @@
   - `UNCLAIMED_COMMON.claimYears` → `{ value: 3, verified: true }`.
 - [ ] **Step 2:** `pnpm exec vitest run packages/shared/test/unclaimed.test.ts` → FAIL(모듈 없음)
 - [ ] **Step 3:** types.ts·rules.ts·index.ts 작성, shared index에 export 추가. `kcdInGroup`은 `hira-disclosure/kcd.ts`의 `kcdInRange` 사용.
-- [ ] **Step 4:** 같은 명령 PASS, `pnpm --filter @inzent/shared typecheck` 통과
+- [ ] **Step 4:** 같은 명령 PASS, `pnpm --filter @yuzu/shared typecheck` 통과
 - [ ] **Step 5:** 커밋 `feat(shared): 미청구 보험금 판정 기준표와 타입`
 
 ### Task 2: 사건 만들기
@@ -212,7 +212,7 @@
 - [ ] **Step 1: 실패하는 테스트**
   - `normalizeInsurerName('현대해상화재보험(주)') === normalizeInsurerName('현대해상')`.
   - dismissedKeys에 key → excluded `dismissed`.
-  - INZENT 청구(같은 보험사, 3/1~3/31), 수술 3/12 → excluded `already_claimed`.
+  - YUZU 청구(같은 보험사, 3/1~3/31), 수술 3/12 → excluded `already_claimed`.
   - 지급 기록(같은 보험사, accidentDate 3/12, 150,000), 수술비 후보 3/12 가입 500,000 → needs_check, excluded 아님, checks에 '150,000원'. 가입금액 150,000이면 '이 특약으로 받은 것으로 보임'.
   - 다른 보험사 지급 → 변화 없음(claimable 유지).
   - accidentDate null, paidDate 사건 뒤 100일 → needs_check '대조 불확실'; 200일 → 변화 없음.
@@ -266,7 +266,7 @@
   - 통합: `findUnclaimed({ ...fromHira(h), policies:[질병수술비·질병입원일당·gen4 실손 계약], payments:null, priorClaims:[], dismissedKeys:[], today })` → 수술비·입원일당 claimable, 실손 외래는 needs_check(영수증 확인) 또는 below_deductible.
 - [ ] **Step 2:** FAIL 확인
 - [ ] **Step 3:** 구현
-- [ ] **Step 4:** `pnpm exec vitest run packages/shared/test/unclaimed.test.ts packages/shared/test/unclaimed-hira.test.ts` PASS, `pnpm --filter @inzent/shared typecheck`, `pnpm exec prettier --check packages/shared/src/unclaimed packages/shared/test/unclaimed*.test.ts`
+- [ ] **Step 4:** `pnpm exec vitest run packages/shared/test/unclaimed.test.ts packages/shared/test/unclaimed-hira.test.ts` PASS, `pnpm --filter @yuzu/shared typecheck`, `pnpm exec prettier --check packages/shared/src/unclaimed packages/shared/test/unclaimed*.test.ts`
 - [ ] **Step 5:** 커밋 `feat(shared): 심평원 진료 내역을 미청구 판정 입력으로 변환`
 
 ### Task 7: 포트와 유스케이스

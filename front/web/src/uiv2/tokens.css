@@ -1,4 +1,4 @@
-/* UI v2 토큰(docs/ui-v2/rules.html 이 원천). v2 화면은 이 변수만 쓴다. v1 토큰(@inzent/design-tokens)과 섞지 않는다.
+/* UI v2 토큰(docs/ui-v2/rules.html 이 원천). v2 화면은 이 변수만 쓴다. v1 토큰(@yuzu/design-tokens)과 섞지 않는다.
    v2 가 v1 을 대신하게 되면 front/design-tokens 로 옮긴다. */
 @import 'wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css';
 

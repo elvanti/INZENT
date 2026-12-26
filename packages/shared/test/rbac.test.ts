@@ -175,7 +175,7 @@ describe('대리 접속(support_access_grant)', () => {
 });
 
 describe('루트 export', () => {
-  it('@inzent/shared에서 roleCan을 가져올 수 있음', () => {
+  it('@yuzu/shared에서 roleCan을 가져올 수 있음', () => {
     expect(rootRoleCan('owner', 'claim.send')).toBe(true);
   });
 });

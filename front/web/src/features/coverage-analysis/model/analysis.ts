@@ -8,7 +8,7 @@ import {
   type CoverageAnalysisRow,
   type InsuranceContract,
   type InsurancePolicy,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 
 // 주민번호 패턴(6자리-7자리)을 앞6+뒤1 만 남기고 가린다.
 export const maskRrn = (s: string) => s.replace(/(\d{6})[-\s]?([1-8])\d{6}/g, '$1-$2******');

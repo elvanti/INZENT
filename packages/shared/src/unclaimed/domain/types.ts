@@ -7,7 +7,7 @@ export interface UnclaimedInput {
   procedures: MedicalProcedure[];
   policies: UnclaimedPolicy[]; // 피보험자가 이 고객인 계약만 넣는다(호출자 책임)
   payments: PaidRecord[] | null; // null = 지급 내역을 받지 못함
-  priorClaims: PriorClaim[]; // INZENT 청구 + 설계사 '받음' 표시
+  priorClaims: PriorClaim[]; // YUZU 청구 + 설계사 '받음' 표시
   dismissedKeys: readonly string[]; // 설계사가 '대상 아님'으로 뺀 후보 key
 }
 
@@ -72,7 +72,7 @@ export interface PriorClaim {
   policyId: string | null;
   from: string;
   to: string; // 청구가 다룬 진료 기간
-  source: 'inzent' | 'agent_marked';
+  source: 'yuzu' | 'agent_marked';
 }
 
 export interface UnclaimedResult {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateDisclosure } from '@inzent/shared';
+import { evaluateDisclosure } from '@yuzu/shared';
 import { disclosureSummaryText } from '../../../src/features/disclosure/model/summary';
 
 describe('고지의무 복사 요약', () => {

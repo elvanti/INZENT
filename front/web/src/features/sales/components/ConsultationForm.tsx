@@ -9,9 +9,9 @@ import {
   type ConsultationField,
   type ConsultationInput,
   type ConsultRemindMinutes,
-} from '@inzent/shared';
-import { Button, Select, Textarea, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/shared';
+import { Button, Select, Textarea, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { CustomerSuggestions } from './CustomerSuggestions';
 import styles from './sales.module.css';
 

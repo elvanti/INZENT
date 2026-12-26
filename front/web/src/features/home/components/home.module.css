@@ -1,4 +1,4 @@
-/* 홈 화면에만 있는 모양(공용은 @inzent/ui/styles/page.module.css) */
+/* 홈 화면에만 있는 모양(공용은 @yuzu/ui/styles/page.module.css) */
 
 /* 청구 현황 띠: 네 칸, 좁으면 두 칸 */
 .stats {

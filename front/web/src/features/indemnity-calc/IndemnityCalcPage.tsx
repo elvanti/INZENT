@@ -12,9 +12,9 @@ import {
   type SilsonGeneration,
   type SilsonGrade,
   type SilsonNonCoveredKind,
-} from '@inzent/shared';
-import { InlineNotice, PageHeader, Panel, TextField, ToggleBadgeGroup } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/shared';
+import { InlineNotice, PageHeader, Panel, TextField, ToggleBadgeGroup } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import styles from './components/indemnity-calc.module.css';
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;

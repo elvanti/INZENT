@@ -3,7 +3,7 @@
 // 메모리 보관: 단일 API 인스턴스 배포(stack S2 [제안]) 기준. 인스턴스가 늘면 공유 저장소(PG·Redis) 어댑터로 바꾼다.
 import { isIPv4, isIPv6 } from 'node:net';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { RateLimiter, type RateRule } from '@inzent/server-core';
+import { RateLimiter, type RateRule } from '@yuzu/server-core';
 import { HttpError } from './http-error.js';
 
 export { RateLimiter, type RateRule };

@@ -25,7 +25,7 @@ import {
   otpauthUri,
   pepperHash,
   sha256,
-} from '@inzent/server-core';
+} from '@yuzu/server-core';
 import { signJwt, verifyJwt, type AccessClaims } from '../../auth/jwt.js';
 import { audit } from '../../audit.js';
 import { enforce, ipBlockOf, ipOf, RateLimiter, RATE_RULES } from '../../rate-limit.js';

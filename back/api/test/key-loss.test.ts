@@ -1,5 +1,5 @@
-import { exportDevicePublicKey, generateDeviceKeyPair } from '@inzent/crypto-core';
-import { totpAt, totpStep } from '@inzent/server-core';
+import { exportDevicePublicKey, generateDeviceKeyPair } from '@yuzu/crypto-core';
+import { totpAt, totpStep } from '@yuzu/server-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { b64, bearer, mailToken, orgWithKeyedPlanner, PW, startTestApp, type KeyedUser, type TestApp } from './support';
 

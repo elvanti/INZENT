@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { formatKoreanWon } from '@inzent/shared';
-import { Button, Notice, Textarea } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { formatKoreanWon } from '@yuzu/shared';
+import { Button, Notice, Textarea } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { readPastedPolicy, type PastedPolicy } from '../model/pastePolicy';
 
 /**

@@ -7,7 +7,7 @@ import {
   fromDamoaCars,
   fromDamoaFee,
   type DamoaCar,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import { codefMessage } from './codefMessages';
 import type { CodefResult } from './customerFlow';
 

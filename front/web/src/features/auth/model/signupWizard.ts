@@ -1,6 +1,6 @@
 // 단계형 가입(절차적 UX)의 순수 로직: 가입 유형별 단계 순서, 단계별 입력 검사, 서버 오류 → 돌아갈 단계.
 // 화면 하나에 한 가지 일만 묻고, 확인 단계에서 모은 값을 보여 준 뒤 한 번에 보낸다. UI·React 비의존.
-import { normalizeJoinCode } from '@inzent/shared';
+import { normalizeJoinCode } from '@yuzu/shared';
 import { PASSWORD_MIN } from './roles';
 
 export type SignupKind = 'solo' | 'create' | 'join';

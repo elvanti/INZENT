@@ -13,7 +13,7 @@ import {
   uuidV7,
   wrapDek,
   type DeviceKeyPair,
-} from '@inzent/crypto-core';
+} from '@yuzu/crypto-core';
 import { keystore } from '../../../src/platform/keystore';
 import {
   enrollThisDevice,

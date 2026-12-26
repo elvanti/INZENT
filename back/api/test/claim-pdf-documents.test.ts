@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { encryptField } from '@inzent/crypto-core';
-import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
+import { encryptField } from '@yuzu/crypto-core';
+import { ENC_FIELD_TYPE_IDS } from '@yuzu/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { b64, bearer, encryptFor, orgWithKeyedPlanner, previewSha, setSelfParties, startTestApp, type KeyedUser, type TestApp } from './support';
 

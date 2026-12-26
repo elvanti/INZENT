@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Button, Notice, PageHeader, Panel, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, Notice, PageHeader, Panel, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useGetCustomerQuery, useListCustomersQuery } from '../customers';
 import { BinderEditor } from './components/BinderEditor';
 import styles from './components/binder.module.css';

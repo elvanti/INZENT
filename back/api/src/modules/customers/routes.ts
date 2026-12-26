@@ -10,7 +10,7 @@ import {
   validateCustomerInput,
   type Customer,
   type CustomerFields,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';

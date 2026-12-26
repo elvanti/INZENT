@@ -6,7 +6,7 @@ import {
   scheduleAddDays,
   scheduleMonthGridRange,
   type ScheduleSources,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import type { GetScheduleSourcesApiResponse } from '../api';
 
 const MAX_LEAD = Math.max(...Object.values(SCHEDULE_DEFAULT_LEAD_DAYS));

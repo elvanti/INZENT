@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
-import { AppShell, Button, navItems, useToast } from '@inzent/ui';
+import { AppShell, Button, navItems, useToast } from '@yuzu/ui';
 import { apiErrorOf, authApi } from '../platform/api';
 import { ROLE_LABELS } from '../features/auth';
 import { selectActiveMembership, sessionActions } from '../state/sessionSlice';

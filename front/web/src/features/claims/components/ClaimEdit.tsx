@@ -10,20 +10,9 @@ import {
   type ClaimInsurerGroup,
   type ClaimAccidentType,
   type InsuranceLine,
-} from '@inzent/shared';
-import {
-  Button,
-  Checkbox,
-  Dialog,
-  Notice,
-  PageHeader,
-  Panel,
-  RadioGroup,
-  Select,
-  TextField,
-  useToast,
-} from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/shared';
+import { Button, Checkbox, Dialog, Notice, PageHeader, Panel, RadioGroup, Select, TextField, useToast } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { generatedApi } from '../../../platform/api/generated';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';

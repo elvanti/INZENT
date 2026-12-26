@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
-import { ENC_FIELD_TYPE_IDS } from '@inzent/shared';
-import { Button, Notice, TextField, maskDate, parseIsoDate } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { ENC_FIELD_TYPE_IDS } from '@yuzu/shared';
+import { Button, Notice, TextField, maskDate, parseIsoDate } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { apiErrorOf } from '../../../platform/api/client';
 import { encryptBytesForRecipients, sha256Hex } from '../../../platform/keystore';
 import { signApi, type OpenResult } from '../api';

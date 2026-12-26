@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
-import { tokens } from '@inzent/design-tokens';
+import { tokens } from '@yuzu/design-tokens';
 import { stripApiOrigin } from '../../tooling/csp-check/api-origin.mjs';
 
 // PWA: 앱 셸(정적 자산)만 precache 한다.
@@ -46,12 +46,6 @@ export default defineConfig(({ mode }) => {
       ...(v2 ? { outDir: 'dist/uiv2', emptyOutDir: true } : {}),
     },
     plugins: [
-      // v2 는 INZENT 이름을 쓰지 않는다(가칭 yuzu)
-      v2 && {
-        name: 'uiv2-title',
-        transformIndexHtml: (html: string) =>
-          html.replace('<title>INZENT</title>', '<title>yuzu</title>').replace('href="/icon.svg"', 'href="/yuzu.svg"'),
-      },
       react(),
       tailwindcss(),
       {
@@ -68,8 +62,8 @@ export default defineConfig(({ mode }) => {
         registerType: 'prompt',
         injectRegister: false, // 등록은 src/app/PwaUpdatePrompt.tsx 가 직접 한다
         manifest: {
-          name: v2 ? 'yuzu' : 'INZENT',
-          short_name: v2 ? 'yuzu' : 'INZENT',
+          name: 'YUZU',
+          short_name: 'YUZU',
           description: '보험 청구 관리',
           lang: 'ko',
           display: 'standalone',
@@ -77,7 +71,7 @@ export default defineConfig(({ mode }) => {
           scope: v2 ? UIV2_BASE : '/',
           theme_color: tokens.color.light.bgInteractivePrimary,
           background_color: tokens.color.light.bgSecondary,
-          icons: [{ src: v2 ? '/yuzu.svg' : '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+          icons: [{ src: '/yuzu.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
         },
         workbox: {
           // v2 는 새 버전 안내 화면이 없다: 배포 뒤 다음 새로고침에 바로 새 화면이 나오게 한다

@@ -1,4 +1,4 @@
-// API 서버 진입점. 개발: `pnpm --filter @inzent/api dev`(BZ_DEV_PGLITE=1이면 로컬 PostgreSQL 없이 인메모리 DB).
+// API 서버 진입점. 개발: `pnpm --filter @yuzu/api dev`(BZ_DEV_PGLITE=1이면 로컬 PostgreSQL 없이 인메모리 DB).
 // 운영 빌드·컨테이너는 TASK-090. 운영 풀은 bz_app·bz_crypto로 각각 로그인하고, 시작할 때 assertAppRole로 특권 연결을 거부한다.
 import { CODEF_PUBLIC_KEY, codefPublicKeySpki, HttpCodefClient } from './adapters/codef/client.js';
 import { WebPushSender } from './adapters/web-push/sender.js';
@@ -8,8 +8,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@inzent/db';
-import { CUSTOMER_CONSENT_TYPES, legalBodyText, type Mailer, type SeedLegalDocument } from '@inzent/shared';
+import { assertAppRole, loadMigrations, migrate, MIGRATIONS_DIR } from '@yuzu/db';
+import { CUSTOMER_CONSENT_TYPES, legalBodyText, type Mailer, type SeedLegalDocument } from '@yuzu/shared';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import {
@@ -19,7 +19,7 @@ import {
   LocalKeyProvider,
   S3ObjectStore,
   TenantFaxVendors,
-} from '@inzent/server-core';
+} from '@yuzu/server-core';
 import { LogMailer } from './adapters/mailer/log.js';
 import { SmtpMailer, type SmtpMailerOptions } from './adapters/mailer/smtp.js';
 import { buildApp, type App } from './app.js';

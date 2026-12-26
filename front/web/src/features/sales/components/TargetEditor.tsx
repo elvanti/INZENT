@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, InlineNotice, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, InlineNotice, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useSetPerformanceTargetMutation } from '../api';
 import { won } from '../model/time';
 import { errorOf } from '../../../platform/api/errors';

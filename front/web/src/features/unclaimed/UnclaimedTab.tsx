@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { findUnclaimed, lacksSilsonPeriods, tidyPolicies, type UnclaimedCandidate } from '@inzent/shared';
-import { Notice, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { findUnclaimed, lacksSilsonPeriods, tidyPolicies, type UnclaimedCandidate } from '@yuzu/shared';
+import { Notice, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../platform/api/errors';
 import { useAppDispatch } from '../../state/store';
 import { useStepUp } from '../security';

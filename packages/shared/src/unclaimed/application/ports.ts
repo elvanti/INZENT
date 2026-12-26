@@ -16,7 +16,7 @@ export interface PaymentSource {
   load(): Promise<PaidRecord[] | null>;
 }
 
-/** INZENT 청구·설계사 '받음' 표시와 '대상 아님' 후보 key. */
+/** YUZU 청구·설계사 '받음' 표시와 '대상 아님' 후보 key. */
 export interface ClaimHistorySource {
   load(): Promise<{ priorClaims: PriorClaim[]; dismissedKeys: string[] }>;
 }

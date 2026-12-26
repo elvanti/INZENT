@@ -1,8 +1,8 @@
 // 단계형 가입의 단계별 화면 조각. 상태는 SignupPage 가 가지고, 각 단계는 받은 값만 그린다(한 화면 한 가지 일).
 import { useEffect, useRef, useState } from 'react';
-import { Button, Notice, RadioGroup, Select, TextField } from '@inzent/ui';
-import { formatJoinCode, normalizeJoinCode } from '@inzent/shared';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, Notice, RadioGroup, Select, TextField } from '@yuzu/ui';
+import { formatJoinCode, normalizeJoinCode } from '@yuzu/shared';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useLazyPreviewJoinCodeQuery, useListJoinParentCandidatesQuery } from '../api';
 import { copyText, joinLinkUrl } from '../browser';

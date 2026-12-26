@@ -1,4 +1,4 @@
-import { resolveParties, signaturePlan, type ClaimTemplate } from '@inzent/shared';
+import { resolveParties, signaturePlan, type ClaimTemplate } from '@yuzu/shared';
 
 type PartyList = {
   items: readonly { role: string; sameAsRole: string | null }[];

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { formatExactWon, isActiveStatus, type InsuranceContract } from '@inzent/shared';
-import { Badge, Button } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { formatExactWon, isActiveStatus, type InsuranceContract } from '@yuzu/shared';
+import { Badge, Button } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { contractsOf } from '../model/customerFlow';
 import type { CustomerSubmission } from '../useCustomerSubmission';
-import styles from '@inzent/ui/styles/cards.module.css';
+import styles from '@yuzu/ui/styles/cards.module.css';
 
 /** 카드에 처음 보이는 특약 줄 수 */
 const FIRST_RIDERS = 5;

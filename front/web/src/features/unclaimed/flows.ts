@@ -4,7 +4,7 @@ import { selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';
 import { openEncryptedFile, uploadEncryptedFile } from '../claims';
 import { unclaimedApi } from './api';
-import type { HiraHistory } from '@inzent/shared';
+import type { HiraHistory } from '@yuzu/shared';
 import { hiraHistoryOf, type UnclaimedSubmission } from './model/customerFlow';
 import {
   applyChanges,

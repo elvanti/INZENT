@@ -1,4 +1,4 @@
-import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS } from '@inzent/shared';
+import { CLAIM_LINE_LABELS, CLAIM_STATUS_LABELS } from '@yuzu/shared';
 import { STATUS_TONE, type ClaimSummary } from '../../features/claims';
 import { monthDay } from '../../platform/format';
 import { ChevronRightIcon } from '../ui/icons';

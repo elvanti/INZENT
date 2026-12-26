@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useNavigate } from 'react-router';
-import { ToastProvider } from '@inzent/ui';
+import { ToastProvider } from '@yuzu/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { templatesRoute } from './claim-templates';
 import { AppRoutes } from '../src/app/routes';
@@ -521,7 +521,7 @@ describe('서명 링크 복사·공유 (D-053 T2-6)', () => {
   });
 
   it('문자: 피보험 고객 번호와 안내문을 채운 문자 앱 주소를 연다', async () => {
-    const { smsHref } = await import('@inzent/ui');
+    const { smsHref } = await import('@yuzu/ui');
     const href = smsHref('010-1234-5678', `안내\n${LINK}`);
     expect(href.startsWith('sms:01012345678?&body=')).toBe(true);
     expect(decodeURIComponent(href.split('body=')[1]!)).toBe(`안내\n${LINK}`);

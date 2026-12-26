@@ -1,4 +1,4 @@
-import { signaturePlan } from '@inzent/shared';
+import { signaturePlan } from '@yuzu/shared';
 import { sql } from 'drizzle-orm';
 import { rowsOf, type Tx } from '../../db.js';
 import { HttpError } from '../../http-error.js';

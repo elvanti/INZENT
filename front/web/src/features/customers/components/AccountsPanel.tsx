@@ -3,8 +3,8 @@
 // 예전에 기기 키로 암호화해 둔 계좌는 키가 있는 기기에서 이 화면을 열 때 이 기기에서 풀어 평문 칸으로 옮긴다.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Button, Notice, TextField, useToast } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, Notice, TextField, useToast } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { operationError } from '../../../platform/api/operationError';
 import { selectSession } from '../../../state/sessionSlice';
 import { useAppDispatch, useAppSelector } from '../../../state/store';

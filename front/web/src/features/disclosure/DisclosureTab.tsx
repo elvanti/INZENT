@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { evaluateDisclosure } from '@inzent/shared';
-import { Button, DatePicker, Field, InlineNotice, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { evaluateDisclosure } from '@yuzu/shared';
+import { Button, DatePicker, Field, InlineNotice, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { hiraHistoryOf, type CustomerSubmission } from '../unclaimed';
 import { DisclosureReportView } from './components/DisclosureReportView';
 import { DisclosurePage } from './DisclosurePage';

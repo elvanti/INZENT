@@ -7,7 +7,7 @@ import {
   SELECTABLE_LINES,
   formatKoreanWon,
   type InsuranceLine,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import {
   Badge,
   Button,
@@ -22,8 +22,8 @@ import {
   TextField,
   TrashIcon,
   UploadIcon,
-} from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useAppDispatch, useAppSelector } from '../../../state/store';
 import { openEncryptedFile, useListClaimsPageQuery, useListInsurersQuery } from '../../claims';
 import { useStepUp } from '../../security';

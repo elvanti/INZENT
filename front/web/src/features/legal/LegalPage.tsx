@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router';
-import { Notice, Select, BrandMark } from '@inzent/ui';
+import { Notice, Select, BrandMark } from '@yuzu/ui';
 import { errorOf } from '../../platform/api/errors';
 import { useGetLegalDocumentQuery, useListLegalDocumentsQuery } from './api';
 import { fmtDate } from './model';
@@ -28,7 +28,7 @@ export function LegalPage() {
     <main className={styles.page}>
       <p className={styles.brand}>
         <BrandMark />
-        INZENT
+        YUZU
       </p>
       <h1 className={styles.title}>약관·정책</h1>
       <nav aria-label="문서 종류">

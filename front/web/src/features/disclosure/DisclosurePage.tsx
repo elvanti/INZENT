@@ -9,7 +9,7 @@ import {
   type BasicVisit,
   type DisclosureReport,
   type ParsedHiraDocument,
-} from '@inzent/shared';
+} from '@yuzu/shared';
 import { generatedApi } from '../../platform/api/generated';
 import { errorOf } from '../../platform/api/errors';
 import { useAppDispatch } from '../../state/store';
@@ -27,9 +27,9 @@ import {
   TextField,
   ToggleBadgeGroup,
   type StatusTone,
-} from '@inzent/ui';
-import control from '@inzent/ui/styles/control.module.css';
-import page from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/ui';
+import control from '@yuzu/ui/styles/control.module.css';
+import page from '@yuzu/ui/styles/page.module.css';
 import { DisclosureReportView } from './components/DisclosureReportView';
 import styles from './components/disclosure.module.css';
 import { PdfOpenError, readHiraPdf } from './pdf';

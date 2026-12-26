@@ -1,5 +1,5 @@
-import { PageHeader, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { PageHeader, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 
 /** 간병인 찾기: 자리만 둔다. 사용자가 따로 만드는 간병인 앱을 이 화면에 연결한다(2026-12-07 결정). */
 export function CaregiverPage() {

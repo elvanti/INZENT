@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, Checkbox, EmptyState, Notice, Panel, Select } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, Checkbox, EmptyState, Notice, Panel, Select } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { ROLE_LABELS } from '../../auth';
 import {

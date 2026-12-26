@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { AuthCard, Notice } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { AuthCard, Notice } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { clearPendingOAuth, readPendingOAuth, rememberLoginMethod } from './browser';
 import { isProvider, PROVIDER_LABELS, readCallback } from './model/oauth';

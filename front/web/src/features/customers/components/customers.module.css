@@ -1,4 +1,4 @@
-/* 고객 화면에만 있는 모양(공용은 @inzent/ui/styles/page.module.css) */
+/* 고객 화면에만 있는 모양(공용은 @yuzu/ui/styles/page.module.css) */
 
 /* 고객 등록·수정(CustomerForm): 넓은 화면에서 2열 */
 .form {

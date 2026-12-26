@@ -4,7 +4,7 @@
 // 올라간 암호문은 이 기기 키로 풀면 보험사별 PDF(해시·쪽 수 일치)다. store(RTK 캐시·mutations)에도 평문이 없다.
 import 'fake-indexeddb/auto';
 import { findTemplate } from '../src/features/claims/model/templates';
-import { blankForm, countPdfPages } from '@inzent/pdf';
+import { blankForm, countPdfPages } from '@yuzu/pdf';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, configure, fireEvent, screen } from '@testing-library/react';
 import {

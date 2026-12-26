@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, Notice, Panel, RadioGroup, TextField, useToast } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Button, Notice, Panel, RadioGroup, TextField, useToast } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import { useLazyGetCouponDevTargetsQuery, useSendCouponsAsDeveloperMutation } from '../api';
 

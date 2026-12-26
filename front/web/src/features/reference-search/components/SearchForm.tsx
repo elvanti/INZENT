@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Button, SearchIcon } from '@inzent/ui';
-import listStyles from '@inzent/ui/styles/list.module.css';
-import pageStyles from '@inzent/ui/styles/page.module.css';
+import { Button, SearchIcon } from '@yuzu/ui';
+import listStyles from '@yuzu/ui/styles/list.module.css';
+import pageStyles from '@yuzu/ui/styles/page.module.css';
 import styles from './reference-search.module.css';
 
 /** 검색창 + 찾기 버튼. 글자마다 부르지 않고 제출할 때만 검색어를 올린다(인증키 호출 수 절약) */

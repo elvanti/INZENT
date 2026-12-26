@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { canChangeMemberRole, roleCan } from '@inzent/shared';
-import { Avatar, Badge, Button, Notice, Panel, Select, TextField, useToast } from '@inzent/ui';
-import listStyles from '@inzent/ui/styles/list.module.css';
-import page from '@inzent/ui/styles/page.module.css';
+import { canChangeMemberRole, roleCan } from '@yuzu/shared';
+import { Avatar, Badge, Button, Notice, Panel, Select, TextField, useToast } from '@yuzu/ui';
+import listStyles from '@yuzu/ui/styles/list.module.css';
+import page from '@yuzu/ui/styles/page.module.css';
 import { errorOf } from '../../../platform/api/errors';
 import type { TenantRole } from '../../../platform/api/auth';
 import type { ListMembersApiResponse } from '../../../platform/api/generated';

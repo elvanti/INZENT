@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { Provider } from 'react-redux';
-import { ToastProvider } from '@inzent/ui';
+import { ToastProvider } from '@yuzu/ui';
 import { DisclosureTab } from '../src/features/disclosure/DisclosureTab';
 import { PdfOpenError } from '../src/features/disclosure/pdf';
 import { StepUpProvider } from '../src/features/security';

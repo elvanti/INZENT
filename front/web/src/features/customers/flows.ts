@@ -2,7 +2,7 @@
 // - 주민번호 전체: 이 기기에서 암호화해 봉투만 보낸다(D-024).
 // - 진료 메모·계좌번호는 평문 칸이다(0054, 2026-12-10 사용자 결정). 옛 기기 키 암호문이 남은 값은 키가 있는 기기에서
 //   고객 화면을 열 때 이 기기에서 풀어 평문 칸으로 옮긴다(서버가 같은 UPDATE 로 암호문을 비운다).
-import { ENC_FIELD_TYPE_IDS, type CustomerFields } from '@inzent/shared';
+import { ENC_FIELD_TYPE_IDS, type CustomerFields } from '@yuzu/shared';
 import { decryptEnvelopes, encryptFieldsForRecipients, type WrapForDevice } from '../../platform/keystore';
 import { sameSessionOwner, selectSession } from '../../state/sessionSlice';
 import type { Flow } from '../../state/store';

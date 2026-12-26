@@ -1,6 +1,6 @@
 import { Link, Navigate, useLocation } from 'react-router';
-import { Notice, PageHeader, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Notice, PageHeader, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import styles from './components/purchase.module.css';
 import { won } from './model/bundles';
 import type { PurchaseResult } from './CouponPurchasePage';

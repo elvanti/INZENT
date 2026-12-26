@@ -11,11 +11,11 @@ const v2Files = (readdirSync(at('../src/uiv2/'), { recursive: true }) as string[
 const importsOf = (src: string) => [...src.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)].map((m) => m[1]!);
 
 describe('UI v2', () => {
-  it('v2 화면은 v1 화면 부품(@inzent/ui·design-tokens·app 화면)을 쓰지 않는다', () => {
+  it('v2 화면은 v1 화면 부품(@yuzu/ui·design-tokens·app 화면)을 쓰지 않는다', () => {
     expect(v2Files.length).toBeGreaterThan(5);
     for (const f of v2Files)
       for (const i of importsOf(read(`../src/uiv2/${f}`))) {
-        expect(i, f).not.toMatch(/^@inzent\/(ui|design-tokens)/);
+        expect(i, f).not.toMatch(/^@yuzu\/(ui|design-tokens)/);
         // app 에서는 화면과 무관한 세션 복원만 가져온다
         if (i.includes('/app/')) expect(i, f).toMatch(/\/app\/session$/);
         // feature 는 공개 면(index)만

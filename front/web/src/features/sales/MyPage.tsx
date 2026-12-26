@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router';
-import { PageHeader, Tabs } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { PageHeader, Tabs } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { ConsultationsTab } from './components/ConsultationsTab';
 import { MySummary } from './components/MySummary';
 import { PerformanceTab } from './components/PerformanceTab';

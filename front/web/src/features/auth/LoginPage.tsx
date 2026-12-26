@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
-import { AuthCard, Button, Notice, TextField } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { AuthCard, Button, Notice, TextField } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useFinishLogin } from './components/useFinishLogin';
 import { RecentBadge, SocialLogin } from './components/SocialLogin';
 import { lastLoginMethod, rememberLoginMethod } from './browser';
@@ -101,7 +101,7 @@ export function LoginPage() {
 
   return (
     <AuthCard
-      title="INZENT 로그인"
+      title="YUZU 로그인"
       footer={
         <>
           <Link to="/signup" state={{ from }}>

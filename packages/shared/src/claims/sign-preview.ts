@@ -7,5 +7,5 @@ export function inPersonSignPreview(c: {
   insuredName: string;
   insurerNames: string[];
 }): string {
-  return `INZENT 대면 서명\n청구 ${c.claimNo}번\n피보험자 ${c.insuredName}\n보험사 ${c.insurerNames.join(', ')}`;
+  return `YUZU 대면 서명\n청구 ${c.claimNo}번\n피보험자 ${c.insuredName}\n보험사 ${c.insurerNames.join(', ')}`;
 }

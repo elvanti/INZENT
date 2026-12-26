@@ -1,5 +1,5 @@
-import { Badge } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { Badge } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { useCustomerConsentsQuery } from '../api';
 
 /** 고객 동의 5종 상태(기본 정보 한 줄). 동의는 고객이 미청구 조회 링크에서 한다 — 여기서는 보기만 */

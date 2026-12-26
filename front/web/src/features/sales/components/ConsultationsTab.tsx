@@ -8,9 +8,9 @@ import {
   type Consultation,
   type ConsultationInput,
   type ConsultRemindMinutes,
-} from '@inzent/shared';
-import { Button, EmptyState, InlineNotice, Panel, Select, StatusBadge } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+} from '@yuzu/shared';
+import { Button, EmptyState, InlineNotice, Panel, Select, StatusBadge } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import {
   useCreateConsultationMutation,
   useDeleteConsultationMutation,

@@ -1,4 +1,4 @@
-/* 영업 관리 화면(상담·일정·실적)에만 있는 모양(공용은 @inzent/ui/styles/page.module.css) */
+/* 영업 관리 화면(상담·일정·실적)에만 있는 모양(공용은 @yuzu/ui/styles/page.module.css) */
 .toolbar {
   display: flex;
   flex-wrap: wrap;

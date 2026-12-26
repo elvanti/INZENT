@@ -1,8 +1,8 @@
-import { formatExactWon, type CarContract, type DamoaCar, type DamoaCoverage } from '@inzent/shared';
-import { Badge, Panel } from '@inzent/ui';
-import page from '@inzent/ui/styles/page.module.css';
+import { formatExactWon, type CarContract, type DamoaCar, type DamoaCoverage } from '@yuzu/shared';
+import { Badge, Panel } from '@yuzu/ui';
+import page from '@yuzu/ui/styles/page.module.css';
 import { carsOf, damoaOf, type CustomerSubmission } from '../../unclaimed';
-import styles from '@inzent/ui/styles/cards.module.css';
+import styles from '@yuzu/ui/styles/cards.module.css';
 
 /** 만기가 이 날수 안이면 갱신 안내로 남은 날을 보인다 */
 const RENEWAL_DAYS = 60;

@@ -2,7 +2,7 @@
 // 고객 정보(진료 메모 포함)·계약·가족 관계·동의·계좌 응답은 민감하다 → keepUnusedDataFor: 0(D-015, platform/api/sensitive.ts 한 곳에서 설정). 주민번호 전체는 이 파일을 거치지 않는다
 // (flows.ts가 이 기기에서 암호화한 봉투만 보낸다).
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
-import { uuidV7 } from '@inzent/crypto-core';
+import { uuidV7 } from '@yuzu/crypto-core';
 import { generatedApi } from '../../platform/api/generated';
 import type { RootState } from '../../state/store';
 import type { CustomerDetail } from './model/types';

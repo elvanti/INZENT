@@ -9,7 +9,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuthDeps } from '../../auth/config.js';
-import { hashToken, newToken } from '@inzent/server-core';
+import { hashToken, newToken } from '@yuzu/server-core';
 import { audit } from '../../audit.js';
 import { pgCause, rowsOf } from '../../db.js';
 import { requireAccess } from '../../plugins/auth.js';

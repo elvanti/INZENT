@@ -3,7 +3,7 @@
 // 외래 결정이라 입원 줄에 배지를 띄우지 않는다. 가짜 후보만 쓴다.
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, within } from '@testing-library/react';
-import type { UnclaimedCandidate, UnclaimedResult } from '@inzent/shared';
+import type { UnclaimedCandidate, UnclaimedResult } from '@yuzu/shared';
 import { ResultLists } from '../src/features/unclaimed/components/ResultLists';
 import type { UnclaimedSubmission } from '../src/features/unclaimed/model/customerFlow';
 
